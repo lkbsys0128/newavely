@@ -4,6 +4,16 @@ import test from "node:test";
 import { loadTsModule } from "./load-ts-module.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+test("group detail scrolls within the viewport at every screen width", () => {
+  const css = read("../src/app/globals.css");
+  const rule = css.match(/^\.group-members-modal \{([^}]+)\}/m)?.[1];
+  assert.ok(rule);
+  assert.match(rule, /max-height: calc\(100dvh - 48px\)/);
+  assert.match(rule, /overflow-y: auto/);
+  assert.match(rule, /min-height: 0/);
+  assert.match(rule, /grid-auto-rows: max-content/);
+  assert.match(rule, /overscroll-behavior: contain/);
+});
 const sql = read("../db/040_bulk_group_assignment.sql");
 const actions = read("../src/app/actions.ts");
 const bulkAction = actions.slice(actions.indexOf("export async function bulkAssignGroupMembers"), actions.indexOf("export async function updateGroup"));

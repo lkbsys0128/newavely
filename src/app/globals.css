@@ -5369,6 +5369,12 @@ tbody tr:hover {
 
 .group-members-modal {
   width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  grid-auto-rows: max-content;
 }
 
 .group-modal-member-list {
