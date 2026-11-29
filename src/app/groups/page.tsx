@@ -13,6 +13,7 @@ export default async function GroupsPage() {
         <GroupsPageContent
           user={readyData.user}
           members={readyData.members}
+          attendanceEvents={readyData.attendanceEvents}
           groups={readyData.groups}
           globalStats={readyData.globalStats}
         />

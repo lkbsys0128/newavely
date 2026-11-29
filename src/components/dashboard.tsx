@@ -83,6 +83,7 @@ import { getPageEmoji } from "@/lib/ui-emojis";
 import { SectionNav } from "@/components/section-nav";
 import { DisclosurePanel } from "@/components/disclosure-panel";
 import { MemberLastAttendance } from "@/components/member-last-attendance";
+import { MemberAttendanceRates } from "@/components/member-attendance-rates";
 import { readNewFamilyField, getNewFamilyAge } from "@/lib/new-family-fields";
 import type { PublicLink } from "@/lib/public-links";
 
@@ -1280,7 +1281,7 @@ function formatCalendarFullDate(dateKey: string) {
   return `${year}년 ${Number(month)}월 ${Number(day)}일`;
 }
 
-export function MembersManager({ user, members, groups }: AppDataProps) {
+export function MembersManager({ user, members, groups, attendanceEvents = [] }: AppDataProps) {
   const [filters, setFilters] = useState<MemberFilters>(defaultMemberFilters);
   const [selectedMemberId, setSelectedMemberId] = useState("");
   const [memberDetailMessageMemberId, setMemberDetailMessageMemberId] = useState<string | null>(null);
@@ -1670,6 +1671,7 @@ export function MembersManager({ user, members, groups }: AppDataProps) {
               <span className="field-note">사역팀</span>
               <MemberMinistryLabels member={selectedMember} showEmpty />
               <MemberLastAttendance member={selectedMember} />
+              <MemberAttendanceRates members={[selectedMember]} events={attendanceEvents} />
             </div>
           ) : null}
           {selectedMember ? (
@@ -1954,7 +1956,7 @@ function MemberMinistryLabels({
   );
 }
 
-export function GroupsPageContent({ user, members, groups, globalStats }: AppDataProps) {
+export function GroupsPageContent({ user, members, groups, globalStats, attendanceEvents = [] }: AppDataProps) {
   const canManageGroups = hasPermission(user.role, "groups:write");
   const canDeleteGroups = canUseDeleteActions(user.role);
   const currentMember = members.find((member) => member.authUserId === user.id) ?? members.find((member) => member.email === user.email);
@@ -2119,6 +2121,7 @@ export function GroupsPageContent({ user, members, groups, globalStats }: AppDat
       {groupMembersModal ? (
         <GroupMembersModal
           key={groupMembersModal.id}
+          attendanceEvents={attendanceEvents}
           groups={groups}
           bulkMembers={members.filter((member) => !isMergedPlaceholderMember(member) && (member.groupId === groupMembersModal.id || member.id === groups.find((item) => item.id === groupMembersModal.id)?.leaderMemberId))}
           canDeleteGroups={canDeleteGroups}
@@ -4449,6 +4452,7 @@ function AttendanceReasonModal({
 }
 
 function GroupMembersModal({
+  attendanceEvents,
   groups,
   bulkMembers,
   canDeleteGroups,
@@ -4472,6 +4476,7 @@ function GroupMembersModal({
   updateGroupAction,
   updateGroupState,
 }: {
+  attendanceEvents: AttendanceEvent[];
   groups: Group[];
   bulkMembers: Member[];
   canDeleteGroups: boolean;
@@ -4515,6 +4520,7 @@ function GroupMembersModal({
             닫기
           </button>
         </div>
+        <MemberAttendanceRates members={sortedMembers} events={attendanceEvents} groupView />
         <div className="group-modal-member-list">
           {sortedMembers.map((member) => (
             <article className="group-modal-member-row" key={member.id}>
