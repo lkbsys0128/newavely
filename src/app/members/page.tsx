@@ -10,7 +10,7 @@ export default async function MembersPage() {
   return (
     <AppPageGate data={data}>
       {(readyData) => (
-        <MembersManager user={readyData.user} members={readyData.members} groups={readyData.groups} />
+        <MembersManager user={readyData.user} members={readyData.members} groups={readyData.groups} attendanceEvents={readyData.attendanceEvents} />
       )}
     </AppPageGate>
   );

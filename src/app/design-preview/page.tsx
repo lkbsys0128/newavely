@@ -7,10 +7,22 @@ import { seattleDate } from "@/lib/prayer-meetings";
 import { PrayerGenerationPreview } from "./prayer-generation-preview";
 import { PrayerApiUsageView } from "@/components/prayer-api-usage";
 import { PrayerEntryLinks } from "@/components/prayer-entry-links";
+import { MemberAttendanceRates } from "@/components/member-attendance-rates";
 
 export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   const { view, edit, state, image, image2 } = await searchParams;
+  if (view === "member-rates") {
+    const today = seattleDate();
+    const events = Array.from({ length: 4 }, (_, index) => {
+      const day = new Date(`${today}T12:00:00Z`); day.setUTCDate(day.getUTCDate() - index * 7);
+      return ["주일 예배", "순모임"].map((title, kind) => ({ id: `rate-${index}-${kind}`, title, eventDate: day.toISOString().slice(0, 10) }));
+    }).flat();
+    const members = sampleMembers.slice(0, 4).map((member, index) => ({ ...member,
+      attendanceHistory: events.slice(index).map((event, i) => ({ eventId: event.id, eventDate: event.eventDate, title: event.title,
+        status: i % 3 ? "present" as const : "excused" as const, note: "", excuseStartDate: "", excuseEndDate: "" })) }));
+    return <main className="main-content"><MemberAttendanceRates members={members} events={events} groupView /></main>;
+  }
   if (view === "score-viewer") return <main className="main-content prayer-page"><h1>악보 뷰어 테스트</h1><PrayerEntryLinks entry={{ title: "찬양", detail: "악보 이미지 표시 테스트", sourceUrl: image,
     additionalSourceUrls: image2 ? [image2] : [], sourceLabels: { ...(image ? { [image]: "악보 1" } : {}), ...(image2 ? { [image2]: "악보 2" } : {}) } }} /></main>;
   if (view === "prayer-usage") return <main className="main-content prayer-page"><PrayerApiUsageView report={state === "error" ? null : {

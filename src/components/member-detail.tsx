@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { SectionNav } from "@/components/section-nav";
 import { MemberLastAttendance } from "@/components/member-last-attendance";
+import { MemberAttendanceRates } from "@/components/member-attendance-rates";
+import type { AttendanceEvent } from "@/lib/types";
 import { DisclosurePanel } from "@/components/disclosure-panel";
 import { MemberStatusComposer } from "@/components/member-status-composer";
 import {
@@ -62,6 +64,7 @@ export function MemberDetailPageContent({
   backHref = "/members",
   backLabel = "목록",
   showLinkRequest = false,
+  attendanceEvents = [],
 }: {
   user: AppUser;
   member: Member;
@@ -74,6 +77,7 @@ export function MemberDetailPageContent({
   backHref?: string;
   backLabel?: string;
   showLinkRequest?: boolean;
+  attendanceEvents?: AttendanceEvent[];
 }) {
   const canManageMembers = hasPermission(user.role, "members:write");
   const isOwnProfile = member.authUserId === user.id || Boolean(member.email && member.email === user.email);
@@ -382,6 +386,7 @@ export function MemberDetailPageContent({
         </section>
       </div>
 
+      <MemberAttendanceRates members={[member]} events={attendanceEvents} />
       <DisclosurePanel id="attendance-history" title="최근 출석 기록" meta={`${member.attendanceHistory.length}건`}>
         <div className="attendance-history">
           {member.attendanceHistory.slice(0, 8).map((record) => (

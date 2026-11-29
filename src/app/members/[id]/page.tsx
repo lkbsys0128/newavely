@@ -32,6 +32,7 @@ export default async function MemberDetailPage({ params }: { params: Promise<{ i
           <MemberDetailPageContent
             user={readyData.user}
             member={member}
+            attendanceEvents={readyData.attendanceEvents}
             groups={readyData.groups}
             members={readyData.members}
             customFieldDefinitions={readyData.customFieldDefinitions}
