@@ -14,6 +14,18 @@ test("group detail scrolls within the viewport at every screen width", () => {
   assert.match(rule, /grid-auto-rows: max-content/);
   assert.match(rule, /overscroll-behavior: contain/);
 });
+test("group detail separates secondary tools and keeps its close control accessible", () => {
+  const ui = read("../src/components/dashboard.tsx");
+  const modal = ui.slice(ui.indexOf("function GroupMembersModal"));
+  assert.match(modal, /group-modal-heading/);
+  assert.match(modal, /group-modal-close[^\n]*aria-label="닫기"/);
+  assert.match(modal, /<summary>멤버 명단/);
+  assert.match(modal, /<summary>순 관리<\/summary>/);
+  const rates = read("../src/components/member-attendance-rates.tsx");
+  assert.match(rates, /<meter min=\{0\} max=\{100\}/);
+  assert.match(rates, /aria-label="조회 기간"/);
+  assert.match(rates, /행사 없음/);
+});
 const sql = read("../db/040_bulk_group_assignment.sql");
 const actions = read("../src/app/actions.ts");
 const bulkAction = actions.slice(actions.indexOf("export async function bulkAssignGroupMembers"), actions.indexOf("export async function updateGroup"));
