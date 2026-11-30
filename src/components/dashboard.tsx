@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { X } from "lucide-react";
 import { restoreAttendanceEvents } from "@/lib/attendance-optimistic";
 import { AttendanceLineChart } from "@/components/attendance-line-chart";
 import { attendancePresetRange, buildDailyGroupAttendance, filterDailyAttendance, inAttendanceRange, type AttendanceRange } from "@/lib/attendance-trend";
@@ -4511,16 +4512,18 @@ function GroupMembersModal({
         role="dialog"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="panel-heading compact-heading">
+        <div className="panel-heading compact-heading group-modal-heading">
           <div>
-            <h2 id="group-members-modal-title">{group.name} 멤버</h2>
+            <h2 id="group-members-modal-title">{group.name}</h2>
             <p className="meta">리더 {group.leaderName} · {sortedMembers.length}명</p>
           </div>
-          <button className="secondary-button table-action" type="button" onClick={onClose}>
-            닫기
+          <button className="secondary-button group-modal-close" type="button" onClick={onClose} aria-label="닫기" title="닫기">
+            <X size={20} aria-hidden="true" />
           </button>
         </div>
         <MemberAttendanceRates members={sortedMembers} events={attendanceEvents} groupView />
+        <details className="group-modal-disclosure" open={sortedMembers.every((member) => member.attendanceHistoryHidden) || sortedMembers.length === 0}>
+          <summary>멤버 명단 <span>{sortedMembers.length}명</span></summary>
         <div className="group-modal-member-list">
           {sortedMembers.map((member) => (
             <article className="group-modal-member-row" key={member.id}>
@@ -4542,7 +4545,10 @@ function GroupMembersModal({
             </article>
           ) : null}
         </div>
+        </details>
         {canManageGroups ? (
+          <details className="group-modal-disclosure">
+            <summary>순 관리</summary>
           <div className="group-modal-admin-tools">
             <GroupBulkAssignment group={group} groups={groups} members={bulkMembers} />
             <form
@@ -4586,6 +4592,7 @@ function GroupMembersModal({
               </button>
             </form>
           </div>
+          </details>
         ) : null}
         {canDeleteGroups ? (
           <div className="group-modal-delete-row">
