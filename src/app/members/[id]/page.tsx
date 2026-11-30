@@ -5,7 +5,8 @@ import { getAppPageData } from "@/lib/app-page-data";
 export const dynamic = "force-dynamic";
 
 export default async function MemberDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const [{ id }, data] = await Promise.all([params, getAppPageData({ page: "member-detail" })]);
+  const { id } = await params;
+  const data = await getAppPageData({ page: "member-detail", memberId: id });
 
   return (
     <AppPageGate data={data}>

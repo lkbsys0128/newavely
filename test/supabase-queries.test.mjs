@@ -346,9 +346,10 @@ test("dashboard metric cards use role-independent server metrics", () => {
   assert.match(dataSource, /get_public_dashboard_members/);
   assert.match(dataSource, /get_public_dashboard_groups/);
   assert.match(dataSource, /get_public_permission_role_counts/);
-  assert.match(appPageDataSource, /needsPublicDashboard = options.page === "attendance" \|\| !hasPermission\(currentMember\.role, "members:write"\)/);
+  assert.match(appPageDataSource, /needsPublicDashboard = page === "attendance"/);
+  assert.match(appPageDataSource, /\["dashboard", "groups", "calendar", "permissions"\]\.includes\(page\)/);
   assert.match(appPageDataSource, /\[dashboardData, sharedDashboardData\] = await Promise.all/);
-  assert.match(appPageDataSource, /getPublicDashboardData\(supabase, options\?\.attendanceEventId\)/);
+  assert.match(appPageDataSource, /getPublicDashboardData\(supabase, options.attendanceEventId, dashboardPromise.then/);
   assert.match(appPageDataSource, /publicDashboardData = sharedDashboardData \?\? dashboardData/);
   assert.match(appPageDataSource, /isMissingPublicDashboardDataRpc/);
   assert.match(appPageDataSource, /code === "PGRST202"/);
@@ -366,7 +367,8 @@ test("dashboard metric cards use role-independent server metrics", () => {
 });
 
 test("app page data avoids avoidable serial fetches", () => {
-  assert.match(dataSource, /Promise\.all\(\[\s*supabase\s*\.from\("attendance_events"\)/);
+  assert.match(dataSource, /Promise\.all\(\[\s*options.attendanceEvents === false/);
+  assert.match(dataSource, /existingEvents \? existingEvents.then/);
   assert.match(dataSource, /supabase\.rpc\("get_public_dashboard_groups"\)/);
   assert.match(dataSource, /supabase\.rpc\("get_public_dashboard_members"\)/);
   assert.match(dataSource, /supabase\.rpc\("get_public_permission_role_counts"\)/);
@@ -412,11 +414,11 @@ test("common aggregate stats use unscoped server data while pages receive scoped
   assert.match(appPageDataSource, /select\("role, email, status, custom_fields"\)\.neq\("status", "inactive"\)/);
   assert.match(appPageDataSource, /customFields\.test_account === true/);
   assert.match(appPageDataSource, /isStatsExcludedMember/);
-  assert.match(appPageDataSource, /permissionRoleCounts = \(await getServiceRolePermissionCounts\(\)\) \?\? publicPermissionRoleCounts/);
+  assert.match(appPageDataSource, /permissionRoleCounts = page === "permissions"\s*\? \(await getServiceRolePermissionCounts\(\)\) \?\? publicPermissionRoleCounts/);
   assert.match(appPageDataSource, /globalStats,/);
-  assert.match(appPageDataSource, /statisticsSummary: buildStatisticsSummary\(activeMembers\)/);
-  assert.match(appPageDataSource, /dashboardInsights: buildDashboardInsights\(activeMembers, groups\)/);
-  assert.match(appPageDataSource, /groupPage: buildGroupPageStats\(activeMembers, groups\)/);
+  assert.match(appPageDataSource, /statisticsSummary: buildStatisticsSummary\(needsDashboard \? activeMembers : \[\]\)/);
+  assert.match(appPageDataSource, /dashboardInsights: buildDashboardInsights\(needsDashboard \|\| page === "calendar" \? activeMembers/);
+  assert.match(appPageDataSource, /groupPage: buildGroupPageStats\(needsGroups \? activeMembers/);
   assert.match(appPageDataSource, /attendance: \{/);
   assert.match(dashboardSource, /globalStats\?\.groupPage/);
   assert.match(dashboardSource, /globalStats\?\.attendance/);

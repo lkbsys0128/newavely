@@ -1,4 +1,6 @@
 import { hasPermission, roles, type Role } from "@/lib/rbac";
+import { indexAttendance } from "@/lib/attendance-index";
+import { measureServerWork } from "@/lib/server-performance";
 import { buildDailyAttendanceTotals, buildDailyGroupAttendance, type DailyAttendanceTotal, type DailyGroupAttendancePoint } from "@/lib/attendance-trend";
 import type {
   AdminFeedbackMessage,
@@ -20,7 +22,7 @@ import { scopeMembersForRole } from "@/lib/member-visibility";
 import { isAttendanceRosterMember, isStatsExcludedMember } from "@/lib/member-filters";
 import { getAttendanceVisibleGroups } from "@/lib/group-filters";
 import { calculateKoreanAge, getMemberMinistryValues, ministryOptions, normalizeJobValue } from "@/lib/member-field-options";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import {
   ensureAttendanceEvent,
@@ -248,6 +250,7 @@ type AppPageKind =
 type AppPageDataOptions = {
   attendanceEventId?: string;
   page?: AppPageKind;
+  memberId?: string;
 };
 
 export function buildDashboardMetrics(members: Member[], groups: Group[]): DashboardMetrics {
@@ -272,6 +275,7 @@ export function buildGlobalAppStats(
   selectedEventId?: string,
   permissionRoleCounts?: PermissionRoleCount[],
   attendanceExtraCounts: AttendanceExtraCount[] = [],
+  page: AppPageKind | "all" = "all",
 ): GlobalAppStats {
   const visibleMembers = members.filter((member) => !isStatsExcludedMember(member));
   const activeMembers = visibleMembers.filter((member) => member.status !== "inactive");
@@ -291,13 +295,20 @@ export function buildGlobalAppStats(
   const currentPresentCount = attendanceMembers.filter((member) => isPresentForEvent(member, selectedEvent?.id)).length;
   const currentExcusedCount = attendanceMembers.filter((member) => getAttendanceStatusForEvent(member, selectedEvent?.id) === "excused").length;
   const currentAbsentCount = Math.max(attendanceMembers.length - currentPresentCount - currentExcusedCount, 0);
+  const needsDashboard = page === "all" || page === "dashboard";
+  const needsAttendance = page === "all" || page === "attendance";
+  const needsGroups = needsDashboard || page === "groups";
+  const statsMembers = needsAttendance ? attendanceMembers : [];
+  const statsEvents = needsAttendance ? attendanceEvents : [];
+  const statsGroups = needsAttendance ? attendanceGroups : [];
+  const attendanceIndex = indexAttendance(statsMembers);
 
   return {
     dashboardMetrics,
-    statisticsSummary: buildStatisticsSummary(activeMembers),
-    dashboardInsights: buildDashboardInsights(activeMembers, groups),
-    groupPage: buildGroupPageStats(activeMembers, groups),
-    groupAttendanceSummary: buildDashboardGroupAttendanceSummary(attendanceMembers, attendanceGroups, attendanceEvents),
+    statisticsSummary: buildStatisticsSummary(needsDashboard ? activeMembers : []),
+    dashboardInsights: buildDashboardInsights(needsDashboard || page === "calendar" ? activeMembers : [], needsDashboard ? groups : []),
+    groupPage: buildGroupPageStats(needsGroups ? activeMembers : [], needsGroups ? groups : []),
+    groupAttendanceSummary: buildDashboardGroupAttendanceSummary(needsDashboard ? attendanceMembers : [], needsDashboard ? attendanceGroups : [], needsDashboard ? attendanceEvents : []),
     permissions: {
       roleCounts,
       activeAdminCount: roleCounts.find((row) => row.role === "admin")?.count ?? 0,
@@ -305,23 +316,23 @@ export function buildGlobalAppStats(
         (roleCounts.find((row) => row.role === "leader")?.count ?? 0) + (roleCounts.find((row) => row.role === "staff")?.count ?? 0),
     },
     attendance: {
-      dailyTotals: buildDailyAttendanceTotals(attendanceMembers, visibleMembers, attendanceEvents, attendanceExtraCounts),
-      dailyGroupTrend: buildDailyGroupAttendance(attendanceMembers, attendanceEvents),
+      dailyTotals: buildDailyAttendanceTotals(statsMembers, needsAttendance ? visibleMembers : [], statsEvents, attendanceExtraCounts),
+      dailyGroupTrend: buildDailyGroupAttendance(statsMembers, statsEvents),
       activeMemberCount: attendanceMembers.length,
       currentPresentCount,
       currentExcusedCount,
       currentAbsentCount,
       currentAttendanceRate: attendanceMembers.length ? Math.round((currentPresentCount / attendanceMembers.length) * 100) : 0,
-      groupAttendanceStats: buildCurrentGroupAttendanceStats(attendanceMembers, attendanceGroups, selectedEvent?.id),
+      groupAttendanceStats: buildCurrentGroupAttendanceStats(statsMembers, statsGroups, selectedEvent?.id),
       unassigned: buildCurrentAttendanceGroupStat(
         "unassigned",
         "미배정",
-        attendanceMembers.filter((member) => !member.groupId),
+        statsMembers.filter((member) => !member.groupId),
         selectedEvent?.id,
       ),
-      eventTrend: buildEventTrendStats(attendanceMembers, attendanceEvents, selectedEvent?.id, currentPresentCount),
-      aggregateGroupStats: buildAggregateAttendanceGroupStats(attendanceMembers, attendanceGroups, attendanceEvents),
-      eventGroupTrend: buildEventGroupTrendStats(attendanceMembers, attendanceGroups, attendanceEvents),
+      eventTrend: buildEventTrendStats(statsMembers, statsEvents, selectedEvent?.id, currentPresentCount, attendanceIndex),
+      aggregateGroupStats: buildAggregateAttendanceGroupStats(statsMembers, statsGroups, statsEvents),
+      eventGroupTrend: buildEventGroupTrendStats(statsMembers, statsGroups, statsEvents, attendanceIndex),
     },
   };
 }
@@ -609,12 +620,13 @@ function buildEventTrendStats(
   attendanceEvents: AttendanceEvent[],
   selectedEventId: string | undefined,
   currentPresentCount: number,
+  index = indexAttendance(members),
 ): AttendanceEventTrendStat[] {
   return attendanceEvents.map((event) => {
     const presentCount =
       event.id === selectedEventId
         ? currentPresentCount
-        : members.filter((member) => isPresentForEvent(member, event.id)).length;
+        : members.filter((member) => index.get(member.id)?.get(event.id)?.status === "present").length;
     return {
       ...event,
       presentCount,
@@ -651,7 +663,7 @@ function buildAggregateAttendanceGroupStats(members: Member[], groups: Group[], 
   });
 }
 
-function buildEventGroupTrendStats(members: Member[], groups: Group[], attendanceEvents: AttendanceEvent[]): AttendanceEventGroupTrendStat[] {
+function buildEventGroupTrendStats(members: Member[], groups: Group[], attendanceEvents: AttendanceEvent[], index = indexAttendance(members)): AttendanceEventGroupTrendStat[] {
   const groupEntries = [
     ...groups.map((group) => ({
       id: group.id,
@@ -669,8 +681,8 @@ function buildEventGroupTrendStats(members: Member[], groups: Group[], attendanc
     groupEntries
       .filter((group) => group.members.length > 0)
       .map((group) => {
-        const presentCount = group.members.filter((member) => isPresentForEvent(member, event.id)).length;
-        const excusedCount = group.members.filter((member) => getAttendanceStatusForEvent(member, event.id) === "excused").length;
+        const presentCount = group.members.filter((member) => index.get(member.id)?.get(event.id)?.status === "present").length;
+        const excusedCount = group.members.filter((member) => index.get(member.id)?.get(event.id)?.status === "excused").length;
         return {
           eventId: event.id,
           eventDate: event.eventDate,
@@ -806,14 +818,16 @@ function getCustomFieldString(member: Member, key: string) {
 }
 
 export async function getAppPageData(options: AppPageDataOptions = {}): Promise<AppPageData> {
+  return measureServerWork(`page.${options.page ?? "dashboard"}`, () => loadAppPageData(options));
+}
+
+async function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData> {
+  const page = options.page ?? "dashboard";
   if (!hasSupabaseEnv()) {
     return { status: "setup" };
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await getRequestAuth();
 
   if (!user) {
     return { status: "auth" };
@@ -836,17 +850,25 @@ export async function getAppPageData(options: AppPageDataOptions = {}): Promise<
         memberLinkRequests,
       };
     }
-    if (hasPermission(currentMember.role, "attendance:write")) {
+    if (page === "attendance" && hasPermission(currentMember.role, "attendance:write")) {
       await ensureAttendanceEvent(supabase, {
         autoCreateSundayWorship: true,
         createdByMemberId: currentMember.id,
       });
     }
-    const needsPublicDashboard = options.page === "attendance" || !hasPermission(currentMember.role, "members:write");
+    const needsPublicDashboard = page === "attendance" ||
+      (["dashboard", "groups", "calendar", "permissions"].includes(page) && !hasPermission(currentMember.role, "members:write"));
+    const needsHistory = ["dashboard", "attendance", "members", "groups", "profile", "member-detail"].includes(page);
+    const dashboardPromise = getDashboardData(supabase, options.attendanceEventId, {
+      attendanceHistory: needsHistory,
+      attendanceEvents: needsHistory || page === "calendar",
+      careFollowups: ["dashboard", "members", "groups", "profile", "member-detail"].includes(page),
+      historyMemberId: page === "profile" ? currentMember.id : page === "member-detail" ? options.memberId : undefined,
+    });
     const [dashboardData, sharedDashboardData] = await Promise.all([
-      getDashboardData(supabase, options?.attendanceEventId),
+      dashboardPromise,
       needsPublicDashboard && !currentMember.needsOnboarding
-        ? getPublicDashboardData(supabase, options?.attendanceEventId).catch((error) => {
+        ? getPublicDashboardData(supabase, options.attendanceEventId, dashboardPromise.then((data) => data.attendanceEvents), page === "permissions").catch((error) => {
             if (!isMissingPublicDashboardDataRpc(error)) throw error;
             return null;
           })
@@ -861,7 +883,6 @@ export async function getAppPageData(options: AppPageDataOptions = {}): Promise<
     };
 
     const publicDashboardData = sharedDashboardData ?? dashboardData;
-    const page = options.page ?? "dashboard";
     const canManageRoles = hasPermission(currentMember.role, "roles:manage");
     const canReadNewFamily = hasPermission(currentMember.role, "new-family:read");
     const shouldLoadCustomFields = page === "profile" || page === "member-detail";
@@ -915,7 +936,9 @@ export async function getAppPageData(options: AppPageDataOptions = {}): Promise<
         });
     const publicPermissionRoleCounts =
       "permissionRoleCounts" in publicDashboardData ? (publicDashboardData.permissionRoleCounts as PermissionRoleCount[]) : undefined;
-    const permissionRoleCounts = (await getServiceRolePermissionCounts()) ?? publicPermissionRoleCounts;
+    const permissionRoleCounts = page === "permissions"
+      ? (await getServiceRolePermissionCounts()) ?? publicPermissionRoleCounts
+      : undefined;
     const globalStats = buildGlobalAppStats(
       publicDashboardData.members,
       publicDashboardData.groups,
@@ -923,6 +946,7 @@ export async function getAppPageData(options: AppPageDataOptions = {}): Promise<
       publicDashboardData.attendanceEventId,
       permissionRoleCounts,
       attendanceExtraCounts,
+      page,
     );
 
     return {

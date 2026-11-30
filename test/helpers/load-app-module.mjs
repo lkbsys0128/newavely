@@ -1,0 +1,30 @@
+import { readFileSync } from "node:fs";
+import { resolve, dirname } from "node:path";
+import { createRequire } from "node:module";
+import vm from "node:vm";
+import ts from "typescript";
+
+const require = createRequire(import.meta.url);
+export function appModuleLoader({ mocks = {}, read = (file) => readFileSync(file, "utf8") } = {}) {
+  const modules = new Map();
+  function load(file) {
+    file = resolve(file);
+    if (modules.has(file)) return modules.get(file);
+    const module = { exports: {} };
+    modules.set(file, module.exports);
+    const compiled = ts.transpileModule(read(file), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    vm.runInNewContext(compiled, { module, exports: module.exports, Date, Intl, URL, console, performance, process,
+      require: (name) => {
+        if (Object.hasOwn(mocks, name)) return mocks[name];
+        if (name === "server-only" || name.startsWith("@/lib/supabase/")) return {};
+        if (name.startsWith("@/")) return load(`src/${name.slice(2)}.ts`);
+        if (name.startsWith(".")) return load(resolve(dirname(file), `${name}.ts`));
+        return require(name);
+      },
+    }, { filename: file });
+    return module.exports;
+  }
+  return load;
+}

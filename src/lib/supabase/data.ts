@@ -17,6 +17,7 @@ import type {
 } from "@/lib/types";
 import type { createClient } from "@/lib/supabase/server";
 import { formatMemberDisplayName } from "@/lib/member-names";
+import { measureServerWork } from "@/lib/server-performance";
 
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -413,13 +414,28 @@ export function formatSupabaseError(error: unknown) {
   return String(error);
 }
 
-export async function getDashboardData(supabase: SupabaseClient, selectedEventId?: string) {
+export async function getDashboardData(supabase: SupabaseClient, selectedEventId?: string, options: {
+  attendanceHistory?: boolean;
+  careFollowups?: boolean;
+  attendanceEvents?: boolean;
+  historyMemberId?: string;
+} = {}) {
+  const memberFields = "id, auth_user_id, name, email, phone, address, baptism_status, role, status, custom_fields, care_notes, group_id, groups!members_group_id_fkey(name)";
+  const attendanceFields = ", attendance_records!attendance_records_member_id_fkey(event_id, status, note, excuse_start_date, excuse_end_date, attendance_events(event_date, title))";
+  const careFields = ", care_followups!care_followups_member_id_fkey(id, status, note, assigned_to_member_id, created_at, completed_at, assigned_to:members!care_followups_assigned_to_member_id_fkey(name))";
+  let membersQuery = supabase.from("members").select(memberFields
+    + (options.attendanceHistory === false ? "" : attendanceFields)
+    + (options.careFollowups === false ? "" : careFields)).order("name");
+  if (options.historyMemberId) {
+    if (options.attendanceHistory !== false) membersQuery = membersQuery.eq("attendance_records.member_id", options.historyMemberId);
+    if (options.careFollowups !== false) membersQuery = membersQuery.eq("care_followups.member_id", options.historyMemberId);
+  }
   const [
     { data: eventsData, error: eventsError },
     { data: groupsData, error: groupsError },
     { data: membersData, error: membersError },
   ] = await Promise.all([
-    supabase
+    options.attendanceEvents === false ? Promise.resolve({ data: [], error: null }) : supabase
       .from("attendance_events")
       .select("id, event_date, title")
       .order("event_date", { ascending: false })
@@ -428,12 +444,7 @@ export async function getDashboardData(supabase: SupabaseClient, selectedEventId
       .from("groups")
       .select("id, name, leader_member_id, leader:members!groups_leader_member_id_fkey(name)")
       .order("name"),
-    supabase
-      .from("members")
-      .select(
-        "id, auth_user_id, name, email, phone, address, baptism_status, role, status, custom_fields, care_notes, group_id, groups!members_group_id_fkey(name), attendance_records!attendance_records_member_id_fkey(event_id, status, note, excuse_start_date, excuse_end_date, attendance_events(event_date, title)), care_followups!care_followups_member_id_fkey(id, status, note, assigned_to_member_id, created_at, completed_at, assigned_to:members!care_followups_assigned_to_member_id_fkey(name))",
-      )
-      .order("name"),
+    measureServerWork("query.members", () => membersQuery),
   ]);
 
   if (eventsError) throw eventsError;
@@ -544,21 +555,21 @@ export async function getAttendanceExtraCounts(supabase: SupabaseClient): Promis
   }));
 }
 
-export async function getPublicDashboardData(supabase: SupabaseClient, selectedEventId?: string) {
+export async function getPublicDashboardData(supabase: SupabaseClient, selectedEventId?: string, existingEvents?: Promise<AttendanceEvent[]>, includeRoleCounts = true) {
   const [
     { data: eventsData, error: eventsError },
     { data: groupsData, error: groupsError },
     { data: membersData, error: membersError },
     { data: roleCountsData, error: roleCountsError },
   ] = await Promise.all([
-    supabase
+    existingEvents ? existingEvents.then((events) => ({ data: events.map((event) => ({ id: event.id, event_date: event.eventDate, title: event.title })), error: null })) : supabase
       .from("attendance_events")
       .select("id, event_date, title")
       .order("event_date", { ascending: false })
       .order("title", { ascending: true }),
     supabase.rpc("get_public_dashboard_groups"),
     supabase.rpc("get_public_dashboard_members"),
-    supabase.rpc("get_public_permission_role_counts"),
+    includeRoleCounts ? supabase.rpc("get_public_permission_role_counts") : Promise.resolve({ data: [], error: null }),
   ]);
 
   if (eventsError) throw eventsError;

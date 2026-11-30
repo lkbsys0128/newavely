@@ -11,9 +11,19 @@ export function buildDailyAttendanceTotals(youthMembers: Member[], allMembers: M
   const eligibleYouth = youthMembers.filter(isAttendanceRosterMember);
   const leaders = allMembers.filter(isAttendanceRosterMember).filter((member) => ["clergy", "team_leader", "elder", "deaconess"].includes(String(member.customFields.community_leader_role)));
   const extraByDate = new Map(extras.map((row) => [row.eventDate, row]));
-  const presentIds = (members: Member[], ids: Set<string>) => new Set(members.filter((member) => member.attendanceHistory.some((record) => ids.has(record.eventId) && record.status === "present")).map((member) => member.id));
+  const presentByMember = new Map([...eligibleYouth, ...leaders].map((member) => [member.id,
+    new Set(member.attendanceHistory.filter((record) => record.status === "present").map((record) => record.eventId))]));
+  const eventsByDate = new Map<string, AttendanceEvent[]>();
+  for (const event of events) {
+    if (event.title !== "주일 예배" && event.title !== "순모임") continue;
+    const dayEvents = eventsByDate.get(event.eventDate) ?? [];
+    dayEvents.push(event);
+    eventsByDate.set(event.eventDate, dayEvents);
+  }
+  const presentIds = (members: Member[], ids: Set<string>) => new Set(members.filter((member) =>
+    [...ids].some((id) => presentByMember.get(member.id)?.has(id))).map((member) => member.id));
   return dates.map((date) => {
-    const dayEvents = events.filter((event) => event.eventDate === date && (event.title === "주일 예배" || event.title === "순모임"));
+    const dayEvents = eventsByDate.get(date) ?? [];
     const worshipIds = new Set(dayEvents.filter((event) => event.title === "주일 예배").map((event) => event.id));
     const youth = presentIds(eligibleYouth, new Set(dayEvents.map((event) => event.id)));
     const leaderIds = presentIds(leaders, worshipIds);
