@@ -1,4 +1,4 @@
-import { getRoleForEmail, type Role } from "@/lib/rbac";
+import { type Role } from "@/lib/rbac";
 import type {
   AdminFeedbackMessage,
   AttendanceExtraCount,
@@ -271,55 +271,12 @@ export async function getOrCreateCurrentMember(
     };
   }
 
-  const role = getRoleForEmail(user.email ?? "");
-  const normalizedEmail = user.email?.trim().toLowerCase();
-  const customFields = {
-    google_account_name: user.name ?? user.email ?? "새 로그인 사용자",
-    google_account_email: normalizedEmail ?? "",
-    onboarding_status: "profile_link_required",
-  };
-
-  const { data: inserted, error: insertError } = await supabase
-    .from("members")
-    .insert({
-      auth_user_id: user.id,
-      name: user.name ?? user.email ?? "새 멤버",
-      email: normalizedEmail && !normalizedEmail.endsWith("@merged.local") ? normalizedEmail : null,
-      role,
-      status: "new",
-      custom_fields: customFields,
-    })
-    .select("id, role, status")
-    .single();
-
-  if (insertError?.code === "23505" && normalizedEmail) {
-    const { data: insertedWithoutEmail, error: fallbackInsertError } = await supabase
-      .from("members")
-      .insert({
-        auth_user_id: user.id,
-        name: user.name ?? user.email ?? "새 멤버",
-        email: null,
-        role,
-        status: "new",
-        custom_fields: customFields,
-      })
-      .select("id, role, status")
-      .single();
-
-    if (fallbackInsertError) throw fallbackInsertError;
-    return {
-      id: insertedWithoutEmail.id as string,
-      role: insertedWithoutEmail.role as Role,
-      status: insertedWithoutEmail.status as DbMember["status"],
-      needsOnboarding: true,
-    };
-  }
-
-  if (insertError) throw insertError;
+  // An auth account is not a roster member until it requests registration.
   return {
-    id: inserted.id as string,
-    role: inserted.role as Role,
-    status: inserted.status as DbMember["status"],
+    id: "",
+    groupId: null,
+    role: "member" as Role,
+    status: "new" as DbMember["status"],
     needsOnboarding: true,
   };
 }

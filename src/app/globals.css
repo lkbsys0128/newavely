@@ -8513,3 +8513,13 @@ button.prayer-source-link::after { display: none; }
   .member-rate-filters label { flex: 1 1 120px; }
   .member-rate-table :is(th, td) { padding: 10px 4px; }
 }
+/* Request-only accounts share the existing form and interaction tokens. */
+.unregistered-accounts { display: grid; gap: 16px; }
+.unregistered-account-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; }
+.unregistered-account-row .person-block { min-width: 0; overflow-wrap: anywhere; }
+.unregistered-account-row .management-form { display: block; }
+.unregistered-account-row .action-message { grid-column: 1 / -1; }
+@media (max-width: 640px) {
+  .unregistered-account-row { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .unregistered-account-row button { width: 100%; }
+}
