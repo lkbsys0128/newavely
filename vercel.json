@@ -5,6 +5,10 @@
     {
       "path": "/api/cron/ensure-sunday-attendance",
       "schedule": "0 18 * * 0"
+    },
+    {
+      "path": "/api/cron/sync-new-family",
+      "schedule": "0 3 * * 1"
     }
   ],
   "headers": [
@@ -20,12 +24,6 @@
           "value": "strict-origin-when-cross-origin"
         }
       ]
-    }
-  ],
-  "crons": [
-    {
-      "path": "/api/cron/sync-new-family",
-      "schedule": "0 3 * * 1"
     }
   ]
 }

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { X } from "lucide-react";
 import { restoreAttendanceEvents } from "@/lib/attendance-optimistic";
+import { indexAttendance } from "@/lib/attendance-index";
 import { AttendanceLineChart } from "@/components/attendance-line-chart";
 import { attendancePresetRange, buildDailyGroupAttendance, filterDailyAttendance, inAttendanceRange, type AttendanceRange } from "@/lib/attendance-trend";
 import { GroupBulkAssignment } from "@/components/group-bulk-assignment";
@@ -3293,12 +3294,13 @@ export function AttendanceManager({
   const unassignedAttendanceRate = unassignedMembers.length
     ? Math.round((unassignedPresentCount / unassignedMembers.length) * 100)
     : 0;
-  const eventTrend = attendanceEvents.map((event) => {
+  const attendanceIndex = useMemo(() => indexAttendance(localMembers), [localMembers]);
+  const eventTrend = attendanceStats?.eventTrend ?? attendanceEvents.map((event) => {
     const presentCount =
       event.id === attendanceEventId
         ? currentPresentCount
         : activeMembers.filter((member) =>
-            member.attendanceHistory.some((record) => record.eventId === event.id && record.status === "present"),
+            attendanceIndex.get(member.id)?.get(event.id)?.status === "present",
           ).length;
     const rate = activeMemberCount ? Math.round((presentCount / activeMemberCount) * 100) : 0;
     return { ...event, presentCount, rate };
@@ -3309,7 +3311,7 @@ export function AttendanceManager({
       inAttendanceRange(event.eventDate, statsRange),
   );
   const aggregateEventIds = new Set(aggregateStatsEvents.map((event) => event.id));
-  const aggregateGroupStats = [
+  const aggregateGroupStats = attendanceStats ? [] : [
     ...attendanceVisibleGroups.map((group) => {
       const groupMembers = activeMembers.filter((member) => member.groupId === group.id);
       return buildAggregateAttendanceStat(

@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { appModuleLoader } from "./helpers/load-app-module.mjs";
+
+const { buildGlobalAppStats } = appModuleLoader()("src/lib/app-page-data.ts");
+const groups = [{ id: "g", name: "Group", leaderMemberId: "a" }];
+const events = [{id:"w",title:"주일 예배",eventDate:"2026-11-29"},{id:"m",title:"순모임",eventDate:"2026-11-29"}];
+const members = ["a","b","c"].map((id,i)=>({id,name:id,displayName:id,email:"",role:"member",status:"active",groupId:"g",customFields:{},careFollowups:[],
+  attendanceHistory:events.map((event)=>({eventId:event.id,status:i===0?"present":i===1?"excused":"absent"})),present:i===0}));
+const plain = (value) => JSON.parse(JSON.stringify(value));
+test("page-scoped statistics preserve required results and omit unrelated trends", () => {
+  const all = buildGlobalAppStats(members,groups,events,"w");
+  for (const page of ["dashboard","attendance","groups","calendar","permissions","profile","member-detail","members","audit","feedback","new-family","links"]) {
+    const stats = buildGlobalAppStats(members,groups,events,"w",undefined,[],page);
+    assert.deepEqual(plain(stats.dashboardMetrics),plain(all.dashboardMetrics));
+    if(page === "attendance") assert.deepEqual(plain(stats.attendance),plain(all.attendance));
+    else assert.equal(stats.attendance.eventGroupTrend.length,0);
+    if(page === "dashboard") {
+      assert.deepEqual(plain(stats.dashboardInsights),plain(all.dashboardInsights));
+      assert.deepEqual(plain(stats.groupAttendanceSummary),plain(all.groupAttendanceSummary));
+    }
+    if(page === "groups") assert.deepEqual(plain(stats.groupPage),plain(all.groupPage));
+    if(page === "calendar") assert.deepEqual(plain(stats.dashboardInsights.birthdayMonths),plain(all.dashboardInsights.birthdayMonths));
+  }
+  assert.equal(all.attendance.currentPresentCount,1);
+  assert.equal(all.attendance.eventGroupTrend[0].excusedCount,1);
+});
+test("heavy page queries can omit history and filter child relations without filtering the roster", async () => {
+  const queries=[];
+  const client={from(table){ const entry={table,filters:[]};queries.push(entry);
+    const q={select(s){entry.select=s;return q;},order(){return q;},eq(...args){entry.filters.push(args);return q;},then(resolve){return Promise.resolve({data:[],error:null}).then(resolve);}};return q;
+  }};
+  const {getDashboardData} = appModuleLoader()("src/lib/supabase/data.ts");
+  await getDashboardData(client,undefined,{attendanceHistory:false,careFollowups:false,attendanceEvents:false});
+  assert.ok(!queries.some(q=>q.table==="attendance_events"));
+  assert.doesNotMatch(queries.find(q=>q.table==="members").select,/attendance_records|care_followups/);
+  queries.length=0;
+  await getDashboardData(client,undefined,{historyMemberId:"a"});
+  assert.deepEqual(queries.find(q=>q.table==="members").filters,[["attendance_records.member_id","a"],["care_followups.member_id","a"]]);
+});
+test("both cron schedules survive JSON parsing", () => {
+  const source=readFileSync(new URL("../vercel.json",import.meta.url),"utf8");
+  assert.equal((source.match(/"crons"\s*:/g)||[]).length,1);
+  assert.deepEqual(JSON.parse(source).crons.map(c=>c.path),["/api/cron/ensure-sunday-attendance","/api/cron/sync-new-family"]);
+});
+
+test("loader keeps common attendance totals for every role and scopes raw member history", async () => {
+  for (const role of ["owner","admin","leader","staff","assistant","welcome","member"]) {
+    const calls=[];
+    const roster=members.map((m,i)=>({...m,phone:"",address:"",notes:"",baptismStatus:"",groupName:"Group",authUserId:i===0?"auth":null,role:i===0?role:"member",groupId:i===2?"other":"g"}));
+    const data={members:roster,groups,attendanceEvents:events,attendanceEventId:"w",attendanceDate:"2026-11-29",attendanceTitle:"주일 예배"};
+    const mocks={
+      "@/lib/supabase/env":{hasSupabaseEnv:()=>true},
+      "@/lib/supabase/request-auth":{getRequestAuth:async()=>({supabase:{},user:{id:"auth",email:"",user_metadata:{}}})},
+      "@/lib/supabase/data":{
+        getOrCreateCurrentMember:async()=>({id:"a",groupId:"g",role,status:"active",needsOnboarding:false}),
+        ensureAttendanceEvent:async()=>calls.push("ensure"),
+        getDashboardData:async(_client,_event,options)=>{calls.push(options);return data;},
+        getPublicDashboardData:async()=>{calls.push("common");return data;},
+        getAdminFeedbackMessages:async()=>[],getMemberLinkRequests:async()=>[],getAttendanceExtraCounts:async()=>[],
+        getCustomFieldDefinitions:async()=>[],formatSupabaseError:String,
+      },
+    };
+    const {getAppPageData}=appModuleLoader({mocks})("src/lib/app-page-data.ts");
+    const result=await getAppPageData({page:"attendance"});
+    assert.equal(result.status,"ready",result.message);
+    assert.equal(result.globalStats.attendance.currentPresentCount,1);
+    assert.ok(calls.includes("common"));
+    if(["staff","assistant","member"].includes(role)) assert.equal(result.members.find(m=>m.id==="c").attendanceHistory.length,0);
+    calls.length=0;
+    const profile=await getAppPageData({page:"profile"});
+    assert.equal(profile.status,"ready",profile.message);
+    assert.equal(calls[0].historyMemberId,"a");
+    assert.ok(!calls.includes("ensure"));
+    assert.ok(!calls.includes("common"));
+    assert.equal(profile.globalStats.attendance.eventTrend.length,0);
+  }
+});

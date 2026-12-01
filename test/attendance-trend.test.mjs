@@ -48,7 +48,8 @@ test("long periods retain every date and absent/excused members do not count", (
 test("chart uses server aggregate for restricted roles without expanding raw visibility", () => {
   const loader = readFileSync(new URL("../src/lib/app-page-data.ts", import.meta.url), "utf8");
   const ui = readFileSync(new URL("../src/components/dashboard.tsx", import.meta.url), "utf8");
-  assert.match(loader, /dailyGroupTrend: buildDailyGroupAttendance\(attendanceMembers, attendanceEvents\)/);
+  assert.match(loader, /dailyGroupTrend: buildDailyGroupAttendance\(statsMembers, statsEvents\)/);
+  assert.match(loader, /statsMembers = needsAttendance \? attendanceMembers : \[\]/);
   assert.match(loader, /\.filter\(isAttendanceRosterMember\)/);
   assert.match(ui, /attendanceStats\?\.dailyGroupTrend \?\? buildDailyGroupAttendance/);
   assert.doesNotMatch(ui, /filteredTrendRows|statsDateFilter/);
@@ -118,6 +119,6 @@ test("manual worship counts are date-specific and never added to meeting-only da
   assert.equal(totals[0].total, 1);
   assert.equal(totals[0].visitors, 0);
   const loader = readFileSync(new URL("../src/lib/app-page-data.ts", import.meta.url), "utf8");
-  assert.match(loader, /options.page === "attendance" \|\| !hasPermission/);
-  assert.match(loader, /dailyTotals: buildDailyAttendanceTotals\(attendanceMembers, visibleMembers, attendanceEvents, attendanceExtraCounts\)/);
+  assert.match(loader, /needsPublicDashboard = page === "attendance"/);
+  assert.match(loader, /dailyTotals: buildDailyAttendanceTotals\(statsMembers, needsAttendance \? visibleMembers : \[\], statsEvents, attendanceExtraCounts\)/);
 });

@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { bulletinBucket, canManageBulletin, validBulletinDate, type Bulletin } from "@/lib/bulletin";
 import { BulletinPage } from "@/components/bulletin-page";
@@ -17,8 +17,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   let error = "";
   try {
     if (!hasSupabaseEnv()) throw new Error("setup");
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const { supabase, user } = await getRequestAuth();
     if (user) {
       const member = await supabase.from("members").select("role, status").eq("auth_user_id", user.id).maybeSingle();
       if (member.error) throw member.error;

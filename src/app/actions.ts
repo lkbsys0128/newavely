@@ -497,6 +497,12 @@ function revalidateAppData() {
   revalidatePath("/audit");
 }
 
+function revalidateAttendanceData(memberId: string) {
+  for (const path of ["/", "/attendance", "/groups", "/members", "/profile", "/audit", `/members/${memberId}`]) {
+    revalidatePath(path);
+  }
+}
+
 async function writeAuditLog({
   supabase,
   action,
@@ -2793,95 +2799,24 @@ export async function toggleBothAttendance(memberId: string, eventIds: string[],
   if (new Set(parsedIds).size !== 2) throw new Error("서로 다른 예배와 순모임 이벤트를 선택해주세요.");
   const { supabase, currentMember } = await getAuthorizedCurrentMember("attendance:write");
   await assertCanManageAttendanceForMember({ supabase, currentMember, targetMemberId: memberId });
-  const { data: events, error: eventError } = await supabase.from("attendance_events")
-    .select("id, title, event_date").in("id", parsedIds);
-  if (eventError) throw eventError;
-  if (events?.length !== 2 || events[0].event_date !== events[1].event_date ||
-    !events.some((event) => event.title === "주일 예배") || !events.some((event) => event.title === "순모임")) {
-    throw new Error("같은 날짜의 주일 예배와 순모임만 함께 변경할 수 있습니다.");
-  }
-  const { data: before, error: readError } = await supabase.from("attendance_records")
-    .select("*").eq("member_id", memberId).in("event_id", parsedIds);
-  if (readError) throw readError;
-  const rows = parsedIds.map((eventId) => {
-    const record = before?.find((item) => item.event_id === eventId);
-    const hasReason = Boolean(record?.note || record?.excuse_start_date || record?.excuse_end_date);
-    return {
-      event_id: eventId, member_id: memberId,
-      status: nextPresent ? "present" : hasReason ? "excused" : "absent",
-      note: record?.note ?? null,
-      excuse_start_date: record?.excuse_start_date ?? null,
-      excuse_end_date: record?.excuse_end_date ?? null,
-      checked_by_member_id: currentMember.id, checked_at: new Date().toISOString(),
-    };
+  const { error } = await supabase.rpc("set_member_attendance", {
+    p_member_id: memberId, p_event_ids: parsedIds, p_present: nextPresent,
   });
-  // One statement keeps the two attendance updates atomic under RLS.
-  const { data: after, error } = await supabase.from("attendance_records")
-    .upsert(rows, { onConflict: "event_id,member_id" }).select("*");
   if (error) throw error;
-  for (const record of after ?? []) {
-    await writeAuditLog({ supabase, action: "attendance.toggle", targetTable: "attendance_records",
-      targetId: record.id as string,
-      beforeData: before?.find((item) => item.event_id === record.event_id) ?? null,
-      afterData: record, metadata: { eventId: record.event_id, memberId, nextPresent, combined: true },
-    });
-  }
-  revalidateAppData();
+  revalidateAttendanceData(memberId);
 }
 
 export async function toggleAttendance(memberId: string, eventId: string, nextPresent: boolean) {
+  z.string().uuid().parse(memberId);
+  z.string().uuid().parse(eventId);
+  z.boolean().parse(nextPresent);
   const { supabase, currentMember } = await getAuthorizedCurrentMember("attendance:write");
   await assertCanManageAttendanceForMember({ supabase, currentMember, targetMemberId: memberId });
-
-  const { data: beforeData, error: beforeError } = await supabase
-    .from("attendance_records")
-    .select("*")
-    .eq("event_id", eventId)
-    .eq("member_id", memberId)
-    .maybeSingle();
-
-  if (beforeError) throw beforeError;
-
-  const existingReason = beforeData as
-    | {
-        note?: string | null;
-        excuse_start_date?: string | null;
-        excuse_end_date?: string | null;
-      }
-    | null;
-  const hasExistingReason = Boolean(
-    existingReason?.note || existingReason?.excuse_start_date || existingReason?.excuse_end_date,
-  );
-
-  const { data: afterData, error } = await supabase
-    .from("attendance_records")
-    .upsert(
-      {
-        event_id: eventId,
-        member_id: memberId,
-        status: nextPresent ? "present" : hasExistingReason ? "excused" : "absent",
-        note: existingReason?.note ?? null,
-        excuse_start_date: existingReason?.excuse_start_date ?? null,
-        excuse_end_date: existingReason?.excuse_end_date ?? null,
-        checked_by_member_id: currentMember.id,
-        checked_at: new Date().toISOString(),
-      },
-      { onConflict: "event_id,member_id" },
-    )
-    .select("*")
-    .single();
-
-  if (error) throw error;
-  await writeAuditLog({
-    supabase,
-    action: "attendance.toggle",
-    targetTable: "attendance_records",
-    targetId: afterData.id as string,
-    beforeData: beforeData as Record<string, unknown> | null,
-    afterData: afterData as Record<string, unknown>,
-    metadata: { eventId, memberId, nextPresent },
+  const { error } = await supabase.rpc("set_member_attendance", {
+    p_member_id: memberId, p_event_ids: [eventId], p_present: nextPresent,
   });
-  revalidateAppData();
+  if (error) throw error;
+  revalidateAttendanceData(memberId);
 }
 
 export async function updateAttendanceReason(_previousState: ActionState, formData: FormData) {

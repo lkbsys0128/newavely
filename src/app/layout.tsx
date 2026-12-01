@@ -9,7 +9,7 @@ import { SignOutButton } from "@/components/sign-out-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getVisibleNavItems } from "@/lib/navigation";
 import { roles, type Role } from "@/lib/rbac";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import "./globals.css";
 import "./editorial.css";
@@ -25,10 +25,7 @@ async function getCurrentNavState(): Promise<{ role: Role | null; signedIn: bool
   if (!hasSupabaseEnv()) return signedOut;
 
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const { supabase, user } = await getRequestAuth();
     if (!user) return signedOut;
 
     const { data } = await supabase.from("members").select("role, status").eq("auth_user_id", user.id).maybeSingle();
