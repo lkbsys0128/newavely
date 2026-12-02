@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { loadTsModule } from "./load-ts-module.mjs";
 import { appModuleLoader } from "./helpers/load-app-module.mjs";
 
-const { parseAnnouncementCells } = loadTsModule("../src/lib/bulletin-announcements.ts");
+const { parseAnnouncementCells, allAnnouncementRows } = loadTsModule("../src/lib/bulletin-announcements.ts");
 const cells = rows => rows.map(row => row.map(text => ({ text, links: [] })));
 const fixture = () => cells([
   ["예배 시작광고"], ["순서", "제목", "세부 내용", "종류", "링크"],
@@ -32,6 +32,26 @@ test("announcement import fails closed on missing headers, empty sources, formul
   assert.throws(() => parseAnnouncementCells(data), /너무 깁니다/);
   data[2][2].text = "body"; data[2][1].text = "";
   assert.throws(() => parseAnnouncementCells(data), /제목이 비어/);
+});
+
+test("all announcement sections are imported in sheet order regardless of section name", () => {
+  const data = fixture();
+  data[4][0].text = "에배 후 광고";
+  data.push(...cells([["공동체 소식"], [], ["순서", "제목", "세부 내용", "종류", "링크"], ["1", "추가 소식", "소식 내용", "", ""]]));
+  const result = parseAnnouncementCells(data);
+  assert.deepEqual(Array.from(result.sections, section => section.name), ["예배 시작광고", "에배 후 광고", "공동체 소식"]);
+  assert.deepEqual(Array.from(allAnnouncementRows(result), row => row.title), ["공동체 안내", "다음 모임", "추가 소식"]);
+  assert.equal(new Set(allAnnouncementRows(result).map(row => row.id)).size, 3);
+  assert.deepEqual(allAnnouncementRows(parseAnnouncementCells(data)), allAnnouncementRows(result));
+});
+
+test("a title-only announcement is not mistaken for a section; combined limit never silently truncates", () => {
+  const data = fixture();
+  data.splice(3, 0, ...cells([["", "제목만 있는 광고", "", "", ""]]));
+  assert.equal(parseAnnouncementCells(data).sections[0].rows.length, 2);
+  const many = fixture();
+  for (let i = 0; i < 49; i++) many.push(...cells([[String(i + 2), `공지 ${i}`, "내용", "", ""]]));
+  assert.throws(() => parseAnnouncementCells(many), /전체 광고가 50개/);
 });
 
 test("unsafe, missing and multiple links are reported without injecting HTML", () => {
