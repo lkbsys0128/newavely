@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import vm from "node:vm";
 import ts from "typescript";
 import * as entities from "entities";
+import { webcrypto } from "node:crypto";
 
 const require = createRequire(import.meta.url);
 
@@ -27,7 +28,7 @@ export function loadTsModule(path) {
       }
       return require(specifier);
     },
-    URL, URLSearchParams, AbortSignal, fetch,
+    URL, URLSearchParams, AbortSignal, fetch, crypto: webcrypto,
   });
 
   new vm.Script(compiled, { filename: path }).runInContext(context);

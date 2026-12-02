@@ -8543,6 +8543,15 @@ button.prayer-source-link::after { display: none; }
 .web-bulletin-standing { padding: 1px 5px; font-size: 11px; color: var(--interaction-ink); background: var(--interaction-selected); border-radius: 3px; }
 .web-bulletin-worship .web-bulletin-row-content { margin-left: 28px; }
 .web-bulletin-footnote { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.6; color: var(--muted); }
+.web-bulletin-links { list-style: none; padding: 0; margin: 0; }
+.web-bulletin-links li { border-bottom: 1px solid var(--line); }
+.web-bulletin-links a { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 8px; color: var(--ink); text-decoration: none; }
+.web-bulletin-links a:hover { background: var(--interaction-hover); }
+.web-bulletin-links a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.web-bulletin-links a > span { display: grid; gap: 5px; min-width: 0; }
+.web-bulletin-links strong { font-size: 15px; font-weight: var(--font-weight-ui); }
+.web-bulletin-links small { color: var(--muted); font-size: 13px; line-height: 1.6; }
+.web-bulletin-links svg { flex-shrink: 0; color: var(--accent); }
 @media print {
   .web-bulletin-reader-nav { display: none; }
   .web-bulletin-section[hidden] { display: block; }

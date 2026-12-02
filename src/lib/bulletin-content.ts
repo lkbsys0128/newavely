@@ -7,8 +7,13 @@ export function newBulletinRow(title = ""): BulletinRow {
   return { id: crypto.randomUUID(), title, body: "", person: "", url: "", image: "", standing: false };
 }
 export function emptyBulletinContent(): BulletinContent {
+  const people: Record<string, string> = {
+    "인도": "이사야 목사", "말씀": "이사야 목사", "축도": "이사야 목사", "교회소식": "이사야 목사",
+    "결단찬양": "다같이", "경배와 찬양": "뉴웨이브 찬양팀",
+    "담당교역자": "이사야 목사", "부장": "박덕우 장로, 이봉준 장로", "팀장": "김승환 집사",
+  };
   return { time: "14:00", sections: bulletinSections.map((title, i) => ({ title, visible: true, rows:
-    (i === 0 ? ["경배와 찬양", "기도", "성경봉독", "말씀", "결단찬양", "축도", "교회소식"] : i === 4 ? ["담당교역자", "부장", "팀장"] : []).map(newBulletinRow) })) };
+    (i === 0 ? ["인도", "경배와 찬양", "기도", "성경봉독", "말씀", "결단찬양", "축도", "교회소식"] : i === 4 ? ["담당교역자", "부장", "팀장"] : []).map(name => ({ ...newBulletinRow(name), person: people[name] ?? "" })) })) };
 }
 export function safeBulletinUrl(value: string, image = false) {
   if (!value) return "";
