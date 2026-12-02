@@ -3,6 +3,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
 import { useLanguage } from "@/components/language-provider";
+import { Sparkles } from "lucide-react";
 import { parseSeasonalPreference, resolveSeasonalTheme, seasonalConfig } from "@/lib/seasonal-theme";
 
 export function SeasonalTheme({ signedIn }: { signedIn: boolean }) {
@@ -70,7 +71,7 @@ export function ChristmasScene({ intensity = "full", paused = false }: { intensi
   </>;
 }
 
-export function SeasonalThemeControl() {
+export function SeasonalThemeControl({ compact = false }: { compact?: boolean }) {
   const { t, locale } = useLanguage();
   const [preference, setPreference] = useState("auto");
   useEffect(() => {
@@ -81,7 +82,12 @@ export function SeasonalThemeControl() {
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, []);
-  return <label lang={locale} className="seasonal-theme-control"><span>{t("seasonal")}</span><select aria-label={t("seasonal")} value={preference} onChange={event => {
+  const selectedLabel = t(preference === "on" ? "seasonalOn" : preference === "off" ? "seasonalOff" : "seasonalAuto");
+  const description = `${t("seasonal")}: ${selectedLabel}`;
+  return <label lang={locale} className={compact ? "nav-tool nav-tool-seasonal" : "seasonal-theme-control"}
+    title={compact ? description : undefined} data-tooltip={compact ? description : undefined}>
+    {compact ? <><Sparkles size={18} aria-hidden="true" /><span className="nav-tool-status" data-enabled={preference !== "off"} aria-hidden="true" /></> : <span>{t("seasonal")}</span>}
+    <select aria-label={t("seasonal")} value={preference} onChange={event => {
     const next = parseSeasonalPreference(event.target.value);
     setPreference(next);
     try { localStorage.setItem(seasonalConfig.storageKey, next); } catch {}
