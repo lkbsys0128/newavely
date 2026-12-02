@@ -8,6 +8,7 @@ import { publishBulletin } from "@/app/bulletin/actions";
 import { bulletinMaxBytes, type Bulletin } from "@/lib/bulletin";
 import { formatPrayerDate } from "@/lib/prayer-meetings";
 import { BulletinShare } from "@/components/prayer-share";
+import { WebBulletinDocument, WebBulletinEditor } from "./web-bulletin";
 
 export function BulletinPage({ bulletin, imageUrl, canEdit, error, today, history = [], latestDate = bulletin?.event_date ?? "" }: {
   bulletin: Bulletin | null; imageUrl: string; canEdit: boolean; error: string; today: string;
@@ -15,6 +16,7 @@ export function BulletinPage({ bulletin, imageUrl, canEdit, error, today, histor
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
+  const [webEdit, setWebEdit] = useState<"new" | "edit" | "copy" | null>(null);
   const [replacing, setReplacing] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
@@ -29,18 +31,22 @@ export function BulletinPage({ bulletin, imageUrl, canEdit, error, today, histor
   }, [file]);
   return <>
     <header className="bulletin-heading"><div><p className="eyebrow">뉴웨이브 공동체</p><h1><Newspaper size={28} />주보</h1></div>
-      <div className="bulletin-actions">{imageUrl ? <a className="secondary-button" href={imageUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />원본 보기</a> : null}
-        {bulletin && imageUrl && bulletin.event_date === latestDate ? <BulletinShare eventDate={bulletin.event_date} /> : null}
-        {canEdit && bulletin ? <button type="button" className="secondary-button" disabled={pending} onClick={() => { setEditing(true); setReplacing(true); setFile(null); setMessage(""); }}><Pencil size={16} />이 주보 수정</button> : null}
-        {canEdit ? <button type="button" className="primary-button" disabled={pending} onClick={() => { setEditing(true); setReplacing(false); setFile(null); setMessage(""); }}><Plus size={16} />새 주보</button> : null}</div>
+      {!webEdit && !editing ? <div className="bulletin-actions">{imageUrl ? <a className="secondary-button" href={imageUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />원본 보기</a> : null}
+        {bulletin && (imageUrl || bulletin.content) && bulletin.event_date === latestDate ? <BulletinShare eventDate={bulletin.event_date} /> : null}
+        {canEdit ? <button className="primary-button" onClick={() => { setEditing(false); setWebEdit("new"); }}><Plus size={16} />웹 주보 만들기</button> : null}
+        {canEdit && bulletin ? <button className="secondary-button" onClick={() => { setEditing(false); setWebEdit("edit"); }}><Pencil size={16} />내용 편집</button> : null}
+        {canEdit && (bulletin?.content || bulletin?.draft_content) ? <button className="secondary-button" onClick={() => { setEditing(false); setWebEdit("copy"); }}><Plus size={16} />복사해서 만들기</button> : null}
+        {canEdit && bulletin && imageUrl ? <button type="button" className="secondary-button" disabled={pending} onClick={() => { setWebEdit(null); setEditing(true); setReplacing(true); setFile(null); setMessage(""); }}><Pencil size={16} />이미지 교체</button> : null}
+        {canEdit ? <button type="button" className="secondary-button" disabled={pending} onClick={() => { setWebEdit(null); setEditing(true); setReplacing(false); setFile(null); setMessage(""); }}><Upload size={16} />이미지 주보</button> : null}</div> : null}
     </header>
     {canEdit && history.length > 0 ? <details className="bulletin-history" open>
       <summary><span>저장된 주보 <span className="bulletin-count">{history.length}</span></span><ChevronDown size={18} /></summary>
       <ul>{history.map((item) => <li key={item.event_date}><Link href={`/bulletin?date=${item.event_date}`} aria-current={item.event_date === bulletin?.event_date ? "page" : undefined}>
-        <time dateTime={item.event_date}>{item.event_date}</time><span className="bulletin-history-title">{item.title}</span>{item.event_date === latestDate ? <span className="bulletin-status">최신 · 공개</span> : null}
+        <time dateTime={item.event_date}>{item.event_date}</time><span className="bulletin-history-title">{item.draft_title || item.title}</span>{item.published === false ? <span className="bulletin-status">초안</span> : item.event_date === latestDate ? <span className="bulletin-status">최신 · 공개</span> : null}
       </Link></li>)}</ul>
     </details> : null}
     {error || message ? <p className="prayer-message" role="status">{error || message}</p> : null}
+    {canEdit && webEdit ? <WebBulletinEditor key={`${webEdit}-${bulletin?.event_date}`} bulletin={webEdit === "new" ? null : bulletin} today={today} copy={webEdit === "copy"} onClose={() => setWebEdit(null)} /> : null}
     {canEdit && editing ? <form key={replacing ? bulletin?.event_date : "new"} className="management-form bulletin-upload" ref={formRef} onSubmit={(event) => {
       event.preventDefault();
       if (!file) { setMessage("주보 이미지를 선택해주세요."); return; }
@@ -68,8 +74,8 @@ export function BulletinPage({ bulletin, imageUrl, canEdit, error, today, histor
       <div className="bulletin-actions"><button type="button" className="secondary-button" disabled={pending} onClick={() => { setEditing(false); setFile(null); }}><X size={16} />취소</button>
         <button type="submit" className="primary-button" disabled={pending || !file}><Upload size={16} />{pending ? "저장 중..." : "주보 저장"}</button></div>
     </form> : null}
-    {bulletin && imageUrl ? <article className="bulletin-document"><div className="bulletin-caption"><h2>{bulletin.title}</h2><time dateTime={bulletin.event_date}>{formatPrayerDate(bulletin.event_date)}</time></div>
+    {!webEdit && bulletin?.content ? <WebBulletinDocument title={bulletin.title} date={bulletin.event_date} content={bulletin.content} /> : !webEdit && bulletin?.draft_content && bulletin.published === false ? <><p className="meta">아직 게시하지 않은 초안입니다.</p><WebBulletinDocument title={bulletin.draft_title || bulletin.title} date={bulletin.event_date} content={bulletin.draft_content} /></> : !webEdit && bulletin && imageUrl ? <article className="bulletin-document"><div className="bulletin-caption"><h2>{bulletin.title}</h2><time dateTime={bulletin.event_date}>{formatPrayerDate(bulletin.event_date)}</time></div>
       <a href={imageUrl} target="_blank" rel="noopener noreferrer" aria-label="주보 원본 크게 보기"><img src={imageUrl} alt={`${bulletin.event_date} ${bulletin.title}`} className="bulletin-image" /></a>
-    </article> : !error ? <section className="prayer-empty"><Newspaper size={32} /><h2>아직 등록된 주보가 없습니다</h2></section> : null}
+    </article> : !error && !webEdit ? <section className="prayer-empty"><Newspaper size={32} /><h2>아직 등록된 주보가 없습니다</h2></section> : null}
   </>;
 }

@@ -1,0 +1,30 @@
+import { parseBibleLink } from "./bible-links";
+
+export const bulletinSections = ["예배 순서", "광고", "말씀노트", "캘린더", "섬기는 사람들"] as const;
+export type BulletinRow = { id: string; title: string; body: string; person: string; url: string; image: string; standing: boolean };
+export type BulletinContent = { time: string; sections: { title: string; visible: boolean; rows: BulletinRow[] }[] };
+export function newBulletinRow(title = ""): BulletinRow {
+  return { id: crypto.randomUUID(), title, body: "", person: "", url: "", image: "", standing: false };
+}
+export function emptyBulletinContent(): BulletinContent {
+  return { time: "14:00", sections: bulletinSections.map((title, i) => ({ title, visible: true, rows:
+    (i === 0 ? ["경배와 찬양", "기도", "성경봉독", "말씀", "결단찬양", "축도", "교회소식"] : i === 4 ? ["담당교역자", "부장", "팀장"] : []).map(newBulletinRow) })) };
+}
+export function safeBulletinUrl(value: string, image = false) {
+  if (!value) return "";
+  if (image && /^\/api\/bulletin-image\?path=[0-9a-f-]{36}\.(jpg|png)$/.test(value)) return value;
+  if (!image && parseBibleLink(value)) return value;
+  try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password ? value : ""; } catch { return ""; }
+}
+export function validBulletinContent(value: unknown): value is BulletinContent {
+  if (!value || typeof value !== "object") return false;
+  const content = value as BulletinContent;
+  return typeof content.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(content.time)
+    && Array.isArray(content.sections) && content.sections.length === 5 && content.sections.every((section, i) =>
+      section.title === bulletinSections[i] && typeof section.visible === "boolean" && Array.isArray(section.rows) && section.rows.length <= 50
+      && new Set(section.rows.map(row => row?.id)).size === section.rows.length
+      && section.rows.every(row => row && ["id", "title", "body", "person", "url", "image"].every(key => typeof row[key as keyof BulletinRow] === "string")
+        && row.id.length > 0 && row.id.length <= 100 && row.title.length <= 120 && row.body.length <= 10000 && row.person.length <= 120
+        && row.url.length <= 2000 && row.image.length <= 2000 && typeof row.standing === "boolean"
+        && (!row.url || safeBulletinUrl(row.url) === row.url) && (!row.image || safeBulletinUrl(row.image, true) === row.image)));
+}

@@ -32,11 +32,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       const past = await supabase.rpc("get_bulletin_history");
       if (past.error) throw past.error;
       history = (past.data ?? []) as Bulletin[];
+      bulletin = history.find((item) => item.event_date === latestDate) ?? history[0] ?? bulletin;
       if (params.date && validBulletinDate(params.date)) {
         bulletin = history.find((item) => item.event_date === params.date) ?? bulletin;
       }
     }
-    if (bulletin) {
+    if (bulletin?.image_path) {
       const signed = await supabase.storage.from(bulletinBucket).createSignedUrl(bulletin.image_path, 3600);
       if (signed.error) throw signed.error;
       imageUrl = signed.data.signedUrl;

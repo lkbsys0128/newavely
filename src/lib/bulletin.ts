@@ -2,7 +2,7 @@ import { isRegisteredMember } from "./registration-access";
 
 export const bulletinBucket = "bulletins";
 export const bulletinMaxBytes = 3 * 1024 * 1024;
-export type Bulletin = { title: string; event_date: string; image_path: string; version: number };
+export type Bulletin = { title: string; event_date: string; image_path: string; version: number; content?: import("./bulletin-content").BulletinContent | null; draft_content?: import("./bulletin-content").BulletinContent | null; draft_title?: string | null; published?: boolean };
 
 export function canManageBulletin(member: { role: string; status: string } | null | undefined) {
   return isRegisteredMember(member) && (member?.role === "owner" || member?.role === "admin");
