@@ -20,7 +20,7 @@ lantern, Jesus/manger and star are independent layers. The sky is CSS.
 No usable reference attachment was available; these are original interpretations
 of the written brief, not extracted assets.
 
-Snow uses 24 CSS particles (10 mobile, 6 short landscape), with stepped movement.
+Snow uses 24 CSS particles (10 mobile, 6 short landscape), with linear movement.
 Lights, star and lantern use restrained opacity animation. Hidden documents pause
 animations. Reduced-motion CSS removes animation and falling snow. Decorations
 are aria-hidden, non-interactive, fixed, and never cover controls. No dependencies,

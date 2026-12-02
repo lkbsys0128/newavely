@@ -69,7 +69,7 @@
 :root[data-season="christmas"] .christmas-snow { display: block; }
 .christmas-snow * { pointer-events: none; }
 .christmas-snow i { box-shadow: 0 0 1px 1px #8ca3bf55; }
-.christmas-snow i { position: absolute; top: -16px; left: var(--snow-x); width: var(--snow-size); height: var(--snow-size); background: var(--winter-snow); opacity: .65; animation: pixel-snowfall var(--snow-duration) var(--snow-delay) steps(120, end) infinite; }
+.christmas-snow i { position: absolute; top: -16px; left: var(--snow-x); width: var(--snow-size); height: var(--snow-size); background: var(--winter-snow); opacity: .65; animation: pixel-snowfall var(--snow-duration) var(--snow-delay) linear infinite; }
 .christmas-snow i:nth-child(4n)::before, .christmas-snow i:nth-child(4n)::after { content: ""; position: absolute; background: inherit; }
 .christmas-snow i:nth-child(4n)::before { inset: -2px 1px; }
 .christmas-snow i:nth-child(4n)::after { inset: 1px -2px; }
