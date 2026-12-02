@@ -9,6 +9,18 @@ const content = () => ({ time: "14:00", sections: Array.from(bulletinSections, t
 const row = () => ({ id: "one", title: "기도", body: "공동체를 위한 기도", person: "인도자", url: "", image: "", standing: false });
 const sql = readFileSync(new URL("../db/065_web_bulletins.sql", import.meta.url), "utf8");
 
+test("bulletin editor scopes sortable rows to each section and keeps heading numbers distinct", () => {
+  const editor = readFileSync(new URL("../src/components/web-bulletin.tsx", import.meta.url), "utf8");
+  const sortable = readFileSync(new URL("../src/components/bulletin-sortable-row.tsx", import.meta.url), "utf8");
+  assert.match(editor, /id=\{`bulletin-section-\$\{si\}`\}/);
+  assert.match(editor, /if \(pending \|\| !over \|\| active.id === over.id\) return/);
+  assert.match(editor, /next.sections\[si\].rows = arrayMove\(rows, from, to\)/);
+  assert.match(editor, /sortableKeyboardCoordinates/);
+  assert.match(editor, /<h3>\{section.title\}<\/h3>/);
+  assert.match(sortable, /setActivatorNodeRef/);
+  assert.match(sortable, /event.stopPropagation\(\)/);
+});
+
 test("new bulletins have editable worship and staff defaults without sharing mutable rows", () => {
   const value = emptyBulletinContent();
   assert.equal(validBulletinContent(value), true);
