@@ -6,6 +6,17 @@ export const announcementSourceUrl = `https://docs.google.com/spreadsheets/d/${a
 export type AnnouncementSection = { name: string; rows: BulletinRow[] };
 export type AnnouncementImport = { sections: AnnouncementSection[]; warnings: string[] };
 
+function announcementColumns(values: string[]) {
+  const normalized = values.map(value => value.replace(/\s/g, ""));
+  const title = normalized.indexOf("제목");
+  const body = normalized.indexOf("세부내용");
+  return title >= 0 && body >= 0 ? { title, body, link: normalized.indexOf("링크") } : undefined;
+}
+
+export function allAnnouncementRows(result: AnnouncementImport) {
+  return result.sections.flatMap(section => section.rows);
+}
+
 export function parseAnnouncementCells(cells: GoogleSheetCell[][]): AnnouncementImport {
   const sections: AnnouncementSection[] = [];
   const warnings: string[] = [];
@@ -15,14 +26,14 @@ export function parseAnnouncementCells(cells: GoogleSheetCell[][]): Announcement
     const values = cellsRow.map(cell => cell.text.trim());
     if (!values.some(Boolean)) continue;
     if (values.some(value => /^#(REF!|N\/A|VALUE!|ERROR!|DIV\/0!|NAME\?)/.test(value))) throw new Error(`${index + 1}행에 시트 수식 오류가 있습니다.`);
-    const normalize = (value: string) => value.replace(/\s/g, "");
-    const titleColumn = values.findIndex(value => normalize(value) === "제목");
-    const bodyColumn = values.findIndex(value => normalize(value) === "세부내용");
-    if (titleColumn >= 0 && bodyColumn >= 0) {
-      columns = { title: titleColumn, body: bodyColumn, link: values.findIndex(value => normalize(value) === "링크") };
+    const header = announcementColumns(values);
+    if (header) {
+      columns = header;
       continue;
     }
-    if (values.filter(Boolean).length === 1 && /예배.*광고/.test(values.find(Boolean) ?? "")) {
+    // Section names are free text; the following table header identifies the boundary.
+    const nextRow = cells.slice(index + 1).find(row => row.some(cell => cell.text.trim()));
+    if (values.filter(Boolean).length === 1 && nextRow && announcementColumns(nextRow.map(cell => cell.text.trim()))) {
       section = { name: values.find(Boolean)!, rows: [] };
       sections.push(section); columns = undefined; continue;
     }
@@ -40,5 +51,6 @@ export function parseAnnouncementCells(cells: GoogleSheetCell[][]): Announcement
     if (section.rows.length > 50) throw new Error("광고는 구역당 50개까지 가져올 수 있습니다.");
   }
   if (!sections.length || !sections.some(item => item.rows.length)) throw new Error("가져올 광고가 없습니다. 원본 시트를 확인해주세요.");
+  if (allAnnouncementRows({ sections, warnings }).length > 50) throw new Error("전체 광고가 50개를 초과합니다. 원본 시트의 광고를 정리한 뒤 다시 시도해주세요. 기존 광고는 변경되지 않았습니다.");
   return { sections, warnings };
 }
