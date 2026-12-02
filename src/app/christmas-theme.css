@@ -48,3 +48,19 @@
 @media print {
   .christmas-mark { display: none !important; }
 }
+
+body { isolation: isolate; }
+.seasonal-snow { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: -1; }
+.seasonal-snow i { position: absolute; top: -12px; left: var(--snow-x); width: var(--snow-size); height: var(--snow-size); border-radius: 50%; background: #91acbc; opacity: .28; animation: snowfall var(--snow-duration) var(--snow-delay) linear infinite; }
+:root[data-theme="dark"] .seasonal-snow i { background: #ffffff; opacity: .2; }
+@keyframes snowfall {
+  from { transform: translate3d(0, -12px, 0); }
+  to { transform: translate3d(var(--snow-drift), calc(100dvh + 24px), 0); }
+}
+@media (max-width: 640px) {
+  .seasonal-snow i:nth-child(n + 13) { display: none; }
+}
+@media (prefers-reduced-motion: reduce), print {
+  .seasonal-snow { display: none; }
+  .seasonal-snow i { animation: none; }
+}

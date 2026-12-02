@@ -16,6 +16,7 @@ import "./editorial.css";
 import "./autumn-theme.css";
 import "./christmas-theme.css";
 import { Snowflake } from "lucide-react";
+import { SeasonalSnow } from "@/components/seasonal-snow";
 
 export const metadata: Metadata = {
   title: "Newavely 공동체 관리",
@@ -62,6 +63,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html lang="ko" suppressHydrationWarning>
       <body>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <SeasonalSnow />
         <div className="app-shell editorial-shell">
           <aside className="sidebar" aria-label="주요 메뉴">
             <Link className="brand" href="/" aria-label="대시보드로 이동">
