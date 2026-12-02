@@ -4,6 +4,26 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { bulletinBucket, bulletinImageType, bulletinMaxBytes, canManageBulletin, validBulletinDate } from "@/lib/bulletin";
 import { validBulletinContent } from "@/lib/bulletin-content";
+import { announcementSpreadsheetId, parseAnnouncementCells, type AnnouncementImport } from "@/lib/bulletin-announcements";
+import { readGoogleSheetTabCells } from "@/lib/google-sheets";
+
+export async function loadBulletinAnnouncements(): Promise<{ data?: AnnouncementImport; sheetName?: string; fetchedAt?: string; message: string }> {
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { message: "로그인이 필요합니다." };
+    const { data: member, error } = await supabase.from("members").select("role,status").eq("auth_user_id", user.id).maybeSingle();
+    if (error || !canManageBulletin(member)) return { message: "등록된 관리자만 광고를 가져올 수 있습니다." };
+    // Fixed server-owned spreadsheet and gid; never accept arbitrary sheet URLs from clients.
+    const sheet = await readGoogleSheetTabCells(announcementSpreadsheetId, 0);
+    let data: AnnouncementImport;
+    try { data = parseAnnouncementCells(sheet.cells); }
+    catch (error) { return { message: error instanceof Error ? error.message : "광고 형식을 확인해주세요." }; }
+    return { data, sheetName: sheet.sheetName, fetchedAt: new Date().toISOString(), message: "광고를 불러왔습니다." };
+  } catch {
+    return { message: "시트를 읽지 못했습니다. Google 서비스 계정의 뷰어 권한과 서버 설정을 확인한 뒤 다시 시도해주세요." };
+  }
+}
 
 export async function uploadBulletinAsset(form: FormData): Promise<{ url?: string; message: string }> {
   try {

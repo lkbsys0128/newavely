@@ -7,6 +7,7 @@ import { emptyBulletinContent, newBulletinRow, safeBulletinUrl, type BulletinCon
 import { type Bulletin } from "@/lib/bulletin";
 import { parseBibleLink } from "@/lib/bible-links";
 import { PrayerBiblePicker } from "./prayer-bible-picker";
+import { BulletinAnnouncementSync } from "./bulletin-announcement-sync";
 import { saveWebBulletin, uploadBulletinAsset } from "@/app/bulletin/actions";
 
 export function WebBulletinDocument({ title, date, content }: { title: string; date: string; content: BulletinContent }) {
@@ -50,6 +51,7 @@ export function WebBulletinEditor({ bulletin, today, copy = false, onClose }: { 
         <label>예배 시간<input type="time" value={content.time} onChange={e => update(next => { next.time = e.target.value; })} /></label></div>
       {content.sections.map((section, si) => <section className="web-bulletin-edit-section" key={section.title}>
         <div className="bulletin-heading"><h3>{section.title}</h3><label className="web-bulletin-toggle"><input type="checkbox" checked={section.visible} onChange={e => update(next => { next.sections[si].visible = e.target.checked; })} />표시</label></div>
+        {section.title === "광고" ? <BulletinAnnouncementSync disabled={pending} onApply={rows => update(next => { next.sections[si].rows = rows; })} /> : null}
         {section.rows.map((row, ri) => <div className="web-bulletin-edit-row" key={row.id}>
           <div className="web-bulletin-row-tools"><span>{ri + 1}</span><button type="button" className="prayer-icon-button" title="위로" disabled={pending || ri === 0} onClick={() => update(next => { const rows = next.sections[si].rows; [rows[ri - 1], rows[ri]] = [rows[ri], rows[ri - 1]]; })}><ArrowUp size={16} /></button>
             <button type="button" className="prayer-icon-button" title="아래로" disabled={pending || ri === section.rows.length - 1} onClick={() => update(next => { const rows = next.sections[si].rows; [rows[ri + 1], rows[ri]] = [rows[ri], rows[ri + 1]]; })}><ArrowDown size={16} /></button>
