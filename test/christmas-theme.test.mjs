@@ -7,8 +7,8 @@ const layout = readFileSync(new URL("../src/app/layout.tsx", import.meta.url), "
 test("Christmas theme preserves semantic status colors and the original logo", () => {
   assert.doesNotMatch(css, /--danger\s*:|--accent-2\s*:|filter\s*:/);
   assert.match(layout, /src="\/newave-icon.png"/);
-  assert.match(layout, /className="christmas-mark" aria-hidden="true"/);
-  assert.match(layout, /<Snowflake /);
+  assert.doesNotMatch(layout, /christmas-mark|Snowflake/);
+  assert.match(layout, /<SeasonalSnow \/>/);
   assert.doesNotMatch(layout, /Merry Christmas|<TreePine/);
   assert.ok(layout.indexOf('import "./christmas-theme.css"') > layout.indexOf('import "./autumn-theme.css"'));
 });
