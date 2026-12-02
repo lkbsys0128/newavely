@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
+import { Moon, Sun } from "lucide-react";
 
 type Theme = "light" | "dark";
 
@@ -25,7 +26,7 @@ function applyTheme(theme: Theme) {
   document.documentElement.style.colorScheme = theme;
 }
 
-export function ThemeToggle() {
+export function ThemeToggle({ compact = false }: { compact?: boolean }) {
   const { t, locale } = useLanguage();
   const [theme, setTheme] = useState<Theme>("light");
 
@@ -51,14 +52,17 @@ export function ThemeToggle() {
       lang={locale}
       aria-label={t(isDark ? "switchLight" : "switchDark")}
       aria-pressed={isDark}
-      className="theme-toggle"
+      className={compact ? "nav-tool" : "theme-toggle"}
+      title={compact ? t(isDark ? "switchLight" : "switchDark") : undefined}
+      data-tooltip={compact ? t(isDark ? "switchLight" : "switchDark") : undefined}
       onClick={toggleTheme}
       type="button"
     >
-      <span className="theme-toggle-copy">{t(isDark ? "dark" : "light")}</span>
+      {compact ? (isDark ? <Moon size={18} aria-hidden="true" /> : <Sun size={18} aria-hidden="true" />) : <><span className="theme-toggle-copy">{t(isDark ? "dark" : "light")}</span>
       <span className="theme-toggle-switch" aria-hidden="true">
         <span />
       </span>
+      </>}
     </button>
   );
 }

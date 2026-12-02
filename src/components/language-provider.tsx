@@ -39,8 +39,11 @@ export function BrandLink({ children }: { children: React.ReactNode }) {
   const { t } = useLanguage();
   return <Link className="brand" href="/" aria-label={t("home")}>{children}</Link>;
 }
-export function LanguageToggle() {
+export function LanguageToggle({ compact = false }: { compact?: boolean }) {
   const { locale, setLocale, t } = useLanguage();
+  if (compact) return <button className="nav-tool nav-tool-language" type="button" lang={locale}
+    aria-label={t("switchLanguage")} title={t("switchLanguage")} data-tooltip={t("switchLanguage")}
+    onClick={() => setLocale(locale === "ko" ? "en" : "ko")}>{locale === "ko" ? "KOR" : "ENG"}</button>;
   return <div className="language-toggle" role="group" aria-label={t("language")}>
     {(["ko", "en"] as const).map(value => <button key={value} type="button" lang={value}
       aria-label={value === "ko" ? "한국어" : "English"} aria-pressed={locale === value}

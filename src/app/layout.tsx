@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { LanguageProvider, LanguageToggle, LocalizedText, NavigationRegion, BrandLink } from "@/components/language-provider";
+import { LanguageProvider, LocalizedText, NavigationRegion, BrandLink } from "@/components/language-provider";
+import { NavigationTools } from "@/components/navigation-tools";
 import { localeCookie, parseLocale } from "@/lib/i18n";
 import { isRegisteredMember } from "@/lib/registration-access";
 import Image from "next/image";
-import Link from "next/link";
 import { Suspense } from "react";
 import { MobileAwareNav } from "@/components/mobile-aware-nav";
 import { PageTransition } from "@/components/page-transition";
-import { SignOutButton } from "@/components/sign-out-button";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { getVisibleNavItems } from "@/lib/navigation";
 import { roles, type Role } from "@/lib/rbac";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
@@ -18,7 +16,7 @@ import "./globals.css";
 import "./editorial.css";
 import "./autumn-theme.css";
 import "./christmas-theme.css";
-import { SeasonalTheme, SeasonalThemeControl } from "@/components/seasonal-theme";
+import { SeasonalTheme } from "@/components/seasonal-theme";
 import { seasonalBootstrapScript } from "@/lib/seasonal-theme";
 
 export const metadata: Metadata = {
@@ -80,21 +78,15 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               </div>
             </BrandLink>
 
+            <NavigationTools signedIn={signedIn} authEnabled={authEnabled} />
+
             <div className="sidebar-menu">
               <input className="mobile-menu-control" id="mobile-menu-control" type="checkbox" />
               <label className="mobile-menu-toggle" htmlFor="mobile-menu-control">
                 <LocalizedText id="menu" />
               </label>
 
-              <LanguageToggle />
-
               <MobileAwareNav items={visibleNavItems} />
-
-              <NavigationRegion className="auth-card" label="account">
-                <ThemeToggle />
-                <SeasonalThemeControl />
-                {signedIn ? <SignOutButton enabled={authEnabled} /> : <Link className="sign-out-button" href="/"><LocalizedText id="signIn" /></Link>}
-              </NavigationRegion>
             </div>
           </NavigationRegion>
 

@@ -11,6 +11,7 @@ const ko = {
   dark: "다크 모드", light: "라이트 모드", switchLight: "라이트 모드로 변경", switchDark: "다크 모드로 변경",
   seasonal: "계절 테마", seasonalAuto: "자동 · 12월", seasonalOn: "항상 켜기", seasonalOff: "끄기",
   language: "언어 / Language",
+  switchLanguage: "영어로 변경",
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
@@ -22,6 +23,7 @@ const en: Record<MessageKey, string> = {
   dark: "Dark mode", light: "Light mode", switchLight: "Switch to light mode", switchDark: "Switch to dark mode",
   seasonal: "Seasonal theme", seasonalAuto: "Auto · December", seasonalOn: "Always on", seasonalOff: "Off",
   language: "Language / 언어",
+  switchLanguage: "Switch to Korean",
 };
 export const messages = { ko, en };
 export function translate(locale: Locale, key: MessageKey) { return messages[locale][key]; }
