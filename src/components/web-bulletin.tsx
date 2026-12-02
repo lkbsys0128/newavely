@@ -2,7 +2,9 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUp, ArrowDown, Plus, Trash2, X, Eye, Pencil, Save, Send, ListOrdered, Megaphone, BookOpen, CalendarDays, Users, ExternalLink } from "lucide-react";
+import { ArrowUp, ArrowDown, Plus, Trash2, X, Eye, Pencil, Save, Send, ListOrdered, Megaphone, BookOpen, CalendarDays, Users, ExternalLink, Link as LinkIcon } from "lucide-react";
+import type { PublicLink } from "@/lib/public-links";
+import { bulletinLinks } from "@/lib/bulletin-links";
 import { emptyBulletinContent, newBulletinRow, safeBulletinUrl, type BulletinContent } from "@/lib/bulletin-content";
 import { type Bulletin } from "@/lib/bulletin";
 import { parseBibleLink } from "@/lib/bible-links";
@@ -10,20 +12,21 @@ import { PrayerBiblePicker } from "./prayer-bible-picker";
 import { BulletinAnnouncementSync } from "./bulletin-announcement-sync";
 import { saveWebBulletin, uploadBulletinAsset } from "@/app/bulletin/actions";
 
-export function WebBulletinDocument({ title, date, content }: { title: string; date: string; content: BulletinContent }) {
+export function WebBulletinDocument({ title, date, content, links = [], linksError = "" }: { title: string; date: string; content: BulletinContent; links?: PublicLink[]; linksError?: string }) {
   const sections = content.sections.filter(section => section.visible && section.rows.length);
   const [selected, setSelected] = useState("");
-  const current = sections.some(section => section.title === selected) ? selected : sections[0]?.title;
+  const current = selected === "링크" || sections.some(section => section.title === selected) ? selected : sections[0]?.title ?? "링크";
   const navigation = [
     { title: "예배 순서", label: "예배", icon: ListOrdered },
     { title: "광고", label: "광고", icon: Megaphone },
     { title: "말씀노트", label: "말씀", icon: BookOpen },
     { title: "캘린더", label: "일정", icon: CalendarDays },
     { title: "섬기는 사람들", label: "안내", icon: Users },
+    { title: "링크", label: "링크", icon: LinkIcon },
   ];
   return <article className="web-bulletin">
     <header className="web-bulletin-title"><img src="/newave-icon.png" alt="Newave" width={32} height={38} /><p>뉴웨이브 공동체</p><h2>{title}</h2><p className="web-bulletin-date"><time dateTime={date}>{date.replaceAll("-", ". ")}</time><span>{content.time} 예배</span></p></header>
-    {sections.length > 1 ? <nav className="web-bulletin-reader-nav" aria-label="주보 내용 선택">{navigation.filter(item => sections.some(section => section.title === item.title)).map(({ title: sectionTitle, label, icon: Icon }) => <button type="button" key={sectionTitle} aria-label={sectionTitle} aria-pressed={current === sectionTitle} onClick={() => setSelected(sectionTitle)}><Icon size={18} aria-hidden="true" /><span>{label}</span></button>)}</nav> : null}
+    <nav className="web-bulletin-reader-nav" aria-label="주보 내용 선택">{navigation.filter(item => item.title === "링크" || sections.some(section => section.title === item.title)).map(({ title: sectionTitle, label, icon: Icon }) => <button type="button" key={sectionTitle} aria-label={sectionTitle} aria-pressed={current === sectionTitle} onClick={() => setSelected(sectionTitle)}><Icon size={18} aria-hidden="true" /><span>{label}</span></button>)}</nav>
     {sections.map((section, index) => <section className={`web-bulletin-section ${section.title === "예배 순서" ? "web-bulletin-worship" : ""}`} key={section.title} hidden={current !== section.title} aria-label={section.title}>
       <h3><span>{String(index + 1).padStart(2, "0")}</span>{section.title}</h3>
       <div>{section.rows.map((row, rowIndex) => <div className={`web-bulletin-row ${section.title === "예배 순서" || section.title === "섬기는 사람들" ? "web-bulletin-order" : ""}`} key={row.id}>
@@ -34,10 +37,14 @@ export function WebBulletinDocument({ title, date, content }: { title: string; d
       </div>)}</div>
       {section.rows.some(row => row.standing) ? <p className="web-bulletin-footnote">기립 표시가 있는 순서에는 자리에서 일어서 주세요.</p> : null}
     </section>)}
+    <section className="web-bulletin-section" hidden={current !== "링크"} aria-label="링크">
+      <h3>공동체 링크</h3>
+      {linksError ? <p role="status">{linksError}</p> : bulletinLinks(links).length === 0 ? <p className="meta">등록된 링크가 없습니다.</p> : <ul className="web-bulletin-links">{bulletinLinks(links).map(link => <li key={link.id}><a href={link.url} target="_blank" rel="noopener noreferrer"><span><strong>{link.title}</strong>{link.description ? <small>{link.description}</small> : null}</span><ExternalLink size={18} aria-hidden="true" /></a></li>)}</ul>}
+    </section>
   </article>;
 }
 
-export function WebBulletinEditor({ bulletin, today, copy = false, onClose }: { bulletin: Bulletin | null; today: string; copy?: boolean; onClose: () => void }) {
+export function WebBulletinEditor({ bulletin, today, copy = false, onClose, links = [], linksError = "" }: { bulletin: Bulletin | null; today: string; copy?: boolean; onClose: () => void; links?: PublicLink[]; linksError?: string }) {
   const router = useRouter();
   const [title, setTitle] = useState(bulletin?.draft_title || bulletin?.title || "뉴웨이브 주일 주보");
   const [date, setDate] = useState(copy ? today : bulletin?.event_date || today);
@@ -58,7 +65,7 @@ export function WebBulletinEditor({ bulletin, today, copy = false, onClose }: { 
       <button className="secondary-button" onClick={() => setPreview(!preview)}>{preview ? <Pencil size={16} /> : <Eye size={16} />}{preview ? "편집" : "미리보기"}</button>
       <button className="secondary-button" disabled={pending} onClick={() => { if (confirm("편집을 닫을까요? 저장하지 않은 내용은 사라집니다.")) onClose(); }}><X size={16} />닫기</button></div></div>
     {message ? <p role="status">{message}</p> : null}
-    {preview ? <WebBulletinDocument title={title} date={date} content={content} /> : <fieldset className="management-form web-bulletin-fields" disabled={pending}>
+    {preview ? <WebBulletinDocument title={title} date={date} content={content} links={links} linksError={linksError} /> : <fieldset className="management-form web-bulletin-fields" disabled={pending}>
       <nav className="web-bulletin-editor-nav" aria-label="주보 편집 섹션">
         {["기본 정보", ...content.sections.map(section => section.title)].map((name, index) => <button type="button" key={name} aria-pressed={activeSection === index - 1} onClick={() => setActiveSection(index - 1)}><span>{name}</span>{index > 0 ? <small>{content.sections[index - 1].rows.length}</small> : null}</button>)}
       </nav>

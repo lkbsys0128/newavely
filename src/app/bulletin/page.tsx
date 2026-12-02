@@ -3,6 +3,7 @@ import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { bulletinBucket, canManageBulletin, validBulletinDate, type Bulletin } from "@/lib/bulletin";
 import { BulletinPage } from "@/components/bulletin-page";
 import { seattleDate } from "@/lib/prayer-meetings";
+import { getPublicLinks, type PublicLink } from "@/lib/public-links";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "주보 | Newavely" };
@@ -15,9 +16,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   let imageUrl = "";
   let canEdit = false;
   let error = "";
+  let links: PublicLink[] = [];
+  let linksError = "";
   try {
     if (!hasSupabaseEnv()) throw new Error("setup");
     const { supabase, user } = await getRequestAuth();
+    try { links = await getPublicLinks(supabase); }
+    catch { linksError = "링크를 불러오지 못했습니다. 잠시 후 다시 확인해주세요."; }
     if (user) {
       const member = await supabase.from("members").select("role, status").eq("auth_user_id", user.id).maybeSingle();
       if (member.error) throw member.error;
@@ -45,5 +50,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   } catch {
     error = "주보를 불러오지 못했습니다. 잠시 후 새로고침해주세요.";
   }
-  return <main className="main-content bulletin-page"><BulletinPage key={bulletin?.event_date ?? "empty"} bulletin={bulletin} history={history} latestDate={latestDate} imageUrl={imageUrl} canEdit={canEdit && !error} error={error} today={seattleDate()} /></main>;
+  return <main className="main-content bulletin-page"><BulletinPage key={bulletin?.event_date ?? "empty"} bulletin={bulletin} history={history} latestDate={latestDate} imageUrl={imageUrl} canEdit={canEdit && !error} error={error} today={seattleDate()} links={links} linksError={linksError} /></main>;
 }
