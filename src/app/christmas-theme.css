@@ -65,7 +65,10 @@
 .christmas-nativity { bottom: max(8px, env(safe-area-inset-bottom)); right: max(12px, env(safe-area-inset-right)); width: calc(96px * var(--pixel-scale)); height: calc(80px * var(--pixel-scale)); }
 .christmas-lantern { bottom: max(14px, env(safe-area-inset-bottom)); left: calc(var(--scene-left) + 140px); width: calc(16px * var(--pixel-scale)); height: calc(24px * var(--pixel-scale)); animation: christmas-lantern 5s steps(3, end) infinite; }
 .christmas-star { top: clamp(24px, 8dvh, 96px); right: clamp(20px, 5vw, 180px); width: calc(32px * var(--pixel-scale)); height: calc(40px * var(--pixel-scale)); animation: christmas-star 6s steps(3, end) infinite; }
-.christmas-snow { position: absolute; inset: 0; overflow: hidden; }
+.christmas-snow { display: none; position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 20; contain: strict; }
+:root[data-season="christmas"] .christmas-snow { display: block; }
+.christmas-snow * { pointer-events: none; }
+.christmas-snow i { box-shadow: 0 0 1px 1px #8ca3bf55; }
 .christmas-snow i { position: absolute; top: -16px; left: var(--snow-x); width: var(--snow-size); height: var(--snow-size); background: var(--winter-snow); opacity: .65; animation: pixel-snowfall var(--snow-duration) var(--snow-delay) steps(120, end) infinite; }
 .christmas-snow i:nth-child(4n)::before, .christmas-snow i:nth-child(4n)::after { content: ""; position: absolute; background: inherit; }
 .christmas-snow i:nth-child(4n)::before { inset: -2px 1px; }
@@ -87,7 +90,7 @@
 .christmas-scene[data-intensity="quiet"] .christmas-mountains { height: 80px; background-size: 320px 80px; opacity: .45; }
 .christmas-scene[data-intensity="quiet"] .christmas-village { width: 240px; height: 64px; }
 .christmas-scene[data-intensity="quiet"] .christmas-star { opacity: .5; animation: none; top: auto; bottom: 100px; }
-.christmas-scene[data-intensity="quiet"] .christmas-snow i:nth-child(n + 13) { display: none; }
+.christmas-snow[data-intensity="quiet"] i:nth-child(n + 13) { display: none; }
 .christmas-scene[data-intensity="quiet"] .christmas-lantern { left: calc(var(--scene-left) + 82px); }
 
 .seasonal-theme-control { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; text-align: left; font-size: 12px; color: var(--muted); }
@@ -127,11 +130,12 @@
   .christmas-snow i:nth-child(n + 7) { display: none !important; }
 }
 .christmas-scene[data-paused="true"] *, .christmas-scene[data-paused="true"] *::before, .christmas-scene[data-paused="true"] *::after { animation-play-state: paused !important; }
+.christmas-snow[data-paused="true"] * { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) {
   .christmas-scene *, .christmas-scene *::before, .christmas-scene *::after { animation: none !important; }
-  .christmas-snow { display: none; }
+  :root[data-season="christmas"] .christmas-snow { display: none; }
 }
 @media print {
-  .christmas-scene, .seasonal-theme-control { display: none !important; }
+  .christmas-scene, .christmas-snow, .seasonal-theme-control { display: none !important; }
   :root[data-season="christmas"] .page-transition { padding-bottom: 0; }
 }
