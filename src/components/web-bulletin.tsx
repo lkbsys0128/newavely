@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUp, ArrowDown, Plus, Trash2, X, Eye, Pencil, Save, Send } from "lucide-react";
+import { ArrowUp, ArrowDown, Plus, Trash2, X, Eye, Pencil, Save, Send, ListOrdered, Megaphone, BookOpen, CalendarDays, Users, ExternalLink } from "lucide-react";
 import { emptyBulletinContent, newBulletinRow, safeBulletinUrl, type BulletinContent } from "@/lib/bulletin-content";
 import { type Bulletin } from "@/lib/bulletin";
 import { parseBibleLink } from "@/lib/bible-links";
@@ -11,17 +11,28 @@ import { BulletinAnnouncementSync } from "./bulletin-announcement-sync";
 import { saveWebBulletin, uploadBulletinAsset } from "@/app/bulletin/actions";
 
 export function WebBulletinDocument({ title, date, content }: { title: string; date: string; content: BulletinContent }) {
+  const sections = content.sections.filter(section => section.visible && section.rows.length);
+  const [selected, setSelected] = useState("");
+  const current = sections.some(section => section.title === selected) ? selected : sections[0]?.title;
+  const navigation = [
+    { title: "예배 순서", label: "예배", icon: ListOrdered },
+    { title: "광고", label: "광고", icon: Megaphone },
+    { title: "말씀노트", label: "말씀", icon: BookOpen },
+    { title: "캘린더", label: "일정", icon: CalendarDays },
+    { title: "섬기는 사람들", label: "안내", icon: Users },
+  ];
   return <article className="web-bulletin">
-    <header className="web-bulletin-title"><img src="/newave-icon.png" alt="Newave" width={42} height={48} /><p>뉴웨이브 공동체</p><h2>{title}</h2><p><time dateTime={date}>{date}</time> · {content.time}</p></header>
-    {content.sections.filter(section => section.visible && section.rows.length).map((section, index) => <section className="web-bulletin-section" key={section.title}>
+    <header className="web-bulletin-title"><img src="/newave-icon.png" alt="Newave" width={32} height={38} /><p>뉴웨이브 공동체</p><h2>{title}</h2><p className="web-bulletin-date"><time dateTime={date}>{date.replaceAll("-", ". ")}</time><span>{content.time} 예배</span></p></header>
+    {sections.length > 1 ? <nav className="web-bulletin-reader-nav" aria-label="주보 내용 선택">{navigation.filter(item => sections.some(section => section.title === item.title)).map(({ title: sectionTitle, label, icon: Icon }) => <button type="button" key={sectionTitle} aria-label={sectionTitle} aria-pressed={current === sectionTitle} onClick={() => setSelected(sectionTitle)}><Icon size={18} aria-hidden="true" /><span>{label}</span></button>)}</nav> : null}
+    {sections.map((section, index) => <section className={`web-bulletin-section ${section.title === "예배 순서" ? "web-bulletin-worship" : ""}`} key={section.title} hidden={current !== section.title} aria-label={section.title}>
       <h3><span>{String(index + 1).padStart(2, "0")}</span>{section.title}</h3>
-      <div>{section.rows.map(row => <div className={`web-bulletin-row ${section.title === "예배 순서" || section.title === "섬기는 사람들" ? "web-bulletin-order" : ""}`} key={row.id}>
-        <h4>{row.standing ? "* " : ""}{row.title}</h4><div>{row.body ? <p>{row.body}</p> : null}
-          {safeBulletinUrl(row.url) ? <a href={safeBulletinUrl(row.url)} target="_blank" rel="noopener noreferrer">{parseBibleLink(row.url)?.label ?? "자세히 보기"}</a> : null}
-          {safeBulletinUrl(row.image, true) ? <img src={safeBulletinUrl(row.image, true)} alt={row.title} loading="lazy" referrerPolicy="no-referrer" /> : null}</div>
-        {row.person ? <span className="web-bulletin-person">{row.person}</span> : null}
+      <div>{section.rows.map((row, rowIndex) => <div className={`web-bulletin-row ${section.title === "예배 순서" || section.title === "섬기는 사람들" ? "web-bulletin-order" : ""}`} key={row.id}>
+        <div className="web-bulletin-row-heading"><h4>{section.title === "예배 순서" ? <span className="web-bulletin-sequence">{String(rowIndex + 1).padStart(2, "0")}</span> : null}{row.title}{row.standing ? <span className="web-bulletin-standing">기립</span> : null}</h4>{row.person ? <span className="web-bulletin-person">{row.person}</span> : null}</div>
+        {row.body || safeBulletinUrl(row.url) || safeBulletinUrl(row.image, true) ? <div className="web-bulletin-row-content">{row.body ? <p>{row.body}</p> : null}
+          {safeBulletinUrl(row.url) ? <a href={safeBulletinUrl(row.url)} target="_blank" rel="noopener noreferrer">{parseBibleLink(row.url)?.label ?? "자세히 보기"}<ExternalLink size={14} aria-hidden="true" /></a> : null}
+          {safeBulletinUrl(row.image, true) ? <img src={safeBulletinUrl(row.image, true)} alt={row.title} loading="lazy" referrerPolicy="no-referrer" /> : null}</div> : null}
       </div>)}</div>
-      {section.rows.some(row => row.standing) ? <p className="meta">* 자리에서 일어서 주세요.</p> : null}
+      {section.rows.some(row => row.standing) ? <p className="web-bulletin-footnote">기립 표시가 있는 순서에는 자리에서 일어서 주세요.</p> : null}
     </section>)}
   </article>;
 }
