@@ -3,6 +3,62 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { bulletinBucket, bulletinImageType, bulletinMaxBytes, canManageBulletin, validBulletinDate } from "@/lib/bulletin";
+import { validBulletinContent } from "@/lib/bulletin-content";
+import { announcementSpreadsheetId, parseAnnouncementCells, type AnnouncementImport } from "@/lib/bulletin-announcements";
+import { readGoogleSheetTabCells } from "@/lib/google-sheets";
+
+export async function loadBulletinAnnouncements(): Promise<{ data?: AnnouncementImport; sheetName?: string; fetchedAt?: string; message: string }> {
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { message: "로그인이 필요합니다." };
+    const { data: member, error } = await supabase.from("members").select("role,status").eq("auth_user_id", user.id).maybeSingle();
+    if (error || !canManageBulletin(member)) return { message: "등록된 관리자만 광고를 가져올 수 있습니다." };
+    // Fixed server-owned spreadsheet and gid; never accept arbitrary sheet URLs from clients.
+    const sheet = await readGoogleSheetTabCells(announcementSpreadsheetId, 0);
+    let data: AnnouncementImport;
+    try { data = parseAnnouncementCells(sheet.cells); }
+    catch (error) { return { message: error instanceof Error ? error.message : "광고 형식을 확인해주세요." }; }
+    return { data, sheetName: sheet.sheetName, fetchedAt: new Date().toISOString(), message: "광고를 불러왔습니다." };
+  } catch {
+    return { message: "시트를 읽지 못했습니다. Google 서비스 계정의 뷰어 권한과 서버 설정을 확인한 뒤 다시 시도해주세요." };
+  }
+}
+
+export async function uploadBulletinAsset(form: FormData): Promise<{ url?: string; message: string }> {
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { message: "로그인이 필요합니다." };
+    const { data: member } = await supabase.from("members").select("role,status").eq("auth_user_id", user.id).maybeSingle();
+    if (!canManageBulletin(member)) return { message: "관리자만 이미지를 올릴 수 있습니다." };
+    const file = form.get("image");
+    if (!(file instanceof File) || file.size === 0 || file.size > bulletinMaxBytes) return { message: "3MB 이하 JPEG/PNG를 선택해주세요." };
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const type = bulletinImageType(bytes);
+    if (!type || file.type !== type) return { message: "JPEG/PNG 이미지만 가능합니다." };
+    const path = `${crypto.randomUUID()}.${type === "image/png" ? "png" : "jpg"}`;
+    const result = await supabase.storage.from("bulletin-assets").upload(path, bytes, { contentType: type, upsert: false });
+    if (result.error) return { message: "이미지를 올리지 못했습니다." };
+    return { url: `/api/bulletin-image?path=${path}`, message: "이미지를 추가했습니다. 주보를 저장해주세요." };
+  } catch { return { message: "이미지를 올리지 못했습니다." }; }
+}
+
+export async function saveWebBulletin(input: { title: string; date: string; content: unknown; version: number; publish: boolean }) {
+  try {
+    if (!input.title.trim() || input.title.length > 120 || !validBulletinDate(input.date) || !validBulletinContent(input.content)
+      || !Number.isSafeInteger(input.version) || input.version < 0 || typeof input.publish !== "boolean") return { ok: false, message: "주보 입력값을 확인해주세요." };
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { ok: false, message: "로그인이 필요합니다." };
+    const { data: member } = await supabase.from("members").select("role,status").eq("auth_user_id", user.id).maybeSingle();
+    if (!canManageBulletin(member)) return { ok: false, message: "등록된 관리자만 수정할 수 있습니다." };
+    const result = await supabase.rpc("save_web_bulletin", { p_title: input.title, p_date: input.date, p_content: input.content, p_version: input.version, p_publish: input.publish });
+    if (result.error) return { ok: false, message: result.error.code === "P0001" ? result.error.message : "저장하지 못했습니다. 연결 및 DB 설정을 확인해주세요." };
+    revalidatePath("/bulletin");
+    return { ok: true, message: input.publish ? "주보를 게시했습니다." : "초안을 저장했습니다." };
+  } catch { return { ok: false, message: "저장하지 못했습니다. 다시 시도해주세요." }; }
+}
 
 export async function publishBulletin(form: FormData): Promise<{ ok: boolean; message: string }> {
   try {

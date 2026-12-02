@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import { BulletinPage } from "@/components/bulletin-page";
+import { emptyBulletinContent } from "@/lib/bulletin-content";
+import { buildBibleLink } from "@/lib/bible-links";
 import { PrayerMeetingPage } from "@/components/prayer-meeting-page";
 import { AttendanceManager, CalendarPageContent, DashboardOverview, GroupsPageContent, LinksPageContent, MembersManager, NewFamilyPageContent } from "@/components/dashboard";
 import { sampleGroups, sampleMembers } from "@/lib/sample-data";
@@ -12,6 +14,16 @@ import { MemberAttendanceRates } from "@/components/member-attendance-rates";
 export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   const { view, edit, state, image, image2 } = await searchParams;
+  if (view === "web-bulletin") {
+    const content = emptyBulletinContent();
+    content.sections[0].rows[2].body = "열왕기상 18:41–46";
+    content.sections[0].rows[2].url = buildBibleLink(11, 18);
+    content.sections[0].rows[3].body = "하늘문을 연 기도";
+    content.sections[1].rows = [{ id: "notice", title: "뉴웨이브 수요 기도회", body: "매주 수요일 저녁 8시 함께 모여 찬양, 기도, 나눔의 시간을 갖습니다.", person: "빌딩 1 새가족실", url: "", image: "", standing: false }];
+    content.sections[2].rows = [{ id: "notes", title: "적용하기", body: "이번 주 내가 기도할 제목은 무엇인가요?\n일상에서 실천할 한 가지를 나눠보세요.", person: "", url: "", image: "", standing: false }];
+    content.sections[3].rows = [{ id: "calendar", title: "공동체 모임", body: "12월 6일 · 주일 예배 후", person: "본당", url: "", image: "", standing: false }];
+    return <main className="main-content bulletin-page"><BulletinPage bulletin={{ title: "뉴웨이브 주일 주보", event_date: "2026-12-06", image_path: "", version: 1, content }} imageUrl="" canEdit={edit === "1"} today={seattleDate()} error="" /></main>;
+  }
   if (view === "member-rates") {
     const today = seattleDate();
     const events = Array.from({ length: 4 }, (_, index) => {

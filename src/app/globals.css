@@ -8513,3 +8513,41 @@ button.prayer-source-link::after { display: none; }
   .member-rate-filters label { flex: 1 1 120px; }
   .member-rate-table :is(th, td) { padding: 10px 4px; }
 }
+.web-bulletin { max-width: 960px; margin: 32px auto; overflow-wrap: anywhere; }
+.web-bulletin-title { padding: 32px 0; border-bottom: 2px solid var(--line); }
+.web-bulletin-title h2 { font-size: 28px; margin: 12px 0; font-weight: var(--font-weight-ui); }
+.web-bulletin-title img { object-fit: contain; float: right; }
+.web-bulletin-title p { margin: 8px 0; }
+.web-bulletin-section { padding: 28px 0; border-bottom: 1px solid var(--line); }
+.web-bulletin-section h3 { display: flex; gap: 14px; align-items: baseline; margin: 0 0 20px; font-size: 20px; }
+.web-bulletin-section h3 span { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.web-bulletin-row { padding: 16px 0; border-bottom: 1px solid var(--line); }
+.web-bulletin-row:last-child { border-bottom: 0; }
+.web-bulletin-row h4 { margin: 0 0 8px; font-size: 16px; font-weight: var(--font-weight-ui); }
+.web-bulletin-row p { margin: 0 0 10px; white-space: pre-wrap; line-height: 1.8; }
+.web-bulletin-row img { display: block; max-width: 100%; max-height: 640px; object-fit: contain; margin-top: 16px; }
+.web-bulletin-order { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(0, 2fr) minmax(70px, 1fr); gap: 16px; align-items: baseline; }
+.web-bulletin-person { text-align: right; font-size: 14px; }
+.web-bulletin-editor { margin-top: 24px; border-block: 1px solid var(--line); padding-block: 24px; }
+.web-bulletin-fields { border: 0; min-width: 0; padding: 0; margin: 24px 0; display: grid; gap: 24px; }
+.web-bulletin-edit-section { border-top: 1px solid var(--line); padding-top: 24px; }
+.web-bulletin-edit-section .bulletin-heading { margin-bottom: 16px; }
+.web-bulletin-edit-row { padding: 20px 0; border-top: 1px solid var(--line); display: grid; gap: 16px; }
+.web-bulletin-row-tools { display: flex; align-items: center; gap: 8px; }
+.web-bulletin-row-tools span { margin-right: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.web-bulletin-fields .web-bulletin-toggle { display: flex; align-items: center; gap: 8px; }
+.web-bulletin-fields .web-bulletin-toggle input { width: 18px; height: 18px; min-height: 0; }
+.web-bulletin-extra { display: grid; gap: 16px; padding-block: 16px; }
+.bulletin-announcement-sync { margin-bottom: 20px; }
+.bulletin-sync-preview { border-block: 1px solid var(--line); padding-block: 20px; margin-top: 16px; display: grid; gap: 16px; }
+.bulletin-sync-preview ol { padding-left: 24px; max-height: 480px; overflow-y: auto; overscroll-behavior: contain; }
+.bulletin-sync-preview li { padding: 12px 0; overflow-wrap: anywhere; }
+.bulletin-sync-preview li p { white-space: pre-wrap; line-height: 1.7; }
+.web-bulletin-save { padding: 20px 0; border-top: 1px solid var(--line); justify-content: flex-end; }
+@media (max-width: 640px) {
+  .web-bulletin { margin: 20px 0; }
+  .web-bulletin-title h2 { font-size: 24px; }
+  .web-bulletin-order { grid-template-columns: minmax(76px, 1fr) minmax(0, 2fr); gap: 8px 12px; }
+  .web-bulletin-person { grid-column: 2; text-align: left; color: var(--muted); }
+  .web-bulletin-section { padding: 24px 0; }
+}

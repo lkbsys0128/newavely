@@ -42,6 +42,8 @@ Newavely는 Community Church of Seattle · Newave 공동체 운영을 위한 내
 
 ## 주요 라우트
 
+- 웹형 주보는 `065_web_bulletins.sql`의 `content` 공개 스냅샷과 `draft_content` 관리자 초안을 분리합니다. `save_web_bulletin`만 저장하며 게시 전 초안은 공개 RPC에 포함하지 않습니다. 숨긴 영역은 공개 응답에서도 제거합니다. `bulletin-assets`는 비공개이며 `/api/bulletin-image`는 사용자 RLS로 최신 공개 이미지 또는 관리자 접근만 허용합니다. 기존 이미지형 주보는 계속 지원합니다.
+
 - 주보 이력은 `051_bulletin_history.sql`로 날짜별 저장합니다. 관리자만 `get_bulletin_history()`를 호출하며 익명/비관리자는 날짜 파라미터를 무시하고 최신 한 건만 조회합니다. 저장은 날짜별 버전 검사이며, 이력에 연결된 Storage 파일도 삭제 정책에서 보호합니다. 기존 교체본 파일의 날짜를 추정해 복구하지 않습니다.
 
 - `/bulletin`: 공개 최신 주보 이미지. 등록된 owner/admin만 업로드·교체합니다. `050_public_bulletin.sql`의 비공개 Storage 버킷, 현재 이미지만 공개 조회하는 정책과 버전 검사·감사 로그 RPC를 사용합니다. JPEG/PNG 3MB 제한, 실제 파일 시그니처 검사, 익명·가입 대기 쓰기 금지를 유지합니다. 이미지 바이너리는 DB dump 백업에 포함되지 않습니다.
