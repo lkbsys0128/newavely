@@ -59,6 +59,13 @@ test("decorations are inert, paused when hidden, and disabled for reduced motion
   assert.match(css, /orientation: landscape/);
 });
 
+test("snow is a separate non-interactive body overlay with independent pause and density", () => {
+  assert.match(component, /<\/div>\s*<div className="christmas-snow" data-intensity=\{intensity\} data-paused=\{paused\} aria-hidden="true"/);
+  assert.match(css, /\.christmas-snow \{[^}]*position: fixed;[^}]*pointer-events: none;[^}]*z-index: 20;/);
+  assert.match(css, /\.christmas-snow\[data-paused="true"\] \* \{ animation-play-state: paused !important;/);
+  assert.match(css, /\.christmas-snow\[data-intensity="quiet"\] i:nth-child/);
+});
+
 test("pixel assets are small local transparent SVGs without external references or scripts", () => {
   const dir = new URL("../public/seasonal/christmas/", import.meta.url);
   const files = readdirSync(dir).filter(file => file.endsWith(".svg"));

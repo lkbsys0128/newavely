@@ -49,7 +49,7 @@ export function ChristmasScene({ intensity = "full", paused = false }: { intensi
     // eslint-disable-next-line @next/next/no-img-element
     <img className={className} src={`/seasonal/christmas/${name}.svg`} alt="" width={width} height={height} draggable={false} />
   );
-  return <div className="christmas-scene" data-intensity={intensity} data-paused={paused} aria-hidden="true">
+  return <><div className="christmas-scene" data-intensity={intensity} data-paused={paused} aria-hidden="true">
     <div className="christmas-sky" />
     <div className="christmas-mountains" />
     {asset("village", "christmas-village", 240, 64)}
@@ -60,12 +60,13 @@ export function ChristmasScene({ intensity = "full", paused = false }: { intensi
     {asset("nativity", "christmas-nativity", 96, 80)}
     {asset("lantern", "christmas-lantern", 16, 24)}
     {asset("star", "christmas-star", 32, 40)}
-    <div className="christmas-snow">{Array.from({ length: 24 }, (_, index) => <i key={index} style={{
+  </div>
+    <div className="christmas-snow" data-intensity={intensity} data-paused={paused} aria-hidden="true">{Array.from({ length: 24 }, (_, index) => <i key={index} style={{
       "--snow-x": `${(index * 37 + 9) % 100}%`, "--snow-size": `${index % 3 === 0 ? 4 : 2}px`,
       "--snow-duration": `${20 + index % 15}s`, "--snow-delay": `${-(index * 7 % 35)}s`,
       "--snow-drift": `${index % 2 ? 24 : -24}px`,
     } as CSSProperties} />)}</div>
-  </div>;
+  </>;
 }
 
 export function SeasonalThemeControl() {
