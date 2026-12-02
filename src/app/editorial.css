@@ -23,6 +23,12 @@ body:has(.editorial-dashboard) { background: var(--bg); }
 .editorial-shell .brand span { font-size: 11px; margin-top: 3px; }
 .editorial-shell .brand-mark { border: 0; background: transparent; box-shadow: none; padding: 3px; }
 .editorial-shell .nav-list { gap: 4px; }
+.language-toggle { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; width: 132px; max-width: 100%; padding: 3px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.language-toggle button { min-width: 0; min-height: 36px; padding: 6px 10px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: var(--font-weight-ui); cursor: pointer; }
+.language-toggle button:hover { background: var(--interaction-hover); }
+.language-toggle button[aria-pressed="true"] { background: var(--interaction-selected); color: var(--interaction-ink); border-color: var(--interaction-border); }
+.language-toggle button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.nav-list a > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .editorial-shell .nav-list a {
   min-height: 44px;
   border-radius: 4px;

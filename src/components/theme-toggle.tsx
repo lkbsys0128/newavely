@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useLanguage } from "@/components/language-provider";
 
 type Theme = "light" | "dark";
 
@@ -25,10 +26,13 @@ function applyTheme(theme: Theme) {
 }
 
 export function ThemeToggle() {
+  const { t, locale } = useLanguage();
   const [theme, setTheme] = useState<Theme>("light");
 
   useEffect(() => {
     const initialTheme = getInitialTheme();
+    // Match the pre-hydration theme script after the server's stable initial render.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setTheme(initialTheme);
     applyTheme(initialTheme);
   }, []);
@@ -44,13 +48,14 @@ export function ThemeToggle() {
 
   return (
     <button
-      aria-label={isDark ? "라이트 모드로 변경" : "다크 모드로 변경"}
+      lang={locale}
+      aria-label={t(isDark ? "switchLight" : "switchDark")}
       aria-pressed={isDark}
       className="theme-toggle"
       onClick={toggleTheme}
       type="button"
     >
-      <span className="theme-toggle-copy">{isDark ? "다크 모드" : "라이트 모드"}</span>
+      <span className="theme-toggle-copy">{t(isDark ? "dark" : "light")}</span>
       <span className="theme-toggle-switch" aria-hidden="true">
         <span />
       </span>

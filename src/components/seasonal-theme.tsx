@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
+import { useLanguage } from "@/components/language-provider";
 import { parseSeasonalPreference, resolveSeasonalTheme, seasonalConfig } from "@/lib/seasonal-theme";
 
 export function SeasonalTheme({ signedIn }: { signedIn: boolean }) {
@@ -70,6 +71,7 @@ export function ChristmasScene({ intensity = "full", paused = false }: { intensi
 }
 
 export function SeasonalThemeControl() {
+  const { t, locale } = useLanguage();
   const [preference, setPreference] = useState("auto");
   useEffect(() => {
     function sync() {
@@ -79,11 +81,11 @@ export function SeasonalThemeControl() {
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, []);
-  return <label className="seasonal-theme-control"><span>계절 테마</span><select aria-label="계절 테마" value={preference} onChange={event => {
+  return <label lang={locale} className="seasonal-theme-control"><span>{t("seasonal")}</span><select aria-label={t("seasonal")} value={preference} onChange={event => {
     const next = parseSeasonalPreference(event.target.value);
     setPreference(next);
     try { localStorage.setItem(seasonalConfig.storageKey, next); } catch {}
     document.documentElement.dataset.season = resolveSeasonalTheme(new Date(), next);
     window.dispatchEvent(new CustomEvent("seasonal-theme-change", { detail: next }));
-  }}><option value="auto">자동 · 12월</option><option value="on">항상 켜기</option><option value="off">끄기</option></select></label>;
+  }}><option value="auto">{t("seasonalAuto")}</option><option value="on">{t("seasonalOn")}</option><option value="off">{t("seasonalOff")}</option></select></label>;
 }

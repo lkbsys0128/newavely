@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import { LanguageProvider, LanguageToggle, LocalizedText, NavigationRegion, BrandLink } from "@/components/language-provider";
+import { localeCookie, parseLocale } from "@/lib/i18n";
 import { isRegisteredMember } from "@/lib/registration-access";
 import Image from "next/image";
 import Link from "next/link";
@@ -42,6 +45,7 @@ async function getCurrentNavState(): Promise<{ role: Role | null; signedIn: bool
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const authEnabled = hasSupabaseEnv();
+  const locale = parseLocale((await cookies()).get(localeCookie)?.value);
   const { role: navRole, signedIn } = await getCurrentNavState();
   const visibleNavItems = getVisibleNavItems(navRole);
   const themeScript = `
@@ -64,37 +68,41 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <script dangerouslySetInnerHTML={{ __html: seasonalBootstrapScript() }} />
+        <LanguageProvider initialLocale={locale}>
         <SeasonalTheme signedIn={signedIn} />
         <div className="app-shell editorial-shell">
-          <aside className="sidebar" aria-label="주요 메뉴">
-            <Link className="brand" href="/" aria-label="대시보드로 이동">
+          <NavigationRegion as="aside" className="sidebar" label="mainMenu">
+            <BrandLink>
               <Image alt="" className="brand-mark seasonal-logo" height={44} src="/newave-icon.png" width={34} />
               <div>
                 <strong>Newavely</strong>
-                <span>Newave 공동체</span>
+                <LocalizedText id="community" />
               </div>
-            </Link>
+            </BrandLink>
 
             <div className="sidebar-menu">
               <input className="mobile-menu-control" id="mobile-menu-control" type="checkbox" />
               <label className="mobile-menu-toggle" htmlFor="mobile-menu-control">
-                메뉴
+                <LocalizedText id="menu" />
               </label>
+
+              <LanguageToggle />
 
               <MobileAwareNav items={visibleNavItems} />
 
-              <div className="auth-card" aria-label="계정 메뉴">
+              <NavigationRegion className="auth-card" label="account">
                 <ThemeToggle />
                 <SeasonalThemeControl />
-                {signedIn ? <SignOutButton enabled={authEnabled} /> : <Link className="sign-out-button" href="/">로그인</Link>}
-              </div>
+                {signedIn ? <SignOutButton enabled={authEnabled} /> : <Link className="sign-out-button" href="/"><LocalizedText id="signIn" /></Link>}
+              </NavigationRegion>
             </div>
-          </aside>
+          </NavigationRegion>
 
           <Suspense fallback={null}>
             <PageTransition>{children}</PageTransition>
           </Suspense>
         </div>
+        </LanguageProvider>
       </body>
     </html>
   );
