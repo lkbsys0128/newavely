@@ -1,0 +1,58 @@
+/* Seasonal presentation only: permissions, status colors and layout stay unchanged. */
+:root {
+  --bg: #f5f7f6;
+  --surface: #ffffff;
+  --surface-strong: #f0f5f2;
+  --ink: #20382e;
+  --text: var(--ink);
+  --muted: #617268;
+  --line: #d8e3dc;
+  --line-strong: #afc8b8;
+  --accent: #317552;
+  --accent-dark: #245a3e;
+  --soft: #edf4ef;
+  --soft-strong: #deeee3;
+  --season-accent: #967126;
+  --season-soft: #faeef0;
+  --season-berry: #993e50;
+  --season-evergreen: #317552;
+  --christmas-gold: #967126;
+  --christmas-berry: #993e50;
+}
+
+:root[data-theme="dark"] {
+  --bg: #141b19;
+  --surface: #1d2823;
+  --surface-strong: #26362d;
+  --ink: #eff6f1;
+  --text: var(--ink);
+  --muted: #b5c7bc;
+  --line: #3b5043;
+  --line-strong: #63836e;
+  --accent: #9cd9b2;
+  --accent-dark: #c0e8cd;
+  --soft: #293e31;
+  --soft-strong: #35503f;
+  --season-accent: #e3c780;
+  --season-soft: #402c32;
+  --season-berry: #e9a6b4;
+  --season-evergreen: #9cd9b2;
+  --christmas-gold: #e3c780;
+  --christmas-berry: #e9a6b4;
+}
+
+:root .editorial-shell .sidebar { border-top: 3px solid var(--season-evergreen); }
+:root .editorial-shell .brand { position: relative; padding-right: 40px; }
+:root .editorial-shell .christmas-mark { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: grid; justify-items: center; gap: 1px; color: var(--season-evergreen); pointer-events: none; }
+.christmas-mark > svg:first-child { color: var(--christmas-gold); fill: var(--christmas-gold); }
+.christmas-mark > svg:last-child { color: var(--christmas-berry); }
+.christmas-greeting { margin: 0; padding: 10px 0; border-block: 1px solid var(--line); color: var(--christmas-berry); font-size: 13px; font-weight: var(--font-weight-ui); text-align: center; }
+@media (max-width: 760px) {
+  .christmas-greeting { padding: 4px 0; border: 0; text-align: left; font-size: 12px; }
+}
+:root .editorial-shell .mobile-menu-toggle { border-color: var(--line-strong); }
+:root .editorial-shell .page-heading { border-bottom-color: var(--line-strong); }
+:root .editorial-shell .web-bulletin-title { border-top-color: var(--season-evergreen); }
+@media print {
+  .christmas-mark, .christmas-greeting { display: none !important; }
+}

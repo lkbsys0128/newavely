@@ -14,6 +14,8 @@ import { hasSupabaseEnv } from "@/lib/supabase/env";
 import "./globals.css";
 import "./editorial.css";
 import "./autumn-theme.css";
+import "./christmas-theme.css";
+import { Star, TreePine, Minus } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Newavely 공동체 관리",
@@ -68,7 +70,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                 <strong>Newavely</strong>
                 <span>Newave 공동체</span>
               </div>
+              <span className="christmas-mark" aria-hidden="true"><Star size={10} /><TreePine size={25} /><Minus size={18} /></span>
             </Link>
+            <p className="christmas-greeting">Merry Christmas</p>
 
             <div className="sidebar-menu">
               <input className="mobile-menu-control" id="mobile-menu-control" type="checkbox" />
