@@ -8552,6 +8552,23 @@ button.prayer-source-link::after { display: none; }
 .web-bulletin-sequence { min-width: 22px; color: var(--accent); font-size: 12px; font-variant-numeric: tabular-nums; }
 .web-bulletin-standing { padding: 1px 5px; font-size: 11px; color: var(--interaction-ink); background: var(--interaction-selected); border-radius: 3px; }
 .web-bulletin-worship .web-bulletin-row-content { margin-left: 28px; }
+.prayer-worship-section { padding: 20px 0; }
+.prayer-worship-section > h3 { margin: 0; padding-bottom: 12px; border-bottom: 1px solid var(--line); font-size: 18px; font-weight: var(--font-weight-ui); }
+.prayer-worship-list { list-style: none; margin: 0; padding: 0; }
+.prayer-worship-row { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.prayer-worship-row:last-child { border-bottom: 0; }
+.prayer-worship-row h4 { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: baseline; gap: 6px; width: 100%; margin: 0; font-size: 16px; line-height: 1.5; font-weight: var(--font-weight-ui); }
+.prayer-worship-content { margin-left: 28px; min-width: 0; }
+.prayer-worship-content > p { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.75; }
+.prayer-worship-content .prayer-source-link { min-height: 40px; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.prayer-worship-content .prayer-source-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (max-width: 600px) {
+  .prayer-worship-program { margin-block: 16px; }
+  .prayer-worship-program .web-bulletin-title h2 { font-size: 21px; }
+  .prayer-worship-section { padding-block: 16px; }
+  .prayer-worship-row h4 { font-size: 15px; }
+  .prayer-worship-content > p { font-size: 14px; }
+}
 .web-bulletin-footnote { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.6; color: var(--muted); }
 .web-bulletin-links { list-style: none; padding: 0; margin: 0; }
 .web-bulletin-links li { border-bottom: 1px solid var(--line); }

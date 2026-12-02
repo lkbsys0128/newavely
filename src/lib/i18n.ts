@@ -12,6 +12,7 @@ const ko = {
   seasonal: "계절 테마", seasonalAuto: "자동 · 12월", seasonalOn: "항상 켜기", seasonalOff: "끄기",
   language: "언어 / Language",
   switchLanguage: "영어로 변경",
+  prayerOrder: "기도회 순서", orderItems: "개 순서", newPrayer: "새 기도회", editPrayer: "기도회 수정", editOrder: "순서 수정", close: "닫기",
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
@@ -24,6 +25,7 @@ const en: Record<MessageKey, string> = {
   seasonal: "Seasonal theme", seasonalAuto: "Auto · December", seasonalOn: "Always on", seasonalOff: "Off",
   language: "Language / 언어",
   switchLanguage: "Switch to Korean",
+  prayerOrder: "Order of Prayer", orderItems: "items", newPrayer: "New Prayer Meeting", editPrayer: "Edit Prayer Meeting", editOrder: "Edit Order", close: "Close",
 };
 export const messages = { ko, en };
 export function translate(locale: Locale, key: MessageKey) { return messages[locale][key]; }
