@@ -30,7 +30,7 @@ export function BulletinPage({ bulletin, imageUrl, canEdit, error, today, histor
     return () => URL.revokeObjectURL(url);
   }, [file]);
   return <>
-    <header className="bulletin-heading"><div><p className="eyebrow">뉴웨이브 공동체</p><h1><Newspaper size={28} />주보</h1></div>
+    <header className="bulletin-heading bulletin-page-heading"><div><p className="eyebrow">뉴웨이브 공동체</p><h1><Newspaper size={28} />주보</h1></div>
       {!webEdit && !editing ? <div className="bulletin-actions">{imageUrl ? <a className="secondary-button" href={imageUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />원본 보기</a> : null}
         {bulletin && (imageUrl || bulletin.content) && bulletin.event_date === latestDate ? <BulletinShare eventDate={bulletin.event_date} /> : null}
         {canEdit ? <button className="primary-button" onClick={() => { setEditing(false); setWebEdit("new"); }}><Plus size={16} />웹 주보 만들기</button> : null}
