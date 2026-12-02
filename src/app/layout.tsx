@@ -70,6 +70,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <SeasonalTheme signedIn={signedIn} />
         <div className="app-shell editorial-shell">
           <NavigationRegion as="aside" className="sidebar" label="mainMenu">
+            <div className="brand-header">
             <BrandLink>
               <Image alt="" className="brand-mark seasonal-logo" height={44} src="/newave-icon.png" width={34} />
               <div>
@@ -77,14 +78,14 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                 <LocalizedText id="community" />
               </div>
             </BrandLink>
+            <NavigationTools signedIn={signedIn} authEnabled={authEnabled} />
+            </div>
 
             <div className="sidebar-menu">
               <input className="mobile-menu-control" id="mobile-menu-control" type="checkbox" />
               <label className="mobile-menu-toggle" htmlFor="mobile-menu-control">
                 <LocalizedText id="menu" />
               </label>
-
-              <NavigationTools signedIn={signedIn} authEnabled={authEnabled} />
 
               <MobileAwareNav items={visibleNavItems} />
             </div>
