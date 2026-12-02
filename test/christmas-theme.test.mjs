@@ -66,6 +66,13 @@ test("snow is a separate non-interactive body overlay with independent pause and
   assert.match(css, /\.christmas-snow\[data-intensity="quiet"\] i:nth-child/);
 });
 
+test("snow moves smoothly while decorative lights retain stepped animation", () => {
+  assert.match(css, /animation: pixel-snowfall var\(--snow-duration\) var\(--snow-delay\) linear infinite/);
+  assert.match(css, /christmas-lights 4s steps\(2, end\) infinite/);
+  assert.match(css, /christmas-star 6s steps\(3, end\) infinite/);
+  assert.match(css, /christmas-lantern 5s steps\(3, end\) infinite/);
+});
+
 test("pixel assets are small local transparent SVGs without external references or scripts", () => {
   const dir = new URL("../public/seasonal/christmas/", import.meta.url);
   const files = readdirSync(dir).filter(file => file.endsWith(".svg"));
