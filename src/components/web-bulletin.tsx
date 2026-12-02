@@ -1,6 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { DndContext, closestCenter, PointerSensor, KeyboardSensor, useSensor, useSensors } from "@dnd-kit/core";
+import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { BulletinSortableRow } from "@/components/bulletin-sortable-row";
 import { useRouter } from "next/navigation";
 import { ArrowUp, ArrowDown, Plus, Trash2, X, Eye, Pencil, Save, Send, ListOrdered, Megaphone, BookOpen, CalendarDays, Users, ExternalLink, Globe, SquarePlay, Camera, Network } from "lucide-react";
 import type { PublicLink } from "@/lib/public-links";
@@ -35,8 +38,8 @@ export function WebBulletinDocument({ title, date, content, links = [], linksErr
         return <li key={link.id}><a href={link.url} target="_blank" rel="noopener noreferrer"><Icon className="web-bulletin-link-icon" size={22} aria-hidden="true" /><span><strong>{link.title}</strong>{link.description ? <small>{link.description}</small> : null}</span><ExternalLink size={16} aria-hidden="true" /></a></li>;
       })}</ul>}
     </section>
-    {sections.map((section, index) => <section className={`web-bulletin-section ${section.title === "예배 순서" ? "web-bulletin-worship" : ""}`} key={section.title} hidden={current !== section.title} aria-label={section.title}>
-      <h3><span>{String(index + 1).padStart(2, "0")}</span>{section.title}</h3>
+    {sections.map(section => <section className={`web-bulletin-section ${section.title === "예배 순서" ? "web-bulletin-worship" : ""}`} key={section.title} hidden={current !== section.title} aria-label={section.title}>
+      <h3>{section.title}</h3>
       <div>{section.rows.map((row, rowIndex) => <div className={`web-bulletin-row ${section.title === "예배 순서" || section.title === "섬기는 사람들" ? "web-bulletin-order" : ""}`} key={row.id}>
         <div className="web-bulletin-row-heading"><h4>{section.title === "예배 순서" ? <span className="web-bulletin-sequence">{String(rowIndex + 1).padStart(2, "0")}</span> : null}{row.title}{row.standing ? <span className="web-bulletin-standing">기립</span> : null}</h4>{row.person ? <span className="web-bulletin-person">{row.person}</span> : null}</div>
         {row.body || safeBulletinUrl(row.url) || safeBulletinUrl(row.image, true) ? <div className="web-bulletin-row-content">{row.body ? <p>{row.body}</p> : null}
@@ -58,6 +61,7 @@ export function WebBulletinEditor({ bulletin, today, copy = false, onClose, link
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [pending, startTransition] = useTransition();
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const update = (fn: (next: BulletinContent) => void) => setContent(old => { const next = structuredClone(old); fn(next); return next; });
   const save = (publish: boolean) => startTransition(async () => {
     const result = await saveWebBulletin({ title, date, content, version: copy ? 0 : bulletin?.version ?? 0, publish });
@@ -83,8 +87,17 @@ export function WebBulletinEditor({ bulletin, today, copy = false, onClose, link
         <div className="bulletin-heading"><h3>{section.title} <small>{section.rows.length}개 항목</small></h3><label className="web-bulletin-toggle"><input type="checkbox" checked={section.visible} onChange={e => update(next => { next.sections[si].visible = e.target.checked; })} />주보에 표시</label></div>
         {section.title === "광고" ? <BulletinAnnouncementSync disabled={pending} onApply={rows => update(next => { next.sections[si].rows = rows; })} /> : null}
         {section.rows.length === 0 ? <p className="web-bulletin-empty">등록된 항목이 없습니다.</p> : null}
-        {section.rows.map((row, ri) => <details className="web-bulletin-edit-row" key={row.id} open={expandedRow === row.id}>
-          <summary onClick={event => { event.preventDefault(); setExpandedRow(expandedRow === row.id ? null : row.id); }}><span className="web-bulletin-row-number">{String(ri + 1).padStart(2, "0")}</span><span className="web-bulletin-row-summary"><strong>{row.title || "새 항목"}</strong>{row.person ? <small>{row.person}</small> : null}</span><Pencil size={16} aria-hidden="true" /></summary>
+        <DndContext id={`bulletin-section-${si}`} sensors={sensors} collisionDetection={closestCenter} onDragEnd={({ active, over }) => {
+          if (pending || !over || active.id === over.id) return;
+          update(next => {
+            const rows = next.sections[si].rows;
+            const from = rows.findIndex(row => row.id === active.id);
+            const to = rows.findIndex(row => row.id === over.id);
+            if (from >= 0 && to >= 0) next.sections[si].rows = arrayMove(rows, from, to);
+          });
+        }}>
+        <SortableContext items={section.rows.map(row => row.id)} strategy={verticalListSortingStrategy}>
+        {section.rows.map((row, ri) => <BulletinSortableRow key={row.id} id={row.id} index={ri} title={row.title} person={row.person} disabled={pending} open={expandedRow === row.id} onToggle={() => setExpandedRow(expandedRow === row.id ? null : row.id)}>
           <div className="web-bulletin-row-fields">
           <div className="web-bulletin-row-tools"><span>{ri + 1}</span><button type="button" className="prayer-icon-button" title="위로" disabled={pending || ri === 0} onClick={() => update(next => { const rows = next.sections[si].rows; [rows[ri - 1], rows[ri]] = [rows[ri], rows[ri - 1]]; })}><ArrowUp size={16} /></button>
             <button type="button" className="prayer-icon-button" title="아래로" disabled={pending || ri === section.rows.length - 1} onClick={() => update(next => { const rows = next.sections[si].rows; [rows[ri + 1], rows[ri]] = [rows[ri], rows[ri + 1]]; })}><ArrowDown size={16} /></button>
@@ -106,7 +119,9 @@ export function WebBulletinEditor({ bulletin, today, copy = false, onClose, link
               {row.image ? <button type="button" className="secondary-button" onClick={() => update(next => { next.sections[si].rows[ri].image = ""; })}><X size={16} />이미지 제거</button> : null}
             </div></details></> : null}
           </div>
-        </details>)}
+        </BulletinSortableRow>)}
+        </SortableContext>
+        </DndContext>
         <button type="button" className="secondary-button web-bulletin-add" disabled={pending || section.rows.length >= 50} onClick={() => { const row = newBulletinRow(); update(next => { next.sections[si].rows.push(row); }); setExpandedRow(row.id); }}><Plus size={16} />항목 추가</button>
       </section>)}
     </fieldset>}

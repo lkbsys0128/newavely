@@ -8570,6 +8570,7 @@ button.prayer-source-link::after { display: none; }
 .web-bulletin-edit-section h3 small { margin-left: 8px; font-size: 13px; color: var(--muted); font-weight: normal; }
 .web-bulletin-edit-section .bulletin-heading { margin-bottom: 16px; }
 .web-bulletin-edit-row { border-top: 1px solid var(--line); }
+.web-bulletin-edit-row.is-dragging { position: relative; z-index: 3; background: var(--surface); box-shadow: 0 4px 16px rgb(0 0 0 / 15%); }
 .web-bulletin-edit-row > summary { display: flex; align-items: center; gap: 16px; padding: 18px 8px; cursor: pointer; list-style: none; }
 .web-bulletin-edit-row > summary::-webkit-details-marker { display: none; }
 .web-bulletin-edit-row > summary:hover { background: var(--interaction-hover); }
