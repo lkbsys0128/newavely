@@ -16,7 +16,6 @@
   --season-soft: #f0f2f5;
   --season-berry: #687482;
   --season-evergreen: #718797;
-  --christmas-silver: #879aa8;
 }
 
 :root[data-theme="dark"] {
@@ -36,18 +35,12 @@
   --season-soft: #2e333a;
   --season-berry: #c0cad3;
   --season-evergreen: #c5d2dc;
-  --christmas-silver: #bdcdd8;
 }
 
 :root .editorial-shell .sidebar { border-top: 1px solid var(--line); }
-:root .editorial-shell .brand { position: relative; padding-right: 40px; }
-:root .editorial-shell .christmas-mark { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: flex; color: var(--christmas-silver); pointer-events: none; }
 :root .editorial-shell .mobile-menu-toggle { border-color: var(--line-strong); }
 :root .editorial-shell .page-heading { border-bottom-color: var(--line-strong); }
 :root .editorial-shell .web-bulletin-title { border-top-color: var(--line-strong); }
-@media print {
-  .christmas-mark { display: none !important; }
-}
 
 body { isolation: isolate; }
 .seasonal-snow { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: -1; }

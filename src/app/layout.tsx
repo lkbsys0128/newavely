@@ -15,7 +15,6 @@ import "./globals.css";
 import "./editorial.css";
 import "./autumn-theme.css";
 import "./christmas-theme.css";
-import { Snowflake } from "lucide-react";
 import { SeasonalSnow } from "@/components/seasonal-snow";
 
 export const metadata: Metadata = {
@@ -72,7 +71,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                 <strong>Newavely</strong>
                 <span>Newave 공동체</span>
               </div>
-              <span className="christmas-mark" aria-hidden="true"><Snowflake size={24} strokeWidth={1.25} /></span>
             </Link>
 
             <div className="sidebar-menu">
