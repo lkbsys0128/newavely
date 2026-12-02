@@ -15,8 +15,8 @@ import "./globals.css";
 import "./editorial.css";
 import "./autumn-theme.css";
 import "./christmas-theme.css";
-import { Snowflake } from "lucide-react";
-import { SeasonalSnow } from "@/components/seasonal-snow";
+import { SeasonalTheme, SeasonalThemeControl } from "@/components/seasonal-theme";
+import { seasonalBootstrapScript } from "@/lib/seasonal-theme";
 
 export const metadata: Metadata = {
   title: "Newavely 공동체 관리",
@@ -63,7 +63,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html lang="ko" suppressHydrationWarning>
       <body>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-        <SeasonalSnow />
+        <script dangerouslySetInnerHTML={{ __html: seasonalBootstrapScript() }} />
+        <SeasonalTheme signedIn={signedIn} />
         <div className="app-shell editorial-shell">
           <aside className="sidebar" aria-label="주요 메뉴">
             <Link className="brand" href="/" aria-label="대시보드로 이동">
@@ -72,7 +73,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                 <strong>Newavely</strong>
                 <span>Newave 공동체</span>
               </div>
-              <span className="christmas-mark" aria-hidden="true"><Snowflake size={24} strokeWidth={1.25} /></span>
             </Link>
 
             <div className="sidebar-menu">
@@ -85,6 +85,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
 
               <div className="auth-card" aria-label="계정 메뉴">
                 <ThemeToggle />
+                <SeasonalThemeControl />
                 {signedIn ? <SignOutButton enabled={authEnabled} /> : <Link className="sign-out-button" href="/">로그인</Link>}
               </div>
             </div>
