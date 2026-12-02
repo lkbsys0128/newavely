@@ -1,5 +1,16 @@
 import type { PublicLink } from "./public-links";
 
+export function bulletinLinkKind(url: string): "linktree" | "youtube" | "instagram" | "website" {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    const matches = (domain: string) => host === domain || host.endsWith(`.${domain}`);
+    if (matches("linktr.ee")) return "linktree";
+    if (matches("youtube.com") || matches("youtu.be")) return "youtube";
+    if (matches("instagram.com")) return "instagram";
+  } catch { /* Unknown URLs use the generic website icon. */ }
+  return "website";
+}
+
 export function bulletinLinks(links: PublicLink[]): PublicLink[] {
   const safe = links.filter(link => {
     try {

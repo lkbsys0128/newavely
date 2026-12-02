@@ -29,6 +29,16 @@ test("bulletin links keep Linktree first without changing source order or accept
   assert.equal(links[0].id, "site");
 });
 
+test("bulletin link icons identify exact provider hosts and safe fallbacks", () => {
+  const { bulletinLinkKind } = loadTsModule("../src/lib/bulletin-links.ts");
+  assert.equal(bulletinLinkKind("https://linktr.ee/ccsnewave"), "linktree");
+  assert.equal(bulletinLinkKind("https://www.youtube.com/@ccsnewave"), "youtube");
+  assert.equal(bulletinLinkKind("https://youtu.be/abc"), "youtube");
+  assert.equal(bulletinLinkKind("https://instagram.com/ccsnewave"), "instagram");
+  assert.equal(bulletinLinkKind("https://youtube.com.example.org"), "website");
+  assert.equal(bulletinLinkKind("not a URL"), "website");
+});
+
 test("web bulletin validation limits payloads and rejects unsafe URLs", () => {
   const value = content(); value.sections[0].rows.push(row());
   assert.equal(validBulletinContent(value), true);
