@@ -1,58 +1,66 @@
 /* Seasonal presentation only: permissions, status colors and layout stay unchanged. */
 :root {
-  --bg: #f5f7f6;
+  --bg: #f8f9fa;
   --surface: #ffffff;
-  --surface-strong: #f0f5f2;
-  --ink: #20382e;
+  --surface-strong: #f1f4f6;
+  --ink: #29333b;
   --text: var(--ink);
-  --muted: #617268;
-  --line: #d8e3dc;
-  --line-strong: #afc8b8;
-  --accent: #317552;
-  --accent-dark: #245a3e;
-  --soft: #edf4ef;
-  --soft-strong: #deeee3;
-  --season-accent: #967126;
-  --season-soft: #faeef0;
-  --season-berry: #993e50;
-  --season-evergreen: #317552;
-  --christmas-gold: #967126;
-  --christmas-berry: #993e50;
+  --muted: #64717b;
+  --line: #e1e6ea;
+  --line-strong: #bac8d2;
+  --accent: #47738b;
+  --accent-dark: #34596e;
+  --soft: #eff4f7;
+  --soft-strong: #e1edf3;
+  --season-accent: #718797;
+  --season-soft: #f0f2f5;
+  --season-berry: #687482;
+  --season-evergreen: #718797;
+  --christmas-silver: #879aa8;
 }
 
 :root[data-theme="dark"] {
-  --bg: #141b19;
-  --surface: #1d2823;
-  --surface-strong: #26362d;
-  --ink: #eff6f1;
+  --bg: #17191c;
+  --surface: #202428;
+  --surface-strong: #2a2f34;
+  --ink: #f0f4f7;
   --text: var(--ink);
-  --muted: #b5c7bc;
-  --line: #3b5043;
-  --line-strong: #63836e;
-  --accent: #9cd9b2;
-  --accent-dark: #c0e8cd;
-  --soft: #293e31;
-  --soft-strong: #35503f;
-  --season-accent: #e3c780;
-  --season-soft: #402c32;
-  --season-berry: #e9a6b4;
-  --season-evergreen: #9cd9b2;
-  --christmas-gold: #e3c780;
-  --christmas-berry: #e9a6b4;
+  --muted: #b8c2ca;
+  --line: #3b4249;
+  --line-strong: #657580;
+  --accent: #accddd;
+  --accent-dark: #d2e5ee;
+  --soft: #2b353d;
+  --soft-strong: #374650;
+  --season-accent: #c5d2dc;
+  --season-soft: #2e333a;
+  --season-berry: #c0cad3;
+  --season-evergreen: #c5d2dc;
+  --christmas-silver: #bdcdd8;
 }
 
-:root .editorial-shell .sidebar { border-top: 3px solid var(--season-evergreen); }
+:root .editorial-shell .sidebar { border-top: 1px solid var(--line); }
 :root .editorial-shell .brand { position: relative; padding-right: 40px; }
-:root .editorial-shell .christmas-mark { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: grid; justify-items: center; gap: 1px; color: var(--season-evergreen); pointer-events: none; }
-.christmas-mark > svg:first-child { color: var(--christmas-gold); fill: var(--christmas-gold); }
-.christmas-mark > svg:last-child { color: var(--christmas-berry); }
-.christmas-greeting { margin: 0; padding: 10px 0; border-block: 1px solid var(--line); color: var(--christmas-berry); font-size: 13px; font-weight: var(--font-weight-ui); text-align: center; }
-@media (max-width: 760px) {
-  .christmas-greeting { padding: 4px 0; border: 0; text-align: left; font-size: 12px; }
-}
+:root .editorial-shell .christmas-mark { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: flex; color: var(--christmas-silver); pointer-events: none; }
 :root .editorial-shell .mobile-menu-toggle { border-color: var(--line-strong); }
 :root .editorial-shell .page-heading { border-bottom-color: var(--line-strong); }
-:root .editorial-shell .web-bulletin-title { border-top-color: var(--season-evergreen); }
+:root .editorial-shell .web-bulletin-title { border-top-color: var(--line-strong); }
 @media print {
-  .christmas-mark, .christmas-greeting { display: none !important; }
+  .christmas-mark { display: none !important; }
+}
+
+body { isolation: isolate; }
+.seasonal-snow { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: -1; }
+.seasonal-snow i { position: absolute; top: -12px; left: var(--snow-x); width: var(--snow-size); height: var(--snow-size); border-radius: 50%; background: #91acbc; opacity: .28; animation: snowfall var(--snow-duration) var(--snow-delay) linear infinite; }
+:root[data-theme="dark"] .seasonal-snow i { background: #ffffff; opacity: .2; }
+@keyframes snowfall {
+  from { transform: translate3d(0, -12px, 0); }
+  to { transform: translate3d(var(--snow-drift), calc(100dvh + 24px), 0); }
+}
+@media (max-width: 640px) {
+  .seasonal-snow i:nth-child(n + 13) { display: none; }
+}
+@media (prefers-reduced-motion: reduce), print {
+  .seasonal-snow { display: none; }
+  .seasonal-snow i { animation: none; }
 }
