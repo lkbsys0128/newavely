@@ -52,7 +52,7 @@ export function seattleDate() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }
 
-export function formatPrayerDate(value: string) {
-  return new Intl.DateTimeFormat("ko-KR", { timeZone: "UTC", year: "numeric", month: "long", day: "numeric", weekday: "long" })
+export function formatPrayerDate(value: string, locale: "ko" | "en" = "ko") {
+  return new Intl.DateTimeFormat(locale === "en" ? "en-US" : "ko-KR", { timeZone: "UTC", year: "numeric", month: "long", day: "numeric", weekday: "long" })
     .format(new Date(`${value}T12:00:00Z`));
 }
