@@ -103,6 +103,9 @@
 .christmas-scene[data-intensity="quiet"] .christmas-star { opacity: .5; animation: none; top: auto; bottom: 100px; }
 .christmas-snow[data-intensity="quiet"] i:nth-child(n + 13) { display: none; }
 .christmas-scene[data-intensity="quiet"] .christmas-lantern { left: calc(var(--scene-left) + 82px); }
+/* Solid objects occlude scrolling text; transparent SVG cutouts remain clear. */
+.christmas-foreground :is(.christmas-mountains, .christmas-village, .christmas-ground, .christmas-trees),
+.christmas-foreground[data-intensity="quiet"] :is(.christmas-mountains, .christmas-village, .christmas-ground, .christmas-trees) { opacity: 1; }
 
 .seasonal-theme-control { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; text-align: left; font-size: 12px; color: var(--muted); }
 .seasonal-theme-control select { width: 100%; min-width: 0; min-height: 40px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); font: inherit; }

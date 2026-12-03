@@ -76,7 +76,12 @@ test("fixed winter landscape shares the page background without opaque page mask
 });
 
 test("characters layer above text while controls and end-of-page clearance remain accessible", () => {
-  assert.match(component, /className="christmas-scene christmas-foreground"[^>]*aria-hidden="true">\s*\{asset\("snowman"/);
+  const foreground = component.split('className="christmas-scene christmas-foreground"')[1].split('className="christmas-snow"')[0];
+  for (const object of ["mountains", "village", "ground", "trees", "star", "snowman", "nativity", "lantern"]) {
+    assert.ok(foreground.includes(`christmas-${object}`), `${object} must be in front of text`);
+  }
+  assert.doesNotMatch(foreground, /christmas-sky/);
+  assert.match(css, /\.christmas-foreground\[data-intensity="quiet"\] :is\(\.christmas-mountains, \.christmas-village, \.christmas-ground, \.christmas-trees\) \{ opacity: 1; \}/);
   assert.match(css, /\.christmas-foreground \{ z-index: 1; \}/);
   assert.match(css, /:is\(form, button, a, summary, label, input, select, textarea, \[role="button"\]\) \{\s*position: relative;\s*z-index: 2;/);
   assert.match(css, /\.page-transition \{\s*animation: none;\s*padding-bottom: calc\(var\(--winter-reserve\)/);
