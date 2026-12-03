@@ -7,7 +7,10 @@ offers auto/on/off, stored per browser in `newavely-seasonal-theme`. Off removes
 the scene and scoped palette. It is not a global administrator setting.
 
 `SeasonalTheme` mounts in the shared layout. Signed-out home uses the full scene;
-other routes use smaller, quieter decorations with opaque reading surfaces.
+other routes use smaller, quieter decorations behind a transparent page canvas.
+The body and sky share `--bg` in both modes. Cards and form fields retain their
+opaque surfaces. The fixed bottom scenery stays in place while content scrolls;
+quiet-mode artwork has reduced opacity to protect text contrast.
 The development-only `/design-preview/seasonal` route previews the full scene.
 Future seasons can extend the registry/type and supply another scoped scene.
 
@@ -43,7 +46,7 @@ database migrations, environment variables, or authentication changes are needed
 Screenshots and viewport measurements are in `/tmp/newavely-pixel-christmas/`.
 Native OS reduced-motion emulation and real-device safe-area/browser-toolbar
 testing were not available in this browser interface. These remain review checks;
-CSS support is implemented. Long opaque content can conceal background characters
-until scrolling toward the reserved bottom area, intentionally favoring readability.
+CSS support is implemented. Individual opaque cards can conceal background artwork,
+intentionally favoring readability; the page itself no longer masks the landscape.
 
 This change is for review only: no production deployment or merge was performed.

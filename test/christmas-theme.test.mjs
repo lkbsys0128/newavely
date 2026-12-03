@@ -66,6 +66,15 @@ test("snow is a separate non-interactive body overlay with independent pause and
   assert.match(css, /\.christmas-snow\[data-intensity="quiet"\] i:nth-child/);
 });
 
+test("fixed winter landscape shares the page background without opaque page masking", () => {
+  assert.match(css, /\.christmas-sky \{[^}]*background: var\(--bg\)/);
+  assert.match(css, /body \{ isolation: isolate; background: var\(--bg\)/);
+  assert.match(css, /\.main-content \{ background: transparent; \}/);
+  assert.match(css, /display: block; position: fixed; inset: 0;/);
+  assert.match(css, /\.christmas-ground \{[^}]*bottom: 0;/);
+  assert.doesNotMatch(css, /winter-sky-top|winter-sky-middle|winter-sky-bottom/);
+});
+
 test("snow moves smoothly while decorative lights retain stepped animation", () => {
   assert.match(css, /animation: pixel-snowfall var\(--snow-duration\) var\(--snow-delay\) linear infinite/);
   assert.match(css, /christmas-lights 4s steps\(2, end\) infinite/);
