@@ -1,6 +1,6 @@
 /* Pixel winter presentation is fully scoped; disabling it restores the base palette. */
 :root[data-season="christmas"] {
-  --bg: #edf2fc;
+  --bg: #ffffff;
   --surface: #ffffff;
   --surface-strong: #f4f6fc;
   --ink: #30394c;
@@ -16,14 +16,11 @@
   --season-soft: #f0edf7;
   --season-berry: #70617f;
   --season-evergreen: #597c8d;
-  --winter-sky-top: #cbd9f2;
-  --winter-sky-middle: #e2ddf3;
-  --winter-sky-bottom: #f7faff;
   --winter-snow: #ffffff;
   --winter-reserve: 112px;
 }
 :root[data-season="christmas"][data-theme="dark"] {
-  --bg: #1c2030;
+  --bg: #242a3a;
   --surface: #242a3a;
   --surface-strong: #2c3347;
   --ink: #f1f4fb;
@@ -39,11 +36,8 @@
   --season-soft: #3a344b;
   --season-berry: #dac7e7;
   --season-evergreen: #b2cede;
-  --winter-sky-top: #262c49;
-  --winter-sky-middle: #4c4969;
-  --winter-sky-bottom: #9baac7;
 }
-:root[data-season="christmas"] body { isolation: isolate; }
+:root[data-season="christmas"] body { isolation: isolate; background: var(--bg); }
 .christmas-scene { display: none; }
 :root[data-season="christmas"] .christmas-scene {
   display: block; position: fixed; inset: 0; overflow: hidden; pointer-events: none;
@@ -51,7 +45,7 @@
 }
 .christmas-scene * { pointer-events: none; }
 .christmas-scene img { position: absolute; display: block; max-width: none; image-rendering: pixelated; user-select: none; }
-.christmas-sky { position: absolute; inset: 0; background: linear-gradient(180deg, var(--winter-sky-top), var(--winter-sky-middle) 60%, var(--winter-sky-bottom)); }
+.christmas-sky { position: absolute; inset: 0; background: var(--bg); }
 .christmas-mountains { position: absolute; bottom: var(--ground-height); left: 0; right: 0; height: 160px; background: url("/seasonal/christmas/mountains.svg") repeat-x bottom / 640px 160px; image-rendering: pixelated; opacity: .65; }
 .christmas-village { bottom: calc(var(--ground-height) - 4px); left: 50%; width: 480px; height: 128px; transform: translateX(-50%); opacity: .85; }
 .christmas-ground { position: absolute; bottom: 0; inset-inline: 0; height: calc(var(--ground-height) + env(safe-area-inset-bottom)); background: url("/seasonal/christmas/ground.svg") repeat-x top / 256px 48px, #e5eef9; image-rendering: pixelated; }
@@ -78,17 +72,18 @@
 @keyframes christmas-star { 0%, 100% { opacity: 1; } 50% { opacity: .65; } }
 @keyframes christmas-lantern { 0%, 100% { opacity: 1; } 40% { opacity: .8; } 60% { opacity: .95; } }
 
-/* Opaque reading surfaces always paint above artwork; decoration never becomes a control. */
+/* The page and fixed landscape share one canvas; cards and form fields retain their surfaces. */
 :root[data-season="christmas"] .page-transition { padding-bottom: calc(var(--winter-reserve) + env(safe-area-inset-bottom)); }
-:root[data-season="christmas"] .main-content:not(:has(.login-page)) { background: var(--surface); }
+:root[data-season="christmas"] .main-content { background: transparent; }
 :root[data-season="christmas"] .editorial-shell .sidebar { border-top: 0; background: var(--surface-strong); }
 :root[data-season="christmas"] .login-page { background: transparent; min-height: calc(100dvh - 220px); }
 :root[data-season="christmas"] .login-card { background: var(--surface); }
 :root[data-season="christmas"]:has(.login-page) { --winter-reserve: 220px; }
 .christmas-scene[data-intensity="quiet"] { --pixel-scale: 1; --ground-height: 24px; }
-.christmas-scene[data-intensity="quiet"] .christmas-sky { opacity: .28; }
-.christmas-scene[data-intensity="quiet"] .christmas-mountains { height: 80px; background-size: 320px 80px; opacity: .45; }
-.christmas-scene[data-intensity="quiet"] .christmas-village { width: 240px; height: 64px; }
+.christmas-scene[data-intensity="quiet"] .christmas-mountains { height: 80px; background-size: 320px 80px; opacity: .16; }
+.christmas-scene[data-intensity="quiet"] .christmas-village { width: 240px; height: 64px; opacity: .2; }
+.christmas-scene[data-intensity="quiet"] :is(.christmas-trees, .christmas-snowman, .christmas-nativity, .christmas-lantern) { opacity: .4; }
+.christmas-scene[data-intensity="quiet"] .christmas-ground { opacity: .2; }
 .christmas-scene[data-intensity="quiet"] .christmas-star { opacity: .5; animation: none; top: auto; bottom: 100px; }
 .christmas-snow[data-intensity="quiet"] i:nth-child(n + 13) { display: none; }
 .christmas-scene[data-intensity="quiet"] .christmas-lantern { left: calc(var(--scene-left) + 82px); }
