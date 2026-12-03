@@ -17,6 +17,11 @@ paint-contained cards lift as a unit without disabling their rendering optimizat
 End padding lets the final text scroll clear of characters: 144px on internal pages
 (96px in short landscape), plus the safe-area inset. Full login scenery reserves
 more end padding for larger sprites. No dedicated viewport strip is used.
+On viewports up to 1100px, both art layers use a bottom-anchored 260px canvas
+(plus safe-area inset) and a compositor transform instead of stretching with the
+viewport. This reduces resizing/repainting during browser toolbar transitions;
+it does not override native browser chrome animation or guarantee zero movement
+on every mobile browser. No scroll listeners or per-frame JavaScript are added.
 The development-only `/design-preview/seasonal` route previews the full scene.
 Future seasons can extend the registry/type and supply another scoped scene.
 
