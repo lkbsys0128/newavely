@@ -9,8 +9,10 @@ the scene and scoped palette. It is not a global administrator setting.
 `SeasonalTheme` mounts in the shared layout. Signed-out home uses the full scene;
 other routes use smaller, quieter decorations behind a transparent page canvas.
 The body and sky share `--bg` in both modes. Cards and form fields retain their
-opaque surfaces. Scenery is behind normal scrolling content (z-index -1), while
-snowman, nativity and lantern form a separate inert foreground (z-index 1).
+opaque surfaces. Only the flat sky is behind normal scrolling content (z-index -1).
+Mountains, village, snow ground, trees, star, snowman, nativity and lantern form
+a separate inert foreground (z-index 1). Landscape objects use full opacity so
+text passes behind their solid pixels, while transparent asset cutouts stay clear.
 Controls and forms are above the characters (z-index 2); page-entry animation is
 disabled to avoid trapping controls in an ancestor stacking context. Interactive
 paint-contained cards lift as a unit without disabling their rendering optimization.
