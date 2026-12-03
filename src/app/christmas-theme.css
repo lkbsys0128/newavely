@@ -17,7 +17,7 @@
   --season-berry: #70617f;
   --season-evergreen: #597c8d;
   --winter-snow: #ffffff;
-  --winter-reserve: 112px;
+  --winter-reserve: 144px;
 }
 :root[data-season="christmas"][data-theme="dark"] {
   --bg: #242a3a;
@@ -38,10 +38,20 @@
   --season-evergreen: #b2cede;
 }
 :root[data-season="christmas"] body { isolation: isolate; background: var(--bg); }
+/* Reserve a separate viewport strip so scrolling text never crosses the landscape. */
+:root[data-season="christmas"] .app-shell {
+  height: calc(100dvh - var(--winter-reserve) - env(safe-area-inset-bottom));
+  min-height: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  align-content: start;
+}
+:root[data-season="christmas"] .editorial-shell .sidebar { max-height: 100%; }
 .christmas-scene { display: none; }
 :root[data-season="christmas"] .christmas-scene {
   display: block; position: fixed; inset: 0; overflow: hidden; pointer-events: none;
   z-index: -1; contain: strict; --pixel-scale: 2; --scene-left: 232px; --ground-height: 48px;
+  top: auto; height: calc(var(--winter-reserve) + env(safe-area-inset-bottom));
 }
 .christmas-scene * { pointer-events: none; }
 .christmas-scene img { position: absolute; display: block; max-width: none; image-rendering: pixelated; user-select: none; }
@@ -73,16 +83,17 @@
 @keyframes christmas-lantern { 0%, 100% { opacity: 1; } 40% { opacity: .8; } 60% { opacity: .95; } }
 
 /* The page and fixed landscape share one canvas; cards and form fields retain their surfaces. */
-:root[data-season="christmas"] .page-transition { padding-bottom: calc(var(--winter-reserve) + env(safe-area-inset-bottom)); }
+:root[data-season="christmas"] .page-transition { padding-bottom: 24px; }
 :root[data-season="christmas"] .main-content { background: transparent; }
 :root[data-season="christmas"] .editorial-shell .sidebar { border-top: 0; background: var(--surface-strong); }
 :root[data-season="christmas"] .login-page { background: transparent; min-height: calc(100dvh - 220px); }
 :root[data-season="christmas"] .login-card { background: var(--surface); }
-:root[data-season="christmas"]:has(.login-page) { --winter-reserve: 220px; }
-.christmas-scene[data-intensity="quiet"] { --pixel-scale: 1; --ground-height: 24px; }
+:root[data-season="christmas"]:has(.login-page) { --winter-reserve: 260px; }
+:root[data-season="christmas"] .christmas-scene[data-intensity="quiet"] { --pixel-scale: 1; --ground-height: 24px; }
 .christmas-scene[data-intensity="quiet"] .christmas-mountains { height: 80px; background-size: 320px 80px; opacity: .16; }
 .christmas-scene[data-intensity="quiet"] .christmas-village { width: 240px; height: 64px; opacity: .2; }
-.christmas-scene[data-intensity="quiet"] :is(.christmas-trees, .christmas-snowman, .christmas-nativity, .christmas-lantern) { opacity: .4; }
+.christmas-scene[data-intensity="quiet"] .christmas-trees { opacity: .7; }
+.christmas-scene[data-intensity="quiet"] :is(.christmas-snowman, .christmas-nativity, .christmas-lantern) { opacity: 1; }
 .christmas-scene[data-intensity="quiet"] .christmas-ground { opacity: .2; }
 .christmas-scene[data-intensity="quiet"] .christmas-star { opacity: .5; animation: none; top: auto; bottom: 100px; }
 .christmas-snow[data-intensity="quiet"] i:nth-child(n + 13) { display: none; }
@@ -95,14 +106,14 @@
 @media (min-width: 1920px) {
   :root[data-season="christmas"] .christmas-scene[data-intensity="full"] { --pixel-scale: 3; --ground-height: 72px; }
   .christmas-scene[data-intensity="full"] .christmas-lantern { left: calc(var(--scene-left) + 210px); }
-  :root[data-season="christmas"]:has(.login-page) { --winter-reserve: 300px; }
+  :root[data-season="christmas"]:has(.login-page) { --winter-reserve: 380px; }
 }
 @media (max-width: 1024px) {
   :root[data-season="christmas"] .christmas-scene { --pixel-scale: 1; --ground-height: 24px; }
   .christmas-lantern { left: calc(var(--scene-left) + 86px); }
   .christmas-village { width: 240px; height: 64px; }
   .christmas-mountains { height: 80px; background-size: 320px 80px; }
-  :root[data-season="christmas"]:has(.login-page) { --winter-reserve: 128px; }
+  :root[data-season="christmas"]:has(.login-page) { --winter-reserve: 144px; }
 }
 @media (max-width: 1100px) {
   :root[data-season="christmas"] .christmas-scene { --scene-left: 0px; }
@@ -131,6 +142,7 @@
   :root[data-season="christmas"] .christmas-snow { display: none; }
 }
 @media print {
+  :root[data-season="christmas"] .app-shell { height: auto; overflow: visible; }
   .christmas-scene, .christmas-snow, .seasonal-theme-control { display: none !important; }
   :root[data-season="christmas"] .page-transition { padding-bottom: 0; }
 }
