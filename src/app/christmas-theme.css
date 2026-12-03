@@ -38,21 +38,12 @@
   --season-evergreen: #b2cede;
 }
 :root[data-season="christmas"] body { isolation: isolate; background: var(--bg); }
-/* Reserve a separate viewport strip so scrolling text never crosses the landscape. */
-:root[data-season="christmas"] .app-shell {
-  height: calc(100dvh - var(--winter-reserve) - env(safe-area-inset-bottom));
-  min-height: 0;
-  overflow: auto;
-  scrollbar-gutter: stable;
-  align-content: start;
-}
-:root[data-season="christmas"] .editorial-shell .sidebar { max-height: 100%; }
 .christmas-scene { display: none; }
 :root[data-season="christmas"] .christmas-scene {
   display: block; position: fixed; inset: 0; overflow: hidden; pointer-events: none;
   z-index: -1; contain: strict; --pixel-scale: 2; --scene-left: 232px; --ground-height: 48px;
-  top: auto; height: calc(var(--winter-reserve) + env(safe-area-inset-bottom));
 }
+:root[data-season="christmas"] .christmas-foreground { z-index: 1; }
 .christmas-scene * { pointer-events: none; }
 .christmas-scene img { position: absolute; display: block; max-width: none; image-rendering: pixelated; user-select: none; }
 .christmas-sky { position: absolute; inset: 0; background: var(--bg); }
@@ -83,7 +74,21 @@
 @keyframes christmas-lantern { 0%, 100% { opacity: 1; } 40% { opacity: .8; } 60% { opacity: .95; } }
 
 /* The page and fixed landscape share one canvas; cards and form fields retain their surfaces. */
-:root[data-season="christmas"] .page-transition { padding-bottom: 24px; }
+/* Avoid an animated stacking context trapping controls beneath foreground art. */
+:root[data-season="christmas"] .page-transition {
+  animation: none;
+  padding-bottom: calc(var(--winter-reserve) + env(safe-area-inset-bottom));
+}
+/* Low specificity preserves absolute/sticky positioning on existing controls. */
+:where(:root[data-season="christmas"]) :where(.main-content) :is(form, button, a, summary, label, input, select, textarea, [role="button"]) {
+  position: relative;
+  z-index: 2;
+}
+/* Paint-contained list items must lift as a unit to keep their controls visible. */
+:root[data-season="christmas"] :is(.member-status-card, .link-card, .feedback-item, .summary-row, .audit-row, .role-management-row, .group-card, .attendance-card):has(:is(button, a, input, select, textarea, summary)) {
+  position: relative;
+  z-index: 2;
+}
 :root[data-season="christmas"] .main-content { background: transparent; }
 :root[data-season="christmas"] .editorial-shell .sidebar { border-top: 0; background: var(--surface-strong); }
 :root[data-season="christmas"] .login-page { background: transparent; min-height: calc(100dvh - 220px); }
@@ -142,7 +147,6 @@
   :root[data-season="christmas"] .christmas-snow { display: none; }
 }
 @media print {
-  :root[data-season="christmas"] .app-shell { height: auto; overflow: visible; }
   .christmas-scene, .christmas-snow, .seasonal-theme-control { display: none !important; }
   :root[data-season="christmas"] .page-transition { padding-bottom: 0; }
 }

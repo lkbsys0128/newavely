@@ -58,10 +58,12 @@ export function ChristmasScene({ intensity = "full", paused = false }: { intensi
     <div className="christmas-ground" />
     <div className="christmas-trees christmas-trees-left">{asset("trees", "christmas-sprite", 80, 96)}{asset("tree-lights", "christmas-tree-lights", 80, 96)}</div>
     <div className="christmas-trees christmas-trees-right">{asset("trees", "christmas-sprite", 80, 96)}{asset("tree-lights", "christmas-tree-lights", 80, 96)}</div>
+    {asset("star", "christmas-star", 32, 40)}
+  </div>
+  <div className="christmas-scene christmas-foreground" data-intensity={intensity} data-paused={paused} aria-hidden="true">
     {asset("snowman", "christmas-snowman", 64, 64)}
     {asset("nativity", "christmas-nativity", 96, 80)}
     {asset("lantern", "christmas-lantern", 16, 24)}
-    {asset("star", "christmas-star", 32, 40)}
   </div>
     <div className="christmas-snow" data-intensity={intensity} data-paused={paused} aria-hidden="true">{Array.from({ length: 24 }, (_, index) => <i key={index} style={{
       "--snow-x": `${(index * 37 + 9) % 100}%`, "--snow-size": `${index % 3 === 0 ? 4 : 2}px`,

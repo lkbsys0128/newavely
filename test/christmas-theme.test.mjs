@@ -75,11 +75,13 @@ test("fixed winter landscape shares the page background without opaque page mask
   assert.doesNotMatch(css, /winter-sky-top|winter-sky-middle|winter-sky-bottom/);
 });
 
-test("landscape has a dedicated viewport strip and fully visible characters", () => {
-  assert.match(css, /\.app-shell \{\s*height: calc\(100dvh - var\(--winter-reserve\) - env\(safe-area-inset-bottom\)\);\s*min-height: 0;\s*overflow: auto;/);
-  assert.match(css, /top: auto; height: calc\(var\(--winter-reserve\) \+ env\(safe-area-inset-bottom\)\)/);
+test("characters layer above text while controls and end-of-page clearance remain accessible", () => {
+  assert.match(component, /className="christmas-scene christmas-foreground"[^>]*aria-hidden="true">\s*\{asset\("snowman"/);
+  assert.match(css, /\.christmas-foreground \{ z-index: 1; \}/);
+  assert.match(css, /:is\(form, button, a, summary, label, input, select, textarea, \[role="button"\]\) \{\s*position: relative;\s*z-index: 2;/);
+  assert.match(css, /\.page-transition \{\s*animation: none;\s*padding-bottom: calc\(var\(--winter-reserve\)/);
+  assert.doesNotMatch(css, /height: calc\(100dvh - var\(--winter-reserve\)/);
   assert.match(css, /:is\(\.christmas-snowman, \.christmas-nativity, \.christmas-lantern\) \{ opacity: 1; \}/);
-  assert.match(css, /\.app-shell \{ height: auto; overflow: visible; \}/);
 });
 
 test("snow moves smoothly while decorative lights retain stepped animation", () => {
