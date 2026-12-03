@@ -121,7 +121,16 @@
   :root[data-season="christmas"]:has(.login-page) { --winter-reserve: 144px; }
 }
 @media (max-width: 1100px) {
-  :root[data-season="christmas"] .christmas-scene { --scene-left: 0px; }
+  /* Keep both art layers the same size while mobile browser chrome resizes. */
+  :root[data-season="christmas"] .christmas-scene {
+    --scene-left: 0px;
+    top: auto;
+    bottom: 0;
+    height: calc(260px + env(safe-area-inset-bottom));
+    transform: translateZ(0);
+    backface-visibility: hidden;
+  }
+  .christmas-scene[data-intensity="full"] .christmas-star { top: auto; bottom: 176px; }
 }
 @media (max-width: 760px) {
   :root[data-season="christmas"] .christmas-scene { --scene-left: 0px; }

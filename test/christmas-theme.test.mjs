@@ -84,6 +84,12 @@ test("characters layer above text while controls and end-of-page clearance remai
   assert.match(css, /:is\(\.christmas-snowman, \.christmas-nativity, \.christmas-lantern\) \{ opacity: 1; \}/);
 });
 
+test("mobile art uses a stable bottom layer without per-scroll JavaScript", () => {
+  assert.match(css, /@media \(max-width: 1100px\) \{[\s\S]*?\.christmas-scene \{\s*--scene-left: 0px;\s*top: auto;\s*bottom: 0;\s*height: calc\(260px \+ env\(safe-area-inset-bottom\)\);\s*transform: translateZ\(0\);/);
+  assert.match(css, /\.christmas-scene\[data-intensity="full"\] \.christmas-star \{ top: auto; bottom: 176px; \}/);
+  assert.doesNotMatch(component, /visualViewport|requestAnimationFrame|addEventListener\("scroll"/);
+});
+
 test("snow moves smoothly while decorative lights retain stepped animation", () => {
   assert.match(css, /animation: pixel-snowfall var\(--snow-duration\) var\(--snow-delay\) linear infinite/);
   assert.match(css, /christmas-lights 4s steps\(2, end\) infinite/);
