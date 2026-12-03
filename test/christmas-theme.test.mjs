@@ -75,6 +75,13 @@ test("fixed winter landscape shares the page background without opaque page mask
   assert.doesNotMatch(css, /winter-sky-top|winter-sky-middle|winter-sky-bottom/);
 });
 
+test("landscape has a dedicated viewport strip and fully visible characters", () => {
+  assert.match(css, /\.app-shell \{\s*height: calc\(100dvh - var\(--winter-reserve\) - env\(safe-area-inset-bottom\)\);\s*min-height: 0;\s*overflow: auto;/);
+  assert.match(css, /top: auto; height: calc\(var\(--winter-reserve\) \+ env\(safe-area-inset-bottom\)\)/);
+  assert.match(css, /:is\(\.christmas-snowman, \.christmas-nativity, \.christmas-lantern\) \{ opacity: 1; \}/);
+  assert.match(css, /\.app-shell \{ height: auto; overflow: visible; \}/);
+});
+
 test("snow moves smoothly while decorative lights retain stepped animation", () => {
   assert.match(css, /animation: pixel-snowfall var\(--snow-duration\) var\(--snow-delay\) linear infinite/);
   assert.match(css, /christmas-lights 4s steps\(2, end\) infinite/);

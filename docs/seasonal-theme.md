@@ -9,8 +9,10 @@ the scene and scoped palette. It is not a global administrator setting.
 `SeasonalTheme` mounts in the shared layout. Signed-out home uses the full scene;
 other routes use smaller, quieter decorations behind a transparent page canvas.
 The body and sky share `--bg` in both modes. Cards and form fields retain their
-opaque surfaces. The fixed bottom scenery stays in place while content scrolls;
-quiet-mode artwork has reduced opacity to protect text contrast.
+opaque surfaces. The fixed bottom scenery has a dedicated viewport strip, while
+the app shell scrolls above it. Characters retain full opacity; secondary scenery
+is quieter. The strip is 144px on internal pages (96px in short landscape), plus
+the safe-area inset. Full login scenery reserves more room for larger sprites.
 The development-only `/design-preview/seasonal` route previews the full scene.
 Future seasons can extend the registry/type and supply another scoped scene.
 
@@ -46,7 +48,7 @@ database migrations, environment variables, or authentication changes are needed
 Screenshots and viewport measurements are in `/tmp/newavely-pixel-christmas/`.
 Native OS reduced-motion emulation and real-device safe-area/browser-toolbar
 testing were not available in this browser interface. These remain review checks;
-CSS support is implemented. Individual opaque cards can conceal background artwork,
-intentionally favoring readability; the page itself no longer masks the landscape.
+CSS support is implemented. Full-screen dialogs may cover the scenery intentionally;
+ordinary page content is clipped to the scroll viewport above the landscape.
 
 This change is for review only: no production deployment or merge was performed.
