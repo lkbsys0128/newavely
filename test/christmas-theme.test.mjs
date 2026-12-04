@@ -96,7 +96,7 @@ test("mobile art uses a stable bottom layer without per-scroll JavaScript", () =
 });
 
 test("village is subtly translucent in both full and quiet scenes", () => {
-  assert.match(css, /\.christmas-foreground \.christmas-village,\s*\.christmas-foreground\[data-intensity="quiet"\] \.christmas-village \{ opacity: \.85; \}/);
+  assert.match(css, /\.christmas-foreground \.christmas-village,\s*\.christmas-foreground\[data-intensity="quiet"\] \.christmas-village \{ opacity: \.7; \}/);
 });
 
 test("snow moves smoothly while decorative lights retain stepped animation", () => {
