@@ -13,7 +13,9 @@ opaque surfaces. Only the flat sky is behind normal scrolling content (z-index -
 Mountains, village, snow ground, trees, star, snowman, nativity and lantern form
 a separate inert foreground (z-index 1). Landscape objects use full opacity so
 text passes behind their solid pixels, while transparent asset cutouts stay clear.
-The village alone uses 70% opacity for a softer appearance in both scene modes.
+The village uses 50% opacity and 75% brightness in both scene modes. Mountains
+use 50% brightness. The star uses 120% brightness and a gentle six-second stepped
+twinkle in both modes, respecting reduced-motion and page visibility settings.
 New browsers default to dark mode; an explicit saved light/dark choice is retained.
 Controls and forms are above the characters (z-index 2); page-entry animation is
 disabled to avoid trapping controls in an ancestor stacking context. Interactive
