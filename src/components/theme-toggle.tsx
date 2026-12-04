@@ -10,15 +10,15 @@ const storageKey = "newavely-theme";
 
 function getInitialTheme(): Theme {
   if (typeof window === "undefined") {
-    return "light";
+    return "dark";
   }
 
-  const savedTheme = window.localStorage.getItem(storageKey);
-  if (savedTheme === "light" || savedTheme === "dark") {
-    return savedTheme;
-  }
+  try {
+    const savedTheme = window.localStorage.getItem(storageKey);
+    if (savedTheme === "light" || savedTheme === "dark") return savedTheme;
+  } catch {}
 
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  return "dark";
 }
 
 function applyTheme(theme: Theme) {
@@ -28,7 +28,7 @@ function applyTheme(theme: Theme) {
 
 export function ThemeToggle({ compact = false }: { compact?: boolean }) {
   const { t, locale } = useLanguage();
-  const [theme, setTheme] = useState<Theme>("light");
+  const [theme, setTheme] = useState<Theme>("dark");
 
   useEffect(() => {
     const initialTheme = getInitialTheme();
@@ -41,7 +41,7 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
   function toggleTheme() {
     const nextTheme = theme === "dark" ? "light" : "dark";
     setTheme(nextTheme);
-    window.localStorage.setItem(storageKey, nextTheme);
+    try { window.localStorage.setItem(storageKey, nextTheme); } catch {}
     applyTheme(nextTheme);
   }
 

@@ -13,6 +13,8 @@ opaque surfaces. Only the flat sky is behind normal scrolling content (z-index -
 Mountains, village, snow ground, trees, star, snowman, nativity and lantern form
 a separate inert foreground (z-index 1). Landscape objects use full opacity so
 text passes behind their solid pixels, while transparent asset cutouts stay clear.
+The village alone uses 85% opacity for a softer appearance in both scene modes.
+New browsers default to dark mode; an explicit saved light/dark choice is retained.
 Controls and forms are above the characters (z-index 2); page-entry animation is
 disabled to avoid trapping controls in an ancestor stacking context. Interactive
 paint-contained cards lift as a unit without disabling their rendering optimization.
