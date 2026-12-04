@@ -3,10 +3,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 
-test("account tools and menu button sit beside the brand", () => {
+test("menu button sits beside brand and account tools lead the dropdown", () => {
   const layout = read("../src/app/layout.tsx");
   assert.ok(layout.indexOf('className="brand-header"') < layout.indexOf("<NavigationTools"));
-  assert.ok(layout.indexOf("<NavigationTools") < layout.indexOf('className="sidebar-menu"'));
+  assert.ok(layout.indexOf("<MobileMenuButton") < layout.indexOf('className="sidebar-menu"'));
+  assert.ok(layout.indexOf("<NavigationTools") > layout.indexOf('className="sidebar-menu"'));
   assert.ok(layout.indexOf("<NavigationTools") < layout.indexOf("<MobileAwareNav"));
   assert.doesNotMatch(layout, /className="auth-card"/);
   const tools = read("../src/components/navigation-tools.tsx");
@@ -19,7 +20,8 @@ test("header menu exposes expanded state and closes on navigation or Escape", ()
   const tools = read("../src/components/navigation-tools.tsx");
   const nav = read("../src/components/mobile-aware-nav.tsx");
   assert.match(tools, /aria-expanded=\{menuOpen\}/);
-  assert.match(tools, /aria-controls="primary-navigation"/);
+  assert.match(tools, /aria-controls="navigation-panel"/);
+  assert.match(read("../src/app/layout.tsx"), /className="sidebar-menu" id="navigation-panel"/);
   assert.match(tools, /event.key !== "Escape"/);
   assert.match(tools, /removeEventListener\("change", sync\)/);
   assert.match(nav, /id="primary-navigation"/);
