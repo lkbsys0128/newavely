@@ -70,7 +70,7 @@
 .christmas-snow i:nth-child(4n)::after { inset: 1px -2px; }
 @keyframes pixel-snowfall { from { transform: translate(0, -16px); } to { transform: translate(var(--snow-drift), calc(100dvh + 32px)); } }
 @keyframes christmas-lights { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
-@keyframes christmas-star { 0%, 100% { opacity: 1; } 50% { opacity: .65; } }
+@keyframes christmas-star { 0%, 100% { opacity: 1; } 50% { opacity: .75; } }
 @keyframes christmas-lantern { 0%, 100% { opacity: 1; } 40% { opacity: .8; } 60% { opacity: .95; } }
 
 /* The page and fixed landscape share one canvas; cards and form fields retain their surfaces. */
@@ -100,14 +100,16 @@
 .christmas-scene[data-intensity="quiet"] .christmas-trees { opacity: .7; }
 .christmas-scene[data-intensity="quiet"] :is(.christmas-snowman, .christmas-nativity, .christmas-lantern) { opacity: 1; }
 .christmas-scene[data-intensity="quiet"] .christmas-ground { opacity: .2; }
-.christmas-scene[data-intensity="quiet"] .christmas-star { opacity: .5; animation: none; top: auto; bottom: 100px; }
+.christmas-scene[data-intensity="quiet"] .christmas-star { top: auto; bottom: 100px; }
 .christmas-snow[data-intensity="quiet"] i:nth-child(n + 13) { display: none; }
 .christmas-scene[data-intensity="quiet"] .christmas-lantern { left: calc(var(--scene-left) + 82px); }
 /* Solid objects occlude scrolling text; transparent SVG cutouts remain clear. */
 .christmas-foreground :is(.christmas-mountains, .christmas-village, .christmas-ground, .christmas-trees),
 .christmas-foreground[data-intensity="quiet"] :is(.christmas-mountains, .christmas-village, .christmas-ground, .christmas-trees) { opacity: 1; }
 .christmas-foreground .christmas-village,
-.christmas-foreground[data-intensity="quiet"] .christmas-village { opacity: .7; }
+.christmas-foreground[data-intensity="quiet"] .christmas-village { opacity: .5; filter: brightness(.75); }
+.christmas-foreground .christmas-mountains { filter: brightness(.5); }
+.christmas-foreground .christmas-star { filter: brightness(1.2); }
 
 .seasonal-theme-control { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; text-align: left; font-size: 12px; color: var(--muted); }
 .seasonal-theme-control select { width: 100%; min-width: 0; min-height: 40px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); font: inherit; }

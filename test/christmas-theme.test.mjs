@@ -35,7 +35,10 @@ test("first-paint bootstrap matches the resolver and tolerates blocked storage",
 });
 
 test("theme is opt-in scoped and preserves logo, typography and semantic status colors", () => {
-  assert.doesNotMatch(css, /--danger\s*:|--accent-2\s*:|font-family\s*:|filter\s*:/);
+  assert.doesNotMatch(css, /--danger\s*:|--accent-2\s*:|font-family\s*:/);
+  const nonVillageCss = css.replace(/\.christmas-foreground \.christmas-village,\s*\.christmas-foreground\[data-intensity="quiet"\] \.christmas-village \{[^}]*\}/, "");
+  const nonArtworkCss = nonVillageCss.replace(/\.christmas-foreground \.christmas-(?:mountains|star) \{[^}]*\}/g, "");
+  assert.doesNotMatch(nonArtworkCss, /filter\s*:/);
   assert.match(layout, /src="\/newave-icon.png"/);
   assert.doesNotMatch(layout, /christmas-mark|Snowflake/);
   assert.match(layout, /<SeasonalTheme signedIn=\{signedIn\}/);
@@ -98,7 +101,10 @@ test("mobile art uses a stable bottom layer without per-scroll JavaScript", () =
 });
 
 test("village is subtly translucent in both full and quiet scenes", () => {
-  assert.match(css, /\.christmas-foreground \.christmas-village,\s*\.christmas-foreground\[data-intensity="quiet"\] \.christmas-village \{ opacity: \.7; \}/);
+  assert.match(css, /\.christmas-foreground \.christmas-village,\s*\.christmas-foreground\[data-intensity="quiet"\] \.christmas-village \{ opacity: \.5; filter: brightness\(\.75\); \}/);
+  assert.match(css, /\.christmas-mountains \{ filter: brightness\(\.5\); \}/);
+  assert.match(css, /\.christmas-star \{ filter: brightness\(1\.2\); \}/);
+  assert.doesNotMatch(css, /\[data-intensity="quiet"\] \.christmas-star \{[^}]*animation: none/);
 });
 
 test("snow moves smoothly while decorative lights retain stepped animation", () => {
