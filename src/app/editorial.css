@@ -87,7 +87,7 @@ body:has(.editorial-dashboard) { background: var(--bg); }
   .editorial-shell .brand-header .brand strong { font-size: 22px; }
   .editorial-shell .brand-header .brand span { display: block; font-size: 11px; }
   .editorial-shell .brand-header .brand-mark { width: 30px; height: 40px; }
-  .sidebar-menu > .navigation-tools { justify-content: flex-start; gap: 4px; }
+  .sidebar-menu > .navigation-tools { justify-content: flex-end; gap: 4px; }
   .navigation-tools .nav-tool-menu { display: inline-flex; }
   .navigation-tools .nav-tool-menu[aria-expanded="true"] { background: var(--interaction-selected); color: var(--interaction-ink); border-color: var(--interaction-border); }
   .editorial-shell .sidebar-menu:has(.mobile-menu-control:not(:checked)) { display: none; }
