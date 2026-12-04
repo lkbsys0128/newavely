@@ -17,7 +17,7 @@ test("menu button sits beside brand and account tools lead the dropdown", () => 
   assert.doesNotMatch(settings, /<LogIn/);
   assert.match(header, /signedIn \? <SignOutButton enabled=\{authEnabled\} compact/);
   assert.match(header, /<LogIn/);
-  assert.ok(header.indexOf("<SignOutButton") < header.indexOf('id="header-menu-button"'));
+  assert.ok(header.indexOf('id="header-menu-button"') < header.indexOf("<SignOutButton"));
   assert.match(layout, /<MobileMenuButton signedIn=\{signedIn\} authEnabled=\{authEnabled\}/);
   assert.match(tools, /aria-label=\{t\("signIn"\)\}/);
 });
