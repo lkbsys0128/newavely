@@ -83,7 +83,9 @@ test("characters layer above text while controls and end-of-page clearance remai
   assert.doesNotMatch(foreground, /christmas-sky/);
   assert.match(css, /\.christmas-foreground\[data-intensity="quiet"\] :is\(\.christmas-mountains, \.christmas-village, \.christmas-ground, \.christmas-trees\) \{ opacity: 1; \}/);
   assert.match(css, /\.christmas-foreground \{ z-index: 1; \}/);
-  assert.match(css, /:is\(form, button, a, summary, label, input, select, textarea, \[role="button"\]\) \{\s*position: relative;\s*z-index: 2;/);
+  assert.match(css, /:is\(form, button, summary, label, input, select, textarea, \[role="button"\]\) \{\s*position: relative;\s*z-index: 2;/);
+  assert.doesNotMatch(css, /:is\(form, button, a,/);
+  assert.doesNotMatch(css, /:has\(:is\(button, a,/);
   assert.match(css, /\.page-transition \{\s*animation: none;\s*padding-bottom: calc\(var\(--winter-reserve\)/);
   assert.doesNotMatch(css, /height: calc\(100dvh - var\(--winter-reserve\)/);
   assert.match(css, /:is\(\.christmas-snowman, \.christmas-nativity, \.christmas-lantern\) \{ opacity: 1; \}/);

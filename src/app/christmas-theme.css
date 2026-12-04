@@ -80,12 +80,12 @@
   padding-bottom: calc(var(--winter-reserve) + env(safe-area-inset-bottom));
 }
 /* Low specificity preserves absolute/sticky positioning on existing controls. */
-:where(:root[data-season="christmas"]) :where(.main-content) :is(form, button, a, summary, label, input, select, textarea, [role="button"]) {
+:where(:root[data-season="christmas"]) :where(.main-content) :is(form, button, summary, label, input, select, textarea, [role="button"]) {
   position: relative;
   z-index: 2;
 }
 /* Paint-contained list items must lift as a unit to keep their controls visible. */
-:root[data-season="christmas"] :is(.member-status-card, .link-card, .feedback-item, .summary-row, .audit-row, .role-management-row, .group-card, .attendance-card):has(:is(button, a, input, select, textarea, summary)) {
+:root[data-season="christmas"] :is(.member-status-card, .link-card, .feedback-item, .summary-row, .audit-row, .role-management-row, .group-card, .attendance-card):has(:is(button, [role="button"], input, select, textarea, summary)) {
   position: relative;
   z-index: 2;
 }

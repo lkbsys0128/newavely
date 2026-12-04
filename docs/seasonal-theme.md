@@ -17,7 +17,9 @@ The village alone uses 70% opacity for a softer appearance in both scene modes.
 New browsers default to dark mode; an explicit saved light/dark choice is retained.
 Controls and forms are above the characters (z-index 2); page-entry animation is
 disabled to avoid trapping controls in an ancestor stacking context. Interactive
-paint-contained cards lift as a unit without disabling their rendering optimization.
+paint-contained cards with form controls lift as a unit without disabling their rendering optimization.
+Ordinary hyperlinks follow the text layer behind the art; links alone do not lift
+their cards. Decorative layers remain pointer-events:none, so links stay clickable.
 End padding lets the final text scroll clear of characters: 144px on internal pages
 (96px in short landscape), plus the safe-area inset. Full login scenery reserves
 more end padding for larger sprites. No dedicated viewport strip is used.
