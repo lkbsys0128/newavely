@@ -83,10 +83,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             </div>
 
             <div className="sidebar-menu">
-              <input className="mobile-menu-control" id="mobile-menu-control" type="checkbox" />
-              <label className="mobile-menu-toggle" htmlFor="mobile-menu-control">
-                <LocalizedText id="menu" />
-              </label>
+              <input className="mobile-menu-control" id="mobile-menu-control" type="checkbox" tabIndex={-1} aria-hidden="true" />
 
               <MobileAwareNav items={visibleNavItems} />
             </div>
