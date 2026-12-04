@@ -8,12 +8,12 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { SeasonalThemeControl } from "@/components/seasonal-theme";
 import { SignOutButton } from "@/components/sign-out-button";
 
-export function NavigationTools() {
+export function NavigationTools({ canManageSeasonal = false }: { canManageSeasonal?: boolean }) {
   const { t, locale } = useLanguage();
   return <div className="navigation-tools" role="group" aria-label={t("account")} lang={locale}>
     <LanguageToggle compact />
     <ThemeToggle compact />
-    <SeasonalThemeControl compact />
+    {canManageSeasonal && <SeasonalThemeControl compact />}
   </div>;
 }
 

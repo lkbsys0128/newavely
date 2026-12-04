@@ -1,5 +1,13 @@
 # Newavely
 
+## Global Seasonal Theme
+
+Apply `db/066_global_seasonal_setting.sql` after 065 and before deploying the global seasonal setting UI.
+Only registered active/care owners can change auto/on/off. The setting applies to
+all visitors, including signed-out users, on load and within one minute on open visible pages.
+Writes are audited and version-checked; existing personal seasonal settings are ignored.
+No additional environment variables are required.
+
 ### 웹형 주보 (065)
 
 `db/065_web_bulletins.sql`을 앱 배포 전에 적용합니다 (064 계정 기능과 독립적). 기존 이미지 주보와 이력을 보존하며, 관리자 전용 웹 편집·초안·게시 기능을 추가합니다. 초안은 공개되지 않으며 익명/가입 대기는 최신 게시본만 조회합니다. 이미지 첨부는 비공개 `bulletin-assets` 버킷을 사용합니다. 파일은 JPEG/PNG 3MB 이하이며 DB 백업에 바이너리는 포함되지 않습니다. 삭제된 행의 파일도 과거 이력 보존을 위해 자동 삭제하지 않습니다. 추가 환경 변수는 없습니다.
