@@ -52,11 +52,12 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         const savedTheme = localStorage.getItem("newavely-theme");
         const theme = savedTheme === "light" || savedTheme === "dark"
           ? savedTheme
-          : (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+          : "dark";
         document.documentElement.dataset.theme = theme;
         document.documentElement.style.colorScheme = theme;
       } catch {
-        document.documentElement.dataset.theme = "light";
+        document.documentElement.dataset.theme = "dark";
+        document.documentElement.style.colorScheme = "dark";
       }
     })();
   `;
