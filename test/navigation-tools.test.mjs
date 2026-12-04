@@ -12,7 +12,11 @@ test("menu button sits beside brand and account tools lead the dropdown", () => 
   assert.doesNotMatch(layout, /className="auth-card"/);
   const tools = read("../src/components/navigation-tools.tsx");
   for (const tag of ["LanguageToggle", "ThemeToggle", "SeasonalThemeControl"]) assert.match(tools, new RegExp(`<${tag} compact`));
-  assert.match(tools, /signedIn \? <SignOutButton enabled=\{authEnabled\} compact/);
+  const [settings, header] = tools.split("export function MobileMenuButton");
+  assert.doesNotMatch(settings, /<SignOutButton/);
+  assert.match(header, /signedIn && <SignOutButton enabled=\{authEnabled\} compact/);
+  assert.ok(header.indexOf("<SignOutButton") < header.indexOf('id="header-menu-button"'));
+  assert.match(layout, /<MobileMenuButton signedIn=\{signedIn\} authEnabled=\{authEnabled\}/);
   assert.match(tools, /aria-label=\{t\("signIn"\)\}/);
 });
 
@@ -33,6 +37,7 @@ test("compact tools keep accessible labels and stable touch dimensions", () => {
   const css = read("../src/app/editorial.css");
   assert.match(css, /flex: 0 0 44px; width: 44px; height: 44px/);
   assert.match(css, /nav-tool:focus-visible/);
+  assert.match(css, /sidebar-menu > \.navigation-tools \{ justify-content: flex-start; gap: 4px;/);
   assert.match(css, /\.brand-header \{ display: flex; align-items: center; justify-content: space-between;/);
   assert.match(css, /sidebar-menu \{ display: flex; flex-direction: column;[^}]*width: 100%;/);
   assert.match(css, /content: attr\(data-tooltip\)/);

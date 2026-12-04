@@ -79,12 +79,12 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                 <LocalizedText id="community" />
               </div>
             </BrandLink>
-            <MobileMenuButton />
+            <MobileMenuButton signedIn={signedIn} authEnabled={authEnabled} />
             </div>
 
             <div className="sidebar-menu" id="navigation-panel">
               <input className="mobile-menu-control" id="mobile-menu-control" type="checkbox" tabIndex={-1} aria-hidden="true" />
-              <NavigationTools signedIn={signedIn} authEnabled={authEnabled} />
+              <NavigationTools signedIn={signedIn} />
               <MobileAwareNav items={visibleNavItems} />
             </div>
           </NavigationRegion>
