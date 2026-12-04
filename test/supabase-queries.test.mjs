@@ -476,7 +476,7 @@ test("attendance extra counts load through page data and save through a separate
 });
 
 test("mobile navigation collapses into an expandable dropdown", () => {
-  assert.match(layoutSource, /<div className="sidebar-menu">/);
+  assert.match(layoutSource, /<div className="sidebar-menu" id="navigation-panel">/);
   assert.match(layoutSource, /className="mobile-menu-control"[\s\S]*type="checkbox"/);
   assert.doesNotMatch(layoutSource, /<label className="mobile-menu-toggle"/);
   assert.match(layoutSource, /<MobileAwareNav items=\{visibleNavItems\} \/>/);

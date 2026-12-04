@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { LanguageProvider, LocalizedText, NavigationRegion, BrandLink } from "@/components/language-provider";
-import { NavigationTools } from "@/components/navigation-tools";
+import { MobileMenuButton, NavigationTools } from "@/components/navigation-tools";
 import { localeCookie, parseLocale } from "@/lib/i18n";
 import { isRegisteredMember } from "@/lib/registration-access";
 import Image from "next/image";
@@ -79,12 +79,12 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                 <LocalizedText id="community" />
               </div>
             </BrandLink>
-            <NavigationTools signedIn={signedIn} authEnabled={authEnabled} />
+            <MobileMenuButton />
             </div>
 
-            <div className="sidebar-menu">
+            <div className="sidebar-menu" id="navigation-panel">
               <input className="mobile-menu-control" id="mobile-menu-control" type="checkbox" tabIndex={-1} aria-hidden="true" />
-
+              <NavigationTools signedIn={signedIn} authEnabled={authEnabled} />
               <MobileAwareNav items={visibleNavItems} />
             </div>
           </NavigationRegion>
