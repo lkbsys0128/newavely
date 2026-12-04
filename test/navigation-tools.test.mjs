@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 
-test("account tools sit beside the brand above the independent menu row", () => {
+test("account tools and menu button sit beside the brand", () => {
   const layout = read("../src/app/layout.tsx");
   assert.ok(layout.indexOf('className="brand-header"') < layout.indexOf("<NavigationTools"));
   assert.ok(layout.indexOf("<NavigationTools") < layout.indexOf('className="sidebar-menu"'));
@@ -13,6 +13,18 @@ test("account tools sit beside the brand above the independent menu row", () => 
   for (const tag of ["LanguageToggle", "ThemeToggle", "SeasonalThemeControl"]) assert.match(tools, new RegExp(`<${tag} compact`));
   assert.match(tools, /signedIn \? <SignOutButton enabled=\{authEnabled\} compact/);
   assert.match(tools, /aria-label=\{t\("signIn"\)\}/);
+});
+
+test("header menu exposes expanded state and closes on navigation or Escape", () => {
+  const tools = read("../src/components/navigation-tools.tsx");
+  const nav = read("../src/components/mobile-aware-nav.tsx");
+  assert.match(tools, /aria-expanded=\{menuOpen\}/);
+  assert.match(tools, /aria-controls="primary-navigation"/);
+  assert.match(tools, /event.key !== "Escape"/);
+  assert.match(tools, /removeEventListener\("change", sync\)/);
+  assert.match(nav, /id="primary-navigation"/);
+  assert.match(nav, /control.dispatchEvent\(new Event\("change"\)\)/);
+  assert.match(read("../src/app/editorial.css"), /sidebar-menu:has\(\.mobile-menu-control:not\(:checked\)\) \{ display: none;/);
 });
 
 test("compact tools keep accessible labels and stable touch dimensions", () => {

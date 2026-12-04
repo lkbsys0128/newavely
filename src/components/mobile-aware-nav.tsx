@@ -15,11 +15,12 @@ export function MobileAwareNav({ items }: { items: NavItem[] }) {
     const control = document.getElementById("mobile-menu-control");
     if (control instanceof HTMLInputElement) {
       control.checked = false;
+      control.dispatchEvent(new Event("change"));
     }
   }
 
   return (
-    <nav className="nav-list" lang={locale} aria-label={t("sections")}>
+    <nav className="nav-list" id="primary-navigation" lang={locale} aria-label={t("sections")}>
       {items.map((item) => (
         <Link
           aria-current={pathname === item.href ? "page" : undefined}
