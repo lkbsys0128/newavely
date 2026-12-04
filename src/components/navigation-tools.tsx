@@ -8,16 +8,12 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { SeasonalThemeControl } from "@/components/seasonal-theme";
 import { SignOutButton } from "@/components/sign-out-button";
 
-export function NavigationTools({ signedIn }: { signedIn: boolean }) {
+export function NavigationTools() {
   const { t, locale } = useLanguage();
   return <div className="navigation-tools" role="group" aria-label={t("account")} lang={locale}>
     <LanguageToggle compact />
     <ThemeToggle compact />
     <SeasonalThemeControl compact />
-    {!signedIn &&
-      <Link className="nav-tool nav-tool-account" href="/" aria-label={t("signIn")} title={t("signIn")} data-tooltip={t("signIn")}>
-        <LogIn size={18} aria-hidden="true" />
-      </Link>}
   </div>;
 }
 
@@ -50,7 +46,10 @@ export function MobileMenuButton({ signedIn, authEnabled }: { signedIn: boolean;
     control.dispatchEvent(new Event("change"));
   }
   return <div className="navigation-tools header-menu-tools" data-signed-in={signedIn} lang={locale}>
-    {signedIn && <SignOutButton enabled={authEnabled} compact />}
+    {signedIn ? <SignOutButton enabled={authEnabled} compact /> :
+      <Link className="nav-tool nav-tool-account" href="/" aria-label={t("signIn")} title={t("signIn")} data-tooltip={t("signIn")}>
+        <LogIn size={18} aria-hidden="true" />
+      </Link>}
     <button className="nav-tool nav-tool-menu" id="header-menu-button" type="button"
       aria-label={t("menu")} title={t("menu")} aria-expanded={menuOpen}
       aria-controls="navigation-panel" onClick={toggleMenu}>

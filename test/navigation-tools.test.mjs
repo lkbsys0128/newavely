@@ -14,7 +14,9 @@ test("menu button sits beside brand and account tools lead the dropdown", () => 
   for (const tag of ["LanguageToggle", "ThemeToggle", "SeasonalThemeControl"]) assert.match(tools, new RegExp(`<${tag} compact`));
   const [settings, header] = tools.split("export function MobileMenuButton");
   assert.doesNotMatch(settings, /<SignOutButton/);
-  assert.match(header, /signedIn && <SignOutButton enabled=\{authEnabled\} compact/);
+  assert.doesNotMatch(settings, /<LogIn/);
+  assert.match(header, /signedIn \? <SignOutButton enabled=\{authEnabled\} compact/);
+  assert.match(header, /<LogIn/);
   assert.ok(header.indexOf("<SignOutButton") < header.indexOf('id="header-menu-button"'));
   assert.match(layout, /<MobileMenuButton signedIn=\{signedIn\} authEnabled=\{authEnabled\}/);
   assert.match(tools, /aria-label=\{t\("signIn"\)\}/);
