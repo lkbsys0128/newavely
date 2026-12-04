@@ -46,14 +46,14 @@ export function MobileMenuButton({ signedIn, authEnabled }: { signedIn: boolean;
     control.dispatchEvent(new Event("change"));
   }
   return <div className="navigation-tools header-menu-tools" data-signed-in={signedIn} lang={locale}>
-    {signedIn ? <SignOutButton enabled={authEnabled} compact /> :
-      <Link className="nav-tool nav-tool-account" href="/" aria-label={t("signIn")} title={t("signIn")} data-tooltip={t("signIn")}>
-        <LogIn size={18} aria-hidden="true" />
-      </Link>}
     <button className="nav-tool nav-tool-menu" id="header-menu-button" type="button"
       aria-label={t("menu")} title={t("menu")} aria-expanded={menuOpen}
       aria-controls="navigation-panel" onClick={toggleMenu}>
       {menuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
     </button>
+    {signedIn ? <SignOutButton enabled={authEnabled} compact /> :
+      <Link className="nav-tool nav-tool-account" href="/" aria-label={t("signIn")} title={t("signIn")} data-tooltip={t("signIn")}>
+        <LogIn size={18} aria-hidden="true" />
+      </Link>}
   </div>;
 }
