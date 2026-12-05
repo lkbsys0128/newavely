@@ -47,6 +47,7 @@ test("compact tools keep accessible labels and stable touch dimensions", () => {
   assert.match(css, /@media \(min-width: 761px\) \{\s*\.header-menu-tools \{ display: none; \}/);
   assert.match(css, /@media \(max-width: 760px\) \{\s*\.desktop-account-tool \{ display: none; \}/);
   const seasonal = read("../src/components/seasonal-theme.tsx");
-  assert.match(seasonal, /select aria-label=\{t\("seasonal"\)\}/);
+  assert.match(seasonal, /select aria-label=\{t\("seasonalGlobal"\)\}/);
+  assert.match(read("../src/components/navigation-tools.tsx"), /canManageSeasonal && <SeasonalThemeControl/);
   for (const value of ["auto", "on", "off"]) assert.ok(seasonal.includes(`option value="${value}"`));
 });

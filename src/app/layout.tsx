@@ -18,6 +18,8 @@ import "./autumn-theme.css";
 import "./christmas-theme.css";
 import { SeasonalTheme } from "@/components/seasonal-theme";
 import { seasonalBootstrapScript } from "@/lib/seasonal-theme";
+import { getSeasonalSetting } from "@/lib/supabase/seasonal-setting";
+import { SeasonalSettingProvider } from "@/components/seasonal-setting-provider";
 
 export const metadata: Metadata = {
   title: "Newavely · 뉴웨이브 공동체",
@@ -46,6 +48,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const locale = parseLocale((await cookies()).get(localeCookie)?.value);
   const { role: navRole, signedIn } = await getCurrentNavState();
   const visibleNavItems = getVisibleNavItems(navRole);
+  const seasonalSetting = await getSeasonalSetting();
   const themeScript = `
     (() => {
       try {
@@ -66,8 +69,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html lang="ko" suppressHydrationWarning>
       <body>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-        <script dangerouslySetInnerHTML={{ __html: seasonalBootstrapScript() }} />
+        <script dangerouslySetInnerHTML={{ __html: seasonalBootstrapScript(seasonalSetting.preference) }} />
         <LanguageProvider initialLocale={locale}>
+        <SeasonalSettingProvider initial={seasonalSetting}>
         <SeasonalTheme signedIn={signedIn} />
         <div className="app-shell editorial-shell">
           <NavigationRegion as="aside" className="sidebar" label="mainMenu">
@@ -84,7 +88,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
 
             <div className="sidebar-menu" id="navigation-panel">
               <input className="mobile-menu-control" id="mobile-menu-control" type="checkbox" tabIndex={-1} aria-hidden="true" />
-              <NavigationTools signedIn={signedIn} authEnabled={authEnabled} />
+              <NavigationTools signedIn={signedIn} authEnabled={authEnabled} canManageSeasonal={navRole === "owner"} />
               <MobileAwareNav items={visibleNavItems} />
             </div>
           </NavigationRegion>
@@ -93,6 +97,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <PageTransition>{children}</PageTransition>
           </Suspense>
         </div>
+        </SeasonalSettingProvider>
         </LanguageProvider>
       </body>
     </html>

@@ -4,42 +4,36 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
 import { useLanguage } from "@/components/language-provider";
 import { Sparkles } from "lucide-react";
-import { parseSeasonalPreference, resolveSeasonalTheme, seasonalConfig } from "@/lib/seasonal-theme";
+import { parseSeasonalPreference, resolveSeasonalTheme } from "@/lib/seasonal-theme";
+import { useSeasonalSetting } from "@/components/seasonal-setting-provider";
+import { saveSeasonalSetting } from "@/app/seasonal-actions";
+import type { MessageKey } from "@/lib/i18n";
 
 export function SeasonalTheme({ signedIn }: { signedIn: boolean }) {
   const pathname = usePathname();
+  const { setting } = useSeasonalSetting();
   const [enabled, setEnabled] = useState(false);
   const [paused, setPaused] = useState(false);
   const preview = process.env.NODE_ENV === "development" && pathname === "/design-preview/seasonal";
   const intensity = preview || (!signedIn && pathname === "/") ? "full" : "quiet";
 
   useEffect(() => {
-    let preference = parseSeasonalPreference(null);
-    try { preference = parseSeasonalPreference(localStorage.getItem(seasonalConfig.storageKey)); } catch {}
+    const preference = setting.preference;
     function sync() {
       const season = resolveSeasonalTheme(new Date(), preference);
       document.documentElement.dataset.season = season;
       setEnabled(season === "christmas");
       setPaused(document.hidden);
     }
-    function change(event: Event) {
-      if (event instanceof CustomEvent) preference = parseSeasonalPreference(event.detail);
-      else try { preference = parseSeasonalPreference(localStorage.getItem(seasonalConfig.storageKey)); } catch {}
-      sync();
-    }
     sync();
-    window.addEventListener("storage", change);
-    window.addEventListener("seasonal-theme-change", change);
     document.addEventListener("visibilitychange", sync);
     // Recheck the LA month while a page remains open across midnight.
     const timer = window.setInterval(sync, 60_000);
     return () => {
       window.clearInterval(timer);
-      window.removeEventListener("storage", change);
-      window.removeEventListener("seasonal-theme-change", change);
       document.removeEventListener("visibilitychange", sync);
     };
-  }, []);
+  }, [setting.preference]);
 
   if (!enabled) return null;
   return <ChristmasScene intensity={intensity} paused={paused} />;
@@ -75,25 +69,26 @@ export function ChristmasScene({ intensity = "full", paused = false }: { intensi
 
 export function SeasonalThemeControl({ compact = false }: { compact?: boolean }) {
   const { t, locale } = useLanguage();
-  const [preference, setPreference] = useState("auto");
-  useEffect(() => {
-    function sync() {
-      try { setPreference(parseSeasonalPreference(localStorage.getItem(seasonalConfig.storageKey))); } catch {}
-    }
-    sync();
-    window.addEventListener("storage", sync);
-    return () => window.removeEventListener("storage", sync);
-  }, []);
+  const { setting, update } = useSeasonalSetting();
+  const preference = setting.preference;
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<MessageKey | null>(null);
   const selectedLabel = t(preference === "on" ? "seasonalOn" : preference === "off" ? "seasonalOff" : "seasonalAuto");
-  const description = `${t("seasonal")}: ${selectedLabel}`;
-  return <label lang={locale} className={compact ? "nav-tool nav-tool-seasonal" : "seasonal-theme-control"}
+  const description = `${t("seasonalGlobal")}: ${selectedLabel}`;
+  return <div className="seasonal-setting-control" lang={locale}><label className={compact ? "nav-tool nav-tool-seasonal" : "seasonal-theme-control"}
     title={compact ? description : undefined} data-tooltip={compact ? description : undefined}>
     {compact ? <><Sparkles size={18} aria-hidden="true" /><span className="nav-tool-status" data-enabled={preference !== "off"} aria-hidden="true" /></> : <span>{t("seasonal")}</span>}
-    <select aria-label={t("seasonal")} value={preference} onChange={event => {
+    <select aria-label={t("seasonalGlobal")} disabled={saving || !setting.ready} aria-busy={saving} value={preference} onChange={async event => {
     const next = parseSeasonalPreference(event.target.value);
-    setPreference(next);
-    try { localStorage.setItem(seasonalConfig.storageKey, next); } catch {}
-    document.documentElement.dataset.season = resolveSeasonalTheme(new Date(), next);
-    window.dispatchEvent(new CustomEvent("seasonal-theme-change", { detail: next }));
-  }}><option value="auto">{t("seasonalAuto")}</option><option value="on">{t("seasonalOn")}</option><option value="off">{t("seasonalOff")}</option></select></label>;
+    setSaving(true);
+    setError(null);
+    try {
+      const result = await saveSeasonalSetting(next, setting.version);
+      if (result.setting) update(result.setting);
+      else setError(result.error ?? "seasonalSaveError");
+    } catch { setError("seasonalSaveError"); }
+    finally { setSaving(false); }
+  }}><option value="auto">{t("seasonalAuto")}</option><option value="on">{t("seasonalOn")}</option><option value="off">{t("seasonalOff")}</option></select></label>
+    {(error || !setting.ready) && <span className="seasonal-setting-error" role="alert">{t(error ?? "seasonalUnavailable")}</span>}
+  </div>;
 }

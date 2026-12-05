@@ -2,9 +2,15 @@
 
 The Christmas scene is a decorative layer, not a replacement for application UI.
 `src/lib/seasonal-theme.ts` owns the season registry and America/Los_Angeles
-calendar. December activates Christmas automatically. The menu's seasonal select
-offers auto/on/off, stored per browser in `newavely-seasonal-theme`. Off removes
-the scene and scoped palette. It is not a global administrator setting.
+calendar. December activates Christmas automatically. Active/care owners alone see
+the menu's site-wide auto/on/off control. Migration 066 stores a singleton setting;
+public reads expose only preference/version, and writes use an owner-only audited,
+version-checked RPC. Apply 066 before app deployment. No new environment variables.
+Old per-browser seasonal preferences are ignored. Language and dark mode remain personal.
+The server renders the initial global preference; visible pages poll every minute
+and on returning to the tab. Saves apply immediately in the owner's page.
+During a polling outage the last confirmed setting remains; initial read failure
+falls back to auto and disables saving. Off removes the scene and scoped palette.
 
 `SeasonalTheme` mounts in the shared layout. Signed-out home uses the full scene;
 other routes use smaller, quieter decorations behind a transparent page canvas.

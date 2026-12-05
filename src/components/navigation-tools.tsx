@@ -8,12 +8,12 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { SeasonalThemeControl } from "@/components/seasonal-theme";
 import { SignOutButton } from "@/components/sign-out-button";
 
-export function NavigationTools({ signedIn, authEnabled }: { signedIn: boolean; authEnabled: boolean }) {
+export function NavigationTools({ signedIn, authEnabled, canManageSeasonal = false }: { signedIn: boolean; authEnabled: boolean; canManageSeasonal?: boolean }) {
   const { t, locale } = useLanguage();
   return <div className="navigation-tools" role="group" aria-label={t("account")} lang={locale}>
     <LanguageToggle compact />
     <ThemeToggle compact />
-    <SeasonalThemeControl compact />
+    {canManageSeasonal && <SeasonalThemeControl compact />}
     <span className="desktop-account-tool">
       {signedIn ? <SignOutButton enabled={authEnabled} compact /> :
         <Link className="nav-tool nav-tool-account" href="/" aria-label={t("signIn")} title={t("signIn")}><LogIn size={18} aria-hidden="true" /></Link>}

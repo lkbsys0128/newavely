@@ -20,12 +20,12 @@ test("seasonal dates use December in Los Angeles, including both month boundarie
   assert.equal(parseSeasonalPreference("invalid"), "auto");
 });
 
-test("first-paint bootstrap matches the resolver and tolerates blocked storage", () => {
+test("first-paint bootstrap follows global preference and ignores local storage", () => {
   for (const date of ["2026-12-01T07:59:59Z", "2026-12-01T08:00:00Z", "2027-01-01T08:00:00Z"]) {
     for (const preference of ["auto", "on", "off", "invalid"]) {
       const document = { documentElement: { dataset: {} } };
       const FixedDate = class extends Date { constructor() { super(date); } };
-      vm.runInNewContext(seasonalBootstrapScript(), { document, Date: FixedDate, Intl, localStorage: { getItem: () => preference } });
+      vm.runInNewContext(seasonalBootstrapScript(preference), { document, Date: FixedDate, Intl, localStorage: { getItem: () => "off" } });
       assert.equal(document.documentElement.dataset.season, resolveSeasonalTheme(new Date(date), parseSeasonalPreference(preference)));
     }
   }
