@@ -3,6 +3,9 @@ export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
 
 const ko = {
+  linksOpen: "새 창에서 열기", linksDelete: "링크 삭제", linksDeleteConfirm: "이 링크를 삭제하시겠습니까?",
+  linksEmpty: "등록된 링크가 없습니다", linksFirst: "첫 링크를 추가해주세요.", linksAdd: "링크 추가", linksAdding: "추가 중…",
+  linksName: "이름", linksNamePlaceholder: "뉴웨이브 공식 홈페이지", linksDescription: "설명", linksDescriptionPlaceholder: "링크에 대한 짧은 설명",
   homeWelcome: "시애틀 형제교회 뉴웨이브 공동체에 오신 것을 환영합니다.",
   homeResources: "공동체 소식", homeBulletin: "이번 주 주보", homeBulletinDetail: "예배 순서와 공동체 소식",
   homeLinks: "공동체 링크", homeLinksDetail: "홈페이지 · 영상 · 소셜 채널",
@@ -25,6 +28,9 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  linksOpen: "Open in a new tab", linksDelete: "Delete link", linksDeleteConfirm: "Delete this link?",
+  linksEmpty: "No links yet", linksFirst: "Add the first link.", linksAdd: "Add link", linksAdding: "Adding…",
+  linksName: "Name", linksNamePlaceholder: "Newave website", linksDescription: "Description", linksDescriptionPlaceholder: "A short description of this link",
   homeWelcome: "Welcome to Newave at Community Church of Seattle.",
   homeResources: "Community resources", homeBulletin: "This week's bulletin", homeBulletinDetail: "Worship order and community news",
   homeLinks: "Community links", homeLinksDetail: "Website · Videos · Social channels",
