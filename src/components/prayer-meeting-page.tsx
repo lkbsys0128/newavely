@@ -73,7 +73,6 @@ export function PrayerMeetingPage({ meeting, history, canEdit, creating, today, 
             <Link href="/prayer?new=1&mode=manual"><Pencil size={17} />{t("createManual")}</Link>
           </ActionOptions>
           {meeting ? <Link className="secondary-button action-icon" title={t("editOrder")} aria-label={t("editOrder")} href={`/prayer?id=${encodeURIComponent(meeting.id)}&edit=1`}><Pencil size={19} aria-hidden="true" /></Link> : null}</> : null}
-        {!canEdit ? <Link className="secondary-button" href="/">{t("signIn")}</Link> : null}
         {canEdit && creating ? <button type="button" className="secondary-button" onClick={cancel} disabled={pending}><X size={16} />{t("close")}</button> : null}
       </div>
     </header>

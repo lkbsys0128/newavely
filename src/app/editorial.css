@@ -123,8 +123,13 @@ body:has(.editorial-dashboard) { background: var(--bg); }
 }
 .navigation-tools .nav-tool-menu { display: none; }
 .header-menu-tools { display: flex; padding: 0; border: 0; }
+.desktop-account-tool { display: inline-flex; }
+@media (min-width: 761px) {
+  .header-menu-tools { display: none; }
+}
 .sidebar-menu > .navigation-tools { width: 100%; justify-content: flex-end; padding: 0 0 10px; border-bottom: 1px solid var(--line); }
 @media (max-width: 760px) {
+  .desktop-account-tool { display: none; }
   .header-menu-tools { display: flex; }
   .brand-header .header-menu-tools .nav-tool { flex-basis: 44px; width: 44px; }
   .editorial-shell .brand-header .brand strong { font-size: 22px; }

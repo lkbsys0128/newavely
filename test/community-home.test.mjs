@@ -21,3 +21,8 @@ test("desktop navigation keeps icon columns and utility alignment stable", () =>
   assert.match(css, /\.brand-header \{ display: flex; align-items: center; justify-content: space-between/);
   assert.match(css, /sidebar-menu > \.navigation-tools \{ width: 100%; justify-content: flex-end/);
 });
+
+test("prayer page has no duplicate sign-in action", () => {
+  assert.doesNotMatch(read("../src/components/prayer-meeting-page.tsx"), /t\("signIn"\)/);
+  assert.match(read("../src/components/navigation-tools.tsx"), /t\("signIn"\)/);
+});
