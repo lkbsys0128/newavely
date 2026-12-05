@@ -24,6 +24,17 @@
 .community-home-logo { flex-shrink: 0; object-fit: contain; }
 .community-home h1 { font-size: 42px; line-height: 1.15; margin: 8px 0 12px; font-weight: var(--font-weight-ui); letter-spacing: 0; }
 .community-home-subtitle { margin: 0; font-size: 16px; color: var(--muted); line-height: 1.7; }
+.community-welcome .community-home-heading { padding-bottom: 0; }
+.community-keyphrase { padding: 0 0 4px; }
+.community-keyphrase h2 { margin: 0; font-size: 36px; line-height: 1.2; font-weight: var(--font-weight-ui); letter-spacing: 0; }
+.community-keyphrase h2 span { display: block; }
+.community-keyphrase h2 span:last-child { color: var(--accent); }
+.community-keyphrase p { margin: 14px 0 0; font-size: 16px; line-height: 1.7; color: var(--muted); word-break: keep-all; overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .community-keyphrase h2 { font-size: 28px; }
+  .community-keyphrase p { font-size: 14px; margin-top: 10px; }
+}
+@media (max-width: 360px) { .community-keyphrase h2 { font-size: 24px; } }
 .community-home-links { display: grid; border-top: 1px solid var(--line); }
 .community-home-links a { display: grid; grid-template-columns: 28px minmax(0, 1fr) 20px; align-items: center; gap: 20px; padding: 26px 12px; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink); transition: background 140ms ease; }
 .community-home-links a:hover { background: var(--interaction-hover); }
