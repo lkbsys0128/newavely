@@ -3,6 +3,7 @@ export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
 
 const ko = {
+  homeChristmas: "함께 맞이하는 성탄",
   homeMottoLead: "MAKE WAVES", homeMottoRevival: "RISE TO REVIVAL",
   homeMottoMeaning: "파도를 만들고, 부흥으로 나아가는 공동체",
   linksOpen: "새 창에서 열기", linksDelete: "링크 삭제", linksDeleteConfirm: "이 링크를 삭제하시겠습니까?",
@@ -33,6 +34,7 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  homeChristmas: "Christmas, together",
   homeMottoLead: "MAKE WAVES", homeMottoRevival: "RISE TO REVIVAL",
   homeMottoMeaning: "A community making waves and moving toward revival.",
   linksOpen: "Open in a new tab", linksDelete: "Delete link", linksDeleteConfirm: "Delete this link?",

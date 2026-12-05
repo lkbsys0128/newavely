@@ -32,7 +32,10 @@ test("home keyphrase is localized and keeps resources directly below it", () => 
   assert.match(messages, /MAKE WAVES/);
   assert.match(messages, /RISE TO REVIVAL/);
   assert.match(messages, /파도를 만들고, 부흥으로 나아가는 공동체/);
-  assert.match(home, /src="\/newave-ocean.webp" fill priority/);
+  assert.match(home, /src="\/seasonal\/christmas\/star.svg"/);
+  assert.match(home, /t\("homeChristmas"\)/);
+  assert.doesNotMatch(home, /newave-ocean/);
+  assert.match(read("../src/app/editorial.css"), /:root\[data-season="christmas"\] \.newave-christmas-greeting/);
   assert.doesNotMatch(home, /t\("homeWelcome"\)|t\("homeAccountDetail"\)/);
 });
 

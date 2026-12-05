@@ -29,8 +29,11 @@ export function AuthPanel() {
   return (
     <section className="community-home newave-landing" lang={locale}>
       <header className="newave-landing-hero">
-        <Image alt="" src="/newave-ocean.webp" fill priority sizes="(max-width: 760px) 100vw, 80vw" className="newave-landing-image" />
         <div className="newave-landing-copy">
+          <div className="newave-christmas-greeting">
+            <Image alt="" src="/seasonal/christmas/star.svg" width={32} height={40} className="newave-christmas-star" />
+            <p>{t("homeChristmas")}</p>
+          </div>
           <p className="newave-landing-kicker">Community Church of Seattle</p>
           <h1>Newave</h1>
           <div className="community-keyphrase">

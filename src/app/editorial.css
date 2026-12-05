@@ -26,14 +26,17 @@
 .community-home-subtitle { margin: 0; font-size: 16px; color: var(--muted); line-height: 1.7; }
 .community-home.newave-landing { width: 100%; margin: 0 auto; gap: 0; }
 .main-content:has(> .newave-landing) { width: 100%; padding: 0; }
-.newave-landing-hero { position: relative; isolation: isolate; min-height: 430px; height: min(64svh, 620px); color: var(--photo-ink); overflow: hidden; }
-.newave-landing-image { object-fit: cover; object-position: center 60%; z-index: -1; }
-.newave-landing-copy { width: min(100%, 920px); margin: auto; padding: 42px 48px; }
-.newave-landing-kicker { margin: 0 0 8px; font-size: 12px; line-height: 1.5; }
-.newave-landing .newave-landing-hero h1 { font-size: 36px; margin: 0 0 28px; color: inherit; }
-.newave-landing .community-keyphrase h2 { font-size: 48px; line-height: 1.12; margin: 0; font-weight: var(--font-weight-ui); letter-spacing: 0; color: inherit; }
+.newave-landing-hero { position: relative; color: var(--ink); text-align: center; }
+.newave-landing-copy { width: min(100%, 920px); margin: auto; padding: 48px 48px 44px; }
+.newave-christmas-greeting { display: none; }
+:root[data-season="christmas"] .newave-christmas-greeting { display: grid; justify-items: center; gap: 14px; margin-bottom: 30px; }
+.newave-christmas-star { image-rendering: pixelated; width: 32px; height: 40px; }
+.newave-christmas-greeting p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.newave-landing-kicker { margin: 0 0 8px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.newave-landing .newave-landing-hero h1 { font-size: 40px; margin: 0 0 28px; color: inherit; }
+.newave-landing .community-keyphrase h2 { font-size: 36px; line-height: 1.15; margin: 0; font-weight: var(--font-weight-ui); letter-spacing: 0; color: var(--accent-dark); }
 .community-keyphrase h2 span { display: block; }
-.newave-landing .community-keyphrase p { max-width: 420px; margin: 20px 0 0; font-size: 16px; line-height: 1.7; word-break: keep-all; overflow-wrap: anywhere; color: inherit; }
+.newave-landing .community-keyphrase p { max-width: 420px; margin: 18px auto 0; font-size: 15px; line-height: 1.7; word-break: keep-all; overflow-wrap: anywhere; color: var(--muted); }
 .newave-landing-content { width: min(100%, 920px); margin: auto; padding: 0 48px 40px; }
 .newave-landing .community-home-links { grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 0; gap: 28px; }
 .newave-landing .community-home-links a { padding: 28px 0; gap: 16px; }
@@ -47,12 +50,13 @@
   .newave-landing .community-keyphrase h2 { font-size: 36px; }
 }
 @media (max-width: 700px) {
-  .newave-landing-hero { min-height: 340px; height: min(57svh, 470px); }
-  .newave-landing-copy { padding: 28px 20px; }
-  .newave-landing .newave-landing-hero h1 { font-size: 28px; margin-bottom: 24px; }
+  .newave-landing-copy { padding: 28px 20px 32px; }
+  :root[data-season="christmas"] .newave-christmas-greeting { gap: 8px; margin-bottom: 22px; }
+  .newave-christmas-greeting p { font-size: 12px; }
+  .newave-landing .newave-landing-hero h1 { font-size: 32px; margin-bottom: 22px; }
   .newave-landing-kicker { font-size: 10px; }
   .newave-landing .community-keyphrase h2 { font-size: 28px; }
-  .newave-landing .community-keyphrase p { font-size: 14px; max-width: 245px; margin-top: 16px; }
+  .newave-landing .community-keyphrase p { font-size: 14px; max-width: 265px; margin-top: 14px; }
   .newave-landing-content { padding: 0 16px 32px; }
   .newave-landing .community-home-links { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .newave-landing .community-home-links a { padding: 20px 0; }
