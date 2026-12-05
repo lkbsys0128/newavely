@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { AuthPanel } from "@/components/auth-panel";
 import { BulletinPage } from "@/components/bulletin-page";
 import { emptyBulletinContent } from "@/lib/bulletin-content";
 import { buildBibleLink } from "@/lib/bible-links";
@@ -14,6 +15,7 @@ import { MemberAttendanceRates } from "@/components/member-attendance-rates";
 export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   const { view, edit, state, image, image2 } = await searchParams;
+  if (view === "home") return <main className="main-content"><AuthPanel /></main>;
   if (view === "web-bulletin") {
     const content = emptyBulletinContent();
     content.sections[0].rows[3].body = "열왕기상 18:41–46";
@@ -61,7 +63,12 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     meeting={{ id: "11111111-1111-4111-8111-111111111111", event_date: "2026-09-21", entries: [{ title: "기도", detail: "오프닝 기도" }, { title: "찬양", detail: "주님의 사랑" }, { title: "찬양", detail: "나의 안에 거하라" }, { title: "묵상/나눔", detail: "오늘 우리에게 주신 말씀\n감사한 순간과 함께 나누고 싶은 마음" }, { title: "기도", detail: "공동체를 위한 기도" }, { title: "마무리 기도", detail: "" }], version: 1, created_at: "2026-09-21T00:00:00Z", updated_at: "2026-09-21T00:00:00Z" }}
     history={[]} canEdit={edit === "1"} creating={edit === "1" && state !== "edit"} editingRequested={state === "edit"} today="2026-09-21" page={1} count={1} error="" /></main>;
   if (view === "public-links") return <main className="main-content"><LinksPageContent user={null}
-    importantLinks={[{ id: "preview-link", title: "공동체 안내", description: "공개 링크 미리보기", url: "https://example.com", iconKey: "website" }]} /></main>;
+    importantLinks={[
+      { id: "linktree", title: "뉴웨이브 링크트리", description: "공동체의 소식과 안내", url: "https://linktr.ee/ccsnewave", iconKey: "links" },
+      { id: "website", title: "뉴웨이브 홈페이지", description: "예배와 공동체 소개", url: "https://ccsnewave.org", iconKey: "website" },
+      { id: "youtube", title: "뉴웨이브 유튜브", description: "말씀과 찬양 영상", url: "https://youtube.com/@ccsnewave", iconKey: "youtube" },
+      { id: "instagram", title: "뉴웨이브 인스타그램", description: "함께하는 일상의 순간들", url: "https://instagram.com/ccsnewave", iconKey: "instagram" },
+    ]} /></main>;
   const views = { attendance: AttendanceManager, calendar: CalendarPageContent, groups: GroupsPageContent, members: MembersManager, "new-family": NewFamilyPageContent };
   const Preview = view && Object.hasOwn(views, view) ? views[view as keyof typeof views] : DashboardOverview;
 

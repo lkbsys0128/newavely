@@ -7,6 +7,7 @@ import { LogOut } from "lucide-react";
 export function SignOutButton({ enabled, compact = false }: { enabled: boolean; compact?: boolean }) {
   const { t, locale } = useLanguage();
   async function signOut() {
+    if (!window.confirm(t("signOutConfirm"))) return;
     const supabase = createClient();
     await supabase.auth.signOut();
     window.location.href = "/";

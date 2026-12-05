@@ -13,8 +13,9 @@ test("menu button sits beside brand and account tools lead the dropdown", () => 
   const tools = read("../src/components/navigation-tools.tsx");
   for (const tag of ["LanguageToggle", "ThemeToggle", "SeasonalThemeControl"]) assert.match(tools, new RegExp(`<${tag} compact`));
   const [settings, header] = tools.split("export function MobileMenuButton");
-  assert.doesNotMatch(settings, /<SignOutButton/);
-  assert.doesNotMatch(settings, /<LogIn/);
+  assert.match(settings, /className="desktop-account-tool"/);
+  assert.match(settings, /<SignOutButton enabled=\{authEnabled\} compact/);
+  assert.match(layout, /<NavigationTools signedIn=\{signedIn\} authEnabled=\{authEnabled\}/);
   assert.match(header, /signedIn \? <SignOutButton enabled=\{authEnabled\} compact/);
   assert.match(header, /<LogIn/);
   assert.ok(header.indexOf('id="header-menu-button"') < header.indexOf("<SignOutButton"));
@@ -43,6 +44,8 @@ test("compact tools keep accessible labels and stable touch dimensions", () => {
   assert.match(css, /\.brand-header \{ display: flex; align-items: center; justify-content: space-between;/);
   assert.match(css, /sidebar-menu \{ display: flex; flex-direction: column;[^}]*width: 100%;/);
   assert.match(css, /content: attr\(data-tooltip\)/);
+  assert.match(css, /@media \(min-width: 761px\) \{\s*\.header-menu-tools \{ display: none; \}/);
+  assert.match(css, /@media \(max-width: 760px\) \{\s*\.desktop-account-tool \{ display: none; \}/);
   const seasonal = read("../src/components/seasonal-theme.tsx");
   assert.match(seasonal, /select aria-label=\{t\("seasonalGlobal"\)\}/);
   assert.match(read("../src/components/navigation-tools.tsx"), /canManageSeasonal && <SeasonalThemeControl/);

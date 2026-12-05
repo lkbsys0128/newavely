@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ExternalLink, Upload, X, Newspaper, Plus, Pencil, ChevronDown } from "lucide-react";
+import { ExternalLink, Upload, X, Newspaper, Plus, Pencil, ChevronDown, Copy } from "lucide-react";
+import { ActionOptions } from "@/components/action-tools";
+import { useLanguage } from "@/components/language-provider";
 import { publishBulletin } from "@/app/bulletin/actions";
 import { bulletinMaxBytes, type Bulletin } from "@/lib/bulletin";
 import { formatPrayerDate } from "@/lib/prayer-meetings";
@@ -17,6 +19,7 @@ export function BulletinPage({ bulletin, imageUrl, canEdit, error, today, histor
   links?: PublicLink[]; linksError?: string;
 }) {
   const router = useRouter();
+  const { t, locale } = useLanguage();
   const [editing, setEditing] = useState(false);
   const [webEdit, setWebEdit] = useState<"new" | "edit" | "copy" | null>(null);
   const [replacing, setReplacing] = useState(false);
@@ -33,13 +36,17 @@ export function BulletinPage({ bulletin, imageUrl, canEdit, error, today, histor
   }, [file]);
   return <>
     <header className="bulletin-heading bulletin-page-heading"><div><p className="eyebrow">뉴웨이브 공동체</p><h1><Newspaper size={28} />주보</h1></div>
-      {!webEdit && !editing ? <div className="bulletin-actions">{imageUrl ? <a className="secondary-button" href={imageUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />원본 보기</a> : null}
+      {!webEdit && !editing ? <div className="bulletin-actions" lang={locale}>{imageUrl ? <a className="secondary-button action-icon" aria-label={t("viewOriginal")} title={t("viewOriginal")} href={imageUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={19} aria-hidden="true" /></a> : null}
         {bulletin && (imageUrl || bulletin.content) && bulletin.event_date === latestDate ? <BulletinShare eventDate={bulletin.event_date} /> : null}
-        {canEdit ? <button className="primary-button" onClick={() => { setEditing(false); setWebEdit("new"); }}><Plus size={16} />웹 주보 만들기</button> : null}
-        {canEdit && bulletin ? <button className="secondary-button" onClick={() => { setEditing(false); setWebEdit("edit"); }}><Pencil size={16} />내용 편집</button> : null}
-        {canEdit && (bulletin?.content || bulletin?.draft_content) ? <button className="secondary-button" onClick={() => { setEditing(false); setWebEdit("copy"); }}><Plus size={16} />복사해서 만들기</button> : null}
-        {canEdit && bulletin && imageUrl ? <button type="button" className="secondary-button" disabled={pending} onClick={() => { setWebEdit(null); setEditing(true); setReplacing(true); setFile(null); setMessage(""); }}><Pencil size={16} />이미지 교체</button> : null}
-        {canEdit ? <button type="button" className="secondary-button" disabled={pending} onClick={() => { setWebEdit(null); setEditing(true); setReplacing(false); setFile(null); setMessage(""); }}><Upload size={16} />이미지 주보</button> : null}</div> : null}
+        {canEdit ? <ActionOptions label={t("create")} icon={<Plus size={20} aria-hidden="true" />}>
+          <button type="button" onClick={() => { setEditing(false); setWebEdit("new"); }}><Plus size={17} />{t("createWebBulletin")}</button>
+          {bulletin?.content || bulletin?.draft_content ? <button type="button" onClick={() => { setEditing(false); setWebEdit("copy"); }}><Copy size={17} />{t("copyBulletin")}</button> : null}
+          <button type="button" disabled={pending} onClick={() => { setWebEdit(null); setEditing(true); setReplacing(false); setFile(null); setMessage(""); }}><Upload size={17} />{t("uploadBulletin")}</button>
+        </ActionOptions> : null}
+        {canEdit && bulletin ? <ActionOptions label={t("edit")} icon={<Pencil size={19} aria-hidden="true" />}>
+          <button type="button" onClick={() => { setEditing(false); setWebEdit("edit"); }}><Pencil size={17} />{t("editContent")}</button>
+          {imageUrl ? <button type="button" disabled={pending} onClick={() => { setWebEdit(null); setEditing(true); setReplacing(true); setFile(null); setMessage(""); }}><Upload size={17} />{t("replaceImage")}</button> : null}
+        </ActionOptions> : null}</div> : null}
     </header>
     {canEdit && history.length > 0 ? <details className="bulletin-history" open>
       <summary><span>저장된 주보 <span className="bulletin-count">{history.length}</span></span><ChevronDown size={18} /></summary>

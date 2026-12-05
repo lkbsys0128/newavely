@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { Plus, Pencil, Sparkles, Save, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { PrayerShare } from "@/components/prayer-share";
+import { ActionOptions } from "@/components/action-tools";
 import { PrayerProgram } from "@/components/prayer-program";
 import { useLanguage } from "@/components/language-provider";
 import { PrayerTemplateControls } from "@/components/prayer-template-controls";
@@ -20,15 +21,15 @@ import { formatPrayerDate, serializePrayerEntry, type PrayerMeeting, type Prayer
 
 const PrayerGenerationPanel = dynamic(() => import("@/components/prayer-generation-panel").then((module) => module.PrayerGenerationPanel));
 
-type Props = { meeting: PrayerMeeting | null; history: PrayerSummary[]; canEdit: boolean; creating: boolean; today: string; page: number; count: number; error: string; generationEnabled?: boolean; editingRequested?: boolean };
+type Props = { meeting: PrayerMeeting | null; history: PrayerSummary[]; canEdit: boolean; creating: boolean; today: string; page: number; count: number; error: string; generationEnabled?: boolean; editingRequested?: boolean; initialCreationMode?: "ai" | "manual" };
 
-export function PrayerMeetingPage({ meeting, history, canEdit, creating, today, page, count, error, generationEnabled = false, editingRequested = false }: Props) {
+export function PrayerMeetingPage({ meeting, history, canEdit, creating, today, page, count, error, generationEnabled = false, editingRequested = false, initialCreationMode }: Props) {
   const { t, locale } = useLanguage();
   const router = useRouter();
   const [editing, setEditing] = useState(canEdit && (creating || (editingRequested && Boolean(meeting))));
   const [generationDraft, setGenerationDraft] = useState(false);
   const [draftIssues, setDraftIssues] = useState<string[]>([]);
-  const [creationMode, setCreationMode] = useState<"ai" | "manual">(generationEnabled ? "ai" : "manual");
+  const [creationMode, setCreationMode] = useState<"ai" | "manual">(initialCreationMode ?? (generationEnabled ? "ai" : "manual"));
   const [date, setDate] = useState(meeting?.event_date ?? today);
   const [entries, setEntries] = useState(() => (meeting?.entries ?? [{ title: "기도", detail: "" }, { title: "찬양", detail: "" }, { title: "묵상/나눔", detail: "" }])
     .map((entry, index) => toPrayerEditEntry(entry, `row-${index}`)));
@@ -67,16 +68,18 @@ export function PrayerMeetingPage({ meeting, history, canEdit, creating, today, 
       <div className="prayer-commands">
         {meeting && !editing && !error ? <PrayerShare key={meeting.id} meetingId={meeting.id} eventDate={meeting.event_date} /> : null}
         {canEdit && !editing ? <>
-          <Link className="secondary-button" href="/prayer?new=1"><Plus size={16} />{t("newPrayer")}</Link>
-          {meeting ? <Link className="primary-button" href={`/prayer?id=${encodeURIComponent(meeting.id)}&edit=1`}><Pencil size={16} />{t("editOrder")}</Link> : null}</> : null}
-        {!canEdit ? <Link className="secondary-button" href="/">{t("signIn")}</Link> : null}
+          <ActionOptions label={t("newPrayer")} icon={<Plus size={20} aria-hidden="true" />}>
+            {generationEnabled ? <Link href="/prayer?new=1&mode=ai"><Sparkles size={17} />{t("createAi")}</Link> : null}
+            <Link href="/prayer?new=1&mode=manual"><Pencil size={17} />{t("createManual")}</Link>
+          </ActionOptions>
+          {meeting ? <Link className="secondary-button action-icon" title={t("editOrder")} aria-label={t("editOrder")} href={`/prayer?id=${encodeURIComponent(meeting.id)}&edit=1`}><Pencil size={19} aria-hidden="true" /></Link> : null}</> : null}
         {canEdit && creating ? <button type="button" className="secondary-button" onClick={cancel} disabled={pending}><X size={16} />{t("close")}</button> : null}
       </div>
     </header>
     {error ? <p className="prayer-message" role="alert">{error}</p> : null}
     {canEdit && creating ? <div className="prayer-creation-modes" role="group" aria-label="기도회 생성 방식">
-      <button type="button" aria-pressed={creationMode === "ai"} disabled={pending} onClick={() => setCreationMode("ai")}><Sparkles size={17} />AI로 생성</button>
-      <button type="button" aria-pressed={creationMode === "manual"} disabled={pending} onClick={() => setCreationMode("manual")}><Pencil size={17} />직접 작성</button>
+      <button type="button" aria-pressed={creationMode === "ai"} disabled={pending} onClick={() => setCreationMode("ai")}><Sparkles size={17} />{t("createAi")}</button>
+      <button type="button" aria-pressed={creationMode === "manual"} disabled={pending} onClick={() => setCreationMode("manual")}><Pencil size={17} />{t("createManual")}</button>
     </div> : null}
     {canEdit && creating ? <PrayerGenerationPanel today={today} generationEnabled={generationEnabled} open={creationMode === "ai"} onEditDraft={(input) => {
       if (dirty && !window.confirm("작성 중인 내용을 AI 초안으로 바꿀까요?")) return;
