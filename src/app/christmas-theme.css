@@ -107,7 +107,7 @@
 .christmas-foreground :is(.christmas-mountains, .christmas-village, .christmas-ground, .christmas-trees),
 .christmas-foreground[data-intensity="quiet"] :is(.christmas-mountains, .christmas-village, .christmas-ground, .christmas-trees) { opacity: 1; }
 .christmas-foreground .christmas-village,
-.christmas-foreground[data-intensity="quiet"] .christmas-village { opacity: .5; filter: brightness(.75); }
+.christmas-foreground[data-intensity="quiet"] .christmas-village { opacity: .4; filter: brightness(.75); }
 .christmas-foreground .christmas-mountains { filter: brightness(.5); }
 .christmas-foreground .christmas-star { filter: brightness(1.2); }
 
