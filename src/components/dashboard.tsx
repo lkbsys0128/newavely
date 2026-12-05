@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { X } from "lucide-react";
+import { X, ArrowUpRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2 } from "lucide-react";
+import { useLanguage } from "@/components/language-provider";
 import { restoreAttendanceEvents } from "@/lib/attendance-optimistic";
 import { indexAttendance } from "@/lib/attendance-index";
 import { AttendanceLineChart } from "@/components/attendance-line-chart";
@@ -129,12 +130,12 @@ type AttendanceStatus = "present" | "absent" | "excused";
 
 const initialActionState: ActionState = { ok: false, message: "" };
 
-const linkIconLabels: Record<ImportantLink["iconKey"], string> = {
-  website: "NW",
-  links: "LT",
-  youtube: "YT",
-  instagram: "IG",
-  default: "GO",
+const linkIcons = {
+  website: Globe,
+  links: Link2,
+  youtube: CirclePlay,
+  instagram: Camera,
+  default: Link2,
 };
 
 function getHostname(url: string) {
@@ -2204,94 +2205,80 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
 }
 
 export function LinksPageContent({ user, importantLinks = [] }: { user: AppUser | null; importantLinks?: PublicLink[] }) {
+  const { t, locale } = useLanguage();
   const canCreateLinks = Boolean(user && hasPermission(user.role, "links:write"));
   const canDeleteLinks = user?.role === "owner" || user?.role === "admin";
   const [createLinkState, createLinkAction, isCreatingLink] = useActionState(createImportantLink, initialActionState);
   const [deleteLinkState, deleteLinkAction, isDeletingLink] = useActionState(deleteImportantLink, initialActionState);
 
   return (
-    <>
-      <PageHeader eyebrow="중요 링크" title="링크" user={user}>
-        <span className="status-pill">{importantLinks.length}개</span>
-      </PageHeader>
-
-      <SectionNav
-        items={[
-          { href: "#link-list", label: "링크 목록" },
-          ...(canCreateLinks ? [{ href: "#link-create", label: "새 링크" }] : []),
-        ]}
-      />
-
-      <section className="link-hero panel">
+    <section className="community-home resource-page" lang={locale}>
+      <header className="community-home-heading">
+        <Link2 className="resource-heading-icon" size={32} aria-hidden="true" />
         <div>
-          <p className="eyebrow">Newave Resource Hub</p>
-          <h2>자주 쓰는 사이트를 한 곳에서</h2>
-          <p className="meta">공식 홈페이지, 소셜 채널, 안내 링크를 빠르게 열 수 있습니다.</p>
+          <p className="eyebrow">Newave</p>
+          <h1>{t("homeLinks")}</h1>
+          <p className="community-home-subtitle">{t("homeLinksDetail")}</p>
         </div>
-      </section>
+      </header>
 
-      <section className="link-grid" id="link-list" aria-label="중요 링크 목록">
-        {importantLinks.map((link) => (
-          <article className="link-card" key={link.id}>
-            <a href={link.url} target="_blank" rel="noreferrer" aria-label={`${link.title} 새 창에서 열기`}>
-              <span className={`link-icon ${link.iconKey}`}>{linkIconLabels[link.iconKey]}</span>
-              <span className="link-card-body">
+      <div className="community-home-links resource-list" id="link-list" aria-label={t("homeLinks")}>
+        {importantLinks.map((link) => {
+          const Icon = linkIcons[link.iconKey] || Link2;
+          return <article className="resource-row" key={link.id}>
+            <a href={link.url} target="_blank" rel="noopener noreferrer" aria-label={`${link.title} · ${t("linksOpen")}`}>
+              <Icon size={24} aria-hidden="true" />
+              <span className="resource-body">
                 <strong>{link.title}</strong>
-                <span>{link.description || getHostname(link.url)}</span>
-                <small>{getHostname(link.url)}</small>
+                <small>{link.description || getHostname(link.url)}</small>
               </span>
-              <span className="link-open-indicator">열기</span>
+              <ArrowUpRight size={20} aria-hidden="true" />
             </a>
             {canDeleteLinks ? (
-              <form action={deleteLinkAction} className="link-delete-form">
+              <form action={deleteLinkAction} className="resource-delete" onSubmit={(event) => { if (!window.confirm(t("linksDeleteConfirm"))) event.preventDefault(); }}>
                 <input name="id" type="hidden" value={link.id} />
-                <button className="danger-text-button" type="submit" disabled={isDeletingLink}>
-                  삭제
+                <button className="icon-button" type="submit" disabled={isDeletingLink} aria-label={`${link.title} · ${t("linksDelete")}`} title={t("linksDelete")}>
+                  <Trash2 size={18} aria-hidden="true" />
                 </button>
               </form>
             ) : null}
-          </article>
-        ))}
+          </article>;
+        })}
         {importantLinks.length === 0 ? (
           <article className="empty-state">
-            <strong>등록된 링크가 없습니다</strong>
-                {canCreateLinks ? <span>첫 링크를 추가해주세요.</span> : null}
+            <strong>{t("linksEmpty")}</strong>
+            {canCreateLinks ? <span>{t("linksFirst")}</span> : null}
           </article>
         ) : null}
-      </section>
+      </div>
       <ActionMessage state={deleteLinkState} />
 
       {canCreateLinks ? (
-        <section className="panel form-panel link-create-panel" id="link-create">
-          <div className="panel-heading">
-            <div>
-              <h2>새 링크 추가</h2>
-              <p className="meta">순장/리더 이상은 공동체에 필요한 링크를 추가할 수 있습니다.</p>
-            </div>
-          </div>
+        <details className="resource-create" id="link-create">
+          <summary><Plus size={20} aria-hidden="true" />{t("linksAdd")}</summary>
           <form action={createLinkAction} className="member-form link-form">
             <label>
-              이름
-              <input name="title" placeholder="예: 뉴웨이브 공식 홈페이지" required />
+              {t("linksName")}
+              <input name="title" placeholder={t("linksNamePlaceholder")} required />
             </label>
             <label>
               URL
               <input name="url" type="url" placeholder="https://example.com" required />
             </label>
             <label className="full-width">
-              설명
-              <input name="description" placeholder="링크를 어디에 쓰는지 짧게 적어주세요" />
+              {t("linksDescription")}
+              <input name="description" placeholder={t("linksDescriptionPlaceholder")} />
             </label>
             <div className="form-actions full-width">
               <button className="primary-button" type="submit" disabled={isCreatingLink}>
-                {isCreatingLink ? "추가 중" : "추가"}
+                {t(isCreatingLink ? "linksAdding" : "linksAdd")}
               </button>
             </div>
           </form>
           <ActionMessage state={createLinkState} />
-        </section>
+        </details>
       ) : null}
-    </>
+    </section>
   );
 }
 

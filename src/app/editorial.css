@@ -1,5 +1,25 @@
 /* Dashboard layout and shared navigation; theme tokens live in autumn-theme.css. */
 .community-home { width: min(100%, 840px); margin: 32px auto; display: grid; gap: 36px; color: var(--ink); }
+.resource-page { gap: 20px; }
+.resource-heading-icon { color: var(--accent); flex-shrink: 0; }
+.resource-row { display: flex; align-items: center; border-bottom: 1px solid var(--line); min-width: 0; }
+.resource-list .resource-row a { flex: 1; min-width: 0; border-bottom: 0; }
+.resource-body { min-width: 0; overflow-wrap: anywhere; }
+.resource-delete { flex-shrink: 0; margin: 0; padding-left: 8px; }
+.resource-delete button { width: 40px; height: 40px; }
+.resource-create { border-top: 1px solid var(--line); padding-top: 16px; }
+.resource-create summary { display: flex; align-items: center; gap: 10px; cursor: pointer; width: fit-content; min-height: 44px; font-weight: var(--font-weight-ui); color: var(--ink); }
+.resource-create summary:hover { color: var(--accent); }
+.resource-create summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.resource-create summary::-webkit-details-marker { display: none; }
+.resource-create[open] summary { margin-bottom: 20px; }
+.resource-create .link-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 760px) {
+  .resource-page .community-home-heading { gap: 14px; }
+  .resource-heading-icon { width: 26px; margin-top: 12px; }
+  .resource-create .link-form { grid-template-columns: minmax(0, 1fr); }
+  .resource-list .resource-row a { grid-template-columns: 24px minmax(0, 1fr) 18px; gap: 12px; }
+}
 .community-home-heading { display: flex; align-items: center; gap: 24px; padding: 16px 0 28px; }
 .community-home-logo { flex-shrink: 0; object-fit: contain; }
 .community-home h1 { font-size: 42px; line-height: 1.15; margin: 8px 0 12px; font-weight: var(--font-weight-ui); letter-spacing: 0; }
