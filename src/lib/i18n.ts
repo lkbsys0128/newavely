@@ -3,6 +3,8 @@ export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
 
 const ko = {
+  homeMottoLead: "MAKE WAVES", homeMottoRevival: "RISE TO REVIVAL",
+  homeMottoMeaning: "파도를 만들고 부흥으로 나아가는 공동체",
   linksOpen: "새 창에서 열기", linksDelete: "링크 삭제", linksDeleteConfirm: "이 링크를 삭제하시겠습니까?",
   linksEmpty: "등록된 링크가 없습니다", linksFirst: "첫 링크를 추가해주세요.", linksAdd: "링크 추가", linksAdding: "추가 중…",
   linksName: "이름", linksNamePlaceholder: "뉴웨이브 공식 홈페이지", linksDescription: "설명", linksDescriptionPlaceholder: "링크에 대한 짧은 설명",
@@ -31,6 +33,8 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  homeMottoLead: "MAKE WAVES", homeMottoRevival: "RISE TO REVIVAL",
+  homeMottoMeaning: "A community making waves and moving toward revival.",
   linksOpen: "Open in a new tab", linksDelete: "Delete link", linksDeleteConfirm: "Delete this link?",
   linksEmpty: "No links yet", linksFirst: "Add the first link.", linksAdd: "Add link", linksAdding: "Adding…",
   linksName: "Name", linksNamePlaceholder: "Newave website", linksDescription: "Description", linksDescriptionPlaceholder: "A short description of this link",

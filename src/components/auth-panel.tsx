@@ -27,7 +27,7 @@ export function AuthPanel() {
   }
 
   return (
-    <section className="community-home" lang={locale}>
+    <section className="community-home community-welcome" lang={locale}>
       <header className="community-home-heading">
         <Image alt="" className="seasonal-logo community-home-logo" height={72} priority src="/newave-icon.png" width={56} />
         <div>
@@ -36,6 +36,10 @@ export function AuthPanel() {
           <p className="community-home-subtitle">{t("homeWelcome")}</p>
         </div>
       </header>
+      <div className="community-keyphrase">
+        <h2 lang="en"><span>{t("homeMottoLead")}</span><span>{t("homeMottoRevival")}</span></h2>
+        <p>{t("homeMottoMeaning")}</p>
+      </div>
       <nav className="community-home-links" aria-label={t("homeResources")}>
         <Link href="/bulletin"><Newspaper size={24} aria-hidden="true" /><span><strong>{t("homeBulletin")}</strong><small>{t("homeBulletinDetail")}</small></span><ArrowUpRight size={20} aria-hidden="true" /></Link>
         <Link href="/links"><Link2 size={24} aria-hidden="true" /><span><strong>{t("homeLinks")}</strong><small>{t("homeLinksDetail")}</small></span><ArrowUpRight size={20} aria-hidden="true" /></Link>

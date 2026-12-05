@@ -22,6 +22,18 @@ test("desktop navigation keeps icon columns and utility alignment stable", () =>
   assert.match(css, /sidebar-menu > \.navigation-tools \{ width: 100%; justify-content: flex-end/);
 });
 
+test("home keyphrase is localized and keeps resources directly below it", () => {
+  const home = read("../src/components/auth-panel.tsx");
+  assert.match(home, /<h2 lang="en"><span>\{t\("homeMottoLead"\)\}/);
+  assert.match(home, /t\("homeMottoRevival"\)/);
+  assert.match(home, /t\("homeMottoMeaning"\)/);
+  assert.ok(home.indexOf('className="community-keyphrase"') < home.indexOf('className="community-home-links"'));
+  const messages = read("../src/lib/i18n.ts");
+  assert.match(messages, /MAKE WAVES/);
+  assert.match(messages, /RISE TO REVIVAL/);
+  assert.match(messages, /파도를 만들고 부흥으로 나아가는 공동체/);
+});
+
 test("prayer page has no duplicate sign-in action", () => {
   assert.doesNotMatch(read("../src/components/prayer-meeting-page.tsx"), /t\("signIn"\)/);
   assert.match(read("../src/components/navigation-tools.tsx"), /t\("signIn"\)/);
