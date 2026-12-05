@@ -3,6 +3,12 @@ export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
 
 const ko = {
+  homeWelcome: "시애틀 형제교회 뉴웨이브 공동체에 오신 것을 환영합니다.",
+  homeResources: "공동체 소식", homeBulletin: "이번 주 주보", homeBulletinDetail: "예배 순서와 공동체 소식",
+  homeLinks: "공동체 링크", homeLinksDetail: "홈페이지 · 영상 · 소셜 채널",
+  homeAccount: "나의 공동체", homeAccountDetail: "함께 예배하고, 서로를 알아가는 뉴웨이브",
+  homeGoogleSignIn: "Google로 로그인", homeSigningIn: "로그인 연결 중…", homeSignInError: "로그인을 시작하지 못했습니다. 다시 시도해주세요.",
+  homeRegistrationNote: "처음 오셨나요? 로그인 후 교적 연결을 요청해주세요.",
   copyLink: "링크 복사", showQr: "QR코드 보기", back: "뒤로", expand: "크게 보기", shrink: "작게 보기", linkCopied: "링크를 복사했습니다.", copyFailed: "자동 복사를 사용할 수 없습니다. 아래 링크를 선택해 복사해주세요.", shareLink: "공유 링크", qrLabel: "공유 링크 QR코드",
   share: "공유하기", create: "만들기", edit: "수정", createWebBulletin: "웹 주보 만들기", copyBulletin: "복사해서 만들기", uploadBulletin: "이미지 주보 올리기", editContent: "내용 편집", replaceImage: "이미지 교체", viewOriginal: "원본 보기", createAi: "AI로 생성", createManual: "직접 작성",
   dashboard: "대시보드", profile: "내 프로필", members: "멤버", newcomers: "새가족",
@@ -19,6 +25,12 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  homeWelcome: "Welcome to Newave at Community Church of Seattle.",
+  homeResources: "Community resources", homeBulletin: "This week's bulletin", homeBulletinDetail: "Worship order and community news",
+  homeLinks: "Community links", homeLinksDetail: "Website · Videos · Social channels",
+  homeAccount: "My community", homeAccountDetail: "Worship together. Get to know one another.",
+  homeGoogleSignIn: "Sign in with Google", homeSigningIn: "Connecting…", homeSignInError: "Could not start sign-in. Please try again.",
+  homeRegistrationNote: "New here? Sign in to request your member connection.",
   copyLink: "Copy link", showQr: "Show QR code", back: "Back", expand: "Expand", shrink: "Shrink", linkCopied: "Link copied.", copyFailed: "Could not copy automatically. Select and copy the link below.", shareLink: "Share link", qrLabel: "Share link QR code",
   share: "Share", create: "Create", edit: "Edit", createWebBulletin: "Create web bulletin", copyBulletin: "Create from copy", uploadBulletin: "Upload image bulletin", editContent: "Edit content", replaceImage: "Replace image", viewOriginal: "View original", createAi: "Generate with AI", createManual: "Write manually",
   dashboard: "Dashboard", profile: "My Profile", members: "Members", newcomers: "Newcomers",

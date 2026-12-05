@@ -20,8 +20,8 @@ import { SeasonalTheme } from "@/components/seasonal-theme";
 import { seasonalBootstrapScript } from "@/lib/seasonal-theme";
 
 export const metadata: Metadata = {
-  title: "Newavely 공동체 관리",
-  description: "교회 공동체 멤버, 순, 출석, 권한 관리 앱",
+  title: "Newavely · 뉴웨이브 공동체",
+  description: "시애틀 형제교회 뉴웨이브 공동체의 주보와 소식, 함께하는 신앙생활",
 };
 
 async function getCurrentNavState(): Promise<{ role: Role | null; signedIn: boolean }> {
@@ -84,7 +84,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
 
             <div className="sidebar-menu" id="navigation-panel">
               <input className="mobile-menu-control" id="mobile-menu-control" type="checkbox" tabIndex={-1} aria-hidden="true" />
-              <NavigationTools />
+              <NavigationTools signedIn={signedIn} authEnabled={authEnabled} />
               <MobileAwareNav items={visibleNavItems} />
             </div>
           </NavigationRegion>
