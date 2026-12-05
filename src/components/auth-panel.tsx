@@ -27,34 +27,37 @@ export function AuthPanel() {
   }
 
   return (
-    <section className="community-home community-welcome" lang={locale}>
-      <header className="community-home-heading">
-        <Image alt="" className="seasonal-logo community-home-logo" height={72} priority src="/newave-icon.png" width={56} />
-        <div>
-          <p className="eyebrow">Community Church of Seattle</p>
-          <h1>Newavely</h1>
-          <p className="community-home-subtitle">{t("homeWelcome")}</p>
+    <section className="community-home newave-landing" lang={locale}>
+      <header className="newave-landing-hero">
+        <div className="newave-landing-copy">
+          <div className="newave-christmas-greeting">
+            <Image alt="" src="/seasonal/christmas/star.svg" width={32} height={40} className="newave-christmas-star" />
+            <p>{t("homeChristmas")}</p>
+          </div>
+          <p className="newave-landing-kicker">Community Church of Seattle</p>
+          <h1>Newave</h1>
+          <div className="community-keyphrase">
+            <h2 lang="en"><span>{t("homeMottoLead")}</span><span>{t("homeMottoRevival")}</span></h2>
+            <p>{t("homeMottoMeaning")}</p>
+          </div>
         </div>
       </header>
-      <div className="community-keyphrase">
-        <h2 lang="en"><span>{t("homeMottoLead")}</span><span>{t("homeMottoRevival")}</span></h2>
-        <p>{t("homeMottoMeaning")}</p>
-      </div>
+      <div className="newave-landing-content">
       <nav className="community-home-links" aria-label={t("homeResources")}>
         <Link href="/bulletin"><Newspaper size={24} aria-hidden="true" /><span><strong>{t("homeBulletin")}</strong><small>{t("homeBulletinDetail")}</small></span><ArrowUpRight size={20} aria-hidden="true" /></Link>
         <Link href="/links"><Link2 size={24} aria-hidden="true" /><span><strong>{t("homeLinks")}</strong><small>{t("homeLinksDetail")}</small></span><ArrowUpRight size={20} aria-hidden="true" /></Link>
       </nav>
-      <section className="community-home-account" aria-labelledby="home-account-title">
-        <div><h2 id="home-account-title">{t("homeAccount")}</h2><p>{t("homeAccountDetail")}</p></div>
+      <section className="newave-landing-account" aria-label={t("homeAccount")}>
+        <p>{t("homeRegistrationNote")}</p>
         <div className="community-home-signin">
           <button className="google-button" disabled={pending} aria-busy={pending} onClick={signInWithGoogle} type="button">
             <span className="google-dot" aria-hidden="true" />
             {t(pending ? "homeSigningIn" : "homeGoogleSignIn")}
           </button>
           {failed ? <p role="alert">{t("homeSignInError")}</p> : null}
-          <p className="meta">{t("homeRegistrationNote")}</p>
         </div>
       </section>
+      </div>
     </section>
   );
 }
