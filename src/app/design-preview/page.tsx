@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { AuthPanel } from "@/components/auth-panel";
 import { BulletinPage } from "@/components/bulletin-page";
 import { emptyBulletinContent } from "@/lib/bulletin-content";
 import { buildBibleLink } from "@/lib/bible-links";
@@ -14,6 +15,7 @@ import { MemberAttendanceRates } from "@/components/member-attendance-rates";
 export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   const { view, edit, state, image, image2 } = await searchParams;
+  if (view === "home") return <main className="main-content"><AuthPanel /></main>;
   if (view === "web-bulletin") {
     const content = emptyBulletinContent();
     content.sections[0].rows[3].body = "열왕기상 18:41–46";
