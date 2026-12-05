@@ -31,7 +31,9 @@ test("home keyphrase is localized and keeps resources directly below it", () => 
   const messages = read("../src/lib/i18n.ts");
   assert.match(messages, /MAKE WAVES/);
   assert.match(messages, /RISE TO REVIVAL/);
-  assert.match(messages, /파도를 만들고 부흥으로 나아가는 공동체/);
+  assert.match(messages, /파도를 만들고, 부흥으로 나아가는 공동체/);
+  assert.match(home, /src="\/newave-ocean.webp" fill priority/);
+  assert.doesNotMatch(home, /t\("homeWelcome"\)|t\("homeAccountDetail"\)/);
 });
 
 test("prayer page has no duplicate sign-in action", () => {
