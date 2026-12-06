@@ -3,6 +3,7 @@ export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
 
 const ko = {
+  bulletinEnglishIntro: "영문 설교 읽기 · 새 창에서 열기",
   bulletinDelete: "주보 삭제", bulletinDeleting: "삭제 중…", bulletinDeleted: "주보를 삭제했습니다.",
   bulletinDeleteTitle: "이 주보를 삭제할까요?", bulletinDeleteWarning: "이 날짜의 게시본과 초안이 모두 삭제됩니다. 이 작업은 되돌릴 수 없습니다.",
   bulletinDeleteLatest: "최신 공개 주보입니다. 삭제하면 이전에 게시한 주보가 공개되며, 남은 게시본이 없으면 빈 화면으로 표시됩니다.",
@@ -46,6 +47,7 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  bulletinEnglishIntro: "Read this week's sermon · Opens in a new tab",
   bulletinDelete: "Delete bulletin", bulletinDeleting: "Deleting…", bulletinDeleted: "Bulletin deleted.",
   bulletinDeleteTitle: "Delete this bulletin?", bulletinDeleteWarning: "Both the published version and draft for this date will be deleted. This cannot be undone.",
   bulletinDeleteLatest: "This is the latest public bulletin. The previous published bulletin will become public. If none remain, visitors will see an empty state.",

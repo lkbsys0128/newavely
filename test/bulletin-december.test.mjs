@@ -3,9 +3,23 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { loadTsModule } from "./load-ts-module.mjs";
 
-const { formatBulletinTime } = loadTsModule("../src/lib/bulletin-content.ts");
+const { formatBulletinTime, bulletinEnglishSermonUrl } = loadTsModule("../src/lib/bulletin-content.ts");
 const { announcementCalendarRows, mergeAnnouncementCalendar } = loadTsModule("../src/lib/bulletin-announcements.ts");
 const row = (id, body) => ({ id, body, title: "일정", person: "", url: "", image: "", standing: false });
+
+test("English sermon shortcut uses only this bulletin's visible safe link", () => {
+  const url = "https://newavely.com/bulletin/sermon/2026-12-06";
+  const section = { title: "말씀노트", visible: true, rows: [{ ...row("english", ""), title: "English Sermon", url }] };
+  const content = { time: "14:00", sections: [section] };
+  assert.equal(bulletinEnglishSermonUrl(content), url);
+  assert.equal(bulletinEnglishSermonUrl({ ...content, sections: [] }), "");
+  assert.equal(bulletinEnglishSermonUrl({ ...content, sections: [{ ...section, visible: false }] }), "");
+  for (const unsafe of ["", "javascript:alert(1)", "https://user:secret@example.com/"]) {
+    assert.equal(bulletinEnglishSermonUrl({ ...content, sections: [{ ...section, rows: [{ ...section.rows[0], url: unsafe }] }] }), "");
+  }
+  const component = readFileSync(new URL("../src/components/web-bulletin.tsx", import.meta.url), "utf8");
+  assert.ok(component.indexOf('className="web-bulletin-english-sermon"') < component.indexOf('className="web-bulletin-reader-nav"'));
+});
 
 test("bulletin time uses a readable worship label without changing stored time", () => {
   assert.equal(formatBulletinTime("14:00"), "오후 2시 예배");

@@ -3,6 +3,17 @@ import { parseBibleLink } from "./bible-links";
 export const bulletinSections = ["예배 순서", "광고", "말씀노트", "캘린더", "섬기는 사람들"] as const;
 export type BulletinRow = { id: string; title: string; body: string; person: string; url: string; image: string; standing: boolean };
 export type BulletinContent = { time: string; sections: { title: string; visible: boolean; rows: BulletinRow[] }[] };
+export function bulletinEnglishSermonUrl(content: BulletinContent) {
+  for (const section of content.sections) {
+    if (!section.visible) continue;
+    for (const row of section.rows) {
+      if (row.title.trim().toLowerCase() !== "english sermon") continue;
+      const url = safeBulletinUrl(row.url);
+      if (url) return url;
+    }
+  }
+  return "";
+}
 export function formatBulletinTime(time: string, locale: "ko" | "en" = "ko") {
   const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time);
   if (!match) return time;
