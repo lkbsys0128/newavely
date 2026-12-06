@@ -61,6 +61,10 @@ test("personal theme choices override defaults without granting global write acc
   const personalControl = component.slice(component.indexOf("export function PersonalSeasonalControl"));
   assert.doesNotMatch(personalControl, /saveSeasonalSetting/);
   assert.match(personalControl, /disabled=\{excluded\}/);
+  assert.match(personalControl, /value=\{excluded \? "off" : controlValue\}/);
+  assert.doesNotMatch(component, /option value="(?:auto|default)"/);
+  assert.equal((component.match(/option value="on"/g) ?? []).length, 2);
+  assert.equal((component.match(/option value="off"/g) ?? []).length, 2);
 });
 
 test("theme is opt-in scoped and preserves logo, typography and semantic status colors", () => {
