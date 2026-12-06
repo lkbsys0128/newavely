@@ -5,7 +5,7 @@ import { LogIn, Menu, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { LanguageToggle, useLanguage } from "@/components/language-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { SeasonalThemeControl } from "@/components/seasonal-theme";
+import { PersonalSeasonalControl, SeasonalThemeControl } from "@/components/seasonal-theme";
 import { SignOutButton } from "@/components/sign-out-button";
 
 export function NavigationTools({ signedIn, authEnabled, canManageSeasonal = false }: { signedIn: boolean; authEnabled: boolean; canManageSeasonal?: boolean }) {
@@ -13,6 +13,7 @@ export function NavigationTools({ signedIn, authEnabled, canManageSeasonal = fal
   return <div className="navigation-tools" role="group" aria-label={t("account")} lang={locale}>
     <LanguageToggle compact />
     <ThemeToggle compact />
+    <PersonalSeasonalControl compact />
     {canManageSeasonal && <SeasonalThemeControl compact />}
     <span className="desktop-account-tool">
       {signedIn ? <SignOutButton enabled={authEnabled} compact /> :

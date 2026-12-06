@@ -37,11 +37,15 @@ test("English sermon shortcut uses only this bulletin's visible safe link", () =
     assert.equal(bulletinEnglishSermonUrl({ ...content, sections: [{ ...section, rows: [{ ...section.rows[0], url: unsafe }] }] }), "");
   }
   const component = readFileSync(new URL("../src/components/web-bulletin.tsx", import.meta.url), "utf8");
-  assert.match(component, /section.title === "예배 순서" && englishSermonUrl/);
-  assert.ok(component.indexOf('className="web-bulletin-english-sermon"') > component.indexOf('className="web-bulletin-reader-nav"'));
+  assert.match(component, /section.title === "예배 순서" \? <div className="web-bulletin-worship-links"/);
+  assert.ok(component.indexOf('className="web-bulletin-quick-link web-bulletin-english-sermon"') > component.indexOf('className="web-bulletin-reader-nav"'));
+  assert.match(component, /href="https:\/\/www.hjservice.org\/Auth\/Login.aspx" target="_blank" rel="noopener noreferrer"/);
 });
 
-test("next prayer is a worship subline, not a numbered item or staff member", () => {
+test("next prayer is a separate worship footer, not a numbered item or staff member", () => {
+  const component = readFileSync(new URL("../src/components/web-bulletin.tsx", import.meta.url), "utf8");
+  assert.ok(component.indexOf('className="web-bulletin-next-prayer"') > component.indexOf('className="web-bulletin-footnote"'));
+  assert.doesNotMatch(component, /row.title.trim\(\) === "기도" && nextPrayerPerson/);
   const next = { ...row("next", ""), title: "다음 주 기도", person: "김도현 형제" };
   const prayer = { ...row("prayer", ""), title: "기도", person: "이진혁 형제" };
   const leader = { ...row("leader", ""), title: "청년리더 · 순장", person: "임주환 형제\n안은지 자매" };

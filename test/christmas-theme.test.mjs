@@ -16,7 +16,7 @@ test("sermon readers never activate seasonal artwork, even when globally enabled
   assert.equal(isSeasonalThemeExcluded("/bulletin"), false);
   assert.equal(isSeasonalThemeExcluded("/prayer"), false);
   assert.match(component, /if \(!enabled \|\| excluded\) return null/);
-  assert.match(component, /\[setting.preference, excluded\]/);
+  assert.match(component, /\[preference, excluded\]/);
 });
 const css = readFileSync(new URL("../src/app/christmas-theme.css", import.meta.url), "utf8");
 const layout = readFileSync(new URL("../src/app/layout.tsx", import.meta.url), "utf8");
@@ -33,18 +33,34 @@ test("seasonal dates use December in Los Angeles, including both month boundarie
   assert.equal(parseSeasonalPreference("invalid"), "auto");
 });
 
-test("first-paint bootstrap follows global preference and ignores local storage", () => {
+test("first-paint bootstrap follows the site default until a personal choice is saved", () => {
   for (const date of ["2026-12-01T07:59:59Z", "2026-12-01T08:00:00Z", "2027-01-01T08:00:00Z"]) {
     for (const preference of ["auto", "on", "off", "invalid"]) {
       const document = { documentElement: { dataset: {} } };
       const FixedDate = class extends Date { constructor() { super(date); } };
-      vm.runInNewContext(seasonalBootstrapScript(preference), { document, Date: FixedDate, Intl, localStorage: { getItem: () => "off" } });
+      vm.runInNewContext(seasonalBootstrapScript(preference), { document, Date: FixedDate, Intl, localStorage: { getItem: () => null } });
       assert.equal(document.documentElement.dataset.season, resolveSeasonalTheme(new Date(date), parseSeasonalPreference(preference)));
     }
   }
   const document = { documentElement: { dataset: {} } };
   vm.runInNewContext(seasonalBootstrapScript(), { document, Date, Intl, localStorage: { getItem: () => { throw new Error("blocked"); } } });
   assert.ok(["none", "christmas"].includes(document.documentElement.dataset.season));
+});
+
+test("personal theme choices override defaults without granting global write access", () => {
+  for (const personal of ["on", "off", "invalid", null]) {
+    const document = { documentElement: { dataset: {} } };
+    vm.runInNewContext(seasonalBootstrapScript("off"), { document, Date, Intl, localStorage: { getItem: () => personal } });
+    assert.equal(document.documentElement.dataset.season, personal === "on" ? "christmas" : "none");
+    vm.runInNewContext(seasonalBootstrapScript("on"), { document, location: { pathname: "/bulletin/sermon/2026-12-06" }, Date, Intl, localStorage: { getItem: () => personal } });
+    assert.equal(document.documentElement.dataset.season, "none");
+  }
+  const nav = readFileSync(new URL("../src/components/navigation-tools.tsx", import.meta.url), "utf8");
+  assert.match(nav, /<PersonalSeasonalControl compact \/>/);
+  assert.match(nav, /canManageSeasonal && <SeasonalThemeControl/);
+  const personalControl = component.slice(component.indexOf("export function PersonalSeasonalControl"));
+  assert.doesNotMatch(personalControl, /saveSeasonalSetting/);
+  assert.match(personalControl, /disabled=\{excluded\}/);
 });
 
 test("theme is opt-in scoped and preserves logo, typography and semantic status colors", () => {
