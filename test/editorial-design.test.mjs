@@ -37,7 +37,10 @@ test("all Newave logo instances use the same seasonal treatment", () => {
   for (const file of ["app/layout.tsx", "components/auth-panel.tsx", "components/prayer-meeting-page.tsx", "components/dashboard.tsx"]) {
     const source = readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
     const logos = source.match(/<(?:Image|img)\b[^>]*src="\/newave-icon.png"[^>]*>/g) ?? [];
-    assert.ok(logos.length > 0);
+    if (file === "components/auth-panel.tsx") {
+      assert.equal(logos.length, 0, "landing uses the shared navigation logo without duplicating it");
+      assert.match(source, /<h1>Newave<\/h1>/);
+    } else assert.ok(logos.length > 0);
     for (const logo of logos) assert.match(logo, /className="[^"]*seasonal-logo/);
   }
 });

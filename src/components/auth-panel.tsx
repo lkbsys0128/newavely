@@ -2,47 +2,61 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { ArrowUpRight, Newspaper, Link2 } from "lucide-react";
+import { useState } from "react";
+import { useLanguage } from "@/components/language-provider";
 import { createClient } from "@/lib/supabase/browser";
 
 export function AuthPanel() {
+  const { t, locale } = useLanguage();
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
   async function signInWithGoogle() {
+    if (pending) return;
+    setPending(true); setFailed(false);
+    try {
     const supabase = createClient();
-    await supabase.auth.signInWithOAuth({
+    const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
         redirectTo: `${window.location.origin}/auth/callback`,
       },
     });
+    if (error) throw error;
+    } catch { setFailed(true); setPending(false); }
   }
 
   return (
-    <section className="login-page">
-      <div className="login-card">
-        <div className="login-mark">
-          <Image alt="" className="seasonal-logo" height={118} priority src="/newave-icon.png" width={92} />
+    <section className="community-home newave-landing" lang={locale}>
+      <header className="newave-landing-hero">
+        <div className="newave-landing-copy">
+          <div className="newave-christmas-greeting">
+            <Image alt="" src="/seasonal/christmas/star.svg" width={32} height={40} className="newave-christmas-star" />
+            <p>{t("homeChristmas")}</p>
+          </div>
+          <p className="newave-landing-kicker">Community Church of Seattle</p>
+          <h1>Newave</h1>
+          <div className="community-keyphrase">
+            <h2 lang="en"><span>{t("homeMottoLead")}</span><span>{t("homeMottoRevival")}</span></h2>
+            <p>{t("homeMottoMeaning")}</p>
+          </div>
         </div>
-        <div className="login-title">
-          <p className="eyebrow">Community Church of Seattle · Newave</p>
-          <h1>Newavely</h1>
-          <span>시애틀 형제교회 뉴웨이브 공동체 관리</span>
-        </div>
-        <p className="login-copy">
-          멤버, 순, 출석, 돌봄 팔로업을 한 곳에서 기록하고 공동체의 흐름을 선명하게 봅니다.
-        </p>
-        <div className="login-chips" aria-label="관리 기능">
-          <span>멤버</span>
-          <span>순</span>
-          <span>출석</span>
-          <span>돌봄</span>
-        </div>
-        <div className="login-action">
-          <button className="google-button login-button" onClick={signInWithGoogle} type="button">
+      </header>
+      <div className="newave-landing-content">
+      <nav className="community-home-links" aria-label={t("homeResources")}>
+        <Link href="/bulletin"><Newspaper size={24} aria-hidden="true" /><span><strong>{t("homeBulletin")}</strong><small>{t("homeBulletinDetail")}</small></span><ArrowUpRight size={20} aria-hidden="true" /></Link>
+        <Link href="/links"><Link2 size={24} aria-hidden="true" /><span><strong>{t("homeLinks")}</strong><small>{t("homeLinksDetail")}</small></span><ArrowUpRight size={20} aria-hidden="true" /></Link>
+      </nav>
+      <section className="newave-landing-account" aria-label={t("homeAccount")}>
+        <p>{t("homeRegistrationNote")}</p>
+        <div className="community-home-signin">
+          <button className="google-button" disabled={pending} aria-busy={pending} onClick={signInWithGoogle} type="button">
             <span className="google-dot" aria-hidden="true" />
-            Google로 로그인
+            {t(pending ? "homeSigningIn" : "homeGoogleSignIn")}
           </button>
+          {failed ? <p role="alert">{t("homeSignInError")}</p> : null}
         </div>
-        <p className="login-note">역할에 따라 접근 가능한 메뉴와 관리 권한이 자동으로 적용됩니다.</p>
-        <Link className="secondary-button" href="/prayer">오늘의 기도회 보기</Link>
+      </section>
       </div>
     </section>
   );

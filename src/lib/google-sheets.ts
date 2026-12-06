@@ -19,6 +19,29 @@ export type SheetReadResult = {
   scannedSheetNames: string[];
 };
 
+export type GoogleSheetCell = { text: string; links: string[] };
+
+// Read a specific tab by its stable gid, including hyperlink targets hidden by labels.
+export async function readGoogleSheetTabCells(spreadsheetId: string, sheetId: number) {
+  const accessToken = await getGoogleAccessToken(`${sheetsScope}.readonly`);
+  const metadata = await callSheetsApi(`${spreadsheetId}?fields=sheets.properties`, accessToken) as {
+    sheets?: Array<{ properties: { sheetId: number; title: string; gridProperties?: { rowCount: number; columnCount: number } } }>;
+  };
+  const selected = metadata.sheets?.find(sheet => sheet.properties.sheetId === sheetId)?.properties;
+  if (!selected) throw new Error("광고 원본 탭을 찾을 수 없습니다.");
+  const rowCount = Math.min(selected.gridProperties?.rowCount ?? 500, 500);
+  const range = `'${selected.title.replace(/'/g, "''")}'!A1:E${rowCount}`;
+  const query = new URLSearchParams({ ranges: range, includeGridData: "true", fields: "sheets(data(rowData(values(formattedValue,hyperlink,textFormatRuns))))" });
+  const data = await callSheetsApi(`${spreadsheetId}?${query}`, accessToken) as {
+    sheets?: Array<{ data?: Array<{ rowData?: Array<{ values?: Array<{ formattedValue?: string; hyperlink?: string; textFormatRuns?: Array<{ format?: { link?: { uri?: string } } }> }> }> }> }>;
+  };
+  const cells: GoogleSheetCell[][] = (data.sheets?.[0]?.data?.[0]?.rowData ?? []).map(row => (row.values ?? []).map(cell => ({
+    text: cell.formattedValue ?? "",
+    links: [...new Set([cell.hyperlink, ...(cell.textFormatRuns ?? []).map(run => run.format?.link?.uri)].filter((link): link is string => Boolean(link)))],
+  })));
+  return { sheetName: selected.title, cells };
+}
+
 function base64UrlEncode(value: string | Buffer) {
   return Buffer.from(value).toString("base64").replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 }
@@ -33,7 +56,7 @@ function getPrivateKey() {
   return getRequiredEnv("GOOGLE_PRIVATE_KEY").replace(/^"|"$/g, "").replace(/\\n/g, "\n");
 }
 
-async function getGoogleAccessToken() {
+async function getGoogleAccessToken(scope = sheetsScope) {
   const email = getRequiredEnv("GOOGLE_SERVICE_ACCOUNT_EMAIL");
   const privateKey = getPrivateKey();
   const now = Math.floor(Date.now() / 1000);
@@ -41,7 +64,7 @@ async function getGoogleAccessToken() {
   const claim = base64UrlEncode(
     JSON.stringify({
       iss: email,
-      scope: sheetsScope,
+      scope,
       aud: tokenUrl,
       exp: now + 3600,
       iat: now,
@@ -52,6 +75,7 @@ async function getGoogleAccessToken() {
   const assertion = `${unsignedToken}.${base64UrlEncode(signature)}`;
 
   const response = await fetch(tokenUrl, {
+    signal: AbortSignal.timeout(15000),
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
@@ -70,6 +94,7 @@ async function getGoogleAccessToken() {
 
 async function callSheetsApi(path: string, accessToken: string, init: RequestInit = {}) {
   const response = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${path}`, {
+    signal: AbortSignal.timeout(15000),
     ...init,
     headers: {
       Authorization: `Bearer ${accessToken}`,

@@ -8,6 +8,26 @@
 - 관리자가 `교적 연결 검토`를 누르면 대기 요청으로 이동합니다. 기존 교적을 선택하고 승인해야 실제 연결됩니다. 요청 생성은 계정별 잠금으로 중복을 막고, 기존 거절/승인 이력은 우회하지 않습니다.
 - 기존 미승인 교적은 자동 삭제하지 않습니다. 실제 연결은 기존 `approveMemberLinkRequest`와 병합/감사 경로를 사용합니다.
 
+## Global Seasonal Theme
+
+Apply `db/066_global_seasonal_setting.sql` after 065 and before deploying the global seasonal setting UI.
+Only registered active/care owners can change auto/on/off. The setting applies to
+all visitors, including signed-out users, on load and within one minute on open visible pages.
+Writes are audited and version-checked; existing personal seasonal settings are ignored.
+No additional environment variables are required.
+
+### 주보 삭제 (067)
+
+`db/067_delete_bulletin.sql`을 066 다음, 앱 배포 전에 적용합니다. 승인된 owner/admin만 수정 메뉴에서 날짜별 주보(게시본과 초안 포함)를 삭제할 수 있습니다. 버전 검사와 기존 저장 경로의 advisory lock으로 동시 변경을 보호하며, 감사 로그 기록 실패 시 삭제도 롤백됩니다. 최신 공개본 삭제 시 이전 게시본이 자동으로 공개되고, 게시본이 없으면 빈 상태를 보여줍니다. Storage 파일은 다른 주보에서 재사용할 수 있어 자동 삭제하지 않습니다. 새 환경 변수는 없습니다.
+
+### 웹형 주보 (065)
+
+`db/065_web_bulletins.sql`을 앱 배포 전에 적용합니다 (064 계정 기능과 독립적). 기존 이미지 주보와 이력을 보존하며, 관리자 전용 웹 편집·초안·게시 기능을 추가합니다. 초안은 공개되지 않으며 익명/가입 대기는 최신 게시본만 조회합니다. 이미지 첨부는 비공개 `bulletin-assets` 버킷을 사용합니다. 파일은 JPEG/PNG 3MB 이하이며 DB 백업에 바이너리는 포함되지 않습니다. 삭제된 행의 파일도 과거 이력 보존을 위해 자동 삭제하지 않습니다. 추가 환경 변수는 없습니다.
+
+개발 미리보기: `/design-preview?view=web-bulletin&edit=1`.
+
+광고 영역의 `시트에서 동기화`는 지정된 광고 스프레드시트 `1jxrv_b2DzmjZaXuXz5Lif8f9b226pwplnYpvhZLJgr8`의 gid=0 탭을 읽습니다. 기존 서버 전용 `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_PRIVATE_KEY`와 시트 뷰어 공유가 필요합니다 (Production/Preview 각각 설정). 읽기 전용 Google 권한으로 A:E 최대 500행의 제목·세부 내용·실제 링크를 가져오며 시트는 수정하지 않습니다. 시작광고/예배 후 광고를 포함한 모든 구역을 시트 순서대로 미리보기 후 기존 광고만 교체합니다. 구역 이름은 자유롭게 지정할 수 있으며 다음 비어 있지 않은 행의 `제목`/`세부 내용` 헤더로 구분합니다. 전체 50개 초과 시 일부를 누락하지 않고 오류로 중단합니다. 주보 날짜별 자동 필터는 없으며 현재 시트 내용을 가져옵니다. 적용 후 초안 저장/게시가 필요합니다. 추가 SQL은 필요하지 않습니다.
+
 개인 출석률은 멤버 상세/내 프로필과 순 멤버 화면에서 조회합니다. 기본 최근 12주이며 4주/전체/직접 기간을 지원합니다. 예배·순모임별 출석일 수를 선택 기간 내 행사일 수로 나누며 같은 날짜·종류의 중복 이벤트는 한 번만 계산합니다. 미확인(기록 없음/absent)과 사유는 분모에 포함하고 별도 횟수로 표시합니다. 오늘 이후 이벤트는 제외합니다. 가입/순 이동 이력에 따른 과거 대상 여부는 추정하지 않습니다. 기존 서버의 역할별 출석 기록 마스킹을 유지하며 새 SQL이나 조회 권한 확대는 없습니다.
 
 기도회 링크별 열기 방식(`자동`, `앱 악보 뷰어`, `원문 링크`)은 `db/062_prayer_link_display_modes.sql`을 061 다음에 적용합니다. 앱 배포 전에 적용하며 기존 저장 권한, 버전 검사와 감사 로그는 유지합니다.
@@ -71,6 +91,11 @@ Vercel Workflow가 브라우저 종료 후에도 결과를 확인하며, 앱 서
 `npm test`는 외부 계정·운영 DB 없이 프로토콜/재시도/검증 테스트와 PGlite 기반 임시 PostgreSQL의
 RLS·RPC·감사·경합 테스트를 실행합니다. SQL만 점검할 때는
 `node --test test/prayer-generation-sql.test.mjs`를 사용합니다.
+
+웹 주보 SQL 통합 검사는 `node --test test/web-bulletin-sql.test.mjs`로 실행합니다.
+Node 22.7.0 / PGlite 0.5.15 환경에서 VM 기반 TypeScript 단위 검사와 같은 파일에서
+실행하면 SQL 실행 전 DB 초기화가 멈추는 현상이 재현되어, 별도 테스트 프로세스로 분리했습니다.
+`npm test`는 이 검사도 포함하며 skip 옵션 없이 실행합니다. 운영 SQL이나 권한 검증은 변경하지 않습니다.
 
 ### 주보 목록 (051)
 `db/051_bulletin_history.sql`을 050 다음에 적용하면 현재 주보를 보존하면서 날짜별 저장으로 전환합니다. 관리자/최고관리자는 **새 주보**로 추가하고 **저장된 주보** 목록에서 과거 날짜를 열어 수정할 수 있습니다. 같은 날짜는 한 건만 저장하며 버전 충돌을 검사합니다. 익명과 일반 멤버는 날짜 파라미터와 무관하게 날짜 기준 최신 주보만 조회합니다. 공유 버튼도 최신 주보에만 표시합니다. 과거 날짜를 수정해도 최신 공개 주보는 바뀌지 않습니다. 기존에 교체되어 파일만 남은 이미지는 날짜 정보가 없어 자동 복원하지 않으며, 현재 게시 중인 한 건부터 목록에 보존합니다. 이미지 자동 삭제는 없습니다.

@@ -1,0 +1,53 @@
+import { parseBibleLink } from "./bible-links";
+
+export const bulletinSections = ["예배 순서", "광고", "말씀노트", "캘린더", "섬기는 사람들"] as const;
+export type BulletinRow = { id: string; title: string; body: string; person: string; url: string; image: string; standing: boolean };
+export type BulletinContent = { time: string; sections: { title: string; visible: boolean; rows: BulletinRow[] }[] };
+export function bulletinEnglishSermonUrl(content: BulletinContent) {
+  for (const section of content.sections) {
+    if (!section.visible) continue;
+    for (const row of section.rows) {
+      if (row.title.trim().toLowerCase() !== "english sermon") continue;
+      const url = safeBulletinUrl(row.url);
+      if (url) return url;
+    }
+  }
+  return "";
+}
+export function formatBulletinTime(time: string, locale: "ko" | "en" = "ko") {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time);
+  if (!match) return time;
+  const hour = Number(match[1]);
+  const minute = match[2] === "00" ? "" : locale === "ko" ? ` ${Number(match[2])}분` : `:${match[2]}`;
+  return locale === "ko" ? `${hour < 12 ? "오전" : "오후"} ${hour % 12 || 12}시${minute} 예배` : `${hour % 12 || 12}${minute} ${hour < 12 ? "AM" : "PM"} Worship`;
+}
+export function newBulletinRow(title = ""): BulletinRow {
+  return { id: crypto.randomUUID(), title, body: "", person: "", url: "", image: "", standing: false };
+}
+export function emptyBulletinContent(): BulletinContent {
+  const people: Record<string, string> = {
+    "인도": "이사야 목사", "말씀": "이사야 목사", "축도": "이사야 목사", "교회소식": "이사야 목사",
+    "결단찬양": "다같이", "경배와 찬양": "뉴웨이브 찬양팀",
+    "담당교역자": "이사야 목사", "부장": "박덕우 장로, 이봉준 장로", "팀장": "김승환 집사",
+  };
+  return { time: "14:00", sections: bulletinSections.map((title, i) => ({ title, visible: true, rows:
+    (i === 0 ? ["인도", "경배와 찬양", "기도", "성경봉독", "말씀", "결단찬양", "축도", "교회소식"] : i === 4 ? ["담당교역자", "부장", "팀장"] : []).map(name => ({ ...newBulletinRow(name), person: people[name] ?? "" })) })) };
+}
+export function safeBulletinUrl(value: string, image = false) {
+  if (!value) return "";
+  if (image && /^\/api\/bulletin-image\?path=[0-9a-f-]{36}\.(jpg|png)$/.test(value)) return value;
+  if (!image && parseBibleLink(value)) return value;
+  try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password ? value : ""; } catch { return ""; }
+}
+export function validBulletinContent(value: unknown): value is BulletinContent {
+  if (!value || typeof value !== "object") return false;
+  const content = value as BulletinContent;
+  return typeof content.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(content.time)
+    && Array.isArray(content.sections) && content.sections.length === 5 && content.sections.every((section, i) =>
+      section.title === bulletinSections[i] && typeof section.visible === "boolean" && Array.isArray(section.rows) && section.rows.length <= 50
+      && new Set(section.rows.map(row => row?.id)).size === section.rows.length
+      && section.rows.every(row => row && ["id", "title", "body", "person", "url", "image"].every(key => typeof row[key as keyof BulletinRow] === "string")
+        && row.id.length > 0 && row.id.length <= 100 && row.title.length <= 120 && row.body.length <= 10000 && row.person.length <= 120
+        && row.url.length <= 2000 && row.image.length <= 2000 && typeof row.standing === "boolean"
+        && (!row.url || safeBulletinUrl(row.url) === row.url) && (!row.image || safeBulletinUrl(row.image, true) === row.image)));
+}

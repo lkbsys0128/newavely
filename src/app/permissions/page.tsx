@@ -23,8 +23,7 @@ export default async function PermissionsPage() {
       {(readyData) => (
         <>
         {hasPermission(readyData.user.role, "roles:manage") ? (
-          accountError ? <section className="panel"><p role="alert">미승인 계정 목록을 불러오지 못했습니다. 잠시 후 다시 시도해주세요.</p></section>
-            : <UnregisteredAccounts accounts={accounts} />
+          <UnregisteredAccounts accounts={accounts} error={accountError} />
         ) : null}
         <PermissionsPageContent
           user={readyData.user}

@@ -1,5 +1,9 @@
 import { notFound } from "next/navigation";
+import { AuthPanel } from "@/components/auth-panel";
+import { WebBulletinDocument } from "@/components/web-bulletin";
 import { BulletinPage } from "@/components/bulletin-page";
+import { emptyBulletinContent } from "@/lib/bulletin-content";
+import { buildBibleLink } from "@/lib/bible-links";
 import { PrayerMeetingPage } from "@/components/prayer-meeting-page";
 import { AttendanceManager, CalendarPageContent, DashboardOverview, GroupsPageContent, LinksPageContent, MembersManager, NewFamilyPageContent } from "@/components/dashboard";
 import { sampleGroups, sampleMembers } from "@/lib/sample-data";
@@ -9,6 +13,7 @@ import { PrayerApiUsageView } from "@/components/prayer-api-usage";
 import { PrayerEntryLinks } from "@/components/prayer-entry-links";
 import { MemberAttendanceRates } from "@/components/member-attendance-rates";
 import { UnregisteredAccounts } from "@/components/unregistered-accounts";
+import { decemberBulletin } from "./december-bulletin";
 
 export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
@@ -16,6 +21,26 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
   if (view === "unregistered") return <main className="main-content"><UnregisteredAccounts accounts={[
     { auth_user_id: "06400000-0000-4000-8000-000000000001", name: "미승인 테스트 계정", email: "pending@example.test", created_at: "2026-11-30T00:00:00Z", legacy_member_id: null },
   ]} /></main>;
+  if (view === "home") return <main className="main-content"><AuthPanel /></main>;
+  if (view === "web-bulletin" || view === "bulletin-editorial" || view === "bulletin-december") {
+    const content = view === "bulletin-december" ? decemberBulletin() : emptyBulletinContent();
+    if (view !== "bulletin-december") {
+    content.sections[0].rows[3].body = "열왕기상 18:41–46";
+    content.sections[0].rows[3].url = buildBibleLink(11, 18);
+    content.sections[0].rows[4].body = "하늘문을 연 기도";
+    content.sections[1].rows = [{ id: "notice", title: "뉴웨이브 수요 기도회", body: "매주 수요일 저녁 8시 함께 모여 찬양, 기도, 나눔의 시간을 갖습니다.", person: "빌딩 1 새가족실", url: "", image: "", standing: false }];
+    content.sections[2].rows = [{ id: "notes", title: "적용하기", body: "이번 주 내가 기도할 제목은 무엇인가요?\n일상에서 실천할 한 가지를 나눠보세요.", person: "", url: "", image: "", standing: false }];
+    content.sections[3].rows = [{ id: "calendar", title: "공동체 모임", body: "12월 6일 · 주일 예배 후", person: "본당", url: "", image: "", standing: false }];
+    }
+    const links = [
+      { id: "website", title: "뉴웨이브 공식 홈페이지", url: "https://ccsnewave.org/" },
+      { id: "linktree", title: "뉴웨이브 링크트리", url: "https://linktr.ee/ccsnewave" },
+      { id: "youtube", title: "뉴웨이브 유튜브", url: "https://youtube.com/@ccsnewave" },
+      { id: "instagram", title: "뉴웨이브 인스타그램", url: "https://instagram.com/ccsnewave/" },
+    ].map(link => ({ ...link, description: "", iconKey: "website" as const }));
+    if (view === "bulletin-editorial") return <main className="main-content bulletin-page"><WebBulletinDocument title="뉴웨이브 주일 주보" date="2026-12-06" content={content} links={links} editorialPreview /></main>;
+    return <main className="main-content bulletin-page"><BulletinPage bulletin={{ title: "뉴웨이브 주일 주보", event_date: "2026-12-06", image_path: "", version: 1, content }} imageUrl="" canEdit={edit === "1"} today={seattleDate()} error="" links={links} /></main>;
+  }
   if (view === "member-rates") {
     const today = seattleDate();
     const events = Array.from({ length: 4 }, (_, index) => {
@@ -47,7 +72,12 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     meeting={{ id: "11111111-1111-4111-8111-111111111111", event_date: "2026-09-21", entries: [{ title: "기도", detail: "오프닝 기도" }, { title: "찬양", detail: "주님의 사랑" }, { title: "찬양", detail: "나의 안에 거하라" }, { title: "묵상/나눔", detail: "오늘 우리에게 주신 말씀\n감사한 순간과 함께 나누고 싶은 마음" }, { title: "기도", detail: "공동체를 위한 기도" }, { title: "마무리 기도", detail: "" }], version: 1, created_at: "2026-09-21T00:00:00Z", updated_at: "2026-09-21T00:00:00Z" }}
     history={[]} canEdit={edit === "1"} creating={edit === "1" && state !== "edit"} editingRequested={state === "edit"} today="2026-09-21" page={1} count={1} error="" /></main>;
   if (view === "public-links") return <main className="main-content"><LinksPageContent user={null}
-    importantLinks={[{ id: "preview-link", title: "공동체 안내", description: "공개 링크 미리보기", url: "https://example.com", iconKey: "website" }]} /></main>;
+    importantLinks={[
+      { id: "linktree", title: "뉴웨이브 링크트리", description: "공동체의 소식과 안내", url: "https://linktr.ee/ccsnewave", iconKey: "links" },
+      { id: "website", title: "뉴웨이브 홈페이지", description: "예배와 공동체 소개", url: "https://ccsnewave.org", iconKey: "website" },
+      { id: "youtube", title: "뉴웨이브 유튜브", description: "말씀과 찬양 영상", url: "https://youtube.com/@ccsnewave", iconKey: "youtube" },
+      { id: "instagram", title: "뉴웨이브 인스타그램", description: "함께하는 일상의 순간들", url: "https://instagram.com/ccsnewave", iconKey: "instagram" },
+    ]} /></main>;
   const views = { attendance: AttendanceManager, calendar: CalendarPageContent, groups: GroupsPageContent, members: MembersManager, "new-family": NewFamilyPageContent };
   const Preview = view && Object.hasOwn(views, view) ? views[view as keyof typeof views] : DashboardOverview;
 
