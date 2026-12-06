@@ -22,9 +22,16 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     { auth_user_id: "06400000-0000-4000-8000-000000000001", name: "미승인 테스트 계정", email: "pending@example.test", created_at: "2026-11-30T00:00:00Z", legacy_member_id: null },
   ]} /></main>;
   if (view === "home") return <main className="main-content"><AuthPanel /></main>;
-  if (view === "web-bulletin" || view === "bulletin-editorial" || view === "bulletin-december") {
-    const content = view === "bulletin-december" ? decemberBulletin() : emptyBulletinContent();
-    if (view !== "bulletin-december") {
+  if (view === "web-bulletin" || view === "bulletin-editorial" || view === "bulletin-december" || view === "bulletin-priority") {
+    const content = view === "bulletin-december" || view === "bulletin-priority" ? decemberBulletin() : emptyBulletinContent();
+    if (view === "bulletin-priority") {
+      content.sections[1].rows = [
+        { id: "general", title: "수요 기도회", body: "매주 수요일 오후 8시 · 빌딩 1 새가족실", person: "", url: "", image: "", standing: false },
+        { id: "important", title: "뉴웨이브 수련회 안내", body: "12월 20일 · 공동체 수련회\n참가 대상과 준비물을 확인해주세요.", person: "", url: "https://example.com/retreat", image: "", standing: false, announcementPriority: "important" },
+        { id: "deadline", title: "수련회 참가 신청", body: "12월 20일 · 신청서 작성", person: "", url: "https://example.com/apply", image: "", standing: false, announcementPriority: "deadline", deadlineDate: "2026-12-13", linkLabel: "신청하기" },
+      ];
+    }
+    if (view !== "bulletin-december" && view !== "bulletin-priority") {
     content.sections[0].rows[3].body = "열왕기상 18:41–46";
     content.sections[0].rows[3].url = buildBibleLink(11, 18);
     content.sections[0].rows[4].body = "하늘문을 연 기도";

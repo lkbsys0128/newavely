@@ -8,6 +8,15 @@
 - 관리자가 `교적 연결 검토`를 누르면 대기 요청으로 이동합니다. 기존 교적을 선택하고 승인해야 실제 연결됩니다. 요청 생성은 계정별 잠금으로 중복을 막고, 기존 거절/승인 이력은 우회하지 않습니다.
 - 기존 미승인 교적은 자동 삭제하지 않습니다. 실제 연결은 기존 `approveMemberLinkRequest`와 병합/감사 경로를 사용합니다.
 
+## Bulletin Announcement Priority
+
+Administrators can mark announcements General, Important, or Deadline approaching, with an explicit deadline date.
+At most two active priority announcements are featured; expired deadlines remain visible without promotion.
+Sheet synchronization preserves priority, deadline, and link labels by unique normalized title (or unique title/content/link match for duplicates), never sheet row position alone.
+Unmatched or ambiguous imports start as General. Sheet titles/content/links remain authoritative.
+Optional row metadata is stored in the existing web-bulletin JSON through `save_web_bulletin`; no SQL migration is required.
+Draft/public separation, administrator access, audit records, and optimistic version checks remain unchanged.
+
 ## Global Seasonal Theme
 
 Apply `db/066_global_seasonal_setting.sql` after 065 and before deploying the global seasonal setting UI.

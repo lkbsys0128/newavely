@@ -19,6 +19,8 @@ import { useLanguage } from "./language-provider";
 import { BulletinCalendar } from "./bulletin-calendar";
 import { BulletinReflection } from "./bulletin-reflection";
 import { bulletinCalendarRows } from "@/lib/bulletin-calendar";
+import { BulletinAnnouncements } from "./bulletin-announcements";
+import { mergeAnnouncementPriorities, validAnnouncementDate } from "@/lib/bulletin-announcement-priority";
 
 export function WebBulletinDocument({ title, date, content, links = [], linksError = "", editorialPreview = false }: { title: string; date: string; content: BulletinContent; links?: PublicLink[]; linksError?: string; editorialPreview?: boolean }) {
   const { t, locale } = useLanguage();
@@ -75,6 +77,7 @@ export function WebBulletinDocument({ title, date, content, links = [], linksErr
           <ExternalLink size={14} aria-hidden="true" />
         </a>
       </div> : null}
+      {section.title === "광고" ? <BulletinAnnouncements rows={section.rows} /> : <>
       <h3>{section.title === "말씀노트" ? t("bulletinDiscussion") : section.title}</h3>
       <div>{section.rows.map((row, rowIndex) => <div data-emphasis={editorialPreview && section.title === "예배 순서" && ["말씀", "성경봉독"].includes(row.title) ? "scripture" : undefined} className={`web-bulletin-row ${section.title === "예배 순서" || section.title === "섬기는 사람들" ? "web-bulletin-order" : ""}`} key={row.id}>
         <div className="web-bulletin-row-heading"><h4>{section.title === "예배 순서" ? <span className="web-bulletin-sequence">{String(rowIndex + 1).padStart(2, "0")}</span> : null}{row.title}{row.standing ? <span className="web-bulletin-standing" aria-label={t("bulletinStand")} title={t("bulletinStand")}>*</span> : null}</h4>{row.person ? <span className="web-bulletin-person">{row.person}</span> : null}</div>
@@ -84,6 +87,7 @@ export function WebBulletinDocument({ title, date, content, links = [], linksErr
       </div>)}</div>
       {section.rows.some(row => row.standing) ? <p className="web-bulletin-footnote">{t("bulletinStandNote")}</p> : null}
       {section.title === "예배 순서" && nextPrayerPerson ? <div className="web-bulletin-next-prayer"><span lang={locale}>{t("bulletinNextPrayer")}</span><span>{nextPrayerPerson}</span></div> : null}
+      </>}
     </section>)}
   </article>;
 }
@@ -102,6 +106,7 @@ export function WebBulletinEditor({ bulletin, today, copy = false, onClose, link
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const update = (fn: (next: BulletinContent) => void) => setContent(old => { const next = structuredClone(old); fn(next); return next; });
   const save = (publish: boolean) => startTransition(async () => {
+    if (content.sections[1].rows.some(row => row.announcementPriority === "deadline" && !validAnnouncementDate(row.deadlineDate))) { setMessage(t("bulletinDeadlineRequired")); return; }
     const result = await saveWebBulletin({ title, date, content, version: copy ? 0 : bulletin?.version ?? 0, publish });
     setMessage(result.message);
     if (result.ok) { onClose(); router.push(`/bulletin?date=${date}`); router.refresh(); }
@@ -127,7 +132,7 @@ export function WebBulletinEditor({ bulletin, today, copy = false, onClose, link
           let calendar;
           try { calendar = mergeAnnouncementCalendar(content.sections[3].rows, dates); }
           catch { return false; }
-          update(next => { next.sections[si].rows = rows; next.sections[3].rows = calendar; });
+          update(next => { next.sections[si].rows = mergeAnnouncementPriorities(next.sections[si].rows, rows); next.sections[3].rows = calendar; });
           return true;
         }} /> : null}
         {section.rows.length === 0 ? <p className="web-bulletin-empty">등록된 항목이 없습니다.</p> : null}
@@ -148,11 +153,18 @@ export function WebBulletinEditor({ bulletin, today, copy = false, onClose, link
             <button type="button" className="prayer-icon-button" title="항목 삭제" onClick={() => { if (confirm("이 항목을 삭제할까요?")) update(next => { next.sections[si].rows.splice(ri, 1); }); }}><Trash2 size={16} /></button></div>
           <div className="bulletin-upload-fields"><label>{si === 4 ? "직책" : "항목 / 제목"}<input value={row.title} maxLength={120} onChange={e => update(next => { next.sections[si].rows[ri].title = e.target.value; })} /></label>
             <label>{si === 4 ? "이름" : si === 3 ? "장소" : "담당자"}<input value={row.person} maxLength={120} onChange={e => update(next => { next.sections[si].rows[ri].person = e.target.value; })} /></label></div>
+          {section.title === "광고" ? <div className="bulletin-upload-fields">
+            <label>{t("bulletinAnnouncementPriority")}<select value={row.announcementPriority ?? "normal"} onChange={e => update(next => { next.sections[si].rows[ri].announcementPriority = e.target.value as "normal" | "important" | "deadline"; })}>
+              <option value="normal">{t("bulletinPriorityNormal")}</option><option value="important">{t("bulletinPriorityImportant")}</option><option value="deadline">{t("bulletinPriorityDeadline")}</option>
+            </select></label>
+            {row.announcementPriority === "deadline" ? <label>{t("bulletinDeadlineDate")}<input type="date" required min="2000-01-01" max="2099-12-31" value={row.deadlineDate ?? ""} onChange={e => update(next => { next.sections[si].rows[ri].deadlineDate = e.target.value; })} /></label> : null}
+          </div> : null}
           {si !== 4 ? <><label>{si === 3 ? "날짜 · 시간 / 내용" : "내용"}<textarea rows={si === 0 ? 2 : 4} value={row.body} maxLength={10000} onChange={e => update(next => { next.sections[si].rows[ri].body = e.target.value; })} /></label>
             {si === 0 ? <label className="web-bulletin-toggle"><input type="checkbox" checked={row.standing} onChange={e => update(next => { next.sections[si].rows[ri].standing = e.target.checked; })} />{t("bulletinStand")}</label> : null}
             <details className="web-bulletin-attachments"><summary>{si === 0 || si === 2 ? "성경 말씀 · 링크 · 이미지" : "링크 · 이미지"}</summary><div className="web-bulletin-extra">
               {(si === 0 || si === 2) ? <PrayerBiblePicker label={`${section.title} ${ri + 1}`} disabled={pending} sourceUrl={row.url} onSelect={url => update(next => { next.sections[si].rows[ri].url = url; })} /> : null}
               <label>관련 링크<input type="url" value={row.url} maxLength={2000} onChange={e => update(next => { next.sections[si].rows[ri].url = e.target.value; })} /></label>
+              {section.title === "광고" ? <label>{t("bulletinAnnouncementLinkLabel")}<input value={row.linkLabel ?? ""} maxLength={80} placeholder={t("bulletinAnnouncementDetails")} onChange={e => update(next => { next.sections[si].rows[ri].linkLabel = e.target.value; })} /></label> : null}
               <label>이미지 주소 (HTTPS)<input type="url" value={row.image} maxLength={2000} onChange={e => update(next => { next.sections[si].rows[ri].image = e.target.value; })} /></label>
               <label>이미지 업로드 · JPEG / PNG · 3MB<input type="file" accept="image/jpeg,image/png" onChange={e => {
                 const file = e.target.files?.[0]; if (!file) return;
