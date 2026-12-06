@@ -15,7 +15,7 @@ import { parseBibleLink } from "@/lib/bible-links";
 import { PrayerBiblePicker } from "./prayer-bible-picker";
 import { BulletinAnnouncementSync } from "./bulletin-announcement-sync";
 import { saveWebBulletin, uploadBulletinAsset } from "@/app/bulletin/actions";
-import { useLanguage } from "./language-provider";
+import { LanguageToggle, useLanguage } from "./language-provider";
 import { BulletinCalendar } from "./bulletin-calendar";
 import { BulletinReflection } from "./bulletin-reflection";
 import { reflectionParagraphs } from "@/lib/bulletin-reflection";
@@ -49,6 +49,7 @@ export function WebBulletinDocument({ title, date, content, links = [], linksErr
     { title: "섬기는 사람들", label: t("bulletinInfoTab"), icon: Users },
   ];
   return <article className={`web-bulletin${editorialPreview ? " bulletin-editorial-preview" : ""}`} lang={locale}>
+    <div className="web-bulletin-language"><LanguageToggle /></div>
     {editorialPreview ? <header className="bulletin-editorial-cover">
       <div className="bulletin-editorial-masthead"><span>NEWAVE</span><span>{t("bulletinSunday")}</span><img src="/newave-icon.png" alt="" width={24} height={30} /></div>
       <div className="bulletin-editorial-date"><time dateTime={date}>{date.replaceAll("-", ". ")}</time><span>{formatBulletinTime(content.time, locale)}</span></div>

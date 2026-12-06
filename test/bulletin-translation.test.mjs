@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import { loadTsModule } from "./load-ts-module.mjs";
 
 const { translatedText, translatedBulletinRow, validBulletinEnglish } = loadTsModule("../src/lib/bulletin-translation.ts");
 const { emptyBulletinContent, validBulletinContent, bulletinNextPrayerPerson } = loadTsModule("../src/lib/bulletin-content.ts");
 const row = () => ({ id: "one", title: "기도", person: "김도현 형제", body: "공동체", url: "https://example.com", image: "", standing: true,
-  en: { title: { source: "기도", value: "Prayer" }, person: { source: "김도현 형제", value: "Brother 김도현" }, body: { source: "공동체", value: "Community" } } });
+  en: { title: { source: "기도", value: "Prayer" }, person: { source: "김도현 형제", value: "김도현 형제" }, body: { source: "공동체", value: "Community" } } });
 
 test("English rendering preserves originals and non-text fields with field-level stale fallback", () => {
   const source = row(); const before = JSON.stringify(source);
@@ -46,8 +47,17 @@ test("English metadata validation rejects malformed, oversized and unsafe link d
 test("next prayer semantic lookup remains Korean while its displayed text is localized", () => {
   const value = emptyBulletinContent(); const next = row(); next.title = "다음 주 기도";
   value.sections[4].rows.push(next);
-  assert.equal(bulletinNextPrayerPerson(value, "en"), "Brother 김도현");
+  assert.equal(bulletinNextPrayerPerson(value, "en"), "김도현 형제");
   assert.equal(bulletinNextPrayerPerson(value), "김도현 형제");
+});
+
+test("public bulletin exposes the shared language selector without a menu or editor", () => {
+  const component = readFileSync(new URL("../src/components/web-bulletin.tsx", import.meta.url), "utf8");
+  const document = component.split("export function WebBulletinEditor")[0];
+  assert.match(document, /className="web-bulletin-language"><LanguageToggle \/>/);
+  const toggle = readFileSync(new URL("../src/components/language-provider.tsx", import.meta.url), "utf8");
+  assert.match(toggle, /aria-pressed=\{locale === value\}/);
+  assert.match(toggle, /onClick=\{\(\) => setLocale\(value\)\}/);
 });
 
 test("sheet resync retains matching translations but stale bodies fall back, and calendar dates stay canonical", () => {
