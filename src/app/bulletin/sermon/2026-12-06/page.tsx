@@ -8,7 +8,7 @@ export const metadata = { title: "The Light That Begins in Darkness | Newavely" 
 const headingIndices = [3, 11, 26, 47, 69, 86];
 
 export default function SermonPage() {
-  return <main className={`main-content ${styles.page}`} lang="en">
+  return <main className={`main-content ${styles.page}`} lang="en" data-sermon-reader>
     <article className={styles.article}>
       <Link className={styles.back} href="/bulletin"><ArrowLeft size={16} aria-hidden="true" />Bulletin / 주보</Link>
       <header className={styles.header}>

@@ -3,6 +3,7 @@ export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
 
 const ko = {
+  bulletinNextPrayer: "다음 주 기도",
   bulletinCalendarTab: "일정", bulletinCalendarPrevious: "이전 달", bulletinCalendarNext: "다음 달", bulletinCalendarToday: "오늘",
   bulletinCalendarDates: "일정 날짜 선택", bulletinCalendarEvents: "일정", bulletinCalendarEmpty: "이 날짜에 등록된 일정이 없습니다.", bulletinCalendarUndated: "날짜 확인이 필요한 일정", bulletinCalendarLink: "관련 링크",
   bulletinReflectionHint: "빈칸을 눌러 답을 확인하세요.", bulletinReflectionReveal: "답 보기", bulletinReflectionHide: "답 가리기",
@@ -55,6 +56,7 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  bulletinNextPrayer: "Next week's prayer",
   bulletinCalendarTab: "Calendar", bulletinCalendarPrevious: "Previous month", bulletinCalendarNext: "Next month", bulletinCalendarToday: "Today",
   bulletinCalendarDates: "Select an event date", bulletinCalendarEvents: "Events", bulletinCalendarEmpty: "No events on this date.", bulletinCalendarUndated: "Dates to be confirmed", bulletinCalendarLink: "Related link",
   bulletinReflectionHint: "Tap a blank to reveal the answer.", bulletinReflectionReveal: "Reveal answer", bulletinReflectionHide: "Hide answer",

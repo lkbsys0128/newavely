@@ -4,7 +4,20 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import vm from "node:vm";
 import { loadTsModule } from "./load-ts-module.mjs";
 
-const { resolveSeasonalTheme, parseSeasonalPreference, seasonalBootstrapScript } = loadTsModule("../src/lib/seasonal-theme.ts");
+const { resolveSeasonalTheme, parseSeasonalPreference, seasonalBootstrapScript, isSeasonalThemeExcluded } = loadTsModule("../src/lib/seasonal-theme.ts");
+
+test("sermon readers never activate seasonal artwork, even when globally enabled", () => {
+  for (const pathname of ["/bulletin/sermon", "/bulletin/sermon/2026-12-06"]) {
+    assert.equal(isSeasonalThemeExcluded(pathname), true);
+    const document = { documentElement: { dataset: {} } };
+    vm.runInNewContext(seasonalBootstrapScript("on"), { document, location: { pathname }, Date, Intl });
+    assert.equal(document.documentElement.dataset.season, "none");
+  }
+  assert.equal(isSeasonalThemeExcluded("/bulletin"), false);
+  assert.equal(isSeasonalThemeExcluded("/prayer"), false);
+  assert.match(component, /if \(!enabled \|\| excluded\) return null/);
+  assert.match(component, /\[setting.preference, excluded\]/);
+});
 const css = readFileSync(new URL("../src/app/christmas-theme.css", import.meta.url), "utf8");
 const layout = readFileSync(new URL("../src/app/layout.tsx", import.meta.url), "utf8");
 const component = readFileSync(new URL("../src/components/seasonal-theme.tsx", import.meta.url), "utf8");
