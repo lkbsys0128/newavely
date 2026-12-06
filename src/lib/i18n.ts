@@ -3,6 +3,9 @@ export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
 
 const ko = {
+  bulletinCalendarTab: "일정", bulletinCalendarPrevious: "이전 달", bulletinCalendarNext: "다음 달", bulletinCalendarToday: "오늘",
+  bulletinCalendarDates: "일정 날짜 선택", bulletinCalendarEvents: "일정", bulletinCalendarEmpty: "이 날짜에 등록된 일정이 없습니다.", bulletinCalendarUndated: "날짜 확인이 필요한 일정", bulletinCalendarLink: "관련 링크",
+  bulletinReflectionHint: "빈칸을 눌러 답을 확인하세요.", bulletinReflectionReveal: "답 보기", bulletinReflectionHide: "답 가리기",
   unregisteredTitle: "요청 전 미승인 계정", unregisteredSearch: "계정 검색", unregisteredPlaceholder: "이름 또는 이메일",
   unregisteredEmpty: "표시할 계정이 없습니다.", unregisteredNoEmail: "이메일 없음", unregisteredReview: "교적 연결 검토", unregisteredPending: "처리 중…",
   unregisteredConfirm: "교적 연결 검토를 시작할까요? 아직 승인되지는 않습니다.",
@@ -52,6 +55,9 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  bulletinCalendarTab: "Calendar", bulletinCalendarPrevious: "Previous month", bulletinCalendarNext: "Next month", bulletinCalendarToday: "Today",
+  bulletinCalendarDates: "Select an event date", bulletinCalendarEvents: "Events", bulletinCalendarEmpty: "No events on this date.", bulletinCalendarUndated: "Dates to be confirmed", bulletinCalendarLink: "Related link",
+  bulletinReflectionHint: "Tap a blank to reveal the answer.", bulletinReflectionReveal: "Reveal answer", bulletinReflectionHide: "Hide answer",
   unregisteredTitle: "Accounts without a registration request", unregisteredSearch: "Search accounts", unregisteredPlaceholder: "Name or email",
   unregisteredEmpty: "No accounts to display.", unregisteredNoEmail: "No email", unregisteredReview: "Review member connection", unregisteredPending: "Processing…",
   unregisteredConfirm: "Start reviewing this account's member connection? This does not approve the account.",

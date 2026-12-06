@@ -16,10 +16,16 @@ import { PrayerBiblePicker } from "./prayer-bible-picker";
 import { BulletinAnnouncementSync } from "./bulletin-announcement-sync";
 import { saveWebBulletin, uploadBulletinAsset } from "@/app/bulletin/actions";
 import { useLanguage } from "./language-provider";
+import { BulletinCalendar } from "./bulletin-calendar";
+import { BulletinReflection } from "./bulletin-reflection";
+import { bulletinCalendarRows } from "@/lib/bulletin-calendar";
 
 export function WebBulletinDocument({ title, date, content, links = [], linksError = "", editorialPreview = false }: { title: string; date: string; content: BulletinContent; links?: PublicLink[]; linksError?: string; editorialPreview?: boolean }) {
   const { t, locale } = useLanguage();
   const sections = bulletinReaderSections(content);
+  const calendar = content.sections.find(section => section.title === "캘린더" && section.visible);
+  if (calendar && !sections.some(section => section.title === "캘린더")) sections.push(calendar);
+  const calendarRows = bulletinCalendarRows(content);
   const worship = sections.find(section => section.title === "예배 순서");
   const sermon = worship?.rows.find(row => row.title === "말씀");
   const scripture = worship?.rows.find(row => row.title === "성경봉독");
@@ -32,7 +38,7 @@ export function WebBulletinDocument({ title, date, content, links = [], linksErr
     { title: "예배 순서", label: "예배", icon: ListOrdered },
     { title: "광고", label: "광고", icon: Megaphone },
     { title: "말씀노트", label: t("bulletinDiscussion"), icon: BookOpen },
-    { title: "캘린더", label: "일정", icon: CalendarDays },
+    { title: "캘린더", label: t("bulletinCalendarTab"), icon: CalendarDays },
     { title: "섬기는 사람들", label: "안내", icon: Users },
   ];
   return <article className={`web-bulletin${editorialPreview ? " bulletin-editorial-preview" : ""}`}>
@@ -59,11 +65,12 @@ export function WebBulletinDocument({ title, date, content, links = [], linksErr
         return <li key={link.id}><a href={link.url} target="_blank" rel="noopener noreferrer"><Icon className="web-bulletin-link-icon" size={22} aria-hidden="true" /><span><strong>{link.title}</strong>{link.description ? <small>{link.description}</small> : null}</span><ExternalLink size={16} aria-hidden="true" /></a></li>;
       })}</ul>}
     </section>
-    {sections.map(section => <section className={`web-bulletin-section ${section.title === "예배 순서" ? "web-bulletin-worship" : ""}`} key={section.title} hidden={current !== section.title} aria-label={section.title}>
+    {calendar ? <section className="web-bulletin-section" hidden={current !== "캘린더"} aria-label={t("bulletinCalendarTab")}><BulletinCalendar key={date} date={date} rows={calendarRows} /></section> : null}
+    {sections.filter(section => section.title !== "캘린더").map(section => <section className={`web-bulletin-section ${section.title === "예배 순서" ? "web-bulletin-worship" : ""}`} key={section.title} hidden={current !== section.title} aria-label={section.title}>
       <h3>{section.title === "말씀노트" ? t("bulletinDiscussion") : section.title}</h3>
       <div>{section.rows.map((row, rowIndex) => <div data-emphasis={editorialPreview && section.title === "예배 순서" && ["말씀", "성경봉독"].includes(row.title) ? "scripture" : undefined} className={`web-bulletin-row ${section.title === "예배 순서" || section.title === "섬기는 사람들" ? "web-bulletin-order" : ""}`} key={row.id}>
         <div className="web-bulletin-row-heading"><h4>{section.title === "예배 순서" ? <span className="web-bulletin-sequence">{String(rowIndex + 1).padStart(2, "0")}</span> : null}{row.title}{row.standing ? <span className="web-bulletin-standing" aria-label={t("bulletinStand")} title={t("bulletinStand")}>*</span> : null}</h4>{row.person ? <span className="web-bulletin-person">{row.person}</span> : null}</div>
-        {row.body || safeBulletinUrl(row.url) || safeBulletinUrl(row.image, true) ? <div className="web-bulletin-row-content">{row.body ? <p>{row.body}</p> : null}
+        {row.body || safeBulletinUrl(row.url) || safeBulletinUrl(row.image, true) ? <div className="web-bulletin-row-content">{row.body ? section.title === "말씀노트" && row.title === "묵상하기" ? <BulletinReflection key={row.body} text={row.body} /> : <p>{row.body}</p> : null}
           {safeBulletinUrl(row.url) ? <a href={safeBulletinUrl(row.url)} target="_blank" rel="noopener noreferrer">{parseBibleLink(row.url)?.label ?? (row.title === "English Sermon" ? t("bulletinEnglish") : "자세히 보기")}<ExternalLink size={14} aria-hidden="true" /></a> : null}
           {safeBulletinUrl(row.image, true) ? <img src={safeBulletinUrl(row.image, true)} alt={row.title} loading="lazy" referrerPolicy="no-referrer" /> : null}</div> : null}
       </div>)}</div>

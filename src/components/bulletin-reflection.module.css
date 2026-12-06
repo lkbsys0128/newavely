@@ -1,0 +1,7 @@
+.reflection .hint { color: var(--muted); font-size: 12px; margin: 0 0 16px; }
+.reflection .text { white-space: pre-wrap; line-height: 2; margin: 0; }
+.blank { display: inline-block; max-width: 100%; min-width: 8ch; min-height: 34px; padding: 0 8px; margin: 2px 3px; vertical-align: baseline; font: inherit; font-weight: var(--font-weight-ui); line-height: 1.7; white-space: normal; overflow-wrap: anywhere; color: var(--interaction-ink); background: var(--interaction-selected); border: 0; border-bottom: 1px dashed var(--interaction-border); border-radius: 3px; cursor: pointer; }
+.blank:hover { background: var(--interaction-hover); }
+.blank:active { transform: translateY(1px); }
+.blank:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.blank[aria-pressed="true"] { border-bottom-style: solid; }
