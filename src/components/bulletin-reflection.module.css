@@ -5,3 +5,5 @@
 .blank:active { transform: translateY(1px); }
 .blank:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .blank[aria-pressed="true"] { border-bottom-style: solid; }
+/* Inline answers belong to the text layer, below seasonal foreground art. */
+.blank { position: relative; z-index: 0; }

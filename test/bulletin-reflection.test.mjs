@@ -16,3 +16,11 @@ test("reflection blanks preserve plain text and support straight and curly quote
   assert.match(component, /visibility: revealed.has\(index\) \? "visible" : "hidden"/);
   assert.ok(!component.includes("dangerouslySetInnerHTML"));
 });
+
+test("reflection blanks remain below seasonal foreground in both reveal states", () => {
+  const css = readFileSync(new URL("../src/components/bulletin-reflection.module.css", import.meta.url), "utf8");
+  const seasonal = readFileSync(new URL("../src/app/christmas-theme.css", import.meta.url), "utf8");
+  assert.match(css, /\.blank\s*\{\s*position:\s*relative;\s*z-index:\s*0;/);
+  assert.match(seasonal, /\.christmas-foreground\s*\{\s*z-index:\s*1;/);
+  assert.ok(!/\.blank\[aria-pressed[^}]*z-index/.test(css));
+});
