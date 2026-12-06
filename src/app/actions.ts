@@ -1196,6 +1196,12 @@ export async function createMemberLinkRequest(_previousState: ActionState, formD
     if (currentMember.needsOnboarding && parsed.targetMemberId) {
       throw new Error("승인 전에는 관리자에게 교적 확인을 요청해주세요.");
     }
+    if (currentMember.needsOnboarding) {
+      const { error } = await supabase.rpc("request_account_registration", { p_note: parsed.note ?? "" });
+      if (error) throw error;
+      revalidateAppData();
+      return "교적 연결 요청을 보냈습니다. 관리자의 승인을 기다려주세요.";
+    }
     if (parsed.targetMemberId === currentMember.id) {
       throw new Error("본인 프로필과 같은 멤버는 선택할 수 없습니다.");
     }
@@ -1249,6 +1255,19 @@ export async function createMemberLinkRequest(_previousState: ActionState, formD
     });
     revalidateAppData();
     return "교적 연결 요청을 보냈습니다. 관리자가 확인하면 내 프로필에 반영됩니다.";
+  });
+}
+
+export async function prepareUnregisteredAccount(_previousState: ActionState, formData: FormData) {
+  return runAction(async () => {
+    const { supabase } = await getAuthorizedCurrentMember("roles:manage");
+    const authUserId = z.string().uuid().parse(formData.get("authUserId"));
+    const { error } = await supabase.rpc("request_account_registration", {
+      p_auth_user_id: authUserId, p_note: "관리자가 교적 연결 검토를 시작했습니다.",
+    });
+    if (error) throw error;
+    revalidateAppData();
+    return "아래 교적 연결 요청에서 기존 교적을 선택해 승인해주세요.";
   });
 }
 

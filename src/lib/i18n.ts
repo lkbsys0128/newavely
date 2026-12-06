@@ -3,6 +3,11 @@ export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
 
 const ko = {
+  unregisteredTitle: "요청 전 미승인 계정", unregisteredSearch: "계정 검색", unregisteredPlaceholder: "이름 또는 이메일",
+  unregisteredEmpty: "표시할 계정이 없습니다.", unregisteredNoEmail: "이메일 없음", unregisteredReview: "교적 연결 검토", unregisteredPending: "처리 중…",
+  unregisteredConfirm: "교적 연결 검토를 시작할까요? 아직 승인되지는 않습니다.",
+  unregisteredLoadError: "미승인 계정 목록을 불러오지 못했습니다. 잠시 후 다시 시도해주세요.",
+  unregisteredSuccess: "교적 연결 요청에서 기존 교적을 선택해 승인해주세요.", unregisteredFailed: "연결 검토를 시작하지 못했습니다. 계정과 요청 상태를 새로고침해 확인해주세요.",
   bulletinEnglishIntro: "영문 설교 읽기 · 새 창에서 열기",
   bulletinDelete: "주보 삭제", bulletinDeleting: "삭제 중…", bulletinDeleted: "주보를 삭제했습니다.",
   bulletinDeleteTitle: "이 주보를 삭제할까요?", bulletinDeleteWarning: "이 날짜의 게시본과 초안이 모두 삭제됩니다. 이 작업은 되돌릴 수 없습니다.",
@@ -47,6 +52,11 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  unregisteredTitle: "Accounts without a registration request", unregisteredSearch: "Search accounts", unregisteredPlaceholder: "Name or email",
+  unregisteredEmpty: "No accounts to display.", unregisteredNoEmail: "No email", unregisteredReview: "Review member connection", unregisteredPending: "Processing…",
+  unregisteredConfirm: "Start reviewing this account's member connection? This does not approve the account.",
+  unregisteredLoadError: "Could not load unapproved accounts. Please try again later.",
+  unregisteredSuccess: "Select an existing member in the connection requests and approve the connection.", unregisteredFailed: "Could not start the review. Refresh and check the account and request status.",
   bulletinEnglishIntro: "Read this week's sermon · Opens in a new tab",
   bulletinDelete: "Delete bulletin", bulletinDeleting: "Deleting…", bulletinDeleted: "Bulletin deleted.",
   bulletinDeleteTitle: "Delete this bulletin?", bulletinDeleteWarning: "Both the published version and draft for this date will be deleted. This cannot be undone.",

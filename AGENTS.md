@@ -251,6 +251,8 @@ npm run build
 
 ## 데이터/보안 주의
 
+- 로그인 조회는 교적을 자동 생성하지 않습니다 (`064_request_only_registration.sql`). 교적이 없는 로그인은 `id: ""`, `status: new`인 미승인 상태로 처리하고 roster/통계 쿼리를 하지 않습니다. 요청 시 `request_account_registration` RPC가 교적과 요청·감사를 원자적으로 생성합니다. `get_unregistered_accounts`는 active/care owner/admin 전용이며 요청 전 Auth 계정과 기존 new 계정을 표시합니다. 관리자 연결 검토도 pending 요청까지만 만들고 기존 승인/병합 경로를 거칩니다. 자동 이메일 매칭, 승인 우회, 기존 new 교적 일괄 삭제는 금지합니다.
+
 - 기도회 자동 생성은 `052_prayer_generation_requests.sql`, `053_prayer_responses_dispatch.sql`, `054_prayer_server_completion.sql`과 `docs/prayer-generation.md`를 따릅니다.
   Responses 모드는 웹 검색/strict JSON 결과만 요청하며 capability·MCP URL을 모델에 보내지 않습니다.
   Vercel Workflow가 서버에서 결과를 조회하고 실제 악보 이미지 검증 후 기존 저장 RPC를 사용합니다.

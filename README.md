@@ -1,5 +1,13 @@
 # Newavely
 
+## 요청 전 미승인 계정 (064)
+
+- `db/064_request_only_registration.sql`을 063 이후, 앱 배포 전에 적용합니다.
+- Google 로그인은 Auth 계정만 만들며 교적을 자동 생성하지 않습니다. `관리자에게 요청`을 누르면 임시 교적과 연결 요청을 하나의 감사 가능한 트랜잭션으로 생성합니다.
+- 권한 페이지의 `요청 전 미승인 계정`은 활성 owner/admin만 조회합니다. 새 Auth 계정과 기존 `new` 교적 중 요청 이력이 없는 계정을 표시하며, 삭제 차단 계정은 제외합니다.
+- 관리자가 `교적 연결 검토`를 누르면 대기 요청으로 이동합니다. 기존 교적을 선택하고 승인해야 실제 연결됩니다. 요청 생성은 계정별 잠금으로 중복을 막고, 기존 거절/승인 이력은 우회하지 않습니다.
+- 기존 미승인 교적은 자동 삭제하지 않습니다. 실제 연결은 기존 `approveMemberLinkRequest`와 병합/감사 경로를 사용합니다.
+
 ## Global Seasonal Theme
 
 Apply `db/066_global_seasonal_setting.sql` after 065 and before deploying the global seasonal setting UI.

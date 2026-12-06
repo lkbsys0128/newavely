@@ -841,7 +841,7 @@ async function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData
     });
 
     if (currentMember.needsOnboarding) {
-      const memberLinkRequests = await getMemberLinkRequests(supabase, currentMember.id, false);
+      const memberLinkRequests = currentMember.id ? await getMemberLinkRequests(supabase, currentMember.id, false) : [];
       return {
         status: "onboarding",
         user: { id: user.id, name: user.user_metadata?.full_name ?? user.email ?? "새 로그인 사용자", email: user.email ?? "", role: currentMember.role },
