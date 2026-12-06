@@ -1,5 +1,6 @@
 import { safeBulletinUrl, type BulletinRow } from "./bulletin-content";
 import type { GoogleSheetCell } from "./google-sheets";
+import { bulletinCalendarRowKey, deduplicateCalendarRows } from "./bulletin-calendar";
 
 export const announcementSpreadsheetId = "1jxrv_b2DzmjZaXuXz5Lif8f9b226pwplnYpvhZLJgr8";
 export const announcementSourceUrl = `https://docs.google.com/spreadsheets/d/${announcementSpreadsheetId}/edit#gid=0`;
@@ -24,7 +25,12 @@ export function announcementCalendarRows(rows: BulletinRow[]) {
 }
 
 export function mergeAnnouncementCalendar(existing: BulletinRow[], incoming: BulletinRow[]) {
-  const rows = [...existing.filter(row => !row.id.startsWith("calendar-sheet-")), ...incoming];
+  const incomingKeys = new Set(incoming.map(bulletinCalendarRowKey));
+  const incomingIds = new Set(incoming.map(row => row.id));
+  const rows = deduplicateCalendarRows([
+    ...existing.filter(row => !row.id.startsWith("calendar-sheet-") && !incomingIds.has(row.id) && !incomingKeys.has(bulletinCalendarRowKey(row))),
+    ...incoming,
+  ]);
   if (rows.length > 50) throw new Error("calendar-limit");
   return rows;
 }

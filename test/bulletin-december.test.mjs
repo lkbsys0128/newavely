@@ -83,7 +83,7 @@ test("calendar sync preserves explicit sheet dates and recurring days without gu
   assert.equal(merged.length, 5);
   assert.deepEqual(mergeAnnouncementCalendar(merged, result), merged);
   assert.deepEqual(Array.from(mergeAnnouncementCalendar(merged, [])), [manual]);
-  assert.throws(() => mergeAnnouncementCalendar(Array.from({length:50}, (_, i) => row(`manual-${i}`, "")), result), /calendar-limit/);
+  assert.throws(() => mergeAnnouncementCalendar(Array.from({length:50}, (_, i) => row(`manual-${i}`, `일정 ${i}`)), result), /calendar-limit/);
 });
 
 test("English sermon retains full supplied text and permanent bulletin QR has no date", () => {
