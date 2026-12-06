@@ -3,6 +3,13 @@ export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
 
 const ko = {
+  sermonContents: "목차 / Contents",
+  bulletinSunday: "주일 예배", bulletinMessage: "이번 주 말씀",
+  bulletinDiscussion: "나눔", bulletinStand: "함께 일어서서", bulletinStandNote: "* 표시된 순서에는 가능하신 분들은 함께 일어서 주세요.",
+  bulletinPermanentQr: "매주 같은 QR로 최신 공개 주보를 확인하세요.", bulletinEnglish: "Read sermon in English",
+  bulletinSync: "시트에서 동기화", bulletinSyncLoading: "불러오는 중…", bulletinSyncSource: "광고 원본", bulletinSyncFailed: "광고를 가져오지 못했습니다. 연결을 확인하고 다시 시도해주세요.",
+  bulletinSyncAll: "전체 광고", bulletinSyncReview: "주보 날짜에 맞는 광고와 일정인지 확인해주세요.", bulletinSyncCalendar: "함께 반영할 일정", bulletinSyncApply: "광고 · 일정 적용", bulletinSyncCancel: "취소",
+  bulletinSyncConfirm: "광고와 시트에서 가져온 일정을 교체할까요? 직접 입력한 일정은 유지됩니다.", bulletinSyncDone: "광고와 일정을 적용했습니다. 초안 저장 또는 게시를 눌러 저장해주세요.", bulletinSyncLimit: "일정은 최대 50개입니다. 기존 일정을 정리한 뒤 다시 시도해주세요.", bulletinSyncLink: "첨부 링크 확인",
   homeChristmas: "함께 맞이하는 성탄",
   homeMottoLead: "MAKE WAVES", homeMottoRevival: "RISE TO REVIVAL",
   homeMottoMeaning: "파도를 만들고, 부흥으로 나아가는 공동체",
@@ -34,6 +41,13 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  sermonContents: "Contents",
+  bulletinSunday: "Sunday Worship", bulletinMessage: "This week's message",
+  bulletinDiscussion: "Discussion", bulletinStand: "Please stand", bulletinStandNote: "* Please stand for these items, as you are able.",
+  bulletinPermanentQr: "Use this same QR every week for the latest published bulletin.", bulletinEnglish: "Read sermon in English",
+  bulletinSync: "Sync from sheet", bulletinSyncLoading: "Loading…", bulletinSyncSource: "Source sheet", bulletinSyncFailed: "Could not load announcements. Check the connection and try again.",
+  bulletinSyncAll: "All announcements", bulletinSyncReview: "Review announcements and dates for this bulletin.", bulletinSyncCalendar: "Calendar items to include", bulletinSyncApply: "Apply announcements and dates", bulletinSyncCancel: "Cancel",
+  bulletinSyncConfirm: "Replace announcements and sheet-imported calendar items? Manually entered calendar items will be preserved.", bulletinSyncDone: "Announcements and dates applied. Save a draft or publish to keep your changes.", bulletinSyncLimit: "The calendar supports up to 50 items. Remove some existing items and try again.", bulletinSyncLink: "View attached link",
   homeChristmas: "Christmas, together",
   homeMottoLead: "MAKE WAVES", homeMottoRevival: "RISE TO REVIVAL",
   homeMottoMeaning: "A community making waves and moving toward revival.",

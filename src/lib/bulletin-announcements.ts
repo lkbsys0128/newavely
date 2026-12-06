@@ -17,6 +17,18 @@ export function allAnnouncementRows(result: AnnouncementImport) {
   return result.sections.flatMap(section => section.rows);
 }
 
+export function announcementCalendarRows(rows: BulletinRow[]) {
+  // Preserve the sheet's wording: never invent dates from relative phrases.
+  const date = /(?:\b(?:20\d{2}[-/.])?(?:0?[1-9]|1[0-2])[-/.](?:0?[1-9]|[12]\d|3[01])\b|(?:[1-9]|1[0-2])\s*월\s*(?:[1-9]|[12]\d|3[01])\s*일|매주\s*[월화수목금토일](?:요일)?)/;
+  return rows.filter(row => date.test(`${row.title}\n${row.body}`)).map(row => ({ ...row, id: `calendar-${row.id}`, standing: false }));
+}
+
+export function mergeAnnouncementCalendar(existing: BulletinRow[], incoming: BulletinRow[]) {
+  const rows = [...existing.filter(row => !row.id.startsWith("calendar-sheet-")), ...incoming];
+  if (rows.length > 50) throw new Error("calendar-limit");
+  return rows;
+}
+
 export function parseAnnouncementCells(cells: GoogleSheetCell[][]): AnnouncementImport {
   const sections: AnnouncementSection[] = [];
   const warnings: string[] = [];

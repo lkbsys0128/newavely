@@ -22,7 +22,7 @@ test("bulletin editor scopes sortable rows to each section and keeps heading num
   assert.match(editor, /if \(pending \|\| !over \|\| active.id === over.id\) return/);
   assert.match(editor, /next.sections\[si\].rows = arrayMove\(rows, from, to\)/);
   assert.match(editor, /sortableKeyboardCoordinates/);
-  assert.match(editor, /<h3>\{section.title\}<\/h3>/);
+  assert.match(editor, /section.title === "말씀노트" \? t\("bulletinDiscussion"\) : section.title/);
   assert.match(sortable, /setActivatorNodeRef/);
   assert.match(sortable, /event.stopPropagation\(\)/);
 });

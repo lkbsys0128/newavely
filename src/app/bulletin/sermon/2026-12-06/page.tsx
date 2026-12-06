@@ -1,0 +1,31 @@
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { LocalizedText } from "@/components/language-provider";
+import paragraphs from "@/content/sermons/2026-12-06.en.json";
+import styles from "./sermon.module.css";
+
+export const metadata = { title: "The Light That Begins in Darkness | Newavely" };
+const headingIndices = [3, 11, 26, 47, 69, 86];
+
+export default function SermonPage() {
+  return <main className={`main-content ${styles.page}`} lang="en">
+    <article className={styles.article}>
+      <Link className={styles.back} href="/bulletin"><ArrowLeft size={16} aria-hidden="true" />Bulletin / 주보</Link>
+      <header className={styles.header}>
+        <img src="/newave-icon.png" width={28} height={34} alt="" />
+        <p><time dateTime="2026-12-06">December 6, 2026</time> · English Sermon</p>
+        <h1>{paragraphs[0]}</h1>
+        <p>{paragraphs[1]}</p><p>{paragraphs[2]}</p>
+      </header>
+      <details className={styles.contents}><summary><LocalizedText id="sermonContents" /></summary>
+        <nav aria-label="Sermon sections">{headingIndices.map(index => <a href={`#section-${index}`} key={index}>{paragraphs[index]}</a>)}</nav>
+      </details>
+      <div className={styles.body}>{paragraphs.slice(3).map((text, offset) => {
+        const index = offset + 3;
+        return headingIndices.includes(index)
+          ? <h2 id={`section-${index}`} key={index}>{text}</h2>
+          : <p key={index}>{text}</p>;
+      })}</div>
+    </article>
+  </main>;
+}
