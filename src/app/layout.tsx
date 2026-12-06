@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { LanguageProvider, LocalizedText, NavigationRegion, BrandLink } from "@/components/language-provider";
-import { MobileMenuButton, NavigationTools } from "@/components/navigation-tools";
+import { LanguageProvider, NavigationRegion, BrandLink } from "@/components/language-provider";
+import { MobileMenuButton, NavigationAccount, NavigationTools } from "@/components/navigation-tools";
 import { localeCookie, parseLocale } from "@/lib/i18n";
 import { isRegisteredMember } from "@/lib/registration-access";
 import Image from "next/image";
@@ -76,19 +76,16 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <div className="app-shell editorial-shell">
           <NavigationRegion as="aside" className="sidebar" label="mainMenu">
             <div className="brand-header">
+            <MobileMenuButton />
             <BrandLink>
               <Image alt="" className="brand-mark seasonal-logo" height={44} src="/newave-icon.png" width={34} />
-              <div>
-                <strong>Newavely</strong>
-                <LocalizedText id="community" />
-              </div>
             </BrandLink>
-            <MobileMenuButton signedIn={signedIn} authEnabled={authEnabled} />
+            <NavigationAccount signedIn={signedIn} authEnabled={authEnabled} />
             </div>
 
             <div className="sidebar-menu" id="navigation-panel">
               <input className="mobile-menu-control" id="mobile-menu-control" type="checkbox" tabIndex={-1} aria-hidden="true" />
-              <NavigationTools signedIn={signedIn} authEnabled={authEnabled} canManageSeasonal={navRole === "owner"} />
+              <NavigationTools canManageSeasonal={navRole === "owner"} />
               <MobileAwareNav items={visibleNavItems} />
             </div>
           </NavigationRegion>

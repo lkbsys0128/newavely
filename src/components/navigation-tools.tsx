@@ -8,21 +8,27 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { PersonalSeasonalControl, SeasonalThemeControl } from "@/components/seasonal-theme";
 import { SignOutButton } from "@/components/sign-out-button";
 
-export function NavigationTools({ signedIn, authEnabled, canManageSeasonal = false }: { signedIn: boolean; authEnabled: boolean; canManageSeasonal?: boolean }) {
+export function NavigationTools({ canManageSeasonal = false }: { canManageSeasonal?: boolean }) {
   const { t, locale } = useLanguage();
   return <div className="navigation-tools" role="group" aria-label={t("account")} lang={locale}>
     <LanguageToggle compact />
     <ThemeToggle compact />
     <PersonalSeasonalControl compact />
     {canManageSeasonal && <SeasonalThemeControl compact />}
-    <span className="desktop-account-tool">
-      {signedIn ? <SignOutButton enabled={authEnabled} compact /> :
-        <Link className="nav-tool nav-tool-account" href="/" aria-label={t("signIn")} title={t("signIn")}><LogIn size={18} aria-hidden="true" /></Link>}
-    </span>
   </div>;
 }
 
-export function MobileMenuButton({ signedIn, authEnabled }: { signedIn: boolean; authEnabled: boolean }) {
+export function NavigationAccount({ signedIn, authEnabled }: { signedIn: boolean; authEnabled: boolean }) {
+  const { t, locale } = useLanguage();
+  return <div className="navigation-tools header-account-tool" lang={locale}>
+    {signedIn ? <SignOutButton enabled={authEnabled} compact /> :
+      <Link className="nav-tool nav-tool-account" href="/" aria-label={t("signIn")} title={t("signIn")} data-tooltip={t("signIn")}>
+        <LogIn size={18} aria-hidden="true" />
+      </Link>}
+  </div>;
+}
+
+export function MobileMenuButton() {
   const { t, locale } = useLanguage();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -36,11 +42,18 @@ export function MobileMenuButton({ signedIn, authEnabled }: { signedIn: boolean;
       sync();
       document.getElementById("header-menu-button")?.focus();
     };
+    const closeOutside = (event: PointerEvent) => {
+      if (!control.checked || !(event.target instanceof Element) || event.target.closest(".sidebar")) return;
+      control.checked = false;
+      sync();
+    };
     control.addEventListener("change", sync);
     document.addEventListener("keydown", closeOnEscape);
+    document.addEventListener("pointerdown", closeOutside);
     return () => {
       control.removeEventListener("change", sync);
       document.removeEventListener("keydown", closeOnEscape);
+      document.removeEventListener("pointerdown", closeOutside);
     };
   }, []);
 
@@ -50,15 +63,11 @@ export function MobileMenuButton({ signedIn, authEnabled }: { signedIn: boolean;
     control.checked = !control.checked;
     control.dispatchEvent(new Event("change"));
   }
-  return <div className="navigation-tools header-menu-tools" data-signed-in={signedIn} lang={locale}>
+  return <div className="navigation-tools header-menu-tools" lang={locale}>
     <button className="nav-tool nav-tool-menu" id="header-menu-button" type="button"
       aria-label={t("menu")} title={t("menu")} aria-expanded={menuOpen}
       aria-controls="navigation-panel" onClick={toggleMenu}>
       {menuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
     </button>
-    {signedIn ? <SignOutButton enabled={authEnabled} compact /> :
-      <Link className="nav-tool nav-tool-account" href="/" aria-label={t("signIn")} title={t("signIn")} data-tooltip={t("signIn")}>
-        <LogIn size={18} aria-hidden="true" />
-      </Link>}
   </div>;
 }
