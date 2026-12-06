@@ -6,6 +6,7 @@ import { useLanguage } from "./language-provider";
 import { safeBulletinUrl, type BulletinRow } from "@/lib/bulletin-content";
 import { bulletinEventDates, calendarDays, calendarMonth, pacificCalendarToday } from "@/lib/bulletin-calendar";
 import styles from "./bulletin-calendar.module.css";
+import { translatedBulletinRow } from "@/lib/bulletin-translation";
 
 export function BulletinCalendar({ rows, date }: { rows: BulletinRow[]; date: string }) {
   const { locale, t } = useLanguage();
@@ -26,12 +27,12 @@ export function BulletinCalendar({ rows, date }: { rows: BulletinRow[]; date: st
   const undated = events.filter(event => event.dates.length === 0 && !/매주/.test(`${event.row.title}\n${event.row.body}`));
   const format = (value: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale === "ko" ? "ko-KR" : "en-US", { timeZone: "UTC", ...options }).format(new Date(`${value}T00:00:00Z`));
   const move = (offset: number) => { const next = calendarMonth(month, offset); setMonth(next); setSelected(next); };
-  const details = (items: BulletinRow[]) => items.map(row => <article key={row.id} className={styles.event}>
+  const details = (items: BulletinRow[]) => items.map(original => { const row = translatedBulletinRow(original, locale); return <article key={row.id} className={styles.event}>
     <h4>{row.title}</h4>{row.person ? <p className={styles.person}>{row.person}</p> : null}
     {row.body ? <p>{row.body}</p> : null}
     {safeBulletinUrl(row.url) ? <a href={safeBulletinUrl(row.url)} target="_blank" rel="noopener noreferrer">{t("bulletinCalendarLink")}<ExternalLink size={14} aria-hidden="true" /></a> : null}
     {safeBulletinUrl(row.image, true) ? <img src={safeBulletinUrl(row.image, true)} alt={row.title} loading="lazy" referrerPolicy="no-referrer" /> : null}
-  </article>);
+  </article>; });
   return <div className={styles.calendar} lang={locale}>
     <div className={styles.toolbar}>
       <h3 aria-live="polite">{format(month, { year: "numeric", month: "long" })}</h3>

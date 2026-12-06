@@ -22,6 +22,8 @@ import { reflectionParagraphs } from "@/lib/bulletin-reflection";
 import { bulletinCalendarRows } from "@/lib/bulletin-calendar";
 import { BulletinAnnouncements } from "./bulletin-announcements";
 import { mergeAnnouncementPriorities, validAnnouncementDate } from "@/lib/bulletin-announcement-priority";
+import { translatedText, translatedBulletinRow } from "@/lib/bulletin-translation";
+import { BulletinEnglishEditor } from "./bulletin-english-editor";
 
 export function WebBulletinDocument({ title, date, content, links = [], linksError = "", editorialPreview = false }: { title: string; date: string; content: BulletinContent; links?: PublicLink[]; linksError?: string; editorialPreview?: boolean }) {
   const { t, locale } = useLanguage();
@@ -30,42 +32,45 @@ export function WebBulletinDocument({ title, date, content, links = [], linksErr
   if (calendar && !sections.some(section => section.title === "캘린더")) sections.push(calendar);
   const calendarRows = bulletinCalendarRows(content);
   const worship = sections.find(section => section.title === "예배 순서");
-  const sermon = worship?.rows.find(row => row.title === "말씀");
-  const scripture = worship?.rows.find(row => row.title === "성경봉독");
+  const sermon = worship?.rows.map(row => ({ source: row, text: translatedBulletinRow(row, locale) })).find(row => row.source.title === "말씀")?.text;
+  const scripture = worship?.rows.map(row => ({ source: row, text: translatedBulletinRow(row, locale) })).find(row => row.source.title === "성경봉독")?.text;
+  const displayTitle = translatedText(title, content.titleEn, locale);
   const englishSermonUrl = bulletinEnglishSermonUrl(content);
-  const nextPrayerPerson = bulletinNextPrayerPerson(content);
+  const nextPrayerPerson = bulletinNextPrayerPerson(content, locale);
   const [selected, setSelected] = useState("");
   const current = selected === "섬기는 사람들" || sections.some(section => section.title === selected) ? selected : sections[0]?.title ?? "섬기는 사람들";
   const orderedLinks = bulletinLinks(links);
   const linkIcons = { linktree: Network, youtube: SquarePlay, instagram: Camera, website: Globe };
   const navigation = [
-    { title: "예배 순서", label: "예배", icon: ListOrdered },
-    { title: "광고", label: "광고", icon: Megaphone },
-    { title: "말씀노트", label: t("bulletinDiscussion"), icon: BookOpen },
+    { title: "예배 순서", label: t("bulletinWorshipTab"), icon: ListOrdered },
+    { title: "광고", label: t("bulletinNewsTab"), icon: Megaphone },
+    { title: "말씀노트", label: t("bulletinDiscussionTab"), icon: BookOpen },
     { title: "캘린더", label: t("bulletinCalendarTab"), icon: CalendarDays },
-    { title: "섬기는 사람들", label: "안내", icon: Users },
+    { title: "섬기는 사람들", label: t("bulletinInfoTab"), icon: Users },
   ];
-  return <article className={`web-bulletin${editorialPreview ? " bulletin-editorial-preview" : ""}`}>
+  return <article className={`web-bulletin${editorialPreview ? " bulletin-editorial-preview" : ""}`} lang={locale}>
     {editorialPreview ? <header className="bulletin-editorial-cover">
       <div className="bulletin-editorial-masthead"><span>NEWAVE</span><span>{t("bulletinSunday")}</span><img src="/newave-icon.png" alt="" width={24} height={30} /></div>
       <div className="bulletin-editorial-date"><time dateTime={date}>{date.replaceAll("-", ". ")}</time><span>{formatBulletinTime(content.time, locale)}</span></div>
       <p className="bulletin-editorial-kicker">{t("bulletinMessage")}</p>
-      <h2>{sermon?.body || title}</h2>
+      <h2>{sermon?.body || displayTitle}</h2>
       <p className="bulletin-editorial-scripture">{scripture?.body}{scripture?.body && sermon?.person ? <span aria-hidden="true"> · </span> : null}{sermon?.person}</p>
       <div className="bulletin-editorial-rule" aria-hidden="true" />
     </header> :
-    <header className="web-bulletin-title"><img src="/newave-icon.png" alt="Newave" width={32} height={38} /><p>뉴웨이브 공동체</p><h2>{title}</h2><p className="web-bulletin-date"><time dateTime={date}>{date.replaceAll("-", ". ")}</time><span>{formatBulletinTime(content.time, locale)}</span></p></header>
+    <header className="web-bulletin-title"><img src="/newave-icon.png" alt="Newave" width={32} height={38} /><p>{t("bulletinCommunity")}</p><h2>{displayTitle}</h2><p className="web-bulletin-date"><time dateTime={date}>{date.replaceAll("-", ". ")}</time><span>{formatBulletinTime(content.time, locale)}</span></p></header>
     }
-    <nav className="web-bulletin-reader-nav" aria-label="주보 내용 선택">{navigation.filter(item => item.title === "섬기는 사람들" || sections.some(section => section.title === item.title)).map(({ title: sectionTitle, label, icon: Icon }) => <button type="button" key={sectionTitle} aria-label={label} aria-pressed={current === sectionTitle} onClick={() => setSelected(sectionTitle)}><Icon size={18} aria-hidden="true" /><span>{label}</span></button>)}</nav>
-    <section className="web-bulletin-section" hidden={current !== "섬기는 사람들"} aria-label="공동체 링크">
-      <h3>공동체 링크</h3>
-      {linksError ? <p role="status">{linksError}</p> : orderedLinks.length === 0 ? <p className="meta">등록된 링크가 없습니다.</p> : <ul className="web-bulletin-links">{orderedLinks.map(link => {
+    <nav className="web-bulletin-reader-nav" aria-label={t("bulletinTabs")}>{navigation.filter(item => item.title === "섬기는 사람들" || sections.some(section => section.title === item.title)).map(({ title: sectionTitle, label, icon: Icon }) => <button type="button" key={sectionTitle} aria-label={label} aria-pressed={current === sectionTitle} onClick={() => setSelected(sectionTitle)}><Icon size={18} aria-hidden="true" /><span>{label}</span></button>)}</nav>
+    <section className="web-bulletin-section" hidden={current !== "섬기는 사람들"} aria-label={t("bulletinCommunityLinks")}>
+      <h3>{t("bulletinCommunityLinks")}</h3>
+      {linksError ? <p role="status">{linksError}</p> : orderedLinks.length === 0 ? <p className="meta">{t("bulletinNoLinks")}</p> : <ul className="web-bulletin-links">{orderedLinks.map(source => {
+        const english = content.linksEn?.find(item => item.url === source.url);
+        const link = { ...source, title: translatedText(source.title, english?.title, locale), description: translatedText(source.description ?? "", english?.description, locale) };
         const Icon = linkIcons[bulletinLinkKind(link.url)];
         return <li key={link.id}><a href={link.url} target="_blank" rel="noopener noreferrer"><Icon className="web-bulletin-link-icon" size={22} aria-hidden="true" /><span><strong>{link.title}</strong>{link.description ? <small>{link.description}</small> : null}</span><ExternalLink size={16} aria-hidden="true" /></a></li>;
       })}</ul>}
     </section>
     {calendar ? <section className="web-bulletin-section" hidden={current !== "캘린더"} aria-label={t("bulletinCalendarTab")}><BulletinCalendar key={date} date={date} rows={calendarRows} /></section> : null}
-    {sections.filter(section => section.title !== "캘린더").map(section => <section className={`web-bulletin-section ${section.title === "예배 순서" ? "web-bulletin-worship" : section.title === "섬기는 사람들" ? "web-bulletin-staff" : ""}`} key={section.title} hidden={current !== section.title} aria-label={section.title}>
+    {sections.filter(section => section.title !== "캘린더").map(section => <section className={`web-bulletin-section ${section.title === "예배 순서" ? "web-bulletin-worship" : section.title === "섬기는 사람들" ? "web-bulletin-staff" : ""}`} key={section.title} hidden={current !== section.title} aria-label={navigation.find(item => item.title === section.title)?.label}>
       {section.title === "예배 순서" ? <div className="web-bulletin-worship-links">
         {englishSermonUrl ? <a className="web-bulletin-quick-link web-bulletin-english-sermon" href={englishSermonUrl} target="_blank" rel="noopener noreferrer" aria-label={`English Sermon · ${t("bulletinEnglishIntro")}`}>
           <BookOpen size={20} aria-hidden="true" />
@@ -79,13 +84,13 @@ export function WebBulletinDocument({ title, date, content, links = [], linksErr
         </a>
       </div> : null}
       {section.title === "광고" ? <BulletinAnnouncements rows={section.rows} /> : <>
-      <h3>{section.title === "말씀노트" ? t("bulletinDiscussion") : section.title}</h3>
-      <div>{section.rows.map((row, rowIndex) => <div data-emphasis={editorialPreview && section.title === "예배 순서" && ["말씀", "성경봉독"].includes(row.title) ? "scripture" : undefined} className={`web-bulletin-row ${section.title === "예배 순서" || section.title === "섬기는 사람들" ? "web-bulletin-order" : ""}`} key={row.id}>
+      <h3>{section.title === "말씀노트" ? t("bulletinDiscussion") : section.title === "예배 순서" ? t("bulletinWorshipOrder") : section.title === "섬기는 사람들" ? t("bulletinPeople") : section.title}</h3>
+      <div>{section.rows.map((source, rowIndex) => { const row = translatedBulletinRow(source, locale); return <div data-emphasis={editorialPreview && section.title === "예배 순서" && ["말씀", "성경봉독"].includes(source.title) ? "scripture" : undefined} className={`web-bulletin-row ${section.title === "예배 순서" || section.title === "섬기는 사람들" ? "web-bulletin-order" : ""}`} key={row.id}>
         <div className="web-bulletin-row-heading"><h4>{section.title === "예배 순서" ? <span className="web-bulletin-sequence">{String(rowIndex + 1).padStart(2, "0")}</span> : null}{row.title}{row.standing ? <span className="web-bulletin-standing" aria-label={t("bulletinStand")} title={t("bulletinStand")}>*</span> : null}</h4>{row.person ? <span className="web-bulletin-person">{row.person}</span> : null}</div>
-        {row.body || safeBulletinUrl(row.url) || safeBulletinUrl(row.image, true) ? <div className="web-bulletin-row-content">{row.body ? section.title === "말씀노트" && row.title === "묵상하기" ? <BulletinReflection key={row.body} text={row.body} notes={row.reflectionNotes} /> : <p>{row.body}</p> : null}
-          {safeBulletinUrl(row.url) ? <a href={safeBulletinUrl(row.url)} target="_blank" rel="noopener noreferrer">{parseBibleLink(row.url)?.label ?? (row.title === "English Sermon" ? t("bulletinEnglish") : "자세히 보기")}<ExternalLink size={14} aria-hidden="true" /></a> : null}
+        {row.body || safeBulletinUrl(row.url) || safeBulletinUrl(row.image, true) ? <div className="web-bulletin-row-content">{row.body ? section.title === "말씀노트" && source.title === "묵상하기" ? <BulletinReflection key={row.body} text={row.body} notes={row.reflectionNotes} /> : <p>{row.body}</p> : null}
+          {safeBulletinUrl(row.url) ? <a href={safeBulletinUrl(row.url)} target="_blank" rel="noopener noreferrer">{row.linkLabel || (parseBibleLink(row.url) ? locale === "en" ? t("bulletinReadBible") : parseBibleLink(row.url)?.label : source.title === "English Sermon" ? t("bulletinEnglish") : t("bulletinAnnouncementDetails"))}<ExternalLink size={14} aria-hidden="true" /></a> : null}
           {safeBulletinUrl(row.image, true) ? <img src={safeBulletinUrl(row.image, true)} alt={row.title} loading="lazy" referrerPolicy="no-referrer" /> : null}</div> : null}
-      </div>)}</div>
+      </div>; })}</div>
       {section.rows.some(row => row.standing) ? <p className="web-bulletin-footnote">{t("bulletinStandNote")}</p> : null}
       {section.title === "예배 순서" && nextPrayerPerson ? <div className="web-bulletin-next-prayer"><span lang={locale}>{t("bulletinNextPrayer")}</span><span>{nextPrayerPerson}</span></div> : null}
       </>}
@@ -100,6 +105,7 @@ export function WebBulletinEditor({ bulletin, today, copy = false, onClose, link
   const [date, setDate] = useState(copy ? today : bulletin?.event_date || today);
   const [content, setContent] = useState<BulletinContent>(() => structuredClone(bulletin?.draft_content || bulletin?.content || emptyBulletinContent()));
   const [preview, setPreview] = useState(false);
+  const [editingEnglish, setEditingEnglish] = useState(false);
   const [activeSection, setActiveSection] = useState(-1);
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
   const [message, setMessage] = useState("");
@@ -121,6 +127,11 @@ export function WebBulletinEditor({ bulletin, today, copy = false, onClose, link
       <nav className="web-bulletin-editor-nav" aria-label="주보 편집 섹션">
         {["기본 정보", ...content.sections.map(section => section.title)].map((name, index) => <button type="button" key={name} aria-pressed={activeSection === index - 1} onClick={() => setActiveSection(index - 1)}><span>{name === "말씀노트" ? t("bulletinDiscussion") : name}</span>{index > 0 ? <small>{content.sections[index - 1].rows.length}</small> : null}</button>)}
       </nav>
+      <div className="prayer-creation-modes" role="group" aria-label={t("bulletinEditLanguage")}>
+        <button type="button" aria-pressed={!editingEnglish} onClick={() => setEditingEnglish(false)}>KOR</button>
+        <button type="button" aria-pressed={editingEnglish} onClick={() => setEditingEnglish(true)}>ENG</button>
+      </div>
+      {editingEnglish ? <BulletinEnglishEditor content={content} title={title} section={activeSection} links={links} update={update} /> : <>
       <section className="web-bulletin-edit-section" hidden={activeSection !== -1}>
       <div className="bulletin-heading"><h3>기본 정보</h3></div>
       <div className="bulletin-upload-fields"><label>주보 제목<input value={title} maxLength={120} onChange={e => setTitle(e.target.value)} /></label>
@@ -195,6 +206,7 @@ export function WebBulletinEditor({ bulletin, today, copy = false, onClose, link
         </DndContext>
         <button type="button" className="secondary-button web-bulletin-add" disabled={pending || section.rows.length >= 50} onClick={() => { const row = newBulletinRow(); update(next => { next.sections[si].rows.push(row); }); setExpandedRow(row.id); }}><Plus size={16} />항목 추가</button>
       </section>)}
+    </>}
     </fieldset>}
     <div className="bulletin-actions web-bulletin-save"><button className="secondary-button" disabled={pending} onClick={() => save(false)}><Save size={16} />초안 저장</button>
       <button className="primary-button" disabled={pending} onClick={() => { if (confirm("이 주보를 공개 게시할까요?")) save(true); }}><Send size={16} />{pending ? "저장 중..." : "게시"}</button></div>

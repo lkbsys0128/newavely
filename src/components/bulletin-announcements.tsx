@@ -7,6 +7,7 @@ import { safeBulletinUrl, type BulletinRow } from "@/lib/bulletin-content";
 import { announcementStatus, groupAnnouncements, validAnnouncementDate } from "@/lib/bulletin-announcement-priority";
 import { pacificCalendarToday } from "@/lib/bulletin-calendar";
 import styles from "./bulletin-announcements.module.css";
+import { translatedBulletinRow } from "@/lib/bulletin-translation";
 
 export function BulletinAnnouncements({ rows }: { rows: BulletinRow[] }) {
   const { t, locale } = useLanguage();
@@ -19,7 +20,8 @@ export function BulletinAnnouncements({ rows }: { rows: BulletinRow[] }) {
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
   }, []);
   const { featured, regular } = groupAnnouncements(rows, today);
-  const renderRow = (row: BulletinRow, highlighted: boolean) => {
+  const renderRow = (original: BulletinRow, highlighted: boolean) => {
+    const row = translatedBulletinRow(original, locale);
     const status = announcementStatus(row, today);
     const url = safeBulletinUrl(row.url);
     const image = safeBulletinUrl(row.image, true);

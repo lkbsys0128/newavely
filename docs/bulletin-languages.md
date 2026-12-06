@@ -1,0 +1,11 @@
+# Korean and English Bulletins
+
+The existing KOR/ENG preference controls bulletin text as well as navigation. Administrators edit Korean source fields in KOR mode and optional English fields in ENG mode, within each existing section. Publication still uses `save_web_bulletin`, version checks, audit logging, and separate draft/public snapshots.
+
+English text lives in optional JSON metadata (`row.en`, `content.titleEn`, and `content.linksEn`). No database migration is required. Each translated field stores its Korean source alongside its English value. A missing translation or an exact source mismatch falls back to Korean, rather than showing stale English. Editing a translation acknowledges the current source. Google Sheet synchronization preserves uniquely matched English metadata, with the same stale-source fallback.
+
+Calendar parsing, ordering, hidden-section filtering, scripture links, and next-week prayer lookup use canonical Korean data. Only display text is translated. English reflection notes match translated paragraphs and the original notes snapshot. External URLs are never translated or replaced, so a linked destination can still be Korean. Translations are plain React text, not HTML.
+
+Names should keep their existing Korean spelling unless an approved English spelling is provided. English content is editorially entered, not generated automatically or sent to an external translation API. Copying a bulletin preserves reusable translations; changing its Korean fields invalidates only the affected English fields.
+
+Validation: `test/bulletin-translation.test.mjs` and `test/web-bulletin-sql.test.mjs` cover fallback, bounds, safe links, calendar behavior, publication, and draft isolation. Development preview: `/design-preview?view=bulletin-december&state=bilingual&edit=1`.

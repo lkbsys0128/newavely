@@ -8674,3 +8674,7 @@ button.prayer-source-link::after { display: none; }
   .web-bulletin-row h4 { font-size: 15px; }
   .web-bulletin-row-content { font-size: 14px; }
 }
+.bulletin-english-editor { display: grid; gap: 20px; min-width: 0; }
+.bulletin-english-row { display: grid; gap: 16px; padding: 20px 0; border-top: 1px solid var(--line); min-width: 0; }
+.bulletin-english-row h3 { margin: 0; font-size: 16px; font-weight: var(--font-weight-ui); }
+.bulletin-english-editor label small { white-space: pre-wrap; color: var(--muted); line-height: 1.6; overflow-wrap: anywhere; }

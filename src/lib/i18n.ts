@@ -3,6 +3,9 @@ export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
 
 const ko = {
+  bulletinCommunity: "뉴웨이브 공동체", bulletinWorshipTab: "예배", bulletinNewsTab: "광고", bulletinInfoTab: "안내", bulletinTabs: "주보 내용 선택", bulletinCommunityLinks: "공동체 링크", bulletinNoLinks: "등록된 링크가 없습니다.", bulletinWorshipOrder: "예배 순서", bulletinPeople: "섬기는 사람들", bulletinReadBible: "성경 읽기 (한국어)",
+  bulletinEditLanguage: "편집 언어", bulletinTranslationHelp: "영문이 없거나 한국어 원문이 바뀐 항목은 한국어로 표시됩니다.", bulletinTranslationStale: "원문이 변경되었습니다. 영문을 확인하고 수정해주세요.", bulletinEnglishTitle: "제목 (영문)", bulletinEnglishBody: "내용 (영문)", bulletinEnglishPerson: "담당자 (영문)", bulletinEnglishLinkTitle: "링크 문구 (영문)", bulletinEnglishLinkDescription: "링크 설명 (영문)", bulletinEnglishNote: "해설 (영문)",
+  bulletinHistory: "저장된 주보", bulletinDraft: "초안", bulletinLatestPublic: "최신 · 공개", bulletinEmpty: "아직 등록된 주보가 없습니다",
   bulletinNextPrayer: "다음 주 기도",
   bulletinCalendarTab: "일정", bulletinCalendarPrevious: "이전 달", bulletinCalendarNext: "다음 달", bulletinCalendarToday: "오늘",
   bulletinCalendarDates: "일정 날짜 선택", bulletinCalendarEvents: "일정", bulletinCalendarEmpty: "이 날짜에 등록된 일정이 없습니다.", bulletinCalendarUndated: "날짜 확인이 필요한 일정", bulletinCalendarLink: "관련 링크",
@@ -27,7 +30,7 @@ const ko = {
   bulletinDeleteForbidden: "승인된 관리자와 최고관리자만 주보를 삭제할 수 있습니다.", bulletinDeleteFailed: "삭제하지 못했습니다. 연결 및 DB 설정을 확인한 뒤 다시 시도해주세요.",
   sermonContents: "목차 / Contents",
   bulletinSunday: "주일 예배", bulletinMessage: "이번 주 말씀",
-  bulletinDiscussion: "나눔", bulletinStand: "함께 일어서서", bulletinStandNote: "* 표시된 순서에는 가능하신 분들은 함께 일어서 주세요.",
+  bulletinDiscussion: "나눔", bulletinDiscussionTab: "나눔", bulletinStand: "함께 일어서서", bulletinStandNote: "* 표시된 순서에는 가능하신 분들은 함께 일어서 주세요.",
   bulletinPermanentQr: "매주 같은 QR로 최신 공개 주보를 확인하세요.", bulletinEnglish: "Read sermon in English",
   bulletinSync: "시트에서 동기화", bulletinSyncLoading: "불러오는 중…", bulletinSyncSource: "광고 원본", bulletinSyncFailed: "광고를 가져오지 못했습니다. 연결을 확인하고 다시 시도해주세요.",
   bulletinSyncAll: "전체 광고", bulletinSyncReview: "주보 날짜에 맞는 광고와 일정인지 확인해주세요.", bulletinSyncCalendar: "함께 반영할 일정", bulletinSyncApply: "광고 · 일정 적용", bulletinSyncCancel: "취소",
@@ -64,6 +67,9 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  bulletinCommunity: "Newave Community", bulletinWorshipTab: "Worship", bulletinNewsTab: "News", bulletinInfoTab: "Info", bulletinTabs: "Bulletin sections", bulletinCommunityLinks: "Community Links", bulletinNoLinks: "No links available.", bulletinWorshipOrder: "Order of Worship", bulletinPeople: "Our Leaders", bulletinReadBible: "Read Scripture (Korean)",
+  bulletinEditLanguage: "Editing language", bulletinTranslationHelp: "Items without English text, or whose Korean source has changed, are shown in Korean.", bulletinTranslationStale: "The source has changed. Review and update the English text.", bulletinEnglishTitle: "Title (English)", bulletinEnglishBody: "Content (English)", bulletinEnglishPerson: "Leader (English)", bulletinEnglishLinkTitle: "Link label (English)", bulletinEnglishLinkDescription: "Link description (English)", bulletinEnglishNote: "Notes (English)",
+  bulletinHistory: "Saved Bulletins", bulletinDraft: "Draft", bulletinLatestPublic: "Latest · Published", bulletinEmpty: "No bulletin has been published yet",
   bulletinNextPrayer: "Next week's prayer",
   bulletinCalendarTab: "Calendar", bulletinCalendarPrevious: "Previous month", bulletinCalendarNext: "Next month", bulletinCalendarToday: "Today",
   bulletinCalendarDates: "Select an event date", bulletinCalendarEvents: "Events", bulletinCalendarEmpty: "No events on this date.", bulletinCalendarUndated: "Dates to be confirmed", bulletinCalendarLink: "Related link",
@@ -88,7 +94,7 @@ const en: Record<MessageKey, string> = {
   bulletinDeleteForbidden: "Only approved administrators and owners can delete bulletins.", bulletinDeleteFailed: "Could not delete the bulletin. Check the connection and database setup, then try again.",
   sermonContents: "Contents",
   bulletinSunday: "Sunday Worship", bulletinMessage: "This week's message",
-  bulletinDiscussion: "Discussion", bulletinStand: "Please stand", bulletinStandNote: "* Please stand for these items, as you are able.",
+  bulletinDiscussion: "Discussion", bulletinDiscussionTab: "Sharing", bulletinStand: "Please stand", bulletinStandNote: "* Please stand for these items, as you are able.",
   bulletinPermanentQr: "Use this same QR every week for the latest published bulletin.", bulletinEnglish: "Read sermon in English",
   bulletinSync: "Sync from sheet", bulletinSyncLoading: "Loading…", bulletinSyncSource: "Source sheet", bulletinSyncFailed: "Could not load announcements. Check the connection and try again.",
   bulletinSyncAll: "All announcements", bulletinSyncReview: "Review announcements and dates for this bulletin.", bulletinSyncCalendar: "Calendar items to include", bulletinSyncApply: "Apply announcements and dates", bulletinSyncCancel: "Cancel",

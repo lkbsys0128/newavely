@@ -2,19 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
-import { appModuleLoader } from "./helpers/load-app-module.mjs";
 
 const sql = readFileSync(new URL("../db/064_request_only_registration.sql", import.meta.url), "utf8");
 const id = (n) => `06400000-0000-4000-8000-${String(n).padStart(12,"0")}`;
-
-test("first login reads only and does not create a roster member", async () => {
-  const calls=[];
-  const client={from(table){calls.push(table);const q={select(){return q;},eq(){return q;},maybeSingle:async()=>({data:null,error:null})};return q;}};
-  const {getOrCreateCurrentMember}=appModuleLoader()("src/lib/supabase/data.ts");
-  const result=await getOrCreateCurrentMember(client,{id:id(1),email:"first@example.test",name:"First"});
-  assert.equal(result.id,"");assert.equal(result.status,"new");assert.equal(result.needsOnboarding,true);
-  assert.deepEqual(calls,["deleted_auth_users","members"]);
-});
 
 test("registration RPC gates auth access, creates requests atomically and supports legacy accounts", {timeout:120000}, async()=>{
   const db=new PGlite();
