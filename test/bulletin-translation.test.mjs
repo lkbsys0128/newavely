@@ -55,6 +55,8 @@ test("public bulletin exposes the shared language selector without a menu or edi
   const component = readFileSync(new URL("../src/components/web-bulletin.tsx", import.meta.url), "utf8");
   const document = component.split("export function WebBulletinEditor")[0];
   assert.match(document, /className="web-bulletin-language"><LanguageToggle \/>/);
+  assert.match(document, /className="web-bulletin-title-top"><p>\{t\("bulletinCommunity"\)\}<\/p><div className="web-bulletin-language">/);
+  assert.doesNotMatch(document, /<img src="\/newave-icon\.png"/);
   const toggle = readFileSync(new URL("../src/components/language-provider.tsx", import.meta.url), "utf8");
   assert.match(toggle, /aria-pressed=\{locale === value\}/);
   assert.match(toggle, /onClick=\{\(\) => setLocale\(value\)\}/);

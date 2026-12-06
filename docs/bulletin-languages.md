@@ -1,6 +1,6 @@
 # Korean and English Bulletins
 
-The existing KOR/ENG preference controls bulletin text as well as navigation. A visible KOR/ENG selector inside the bulletin shares this preference with the menu; it is available without signing in and hidden when printing. Administrators edit Korean source fields in KOR mode and optional English fields in ENG mode, within each existing section. Publication still uses `save_web_bulletin`, version checks, audit logging, and separate draft/public snapshots.
+The existing KOR/ENG preference controls bulletin text as well as navigation. A visible KOR/ENG selector at the right of the bulletin masthead replaces its decorative logo and shares this preference with the menu; it is available without signing in and hidden when printing. The title and date retain the full header width below it. Administrators edit Korean source fields in KOR mode and optional English fields in ENG mode, within each existing section. Publication still uses `save_web_bulletin`, version checks, audit logging, and separate draft/public snapshots.
 
 English text lives in optional JSON metadata (`row.en`, `content.titleEn`, and `content.linksEn`). No database migration is required. Each translated field stores its Korean source alongside its English value. A missing translation or an exact source mismatch falls back to Korean, rather than showing stale English. Editing a translation acknowledges the current source. Google Sheet synchronization preserves uniquely matched English metadata, with the same stale-source fallback.
 

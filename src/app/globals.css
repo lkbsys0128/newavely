@@ -8534,11 +8534,12 @@ button.prayer-source-link::after { display: none; }
   .unregistered-account-row button { width: 100%; }
 }
 .web-bulletin { max-width: 760px; margin: 20px auto; overflow-wrap: anywhere; color: var(--ink); }
-.web-bulletin-language { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.web-bulletin-language { display: flex; justify-content: flex-end; flex-shrink: 0; }
+.web-bulletin-title-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.web-bulletin-title-top > p { min-width: 0; }
 @media print { .web-bulletin-language { display: none; } }
 .web-bulletin-title { padding: 20px 0; border-top: 3px solid var(--accent); }
 .web-bulletin-title h2 { font-size: 24px; margin: 8px 0 12px; font-weight: var(--font-weight-ui); line-height: 1.35; }
-.web-bulletin-title img { object-fit: contain; float: right; margin-left: 16px; }
 .web-bulletin-title p { margin: 0; font-size: 13px; color: var(--muted); }
 .web-bulletin-title .web-bulletin-date { display: flex; flex-wrap: wrap; gap: 8px 16px; color: var(--ink); font-size: 14px; font-variant-numeric: tabular-nums; }
 .web-bulletin-date span { color: var(--muted); }

@@ -49,16 +49,19 @@ export function WebBulletinDocument({ title, date, content, links = [], linksErr
     { title: "섬기는 사람들", label: t("bulletinInfoTab"), icon: Users },
   ];
   return <article className={`web-bulletin${editorialPreview ? " bulletin-editorial-preview" : ""}`} lang={locale}>
-    <div className="web-bulletin-language"><LanguageToggle /></div>
     {editorialPreview ? <header className="bulletin-editorial-cover">
-      <div className="bulletin-editorial-masthead"><span>NEWAVE</span><span>{t("bulletinSunday")}</span><img src="/newave-icon.png" alt="" width={24} height={30} /></div>
+      <div className="bulletin-editorial-masthead"><span>NEWAVE</span><span>{t("bulletinSunday")}</span><div className="web-bulletin-language"><LanguageToggle /></div></div>
       <div className="bulletin-editorial-date"><time dateTime={date}>{date.replaceAll("-", ". ")}</time><span>{formatBulletinTime(content.time, locale)}</span></div>
       <p className="bulletin-editorial-kicker">{t("bulletinMessage")}</p>
       <h2>{sermon?.body || displayTitle}</h2>
       <p className="bulletin-editorial-scripture">{scripture?.body}{scripture?.body && sermon?.person ? <span aria-hidden="true"> · </span> : null}{sermon?.person}</p>
       <div className="bulletin-editorial-rule" aria-hidden="true" />
     </header> :
-    <header className="web-bulletin-title"><img src="/newave-icon.png" alt="Newave" width={32} height={38} /><p>{t("bulletinCommunity")}</p><h2>{displayTitle}</h2><p className="web-bulletin-date"><time dateTime={date}>{date.replaceAll("-", ". ")}</time><span>{formatBulletinTime(content.time, locale)}</span></p></header>
+    <header className="web-bulletin-title">
+      <div className="web-bulletin-title-top"><p>{t("bulletinCommunity")}</p><div className="web-bulletin-language"><LanguageToggle /></div></div>
+      <h2>{displayTitle}</h2>
+      <p className="web-bulletin-date"><time dateTime={date}>{date.replaceAll("-", ". ")}</time><span>{formatBulletinTime(content.time, locale)}</span></p>
+    </header>
     }
     <nav className="web-bulletin-reader-nav" aria-label={t("bulletinTabs")}>{navigation.filter(item => item.title === "섬기는 사람들" || sections.some(section => section.title === item.title)).map(({ title: sectionTitle, label, icon: Icon }) => <button type="button" key={sectionTitle} aria-label={label} aria-pressed={current === sectionTitle} onClick={() => setSelected(sectionTitle)}><Icon size={18} aria-hidden="true" /><span>{label}</span></button>)}</nav>
     <section className="web-bulletin-section" hidden={current !== "섬기는 사람들"} aria-label={t("bulletinCommunityLinks")}>
