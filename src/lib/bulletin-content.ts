@@ -1,10 +1,11 @@
 import { parseBibleLink } from "./bible-links";
 import { validAnnouncementDate } from "./bulletin-announcement-priority";
 import { validReflectionNotes, type ReflectionNote } from "./bulletin-reflection";
+import { validBulletinEnglish, validTranslatedText, translatedBulletinRow, type BulletinEnglish, type TranslatedText, type BulletinLinkEnglish } from "./bulletin-translation";
 
 export const bulletinSections = ["예배 순서", "광고", "말씀노트", "캘린더", "섬기는 사람들"] as const;
-export type BulletinRow = { id: string; title: string; body: string; person: string; url: string; image: string; standing: boolean; announcementPriority?: "normal" | "important" | "deadline"; deadlineDate?: string; linkLabel?: string; reflectionNotes?: ReflectionNote[] };
-export type BulletinContent = { time: string; sections: { title: string; visible: boolean; rows: BulletinRow[] }[] };
+export type BulletinRow = { id: string; title: string; body: string; person: string; url: string; image: string; standing: boolean; announcementPriority?: "normal" | "important" | "deadline"; deadlineDate?: string; linkLabel?: string; reflectionNotes?: ReflectionNote[]; en?: BulletinEnglish };
+export type BulletinContent = { time: string; titleEn?: TranslatedText; linksEn?: BulletinLinkEnglish[]; sections: { title: string; visible: boolean; rows: BulletinRow[] }[] };
 export function bulletinEnglishSermonUrl(content: BulletinContent) {
   for (const section of content.sections) {
     if (!section.visible) continue;
@@ -30,11 +31,11 @@ export function bulletinReaderSections(content: BulletinContent) {
 function isNextPrayerRow(row: BulletinRow) {
   return row.title.replace(/\s/g, "") === "다음주기도";
 }
-export function bulletinNextPrayerPerson(content: BulletinContent) {
+export function bulletinNextPrayerPerson(content: BulletinContent, locale: "ko" | "en" = "ko") {
   for (const title of ["예배 순서", "섬기는 사람들"]) {
     const section = content.sections.find(section => section.title === title && section.visible);
     const row = section?.rows.find(isNextPrayerRow);
-    if (row) return row.person.trim() || row.body.trim();
+    if (row) { const translated = translatedBulletinRow(row, locale); return translated.person.trim() || translated.body.trim(); }
   }
   return "";
 }
@@ -67,6 +68,8 @@ export function validBulletinContent(value: unknown): value is BulletinContent {
   if (!value || typeof value !== "object") return false;
   const content = value as BulletinContent;
   return typeof content.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(content.time)
+    && (content.titleEn === undefined || validTranslatedText(content.titleEn, 120))
+    && (content.linksEn === undefined || (Array.isArray(content.linksEn) && content.linksEn.length <= 50 && new Set(content.linksEn.map(link => link?.url)).size === content.linksEn.length && content.linksEn.every(link => link && typeof link.url === "string" && link.url.length <= 2000 && safeBulletinUrl(link.url) === link.url && (link.title === undefined || validTranslatedText(link.title, 120)) && (link.description === undefined || validTranslatedText(link.description, 2000)))))
     && Array.isArray(content.sections) && content.sections.length === 5 && content.sections.every((section, i) =>
       section.title === bulletinSections[i] && typeof section.visible === "boolean" && Array.isArray(section.rows) && section.rows.length <= 50
       && new Set(section.rows.map(row => row?.id)).size === section.rows.length
@@ -78,5 +81,6 @@ export function validBulletinContent(value: unknown): value is BulletinContent {
         && (row.announcementPriority !== "deadline" || validAnnouncementDate(row.deadlineDate))
         && (row.linkLabel === undefined || (typeof row.linkLabel === "string" && row.linkLabel.length <= 80))
         && (row.reflectionNotes === undefined || validReflectionNotes(row.reflectionNotes))
+        && (row.en === undefined || validBulletinEnglish(row.en))
         && (!row.url || safeBulletinUrl(row.url) === row.url) && (!row.image || safeBulletinUrl(row.image, true) === row.image)));
 }

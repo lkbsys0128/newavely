@@ -28,6 +28,8 @@ test("web bulletin drafts, publication, roles, stale versions and hidden content
     await db.exec("set test.admin='yes'");
     const value = content(); value.sections[0].rows.push({ ...row(), announcementPriority: "deadline", deadlineDate: "2026-12-13", linkLabel: "신청하기" });
     value.sections[2].rows.push({ ...row(), title: "묵상하기", reflectionNotes: [{ text: "공동체를 위한 기도", note: "순장 자료 해설" }] });
+    value.titleEn = { source: "Web bulletin", value: "English bulletin" };
+    value.sections[0].rows[0].en = { title: { source: "기도", value: "Prayer" } };
     await save(value, 0, false);
     let published = (await db.query("select get_public_bulletin() as b")).rows[0].b;
     assert.equal(published.title, "Legacy");
@@ -41,11 +43,16 @@ test("web bulletin drafts, publication, roles, stale versions and hidden content
     assert.equal(published.content.sections[0].rows[0].announcementPriority, "deadline");
     assert.equal(published.content.sections[0].rows[0].deadlineDate, "2026-12-13");
     assert.equal(published.content.sections[0].rows[0].linkLabel, "신청하기");
+    assert.equal(published.content.titleEn.value, "English bulletin");
+    assert.equal(published.content.sections[0].rows[0].en.title.value, "Prayer");
+    assert.equal(JSON.stringify(published).includes("Hidden draft"), false);
     assert.deepEqual(published.content.sections.find(section => section.title === "말씀노트").rows[0].reflectionNotes, [{ text: "공동체를 위한 기도", note: "순장 자료 해설" }]);
     value.sections[0].rows[0].body = "New draft";
+    value.sections[0].rows[0].en.title.value = "Unpublished English";
     await save(value, 2, false);
     published = (await db.query("select get_public_bulletin() as b")).rows[0].b;
     assert.equal(published.content.sections[0].rows[0].body, "공동체를 위한 기도");
+    assert.equal(published.content.sections[0].rows[0].en.title.value, "Prayer");
     await db.exec("set test.fail_audit='yes'");
     await assert.rejects(save(value, 3, true), /audit failed/);
     await db.exec("set test.fail_audit='no'; set role anon; set test.admin='no'");
