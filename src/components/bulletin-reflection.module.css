@@ -7,3 +7,12 @@
 .blank[aria-pressed="true"] { border-bottom-style: solid; }
 /* Inline answers belong to the text layer, below seasonal foreground art. */
 .blank { position: relative; z-index: 0; }
+.items { display: grid; gap: 24px; }
+.item { min-width: 0; }
+.notes { margin-top: 8px; }
+.notes summary { display: flex; align-items: center; gap: 6px; width: fit-content; min-height: 40px; padding: 4px 0; color: var(--accent); font-size: 13px; font-weight: var(--font-weight-ui); cursor: pointer; list-style: none; }
+.notes summary::-webkit-details-marker { display: none; }
+.notes summary:hover { color: var(--text); }
+.notes summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.notes[open] summary svg { transform: rotate(180deg); }
+.reflection .notes p { margin: 4px 0 0; padding: 4px 0 4px 16px; border-left: 2px solid var(--interaction-border); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.85; }

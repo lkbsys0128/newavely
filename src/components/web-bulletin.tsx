@@ -18,6 +18,7 @@ import { saveWebBulletin, uploadBulletinAsset } from "@/app/bulletin/actions";
 import { useLanguage } from "./language-provider";
 import { BulletinCalendar } from "./bulletin-calendar";
 import { BulletinReflection } from "./bulletin-reflection";
+import { reflectionParagraphs } from "@/lib/bulletin-reflection";
 import { bulletinCalendarRows } from "@/lib/bulletin-calendar";
 import { BulletinAnnouncements } from "./bulletin-announcements";
 import { mergeAnnouncementPriorities, validAnnouncementDate } from "@/lib/bulletin-announcement-priority";
@@ -81,7 +82,7 @@ export function WebBulletinDocument({ title, date, content, links = [], linksErr
       <h3>{section.title === "말씀노트" ? t("bulletinDiscussion") : section.title}</h3>
       <div>{section.rows.map((row, rowIndex) => <div data-emphasis={editorialPreview && section.title === "예배 순서" && ["말씀", "성경봉독"].includes(row.title) ? "scripture" : undefined} className={`web-bulletin-row ${section.title === "예배 순서" || section.title === "섬기는 사람들" ? "web-bulletin-order" : ""}`} key={row.id}>
         <div className="web-bulletin-row-heading"><h4>{section.title === "예배 순서" ? <span className="web-bulletin-sequence">{String(rowIndex + 1).padStart(2, "0")}</span> : null}{row.title}{row.standing ? <span className="web-bulletin-standing" aria-label={t("bulletinStand")} title={t("bulletinStand")}>*</span> : null}</h4>{row.person ? <span className="web-bulletin-person">{row.person}</span> : null}</div>
-        {row.body || safeBulletinUrl(row.url) || safeBulletinUrl(row.image, true) ? <div className="web-bulletin-row-content">{row.body ? section.title === "말씀노트" && row.title === "묵상하기" ? <BulletinReflection key={row.body} text={row.body} /> : <p>{row.body}</p> : null}
+        {row.body || safeBulletinUrl(row.url) || safeBulletinUrl(row.image, true) ? <div className="web-bulletin-row-content">{row.body ? section.title === "말씀노트" && row.title === "묵상하기" ? <BulletinReflection key={row.body} text={row.body} notes={row.reflectionNotes} /> : <p>{row.body}</p> : null}
           {safeBulletinUrl(row.url) ? <a href={safeBulletinUrl(row.url)} target="_blank" rel="noopener noreferrer">{parseBibleLink(row.url)?.label ?? (row.title === "English Sermon" ? t("bulletinEnglish") : "자세히 보기")}<ExternalLink size={14} aria-hidden="true" /></a> : null}
           {safeBulletinUrl(row.image, true) ? <img src={safeBulletinUrl(row.image, true)} alt={row.title} loading="lazy" referrerPolicy="no-referrer" /> : null}</div> : null}
       </div>)}</div>
@@ -160,6 +161,20 @@ export function WebBulletinEditor({ bulletin, today, copy = false, onClose, link
             {row.announcementPriority === "deadline" ? <label>{t("bulletinDeadlineDate")}<input type="date" required min="2000-01-01" max="2099-12-31" value={row.deadlineDate ?? ""} onChange={e => update(next => { next.sections[si].rows[ri].deadlineDate = e.target.value; })} /></label> : null}
           </div> : null}
           {si !== 4 ? <><label>{si === 3 ? "날짜 · 시간 / 내용" : "내용"}<textarea rows={si === 0 ? 2 : 4} value={row.body} maxLength={10000} onChange={e => update(next => { next.sections[si].rows[ri].body = e.target.value; })} /></label>
+            {si === 2 && row.title === "묵상하기" ? <details className="web-bulletin-attachments">
+              <summary>{t("bulletinReflectionNotesEdit")}</summary>
+              <div className="web-bulletin-extra">
+                <p>{t("bulletinReflectionNotesHint")}</p>
+                {reflectionParagraphs(row.body).slice(0, 50).map((paragraph, index) => <label key={`${row.id}-${index}`}>
+                  {index + 1}. {t("bulletinReflectionNote")}<small>{paragraph}</small>
+                  <textarea rows={4} maxLength={10000} value={row.reflectionNotes?.find(item => item.text === paragraph)?.note ?? ""} onChange={e => update(next => {
+                    const target = next.sections[si].rows[ri];
+                    const active = new Set(reflectionParagraphs(target.body));
+                    target.reflectionNotes = [...(target.reflectionNotes ?? []).filter(item => item.text !== paragraph && active.has(item.text)), { text: paragraph, note: e.target.value }];
+                  })} />
+                </label>)}
+              </div>
+            </details> : null}
             {si === 0 ? <label className="web-bulletin-toggle"><input type="checkbox" checked={row.standing} onChange={e => update(next => { next.sections[si].rows[ri].standing = e.target.checked; })} />{t("bulletinStand")}</label> : null}
             <details className="web-bulletin-attachments"><summary>{si === 0 || si === 2 ? "성경 말씀 · 링크 · 이미지" : "링크 · 이미지"}</summary><div className="web-bulletin-extra">
               {(si === 0 || si === 2) ? <PrayerBiblePicker label={`${section.title} ${ri + 1}`} disabled={pending} sourceUrl={row.url} onSelect={url => update(next => { next.sections[si].rows[ri].url = url; })} /> : null}
