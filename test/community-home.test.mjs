@@ -19,7 +19,7 @@ test("desktop navigation keeps icon columns and utility alignment stable", () =>
   const css = read("../src/app/editorial.css");
   assert.match(css, /grid-template-columns: 24px minmax\(0, 1fr\)/);
   assert.match(css, /\.brand-header \{ display: grid; grid-template-columns: 44px minmax\(0, 1fr\) 44px/);
-  assert.match(css, /sidebar-menu > \.navigation-tools \{ width: 100%; justify-content: flex-end/);
+  assert.match(css, /sidebar-menu > \.navigation-tools \{ width: 100%; justify-content: flex-start/);
 });
 
 test("home keyphrase is localized and keeps resources directly below it", () => {
