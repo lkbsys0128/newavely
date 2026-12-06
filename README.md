@@ -11,9 +11,12 @@
 ## Global Seasonal Theme
 
 Apply `db/066_global_seasonal_setting.sql` after 065 and before deploying the global seasonal setting UI.
-Only registered active/care owners can change auto/on/off. The setting applies to
-all visitors, including signed-out users, on load and within one minute on open visible pages.
-Writes are audited and version-checked; existing personal seasonal settings are ignored.
+Only registered active/care owners can change the site-wide auto/on/off default.
+The default refreshes within one minute on open visible pages; writes are audited and version-checked.
+All visitors can override it on their own browser using the menu's seasonal icon.
+Personal on/off choices use `newavely-seasonal-personal-v1` local storage and never write to the DB.
+Choosing Site default removes that override. Legacy personal storage keys remain ignored.
+English sermon reading routes always disable seasonal decorations, regardless of either setting.
 No additional environment variables are required.
 
 ### 주보 삭제 (067)

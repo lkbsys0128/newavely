@@ -3,8 +3,8 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
 import { useLanguage } from "@/components/language-provider";
-import { Sparkles } from "lucide-react";
-import { isSeasonalThemeExcluded, parseSeasonalPreference, resolveSeasonalTheme } from "@/lib/seasonal-theme";
+import { Globe, Sparkles } from "lucide-react";
+import { isSeasonalThemeExcluded, parsePersonalSeasonalPreference, parseSeasonalPreference, resolveSeasonalTheme } from "@/lib/seasonal-theme";
 import { useSeasonalSetting } from "@/components/seasonal-setting-provider";
 import { saveSeasonalSetting } from "@/app/seasonal-actions";
 import type { MessageKey } from "@/lib/i18n";
@@ -12,14 +12,13 @@ import type { MessageKey } from "@/lib/i18n";
 export function SeasonalTheme({ signedIn }: { signedIn: boolean }) {
   const pathname = usePathname();
   const excluded = isSeasonalThemeExcluded(pathname);
-  const { setting } = useSeasonalSetting();
+  const { preference } = useSeasonalSetting();
   const [enabled, setEnabled] = useState(false);
   const [paused, setPaused] = useState(false);
   const preview = process.env.NODE_ENV === "development" && pathname === "/design-preview/seasonal";
   const intensity = preview || (!signedIn && pathname === "/") ? "full" : "quiet";
 
   useEffect(() => {
-    const preference = setting.preference;
     function sync() {
       const season = excluded ? "none" : resolveSeasonalTheme(new Date(), preference);
       document.documentElement.dataset.season = season;
@@ -34,7 +33,7 @@ export function SeasonalTheme({ signedIn }: { signedIn: boolean }) {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", sync);
     };
-  }, [setting.preference, excluded]);
+  }, [preference, excluded]);
 
   if (!enabled || excluded) return null;
   return <ChristmasScene intensity={intensity} paused={paused} />;
@@ -78,7 +77,7 @@ export function SeasonalThemeControl({ compact = false }: { compact?: boolean })
   const description = `${t("seasonalGlobal")}: ${selectedLabel}`;
   return <div className="seasonal-setting-control" lang={locale}><label className={compact ? "nav-tool nav-tool-seasonal" : "seasonal-theme-control"}
     title={compact ? description : undefined} data-tooltip={compact ? description : undefined}>
-    {compact ? <><Sparkles size={18} aria-hidden="true" /><span className="nav-tool-status" data-enabled={preference !== "off"} aria-hidden="true" /></> : <span>{t("seasonal")}</span>}
+    {compact ? <Globe size={18} aria-hidden="true" /> : <span>{t("seasonal")}</span>}
     <select aria-label={t("seasonalGlobal")} disabled={saving || !setting.ready} aria-busy={saving} value={preference} onChange={async event => {
     const next = parseSeasonalPreference(event.target.value);
     setSaving(true);
@@ -92,4 +91,19 @@ export function SeasonalThemeControl({ compact = false }: { compact?: boolean })
   }}><option value="auto">{t("seasonalAuto")}</option><option value="on">{t("seasonalOn")}</option><option value="off">{t("seasonalOff")}</option></select></label>
     {(error || !setting.ready) && <span className="seasonal-setting-error" role="alert">{t(error ?? "seasonalUnavailable")}</span>}
   </div>;
+}
+
+export function PersonalSeasonalControl({ compact = false }: { compact?: boolean }) {
+  const { t, locale } = useLanguage();
+  const { personal, updatePersonal } = useSeasonalSetting();
+  const excluded = isSeasonalThemeExcluded(usePathname());
+  const description = t(excluded ? "seasonalReaderDisabled" : "seasonalPersonal");
+  return <label className={compact ? "nav-tool nav-tool-seasonal" : "seasonal-theme-control"} lang={locale} title={description} data-tooltip={description}>
+    <Sparkles size={18} aria-hidden="true" />
+    <select aria-label={t("seasonalPersonal")} disabled={excluded} value={personal ?? "default"} onChange={event => updatePersonal(parsePersonalSeasonalPreference(event.target.value))}>
+      <option value="default">{t("seasonalDefault")}</option>
+      <option value="on">{t("seasonalOn")}</option>
+      <option value="off">{t("seasonalOff")}</option>
+    </select>
+  </label>;
 }

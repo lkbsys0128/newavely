@@ -1,5 +1,9 @@
 export type SeasonalPreference = "auto" | "on" | "off";
 export type SeasonalThemeId = "christmas";
+export const seasonalPersonalStorageKey = "newavely-seasonal-personal-v1";
+export function parsePersonalSeasonalPreference(value: unknown): "on" | "off" | null {
+  return value === "on" || value === "off" ? value : null;
+}
 
 export const seasonalConfig = {
   timeZone: "America/Los_Angeles",
@@ -29,7 +33,11 @@ export function seasonalBootstrapScript(value: SeasonalPreference = "auto") {
       document.documentElement.dataset.season = "none";
       return;
     }
-    const preference = ${JSON.stringify(parseSeasonalPreference(value))};
+    let preference = ${JSON.stringify(parseSeasonalPreference(value))};
+    try {
+      const personal = localStorage.getItem(${JSON.stringify(seasonalPersonalStorageKey)});
+      if (personal === "on" || personal === "off") preference = personal;
+    } catch {}
     const month = Number(new Intl.DateTimeFormat("en-US", { timeZone: ${JSON.stringify(seasonalConfig.timeZone)}, month: "numeric" }).format(new Date()));
     const themes = ${JSON.stringify(seasonalConfig.themes)};
     document.documentElement.dataset.season = preference === "off" ? "none" : preference === "on" ? ${JSON.stringify(seasonalConfig.defaultTheme)} : (themes.find(theme => theme.months.includes(month))?.id || "none");
