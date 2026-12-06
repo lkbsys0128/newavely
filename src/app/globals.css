@@ -8540,17 +8540,23 @@ button.prayer-source-link::after { display: none; }
 .web-bulletin-title p { margin: 0; font-size: 13px; color: var(--muted); }
 .web-bulletin-title .web-bulletin-date { display: flex; flex-wrap: wrap; gap: 8px 16px; color: var(--ink); font-size: 14px; font-variant-numeric: tabular-nums; }
 .web-bulletin-date span { color: var(--muted); }
-.web-bulletin-english-sermon {
-  display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 14px 16px;
+.web-bulletin-worship-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 20px; }
+.web-bulletin-worship-links > :only-child { grid-column: 1 / -1; }
+.web-bulletin-quick-link {
+  display: flex; align-items: center; gap: 10px; min-width: 0; padding: 14px 12px;
   border-block: 1px solid var(--interaction-border); background: var(--interaction-selected);
   color: var(--interaction-ink); text-decoration: none;
 }
-.web-bulletin-english-sermon > svg { flex: 0 0 auto; }
-.web-bulletin-english-sermon > span { flex: 1; min-width: 0; display: grid; gap: 4px; }
-.web-bulletin-english-sermon strong { font-size: 16px; font-weight: var(--font-weight-ui); line-height: 1.4; }
-.web-bulletin-english-sermon span span { font-size: 12px; line-height: 1.5; }
-.web-bulletin-english-sermon:hover { background: var(--interaction-hover); }
-.web-bulletin-english-sermon:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.web-bulletin-quick-link > svg { flex: 0 0 auto; }
+.web-bulletin-quick-link > span { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.web-bulletin-quick-link strong { font-size: 15px; font-weight: var(--font-weight-ui); line-height: 1.4; }
+.web-bulletin-quick-link small { font-size: 12px; line-height: 1.5; }
+.web-bulletin-quick-link:hover { background: var(--interaction-hover); }
+.web-bulletin-quick-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (max-width: 480px) {
+  .web-bulletin-quick-link { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 12px 10px; }
+  .web-bulletin-quick-link > span { grid-column: 1 / -1; grid-row: 2; }
+}
 .web-bulletin-reader-nav { display: flex; border-bottom: 1px solid var(--line); background: var(--surface); }
 .web-bulletin-reader-nav button { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 12px 4px; min-height: 48px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
 .web-bulletin-reader-nav button[aria-pressed="true"] { border-bottom-color: var(--accent); color: var(--interaction-ink); background: var(--interaction-selected); font-weight: var(--font-weight-ui); }
@@ -8572,7 +8578,7 @@ button.prayer-source-link::after { display: none; }
 .web-bulletin-person { text-align: right; font-size: 14px; line-height: 1.5; color: var(--muted); }
 .web-bulletin-staff .web-bulletin-row-heading { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); align-items: start; }
 .web-bulletin-staff .web-bulletin-person { justify-self: stretch; white-space: pre-line; overflow-wrap: anywhere; }
-.web-bulletin-next-prayer { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 4px 8px; margin-top: 6px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.web-bulletin-next-prayer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 16px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; line-height: 1.5; }
 .web-bulletin-next-prayer span:last-child { text-align: right; }
 .page-transition:has([data-sermon-reader]), [data-sermon-reader], [data-sermon-reader] * { animation: none !important; transition: none !important; }
 .web-bulletin-sequence { min-width: 22px; color: var(--accent); font-size: 12px; font-variant-numeric: tabular-nums; }
