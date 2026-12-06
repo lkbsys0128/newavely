@@ -7,6 +7,10 @@ export const seasonalConfig = {
   themes: [{ id: "christmas" as SeasonalThemeId, months: [12] }],
 };
 
+export function isSeasonalThemeExcluded(pathname: string) {
+  return pathname === "/bulletin/sermon" || pathname.startsWith("/bulletin/sermon/");
+}
+
 export function parseSeasonalPreference(value: unknown): SeasonalPreference {
   return value === "on" || value === "off" ? value : "auto";
 }
@@ -21,6 +25,10 @@ export function resolveSeasonalTheme(date: Date, preference: SeasonalPreference 
 // Runs before first paint; only fixed configuration is interpolated, never user input.
 export function seasonalBootstrapScript(value: SeasonalPreference = "auto") {
   return `(() => {
+    if (typeof location !== "undefined" && (${isSeasonalThemeExcluded.toString()})(location.pathname)) {
+      document.documentElement.dataset.season = "none";
+      return;
+    }
     const preference = ${JSON.stringify(parseSeasonalPreference(value))};
     const month = Number(new Intl.DateTimeFormat("en-US", { timeZone: ${JSON.stringify(seasonalConfig.timeZone)}, month: "numeric" }).format(new Date()));
     const themes = ${JSON.stringify(seasonalConfig.themes)};

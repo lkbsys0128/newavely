@@ -18,10 +18,23 @@ export function bulletinReaderSections(content: BulletinContent) {
   const englishSermonUrl = bulletinEnglishSermonUrl(content);
   return content.sections.filter(section => section.visible).map(section => ({
     ...section,
-    rows: section.title === "말씀노트" && englishSermonUrl
+    rows: section.title === "예배 순서" || section.title === "섬기는 사람들"
+      ? section.rows.filter(row => !isNextPrayerRow(row))
+      : section.title === "말씀노트" && englishSermonUrl
       ? section.rows.filter(row => !(row.title.trim().toLowerCase() === "english sermon" && safeBulletinUrl(row.url) === englishSermonUrl))
       : section.rows,
   })).filter(section => section.rows.length > 0);
+}
+function isNextPrayerRow(row: BulletinRow) {
+  return row.title.replace(/\s/g, "") === "다음주기도";
+}
+export function bulletinNextPrayerPerson(content: BulletinContent) {
+  for (const title of ["예배 순서", "섬기는 사람들"]) {
+    const section = content.sections.find(section => section.title === title && section.visible);
+    const row = section?.rows.find(isNextPrayerRow);
+    if (row) return row.person.trim() || row.body.trim();
+  }
+  return "";
 }
 export function formatBulletinTime(time: string, locale: "ko" | "en" = "ko") {
   const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time);

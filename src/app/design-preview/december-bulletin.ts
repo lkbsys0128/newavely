@@ -6,7 +6,7 @@ import { announcementCalendarRows } from "@/lib/bulletin-announcements";
 export function decemberBulletin() {
   const content = emptyBulletinContent();
   content.sections[0].rows[2].person = "김도현 형제";
-  content.sections[0].rows.push({ ...newBulletinRow("다음주 기도"), person: "김재한 형제" });
+  content.sections[0].rows.push({ ...newBulletinRow("다음 주 기도"), person: "김도현 형제" });
   content.sections[0].rows[3].body = "이사야 9:1–7";
   content.sections[0].rows[3].url = buildBibleLink(23, 9);
   content.sections[0].rows[4].body = "어둠 속에서 시작되는 빛\n대림절 둘째 주일";

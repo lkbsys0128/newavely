@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { loadTsModule } from "./load-ts-module.mjs";
 
-const { formatBulletinTime, bulletinEnglishSermonUrl, bulletinReaderSections } = loadTsModule("../src/lib/bulletin-content.ts");
+const { formatBulletinTime, bulletinEnglishSermonUrl, bulletinNextPrayerPerson, bulletinReaderSections } = loadTsModule("../src/lib/bulletin-content.ts");
 
 test("discussion omits the promoted English sermon without changing editable source content", () => {
   const url = "https://newavely.com/bulletin/sermon/2026-12-06";
@@ -37,7 +37,25 @@ test("English sermon shortcut uses only this bulletin's visible safe link", () =
     assert.equal(bulletinEnglishSermonUrl({ ...content, sections: [{ ...section, rows: [{ ...section.rows[0], url: unsafe }] }] }), "");
   }
   const component = readFileSync(new URL("../src/components/web-bulletin.tsx", import.meta.url), "utf8");
-  assert.ok(component.indexOf('className="web-bulletin-english-sermon"') < component.indexOf('className="web-bulletin-reader-nav"'));
+  assert.match(component, /section.title === "예배 순서" && englishSermonUrl/);
+  assert.ok(component.indexOf('className="web-bulletin-english-sermon"') > component.indexOf('className="web-bulletin-reader-nav"'));
+});
+
+test("next prayer is a worship subline, not a numbered item or staff member", () => {
+  const next = { ...row("next", ""), title: "다음 주 기도", person: "김도현 형제" };
+  const prayer = { ...row("prayer", ""), title: "기도", person: "이진혁 형제" };
+  const leader = { ...row("leader", ""), title: "청년리더 · 순장", person: "임주환 형제\n안은지 자매" };
+  const content = { time: "14:00", sections: [
+    { title: "예배 순서", visible: true, rows: [prayer] },
+    { title: "섬기는 사람들", visible: true, rows: [leader, next] },
+  ] };
+  assert.equal(bulletinNextPrayerPerson(content), "김도현 형제");
+  assert.deepEqual(Array.from(bulletinReaderSections(content)[1].rows), [leader]);
+  assert.equal(content.sections[1].rows.length, 2);
+  content.sections[0].rows.push(next);
+  assert.equal(bulletinReaderSections(content)[0].rows.length, 1);
+  content.sections.forEach(section => { section.visible = false; });
+  assert.equal(bulletinNextPrayerPerson(content), "");
 });
 
 test("bulletin time uses a readable worship label without changing stored time", () => {

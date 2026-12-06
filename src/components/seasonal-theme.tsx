@@ -4,13 +4,14 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
 import { useLanguage } from "@/components/language-provider";
 import { Sparkles } from "lucide-react";
-import { parseSeasonalPreference, resolveSeasonalTheme } from "@/lib/seasonal-theme";
+import { isSeasonalThemeExcluded, parseSeasonalPreference, resolveSeasonalTheme } from "@/lib/seasonal-theme";
 import { useSeasonalSetting } from "@/components/seasonal-setting-provider";
 import { saveSeasonalSetting } from "@/app/seasonal-actions";
 import type { MessageKey } from "@/lib/i18n";
 
 export function SeasonalTheme({ signedIn }: { signedIn: boolean }) {
   const pathname = usePathname();
+  const excluded = isSeasonalThemeExcluded(pathname);
   const { setting } = useSeasonalSetting();
   const [enabled, setEnabled] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -20,7 +21,7 @@ export function SeasonalTheme({ signedIn }: { signedIn: boolean }) {
   useEffect(() => {
     const preference = setting.preference;
     function sync() {
-      const season = resolveSeasonalTheme(new Date(), preference);
+      const season = excluded ? "none" : resolveSeasonalTheme(new Date(), preference);
       document.documentElement.dataset.season = season;
       setEnabled(season === "christmas");
       setPaused(document.hidden);
@@ -33,9 +34,9 @@ export function SeasonalTheme({ signedIn }: { signedIn: boolean }) {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", sync);
     };
-  }, [setting.preference]);
+  }, [setting.preference, excluded]);
 
-  if (!enabled) return null;
+  if (!enabled || excluded) return null;
   return <ChristmasScene intensity={intensity} paused={paused} />;
 }
 
