@@ -55,5 +55,6 @@ test("compact tools keep accessible labels and stable touch dimensions", () => {
   const seasonal = read("../src/components/seasonal-theme.tsx");
   assert.match(seasonal, /select aria-label=\{t\("seasonalGlobal"\)\}/);
   assert.match(read("../src/components/navigation-tools.tsx"), /canManageSeasonal && <SeasonalThemeControl/);
-  for (const value of ["auto", "on", "off"]) assert.ok(seasonal.includes(`option value="${value}"`));
+  for (const value of ["on", "off"]) assert.ok(seasonal.includes(`option value="${value}"`));
+  assert.doesNotMatch(seasonal, /option value="(?:auto|default)"/);
 });
