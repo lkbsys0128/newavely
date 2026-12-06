@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { ArrowUp, ArrowDown, Plus, Trash2, X, Eye, Pencil, Save, Send, ListOrdered, Megaphone, BookOpen, CalendarDays, Users, ExternalLink, Globe, SquarePlay, Camera, Network } from "lucide-react";
 import type { PublicLink } from "@/lib/public-links";
 import { bulletinLinks, bulletinLinkKind } from "@/lib/bulletin-links";
-import { emptyBulletinContent, formatBulletinTime, newBulletinRow, safeBulletinUrl, type BulletinContent } from "@/lib/bulletin-content";
+import { bulletinEnglishSermonUrl, emptyBulletinContent, formatBulletinTime, newBulletinRow, safeBulletinUrl, type BulletinContent } from "@/lib/bulletin-content";
 import { mergeAnnouncementCalendar } from "@/lib/bulletin-announcements";
 import { type Bulletin } from "@/lib/bulletin";
 import { parseBibleLink } from "@/lib/bible-links";
@@ -23,6 +23,7 @@ export function WebBulletinDocument({ title, date, content, links = [], linksErr
   const worship = sections.find(section => section.title === "예배 순서");
   const sermon = worship?.rows.find(row => row.title === "말씀");
   const scripture = worship?.rows.find(row => row.title === "성경봉독");
+  const englishSermonUrl = bulletinEnglishSermonUrl(content);
   const [selected, setSelected] = useState("");
   const current = selected === "섬기는 사람들" || sections.some(section => section.title === selected) ? selected : sections[0]?.title ?? "섬기는 사람들";
   const orderedLinks = bulletinLinks(links);
@@ -45,6 +46,11 @@ export function WebBulletinDocument({ title, date, content, links = [], linksErr
     </header> :
     <header className="web-bulletin-title"><img src="/newave-icon.png" alt="Newave" width={32} height={38} /><p>뉴웨이브 공동체</p><h2>{title}</h2><p className="web-bulletin-date"><time dateTime={date}>{date.replaceAll("-", ". ")}</time><span>{formatBulletinTime(content.time, locale)}</span></p></header>
     }
+    {englishSermonUrl ? <a className="web-bulletin-english-sermon" href={englishSermonUrl} target="_blank" rel="noopener noreferrer">
+      <BookOpen size={22} aria-hidden="true" />
+      <span><strong lang="en">English Sermon</strong><span lang={locale}>{t("bulletinEnglishIntro")}</span></span>
+      <ExternalLink size={18} aria-hidden="true" />
+    </a> : null}
     <nav className="web-bulletin-reader-nav" aria-label="주보 내용 선택">{navigation.filter(item => item.title === "섬기는 사람들" || sections.some(section => section.title === item.title)).map(({ title: sectionTitle, label, icon: Icon }) => <button type="button" key={sectionTitle} aria-label={label} aria-pressed={current === sectionTitle} onClick={() => setSelected(sectionTitle)}><Icon size={18} aria-hidden="true" /><span>{label}</span></button>)}</nav>
     <section className="web-bulletin-section" hidden={current !== "섬기는 사람들"} aria-label="공동체 링크">
       <h3>공동체 링크</h3>

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ExternalLink, Upload, X, Newspaper, Plus, Pencil, ChevronDown, Copy } from "lucide-react";
+import { ExternalLink, Upload, X, Newspaper, Plus, Pencil, ChevronDown, Copy, Trash2 } from "lucide-react";
 import { ActionOptions } from "@/components/action-tools";
 import { useLanguage } from "@/components/language-provider";
 import { publishBulletin } from "@/app/bulletin/actions";
@@ -12,6 +12,7 @@ import { formatPrayerDate } from "@/lib/prayer-meetings";
 import { BulletinShare } from "@/components/prayer-share";
 import { WebBulletinDocument, WebBulletinEditor } from "./web-bulletin";
 import type { PublicLink } from "@/lib/public-links";
+import { BulletinDeleteDialog } from "./bulletin-delete-dialog";
 
 export function BulletinPage({ bulletin, imageUrl, canEdit, error, today, history = [], latestDate = bulletin?.event_date ?? "", links = [], linksError = "" }: {
   bulletin: Bulletin | null; imageUrl: string; canEdit: boolean; error: string; today: string;
@@ -21,6 +22,7 @@ export function BulletinPage({ bulletin, imageUrl, canEdit, error, today, histor
   const router = useRouter();
   const { t, locale } = useLanguage();
   const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [webEdit, setWebEdit] = useState<"new" | "edit" | "copy" | null>(null);
   const [replacing, setReplacing] = useState(false);
   const [file, setFile] = useState<File | null>(null);
@@ -46,8 +48,11 @@ export function BulletinPage({ bulletin, imageUrl, canEdit, error, today, histor
         {canEdit && bulletin ? <ActionOptions label={t("edit")} icon={<Pencil size={19} aria-hidden="true" />}>
           <button type="button" onClick={() => { setEditing(false); setWebEdit("edit"); }}><Pencil size={17} />{t("editContent")}</button>
           {imageUrl ? <button type="button" disabled={pending} onClick={() => { setWebEdit(null); setEditing(true); setReplacing(true); setFile(null); setMessage(""); }}><Upload size={17} />{t("replaceImage")}</button> : null}
+          <button type="button" disabled={pending} onClick={() => setDeleting(true)}><Trash2 size={17} aria-hidden="true" />{t("bulletinDelete")}</button>
         </ActionOptions> : null}</div> : null}
     </header>
+    {canEdit && bulletin && deleting ? <BulletinDeleteDialog bulletin={bulletin} latest={bulletin.event_date === latestDate}
+      onClose={() => setDeleting(false)} onDeleted={() => { setDeleting(false); setMessage(t("bulletinDeleted")); router.replace("/bulletin"); router.refresh(); }} /> : null}
     {canEdit && history.length > 0 ? <details className="bulletin-history" open>
       <summary><span>저장된 주보 <span className="bulletin-count">{history.length}</span></span><ChevronDown size={18} /></summary>
       <ul>{history.map((item) => <li key={item.event_date}><Link href={`/bulletin?date=${item.event_date}`} aria-current={item.event_date === bulletin?.event_date ? "page" : undefined}>

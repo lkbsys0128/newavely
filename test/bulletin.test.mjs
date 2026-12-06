@@ -47,3 +47,26 @@ test("history is admin-only and dates are saved independently", () => {
   assert.ok(read("../db/schema.sql").includes(sql.trim()));
   assert.match(read("../src/app/bulletin/page.tsx"), /if \(canEdit\) \{[\s\S]*get_bulletin_history/);
 });
+
+test("bulletin deletion uses admin checks, confirmation and audited versioned RPC", () => {
+  const read = (name) => readFileSync(new URL(name, import.meta.url), "utf8");
+  const sql = read("../db/067_delete_bulletin.sql");
+  assert.ok(read("../db/schema.sql").includes(sql.trim()));
+  assert.match(sql, /pg_advisory_xact_lock\(50050\)/);
+  assert.match(sql, /prior.version <> p_version/);
+  assert.match(sql, /record_audit_log\('bulletin.delete'/);
+  assert.match(sql, /from public, anon/);
+  const action = read("../src/app/bulletin/actions.ts").split("export async function loadBulletinAnnouncements")[0];
+  assert.match(action, /auth.getUser/);
+  assert.match(action, /canManageBulletin\(member\)/);
+  assert.match(action, /rpc\("delete_bulletin"/);
+  assert.doesNotMatch(action, /service.role|\.delete\(/i);
+  const dialog = read("../src/components/bulletin-delete-dialog.tsx");
+  assert.match(dialog, /showModal/);
+  assert.match(dialog, /onCancel/);
+  assert.match(dialog, /bulletinDeleteLatest/);
+  assert.match(dialog, /locked.current/);
+  const page = read("../src/components/bulletin-page.tsx");
+  assert.match(page, /canEdit && bulletin && deleting/);
+  assert.match(page, /router.replace\("\/bulletin"\)/);
+});
