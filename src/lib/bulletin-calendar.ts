@@ -1,0 +1,86 @@
+import type { BulletinContent, BulletinRow } from "./bulletin-content";
+
+const dayMs = 86400000;
+const weekdays = "일월화수목금토";
+export function calendarDate(year: number, month: number, day: number) {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+    ? date.toISOString().slice(0, 10) : "";
+}
+export function calendarMonth(date: string, offset = 0) {
+  const parsed = new Date(`${date.slice(0, 7)}-01T00:00:00Z`);
+  parsed.setUTCMonth(parsed.getUTCMonth() + offset);
+  return parsed.toISOString().slice(0, 10);
+}
+export function calendarDays(month: string) {
+  const first = new Date(`${calendarMonth(month)}T00:00:00Z`);
+  const start = first.getTime() - first.getUTCDay() * dayMs;
+  return Array.from({ length: 42 }, (_, index) => new Date(start + index * dayMs).toISOString().slice(0, 10));
+}
+export function pacificCalendarToday(now = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+function implicitYear(month: number, reference: string) {
+  const year = Number(reference.slice(0, 4));
+  const delta = month - Number(reference.slice(5, 7));
+  return year + (delta < -6 ? 1 : delta > 6 ? -1 : 0);
+}
+
+export function bulletinEventDates(row: BulletinRow, reference: string, month: string) {
+  const dates = new Set<string>();
+  // Eligibility dates and historical registration cutoffs are not event dates.
+  const lines = `${row.title}\n${row.body}`.split(/\n/).filter(line =>
+    !/^\s*(대상|자격|등록\s*기준|Eligibility)\s*[:：]/i.test(line));
+  const scheduledWeekdays = new Set<number>();
+  for (const line of lines.filter(value => /^\s*[월화수목금토일](?:요일|\s*[~～–—-])/.test(value))) {
+    for (const match of line.matchAll(/([월화수목금토일])\s*[~～–—-]\s*([월화수목금토일])/g)) {
+      const first = weekdays.indexOf(match[1]);
+      const last = weekdays.indexOf(match[2]);
+      for (let day = first; day <= (last < first ? last + 7 : last); day++) scheduledWeekdays.add(day % 7);
+    }
+    for (const match of line.matchAll(/([월화수목금토일])요일/g)) scheduledWeekdays.add(weekdays.indexOf(match[1]));
+  }
+  for (const line of lines) {
+    const pattern = /(?<!\d)(?:(20\d{2})\s*(?:년\s*|[-/.]))?(\d{1,2})\s*(?:월\s*|[-/.])(\d{1,2})(?:\s*일)?(?:\s*[~～–—-]\s*(?:(?:(20\d{2})\s*(?:년\s*|[-/.]))?(\d{1,2})\s*(?:월\s*|[-/.]))?(\d{1,2})\s*일?)?(?!\d)/g;
+    for (const match of line.matchAll(pattern)) {
+      const year = Number(match[1]) || implicitYear(Number(match[2]), reference);
+      const start = calendarDate(year, Number(match[2]), Number(match[3]));
+      if (!start) continue;
+      const endMonth = Number(match[5]) || Number(match[2]);
+      const endYear = Number(match[4]) || year + (endMonth < Number(match[2]) ? 1 : 0);
+      const end = match[6] ? calendarDate(endYear, endMonth, Number(match[6])) : start;
+      if (!end || end < start) continue;
+      const first = new Date(`${start}T00:00:00Z`).getTime();
+      const last = new Date(`${end}T00:00:00Z`).getTime();
+      if ((last - first) / dayMs > 366) continue;
+      for (let time = first; time <= last; time += dayMs) {
+        const eventDate = new Date(time);
+        if (match[6] && scheduledWeekdays.size && !scheduledWeekdays.has(eventDate.getUTCDay())) continue;
+        dates.add(eventDate.toISOString().slice(0, 10));
+      }
+    }
+    for (const match of line.matchAll(/매주\s*([월화수목금토일])(?:요일)?/g)) {
+      for (const date of calendarDays(month)) {
+        if (date.slice(0, 7) === month.slice(0, 7) && new Date(`${date}T00:00:00Z`).getUTCDay() === weekdays.indexOf(match[1])) dates.add(date);
+      }
+    }
+  }
+  return [...dates].sort();
+}
+
+export function bulletinCalendarRows(content: BulletinContent) {
+  const calendar = content.sections.find(section => section.title === "캘린더");
+  if (!calendar?.visible) return [];
+  const announcements = content.sections.find(section => section.title === "광고" && section.visible)?.rows ?? [];
+  // Imported rows follow the current announcement text; manual calendar rows remain intact.
+  const rows = [...announcements.filter(row => /\d{1,2}\s*월\s*\d|\d{1,2}[-/.]\d|매주/.test(`${row.title}\n${row.body}`)),
+    ...calendar.rows.filter(row => !row.id.startsWith("calendar-sheet-") && !announcements.some(item => `calendar-${item.id}` === row.id))];
+  const seen = new Set<string>();
+  return rows.filter(row => {
+    const key = JSON.stringify([row.title.trim(), row.body.trim(), row.url]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
