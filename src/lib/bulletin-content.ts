@@ -1,8 +1,9 @@
 import { parseBibleLink } from "./bible-links";
 import { validAnnouncementDate } from "./bulletin-announcement-priority";
+import { validReflectionNotes, type ReflectionNote } from "./bulletin-reflection";
 
 export const bulletinSections = ["예배 순서", "광고", "말씀노트", "캘린더", "섬기는 사람들"] as const;
-export type BulletinRow = { id: string; title: string; body: string; person: string; url: string; image: string; standing: boolean; announcementPriority?: "normal" | "important" | "deadline"; deadlineDate?: string; linkLabel?: string };
+export type BulletinRow = { id: string; title: string; body: string; person: string; url: string; image: string; standing: boolean; announcementPriority?: "normal" | "important" | "deadline"; deadlineDate?: string; linkLabel?: string; reflectionNotes?: ReflectionNote[] };
 export type BulletinContent = { time: string; sections: { title: string; visible: boolean; rows: BulletinRow[] }[] };
 export function bulletinEnglishSermonUrl(content: BulletinContent) {
   for (const section of content.sections) {
@@ -76,5 +77,6 @@ export function validBulletinContent(value: unknown): value is BulletinContent {
         && (row.deadlineDate === undefined || row.deadlineDate === "" || validAnnouncementDate(row.deadlineDate))
         && (row.announcementPriority !== "deadline" || validAnnouncementDate(row.deadlineDate))
         && (row.linkLabel === undefined || (typeof row.linkLabel === "string" && row.linkLabel.length <= 80))
+        && (row.reflectionNotes === undefined || validReflectionNotes(row.reflectionNotes))
         && (!row.url || safeBulletinUrl(row.url) === row.url) && (!row.image || safeBulletinUrl(row.image, true) === row.image)));
 }

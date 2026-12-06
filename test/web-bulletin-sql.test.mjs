@@ -27,6 +27,7 @@ test("web bulletin drafts, publication, roles, stale versions and hidden content
     await assert.rejects(db.query("select * from bulletin"), /permission denied/);
     await db.exec("set test.admin='yes'");
     const value = content(); value.sections[0].rows.push({ ...row(), announcementPriority: "deadline", deadlineDate: "2026-12-13", linkLabel: "신청하기" });
+    value.sections[2].rows.push({ ...row(), title: "묵상하기", reflectionNotes: [{ text: "공동체를 위한 기도", note: "순장 자료 해설" }] });
     await save(value, 0, false);
     let published = (await db.query("select get_public_bulletin() as b")).rows[0].b;
     assert.equal(published.title, "Legacy");
@@ -40,6 +41,7 @@ test("web bulletin drafts, publication, roles, stale versions and hidden content
     assert.equal(published.content.sections[0].rows[0].announcementPriority, "deadline");
     assert.equal(published.content.sections[0].rows[0].deadlineDate, "2026-12-13");
     assert.equal(published.content.sections[0].rows[0].linkLabel, "신청하기");
+    assert.deepEqual(published.content.sections.find(section => section.title === "말씀노트").rows[0].reflectionNotes, [{ text: "공동체를 위한 기도", note: "순장 자료 해설" }]);
     value.sections[0].rows[0].body = "New draft";
     await save(value, 2, false);
     published = (await db.query("select get_public_bulletin() as b")).rows[0].b;
