@@ -7,6 +7,21 @@ import { validBulletinContent } from "@/lib/bulletin-content";
 import { announcementSpreadsheetId, parseAnnouncementCells, type AnnouncementImport } from "@/lib/bulletin-announcements";
 import { readGoogleSheetTabCells } from "@/lib/google-sheets";
 
+export async function deleteBulletin(input: { date: string; version: number }): Promise<{ ok: boolean; error?: "invalid" | "forbidden" | "conflict" | "failed" }> {
+  try {
+    if (!validBulletinDate(input.date) || !Number.isSafeInteger(input.version) || input.version < 1) return { ok: false, error: "invalid" };
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { ok: false, error: "forbidden" };
+    const { data: member, error } = await supabase.from("members").select("role,status").eq("auth_user_id", user.id).maybeSingle();
+    if (error || !canManageBulletin(member)) return { ok: false, error: "forbidden" };
+    const result = await supabase.rpc("delete_bulletin", { p_date: input.date, p_version: input.version });
+    if (result.error) return { ok: false, error: result.error.code === "40001" ? "conflict" : result.error.code === "42501" ? "forbidden" : "failed" };
+    revalidatePath("/bulletin");
+    return { ok: true };
+  } catch { return { ok: false, error: "failed" }; }
+}
+
 export async function loadBulletinAnnouncements(): Promise<{ data?: AnnouncementImport; sheetName?: string; fetchedAt?: string; message: string }> {
   try {
     const supabase = await createClient();

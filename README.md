@@ -8,6 +8,10 @@ all visitors, including signed-out users, on load and within one minute on open 
 Writes are audited and version-checked; existing personal seasonal settings are ignored.
 No additional environment variables are required.
 
+### 주보 삭제 (067)
+
+`db/067_delete_bulletin.sql`을 066 다음, 앱 배포 전에 적용합니다. 승인된 owner/admin만 수정 메뉴에서 날짜별 주보(게시본과 초안 포함)를 삭제할 수 있습니다. 버전 검사와 기존 저장 경로의 advisory lock으로 동시 변경을 보호하며, 감사 로그 기록 실패 시 삭제도 롤백됩니다. 최신 공개본 삭제 시 이전 게시본이 자동으로 공개되고, 게시본이 없으면 빈 상태를 보여줍니다. Storage 파일은 다른 주보에서 재사용할 수 있어 자동 삭제하지 않습니다. 새 환경 변수는 없습니다.
+
 ### 웹형 주보 (065)
 
 `db/065_web_bulletins.sql`을 앱 배포 전에 적용합니다 (064 계정 기능과 독립적). 기존 이미지 주보와 이력을 보존하며, 관리자 전용 웹 편집·초안·게시 기능을 추가합니다. 초안은 공개되지 않으며 익명/가입 대기는 최신 게시본만 조회합니다. 이미지 첨부는 비공개 `bulletin-assets` 버킷을 사용합니다. 파일은 JPEG/PNG 3MB 이하이며 DB 백업에 바이너리는 포함되지 않습니다. 삭제된 행의 파일도 과거 이력 보존을 위해 자동 삭제하지 않습니다. 추가 환경 변수는 없습니다.

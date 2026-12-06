@@ -3,6 +3,11 @@ export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
 
 const ko = {
+  bulletinDelete: "주보 삭제", bulletinDeleting: "삭제 중…", bulletinDeleted: "주보를 삭제했습니다.",
+  bulletinDeleteTitle: "이 주보를 삭제할까요?", bulletinDeleteWarning: "이 날짜의 게시본과 초안이 모두 삭제됩니다. 이 작업은 되돌릴 수 없습니다.",
+  bulletinDeleteLatest: "최신 공개 주보입니다. 삭제하면 이전에 게시한 주보가 공개되며, 남은 게시본이 없으면 빈 화면으로 표시됩니다.",
+  bulletinDeleteConflict: "주보가 변경되었거나 이미 삭제되었습니다. 닫은 뒤 새로고침하고 다시 확인해주세요.",
+  bulletinDeleteForbidden: "승인된 관리자와 최고관리자만 주보를 삭제할 수 있습니다.", bulletinDeleteFailed: "삭제하지 못했습니다. 연결 및 DB 설정을 확인한 뒤 다시 시도해주세요.",
   sermonContents: "목차 / Contents",
   bulletinSunday: "주일 예배", bulletinMessage: "이번 주 말씀",
   bulletinDiscussion: "나눔", bulletinStand: "함께 일어서서", bulletinStandNote: "* 표시된 순서에는 가능하신 분들은 함께 일어서 주세요.",
@@ -41,6 +46,11 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  bulletinDelete: "Delete bulletin", bulletinDeleting: "Deleting…", bulletinDeleted: "Bulletin deleted.",
+  bulletinDeleteTitle: "Delete this bulletin?", bulletinDeleteWarning: "Both the published version and draft for this date will be deleted. This cannot be undone.",
+  bulletinDeleteLatest: "This is the latest public bulletin. The previous published bulletin will become public. If none remain, visitors will see an empty state.",
+  bulletinDeleteConflict: "This bulletin changed or was already deleted. Close this dialog, refresh, and check again.",
+  bulletinDeleteForbidden: "Only approved administrators and owners can delete bulletins.", bulletinDeleteFailed: "Could not delete the bulletin. Check the connection and database setup, then try again.",
   sermonContents: "Contents",
   bulletinSunday: "Sunday Worship", bulletinMessage: "This week's message",
   bulletinDiscussion: "Discussion", bulletinStand: "Please stand", bulletinStandNote: "* Please stand for these items, as you are able.",
