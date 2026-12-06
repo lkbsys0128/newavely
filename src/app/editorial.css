@@ -1,4 +1,35 @@
 /* Dashboard layout and shared navigation; theme tokens live in autumn-theme.css. */
+.bulletin-editorial-preview { max-width: 720px; margin: 12px auto 40px; }
+.bulletin-editorial-cover { padding-bottom: 28px; }
+.bulletin-editorial-masthead { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); padding-bottom: 16px; }
+.bulletin-editorial-masthead > span:first-child { font-size: 16px; font-weight: var(--font-weight-ui); }
+.bulletin-editorial-masthead > span:nth-child(2) { font-size: 12px; color: var(--muted); }
+.bulletin-editorial-masthead img { margin-left: auto; object-fit: contain; }
+.bulletin-editorial-date { display: flex; justify-content: space-between; margin-top: 18px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bulletin-editorial-kicker { margin: 30px 0 12px; font-size: 12px; color: var(--accent); }
+.bulletin-editorial-cover h2 { font-size: 34px; line-height: 1.35; font-weight: var(--font-weight-ui); margin: 0; word-break: keep-all; }
+.bulletin-editorial-scripture { margin: 14px 0 24px; color: var(--muted); font-size: 14px; line-height: 1.7; }
+.bulletin-editorial-rule { width: 40px; height: 3px; background: var(--accent); }
+.bulletin-editorial-preview .web-bulletin-reader-nav { background: transparent; }
+.bulletin-editorial-preview .web-bulletin-reader-nav button { border-bottom-width: 2px; font-size: 13px; }
+.bulletin-editorial-preview .web-bulletin-reader-nav button[aria-pressed="true"] { background: transparent; }
+.bulletin-editorial-preview .web-bulletin-section { padding-top: 28px; }
+.bulletin-editorial-preview .web-bulletin-section > h3 { font-size: 13px; color: var(--muted); padding-bottom: 16px; }
+.bulletin-editorial-preview .web-bulletin-row { padding: 18px 12px; }
+.bulletin-editorial-preview .web-bulletin-sequence { color: var(--muted); width: 26px; font-size: 11px; }
+.bulletin-editorial-preview .web-bulletin-row h4 { font-size: 15px; }
+.bulletin-editorial-preview .web-bulletin-person { font-size: 13px; }
+.bulletin-editorial-preview .web-bulletin-worship .web-bulletin-row-content { margin-left: 32px; }
+.bulletin-editorial-preview .web-bulletin-row[data-emphasis="scripture"] .web-bulletin-row-content { margin-top: 10px; }
+.bulletin-editorial-preview .web-bulletin-row[data-emphasis="scripture"] .web-bulletin-row-content > p { font-size: 16px; font-weight: var(--font-weight-ui); color: var(--ink); }
+@media (max-width: 480px) {
+  .bulletin-editorial-preview { margin-top: 0; }
+  .bulletin-editorial-cover h2 { font-size: 28px; }
+  .bulletin-editorial-cover { padding-bottom: 22px; }
+  .bulletin-editorial-preview .web-bulletin-reader-nav button { gap: 5px; }
+  .bulletin-editorial-preview .web-bulletin-reader-nav svg { width: 15px; }
+  .bulletin-editorial-preview .web-bulletin-row { padding-block: 15px; }
+}
 .community-home { width: min(100%, 840px); margin: 32px auto; display: grid; gap: 36px; color: var(--ink); }
 .resource-page { gap: 20px; }
 .resource-heading-icon { color: var(--accent); flex-shrink: 0; }

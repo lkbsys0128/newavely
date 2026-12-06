@@ -1,0 +1,42 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { loadTsModule } from "./load-ts-module.mjs";
+
+const { formatBulletinTime } = loadTsModule("../src/lib/bulletin-content.ts");
+const { announcementCalendarRows, mergeAnnouncementCalendar } = loadTsModule("../src/lib/bulletin-announcements.ts");
+const row = (id, body) => ({ id, body, title: "일정", person: "", url: "", image: "", standing: false });
+
+test("bulletin time uses a readable worship label without changing stored time", () => {
+  assert.equal(formatBulletinTime("14:00"), "오후 2시 예배");
+  assert.equal(formatBulletinTime("14:00", "en"), "2 PM Worship");
+  assert.equal(formatBulletinTime("00:00"), "오전 12시 예배");
+  assert.equal(formatBulletinTime("12:30"), "오후 12시 30분 예배");
+  assert.equal(formatBulletinTime("09:05", "en"), "9:05 AM Worship");
+  assert.equal(formatBulletinTime("invalid"), "invalid");
+});
+
+test("calendar sync preserves explicit sheet dates and recurring days without guessing", () => {
+  const source = [row("sheet-0-row-1", "12/6 (주일) 오후 4:20"), row("sheet-0-row-2", "12월 7일 - 12월 19일"), row("sheet-0-row-3", "매주 수요일 오후 8시"), row("sheet-0-row-4", "다음 주 예정"), row("sheet-0-row-5", "2026-12-13 모임")];
+  const result = announcementCalendarRows(source);
+  assert.deepEqual(Array.from(result, x => x.id), ["calendar-sheet-0-row-1", "calendar-sheet-0-row-2", "calendar-sheet-0-row-3", "calendar-sheet-0-row-5"]);
+  assert.equal(result[1].body, source[1].body);
+  assert.equal(source[0].id, "sheet-0-row-1");
+  const manual = row("manual", "직접 입력");
+  const merged = mergeAnnouncementCalendar([manual, row("calendar-sheet-0-row-9", "old")], result);
+  assert.equal(merged[0], manual);
+  assert.equal(merged.length, 5);
+  assert.deepEqual(mergeAnnouncementCalendar(merged, result), merged);
+  assert.deepEqual(Array.from(mergeAnnouncementCalendar(merged, [])), [manual]);
+  assert.throws(() => mergeAnnouncementCalendar(Array.from({length:50}, (_, i) => row(`manual-${i}`, "")), result), /calendar-limit/);
+});
+
+test("English sermon retains full supplied text and permanent bulletin QR has no date", () => {
+  const paragraphs = JSON.parse(readFileSync(new URL("../src/content/sermons/2026-12-06.en.json", import.meta.url), "utf8"));
+  assert.equal(paragraphs[0], "The Light That Begins in Darkness");
+  assert.equal(paragraphs.at(-1), "I bless you in the name of the Lord. Amen.");
+  assert.ok(paragraphs.join(" ").split(/\s+/).length > 3300);
+  const share = readFileSync(new URL("../src/components/prayer-share.tsx", import.meta.url), "utf8");
+  assert.match(share, /new URL\("\/bulletin", origin\)/);
+  assert.match(share, /description=\{t\("bulletinPermanentQr"\)\}/);
+});

@@ -8550,7 +8550,7 @@ button.prayer-source-link::after { display: none; }
 .web-bulletin-order { display: block; padding: 12px 0; }
 .web-bulletin-person { text-align: right; font-size: 14px; line-height: 1.5; color: var(--muted); }
 .web-bulletin-sequence { min-width: 22px; color: var(--accent); font-size: 12px; font-variant-numeric: tabular-nums; }
-.web-bulletin-standing { padding: 1px 5px; font-size: 11px; color: var(--interaction-ink); background: var(--interaction-selected); border-radius: 3px; }
+.web-bulletin-standing { font-size: 15px; color: var(--muted); font-weight: var(--font-weight-ui); }
 .web-bulletin-worship .web-bulletin-row-content { margin-left: 28px; }
 .prayer-worship-section { padding: 20px 0; }
 .prayer-worship-section > h3 { margin: 0; padding-bottom: 12px; border-bottom: 1px solid var(--line); font-size: 18px; font-weight: var(--font-weight-ui); }

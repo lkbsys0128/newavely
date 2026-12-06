@@ -3,6 +3,13 @@ import { parseBibleLink } from "./bible-links";
 export const bulletinSections = ["예배 순서", "광고", "말씀노트", "캘린더", "섬기는 사람들"] as const;
 export type BulletinRow = { id: string; title: string; body: string; person: string; url: string; image: string; standing: boolean };
 export type BulletinContent = { time: string; sections: { title: string; visible: boolean; rows: BulletinRow[] }[] };
+export function formatBulletinTime(time: string, locale: "ko" | "en" = "ko") {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time);
+  if (!match) return time;
+  const hour = Number(match[1]);
+  const minute = match[2] === "00" ? "" : locale === "ko" ? ` ${Number(match[2])}분` : `:${match[2]}`;
+  return locale === "ko" ? `${hour < 12 ? "오전" : "오후"} ${hour % 12 || 12}시${minute} 예배` : `${hour % 12 || 12}${minute} ${hour < 12 ? "AM" : "PM"} Worship`;
+}
 export function newBulletinRow(title = ""): BulletinRow {
   return { id: crypto.randomUUID(), title, body: "", person: "", url: "", image: "", standing: false };
 }

@@ -3,14 +3,17 @@
 import { useState, useTransition } from "react";
 import { Check, ExternalLink, RefreshCw, X } from "lucide-react";
 import { loadBulletinAnnouncements } from "@/app/bulletin/actions";
-import { announcementSourceUrl, allAnnouncementRows, type AnnouncementImport } from "@/lib/bulletin-announcements";
+import { announcementSourceUrl, allAnnouncementRows, announcementCalendarRows, type AnnouncementImport } from "@/lib/bulletin-announcements";
 import { type BulletinRow } from "@/lib/bulletin-content";
+import { useLanguage } from "./language-provider";
 
-export function BulletinAnnouncementSync({ disabled, onApply }: { disabled: boolean; onApply: (rows: BulletinRow[]) => void }) {
+export function BulletinAnnouncementSync({ disabled, onApply }: { disabled: boolean; onApply: (rows: BulletinRow[], dates: BulletinRow[]) => boolean }) {
+  const { t } = useLanguage();
   const [result, setResult] = useState<AnnouncementImport | null>(null);
   const [message, setMessage] = useState("");
   const [pending, startTransition] = useTransition();
   const rows = result ? allAnnouncementRows(result) : [];
+  const dates = announcementCalendarRows(rows);
   return <div className="bulletin-announcement-sync">
     <div className="bulletin-actions"><button type="button" className="secondary-button" disabled={disabled || pending} onClick={() => {
       setResult(null); setMessage("");
@@ -19,24 +22,23 @@ export function BulletinAnnouncementSync({ disabled, onApply }: { disabled: bool
           const response = await loadBulletinAnnouncements();
           setMessage(response.message);
           if (response.data) setResult(response.data);
-        } catch { setMessage("광고를 가져오지 못했습니다. 연결을 확인하고 다시 시도해주세요."); }
+        } catch { setMessage(t("bulletinSyncFailed")); }
       });
-    }}><RefreshCw size={16} className={pending ? "spin" : undefined} />{pending ? "불러오는 중..." : "시트에서 동기화"}</button>
-      <a href={announcementSourceUrl} target="_blank" rel="noopener noreferrer" className="secondary-button"><ExternalLink size={16} />광고 원본</a></div>
+    }}><RefreshCw size={16} className={pending ? "spin" : undefined} />{t(pending ? "bulletinSyncLoading" : "bulletinSync")}</button>
+      <a href={announcementSourceUrl} target="_blank" rel="noopener noreferrer" className="secondary-button"><ExternalLink size={16} />{t("bulletinSyncSource")}</a></div>
     {message ? <p role="status" className="meta">{message}</p> : null}
     {result ? <div className="bulletin-sync-preview">
-      <strong>전체 광고 · {rows.length}개</strong>
-      <p className="meta">원본 시트의 현재 내용입니다. 주보 날짜에 맞는 광고인지 확인해주세요.</p>
-      {result.sections.filter(section => section.rows.length).map((section, index) => <section key={`${index}-${section.name}`}>
-        <h4>{section.name} · {section.rows.length}개</h4>
-        <ol>{section.rows.map(row => <li key={row.id}><strong>{row.title}</strong><p>{row.body}</p>{row.url ? <a href={row.url} target="_blank" rel="noopener noreferrer">첨부 링크 확인</a> : null}</li>)}</ol>
-      </section>)}
+      <strong>{t("bulletinSyncAll")} · {rows.length}</strong>
+      <p className="meta">{t("bulletinSyncReview")}</p>
+      <ol>{rows.map(row => <li key={row.id}><strong>{row.title}</strong><p>{row.body}</p>{row.url ? <a href={row.url} target="_blank" rel="noopener noreferrer">{t("bulletinSyncLink")}</a> : null}</li>)}</ol>
+      <section><h4>{t("bulletinSyncCalendar")} · {dates.length}</h4><ul>{dates.map(row => <li key={row.id}>{row.title}</li>)}</ul></section>
       {result.warnings.length ? <ul role="alert">{result.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul> : null}
-      <div className="bulletin-actions"><button type="button" className="secondary-button" disabled={disabled || pending} onClick={() => setResult(null)}><X size={16} />취소</button>
+      <div className="bulletin-actions"><button type="button" className="secondary-button" disabled={disabled || pending} onClick={() => setResult(null)}><X size={16} />{t("bulletinSyncCancel")}</button>
         <button type="button" className="primary-button" disabled={disabled || pending || !rows.length} onClick={() => {
-          if (!confirm("현재 광고 항목을 시트의 모든 광고 구역 내용으로 교체할까요? 직접 수정한 광고 내용도 교체됩니다. 다른 주보 영역은 유지됩니다.")) return;
-          onApply(structuredClone(rows)); setResult(null); setMessage("전체 광고를 적용했습니다. 초안 저장 또는 게시를 눌러 저장해주세요.");
-        }}><Check size={16} />전체 광고 적용</button></div>
+          if (!confirm(t("bulletinSyncConfirm"))) return;
+          if (!onApply(structuredClone(rows), structuredClone(dates))) { setMessage(t("bulletinSyncLimit")); return; }
+          setResult(null); setMessage(t("bulletinSyncDone"));
+        }}><Check size={16} />{t("bulletinSyncApply")}</button></div>
     </div> : null}
   </div>;
 }

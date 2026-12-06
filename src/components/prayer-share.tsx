@@ -15,10 +15,10 @@ export function PrayerShare({ meetingId, eventDate }: { meetingId: string; event
 
 export function BulletinShare({ eventDate }: { eventDate: string }) {
   const { t } = useLanguage();
-  return <PageShare eventDate={eventDate} title={t("bulletin")} buildLink={(origin) => new URL("/bulletin", origin).href} />;
+  return <PageShare eventDate={eventDate} description={t("bulletinPermanentQr")} title={t("bulletin")} buildLink={(origin) => new URL("/bulletin", origin).href} />;
 }
 
-function PageShare({ eventDate, title, buildLink }: { eventDate: string; title: string; buildLink: (origin: string) => string }) {
+function PageShare({ eventDate, title, description, buildLink }: { eventDate: string; title: string; description?: string; buildLink: (origin: string) => string }) {
   const { t } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
   const [url, setUrl] = useState("");
@@ -48,7 +48,7 @@ function PageShare({ eventDate, title, buildLink }: { eventDate: string; title: 
           <h2 id="prayer-share-title">{qr ? title : t("share")}</h2>
           <button className="prayer-icon-button" type="button" aria-label={t("close")} title={t("close")} onClick={() => dialog.current?.close()}><X size={20} /></button>
         </header>
-        <p className="meta">{formatPrayerDate(eventDate)}</p>
+        <p className="meta">{description || formatPrayerDate(eventDate)}</p>
         {qr ? <>
           <div className="prayer-share-qr"><QRCodeSVG value={url} size={640} level="M" marginSize={4} bgColor="#ffffff" fgColor="#000000" title={t("qrLabel")} /></div>
           <div className="prayer-share-actions">
