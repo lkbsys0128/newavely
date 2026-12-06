@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { ArrowUp, ArrowDown, Plus, Trash2, X, Eye, Pencil, Save, Send, ListOrdered, Megaphone, BookOpen, CalendarDays, Users, ExternalLink, Globe, SquarePlay, Camera, Network } from "lucide-react";
 import type { PublicLink } from "@/lib/public-links";
 import { bulletinLinks, bulletinLinkKind } from "@/lib/bulletin-links";
-import { bulletinEnglishSermonUrl, emptyBulletinContent, formatBulletinTime, newBulletinRow, safeBulletinUrl, type BulletinContent } from "@/lib/bulletin-content";
+import { bulletinEnglishSermonUrl, bulletinReaderSections, emptyBulletinContent, formatBulletinTime, newBulletinRow, safeBulletinUrl, type BulletinContent } from "@/lib/bulletin-content";
 import { mergeAnnouncementCalendar } from "@/lib/bulletin-announcements";
 import { type Bulletin } from "@/lib/bulletin";
 import { parseBibleLink } from "@/lib/bible-links";
@@ -19,7 +19,7 @@ import { useLanguage } from "./language-provider";
 
 export function WebBulletinDocument({ title, date, content, links = [], linksError = "", editorialPreview = false }: { title: string; date: string; content: BulletinContent; links?: PublicLink[]; linksError?: string; editorialPreview?: boolean }) {
   const { t, locale } = useLanguage();
-  const sections = content.sections.filter(section => section.visible && section.rows.length);
+  const sections = bulletinReaderSections(content);
   const worship = sections.find(section => section.title === "예배 순서");
   const sermon = worship?.rows.find(row => row.title === "말씀");
   const scripture = worship?.rows.find(row => row.title === "성경봉독");

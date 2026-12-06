@@ -3,7 +3,26 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { loadTsModule } from "./load-ts-module.mjs";
 
-const { formatBulletinTime, bulletinEnglishSermonUrl } = loadTsModule("../src/lib/bulletin-content.ts");
+const { formatBulletinTime, bulletinEnglishSermonUrl, bulletinReaderSections } = loadTsModule("../src/lib/bulletin-content.ts");
+
+test("discussion omits the promoted English sermon without changing editable source content", () => {
+  const url = "https://newavely.com/bulletin/sermon/2026-12-06";
+  const english = { ...row("english", ""), title: " English Sermon ", url };
+  const reflection = { ...row("reflection", ""), title: "묵상하기" };
+  const section = { title: "말씀노트", visible: true, rows: [reflection, english] };
+  const content = { time: "14:00", sections: [section] };
+  const original = structuredClone(content);
+  assert.deepEqual(bulletinReaderSections(content)[0].rows, [reflection]);
+  assert.equal(bulletinEnglishSermonUrl(content), url);
+  assert.deepEqual(content, original);
+  assert.deepEqual(bulletinReaderSections({ ...content, sections: [{ ...section, rows: [english] }] }), []);
+  assert.deepEqual(bulletinReaderSections({ ...content, sections: [{ ...section, visible: false }] }), []);
+  assert.equal(bulletinReaderSections({ ...content, sections: [{ ...section, title: "광고" }] })[0].rows.length, 2);
+  const invalid = { ...english, url: "javascript:alert(1)" };
+  assert.deepEqual(bulletinReaderSections({ ...content, sections: [{ ...section, rows: [invalid] }] })[0].rows, [invalid]);
+  const component = readFileSync(new URL("../src/components/web-bulletin.tsx", import.meta.url), "utf8");
+  assert.ok(component.includes("const sections = bulletinReaderSections(content)"));
+});
 const { announcementCalendarRows, mergeAnnouncementCalendar } = loadTsModule("../src/lib/bulletin-announcements.ts");
 const row = (id, body) => ({ id, body, title: "일정", person: "", url: "", image: "", standing: false });
 

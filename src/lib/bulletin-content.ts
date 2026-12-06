@@ -14,6 +14,15 @@ export function bulletinEnglishSermonUrl(content: BulletinContent) {
   }
   return "";
 }
+export function bulletinReaderSections(content: BulletinContent) {
+  const englishSermonUrl = bulletinEnglishSermonUrl(content);
+  return content.sections.filter(section => section.visible).map(section => ({
+    ...section,
+    rows: section.title === "말씀노트" && englishSermonUrl
+      ? section.rows.filter(row => !(row.title.trim().toLowerCase() === "english sermon" && safeBulletinUrl(row.url) === englishSermonUrl))
+      : section.rows,
+  })).filter(section => section.rows.length > 0);
+}
 export function formatBulletinTime(time: string, locale: "ko" | "en" = "ko") {
   const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time);
   if (!match) return time;
