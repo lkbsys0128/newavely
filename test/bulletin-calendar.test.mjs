@@ -5,6 +5,43 @@ import { readFileSync } from "node:fs";
 const { bulletinEventDates, bulletinCalendarRows, calendarDays, calendarMonth, pacificCalendarToday } = loadTsModule("../src/lib/bulletin-calendar.ts");
 const row = (body, id = "manual") => ({ id, title: "모임", body, url: "", image: "", person: "", standing: false });
 const dates = text => Array.from(bulletinEventDates(row(text), "2026-12-06", "2026-12-01"));
+const { mergeAnnouncementCalendar } = loadTsModule("../src/lib/bulletin-announcements.ts");
+
+test("calendar removes link-only duplicates and keeps current announcement links", () => {
+  const announcements = [
+    { ...row("12월 13일 2부 예배", "announcement-1"), title: "수료식", url: "https://example.com/form" },
+    { ...row("교육: 12월 13일\n세례식: 12월 27일", "announcement-2"), title: "세례식", url: "https://example.com/baptism" },
+  ];
+  const manual = announcements.map((item, index) => ({ ...item, id: `manual-${index}`, url: "https://example.com/old" }));
+  manual[0].body = " 12월 13일  2부 예배\n";
+  const content = { sections: [
+    { title: "광고", visible: true, rows: announcements },
+    { title: "캘린더", visible: true, rows: manual },
+  ] };
+  const before = JSON.stringify(content);
+  const result = Array.from(bulletinCalendarRows(content));
+  assert.deepEqual(result, announcements);
+  assert.equal(result.filter(item => bulletinEventDates(item, "2026-12-06", "2026-12-01").includes("2026-12-13")).length, 2);
+  assert.equal(result.filter(item => bulletinEventDates(item, "2026-12-06", "2026-12-01").includes("2026-12-27")).length, 1);
+  assert.equal(JSON.stringify(content), before);
+});
+
+test("calendar keeps same-title events with different times, dates or people", () => {
+  const items = [row("12월 13일 오후 2시", "one"), row("12월 13일 오후 4시", "two"), row("12월 20일 오후 2시", "three"), { ...row("12월 13일 오후 2시", "four"), person: "다른 담당자" }];
+  const content = { sections: [{ title: "캘린더", visible: true, rows: items }] };
+  assert.equal(bulletinCalendarRows(content).length, 4);
+});
+
+test("calendar sync removes stale link duplicates, remains idempotent and preserves unrelated manual events", () => {
+  const imported = { ...row("12월 13일", "calendar-sheet-0-row-4"), url: "https://example.com/new" };
+  const manual = row("12월 20일", "manual-other");
+  const existing = [{ ...imported, id: "legacy-manual", url: "https://example.com/old" }, manual];
+  const before = JSON.stringify(existing);
+  const merged = Array.from(mergeAnnouncementCalendar(existing, [imported, { ...imported, id: "calendar-sheet-0-row-9" }]));
+  assert.deepEqual(merged, [manual, imported]);
+  assert.deepEqual(Array.from(mergeAnnouncementCalendar(merged, [imported])), merged);
+  assert.equal(JSON.stringify(existing), before);
+});
 
 test("bulletin calendar parses event dates, ranges and year boundaries without eligibility dates", () => {
   assert.deepEqual(dates("12월 6일 오후 4시\n대상: 2026년 1월 1일 이후 등록"), ["2026-12-06"]);

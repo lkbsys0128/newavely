@@ -69,6 +69,22 @@ export function bulletinEventDates(row: BulletinRow, reference: string, month: s
   return [...dates].sort();
 }
 
+export function bulletinCalendarRowKey(row: BulletinRow) {
+  const normalize = (value: string) => value.normalize("NFKC").trim().replace(/\s+/g, " ");
+  // Links can change from a landing page to a direct form without changing the event.
+  return JSON.stringify([row.title, row.body, row.person].map(normalize));
+}
+
+export function deduplicateCalendarRows(rows: BulletinRow[]) {
+  const seen = new Set<string>();
+  return rows.filter(row => {
+    const key = bulletinCalendarRowKey(row);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export function bulletinCalendarRows(content: BulletinContent) {
   const calendar = content.sections.find(section => section.title === "캘린더");
   if (!calendar?.visible) return [];
@@ -76,11 +92,5 @@ export function bulletinCalendarRows(content: BulletinContent) {
   // Imported rows follow the current announcement text; manual calendar rows remain intact.
   const rows = [...announcements.filter(row => /\d{1,2}\s*월\s*\d|\d{1,2}[-/.]\d|매주/.test(`${row.title}\n${row.body}`)),
     ...calendar.rows.filter(row => !row.id.startsWith("calendar-sheet-") && !announcements.some(item => `calendar-${item.id}` === row.id))];
-  const seen = new Set<string>();
-  return rows.filter(row => {
-    const key = JSON.stringify([row.title.trim(), row.body.trim(), row.url]);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  return deduplicateCalendarRows(rows);
 }
