@@ -58,10 +58,10 @@ test("generation preserves bilingual reflection mappings and rejects invalid out
 });
 test("announcement generation requires complete source coverage and keeps trusted source links", () => {
   const source = { ...emptyBulletinContent().sections[0].rows[0], id: "sheet-0-row-1", url: "https://example.com" };
-  const output = { items: [{ sourceIds: [source.id], title: { ko: "행사", en: "Event" }, body: { ko: "12/13", en: "Dec 13" }, events: [{ date: "2026-12-13", time: "16:00", allDay: false }] }], warnings: [] };
+  const output = { items: [{ sourceIds: [source.id], title: { ko: "행사", en: "Event" }, body: { ko: "12/13", en: "Dec 13" }, events: [{ date: "2026-12-13", time: "16:00", allDay: false }] }], excludedSourceIds: [], warnings: [] };
   const result = parseBulletinGeneration("announcements", output, [source]);
   assert.equal(result.rows[0].url, source.url); assert.equal(result.events[0].schedule.sourceId, source.id);
-  const recovered = parseBulletinGeneration("announcements", { items: [], warnings: [] }, [source]);
+  const recovered = parseBulletinGeneration("announcements", { items: [], excludedSourceIds: [], warnings: [] }, [source]);
   assert.equal(recovered.rows[0].id, source.id); assert.equal(recovered.warnings.length, 1);
   assert.throws(() => parseBulletinGeneration("announcements", { ...output, items: [...output.items, ...output.items] }, [source]));
   output.items[0].events[0].time = "25:00";
@@ -71,10 +71,26 @@ test("announcement generation requires complete source coverage and keeps truste
 test("merged announcements never silently discard distinct source links", () => {
   const first = { ...emptyBulletinContent().sections[0].rows[0], id: "a", url: "https://example.com/a" };
   const second = { ...first, id: "b", url: "https://example.com/b" };
-  const output = { items: [{ sourceIds: ["a", "b"], title: { ko: "행사", en: "Event" }, body: { ko: "내용", en: "Details" }, events: [] }], warnings: [] };
+  const output = { items: [{ sourceIds: ["a", "b"], title: { ko: "행사", en: "Event" }, body: { ko: "내용", en: "Details" }, events: [] }], excludedSourceIds: [], warnings: [] };
   const preserved = parseBulletinGeneration("announcements", output, [first, second]);
   assert.equal(preserved.rows.length, 2); assert.equal(preserved.rows[1].url, second.url); assert.equal(preserved.warnings.length, 1);
   assert.equal(parseBulletinGeneration("announcements", output, [{ ...first, url: "" }, second]).rows[0].url, second.url);
+});
+test("explicit stage-direction exclusions account for every source without failing the entire draft", () => {
+  const source = { ...emptyBulletinContent().sections[0].rows[0], id: "mc", title: "찬양으로 연결", body: "일어나겠습니다." };
+  const result = parseBulletinGeneration("announcements", { items: [], excludedSourceIds: ["mc"], warnings: [] }, [source]);
+  assert.equal(result.rows.length, 0); assert.equal(result.excluded[0].title, source.title); assert.equal(result.warnings.length, 0);
+  assert.throws(() => parseBulletinGeneration("announcements", { items: [], excludedSourceIds: ["unknown"], warnings: [] }, [source]), /invalid_source/);
+  assert.throws(() => parseBulletinGeneration("announcements", { items: [], excludedSourceIds: ["mc", "mc"], warnings: [] }, [source]), /invalid_source/);
+});
+test("ambiguous clock times cannot silently become overnight calendar events", () => {
+  const { hasExplicitAnnouncementTime } = loadTsModule("../src/lib/bulletin-generation.ts");
+  assert.equal(hasExplicitAnnouncementTime("12/13 주일 1:30 세례교육", "01:30"), false);
+  assert.equal(hasExplicitAnnouncementTime("12/13 주일 1:30 세례교육", "13:30"), false);
+  for (const [source, time] of [["오후 4:00 본당", "16:00"], ["오전 10시 예배", "10:00"], ["새벽 5:00", "05:00"], ["4:30 PM", "16:30"], ["16:00", "16:00"]]) assert.equal(hasExplicitAnnouncementTime(source, time), true);
+  const source = { ...emptyBulletinContent().sections[0].rows[0], id: "a", title: "교육", body: "12/13 주일 1:30" };
+  const result = parseBulletinGeneration("announcements", { items: [{ sourceIds: ["a"], title: { ko: "교육", en: "Class" }, body: { ko: source.body, en: "Class" }, events: [{ date: "2026-12-13", time: "01:30", allDay: false }] }], excludedSourceIds: [], warnings: [] }, [source]);
+  assert.equal(result.events[0].schedule.time, ""); assert.equal(result.warnings.length, 1);
 });
 test("structured calendar avoids source duplicates and sorts all-day, timed, unknown events", () => {
   const content = emptyBulletinContent(); const base = { ...content.sections[0].rows[0], title: "일정", body: "12/13" };

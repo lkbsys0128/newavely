@@ -1,4 +1,5 @@
 export const sermonKo = {
+  bulletinAiExcluded: "제외한 진행 멘트 확인",
   bulletinAiSteps: "광고 준비 단계", bulletinAiStepSource: "원본 불러오기", bulletinAiStepPrepare: "요약 · 번역", bulletinAiStepReview: "검토 · 적용",
   bulletinAiPrepare: "AI 요약 · 번역", bulletinAiRetry: "AI 다시 시도", bulletinAiShowSource: "원본 보기", bulletinAiShowResult: "AI 결과 보기", bulletinAiApplySource: "원본 그대로 적용",
   bulletinAiWorking: "광고를 한·영으로 정리하고 일정을 확인하고 있습니다. 이 화면을 유지해주세요.", bulletinAiReference: "문의용 요청 번호",
@@ -36,6 +37,7 @@ export const sermonKo = {
   scopeCalendarRead: "공동체 일정 읽기", scopeCalendarManage: "공동체 일정 조회·생성·수정·삭제", scopeLinksRead: "공개 링크 읽기", scopeLinksManage: "공개 링크 조회·관리", scopeFeedback: "피드백 제출 · 본인 피드백 조회", scopeFeedbackManage: "피드백 조회·처리", scopeShared: "공통 통계 및 본인 현황", scopeAudit: "감사 기록 조회",
 };
 export const sermonEn: Record<keyof typeof sermonKo, string> = {
+  bulletinAiExcluded: "Review excluded stage directions",
   bulletinAiSteps: "Announcement preparation", bulletinAiStepSource: "Load source", bulletinAiStepPrepare: "Summarize & translate", bulletinAiStepReview: "Review & apply",
   bulletinAiPrepare: "AI summary & translation", bulletinAiRetry: "Retry AI", bulletinAiShowSource: "View source", bulletinAiShowResult: "View AI result", bulletinAiApplySource: "Apply original source",
   bulletinAiWorking: "Preparing Korean and English announcements and checking dates. Keep this screen open.", bulletinAiReference: "Support request ID",

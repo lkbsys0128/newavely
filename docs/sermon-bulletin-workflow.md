@@ -68,6 +68,10 @@ human review. AI recurrence extraction is bounded to 50 occurrences; it is not a
 permanent recurring-calendar engine. No date or time is silently set to midnight.
 
 Announcement failures keep the loaded original available for manual application.
+Pure MC transitions may be explicitly listed in `excludedSourceIds`; the review
+screen shows these separately using the original source text. Every source ID must
+be accounted for once across summaries and exclusions. This prevents intentional
+removal of stage directions from being mistaken for a failed entire generation.
 Missing summaries retain their original rows with review warnings. Merged items
 with distinct links also retain originals; invalid calendar dates/times are omitted
 with warnings rather than discarding otherwise valid summaries. Unknown/duplicate
