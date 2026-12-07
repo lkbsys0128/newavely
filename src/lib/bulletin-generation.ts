@@ -11,9 +11,21 @@ export const generationSchemas = {
   sharing: z.object({ introduction: pair, points: z.array(z.object({ text: pair, answer: pair, note: pair }).strict()).min(1).max(12), applications: pair, warnings: z.array(z.string().max(500)).max(20) }).strict(),
   announcements: z.object({ items: z.array(z.object({ sourceIds: z.array(z.string()).min(1).max(50), title: z.object({ ko: z.string().max(120), en: z.string().max(120) }).strict(), body: pair,
     events: z.array(z.object({ date: z.string(), time: z.string(), allDay: z.boolean() }).strict()).max(20),
-  }).strict()).max(50), warnings: z.array(z.string().max(500)).max(20) }).strict(),
+  }).strict()).max(50), excludedSourceIds: z.array(z.string()).max(50), warnings: z.array(z.string().max(500)).max(20) }).strict(),
 };
-export type GenerationCandidate = { kind: GenerationKind; warnings: string[]; rows?: BulletinRow[]; events?: BulletinRow[]; englishSermon?: { title: string; text: string }; scriptureEnglish?: string; context?: { sermonId?: string; version?: number; date: string }; preparedAt?: string };
+export type GenerationCandidate = { kind: GenerationKind; warnings: string[]; rows?: BulletinRow[]; events?: BulletinRow[]; excluded?: { title: string; body: string }[]; englishSermon?: { title: string; text: string }; scriptureEnglish?: string; context?: { sermonId?: string; version?: number; date: string }; preparedAt?: string };
+
+export function hasExplicitAnnouncementTime(source: string, time: string) {
+  for (const match of source.matchAll(/(?:(오전|오후|새벽|아침|저녁|밤)\s*)?(\d{1,2})\s*(?::\s*(\d{2})|시(?:\s*(\d{1,2})분)?)(?:\s*(am|pm))?/gi)) {
+    const hour = Number(match[2]), minute = Number(match[3] ?? match[4] ?? 0);
+    if (hour > 23 || minute > 59) continue;
+    const period = match[1] ?? match[5]?.toLowerCase();
+    if (!period && hour > 0 && hour <= 12) continue;
+    const resolvedHour = period ? hour % 12 + (["오후", "저녁", "밤", "pm"].includes(period) ? 12 : 0) : hour;
+    if (`${String(resolvedHour).padStart(2, "0")}:${String(minute).padStart(2, "0")}` === time) return true;
+  }
+  return false;
+}
 function bilingualRow(title: string, titleEn: string, body: { ko: string; en: string }): BulletinRow {
   return { ...newBulletinRow(title), body: body.ko, en: { title: { source: title, value: titleEn }, body: { source: body.ko, value: body.en } } };
 }
@@ -40,6 +52,12 @@ export function parseBulletinGeneration(kind: GenerationKind, raw: unknown, sour
   const sources = new Map(sourceRows.map(row => [row.id, row]));
   const used = new Set<string>(); const events: BulletinRow[] = [];
   const warnings = [...data.warnings];
+  const excluded = data.excludedSourceIds.map(id => {
+    if (!sources.has(id) || used.has(id)) throw new Error("invalid_source");
+    used.add(id);
+    const source = sources.get(id)!;
+    return { title: source.title, body: source.body };
+  });
   const rows = data.items.flatMap(item => {
     for (const id of item.sourceIds) { if (!sources.has(id) || used.has(id)) throw new Error("invalid_source"); used.add(id); }
     const source = sources.get(item.sourceIds[0])!;
@@ -54,7 +72,12 @@ export function parseBulletinGeneration(kind: GenerationKind, raw: unknown, sour
         warnings.push(`${source.title}: 일정 날짜·시간을 확인하지 못해 달력에 넣지 않았습니다. / Unverified date or time omitted from calendar; review this announcement.`);
         continue;
       }
-      events.push({ ...row, id: `generated-${source.id}-${index}`, schedule: { ...event, sourceId: source.id } });
+      let time = event.time;
+      if (time && !hasExplicitAnnouncementTime(item.sourceIds.map(id => `${sources.get(id)!.title}\n${sources.get(id)!.body}`).join("\n"), time)) {
+        time = "";
+        warnings.push(`${source.title}: 오전·오후가 명확하지 않은 시간은 비워 두었습니다. / Unconfirmed time left blank; check AM/PM in the source.`);
+      }
+      events.push({ ...row, id: `generated-${source.id}-${index}`, schedule: { ...event, time, sourceId: source.id } });
     }
     return [row];
   });
@@ -64,7 +87,7 @@ export function parseBulletinGeneration(kind: GenerationKind, raw: unknown, sour
     warnings.push(`${source.title}: AI 요약이 없어 원본을 유지했습니다. 번역을 확인해주세요. / No AI summary; original retained. Translation needs review.`);
   }
   if (events.length > 50) throw new Error("incomplete_sources");
-  return { kind, warnings, rows, events };
+  return { kind, warnings, rows, events, excluded };
 }
 export function bulletinGenerationInput(kind: GenerationKind, sermon: Sermon, date: string, rows: BulletinRow[]) {
   if (kind === "announcements") return { date, announcements: rows.map(({ id, title, body, url }) => ({ id, title, body, url })) };
