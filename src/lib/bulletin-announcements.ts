@@ -28,7 +28,7 @@ export function mergeAnnouncementCalendar(existing: BulletinRow[], incoming: Bul
   const incomingKeys = new Set(incoming.map(bulletinCalendarRowKey));
   const incomingIds = new Set(incoming.map(row => row.id));
   const rows = deduplicateCalendarRows([
-    ...existing.filter(row => !row.id.startsWith("calendar-sheet-") && !incomingIds.has(row.id) && !incomingKeys.has(bulletinCalendarRowKey(row))),
+    ...existing.filter(row => !row.schedule?.sourceId && !row.id.startsWith("calendar-sheet-") && !incomingIds.has(row.id) && !incomingKeys.has(bulletinCalendarRowKey(row))),
     ...incoming,
   ]);
   if (rows.length > 50) throw new Error("calendar-limit");

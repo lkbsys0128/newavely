@@ -63,3 +63,9 @@ test("applying AI announcements keeps fresh translations and existing priority",
   const result = mergeAnnouncementPriorities([old], [incoming])[0];
   assert.equal(result.en.body.value, "New"); assert.equal(result.announcementPriority, "important");
 });
+test("resync removes obsolete AI calendar entries while preserving manual entries", () => {
+  const { mergeAnnouncementCalendar } = loadTsModule("../src/lib/bulletin-announcements.ts");
+  const base = { id: "manual", title: "Manual", body: "", person: "", url: "" };
+  const generated = { ...base, id: "generated-old", title: "Removed", schedule: { date: "2026-12-06", time: "14:00", allDay: false, sourceId: "sheet-0-row-1" } };
+  assert.deepEqual(Array.from(mergeAnnouncementCalendar([base, generated], [])), [base]);
+});
