@@ -42,6 +42,8 @@ Newavely는 Community Church of Seattle · Newave 공동체 운영을 위한 내
 
 ## 주요 라우트
 
+- `/sermons`: 등록된 owner/admin 전용 설교 자료 작성. `068_sermon_materials.sql`의 비공개 원본·버전 이력과 감사 RPC를 사용합니다. 주보 불러오기는 선택한 버전의 스냅샷이며 원본 수정으로 공개본을 자동 변경하지 않습니다. AI 초안은 `agent/newavely-bulletin/SKILL.md`와 12/6 참조를 서버에서 읽고, 영역별 검토·적용 후 기존 주보 저장/게시 RPC를 사용합니다. `BULLETIN_AI_ENABLED`는 Preview 연결 검증 전 활성화하지 않습니다. 자세한 흐름은 `docs/sermon-bulletin-workflow.md`를 따릅니다.
+
 - 웹형 주보는 `065_web_bulletins.sql`의 `content` 공개 스냅샷과 `draft_content` 관리자 초안을 분리합니다. `save_web_bulletin`만 저장하며 게시 전 초안은 공개 RPC에 포함하지 않습니다. 숨긴 영역은 공개 응답에서도 제거합니다. `bulletin-assets`는 비공개이며 `/api/bulletin-image`는 사용자 RLS로 최신 공개 이미지 또는 관리자 접근만 허용합니다. 기존 이미지형 주보는 계속 지원합니다.
 
 - 주보 이력은 `051_bulletin_history.sql`로 날짜별 저장합니다. 관리자만 `get_bulletin_history()`를 호출하며 익명/비관리자는 날짜 파라미터를 무시하고 최신 한 건만 조회합니다. 저장은 날짜별 버전 검사이며, 이력에 연결된 Storage 파일도 삭제 정책에서 보호합니다. 기존 교체본 파일의 날짜를 추정해 복구하지 않습니다.

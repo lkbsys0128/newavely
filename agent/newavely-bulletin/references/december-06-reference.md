@@ -35,8 +35,8 @@ Its live prayer participant was 이진혁 형제, with 김도현 형제 for the 
 week. These are dated examples, not permanent defaults. A guest preacher must
 not silently change other ministry assignments such as the benediction.
 
-`emptyBulletinContent()` currently has an older eight-row starter. Do not treat
-that initializer as the approved nine-row template when preparing a new draft.
+`emptyBulletinContent()` now follows this nine-row order. Existing saved bulletins
+are not migrated automatically; confirm replacements in the editor.
 
 ## Sharing Pattern
 

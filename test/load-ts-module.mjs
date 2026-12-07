@@ -28,7 +28,7 @@ export function loadTsModule(path) {
       }
       return require(specifier);
     },
-    URL, URLSearchParams, AbortSignal, fetch, crypto: webcrypto,
+    URL, URLSearchParams, AbortSignal, fetch, crypto: webcrypto, structuredClone,
   });
 
   new vm.Script(compiled, { filename: path }).runInContext(context);

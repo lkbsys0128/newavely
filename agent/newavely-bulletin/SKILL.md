@@ -7,12 +7,13 @@ description: Prepare and review bilingual Newavely weekly bulletin drafts from s
 
 Preserve the approved reader design while replacing weekly content. Read
 [the December 6 reference](references/december-06-reference.md) before authoring.
-For the planned sermon-selection integration, read
+For the sermon-selection integration, read
 [the workflow contract](references/sermon-workflow.md).
 
-This is a repository-versioned authoring skill, not an installed app feature.
-It does not create a sermon database, grant permissions, or automatically run
-inside Newavely. Use only tools and endpoints actually available in the runtime.
+This repository-versioned skill supplies the app server's authoring instructions.
+The server loads it only for explicitly requested generation; installing the skill
+alone does not grant permissions or enable generation. Use only tools and
+endpoints actually available in the runtime.
 
 ## Gather Sources
 

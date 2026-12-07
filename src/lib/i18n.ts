@@ -1,8 +1,10 @@
+import { sermonKo, sermonEn } from "./sermon-messages";
 export type Locale = "ko" | "en";
 export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
 
 const ko = {
+  ...sermonKo,
   bulletinCommunity: "뉴웨이브 공동체", bulletinWorshipTab: "예배", bulletinNewsTab: "광고", bulletinInfoTab: "안내", bulletinTabs: "주보 내용 선택", bulletinCommunityLinks: "공동체 링크", bulletinNoLinks: "등록된 링크가 없습니다.", bulletinWorshipOrder: "예배 순서", bulletinPeople: "섬기는 사람들", bulletinReadBible: "성경 읽기 (한국어)",
   bulletinEditLanguage: "편집 언어", bulletinTranslationHelp: "영문이 없거나 한국어 원문이 바뀐 항목은 한국어로 표시됩니다.", bulletinTranslationStale: "원문이 변경되었습니다. 영문을 확인하고 수정해주세요.", bulletinEnglishTitle: "제목 (영문)", bulletinEnglishBody: "내용 (영문)", bulletinEnglishPerson: "담당자 (영문)", bulletinEnglishLinkTitle: "링크 문구 (영문)", bulletinEnglishLinkDescription: "링크 설명 (영문)", bulletinEnglishNote: "해설 (영문)",
   bulletinHistory: "저장된 주보", bulletinDraft: "초안", bulletinLatestPublic: "최신 · 공개", bulletinEmpty: "아직 등록된 주보가 없습니다",
@@ -67,6 +69,7 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  ...sermonEn,
   bulletinCommunity: "Newave Community", bulletinWorshipTab: "Worship", bulletinNewsTab: "News", bulletinInfoTab: "Info", bulletinTabs: "Bulletin sections", bulletinCommunityLinks: "Community Links", bulletinNoLinks: "No links available.", bulletinWorshipOrder: "Order of Worship", bulletinPeople: "Our Leaders", bulletinReadBible: "Read Scripture (Korean)",
   bulletinEditLanguage: "Editing language", bulletinTranslationHelp: "Items without English text, or whose Korean source has changed, are shown in Korean.", bulletinTranslationStale: "The source has changed. Review and update the English text.", bulletinEnglishTitle: "Title (English)", bulletinEnglishBody: "Content (English)", bulletinEnglishPerson: "Leader (English)", bulletinEnglishLinkTitle: "Link label (English)", bulletinEnglishLinkDescription: "Link description (English)", bulletinEnglishNote: "Notes (English)",
   bulletinHistory: "Saved Bulletins", bulletinDraft: "Draft", bulletinLatestPublic: "Latest · Published", bulletinEmpty: "No bulletin has been published yet",
@@ -132,6 +135,7 @@ const en: Record<MessageKey, string> = {
 export const messages = { ko, en };
 export function translate(locale: Locale, key: MessageKey) { return messages[locale][key]; }
 export const navMessageKeys: Record<string, MessageKey> = {
+  "/sermons": "sermons",
   "/": "dashboard", "/profile": "profile", "/members": "members", "/new-family": "newcomers",
   "/groups": "groups", "/attendance": "attendance", "/calendar": "calendar", "/prayer": "prayer",
   "/bulletin": "bulletin", "/links": "links", "/feedback": "feedback", "/permissions": "permissions", "/audit": "audit",

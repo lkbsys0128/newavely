@@ -1,9 +1,10 @@
 # Sermon-to-Bulletin Workflow Contract
 
-Status: proposed application integration, not implemented by these skill files.
-The current app already has bilingual bulletin drafts, publishing, sheet sync,
-scripture links, and a calendar reader. A sermon repository/selector, generation
-jobs, and structured event times still require app and database implementation.
+Status: core authoring/import/review workflow implemented with migration 068.
+Deployment and external-provider verification are separate. See
+`docs/sermon-bulletin-workflow.md` for implemented behavior and deferred features.
+The following is the target contract; granular delegation and autonomous background
+resumption remain future work, not privileges supplied by this skill.
 
 ## 1. Sermon Materials
 
@@ -73,8 +74,8 @@ local time, and unknown-time entries last. Use stable tie-breaking. Treat a
 multi-session event as separate occurrences and a deadline as deadline metadata.
 Preserve manual calendar events and deduplicate overlapping sheet-derived entries.
 
-The current `bulletin-calendar.ts` extracts dates from text; do not claim that
-structured times or all these ordering rules are already supported.
+Structured date/time rows now override legacy text parsing. Recurrence expansion
+is a reviewed, bounded generation result rather than an unbounded recurring engine.
 
 ## 5. Review, Publish, and Delegate
 

@@ -4814,7 +4814,7 @@ function updateLocalAttendanceHistory({
   return currentRecord ? history.map((record) => (record.eventId === eventId ? nextRecord : record)) : [nextRecord, ...history];
 }
 
-export function PermissionsPageContent({ user, members, groups, memberLinkRequests = [], deletedAuthUsers = [], globalStats }: AppDataProps) {
+export function PermissionsPageContent({ user, members, groups, memberLinkRequests = [], deletedAuthUsers = [], globalStats, roleViewInspector }: AppDataProps & { roleViewInspector?: ReactNode }) {
   const [roleSearchQuery, setRoleSearchQuery] = useState("");
   const [roleState, roleAction, isUpdatingRole] = useActionState(updateMemberRole, initialActionState);
   const [approveState, approveAction, isApprovingRequest] = useActionState(approveMemberLinkRequest, initialActionState);
@@ -4891,6 +4891,8 @@ export function PermissionsPageContent({ user, members, groups, memberLinkReques
           <small>새가족/예배 보조</small>
         </article>
       </div>
+
+      {roleViewInspector}
 
       <section className="panel form-panel" id="permission-matrix">
         <div className="panel-heading">

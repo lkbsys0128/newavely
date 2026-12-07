@@ -28,6 +28,12 @@ Choosing Site default removes that override. Legacy personal storage keys remain
 English sermon reading routes always disable seasonal decorations, regardless of either setting.
 No additional environment variables are required.
 
+### 설교 자료와 주보 작성 (068)
+
+`db/068_sermon_materials.sql`을 067 다음에 적용합니다. `/sermons`에서 승인된 관리자/최고관리자가 설교 원문과 나눔 자료를 저장하고 준비 완료로 표시합니다. 새 주보 편집기에서 설교를 선택하고, 영문 설교·나눔·광고 AI 초안을 각각 검토 후 적용합니다. 기존 주보 저장/게시와 버전 검사를 유지합니다. 최고관리자는 권한 페이지에서 역할별 메뉴를 확인할 수 있습니다.
+
+서버 전용 `BULLETIN_AI_MODEL`, `BULLETIN_AI_ENABLED`와 기존 `OPENAI_API_KEY`를 Preview/Production에 각각 설정합니다. AI는 기본 비활성이고, Preview에서 실제 생성·저장·게시를 검증한 뒤 활성화합니다. 원문·초안은 비공개이며 자동 게시하지 않습니다. 자세한 배포 순서와 제한은 [설교/주보 작성 흐름](docs/sermon-bulletin-workflow.md)을 참고하세요.
+
 ### 주보 삭제 (067)
 
 `db/067_delete_bulletin.sql`을 066 다음, 앱 배포 전에 적용합니다. 승인된 owner/admin만 수정 메뉴에서 날짜별 주보(게시본과 초안 포함)를 삭제할 수 있습니다. 버전 검사와 기존 저장 경로의 advisory lock으로 동시 변경을 보호하며, 감사 로그 기록 실패 시 삭제도 롤백됩니다. 최신 공개본 삭제 시 이전 게시본이 자동으로 공개되고, 게시본이 없으면 빈 상태를 보여줍니다. Storage 파일은 다른 주보에서 재사용할 수 있어 자동 삭제하지 않습니다. 새 환경 변수는 없습니다.

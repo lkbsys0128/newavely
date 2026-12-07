@@ -28,6 +28,7 @@ function implicitYear(month: number, reference: string) {
 }
 
 export function bulletinEventDates(row: BulletinRow, reference: string, month: string) {
+  if (row.schedule) return [row.schedule.date];
   const dates = new Set<string>();
   // Eligibility dates and historical registration cutoffs are not event dates.
   const lines = `${row.title}\n${row.body}`.split(/\n/).filter(line =>
@@ -72,7 +73,7 @@ export function bulletinEventDates(row: BulletinRow, reference: string, month: s
 export function bulletinCalendarRowKey(row: BulletinRow) {
   const normalize = (value: string) => value.normalize("NFKC").trim().replace(/\s+/g, " ");
   // Links can change from a landing page to a direct form without changing the event.
-  return JSON.stringify([row.title, row.body, row.person].map(normalize));
+  return JSON.stringify([...([row.title, row.body, row.person].map(normalize)), ...(row.schedule ? [row.schedule.date, row.schedule.time, row.schedule.allDay] : [])]);
 }
 
 export function deduplicateCalendarRows(rows: BulletinRow[]) {
@@ -89,8 +90,14 @@ export function bulletinCalendarRows(content: BulletinContent) {
   const calendar = content.sections.find(section => section.title === "캘린더");
   if (!calendar?.visible) return [];
   const announcements = content.sections.find(section => section.title === "광고" && section.visible)?.rows ?? [];
+  const scheduled = new Set(calendar.rows.flatMap(row => row.schedule?.sourceId ? [row.schedule.sourceId] : []));
   // Imported rows follow the current announcement text; manual calendar rows remain intact.
-  const rows = [...announcements.filter(row => /\d{1,2}\s*월\s*\d|\d{1,2}[-/.]\d|매주/.test(`${row.title}\n${row.body}`)),
+  const rows = [...announcements.filter(row => !scheduled.has(row.id) && /\d{1,2}\s*월\s*\d|\d{1,2}[-/.]\d|매주/.test(`${row.title}\n${row.body}`)),
     ...calendar.rows.filter(row => !row.id.startsWith("calendar-sheet-") && !announcements.some(item => `calendar-${item.id}` === row.id))];
   return deduplicateCalendarRows(rows);
+}
+
+export function sortBulletinEvents(rows: BulletinRow[]) {
+  const order = (row: BulletinRow) => row.schedule?.allDay ? "0" : row.schedule?.time ? `1${row.schedule.time}` : "2";
+  return rows.map((row, index) => ({ row, index })).sort((a, b) => order(a.row).localeCompare(order(b.row)) || a.index - b.index).map(item => item.row);
 }
