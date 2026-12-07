@@ -11,7 +11,7 @@ import type { GenerationCandidate, GenerationKind } from "@/lib/bulletin-generat
 import type { MessageKey } from "@/lib/i18n";
 import styles from "./sermon-workflow.module.css";
 
-const kinds: { kind: GenerationKind; label: MessageKey }[] = [{ kind: "sermon", label: "sermonEnglish" }, { kind: "sharing", label: "sermonSharing" }, { kind: "announcements", label: "sermonAnnouncements" }];
+const kinds: { kind: GenerationKind; label: MessageKey }[] = [{ kind: "sermon", label: "sermonEnglish" }, { kind: "sharing", label: "sermonSharing" }];
 export function BulletinSermonSource({ content, date, onChange, onBusy }: { content: BulletinContent; date: string; onChange: (content: BulletinContent) => void; onBusy: (busy: boolean) => void }) {
   const { t, locale } = useLanguage();
   const [list, setList] = useState<SermonSummary[]>([]), [query, setQuery] = useState("");

@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createPrayerModuleLoader } from "./helpers/load-prayer-module.mjs";
+import { loadTsModule } from "./load-ts-module.mjs";
+
+const input = { id: "11111111-1111-4111-8111-111111111111", date: "2026-12-06", kind: "announcements", announcements: [{ id: "sheet-0-row-1", title: "Event", body: "Details", url: "https://example.com" }] };
+const candidate = { kind: "announcements", rows: [], events: [], warnings: [] };
+function setup({ role = "admin", status = "active", claim, failure, parseFailure } = {}) {
+  const calls = []; let providerCalls = 0;
+  const supabase = {
+    from(table) {
+      assert.equal(table, "members", "announcements must not depend on a sermon");
+      return { select() { return this; }, eq() { return this; }, maybeSingle: async () => ({ data: { role, status } }) };
+    },
+    async rpc(name, params) { calls.push({ name, params }); return name === "claim_bulletin_generation" ? claim ?? { data: { claimed: true } } : { data: true }; },
+  };
+  const loader = createPrayerModuleLoader({ env: { BULLETIN_AI_ENABLED: "true", BULLETIN_AI_MODEL: "test", OPENAI_API_KEY: "not-a-real-key" }, mocks: {
+    "next/cache": { revalidatePath() {} },
+    "@/lib/supabase/request-auth": { getRequestAuth: async () => ({ supabase, user: { id: "editor" } }) },
+    "@/lib/bulletin-content": { newBulletinRow: title => ({ title }) },
+    "@/app/bulletin/actions": { loadBulletinAnnouncements: async () => { throw new Error("must use reviewed snapshot"); } },
+    "@/lib/bulletin-generation": { ...loadTsModule("../src/lib/bulletin-generation.ts"), parseBulletinGeneration: () => { if (parseFailure) throw new Error(parseFailure); return structuredClone(candidate); } },
+    "@/lib/bulletin-generation-server": { generateBulletinPart: async () => { providerCalls++; if (failure) throw new Error(failure); return { raw: {}, usage: { total_tokens: 42 } }; } },
+  } });
+  return { actions: loader("src/app/sermons/actions.ts"), calls, providerCalls: () => providerCalls };
+}
+test("announcement candidates use the reviewed source without requiring a sermon or publishing", async () => {
+  const app = setup(); const result = await app.actions.prepareBulletinPart(input);
+  assert.equal(result.candidate.context.date, input.date);
+  assert.equal(app.providerCalls(), 1);
+  assert.deepEqual(app.calls.map(call => call.name), ["claim_bulletin_generation", "finish_bulletin_generation"]);
+  assert.equal(app.calls[0].params.p_snapshot.announcements[0].body, "Details");
+});
+test("all non-admin or unregistered roles are blocked before provider calls", async () => {
+  for (const role of ["leader", "staff", "assistant", "welcome", "member"]) {
+    const app = setup({ role }); assert.equal((await app.actions.prepareBulletinPart(input)).error, "bulletinAiForbidden"); assert.equal(app.providerCalls(), 0);
+  }
+  const app = setup({ status: "new" }); assert.equal((await app.actions.prepareBulletinPart(input)).error, "bulletinAiForbidden");
+});
+test("invalid links and duplicate source identifiers never reach the provider", async () => {
+  for (const announcements of [[{ ...input.announcements[0], url: "javascript:alert(1)" }], [...input.announcements, ...input.announcements]]) {
+    const app = setup(); assert.ok((await app.actions.prepareBulletinPart({ ...input, announcements })).error); assert.equal(app.providerCalls(), 0);
+  }
+});
+test("completed retries recover the candidate without a second API charge", async () => {
+  const app = setup({ claim: { data: { claimed: false, state: "completed", result: candidate } } });
+  assert.equal((await app.actions.prepareBulletinPart(input)).candidate.kind, "announcements"); assert.equal(app.providerCalls(), 0);
+});
+test("validation failure retains usage and returns only safe diagnostics", async () => {
+  const app = setup({ parseFailure: "incomplete_sources" });
+  const result = await app.actions.prepareBulletinPart(input);
+  assert.equal(result.error, "bulletinAiInvalid"); assert.equal(result.requestId, input.id);
+  assert.equal(app.calls.at(-1).params.p_usage.total_tokens, 42);
+  assert.equal(app.calls.at(-1).params.p_state, "failed");
+});
+test("quota errors offer a distinct action and never retry automatically", async () => {
+  const app = setup({ failure: "quota" }); assert.equal((await app.actions.prepareBulletinPart(input)).error, "bulletinAiQuota"); assert.equal(app.providerCalls(), 1);
+});
+test("applying AI announcements keeps fresh translations and existing priority", () => {
+  const { mergeAnnouncementPriorities } = loadTsModule("../src/lib/bulletin-announcement-priority.ts");
+  const old = { id: "a", title: "행사", body: "원문", url: "", announcementPriority: "important", en: { body: { source: "원문", value: "Old" } } };
+  const incoming = { ...old, en: { body: { source: "원문", value: "New" } } };
+  const result = mergeAnnouncementPriorities([old], [incoming])[0];
+  assert.equal(result.en.body.value, "New"); assert.equal(result.announcementPriority, "important");
+});

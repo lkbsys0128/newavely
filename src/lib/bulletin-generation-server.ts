@@ -17,7 +17,12 @@ export async function generateBulletinPart(kind: GenerationKind, input: unknown)
     body: JSON.stringify({ model, store: false, instructions, input: JSON.stringify(input), max_output_tokens: 24000,
       text: { format: { type: "json_schema", name: `bulletin_${kind}`, strict: true, schema: z.toJSONSchema(generationSchemas[kind]) } } }),
   });
-  if (!response.ok) throw new Error(response.status === 429 ? "rate_limit" : "provider_error");
+  if (!response.ok) {
+    let failure;
+    try { failure = await response.json(); } catch { failure = null; }
+    // Never log the provider body: it can contain source text or request details.
+    throw new Error(failure?.error?.code === "insufficient_quota" ? "quota" : response.status === 429 ? "rate_limit" : "provider_error");
+  }
   const payload = await response.json();
   if (payload.status !== "completed") throw new Error("incomplete_output");
   const output = z.array(z.object({ type: z.string(), content: z.array(z.object({ type: z.string(), text: z.string().optional() })).optional() })).parse(payload.output);
