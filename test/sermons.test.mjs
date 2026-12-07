@@ -61,15 +61,19 @@ test("announcement generation requires complete source coverage and keeps truste
   const output = { items: [{ sourceIds: [source.id], title: { ko: "행사", en: "Event" }, body: { ko: "12/13", en: "Dec 13" }, events: [{ date: "2026-12-13", time: "16:00", allDay: false }] }], warnings: [] };
   const result = parseBulletinGeneration("announcements", output, [source]);
   assert.equal(result.rows[0].url, source.url); assert.equal(result.events[0].schedule.sourceId, source.id);
-  assert.throws(() => parseBulletinGeneration("announcements", { items: [], warnings: [] }, [source]));
+  const recovered = parseBulletinGeneration("announcements", { items: [], warnings: [] }, [source]);
+  assert.equal(recovered.rows[0].id, source.id); assert.equal(recovered.warnings.length, 1);
   assert.throws(() => parseBulletinGeneration("announcements", { ...output, items: [...output.items, ...output.items] }, [source]));
-  output.items[0].events[0].time = "25:00"; assert.throws(() => parseBulletinGeneration("announcements", output, [source]));
+  output.items[0].events[0].time = "25:00";
+  const partial = parseBulletinGeneration("announcements", output, [source]);
+  assert.equal(partial.rows.length, 1); assert.equal(partial.events.length, 0); assert.equal(partial.warnings.length, 1);
 });
 test("merged announcements never silently discard distinct source links", () => {
   const first = { ...emptyBulletinContent().sections[0].rows[0], id: "a", url: "https://example.com/a" };
   const second = { ...first, id: "b", url: "https://example.com/b" };
   const output = { items: [{ sourceIds: ["a", "b"], title: { ko: "행사", en: "Event" }, body: { ko: "내용", en: "Details" }, events: [] }], warnings: [] };
-  assert.throws(() => parseBulletinGeneration("announcements", output, [first, second]), /distinct_source_links/);
+  const preserved = parseBulletinGeneration("announcements", output, [first, second]);
+  assert.equal(preserved.rows.length, 2); assert.equal(preserved.rows[1].url, second.url); assert.equal(preserved.warnings.length, 1);
   assert.equal(parseBulletinGeneration("announcements", output, [{ ...first, url: "" }, second]).rows[0].url, second.url);
 });
 test("structured calendar avoids source duplicates and sorts all-day, timed, unknown events", () => {

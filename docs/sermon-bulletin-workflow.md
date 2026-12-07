@@ -9,8 +9,11 @@
    sermon. Importing explicitly replaces worship/sharing content after confirmation;
    unrelated announcement and guidance content remains intact. The source ID and
    revision are retained privately. Source edits never mutate published bulletins.
-3. Generate English sermon, sharing, and announcements separately. Announcements
-   use the existing fixed Google Sheet, including all sections. Review the candidate,
+3. Generate English sermon and sharing from the selected sermon. In the announcements
+   editor, load all sections of the fixed Google Sheet first, then optionally choose
+   AI summary/translation. No sermon selection is required for announcements. The AI
+   receives the reviewed source snapshot, not a second silently refreshed sheet.
+   Review the candidate,
    warnings, translations, and calendar dates/times before applying it. Each explicit
    apply replaces only that part; it does not save or publish the bulletin.
 4. Edit any generated content, save the bulletin draft, preview both languages,
@@ -63,6 +66,15 @@ then timed events, then unknown-time entries. Existing text-only events retain t
 date parsing and show time unconfirmed. Missing/ambiguous source details require
 human review. AI recurrence extraction is bounded to 50 occurrences; it is not a
 permanent recurring-calendar engine. No date or time is silently set to midnight.
+
+Announcement failures keep the loaded original available for manual application.
+Missing summaries retain their original rows with review warnings. Merged items
+with distinct links also retain originals; invalid calendar dates/times are omitted
+with warnings rather than discarding otherwise valid summaries. Unknown/duplicate
+source IDs still fail validation. Nothing is saved or published by applying a candidate.
+Failures log only request ID, stage and an allowlisted error code, never source text
+or provider responses. Usage remains recorded when output fails domain validation.
+Transport retries reuse the request ID to recover results without another provider call.
 
 Deferred: granular delegated sermon/editor/publisher permissions, automatic background
 resumption of interrupted generations, automatic dirty-form recovery, and an editor

@@ -39,20 +39,32 @@ export function parseBulletinGeneration(kind: GenerationKind, raw: unknown, sour
   const data = generationSchemas.announcements.parse(raw);
   const sources = new Map(sourceRows.map(row => [row.id, row]));
   const used = new Set<string>(); const events: BulletinRow[] = [];
-  const rows = data.items.map(item => {
+  const warnings = [...data.warnings];
+  const rows = data.items.flatMap(item => {
     for (const id of item.sourceIds) { if (!sources.has(id) || used.has(id)) throw new Error("invalid_source"); used.add(id); }
     const source = sources.get(item.sourceIds[0])!;
     const urls = [...new Set(item.sourceIds.map(id => sources.get(id)!.url).filter(Boolean))];
-    if (urls.length > 1) throw new Error("distinct_source_links");
+    if (urls.length > 1) {
+      warnings.push(`${source.title}: 서로 다른 첨부 링크가 합쳐져 원본 항목을 유지했습니다. / Different links were merged; original items retained for review.`);
+      return item.sourceIds.map(id => ({ ...sources.get(id)! }));
+    }
     const row = { ...bilingualRow(item.title.ko, item.title.en, item.body), id: source.id, url: urls[0] ?? "" };
     for (const [index, event] of item.events.entries()) {
-      if (!validAnnouncementDate(event.date) || (event.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(event.time)) || (event.allDay && event.time)) throw new Error("invalid_event");
+      if (!validAnnouncementDate(event.date) || (event.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(event.time)) || (event.allDay && event.time)) {
+        warnings.push(`${source.title}: 일정 날짜·시간을 확인하지 못해 달력에 넣지 않았습니다. / Unverified date or time omitted from calendar; review this announcement.`);
+        continue;
+      }
       events.push({ ...row, id: `generated-${source.id}-${index}`, schedule: { ...event, sourceId: source.id } });
     }
-    return row;
+    return [row];
   });
-  if (used.size !== sources.size || events.length > 50) throw new Error("incomplete_sources");
-  return { kind, warnings: data.warnings, rows, events };
+  // A missing summary must never remove its original announcement.
+  for (const source of sourceRows) if (!used.has(source.id)) {
+    rows.push({ ...source });
+    warnings.push(`${source.title}: AI 요약이 없어 원본을 유지했습니다. 번역을 확인해주세요. / No AI summary; original retained. Translation needs review.`);
+  }
+  if (events.length > 50) throw new Error("incomplete_sources");
+  return { kind, warnings, rows, events };
 }
 export function bulletinGenerationInput(kind: GenerationKind, sermon: Sermon, date: string, rows: BulletinRow[]) {
   if (kind === "announcements") return { date, announcements: rows.map(({ id, title, body, url }) => ({ id, title, body, url })) };
