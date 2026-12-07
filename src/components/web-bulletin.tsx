@@ -24,6 +24,8 @@ import { BulletinAnnouncements } from "./bulletin-announcements";
 import { mergeAnnouncementPriorities, validAnnouncementDate } from "@/lib/bulletin-announcement-priority";
 import { translatedText, translatedBulletinRow } from "@/lib/bulletin-translation";
 import { BulletinEnglishEditor } from "./bulletin-english-editor";
+import { BulletinSermonSource } from "./bulletin-sermon-source";
+import { upcomingSunday } from "@/lib/sermons";
 
 export function WebBulletinDocument({ title, date, content, links = [], linksError = "", editorialPreview = false }: { title: string; date: string; content: BulletinContent; links?: PublicLink[]; linksError?: string; editorialPreview?: boolean }) {
   const { t, locale } = useLanguage();
@@ -35,7 +37,7 @@ export function WebBulletinDocument({ title, date, content, links = [], linksErr
   const sermon = worship?.rows.map(row => ({ source: row, text: translatedBulletinRow(row, locale) })).find(row => row.source.title === "말씀")?.text;
   const scripture = worship?.rows.map(row => ({ source: row, text: translatedBulletinRow(row, locale) })).find(row => row.source.title === "성경봉독")?.text;
   const displayTitle = translatedText(title, content.titleEn, locale);
-  const englishSermonUrl = bulletinEnglishSermonUrl(content);
+  const englishSermonUrl = content.englishSermon?.text ? `/bulletin/sermon/${date}` : bulletinEnglishSermonUrl(content);
   const nextPrayerPerson = bulletinNextPrayerPerson(content, locale);
   const [selected, setSelected] = useState("");
   const current = selected === "섬기는 사람들" || sections.some(section => section.title === selected) ? selected : sections[0]?.title ?? "섬기는 사람들";
@@ -106,17 +108,19 @@ export function WebBulletinEditor({ bulletin, today, copy = false, onClose, link
   const { t } = useLanguage();
   const router = useRouter();
   const [title, setTitle] = useState(bulletin?.draft_title || bulletin?.title || "뉴웨이브 주일 주보");
-  const [date, setDate] = useState(copy ? today : bulletin?.event_date || today);
+  const [date, setDate] = useState(copy ? upcomingSunday(today) : bulletin?.event_date || upcomingSunday(today));
   const [content, setContent] = useState<BulletinContent>(() => structuredClone(bulletin?.draft_content || bulletin?.content || emptyBulletinContent()));
   const [preview, setPreview] = useState(false);
   const [editingEnglish, setEditingEnglish] = useState(false);
   const [activeSection, setActiveSection] = useState(-1);
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
   const [message, setMessage] = useState("");
+  const [generating, setGenerating] = useState(false);
   const [pending, startTransition] = useTransition();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const update = (fn: (next: BulletinContent) => void) => setContent(old => { const next = structuredClone(old); fn(next); return next; });
   const save = (publish: boolean) => startTransition(async () => {
+    if (generating) return;
     if (content.sections[1].rows.some(row => row.announcementPriority === "deadline" && !validAnnouncementDate(row.deadlineDate))) { setMessage(t("bulletinDeadlineRequired")); return; }
     const result = await saveWebBulletin({ title, date, content, version: copy ? 0 : bulletin?.version ?? 0, publish });
     setMessage(result.message);
@@ -139,8 +143,13 @@ export function WebBulletinEditor({ bulletin, today, copy = false, onClose, link
       <section className="web-bulletin-edit-section" hidden={activeSection !== -1}>
       <div className="bulletin-heading"><h3>기본 정보</h3></div>
       <div className="bulletin-upload-fields"><label>주보 제목<input value={title} maxLength={120} onChange={e => setTitle(e.target.value)} /></label>
-        <label>날짜<input type="date" value={date} readOnly={Boolean(bulletin) && !copy} onChange={e => setDate(e.target.value)} /></label>
+        <label>날짜<input type="date" value={date} disabled={generating} readOnly={Boolean(bulletin) && !copy} onChange={e => setDate(e.target.value)} /></label>
         <label>예배 시간<input type="time" value={content.time} onChange={e => update(next => { next.time = e.target.value; })} /></label></div>
+      <BulletinSermonSource content={content} date={date} onChange={setContent} onBusy={setGenerating} />
+      {content.englishSermon ? <details className="web-bulletin-attachments"><summary>{t("sermonEnglish")}</summary><div className="web-bulletin-extra">
+        <label>{t("sermonEnglishTitle")}<input maxLength={200} value={content.englishSermon.title} onChange={e => update(next => { next.englishSermon!.title = e.target.value; })} /></label>
+        <label>{t("sermonEnglishText")}<textarea rows={16} maxLength={100000} value={content.englishSermon.text} onChange={e => update(next => { next.englishSermon!.text = e.target.value; })} /></label>
+      </div></details> : null}
       </section>
       {content.sections.map((section, si) => <section className="web-bulletin-edit-section" key={section.title} hidden={activeSection !== si}>
         <div className="bulletin-heading"><h3>{section.title} <small>{section.rows.length}개 항목</small></h3><label className="web-bulletin-toggle"><input type="checkbox" checked={section.visible} onChange={e => update(next => { next.sections[si].visible = e.target.checked; })} />주보에 표시</label></div>
@@ -176,6 +185,11 @@ export function WebBulletinEditor({ bulletin, today, copy = false, onClose, link
             {row.announcementPriority === "deadline" ? <label>{t("bulletinDeadlineDate")}<input type="date" required min="2000-01-01" max="2099-12-31" value={row.deadlineDate ?? ""} onChange={e => update(next => { next.sections[si].rows[ri].deadlineDate = e.target.value; })} /></label> : null}
           </div> : null}
           {si !== 4 ? <><label>{si === 3 ? "날짜 · 시간 / 내용" : "내용"}<textarea rows={si === 0 ? 2 : 4} value={row.body} maxLength={10000} onChange={e => update(next => { next.sections[si].rows[ri].body = e.target.value; })} /></label>
+            {si === 3 ? <div className="bulletin-upload-fields">
+              <label>{t("sermonScheduleDate")}<input type="date" value={row.schedule?.date ?? ""} onChange={e => update(next => { const item = next.sections[si].rows[ri]; if (!e.target.value) { delete item.schedule; return; } item.schedule = { date: e.target.value, time: item.schedule?.time ?? "", allDay: item.schedule?.allDay ?? false, sourceId: item.schedule?.sourceId ?? "" }; })} /></label>
+              <label>{t("sermonTime")}<input type="time" disabled={!row.schedule || row.schedule.allDay} value={row.schedule?.time ?? ""} onChange={e => update(next => { next.sections[si].rows[ri].schedule!.time = e.target.value; })} /></label>
+              <label className="web-bulletin-toggle"><input type="checkbox" disabled={!row.schedule} checked={row.schedule?.allDay ?? false} onChange={e => update(next => { const schedule = next.sections[si].rows[ri].schedule!; schedule.allDay = e.target.checked; if (schedule.allDay) schedule.time = ""; })} />{t("sermonAllDay")}</label>
+            </div> : null}
             {si === 2 && row.title === "묵상하기" ? <details className="web-bulletin-attachments">
               <summary>{t("bulletinReflectionNotesEdit")}</summary>
               <div className="web-bulletin-extra">
@@ -212,7 +226,7 @@ export function WebBulletinEditor({ bulletin, today, copy = false, onClose, link
       </section>)}
     </>}
     </fieldset>}
-    <div className="bulletin-actions web-bulletin-save"><button className="secondary-button" disabled={pending} onClick={() => save(false)}><Save size={16} />초안 저장</button>
-      <button className="primary-button" disabled={pending} onClick={() => { if (confirm("이 주보를 공개 게시할까요?")) save(true); }}><Send size={16} />{pending ? "저장 중..." : "게시"}</button></div>
+    <div className="bulletin-actions web-bulletin-save"><button className="secondary-button" disabled={pending || generating} onClick={() => save(false)}><Save size={16} />초안 저장</button>
+      <button className="primary-button" disabled={pending || generating} onClick={() => { if (confirm("이 주보를 공개 게시할까요?")) save(true); }}><Send size={16} />{pending ? "저장 중..." : "게시"}</button></div>
   </section>;
 }

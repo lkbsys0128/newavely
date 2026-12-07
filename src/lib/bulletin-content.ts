@@ -4,8 +4,8 @@ import { validReflectionNotes, type ReflectionNote } from "./bulletin-reflection
 import { validBulletinEnglish, validTranslatedText, translatedBulletinRow, type BulletinEnglish, type TranslatedText, type BulletinLinkEnglish } from "./bulletin-translation";
 
 export const bulletinSections = ["예배 순서", "광고", "말씀노트", "캘린더", "섬기는 사람들"] as const;
-export type BulletinRow = { id: string; title: string; body: string; person: string; url: string; image: string; standing: boolean; announcementPriority?: "normal" | "important" | "deadline"; deadlineDate?: string; linkLabel?: string; reflectionNotes?: ReflectionNote[]; en?: BulletinEnglish };
-export type BulletinContent = { time: string; titleEn?: TranslatedText; linksEn?: BulletinLinkEnglish[]; sections: { title: string; visible: boolean; rows: BulletinRow[] }[] };
+export type BulletinRow = { id: string; title: string; body: string; person: string; url: string; image: string; standing: boolean; announcementPriority?: "normal" | "important" | "deadline"; deadlineDate?: string; linkLabel?: string; reflectionNotes?: ReflectionNote[]; en?: BulletinEnglish; schedule?: { date: string; time: string; allDay: boolean; sourceId: string } };
+export type BulletinContent = { time: string; titleEn?: TranslatedText; linksEn?: BulletinLinkEnglish[]; sermonSource?: { id: string; version: number; date: string; title: string }; englishSermon?: { title: string; text: string }; sections: { title: string; visible: boolean; rows: BulletinRow[] }[] };
 export function bulletinEnglishSermonUrl(content: BulletinContent) {
   for (const section of content.sections) {
     if (!section.visible) continue;
@@ -49,14 +49,26 @@ export function formatBulletinTime(time: string, locale: "ko" | "en" = "ko") {
 export function newBulletinRow(title = ""): BulletinRow {
   return { id: crypto.randomUUID(), title, body: "", person: "", url: "", image: "", standing: false };
 }
+export function withWorshipLabels(row: BulletinRow): BulletinRow {
+  const labels: Record<string, string> = {
+    "환영 및 광고": "Welcome & Announcements", "경배와찬양": "Praise & Worship", "기도": "Prayer",
+    "성경봉독": "Scripture Reading", "말씀": "Message", "결단찬양": "Response Song", "축도": "Benediction",
+    "파송 찬양": "Sending Song", "예배 후 광고": "Closing Announcements",
+  };
+  const people: Record<string, string> = { "다같이": "Everyone", "인도자": "Worship Leader", "뉴웨이브 찬양팀": "Newave Worship Team" };
+  return { ...row, en: { ...row.en,
+    ...(labels[row.title] ? { title: { source: row.title, value: labels[row.title] } } : {}),
+    ...(people[row.person] ? { person: { source: row.person, value: people[row.person] } } : {}),
+  } };
+}
 export function emptyBulletinContent(): BulletinContent {
   const people: Record<string, string> = {
     "인도": "이사야 목사", "말씀": "이사야 목사", "축도": "이사야 목사", "교회소식": "이사야 목사",
-    "결단찬양": "다같이", "경배와 찬양": "뉴웨이브 찬양팀",
+    "결단찬양": "다같이", "파송 찬양": "다같이", "경배와찬양": "뉴웨이브 찬양팀", "성경봉독": "인도자",
     "담당교역자": "이사야 목사", "부장": "박덕우 장로, 이봉준 장로", "팀장": "김승환 집사",
   };
   return { time: "14:00", sections: bulletinSections.map((title, i) => ({ title, visible: true, rows:
-    (i === 0 ? ["인도", "경배와 찬양", "기도", "성경봉독", "말씀", "결단찬양", "축도", "교회소식"] : i === 4 ? ["담당교역자", "부장", "팀장"] : []).map(name => ({ ...newBulletinRow(name), person: people[name] ?? "" })) })) };
+    (i === 0 ? ["환영 및 광고", "경배와찬양", "기도", "성경봉독", "말씀", "결단찬양", "축도", "파송 찬양", "예배 후 광고"] : i === 4 ? ["담당교역자", "부장", "팀장"] : []).map(name => withWorshipLabels({ ...newBulletinRow(name), person: people[name] ?? "", standing: ["경배와찬양", "결단찬양", "축도"].includes(name) })) })) };
 }
 export function safeBulletinUrl(value: string, image = false) {
   if (!value) return "";
@@ -68,6 +80,8 @@ export function validBulletinContent(value: unknown): value is BulletinContent {
   if (!value || typeof value !== "object") return false;
   const content = value as BulletinContent;
   return typeof content.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(content.time)
+    && (content.sermonSource === undefined || Boolean(content.sermonSource && typeof content.sermonSource.id === "string" && /^[0-9a-f-]{36}$/i.test(content.sermonSource.id) && Number.isInteger(content.sermonSource.version) && content.sermonSource.version > 0 && validAnnouncementDate(content.sermonSource.date) && typeof content.sermonSource.title === "string" && content.sermonSource.title.length <= 120))
+    && (content.englishSermon === undefined || Boolean(content.englishSermon && typeof content.englishSermon.title === "string" && content.englishSermon.title.length <= 200 && typeof content.englishSermon.text === "string" && content.englishSermon.text.length <= 100000))
     && (content.titleEn === undefined || validTranslatedText(content.titleEn, 120))
     && (content.linksEn === undefined || (Array.isArray(content.linksEn) && content.linksEn.length <= 50 && new Set(content.linksEn.map(link => link?.url)).size === content.linksEn.length && content.linksEn.every(link => link && typeof link.url === "string" && link.url.length <= 2000 && safeBulletinUrl(link.url) === link.url && (link.title === undefined || validTranslatedText(link.title, 120)) && (link.description === undefined || validTranslatedText(link.description, 2000)))))
     && Array.isArray(content.sections) && content.sections.length === 5 && content.sections.every((section, i) =>
@@ -82,5 +96,6 @@ export function validBulletinContent(value: unknown): value is BulletinContent {
         && (row.linkLabel === undefined || (typeof row.linkLabel === "string" && row.linkLabel.length <= 80))
         && (row.reflectionNotes === undefined || validReflectionNotes(row.reflectionNotes))
         && (row.en === undefined || validBulletinEnglish(row.en))
+        && (row.schedule === undefined || Boolean(row.schedule && validAnnouncementDate(row.schedule.date) && typeof row.schedule.time === "string" && (!row.schedule.time || /^([01]\d|2[0-3]):[0-5]\d$/.test(row.schedule.time)) && typeof row.schedule.allDay === "boolean" && !(row.schedule.allDay && row.schedule.time) && typeof row.schedule.sourceId === "string" && row.schedule.sourceId.length <= 100))
         && (!row.url || safeBulletinUrl(row.url) === row.url) && (!row.image || safeBulletinUrl(row.image, true) === row.image)));
 }

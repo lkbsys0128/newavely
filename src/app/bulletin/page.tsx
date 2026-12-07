@@ -6,6 +6,7 @@ import { seattleDate } from "@/lib/prayer-meetings";
 import { getPublicLinks, type PublicLink } from "@/lib/public-links";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 180;
 export const metadata = { title: "주보 | Newavely" };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ date?: string }> }) {

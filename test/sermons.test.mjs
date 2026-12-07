@@ -1,0 +1,92 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { loadTsModule } from "./load-ts-module.mjs";
+const { upcomingSunday, emptySermon, sermonReady, sermonInputSchema, applySermon } = loadTsModule("../src/lib/sermons.ts");
+const { emptyBulletinContent, validBulletinContent } = loadTsModule("../src/lib/bulletin-content.ts");
+const { parseBulletinGeneration, bulletinGenerationInput } = loadTsModule("../src/lib/bulletin-generation.ts");
+const { buildBibleLink } = loadTsModule("../src/lib/bible-links.ts");
+const { pacificCalendarToday, bulletinCalendarRows, bulletinEventDates, sortBulletinEvents } = loadTsModule("../src/lib/bulletin-calendar.ts");
+const { roles } = loadTsModule("../src/lib/rbac.ts");
+const { getVisibleNavItems } = loadTsModule("../src/lib/navigation.ts");
+const { roleViewSnapshot, canInspectRoleViews } = loadTsModule("../src/lib/role-view.ts");
+const plain = value => JSON.parse(JSON.stringify(value));
+const sermon = () => ({ id: "11111111-1111-4111-8111-111111111111", version: 2, state: "ready", data: {
+  ...emptySermon("2026-12-06"), title: "빛", passage: "이사야 9:1-7", bibleUrl: buildBibleLink(23, 9), manuscript: "원문", introduction: "도입",
+  reflections: [{ text: "빛은 우리를 찾아옵니다.", answer: "빛", note: "해설" }], applications: "나누어 봅시다.",
+} });
+test("Sunday defaults use Seattle today without advancing Sunday or mutating saved choices", () => {
+  for (const [input, output] of [["2026-12-05","2026-12-06"],["2026-12-06","2026-12-06"],["2026-12-07","2026-12-13"],["2026-12-31","2027-01-03"]]) assert.equal(upcomingSunday(input), output);
+  assert.equal(pacificCalendarToday(new Date("2026-12-07T06:00:00Z")), "2026-12-06");
+  assert.throws(() => upcomingSunday("2026-02-30"));
+  const first = emptySermon("2026-12-06"); first.preacher = "초청 목사"; first.date = "2026-12-20";
+  assert.equal(emptySermon("2026-12-06").preacher, "이사야 목사");
+  assert.equal(first.preacher, "초청 목사"); assert.equal(first.date, "2026-12-20");
+});
+test("ready material validates sources and never fabricates an absent answer", () => {
+  const data = sermon().data; assert.equal(sermonReady(data), true);
+  assert.equal(sermonReady({ ...data, manuscript: " " }), false);
+  assert.equal(sermonReady({ ...data, reflections: [{ text: "문장", answer: "없는 답", note: "해설" }] }), false);
+  assert.equal(sermonInputSchema.safeParse({ ...data, bibleUrl: "http://attacker.example" }).success, false);
+});
+test("import pins a source revision and preserves unrelated sections and original objects", () => {
+  const original = emptyBulletinContent(); original.sections[1].rows.push({ ...original.sections[0].rows[0], title: "수동 광고" });
+  original.englishSermon = { title: "Old", text: "Old translation" };
+  const result = applySermon(original, sermon());
+  assert.equal(result.sections[0].rows.length, 9); assert.equal(result.sections[0].rows[4].body, "빛");
+  assert.equal(result.sections[2].rows[1].body, "1. ‘빛’은 우리를 찾아옵니다.");
+  assert.equal(result.sermonSource.version, 2); assert.equal(result.englishSermon, undefined);
+  assert.deepEqual(plain(result.sections[1]), plain(original.sections[1]));
+  assert.equal(original.englishSermon.text, "Old translation"); assert.equal(validBulletinContent(result), true);
+});
+test("sermon import retains next prayer and bilingual fixed worship labels", () => {
+  const original = emptyBulletinContent();
+  original.sections[0].rows.push({ ...original.sections[0].rows[0], id: "next-prayer", title: "다음 주 기도", person: "담당자 형제" });
+  const result = applySermon(original, sermon());
+  assert.equal(result.sections[0].rows.at(-1).person, "담당자 형제");
+  assert.equal(result.sections[0].rows[0].en.title.value, "Welcome & Announcements");
+  assert.equal(result.sections[0].rows[1].en.person.value, "Newave Worship Team");
+});
+test("generation preserves bilingual reflection mappings and rejects invalid output", () => {
+  const pair = { ko: "빛", en: "Light" };
+  const result = parseBulletinGeneration("sharing", { introduction: pair, points: [{ text: pair, answer: pair, note: pair }], applications: pair, warnings: [] });
+  const row = result.rows[1]; assert.equal(row.body, "1. ‘빛’");
+  assert.equal(row.en.reflectionNotes.source, JSON.stringify(row.reflectionNotes));
+  assert.equal(row.en.reflectionNotes.value[0].text, "1. ‘Light’");
+  assert.throws(() => parseBulletinGeneration("sharing", { introduction: pair, points: [{ text: pair, answer: { ko: "없는", en: "Missing" }, note: pair }], applications: pair, warnings: [] }));
+  assert.throws(() => parseBulletinGeneration("sermon", { title: "T", text: "", warnings: [] }));
+  assert.equal(bulletinGenerationInput("sharing", sermon(), "2026-12-06", []).manuscript, undefined);
+});
+test("announcement generation requires complete source coverage and keeps trusted source links", () => {
+  const source = { ...emptyBulletinContent().sections[0].rows[0], id: "sheet-0-row-1", url: "https://example.com" };
+  const output = { items: [{ sourceIds: [source.id], title: { ko: "행사", en: "Event" }, body: { ko: "12/13", en: "Dec 13" }, events: [{ date: "2026-12-13", time: "16:00", allDay: false }] }], warnings: [] };
+  const result = parseBulletinGeneration("announcements", output, [source]);
+  assert.equal(result.rows[0].url, source.url); assert.equal(result.events[0].schedule.sourceId, source.id);
+  assert.throws(() => parseBulletinGeneration("announcements", { items: [], warnings: [] }, [source]));
+  assert.throws(() => parseBulletinGeneration("announcements", { ...output, items: [...output.items, ...output.items] }, [source]));
+  output.items[0].events[0].time = "25:00"; assert.throws(() => parseBulletinGeneration("announcements", output, [source]));
+});
+test("merged announcements never silently discard distinct source links", () => {
+  const first = { ...emptyBulletinContent().sections[0].rows[0], id: "a", url: "https://example.com/a" };
+  const second = { ...first, id: "b", url: "https://example.com/b" };
+  const output = { items: [{ sourceIds: ["a", "b"], title: { ko: "행사", en: "Event" }, body: { ko: "내용", en: "Details" }, events: [] }], warnings: [] };
+  assert.throws(() => parseBulletinGeneration("announcements", output, [first, second]), /distinct_source_links/);
+  assert.equal(parseBulletinGeneration("announcements", output, [{ ...first, url: "" }, second]).rows[0].url, second.url);
+});
+test("structured calendar avoids source duplicates and sorts all-day, timed, unknown events", () => {
+  const content = emptyBulletinContent(); const base = { ...content.sections[0].rows[0], title: "일정", body: "12/13" };
+  content.sections[1].rows = [{ ...base, id: "sheet-a" }];
+  const event = (id, time, allDay = false) => ({ ...base, id, schedule: { date: "2026-12-13", time, allDay, sourceId: "sheet-a" } });
+  content.sections[3].rows = [event("late", "16:00"), event("unknown", ""), event("early", "09:00"), event("all", "", true)];
+  const rows = bulletinCalendarRows(content); assert.equal(rows.length, 4);
+  assert.deepEqual(Array.from(sortBulletinEvents(rows), row => row.id), ["all", "early", "late", "unknown"]);
+  assert.deepEqual(Array.from(bulletinEventDates(rows[0], "2026-12-06", "2026-12-01")), ["2026-12-13"]);
+});
+test("role inspector is owner-only and follows navigation for every role, including pending visitors", () => {
+  for (const role of roles) {
+    assert.equal(canInspectRoleViews("ready", role), role === "owner");
+    assert.equal(canInspectRoleViews("onboarding", role), false);
+    assert.deepEqual(Array.from(roleViewSnapshot(role).rows.filter(row => row.visible), row => row.href), Array.from(getVisibleNavItems(role), row => row.href));
+  }
+  for (const role of ["guest", "pending"]) assert.deepEqual(Array.from(roleViewSnapshot(role).rows.filter(row => row.visible), row => row.href), ["/prayer", "/bulletin", "/links"]);
+  assert.equal(roleViewSnapshot("member").rows.find(row => row.href === "/sermons").visible, false);
+});

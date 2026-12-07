@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 import { useLanguage } from "./language-provider";
 import { safeBulletinUrl, type BulletinRow } from "@/lib/bulletin-content";
-import { bulletinEventDates, calendarDays, calendarMonth, pacificCalendarToday } from "@/lib/bulletin-calendar";
+import { bulletinEventDates, calendarDays, calendarMonth, pacificCalendarToday, sortBulletinEvents } from "@/lib/bulletin-calendar";
 import styles from "./bulletin-calendar.module.css";
 import { translatedBulletinRow } from "@/lib/bulletin-translation";
 
@@ -14,6 +14,7 @@ export function BulletinCalendar({ rows, date }: { rows: BulletinRow[]; date: st
   const [selected, setSelected] = useState(date);
   const [today, setToday] = useState("");
   useEffect(() => {
+    const current = pacificCalendarToday(); setMonth(calendarMonth(current)); setSelected(current);
     const update = () => setToday(pacificCalendarToday());
     update();
     document.addEventListener("visibilitychange", update);
@@ -23,12 +24,12 @@ export function BulletinCalendar({ rows, date }: { rows: BulletinRow[]; date: st
   const events = useMemo(() => rows.map(row => ({ row, dates: bulletinEventDates(row, date, month) })), [rows, date, month]);
   const byDay = new Map<string, BulletinRow[]>();
   for (const event of events) for (const day of event.dates) byDay.set(day, [...(byDay.get(day) ?? []), event.row]);
-  const selectedRows = byDay.get(selected) ?? [];
+  const selectedRows = sortBulletinEvents(byDay.get(selected) ?? []);
   const undated = events.filter(event => event.dates.length === 0 && !/매주/.test(`${event.row.title}\n${event.row.body}`));
   const format = (value: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale === "ko" ? "ko-KR" : "en-US", { timeZone: "UTC", ...options }).format(new Date(`${value}T00:00:00Z`));
   const move = (offset: number) => { const next = calendarMonth(month, offset); setMonth(next); setSelected(next); };
   const details = (items: BulletinRow[]) => items.map(original => { const row = translatedBulletinRow(original, locale); return <article key={row.id} className={styles.event}>
-    <h4>{row.title}</h4>{row.person ? <p className={styles.person}>{row.person}</p> : null}
+    <h4>{row.title}</h4><p className={styles.person}>{row.schedule?.time || t(row.schedule?.allDay ? "sermonAllDay" : "sermonUnknownTime")}</p>{row.person ? <p className={styles.person}>{row.person}</p> : null}
     {row.body ? <p>{row.body}</p> : null}
     {safeBulletinUrl(row.url) ? <a href={safeBulletinUrl(row.url)} target="_blank" rel="noopener noreferrer">{t("bulletinCalendarLink")}<ExternalLink size={14} aria-hidden="true" /></a> : null}
     {safeBulletinUrl(row.image, true) ? <img src={safeBulletinUrl(row.image, true)} alt={row.title} loading="lazy" referrerPolicy="no-referrer" /> : null}

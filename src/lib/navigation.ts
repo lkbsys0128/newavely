@@ -18,6 +18,7 @@ export const navItems: NavItem[] = [
   { href: "/calendar", label: "캘린더" },
   { href: "/prayer", label: "오늘의 기도회", public: true },
   { href: "/bulletin", label: "주보", public: true },
+  { href: "/sermons", label: "설교 자료", requiredPermission: "roles:manage" },
   { href: "/links", label: "링크", requiredPermission: "links:read", public: true },
   { href: "/feedback", label: "피드백" },
   { href: "/permissions", label: "권한" },

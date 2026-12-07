@@ -14,10 +14,14 @@ import { PrayerEntryLinks } from "@/components/prayer-entry-links";
 import { MemberAttendanceRates } from "@/components/member-attendance-rates";
 import { UnregisteredAccounts } from "@/components/unregistered-accounts";
 import { decemberBulletin } from "./december-bulletin";
+import { SermonManager } from "@/components/sermon-manager";
+import { RoleViewInspector } from "@/components/role-view-inspector";
 
 export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   const { view, edit, state, image, image2 } = await searchParams;
+  if (view === "role-views") return <main className="main-content"><RoleViewInspector /></main>;
+  if (view === "sermons") return <main className="main-content"><SermonManager today={seattleDate()} initial={[]} /></main>;
   if (view === "unregistered") return <main className="main-content"><UnregisteredAccounts accounts={[
     { auth_user_id: "06400000-0000-4000-8000-000000000001", name: "미승인 테스트 계정", email: "pending@example.test", created_at: "2026-11-30T00:00:00Z", legacy_member_id: null },
   ]} /></main>;

@@ -1,0 +1,83 @@
+# Sermon Materials and Bulletin Preparation
+
+## Available workflow
+
+1. A registered owner/admin opens `/sermons`, writes structured sermon materials,
+   and saves a draft or marks it ready. New dates default to the upcoming Seattle
+   Sunday (including today on Sunday). Preacher defaults to 이사야 목사 and remains editable.
+2. In the bulletin editor's basic-information section, search and choose a ready
+   sermon. Importing explicitly replaces worship/sharing content after confirmation;
+   unrelated announcement and guidance content remains intact. The source ID and
+   revision are retained privately. Source edits never mutate published bulletins.
+3. Generate English sermon, sharing, and announcements separately. Announcements
+   use the existing fixed Google Sheet, including all sections. Review the candidate,
+   warnings, translations, and calendar dates/times before applying it. Each explicit
+   apply replaces only that part; it does not save or publish the bulletin.
+4. Edit any generated content, save the bulletin draft, preview both languages,
+   and explicitly publish with the existing version-checked `save_web_bulletin` RPC.
+
+English sermons are plain-text, readable pages at `/bulletin/sermon/YYYY-MM-DD`.
+Only the latest public bulletin's English snapshot is accessible on dynamic routes;
+the existing December 6 static sermon page remains unchanged. Seasonal decoration
+is already excluded from sermon routes. Manuscripts and original notes stay private.
+
+The owner-only role inspector is in `/permissions`. It uses the shared navigation
+rules and describes role scopes. It is not impersonation and never changes the
+session, database role, or access to personal data. A hidden menu is distinguished
+from a forbidden resource. Registered admins can write sermons; ordinary members,
+welcome/staff/leader roles, and pending accounts cannot. Delegation is not yet enabled.
+
+## Deployment
+
+- Apply `db/068_sermon_materials.sql` after 067 in a non-production database first.
+  It adds private versioned sermons, immutable revision snapshots, and generation
+  records; it does not alter existing bulletin data.
+- Server-only environment variables: existing `OPENAI_API_KEY`; explicit
+  `BULLETIN_AI_MODEL` supporting Responses structured outputs; `BULLETIN_AI_ENABLED=true`
+  only after Preview verification. Without these, manual sermon editing/import works.
+- Existing `GOOGLE_SERVICE_ACCOUNT_EMAIL` and `GOOGLE_PRIVATE_KEY` must have viewer
+  access to the announcements sheet. Preview and Production need separate settings.
+- No `NEXT_PUBLIC_` secrets, new cron, or service-role writes. AI is disabled by default.
+- Deploy code after the migration. Test complete Preview authoring/import/generation/
+  save/publish and public English reading before a separate production decision.
+
+## Reliability and limits
+
+AI requests use the maintained repository skill with strict JSON output and domain
+validation. The app sends only the requested source section, not member rosters.
+Each request has an idempotent ID and private source snapshot; duplicate submissions
+do not call the provider again. There is one in-flight request per author and a
+12-request/hour DB limit. Requests have a 110-second provider timeout and a three-
+minute DB lease. No automatic retry after uncertain provider acceptance. The user
+can explicitly request another attempt after the lease; it may incur another charge.
+
+Cancellation prevents result completion/application, but cannot guarantee the
+provider stops billing an already-started request. Completed candidates are stored
+and recovered when selecting the same sermon revision/date. The editor's unsaved
+manual changes still need a draft save before leaving. Provider usage tokens/model
+are stored for completed requests; failed or cancelled requests can still incur
+charges and are not a complete billing ledger. Use the provider dashboard for billing.
+
+Calendar dates and times are editable structured fields. All-day events come first,
+then timed events, then unknown-time entries. Existing text-only events retain their
+date parsing and show time unconfirmed. Missing/ambiguous source details require
+human review. AI recurrence extraction is bounded to 50 occurrences; it is not a
+permanent recurring-calendar engine. No date or time is silently set to midnight.
+
+Deferred: granular delegated sermon/editor/publisher permissions, automatic background
+resumption of interrupted generations, automatic dirty-form recovery, and an editor
+for the historical static December 6 English sermon. No unattended publishing.
+
+## Integration verification
+
+- TypeScript check and production webpack build pass.
+- 364 tests pass, including disposable PGlite role/RLS/RPC tests and mocked provider
+  contract checks. One concurrent run stalled in the existing prayer SQL suite;
+  the full serial rerun (`npm test -- --test-concurrency=1`) passed.
+- New modules pass the repository's Next.js/TypeScript ESLint configuration.
+- Browser checks cover 320px/390px mobile and 1280px desktop, Korean/English,
+  light/dark, source selection empty/error states, Bible search, and role selection.
+  A Chrome dictionary extension caused a hydration warning outside the app markup.
+- Real Supabase/Sheets/OpenAI generation-to-publication is not verified in this
+  worktree: no non-production credentials or applied migration are available.
+  No production SQL, merge, or deployment was performed as part of implementation.
