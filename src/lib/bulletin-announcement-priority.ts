@@ -38,6 +38,6 @@ export function mergeAnnouncementPriorities(existing: BulletinRow[], incoming: B
     }
     if (matches.length !== 1) return { ...row };
     const old = matches[0];
-    return { ...row, announcementPriority: old.announcementPriority, deadlineDate: old.deadlineDate, linkLabel: old.linkLabel, en: old.en };
+    return { ...row, announcementPriority: old.announcementPriority, deadlineDate: old.deadlineDate, linkLabel: old.linkLabel, en: { ...old.en, ...row.en } };
   });
 }

@@ -13,7 +13,7 @@ export const generationSchemas = {
     events: z.array(z.object({ date: z.string(), time: z.string(), allDay: z.boolean() }).strict()).max(20),
   }).strict()).max(50), warnings: z.array(z.string().max(500)).max(20) }).strict(),
 };
-export type GenerationCandidate = { kind: GenerationKind; warnings: string[]; rows?: BulletinRow[]; events?: BulletinRow[]; englishSermon?: { title: string; text: string }; scriptureEnglish?: string; context?: { sermonId: string; version: number; date: string }; preparedAt?: string };
+export type GenerationCandidate = { kind: GenerationKind; warnings: string[]; rows?: BulletinRow[]; events?: BulletinRow[]; englishSermon?: { title: string; text: string }; scriptureEnglish?: string; context?: { sermonId?: string; version?: number; date: string }; preparedAt?: string };
 function bilingualRow(title: string, titleEn: string, body: { ko: string; en: string }): BulletinRow {
   return { ...newBulletinRow(title), body: body.ko, en: { title: { source: title, value: titleEn }, body: { source: body.ko, value: body.en } } };
 }
