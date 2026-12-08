@@ -1,0 +1,117 @@
+# Optimization review checkpoint
+
+Date: December 8, 2026. Baseline main: `739af91790e0c0d02320ce9cab75a4c614cda36d`.
+This is a review checkpoint, not a claim that every production acceptance criterion
+has been met. No Production merge, migration, environment change or deployment
+was made. Existing user changes in the original worktree were preserved.
+
+## Review units
+
+All links below were open Draft PRs when checked. They are independent branches,
+not permission to deploy. Each PR documents its own validation and limitations.
+
+| PR | Change | Important gate |
+| --- | --- | --- |
+| [261](https://github.com/lkbsys0128/newavely/pull/261) | Architecture inventory and baseline | Historical DB timings are not current route latency |
+| [262](https://github.com/lkbsys0128/newavely/pull/262) | Privacy-safe performance instrumentation | Default OFF; activation needs approval |
+| [263](https://github.com/lkbsys0128/newavely/pull/263) | Parallel independent public page reads | No shared cache or private-history expansion |
+| [264](https://github.com/lkbsys0128/newavely/pull/264) | Isolated CI checks | Branch protection is not changed |
+| [265](https://github.com/lkbsys0128/newavely/pull/265) | Lazy bulletin editor and preview URL cleanup | Existing draft/publish permission boundaries retained |
+| [266](https://github.com/lkbsys0128/newavely/pull/266) | Hidden-page prayer polling and refresh deduplication | Backoff, retry and completed-state behavior preserved |
+| [267](https://github.com/lkbsys0128/newavely/pull/267) | Restore preflight and cleanup guards | Not proof of complete Supabase recovery |
+| [268](https://github.com/lkbsys0128/newavely/pull/268) | Exact direct dependency versions | Lockfile-installed versions unchanged |
+| [269](https://github.com/lkbsys0128/newavely/pull/269) | Atomic attendance event provisioning | Apply 071 SQL before app; do not delete historical duplicates |
+| [270](https://github.com/lkbsys0128/newavely/pull/270) | AI failure/cancel/retry tests | No paid provider calls or new execution engine |
+| [271](https://github.com/lkbsys0128/newavely/pull/271) | New-family sync audit failure and response minimization | Data and audit are not one transaction; partial result explicit |
+| [272](https://github.com/lkbsys0128/newavely/pull/272) | Safe bilingual data-loading errors | Raw provider diagnostics never become page text |
+| [273](https://github.com/lkbsys0128/newavely/pull/273) | Respect seasonal preference before mounting artwork | OFF does not transiently request decorative images |
+
+Unpublished authorization/RLS, dependent loader work, and controlled framework/
+transitive dependency validation remain on local review branches. The repository
+is public; unresolved security detail is not published. The combined validation
+branch contains that work and must not be pushed or merged as a single PR.
+
+## Combined verification
+
+Node 24.23.0 / Next 16.5.1 local integration build, including all listed runtime
+changes plus the local review stack:
+
+- **463 tests pass**, none failed or skipped. Typecheck and production build pass.
+- Changed-file lint: **66 code files, zero errors, seven existing warnings**
+  (four unused action arguments, three image warnings).
+- Real disposable PostgreSQL 17.6 + PostgREST 13.0.7: seven scenario groups,
+  seven roles across four registration states, scoped joins, revocation,
+  invalid credentials, concurrency and audit rollback.
+- Event provisioning: 1/5/10/25/50 mixed authenticated/Cron callers all leave
+  exactly two events and two audits per requested date. Existing rows retained.
+- New-family repeated HTTP sync: two empty response bodies, one stored row,
+  administrator-managed fields preserved.
+- Existing standalone onboarding-access and prayer-template SQL fixtures pass
+  through psql on an empty, network-disabled PostgreSQL 17.6 container.
+- Browser: 12 bulletin editor combinations, six prayer lifecycle combinations,
+  36 error screens; 320/390/1440px, relevant Korean/English and light/dark states.
+  No horizontal overflow or page errors. Input survives edit/preview transitions.
+- Development fixtures remain unavailable in the production-mode local build;
+  cross-origin cancellation and disabled MCP routes preserve their guards.
+
+Five initial combined SQL test failures were missing service_role in an old
+synthetic fixture, not permission failures in the application. The fixture now
+creates that role and the complete suite passes. The local schema includes all
+reviewed changes; migration ordering is still required on an existing environment.
+
+These are not live Supabase Auth, production p95, real-device battery, or paid
+AI generation measurements. Screenshots and detailed synthetic reports are kept
+locally under each audit worktree's `output/` rather than committed.
+
+## Measured results and interpretation
+
+| Observation | Evidence | Meaning / limitation |
+| --- | --- | --- |
+| Bulletin initial client code reduced | 79,056 raw / 24,163 gzip bytes removed from the measured initial load | Editor still loads on demand; not a field LCP claim |
+| Independent reads overlap | Deferred-promise behavior tests and alternating synthetic delay samples | Fewer serial waits, not measured Supabase latency savings |
+| Attendance provisioning race removed from app/Cron RPC path | Old deterministic race: 10 callers produced 20 rows; new bounded concurrency: two rows/two audits | No cleanup of existing duplicates; old deployments/direct SQL outside guarantee |
+| New-family response payload removed | Actual Supabase SDK/PostgREST response body empty, count retained | Does not make the full sync/audit operation atomic |
+| OFF seasonal initialization corrected | 8-9 decorative requests / 9,728-10,326 decoded bytes before; zero after | Small waste fixed; not a major bottleneck claim |
+| No need for animation rewrite demonstrated | 390 portrait / 844 landscape / 1440 desktop; 4x CPU-throttled headless Chrome, short steady-state samples | Not real mobile GPU/battery or field Web Vitals |
+
+The seasonal probe is `scripts/audit/measure-seasonal-rendering.mjs`. It requires
+a localhost production-mode server, blocks external network requests, and uses
+an isolated browser profile. `EXPECT_NO_OFF_ASSETS=true` makes the regression a
+hard assertion. It also checks reduced motion, synthetic visibility pause, and
+cross-tab preference updates. It measures a credential-free setup screen, not
+authenticated dashboard rendering; first-login mobile behavior remains unverified.
+
+## Phase coverage and remaining evidence
+
+| Phase | Evidence completed locally / read-only | Remaining gate |
+| --- | --- | --- |
+| 0 Discovery | Architecture, routes, DB objects, baseline build/tests, prior work | Recheck deployed SHA before rollout |
+| 1 Baseline | Synthetic CPU/query/scheduling/browser probes, safe instrumentation | Real route distributions, cold/warm, field Web Vitals |
+| 2 Database | Role-aware local plans, fixtures, HTTP checks, bounded concurrency | Private policy review and approved Preview validation |
+| 3 Backend | Narrower page reads, scheduling, atomic event provisioning | Request-member deduplication benefit unmeasured; no new shared private cache |
+| 4 Frontend | Lazy editor, lifecycle checks, responsive screens, seasonal probe/fix | Real mobile post-login device test and field INP/LCP |
+| 5 Caching | Dynamic/private/published boundaries preserved | Cache benefit and expiry/invalidation contract not established; deliberately deferred |
+| 6 Security | Local negative role/state/direct-table/RPC tests and safe error output | Private visibility decision; full live Auth/Storage acceptance |
+| 7 Infrastructure | Existing regions/topology reviewed | Identical-data matched-region measurements and cost; no region move |
+| 8 AI | Provider fault, timeout, malformed result, claim, cancellation, lost acknowledgement tests | Real nonproduction generation/store/recovery; actual bill |
+| 9 Schedules | Duplicate event provisioning and partial sync failure tests | Hosted missed-run recovery and actual schedule monitoring |
+| 10 Observability | Safe correlation spans, error categories, operational proposals | Activate approved metrics and establish sample-based SLOs |
+| 11 Cost | Reduced avoidable work, no new paid service | Account usage/credits/bills unavailable; no savings estimate |
+| 12 CI/dependencies | Reproducible pins, CI run, local targeted maintenance | Review/merge gates and protected-branch settings approval |
+| 13 Recovery | Synthetic full restore plus extension-failure/cleanup tests | Full Supabase/Auth/Storage recovery in an approved isolated target |
+| 14 Maintainability | Narrow helpers and testable boundaries, no large rewrite | Broader decomposition only for a measured need |
+
+## Decisions, not speculative changes
+
+No Redis, replica, sharding, microservice, paid monitoring or region migration is
+justified by the current evidence. Do not add shared caching of member data to
+remove one request-local lookup. Historical cumulative query statistics cannot
+establish a current p95 bottleneck. Advisor counts alone do not justify removing
+indexes, merging policies, or granting anonymous function execution.
+
+Use the [operations readiness runbook](operations-readiness.md) for approval,
+deployment ordering, incident response and rollback boundaries. Before production
+approval, identify exactly which independent PRs and SQL files are being deployed,
+validate that combined SHA, and retain the previous compatible deployment.
+Full project acceptance remains open until the external validation gates above
+are completed; passing local tests does not close them.
