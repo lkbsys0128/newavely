@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { ExternalLink, Upload, X, Newspaper, Plus, Pencil, ChevronDown, Copy, Trash2 } from "lucide-react";
 import { ActionOptions } from "@/components/action-tools";
 import { useLanguage } from "@/components/language-provider";
@@ -10,10 +11,20 @@ import { publishBulletin } from "@/app/bulletin/actions";
 import { bulletinMaxBytes, type Bulletin } from "@/lib/bulletin";
 import { formatPrayerDate } from "@/lib/prayer-meetings";
 import { BulletinShare } from "@/components/prayer-share";
-import { WebBulletinDocument, WebBulletinEditor } from "./web-bulletin";
+import { WebBulletinDocument } from "./web-bulletin";
 import type { PublicLink } from "@/lib/public-links";
 import { BulletinDeleteDialog } from "./bulletin-delete-dialog";
 import { translatedText } from "@/lib/bulletin-translation";
+
+function BulletinEditorLoading() {
+  const { t, locale } = useLanguage();
+  return <p role="status" lang={locale}>{t("bulletinEditorLoading")}</p>;
+}
+
+const WebBulletinEditor = dynamic(
+  () => import("./web-bulletin-editor").then(module => module.WebBulletinEditor),
+  { loading: BulletinEditorLoading },
+);
 
 export function BulletinPage({ bulletin, imageUrl, canEdit, error, today, history = [], latestDate = bulletin?.event_date ?? "", links = [], linksError = "" }: {
   bulletin: Bulletin | null; imageUrl: string; canEdit: boolean; error: string; today: string;
@@ -26,17 +37,12 @@ export function BulletinPage({ bulletin, imageUrl, canEdit, error, today, histor
   const [deleting, setDeleting] = useState(false);
   const [webEdit, setWebEdit] = useState<"new" | "edit" | "copy" | null>(null);
   const [replacing, setReplacing] = useState(false);
-  const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState("");
+  const [{ file, preview }, setImage] = useState<{ file: File | null; preview: string }>({ file: null, preview: "" });
+  const setFile = (selected: File | null) => setImage({ file: selected, preview: selected ? URL.createObjectURL(selected) : "" });
   const [message, setMessage] = useState("");
   const [pending, startTransition] = useTransition();
   const formRef = useRef<HTMLFormElement>(null);
-  useEffect(() => {
-    if (!file) { setPreview(""); return; }
-    const url = URL.createObjectURL(file);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
   return <>
     <header className="bulletin-heading bulletin-page-heading" lang={locale}><div><p className="eyebrow">{t("bulletinCommunity")}</p><h1><Newspaper size={28} />{t("bulletin")}</h1></div>
       {!webEdit && !editing ? <div className="bulletin-actions" lang={locale}>{imageUrl ? <a className="secondary-button action-icon" aria-label={t("viewOriginal")} title={t("viewOriginal")} href={imageUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={19} aria-hidden="true" /></a> : null}

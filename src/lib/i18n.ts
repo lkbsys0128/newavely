@@ -4,6 +4,7 @@ export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
 
 const ko = {
+  bulletinEditorLoading: "주보 편집기를 불러오는 중…",
   ...sermonKo,
   bulletinCommunity: "뉴웨이브 공동체", bulletinWorshipTab: "예배", bulletinNewsTab: "광고", bulletinInfoTab: "안내", bulletinTabs: "주보 내용 선택", bulletinCommunityLinks: "공동체 링크", bulletinNoLinks: "등록된 링크가 없습니다.", bulletinWorshipOrder: "예배 순서", bulletinPeople: "섬기는 사람들", bulletinReadBible: "성경 읽기 (한국어)",
   bulletinEditLanguage: "편집 언어", bulletinTranslationHelp: "영문이 없거나 한국어 원문이 바뀐 항목은 한국어로 표시됩니다.", bulletinTranslationStale: "원문이 변경되었습니다. 영문을 확인하고 수정해주세요.", bulletinEnglishTitle: "제목 (영문)", bulletinEnglishBody: "내용 (영문)", bulletinEnglishPerson: "담당자 (영문)", bulletinEnglishLinkTitle: "링크 문구 (영문)", bulletinEnglishLinkDescription: "링크 설명 (영문)", bulletinEnglishNote: "해설 (영문)",
@@ -69,6 +70,7 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  bulletinEditorLoading: "Loading bulletin editor…",
   ...sermonEn,
   bulletinCommunity: "Newave Community", bulletinWorshipTab: "Worship", bulletinNewsTab: "News", bulletinInfoTab: "Info", bulletinTabs: "Bulletin sections", bulletinCommunityLinks: "Community Links", bulletinNoLinks: "No links available.", bulletinWorshipOrder: "Order of Worship", bulletinPeople: "Our Leaders", bulletinReadBible: "Read Scripture (Korean)",
   bulletinEditLanguage: "Editing language", bulletinTranslationHelp: "Items without English text, or whose Korean source has changed, are shown in Korean.", bulletinTranslationStale: "The source has changed. Review and update the English text.", bulletinEnglishTitle: "Title (English)", bulletinEnglishBody: "Content (English)", bulletinEnglishPerson: "Leader (English)", bulletinEnglishLinkTitle: "Link label (English)", bulletinEnglishLinkDescription: "Link description (English)", bulletinEnglishNote: "Notes (English)",
