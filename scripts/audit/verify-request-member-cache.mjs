@@ -20,13 +20,13 @@ function fixture() {
     global: { fetch: async input => {
       const url = new URL(typeof input === "string" ? input : input.url ?? input);
       assert.equal(url.origin, "https://synthetic.invalid");
+      const response = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
       const table = url.pathname.split("/").at(-1);
       const columns = url.searchParams.get("select");
       const filter = url.searchParams.get("auth_user_id");
       assert.ok(filter.startsWith("eq."));
       const value = filter.slice(3);
       calls.push({ table, columns, value });
-      const response = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
       if (table === "deleted_auth_users") return response(state.deleted ? [{ auth_user_id: value }] : []);
       assert.equal(table, "members");
       assert.equal(columns, "id,group_id,role,status");
@@ -141,7 +141,39 @@ const recovered = await render(() => getRenderMemberRow(failed.client, user.id))
 assert.equal(recovered[0].error, null);
 assert.equal(failed.reads(), 2, "An error snapshot must not survive to the next request");
 
+async function sermonPageFixture(role, status, signedIn = true) {
+  const db = fixture();
+  Object.assign(db.rows.get(user.id), { role, status });
+  let listCalls = 0;
+  const pages = appModuleLoader({ mocks: {
+    "@/lib/supabase/request-auth": { getRequestAuth: async () => ({ supabase: db.client, user: signedIn ? user : null }) },
+    "@/components/sermon-manager": { SermonManager: "sermons-view" },
+    "next/navigation": { redirect: () => { throw new Error("synthetic-redirect"); } },
+    "./actions": { listSermons: async () => { listCalls++; return { sermons: [], error: false }; } },
+  } });
+  const shared = pages("src/lib/supabase/current-member-row.ts");
+  const page = pages("src/app/sermons/page.tsx").default;
+  const result = await render(
+    () => signedIn ? shared.getRenderMemberRow(db.client, user.id) : null,
+    async () => {
+      try { return await page(); }
+      catch (error) { assert.equal(error.message, "synthetic-redirect"); return "redirect"; }
+    },
+  );
+  assert.equal(db.reads(), Number(signedIn), `sermons/${role}/${status}`);
+  return { page: result[1], listCalls };
+}
+for (const role of ["owner", "admin", "leader", "staff", "assistant", "welcome", "member"]) {
+  for (const status of ["active", "care", "new", "inactive"]) {
+    const sermons = await sermonPageFixture(role, status);
+    const allowed = ["active", "care"].includes(status) && ["owner", "admin"].includes(role);
+    assert.equal(sermons.page === "redirect", !allowed);
+    assert.equal(sermons.listCalls, Number(allowed));
+  }
+}
+assert.equal((await sermonPageFixture("member", "new", false)).page, "redirect");
+
 console.log(JSON.stringify({ environment: "Real React Server Component renderer and Supabase SDK with synthetic fetch; no network or database",
   beforeMemberReads: before.reads(), afterMemberReads: after.reads(), roleStateCases: 28,
   concurrentRenders: 10, isolatedRequests: true, freshActions: true, revocationOnNextRequest: true,
-  deletedUnlinkedAndErrorRecovery: true }));
+  deletedUnlinkedAndErrorRecovery: true, sermonPageRoleCases: 28 }));

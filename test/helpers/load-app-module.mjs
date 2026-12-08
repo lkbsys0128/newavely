@@ -13,7 +13,8 @@ export function appModuleLoader({ mocks = {}, read = (file) => readFileSync(file
     const loadedModule = { exports: {} };
     modules.set(file, loadedModule.exports);
     const compiled = ts.transpileModule(read(file), {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+      fileName: file,
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
     }).outputText;
     vm.runInNewContext(compiled, { module: loadedModule, exports: loadedModule.exports, Date, Intl, URL, console, performance, process,
       require: (name) => {

@@ -9,6 +9,9 @@ independently. They now share a server-only React render cache keyed by both the
 Supabase client instance and authenticated user ID. The projection is the union
 of fields already needed by these readers: `id, group_id, role, status`.
 These additional fields are not passed to the navigation client component.
+The sermon page permission read also uses the same render snapshot. Sermon
+actions, including the separately authorized list action, retain their existing
+fresh membership read. No displayed text or action permission changes.
 
 Only render consumers opt in. `getOrCreateCurrentMember` defaults to a fresh
 database read, including when invoked by a mutation during a render. Its deleted
@@ -38,6 +41,9 @@ never contacts a database or external service and contains no credentials.
 
 - Two uncached member reads become one query within a single render.
 - Seven roles across four registration states retain the same behavior.
+- The actual sermon server page function runs with the real RSC cache and SDK
+  fixture across 28 role/state cases plus anonymous access. Navigation/page reads
+  deduplicate and unauthorized viewers redirect before calling the list action.
 - Ten concurrent render requests produce ten member queries, not one shared query.
 - Distinct clients and distinct user IDs remain isolated within a render.
 - A role/status change is visible on the next request.
@@ -50,3 +56,10 @@ This proves query-count reduction, not production latency or p95 improvement.
 No production request, database write, setting change, or deployment was made.
 Hosted authenticated verification requires an explicitly isolated Preview: a
 Preview deployment alone does not establish that its database is nonproduction.
+
+The links page remains on its existing reader: its UI currently accepts an
+AppUser shape including a name, unlike the minimal render snapshot. A trial
+narrowing touched the large shared dashboard module and exposed seven existing
+set-state-in-effect lint errors, reproduced on unchanged main. That trial was
+removed rather than mixing unrelated state-flow changes into this PR. This PR
+does not claim to eliminate every member read in the application.

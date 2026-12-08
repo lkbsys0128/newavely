@@ -11,15 +11,17 @@ test("member snapshots are deduplicated only inside a real RSC request", { timeo
   assert.equal(result.roleStateCases, 28);
   assert.equal(result.concurrentRenders, 10);
   assert.equal(result.freshActions, true);
+  assert.equal(result.sermonPageRoleCases, 28);
 });
 
 test("render consumers share a minimal reader while actions retain the default fresh path", () => {
-  for (const file of ["src/app/layout.tsx", "src/app/prayer/page.tsx", "src/app/bulletin/page.tsx"]) {
+  for (const file of ["src/app/layout.tsx", "src/app/prayer/page.tsx", "src/app/bulletin/page.tsx", "src/app/sermons/page.tsx"]) {
     const source = readFileSync(file, "utf8");
     assert.match(source, /getRenderMemberRow\(supabase, user.id\)/);
   }
   assert.match(readFileSync("src/lib/app-page-data.ts", "utf8"), /renderSnapshot: true/);
   assert.doesNotMatch(readFileSync("src/app/actions.ts", "utf8"), /renderSnapshot|getRenderMemberRow/);
+  assert.doesNotMatch(readFileSync("src/app/sermons/actions.ts", "utf8"), /renderSnapshot|getRenderMemberRow/);
   const reader = readFileSync("src/lib/supabase/current-member-row.ts", "utf8");
   assert.match(reader, /import "server-only"/);
   assert.match(reader, /cache\(readCurrentMemberRow\)/);
