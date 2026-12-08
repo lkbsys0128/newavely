@@ -392,15 +392,15 @@ export async function getDashboardData(supabase: SupabaseClient, selectedEventId
     { data: groupsData, error: groupsError },
     { data: membersData, error: membersError },
   ] = await Promise.all([
-    options.attendanceEvents === false ? Promise.resolve({ data: [], error: null }) : supabase
+    options.attendanceEvents === false ? Promise.resolve({ data: [], error: null }) : measureServerWork("query.attendance-events", () => supabase
       .from("attendance_events")
       .select("id, event_date, title")
       .order("event_date", { ascending: false })
-      .order("title", { ascending: true }),
-    supabase
+      .order("title", { ascending: true })),
+    measureServerWork("query.groups", () => supabase
       .from("groups")
       .select("id, name, leader_member_id, leader:members!groups_leader_member_id_fkey(name)")
-      .order("name"),
+      .order("name")),
     measureServerWork("query.members", () => membersQuery),
   ]);
 
@@ -519,14 +519,14 @@ export async function getPublicDashboardData(supabase: SupabaseClient, selectedE
     { data: membersData, error: membersError },
     { data: roleCountsData, error: roleCountsError },
   ] = await Promise.all([
-    existingEvents ? existingEvents.then((events) => ({ data: events.map((event) => ({ id: event.id, event_date: event.eventDate, title: event.title })), error: null })) : supabase
+    existingEvents ? existingEvents.then((events) => ({ data: events.map((event) => ({ id: event.id, event_date: event.eventDate, title: event.title })), error: null })) : measureServerWork("query.attendance-events", () => supabase
       .from("attendance_events")
       .select("id, event_date, title")
       .order("event_date", { ascending: false })
-      .order("title", { ascending: true }),
-    supabase.rpc("get_public_dashboard_groups"),
-    supabase.rpc("get_public_dashboard_members"),
-    includeRoleCounts ? supabase.rpc("get_public_permission_role_counts") : Promise.resolve({ data: [], error: null }),
+      .order("title", { ascending: true })),
+    measureServerWork("query.common-groups", () => supabase.rpc("get_public_dashboard_groups")),
+    measureServerWork("query.common-members", () => supabase.rpc("get_public_dashboard_members")),
+    includeRoleCounts ? measureServerWork("query.role-counts", () => supabase.rpc("get_public_permission_role_counts")) : Promise.resolve({ data: [], error: null }),
   ]);
 
   if (eventsError) throw eventsError;
