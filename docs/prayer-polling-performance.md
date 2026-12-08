@@ -56,7 +56,8 @@ without restarting on every result object. No lint suppression was added.
 Follow-up validation: the panel, helper, tests, and audit script pass ESLint.
 The combined optimization tree passes 436 tests, typecheck, and production build;
 its changed-file lint has zero errors and three existing image warnings outside
-this panel. The independent PR is validated separately before pushing.
+this panel. The independent PR also passes 388 tests, typecheck, targeted ESLint,
+and its own production build after the follow-up.
 
 Browser smoke script: `scripts/audit/verify-prayer-polling-ui.mjs`, using the
 development-only fixture at `/design-preview?view=prayer-generation&state=running`.
