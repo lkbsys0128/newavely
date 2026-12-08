@@ -45,11 +45,18 @@ effect using an isolated VM, synthetic actions, and a deterministic clock:
 - Queued actions recheck visibility immediately before calling the server.
 - Existing expiry, five-error limit, and all four terminal states are preserved.
 
-Results: 385 tests passed; typecheck and production build passed. New helper,
-tests, and audit script pass ESLint. The existing panel still reports one
-`set-state-in-effect` error in its unchanged initial `refreshJobs` effect and one
-existing dependency warning. No lint suppression was added. The prior direct
-`setPollNotice` effect update is no longer necessary and was removed.
+Initial validation: 385 tests passed; typecheck and production build passed.
+Combined integration exposed the pre-existing initial-list `set-state-in-effect`
+error to the changed-file lint gate. List loading now starts inside the serialized
+request callback, duplicate list refreshes are coalesced, and queued reads skip
+unmounted panels. Three behavioral tests cover loading timing, duplicate callers,
+unmount, and retry after failure. Polling depends on primitive ID/status values
+without restarting on every result object. No lint suppression was added.
+
+Follow-up validation: the panel, helper, tests, and audit script pass ESLint.
+The combined optimization tree passes 436 tests, typecheck, and production build;
+its changed-file lint has zero errors and three existing image warnings outside
+this panel. The independent PR is validated separately before pushing.
 
 Browser smoke script: `scripts/audit/verify-prayer-polling-ui.mjs`, using the
 development-only fixture at `/design-preview?view=prayer-generation&state=running`.

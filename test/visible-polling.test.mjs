@@ -8,8 +8,8 @@ import ts from "typescript";
 const source = readFileSync(new URL("../src/lib/visible-polling.ts", import.meta.url), "utf8");
 const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 const panel = readFileSync(new URL("../src/components/prayer-generation-panel.tsx", import.meta.url), "utf8");
-const effectStart = panel.indexOf("    if (!open || !generationEnabled || !job || !activeJob(job)) return;");
-const effectEnd = panel.indexOf("\n  }, [open, generationEnabled, job?.id", effectStart);
+const effectStart = panel.indexOf('    if (!open || !generationEnabled || !selectedJobId || !["queued", "running"].includes(selectedJobStatus ?? "")) return;');
+const effectEnd = panel.indexOf("\n  }, [open, generationEnabled, selectedJobId", effectStart);
 assert.ok(effectStart > 0 && effectEnd > effectStart);
 const effectCode = ts.transpileModule(`function effect() {${panel.slice(effectStart, effectEnd)}\n}\neffect();`, {
   compilerOptions: { target: ts.ScriptTarget.ES2022 },
@@ -40,7 +40,7 @@ function fixture(initialVisibility = "visible") {
       const notices = []; const accepted = []; let calls = 0;
       const stop = new vm.Script(effectCode).runInNewContext({ ...globals,
         startVisiblePolling: loaded.exports.startVisiblePolling,
-        open: true, generationEnabled: true, job: { id: "fixture", status: "running" },
+        open: true, generationEnabled: true, selectedJobId: "fixture", selectedJobStatus: "running",
         activeJob: (job) => ["queued", "running"].includes(job.status), pollEpoch: 0,
         mutationPending: { current: false }, selectedId: { current: "fixture" },
         request: (work) => work(),

@@ -39,6 +39,7 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
   const selectedId = useRef<string | null>(null);
   const submission = useRef<Submission | null>(null);
   const mutationPending = useRef(false);
+  const listPending = useRef(false);
   const draftTouched = useRef(false);
   const mounted = useRef(true);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -47,6 +48,8 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
   const saved = job?.status === "completed" && Boolean(job.meetingId);
   const fieldsDisabled = busy || !generationEnabled || Boolean(job) || uncertain;
   const shown = job ? jobDraft(job) : draft;
+  const selectedJobId = job?.id;
+  const selectedJobStatus = job?.status;
 
   // All action calls are serialized, including polling and manual refreshes.
   const request = useCallback(function runRequest<T>(work: () => Promise<T>): Promise<T> {
@@ -67,11 +70,15 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
   }, []);
 
   const refreshJobs = useCallback(async () => {
-    if (mutationPending.current) return;
-    setLoading(true);
+    if (mutationPending.current || listPending.current) return;
+    listPending.current = true;
     try {
-      const result = await request(actions.listOwnPrayerGenerationJobs);
-      if (!mounted.current) return;
+      const result = await request(async () => {
+        if (!mounted.current) return undefined;
+        setLoading(true);
+        return actions.listOwnPrayerGenerationJobs();
+      });
+      if (!mounted.current || !result) return;
       if (!result.ok) { setNotice({ message: result.message, error: true }); return; }
       const fetched = result.jobs ?? [];
       setJobs(fetched);
@@ -83,7 +90,7 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
       }
     } catch {
       if (mounted.current) setNotice({ message: "생성 요청을 불러오지 못했습니다. 입력한 내용은 유지됩니다.", error: true });
-    } finally { if (mounted.current) setLoading(false); }
+    } finally { listPending.current = false; if (mounted.current) setLoading(false); }
   }, [acceptJob, request, actions]);
 
   useEffect(() => {
@@ -98,8 +105,8 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
   }, [open, generationEnabled, refreshJobs]);
 
   useEffect(() => {
-    if (!open || !generationEnabled || !job || !activeJob(job)) return;
-    const id = job.id;
+    if (!open || !generationEnabled || !selectedJobId || !["queued", "running"].includes(selectedJobStatus ?? "")) return;
+    const id = selectedJobId;
     let cancelled = false;
     let failures = 0;
     const deadline = Date.now() + 20 * 60_000;
@@ -134,7 +141,7 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
     }
     const stopPolling = startVisiblePolling(poll, pollEpoch ? 0 : 5_000);
     return () => { cancelled = true; stopPolling(); };
-  }, [open, generationEnabled, job?.id, job?.status, pollEpoch, acceptJob, request, actions]);
+  }, [open, generationEnabled, selectedJobId, selectedJobStatus, pollEpoch, acceptJob, request, actions]);
 
   async function generate(retryJob?: GenerationJob) {
     if (!generationEnabled || mutationPending.current || loading) return;
