@@ -31,6 +31,11 @@ Client components are replaced by inert element names; these are server-path
 tests, not browser or hosted Supabase integration tests. Existing SQL publication
 and permission tests remain in the full suite.
 
+Validation on the isolated main-based PR branch (2026-12-08, Node 24.23.0):
+`npm ci`, `npm run typecheck`, all 385 test-runner cases, changed-file ESLint and
+`npm run build` passed. Ten new behavioral tests cover the routes; the runner also
+discovers the new fixture module. This branch is independent of other audit work.
+
 ## Reproducible experiment
 
 Run `node scripts/audit/benchmark-public-pages.mjs` from the repository root with
