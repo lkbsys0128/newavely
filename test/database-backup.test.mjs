@@ -9,7 +9,8 @@ test("restore rehearsal is opt-in, downloads the artifact and always cleans up",
   assert.match(workflow, /restore_test:[\s\S]*type: boolean\s+default: false/);
   assert.match(workflow, /uses: actions\/download-artifact@v4/);
   assert.match(workflow, /always\(\) && inputs.restore_test == true/);
-  assert.match(workflow, /docker rm -fv newavely-restore-test/);
+  assert.match(workflow, /python3 scripts\/verify-backup-restore.py --cleanup/);
+  assert.match(rehearsal, /finally:\s+cleanup\(root\)/);
   assert.ok(workflow.indexOf("Upload encrypted backup artifact") < workflow.indexOf("Download uploaded encrypted backup"));
 });
 
