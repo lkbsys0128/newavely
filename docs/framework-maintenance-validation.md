@@ -48,3 +48,20 @@ Production still requires explicit approval. Confirm authentication, public cont
 an approved reversible test write and Workflow operation in Preview before rollout.
 Any rollback to a previous framework release requires reviewing its maintenance
 and security tradeoffs; do not silently revert a deployed fix.
+
+## Follow-up bounded maintenance
+
+On a separate child branch, update only cross-spawn, brace-expansion, browserslist
+and js-yaml within the versions allowed by their parents. Twelve lockfile entries
+change, including browser compatibility data. Direct dependency declarations stay
+unchanged; no forced major override or Workflow downgrade is introduced.
+
+Disable Next.js `agentRules` and `experimental.agentUpgrade` so starting a local
+server does not append generated instructions to the maintained project AGENTS.md.
+Only the generated additions from this validation run were removed. A regression
+test keeps that behavior explicit.
+
+The child branch passes a fresh npm ci, typecheck, 378 tests, scoped lint and
+production build. Framework generation still compiles 19 steps / one workflow.
+Remaining transitive update constraints are recorded in the private local audit;
+this is not a claim that the full dependency tree has no known advisories.
