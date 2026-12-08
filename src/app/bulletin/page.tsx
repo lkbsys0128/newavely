@@ -22,14 +22,20 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   try {
     if (!hasSupabaseEnv()) throw new Error("setup");
     const { supabase, user } = await getRequestAuth();
-    try { links = await getPublicLinks(supabase); }
-    catch { linksError = "링크를 불러오지 못했습니다. 잠시 후 다시 확인해주세요."; }
-    if (user) {
-      const member = await supabase.from("members").select("role, status").eq("auth_user_id", user.id).maybeSingle();
-      if (member.error) throw member.error;
-      canEdit = canManageBulletin(member.data);
-    }
-    const result = await supabase.rpc("get_public_bulletin");
+    const [publicLinks, member, result] = await Promise.all([
+      getPublicLinks(supabase).then(
+        (data) => ({ data, error: "" }),
+        () => ({ data: [], error: "링크를 불러오지 못했습니다. 잠시 후 다시 확인해주세요." }),
+      ),
+      user
+        ? supabase.from("members").select("role, status").eq("auth_user_id", user.id).maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+      supabase.rpc("get_public_bulletin"),
+    ]);
+    links = publicLinks.data;
+    linksError = publicLinks.error;
+    if (member.error) throw member.error;
+    canEdit = canManageBulletin(member.data);
     if (result.error) throw result.error;
     bulletin = result.data as Bulletin | null;
     latestDate = bulletin?.event_date ?? "";

@@ -1,0 +1,66 @@
+# Public page read scheduling
+
+## Scope
+
+The bulletin page previously waited for public links, then current membership,
+then the latest bulletin. These independent reads now share a `Promise.all` after
+request authentication. Admin history still waits for a successful membership
+check. Image signing still waits for the selected bulletin.
+
+The prayer page still validates active/care membership before reading the private
+table. For registered viewers, history and the selected/latest body now run
+together. Creating a meeting still skips the body read. Anonymous, unlinked,
+pending and inactive viewers still use only the parameterless latest-public RPC.
+
+There is no shared cache, new SQL, service-role operation, dependency, environment
+variable, write operation, markup change or new client-side JavaScript. Both routes
+remain `force-dynamic`; publications are read on each request. Query counts and
+payloads are unchanged. Public dates/IDs cannot request history or drafts.
+
+## Tests
+
+`test/public-page-scheduling.test.mjs` executes the actual server page functions
+with deferred Supabase responses and checks the props passed to the reader/editor.
+It covers all seven roles and four registration states, anonymous/unlinked
+viewers, auth ordering, admin history, private draft separation, link failure
+isolation, selected image signing, creation, pagination, missing records, database
+errors, late rejected siblings and fresh publication reads.
+
+`test/helpers/load-app-module.mjs` now compiles TSX as well as TS for these tests.
+Client components are replaced by inert element names; these are server-path
+tests, not browser or hosted Supabase integration tests. Existing SQL publication
+and permission tests remain in the full suite.
+
+## Reproducible experiment
+
+Run `node scripts/audit/benchmark-public-pages.mjs` from the repository root with
+baseline commit `739af91790e0c0d02320ce9cab75a4c614cda36d` available. The script
+executes before/after server page functions with synthetic asynchronous delays:
+membership 20ms, public links 25ms, bulletin 30ms, bulletin history 20ms, prayer
+history 25ms and prayer body 35ms. It performs three warmups and 20 measured
+samples per case, alternating order. It verifies identical component props and
+call sets. Raw samples, source hashes and p50/p75 are stored in
+`performance/2026-12-08-public-page-scheduling.json`.
+
+This demonstrates removal of serial waits, NOT actual Supabase/Vercel latency,
+network round-trip reduction, cold-start improvement or browser performance.
+No production speedup percentage is claimed.
+
+## Rollout and limitations
+
+Independent reads now overlap, so peak per-request database concurrency can be
+higher although total reads are unchanged. Authorized reads may already be in
+flight when a sibling fails; no successful page or editor is shown after failure.
+Auth and membership remain request-local, with RLS as the database boundary.
+
+Review the PR, then validate Preview with separate non-production configuration:
+anonymous latest bulletin, admin date selection/draft, registered prayer history,
+creation, publication freshness and error behavior. Compare correlated request
+timing and pool pressure at bounded concurrency. No database migration is needed.
+Production merge/deployment requires separate explicit approval. Roll back by
+reverting this commit; no data or schema rollback is necessary.
+
+Cross-request caching is intentionally deferred: signed-image lifetime, latest-only
+history rules, admin drafts and publish/delete invalidation need an independently
+tested cache contract before adding it. No visual changes were made, so this phase
+does not claim a mobile screenshot or hosted end-to-end verification.
