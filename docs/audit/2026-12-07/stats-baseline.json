@@ -1,0 +1,139 @@
+{
+  "commit": "739af91790e0c0d02320ce9cab75a4c614cda36d",
+  "node": "v22.7.0",
+  "environment": "local CPU only; synthetic fixtures; 5 warmups; no Supabase, auth, network or rendering; no p95/p99 claims",
+  "results": [
+    {
+      "page": "dashboard",
+      "members": 150,
+      "records": 5000,
+      "events": 34,
+      "samples": 30,
+      "p50Ms": 3.796,
+      "p75Ms": 3.964,
+      "minMs": 3.736458999999968,
+      "maxMs": 4.4730409999999665
+    },
+    {
+      "page": "attendance",
+      "members": 150,
+      "records": 5000,
+      "events": 34,
+      "samples": 30,
+      "p50Ms": 2.51,
+      "p75Ms": 2.655,
+      "minMs": 2.4484580000000733,
+      "maxMs": 2.9333330000000046
+    },
+    {
+      "page": "profile",
+      "members": 150,
+      "records": 5000,
+      "events": 34,
+      "samples": 30,
+      "p50Ms": 0.14,
+      "p75Ms": 0.145,
+      "minMs": 0.13787500000000819,
+      "maxMs": 0.30845799999997325
+    },
+    {
+      "page": "dashboard",
+      "members": 300,
+      "records": 20000,
+      "events": 67,
+      "samples": 30,
+      "p50Ms": 8.084,
+      "p75Ms": 8.497,
+      "minMs": 7.799792000000025,
+      "maxMs": 8.746667000000002
+    },
+    {
+      "page": "attendance",
+      "members": 300,
+      "records": 20000,
+      "events": 67,
+      "samples": 30,
+      "p50Ms": 9.036,
+      "p75Ms": 9.162,
+      "minMs": 8.95070899999996,
+      "maxMs": 10.210874999999987
+    },
+    {
+      "page": "profile",
+      "members": 300,
+      "records": 20000,
+      "events": 67,
+      "samples": 30,
+      "p50Ms": 0.274,
+      "p75Ms": 0.276,
+      "minMs": 0.27216599999997015,
+      "maxMs": 0.28816699999993034
+    },
+    {
+      "page": "dashboard",
+      "members": 500,
+      "records": 50000,
+      "events": 100,
+      "samples": 30,
+      "p50Ms": 13.844,
+      "p75Ms": 13.925,
+      "minMs": 13.636792000000014,
+      "maxMs": 14.313666000000012
+    },
+    {
+      "page": "attendance",
+      "members": 500,
+      "records": 50000,
+      "events": 100,
+      "samples": 30,
+      "p50Ms": 23.488,
+      "p75Ms": 23.755,
+      "minMs": 23.00216599999976,
+      "maxMs": 28.66095899999982
+    },
+    {
+      "page": "profile",
+      "members": 500,
+      "records": 50000,
+      "events": 100,
+      "samples": 30,
+      "p50Ms": 0.48,
+      "p75Ms": 0.484,
+      "minMs": 0.47612500000013824,
+      "maxMs": 0.6769169999997757
+    },
+    {
+      "page": "dashboard",
+      "members": 1000,
+      "records": 100000,
+      "events": 100,
+      "samples": 30,
+      "p50Ms": 28.07,
+      "p75Ms": 28.197,
+      "minMs": 27.656875000000127,
+      "maxMs": 28.745542000000114
+    },
+    {
+      "page": "attendance",
+      "members": 1000,
+      "records": 100000,
+      "events": 100,
+      "samples": 30,
+      "p50Ms": 50.993,
+      "p75Ms": 51.276,
+      "minMs": 50.496708000000126,
+      "maxMs": 60.58512499999961
+    },
+    {
+      "page": "profile",
+      "members": 1000,
+      "records": 100000,
+      "events": 100,
+      "samples": 30,
+      "p50Ms": 0.952,
+      "p75Ms": 0.955,
+      "minMs": 0.947917000000416,
+      "maxMs": 1.2231670000001031
+    }
+  ]
+}
