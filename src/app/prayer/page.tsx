@@ -2,6 +2,7 @@ import { PrayerMeetingPage } from "@/components/prayer-meeting-page";
 import { canManagePrayer } from "@/lib/prayer-access";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
+import { getRenderMemberRow } from "@/lib/supabase/current-member-row";
 import { seattleDate, type PrayerMeeting, type PrayerSummary } from "@/lib/prayer-meetings";
 import { getPrayerAgentConfig } from "@/lib/prayer-agent-server";
 import { PrayerApiUsage } from "@/components/prayer-api-usage";
@@ -25,7 +26,7 @@ export default async function PrayerPage({ searchParams }: { searchParams: Promi
     if (!hasSupabaseEnv()) throw new Error("setup");
     const { supabase, user } = await getRequestAuth();
     if (user) {
-      const { data: member, error: memberError } = await supabase.from("members").select("id, status, role").eq("auth_user_id", user.id).maybeSingle();
+      const { data: member, error: memberError } = await getRenderMemberRow(supabase, user.id);
       if (memberError) throw memberError;
       canEdit = canManagePrayer(member);
       canViewUsage = canEdit && ["owner", "admin"].includes(member?.role ?? "");

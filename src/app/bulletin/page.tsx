@@ -1,4 +1,5 @@
 import { getRequestAuth } from "@/lib/supabase/request-auth";
+import { getRenderMemberRow } from "@/lib/supabase/current-member-row";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { bulletinBucket, canManageBulletin, validBulletinDate, type Bulletin } from "@/lib/bulletin";
 import { BulletinPage } from "@/components/bulletin-page";
@@ -25,7 +26,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
     try { links = await getPublicLinks(supabase); }
     catch { linksError = "링크를 불러오지 못했습니다. 잠시 후 다시 확인해주세요."; }
     if (user) {
-      const member = await supabase.from("members").select("role, status").eq("auth_user_id", user.id).maybeSingle();
+      const member = await getRenderMemberRow(supabase, user.id);
       if (member.error) throw member.error;
       canEdit = canManageBulletin(member.data);
     }
