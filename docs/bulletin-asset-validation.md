@@ -1,7 +1,8 @@
 # Bulletin image access and caching verification
 
 December 8, 2026. Main baseline: `739af91790e0c0d02320ce9cab75a4c614cda36d`.
-No Production or hosted Preview data, settings, SQL, or deployments were changed.
+No Production changes or hosted database/configuration writes were made. Git
+integration builds the feature branch as a Preview; that is not live data validation.
 
 ## Change
 
