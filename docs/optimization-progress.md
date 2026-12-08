@@ -28,6 +28,7 @@ not permission to deploy. Each PR documents its own validation and limitations.
 | [274](https://github.com/lkbsys0128/newavely/pull/274) | Operations runbook and evidence checkpoint | Documentation is not rollout approval |
 | [275](https://github.com/lkbsys0128/newavely/pull/275) | Request-local current member deduplication | Mutations retain fresh authorization reads |
 | [276](https://github.com/lkbsys0128/newavely/pull/276) | Bulletin image access/TTL tests and noncacheable denials | Existing signed URLs are not immediately revoked |
+| [277](https://github.com/lkbsys0128/newavely/pull/277) | Catalog-only Preview schema preflight | A passing metadata subset is not full schema verification or write approval |
 
 Unpublished authorization/RLS, dependent loader work, and controlled framework/
 transitive dependency validation remain on local review branches. The repository
@@ -39,8 +40,8 @@ branch contains that work and must not be pushed or merged as a single PR.
 Node 24.23.0 / Next 16.5.1 local integration build, including all listed runtime
 changes plus the local review stack:
 
-- **469 tests pass**, none failed or skipped. Typecheck and production build pass.
-- Changed-file lint: **72 code files, zero errors, seven existing warnings**
+- **473 tests pass**, none failed or skipped. Typecheck and production build pass.
+- Changed-file lint: **74 code files, zero errors, seven existing warnings**
   (four unused action arguments, three image warnings).
 - Real disposable PostgreSQL 17.6 + PostgREST 13.0.7: seven scenario groups,
   seven roles across four registration states, scoped joins, revocation,
@@ -59,9 +60,14 @@ changes plus the local review stack:
 - Real RSC renderer plus Supabase SDK: two current-member queries become one in
   a render, 28 role/state cases retain behavior, ten concurrent renders remain
   isolated, and mutation reads bypass the render snapshot.
+  The actual sermon page also passes 28 role/state cases plus anonymous access;
+  its list action still performs its own fresh authorization check.
 - Web bulletin Storage RLS fixture passes PGlite and isolated PostgreSQL 17.6:
   latest/public vs draft/hidden/history, all role/state combinations, publication
   and deletion transitions. Local production HTTP confirms no-store on 404.
+- Catalog preflight ran read-only against hosted Preview PostgreSQL 17.11.0.019.
+  Synthetic missing-object, RLS/grant/mode drift and exact-overload tests pass.
+  Backfilling actual 066/067 after 068 preserves synthetic existing content.
 
 Five initial combined SQL test failures were missing service_role in an old
 synthetic fixture, not permission failures in the application. The fixture now
@@ -130,6 +136,20 @@ the account does not prove an application's connection is isolated.
 Both Supabase projects were ACTIVE_HEALTHY when rechecked. Production reported
 PostgreSQL 17.6.1.127 and Preview 17.11.0.019. The disposable PostgreSQL 17.6
 tests do not establish equivalence to the hosted Preview version or Auth/Storage.
+
+Read-only Preview catalog inspection additionally found the 066 seasonal table/
+RPCs and 067 bulletin-delete RPC absent. Selected 065/068 metadata checks pass;
+proposed 071 is also absent. No missing SQL was applied. Approval now covers a
+proposed test-only configuration repair and 066/067/071 application, without
+resetting existing data or invoking AI/Sheets. It has not been received yet.
+PR #277 distinguishes baseline requirements from the attendance proposal, and
+documents why a successful report query alone does not mean every check passed.
+
+The links page still has its older authentication/member reader. Narrowing its
+viewer props would touch the large shared dashboard module, whose seven existing
+set-state-in-effect lint errors were reproduced on unchanged main. The trial
+change was removed; those state flows need separate behavioral coverage, not
+unrelated fixes inside a request-cache PR. Changed-file lint is not whole-app lint.
 
 No Redis, replica, sharding, microservice, paid monitoring or region migration is
 justified by the current evidence. Do not add shared caching of member data to
