@@ -25,6 +25,9 @@ not permission to deploy. Each PR documents its own validation and limitations.
 | [271](https://github.com/lkbsys0128/newavely/pull/271) | New-family sync audit failure and response minimization | Data and audit are not one transaction; partial result explicit |
 | [272](https://github.com/lkbsys0128/newavely/pull/272) | Safe bilingual data-loading errors | Raw provider diagnostics never become page text |
 | [273](https://github.com/lkbsys0128/newavely/pull/273) | Respect seasonal preference before mounting artwork | OFF does not transiently request decorative images |
+| [274](https://github.com/lkbsys0128/newavely/pull/274) | Operations runbook and evidence checkpoint | Documentation is not rollout approval |
+| [275](https://github.com/lkbsys0128/newavely/pull/275) | Request-local current member deduplication | Mutations retain fresh authorization reads |
+| [276](https://github.com/lkbsys0128/newavely/pull/276) | Bulletin image access/TTL tests and noncacheable denials | Existing signed URLs are not immediately revoked |
 
 Unpublished authorization/RLS, dependent loader work, and controlled framework/
 transitive dependency validation remain on local review branches. The repository
@@ -36,8 +39,8 @@ branch contains that work and must not be pushed or merged as a single PR.
 Node 24.23.0 / Next 16.5.1 local integration build, including all listed runtime
 changes plus the local review stack:
 
-- **463 tests pass**, none failed or skipped. Typecheck and production build pass.
-- Changed-file lint: **66 code files, zero errors, seven existing warnings**
+- **469 tests pass**, none failed or skipped. Typecheck and production build pass.
+- Changed-file lint: **72 code files, zero errors, seven existing warnings**
   (four unused action arguments, three image warnings).
 - Real disposable PostgreSQL 17.6 + PostgREST 13.0.7: seven scenario groups,
   seven roles across four registration states, scoped joins, revocation,
@@ -53,6 +56,12 @@ changes plus the local review stack:
   No horizontal overflow or page errors. Input survives edit/preview transitions.
 - Development fixtures remain unavailable in the production-mode local build;
   cross-origin cancellation and disabled MCP routes preserve their guards.
+- Real RSC renderer plus Supabase SDK: two current-member queries become one in
+  a render, 28 role/state cases retain behavior, ten concurrent renders remain
+  isolated, and mutation reads bypass the render snapshot.
+- Web bulletin Storage RLS fixture passes PGlite and isolated PostgreSQL 17.6:
+  latest/public vs draft/hidden/history, all role/state combinations, publication
+  and deletion transitions. Local production HTTP confirms no-store on 404.
 
 Five initial combined SQL test failures were missing service_role in an old
 synthetic fixture, not permission failures in the application. The fixture now
@@ -72,6 +81,7 @@ locally under each audit worktree's `output/` rather than committed.
 | Attendance provisioning race removed from app/Cron RPC path | Old deterministic race: 10 callers produced 20 rows; new bounded concurrency: two rows/two audits | No cleanup of existing duplicates; old deployments/direct SQL outside guarantee |
 | New-family response payload removed | Actual Supabase SDK/PostgREST response body empty, count retained | Does not make the full sync/audit operation atomic |
 | OFF seasonal initialization corrected | 8-9 decorative requests / 9,728-10,326 decoded bytes before; zero after | Small waste fixed; not a major bottleneck claim |
+| Current member lookup reused during rendering | Two SDK queries become one; actual RSC renderer, ten isolated concurrent requests | No shared cache, no production latency claim; actions always read fresh |
 | No need for animation rewrite demonstrated | 390 portrait / 844 landscape / 1440 desktop; 4x CPU-throttled headless Chrome, short steady-state samples | Not real mobile GPU/battery or field Web Vitals |
 
 The seasonal probe is `scripts/audit/measure-seasonal-rendering.mjs`. It requires
@@ -88,9 +98,9 @@ authenticated dashboard rendering; first-login mobile behavior remains unverifie
 | 0 Discovery | Architecture, routes, DB objects, baseline build/tests, prior work | Recheck deployed SHA before rollout |
 | 1 Baseline | Synthetic CPU/query/scheduling/browser probes, safe instrumentation | Real route distributions, cold/warm, field Web Vitals |
 | 2 Database | Role-aware local plans, fixtures, HTTP checks, bounded concurrency | Private policy review and approved Preview validation |
-| 3 Backend | Narrower page reads, scheduling, atomic event provisioning | Request-member deduplication benefit unmeasured; no new shared private cache |
+| 3 Backend | Narrower page reads, scheduling, atomic event provisioning, measured request-local deduplication | Hosted authenticated timing remains unmeasured; no shared private cache |
 | 4 Frontend | Lazy editor, lifecycle checks, responsive screens, seasonal probe/fix | Real mobile post-login device test and field INP/LCP |
-| 5 Caching | Dynamic/private/published boundaries preserved | Cache benefit and expiry/invalidation contract not established; deliberately deferred |
+| 5 Caching | Dynamic/private/published boundaries, Storage RLS and image signing/no-store regression tests | Hosted signed URL expiry unverified; shared private cache deliberately excluded |
 | 6 Security | Local negative role/state/direct-table/RPC tests and safe error output | Private visibility decision; full live Auth/Storage acceptance |
 | 7 Infrastructure | Existing regions/topology reviewed | Identical-data matched-region measurements and cost; no region move |
 | 8 AI | Provider fault, timeout, malformed result, claim, cancellation, lost acknowledgement tests | Real nonproduction generation/store/recovery; actual bill |
@@ -102,6 +112,24 @@ authenticated dashboard rendering; first-login mobile behavior remains unverifie
 | 14 Maintainability | Narrow helpers and testable boundaries, no large rewrite | Broader decomposition only for a measured need |
 
 ## Decisions, not speculative changes
+
+### Preview isolation gate
+
+Read-only environment metadata inspection on December 8 found shared default
+Production/Preview entries for Supabase URL/key settings, with nonproduction
+overrides only on older feature branches, not the audit branches. No secret
+values were printed. A READY audit Preview is therefore **not established as an
+isolated test target**. Do not run login-driven write/sync/AI tests there yet.
+
+Approval was requested for branch-specific nonproduction overrides, with AI
+disabled. No environment setting was changed. After approval, verify the exact
+deployment's URL, anonymous key and service-role project alignment; isolate
+Sheets/exports and other side effects as well. A separate database existing in
+the account does not prove an application's connection is isolated.
+
+Both Supabase projects were ACTIVE_HEALTHY when rechecked. Production reported
+PostgreSQL 17.6.1.127 and Preview 17.11.0.019. The disposable PostgreSQL 17.6
+tests do not establish equivalence to the hosted Preview version or Auth/Storage.
 
 No Redis, replica, sharding, microservice, paid monitoring or region migration is
 justified by the current evidence. Do not add shared caching of member data to
