@@ -30,6 +30,7 @@ not permission to deploy. Each PR documents its own validation and limitations.
 | [276](https://github.com/lkbsys0128/newavely/pull/276) | Bulletin image access/TTL tests and noncacheable denials | Existing signed URLs are not immediately revoked |
 | [277](https://github.com/lkbsys0128/newavely/pull/277) | Catalog-only Preview schema preflight | A passing metadata subset is not full schema verification or write approval |
 | [278](https://github.com/lkbsys0128/newavely/pull/278) | Dashboard state lifecycle and attendance read-state subscription | Synthetic state/browser coverage; hosted login still deferred |
+| [279](https://github.com/lkbsys0128/newavely/pull/279) | Remove unused attendance render computations | Exact output equivalence and local CPU evidence, not hosted latency |
 
 Unpublished authorization/RLS, dependent loader work, and controlled framework/
 transitive dependency validation remain on local review branches. The repository
@@ -41,14 +42,13 @@ branch contains that work and must not be pushed or merged as a single PR.
 Node 24.23.0 / Next 16.5.1 local integration build, including all listed runtime
 changes plus the local review stack:
 
-- **480 tests pass**, none failed or skipped, after the dashboard-state follow-up.
+- **489 tests pass**, none failed or skipped, after the attendance-render follow-up.
   Typecheck and production build were rerun and passed on the combined tree.
-- Lint including dashboard: **82 changed code files, zero errors, 21 warnings**.
-  The command selected 83 files; generated `next-env.d.ts` is ignored and produced
-  one additional tooling warning. Dashboard has 14 warnings with the integration
-  branch's newer Next lint rules (13 on main's dependency versions). Its seven
-  effect-state errors are fixed; unrelated unused values/image/navigation warnings
-  remain visible rather than suppressed.
+- Lint including dashboard: **85 changed code files, zero errors, 12 warnings**.
+  Generated `next-env.d.ts` is excluded. Dashboard has five warnings with the
+  integration branch's newer Next lint rules (four on main's dependencies).
+  Its seven effect-state errors are fixed; unrelated unused values, image and
+  navigation warnings remain visible rather than suppressed.
 - Real disposable PostgreSQL 17.6 + PostgREST 13.0.7: seven scenario groups,
   seven roles across four registration states, scoped joins, revocation,
   invalid credentials, concurrency and audit rollback.
@@ -68,6 +68,11 @@ changes plus the local review stack:
   per-account read IDs, draft resets, repeat export dialogs and concurrent
   attendance transition locks in a synthetic harness on standalone and integrated
   dependencies. This is not hosted action/Auth verification.
+- Attendance rendering: 116 exact before/after HTML comparisons on both the
+  standalone and combined tree, seven roles, server/fallback statistics, selected
+  and nonmatching dates, language contexts and URL filters. Another 32 read-only
+  local preview screens pass. The unused history index is no longer built;
+  server-side index consumers and authoritative aggregate values are preserved.
 - Development fixtures remain unavailable in the production-mode local build;
   cross-origin cancellation and disabled MCP routes preserve their guards.
 - Real RSC renderer plus Supabase SDK: two current-member queries become one in
@@ -101,6 +106,7 @@ locally under each audit worktree's `output/` rather than committed.
 | New-family response payload removed | Actual Supabase SDK/PostgREST response body empty, count retained | Does not make the full sync/audit operation atomic |
 | OFF seasonal initialization corrected | 8-9 decorative requests / 9,728-10,326 decoded bytes before; zero after | Small waste fixed; not a major bottleneck claim |
 | Current member lookup reused during rendering | Two SDK queries become one; actual RSC renderer, ten isolated concurrent requests | No shared cache, no production latency claim; actions always read fresh |
+| Unused attendance render work removed | 300 synthetic members / 104 events: 31,200 index visits removed per first/changed-member render; local warm SSR with server stats p50 2.984 to 1.689 ms, 40 samples/version | Actual component, identical output in 116 cases; not browser INP, hosted p95 or DB latency |
 | No need for animation rewrite demonstrated | 390 portrait / 844 landscape / 1440 desktop; 4x CPU-throttled headless Chrome, short steady-state samples | Not real mobile GPU/battery or field Web Vitals |
 
 The seasonal probe is `scripts/audit/measure-seasonal-rendering.mjs`. It requires
@@ -191,6 +197,15 @@ updates are removed. Server authorization, queries and write paths are unchanged
 The standalone branch passes 380 tests, typecheck, build and targeted lint
 (zero errors, thirteen warnings). Combined verification above was rerun after
 integration. No production latency or render-duration improvement is claimed.
+
+PR #279 separately removes unused attendance counters/event trend and the history
+index that served only that unused trend; the server-provided group-summary
+fallback becomes lazy. The standalone branch passes 383 tests, typecheck, build
+and changed test/benchmark lint. Its seven pre-existing effect errors are unchanged
+and already handled by #278. The combined tree passes the 489 tests and lint
+results above. Benchmarking uses synthetic data and no server actions/network;
+the 300-member server-stats case also improved from 3.030 to 1.687 ms p50 in the
+combined tree. No real-user speedup or hosted-write validation is inferred.
 
 No Redis, replica, sharding, microservice, paid monitoring or region migration is
 justified by the current evidence. Do not add shared caching of member data to
