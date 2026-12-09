@@ -29,7 +29,7 @@ test("preflight is read-only, handles missing objects, and distinguishes propose
   const db = new PGlite();
   try {
     const empty = await inspect(db);
-    assert.equal(empty.length, 20);
+    assert.equal(empty.length, 24);
     assert.ok(empty.every(check => check.present === false && check.ready === false));
     await baseline(db);
     const checks = await inspect(db);
@@ -40,6 +40,36 @@ test("preflight is read-only, handles missing objects, and distinguishes propose
     assert.match(preflight, /begin read only;/);
     assert.match(preflight, /rollback;\s*$/);
     assert.doesNotMatch(preflight, /\b(?:insert into|update public|delete from|create function|alter table|grant execute)\b/i);
+  } finally { await db.close(); }
+});
+
+test("authenticated page preflight checks read grants, RLS and registration boundaries", { timeout: 120000 }, async () => {
+  const db = new PGlite();
+  try {
+    await baseline(db);
+    const tables = ["groups", "attendance_records", "care_followups", "admin_feedback_messages"];
+    const checks = async () => (await inspect(db)).filter(check => check.scope === "authenticated-page");
+    assert.equal((await checks()).length, 4);
+    assert.ok((await checks()).every(check => !check.present && !check.ready));
+    for (const table of tables) {
+      await db.exec(`create table ${table}(id uuid);
+        alter table ${table} enable row level security;
+        create policy "registration boundary" on ${table} as restrictive using (false);`);
+    }
+    assert.ok((await checks()).every(check => check.present && !check.ready));
+    await db.exec(`grant select on ${tables.join(",")} to authenticated;`);
+    assert.ok((await checks()).every(check => check.ready));
+    for (const table of tables) {
+      await db.exec(`revoke select on ${table} from authenticated;`);
+      assert.deepEqual((await checks()).filter(check => !check.ready).map(check => check.object_name), [`public.${table}`]);
+      await db.exec(`grant select on ${table} to authenticated;`);
+    }
+    await db.exec(`alter table groups disable row level security;
+      grant select on attendance_records to anon;
+      drop policy "registration boundary" on care_followups;
+      drop policy "registration boundary" on admin_feedback_messages;
+      create policy "registration boundary" on admin_feedback_messages using (false);`);
+    assert.ok((await checks()).every(check => !check.ready));
   } finally { await db.close(); }
 });
 

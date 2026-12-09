@@ -11,7 +11,7 @@ Read-only inspection found selected baseline objects missing in the nonproductio
 database while later sermon material objects were present. Migration numbers
 must not be treated as a contiguous, automatically applied sequence.
 
-`scripts/audit/preview-schema-preflight.sql` checks 20 selected requirements:
+`scripts/audit/preview-schema-preflight.sql` checks 24 selected requirements:
 
 - Exact RPC signatures, SECURITY DEFINER/INVOKER mode and execution privileges.
 - Bulletin/seasonal/sermon tables, RLS enabled, expected authenticated SELECT,
@@ -20,6 +20,9 @@ must not be treated as a contiguous, automatically applied sequence.
   not a requirement for deploying unchanged main.
 - Its invoker dependencies must also have each required table privilege and RLS.
   An executable RPC alone does not prove the caller can use its tables.
+- Four authenticated-page dependencies separately check SELECT, enabled RLS,
+  a restrictive registration boundary and absence of anonymous data privileges.
+  A policy name/mode check is not proof that its expression is correct.
 
 The script starts a READ ONLY transaction, uses a five-second statement timeout,
 reads catalogs only, never executes an application RPC, and rolls back. It returns
@@ -78,6 +81,34 @@ Screenshot inspection does not establish authenticated actions or real mobile
 post-login behavior; those remain pending a test login and service configuration.
 Production, existing test accounts and operational Sheets were unchanged.
 
+## Authenticated Preview continuation
+
+The user resumed login validation. The exact callback for the isolated attendance
+Preview was added to the test project's redirect allowlist without changing Site
+URL or existing redirects. An expired OAuth request was restarted; the fresh
+login returned to the correct deployment. Missing page-read prerequisites were
+repaired only in the test database, preserving RLS and registration policies.
+No anonymous read or authenticated data-write permission was added by that repair.
+Unused table-administration privileges were also removed from the four checked
+test tables. The expanded catalog report passes 24/24 after remediation.
+
+On the actual authenticated admin page, attendance loaded and selecting the
+existing date rendered the empty test roster correctly. A dedicated synthetic
+future date then created the two standard events through the browser/server
+action/RPC path. A repeat request displayed the already-exists result; a separate
+DB query confirmed exactly two events and one creation audit per event, with no
+attendance records. Those exact synthetic event and audit IDs were removed,
+and a follow-up read confirmed zero residual rows. Existing dates were untouched.
+
+This closes admin login, page-read, event-create, audit and retry validation for
+that attendance deployment. It does not establish member attendance toggles,
+other roles, service-backed aggregate counts, paid AI, or real mobile behavior.
+The test roster is empty and the branch's service credential remains unset.
+Authenticated dark-mode screenshots at requested viewport widths 390 and 1440
+were inspected with no horizontal overflow (content widths 375 and 1425 after
+scrollbars). The viewport meta tag remains device-width/initial-scale=1. This
+desktop Chrome viewport check does not replace a physical mobile-device test.
+
 ## Run and interpret
 
 First verify the selected Supabase project explicitly. Run the SQL through a
@@ -121,8 +152,10 @@ Passing it is not permission to write, deploy, or enable AI.
 - Applying actual 066/067 after actual 068 in an isolated synthetic fixture
   preserves existing bulletin snapshots, sermon data/revisions and generation
   results byte-for-byte at the JSON value level.
-- 379 tests, typecheck, changed-file lint and production build pass after the
-  dependency checks.
+- The authenticated-page follow-up passes 380 tests, typecheck, changed-file lint
+  using the existing explicit ESLint config, and a Next 16.2.6 production build. Its six focused
+  tests include missing SELECT, disabled RLS, anonymous grants and missing or
+  permissive registration boundaries.
 - No application runtime, authorization rule or migration is changed by this PR.
 
 References: PostgreSQL [catalog lookup and privilege inquiry functions](https://www.postgresql.org/docs/17/functions-info.html)

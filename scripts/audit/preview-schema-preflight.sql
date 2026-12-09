@@ -25,6 +25,11 @@ with function_requirements(scope,migration,signature,definer,anon_execute,servic
   ('public.attendance_events','authenticated',array['SELECT','INSERT']),
   ('public.attendance_events','service_role',array['SELECT','INSERT']),
   ('public.audit_logs','service_role',array['INSERT'])
+), page_read_requirements(relation) as (values
+  ('public.groups'),
+  ('public.attendance_records'),
+  ('public.care_followups'),
+  ('public.admin_feedback_messages')
 ), checks as (
   select r.scope,r.migration,'function' as object_kind,r.signature as object_name,
     p.oid is not null as present,
@@ -48,6 +53,15 @@ with function_requirements(scope,migration,signature,definer,anon_execute,servic
       where not coalesce(has_table_privilege(to_regrole(r.role_name),c.oid,required_privilege),false)
     ),false)
   from privilege_requirements r left join pg_class c on c.oid=to_regclass(r.relation)
+  union all
+  select 'authenticated-page','existing','read-privilege',r.relation,
+    c.oid is not null,
+    coalesce(c.relkind='r' and c.relrowsecurity
+      and has_table_privilege(to_regrole('authenticated'),c.oid,'SELECT')
+      and not has_table_privilege(to_regrole('anon'),c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')
+      and exists(select 1 from pg_policy p where p.polrelid=c.oid
+        and p.polname='registration boundary' and not p.polpermissive),false)
+  from page_read_requirements r left join pg_class c on c.oid=to_regclass(r.relation)
 )
 select scope,migration,object_kind,object_name,present,ready from checks
 order by scope,migration,object_kind,object_name;
