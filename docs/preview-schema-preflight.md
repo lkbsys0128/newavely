@@ -11,20 +11,22 @@ Read-only inspection found selected baseline objects missing in the nonproductio
 database while later sermon material objects were present. Migration numbers
 must not be treated as a contiguous, automatically applied sequence.
 
-`scripts/audit/preview-schema-preflight.sql` checks 15 selected requirements:
+`scripts/audit/preview-schema-preflight.sql` checks 20 selected requirements:
 
 - Exact RPC signatures, SECURITY DEFINER/INVOKER mode and execution privileges.
 - Bulletin/seasonal/sermon tables, RLS enabled, expected authenticated SELECT,
   and no direct anonymous or authenticated write grants on these private tables.
 - The proposed 071 attendance RPC is a separate `attendance-proposal` scope,
   not a requirement for deploying unchanged main.
+- Its invoker dependencies must also have each required table privilege and RLS.
+  An executable RPC alone does not prove the caller can use its tables.
 
 The script starts a READ ONLY transaction, uses a five-second statement timeout,
 reads catalogs only, never executes an application RPC, and rolls back. It returns
 object names and booleans, not member rows, manuscript content, keys, function
 bodies or policy definitions.
 
-## Observed nonproduction result
+## Initial nonproduction result
 
 | Requirement | Result |
 | --- | --- |
@@ -34,10 +36,33 @@ bodies or policy definitions.
 | Selected 068 sermon/generation objects | Present; selected metadata checks pass |
 | Proposed 071 attendance function | Missing, expected before proposal deployment |
 
-This is evidence about the inspected test project, not Production. No hosted
+This initial inspection was evidence about the test project, not Production. No hosted
 SQL migration, configuration change, data reset, AI request or sheet write was
 performed. Both bulletin Storage buckets were separately confirmed private with
 3 MB limits; bucket checks are not part of this catalog script.
+
+## Approved test-only continuation
+
+The missing 066/067 and proposed 071 were subsequently applied to the test
+project. Existing data was not reset. All original 15 catalog checks then passed.
+An actual rolled-back RPC probe exposed missing underlying table privileges;
+the report now checks five dependencies too. The expanded result is 17/20,
+with three attendance dependency checks requiring test-environment remediation.
+No permanent privilege expansion was performed as part of this probe.
+
+A separate transaction temporarily supplied the missing service privileges,
+created two synthetic events, repeated the request without duplicates, and
+verified two matching audit records. ROLLBACK removed both the test records and
+temporary grants; a follow-up read confirmed zero residual synthetic rows.
+This verifies database behavior under the required grants, not browser/Auth E2E.
+
+The attendance validation branch received branch-only Preview overrides pointing
+to the test database. AI flags are false and external write credentials are empty.
+The service-role value could not be verified as a usable credential through the
+connected tool, so it is empty too; service-backed application tests remain blocked.
+The exact reviewed attendance commit was rebuilt as a READY Preview. Protected
+HTTP access required temporary link authorization and was not completed.
+Production, existing test accounts and operational Sheets were unchanged.
 
 ## Run and interpret
 
@@ -77,11 +102,13 @@ Passing it is not permission to write, deploy, or enable AI.
 
 - Read-only report executed against hosted nonproduction PostgreSQL 17.11.0.019.
 - PGlite tests cover empty catalogs, missing migrations, exact overload matching,
-  RLS disabled, excess grants, wrong execution mode and missing service grants.
+  RLS disabled, excess grants, wrong execution mode, missing service execution
+  grants, and each invoker table privilege separately (SELECT does not imply INSERT).
 - Applying actual 066/067 after actual 068 in an isolated synthetic fixture
   preserves existing bulletin snapshots, sermon data/revisions and generation
   results byte-for-byte at the JSON value level.
-- 378 tests, typecheck, changed-file lint and production build pass.
+- 379 tests, typecheck, changed-file lint and production build pass after the
+  dependency checks.
 - No application runtime, authorization rule or migration is changed by this PR.
 
 References: PostgreSQL [catalog lookup and privilege inquiry functions](https://www.postgresql.org/docs/17/functions-info.html)

@@ -29,12 +29,12 @@ test("preflight is read-only, handles missing objects, and distinguishes propose
   const db = new PGlite();
   try {
     const empty = await inspect(db);
-    assert.equal(empty.length, 15);
+    assert.equal(empty.length, 20);
     assert.ok(empty.every(check => check.present === false && check.ready === false));
     await baseline(db);
     const checks = await inspect(db);
     assert.ok(checks.filter(check => check.scope === "baseline").every(check => check.ready));
-    assert.deepEqual(checks.filter(check => check.scope === "attendance-proposal").map(check => check.ready), [false]);
+    assert.ok(checks.filter(check => check.scope === "attendance-proposal").every(check => !check.ready));
     assert.equal((await db.query("select count(*)::int as n from bulletin")).rows[0].n, 0);
     assert.equal((await db.query("select version from seasonal_settings")).rows[0].version, 1);
     assert.match(preflight, /begin read only;/);
@@ -88,7 +88,7 @@ test("preflight checks exact RPC signature, invoker mode and service grants", { 
   const db = new PGlite();
   try {
     await baseline(db);
-    const result = async () => (await inspect(db)).find(check => check.scope === "attendance-proposal");
+    const result = async () => (await inspect(db)).find(check => check.scope === "attendance-proposal" && check.object_kind === "function");
     await db.exec("create function ensure_attendance_events(date,text[],uuid) returns text[] language sql as $$select '{}'::text[]$$;");
     assert.equal((await result()).present, false);
     await db.exec("create function ensure_attendance_events(date,text[],boolean) returns text[] language sql security definer as $$select '{}'::text[]$$; revoke all on function ensure_attendance_events(date,text[],boolean) from public; grant execute on function ensure_attendance_events(date,text[],boolean) to authenticated;");
@@ -97,5 +97,28 @@ test("preflight checks exact RPC signature, invoker mode and service grants", { 
     assert.equal((await result()).ready, false);
     await db.exec("grant execute on function ensure_attendance_events(date,text[],boolean) to service_role;");
     assert.equal((await result()).ready, true);
+  } finally { await db.close(); }
+});
+
+test("invoker RPC readiness includes each underlying table privilege and RLS", { timeout: 120000 }, async () => {
+  const db = new PGlite();
+  try {
+    await baseline(db);
+    await db.exec(`create table attendance_events(id uuid); create table audit_logs(id uuid);
+      alter table members enable row level security;
+      alter table deleted_auth_users enable row level security;
+      alter table attendance_events enable row level security;
+      alter table audit_logs enable row level security;`);
+    const checks = async () => (await inspect(db)).filter(check => check.object_kind === "privilege");
+    assert.ok((await checks()).every(check => check.present && !check.ready));
+    await db.exec(`grant select on members,deleted_auth_users to authenticated;
+      grant select on attendance_events to authenticated,service_role;
+      grant insert on audit_logs to service_role;`);
+    assert.deepEqual((await checks()).filter(check => !check.ready).map(check => check.object_name),
+      ["public.attendance_events:authenticated", "public.attendance_events:service_role"]);
+    await db.exec("grant insert on attendance_events to authenticated,service_role;");
+    assert.ok((await checks()).every(check => check.ready));
+    await db.exec("revoke insert on audit_logs from service_role; alter table attendance_events disable row level security;");
+    assert.equal((await checks()).filter(check => !check.ready).length, 3);
   } finally { await db.close(); }
 });

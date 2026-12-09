@@ -19,6 +19,12 @@ with function_requirements(scope,migration,signature,definer,anon_execute,servic
   ('baseline','068','public.sermon_materials',true),
   ('baseline','068','public.sermon_material_revisions',true),
   ('baseline','068','public.bulletin_generation_runs',true)
+), privilege_requirements(relation,role_name,privileges) as (values
+  ('public.members','authenticated',array['SELECT']),
+  ('public.deleted_auth_users','authenticated',array['SELECT']),
+  ('public.attendance_events','authenticated',array['SELECT','INSERT']),
+  ('public.attendance_events','service_role',array['SELECT','INSERT']),
+  ('public.audit_logs','service_role',array['INSERT'])
 ), checks as (
   select r.scope,r.migration,'function' as object_kind,r.signature as object_name,
     p.oid is not null as present,
@@ -34,6 +40,14 @@ with function_requirements(scope,migration,signature,definer,anon_execute,servic
       and not has_table_privilege(to_regrole('authenticated'),c.oid,'INSERT,UPDATE,DELETE,TRUNCATE')
       and not has_table_privilege(to_regrole('anon'),c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE'),false)
   from table_requirements r left join pg_class c on c.oid=to_regclass(r.relation)
+  union all
+  select 'attendance-proposal','071','privilege',r.relation || ':' || r.role_name,
+    c.oid is not null,
+    coalesce(c.relkind='r' and c.relrowsecurity and not exists(
+      select 1 from unnest(r.privileges) required_privilege
+      where not coalesce(has_table_privilege(to_regrole(r.role_name),c.oid,required_privilege),false)
+    ),false)
+  from privilege_requirements r left join pg_class c on c.oid=to_regclass(r.relation)
 )
 select scope,migration,object_kind,object_name,present,ready from checks
 order by scope,migration,object_kind,object_name;
