@@ -3,6 +3,9 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import secrets
+import shutil
+import tarfile
 import tempfile
 import time
 import uuid
@@ -15,6 +18,49 @@ run = rehearsal.run
 
 def query(container, sql):
     return run(["docker", "exec", "-i", container, "psql", "-X", "-U", "postgres", "-At", "-v", "ON_ERROR_STOP=1"], data=sql.encode())
+
+
+def encrypted_roundtrip(container, dump, root):
+    name = "newavely-db-backup-2099-12-27T00-00-00Z"
+    package = root / name
+    package.mkdir()
+    shutil.copyfile(dump, package / "full.dump")
+    (package / "schema.sql").write_bytes(run([
+        "docker", "exec", container, "pg_dump", "-U", "postgres", "--schema-only", "--no-owner", "--no-acl"
+    ]))
+    (package / "manifest.txt").write_text("synthetic=true\n")
+    archive = root / "fixture.tar.gz"
+    with tarfile.open(archive, "w:gz") as tar:
+        tar.add(package, arcname=name)
+    run(["docker", "cp", str(archive), container + ":/tmp/fixture.tar.gz"])
+    password = (secrets.token_urlsafe(32) + "\n").encode()
+    gpg = ["docker", "exec", "-i", container, "gpg", "--batch", "--yes", "--no-symkey-cache",
+           "--pinentry-mode", "loopback", "--passphrase-fd", "0"]
+    run([*gpg, "--symmetric", "--cipher-algo", "AES256", "--output", "/tmp/fixture.tar.gz.gpg",
+         "/tmp/fixture.tar.gz"], data=password)
+    encrypted = root / "original.gpg"
+    run(["docker", "cp", container + ":/tmp/fixture.tar.gz.gpg", str(encrypted)])
+    downloaded = root / "downloaded.gpg"
+    shutil.copyfile(encrypted, downloaded)
+    assert rehearsal.digest(encrypted) == rehearsal.digest(downloaded)
+    run(["docker", "cp", str(downloaded), container + ":/tmp/downloaded.gpg"])
+    try:
+        run([*gpg, "--decrypt", "/tmp/downloaded.gpg"], data=b"wrong-synthetic-passphrase\n")
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("Wrong passphrase was accepted")
+    plaintext = run([*gpg, "--decrypt", "/tmp/downloaded.gpg"], data=password)
+    assert plaintext == archive.read_bytes()
+    decrypted = root / "decrypted.tar.gz"
+    decrypted.write_bytes(plaintext)
+    extracted = root / "extracted"
+    extracted.mkdir()
+    rehearsal.extract_archive(decrypted, extracted, name)
+    assert (extracted / "full.dump").read_bytes() == dump.read_bytes()
+    downloaded.write_bytes(downloaded.read_bytes() + b"tampered")
+    assert rehearsal.digest(encrypted) != rehearsal.digest(downloaded)
+    return extracted / "full.dump"
 
 
 def main():
@@ -78,6 +124,9 @@ INSERT INTO attendance_records(member_id, event_id) VALUES (1, 1);
                 dump = root / "full.dump"
                 dump.write_bytes(run(["docker", "exec", name, "pg_dump", "-U", "postgres", "-Fc", "--no-owner", "--no-acl"]))
                 try:
+                    if not missing:
+                        dump = encrypted_roundtrip(name, dump, root)
+                        results.append({"aes256_archive_roundtrip": "passed", "wrong_passphrase": "rejected", "altered_artifact": "detected"})
                     try:
                         rehearsal.restore_dump(dump, root, image=image)
                     except RuntimeError as error:

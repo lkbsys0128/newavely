@@ -35,7 +35,7 @@ test("backup pins compatible PostgreSQL client and runner versions", () => {
 
 test("backup verifies dump and encryption before uploading only encrypted data", () => {
   assert.match(workflow, /pg_restore --list "\$BACKUP_DIR\/full.dump" > \/dev\/null/);
-  assert.match(workflow, /--decrypt "\$\{BACKUP_DIR\}\.tar\.gz\.gpg" \\\n\s+\| cmp - "\$\{BACKUP_DIR\}\.tar\.gz"/);
+  assert.match(workflow, /--decrypt "\$\{BACKUP_DIR\}\.tar\.gz\.gpg" <<< "\$BACKUP_GPG_PASSPHRASE" \\\n\s+\| cmp - "\$\{BACKUP_DIR\}\.tar\.gz"/);
   assert.match(workflow, /path: \$\{\{ env.BACKUP_DIR \}\}\.tar\.gz\.gpg/);
   assert.match(workflow, /retention-days: 30/);
   assert.ok(workflow.indexOf("| cmp -") < workflow.indexOf("Upload encrypted backup artifact"));

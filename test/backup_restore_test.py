@@ -14,6 +14,12 @@ spec.loader.exec_module(rehearsal)
 
 
 class RestoreTests(unittest.TestCase):
+    def test_workflow_passphrase_never_appears_in_process_arguments(self):
+        workflow = (Path(__file__).parents[1] / ".github/workflows/database-backup.yml").read_text()
+        self.assertNotIn('--passphrase "$BACKUP_GPG_PASSPHRASE"', workflow)
+        self.assertEqual(workflow.count("--passphrase-fd 0"), 2)
+        self.assertEqual(workflow.count('<<< "$BACKUP_GPG_PASSPHRASE"'), 2)
+
     def test_extension_toc(self):
         listing = b"; comment\n2; 3079 16384 EXTENSION - pgcrypto \n3; 3079 16385 EXTENSION - uuid-ossp \n4; 0 0 COMMENT - EXTENSION pgcrypto postgres\n"
         self.assertEqual(rehearsal.required_extensions(listing), {"pgcrypto", "uuid-ossp"})

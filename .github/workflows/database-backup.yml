@@ -98,13 +98,13 @@ jobs:
             --pinentry-mode loopback \
             --symmetric \
             --cipher-algo AES256 \
-            --passphrase "$BACKUP_GPG_PASSPHRASE" \
+            --passphrase-fd 0 \
             --output "${BACKUP_DIR}.tar.gz.gpg" \
-            "${BACKUP_DIR}.tar.gz"
+            "${BACKUP_DIR}.tar.gz" <<< "$BACKUP_GPG_PASSPHRASE"
 
           gpg --batch --pinentry-mode loopback \
-            --passphrase "$BACKUP_GPG_PASSPHRASE" \
-            --decrypt "${BACKUP_DIR}.tar.gz.gpg" \
+            --passphrase-fd 0 \
+            --decrypt "${BACKUP_DIR}.tar.gz.gpg" <<< "$BACKUP_GPG_PASSPHRASE" \
             | cmp - "${BACKUP_DIR}.tar.gz"
 
           shred -u "${BACKUP_DIR}.tar.gz"

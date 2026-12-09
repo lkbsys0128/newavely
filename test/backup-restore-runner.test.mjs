@@ -8,5 +8,5 @@ test("restore rehearsal behavioral checks (Python standard library; no Docker or
     encoding: "utf8", env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" }, timeout: 30_000,
   });
   assert.equal(result.status, 0, result.stderr || result.error?.message);
-  assert.match(result.stderr, /Ran 10 tests/);
+  assert.match(result.stderr, /Ran 11 tests/);
 });
