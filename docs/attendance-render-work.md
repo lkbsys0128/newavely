@@ -41,10 +41,13 @@ was performed after other test/build processes finished. Times are milliseconds:
 
 | Members / events | Server stats | Before p50 | After p50 | Before p95 | After p95 |
 | --- | --- | ---: | ---: | ---: | ---: |
-| 50 / 104 | No | 1.423 | 1.019 | 1.687 | 1.258 |
-| 50 / 104 | Yes | 0.687 | 0.461 | 0.789 | 0.514 |
-| 300 / 104 | No | 6.661 | 4.021 | 7.105 | 4.455 |
-| 300 / 104 | Yes | 3.010 | 1.691 | 3.401 | 1.811 |
+| 50 / 104 | No | 1.415 | 0.997 | 1.628 | 1.229 |
+| 50 / 104 | Yes | 0.711 | 0.465 | 0.804 | 0.543 |
+| 300 / 104 | No | 6.697 | 4.033 | 7.162 | 4.390 |
+| 300 / 104 | Yes | 2.984 | 1.689 | 3.389 | 1.951 |
+
+Final confirmation run at `f7ece5f`; component source SHA-256
+`4ffcbf272e05573d2a521db6bacd31252a5523baf8ea54d76e63876a6ead1fd0`.
 
 These small local CPU improvements are not hosted route p95, browser INP, cold
 start, DB latency or a production performance claim. Timing is informational,
