@@ -40,7 +40,9 @@ branch contains that work and must not be pushed or merged as a single PR.
 Node 24.23.0 / Next 16.5.1 local integration build, including all listed runtime
 changes plus the local review stack:
 
-- **473 tests pass**, none failed or skipped. Typecheck and production build pass.
+- **474 tests pass**, none failed or skipped, after adding invoker dependency
+  coverage. Typecheck and production build passed on the prior application tree;
+  the follow-up changed only audit SQL, tests and documentation.
 - Changed-file lint: **74 code files, zero errors, seven existing warnings**
   (four unused action arguments, three image warnings).
 - Real disposable PostgreSQL 17.6 + PostgREST 13.0.7: seven scenario groups,
@@ -127,11 +129,15 @@ overrides only on older feature branches, not the audit branches. No secret
 values were printed. A READY audit Preview is therefore **not established as an
 isolated test target**. Do not run login-driven write/sync/AI tests there yet.
 
-Approval was requested for branch-specific nonproduction overrides, with AI
-disabled. No environment setting was changed. After approval, verify the exact
-deployment's URL, anonymous key and service-role project alignment; isolate
-Sheets/exports and other side effects as well. A separate database existing in
-the account does not prove an application's connection is isolated.
+The subsequent test-only continuation configured branch overrides for
+`codex/atomic-attendance-provisioning`: verified test URL/anonymous key, AI disabled,
+and empty external write credentials. The service-role credential could not be
+verified as usable through the tool and is empty rather than inherited from
+Production. Service-backed application checks remain blocked. Other audit
+branches are not covered by these overrides.
+The exact reviewed attendance commit `6bef384` was rebuilt as a READY Preview.
+Protected HTTP validation was rejected because the tool creates a temporary
+share link; explicit authorization was requested, without disabling protection.
 
 Both Supabase projects were ACTIVE_HEALTHY when rechecked. Production reported
 PostgreSQL 17.6.1.127 and Preview 17.11.0.019. The disposable PostgreSQL 17.6
@@ -139,11 +145,16 @@ tests do not establish equivalence to the hosted Preview version or Auth/Storage
 
 Read-only Preview catalog inspection additionally found the 066 seasonal table/
 RPCs and 067 bulletin-delete RPC absent. Selected 065/068 metadata checks pass;
-proposed 071 is also absent. No missing SQL was applied. Approval now covers a
-proposed test-only configuration repair and 066/067/071 application, without
-resetting existing data or invoking AI/Sheets. It has not been received yet.
-PR #277 distinguishes baseline requirements from the attendance proposal, and
-documents why a successful report query alone does not mean every check passed.
+proposed 071 was also absent. After the user's continuation, 066/067/071 were
+applied only to Preview without resetting data or invoking AI/Sheets. The original
+15 checks then passed. An actual rollback-only RPC probe found missing invoker
+table privileges, so PR #277 now checks 20 requirements: 17 pass, three attendance
+dependencies remain blocked pending a separately scoped grant approval.
+With temporary grants inside a rolled-back transaction, two synthetic events
+and two audits were created, and retry produced no duplicate. A follow-up read
+confirmed zero residual synthetic rows and no persisted temporary grants.
+These are hosted database checks, not browser/Auth E2E or Production acceptance.
+The follow-up PR has 379 passing tests, typecheck, lint and build checks.
 
 The links page still has its older authentication/member reader. Narrowing its
 viewer props would touch the large shared dashboard module, whose seven existing
