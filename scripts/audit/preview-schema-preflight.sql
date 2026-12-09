@@ -3,6 +3,7 @@
 begin read only;
 set local statement_timeout = '5s';
 with function_requirements(scope,migration,signature,definer,anon_execute,service_execute) as (values
+  ('account-onboarding','064','public.get_unregistered_accounts()',true,false,false),
   ('baseline','065','public.get_public_bulletin()',true,true,false),
   ('baseline','065','public.get_bulletin_history()',true,false,false),
   ('baseline','065','public.save_web_bulletin(text,date,jsonb,integer,boolean)',true,false,false),
@@ -30,7 +31,8 @@ with function_requirements(scope,migration,signature,definer,anon_execute,servic
   ('public.groups'),
   ('public.attendance_records'),
   ('public.care_followups'),
-  ('public.admin_feedback_messages')
+  ('public.admin_feedback_messages'),
+  ('public.member_status_messages')
 ), checks as (
   select r.scope,r.migration,'function' as object_kind,r.signature as object_name,
     p.oid is not null as present,

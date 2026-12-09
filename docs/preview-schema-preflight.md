@@ -11,7 +11,7 @@ Read-only inspection found selected baseline objects missing in the nonproductio
 database while later sermon material objects were present. Migration numbers
 must not be treated as a contiguous, automatically applied sequence.
 
-`scripts/audit/preview-schema-preflight.sql` checks 26 selected requirements:
+`scripts/audit/preview-schema-preflight.sql` checks 28 selected requirements:
 
 - Exact RPC signatures, SECURITY DEFINER/INVOKER mode and execution privileges.
 - Bulletin/seasonal/sermon tables, RLS enabled, expected authenticated SELECT,
@@ -20,12 +20,39 @@ must not be treated as a contiguous, automatically applied sequence.
   not a requirement for deploying unchanged main.
 - Its invoker dependencies must also have each required table privilege and RLS.
   An executable RPC alone does not prove the caller can use its tables.
-- Four authenticated-page dependencies separately check SELECT, enabled RLS,
+- Five authenticated-page dependencies, including the dashboard status board,
+  separately check SELECT, enabled RLS,
   a restrictive registration boundary and absence of anonymous data privileges.
   A policy name/mode check is not proof that its expression is correct.
 - The existing attendance-toggle RPC must remain invoker-only; its caller needs
   SELECT, INSERT and UPDATE on attendance_records, with RLS and the restrictive
   registration boundary retained and no anonymous data access.
+- The account-onboarding scope checks the exact 064 unregistered-account RPC;
+  absence must not be mistaken for an empty pending-account list.
+
+### Credential and login continuation
+
+After the user configured branch-specific credentials, Preview deployment
+`6bef384` at `newavehub-aw0nf56rw-newave-hub.vercel.app` built successfully.
+The service-role JWT project claim matched the isolated test project; the
+OpenAI key was stored as a non-readable Secret. Neither proves provider success.
+The user added the exact callback URL and completed login.
+
+The real admin dashboard exposed a missing SELECT grant on
+`member_status_messages`. The test table was empty, RLS enabled, with the
+restrictive registration boundary intact. Test-only remediation granted
+authenticated SELECT and revoked obsolete TRUNCATE/REFERENCES/TRIGGER privileges
+from anon/authenticated. No policies, row data or Production settings changed.
+The dashboard then rendered successfully. The permissions page separately showed
+an unavailable unregistered-account list; catalog inspection confirmed its RPC
+is absent. No broad 064 migration was applied to silence this warning.
+
+The expanded report initially returned 25/28: the absent account RPC, intentionally
+absent attendance write privileges, and obsolete anonymous TRUNCATE on the status
+table. After the scoped status-table correction, an independent rerun returned
+26/28; only the absent account RPC and attendance write prerequisites remain.
+Real all-role aggregate equality and paid AI execution are still unverified.
+AI feature flags remain off. Standalone validation: 382 tests and typecheck pass.
 
 The script starts a READ ONLY transaction, uses a five-second statement timeout,
 reads catalogs only, never executes an application RPC, and rolls back. It returns

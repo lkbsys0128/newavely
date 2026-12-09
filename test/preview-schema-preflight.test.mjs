@@ -29,7 +29,7 @@ test("preflight is read-only, handles missing objects, and distinguishes propose
   const db = new PGlite();
   try {
     const empty = await inspect(db);
-    assert.equal(empty.length, 26);
+    assert.equal(empty.length, 28);
     assert.ok(empty.every(check => check.present === false && check.ready === false));
     await baseline(db);
     const checks = await inspect(db);
@@ -47,9 +47,9 @@ test("authenticated page preflight checks read grants, RLS and registration boun
   const db = new PGlite();
   try {
     await baseline(db);
-    const tables = ["groups", "attendance_records", "care_followups", "admin_feedback_messages"];
+    const tables = ["groups", "attendance_records", "care_followups", "admin_feedback_messages", "member_status_messages"];
     const checks = async () => (await inspect(db)).filter(check => check.scope === "authenticated-page");
-    assert.equal((await checks()).length, 4);
+    assert.equal((await checks()).length, 5);
     assert.ok((await checks()).every(check => !check.present && !check.ready));
     for (const table of tables) {
       await db.exec(`create table ${table}(id uuid);
@@ -68,8 +68,26 @@ test("authenticated page preflight checks read grants, RLS and registration boun
       grant select on attendance_records to anon;
       drop policy "registration boundary" on care_followups;
       drop policy "registration boundary" on admin_feedback_messages;
-      create policy "registration boundary" on admin_feedback_messages using (false);`);
+      create policy "registration boundary" on admin_feedback_messages using (false);
+      revoke select on member_status_messages from authenticated;`);
     assert.ok((await checks()).every(check => !check.ready));
+  } finally { await db.close(); }
+});
+
+test("onboarding preflight detects absent RPC and anonymous execution", { timeout: 120000 }, async () => {
+  const db = new PGlite();
+  try {
+    await baseline(db);
+    const check = async () => (await inspect(db)).find(row => row.scope === "account-onboarding");
+    assert.equal((await check()).present, false);
+    await db.exec(`create function get_unregistered_accounts() returns jsonb
+      language sql security definer as $$select '[]'::jsonb$$;`);
+    assert.equal((await check()).ready, false);
+    await db.exec(`revoke all on function get_unregistered_accounts() from public;
+      grant execute on function get_unregistered_accounts() to authenticated;`);
+    assert.equal((await check()).ready, true);
+    await db.exec("alter function get_unregistered_accounts() security invoker;");
+    assert.equal((await check()).ready, false);
   } finally { await db.close(); }
 });
 
