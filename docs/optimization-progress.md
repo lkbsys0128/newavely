@@ -40,11 +40,11 @@ branch contains that work and must not be pushed or merged as a single PR.
 Node 24.23.0 / Next 16.5.1 local integration build, including all listed runtime
 changes plus the local review stack:
 
-- **474 tests pass**, none failed or skipped, after adding invoker dependency
-  coverage. Typecheck and production build passed on the prior application tree;
-  the follow-up changed only audit SQL, tests and documentation.
-- Changed-file lint: **74 code files, zero errors, seven existing warnings**
-  (four unused action arguments, three image warnings).
+- **474 tests pass**, none failed or skipped, after the links-reader follow-up.
+  Typecheck and production build were rerun and passed on the combined tree.
+- Lint excluding the dashboard baseline: **76 changed code files, zero errors,
+  seven existing warnings** (four unused action arguments, three image warnings).
+  The dashboard baseline is recorded separately below.
 - Real disposable PostgreSQL 17.6 + PostgREST 13.0.7: seven scenario groups,
   seven roles across four registration states, scoped joins, revocation,
   invalid credentials, concurrency and audit rollback.
@@ -163,11 +163,14 @@ anonymous/unlinked calls were denied and zero synthetic rows remained.
 These are hosted database checks, not browser/Auth E2E or Production acceptance.
 The follow-up PR has 379 passing tests, typecheck, lint and build checks.
 
-The links page still has its older authentication/member reader. Narrowing its
-viewer props would touch the large shared dashboard module, whose seven existing
-set-state-in-effect lint errors were reproduced on unchanged main. The trial
-change was removed; those state flows need separate behavioral coverage, not
-unrelated fixes inside a request-cache PR. Changed-file lint is not whole-app lint.
+The user deferred test login verification. Independent work resumed with the
+links page: shared render-local authentication/member reads and role-only client
+props are now in PR #275. Actual server-page execution covers 28 role/state cases,
+anonymous/unlinked/error paths and one auth/member read per render. Mutations
+still reauthorize freshly. The dashboard edit is one prop type annotation only;
+its seven existing hook lint errors and thirteen warnings are byte-for-byte the
+same diagnostics as before. Other changed files pass lint. This is not whole-app
+lint success and does not justify unrelated state-flow rewrites.
 
 No Redis, replica, sharding, microservice, paid monitoring or region migration is
 justified by the current evidence. Do not add shared caching of member data to
