@@ -307,6 +307,24 @@ checkpoint; only the CI-specific PR #264 currently has the added Validate job.
 
 ### External acceptance gates
 
+The next continuation strengthened PR #267: GPG receives its passphrase on stdin
+instead of process arguments. The synthetic rehearsal now actually encrypts an
+archive with AES256, checks a local artifact copy, rejects a wrong passphrase,
+decrypts/extracts it and restores that dump into network-isolated PostgreSQL 17.6.
+Tampered-copy detection, missing-extension rejection, RLS/policy/RPC/FK/trigger/
+identity checks and cleanup all passed. No rehearsal containers remained.
+Python checks increased to 11; all 383 standalone Node tests, typecheck, targeted
+lint and six workflow shell syntax checks passed. The combined local `245fa83`
+tree was rerun: 501 tests, typecheck and Next 16.5.1 build passed. This is not
+GitHub artifact transfer, the real encrypted Production backup, or Supabase
+Auth/Storage recovery. The operating backup workflow remains unchanged until merge.
+
+Chrome connectivity recovered on the next attempt, but reload of the retained
+synthetic editor was blocked by safety review because unsaved state was present.
+Explicit discard approval was requested; no alternate UI action bypassed that
+block. Test service/OpenAI configuration and a bounded paid-test approval were
+also requested. Secret values were not printed or copied into the audit branch.
+
 These cannot be marked complete by repeating local tests. Continue independent
 work without routine checkpoint approval, but preserve these boundaries:
 
