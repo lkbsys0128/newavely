@@ -54,6 +54,33 @@ table. After the scoped status-table correction, an independent rerun returned
 Real all-role aggregate equality and paid AI execution are still unverified.
 AI feature flags remain off. Standalone validation: 382 tests and typecheck pass.
 
+### December 9 continuation
+
+Both 064 functions were absent, not only the account-list RPC. After rerunning
+the two registration tests (both passed), the unchanged repository migration
+`064_request_only_registration.sql` was applied to the test project only as
+`restore_request_only_registration_baseline`. Anonymous execution remains denied,
+authenticated execution is granted with the existing function-level checks, and
+the insert boundary now requires registration. Auth/member counts stayed at one
+each and link requests at zero. A simulated authenticated admin lookup returned
+zero rows, then the real browser permissions page showed its normal empty state
+instead of the load error. No account was automatically approved or linked.
+
+The isolated branch was missing `BULLETIN_AI_MODEL`. It now uses the existing
+test model `gpt-5.4`; `BULLETIN_AI_ENABLED` is temporarily true for the previously
+approved one-generation, maximum-$1 synthetic test. Prayer generation stays off.
+Preview `dpl_GZcN5MaqtoEAKmHU1eUR1MLLRYYx` (unchanged app SHA `6bef384`)
+is READY. Its stable branch alias is
+`newavehub-git-codex-atomic-attendance-provisioning-newave-hub.vercel.app`.
+The user was asked to add that exact callback and authenticate once, avoiding a
+new callback configuration after each rebuild. No AI request has been submitted
+yet; configured credentials and a successful build are not provider verification.
+
+Attendance write privileges remain deliberately absent. Catalog inspection showed
+that existing test attendance policies differ from current role/scope expectations;
+do not blindly grant writes or silently apply the unpublished authorization change.
+Production, real roster data, and all Production environment settings are unchanged.
+
 The script starts a READ ONLY transaction, uses a five-second statement timeout,
 reads catalogs only, never executes an application RPC, and rolls back. It returns
 object names and booleans, not member rows, manuscript content, keys, function
