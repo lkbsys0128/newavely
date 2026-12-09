@@ -173,7 +173,62 @@ for (const role of ["owner", "admin", "leader", "staff", "assistant", "welcome",
 }
 assert.equal((await sermonPageFixture("member", "new", false)).page, "redirect");
 
+async function linksPageFixture(role, status, { signedIn = true, missing = false, memberError = false, publicError = false } = {}) {
+  const db = fixture();
+  Object.assign(db.rows.get(user.id), { role, status });
+  if (missing) db.rows.clear();
+  if (memberError) db.state.error = { code: "42501", message: "synthetic private detail" };
+  let authReads = 0;
+  let publicReads = 0;
+  db.client.auth.getUser = async () => {
+    authReads++;
+    return { data: { user: signedIn ? user : null }, error: null };
+  };
+  const authLoader = appModuleLoader({ mocks: { "./server": { createClient: async () => db.client } } });
+  const auth = authLoader("src/lib/supabase/request-auth.ts");
+  const pages = appModuleLoader({ mocks: {
+    "@/lib/supabase/request-auth": auth,
+    "@/lib/supabase/env": { hasSupabaseEnv: () => true },
+    "@/components/dashboard": { LinksPageContent: "links-view" },
+    "@/lib/public-links": { getPublicLinks: async () => {
+      publicReads++;
+      if (publicError) throw new Error("synthetic private detail");
+      return [{ id: "public-link", title: "Public", url: "https://example.com", description: "", iconKey: "website" }];
+    } },
+  } });
+  const shared = pages("src/lib/supabase/current-member-row.ts");
+  const page = pages("src/app/links/page.tsx").default;
+  const result = await render(async () => {
+    const { supabase, user: actor } = await auth.getRequestAuth();
+    return actor ? shared.getRenderMemberRow(supabase, actor.id) : null;
+  }, () => page());
+  assert.equal(authReads, 1, `links auth/${role}/${status}`);
+  assert.equal(db.reads(), Number(signedIn), `links member/${role}/${status}`);
+  assert.equal(publicReads, 1);
+  const view = result[1].props.children;
+  if (publicError) {
+    assert.equal(view.type, "section");
+    assert.ok(!JSON.stringify(view).includes("synthetic private detail"));
+  } else {
+    assert.equal(view.type, "links-view");
+    const allowed = signedIn && !missing && !memberError && ["active", "care"].includes(status)
+      && ["owner", "admin", "leader", "staff", "assistant", "welcome", "member"].includes(role);
+    assert.equal(Boolean(view.props.user), allowed);
+    if (allowed) assert.deepEqual(Object.keys(view.props.user), ["role"]);
+    assert.equal(view.props.importantLinks.length, 1);
+  }
+}
+for (const role of ["owner", "admin", "leader", "staff", "assistant", "welcome", "member"]) {
+  for (const status of ["active", "care", "new", "inactive"]) await linksPageFixture(role, status);
+}
+await linksPageFixture("member", "new", { signedIn: false });
+await linksPageFixture("admin", "active", { missing: true });
+await linksPageFixture("admin", "active", { memberError: true });
+await linksPageFixture("admin", "active", { publicError: true });
+await linksPageFixture("invalid-role", "active");
+
 console.log(JSON.stringify({ environment: "Real React Server Component renderer and Supabase SDK with synthetic fetch; no network or database",
   beforeMemberReads: before.reads(), afterMemberReads: after.reads(), roleStateCases: 28,
   concurrentRenders: 10, isolatedRequests: true, freshActions: true, revocationOnNextRequest: true,
-  deletedUnlinkedAndErrorRecovery: true, sermonPageRoleCases: 28 }));
+  deletedUnlinkedAndErrorRecovery: true, sermonPageRoleCases: 28, linksPageRoleCases: 28,
+  linksAuthReads: 1, linksMemberReads: 1, linksAnonymousUnlinkedAndErrors: true }));

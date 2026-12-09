@@ -12,6 +12,10 @@ test("member snapshots are deduplicated only inside a real RSC request", { timeo
   assert.equal(result.concurrentRenders, 10);
   assert.equal(result.freshActions, true);
   assert.equal(result.sermonPageRoleCases, 28);
+  assert.equal(result.linksPageRoleCases, 28);
+  assert.equal(result.linksAuthReads, 1);
+  assert.equal(result.linksMemberReads, 1);
+  assert.equal(result.linksAnonymousUnlinkedAndErrors, true);
 });
 
 test("render consumers share a minimal reader while actions retain the default fresh path", () => {

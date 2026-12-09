@@ -2204,7 +2204,7 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
   );
 }
 
-export function LinksPageContent({ user, importantLinks = [] }: { user: AppUser | null; importantLinks?: PublicLink[] }) {
+export function LinksPageContent({ user, importantLinks = [] }: { user: Pick<AppUser, "role"> | null; importantLinks?: PublicLink[] }) {
   const { t, locale } = useLanguage();
   const canCreateLinks = Boolean(user && hasPermission(user.role, "links:write"));
   const canDeleteLinks = user?.role === "owner" || user?.role === "admin";

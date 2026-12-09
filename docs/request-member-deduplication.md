@@ -12,6 +12,9 @@ These additional fields are not passed to the navigation client component.
 The sermon page permission read also uses the same render snapshot. Sermon
 actions, including the separately authorized list action, retain their existing
 fresh membership read. No displayed text or action permission changes.
+The links page also shares request-local authentication and member reads with
+navigation. Its client receives only `{ role }`, not member ID, name or email.
+Its public RPC, registered-member guard and fresh mutation checks are unchanged.
 
 Only render consumers opt in. `getOrCreateCurrentMember` defaults to a fresh
 database read, including when invoked by a mutation during a render. Its deleted
@@ -44,22 +47,28 @@ never contacts a database or external service and contains no credentials.
 - The actual sermon server page function runs with the real RSC cache and SDK
   fixture across 28 role/state cases plus anonymous access. Navigation/page reads
   deduplicate and unauthorized viewers redirect before calling the list action.
+- The actual links server page uses the real request-auth and member render
+  caches across 28 role/state cases. Each render performs one auth read and one
+  member read shared with navigation. Anonymous users perform no member query.
+  Missing members, invalid roles and member-query errors remain read-only;
+  public-query errors render a generic error without backend details.
 - Ten concurrent render requests produce ten member queries, not one shared query.
 - Distinct clients and distinct user IDs remain isolated within a render.
 - A role/status change is visible on the next request.
 - Default mutation authorization reads ignore an existing render snapshot.
 - Deleted accounts, unlinked accounts, and recovery after a query error retain
   their existing handling. A cached error does not survive the next request.
-- All 376 tests, typecheck, changed-file lint, and the production build pass.
+- All 376 tests, typecheck and production build pass. Changed page/probe/tests
+  pass lint. The dashboard prop-only change adds no lint diagnostics; its seven
+  existing errors and thirteen warnings match the pre-change file exactly.
 
 This proves query-count reduction, not production latency or p95 improvement.
 No production request, database write, setting change, or deployment was made.
 Hosted authenticated verification requires an explicitly isolated Preview: a
 Preview deployment alone does not establish that its database is nonproduction.
 
-The links page remains on its existing reader: its UI currently accepts an
-AppUser shape including a name, unlike the minimal render snapshot. A trial
-narrowing touched the large shared dashboard module and exposed seven existing
-set-state-in-effect lint errors, reproduced on unchanged main. That trial was
-removed rather than mixing unrelated state-flow changes into this PR. This PR
-does not claim to eliminate every member read in the application.
+An earlier links trial was deferred because of existing dashboard hook lint
+errors. The follow-up limits the dashboard edit to one prop type annotation and
+compares its full lint output against the unmodified file. No unrelated state
+flows are changed, and this is not a claim that whole-app lint is clean or that
+every member read in the application has been eliminated.
