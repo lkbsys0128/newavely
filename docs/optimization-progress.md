@@ -42,7 +42,7 @@ branch contains that work and must not be pushed or merged as a single PR.
 Node 24.23.0 / Next 16.5.1 local integration build, including all listed runtime
 changes plus the local review stack:
 
-- **500 tests pass**, none failed or skipped, after the hosted role probe and backup-health follow-up.
+- **501 tests pass**, none failed or skipped, after the hosted bulletin probe follow-up.
   Typecheck and production build were rerun and passed on the combined tree.
 - Lint including dashboard: **85 changed code files, zero errors, 12 warnings**.
   Generated `next-env.d.ts` is excluded. Dashboard has five warnings with the
@@ -125,7 +125,7 @@ authenticated dashboard rendering; first-login mobile behavior remains unverifie
 | 2 Database | Role-aware local plans, fixtures, HTTP checks, bounded concurrency | Private policy review and approved Preview validation |
 | 3 Backend | Narrower page reads, scheduling, atomic event provisioning, measured request-local deduplication | Hosted authenticated timing remains unmeasured; no shared private cache |
 | 4 Frontend | Lazy editor, lifecycle checks, responsive screens, seasonal probe/fix | Real mobile post-login device test and field INP/LCP |
-| 5 Caching | Dynamic/private/published boundaries, Storage RLS and image signing/no-store regression tests | Hosted signed URL expiry unverified; shared private cache deliberately excluded |
+| 5 Caching | Dynamic/private/published boundaries, hosted bulletin RPC snapshots, Storage RLS and image signing/no-store regression tests | Hosted signed URL expiry unverified; shared private cache deliberately excluded |
 | 6 Security | Local negative role/state/direct-table/RPC tests and safe error output | Private visibility decision; full live Auth/Storage acceptance |
 | 7 Infrastructure | Existing regions/topology reviewed | Identical-data matched-region measurements and cost; no region move |
 | 8 AI | Provider fault, timeout, malformed result, claim, cancellation, lost acknowledgement tests | Real nonproduction generation/store/recovery; actual bill |
@@ -277,6 +277,52 @@ No backup was triggered, downloaded or decrypted, and no alert/schedule changed.
 
 The combined local tree was rerun after both follow-ups: 500 tests, typecheck and
 Next 16.5.1 production build pass. Changed new JavaScript files pass targeted lint.
+
+### Hosted bulletin continuation
+
+The isolated Preview's real admin browser saved a synthetic bulletin draft.
+Independent anonymous `get_public_bulletin()` returned null. Its return type is
+scalar JSON; SQL row count must not be interpreted as a public bulletin count.
+File upload could not finish because the browser extension needs file URL access.
+The publication confirmation then timed out in browser control; an independent
+read still showed the unpublished version 1. Neither tool failure proves an
+application defect. Full browser publication and actual Storage signing/expiry
+remain unverified. The exact draft and its creation audit were cleaned, with
+zero residual fixture rows/audits/assets and a null public result confirmed.
+
+A new rollback-only script in PR #276 checked the existing hosted bulletin RPCs:
+**28/28 role/state cases passed**. Four active/care owner/admin cases saved;
+24 others were rejected without writes. Accepted cases verified draft privacy,
+hidden-section removal, publication, private edits, stale-save/delete rejection,
+deletion fallback and audit counts. Synthetic identities and all writes rolled
+back; independent residual queries were zero. This uses simulated claims, not
+28 separate Auth logins, and does not change grants or policies.
+
+PR #276's follow-up has 379 tests, typecheck and targeted lint passing. Its Vercel
+Preview build also passed. The private local integration tree at `e5de285` was
+then rerun: **501 tests, typecheck and Next 16.5.1 production build pass**. No
+production action or paid-provider request occurred. All 19 optimization PRs
+(#261 through #279) remained open Drafts, with successful Vercel checks at this
+checkpoint; only the CI-specific PR #264 currently has the added Validate job.
+
+### External acceptance gates
+
+These cannot be marked complete by repeating local tests. Continue independent
+work without routine checkpoint approval, but preserve these boundaries:
+
+| Gate | Concrete prerequisite / next verification |
+| --- | --- |
+| Browser upload/publication | Restore Chrome extension file URL permission and responsive browser control; repeat the exact isolated Preview upload/publish/edit/delete flow |
+| Service-backed statistics | A usable test-project service credential in the isolated branch only; verify same-project configuration and role-invariant aggregate counts |
+| Authorization deployment | Private policy review and explicit acceptance of intended visibility; then validate the compatible loader/SQL combination on test only |
+| Real AI integration/cost | Explicit bounded paid test and nonproduction provider configuration; verify request, stored result, cancellation/recovery and actual usage |
+| Full recovery | Approved disposable Supabase-compatible recovery target and securely available backup passphrase; restore Auth, Storage bytes and app behavior, not only public tables |
+| Field performance | Approved instrumentation period and actual mobile device samples; report cold/warm distributions and sample counts, not synthetic p95 |
+| Production | Explicit selection/approval of PRs and SQL, exact combined SHA revalidation, compatible rollback record; no blanket merge of the private integration branch |
+
+No ongoing background process or scheduled continuation is implied by this
+checkpoint. Browser-only blockers do not require widening DB access or disabling
+deployment protection.
 
 Service-backed aggregate counts remain open because the service credential is
 still unset. The admin toggle check does not validate all other Draft deployments.
