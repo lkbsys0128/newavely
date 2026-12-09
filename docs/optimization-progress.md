@@ -42,7 +42,7 @@ branch contains that work and must not be pushed or merged as a single PR.
 Node 24.23.0 / Next 16.5.1 local integration build, including all listed runtime
 changes plus the local review stack:
 
-- **490 tests pass**, none failed or skipped, after the authenticated-page preflight follow-up.
+- **491 tests pass**, none failed or skipped, after the attendance-toggle preflight follow-up.
   Typecheck and production build were rerun and passed on the combined tree.
 - Lint including dashboard: **85 changed code files, zero errors, 12 warnings**.
   Generated `next-env.d.ts` is excluded. Dashboard has five warnings with the
@@ -228,8 +228,32 @@ build on its standalone branch. The local combined tree was then updated and
 rerun: 490 tests, typecheck and Next 16.5.1 production build pass. No production
 or paid-provider action occurred.
 
-Hosted member-toggle behavior and service-backed aggregate counts remain open:
-the test attendance roster is empty and its service credential is still unset.
+Hosted admin member-toggle verification subsequently passed using two synthetic
+active/care members and two isolated future-date events. The first toggle exposed
+missing attendance_records INSERT/UPDATE grants; optimistic rollback restored the
+UI and an independent read confirmed no persisted records. With those grants
+temporarily supplied, single and paired toggles created three present records
+and three audit rows. Other-member controls remained available while a request
+was pending. Reload retained the states; reversing the actions yielded three
+absent records and six total audit rows, again retained after reload. This does
+not establish simultaneous cross-browser race behavior or other-role hosted UI.
+
+Temporary grants were revoked and exact fixture cleanup committed. The following
+residual-row read encountered connector internal errors; that independent cleanup
+verification remains open rather than being reported as passed. Browser console
+fallback was denied because origin access was broader than the isolated project;
+no alternate browser bypass was attempted. PR #277 now checks 26 requirements;
+the hosted report returns 25/26, intentionally identifying the restored missing
+write prerequisite. Permanent grants require policy review, not automatic repair
+to make a readiness report green. Its updated standalone suite passes 381 tests,
+typecheck and targeted lint.
+
+After integrating the same follow-up locally, all 491 tests, typecheck and the
+Next 16.5.1 production build passed again. The private combined branch was not
+pushed. No production merge, deployment, grant or paid API request was performed.
+
+Service-backed aggregate counts remain open because the service credential is
+still unset. The admin toggle check does not validate all other Draft deployments.
 Authenticated dark-mode browser screenshots at 390/1440px show no horizontal
 overflow and retain the device-width viewport meta tag. This result does not
 validate the other Draft PR deployments or real mobile

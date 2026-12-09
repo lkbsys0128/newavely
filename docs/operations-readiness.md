@@ -53,6 +53,14 @@
 이미 실행 중인 provider 요청을 취소하거나 비용을 되돌리는 수단은 아닙니다.
 출석/주보 조회를 AI 장애와 함께 중단하지 않습니다.
 
+출석 RPC의 실행 권한만 확인해서는 충분하지 않습니다. invoker 방식의
+`set_member_attendance`는 호출자의 `attendance_records` SELECT/INSERT/UPDATE도
+필요합니다. 읽기는 되지만 저장만 실패한다면 catalog preflight의
+`attendance-toggle` 항목과 실제 RLS를 함께 확인합니다. `SECURITY DEFINER`로
+바꾸거나 RLS를 끄는 방식으로 우회하지 않습니다. 임시 검증 권한은 시작 전
+상태를 기록하고 종료 후 복원하며, 성공 응답과 정리 후 잔여 데이터 검증을
+구분해서 기록합니다.
+
 ## 현재 예약 작업
 
 아래는 코드에 선언된 UTC 스케줄이며 실제 성공 시각은 실행 로그로 확인합니다.
