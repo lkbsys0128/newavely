@@ -29,6 +29,7 @@ not permission to deploy. Each PR documents its own validation and limitations.
 | [275](https://github.com/lkbsys0128/newavely/pull/275) | Request-local current member deduplication | Mutations retain fresh authorization reads |
 | [276](https://github.com/lkbsys0128/newavely/pull/276) | Bulletin image access/TTL tests and noncacheable denials | Existing signed URLs are not immediately revoked |
 | [277](https://github.com/lkbsys0128/newavely/pull/277) | Catalog-only Preview schema preflight | A passing metadata subset is not full schema verification or write approval |
+| [278](https://github.com/lkbsys0128/newavely/pull/278) | Dashboard state lifecycle and attendance read-state subscription | Synthetic state/browser coverage; hosted login still deferred |
 
 Unpublished authorization/RLS, dependent loader work, and controlled framework/
 transitive dependency validation remain on local review branches. The repository
@@ -40,11 +41,14 @@ branch contains that work and must not be pushed or merged as a single PR.
 Node 24.23.0 / Next 16.5.1 local integration build, including all listed runtime
 changes plus the local review stack:
 
-- **474 tests pass**, none failed or skipped, after the links-reader follow-up.
+- **480 tests pass**, none failed or skipped, after the dashboard-state follow-up.
   Typecheck and production build were rerun and passed on the combined tree.
-- Lint excluding the dashboard baseline: **76 changed code files, zero errors,
-  seven existing warnings** (four unused action arguments, three image warnings).
-  The dashboard baseline is recorded separately below.
+- Lint including dashboard: **82 changed code files, zero errors, 21 warnings**.
+  The command selected 83 files; generated `next-env.d.ts` is ignored and produced
+  one additional tooling warning. Dashboard has 14 warnings with the integration
+  branch's newer Next lint rules (13 on main's dependency versions). Its seven
+  effect-state errors are fixed; unrelated unused values/image/navigation warnings
+  remain visible rather than suppressed.
 - Real disposable PostgreSQL 17.6 + PostgREST 13.0.7: seven scenario groups,
   seven roles across four registration states, scoped joins, revocation,
   invalid credentials, concurrency and audit rollback.
@@ -57,6 +61,13 @@ changes plus the local review stack:
 - Browser: 12 bulletin editor combinations, six prayer lifecycle combinations,
   36 error screens; 320/390/1440px, relevant Korean/English and light/dark states.
   No horizontal overflow or page errors. Input survives edit/preview transitions.
+- Dashboard follow-up: 32 additional read-only local preview screenshots at
+  390/1440px, Korean/English preference, light/dark across four management views.
+  No overflow, page errors or console errors after disabling Playwright's
+  pre-hydration caret styling. Real React StrictMode confirms storage subscriptions,
+  per-account read IDs, draft resets, repeat export dialogs and concurrent
+  attendance transition locks in a synthetic harness on standalone and integrated
+  dependencies. This is not hosted action/Auth verification.
 - Development fixtures remain unavailable in the production-mode local build;
   cross-origin cancellation and disabled MCP routes preserve their guards.
 - Real RSC renderer plus Supabase SDK: two current-member queries become one in
@@ -168,9 +179,18 @@ links page: shared render-local authentication/member reads and role-only client
 props are now in PR #275. Actual server-page execution covers 28 role/state cases,
 anonymous/unlinked/error paths and one auth/member read per render. Mutations
 still reauthorize freshly. The dashboard edit is one prop type annotation only;
-its seven existing hook lint errors and thirteen warnings are byte-for-byte the
+at that checkpoint its seven existing hook lint errors and thirteen warnings were the
 same diagnostics as before. Other changed files pass lint. This is not whole-app
 lint success and does not justify unrelated state-flow rewrites.
+
+PR #278 subsequently addresses those seven effect-state errors in a separate
+review unit. Read marks now use `useSyncExternalStore`; export-modal visibility
+and pending-member visibility derive from current result/transition state;
+applicant status drafts reset when their source changes; redundant delete-modal
+updates are removed. Server authorization, queries and write paths are unchanged.
+The standalone branch passes 380 tests, typecheck, build and targeted lint
+(zero errors, thirteen warnings). Combined verification above was rerun after
+integration. No production latency or render-duration improvement is claimed.
 
 No Redis, replica, sharding, microservice, paid monitoring or region migration is
 justified by the current evidence. Do not add shared caching of member data to
