@@ -42,7 +42,7 @@ branch contains that work and must not be pushed or merged as a single PR.
 Node 24.23.0 / Next 16.5.1 local integration build, including all listed runtime
 changes plus the local review stack:
 
-- **489 tests pass**, none failed or skipped, after the attendance-render follow-up.
+- **490 tests pass**, none failed or skipped, after the authenticated-page preflight follow-up.
   Typecheck and production build were rerun and passed on the combined tree.
 - Lint including dashboard: **85 changed code files, zero errors, 12 warnings**.
   Generated `next-env.d.ts` is excluded. Dashboard has five warnings with the
@@ -224,8 +224,9 @@ A separate DB query confirmed two event rows and two creation audits, no extra
 events/audits and no attendance records. Exact test IDs were cleaned up and
 zero residual event/audit rows were verified. Existing data was retained.
 The PR #277 follow-up passes 380 tests, typecheck, changed-file lint and production
-build; this is a standalone count,
-not a new combined-tree test run. No production or paid-provider action occurred.
+build on its standalone branch. The local combined tree was then updated and
+rerun: 490 tests, typecheck and Next 16.5.1 production build pass. No production
+or paid-provider action occurred.
 
 Hosted member-toggle behavior and service-backed aggregate counts remain open:
 the test attendance roster is empty and its service credential is still unset.
