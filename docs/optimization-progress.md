@@ -158,7 +158,8 @@ The user subsequently approved it; protection itself was not disabled. The publi
 bulletin returned 200. Isolated browser checks across six routes at 390/1440px
 produced 12 screenshots, with no overflow, page errors or connection-error UI.
 The unauthenticated attendance/sermon paths remained behind the login screen.
-Authenticated action E2E is still pending a test login and service configuration.
+Authenticated admin login and event-create/retry E2E subsequently passed as
+described below; service-backed and other-role checks remain pending.
 
 Both Supabase projects were ACTIVE_HEALTHY when rechecked. Production reported
 PostgreSQL 17.6.1.127 and Preview 17.11.0.019. The disposable PostgreSQL 17.6
@@ -180,7 +181,7 @@ anonymous/unlinked calls were denied and zero synthetic rows remained.
 These are hosted database checks, not browser/Auth E2E or Production acceptance.
 The follow-up PR has 379 passing tests, typecheck, lint and build checks.
 
-The user deferred test login verification. Independent work resumed with the
+The user initially deferred test login verification. Independent work resumed with the
 links page: shared render-local authentication/member reads and role-only client
 props are now in PR #275. Actual server-page execution covers 28 role/state cases,
 anonymous/unlinked/error paths and one auth/member read per render. Mutations
@@ -206,6 +207,32 @@ and already handled by #278. The combined tree passes the 489 tests and lint
 results above. Benchmarking uses synthetic data and no server actions/network;
 the 300-member server-stats case also improved from 3.030 to 1.687 ms p50 in the
 combined tree. No real-user speedup or hosted-write validation is inferred.
+
+### Resumed authenticated attendance verification
+
+The exact isolated Preview callback was added to the test Auth allowlist; Site
+URL and existing redirects were retained. After restarting an expired OAuth
+request, Google login returned to the correct Preview. Test-only page-read
+prerequisites were repaired without changing RLS policies or adding anonymous
+reads/data-write privileges. The catalog preflight now covers 24 requirements,
+all passing on the test project after scoped remediation.
+
+The authenticated admin attendance page and existing-date selection now load.
+Through the actual browser form, a dedicated synthetic future date created two
+events; submitting the same date again displayed the already-exists result.
+A separate DB query confirmed two event rows and two creation audits, no extra
+events/audits and no attendance records. Exact test IDs were cleaned up and
+zero residual event/audit rows were verified. Existing data was retained.
+The PR #277 follow-up passes 380 tests, typecheck, changed-file lint and production
+build; this is a standalone count,
+not a new combined-tree test run. No production or paid-provider action occurred.
+
+Hosted member-toggle behavior and service-backed aggregate counts remain open:
+the test attendance roster is empty and its service credential is still unset.
+Authenticated dark-mode browser screenshots at 390/1440px show no horizontal
+overflow and retain the device-width viewport meta tag. This result does not
+validate the other Draft PR deployments or real mobile
+device behavior. Login itself is no longer the blocker for this Preview.
 
 No Redis, replica, sharding, microservice, paid monitoring or region migration is
 justified by the current evidence. Do not add shared caching of member data to
