@@ -307,6 +307,16 @@ checkpoint; only the CI-specific PR #264 currently has the added Validate job.
 
 ### External acceptance gates
 
+The user subsequently requested skipping the current hosted bulletin browser
+verification. After the user's manual confirmation, the synthetic test bulletin
+was observed at version 2/published; this is not a completed browser flow or image
+upload/expiry acceptance. Cleanup of its exact test row and scoped draft/publication
+audits was attempted but the connector confirmation expired; cleanup is pending.
+Mark the full browser verification **skipped by user request**,
+not passed. The test branch service-role and OpenAI values were independently
+confirmed empty; those separate integration checks remain unverified. No
+Production approval is inferred from skipping a test.
+
 The next continuation strengthened PR #267: GPG receives its passphrase on stdin
 instead of process arguments. The synthetic rehearsal now actually encrypts an
 archive with AES256, checks a local artifact copy, rejects a wrong passphrase,
