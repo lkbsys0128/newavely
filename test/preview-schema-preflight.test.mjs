@@ -29,7 +29,7 @@ test("preflight is read-only, handles missing objects, and distinguishes propose
   const db = new PGlite();
   try {
     const empty = await inspect(db);
-    assert.equal(empty.length, 24);
+    assert.equal(empty.length, 26);
     assert.ok(empty.every(check => check.present === false && check.ready === false));
     await baseline(db);
     const checks = await inspect(db);
@@ -69,6 +69,43 @@ test("authenticated page preflight checks read grants, RLS and registration boun
       drop policy "registration boundary" on care_followups;
       drop policy "registration boundary" on admin_feedback_messages;
       create policy "registration boundary" on admin_feedback_messages using (false);`);
+    assert.ok((await checks()).every(check => !check.ready));
+  } finally { await db.close(); }
+});
+
+test("attendance toggle preflight rejects partial write grants and unsafe boundaries", { timeout: 120000 }, async () => {
+  const db = new PGlite();
+  try {
+    await baseline(db);
+    const checks = async () => (await inspect(db)).filter(check => check.scope === "attendance-toggle");
+    assert.ok((await checks()).every(check => !check.present && !check.ready));
+    await db.exec(`create table attendance_records(id uuid);
+      alter table attendance_records enable row level security;
+      create policy "registration boundary" on attendance_records as restrictive using (false);
+      create function set_member_attendance(uuid,uuid[],boolean) returns void language plpgsql as $$begin return; end;$$;
+      revoke all on function set_member_attendance(uuid,uuid[],boolean) from public;
+      grant execute on function set_member_attendance(uuid,uuid[],boolean) to authenticated;
+      grant select on attendance_records to authenticated;`);
+    const write = async () => (await checks()).find(check => check.object_kind === "write-privilege");
+    assert.equal((await write()).ready, false);
+    await db.exec("grant insert on attendance_records to authenticated;");
+    assert.equal((await write()).ready, false);
+    await db.exec("grant update on attendance_records to authenticated;");
+    assert.ok((await checks()).every(check => check.ready));
+    for (const privilege of ["select", "insert", "update"]) {
+      await db.exec(`revoke ${privilege} on attendance_records from authenticated;`);
+      assert.equal((await write()).ready, false);
+      await db.exec(`grant ${privilege} on attendance_records to authenticated;`);
+    }
+    await db.exec("grant select on attendance_records to anon;");
+    assert.equal((await write()).ready, false);
+    await db.exec("revoke select on attendance_records from anon; alter table attendance_records disable row level security;");
+    assert.equal((await write()).ready, false);
+    await db.exec('alter table attendance_records enable row level security; drop policy "registration boundary" on attendance_records;');
+    assert.equal((await write()).ready, false);
+    await db.exec('create policy "registration boundary" on attendance_records using (false);');
+    assert.equal((await write()).ready, false);
+    await db.exec("alter function set_member_attendance(uuid,uuid[],boolean) security definer;");
     assert.ok((await checks()).every(check => !check.ready));
   } finally { await db.close(); }
 });

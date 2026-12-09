@@ -11,7 +11,7 @@ Read-only inspection found selected baseline objects missing in the nonproductio
 database while later sermon material objects were present. Migration numbers
 must not be treated as a contiguous, automatically applied sequence.
 
-`scripts/audit/preview-schema-preflight.sql` checks 24 selected requirements:
+`scripts/audit/preview-schema-preflight.sql` checks 26 selected requirements:
 
 - Exact RPC signatures, SECURITY DEFINER/INVOKER mode and execution privileges.
 - Bulletin/seasonal/sermon tables, RLS enabled, expected authenticated SELECT,
@@ -23,6 +23,9 @@ must not be treated as a contiguous, automatically applied sequence.
 - Four authenticated-page dependencies separately check SELECT, enabled RLS,
   a restrictive registration boundary and absence of anonymous data privileges.
   A policy name/mode check is not proof that its expression is correct.
+- The existing attendance-toggle RPC must remain invoker-only; its caller needs
+  SELECT, INSERT and UPDATE on attendance_records, with RLS and the restrictive
+  registration boundary retained and no anonymous data access.
 
 The script starts a READ ONLY transaction, uses a five-second statement timeout,
 reads catalogs only, never executes an application RPC, and rolls back. It returns
@@ -101,13 +104,34 @@ attendance records. Those exact synthetic event and audit IDs were removed,
 and a follow-up read confirmed zero residual rows. Existing dates were untouched.
 
 This closes admin login, page-read, event-create, audit and retry validation for
-that attendance deployment. It does not establish member attendance toggles,
-other roles, service-backed aggregate counts, paid AI, or real mobile behavior.
-The test roster is empty and the branch's service credential remains unset.
+that attendance deployment. Other roles, service-backed aggregate counts, paid
+AI and real mobile behavior are not established. The service credential remains unset.
 Authenticated dark-mode screenshots at requested viewport widths 390 and 1440
 were inspected with no horizontal overflow (content widths 375 and 1425 after
 scrollbars). The viewport meta tag remains device-width/initial-scale=1. This
 desktop Chrome viewport check does not replace a physical mobile-device test.
+
+### Member-toggle follow-up
+
+Two synthetic active/care members and two dedicated future-date events were
+seeded only in the test project. The first actual UI toggle failed because the
+invoker lacked attendance_records INSERT/UPDATE. Optimistic state rolled back,
+controls unlocked and an independent database read found zero persisted records.
+With those two privileges temporarily supplied, a single worship toggle for A
+and the paired worship/group toggle for B succeeded. Other-member controls stayed
+available while one member was pending. Three present records and exactly one
+audit per record were independently verified. Reload preserved the displayed
+state. Reversing both actions produced three absent records and exactly two
+audits per record; another reload preserved the absent state.
+
+The temporary grants were revoked, preserving SELECT and existing RLS. Exact
+synthetic member/event/record/audit cleanup committed successfully. The immediate
+residual-row verification hit a connector internal error and is not yet claimed
+as independently verified. The expanded catalog report returns **25/26**, correctly
+marking the restored missing write prerequisite as not ready. Do not silently
+grant broad permissions just to make the report green; permanent provisioning
+must be reviewed with the actual role policies. These checks establish this admin
+write path only, not cross-browser concurrency, other-role UI or hosted latency.
 
 ## Run and interpret
 
@@ -152,11 +176,14 @@ Passing it is not permission to write, deploy, or enable AI.
 - Applying actual 066/067 after actual 068 in an isolated synthetic fixture
   preserves existing bulletin snapshots, sermon data/revisions and generation
   results byte-for-byte at the JSON value level.
-- The authenticated-page follow-up passes 380 tests, typecheck, changed-file lint
+- The authenticated-page follow-up passed 380 tests, typecheck, changed-file lint
   using the existing explicit ESLint config, and a Next 16.2.6 production build. Its six focused
   tests include missing SELECT, disabled RLS, anonymous grants and missing or
   permissive registration boundaries.
 - No application runtime, authorization rule or migration is changed by this PR.
+- The toggle-prerequisite follow-up passes 381 tests (seven focused catalog
+  scenarios), typecheck and changed-test lint. It changes only the read-only
+  report, its tests and this evidence; no runtime code is modified.
 
 References: PostgreSQL [catalog lookup and privilege inquiry functions](https://www.postgresql.org/docs/17/functions-info.html)
 and [read-only transactions](https://www.postgresql.org/docs/17/sql-set-transaction.html).
