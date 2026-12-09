@@ -136,8 +136,12 @@ verified as usable through the tool and is empty rather than inherited from
 Production. Service-backed application checks remain blocked. Other audit
 branches are not covered by these overrides.
 The exact reviewed attendance commit `6bef384` was rebuilt as a READY Preview.
-Protected HTTP validation was rejected because the tool creates a temporary
-share link; explicit authorization was requested, without disabling protection.
+Protected HTTP validation initially required temporary share-link authorization.
+The user subsequently approved it; protection itself was not disabled. The public
+bulletin returned 200. Isolated browser checks across six routes at 390/1440px
+produced 12 screenshots, with no overflow, page errors or connection-error UI.
+The unauthenticated attendance/sermon paths remained behind the login screen.
+Authenticated action E2E is still pending a test login and service configuration.
 
 Both Supabase projects were ACTIVE_HEALTHY when rechecked. Production reported
 PostgreSQL 17.6.1.127 and Preview 17.11.0.019. The disposable PostgreSQL 17.6
@@ -148,11 +152,14 @@ RPCs and 067 bulletin-delete RPC absent. Selected 065/068 metadata checks pass;
 proposed 071 was also absent. After the user's continuation, 066/067/071 were
 applied only to Preview without resetting data or invoking AI/Sheets. The original
 15 checks then passed. An actual rollback-only RPC probe found missing invoker
-table privileges, so PR #277 now checks 20 requirements: 17 pass, three attendance
-dependencies remain blocked pending a separately scoped grant approval.
+table privileges, so PR #277 now checks 20 requirements. After explicit approval,
+the minimum test-only grants were applied with existing RLS preserved; all 20
+checks now pass.
 With temporary grants inside a rolled-back transaction, two synthetic events
 and two audits were created, and retry produced no duplicate. A follow-up read
 confirmed zero residual synthetic rows and no persisted temporary grants.
+Repeating the probe after the approved grants passed without temporary grants;
+anonymous/unlinked calls were denied and zero synthetic rows remained.
 These are hosted database checks, not browser/Auth E2E or Production acceptance.
 The follow-up PR has 379 passing tests, typecheck, lint and build checks.
 
