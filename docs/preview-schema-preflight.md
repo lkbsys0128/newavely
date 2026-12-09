@@ -46,22 +46,36 @@ performed. Both bulletin Storage buckets were separately confirmed private with
 The missing 066/067 and proposed 071 were subsequently applied to the test
 project. Existing data was not reset. All original 15 catalog checks then passed.
 An actual rolled-back RPC probe exposed missing underlying table privileges;
-the report now checks five dependencies too. The expanded result is 17/20,
-with three attendance dependency checks requiring test-environment remediation.
-No permanent privilege expansion was performed as part of this probe.
+the report now checks five dependencies too. The initial expanded result was
+17/20, with three attendance dependencies needing test-environment remediation.
+After explicit approval, only SELECT/INSERT on attendance_events for authenticated
+and service_role, and INSERT on audit_logs for service_role were granted in the
+test project. Existing RLS was preserved. The expanded report now passes 20/20.
 
 A separate transaction temporarily supplied the missing service privileges,
 created two synthetic events, repeated the request without duplicates, and
 verified two matching audit records. ROLLBACK removed both the test records and
 temporary grants; a follow-up read confirmed zero residual synthetic rows.
 This verifies database behavior under the required grants, not browser/Auth E2E.
+After the approved grants, the same probe passed without temporary grants.
+Anonymous and unlinked authenticated RPC calls were rejected. A final read again
+confirmed zero residual synthetic event/audit rows.
 
 The attendance validation branch received branch-only Preview overrides pointing
 to the test database. AI flags are false and external write credentials are empty.
 The service-role value could not be verified as a usable credential through the
 connected tool, so it is empty too; service-backed application tests remain blocked.
-The exact reviewed attendance commit was rebuilt as a READY Preview. Protected
-HTTP access required temporary link authorization and was not completed.
+The exact reviewed attendance commit was rebuilt as a READY Preview. After
+explicit authorization for temporary Preview access, the public bulletin returned
+HTTP 200. An isolated Playwright Chrome profile inspected six routes at 390px and
+1440px (12 screenshots): home, bulletin, prayer, links, attendance and sermons.
+All final responses were 200 with no horizontal overflow, page errors or visible
+data-connection error. Attendance showed the login screen; sermons redirected to
+the home login screen. The test bulletin correctly showed an empty public state.
+The browser blocked non-GET/HEAD/OPTIONS requests and did not use a personal
+Chrome profile. The temporary access handoff file was deleted before browsing.
+Screenshot inspection does not establish authenticated actions or real mobile
+post-login behavior; those remain pending a test login and service configuration.
 Production, existing test accounts and operational Sheets were unchanged.
 
 ## Run and interpret
