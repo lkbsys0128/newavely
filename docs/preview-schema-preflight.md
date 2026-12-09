@@ -126,8 +126,9 @@ audits per record; another reload preserved the absent state.
 
 The temporary grants were revoked, preserving SELECT and existing RLS. Exact
 synthetic member/event/record/audit cleanup committed successfully. The immediate
-residual-row verification hit a connector internal error and is not yet claimed
-as independently verified. The expanded catalog report returns **25/26**, correctly
+residual-row verification hit a connector internal error; a subsequent read-only
+retry independently confirmed all four residual counts were zero and both temporary
+write grants were absent. The expanded catalog report returns **25/26**, correctly
 marking the restored missing write prerequisite as not ready. Do not silently
 grant broad permissions just to make the report green; permanent provisioning
 must be reviewed with the actual role policies. These checks establish this admin
