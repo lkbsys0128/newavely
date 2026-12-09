@@ -310,8 +310,9 @@ checkpoint; only the CI-specific PR #264 currently has the added Validate job.
 The user subsequently requested skipping the current hosted bulletin browser
 verification. After the user's manual confirmation, the synthetic test bulletin
 was observed at version 2/published; this is not a completed browser flow or image
-upload/expiry acceptance. Cleanup of its exact test row and scoped draft/publication
-audits was attempted but the connector confirmation expired; cleanup is pending.
+upload/expiry acceptance. Cleanup initially encountered an expired connector
+confirmation. A subsequent independent test-project query confirmed zero matching
+fixture rows and zero scoped draft/publication audit records. Cleanup is complete.
 Mark the full browser verification **skipped by user request**,
 not passed. The test branch service-role and OpenAI values were independently
 confirmed empty; those separate integration checks remain unverified. No
@@ -331,19 +332,20 @@ Auth/Storage recovery. The operating backup workflow remains unchanged until mer
 
 Chrome connectivity recovered on the next attempt, but reload of the retained
 synthetic editor was blocked by safety review because unsaved state was present.
-Explicit discard approval was requested; no alternate UI action bypassed that
-block. Test service/OpenAI configuration and a bounded paid-test approval were
-also requested. Secret values were not printed or copied into the audit branch.
+Explicit discard approval was obtained before reload; no alternate UI action
+bypassed that block. A bounded synthetic AI test (one generation, maximum $1,
+draft only) was approved, but no provider call was made because test credentials
+remained empty. Secret values were not printed or copied into the audit branch.
 
 These cannot be marked complete by repeating local tests. Continue independent
 work without routine checkpoint approval, but preserve these boundaries:
 
 | Gate | Concrete prerequisite / next verification |
 | --- | --- |
-| Browser upload/publication | Restore Chrome extension file URL permission and responsive browser control; repeat the exact isolated Preview upload/publish/edit/delete flow |
+| Browser upload/publication | Skipped by user request; do not repeat unless requested. Image upload/signing/expiry and full browser acceptance remain unverified; synthetic publication fixture cleanup is confirmed |
 | Service-backed statistics | A usable test-project service credential in the isolated branch only; verify same-project configuration and role-invariant aggregate counts |
 | Authorization deployment | Private policy review and explicit acceptance of intended visibility; then validate the compatible loader/SQL combination on test only |
-| Real AI integration/cost | Explicit bounded paid test and nonproduction provider configuration; verify request, stored result, cancellation/recovery and actual usage |
+| Real AI integration/cost | Bounded test already approved; nonproduction provider configuration is still missing. Verify request, stored result, cancellation/recovery and actual usage after secure configuration |
 | Full recovery | Approved disposable Supabase-compatible recovery target and securely available backup passphrase; restore Auth, Storage bytes and app behavior, not only public tables |
 | Field performance | Approved instrumentation period and actual mobile device samples; report cold/warm distributions and sample counts, not synthetic p95 |
 | Production | Explicit selection/approval of PRs and SQL, exact combined SHA revalidation, compatible rollback record; no blanket merge of the private integration branch |
