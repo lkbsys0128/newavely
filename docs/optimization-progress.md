@@ -42,7 +42,7 @@ branch contains that work and must not be pushed or merged as a single PR.
 Node 24.23.0 / Next 16.5.1 local integration build, including all listed runtime
 changes plus the local review stack:
 
-- **491 tests pass**, none failed or skipped, after the attendance-toggle preflight follow-up.
+- **500 tests pass**, none failed or skipped, after the hosted role probe and backup-health follow-up.
   Typecheck and production build were rerun and passed on the combined tree.
 - Lint including dashboard: **85 changed code files, zero errors, 12 warnings**.
   Generated `next-env.d.ts` is excluded. Dashboard has five warnings with the
@@ -238,11 +238,11 @@ was pending. Reload retained the states; reversing the actions yielded three
 absent records and six total audit rows, again retained after reload. This does
 not establish simultaneous cross-browser race behavior or other-role hosted UI.
 
-Temporary grants were revoked and exact fixture cleanup committed. The following
-residual-row read encountered connector internal errors; that independent cleanup
-verification remains open rather than being reported as passed. Browser console
-fallback was denied because origin access was broader than the isolated project;
-no alternate browser bypass was attempted. PR #277 now checks 26 requirements;
+Temporary grants were revoked and exact fixture cleanup committed. The initial
+residual-row read encountered connector internal errors. A later read-only retry
+through the project-scoped connector confirmed zero fixture members/events/records/
+audits and absent INSERT/UPDATE privileges. Browser origin access was not needed.
+PR #277 now checks 26 requirements;
 the hosted report returns 25/26, intentionally identifying the restored missing
 write prerequisite. Permanent grants require policy review, not automatic repair
 to make a readiness report green. Its updated standalone suite passes 381 tests,
@@ -251,6 +251,32 @@ typecheck and targeted lint.
 After integrating the same follow-up locally, all 491 tests, typecheck and the
 Next 16.5.1 production build passed again. The private combined branch was not
 pushed. No production merge, deployment, grant or paid API request was performed.
+
+### Hosted role checks and backup follow-up
+
+A rollback-only probe subsequently checked the existing attendance RPC on hosted
+Preview: seven roles x four states x own/other group, **56/56 cases passed**.
+Sixteen accepted calls each updated two records and inserted two audits; forty
+rejected calls left both unchanged. The probe used synthetic Auth/member/group/
+event rows and simulated request claims, not real login tokens. It was validated
+locally before execution, and an independent post-rollback read found no synthetic
+Auth/member/group/event rows and no retained temporary write grants. Existing
+users, policies and production data were not changed. The unpublished access-policy
+migration was not applied; this is not acceptance of that migration or direct-table
+security, and not all-role browser E2E.
+
+Read-only GitHub verification found seven consecutive successful scheduled backups.
+Latest run 47953084709 started December 8 00:22:10 UTC (Seattle December 7 16:22),
+about 13h22 after the declared weekly schedule. Its retained encrypted artifact is
+957,275 bytes and expires January 7 00:22:47 UTC. Dump/encryption/upload steps
+passed; restore steps were skipped. PR #267 now includes a manual metadata-only
+health check, eight regression scenarios, and current evidence in the backup
+runbook. It correctly reports attention for unverified restoration, not a failed
+backup or proof of full recovery. Its standalone 383 tests and typecheck pass.
+No backup was triggered, downloaded or decrypted, and no alert/schedule changed.
+
+The combined local tree was rerun after both follow-ups: 500 tests, typecheck and
+Next 16.5.1 production build pass. Changed new JavaScript files pass targeted lint.
 
 Service-backed aggregate counts remain open because the service credential is
 still unset. The admin toggle check does not validate all other Draft deployments.
