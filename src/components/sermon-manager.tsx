@@ -8,6 +8,7 @@ import { getSermon, saveSermon, type SermonSummary } from "@/app/sermons/actions
 import { emptySermon, type Sermon, type SermonInput } from "@/lib/sermons";
 import type { MessageKey } from "@/lib/i18n";
 import styles from "./sermon-workflow.module.css";
+import { EditableForm } from "./editable-form";
 
 export function SermonManager({ initial, today, loadError = false }: { initial: SermonSummary[]; today: string; loadError?: boolean }) {
   const { t, locale } = useLanguage();
@@ -39,7 +40,7 @@ export function SermonManager({ initial, today, loadError = false }: { initial: 
       }}><time>{item.date}</time><strong>{item.title}</strong><span>{item.preacher} · {t(item.state === "ready" ? "sermonReady" : "sermonDraft")}</span></button>)}</div>
     </section>
     {message ? <p role="status">{t(message)}</p> : null}
-    <form className="management-form" onSubmit={event => { event.preventDefault(); save("draft"); }}>
+    <EditableForm key={selected?.id ?? "new"} initiallyEditing={!selected} busy={pending} className="management-form" onSubmit={event => { event.preventDefault(); save("draft"); }}>
       <fieldset className={styles.fields} disabled={pending}>
         <section className={styles.section}><h2>{selected ? data.title : t("sermonNew")}</h2><div className={styles.columns}>
           <label>{t("sermonDate")}<input type="date" required value={data.date} onChange={e => change("date", e.target.value)} /></label>
@@ -58,6 +59,6 @@ export function SermonManager({ initial, today, loadError = false }: { initial: 
         </section>
         <div className={styles.actions}><button className="secondary-button" type="submit"><Save size={17} />{t("sermonSaveDraft")}</button><button className="primary-button" type="button" onClick={() => save("ready")}><Check size={17} />{t("sermonMarkReady")}</button></div>
       </fieldset>
-    </form>
+    </EditableForm>
   </div>;
 }

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ExternalLink, Upload, X, Newspaper, Plus, Pencil, ChevronDown, Copy, Trash2 } from "lucide-react";
-import { ActionOptions } from "@/components/action-tools";
+import { ActionOptions, EditOptions } from "@/components/action-tools";
 import { useLanguage } from "@/components/language-provider";
 import { publishBulletin } from "@/app/bulletin/actions";
 import { bulletinMaxBytes, type Bulletin } from "@/lib/bulletin";
@@ -46,11 +46,11 @@ export function BulletinPage({ bulletin, imageUrl, canEdit, error, today, histor
           {bulletin?.content || bulletin?.draft_content ? <button type="button" onClick={() => { setEditing(false); setWebEdit("copy"); }}><Copy size={17} />{t("copyBulletin")}</button> : null}
           <button type="button" disabled={pending} onClick={() => { setWebEdit(null); setEditing(true); setReplacing(false); setFile(null); setMessage(""); }}><Upload size={17} />{t("uploadBulletin")}</button>
         </ActionOptions> : null}
-        {canEdit && bulletin ? <ActionOptions label={t("edit")} icon={<Pencil size={19} aria-hidden="true" />}>
+        {canEdit && bulletin ? <EditOptions>
           <button type="button" onClick={() => { setEditing(false); setWebEdit("edit"); }}><Pencil size={17} />{t("editContent")}</button>
           {imageUrl ? <button type="button" disabled={pending} onClick={() => { setWebEdit(null); setEditing(true); setReplacing(true); setFile(null); setMessage(""); }}><Upload size={17} />{t("replaceImage")}</button> : null}
           <button type="button" disabled={pending} onClick={() => setDeleting(true)}><Trash2 size={17} aria-hidden="true" />{t("bulletinDelete")}</button>
-        </ActionOptions> : null}</div> : null}
+        </EditOptions> : null}</div> : null}
     </header>
     {canEdit && bulletin && deleting ? <BulletinDeleteDialog bulletin={bulletin} latest={bulletin.event_date === latestDate}
       onClose={() => setDeleting(false)} onDeleted={() => { setDeleting(false); setMessage(t("bulletinDeleted")); router.replace("/bulletin"); router.refresh(); }} /> : null}

@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { Plus, Pencil, Sparkles, Save, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { PrayerShare } from "@/components/prayer-share";
-import { ActionOptions } from "@/components/action-tools";
+import { ActionOptions, EditOptions } from "@/components/action-tools";
 import { PrayerProgram } from "@/components/prayer-program";
 import { useLanguage } from "@/components/language-provider";
 import { PrayerTemplateControls } from "@/components/prayer-template-controls";
@@ -72,7 +72,7 @@ export function PrayerMeetingPage({ meeting, history, canEdit, creating, today, 
             {generationEnabled ? <Link href="/prayer?new=1&mode=ai"><Sparkles size={17} />{t("createAi")}</Link> : null}
             <Link href="/prayer?new=1&mode=manual"><Pencil size={17} />{t("createManual")}</Link>
           </ActionOptions>
-          {meeting ? <Link className="secondary-button action-icon" title={t("editOrder")} aria-label={t("editOrder")} href={`/prayer?id=${encodeURIComponent(meeting.id)}&edit=1`}><Pencil size={19} aria-hidden="true" /></Link> : null}</> : null}
+          {meeting ? <EditOptions label={t("editOrder")}><Link href={`/prayer?id=${encodeURIComponent(meeting.id)}&edit=1`}><Pencil size={17} aria-hidden="true" />{t("editContent")}</Link></EditOptions> : null}</> : null}
         {canEdit && creating ? <button type="button" className="secondary-button" onClick={cancel} disabled={pending}><X size={16} />{t("close")}</button> : null}
       </div>
     </header>
