@@ -105,7 +105,7 @@ export function WebBulletinDocument({ title, date, content, links = [], linksErr
 }
 
 export function WebBulletinEditor({ bulletin, today, copy = false, onClose, links = [], linksError = "" }: { bulletin: Bulletin | null; today: string; copy?: boolean; onClose: () => void; links?: PublicLink[]; linksError?: string }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const router = useRouter();
   const [title, setTitle] = useState(bulletin?.draft_title || bulletin?.title || "뉴웨이브 주일 주보");
   const [date, setDate] = useState(copy ? upcomingSunday(today) : bulletin?.event_date || upcomingSunday(today));
@@ -130,6 +130,7 @@ export function WebBulletinEditor({ bulletin, today, copy = false, onClose, link
     <div className="bulletin-heading"><h2>{copy || !bulletin ? "새 웹 주보" : "웹 주보 수정"}</h2><div className="bulletin-actions">
       <button className="secondary-button" onClick={() => setPreview(!preview)}>{preview ? <Pencil size={16} /> : <Eye size={16} />}{preview ? "편집" : "미리보기"}</button>
       <button className="secondary-button" disabled={pending} onClick={() => { if (confirm("편집을 닫을까요? 저장하지 않은 내용은 사라집니다.")) onClose(); }}><X size={16} />닫기</button></div></div>
+    {!preview ? <p className="editor-notice" lang={locale}>{t("bulletinEditorNotice")}</p> : null}
     {message ? <p role="status">{message}</p> : null}
     {preview ? <WebBulletinDocument title={title} date={date} content={content} links={links} linksError={linksError} /> : <fieldset className="management-form web-bulletin-fields" disabled={pending}>
       <nav className="web-bulletin-editor-nav" aria-label="주보 편집 섹션">

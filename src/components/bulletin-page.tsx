@@ -75,6 +75,7 @@ export function BulletinPage({ bulletin, imageUrl, canEdit, error, today, histor
       });
     }}>
       <h2>{replacing ? "주보 수정" : "새 주보 저장"}</h2>
+      <p className="editor-notice" lang={locale}>{t("bulletinImageEditorNotice")}</p>
       <div className="bulletin-upload-fields"><label>주보 제목<input name="title" defaultValue={replacing ? bulletin?.title : "뉴웨이브 주일 주보"} required maxLength={120} disabled={pending} /></label>
         <label>주보 날짜<input type="date" name="date" defaultValue={replacing ? bulletin?.event_date : today} readOnly={replacing} required disabled={pending} /></label></div>
       <label><span className="bulletin-file-label">주보 이미지 <span>JPEG / PNG · 최대 3MB</span></span><input type="file" name="image" accept="image/jpeg,image/png" required disabled={pending} onChange={(event) => {
@@ -84,7 +85,6 @@ export function BulletinPage({ bulletin, imageUrl, canEdit, error, today, histor
         }
         setMessage(""); setFile(selected);
       }} /></label>
-      <p className="meta">게시한 주보는 로그인 없이 누구나 볼 수 있습니다. 공개 가능한 이미지만 올려주세요.</p>
       {preview ? <img className="bulletin-upload-preview" src={preview} alt="게시할 주보 미리보기" /> : null}
       <div className="bulletin-actions"><button type="button" className="secondary-button" disabled={pending} onClick={() => { setEditing(false); setFile(null); }}><X size={16} />취소</button>
         <button type="submit" className="primary-button" disabled={pending || !file}><Upload size={16} />{pending ? "저장 중..." : "주보 저장"}</button></div>
