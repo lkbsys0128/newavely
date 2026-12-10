@@ -5,6 +5,10 @@ export function parseLocale(value: unknown): Locale { return value === "en" ? "e
 
 const ko = {
   ...sermonKo,
+  prayerEditorNotice: "변경사항은 저장 후 반영되며, 가장 최신 날짜의 기도회는 누구나 볼 수 있습니다. 개인 연락처나 민감한 기도 제목은 포함하지 마세요.",
+  bulletinEditorNotice: "초안 저장은 공개되지 않습니다. 게시하면 변경사항이 공개되므로 날짜·담당자와 한·영 내용을 확인해주세요.",
+  bulletinImageEditorNotice: "이미지 주보는 저장하면 바로 게시되며, 가장 최신 날짜의 주보는 누구나 볼 수 있습니다. 공개 가능한 이미지만 포함해주세요.",
+  sermonEditorNotice: "설교 원문과 나눔 자료는 초안으로 보관할 수 있습니다. 작성 완료된 자료만 주보에서 선택할 수 있으며, 설교 수정은 기존 주보에 자동 반영되지 않습니다.",
   bulletinCommunity: "뉴웨이브 공동체", bulletinWorshipTab: "예배", bulletinNewsTab: "광고", bulletinInfoTab: "안내", bulletinTabs: "주보 내용 선택", bulletinCommunityLinks: "공동체 링크", bulletinNoLinks: "등록된 링크가 없습니다.", bulletinWorshipOrder: "예배 순서", bulletinPeople: "섬기는 사람들", bulletinReadBible: "성경 읽기 (한국어)",
   bulletinEditLanguage: "편집 언어", bulletinTranslationHelp: "영문이 없거나 한국어 원문이 바뀐 항목은 한국어로 표시됩니다.", bulletinTranslationStale: "원문이 변경되었습니다. 영문을 확인하고 수정해주세요.", bulletinEnglishTitle: "제목 (영문)", bulletinEnglishBody: "내용 (영문)", bulletinEnglishPerson: "담당자 (영문)", bulletinEnglishLinkTitle: "링크 문구 (영문)", bulletinEnglishLinkDescription: "링크 설명 (영문)", bulletinEnglishNote: "해설 (영문)",
   bulletinHistory: "저장된 주보", bulletinDraft: "초안", bulletinLatestPublic: "최신 · 공개", bulletinEmpty: "아직 등록된 주보가 없습니다",
@@ -69,6 +73,10 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  prayerEditorNotice: "Changes take effect when saved. The latest dated prayer meeting is public; do not include personal contact details or sensitive prayer requests.",
+  bulletinEditorNotice: "Saved drafts remain private. Publishing makes changes public, so check the date, participants, and Korean and English content.",
+  bulletinImageEditorNotice: "Image bulletins are published when saved, and the latest dated bulletin is public. Include only images suitable for public viewing.",
+  sermonEditorNotice: "Sermon and discussion materials can be kept as drafts. Only ready materials are available for bulletin selection; sermon edits do not automatically update existing bulletins.",
   ...sermonEn,
   bulletinCommunity: "Newave Community", bulletinWorshipTab: "Worship", bulletinNewsTab: "News", bulletinInfoTab: "Info", bulletinTabs: "Bulletin sections", bulletinCommunityLinks: "Community Links", bulletinNoLinks: "No links available.", bulletinWorshipOrder: "Order of Worship", bulletinPeople: "Our Leaders", bulletinReadBible: "Read Scripture (Korean)",
   bulletinEditLanguage: "Editing language", bulletinTranslationHelp: "Items without English text, or whose Korean source has changed, are shown in Korean.", bulletinTranslationStale: "The source has changed. Review and update the English text.", bulletinEnglishTitle: "Title (English)", bulletinEnglishBody: "Content (English)", bulletinEnglishPerson: "Leader (English)", bulletinEnglishLinkTitle: "Link label (English)", bulletinEnglishLinkDescription: "Link description (English)", bulletinEnglishNote: "Notes (English)",

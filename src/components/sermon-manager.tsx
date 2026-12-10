@@ -30,6 +30,7 @@ export function SermonManager({ initial, today, loadError = false }: { initial: 
     <header className="bulletin-heading"><h1>{t("sermons")}</h1><button type="button" className="secondary-button action-icon" aria-label={t("sermonNew")} title={t("sermonNew")} disabled={pending} onClick={() => {
       if (dirty && !confirm(t("sermonDiscard"))) return; setSelected(null); setData(emptySermon(today)); setDirty(false); setMessage(null);
     }}><Plus size={20} /></button></header>
+    <p className="editor-notice" lang={locale}>{t("sermonEditorNotice")}</p>
     <section className={styles.library} aria-label={t("sermonRecent")}>
       <label className={styles.field}>{t("sermonSearch")}<input type="search" value={query} onChange={e => setQuery(e.target.value)} /></label>
       <div className={styles.libraryList}>{list.filter(item => `${item.date} ${item.title} ${item.preacher}`.toLowerCase().includes(query.toLowerCase())).map(item => <button type="button" key={item.id} aria-pressed={selected?.id === item.id} disabled={pending} onClick={() => {

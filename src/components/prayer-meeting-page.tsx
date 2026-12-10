@@ -98,8 +98,9 @@ export function PrayerMeetingPage({ meeting, history, canEdit, creating, today, 
         setDirty(false); setEditing(false); router.push(`/prayer?id=${result.id}`); router.refresh();
       });
     }}>
+      <p className="editor-notice" lang={locale}>{t("prayerEditorNotice")}</p>
       <div className="prayer-editor-top"><label>기도회 날짜<input type="date" required value={date} disabled={pending} onChange={(event) => { setDate(event.target.value); setDirty(true); }} /></label>
-        <p className="meta">저장한 날짜 중 가장 최신 기도회는 누구나 볼 수 있습니다. 개인 연락처나 민감한 기도 제목은 입력하지 마세요.</p></div>
+      </div>
       {generationDraft && draftIssues.length ? <div role="status"><strong>초안에서 보완이 필요한 항목</strong><ul>{draftIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul></div> : null}
       <PrayerTemplateControls entries={entries} disabled={pending} dirty={dirty} onLoad={(loaded) => {
         setEntries(loaded.map((entry) => toPrayerEditEntry(entry, `template-${crypto.randomUUID()}`))); setDirty(true);
