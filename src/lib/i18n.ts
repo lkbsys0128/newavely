@@ -5,6 +5,9 @@ export function parseLocale(value: unknown): Locale { return value === "en" ? "e
 
 const ko = {
   ...sermonKo,
+  editDeleteConfirm: "이 항목을 삭제할까요?",
+  editDeleteLabel: "삭제",
+  editTemplateReplace: "현재 내용으로 변경",
   prayerEditorNotice: "변경사항은 저장 후 반영되며, 가장 최신 날짜의 기도회는 누구나 볼 수 있습니다. 개인 연락처나 민감한 기도 제목은 포함하지 마세요.",
   bulletinEditorNotice: "초안 저장은 공개되지 않습니다. 게시하면 변경사항이 공개되므로 날짜·담당자와 한·영 내용을 확인해주세요.",
   bulletinImageEditorNotice: "이미지 주보는 저장하면 바로 게시되며, 가장 최신 날짜의 주보는 누구나 볼 수 있습니다. 공개 가능한 이미지만 포함해주세요.",
@@ -73,6 +76,9 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  editDeleteConfirm: "Delete this item?",
+  editDeleteLabel: "Delete",
+  editTemplateReplace: "Replace with current content",
   prayerEditorNotice: "Changes take effect when saved. The latest dated prayer meeting is public; do not include personal contact details or sensitive prayer requests.",
   bulletinEditorNotice: "Saved drafts remain private. Publishing makes changes public, so check the date, participants, and Korean and English content.",
   bulletinImageEditorNotice: "Image bulletins are published when saved, and the latest dated bulletin is public. Include only images suitable for public viewing.",

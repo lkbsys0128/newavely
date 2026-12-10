@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronRight, LoaderCircle, Music2, Pencil, Plus, Trash2, RefreshCw, X } from "lucide-react";
 import { cancelPrayerGeneration, getPrayerGenerationJob, listOwnPrayerGenerationJobs, startPrayerGeneration } from "@/app/prayer/generation-actions";
 import { maxPrayerSongs, type GenerationJob } from "@/lib/prayer-generation";
+import { EditOptions } from "./action-tools";
+import { useLanguage } from "./language-provider";
 
 type Draft = { eventDate: string; beforeSongs: string[]; afterSongs: string[]; savedDraft?: GenerationJob["draft"] };
 type Submission = Draft & { requestId: string };
@@ -26,6 +28,7 @@ function newestJob(previous: GenerationJob | undefined, next: GenerationJob) {
 }
 
 export function PrayerGenerationPanel({ today, generationEnabled, open, onClose, onEditDraft, actions = serverActions }: Props) {
+  const { t } = useLanguage();
   const [draft, setDraft] = useState<Draft>(() => emptyDraft(today));
   const [jobs, setJobs] = useState<GenerationJob[]>([]);
   const [job, setJob] = useState<GenerationJob | null>(null);
@@ -236,7 +239,7 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
         const missing = job.draft!.issues.filter((issue) => issue.entryIndex === index);
         return <li key={index}><span>{entry.detail || entry.title}</span><span className="meta">{missing.length ? missing.map((issue) => issue.message).join(" · ") : "자료 확인 완료"}</span></li>;
       })}</ul></div> : null}
-      {saved && job.meetingId ? <div className="prayer-generation-actions"><Link className="primary-button prayer-generation-open" href={`/prayer?id=${encodeURIComponent(job.meetingId)}&edit=1`}><Pencil size={16} />순서 수정</Link><Link className="secondary-button prayer-generation-open" href={`/prayer?id=${encodeURIComponent(job.meetingId)}`}>기도회 보기<ChevronRight size={16} /></Link></div> : null}
+      {saved && job.meetingId ? <div className="prayer-generation-actions"><EditOptions label={t("editOrder")}><Link href={`/prayer?id=${encodeURIComponent(job.meetingId)}&edit=1`}><Pencil size={17} />{t("editContent")}</Link></EditOptions><Link className="secondary-button prayer-generation-open" href={`/prayer?id=${encodeURIComponent(job.meetingId)}`}>기도회 보기<ChevronRight size={16} /></Link></div> : null}
       {saved && job.resultSummary ? <div className="prayer-generation-summary">
         {job.resultSummary.songs?.length ? <ul>{job.resultSummary.songs.map((song, index) => <li key={index}><span>{song.title}</span><span className="meta">{song.artist}</span></li>)}</ul> : null}
         {job.resultSummary.passage ? <p>{job.resultSummary.passage}{job.resultSummary.devotionalTitle ? ` · ${job.resultSummary.devotionalTitle}` : ""}</p> : null}

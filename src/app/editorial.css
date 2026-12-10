@@ -360,3 +360,7 @@ body:has(.editorial-dashboard) { background: var(--bg); }
 .action-options-panel :is(button,a):hover { background: var(--interaction-hover); }
 .action-options-panel svg { flex-shrink: 0; }
 .action-options-panel button:disabled { opacity: .5; cursor: not-allowed; }
+.editable-form-tools { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+.editable-form-fields { display: contents; margin: 0; padding: 0; border: 0; min-width: 0; }
+.editable-form[data-editing="false"] .editable-form-fields :is(button[type="submit"], .form-actions) { display: none; }
+.action-options-panel .danger-text-button { color: var(--danger); justify-content: flex-start; }
