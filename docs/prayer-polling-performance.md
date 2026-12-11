@@ -79,3 +79,23 @@ check an existing active request, switch away and return, then cancel it if
 appropriate. Do not create paid generation requests solely for this check.
 Revert this commit to restore the previous timer behavior; persisted data and
 background workflows are unaffected.
+
+## December 10 refresh
+
+Merged current main `d4f3773` at `390fb63` without conflicts. Fresh independent
+checks pass: typecheck, 397 tests (none skipped), targeted lint (zero errors or
+warnings), and production build. Scheduler and actual panel-effect regression
+tests re-exercise hidden timer removal, due checks, retry delays, queued guards,
+unmount, expiry, terminal states, and coalesced list reads.
+
+Expanded the Chrome fixture probe to 12 combinations: 320/390/1440px,
+Korean/English preferences, light/dark. Actual locale/theme are asserted; cancel,
+copied-input editing and completed-history selection pass without overflow or
+page errors. All external and non-GET/HEAD requests are blocked. The panel's
+existing Korean copy is unchanged; this is not a full translation claim.
+
+Local-only combined tree `242b53c` includes #263/#264/#265/#275/#278/#279 plus
+this change. Its 432 tests, typecheck and production build pass. Changed-file
+lint checks 43 code files with zero errors and eight existing warnings outside
+the polling changes. No production deployment, database change or paid AI call.
+The earlier counts above describe historical runs, not this refresh.
