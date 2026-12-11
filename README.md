@@ -36,6 +36,10 @@ Choosing Site default removes that override. Legacy personal storage keys remain
 English sermon reading routes always disable seasonal decorations, regardless of either setting.
 No additional environment variables are required.
 
+### 출석 이벤트 원자적 생성 (071)
+
+`db/071_atomic_attendance_events.sql`은 068까지 적용된 DB에 앱 배포 **전에** 적용합니다. 069/070은 별도 감사 작업에서 예약되어 있으며 이 변경의 의존성이 아닙니다. 자동/수동 생성이 동일 RPC를 사용하여 재시도·동시 요청 시 기존 이벤트를 보존하고 누락된 항목만 생성합니다. 이벤트와 감사 기록은 함께 커밋되거나 롤백됩니다. 기존 중복 행이나 출석 기록은 삭제·병합하지 않습니다. 부순장은 기존 출석을 조회·체크하지만 이벤트 자동 생성을 시도하지 않습니다. 새 환경변수나 Cron 스케줄 변경은 없습니다. 검증·적용·롤백은 `docs/attendance-event-provisioning.md`를 참고합니다. 운영 적용에는 별도 승인이 필요합니다.
+
 ### 설교 자료와 주보 작성 (068)
 
 `db/068_sermon_materials.sql`을 067 다음에 적용합니다. `/sermons`에서 승인된 관리자/최고관리자가 설교 원문과 나눔 자료를 저장하고 준비 완료로 표시합니다. 새 주보 편집기에서 설교를 선택하고, 영문 설교·나눔·광고 AI 초안을 각각 검토 후 적용합니다. 기존 주보 저장/게시와 버전 검사를 유지합니다. 최고관리자는 권한 페이지에서 역할별 메뉴를 확인할 수 있습니다.

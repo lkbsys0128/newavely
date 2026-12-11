@@ -850,7 +850,7 @@ async function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData
         memberLinkRequests,
       };
     }
-    if (page === "attendance" && hasPermission(currentMember.role, "attendance:write")) {
+    if (page === "attendance" && hasPermission(currentMember.role, "attendance:write") && currentMember.role !== "assistant") {
       await ensureAttendanceEvent(supabase, {
         autoCreateSundayWorship: true,
         createdByMemberId: currentMember.id,
