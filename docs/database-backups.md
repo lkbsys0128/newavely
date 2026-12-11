@@ -277,3 +277,20 @@ node scripts/audit/check-backup-health.mjs
 - 월 1회 복구 테스트 결과를 GitHub Issue 또는 운영 문서에 기록
 - 백업 성공/실패 알림을 이메일 또는 Slack/Discord로 전송
 - Production DB와 별도 staging DB를 만든 뒤 restore rehearsal 자동화
+# December 10, 2026 validation refresh
+
+PR #267 was refreshed against main `d4f3773`. Fresh checks passed: 392 Node
+tests, typecheck, production build, targeted JavaScript lint, 11 Python tests,
+and syntax checks for all six workflow shell steps.
+
+The synthetic encrypted archive round trip and network-isolated PostgreSQL 17.6
+restore passed again, including wrong-passphrase rejection, tamper detection,
+missing-extension preflight, RLS/policy/RPC/FK/trigger/identity checks and cleanup.
+No rehearsal containers remained. This did not download or decrypt real backups.
+
+Read-only GitHub metadata still identifies successful run `47953084709`
+(`2026-12-08T00:22:10Z`) and one retained encrypted artifact. The check reports
+`attention` solely because restoration of that latest real backup is unverified.
+It does not report a failed backup or prove full Supabase Auth/Storage recovery.
+No scheduled workflow, secrets, production database or deployment was changed.
+
