@@ -4,6 +4,21 @@
 
 ### Additional private review
 
+The next continuous local pass completed three additional implementation/test
+units and their combined verification. The latest private tree passes 549 Node 24
+tests, typecheck and a fresh Next 16.5.1 production build. Newly changed projection
+files lint clean; four earlier unused-parameter warnings remain documented.
+Disposable PostgreSQL/PostgREST checks include concurrent requests, injected
+failure rollback and actual SDK/action persistence. All created containers were
+removed. No hosted Auth/UI acceptance or full security closure is claimed.
+
+These candidates remain private local commits. Compatibility, coordinated data
+interfaces and isolated Preview acceptance still prevent treating them as a
+release unit. Only this sanitized progress record is updated publicly; no
+Production merge, deployment, SQL, environment or permission change was made.
+
+Earlier December 10 checkpoint:
+
 The follow-up proceeded through member-field, control-plane failure/concurrency,
 payload and deployed-catalog comparison checks without a Production change.
 The current private local tree passes 530 Node 24 tests, typecheck and a fresh
