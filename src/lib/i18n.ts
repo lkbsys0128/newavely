@@ -4,7 +4,14 @@ export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
 
 const ko = {
+  editorPageSections: "페이지 섹션", editorSermonSections: "설교 편집 섹션", editorPrayerModes: "기도회 생성 방식", editorBasicInfo: "기본 정보", editorSavePublic: "저장 · 공개", editorAddRow: "행 추가", editorCancel: "취소",
   ...sermonKo,
+  bulletinEditorBasics: "기본 정보", bulletinEditorNew: "새 주보", bulletinEditorTitle: "주보 수정", bulletinEditorPreview: "미리보기", bulletinEditorSections: "주보 편집 섹션",
+  bulletinEditorDraftNotice: "초안은 비공개이며, 게시 후 공개됩니다.", bulletinEditorCloseConfirm: "편집을 닫을까요? 저장하지 않은 내용은 사라집니다.", bulletinEditorPublishConfirm: "이 주보를 공개 게시할까요?", bulletinEditorSaving: "저장 중…", bulletinEditorPublish: "게시",
+  prayerEditorNotice: "변경사항은 저장 후 반영되며, 가장 최신 날짜의 기도회는 누구나 볼 수 있습니다. 개인 연락처나 민감한 기도 제목은 포함하지 마세요.",
+  bulletinEditorNotice: "초안 저장은 공개되지 않습니다. 게시하면 변경사항이 공개되므로 날짜·담당자와 한·영 내용을 확인해주세요.",
+  bulletinImageEditorNotice: "이미지 주보는 저장하면 바로 게시되며, 가장 최신 날짜의 주보는 누구나 볼 수 있습니다. 공개 가능한 이미지만 포함해주세요.",
+  sermonEditorNotice: "설교 원문과 나눔 자료는 초안으로 보관할 수 있습니다. 작성 완료된 자료만 주보에서 선택할 수 있으며, 설교 수정은 기존 주보에 자동 반영되지 않습니다.",
   bulletinCommunity: "뉴웨이브 공동체", bulletinWorshipTab: "예배", bulletinNewsTab: "광고", bulletinInfoTab: "안내", bulletinTabs: "주보 내용 선택", bulletinCommunityLinks: "공동체 링크", bulletinNoLinks: "등록된 링크가 없습니다.", bulletinWorshipOrder: "예배 순서", bulletinPeople: "섬기는 사람들", bulletinReadBible: "성경 읽기 (한국어)",
   bulletinEditLanguage: "편집 언어", bulletinTranslationHelp: "영문이 없거나 한국어 원문이 바뀐 항목은 한국어로 표시됩니다.", bulletinTranslationStale: "원문이 변경되었습니다. 영문을 확인하고 수정해주세요.", bulletinEnglishTitle: "제목 (영문)", bulletinEnglishBody: "내용 (영문)", bulletinEnglishPerson: "담당자 (영문)", bulletinEnglishLinkTitle: "링크 문구 (영문)", bulletinEnglishLinkDescription: "링크 설명 (영문)", bulletinEnglishNote: "해설 (영문)",
   bulletinHistory: "저장된 주보", bulletinDraft: "초안", bulletinLatestPublic: "최신 · 공개", bulletinEmpty: "아직 등록된 주보가 없습니다",
@@ -69,6 +76,13 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  editorPageSections: "Page sections", editorSermonSections: "Sermon editing sections", editorPrayerModes: "Prayer creation method", editorBasicInfo: "Basics", editorSavePublic: "Save and publish", editorAddRow: "Add row", editorCancel: "Cancel",
+  bulletinEditorBasics: "Basics", bulletinEditorNew: "New bulletin", bulletinEditorTitle: "Edit bulletin", bulletinEditorPreview: "Preview", bulletinEditorSections: "Bulletin editing sections",
+  bulletinEditorDraftNotice: "Drafts stay private until published.", bulletinEditorCloseConfirm: "Close the editor? Unsaved changes will be lost.", bulletinEditorPublishConfirm: "Publish this bulletin?", bulletinEditorSaving: "Saving…", bulletinEditorPublish: "Publish",
+  prayerEditorNotice: "Changes take effect when saved. The latest dated prayer meeting is public; do not include personal contact details or sensitive prayer requests.",
+  bulletinEditorNotice: "Saved drafts remain private. Publishing makes changes public, so check the date, participants, and Korean and English content.",
+  bulletinImageEditorNotice: "Image bulletins are published when saved, and the latest dated bulletin is public. Include only images suitable for public viewing.",
+  sermonEditorNotice: "Sermon and discussion materials can be kept as drafts. Only ready materials are available for bulletin selection; sermon edits do not automatically update existing bulletins.",
   ...sermonEn,
   bulletinCommunity: "Newave Community", bulletinWorshipTab: "Worship", bulletinNewsTab: "News", bulletinInfoTab: "Info", bulletinTabs: "Bulletin sections", bulletinCommunityLinks: "Community Links", bulletinNoLinks: "No links available.", bulletinWorshipOrder: "Order of Worship", bulletinPeople: "Our Leaders", bulletinReadBible: "Read Scripture (Korean)",
   bulletinEditLanguage: "Editing language", bulletinTranslationHelp: "Items without English text, or whose Korean source has changed, are shown in Korean.", bulletinTranslationStale: "The source has changed. Review and update the English text.", bulletinEnglishTitle: "Title (English)", bulletinEnglishBody: "Content (English)", bulletinEnglishPerson: "Leader (English)", bulletinEnglishLinkTitle: "Link label (English)", bulletinEnglishLinkDescription: "Link description (English)", bulletinEnglishNote: "Notes (English)",
