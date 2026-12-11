@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { X, ArrowUpRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2 } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
+import { EditorCloseButton } from "@/components/editor-close-button";
 import { restoreAttendanceEvents } from "@/lib/attendance-optimistic";
 import { AttendanceLineChart } from "@/components/attendance-line-chart";
 import { attendancePresetRange, buildDailyGroupAttendance, filterDailyAttendance, inAttendanceRange, type AttendanceRange } from "@/lib/attendance-trend";
@@ -1664,9 +1665,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
         >
           <div className="panel-heading">
             <h2>멤버 상세</h2>
-            <button className="secondary-button table-action" type="button" onClick={closeMemberDetail}>
-              닫기
-            </button>
+            <EditorCloseButton onClick={closeMemberDetail} />
           </div>
           {selectedMember ? (
             <div className="member-detail-ministry-summary">
@@ -2710,9 +2709,7 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
                   {getNewFamilySubmittedDateLabel(selectedApplicant)}
                 </p>
               </div>
-              <button className="secondary-button table-action" type="button" onClick={() => setSelectedApplicantId(null)}>
-                닫기
-              </button>
+              <EditorCloseButton onClick={() => setSelectedApplicantId(null)} />
             </div>
 
             <dl className="new-family-detail-list">
@@ -4459,9 +4456,7 @@ function GroupMembersModal({
             <h2 id="group-members-modal-title">{group.name}</h2>
             <p className="meta">리더 {group.leaderName} · {sortedMembers.length}명</p>
           </div>
-          <button className="secondary-button group-modal-close" type="button" onClick={onClose} aria-label="닫기" title="닫기">
-            <X size={20} aria-hidden="true" />
-          </button>
+          <EditorCloseButton onClick={onClose} />
         </div>
         <MemberAttendanceRates members={sortedMembers} events={attendanceEvents} groupView />
         <details className="group-modal-disclosure" open={sortedMembers.every((member) => member.attendanceHistoryHidden) || sortedMembers.length === 0}>

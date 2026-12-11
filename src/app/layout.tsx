@@ -16,6 +16,7 @@ import "./globals.css";
 import "./editorial.css";
 import "./autumn-theme.css";
 import "./christmas-theme.css";
+import "./editor-design.css";
 import { SeasonalTheme } from "@/components/seasonal-theme";
 import { seasonalBootstrapScript } from "@/lib/seasonal-theme";
 import { getSeasonalSetting } from "@/lib/supabase/seasonal-setting";
