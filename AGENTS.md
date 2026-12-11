@@ -231,6 +231,8 @@ npm run build
 
 ## UI 정렬/폼 품질 기준
 
+- 편집 화면은 `src/app/editor-design.css`의 공통 문서형 스타일을 사용합니다. 큰 박스형 섹션 버튼 대신 `EditorSectionNav`, 상세창 닫기는 `EditorCloseButton`을 재사용합니다. 긴 편집기는 `editor-workspace` / `editor-toolbar` / `editor-save-bar`를 사용하고 활성 편집 영역에는 `data-editor-active="true"`를 지정해 계절 장식이 폼을 가리지 않게 합니다. 권한 승인·출석 토글·삭제 확인의 기존 동작과 의미 색상은 그대로 유지합니다.
+
 - 메뉴/탭/필터 선택은 `--interaction-selected/ink/border`, hover는 `--interaction-hover`, 주요 버튼은 `--interaction-solid/solid-ink` 토큰을 공통 사용합니다. 선택 상태에는 `aria-current` 또는 `aria-pressed`를 노출하고, 출석/완료/경고의 의미 색상과 혼동하지 않습니다.
 새 기능이나 새 UI를 만들 때 아래 기준을 반드시 먼저 확인합니다. 사용자가 반복해서 정렬 문제를 지적하지 않도록, 구현 단계에서 기본 품질로 처리합니다.
 

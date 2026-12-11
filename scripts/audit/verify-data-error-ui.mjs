@@ -13,7 +13,7 @@ const results = [];
 try {
   for (const width of [320, 390, 1440]) for (const locale of ["ko", "en"]) for (const theme of ["light", "dark"]) {
     const context = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: "reduce" });
-    await context.route("**/*", route => new URL(route.request().url()).origin === new URL(url).origin ? route.continue() : route.abort());
+    await context.route("**/*", route => new URL(route.request().url()).origin === new URL(url).origin && ["GET", "HEAD"].includes(route.request().method()) ? route.continue() : route.abort());
     await context.addCookies([{ name: "newavely-locale", value: locale, url }]);
     await context.addInitScript(theme => {
       localStorage.setItem("newavely-theme", theme);
@@ -25,6 +25,7 @@ try {
     for (const state of ["unavailable", "deleted", "inactive"]) {
       await page.goto(`${url}/design-preview/data-error?state=${state}`);
       await page.locator(`main[lang="${locale}"] [role="alert"]`).waitFor();
+      assert.equal(await page.locator("html").getAttribute("data-theme"), theme);
       assert.equal(await page.locator("main form").count(), state === "deleted" ? 1 : 0);
       if (state === "deleted") {
         await page.locator("main textarea").fill("Synthetic restoration note");
