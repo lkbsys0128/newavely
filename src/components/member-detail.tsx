@@ -142,7 +142,7 @@ export function MemberDetailPageContent({
   ];
 
   return (
-    <>
+    <div className="editor-workspace" data-editor-active={canEditProfile ? "true" : undefined}>
       <header className="topbar">
         <div className="topbar-title-group">
           <span className="ui-emoji page-title-emoji" aria-hidden="true">
@@ -593,7 +593,7 @@ export function MemberDetailPageContent({
           </DisclosurePanel>
         </>
       ) : null}
-    </>
+    </div>
   );
 }
 

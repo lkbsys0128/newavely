@@ -38,7 +38,7 @@ export function BulletinPage({ bulletin, imageUrl, canEdit, error, today, histor
     return () => URL.revokeObjectURL(url);
   }, [file]);
   return <>
-    <header className="bulletin-heading bulletin-page-heading" lang={locale}><div><p className="eyebrow">{t("bulletinCommunity")}</p><h1><Newspaper size={28} />{t("bulletin")}</h1></div>
+    {!webEdit ? <header className="bulletin-heading bulletin-page-heading" lang={locale}><div><p className="eyebrow">{t("bulletinCommunity")}</p><h1><Newspaper size={28} />{t("bulletin")}</h1></div>
       {!webEdit && !editing ? <div className="bulletin-actions" lang={locale}>{imageUrl ? <a className="secondary-button action-icon" aria-label={t("viewOriginal")} title={t("viewOriginal")} href={imageUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={19} aria-hidden="true" /></a> : null}
         {bulletin && (imageUrl || bulletin.content) && bulletin.event_date === latestDate ? <BulletinShare eventDate={bulletin.event_date} /> : null}
         {canEdit ? <ActionOptions label={t("create")} icon={<Plus size={20} aria-hidden="true" />}>
@@ -51,10 +51,10 @@ export function BulletinPage({ bulletin, imageUrl, canEdit, error, today, histor
           {imageUrl ? <button type="button" disabled={pending} onClick={() => { setWebEdit(null); setEditing(true); setReplacing(true); setFile(null); setMessage(""); }}><Upload size={17} />{t("replaceImage")}</button> : null}
           <button type="button" disabled={pending} onClick={() => setDeleting(true)}><Trash2 size={17} aria-hidden="true" />{t("bulletinDelete")}</button>
         </ActionOptions> : null}</div> : null}
-    </header>
+    </header> : null}
     {canEdit && bulletin && deleting ? <BulletinDeleteDialog bulletin={bulletin} latest={bulletin.event_date === latestDate}
       onClose={() => setDeleting(false)} onDeleted={() => { setDeleting(false); setMessage(t("bulletinDeleted")); router.replace("/bulletin"); router.refresh(); }} /> : null}
-    {canEdit && history.length > 0 ? <details className="bulletin-history" open>
+    {canEdit && !webEdit && history.length > 0 ? <details className="bulletin-history" open>
       <summary><span>{t("bulletinHistory")} <span className="bulletin-count">{history.length}</span></span><ChevronDown size={18} /></summary>
       <ul>{history.map((item) => <li key={item.event_date}><Link href={`/bulletin?date=${item.event_date}`} aria-current={item.event_date === bulletin?.event_date ? "page" : undefined}>
         <time dateTime={item.event_date}>{item.event_date}</time><span className="bulletin-history-title">{translatedText(item.draft_title || item.title, (item.draft_content || item.content)?.titleEn, locale)}</span>{item.published === false ? <span className="bulletin-status">{t("bulletinDraft")}</span> : item.event_date === latestDate ? <span className="bulletin-status">{t("bulletinLatestPublic")}</span> : null}
@@ -75,6 +75,7 @@ export function BulletinPage({ bulletin, imageUrl, canEdit, error, today, histor
       });
     }}>
       <h2>{replacing ? "주보 수정" : "새 주보 저장"}</h2>
+      <p className="editor-notice" lang={locale}>{t("bulletinImageEditorNotice")}</p>
       <div className="bulletin-upload-fields"><label>주보 제목<input name="title" defaultValue={replacing ? bulletin?.title : "뉴웨이브 주일 주보"} required maxLength={120} disabled={pending} /></label>
         <label>주보 날짜<input type="date" name="date" defaultValue={replacing ? bulletin?.event_date : today} readOnly={replacing} required disabled={pending} /></label></div>
       <label><span className="bulletin-file-label">주보 이미지 <span>JPEG / PNG · 최대 3MB</span></span><input type="file" name="image" accept="image/jpeg,image/png" required disabled={pending} onChange={(event) => {
@@ -84,7 +85,6 @@ export function BulletinPage({ bulletin, imageUrl, canEdit, error, today, histor
         }
         setMessage(""); setFile(selected);
       }} /></label>
-      <p className="meta">게시한 주보는 로그인 없이 누구나 볼 수 있습니다. 공개 가능한 이미지만 올려주세요.</p>
       {preview ? <img className="bulletin-upload-preview" src={preview} alt="게시할 주보 미리보기" /> : null}
       <div className="bulletin-actions"><button type="button" className="secondary-button" disabled={pending} onClick={() => { setEditing(false); setFile(null); }}><X size={16} />취소</button>
         <button type="submit" className="primary-button" disabled={pending || !file}><Upload size={16} />{pending ? "저장 중..." : "주보 저장"}</button></div>

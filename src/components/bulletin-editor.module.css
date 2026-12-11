@@ -1,0 +1,32 @@
+.editor { min-width: 0; margin: 8px 0 0; }
+.header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.header h1 { margin: 0; font-size: 22px; line-height: 1.35; font-weight: var(--font-weight-ui); }
+.header time { display: block; margin-top: 6px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tools { display: flex; gap: 4px; flex-shrink: 0; }
+.tools button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--muted); cursor: pointer; }
+.tools button:hover, .languages button:hover, .saveDraft:hover { background: var(--interaction-hover); color: var(--ink); }
+.tools button[aria-pressed="true"] { color: var(--accent); background: var(--interaction-selected); }
+.editor button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.editor button:disabled { cursor: not-allowed; opacity: .5; }
+.notice { margin: 18px 0 0; font-size: 12px; color: var(--muted); line-height: 1.6; }
+.editor .fields { gap: 24px; margin: 16px 0 32px; }
+.sectionHeader { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
+.sectionHeader h2 { margin: 0; font-size: 18px; font-weight: var(--font-weight-ui); }
+.languages { display: flex; align-items: center; gap: 4px; color: var(--muted); }
+.languages button { min-height: 44px; padding: 6px; background: transparent; border: 0; border-radius: 4px; font: inherit; font-size: 12px; color: var(--muted); cursor: pointer; }
+.languages button[aria-pressed="true"] { color: var(--ink); font-weight: var(--font-weight-ui); text-decoration: underline; text-underline-offset: 5px; }
+.editor :global(.web-bulletin-edit-section) > :global(.bulletin-heading) h3 { display: none; }
+.editor :global(.web-bulletin-edit-section) > :global(.bulletin-heading) { justify-content: flex-end; }
+.editor :global(.web-bulletin-row-fields) { padding-inline: 0; }
+.saveBar { display: flex; justify-content: space-between; gap: 16px; align-items: center; position: sticky; bottom: 0; z-index: 10; padding: 12px 0 max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface); }
+.saveBar button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 16px; font-size: 13px; border-radius: 4px; }
+.saveBar button:last-child { min-width: 104px; }
+.saveDraft { border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+:global(:root[data-season]) :global(body):has(.editor) :global(.christmas-scene),
+:global(:root[data-season]) :global(body):has(.editor) :global(.christmas-snow) { display: none; }
+:global(:root[data-season]) :global(body):has(.editor) :global(.christmas-scene) *,
+:global(:root[data-season]) :global(body):has(.editor) :global(.christmas-snow) * { animation-play-state: paused; }
+@media (max-width: 640px) {
+  .header h1 { font-size: 20px; }
+  .editor .fields { gap: 18px; }
+}
