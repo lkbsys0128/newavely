@@ -67,3 +67,12 @@ Before any execution-model change, capture privacy-safe stage/outcome evidence
 and define cancellation/accounting semantics. Production settings, schema changes,
 and paid live tests remain approval-gated. Test-only rollback removes these tests
 and this report; no stored data needs rollback.
+
+## December 10 refresh
+
+Merged main `d4f3773` and reran all checks: 391 tests (none skipped), typecheck,
+targeted lint and production build pass. Fault cases still use injected provider
+responses and disposable PGlite, including lost acknowledgements, cancellation,
+late completion, invalid output and audit rollback. No paid API call, secret,
+runtime implementation, database or production setting was changed. The live
+provider/accounting limitations above remain open rather than inferred passed.
