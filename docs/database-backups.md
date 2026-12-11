@@ -183,6 +183,12 @@ GitHub Actions의 Database Backup → Run workflow에서 `restore_test`를 켜�
 
 `scripts/verify-backup-restore.py`는 암호화 파일의 SHA-256 비교, 복호화, 안전한 압축 해제, dump 목록 검사를 수행합니다. 이후 네트워크가 차단된 임시 PostgreSQL 17 컨테이너에 전체 dump 복원을 시도하고, 성공한 경우에만 멤버·새가족·출석 이벤트·출석 기록 테이블의 건수를 확인합니다. 운영 DB URL을 받지 않으며 오류 원문이나 데이터 행을 출력하지 않습니다. 실패해도 컨테이너와 평문 임시 파일을 정리합니다.
 
+복원 전 archive TOC의 확장 목록을 대상의 `pg_available_extensions`와 비교합니다. 누락된 확장이 있으면 실제 복원 전에 실패하며, 확장을 제외하거나 부분 성공으로 바꾸지 않습니다. 이 사전 검사는 확장 버전·설정·다른 관리 객체 의존성까지 보장하지 않으며 실제 복원의 오류 중단 검증도 유지합니다.
+
+컨테이너에는 고유 이름과 소유 라벨을 부여하고 ID를 작업 폴더에 기록합니다. 스크립트의 `finally`와 workflow의 `--cleanup` 경로에서 해당 컨테이너만 삭제합니다. 다른 컨테이너나 잘못된 ID는 삭제하지 않습니다. Docker 정리에 실패하면 성공으로 숨기지 않고 실패 상태와 식별 파일을 남기므로 작업자가 정리를 확인해야 합니다. 정상·오류 종료 모두 평문 작업 폴더를 제거하며 강제 종료 시 workflow 정리가 보완합니다.
+
+호스트 포트와 마운트 없이 `--network none`을 유지하며 CPU 2개, 메모리 1GiB, 프로세스 256개와 데이터 디렉터리 tmpfs 1GiB로 제한합니다. 제한 초과는 검증 실패입니다. 백업 크기가 커지면 제한을 검토하되 운영/공유 DB로 대체하지 않습니다. 외부 명령은 기본 5분, 복원은 10분 제한을 두며 시간 초과 시에도 비공개 출력을 로그로 보내지 않습니다.
+
 2026-10-21 UTC [실행 39567562887](https://github.com/lkbsys0128/newavely/actions/runs/39567562887) 결과:
 
 - 다운로드 파일 SHA-256 일치: 통과
@@ -192,6 +198,65 @@ GitHub Actions의 Database Backup → Run workflow에서 `restore_test`를 켜�
 - 운영 DB 변경: 없음
 
 이는 백업 파일 손상 증거가 아니라 복원 환경 의존성 문제입니다. 그렇다고 복구 가능성이 입증된 것도 아닙니다. 다음 훈련은 해당 확장과 관리형 객체 의존성을 갖춘 별도 Supabase 호환 환경에서 진행해야 합니다. 확장을 무작정 제외하거나 부분 복원 성공을 전체 복원 성공으로 처리하지 않습니다. 현재 자동 훈련은 이 의존성이 해결되기 전까지 실패를 표시합니다.
+
+### 2026-12-08 검증 보강 (검토용 브랜치)
+
+- GitHub 실행 메타데이터를 다시 조회한 최근 정기 백업 5회는 성공입니다. 최신은 [47953084709](https://github.com/lkbsys0128/newavely/actions/runs/47953084709)입니다. artifact 내용은 다운로드하지 않았고 운영 백업 작업을 새로 실행하지 않았습니다.
+- `python3 test/backup_restore_test.py`: 표준 라이브러리 기반 10개 테스트. 안전한 압축 해제, 오류 출력 비공개 처리, 확장 사전 검사, 실패 정리, 다른 컨테이너/심볼릭 링크 보호를 검사합니다. `npm test`에서도 실행됩니다. Python 3.11 이상이 필요합니다.
+- `python3 scripts/audit/verify-restore-fixture.py`: Docker의 로컬 `postgres:17.6` 이미지로 합성 DB를 만들고 custom dump 전체를 별도 컨테이너로 복원했습니다. 네 개 핵심 테이블의 행, RLS 활성·정책, 함수, 외래키, identity 시퀀스와 감사 트리거 동작이 통과했습니다.
+- 같은 합성 DB에 테스트 전용 확장을 추가한 dump는 빈 대상에 쓰기 전에 정확히 거부됐습니다. 성공·실패 컨테이너와 작업 파일이 제거됐고 잔여 테스트 컨테이너는 0개였습니다.
+- 로컬 호스트의 `pg_restore`는 16.4였으므로 합성 검사에서는 컨테이너의 PostgreSQL 17 클라이언트로 TOC를 읽었습니다. workflow의 PostgreSQL 17 클라이언트 설치는 그대로 유지합니다.
+- 이번 검증은 **실제 운영 dump 복구, GPG 암복호화 재실행, GitHub artifact 다운로드 왕복, Supabase Auth 로그인, 전체 역할별 접근권한 복원, Storage 바이너리 복구를 입증하지 않습니다.** `--no-owner --no-acl` 백업의 기존 제약도 그대로입니다.
+- Storage 파일은 DB 백업에 포함되지 않으므로 별도 백업·복구 정책이 필요합니다. [Supabase 공식 안내](https://supabase.com/docs/guides/platform/backups)도 Storage 메타데이터와 실제 파일을 구분합니다.
+
+운영 반영은 별도 승인 후 PR을 병합해야 합니다. SQL·환경변수·백업 주기·보관 기간 변경은 없습니다. 필요하면 해당 커밋을 되돌려 기존 수동 복구 훈련 경로로 복귀할 수 있습니다. 이후 Supabase 호환 복구 환경을 준비하고 승인된 실제 artifact로 전체 복구 훈련을 완료하기 전까지 복구 가능 판정이나 RTO 달성 주장을 하지 않습니다.
+
+### 암호화 복원 경로 추가 검증 (2026-12-08)
+
+검토용 workflow는 GPG 비밀번호를 명령행 인자가 아닌 `--passphrase-fd 0`과
+표준입력으로 전달합니다. 프로세스 인자에 비밀번호를 남기지 않기 위한 변경이며,
+기존 GitHub Secret·암호화 형식·일정·보관 기간은 그대로입니다. 운영 workflow는
+PR 병합 전까지 변경되지 않습니다.
+
+합성 복원 스크립트가 기존 로컬 PostgreSQL 17.6 이미지 안의 GnuPG 2.4.7을
+사용해 아래 경로를 실제 실행했습니다. 비밀번호는 매 실행 임시 난수이며 운영
+암호나 데이터는 사용하지 않습니다.
+
+- custom dump와 schema/manifest를 tar.gz로 묶고 AES256으로 암호화
+- 로컬 복사본의 SHA-256 일치, 변조된 복사본의 불일치 확인
+- 잘못된 비밀번호 거부, 올바른 비밀번호로 복호화, 압축 해제 후 dump 바이트 일치
+- 복호화한 dump 전체 복원과 RLS·정책·함수·외래키·감사 트리거·시퀀스 확인
+- 필요한 확장이 없으면 복원 전에 차단, 성공·실패 컨테이너와 임시 파일 정리
+
+Python 회귀 검사 11개와 workflow 쉘 블록 6개의 구문 검사가 통과했습니다.
+이는 GitHub 업로드/다운로드가 아닌 **로컬 파일 왕복**이며, 실제 운영 백업,
+Supabase Auth 로그인·Storage 파일 복구·운영 RTO를 검증한 것은 아닙니다.
+
+### 읽기 전용 백업 상태 점검 명령
+
+```sh
+node scripts/audit/check-backup-health.mjs
+```
+
+기존 `gh` 인증으로 실행 이력·작업 단계·artifact 메타데이터만 조회합니다.
+백업 실행, 다운로드, 복호화, DB 접속, 환경변수나 알림 설정 변경은 하지 않습니다.
+8일 이내 성공 백업, 같은 실행의 암호화 artifact, 유효한 만료일과 파일 크기,
+덤프·암호화·업로드 단계의 성공을 각각 확인합니다. 최신 실패/진행 중 실행,
+2일 이내 파일 만료, 최신 백업의 복원 단계 미검증은 별도 주의 상태입니다.
+
+- `ok`: 조회한 항목 통과. Supabase 전체 복구 가능 판정은 아닙니다.
+- `attention`: 사용 가능한 백업은 있으나 주의 항목이 있습니다. 종료 코드 0.
+- `blocked`: 최근 성공/유효한 파일/필수 단계 증거가 없습니다. 종료 코드 1.
+- 메타데이터 조회·해석 실패: 종료 코드 2. 정상으로 처리하지 않습니다.
+
+자동 스케줄이나 알림 연결은 추가하지 않았습니다. 2026-12-08 재확인 결과,
+최근 정기 백업 7회가 성공했고 최신 파일은 957,275바이트로 보관 중이며
+2027-01-07 00:22:47 UTC(Seattle 1월 6일 오후 4:22)에 만료됩니다.
+최신 실행 시작은 2026-12-08 00:22:10 UTC(Seattle 12월 7일 오후 4:22)로,
+선언된 월요일 11:00 UTC보다 약 13시간 22분 늦습니다. 선언된 Cron 시각을
+실제 완료 시각으로 대신하지 않습니다. 최근 실행의 복원 단계는 skipped여서
+스크립트는 `restore_not_verified_for_latest_backup` 주의를 반환했습니다.
+이 점검은 파일 내용이나 실제 복구 여부를 검증하지 않습니다.
 
 ### 참고 문서
 
@@ -212,3 +277,19 @@ GitHub Actions의 Database Backup → Run workflow에서 `restore_test`를 켜�
 - 월 1회 복구 테스트 결과를 GitHub Issue 또는 운영 문서에 기록
 - 백업 성공/실패 알림을 이메일 또는 Slack/Discord로 전송
 - Production DB와 별도 staging DB를 만든 뒤 restore rehearsal 자동화
+# December 10, 2026 validation refresh
+
+PR #267 was refreshed against main `d4f3773`. Fresh checks passed: 392 Node
+tests, typecheck, production build, targeted JavaScript lint, 11 Python tests,
+and syntax checks for all six workflow shell steps.
+
+The synthetic encrypted archive round trip and network-isolated PostgreSQL 17.6
+restore passed again, including wrong-passphrase rejection, tamper detection,
+missing-extension preflight, RLS/policy/RPC/FK/trigger/identity checks and cleanup.
+No rehearsal containers remained. This did not download or decrypt real backups.
+
+Read-only GitHub metadata still identifies successful run `47953084709`
+(`2026-12-08T00:22:10Z`) and one retained encrypted artifact. The check reports
+`attention` solely because restoration of that latest real backup is unverified.
+It does not report a failed backup or prove full Supabase Auth/Storage recovery.
+No scheduled workflow, secrets, production database or deployment was changed.
