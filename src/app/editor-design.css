@@ -96,4 +96,8 @@
   .editor-section-nav button { font-size: 13px; }
   :root .main-content :is(.management-form, .member-form, .calendar-event-form, .new-family-side-form, .feedback-admin-form, .reason-form, .status-composer-form) { grid-template-columns: minmax(0, 1fr); }
   :root .main-content :is(.member-detail-modal, .new-family-management-modal, .group-members-modal, .attendance-reason-modal) { width: calc(100% - 24px); padding: 20px 16px; }
+  /* Backdrops already provide the mobile gutter; do not subtract it twice. */
+  :root .main-content .confirm-modal-backdrop :is(.new-family-management-modal, .group-members-modal, .attendance-reason-modal) { width: 100%; min-width: 0; }
+  :root .main-content .group-members-modal { padding-top: 0; }
+  :root .main-content .group-modal-heading { margin-inline: -16px; padding-inline: 16px; }
 }
