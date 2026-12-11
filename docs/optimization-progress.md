@@ -2,6 +2,26 @@
 
 ## Latest checkpoint: December 10, 2026
 
+### Additional private review
+
+The follow-up proceeded through member-field, control-plane failure/concurrency,
+payload and deployed-catalog comparison checks without a Production change.
+The current private local tree passes 530 Node 24 tests, typecheck and a fresh
+Next 16.5.1 production build. New review test/scripts lint clean; four pre-existing
+unused-parameter warnings remain in the application action file touched earlier.
+Disposable PostgreSQL/PostgREST checks passed and their containers were removed.
+
+Some added tests characterize unresolved behavior rather than a completed fix.
+The green test count is therefore not a security certification or rollout gate.
+Source changes, SQL experiments and detailed authorization findings remain local
+for private review and are not included in any public PR. Catalog-only Production
+inspection and a security check were read-only; no member/Auth data was retrieved.
+No merge, deployment, migration, environment setting or paid request was made.
+
+Coordinated read/write authorization and transaction work remains open alongside
+the existing external acceptance gates below. Do not deploy an isolated SQL
+experiment or infer that the independent performance PRs include these changes.
+
 ### Continued review
 
 The remaining local authorization/loader stack was refreshed against current main
