@@ -242,3 +242,12 @@ Passing it is not permission to write, deploy, or enable AI.
 
 References: PostgreSQL [catalog lookup and privilege inquiry functions](https://www.postgresql.org/docs/17/functions-info.html)
 and [read-only transactions](https://www.postgresql.org/docs/17/sql-set-transaction.html).
+
+## December 10 refresh
+
+Merged main `d4f3773`. Fresh typecheck, all 391 tests (none skipped), targeted
+lint and production build pass. Catalog tests continue to distinguish missing
+objects, overloads, role grants, RLS, security mode and invoker prerequisites.
+The report remains a read-only transaction and does not run application RPCs.
+No hosted catalog read or grant repair was repeated during this refresh, and
+historical hosted findings are not represented as a new passing target check.
