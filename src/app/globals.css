@@ -1423,6 +1423,16 @@ h3 {
   font-size: 1.72rem;
 }
 
+.editor-notice {
+  margin: 0 0 16px;
+  padding: 10px 0 10px 12px;
+  border-inline-start: 2px solid var(--line);
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
 .dashboard-layout,
 .content-grid {
   display: grid;
