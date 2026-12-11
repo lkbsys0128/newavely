@@ -70,3 +70,12 @@ present in the unchanged baseline worktree. No package was added to hide it.
 This change has no SQL or environment requirements and no claimed runtime speedup.
 Reverting the manifest, root lockfile declarations, `.npmrc`, and policy tests
 restores the previous dependency declaration policy without changing stored data.
+
+## December 10 refresh
+
+Merged current main `d4f3773` and repeated clean `npm ci --ignore-scripts
+--no-audit` with the committed lockfile. Installation, typecheck, all 386 tests,
+targeted lint and production build pass. All 789 non-root resolved package
+records compare exactly with current main, including integrity and dependencies.
+There is no framework upgrade or runtime speed claim in this PR. No production
+or environment changes were made.
