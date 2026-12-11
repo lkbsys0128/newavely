@@ -1,5 +1,91 @@
 # Optimization review checkpoint
 
+## Latest checkpoint: December 10, 2026
+
+Baseline main: `d4f3773ba348ea557344bfc721f474e908d9c97d` (includes #284).
+All 17 implementation/test PRs in #262-279, excluding this documentation PR
+#274, have now been refreshed against that main and independently revalidated.
+#261 remains the historical architecture inventory. No Production merge,
+deployment, migration, environment setting or paid AI request was performed.
+Original uncommitted user changes were preserved.
+
+### Fresh independent verification
+
+Every row below passed typecheck, tests, production build and its documented
+lint scope. Warnings and the standalone #275/#279 dashboard lint dependency on
+#278 are retained in their PR documents, not hidden. These are new runs, not the
+December 8 results copied forward.
+
+| PR | Tests | Additional evidence |
+| --- | ---: | --- |
+| #262 | 390 | Default-off logging, allowlisted metadata, request isolation |
+| #263 | 394 | Independent public reads; authorization still precedes history |
+| #264 | 387 | GitHub Validate run 48703391999 passed |
+| #265 | 386 | 12 editor UI combinations; 80,410 fewer initial raw JS bytes |
+| #266 | 397 | 12 prayer UI combinations; hidden/resume/backoff effect tests |
+| #267 | 392 | 11 Python cases; encrypted synthetic archive and PG17.6 restore |
+| #268 | 386 | Clean install; all 789 non-root lockfile records unchanged |
+| #269 | 390 | Actual isolated PG17.6: up to 50 callers, two events/two audits |
+| #270 | 391 | Injected AI failures, cancellation, claims and audit rollback |
+| #271 | 389 | Actual SDK + local PostgREST: empty upsert responses, retained fields |
+| #272 | 387 | 36 bilingual/light-dark error UI combinations; no raw DB details |
+| #273 | 385 | Six production browser cases; OFF requests zero decorative assets |
+| #275 | 385 | Actual RSC + SDK: two member reads become one per render |
+| #276 | 388 | SDK/route + PGlite asset policy, no-store denials, 60-second TTL |
+| #277 | 391 | Catalog-only preflight and synthetic drift checks |
+| #278 | 389 | StrictMode state/lock tests and 48 read-only UI combinations |
+| #279 | 392 | 116 exact HTML comparisons; unused attendance index removed |
+
+### Fresh public-PR-only integration
+
+Local implementation tree `6bb570e` combines the above public PR branches on
+main's Next 16.2.6 / React 19.2.6. It excludes unpublished access-policy work and
+the separate framework-upgrade experiment. It is not pushed or a release unit.
+
+- 491 tests pass, zero failures or skips; typecheck and production build pass.
+- Changed-file lint: 80 code files, zero errors and 12 existing warnings.
+- Actual RSC/SDK probe: two reads become one; 28 role/state combinations,
+  ten concurrent renders, fresh mutation authorization and next-request
+  revocation pass. Sermon and links page role/state cases also pass.
+- 48 fresh browser screenshots: 320/390/1440px, Korean/English preferences,
+  light/dark, attendance/members/groups/new-family. No horizontal page overflow,
+  page errors or console errors. Representative mobile screenshots were viewed.
+  Legacy page body text is still Korean; this is not a full translation claim.
+- External requests and writes were blocked in the browser probe; synthetic
+  local data only. Temporary browser/server processes were stopped afterward.
+- Integration conflicts retain request-local member reuse inside timing wrappers,
+  both bilingual error/loading messages and current authorization behavior.
+
+The lower count than the historical 501 below reflects the deliberately smaller
+public-only stack, not a dropped failing test. Local build initially needed a
+sandbox permission retry; the completed build passed without an app-code change.
+Screenshots and detailed raw output remain local, not in this public repository.
+
+### Remaining gates and rollout order
+
+1. Review the individual PRs. #278 must accompany/before #275 and #279 to satisfy
+   changed-file CI; preserve all documented integration conflict resolutions.
+   CI #264 and dependency pins #268 are independent. No merge is automatic.
+2. Before releasing #269, approve and apply migration 071 to the intended target,
+   then verify catalog/RPC behavior before deploying its app change. No existing
+   historical duplicate attendance rows are deleted by this review.
+3. Hosted authenticated bulletin verification was deferred by the user. Local
+   policy/SDK tests do not substitute for real Auth, Storage bytes or publication.
+4. Read-only backup metadata identifies run 47953084709 and one retained artifact.
+   Status is attention because that real backup has not been restore-verified,
+   not because a backup failure was observed. An approved disposable restore
+   target and secret access are needed for real artifact/Auth/Storage recovery.
+5. Real-traffic p95/INP, real-device energy and paid AI cost remain unmeasured.
+   Instrumentation stays OFF until activation is approved. No Redis, sharding
+   or region change is justified by these synthetic measurements alone.
+6. Unpublished security/authorization work remains local for a controlled review.
+   It is not included in this public checkpoint or safe combined branch.
+
+This completes the independent local refresh, not all production acceptance
+criteria. The sections below are dated historical evidence and remain unchanged.
+
+## Historical checkpoint: December 8, 2026
+
 Date: December 8, 2026. Baseline main: `739af91790e0c0d02320ce9cab75a4c614cda36d`.
 This is a review checkpoint, not a claim that every production acceptance criterion
 has been met. No Production merge, migration, environment change or deployment
