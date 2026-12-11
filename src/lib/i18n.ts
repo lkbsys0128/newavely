@@ -5,6 +5,8 @@ export function parseLocale(value: unknown): Locale { return value === "en" ? "e
 
 const ko = {
   ...sermonKo,
+  bulletinEditorBasics: "기본 정보", bulletinEditorNew: "새 주보", bulletinEditorTitle: "주보 수정", bulletinEditorPreview: "미리보기", bulletinEditorSections: "주보 편집 섹션",
+  bulletinEditorDraftNotice: "초안은 비공개이며, 게시 후 공개됩니다.", bulletinEditorCloseConfirm: "편집을 닫을까요? 저장하지 않은 내용은 사라집니다.", bulletinEditorPublishConfirm: "이 주보를 공개 게시할까요?", bulletinEditorSaving: "저장 중…", bulletinEditorPublish: "게시",
   prayerEditorNotice: "변경사항은 저장 후 반영되며, 가장 최신 날짜의 기도회는 누구나 볼 수 있습니다. 개인 연락처나 민감한 기도 제목은 포함하지 마세요.",
   bulletinEditorNotice: "초안 저장은 공개되지 않습니다. 게시하면 변경사항이 공개되므로 날짜·담당자와 한·영 내용을 확인해주세요.",
   bulletinImageEditorNotice: "이미지 주보는 저장하면 바로 게시되며, 가장 최신 날짜의 주보는 누구나 볼 수 있습니다. 공개 가능한 이미지만 포함해주세요.",
@@ -73,6 +75,8 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  bulletinEditorBasics: "Basics", bulletinEditorNew: "New bulletin", bulletinEditorTitle: "Edit bulletin", bulletinEditorPreview: "Preview", bulletinEditorSections: "Bulletin editing sections",
+  bulletinEditorDraftNotice: "Drafts stay private until published.", bulletinEditorCloseConfirm: "Close the editor? Unsaved changes will be lost.", bulletinEditorPublishConfirm: "Publish this bulletin?", bulletinEditorSaving: "Saving…", bulletinEditorPublish: "Publish",
   prayerEditorNotice: "Changes take effect when saved. The latest dated prayer meeting is public; do not include personal contact details or sensitive prayer requests.",
   bulletinEditorNotice: "Saved drafts remain private. Publishing makes changes public, so check the date, participants, and Korean and English content.",
   bulletinImageEditorNotice: "Image bulletins are published when saved, and the latest dated bulletin is public. Include only images suitable for public viewing.",

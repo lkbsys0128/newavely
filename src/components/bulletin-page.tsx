@@ -38,7 +38,7 @@ export function BulletinPage({ bulletin, imageUrl, canEdit, error, today, histor
     return () => URL.revokeObjectURL(url);
   }, [file]);
   return <>
-    <header className="bulletin-heading bulletin-page-heading" lang={locale}><div><p className="eyebrow">{t("bulletinCommunity")}</p><h1><Newspaper size={28} />{t("bulletin")}</h1></div>
+    {!webEdit ? <header className="bulletin-heading bulletin-page-heading" lang={locale}><div><p className="eyebrow">{t("bulletinCommunity")}</p><h1><Newspaper size={28} />{t("bulletin")}</h1></div>
       {!webEdit && !editing ? <div className="bulletin-actions" lang={locale}>{imageUrl ? <a className="secondary-button action-icon" aria-label={t("viewOriginal")} title={t("viewOriginal")} href={imageUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={19} aria-hidden="true" /></a> : null}
         {bulletin && (imageUrl || bulletin.content) && bulletin.event_date === latestDate ? <BulletinShare eventDate={bulletin.event_date} /> : null}
         {canEdit ? <ActionOptions label={t("create")} icon={<Plus size={20} aria-hidden="true" />}>
@@ -51,10 +51,10 @@ export function BulletinPage({ bulletin, imageUrl, canEdit, error, today, histor
           {imageUrl ? <button type="button" disabled={pending} onClick={() => { setWebEdit(null); setEditing(true); setReplacing(true); setFile(null); setMessage(""); }}><Upload size={17} />{t("replaceImage")}</button> : null}
           <button type="button" disabled={pending} onClick={() => setDeleting(true)}><Trash2 size={17} aria-hidden="true" />{t("bulletinDelete")}</button>
         </ActionOptions> : null}</div> : null}
-    </header>
+    </header> : null}
     {canEdit && bulletin && deleting ? <BulletinDeleteDialog bulletin={bulletin} latest={bulletin.event_date === latestDate}
       onClose={() => setDeleting(false)} onDeleted={() => { setDeleting(false); setMessage(t("bulletinDeleted")); router.replace("/bulletin"); router.refresh(); }} /> : null}
-    {canEdit && history.length > 0 ? <details className="bulletin-history" open>
+    {canEdit && !webEdit && history.length > 0 ? <details className="bulletin-history" open>
       <summary><span>{t("bulletinHistory")} <span className="bulletin-count">{history.length}</span></span><ChevronDown size={18} /></summary>
       <ul>{history.map((item) => <li key={item.event_date}><Link href={`/bulletin?date=${item.event_date}`} aria-current={item.event_date === bulletin?.event_date ? "page" : undefined}>
         <time dateTime={item.event_date}>{item.event_date}</time><span className="bulletin-history-title">{translatedText(item.draft_title || item.title, (item.draft_content || item.content)?.titleEn, locale)}</span>{item.published === false ? <span className="bulletin-status">{t("bulletinDraft")}</span> : item.event_date === latestDate ? <span className="bulletin-status">{t("bulletinLatestPublic")}</span> : null}
