@@ -72,3 +72,23 @@ errors. The follow-up limits the dashboard edit to one prop type annotation and
 compares its full lint output against the unmodified file. No unrelated state
 flows are changed, and this is not a claim that whole-app lint is clean or that
 every member read in the application has been eliminated.
+
+## December 10 refresh
+
+Merged main `d4f3773` into this feature branch without dropping the recent editor
+or mobile-modal fixes. Typecheck, **385 tests** (none skipped), the real RSC/SDK
+probe, and the production build passed again. The probe still reports two member
+reads becoming one, 28 role/state cases each for member/sermon/links behavior,
+ten isolated concurrent renders, and fresh mutation authorization.
+
+Twelve changed code files pass lint with zero diagnostics. The one-line dashboard
+prop-type edit has the same seven errors and 14 warnings as current main, verified
+by comparing rule IDs, severities and messages against the unmodified file. This
+is a **remaining gate**, not a lint pass: the changed-file CI proposed in #264
+would reject that file until the independently reviewed dashboard cleanup is
+included. Keep this PR in Draft rather than suppressing those checks.
+
+Local integration with #263 passed **396 tests** and typecheck. Its bulletin
+conflict must retain both `Promise.all` and `getRenderMemberRow`; the prayer page
+and test helper merged cleanly. No cross-request cache, service-role workaround,
+SQL, environment change, hosted write or Production deployment was introduced.
