@@ -2,6 +2,29 @@
 
 ## Latest checkpoint: December 11, 2026
 
+The private source-review continuation now passes **816 Node 24 test-runner
+results**, with zero failures/skips, typecheck and targeted lint with zero
+warnings/errors. This final unit changes local inventory/tests/documentation,
+not runtime application or SQL behavior. The unchanged application/database tree
+passed a fresh production build and **71 disposable PostgreSQL 17.6/PostgREST
+13.0.7 result groups** in the immediately preceding verification unit. Temporary
+containers were removed. These are synthetic local results, not hosted acceptance.
+
+The source-wide review and non-executable release-readiness checklist are complete
+for this bounded pass. Detailed findings, code and policy proposals remain private.
+The remaining work requires private policy/release review, exact-target catalog
+comparison, compatible packaging and isolated authenticated Preview acceptance.
+Real Auth/Storage recovery, provider integration and field-performance gates remain
+open; they cannot be closed by repeating local tests or increasing a test count.
+
+Production code, database, settings and permissions are unchanged. No private code
+was pushed, no real member/Sheet data was copied or read, and no paid model call
+was made. Preview verification remains existing-authenticated-session-only, with
+no sharing link or protection bypass. This sanitized documentation-only update
+does not approve a merge, deployment or database change.
+
+### Earlier December 11 checkpoint
+
 The latest private compatibility continuation passes **614 Node 24 tests** with
 zero failures/skips, typecheck, a Next 16.5.1 production build, and targeted lint
 with zero errors (four existing unused-argument warnings). **24 disposable local
