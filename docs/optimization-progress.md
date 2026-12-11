@@ -2,6 +2,22 @@
 
 ## Latest checkpoint: December 10, 2026
 
+### Continued review
+
+The remaining local authorization/loader stack was refreshed against current main
+and revalidated without publishing it or changing a hosted database. Its isolated
+combined test tree passes 512 tests, typecheck and production build after including
+framework maintenance; lint has zero errors and 13 existing/new-rule warnings.
+This does not certify all control-plane authorization surfaces or grant rollout
+approval. Sensitive review details and candidates remain local.
+
+Independent framework maintenance is now [PR #285](https://github.com/lkbsys0128/newavely/pull/285):
+fresh clean install, 387 tests, typecheck, production build and scoped lint pass;
+nine local production HTTP checks and twelve mobile/desktop bilingual editor
+flows pass. No SQL, secrets or Production changes. It overlaps #268's exact pins
+and documents remaining transitive advisory constraints, not a clean-security
+claim. See its framework maintenance document for fresh evidence and limits.
+
 Baseline main: `d4f3773ba348ea557344bfc721f474e908d9c97d` (includes #284).
 All 17 implementation/test PRs in #262-279, excluding this documentation PR
 #274, have now been refreshed against that main and independently revalidated.
