@@ -101,3 +101,14 @@ code depends on it, and do not remove events or audits as part of rollback.
 Actual deployed Supabase Auth/PostgREST behavior and operational latency remain
 an approval-gated check. No claim of Production correctness or speedup is made
 from local tests alone.
+
+## December 10 refresh
+
+Refreshed against main `d4f3773`. Fresh typecheck, all 390 tests, production
+build and targeted lint pass; four existing unused-parameter warnings remain
+outside the changed action behavior. The disposable PostgreSQL 17.6 probe again
+reproduces 20 rows for ten old-path callers, then confirms exactly two events and
+two audits for 1/5/10/25/50 concurrent mixed authenticated/Cron callers. Repeats
+do not add audits. Full schema checks retain four events/four audits across two
+dates. No remote database or real attendance data was touched. Migration 071
+remains an explicit pre-deployment requirement, not an applied production change.
