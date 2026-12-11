@@ -25,13 +25,15 @@ function useSeasonalControlValue(preference: SeasonalPreference) {
 export function SeasonalTheme({ signedIn }: { signedIn: boolean }) {
   const pathname = usePathname();
   const excluded = isSeasonalThemeExcluded(pathname);
-  const { preference } = useSeasonalSetting();
+  const { preference, personalReady } = useSeasonalSetting();
   const [enabled, setEnabled] = useState(false);
   const [paused, setPaused] = useState(false);
   const preview = process.env.NODE_ENV === "development" && pathname === "/design-preview/seasonal";
   const intensity = preview || (!signedIn && pathname === "/") ? "full" : "quiet";
 
   useEffect(() => {
+    // Keep the bootstrap choice until the provider has read browser preferences.
+    if (!personalReady) return;
     function sync() {
       const season = excluded ? "none" : resolveSeasonalTheme(new Date(), preference);
       document.documentElement.dataset.season = season;
@@ -46,9 +48,9 @@ export function SeasonalTheme({ signedIn }: { signedIn: boolean }) {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", sync);
     };
-  }, [preference, excluded]);
+  }, [preference, excluded, personalReady]);
 
-  if (!enabled || excluded) return null;
+  if (!personalReady || !enabled || excluded) return null;
   return <ChristmasScene intensity={intensity} paused={paused} />;
 }
 
