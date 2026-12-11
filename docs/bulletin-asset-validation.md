@@ -95,3 +95,12 @@ psql -X -v ON_ERROR_STOP=1 -f scripts/audit/verify-hosted-bulletin-rollback.sql
 The probe has an unused-future-date guard and short statement/lock timeouts.
 Its local regression also checks rollback cleanup. It is an operational test
 script, not a migration and must not be applied to Production.
+
+## December 10 refresh
+
+Merged main `d4f3773`. Fresh typecheck, all 388 tests, targeted lint and production
+build pass. Actual handler/SDK tests and disposable PGlite Storage-policy fixtures
+recheck malformed paths, no-store denials, TTL requests, draft/hidden/latest access,
+role/state cases and rollback cleanup. Historical hosted results above were not
+rerun in this refresh. Real object upload, hosted URL expiry and full browser
+publication remain unverified; no production/Storage/permission change was made.
