@@ -5,7 +5,8 @@ import { BulletinPage } from "@/components/bulletin-page";
 import { emptyBulletinContent } from "@/lib/bulletin-content";
 import { buildBibleLink } from "@/lib/bible-links";
 import { PrayerMeetingPage } from "@/components/prayer-meeting-page";
-import { AttendanceManager, CalendarPageContent, DashboardOverview, GroupsPageContent, LinksPageContent, MembersManager, NewFamilyPageContent } from "@/components/dashboard";
+import { AttendanceManager, CalendarPageContent, DashboardOverview, FeedbackPageContent, GroupsPageContent, LinksPageContent, MembersManager, NewFamilyPageContent } from "@/components/dashboard";
+import { MemberDetailPageContent } from "@/components/member-detail";
 import { sampleGroups, sampleMembers } from "@/lib/sample-data";
 import { seattleDate } from "@/lib/prayer-meetings";
 import { PrayerGenerationPreview } from "./prayer-generation-preview";
@@ -20,6 +21,17 @@ import { RoleViewInspector } from "@/components/role-view-inspector";
 export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   const { view, edit, state, image, image2 } = await searchParams;
+  if (view === "profile") return <main className="main-content"><MemberDetailPageContent
+    user={{ id: "design-preview", name: "미리보기", email: "preview@example.test", role: "admin" }}
+    member={{ ...sampleMembers[0], authUserId: "design-preview", email: "preview@example.test" }}
+    members={sampleMembers} groups={sampleGroups} customFieldDefinitions={[]} /></main>;
+  if (view === "feedback") return <main className="main-content"><FeedbackPageContent
+    user={{ id: "design-preview", name: "미리보기", email: "preview@example.test", role: "admin" }}
+    members={sampleMembers} groups={sampleGroups} adminFeedbackMessages={[{
+      id: "preview-feedback", reporterMemberId: "preview-member", reporterName: "테스트 멤버", reporterGroupName: "테스트 순",
+      category: "feature", title: "모바일 편집 화면 확인", message: "실제 저장 없이 화면 배치만 확인하는 테스트 항목입니다.",
+      status: "open", adminNote: "", createdAt: "2026-12-10T00:00:00Z", updatedAt: "2026-12-10T00:00:00Z", resolvedAt: null,
+    }]} /></main>;
   if (view === "role-views") return <main className="main-content"><RoleViewInspector /></main>;
   if (view === "sermons") return <main className="main-content"><SermonManager today={seattleDate()} initial={[]} /></main>;
   if (view === "unregistered") return <main className="main-content"><UnregisteredAccounts accounts={[
@@ -119,6 +131,12 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
         attendanceDate="2026-09-13"
         attendanceTitle="주일 예배"
         attendanceEvents={[]}
+        newFamilyApplicants={view === "new-family" ? [{
+          id: "preview-applicant", sourceRowNumber: 2, submittedAt: "2026-12-06T00:00:00Z", name: "테스트 새가족",
+          email: "preview@example.test", phone: "", groupInterest: "청년부", expectedGroup: "", memo: "모바일 화면 검증용 가상 항목",
+          status: "new", sourceData: {}, convertedMemberId: null, convertedAt: null,
+          lastSyncedAt: "2026-12-10T00:00:00Z", createdAt: "2026-12-06T00:00:00Z", updatedAt: "2026-12-10T00:00:00Z",
+        }] : []}
       />
     </main>
   );
