@@ -1,5 +1,34 @@
 # Framework maintenance validation
 
+## December 10 refresh
+
+Merged main `d4f3773` and repeated the checks on the current mobile editor UI.
+Fresh clean install (`npm ci --ignore-scripts`), typecheck, 387 tests with no skips,
+targeted ESLint and production build pass. Workflow compilation still includes
+19 steps and one workflow. No database credentials or paid provider calls used.
+
+The production HTTP checks pass for public routes, local image optimization,
+disabled MCP and rejected cross-origin cancellation. The production fixture route
+renders its not-found boundary rather than synthetic data. Twelve fresh Chrome
+editor flows (320/390/1440px, Korean/English, light/dark) retain edits through
+preview and back, with no page errors or horizontal overflow. Actual locale/theme
+attributes are asserted; network and write requests outside the permitted local
+read-only pages are blocked. Representative mobile screenshots were inspected.
+
+The first browser rerun failed because it referenced the removed pre-redesign
+editor class and button wording. The probe now targets the current editor and
+localized accessible labels; no application behavior was changed to satisfy it.
+All temporary servers were stopped. Raw screenshots/reports stay in local output/.
+
+A fresh production-dependency audit still reports transitive advisories. This PR
+is not a claim of a clean security audit. Suggested forced major downgrades or
+overrides were not applied; dependency constraints require separate review.
+This branch overlaps the exact-pin declarations in #268, but only this branch
+advances Next/eslint-config-next and the documented bounded transitive packages.
+No Production merge/deploy, SQL migration or environment change is authorized.
+
+## Historical validation
+
 Local validation, December 8, 2026. Based on the exact-dependency declaration
 branch (`369a846`); this work is not deployed to Production.
 
