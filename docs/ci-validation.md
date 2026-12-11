@@ -59,8 +59,9 @@ Only committed differences are selected. This is not a working-tree lint command
 For uncommitted code, pass the paths directly to
 `npx eslint --config eslint.seasonal.config.mjs`.
 
-Whole-repository lint is NOT clean: the 2026-12-08 rerun found 18 errors and 28
-warnings in pre-existing files. None were in this PR's new code. Changed-file lint
+Whole-repository lint is NOT clean: the 2026-12-10 refresh against main
+`d4f3773` found 18 errors and 30 warnings across `src`, `scripts` and `test`.
+None were in this PR's new code. Changed-file lint
 does not hide those findings with suppressions, and errors in a touched legacy
 file will still block that PR. Warnings remain visible but do not fail the job.
 Changes to lint rules/dependencies do not automatically lint every unchanged file;
@@ -69,8 +70,15 @@ scope requires a separate cleanup and full-lint baseline.
 
 ## Verification
 
-On this isolated main-based branch, clean installation, typecheck, all 378
-test-runner cases, lint for new code and the production build passed locally.
+The initial isolated branch passed clean installation, typecheck, all 378
+test-runner cases, lint for new code and the production build. On December 10,
+2026 (Seattle), main `d4f3773` was merged into this feature branch, retaining
+the editor and mobile-modal changes from PRs #280, #282, #283 and #284.
+The refreshed tree passed typecheck, all **387 tests** (none skipped),
+changed-file lint (two code files, zero warnings/errors), and the production
+build on Node 24.23.0. Application dependencies and the lockfile were unchanged.
+The original GitHub-hosted validation also passed; a fresh push must pass the
+same hosted workflow against the updated proposed merge before this PR is ready.
 Tests cover file selection, exact commit comparison, deleted-file exclusion,
 initial pushes, unsafe refs and the workflow's credential/deployment boundaries.
 This is not a hosted authentication or browser E2E test. The current test suite
