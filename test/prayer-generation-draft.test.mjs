@@ -25,7 +25,7 @@ test("creation has one mode switch and saved AI meetings use the existing editor
   const page = readFileSync(new URL("../src/components/prayer-meeting-page.tsx", import.meta.url), "utf8");
   const route = readFileSync(new URL("../src/app/prayer/page.tsx", import.meta.url), "utf8");
   const panel = readFileSync(new URL("../src/components/prayer-generation-panel.tsx", import.meta.url), "utf8");
-  assert.match(page, /aria-label="기도회 생성 방식"/);
+  assert.match(page, /aria-label=\{t\("editorPrayerModes"\)\}/);
   assert.match(page, /open=\{creationMode === "ai"\}/);
   assert.match(page, /editing && \(!creating \|\| creationMode === "manual"\)/);
   assert.doesNotMatch(page, /generationMounted|generationOpen|찬양으로 만들기/);
