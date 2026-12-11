@@ -19,7 +19,7 @@ export function appModuleLoader({ mocks = {}, read = (file) => readFileSync(file
     vm.runInNewContext(compiled, { module: loadedModule, exports: loadedModule.exports, Date, Intl, URL, URLSearchParams, console, performance, process,
       require: (name) => {
         if (Object.hasOwn(mocks, name)) return mocks[name];
-        if (name === "server-only" || name.startsWith("@/lib/supabase/")) return {};
+        if (name === "server-only" || (name.startsWith("@/lib/supabase/") && name !== "@/lib/supabase/current-member-row")) return {};
         if (name.startsWith("@/") || name.startsWith(".")) {
           const base = name.startsWith("@/") ? `src/${name.slice(2)}` : resolve(dirname(file), name);
           return load(existsSync(`${base}.ts`) ? `${base}.ts` : `${base}.tsx`);
