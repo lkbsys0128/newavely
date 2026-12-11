@@ -61,3 +61,11 @@ Node 24.23.0, synthetic tests, no environment secrets loaded:
 
 No hosted measurement, deployment, database migration or environment change was
 performed. This instrumentation branch is independent of other audit fixes.
+
+## December 10 refresh
+
+Merged main `d4f3773`. Fresh typecheck, 390 tests (none skipped), targeted lint
+and production build pass. Tests preserve exact results/errors, isolate parallel
+trace roots, redact private values and tolerate log-sink failures. Logging
+remains disabled by default; no hosted flag or environment was changed. This
+refresh supplies no production timing distribution or cost measurement.
