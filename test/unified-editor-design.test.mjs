@@ -50,3 +50,10 @@ test("new editor controls have Korean and English labels", () => {
     assert.match(translate("en", key), /[A-Za-z]/);
   }
 });
+
+test("mobile modal gutters and sticky headers match the editor padding", () => {
+  const css = read("../src/app/editor-design.css");
+  assert.match(css, /\.confirm-modal-backdrop :is\(\.new-family-management-modal, \.group-members-modal, \.attendance-reason-modal\) \{ width: 100%; min-width: 0; \}/);
+  assert.match(css, /\.group-modal-heading \{ margin-inline: -16px; padding-inline: 16px; \}/);
+  assert.match(css, /\.group-members-modal \{ padding-top: 0; \}/);
+});
