@@ -17,7 +17,7 @@ const browser = await chromium.launch({ headless: true, ...(process.env.BROWSER_
 const marker = "성경 말씀 · 링크 · 이미지";
 const report = { environment: "Production-build bundle comparison; development-only UI fixture; no Supabase credentials; browser cache disabled by request routing", requests: {}, flows: [] };
 
-async function setup(url, width = 390, locale = "ko", theme = "light") {
+async function setup(url, width = 390, locale = "ko", theme = "light", holdEditor = false) {
   const context = await browser.newContext({ viewport: { width, height: width < 600 ? 844 : 900 }, reducedMotion: "reduce" });
   await context.addCookies([{ name: "newavely-locale", value: locale, url }]);
   await context.addInitScript(({ theme }) => {
@@ -28,7 +28,16 @@ async function setup(url, width = 390, locale = "ko", theme = "light") {
     URL.createObjectURL = blob => { const value = create(blob); window.__blobAudit.created.push(value); return value; };
     URL.revokeObjectURL = value => { window.__blobAudit.revoked.push(value); revoke(value); };
   }, { theme });
-  await context.route("**/*", route => new URL(route.request().url()).origin === new URL(url).origin ? route.continue() : route.abort());
+  let releaseEditor;
+  const editorGate = new Promise(resolve => { releaseEditor = resolve; });
+  if (!holdEditor) releaseEditor();
+  await context.route("**/*", async route => {
+    const request = route.request();
+    const target = new URL(request.url());
+    if (target.origin !== new URL(url).origin || !["GET", "HEAD"].includes(request.method())) return route.abort();
+    if (target.pathname.endsWith(".js") && target.pathname.includes("web-bulletin-editor")) await editorGate;
+    return route.continue();
+  });
   const page = await context.newPage();
   const scripts = new Map(), pending = [], errors = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -36,7 +45,7 @@ async function setup(url, width = 390, locale = "ko", theme = "light") {
     if (new URL(response.url()).pathname.endsWith(".js")) pending.push(response.body().then(body => scripts.set(new URL(response.url()).pathname, body)));
   });
   const finish = async () => { await page.waitForLoadState("networkidle"); await Promise.all(pending); };
-  return { context, page, scripts, finish, errors };
+  return { context, page, scripts, finish, errors, releaseEditor };
 }
 
 try {
@@ -51,29 +60,34 @@ try {
     await fixture.context.close();
   }
   for (const width of [320, 390, 1440]) for (const locale of ["ko", "en"]) for (const theme of ["light", "dark"]) {
-    const fixture = await setup(ui, width, locale, theme);
+    const fixture = await setup(ui, width, locale, theme, true);
     const { page } = fixture;
     await page.goto(`${ui}/design-preview?view=web-bulletin&edit=1&state=bilingual`);
     await fixture.finish();
     assert.ok(![...fixture.scripts.values()].some(body => body.toString().includes(marker)));
     await page.getByRole("button", { name: locale === "ko" ? "수정" : "Edit", exact: true }).click();
     await page.getByRole("button", { name: locale === "ko" ? "내용 편집" : "Edit content", exact: true }).click();
-    await page.locator(".web-bulletin-editor").waitFor();
+    await page.getByRole("status").filter({ hasText: locale === "ko" ? "주보 편집기를 불러오는 중" : "Loading bulletin editor" }).waitFor();
+    fixture.releaseEditor();
+    const editor = page.locator("section:has(> header h1)");
+    await editor.waitFor();
+    assert.equal(await page.locator("html").getAttribute("data-theme"), theme);
+    assert.equal(await page.locator("a.brand").getAttribute("aria-label"), locale === "en" ? "Go to dashboard" : "대시보드로 이동");
     await fixture.finish();
     assert.ok([...fixture.scripts.values()].some(body => body.toString().includes(marker)));
     const title = page.getByLabel("주보 제목", { exact: true });
     await title.fill("Synthetic editor verification");
-    await page.getByRole("button", { name: "미리보기", exact: true }).click();
-    await page.locator(".web-bulletin-editor h2").filter({ hasText: "Synthetic editor verification" }).waitFor();
-    await page.getByRole("button", { name: "편집", exact: true }).click();
+    await page.getByRole("button", { name: locale === "ko" ? "미리보기" : "Preview", exact: true }).click();
+    await editor.locator("h2").filter({ hasText: "Synthetic editor verification" }).waitFor();
+    await page.getByRole("button", { name: locale === "ko" ? "수정" : "Edit", exact: true }).click();
     assert.equal(await title.inputValue(), "Synthetic editor verification");
     await page.screenshot({ path: `${output}/${width}-${locale}-${theme}.png`, fullPage: true });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, "Unexpected horizontal overflow");
     page.on("dialog", dialog => dialog.accept());
-    await page.getByRole("button", { name: "닫기", exact: true }).click();
-    await page.locator(".web-bulletin-editor").waitFor({ state: "detached" });
+    await page.getByRole("button", { name: locale === "ko" ? "닫기" : "Close", exact: true }).click();
+    await editor.waitFor({ state: "detached" });
     assert.deepEqual(fixture.errors, []);
-    report.flows.push({ width, locale, theme, editorLoadedOnDemand: true, inputPreserved: true, overflow: false });
+    report.flows.push({ width, locale, theme, editorLoadedOnDemand: true, slowChunkLoadingFeedback: true, inputPreserved: true, overflow: false });
     await fixture.context.close();
   }
   const upload = await setup(ui);
