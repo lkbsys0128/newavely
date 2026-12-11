@@ -5,14 +5,14 @@ import { loadTsModule } from "./load-ts-module.mjs";
 
 const input = { id: "11111111-1111-4111-8111-111111111111", date: "2026-12-06", kind: "announcements", announcements: [{ id: "sheet-0-row-1", title: "Event", body: "Details", url: "https://example.com" }] };
 const candidate = { kind: "announcements", rows: [], events: [], warnings: [] };
-function setup({ role = "admin", status = "active", claim, failure, parseFailure } = {}) {
+function setup({ role = "admin", status = "active", claim, failure, parseFailure, rpc, provider } = {}) {
   const calls = []; let providerCalls = 0;
   const supabase = {
     from(table) {
       assert.equal(table, "members", "announcements must not depend on a sermon");
       return { select() { return this; }, eq() { return this; }, maybeSingle: async () => ({ data: { role, status } }) };
     },
-    async rpc(name, params) { calls.push({ name, params }); return name === "claim_bulletin_generation" ? claim ?? { data: { claimed: true } } : { data: true }; },
+    async rpc(name, params) { calls.push({ name, params }); if(rpc) return rpc(name,params); return name === "claim_bulletin_generation" ? claim ?? { data: { claimed: true } } : { data: true }; },
   };
   const loader = createPrayerModuleLoader({ env: { BULLETIN_AI_ENABLED: "true", BULLETIN_AI_MODEL: "test", OPENAI_API_KEY: "not-a-real-key" }, mocks: {
     "next/cache": { revalidatePath() {} },
@@ -20,7 +20,7 @@ function setup({ role = "admin", status = "active", claim, failure, parseFailure
     "@/lib/bulletin-content": { newBulletinRow: title => ({ title }) },
     "@/app/bulletin/actions": { loadBulletinAnnouncements: async () => { throw new Error("must use reviewed snapshot"); } },
     "@/lib/bulletin-generation": { ...loadTsModule("../src/lib/bulletin-generation.ts"), parseBulletinGeneration: () => { if (parseFailure) throw new Error(parseFailure); return structuredClone(candidate); } },
-    "@/lib/bulletin-generation-server": { generateBulletinPart: async () => { providerCalls++; if (failure) throw new Error(failure); return { raw: {}, usage: { total_tokens: 42 } }; } },
+    "@/lib/bulletin-generation-server": { generateBulletinPart: async () => { providerCalls++; if (provider) return provider(); if (failure) throw typeof failure === "string" ? new Error(failure) : failure; return { raw: {}, usage: { total_tokens: 42 } }; } },
   } });
   return { actions: loader("src/app/sermons/actions.ts"), calls, providerCalls: () => providerCalls };
 }
@@ -55,6 +55,51 @@ test("validation failure retains usage and returns only safe diagnostics", async
 });
 test("quota errors offer a distinct action and never retry automatically", async () => {
   const app = setup({ failure: "quota" }); assert.equal((await app.actions.prepareBulletinPart(input)).error, "bulletinAiQuota"); assert.equal(app.providerCalls(), 1);
+});
+
+test("unclaimed, already-running and rejected claims never start or finish someone else's work", async()=>{
+  for(const claim of [{data:{claimed:false,state:"running"}},{data:{claimed:false,state:"cancelled"}},
+    {error:{message:"rate_limit"}},{error:{message:"synthetic unavailable"}}]) {
+    const app=setup({claim}); const result=await app.actions.prepareBulletinPart(input);
+    assert.ok(result.error); assert.equal(app.providerCalls(),0);
+    assert.deepEqual(app.calls.map(call=>call.name),["claim_bulletin_generation"]);
+  }
+});
+
+test("timeout after a successful claim marks failure once and does not retry the provider", async()=>{
+  const app=setup({failure:{name:"TimeoutError",message:"private source must not leak"}});
+  const result=await app.actions.prepareBulletinPart(input);
+  assert.equal(result.error,"bulletinAiTimeout"); assert.equal(app.providerCalls(),1);
+  assert.equal(app.calls.at(-1).params.p_state,"failed");
+  assert.ok(!JSON.stringify(result).includes("private source"));
+});
+
+test("lost completion acknowledgement recovers persisted candidate without a second provider call", async()=>{
+  let saved;
+  const app=setup({rpc:async(name,params)=>{
+    if(name==="claim_bulletin_generation") return {data:saved?{claimed:false,state:"completed",result:saved}:{claimed:true}};
+    if(params.p_state==="completed") { saved=params.p_result; return {error:{message:"synthetic lost acknowledgement"}}; }
+    return {data:false};
+  }});
+  assert.equal((await app.actions.prepareBulletinPart(input)).error,"bulletinAiSaveFailed");
+  const recovered=await app.actions.prepareBulletinPart(input);
+  assert.equal(recovered.candidate.kind,"announcements"); assert.equal(app.providerCalls(),1);
+});
+
+test("cancellation during provider work prevents a late candidate from being returned", async()=>{
+  let release, start;
+  const started=new Promise(resolve=>{start=resolve;});
+  let state="running";
+  const app=setup({provider:()=>{start();return new Promise(resolve=>{release=resolve;});},rpc:async(name,params)=>{
+    if(name==="claim_bulletin_generation") return {data:{claimed:true}};
+    if(state!=="running") return {data:false}; state=params.p_state; return {data:true};
+  }});
+  const pending=app.actions.prepareBulletinPart(input); await started;
+  assert.equal((await app.actions.cancelBulletinPart(input.id)).ok,true);
+  release({raw:{},usage:{total_tokens:42}});
+  const result=await pending; assert.equal(result.candidate,undefined); assert.equal(state,"cancelled");
+  assert.equal(app.providerCalls(),1);
+  assert.ok(app.calls.every(call=>!call.name.includes("save_web_bulletin")));
 });
 test("applying AI announcements keeps fresh translations and existing priority", () => {
   const { mergeAnnouncementPriorities } = loadTsModule("../src/lib/bulletin-announcement-priority.ts");
