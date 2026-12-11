@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { createRequire } from "node:module";
 import vm from "node:vm";
@@ -16,12 +16,14 @@ export function appModuleLoader({ mocks = {}, read = (file) => readFileSync(file
       fileName: file,
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
     }).outputText;
-    vm.runInNewContext(compiled, { module: loadedModule, exports: loadedModule.exports, Date, Intl, URL, console, performance, process,
+    vm.runInNewContext(compiled, { module: loadedModule, exports: loadedModule.exports, Date, Intl, URL, URLSearchParams, console, performance, process,
       require: (name) => {
         if (Object.hasOwn(mocks, name)) return mocks[name];
         if (name === "server-only" || (name.startsWith("@/lib/supabase/") && name !== "@/lib/supabase/current-member-row")) return {};
-        if (name.startsWith("@/")) return load(`src/${name.slice(2)}.ts`);
-        if (name.startsWith(".")) return load(resolve(dirname(file), `${name}.ts`));
+        if (name.startsWith("@/") || name.startsWith(".")) {
+          const base = name.startsWith("@/") ? `src/${name.slice(2)}` : resolve(dirname(file), name);
+          return load(existsSync(`${base}.ts`) ? `${base}.ts` : `${base}.tsx`);
+        }
         return require(name);
       },
     }, { filename: file });

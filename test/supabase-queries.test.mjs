@@ -423,7 +423,7 @@ test("common aggregate stats use unscoped server data while pages receive scoped
   assert.match(dashboardSource, /globalStats\?\.groupPage/);
   assert.match(dashboardSource, /globalStats\?\.attendance/);
   assert.match(dashboardSource, /globalStats\?\.dashboardInsights \?\? buildDashboardInsights\(activeMembers, groups\)/);
-  assert.match(dashboardSource, /displayCurrentAttendanceRate/);
+  assert.match(dashboardSource, /groupAttendanceStats = attendanceStats\?\.groupAttendanceStats \?\?/);
   assert.match(dashboardSource, /displayAggregateGroupStats/);
 });
 

@@ -6,7 +6,6 @@ import { useLanguage } from "@/components/language-provider";
 import { EditorCloseButton } from "@/components/editor-close-button";
 import { restoreAttendanceEvents } from "@/lib/attendance-optimistic";
 import { useAttendanceReadState } from "@/components/use-attendance-read-state";
-import { indexAttendance } from "@/lib/attendance-index";
 import { AttendanceLineChart } from "@/components/attendance-line-chart";
 import { attendancePresetRange, buildDailyGroupAttendance, filterDailyAttendance, inAttendanceRange, type AttendanceRange } from "@/lib/attendance-trend";
 import { GroupBulkAssignment } from "@/components/group-bulk-assignment";
@@ -3213,11 +3212,7 @@ export function AttendanceManager({
     .filter((member) => !shouldScopeAttendanceGroups || Boolean(member.groupId && manageableAttendanceGroupIds.has(member.groupId)))
     .filter((member) => user.role !== "member" || member.id === currentAttendanceMember?.id);
   const activeMemberCount = activeMembers.length;
-  const currentPresentCount = activeMembers.filter((member) => member.present).length;
-  const currentExcusedCount = activeMembers.filter((member) => getMemberAttendanceStatus(member, attendanceEventId) === "excused").length;
-  const currentAbsentCount = Math.max(activeMemberCount - currentPresentCount - currentExcusedCount, 0);
-  const currentAttendanceRate = activeMemberCount ? Math.round((currentPresentCount / activeMemberCount) * 100) : 0;
-  const groupAttendanceStats = attendanceVisibleGroups.map((group) => {
+  const groupAttendanceStats = attendanceStats?.groupAttendanceStats ?? attendanceVisibleGroups.map((group) => {
     const groupMembers = activeMembers.filter((member) => member.groupId === group.id);
     const presentCount = groupMembers.filter((member) => member.present).length;
     return {
@@ -3229,21 +3224,6 @@ export function AttendanceManager({
     };
   });
   const unassignedMembers = activeMembers.filter((member) => !member.groupId);
-  const unassignedPresentCount = unassignedMembers.filter((member) => member.present).length;
-  const unassignedAttendanceRate = unassignedMembers.length
-    ? Math.round((unassignedPresentCount / unassignedMembers.length) * 100)
-    : 0;
-  const attendanceIndex = useMemo(() => indexAttendance(localMembers), [localMembers]);
-  const eventTrend = attendanceStats?.eventTrend ?? attendanceEvents.map((event) => {
-    const presentCount =
-      event.id === attendanceEventId
-        ? currentPresentCount
-        : activeMembers.filter((member) =>
-            attendanceIndex.get(member.id)?.get(event.id)?.status === "present",
-          ).length;
-    const rate = activeMemberCount ? Math.round((presentCount / activeMemberCount) * 100) : 0;
-    return { ...event, presentCount, rate };
-  });
   const aggregateStatsEvents = attendanceEvents.filter(
     (event) =>
       (statsEventTypeFilter === "all" || event.title === statsEventTypeFilter) &&
@@ -3271,32 +3251,6 @@ export function AttendanceManager({
       aggregateStatsEvents.length,
     ),
   ].filter((group) => group.memberCount > 0 && (statsGroupId === "all" || group.id === statsGroupId));
-  const aggregateTotals = aggregateGroupStats.reduce(
-    (totals, group) => ({
-      memberCount: totals.memberCount + group.memberCount,
-      possibleCount: totals.possibleCount + group.possibleCount,
-      presentCount: totals.presentCount + group.presentCount,
-      excusedCount: totals.excusedCount + group.excusedCount,
-    }),
-    { memberCount: 0, possibleCount: 0, presentCount: 0, excusedCount: 0 },
-  );
-  const aggregateRate = aggregateTotals.possibleCount
-    ? Math.round((aggregateTotals.presentCount / aggregateTotals.possibleCount) * 100)
-    : 0;
-  const aggregateAbsentCount = Math.max(aggregateTotals.possibleCount - aggregateTotals.presentCount - aggregateTotals.excusedCount, 0);
-  const displayActiveMemberCount = attendanceStats?.activeMemberCount ?? activeMemberCount;
-  const displayCurrentPresentCount = attendanceStats?.currentPresentCount ?? currentPresentCount;
-  const displayCurrentExcusedCount = attendanceStats?.currentExcusedCount ?? currentExcusedCount;
-  const displayCurrentAbsentCount = attendanceStats?.currentAbsentCount ?? currentAbsentCount;
-  const displayCurrentAttendanceRate = attendanceStats?.currentAttendanceRate ?? currentAttendanceRate;
-  const displayGroupAttendanceStats = attendanceStats?.groupAttendanceStats ?? groupAttendanceStats;
-  const displayUnassignedStats = attendanceStats?.unassigned ?? {
-    id: "unassigned",
-    name: "미배정",
-    presentCount: unassignedPresentCount,
-    totalCount: unassignedMembers.length,
-    rate: unassignedAttendanceRate,
-  };
   const selectedExtraCounts = attendanceExtraCounts.find((row) => row.eventDate === attendanceDate);
   const attendanceExtraValues = {
     visitorCount: selectedExtraCounts?.visitorCount ?? 0,
@@ -3355,7 +3309,7 @@ export function AttendanceManager({
           })(),
         ]
       : [];
-  const attendanceGroupTotalRows = (combinedGroupTotalRows.length > 0 ? combinedGroupTotalRows : displayGroupAttendanceStats)
+  const attendanceGroupTotalRows = (combinedGroupTotalRows.length > 0 ? combinedGroupTotalRows : groupAttendanceStats)
     .filter((group) => group.totalCount > 0)
     .map((group) => ({
       ...group,
@@ -3373,7 +3327,6 @@ export function AttendanceManager({
     attendanceExtraValues.newFamilyCount;
   const totalAttendanceWithExtras = youthAttendanceTotal + externalAttendanceTotal;
   const totalWorshipAttendanceWithExtras = youthWorshipAttendanceTotal + externalAttendanceTotal;
-  const displayEventTrend = attendanceStats?.eventTrend ?? eventTrend;
   const aggregateStatsFromTrend = Object.values(
     (attendanceStats?.eventGroupTrend ?? []).reduce<
       Record<string, { eventType: string; id: string; name: string; memberCount: number; possibleCount: number; presentCount: number; excusedCount: number }>
