@@ -65,3 +65,12 @@ Review before merge. After explicit deployment approval, check next authorized
 scheduled/manual sync and audit outcome without force-running Production now.
 Code-only rollback needs no SQL rollback, but restores the known false-success
 behavior. No new paid infrastructure or monitoring integration is introduced.
+
+## December 10 refresh
+
+Merged main `d4f3773`. Fresh typecheck, all 389 tests, targeted lint and production
+build pass. The actual Supabase SDK / disposable PostgreSQL 17.6 / PostgREST
+13.0.7 probe passed again: two upserts, both response bodies empty, one retained
+applicant, and app-managed fields preserved while sheet memo updates. Temporary
+containers/network were removed. No real sheet, applicant or production write.
+Partial data/audit success remains explicit, not transactional rollback.
