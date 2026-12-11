@@ -79,3 +79,36 @@ reader on Preview, including slow chunk delivery and a live draft save, before
 release. Editor users incur an extra on-demand chunk request; readers avoid that
 code altogether. Existing calendar initialization and unrelated hook/lint findings
 remain separate work. Roll back by reverting the code-only change.
+
+## December 10 refresh
+
+Integrated main `d4f3773` at `5c11335`. Merge conflicts were resolved by moving
+the latest main editor body into the deferred module, including the current
+minimal UI, shared section navigation and notices. Direct source comparisons
+confirm both the reader and editor function bodies match current main exactly.
+Tests referencing the moved editor now read its new module.
+
+Fresh checks: typecheck, all 386 tests (none skipped), production build, and
+changed-code lint pass (zero errors, three pre-existing image warnings).
+Both builds use the same locked dependencies, without database credentials.
+
+| Initial JS | Current main | Refreshed candidate | Reduction |
+|---|---:|---:|---:|
+| Uncompressed bytes | 1,377,421 | 1,297,011 | 80,410 |
+| Sum of per-file gzip bytes | 377,336 | 352,769 | 24,567 |
+| JS requests | 13 | 13 | 0 |
+
+The same localhost-only production-build browser measurement was rerun. The
+earlier table is historical. This remains a credential-free error-state route
+measurement, not live content, wire compression, LCP, INP or hosted latency.
+
+All 12 UI combinations (320/390/1440px, Korean/English preference, light/dark)
+pass. The probe now checks actual locale/theme, holds the editor chunk to verify
+localized loading feedback, preserves input through preview, closes the editor,
+and checks image replacement/invalid input/cancellation and object URL cleanup.
+External requests and all non-GET/HEAD requests are blocked. Existing untranslated
+editor labels and the fixture's unavailable sermon-source message remain.
+
+No database, environment or production changes. Real authorized draft saving
+and published reader validation remain release gates; do not treat this local
+synthetic exercise as a live save/publish verification.
