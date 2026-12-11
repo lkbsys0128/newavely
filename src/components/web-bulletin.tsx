@@ -26,6 +26,8 @@ import { translatedText, translatedBulletinRow } from "@/lib/bulletin-translatio
 import { BulletinEnglishEditor } from "./bulletin-english-editor";
 import { BulletinSermonSource } from "./bulletin-sermon-source";
 import { upcomingSunday } from "@/lib/sermons";
+import editorStyles from "./bulletin-editor.module.css";
+import { EditorSectionNav } from "./editor-section-nav";
 
 export function WebBulletinDocument({ title, date, content, links = [], linksError = "", editorialPreview = false }: { title: string; date: string; content: BulletinContent; links?: PublicLink[]; linksError?: string; editorialPreview?: boolean }) {
   const { t, locale } = useLanguage();
@@ -105,7 +107,7 @@ export function WebBulletinDocument({ title, date, content, links = [], linksErr
 }
 
 export function WebBulletinEditor({ bulletin, today, copy = false, onClose, links = [], linksError = "" }: { bulletin: Bulletin | null; today: string; copy?: boolean; onClose: () => void; links?: PublicLink[]; linksError?: string }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const router = useRouter();
   const [title, setTitle] = useState(bulletin?.draft_title || bulletin?.title || "뉴웨이브 주일 주보");
   const [date, setDate] = useState(copy ? upcomingSunday(today) : bulletin?.event_date || upcomingSunday(today));
@@ -117,6 +119,7 @@ export function WebBulletinEditor({ bulletin, today, copy = false, onClose, link
   const [message, setMessage] = useState("");
   const [generating, setGenerating] = useState(false);
   const [pending, startTransition] = useTransition();
+  const sectionLabels = [t("bulletinEditorBasics"), t("bulletinWorshipTab"), t("bulletinNewsTab"), t("bulletinDiscussionTab"), t("bulletinCalendarTab"), t("bulletinInfoTab")];
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const update = (fn: (next: BulletinContent) => void) => setContent(old => { const next = structuredClone(old); fn(next); return next; });
   const save = (publish: boolean) => startTransition(async () => {
@@ -126,22 +129,21 @@ export function WebBulletinEditor({ bulletin, today, copy = false, onClose, link
     setMessage(result.message);
     if (result.ok) { onClose(); router.push(`/bulletin?date=${date}`); router.refresh(); }
   });
-  return <section className="web-bulletin-editor">
-    <div className="bulletin-heading"><h2>{copy || !bulletin ? "새 웹 주보" : "웹 주보 수정"}</h2><div className="bulletin-actions">
-      <button className="secondary-button" onClick={() => setPreview(!preview)}>{preview ? <Pencil size={16} /> : <Eye size={16} />}{preview ? "편집" : "미리보기"}</button>
-      <button className="secondary-button" disabled={pending} onClick={() => { if (confirm("편집을 닫을까요? 저장하지 않은 내용은 사라집니다.")) onClose(); }}><X size={16} />닫기</button></div></div>
+  return <section className={editorStyles.editor}>
+    <header className={editorStyles.header} lang={locale}><div><h1>{t(copy || !bulletin ? "bulletinEditorNew" : "bulletinEditorTitle")}</h1><time dateTime={date}>{date.replaceAll("-", ". ")}</time></div><div className={editorStyles.tools}>
+      <button type="button" aria-label={t(preview ? "edit" : "bulletinEditorPreview")} title={t(preview ? "edit" : "bulletinEditorPreview")} aria-pressed={preview} onClick={() => setPreview(!preview)}>{preview ? <Pencil size={19} /> : <Eye size={19} />}</button>
+      <button type="button" aria-label={t("close")} title={t("close")} disabled={pending} onClick={() => { if (confirm(t("bulletinEditorCloseConfirm"))) onClose(); }}><X size={20} /></button></div></header>
+    {!preview ? <p className={editorStyles.notice} lang={locale}>{t("bulletinEditorDraftNotice")}</p> : null}
     {message ? <p role="status">{message}</p> : null}
-    {preview ? <WebBulletinDocument title={title} date={date} content={content} links={links} linksError={linksError} /> : <fieldset className="management-form web-bulletin-fields" disabled={pending}>
-      <nav className="web-bulletin-editor-nav" aria-label="주보 편집 섹션">
-        {["기본 정보", ...content.sections.map(section => section.title)].map((name, index) => <button type="button" key={name} aria-pressed={activeSection === index - 1} onClick={() => setActiveSection(index - 1)}><span>{name === "말씀노트" ? t("bulletinDiscussion") : name}</span>{index > 0 ? <small>{content.sections[index - 1].rows.length}</small> : null}</button>)}
-      </nav>
-      <div className="prayer-creation-modes" role="group" aria-label={t("bulletinEditLanguage")}>
-        <button type="button" aria-pressed={!editingEnglish} onClick={() => setEditingEnglish(false)}>KOR</button>
-        <button type="button" aria-pressed={editingEnglish} onClick={() => setEditingEnglish(true)}>ENG</button>
-      </div>
+    {preview ? <WebBulletinDocument title={title} date={date} content={content} links={links} linksError={linksError} /> : <fieldset className={`management-form web-bulletin-fields ${editorStyles.fields}`} disabled={pending}>
+      <EditorSectionNav label={t("bulletinEditorSections")} value={String(activeSection)} onChange={value => setActiveSection(Number(value))} disabled={pending}
+        sections={sectionLabels.map((label, index) => ({ id: String(index - 1), label, count: index > 0 ? content.sections[index - 1].rows.length : undefined }))} />
+      <div className={editorStyles.sectionHeader}><h2>{sectionLabels[activeSection + 1]}</h2><div className={editorStyles.languages} role="group" aria-label={t("bulletinEditLanguage")}>
+        <button type="button" aria-pressed={!editingEnglish} onClick={() => setEditingEnglish(false)}>한글</button><span aria-hidden="true">/</span>
+        <button type="button" aria-pressed={editingEnglish} onClick={() => setEditingEnglish(true)}>English</button>
+      </div></div>
       {editingEnglish ? <BulletinEnglishEditor content={content} title={title} section={activeSection} links={links} update={update} /> : <>
       <section className="web-bulletin-edit-section" hidden={activeSection !== -1}>
-      <div className="bulletin-heading"><h3>기본 정보</h3></div>
       <div className="bulletin-upload-fields"><label>주보 제목<input value={title} maxLength={120} onChange={e => setTitle(e.target.value)} /></label>
         <label>날짜<input type="date" value={date} disabled={generating} readOnly={Boolean(bulletin) && !copy} onChange={e => setDate(e.target.value)} /></label>
         <label>예배 시간<input type="time" value={content.time} onChange={e => update(next => { next.time = e.target.value; })} /></label></div>
@@ -226,7 +228,7 @@ export function WebBulletinEditor({ bulletin, today, copy = false, onClose, link
       </section>)}
     </>}
     </fieldset>}
-    <div className="bulletin-actions web-bulletin-save"><button className="secondary-button" disabled={pending || generating} onClick={() => save(false)}><Save size={16} />초안 저장</button>
-      <button className="primary-button" disabled={pending || generating} onClick={() => { if (confirm("이 주보를 공개 게시할까요?")) save(true); }}><Send size={16} />{pending ? "저장 중..." : "게시"}</button></div>
+    <div className={editorStyles.saveBar} lang={locale}><button type="button" className={editorStyles.saveDraft} disabled={pending || generating} onClick={() => save(false)}><Save size={17} />{t("sermonSaveDraft")}</button>
+      <button type="button" className="primary-button" disabled={pending || generating} onClick={() => { if (confirm(t("bulletinEditorPublishConfirm"))) save(true); }}><Send size={17} />{t(pending ? "bulletinEditorSaving" : "bulletinEditorPublish")}</button></div>
   </section>;
 }
