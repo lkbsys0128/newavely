@@ -1,6 +1,26 @@
 # Optimization review checkpoint
 
-## Latest checkpoint: December 10, 2026
+## Latest checkpoint: December 11, 2026
+
+The latest private compatibility continuation passes **614 Node 24 tests** with
+zero failures/skips, typecheck, a Next 16.5.1 production build, and targeted lint
+with zero errors (four existing unused-argument warnings). **24 disposable local
+PostgreSQL 17.6/PostgREST 13.0.7 scenario groups** passed. Temporary test containers
+were removed; only synthetic identities and data were used.
+
+This extends application/database compatibility and transactional regression
+coverage. Detailed findings and implementation remain in private local commits,
+not this public PR. Passing local checks does not certify real Supabase Auth,
+Storage recovery, hosted browser acceptance, or measured field performance.
+Coordinated release packaging and isolated Preview acceptance remain open.
+Preview member verification is restricted to existing logged-in browser sessions;
+no temporary sharing link is authorized for that verification.
+
+Production code, database, settings and permissions remain unchanged. No private
+implementation was pushed, no real member data was copied, and no paid AI call
+was made. This documentation update is not rollout approval.
+
+## Historical checkpoint: December 10, 2026
 
 ### Additional private review
 
