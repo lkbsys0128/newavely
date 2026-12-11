@@ -4,6 +4,26 @@
 
 ### Additional private review
 
+The latest continuation passes **574 Node 24 tests**, typecheck and the Next
+16.5.1 production build. Targeted lint has zero errors and four pre-existing
+unused-argument warnings. **Nineteen** disposable PostgreSQL/PostgREST scenario
+groups pass, including actual application actions, SDK response contracts,
+concurrent operations and failure rollback. Created containers were removed.
+
+Additional compatibility paths are implemented locally; remaining coordinated
+writers are explicitly inventoried before any isolated candidate deployment.
+Public Preview content passed a fresh HTTP smoke check. The user-approved
+existing Chrome session showed the login screen for the restricted route, so
+authenticated browser acceptance remains open. No temporary sharing link was
+used for that restricted route. These results do not certify the private
+candidate on hosted Preview. No Production or hosted DB change was made.
+
+The code and detailed review remain local. This public update contains progress
+only and does not authorize a release. Full recovery, field-performance samples,
+provider integration and the other external acceptance gates remain separate.
+
+Earlier December 10 checkpoint:
+
 The subsequent private pass now passes 559 Node 24 tests, typecheck, targeted
 lint and a Next 16.5.1 production build. Seventeen disposable PostgreSQL/PostgREST
 scenario groups passed, including actual app read helpers, concurrent versioned
