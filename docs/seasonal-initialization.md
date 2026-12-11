@@ -40,3 +40,14 @@ PR as `scripts/audit/measure-seasonal-rendering.mjs`. Use a localhost build and
 
 Review before deployment. Rollback is the previous application commit; no data
 rollback is required. No Production change was made for this verification.
+
+## December 10 refresh
+
+Merged current main `d4f3773`. Fresh typecheck, all 385 tests, targeted lint and
+production build pass. The localhost production Chrome probe again passes all
+six on/off cases at 390x844, 844x390 and 1440x844 with 4x CPU throttling.
+OFF makes zero seasonal requests/bytes in all three sizes. ON retains 10/6/24
+snow particles; reduced-motion, synthetic visibility pause and cross-tab choice
+checks pass with no overflow or page errors. These short local samples remain
+distinct from real mobile battery, GPU or field performance evidence. No
+production theme preference or environment setting was changed.
