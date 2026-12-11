@@ -32,16 +32,21 @@ export default async function PrayerPage({ searchParams }: { searchParams: Promi
     }
     if (canEdit) {
       creating = params.new === "1";
-      const result = await supabase.from("prayer_meetings").select("id, event_date, created_at", { count: "exact" })
+      const historyQuery = supabase.from("prayer_meetings").select("id, event_date, created_at", { count: "exact" })
         .order("created_at", { ascending: false }).order("id", { ascending: false }).range((page - 1) * 20, page * 20 - 1);
+      const meetingQuery = creating ? null : supabase.from("prayer_meetings").select("id, event_date, entries, version, created_at, updated_at");
+      const [result, selected] = await Promise.all([
+        historyQuery,
+        meetingQuery
+          ? typeof params.id === "string"
+            ? meetingQuery.eq("id", params.id).maybeSingle()
+            : meetingQuery.order("event_date", { ascending: false }).limit(1).maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
+      ]);
       if (result.error) throw result.error;
       history = result.data as PrayerSummary[];
       count = result.count ?? 0;
       if (!creating) {
-        const query = supabase.from("prayer_meetings").select("id, event_date, entries, version, created_at, updated_at");
-        const selected = typeof params.id === "string"
-          ? await query.eq("id", params.id).maybeSingle()
-          : await query.order("event_date", { ascending: false }).limit(1).maybeSingle();
         if (selected.error) throw selected.error;
         meeting = selected.data as PrayerMeeting | null;
         if (params.id && !meeting) error = "선택한 기도회를 찾을 수 없습니다.";

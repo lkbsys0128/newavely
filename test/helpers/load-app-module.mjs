@@ -10,12 +10,13 @@ export function appModuleLoader({ mocks = {}, read = (file) => readFileSync(file
   function load(file) {
     file = resolve(file);
     if (modules.has(file)) return modules.get(file);
-    const module = { exports: {} };
-    modules.set(file, module.exports);
+    const loadedModule = { exports: {} };
+    modules.set(file, loadedModule.exports);
     const compiled = ts.transpileModule(read(file), {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+      fileName: file,
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
     }).outputText;
-    vm.runInNewContext(compiled, { module, exports: module.exports, Date, Intl, URL, console, performance, process,
+    vm.runInNewContext(compiled, { module: loadedModule, exports: loadedModule.exports, Date, Intl, URL, console, performance, process,
       require: (name) => {
         if (Object.hasOwn(mocks, name)) return mocks[name];
         if (name === "server-only" || name.startsWith("@/lib/supabase/")) return {};
@@ -24,7 +25,7 @@ export function appModuleLoader({ mocks = {}, read = (file) => readFileSync(file
         return require(name);
       },
     }, { filename: file });
-    return module.exports;
+    return loadedModule.exports;
   }
   return load;
 }
