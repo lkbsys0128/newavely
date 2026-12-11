@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getSectionEmoji } from "@/lib/ui-emojis";
+import { useLanguage } from "./language-provider";
 
 export type SectionNavItem = {
   href: string;
@@ -9,6 +10,7 @@ export type SectionNavItem = {
 };
 
 export function SectionNav({ items }: { items: SectionNavItem[] }) {
+  const { t } = useLanguage();
   const [activeHref, setActiveHref] = useState("");
 
   useEffect(() => {
@@ -21,7 +23,7 @@ export function SectionNav({ items }: { items: SectionNavItem[] }) {
   if (items.length === 0) return null;
 
   return (
-    <nav className="section-nav" aria-label="페이지 섹션">
+    <nav className="section-nav" aria-label={t("editorPageSections")}>
       <div className="section-nav-links">
         {items.map((item) => (
           <a href={item.href} key={item.href} aria-current={activeHref === item.href ? "location" : undefined} onClick={() => setActiveHref(item.href)}>

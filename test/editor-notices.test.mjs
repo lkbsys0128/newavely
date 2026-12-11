@@ -26,7 +26,7 @@ test("notices are inside editing surfaces and hidden in bulletin preview", () =>
   assert.match(bulletin, /\{!preview \? <p className=\{editorStyles.notice\} lang=\{locale\}>\{t\("bulletinEditorDraftNotice"\)\}/);
   assert.match(translate("en", "bulletinEditorDraftNotice"), /private until published/);
   const sermon = read("../src/components/sermon-manager.tsx");
-  assert.ok(sermon.indexOf('t("sermonEditorNotice")') < sermon.indexOf('<section className={styles.library}'));
+  assert.ok(sermon.indexOf('t("sermonEditorNotice")') < sermon.indexOf('<details className={styles.library}'));
   const image = read("../src/components/bulletin-page.tsx");
   assert.ok(image.indexOf('t("bulletinImageEditorNotice")') > image.indexOf('{canEdit && editing ? <form'));
 });

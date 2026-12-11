@@ -10,11 +10,6 @@
 .editor button:disabled { cursor: not-allowed; opacity: .5; }
 .notice { margin: 18px 0 0; font-size: 12px; color: var(--muted); line-height: 1.6; }
 .editor .fields { gap: 24px; margin: 16px 0 32px; }
-.tabs { display: flex; gap: 24px; overflow-x: auto; overscroll-behavior-x: contain; min-width: 0; border-bottom: 1px solid var(--line); scrollbar-width: thin; }
-.tabs button { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; gap: 6px; min-height: 48px; padding: 8px 0 10px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); font: inherit; font-size: 14px; font-weight: var(--font-weight-ui); cursor: pointer; white-space: nowrap; }
-.tabs button:hover { color: var(--ink); background: var(--interaction-hover); }
-.tabs button[aria-pressed="true"] { color: var(--interaction-ink); border-bottom-color: var(--accent); }
-.tabs small { color: var(--muted); font-size: 11px; font-weight: normal; font-variant-numeric: tabular-nums; }
 .sectionHeader { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
 .sectionHeader h2 { margin: 0; font-size: 18px; font-weight: var(--font-weight-ui); }
 .languages { display: flex; align-items: center; gap: 4px; color: var(--muted); }
@@ -33,7 +28,5 @@
 :global(:root[data-season]) :global(body):has(.editor) :global(.christmas-snow) * { animation-play-state: paused; }
 @media (max-width: 640px) {
   .header h1 { font-size: 20px; }
-  .tabs { gap: 22px; }
-  .tabs button { font-size: 13px; }
   .editor .fields { gap: 18px; }
 }
