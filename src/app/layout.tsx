@@ -11,6 +11,7 @@ import { PageTransition } from "@/components/page-transition";
 import { getVisibleNavItems } from "@/lib/navigation";
 import { roles, type Role } from "@/lib/rbac";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
+import { getRenderMemberRow } from "@/lib/supabase/current-member-row";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import "./globals.css";
 import "./editorial.css";
@@ -35,7 +36,7 @@ async function getCurrentNavState(): Promise<{ role: Role | null; signedIn: bool
     const { supabase, user } = await getRequestAuth();
     if (!user) return signedOut;
 
-    const { data } = await supabase.from("members").select("role, status").eq("auth_user_id", user.id).maybeSingle();
+    const { data } = await getRenderMemberRow(supabase, user.id);
     if (!isRegisteredMember(data)) return { role: null, signedIn: true };
     const role = data?.role;
     return { role: roles.includes(role as Role) ? (role as Role) : null, signedIn: true };
