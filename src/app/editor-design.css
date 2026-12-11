@@ -1,0 +1,103 @@
+/* Shared document-style editing surfaces. Destructive actions retain their semantic styles. */
+:root {
+  --editor-gap: 20px;
+  --editor-field-radius: 4px;
+}
+
+.editor-workspace { min-width: 0; }
+.editor-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.editor-toolbar h1 { margin: 0; font-size: 22px; line-height: 1.4; font-weight: var(--font-weight-ui); }
+.editor-toolbar .action-icon { width: 44px; height: 44px; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.editor-toolbar .action-icon:hover { background: var(--interaction-hover); }
+.editor-close-button { display: inline-grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--muted); cursor: pointer; }
+.editor-close-button:hover { background: var(--interaction-hover); color: var(--ink); }
+.editor-close-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:root .main-content :is(.member-detail-modal, .new-family-management-modal, .group-members-modal) > .panel-heading { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+:root .main-content :is(.member-detail-modal, .new-family-management-modal, .group-members-modal) > .panel-heading > :is(h2, div) { min-width: 0; overflow-wrap: anywhere; }
+:root .main-content :is(.member-detail-modal, .new-family-management-modal, .group-members-modal) .editor-close-button { width: 44px; min-width: 44px; }
+.editor-workspace .editor-notice, :root .editor-notice {
+  padding: 0; border: 0; margin: 0 0 20px; font-size: 12px; line-height: 1.65; color: var(--muted);
+}
+
+.editor-section-nav { display: flex; min-width: 0; gap: 24px; overflow-x: auto; overscroll-behavior-x: contain; border-bottom: 1px solid var(--line); scrollbar-width: thin; }
+.editor-section-nav button { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; min-height: 48px; padding: 8px 0 10px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); font: inherit; font-size: 14px; font-weight: var(--font-weight-ui); white-space: nowrap; cursor: pointer; }
+.editor-section-nav button[aria-pressed="true"] { color: var(--interaction-ink); border-bottom-color: var(--accent); }
+.editor-section-nav button:hover { background: var(--interaction-hover); color: var(--ink); }
+.editor-section-nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.editor-section-nav button:disabled { opacity: .5; cursor: not-allowed; }
+.editor-section-nav small { color: var(--muted); font-size: 11px; font-weight: normal; font-variant-numeric: tabular-nums; }
+.editor-section-nav svg { width: 17px; height: 17px; flex-shrink: 0; }
+
+:root .main-content .section-nav { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; box-shadow: none; padding: 0; margin-block: 0 24px; }
+:root .main-content .section-nav-links { display: flex; flex-wrap: nowrap; gap: 24px; overflow-x: auto; min-width: 0; scrollbar-width: thin; }
+:root .main-content .section-nav a { flex: 0 0 auto; min-height: 48px; padding: 12px 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; color: var(--muted); font-size: 13px; transform: none; }
+:root .main-content .section-nav a[aria-current="location"] { color: var(--interaction-ink); border-bottom-color: var(--accent); }
+:root .main-content .section-nav a:hover { background: var(--interaction-hover); color: var(--ink); }
+:root .main-content .section-nav-emoji { display: none; }
+
+/* Flatten page sections, not modal frames or confirmation dialogs. */
+:root .main-content .panel:not([role="dialog"]):not(.member-detail-modal):has(> :is(form.management-form, form.member-form, form.status-composer-form, form.calendar-event-form)),
+:root .main-content .panel.disclosure-panel:has(> .disclosure-body > form) {
+  border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 24px 0; background: transparent; box-shadow: none;
+}
+:root .main-content .detail-layout { gap: 32px; }
+:root .main-content .panel:has(> form) > .panel-heading { margin-bottom: 20px; padding: 0; border: 0; background: transparent; }
+:root .main-content .panel:has(> form) > .panel-heading h2 { font-size: 18px; font-weight: var(--font-weight-ui); }
+
+:root .main-content :is(.management-form, .member-form, .calendar-event-form, .new-family-side-form, .feedback-admin-form, .reason-form, .status-composer-form) {
+  gap: var(--editor-gap); min-width: 0;
+}
+:root .main-content :is(.management-form, .member-form, .calendar-event-form, .new-family-side-form, .feedback-admin-form, .reason-form, .status-composer-form) label:not(:has(input[type="checkbox"], input[type="radio"])) {
+  display: grid; gap: 8px; align-content: start; min-width: 0; font-size: 13px; line-height: 1.5; font-weight: var(--font-weight-ui);
+}
+:root .main-content :is(.management-form, .member-form, .calendar-event-form, .new-family-side-form, .feedback-admin-form, .reason-form, .status-composer-form) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea) {
+  width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--editor-field-radius); background: var(--surface); color: var(--ink); box-shadow: none; font: inherit; font-size: 16px; line-height: 1.5;
+}
+:root .main-content :is(.management-form, .member-form, .calendar-event-form, .new-family-side-form, .feedback-admin-form, .reason-form, .status-composer-form) :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px; border-color: var(--accent);
+}
+:root .main-content :is(.management-form, .member-form, .calendar-event-form, .new-family-side-form, .feedback-admin-form, .reason-form, .status-composer-form) :is(input, select, textarea):disabled { opacity: .65; cursor: not-allowed; }
+:root .main-content :is(.management-form, .member-form, .calendar-event-form, .new-family-side-form, .feedback-admin-form, .reason-form, .status-composer-form) :is(input, textarea)::placeholder { color: var(--muted); opacity: .8; }
+:root .main-content :is(.ministry-label-editor, .group-modal-admin-tools .management-form, .feedback-admin-form, .new-family-side-form) { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 20px 0 0; background: transparent; box-shadow: none; }
+:root .main-content .ministry-label-heading strong { font-size: 14px; }
+:root .main-content :is(.form-actions, .calendar-editor-actions) { gap: 12px; padding-top: 16px; margin-top: 4px; }
+:root .main-content :is(.form-actions, .calendar-editor-actions) > button { min-height: 44px; border-radius: 4px; font-size: 13px; }
+:root .main-content :is(.management-form, .member-form, .calendar-event-form, .new-family-side-form, .feedback-admin-form, .reason-form, .status-composer-form) .secondary-button:not([aria-pressed="true"]) { border-color: transparent; background: transparent; box-shadow: none; }
+:root .main-content :is(.management-form, .member-form, .calendar-event-form, .new-family-side-form, .feedback-admin-form, .reason-form, .status-composer-form) .secondary-button:hover { background: var(--interaction-hover); }
+:root .main-content .disclosure-panel:has(> .disclosure-body > form) > summary { padding: 0; min-height: 44px; }
+:root .main-content .disclosure-panel:has(> .disclosure-body > form) > summary h2 { font-size: 18px; }
+:root .main-content .disclosure-panel:has(> .disclosure-body > form) > .disclosure-body { padding: 20px 0 0; border: 0; }
+
+.editor-save-bar, :root .main-content .prayer-save-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; position: sticky; bottom: 0; z-index: 25; padding: 12px 0 max(12px, env(safe-area-inset-bottom)); margin-top: 24px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: var(--surface); box-shadow: none;
+}
+.editor-save-bar > button, :root .main-content .prayer-save-bar > button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 16px; border-radius: 4px; font-size: 13px; }
+.editor-save-bar > .secondary-button, :root .main-content .prayer-save-bar > .secondary-button { border-color: transparent; background: transparent; color: var(--muted); box-shadow: none; }
+.editor-save-bar > .secondary-button:hover, :root .main-content .prayer-save-bar > .secondary-button:hover { background: var(--interaction-hover); color: var(--ink); }
+
+:root .main-content .prayer-heading.editor-toolbar { margin-bottom: 20px; padding: 0; }
+.prayer-heading.editor-toolbar .prayer-brand img { display: none; }
+.editor-workspace .editor-section-nav { margin-bottom: 24px; }
+:root .main-content .prayer-editor .prayer-link-modes { padding: 0; gap: 20px; border-radius: 0; background: transparent; border-bottom: 1px solid var(--line); }
+:root .main-content .prayer-editor .prayer-link-modes button { padding: 8px 0; min-height: 44px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; }
+:root .main-content .prayer-editor .prayer-link-modes button[aria-pressed="true"] { color: var(--interaction-ink); border-bottom-color: var(--accent); }
+:root .main-content .prayer-editor .prayer-link-modes button:hover { background: var(--interaction-hover); }
+:root .main-content :is(.prayer-template-controls, .prayer-generation-panel) { border: 0; border-block: 1px solid var(--line); border-radius: 0; padding-inline: 0; box-shadow: none; background: transparent; }
+
+/* Editors remain above scenery; read-only pages keep the seasonal appearance. */
+:root[data-season] body:has([data-editor-active="true"], .member-detail-modal.open, .new-family-management-modal, .group-modal-admin-tools, .attendance-reason-modal, details[open] > .disclosure-body > form, .calendar-event-editor, .feedback-compose-panel, .bulletin-upload) :is(.christmas-scene, .christmas-snow) { display: none; }
+:root[data-season] body:has([data-editor-active="true"], .member-detail-modal.open, .new-family-management-modal, .group-modal-admin-tools, .attendance-reason-modal, details[open] > .disclosure-body > form, .calendar-event-editor, .feedback-compose-panel, .bulletin-upload) :is(.christmas-scene, .christmas-snow) * { animation-play-state: paused; }
+:root .main-content :is(.member-detail-modal, .new-family-management-modal, .group-members-modal, .attendance-reason-modal) { border-radius: 8px; max-height: calc(100dvh - 32px); overscroll-behavior: contain; }
+
+@media (max-width: 640px) {
+  :root { --editor-gap: 16px; }
+  .editor-toolbar h1 { font-size: 20px; }
+  .editor-section-nav, :root .main-content .section-nav-links { gap: 22px; }
+  .editor-section-nav button { font-size: 13px; }
+  :root .main-content :is(.management-form, .member-form, .calendar-event-form, .new-family-side-form, .feedback-admin-form, .reason-form, .status-composer-form) { grid-template-columns: minmax(0, 1fr); }
+  :root .main-content :is(.member-detail-modal, .new-family-management-modal, .group-members-modal, .attendance-reason-modal) { width: calc(100% - 24px); padding: 20px 16px; }
+  /* Backdrops already provide the mobile gutter; do not subtract it twice. */
+  :root .main-content .confirm-modal-backdrop :is(.new-family-management-modal, .group-members-modal, .attendance-reason-modal) { width: 100%; min-width: 0; }
+  :root .main-content .group-members-modal { padding-top: 0; }
+  :root .main-content .group-modal-heading { margin-inline: -16px; padding-inline: 16px; }
+}
