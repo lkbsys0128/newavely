@@ -75,3 +75,41 @@ are distinguishable from a committed build.
 No SQL or environment changes are required. Review separately, combine with the
 other approved changes and validate the final SHA before requesting production
 approval. Hosted login validation remains deferred by the user.
+
+## December 10 refresh
+
+Merged current main `d4f3773` into this feature branch; implementation validated
+at `4dd00fc`. The earlier measurements above remain historical, not current results.
+
+- Standalone: typecheck, 392 tests (none skipped), and production build pass.
+- All 116 exact HTML comparisons pass against current main.
+- Standalone dashboard lint still has seven pre-existing errors addressed by
+  #278; warnings fall to five. Other changed code is lint-clean. Keep this PR
+  draft until #278 is integrated and the final release SHA is revalidated.
+
+Fresh local production-SSR medians (ms), same synthetic fixture and sampling:
+
+| Members / events | Server stats | Current main | This branch |
+| --- | --- | ---: | ---: |
+| 50 / 104 | No | 1.454 | 1.042 |
+| 50 / 104 | Yes | 0.741 | 0.497 |
+| 300 / 104 | No | 6.893 | 4.014 |
+| 300 / 104 | Yes | 3.047 | 1.684 |
+
+The removed index visits remain 5,200 and 31,200 respectively. These are local
+render CPU measurements, not hosted response latency or a whole-page speed claim.
+
+Local-only integration with #263, #264, #275 and #278 (`8348604`) also passes:
+
+- 415 tests, typecheck, and production build.
+- Changed-file lint across 27 code files: zero errors, five existing warnings.
+- 116 exact HTML comparisons against the pre-#279 integrated tree `f7a311d`.
+- Chrome StrictMode state probes for read marks, account changes, storage denial,
+  draft resets, repeated export dialogs, and attendance transition locks.
+- 48 read-only screens: 320/390/1440px, Korean/English, light/dark, attendance,
+  members, groups and new-family. No horizontal overflow or browser errors.
+
+The integration conflicts preserved #278's read-state hook and #275's real
+member-row test loader while removing the unused index import. Browser probes
+used synthetic data and blocked external requests and writes; they do not claim
+authenticated hosted write verification. No production or database changes.
