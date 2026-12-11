@@ -18,7 +18,7 @@ test("group detail separates secondary tools and keeps its close control accessi
   const ui = read("../src/components/dashboard.tsx");
   const modal = ui.slice(ui.indexOf("function GroupMembersModal"));
   assert.match(modal, /group-modal-heading/);
-  assert.match(modal, /group-modal-close[^\n]*aria-label="닫기"/);
+  assert.match(modal, /<EditorCloseButton onClick=\{onClose\}/);
   assert.match(modal, /<summary>멤버 명단/);
   assert.match(modal, /<summary>순 관리<\/summary>/);
   const rates = read("../src/components/member-attendance-rates.tsx");
