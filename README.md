@@ -1,5 +1,12 @@
 # Newavely
 
+## 운영 준비와 장애 대응
+
+주일 핵심 서비스 확인, 장애 분류, Cron 확인, 승인 후 적용 순서와 복구 한계는
+[운영 준비 런북](docs/operations-readiness.md)을 참고합니다. 문서의 제안은
+운영 설정 변경이나 배포 승인을 의미하지 않습니다.
+최적화 PR별 검증 범위와 미완료 외부 검증은 [검토 현황](docs/optimization-progress.md)에 정리합니다.
+
 ## 요청 전 미승인 계정 (064)
 
 - `db/064_request_only_registration.sql`을 063 이후, 앱 배포 전에 적용합니다.
