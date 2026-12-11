@@ -53,3 +53,34 @@ script requires a credential-free localhost dev server (`UI_URL`, default port
 3188). UI writes and external browser requests are blocked. No real Sheets export,
 attendance write, hosted login, or private account data is used. Hosted login
 verification remains explicitly deferred by the user.
+
+## December 10 refresh
+
+Merged main `d4f3773` into the feature branch, retaining the document-style editor
+and mobile-modal fixes. The standalone tree passes typecheck, **389 tests**
+(none skipped), and the production build on Node 24.23.0 / Next 16.2.6.
+All seven changed code files have zero lint errors. The dashboard's 14 remaining
+warnings match current-main warning categories; no rules were suppressed.
+
+The real React StrictMode browser probe passed again for account switches,
+cross-tab read marks, storage denial, status drafts, repeated exports, concurrent
+member locks and unmount. Every browser context now blocks external requests.
+
+The read-only UI probe now verifies 320/390/1440px, light/dark and Korean/English
+preferences: **48 screenshots**, HTTP 200, no document horizontal overflow, no
+page/console errors. It explicitly checks the actual theme attribute and localized
+brand label instead of assuming the requested preferences applied. Existing
+untranslated page text stays Korean. Screenshots were visually spot-checked for
+390px dark attendance, 1440px light members and 320px light new-family pages.
+The development server still reports a nonfatal above-fold logo loading warning;
+this is not a field LCP measurement or complete accessibility audit.
+
+Local integration with #263, #264 and #275 passes **406 tests**, typecheck,
+production build, and the exact `lint:changed` command against main `d4f3773`:
+24 changed code files, zero errors, 14 existing warnings. This resolves #275's
+known dashboard lint blocker in the combined tree. #275 alone still needs this
+change first; no CI exception or type suppression was added.
+
+No production merge/deployment, database action, secrets change or real attendance
+write was performed. Hosted authenticated E2E remains separate from these local
+synthetic checks. The temporary local UI server was stopped after verification.

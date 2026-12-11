@@ -124,6 +124,7 @@ try {
   await other.evaluate(() => localStorage.clear());
   assert.deepEqual(errors, []);
   const denied = await browser.newContext();
+  await denied.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
   const deniedPage = await denied.newPage();
   deniedPage.on("pageerror", error => errors.push(error.message));
   await deniedPage.addInitScript(() => Object.defineProperty(window, "localStorage", {get() {throw new Error("denied");}}));
