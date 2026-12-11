@@ -293,4 +293,3 @@ Read-only GitHub metadata still identifies successful run `47953084709`
 `attention` solely because restoration of that latest real backup is unverified.
 It does not report a failed backup or prove full Supabase Auth/Storage recovery.
 No scheduled workflow, secrets, production database or deployment was changed.
-
