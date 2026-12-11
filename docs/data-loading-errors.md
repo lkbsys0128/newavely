@@ -36,3 +36,14 @@ errors are outside this change; this is not a claim of global error redaction.
 Safe logs deliberately contain no raw cause. Use the reference to correlate
 the page failure with existing provider health and permission diagnostics;
 do not reintroduce private diagnostic bodies into browser output or logs.
+
+## December 10 refresh
+
+Merged main `d4f3773`, preserving both current editor translations and new safe
+error guidance. Fresh typecheck, 387 tests, targeted lint (no warnings), and
+production build pass. All 36 Chrome screens pass again at 320/390/1440px,
+Korean/English and light/dark for unavailable/deleted/inactive cases. Theme is
+asserted and non-GET/HEAD requests are now blocked as well as external requests.
+The restoration form accepts text only for deleted accounts; no request was
+submitted. No raw diagnostics, horizontal overflow or page errors were observed.
+No production, account, database, privilege or environment change was made.
