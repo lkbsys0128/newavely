@@ -5,6 +5,7 @@ import { X, ArrowUpRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2 } from 
 import { useLanguage } from "@/components/language-provider";
 import { EditorCloseButton } from "@/components/editor-close-button";
 import { restoreAttendanceEvents } from "@/lib/attendance-optimistic";
+import { useAttendanceReadState } from "@/components/use-attendance-read-state";
 import { indexAttendance } from "@/lib/attendance-index";
 import { AttendanceLineChart } from "@/components/attendance-line-chart";
 import { attendancePresetRange, buildDailyGroupAttendance, filterDailyAttendance, inAttendanceRange, type AttendanceRange } from "@/lib/attendance-trend";
@@ -1290,7 +1291,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
   const [selectedMemberId, setSelectedMemberId] = useState("");
   const [memberDetailMessageMemberId, setMemberDetailMessageMemberId] = useState<string | null>(null);
   const [showInactive, setShowInactive] = useState(false);
-  const [showSheetLinkModal, setShowSheetLinkModal] = useState(false);
+  const [dismissedExportState, setDismissedExportState] = useState<ActionState | null>(null);
   const [createMemberState, createMemberAction, isCreatingMember] = useActionState(createMember, initialActionState);
   const [updateMemberState, updateMemberAction, isUpdatingMember] = useActionState(updateMember, initialActionState);
   const [deactivateMemberState, deactivateMemberAction, isDeactivatingMember] = useActionState(
@@ -1334,11 +1335,8 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
   const exportedSheetUrl =
     typeof exportMembersState.data?.spreadsheetUrl === "string" ? exportMembersState.data.spreadsheetUrl : "";
 
-  useEffect(() => {
-    if (exportMembersState.ok && exportedSheetUrl) {
-      setShowSheetLinkModal(true);
-    }
-  }, [exportMembersState.ok, exportedSheetUrl]);
+  const showSheetLinkModal = exportMembersState.ok && exportedSheetUrl && dismissedExportState !== exportMembersState;
+  const closeSheetLinkModal = () => setDismissedExportState(exportMembersState);
 
   function updateFilters(nextFilters: Partial<MemberFilters>) {
     setFilters((current) => ({ ...current, ...nextFilters }));
@@ -1373,7 +1371,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
       </PageHeader>
       <ActionMessage state={exportMembersState} />
       {showSheetLinkModal && exportedSheetUrl ? (
-        <div className="confirm-modal-backdrop" role="presentation" onClick={() => setShowSheetLinkModal(false)}>
+        <div className="confirm-modal-backdrop" role="presentation" onClick={closeSheetLinkModal}>
           <div
             aria-labelledby="sheet-export-title"
             aria-modal="true"
@@ -1389,7 +1387,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
               </p>
             </div>
             <div className="confirm-modal-actions">
-              <button className="secondary-button" type="button" onClick={() => setShowSheetLinkModal(false)}>
+              <button className="secondary-button" type="button" onClick={closeSheetLinkModal}>
                 취소
               </button>
               <a
@@ -1397,7 +1395,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
                 href={exportedSheetUrl}
                 target="_blank"
                 rel="noreferrer"
-                onClick={() => setShowSheetLinkModal(false)}
+                onClick={closeSheetLinkModal}
               >
                 확인
               </a>
@@ -2011,12 +2009,6 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
   });
   const allNetworkNodes = communityLeaderNetworkNode ? [communityLeaderNetworkNode, ...networkNodes] : networkNodes;
 
-  useEffect(() => {
-    if (deleteGroupState.ok) {
-      setGroupPendingDelete(null);
-    }
-  }, [deleteGroupState]);
-
   return (
     <>
       <PageHeader eyebrow="순 관리" title="순" user={user} />
@@ -2406,7 +2398,7 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
   const [statusFilter, setStatusFilter] = useState<NewFamilyApplicant["status"] | "all">("all");
   const [sortBy, setSortBy] = useState<NewFamilySort>("latest");
   const [selectedApplicantId, setSelectedApplicantId] = useState<string | null>(null);
-  const [selectedStatusDraft, setSelectedStatusDraft] = useState<NewFamilyApplicant["status"]>("new");
+  const [statusDraft, setStatusDraft] = useState<{ source: string; value: NewFamilyApplicant["status"] }>({ source: "", value: "new" });
   const [syncState, syncAction, isSyncing] = useActionState(syncNewFamilyApplicants, initialActionState);
   const [updateState, updateAction, isUpdating] = useActionState(updateNewFamilyApplicant, initialActionState);
   const [convertState, convertAction, isConverting] = useActionState(convertNewFamilyApplicantToMember, initialActionState);
@@ -2428,9 +2420,11 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
       return getNewFamilyTimestamp(second) - getNewFamilyTimestamp(first);
     });
   const selectedApplicant = visibleApplicants.find((applicant) => applicant.id === selectedApplicantId) ?? null;
-  useEffect(() => {
-    setSelectedStatusDraft(selectedApplicant?.status ?? "new");
-  }, [selectedApplicant?.id, selectedApplicant?.status]);
+  const statusDraftSource = selectedApplicant ? `${selectedApplicant.id}:${selectedApplicant.status}` : "";
+  const selectedStatusDraft = statusDraft.source === statusDraftSource ? statusDraft.value : selectedApplicant?.status ?? "new";
+  if (statusDraft.source !== statusDraftSource) {
+    setStatusDraft({ source: statusDraftSource, value: selectedStatusDraft });
+  }
   const statusCounts = newFamilyStatusOrder.reduce(
     (counts, status) => ({
       ...counts,
@@ -2811,7 +2805,7 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
                 <select
                   name="status"
                   value={selectedStatusDraft}
-                  onChange={(event) => setSelectedStatusDraft(event.target.value as NewFamilyApplicant["status"])}
+                  onChange={(event) => setStatusDraft({ source: statusDraftSource, value: event.target.value as NewFamilyApplicant["status"] })}
                 >
                   {newFamilyStatusOrder.map((status) => (
                     <option key={status} value={status}>
@@ -3141,12 +3135,13 @@ export function AttendanceManager({
         : "all";
   const [localMembers, setLocalMembers] = useOptimistic(members);
   const attendanceLocks = useRef(new Set<string>());
-  const [pendingAttendanceMembers, setPendingAttendanceMembers] = useState<Set<string>>(new Set());
+  const [pendingAttendanceSnapshot, setPendingAttendanceMembers] = useState<Set<string>>(new Set());
   const [attendanceFilter, setAttendanceFilter] = useState<AttendanceFilter>("all");
   const [createEventState, createEventAction, isCreatingEvent] = useActionState(createAttendanceEvent, initialActionState);
   const [deleteEventState, deleteEventAction, isDeletingEvent] = useActionState(deleteAttendanceEvent, initialActionState);
   const [extraCountState, extraCountAction, isSavingExtraCounts] = useActionState(updateAttendanceExtraCounts, initialActionState);
   const [isPending, startTransition] = useTransition();
+  const pendingAttendanceMembers = isPending ? pendingAttendanceSnapshot : new Set<string>();
   const canManageAttendance = hasPermission(user.role, "attendance:write");
   const canReadAttendanceTotals = hasPermission(user.role, "attendance:read");
   const canManageAttendanceExtraCounts = hasPermission(user.role, "attendance:extras:write");
@@ -3162,8 +3157,7 @@ export function AttendanceManager({
   const [absenceMinimumStreak, setAbsenceMinimumStreak] = useState(3);
   const [eventPendingDelete, setEventPendingDelete] = useState<AttendanceEvent | null>(null);
   const [attendanceMemberModal, setAttendanceMemberModal] = useState<{ memberId: string; mode: "menu" | "reason" } | null>(null);
-  const [readAttendanceEventIds, setReadAttendanceEventIds] = useState<Set<string>>(new Set());
-  const readEventsStorageKey = `newavely:read-attendance-events:${user.id}`;
+  const readAttendanceEventIds = useAttendanceReadState(user.id, attendanceEvents, explicitAttendanceEventId);
   const hasExplicitAttendanceSelection = Boolean(explicitAttendanceEventId);
   const buildAttendanceHref = (eventId: string, hash = "") => {
     const params = new URLSearchParams({ eventId });
@@ -3177,53 +3171,14 @@ export function AttendanceManager({
   useEffect(() => {
     if (!isPending) {
       attendanceLocks.current.clear();
-      setPendingAttendanceMembers((current) => current.size ? new Set() : current);
     }
   }, [isPending]);
 
   useEffect(() => {
     if (deleteEventState.ok) {
-      setEventPendingDelete(null);
       window.location.href = "/attendance";
     }
   }, [deleteEventState.ok]);
-
-  useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem(readEventsStorageKey);
-      if (!stored) {
-        const initialReadIds = attendanceEvents.map((event) => event.id);
-        window.localStorage.setItem(readEventsStorageKey, JSON.stringify(initialReadIds));
-        setReadAttendanceEventIds(new Set(initialReadIds));
-        return;
-      }
-      const parsed = JSON.parse(stored);
-      if (Array.isArray(parsed)) {
-        setReadAttendanceEventIds(new Set(parsed.filter((id): id is string => typeof id === "string")));
-      }
-    } catch {
-      setReadAttendanceEventIds(new Set(attendanceEvents.map((event) => event.id)));
-    }
-  }, [attendanceEvents, readEventsStorageKey]);
-
-  useEffect(() => {
-    if (!explicitAttendanceEventId) return;
-    const selectedEvent = attendanceEvents.find((event) => event.id === explicitAttendanceEventId);
-    const readEventIds = selectedEvent
-      ? attendanceEvents.filter((event) => event.eventDate === selectedEvent.eventDate).map((event) => event.id)
-      : [explicitAttendanceEventId];
-    setReadAttendanceEventIds((current) => {
-      const next = new Set(current);
-      for (const eventId of readEventIds) next.add(eventId);
-      if (next.size === current.size) return current;
-      try {
-        window.localStorage.setItem(readEventsStorageKey, JSON.stringify([...next]));
-      } catch {
-        // Ignore storage write failures; the visual cue can reappear next session.
-      }
-      return next;
-    });
-  }, [attendanceEvents, explicitAttendanceEventId, readEventsStorageKey]);
 
   const attendanceEventTypes = useMemo(() => {
     const preferredOrder = ["주일 예배", "순모임"];
