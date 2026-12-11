@@ -4,6 +4,22 @@
 
 ### Additional private review
 
+The subsequent private pass now passes 559 Node 24 tests, typecheck, targeted
+lint and a Next 16.5.1 production build. Seventeen disposable PostgreSQL/PostgREST
+scenario groups passed, including actual app read helpers, concurrent versioned
+writes and injected-failure rollback. Some groups deliberately characterize
+remaining compatibility gaps; this is not complete security acceptance.
+
+The explicitly isolated Preview was rechecked through deployment/environment
+metadata, anonymous HTTP smoke checks and a synthetic rolled-back database
+probe. Follow-up counts confirmed no probe rows remained. This verified the
+current Preview baseline, NOT deployment or acceptance of the private candidate.
+No hosted schema/grant changes were made. Remaining writer normalization and
+coordinated data-interface migration must precede isolated candidate acceptance.
+The private code stays local; Production is unchanged.
+
+Earlier December 10 checkpoint:
+
 The next continuous local pass completed three additional implementation/test
 units and their combined verification. The latest private tree passes 549 Node 24
 tests, typecheck and a fresh Next 16.5.1 production build. Newly changed projection
