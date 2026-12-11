@@ -27,6 +27,7 @@ import { BulletinEnglishEditor } from "./bulletin-english-editor";
 import { BulletinSermonSource } from "./bulletin-sermon-source";
 import { upcomingSunday } from "@/lib/sermons";
 import editorStyles from "./bulletin-editor.module.css";
+import { EditorSectionNav } from "./editor-section-nav";
 
 export function WebBulletinDocument({ title, date, content, links = [], linksError = "", editorialPreview = false }: { title: string; date: string; content: BulletinContent; links?: PublicLink[]; linksError?: string; editorialPreview?: boolean }) {
   const { t, locale } = useLanguage();
@@ -135,9 +136,8 @@ export function WebBulletinEditor({ bulletin, today, copy = false, onClose, link
     {!preview ? <p className={editorStyles.notice} lang={locale}>{t("bulletinEditorDraftNotice")}</p> : null}
     {message ? <p role="status">{message}</p> : null}
     {preview ? <WebBulletinDocument title={title} date={date} content={content} links={links} linksError={linksError} /> : <fieldset className={`management-form web-bulletin-fields ${editorStyles.fields}`} disabled={pending}>
-      <nav className={editorStyles.tabs} aria-label={t("bulletinEditorSections")} lang={locale}>
-        {sectionLabels.map((name, index) => <button type="button" key={index} aria-pressed={activeSection === index - 1} onClick={event => { setActiveSection(index - 1); event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" }); }}><span>{name}</span>{index > 0 ? <small>{content.sections[index - 1].rows.length}</small> : null}</button>)}
-      </nav>
+      <EditorSectionNav label={t("bulletinEditorSections")} value={String(activeSection)} onChange={value => setActiveSection(Number(value))} disabled={pending}
+        sections={sectionLabels.map((label, index) => ({ id: String(index - 1), label, count: index > 0 ? content.sections[index - 1].rows.length : undefined }))} />
       <div className={editorStyles.sectionHeader}><h2>{sectionLabels[activeSection + 1]}</h2><div className={editorStyles.languages} role="group" aria-label={t("bulletinEditLanguage")}>
         <button type="button" aria-pressed={!editingEnglish} onClick={() => setEditingEnglish(false)}>한글</button><span aria-hidden="true">/</span>
         <button type="button" aria-pressed={editingEnglish} onClick={() => setEditingEnglish(true)}>English</button>

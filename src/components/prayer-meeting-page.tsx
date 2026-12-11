@@ -62,8 +62,8 @@ export function PrayerMeetingPage({ meeting, history, canEdit, creating, today, 
       setMessage("");
     }
   }
-  return <>
-    <header className="prayer-heading" lang={locale}>
+  return <div className={editing || creating ? "editor-workspace" : undefined} data-editor-active={editing || creating ? "true" : undefined}>
+    <header className={`prayer-heading${editing || creating ? " editor-toolbar" : ""}`} lang={locale}>
       <div className="prayer-brand"><Image className="seasonal-logo" src="/newave-icon.png" width={36} height={46} alt="Newave" /><h1>{t(creating ? "newPrayer" : editing ? "editPrayer" : "prayer")}</h1></div>
       <div className="prayer-commands">
         {meeting && !editing && !error ? <PrayerShare key={meeting.id} meetingId={meeting.id} eventDate={meeting.event_date} /> : null}
@@ -73,11 +73,11 @@ export function PrayerMeetingPage({ meeting, history, canEdit, creating, today, 
             <Link href="/prayer?new=1&mode=manual"><Pencil size={17} />{t("createManual")}</Link>
           </ActionOptions>
           {meeting ? <Link className="secondary-button action-icon" title={t("editOrder")} aria-label={t("editOrder")} href={`/prayer?id=${encodeURIComponent(meeting.id)}&edit=1`}><Pencil size={19} aria-hidden="true" /></Link> : null}</> : null}
-        {canEdit && creating ? <button type="button" className="secondary-button" onClick={cancel} disabled={pending}><X size={16} />{t("close")}</button> : null}
+        {canEdit && (creating || editing) ? <button type="button" className="secondary-button action-icon" aria-label={t("close")} title={t("close")} onClick={cancel} disabled={pending}><X size={20} /></button> : null}
       </div>
     </header>
     {error ? <p className="prayer-message" role="alert">{error}</p> : null}
-    {canEdit && creating ? <div className="prayer-creation-modes" role="group" aria-label="기도회 생성 방식">
+    {canEdit && creating ? <div className="editor-section-nav" role="group" aria-label={t("editorPrayerModes")}>
       <button type="button" aria-pressed={creationMode === "ai"} disabled={pending} onClick={() => setCreationMode("ai")}><Sparkles size={17} />{t("createAi")}</button>
       <button type="button" aria-pressed={creationMode === "manual"} disabled={pending} onClick={() => setCreationMode("manual")}><Pencil size={17} />{t("createManual")}</button>
     </div> : null}
@@ -121,15 +121,15 @@ export function PrayerMeetingPage({ meeting, history, canEdit, creating, today, 
             onDelete={() => { setEntries((current) => current.filter((item) => item.key !== entry.key)); setDirty(true); }} />)}</div>
         </SortableContext>
       </DndContext>
-      <button className="secondary-button prayer-add-row" type="button" disabled={pending || entries.length >= 100} onClick={() => { setEntries([...entries, toPrayerEditEntry({ title: "기도", detail: "" }, `new-${crypto.randomUUID()}`)]); setDirty(true); }}><Plus size={17} />행 추가</button>
+      <button className="secondary-button prayer-add-row" type="button" disabled={pending || entries.length >= 100} onClick={() => { setEntries([...entries, toPrayerEditEntry({ title: "기도", detail: "" }, `new-${crypto.randomUUID()}`)]); setDirty(true); }}><Plus size={17} />{t("editorAddRow")}</button>
       {message ? <p className="prayer-message" role="alert">{message}</p> : null}
-      <div className="prayer-save-bar"><button className="secondary-button" type="button" disabled={pending} onClick={cancel}><X size={16} />취소</button>
-        <button className="primary-button" disabled={pending} type="submit"><Save size={16} />{pending ? "저장 중" : "저장 · 공개"}</button></div>
+      <div className="prayer-save-bar"><button className="secondary-button" type="button" disabled={pending} onClick={cancel}><X size={16} />{t("editorCancel")}</button>
+        <button className="primary-button" disabled={pending} type="submit"><Save size={16} />{t(pending ? "bulletinEditorSaving" : "editorSavePublic")}</button></div>
     </form> : !creating && meeting ? <PrayerProgram meeting={meeting} /> : !creating && !error ? <div className="prayer-empty"><h2>아직 등록된 기도회가 없습니다</h2>{canEdit ? <Link className="primary-button" href="/prayer?new=1"><Plus size={16} />첫 기도회 만들기</Link> : null}</div> : null}
     {canEdit && !editing ? <section className="prayer-history" aria-labelledby="prayer-history-title"><div className="prayer-history-heading"><h2 id="prayer-history-title">지난 기도회</h2><span className="meta">{count}건 · 생성 최신순</span></div>
       {history.length ? <ul>{history.map((item) => <li key={item.id}><Link href={`/prayer?id=${item.id}&page=${page}`} aria-current={meeting?.id === item.id ? "page" : undefined}>
         <span>{formatPrayerDate(item.event_date)}</span><span className="meta">등록 {new Intl.DateTimeFormat("ko-KR", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(item.created_at))}</span><ChevronRight size={17} /></Link></li>)}</ul> : <p className="meta">등록된 기록이 없습니다.</p>}
       <nav className="prayer-pagination" aria-label="기도회 목록 페이지">{page > 1 ? <Link className="secondary-button" href={`/prayer?page=${page - 1}`}><ChevronLeft size={16} />이전</Link> : null}<span>{page} / {Math.max(1, Math.ceil(count / 20))}</span>{page * 20 < count ? <Link className="secondary-button" href={`/prayer?page=${page + 1}`}>다음<ChevronRight size={16} /></Link> : null}</nav>
     </section> : null}
-  </>;
+  </div>;
 }
