@@ -51,6 +51,32 @@ This demonstrates removal of serial waits, NOT actual Supabase/Vercel latency,
 network round-trip reduction, cold-start improvement or browser performance.
 No production speedup percentage is claimed.
 
+## December 10 refresh
+
+Merged main `d4f3773` into this review branch, retaining the current editor/mobile
+changes. Typecheck, **394 tests** (none skipped), all six changed code files'
+lint (zero errors/warnings), and the production build passed locally.
+
+The benchmark now accepts a full baseline SHA and output path so reruns do not
+overwrite historical evidence:
+
+```sh
+node scripts/audit/benchmark-public-pages.mjs \
+  --baseline d4f3773ba348ea557344bfc721f474e908d9c97d \
+  --output /tmp/newavely-public-pages-2026-12-10.json
+```
+
+With the same synthetic waits, three warmups and 20 alternating samples, median
+before/after durations were 58.80/31.02ms (anonymous bulletin), 103.12/53.18ms
+(admin bulletin), and 85.84/59.11ms (registered prayer). Returned props and query
+call sets matched. These are local synthetic timings, not production latency.
+
+Combining this PR with #275 requires resolving the bulletin member-read conflict:
+keep `Promise.all`, using `getRenderMemberRow` for its authenticated member branch.
+Do not restore serial reads or remove the membership gate before private history.
+The local combined suite passed **396 tests**, including both sets of access and
+freshness checks. The combined branch is not a Production rollout approval.
+
 ## Rollout and limitations
 
 Independent reads now overlap, so peak per-request database concurrency can be

@@ -3,10 +3,16 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { parseArgs } from "node:util";
 import { publicPageFixture, publishedBulletin, draftBulletin, latestMeeting, meetingHistory } from "../../test/helpers/public-page-fixture.mjs";
 
 // Synthetic waits only: no credentials, HTTP, browser, or database connections.
-const baselineCommit = "739af91790e0c0d02320ce9cab75a4c614cda36d";
+const { values } = parseArgs({ options: {
+  baseline: { type: "string", default: "739af91790e0c0d02320ce9cab75a4c614cda36d" },
+  output: { type: "string", default: "docs/performance/2026-12-08-public-page-scheduling.json" },
+} });
+const baselineCommit = values.baseline;
+assert.match(baselineCommit, /^[a-f0-9]{40}$/i, "Use the full baseline commit SHA");
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const samples = 20, warmups = 3;
 const timings = { member: 20, get_public_important_links: 25, get_public_bulletin: 30, get_bulletin_history: 20, history: 25, selected: 35 };
@@ -54,4 +60,4 @@ for (const [route, identity] of [["bulletin", "anonymous"], ["bulletin", "admin"
   report.results.push(result);
   console.log(JSON.stringify({ route, identity, beforeMs: result.before.p50, afterMs: result.after.p50, calls: calls.after.length }));
 }
-writeFileSync("docs/performance/2026-12-08-public-page-scheduling.json", JSON.stringify(report, null, 2) + "\n");
+writeFileSync(values.output, JSON.stringify(report, null, 2) + "\n");
