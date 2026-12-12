@@ -262,8 +262,10 @@ test/
 의존성 설치:
 
 ```bash
-npm install
+npm ci
 ```
+
+기존 체크아웃은 `npm ci`로 잠금 파일을 그대로 설치합니다. 직접 의존성은 검증된 정확한 버전으로 고정하며 `.npmrc`의 `save-exact=true`를 유지합니다. 새 패키지나 업데이트는 별도 feature branch에서 `npm install package@version --save-exact`로 명시하고, `package.json`과 `package-lock.json`을 함께 검토합니다. `npm audit fix --force`나 잠금 파일 삭제로 일괄 업데이트하지 않습니다. 자세한 검증·업데이트 절차는 [의존성 관리](docs/dependency-management.md)를 참고하세요.
 
 로컬 환경 변수 파일에 아래 값을 추가합니다.
 
