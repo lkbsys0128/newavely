@@ -11,9 +11,11 @@ import { hasPermission } from "@/lib/rbac";
 export function AppPageGate({
   data,
   children,
+  authPanel,
 }: {
   data: AppPageData;
   children: (data: ReadyAppPageData) => ReactNode;
+  authPanel?: ReactNode;
 }) {
   if (data.status === "setup") {
     return <SetupPanel />;
@@ -22,7 +24,7 @@ export function AppPageGate({
   if (data.status === "auth") {
     return (
       <main className="main-content">
-        <AuthPanel />
+        {authPanel ?? <AuthPanel />}
       </main>
     );
   }
