@@ -3,7 +3,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { loadTsModule } from "./load-ts-module.mjs";
 
-const { tabSwipeTarget, tabSlideDirection } = loadTsModule("../src/lib/tab-transition.ts");
+const { tabSwipeTarget, tabSlideDirection, tabDragOffset } = loadTsModule("../src/lib/tab-transition.ts");
 const ids = ["first", "middle", "last"];
 
 test("tab swipe follows order without wrapping or opening non-navigation views", () => {
@@ -30,13 +30,23 @@ test("slide direction supports backward navigation and skips unknown views", () 
 test("tab surfaces retain mounted children and protect controls, nested swipes, and reduced motion", () => {
   const source = readFileSync(new URL("../src/components/tab-transition.tsx", import.meta.url), "utf8");
   assert.match(source, /prefers-reduced-motion: reduce/);
-  assert.match(source, /animation.cancel\(\)/);
-  assert.match(source, /onTouchCancel/);
+  assert.match(source, /animation\?\.cancel\(\)/);
+  assert.match(source, /"touchcancel"/);
   assert.match(source, /blocksSwipe/);
   assert.match(source, /scrollWidth > node.clientWidth/);
   assert.match(source, /data-no-tab-swipe/);
-  assert.doesNotMatch(source, /preventDefault|key=\{active\}/);
+  assert.doesNotMatch(source, /key=\{active\}/);
   const page = readFileSync(new URL("../src/components/page-views.tsx", import.meta.url), "utf8");
   assert.match(page, /hidden=\{active !== view\}/);
   assert.match(page, /navigationViews.map\(view => view.id\)/);
+});
+
+test("slow deliberate drags commit by distance while boundary drags have bounded resistance", () => {
+  assert.equal(tabSwipeTarget(ids, "first", -120, 5, 2000, 390), "middle");
+  assert.equal(tabSwipeTarget(ids, "first", -70, 5, 2000, 390), null);
+  assert.equal(tabDragOffset(ids, "first", -120, 390), -120);
+  assert.equal(tabDragOffset(ids, "first", 200, 390), 36);
+  assert.equal(tabDragOffset(ids, "last", -200, 390), -36);
+  assert.equal(tabDragOffset(ids, "missing", -200, 390), 0);
+  assert.equal(tabDragOffset(ids, "first", -1000, 390), -331.5);
 });
