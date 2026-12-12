@@ -217,6 +217,9 @@ npm run build
 
 ## UI/UX 기준
 
+- 프로필 아바타는 `069_member_avatars.sql`의 `save_my_member_avatar` RPC와 기독교 테마 preset 20종/기본 실루엣을 사용합니다. 사진 업로드·Storage 버킷·사진 API는 추가하지 않습니다. active/care 등록 멤버끼리 아바타·이름·순만 공유하며 연락처·출석·메모 제한은 유지합니다. 본인만 RPC로 변경하며 일반 custom-fields 저장/교적 병합은 아바타를 덮어쓰지 않습니다. preset allowlist, 충돌 확인, 감사 로그, 익명·가입 대기·비활성·삭제 계정 차단을 유지합니다.
+- 캘린더의 주보 일정은 `community-calendar.ts`에서 최신 `get_public_bulletin()` 공개 스냅샷만 합칩니다. 초안/숨김 섹션/과거 주보 조회를 추가하지 않습니다. 날짜·제목·시간 중복 제거는 표시 단계에서만 수행하고 기존 수동 일정은 삭제하지 않습니다.
+
 ### 공식 디자인: Quiet Wave
 
 모든 프론트엔드 변경은 루트 `DESIGN.md`를 먼저 읽고 따릅니다. Wave Line, 실제 공개 주보 날짜 기반 Weekly Edition, 작은 고정 Seasonal Pixel Landscape를 공식 시그니처로 유지합니다. 공통 토큰은 `globals.css`, 화면 표현은 `quiet-wave.css`, 계절 아트는 `christmas-theme.css`가 담당합니다. 계절 테마에서 UI 팔레트를 덮어쓰거나 별도 테마 시스템을 추가하지 않습니다.
@@ -255,6 +258,8 @@ npm run build
 - 다크모드에서도 field background, border, placeholder, disabled 상태가 읽히는지 확인합니다.
 
 ## 성능 기준
+
+- 멤버/순 페이지의 등록 멤버 공개 프로필은 `get_member_profile_directory()`와 `mergeProfileDirectory`로 보완합니다. 이름·순·검증된 아바타만 추가하며 기존 RLS 원본 조회, 출석·연락처 권한, 공통 통계 입력은 넓히지 않습니다. 가입 대기·익명·삭제 계정은 RPC에서 차단합니다.
 
 - `getAppPageData`는 모든 페이지에서 모든 auxiliary data를 가져오면 안 됩니다.
 - 페이지별로 필요한 데이터만 fetch합니다.

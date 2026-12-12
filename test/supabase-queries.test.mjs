@@ -245,7 +245,7 @@ test("app chrome uses compact emoji accents without replacing labels", () => {
   assert.match(sectionNavSource, /section-nav-emoji/);
   assert.match(mobileAwareNavSource, /nav-emoji/);
   assert.match(dashboardSource, /page-title-emoji/);
-  assert.match(memberDetailSource, /page-title-emoji/);
+  assert.match(memberDetailSource, /ProfileAvatarEditor/);
   assert.match(globalCssSource, /\.page-title-emoji/);
   assert.match(globalCssSource, /\.nav-emoji/);
   assert.match(globalCssSource, /\.section-nav-emoji/);
@@ -407,7 +407,7 @@ test("common aggregate stats use unscoped server data while pages receive scoped
   assert.match(testAccountStatsExclusionSource, /'test_account', m\.custom_fields -> 'test_account'/);
   assert.match(testAccountStatsExclusionSource, /coalesce\(\(m\.custom_fields ->> 'test_account'\)::boolean, false\) = false/);
   assert.match(appPageDataSource, /const isWelcomeAttendancePage = currentMember\.role === "welcome" && page === "attendance"/);
-  assert.match(appPageDataSource, /const scopedMembers = isWelcomeAttendancePage\s*\?\s*publicDashboardData\.members\s*:\s*scopeMembersForRole/);
+  assert.match(appPageDataSource, /let scopedMembers = isWelcomeAttendancePage\s*\?\s*publicDashboardData\.members\s*:\s*scopeMembersForRole/);
   assert.match(appPageDataSource, /members: scopedMembers/);
   assert.match(appPageDataSource, /publicDashboardData\.members/);
   assert.match(appPageDataSource, /publicDashboardData\.groups/);
@@ -776,7 +776,7 @@ test("member roster can be exported to Google Sheets without internal fields", (
   assert.match(dashboardSource, /showSheetLinkModal/);
   assert.match(dashboardSource, /Google Sheet를 확인할까요/);
   assert.match(dashboardSource, /href=\{exportedSheetUrl\}/);
-  assert.match(dashboardSource, /Google Sheet로 내보내기/);
+  assert.match(dashboardSource, /"memberExport"/);
   assert.match(googleSheetsSource, /GOOGLE_SERVICE_ACCOUNT_EMAIL/);
   assert.match(googleSheetsSource, /GOOGLE_PRIVATE_KEY/);
   assert.match(googleSheetsSource, /GOOGLE_SHEET_ID/);

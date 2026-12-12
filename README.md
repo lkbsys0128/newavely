@@ -36,6 +36,18 @@ Choosing Site default removes that override. Legacy personal storage keys remain
 English sermon reading routes always disable seasonal decorations, regardless of either setting.
 No additional environment variables are required.
 
+### 프로필 아바타 (069)
+
+`db/069_member_avatars.sql`을 068 다음에 **비운영 DB에서 먼저 검증**한 뒤 앱 배포 전에 적용합니다. 추가 환경 변수나 Storage 버킷은 없습니다. active/care 등록 멤버는 기독교 테마 아바타 20종 또는 기본 실루엣을 선택합니다. 사진 업로드는 지원하지 않습니다. 등록 멤버끼리 아바타·이름·순만 공유하고 연락처·출석·메모의 기존 권한은 유지합니다.
+
+저장 RPC는 본인만 변경, preset allowlist, 충돌 검사, 감사 로그를 원자적으로 처리합니다. 가입 대기·비활성·삭제 계정·익명은 저장할 수 없습니다. 일반 custom-fields 수정과 교적 병합으로 다른 사람의 아바타를 덮어쓰지 않습니다.
+
+`get_member_profile_directory()`는 등록 멤버에게 이름·순·아바타만 반환합니다. 기존 members RLS를 넓히지 않으며 멤버/순 화면에서만 부족한 공개 프로필을 보완합니다. 공통 통계에는 이 목록을 사용하지 않습니다.
+
+검증: `npm test`의 `member-avatar-sql.test.mjs`는 격리된 PGlite에서 권한·충돌·감사와 디렉터리 반환 필드를 검사합니다. Preview DB에 069 적용 후 실제 선택·저장을 확인해야 합니다. 운영 DB에는 자동 적용하지 않습니다.
+
+캘린더는 `get_public_bulletin()`의 최신 게시본 일정과 기존 앱 일정을 합쳐 표시합니다. 주보 초안·숨긴 섹션은 제외하며 날짜·정규화한 제목·시간 기준으로 중복을 제거합니다. 같은 제목이라도 시간이 다른 일정은 유지합니다. DB에 복사하지 않으며, 게시/삭제 후 다음 조회에 반영됩니다. 주보 조회 실패 시 기존 일정은 유지합니다.
+
 ### 설교 자료와 주보 작성 (068)
 
 `db/068_sermon_materials.sql`을 067 다음에 적용합니다. `/sermons`에서 승인된 관리자/최고관리자가 설교 원문과 나눔 자료를 저장하고 준비 완료로 표시합니다. 새 주보 편집기에서 설교를 선택하고, 영문 설교·나눔·광고 AI 초안을 각각 검토 후 적용합니다. 기존 주보 저장/게시와 버전 검사를 유지합니다. 최고관리자는 권한 페이지에서 역할별 메뉴를 확인할 수 있습니다.

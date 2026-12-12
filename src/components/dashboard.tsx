@@ -1,9 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { X, ArrowUpRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2, Ellipsis } from "lucide-react";
+import { X, ArrowUpRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2, Ellipsis, UserPlus, Settings2, Download, RefreshCw } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
-import { ActionOptions } from "@/components/action-tools";
+import { ActionOptions, IconAction } from "@/components/action-tools";
+import { MemberProfilePeek } from "@/components/member-avatar";
+import { mergeCommunityCalendarEvents, type BulletinCalendarSource } from "@/lib/community-calendar";
+import { pacificCalendarToday } from "@/lib/bulletin-calendar";
 import { EditorCloseButton } from "@/components/editor-close-button";
 import { restoreAttendanceEvents } from "@/lib/attendance-optimistic";
 import { useAttendanceReadState } from "@/components/use-attendance-read-state";
@@ -98,6 +101,8 @@ type AppDataProps = {
   groups: Group[];
   attendanceEvents?: AttendanceEvent[];
   calendarEvents?: CalendarEvent[];
+  bulletinCalendar?: BulletinCalendarSource | null;
+  bulletinCalendarUnavailable?: boolean;
   attendanceExtraCounts?: AttendanceExtraCount[];
   memberLinkRequests?: MemberLinkRequest[];
   deletedAuthUsers?: DeletedAuthUser[];
@@ -877,6 +882,10 @@ type CalendarEventItem = {
   href?: string;
   isPlanned?: boolean;
   sourceEvent?: CalendarEvent;
+  description?: string;
+  time?: string;
+  bulletin?: boolean;
+  externalUrl?: string;
 };
 
 const calendarEventTypeLabels: Record<CalendarEvent["eventType"], string> = {
@@ -885,10 +894,11 @@ const calendarEventTypeLabels: Record<CalendarEvent["eventType"], string> = {
   notice: "공지",
 };
 
-export function CalendarPageContent({ user, members, groups, attendanceEvents = [], calendarEvents = [], globalStats }: AppDataProps) {
-  const todayKey = useMemo(() => formatCalendarDateKey(new Date()), []);
+export function CalendarPageContent({ user, members, groups, attendanceEvents = [], calendarEvents = [], globalStats, bulletinCalendar = null, bulletinCalendarUnavailable = false }: AppDataProps) {
+  const { t, locale } = useLanguage();
+  const todayKey = useMemo(() => pacificCalendarToday(), []);
   const [visibleMonth, setVisibleMonth] = useState(() => {
-    const today = new Date();
+    const today = new Date(`${todayKey}T12:00:00`);
     return new Date(today.getFullYear(), today.getMonth(), 1);
   });
   const canManageCalendar = hasPermission(user.role, "roles:manage");
@@ -930,6 +940,7 @@ export function CalendarPageContent({ user, members, groups, attendanceEvents = 
     return nextMap;
   }, [attendanceEvents]);
   const calendarDays = useMemo(() => buildCalendarDays(monthYear, monthIndex, todayKey), [monthYear, monthIndex, todayKey]);
+  const communityEvents = useMemo(() => mergeCommunityCalendarEvents(calendarEvents, bulletinCalendar, `${monthYear}-${String(monthNumber).padStart(2, "0")}-01`, locale), [calendarEvents, bulletinCalendar, monthYear, monthNumber, locale]);
   const eventsByDate = useMemo(() => {
     const nextMap = new Map<string, CalendarEventItem[]>();
 
@@ -948,7 +959,7 @@ export function CalendarPageContent({ user, members, groups, attendanceEvents = 
         });
       }
 
-      if (day.date.getDay() === 0) {
+      if (day.date.getDay() === 0 && !communityEvents.some(event => event.eventDate === day.dateKey && event.isSundayWorship)) {
         const worshipEvent = worshipEventsByDate.get(day.dateKey);
         addCalendarEvent(nextMap, {
           id: `worship-${day.dateKey}`,
@@ -961,25 +972,27 @@ export function CalendarPageContent({ user, members, groups, attendanceEvents = 
         });
       }
 
-      for (const event of calendarEvents.filter((calendarEvent) => calendarEvent.eventDate === day.dateKey)) {
+      for (const event of communityEvents.filter((calendarEvent) => calendarEvent.eventDate === day.dateKey)) {
         addCalendarEvent(nextMap, {
           id: `calendar-${event.id}`,
           dateKey: event.eventDate,
           type: "custom",
           title: event.title,
-          meta: calendarEventTypeLabels[event.eventType],
-          sourceEvent: event,
+          meta: [event.time || (event.allDay ? t("sermonAllDay") : ""), event.bulletin ? t("calendarBulletinSource") : calendarEventTypeLabels[event.manual!.eventType]].filter(Boolean).join(" · "),
+          sourceEvent: event.manual,
+          description: event.description, time: event.allDay ? "00:00" : event.time, bulletin: event.bulletin, externalUrl: event.url,
         });
       }
     }
 
+    for (const events of nextMap.values()) events.sort((a, b) => (a.time || "99:99").localeCompare(b.time || "99:99") || calendarEventSortOrder(a) - calendarEventSortOrder(b));
     return nextMap;
-  }, [birthdaysByDay, calendarDays, calendarEvents, canManageCalendar, worshipEventsByDate]);
+  }, [birthdaysByDay, calendarDays, communityEvents, canManageCalendar, worshipEventsByDate, t]);
   const monthEvents = useMemo(
     () =>
       [...eventsByDate.values()]
         .flat()
-        .sort((first, second) => first.dateKey.localeCompare(second.dateKey) || calendarEventSortOrder(first) - calendarEventSortOrder(second)),
+        .sort((first, second) => first.dateKey.localeCompare(second.dateKey) || (first.time || "99:99").localeCompare(second.time || "99:99") || calendarEventSortOrder(first) - calendarEventSortOrder(second)),
     [eventsByDate],
   );
   const birthdayEventCount = monthEvents.filter((event) => event.type === "birthday").length;
@@ -992,7 +1005,7 @@ export function CalendarPageContent({ user, members, groups, attendanceEvents = 
   }
 
   function showToday() {
-    const today = new Date();
+    const today = new Date(`${pacificCalendarToday()}T12:00:00`);
     setVisibleMonth(new Date(today.getFullYear(), today.getMonth(), 1));
   }
 
@@ -1001,6 +1014,7 @@ export function CalendarPageContent({ user, members, groups, attendanceEvents = 
       <PageHeader eyebrow="공동체 일정" title="캘린더" user={user}>
         <span className="status-pill active">{monthNumber}월 일정</span>
       </PageHeader>
+      {bulletinCalendarUnavailable ? <p className="meta" role="status">{t("calendarBulletinUnavailable")}</p> : null}
 
       <PageViews defaultView="calendar-month" views={[
         { id: "calendar-month", label: "viewMonth" },
@@ -1013,7 +1027,7 @@ export function CalendarPageContent({ user, members, groups, attendanceEvents = 
         <div className="panel calendar-panel">
           <div className="calendar-toolbar">
             <div className="calendar-title-block">
-              <span>Birthdays & Worship</span>
+              <span>{t("calendarCombinedEvents")}</span>
               <strong>{monthLabel}</strong>
             </div>
             <div className="calendar-controls" aria-label="캘린더 월 이동">
@@ -1084,7 +1098,7 @@ export function CalendarPageContent({ user, members, groups, attendanceEvents = 
                 <strong>{worshipEventCount}</strong>
               </div>
               <div>
-                <span>직접 일정</span>
+                <span>{t("calendarCombinedEvents")}</span>
                 <strong>{customEventCount}</strong>
               </div>
             </div>
@@ -1206,7 +1220,9 @@ export function CalendarPageContent({ user, members, groups, attendanceEvents = 
                         <span>{event.meta}</span>
                       </span>
                       <strong>{event.title}</strong>
-                      {event.sourceEvent?.description ? <p>{event.sourceEvent.description}</p> : null}
+                      {event.description || event.sourceEvent?.description ? <p>{event.description || event.sourceEvent?.description}</p> : null}
+                      {event.bulletin ? <Link className="calendar-bulletin-link" href="/bulletin">{t("calendarBulletinOpen")}</Link> : null}
+                      {event.externalUrl ? <a className="calendar-bulletin-link" href={event.externalUrl} target="_blank" rel="noopener noreferrer">{t("bulletinCalendarLink")}</a> : null}
                       {event.isPlanned ? <p>아직 출석 이벤트가 생성되지 않은 예정 일정입니다.</p> : null}
                     </div>
                     {event.href && canManageCalendar ? (
@@ -1372,20 +1388,13 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
 
   return (
     <>
-      <PageHeader eyebrow="멤버 관리" title="멤버" user={user}>
-        <label className="toggle-field">
-          <input
-            type="checkbox"
-            checked={showInactive}
-            onChange={(event) => setShowInactive(event.target.checked)}
-          />
-          비활성화 포함
-        </label>
-        <form action={exportMembersAction} className="header-action-form">
-          <button className="secondary-button" type="submit" disabled={!canExportMembers || isExportingMembers}>
-            Google Sheet로 내보내기
-          </button>
-        </form>
+      <PageHeader eyebrow="멤버 관리" title="멤버" user={user} compactActions>
+        {canManageMembers ? <a className="secondary-button action-icon" href="#member-create" aria-label={t("viewAddMember")} title={t("viewAddMember")}><UserPlus size={20} aria-hidden="true" /></a> : null}
+        {canExportMembers ? <ActionOptions label={t("memberSettings")} icon={<Settings2 size={20} aria-hidden="true" />}>
+          <form action={exportMembersAction}>
+            <button type="submit" disabled={isExportingMembers}><Download size={18} aria-hidden="true" />{t(isExportingMembers ? "memberExporting" : "memberExport")}</button>
+          </form>
+        </ActionOptions> : null}
       </PageHeader>
       <ActionMessage state={exportMembersState} />
       {showSheetLinkModal && exportedSheetUrl ? (
@@ -1423,7 +1432,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
       ) : null}
       <PageViews defaultView="member-list" views={[
         { id: "member-list", label: "viewRoster", aliases: ["member-filters"] },
-        ...(canManageMembers ? [{ id: "member-create", label: "viewAddMember" as const }] : []),
+        ...(canManageMembers ? [{ id: "member-create", label: "viewAddMember" as const, navigation: false }] : []),
         { id: "duplicate-candidates", label: "viewDuplicates" },
       ]}>
 
@@ -1590,9 +1599,10 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
 
       <section className="content-grid member-list-layout">
         <section className="panel wide" id="member-list">
-          <div className="panel-heading">
+          <div className="panel-heading roster-heading">
             <h2>멤버 목록</h2>
           <span>{filteredMembers.length}명</span>
+          <label className="toggle-field roster-inactive-filter"><input type="checkbox" checked={showInactive} onChange={(event) => setShowInactive(event.target.checked)} />{t("memberIncludeInactive")}</label>
         </div>
         <div className="table-wrap">
           <table className="member-list-table">
@@ -1615,10 +1625,10 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
                     onClick={() => openMemberDetail(member.id)}
                   >
                     <td>
-                      <div className="member-name-cell">
+                      <div className="member-identity"><MemberProfilePeek member={member} onOpen={() => openMemberDetail(member.id)} /><div className="member-name-cell">
                         <strong>{member.displayName}</strong>
                         <MemberMinistryLabels member={member} compact />
-                      </div>
+                      </div></div>
                     </td>
                     <td>{member.groupName}</td>
                     {!isSoonjang ? (
@@ -2463,6 +2473,7 @@ function getNewFamilyExpectedGroup(applicant: NewFamilyApplicant) {
 }
 
 export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }: AppDataProps) {
+  const { t } = useLanguage();
   const canReadNewFamily = hasPermission(user.role, "new-family:read");
   const canManageNewFamily = hasPermission(user.role, "new-family:write");
   const [query, setQuery] = useState("");
@@ -2544,14 +2555,16 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
 
   return (
     <>
-      <PageHeader eyebrow="새가족 관리" title="새가족" user={user}>
+      <PageHeader eyebrow="새가족 관리" title="새가족" user={user} compactActions>
         <span className="status-pill new-family-header-pill">{activeCount}건 진행 중</span>
+        {canManageNewFamily ? <form action={syncAction} className="header-action-form"><IconAction type="submit" label={t(isSyncing ? "memberSyncing" : "memberSync")} disabled={isSyncing}><RefreshCw size={20} aria-hidden="true" className={isSyncing ? "profile-spin" : undefined} /></IconAction></form> : null}
       </PageHeader>
+      <ActionMessage state={syncState} />
 
       <PageViews defaultView="new-family-roster" views={[
         { id: "new-family-roster", label: "viewApplications" },
         { id: "new-family-insights", label: "viewStatistics" },
-        { id: "new-family-sync", label: "viewSync" },
+        { id: "new-family-sync", label: "viewSync", navigation: false },
       ]}>
 
       <PageView view="new-family-insights">
@@ -2638,12 +2651,9 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
           </p>
         </div>
         <form action={syncAction}>
-          <button className="primary-button" type="submit" disabled={isSyncing}>
-            {isSyncing ? "동기화 중" : "지금 동기화"}
-          </button>
+          <IconAction type="submit" label={t(isSyncing ? "memberSyncing" : "memberSync")} disabled={!canManageNewFamily || isSyncing}><RefreshCw size={20} aria-hidden="true" className={isSyncing ? "profile-spin" : undefined} /></IconAction>
         </form>
       </section>
-      <ActionMessage state={syncState} />
       </PageView>
 
       <PageView view="new-family-roster">
@@ -5433,14 +5443,16 @@ function PageHeader({
   title,
   user,
   children,
+  compactActions = false,
 }: {
   eyebrow: string;
   title: string;
   user: AppUser | null;
   children?: ReactNode;
+  compactActions?: boolean;
 }) {
   return (
-    <header className="topbar">
+    <header className={`topbar${compactActions ? " compact-page-toolbar" : ""}`}>
       <div className="topbar-title-group">
         <span className="ui-emoji page-title-emoji" aria-hidden="true">
           {getPageEmoji(title)}
