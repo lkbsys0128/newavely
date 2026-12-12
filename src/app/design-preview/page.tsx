@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { AuthPanel } from "@/components/auth-panel";
+import { WeeklyEditionLink } from "@/components/weekly-edition";
 import { WebBulletinDocument } from "@/components/web-bulletin";
 import { BulletinPage } from "@/components/bulletin-page";
 import { emptyBulletinContent } from "@/lib/bulletin-content";
@@ -41,7 +42,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
   if (view === "unregistered") return <main className="main-content"><UnregisteredAccounts accounts={[
     { auth_user_id: "06400000-0000-4000-8000-000000000001", name: "미승인 테스트 계정", email: "pending@example.test", created_at: "2026-11-30T00:00:00Z", legacy_member_id: null },
   ]} /></main>;
-  if (view === "home") return <main className="main-content"><AuthPanel /></main>;
+  if (view === "home") return <main className="main-content"><AuthPanel edition={<WeeklyEditionLink date={state === "empty" || state === "unavailable" ? "" : "2026-12-13"} state={state === "empty" || state === "unavailable" ? state : "ready"} />} /></main>;
   if (view === "web-bulletin" || view === "bulletin-editorial" || view === "bulletin-december" || view === "bulletin-priority" || view === "bulletin-calendar") {
     const content = view === "bulletin-december" || view === "bulletin-priority" || view === "bulletin-calendar" ? decemberBulletin() : emptyBulletinContent();
     if (view === "bulletin-calendar") {

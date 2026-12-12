@@ -1,0 +1,107 @@
+/* Official presentation layer. Semantic colors live in globals.css; see DESIGN.md. */
+body { font-weight: 400; line-height: 1.65; }
+:root .editorial-shell .main-content { max-width: var(--content-width); padding: 32px; }
+:root .editorial-shell .sidebar { background: var(--bg); }
+:root .editorial-shell .brand-header { max-width: var(--content-width); margin-inline: auto; }
+:root .editorial-shell :is(.topbar, .prayer-heading) { gap: 16px; }
+:root .editorial-shell :is(.topbar h1, .community-home h1) { font-size: 32px; line-height: 1.25; font-weight: 600; }
+:root .editorial-shell :is(.panel-heading h2, .section-heading h2) { font-size: 20px; line-height: 1.4; font-weight: 600; }
+:root .editorial-shell .page-title-emoji { width: 32px; height: 32px; min-width: 32px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-size: 22px; }
+:root .editorial-shell :is(.eyebrow, .meta) { color: var(--muted); }
+
+/* Page sections are unframed; individual records, dialogs and interactive tools retain boundaries. */
+:root .main-content :is(.panel, .calendar-layout, .new-family-sheet-panel, .new-family-stage-panel, .new-family-filter-panel):not([role="dialog"]):not(.member-detail-modal):not(.new-family-management-modal):not(.group-members-modal):not(.attendance-reason-modal) {
+  border: 0; border-radius: 0; border-bottom: 1px solid var(--line); padding: 24px 0; background: transparent; box-shadow: none;
+}
+:root .editorial-dashboard .panel { padding-top: 0; }
+:root .editorial-shell :is(.member-status-board, .status-composer-panel, .notification-bar) { background: var(--surface); box-shadow: none; border-color: var(--line); border-radius: var(--radius-surface); }
+:root .editorial-shell :is(.group-card, .link-card, .feedback-item, .member-status-card, .statistics-chart-card, .statistics-table-card) { box-shadow: none; border-radius: var(--radius-surface); }
+:root .editorial-shell :is(.panel, .metric-card, .group-card, .link-card):hover { transform: none; }
+:root .editorial-shell :is(.primary-button, .secondary-button, .table-action, .google-button) {
+  min-height: 44px; border-radius: var(--radius-control); transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease; transform: none;
+}
+:root .editorial-shell :is(.primary-button, .secondary-button, .table-action, .google-button):active { transform: none; filter: none; }
+:root .editorial-shell :is(.primary-button, .secondary-button, .table-action, .google-button)::after { content: none; }
+:root .editorial-shell :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), textarea, select):not(.nav-tool-seasonal select) { border-color: var(--control-border); border-radius: var(--radius-control); }
+:root .editorial-shell :is(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
+:root .editorial-shell :is(input, textarea, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+:root .editorial-shell :is(h1, h2, h3, p, a, button) { letter-spacing: 0; }
+
+.wave-line { display: block; width: 100%; height: auto; color: var(--accent); max-height: 92px; pointer-events: none; }
+.edition-label { margin: 0 0 16px; color: var(--muted); font-size: 11px; font-weight: 500; line-height: 1.5; }
+.edition-date { display: grid; align-content: start; gap: 2px; min-width: 88px; flex: 0 0 auto; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.edition-date strong { color: var(--ink); font-size: 48px; line-height: 1; font-weight: 500; font-variant-numeric: tabular-nums; }
+.weekly-edition { width: 100%; margin: 0 0 32px; border-top: 1px solid var(--line); padding-top: 20px; }
+.weekly-edition-link { display: flex; align-items: center; gap: 24px; min-height: 112px; padding: 0 0 20px; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink); }
+.weekly-edition-link > svg:last-child { margin-left: auto; flex: 0 0 20px; color: var(--accent); }
+.weekly-edition-copy { display: grid; gap: 6px; min-width: 0; }
+.weekly-edition-copy strong { font-size: 20px; font-weight: 600; }
+.weekly-edition-copy > span { font-size: 14px; color: var(--muted); }
+.weekly-edition-link:hover .weekly-edition-copy strong { color: var(--accent); }
+.weekly-edition-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+
+/* The public cover uses the official motto and real published edition, not invented news. */
+:root .community-home.newave-landing { max-width: 1000px; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 64px; align-items: start; margin-block: 32px; }
+:root .newave-landing-hero { text-align: left; }
+:root .newave-landing-copy { padding: 0; }
+:root .newave-landing .newave-landing-hero h1 { font-size: 48px; font-weight: 500; margin: 8px 0 24px; }
+:root .newave-landing .community-keyphrase h2 { font-size: 28px; font-weight: 500; line-height: 1.3; }
+:root .newave-landing .community-keyphrase p { margin: 16px 0 0; max-width: none; font-size: 15px; }
+:root .newave-landing-hero > .wave-line { margin-top: 24px; }
+:root .newave-landing-content { padding: 0; }
+:root[data-season="christmas"] .newave-christmas-greeting { display: flex; gap: 8px; margin-bottom: 20px; }
+:root .newave-christmas-star { width: 16px; height: 20px; }
+:root .newave-landing .community-home-links { grid-template-columns: minmax(0, 1fr); gap: 0; }
+:root .newave-landing .community-home-links a { padding: 20px 0; }
+:root .newave-landing .community-home-links strong { font-size: 17px; font-weight: 600; }
+:root .newave-landing-account { display: grid; gap: 16px; padding-top: 24px; }
+:root .newave-landing-account > p { max-width: none; }
+:root .newave-landing-account .community-home-signin { min-width: 0; }
+
+/* Reading pages have a shared measure; editors keep the wider working canvas. */
+:root .editorial-shell :is(.bulletin-page, .prayer-page):not(:has([data-editor-active="true"])) { max-width: calc(var(--reading-width) + 64px); }
+:root .web-bulletin { width: 100%; max-width: var(--reading-width); margin-inline: auto; }
+:root .web-bulletin-title { border-top: 1px solid var(--line); padding-block: 20px 12px; }
+:root .web-bulletin-title-top { margin-bottom: 24px; }
+:root .web-bulletin-title .edition-label { margin-bottom: 16px; font-size: 11px; }
+.bulletin-edition-heading { display: flex; align-items: center; gap: 28px; }
+.bulletin-edition-heading > div { min-width: 0; }
+:root .web-bulletin-title h2 { font-size: 28px; font-weight: 600; line-height: 1.4; }
+:root .web-bulletin-title > .wave-line { max-height: 48px; margin-top: 20px; }
+:root .web-bulletin-row { padding-block: 20px; }
+:root .web-bulletin-row-content > p { line-height: 1.8; }
+:root .web-bulletin-section > h3 { font-size: 18px; font-weight: 600; }
+:root .main-content :is(.web-bulletin-reader-nav, .page-view-tabs) { background: transparent; }
+:root .prayer-program-date { padding-block: 20px; }
+:root .prayer-program-date h2 { font-size: 28px; font-weight: 600; }
+:root .web-bulletin-quick-link { border-radius: 0; background: transparent; box-shadow: none; }
+
+@media (max-width: 900px) {
+  :root .community-home.newave-landing { grid-template-columns: minmax(0, 1fr); gap: 32px; max-width: 640px; margin-block: 8px; }
+  :root .newave-landing .newave-landing-hero h1 { font-size: 36px; margin-bottom: 16px; }
+  :root .newave-landing .community-keyphrase h2 { font-size: 24px; }
+  :root .newave-landing-hero > .wave-line { max-height: 56px; margin-top: 16px; }
+}
+@media (max-width: 600px) {
+  :root .editorial-shell .main-content { padding: 24px 16px; }
+  :root .editorial-shell :is(.topbar h1, .community-home h1) { font-size: 28px; }
+  :root .web-bulletin-title h2, :root .prayer-program-date h2 { font-size: 22px; }
+  .weekly-edition-link, .bulletin-edition-heading { gap: 16px; }
+  .edition-date { min-width: 76px; font-size: 11px; }
+  .edition-date strong { font-size: 40px; }
+  .weekly-edition-copy strong { font-size: 18px; }
+  :root .web-bulletin-title-top { margin-bottom: 20px; }
+  :root .web-bulletin-row { padding-block: 16px; }
+  :root .editorial-shell :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select):not(.nav-tool-seasonal select) { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root .editorial-shell :is(.primary-button, .secondary-button, .table-action, .google-button) { transition: none; }
+}
+@media (max-height: 500px) {
+  :root .main-content :is(.editor-save-bar, .prayer-save-bar) { position: static; }
+  :root .main-content :is(input, textarea, select) { scroll-margin-block: 80px; }
+}
+@media print {
+  .wave-line { display: none; }
+  :root .editorial-shell .main-content { max-width: none; padding: 0; }
+}

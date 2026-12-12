@@ -72,13 +72,13 @@ test("navigation and filter selections expose accessible state", () => {
   }
 });
 
-test("design keeps the original palette and unfiltered logo", () => {
+test("design uses the official Quiet Wave palette and unfiltered logo", () => {
   const css = readFileSync(new URL("../src/app/autumn-theme.css", import.meta.url), "utf8");
   assert.doesNotMatch(css, /--palette-|--(?:bg|surface|ink|accent|season-accent):/);
   assert.match(css, /--logo-filter: none/);
   assert.match(css, /--interaction-selected: var\(--soft-strong\)/);
   assert.match(css, /--interaction-ink: var\(--accent-dark\)/);
   const globals = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
-  assert.match(globals, /--bg: #f6f7f5/);
-  assert.match(globals, /--bg: #121a17/);
+  assert.match(globals, /--bg: #f7f6f2/);
+  assert.match(globals, /--bg: #171c1a/);
 });

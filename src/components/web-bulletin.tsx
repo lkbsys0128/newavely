@@ -11,6 +11,8 @@ import { BulletinReflection } from "./bulletin-reflection";
 import { bulletinCalendarRows } from "@/lib/bulletin-calendar";
 import { BulletinAnnouncements } from "./bulletin-announcements";
 import { translatedText, translatedBulletinRow } from "@/lib/bulletin-translation";
+import { EditionDate } from "./weekly-edition";
+import { WaveLine } from "./wave-line";
 
 export function WebBulletinDocument({ title, date, content, links = [], linksError = "", editorialPreview = false }: { title: string; date: string; content: BulletinContent; links?: PublicLink[]; linksError?: string; editorialPreview?: boolean }) {
   const { t, locale } = useLanguage();
@@ -46,8 +48,12 @@ export function WebBulletinDocument({ title, date, content, links = [], linksErr
     </header> :
     <header className="web-bulletin-title">
       <div className="web-bulletin-title-top"><p>{t("bulletinCommunity")}</p><div className="web-bulletin-language"><LanguageToggle /></div></div>
+      <p className="edition-label" lang="en">THE WEEKLY WAVE</p>
+      <div className="bulletin-edition-heading"><EditionDate date={date} /><div>
       <h2>{displayTitle}</h2>
-      <p className="web-bulletin-date"><time dateTime={date}>{date.replaceAll("-", ". ")}</time><span>{formatBulletinTime(content.time, locale)}</span></p>
+      <p className="web-bulletin-date"><span>{formatBulletinTime(content.time, locale)}</span></p>
+      </div></div>
+      <WaveLine />
     </header>
     }
     <nav className="web-bulletin-reader-nav" aria-label={t("bulletinTabs")}>{navigation.filter(item => item.title === "섬기는 사람들" || sections.some(section => section.title === item.title)).map(({ title: sectionTitle, label, icon: Icon }) => <button type="button" key={sectionTitle} aria-label={label} aria-pressed={current === sectionTitle} onClick={() => setSelected(sectionTitle)}><Icon size={18} aria-hidden="true" /><span>{label}</span></button>)}</nav>

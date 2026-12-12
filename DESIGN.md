@@ -1,0 +1,531 @@
+# Newavely — Quiet Wave Design System
+
+> **고요하지만 살아 있는 공동체.**
+>
+> Independent, editorial, human, distinctive, and functional.
+
+이 문서는 Newavely 프론트엔드 리디자인의 실행 지침이자 향후 UI 개발에 지속적으로 적용할 디자인 원칙이다. 기존 Quiet Wave 제안과 계절별 픽셀 아트 보존 요구사항을 하나로 통합한다.
+
+## 1. Mission & Design North Star
+
+Newavely를 일반적인 AI 생성형 웹사이트나 획일적인 SaaS 대시보드에서 벗어나, 실제 교회 공동체 구성원들이 말씀을 읽고, 예배를 준비하고, 서로의 소식을 접하는 독립적인 디지털 공간으로 발전시킨다.
+
+세 가지 디자인 철학을 Newavely에 맞게 재해석한다.
+
+- **Editorial Minimalism — Kinfolk:** 콘텐츠 중심, 타이포그래피, 따뜻한 여백과 편집 디자인.
+- **Soft Brutalism — Are.na:** 얇은 구분선, 담백한 구조, 의도적인 비대칭과 독창성.
+- **Precision Minimalism — Linear:** 정교한 정렬, 빠르고 명확한 인터랙션, 일관성과 사용성.
+
+레퍼런스의 외관을 복제하지 않는다. 인터페이스는 세련되게, 콘텐츠는 정갈하게, 공동체의 감성은 따뜻하게 유지한다.
+
+공식 레퍼런스: https://kinfolk.com/ · https://www.are.na/ · https://linear.app/
+
+### Non-negotiable requirements
+
+- 기존 서비스 기능, 사용자 권한, 데이터와 비즈니스 로직을 보존한다.
+- 기존 화면 하단의 계절별 픽셀 아트와 시즌 전환 시스템을 유지한다. 화면을 차지하는 높이는 현재보다 줄인다.
+- Wave Line, Weekly Edition, Seasonal Pixel Landscape를 세 가지 공식 시그니처로 정의한다.
+- 실제 콘텐츠와 기존 정보 구조를 우선한다. 존재하지 않는 기능, 일정, 사용자 정보나 버튼을 임의로 만들지 않는다.
+- 접근성, 성능, 반응형 사용성을 미적 장식보다 우선한다.
+- 기존 로고, 공식 슬로건, 사용자 설정을 별도 승인 없이 변경하지 않는다.
+- 별도의 승인 없이 production 배포를 수행하지 않는다.
+
+## 2. Core Design Principles
+
+1. **Content first:** 말씀, 사람, 주보와 실제 공동체 소식이 주인공이다. 인터페이스가 콘텐츠보다 눈에 띄지 않도록 한다.
+2. **Fewer containers:** 모든 콘텐츠를 카드로 감싸지 않는다. 여백, 정렬, 글자 크기, 얇은 구분선으로 정보를 그룹화한다.
+3. **Intentional whitespace:** 중요한 요소 주변에는 충분한 여백을 주되, 정보 접근성을 해치는 과도한 빈 공간은 피한다.
+4. **Human-centered:** 통계보다 사람과 공동체를 우선한다. 실제 사진과 자연스러운 한국어를 사용한다.
+5. **Consistency without uniformity:** 토큰과 인터랙션은 공유하되 읽기 화면과 작업 화면을 동일한 레이아웃으로 강제하지 않는다.
+6. **Clarity over decoration:** 모든 시각 요소에는 존재 이유가 있어야 한다. 기능을 위해 필요한 카드, 배지, 색상은 유지할 수 있다.
+7. **Preserve personality:** 미니멀리즘을 이유로 기존 계절별 픽셀 아트나 브랜드 고유의 감성을 제거하지 않는다.
+8. **Mobile first:** 모바일은 데스크톱의 축소판이 아니다. 터치, 읽기, 네비게이션, 키보드 및 safe area를 독립적으로 고려한다.
+
+## 3. Design Tokens
+
+다음 값은 초기 목표값이다. 실제 코드베이스의 테마 구조와 대비, 렌더링을 검증하여 필요한 조정을 하고 그 근거를 기록한다. 기존 토큰 시스템이 있으면 중복으로 만들지 말고 통합한다.
+
+### 3.1 Colors
+
+| Semantic token | Light | Dark | Usage |
+|---|---|---|---|
+| Canvas | `#F7F6F2` | `#171C1A` | 페이지 기본 배경 |
+| Surface | `#FFFFFF` | `#202724` | 독립 표면 |
+| Ink | `#222927` | `#EDEFEA` | 주요 텍스트 |
+| Muted | `#69736F` | `#A5B0AA` | 보조 텍스트 |
+| Wave | `#245B50` | `#8DC2AE` | 브랜드 강조, 선택 상태 |
+| Wave hover | `#1B4940` | `#A4D4C2` | 주요 인터랙션 hover |
+| On wave | `#FFFFFF` | `#171C1A` | 강조색 버튼의 텍스트 |
+| Border | `#D8DAD3` | `#343E39` | 장식적 구분선 |
+| Soft accent | `#E7EEE9` | `#283C34` | 제한적 선택 배경 |
+
+- Wave를 기본 브랜드 강조색으로 사용한다. 오류, 성공, 경고 등 기능적 상태 색상은 의미에 따라 별도 관리한다.
+- 입력 필드 경계나 focus ring 등 기능적 경계에는 충분한 대비를 가진 별도의 semantic token을 사용한다. 위 Border 값은 장식용으로, 접근성 충족을 자동으로 보장하지 않는다.
+- 라이트/다크모드 모두 실제 텍스트와 UI 대비를 검증한다. 다크모드는 단순 색상 반전이 아니다.
+- 픽셀 아트 및 실제 사진에는 고유한 색상을 허용한다. 이를 이유로 일반 UI에 임의의 계절별 강조색을 확산하지 않는다.
+- 장식적 그라데이션, glow, 무의미한 색상 혼합을 피한다.
+
+### 3.2 Typography
+
+| Role | Recommended font |
+|---|---|
+| Korean UI | Pretendard |
+| English UI | Geist |
+| Korean scripture / editorial | MaruBuri (마루부리) |
+| English editorial | Instrument Serif |
+| Date / short metadata | Geist Mono |
+
+폰트는 후보이며 모두 강제 로딩하지 않는다. 기존 폰트, 라이선스, 한글 지원, 다운로드 크기를 확인한다. UI 산세리프를 우선하고 명조체와 모노스페이스는 필요한 콘텐츠에서만 선택적으로 사용한다. 폰트 로딩으로 인한 CLS를 최소화한다.
+
+| Role | Size | Weight |
+|---|---|---|
+| Display | 36–56px | 500–600 |
+| Page title | 28–36px | 600 |
+| Section title | 20–24px | 500–600 |
+| Subheading | 16–18px | 500–600 |
+| Body | 15–16px | 400 |
+| Secondary | 13–14px | 400 |
+| Metadata | 11–12px | 400–500 |
+
+- 반응형 크기를 사용하고 긴 한글 제목에 자연스러운 줄바꿈을 허용한다.
+- 일반 본문 행간은 1.6–1.8을 기준으로 한다. 읽기 중심 페이지는 별도의 읽기 너비를 설정한다.
+- 과도한 bold, 반복되는 부제목, 긴 영문 대문자 문구를 금지한다.
+- 작은 메타데이터는 핵심 정보의 유일한 전달 수단으로 사용하지 않는다.
+
+### 3.3 Spacing, Radius, Elevation
+
+- 4px 기반 spacing: 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96px.
+- 버튼 기본 radius 약 6px, 카드 약 8px 이하. 편집 레이아웃 및 구분선은 직선 위주.
+- 원형 아바타, 실제 태그, 접근성 및 사용성에 필요한 컨트롤에는 합리적인 예외를 허용한다.
+- 일반 콘텐츠에는 그림자보다 여백과 1px 구분선을 우선한다. 메뉴, 팝오버 등 레이어 구분에 필요한 그림자는 제한적으로 허용한다.
+- 모든 공통 값은 기존 스타일링 방식(CSS variables, Tailwind theme 등)에 맞춰 중앙화한다.
+
+## 4. Layout & Responsive Experience
+
+### Desktop
+
+- 일반 콘텐츠 최대 너비 약 1200px.
+- 말씀, 주보, 묵상 등의 읽기 너비 약 680–760px.
+- 관리자 및 작업 화면은 더 넓은 공간과 높은 정보 밀도를 허용한다.
+- Editorial grid와 의도적인 비대칭을 활용한다. 모든 콘텐츠를 중앙 정렬하지 않는다.
+
+### Mobile
+
+- 기본 좌우 여백 16–24px, 작은 화면에서도 콘텐츠가 잘리지 않도록 조정한다.
+- 터치 영역은 가능하면 44×44 CSS px 이상을 확보한다.
+- 기존 네비게이션의 정보 구조를 보존하고 실제 사용 빈도를 기준으로 최적화한다.
+- 하단 메뉴가 존재한다면 픽셀 아트와 겹치지 않게 배치한다.
+- Safe area, 브라우저 동적 viewport, 가상 키보드, 화면 회전, 확대를 고려한다.
+- 고정 요소는 콘텐츠 마지막 줄이나 버튼을 가리지 않는다.
+- 불필요한 가로 스크롤을 발생시키지 않는다.
+
+## 5. Signature Brand Elements
+
+### 5.1 The Wave Line
+
+Newavely의 정체성을 표현하는 여러 개의 얇은 유기적 곡선으로 구성한 SVG 그래픽이다.
+
+- 5–7개 정도의 부드러운 파도 선을 기본 방향으로 삼는다. Wave 색상과 미세한 굵기/투명도 차이를 활용한다.
+- 반응형 `viewBox`를 사용하고 텍스트를 가리지 않게 배치한다.
+- 라이트/다크모드에서 semantic token을 참조한다.
+- 기본은 정적이다. 장식 SVG는 `aria-hidden="true"` 등 적절한 방식으로 보조 기술에서 제외한다.
+- 홈의 editorial hero, 주보 표지, 제한적인 브랜드 구분선 및 시즌 디자인에 사용한다.
+- 모든 페이지나 모든 섹션에 반복하지 않는다. 기존 로고를 대체하지 않는다.
+
+### 5.2 Weekly Edition — The Weekly Wave
+
+홈을 매주 새롭게 발행되는 디지털 공동체 간행물처럼 구성한다.
+
+- `THE WEEKLY WAVE`와 해당 주일의 날짜를 작은 메타데이터로 표현한다.
+- 큰 날짜 숫자와 작은 월/요일을 결합한 날짜 타이포그래피를 주보의 시각적 진입점으로 활용한다.
+- 기존 주보, 공지, 일정 데이터에서 실제 정보를 가져온다.
+- 교회력, 설교 제목, 시즌 문구 등은 신뢰할 수 있는 기존 데이터가 있을 때만 표시한다.
+- 주일 기준과 날짜 경계는 기존 애플리케이션의 시간대/발행 정책을 먼저 확인한다. 교회 현지 시간대가 기준이라면 `America/Los_Angeles`의 DST를 포함한 날짜 계산을 검증한다.
+- 데이터가 없을 때는 가짜 주보 대신 명확한 빈 상태나 기존 아카이브 진입점을 제공한다.
+- 공유 링크, 기존 날짜 이동, 접근 권한은 유지한다.
+
+날짜 디자인 예시(실제 값으로 하드코딩하지 않음):
+
+```text
+DECEMBER
+   13
+ SUNDAY
+```
+
+### 5.3 Seasonal Pixel Landscape — 기존 픽셀 아트 보존 (필수)
+
+Newavely에는 계절마다 화면 하단에 고정된 픽셀 아트가 이미 존재한다. 이는 제거 대상이 아니라 공식 시그니처다. 정갈하고 현대적인 인터페이스와 작은 픽셀 풍경이 대비되는 것이 Newavely의 차별점이다.
+
+**이 섹션은 일반적인 Anti-AI 또는 미니멀리즘 규칙과 충돌할 경우 우선한다. 기존 픽셀 아트의 제작 방식과 관계없이 장식 이미지 금지 규칙을 이유로 제거하지 않는다.**
+
+#### Preserve existing behavior
+
+- 현재의 계절별 테마 구현, 이미지/에셋, 시즌 판단 및 전환 로직, 사용자 설정, 하단 고정 위치, 애니메이션, 레이어링을 먼저 분석한다.
+- 기존 픽셀 아트 에셋과 기존 테마 시스템을 재사용한다. 별도의 승인 없이 다른 아트로 교체하거나 새 테마 시스템을 중복 구축하지 않는다.
+- 계절별/특별 시즌 목록과 우선순위는 기존 구현을 보존한다. 임의로 시즌 전환 날짜를 바꾸지 않는다.
+- 일반 버튼, 아이콘, 글꼴, 네비게이션은 픽셀 스타일로 바꾸지 않는다.
+
+#### Compact responsive sizing
+
+픽셀 아트가 현재보다 화면을 덜 차지하도록 조정한다. 아래는 목표 범위이며, 현재 높이와 실제 이미지 비율을 측정한 뒤 결정한다.
+
+| Viewport | Suggested visible landscape height |
+|---|---|
+| Mobile | 32–48px |
+| Tablet | 48–64px |
+| Desktop | 56–80px |
+
+- 위 범위가 기존보다 커지는 경우 기존 크기를 늘리지 않는다. 더 작은 화면에서는 더욱 축소할 수 있다.
+- 이미지의 종횡비를 왜곡하는 세로 압축을 금지한다. 투명 여백 제거, 적절한 crop, 균일 비율 스케일링, 에셋에 맞는 수평 확장을 검토한다.
+- 주요 피사체를 무리하게 자르거나 반복 패턴의 이음새를 노출하지 않는다.
+- 실제 픽셀 그리드와 렌더링 결과를 확인하여 선명도를 유지한다. `image-rendering: pixelated`는 필요한 경우 사용하고 다양한 DPR에서 검증한다.
+- 화면이 짧은 가로 모드나 키보드가 열린 상태에서는 더 축소하거나 일시적으로 숨겨 작업을 방해하지 않는다.
+
+#### Positioning & layering
+
+- 기존 화면 하단 고정 방식을 유지하는 것을 기본으로 한다.
+- 하단 네비게이션이 있으면 그 바로 위에 배치하고 safe area를 중복 계산하지 않는다.
+- 픽셀 아트 레이어는 `pointer-events: none`, 장식 이미지의 `alt=""` 또는 적절한 `aria-hidden`을 적용한다.
+- 클릭/터치 차단 여부와 별개로 콘텐츠의 시각적 가림을 방지한다. 실제 고정 레이어의 높이를 레이아웃의 bottom inset/padding에 반영한다.
+- 네비게이션, 대화상자, drawer, toast, 입력 필드보다 낮은 의미적 레이어에 배치한다. 불필요하게 큰 z-index 경쟁을 만들지 않는다.
+- 모바일 브라우저의 동적 viewport, 키보드, safe area 및 스크롤 마지막 위치에서 검증한다.
+- 표시/숨김 상태에서 불필요한 빈 공간이 남지 않도록 실제 레이아웃과 연동한다.
+
+#### Page-specific visibility
+
+- 홈 및 일반 공동체 페이지: 작은 고정 풍경을 기본으로 표시.
+- 주보, 말씀, 묵상, 기도회: 기본적으로 더 작게 표시할 수 있으며, 집중 읽기 모드나 작은 viewport에서는 숨김을 허용한다.
+- 관리자 및 Ops Studio: 작업 공간 확보가 필요한 경우 숨김을 허용한다.
+- 기존 사용자 설정과 접근성 설정을 존중한다. 홈에서의 기본 시그니처를 없애는 식의 전역 숨김은 금지한다.
+
+#### Seasonal direction
+
+기존 테마를 우선하며, 향후 에셋을 추가할 때 다음 방향을 참고한다.
+
+- Spring: 꽃, 새싹, 봄 풍경, 부활절.
+- Summer: 녹음, 바다, 파도.
+- Autumn: 단풍, 낙엽, 추수감사절.
+- Winter: 눈, 겨울 나무, 성탄절.
+
+시즌에 따라 픽셀 풍경, Wave Line 변형, editorial artwork가 달라질 수 있다. 기본 타이포그래피, 네비게이션, 디자인 토큰의 의미, 정보 구조는 유지한다.
+
+#### Motion & performance
+
+- 정적 풍경을 기본값으로 한다. 기존 애니메이션은 성능과 사용성을 검토하되 무조건 제거하지 않는다.
+- 기존 사용자 애니메이션 설정 및 `prefers-reduced-motion`을 존중한다.
+- 불필요한 지속 애니메이션, 새 JS 의존성 및 과도한 이미지 다운로드를 추가하지 않는다.
+- 실제 현재 시즌의 에셋만 필요한 방식으로 로딩하고, 이미지 디코딩 및 시즌 변경 시 레이아웃 이동을 최소화한다.
+- 기존 대비 높이, 에셋 비율 및 선명도, 네비게이션 겹침 여부를 스크린샷으로 확인한다.
+
+### 5.4 Community Photography
+
+- 실제 예배, 순모임, 아웃팅, 봉사 및 공동체 행사 사진을 우선한다.
+- 사진 사용 권한 및 공개 범위를 존중한다. 비공개 사진을 공개 페이지로 노출하지 않는다.
+- 실제 사진이 없으면 Wave Line과 타이포그래피만으로도 완성도 있는 레이아웃을 유지한다.
+- 장식적 스톡 사진이나 새로 생성한 AI 이미지를 기본 콘텐츠로 채우지 않는다. 기존 Seasonal Pixel Landscape는 명시적 예외다.
+
+## 6. Homepage — Target Experience
+
+홈 화면은 기능을 나열한 SaaS 대시보드가 아니라 Weekly Edition의 표지처럼 설계한다. 다음은 목표 레이아웃이며 실제 라우트와 권한을 확인하여 매핑한다.
+
+```text
+┌─────────────────────────────────────┐
+│ newavely.                     Menu  │
+├─────────────────────────────────────┤
+│ THE WEEKLY WAVE        DEC 13, 2026 │
+│                                     │
+│ 함께 예배하는 우리.                  │
+│ 말씀 안에서 함께 자라가는 공동체      │
+│                                     │
+│    ~~~~~ The Wave Line ~~~~~        │
+│                                     │
+│ DECEMBER                            │
+│ 13        이번 주 주보            ↗ │
+│ SUNDAY    예배와 공동체 이야기       │
+├─────────────────────────────────────┤
+│ 01  오늘의 기도회                 ↗ │
+├─────────────────────────────────────┤
+│ 02  공동체 일정                   ↗ │
+├─────────────────────────────────────┤
+│ 03  공동체 소식                   ↗ │
+├─────────────────────────────────────┤
+│ 04  공동체 링크                   ↗ │
+├─────────────────────────────────────┤
+│ 실제 최신 소식 / 기존 footer         │
+│ [작고 고정된 계절별 픽셀 풍경]        │
+│ [기존 모바일 하단 메뉴 — 있는 경우] │
+└─────────────────────────────────────┘
+```
+
+예시의 날짜, 문구, 메뉴명은 구조를 설명하기 위한 것이다. 실제 데이터 및 공식 명칭을 사용하고 기능을 새로 발명하지 않는다.
+
+- Header: 기존 워드마크/로고, 핵심 네비게이션, 필요한 사용자 메뉴.
+- Edition metadata: 해당 주일 날짜, The Weekly Wave.
+- Editorial hero: 짧은 제목, 필요한 경우 한 줄 설명, Wave Line 또는 실제 공동체 사진. 과도한 마케팅 hero 금지.
+- Featured content: 이번 주 주보를 날짜 중심 편집 디자인으로 강조.
+- Navigation: 메뉴를 얇은 구분선과 여백으로 분리한 리스트. 번호는 단순 시각 보조이며 꼭 필요할 때만 사용한다.
+- Updates: 실제 중요한 공지 및 소식이 있는 경우 표시한다.
+- Footer: 기존 브랜드 정보 및 링크를 간결하게 유지한다.
+- Seasonal Pixel Landscape: 화면 하단의 작은 고정 풍경. 독립적인 대형 콘텐츠 영역으로 만들지 않는다.
+
+모바일 첫 화면에서 주요 기능에 쉽게 접근할 수 있도록 hero와 Wave Line의 크기를 제한한다. 데스크톱에서는 실제 콘텐츠에 맞는 비대칭 editorial grid를 활용할 수 있다. 모바일 구성을 단순히 화면 전체 너비로 늘리지 않는다.
+
+## 7. Page-specific Design Language
+
+| Page / area | Design approach | Priorities |
+|---|---|---|
+| 주보 | Digital Publication | 인쇄 주보 같은 편집 구조, 날짜, 예배 순서, 말씀, 공지, 기존 공유/인쇄 기능 |
+| 기도회/묵상/말씀 | Quiet Reading | 읽기 너비, 행간, 선택적 명조체, 찬양·가사·악보·말씀 나눔의 위계, 기존 펼치기/링크 |
+| 순모임/공동체/교적 | People First | 이름, 실제 프로필, 목록 중심, 검색, 개인정보 보호와 기존 접근 권한 |
+| 일정/공지 | Structured Calendar | 날짜·시간, 모바일 agenda 우선 고려, 명확한 오늘/선택 상태, 실제 데이터 |
+| 개인 공간 | Personal & Simple | 개인에게 필요한 기존 정보와 행동을 우선, 불필요한 통계/배지 제거 |
+| 관리자/Ops Studio | Precision Workspace | 기존 사이드바, 검색, 필터, 테이블, 적절한 정보 밀도, 단축키, 작업 피드백 |
+
+존재하지 않는 페이지나 기능을 이 표를 이유로 새로 만들지 않는다. 일반 화면과 관리자 화면의 토큰은 공유하되 정보 밀도는 달리한다. 관리자 화면에 큰 이미지나 Wave Line을 강제하지 않는다.
+
+## 8. Component Standards
+
+### Buttons & links
+
+- Primary는 Wave와 on-wave 토큰을 사용한다. Secondary는 중립 배경 또는 충분한 대비의 테두리, tertiary는 텍스트 중심.
+- 버튼과 링크의 의미를 구분하고 클릭 가능한 표면과 일반 정보가 명확히 다르게 보이도록 한다.
+- Hover, focus-visible, pressed, disabled, loading 상태를 정의한다.
+- 아이콘은 실제 의미가 있을 때만 추가하고 icon-only 버튼에는 접근 가능한 이름을 제공한다.
+
+### Cards & lists
+
+- 리스트, 타이포그래피, 1px 구분선이 기본 표현 방식이다.
+- 독립적인 상호작용 또는 명확한 경계가 필요한 경우 카드 사용을 허용한다.
+- Card inside card, 반복되는 아이콘 박스/배지/부제목을 피한다.
+
+### Forms, tables & navigation
+
+- 실제 label을 사용하며 placeholder로 대체하지 않는다. 기존 validation, 오류 및 제출 로직을 유지한다.
+- 테이블은 정보 밀도, 정렬, 필터, 상태 표현을 명확히 하고 모바일 대응을 검증한다.
+- 기존 네비게이션 경로, 접근 권한, 활성 상태, 브라우저 뒤로 가기 및 딥링크를 유지한다.
+- 기존 아이콘 라이브러리를 우선 재사용하며 서로 다른 스타일을 불필요하게 혼합하지 않는다.
+
+### Dialogs, drawers & overlays
+
+- 필요한 경우에만 사용하고 불필요한 blur를 피한다.
+- focus trapping/restoration, Escape, keyboard navigation 및 기존 동작을 검증한다.
+- 픽셀 아트보다 높은 레이어를 사용한다.
+
+### Empty, loading & error states
+
+- 무엇이 비어 있고 사용자가 무엇을 할 수 있는지 간결하게 표시한다.
+- 실제 레이아웃과 유사한 skeleton을 필요한 경우 사용한다.
+- 오류를 숨기거나 가짜 성공 상태, 가짜 콘텐츠를 표시하지 않는다.
+
+## 9. Motion & Interaction
+
+- Micro interaction: 100–150ms.
+- Component transition: 150–220ms.
+- Dialog/drawer: 200–300ms.
+- 허용: 버튼 상태, 메뉴 개폐, 선택 상태, 펼치기, 짧은 페이지 전환 등 기능적 피드백.
+- 제한: 모든 섹션의 scroll reveal, 지속적인 배경 애니메이션, 과도한 parallax, 모든 카드의 hover scale, bounce/glow.
+- `prefers-reduced-motion`과 기존 사용자 설정을 지원한다.
+- 애니메이션 때문에 콘텐츠 표시나 작업 완료를 지연하지 않는다.
+
+## 10. Anti-AI Visual Rules
+
+다음 패턴을 기본 디자인에서 제거하거나 제한한다.
+
+| Avoid | Prefer |
+|---|---|
+| 보라/파랑 장식 그라데이션, blob, glow | 단색과 브랜드 토큰 |
+| 반복적인 glassmorphism | 불투명한 표면, 구분선 |
+| 모든 콘텐츠를 카드로 감싸기, nested cards | 여백, 리스트, 편집 레이아웃 |
+| 획일적 bento grid, 3~4열 기능 그리드 | 콘텐츠 목적에 따른 레이아웃 |
+| 과도한 rounded corners, pill 버튼/배지 | 절제된 radius와 기능적 상태 |
+| 색상 아이콘 박스, 장식적 이모지 | 단색 아이콘 또는 텍스트 |
+| 과도한 그림자 | 얇은 테두리와 정렬 |
+| 모든 페이지의 대형 hero | 필요한 제목과 실제 콘텐츠 |
+| 반복 부제목, 마케팅 문구 | 자연스럽고 간결한 한국어 |
+| 과도한 중앙 정렬과 기계적 대칭 | 명확한 정렬과 의도적 비대칭 |
+| 장식적 스톡/AI 이미지 | 실제 공동체 사진, Wave Line |
+| 모든 정보를 강조하는 경쟁 | 명확한 정보 위계 |
+
+기능적 필요에 따른 예외는 허용한다. 특히 기존 Seasonal Pixel Landscape는 이 규칙으로 제거하지 않는다.
+
+## 11. Accessibility & Performance
+
+### Accessibility
+
+WCAG 2.2 AA를 목표로 검증한다.
+
+- 일반 텍스트 4.5:1, 큰 텍스트 3:1, 필요한 비텍스트 UI 경계 3:1 등 해당 기준에 맞는 대비.
+- Semantic HTML, 올바른 heading hierarchy, accessible name, 적절한 ARIA.
+- Keyboard navigation, 명확한 focus-visible, 고정 UI에 가려지지 않는 포커스.
+- 상태를 색상만으로 전달하지 않기.
+- 실제 콘텐츠 이미지의 적절한 alt, 장식 그래픽의 보조 기술 제외.
+- 확대, 긴 한국어/영어, reduced motion, 모바일 터치 영역 및 safe area 검증.
+- 자동 접근성 검사와 실제 키보드/화면 검증을 함께 수행한다. 자동 검사만으로 AA 준수를 단정하지 않는다.
+
+### Performance
+
+- 기존 SSR, caching, data fetching, 렌더링 구조를 유지한다.
+- 가벼운 SVG Wave Line, 필요한 시즌 에셋만 로딩, 적절한 이미지 크기와 폰트 최적화.
+- 불필요한 클라이언트 컴포넌트, hydration, UI 라이브러리, 애니메이션 의존성을 추가하지 않는다.
+- 레이아웃 이동을 최소화하고 주요 콘텐츠 표시를 지연하지 않는다.
+- Core Web Vitals 목표: LCP ≤ 2.5s, INP ≤ 200ms, CLS ≤ 0.1. 실제 사용자 필드 데이터가 있다면 75번째 백분위수 기준으로 평가한다.
+- 변경 전후를 가능한 한 동일 환경에서 비교한다. 실험실 결과를 실제 사용자 필드 데이터로 표현하지 않으며 측정하지 못한 값은 명확히 표시한다.
+
+## 12. Technical Scope & Guardrails
+
+코드를 변경하기 전 실제 저장소를 조사한다. 이 문서는 현재 코드베이스나 인증 이후 화면을 직접 조사한 결과가 아니며, 설계 의도를 정의하는 실행 지침이다.
+
+조사 범위:
+
+- framework, rendering architecture, routes, layout hierarchy, global CSS, theme provider, design tokens, font configuration.
+- shared UI, navigation, responsive breakpoints, 기존 시즌/픽셀 아트 컴포넌트 및 에셋, 사용자 설정.
+- existing tests, authentication 및 authorization 경계, 실제 데이터에 연결된 페이지의 역할.
+
+구현 원칙:
+
+- 기존 기술 스택과 적절한 컴포넌트를 재사용한다. 전체 애플리케이션을 다시 작성하지 않는다.
+- CSS와 컴포넌트의 공통 값을 중앙화하고 중복 테마 시스템을 만들지 않는다.
+- 기존 route/API contract, database schema, Supabase RLS, authentication, authorization, data integrity, 권한 및 기능 동작을 변경하지 않는다.
+- 공개/비공개 데이터 범위를 변경하지 않는다. UI의 표시 여부가 실제 권한 제어를 대체하지 않도록 한다.
+- 사용자 변경사항과 기존 작업을 보존한다. 작업 전 git 상태를 확인하고 불필요한 변경을 하지 않는다.
+- 디자인과 무관한 인프라 수정, 의존성 교체, 데이터 마이그레이션, production 배포를 수행하지 않는다.
+
+## 13. Persistent Documentation
+
+- 프로젝트 루트의 `DESIGN.md`를 생성하거나 기존 문서를 보존하며 업데이트한다.
+- 이 문서의 디자인 철학, 토큰, 레이아웃, 컴포넌트, 페이지별 표현, 세 시그니처, 계절 픽셀 아트 보존 규칙, 접근성 및 Anti-AI 원칙을 반영한다.
+- 실제 구현에 맞게 구체적인 파일 경로, 토큰 명칭, 사용 예시, 반응형 기준 및 예외를 기록한다.
+- 기존 `AGENTS.md`의 지침은 보존하고 `DESIGN.md`를 프론트엔드 변경 시 참고하도록 연결한다. 없으면 프로젝트 관례에 맞춰 생성한다.
+- 하위 디렉터리의 기존 지침과 충돌하는 경우 적용 범위를 확인하고 무단으로 삭제하지 않는다.
+
+권장 AGENTS.md 문구:
+
+```markdown
+## Frontend design
+All UI changes must follow DESIGN.md (Quiet Wave). Preserve the existing
+seasonal fixed-bottom pixel-art identity, Weekly Edition, and Wave Line.
+Prefer content, typography, whitespace, and functional interactions over
+visual decoration. Preserve existing functionality, accessibility, permissions,
+and data boundaries. Do not introduce generic AI-template patterns.
+```
+
+## 14. Execution Plan
+
+### Phase 1 — Audit & baseline
+
+- 실제 페이지, 공통 컴포넌트, 현재 디자인 문제와 모바일 문제를 파악한다.
+- 기존 픽셀 아트의 표시 위치, 실제 높이, 비율, 시즌 전환 방식, 레이어 및 설정을 기록한다.
+- 가능한 경우 변경 전 주요 화면을 모바일/데스크톱, 라이트/다크로 캡처한다.
+- 실제 사용 가능한 테스트 및 성능 측정의 baseline을 확보한다.
+
+### Phase 2 — Foundation
+
+- 기존 테마에 Quiet Wave semantic tokens, typography, spacing, radius, motion을 통합한다.
+- 버튼, 리스트, 폼, 네비게이션, 상태 표현 등의 공통 컴포넌트를 점진적으로 정리한다.
+
+### Phase 3 — Signature elements
+
+- 가벼운 Wave Line SVG 컴포넌트를 구현한다.
+- 기존 데이터와 연결된 Weekly Edition 및 날짜 표현을 구현한다.
+- 기존 Seasonal Pixel Landscape를 보존하면서 높이, 레이어 및 반응형 표시를 개선한다.
+
+### Phase 4 — Homepage
+
+- 이 문서의 홈 목표 레이아웃을 실제 정보 구조에 맞게 적용한다.
+- 주요 기능 진입점, 기존 인증 상태, 권한, 링크를 보존한다.
+- 실제 콘텐츠 및 작은 픽셀 풍경의 조화를 스크린샷으로 검증한다.
+
+### Phase 5 — Remaining pages
+
+공통 레이아웃/네비게이션 → 주보 → 기도회/묵상 → 공동체/순모임 → 일정/공지 → 개인 공간 → 관리자/Ops Studio → 기타 실제 페이지 순으로 개선한다. 의존 관계에 따라 순서를 조정하고 이유를 기록할 수 있다.
+
+### Phase 6 — Validation
+
+- viewport: 320, 375, 390, 430, 768, 1024, 1440, 1920 CSS px를 가능한 범위에서 검증.
+- 짧은 가로 모드, 모바일 키보드, safe area, 200% 확대, 긴 한국어/영어 콘텐츠.
+- 라이트/다크, 인증 전후, 권한별 화면, 빈/로딩/오류 상태.
+- 기존 기능, 네비게이션, 링크, 폼, 키보드 조작, 데이터 경계의 회귀 여부.
+- 픽셀 아트: 기존 테마 목록/전환, 현재 및 다른 시즌의 렌더링, 높이 감소, 잘림/왜곡/블러, 하단 메뉴 겹침, 클릭/터치, 스크롤 마지막 항목, 입력 시 동작, reduced motion.
+- Wave Line 및 Weekly Edition: 크기, 가독성, 날짜 경계, 데이터 없음, 다크모드.
+- 프로젝트의 실제 build, lint, typecheck, 관련 테스트 실행.
+- 가능한 경우 Playwright 등 기존 브라우저 테스트 도구로 렌더링 스크린샷과 인터랙션 검증. 인증된 환경에 접근할 수 없으면 우회하지 말고 검증 제한을 기록한다.
+- 접근성 및 성능의 변경 전후 비교. 테스트 통과만으로 시각적 검증을 완료했다고 판단하지 않는다.
+
+### Phase 7 — Final report
+
+다음 내용을 결과에 포함한다.
+
+- 발견한 기존 디자인 문제, 적용한 원칙 및 주요 결정의 이유.
+- 변경된 페이지, 컴포넌트, 파일 목록 및 문서 위치.
+- 적용 전후 홈/주보/기도회/공동체/관리자 등 가능한 주요 화면 스크린샷.
+- 픽셀 아트의 이전/이후 높이 및 시즌 전환/레이어 검증 결과.
+- 제거한 Anti-AI 패턴, 모바일/데스크톱/다크모드 검증 결과.
+- 접근성, 성능, build/lint/typecheck/테스트 결과 및 실패 항목.
+- 검증하지 못한 사항, 남은 이슈, 실제 구현과 초기 디자인 기준의 차이 및 후속 제안.
+
+## 15. Definition of Done
+
+- [ ] Newavely가 일반적인 AI 생성형 SaaS 템플릿처럼 보이지 않고 독립적인 브랜드 경험을 제공한다.
+- [ ] Quiet Wave의 색상, 타이포그래피, 여백과 컴포넌트가 일관된다.
+- [ ] Wave Line과 실제 데이터 기반 Weekly Edition이 자연스럽게 적용된다.
+- [ ] 기존 계절별 하단 고정 픽셀 아트와 시즌 전환 로직이 유지된다.
+- [ ] 픽셀 아트의 실제 화면 점유 높이가 이전보다 작아지고 비율 및 선명도가 유지된다.
+- [ ] 픽셀 아트가 네비게이션, 콘텐츠, 입력, 스크롤, 터치를 방해하지 않는다.
+- [ ] 홈에서 기존 주요 기능을 빠르게 찾을 수 있다.
+- [ ] 페이지별 목적에 맞는 표현과 모바일/데스크톱 사용성이 확보된다.
+- [ ] 기존 기능, 데이터, 인증, 권한이 유지된다.
+- [ ] 접근성 및 성능에 중대한 회귀가 없음을 가능한 범위에서 검증한다.
+- [ ] `DESIGN.md`와 `AGENTS.md`가 실제 구현에 맞게 연결된다.
+- [ ] 검증 실패/미검증 사항이 숨겨지지 않고 명확하게 보고된다.
+
+## 16. Final Instruction to Codex
+
+Do not design Newavely like another generic AI-generated SaaS application.
+Design it like an independent, carefully crafted digital home for a real church community.
+
+Make it quiet, intentional, editorial, human, distinctive, and functional.
+Preserve its seasonal pixel-art personality while making the fixed-bottom landscape smaller and less intrusive.
+Every visual element should have a reason to exist.
+When uncertain, prefer clarity over decoration, typography over containers, real content over invented visuals, consistency over novelty, and functional integrity over aesthetic change.
+
+실제 코드베이스 분석부터 시작하고, 발견 사항을 기반으로 단계적으로 구현 및 검증까지 진행하라. 단순한 제안이나 계획 작성만으로 종료하지 않는다. 실제 환경에서 실행할 수 없는 단계나 미검증 사항은 구체적으로 보고하라. 기존 사용자 변경사항을 보존하고 별도 승인 없이 production 배포를 하지 않는다.
+
+## 17. Implementation Map (2026-12-12)
+
+Sections 1-16 preserve the adopted source guide. This section records how it maps to the repository; it does not introduce a second design system.
+
+### Ownership
+
+| Concern | Maintained implementation |
+|---|---|
+| Semantic palette, dimensions | `src/app/globals.css`: `--bg`, `--surface`, `--ink`, `--muted`, `--accent`, `--line`, `--control-border`, `--content-width`, `--reading-width`, radius tokens |
+| Shared interaction states | `src/app/autumn-theme.css`: existing `--interaction-*` aliases; filename retained for compatibility |
+| Quiet Wave page presentation | `src/app/quiet-wave.css`, imported last by `layout.tsx` |
+| Editors | `src/app/editor-design.css`, `EditorSectionNav`, `EditorCloseButton`, existing save bars |
+| Wave Line | `src/components/wave-line.tsx`: six static, decorative SVG paths using currentColor |
+| Edition typography | `src/components/weekly-edition.tsx`, `src/lib/weekly-edition.ts` |
+| Public edition data | `src/components/public-weekly-edition.tsx`: existing `get_public_bulletin` RPC; only valid `event_date` passed to the client |
+| Public home | `AuthPanel` with the server-rendered edition slot; official motto, logo and OAuth behavior preserved |
+| Signed-in home | Existing dashboard and role-scoped data retained, public edition entry placed above it |
+| Publication | `WebBulletinDocument`: existing title, date, time, language controls and five tabs retained |
+| Seasonal signature | Existing `SeasonalTheme`, `seasonal-theme.ts`, `christmas-theme.css`, all nine original local SVG assets |
+
+### Decisions and exceptions
+
+- Reading width remains 760px; general content is capped at 1200px. Editors keep the wider work area. Mobile gutters are 16px, desktop 32px.
+- UI uses the existing Pretendard/system fallback stack. No additional font downloads, libraries, generated imagery or dependency changes. Display/editorial serif fonts remain optional, not loaded globally.
+- Quiet Wave colors are independent of season. Artwork retains its own colors. State colors for attendance, warnings and errors are unchanged.
+- `--line` is decorative. Form boundaries use the higher-contrast `--control-border`; focus uses Wave. Existing UI controls retain 650 weight, page headings use 600, display numerals 500, body 400.
+- Landscape heights: <=760px wide: 48px; 761-1024px: 64px; >1024px: 80px; landscape <=500px high: 32px. The reserved space is landscape height +24px +safe area, not a large standalone section. Sprite aspect ratios are unchanged.
+- The scene remains fixed and inert. Existing top-layer dialogs, open navigation and edit exclusions are preserved. Input focus hides decoration. Below 500px viewport height, save bars return to normal document flow to avoid covering keyboard-focused fields.
+- Christmas is the only season currently implemented. December activation, LA timezone, global setting, personal override, visibility pause and reduced-motion behavior are unchanged. Other seasons must extend the existing configuration, not create another provider.
+- Edition dates are the persisted bulletin calendar DATE, never inferred from the current browser timezone or substituted with the upcoming Sunday. A stale published edition is honestly labeled "Latest bulletin", not claimed to be this week's. Empty and unavailable states never invent content.
+- The home performs one public RPC within a Suspense boundary. No new history reads, privileged client, database changes or data-write behavior. The existing registration gate and signed-in dashboard remain intact.
+- General page sections are unframed. Actual record cards, tables, popovers, dialogs and semantic statuses keep useful boundaries. Legacy CSS outside the common presentation layer is not wholesale rewritten.
+- Print hides the decorative Wave Line and seasonal art. The design-preview fixtures remain development-only.
+
+### Required regression checks
+
+Use `npm run typecheck`, `npm test`, scoped ESLint (or `npm run lint:changed` after commit), and `npm run build`. `test/quiet-wave.test.mjs` checks date boundaries, public-only projection, empty/error states, signatures and document ownership. `test/christmas-theme.test.mjs` retains seasonal timing, settings, assets, motion and contrast coverage.
+
+Visual checks must include public home, bulletin, prayer, groups, members, attendance, calendar, profile, sermons and dashboard. Test ko/en, light/dark, season on/off, small landscape, reduced motion, menu overlays, editor focus, end-of-document clearance and zoom. Authenticated fixtures are not proof of live account or database behavior. Do not claim field Core Web Vitals or complete WCAG compliance from local checks.
