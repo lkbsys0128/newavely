@@ -56,6 +56,7 @@ const appPageDataSource = readFileSync(new URL("../src/lib/app-page-data.ts", im
 const rbacSource = readFileSync(new URL("../src/lib/rbac.ts", import.meta.url), "utf8");
 const globalCssSource = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
 const appGateSource = readFileSync(new URL("../src/components/app-page-gate.tsx", import.meta.url), "utf8");
+const errorPanelSource = readFileSync(new URL("../src/components/error-panel.tsx", import.meta.url), "utf8");
 const dashboardSource = readFileSync(new URL("../src/components/dashboard.tsx", import.meta.url), "utf8");
 const memberVisibilitySource = readFileSync(new URL("../src/lib/member-visibility.ts", import.meta.url), "utf8");
 const feedbackPageSource = readFileSync(new URL("../src/app/feedback/page.tsx", import.meta.url), "utf8");
@@ -185,15 +186,14 @@ test("member permanent delete follows role hierarchy and is audited", () => {
   assert.match(dashboardSource, /restoreDeletedAuthUser/);
   assert.match(dashboardSource, /restoreRequestedAt/);
   assert.match(dashboardSource, /restoreRequestNote/);
-  assert.match(appGateSource, /allowRestoreRequest=\{isDeletedAccountError\}/);
-  assert.match(appGateSource, /isDeletedAccountError/);
-  assert.match(appGateSource, /로그인할 수 없는 계정입니다/);
+  assert.match(errorPanelSource, /allowRestoreRequest = code === "account_deleted"/);
+  assert.match(appGateSource, /code=\{data.errorCode \?\? "unavailable"\}/);
   assert.match(dashboardSource, /복구/);
   assert.match(dataSource, /이전에 삭제된 멤버 계정/);
   assert.match(dataSource, /다시 활성화가 필요하면 Newavely 운영 관리자에게 연락해주세요/);
   assert.match(dataSource, /현재 비활성화되어 로그인할 수 없습니다/);
-  assert.match(appGateSource, /로그인할 수 없는 계정입니다/);
-  assert.match(appGateSource, /계정 확인 필요/);
+  assert.match(errorPanelSource, /dataLoadAccountTitle/);
+  assert.doesNotMatch(appGateSource, /data.message.includes/);
   assert.match(schemaSource, /create table deleted_auth_users/);
   assert.match(schemaSource, /authorized users can delete lower role members/);
   assert.match(deleteRolePoliciesSource, /authorized users can delete lower role members/);
@@ -423,7 +423,7 @@ test("common aggregate stats use unscoped server data while pages receive scoped
   assert.match(dashboardSource, /globalStats\?\.groupPage/);
   assert.match(dashboardSource, /globalStats\?\.attendance/);
   assert.match(dashboardSource, /globalStats\?\.dashboardInsights \?\? buildDashboardInsights\(activeMembers, groups\)/);
-  assert.match(dashboardSource, /displayCurrentAttendanceRate/);
+  assert.match(dashboardSource, /groupAttendanceStats = attendanceStats\?\.groupAttendanceStats \?\?/);
   assert.match(dashboardSource, /displayAggregateGroupStats/);
 });
 
@@ -585,7 +585,7 @@ test("attendance checklist uses roster members and exposes search filters", () =
   assert.match(dashboardSource, /useSearchParams/);
   assert.match(dashboardSource, /hasExplicitAttendanceSelection/);
   assert.match(dashboardSource, /readAttendanceEventIds/);
-  assert.match(dashboardSource, /window\.localStorage\.setItem\(readEventsStorageKey/);
+  assert.match(dashboardSource, /useAttendanceReadState\(user.id, attendanceEvents, explicitAttendanceEventId\)/);
   assert.match(dashboardSource, /unreadAttendanceEventIds/);
   assert.match(dashboardSource, /hasUnread \? "● " : ""/);
   assert.match(dashboardSource, /id="attendance-stats"/);
@@ -699,7 +699,8 @@ test("group management uses active member choices and supports audited delete", 
   assert.match(actionsSource, /assignLeaderToGroup/);
   assert.match(actionsSource, /group_id: groupId/);
   assert.match(dashboardSource, /groupPendingDelete/);
-  assert.match(dashboardSource, /if \(deleteGroupState\.ok\)/);
+  assert.match(dashboardSource, /onSubmit=\{\(\) => \{\s*setLastDeletedGroupId\(groupPendingDelete.id\);\s*setGroupPendingDelete\(null\)/);
+  assert.doesNotMatch(dashboardSource, /if \(deleteGroupState\.ok\)/);
   assert.match(dashboardSource, /setGroupPendingDelete\(null\)/);
   assert.match(dashboardSource, /정말 지우시겠습니까/);
   assert.match(dashboardSource, /danger-text-button/);

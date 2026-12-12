@@ -4,10 +4,11 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { defaultSeasonalSetting, parseSeasonalSetting, type SeasonalSetting } from "@/lib/seasonal-setting";
 import { parsePersonalSeasonalPreference, seasonalPersonalStorageKey, type SeasonalPreference } from "@/lib/seasonal-theme";
 
-const SeasonalSettingContext = createContext<{ setting: SeasonalSetting; update: (next: SeasonalSetting) => void; personal: "on" | "off" | null; preference: SeasonalPreference; updatePersonal: (next: "on" | "off" | null) => void }>({
+const SeasonalSettingContext = createContext<{ setting: SeasonalSetting; update: (next: SeasonalSetting) => void; personal: "on" | "off" | null; personalReady: boolean; preference: SeasonalPreference; updatePersonal: (next: "on" | "off" | null) => void }>({
   setting: defaultSeasonalSetting,
   update: () => {},
   personal: null,
+  personalReady: false,
   preference: defaultSeasonalSetting.preference,
   updatePersonal: () => {},
 });
@@ -15,6 +16,7 @@ const SeasonalSettingContext = createContext<{ setting: SeasonalSetting; update:
 export function SeasonalSettingProvider({ initial, children }: { initial: SeasonalSetting; children: ReactNode }) {
   const [setting, setSetting] = useState(initial);
   const [personal, setPersonal] = useState<"on" | "off" | null>(null);
+  const [personalReady, setPersonalReady] = useState(false);
   function updatePersonal(next: "on" | "off" | null) {
     setPersonal(next);
     try {
@@ -25,6 +27,7 @@ export function SeasonalSettingProvider({ initial, children }: { initial: Season
   useEffect(() => {
     function sync() {
       try { setPersonal(parsePersonalSeasonalPreference(window.localStorage.getItem(seasonalPersonalStorageKey))); } catch {}
+      finally { setPersonalReady(true); }
     }
     function onStorage(event: StorageEvent) {
       if (event.key === seasonalPersonalStorageKey || event.key === null) sync();
@@ -61,7 +64,7 @@ export function SeasonalSettingProvider({ initial, children }: { initial: Season
       document.removeEventListener("visibilitychange", refresh);
     };
   }, []);
-  return <SeasonalSettingContext.Provider value={{ setting, update, personal, preference: personal ?? setting.preference, updatePersonal }}>{children}</SeasonalSettingContext.Provider>;
+  return <SeasonalSettingContext.Provider value={{ setting, update, personal, personalReady, preference: personal ?? setting.preference, updatePersonal }}>{children}</SeasonalSettingContext.Provider>;
 }
 
 export function useSeasonalSetting() { return useContext(SeasonalSettingContext); }

@@ -12,7 +12,7 @@ test("shared editor section controls preserve selection and native keyboard butt
   assert.match(nav, /type="button"/);
   assert.match(nav, /aria-pressed=\{value === section.id\}/);
   assert.match(nav, /disabled=\{disabled\}/);
-  for (const file of ["web-bulletin", "sermon-manager"]) {
+  for (const file of ["web-bulletin-editor", "sermon-manager"]) {
     assert.match(read(`../src/components/${file}.tsx`), /<EditorSectionNav/);
   }
 });

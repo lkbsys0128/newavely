@@ -1,0 +1,278 @@
+{
+  "environment": "Production-build bundle comparison; development-only UI fixture; no Supabase credentials; browser cache disabled by request routing",
+  "requests": {
+    "before": {
+      "count": 13,
+      "bytes": 1373231,
+      "gzipBytes": 376056,
+      "chunks": [
+        {
+          "path": "/_next/static/chunks/05tsy9pxtuyv0.js",
+          "bytes": 23985,
+          "gzipBytes": 7482,
+          "editor": false
+        },
+        {
+          "path": "/_next/static/chunks/0pqt~8bl3ukh4.js",
+          "bytes": 44414,
+          "gzipBytes": 9236,
+          "editor": false
+        },
+        {
+          "path": "/_next/static/chunks/0rni0f4ssusqs.js",
+          "bytes": 150331,
+          "gzipBytes": 40436,
+          "editor": false
+        },
+        {
+          "path": "/_next/static/chunks/turbopack-0ct3lomi12~ov.js",
+          "bytes": 10580,
+          "gzipBytes": 4145,
+          "editor": false
+        },
+        {
+          "path": "/_next/static/chunks/0m_ygzcpwhahz.js",
+          "bytes": 45053,
+          "gzipBytes": 15752,
+          "editor": false
+        },
+        {
+          "path": "/_next/static/chunks/0.dlw86j3yw.c.js",
+          "bytes": 29707,
+          "gzipBytes": 10778,
+          "editor": false
+        },
+        {
+          "path": "/_next/static/chunks/0d3shmwh5_nmn.js",
+          "bytes": 54646,
+          "gzipBytes": 12875,
+          "editor": false
+        },
+        {
+          "path": "/_next/static/chunks/0.0ujgqvtwfgz.js",
+          "bytes": 227314,
+          "gzipBytes": 70981,
+          "editor": false
+        },
+        {
+          "path": "/_next/static/chunks/148z-s60e-ddc.js",
+          "bytes": 16957,
+          "gzipBytes": 6408,
+          "editor": false
+        },
+        {
+          "path": "/_next/static/chunks/0bd~c~7ki02de.js",
+          "bytes": 65981,
+          "gzipBytes": 19110,
+          "editor": true
+        },
+        {
+          "path": "/_next/static/chunks/0nzjm1pzjgt8s.js",
+          "bytes": 68290,
+          "gzipBytes": 23185,
+          "editor": false
+        },
+        {
+          "path": "/_next/static/chunks/0jv5my5cx2k8d.js",
+          "bytes": 241973,
+          "gzipBytes": 63311,
+          "editor": false
+        },
+        {
+          "path": "/_next/static/chunks/0bx5motuk8ajz.js",
+          "bytes": 394000,
+          "gzipBytes": 92357,
+          "editor": false
+        }
+      ]
+    },
+    "after": {
+      "count": 13,
+      "bytes": 1294175,
+      "gzipBytes": 351893,
+      "chunks": [
+        {
+          "path": "/_next/static/chunks/05tsy9pxtuyv0.js",
+          "bytes": 23985,
+          "gzipBytes": 7482,
+          "editor": false
+        },
+        {
+          "path": "/_next/static/chunks/0pqt~8bl3ukh4.js",
+          "bytes": 44414,
+          "gzipBytes": 9236,
+          "editor": false
+        },
+        {
+          "path": "/_next/static/chunks/062vt17n2jv41.js",
+          "bytes": 29707,
+          "gzipBytes": 10776,
+          "editor": false
+        },
+        {
+          "path": "/_next/static/chunks/turbopack-0ct3lomi12~ov.js",
+          "bytes": 10580,
+          "gzipBytes": 4145,
+          "editor": false
+        },
+        {
+          "path": "/_next/static/chunks/0rni0f4ssusqs.js",
+          "bytes": 150331,
+          "gzipBytes": 40436,
+          "editor": false
+        },
+        {
+          "path": "/_next/static/chunks/08~5f7een-6xl.js",
+          "bytes": 45168,
+          "gzipBytes": 15782,
+          "editor": false
+        },
+        {
+          "path": "/_next/static/chunks/0-kw2944-l.--.js",
+          "bytes": 4125,
+          "gzipBytes": 1887,
+          "editor": false
+        },
+        {
+          "path": "/_next/static/chunks/0d3shmwh5_nmn.js",
+          "bytes": 54646,
+          "gzipBytes": 12875,
+          "editor": false
+        },
+        {
+          "path": "/_next/static/chunks/0blc4mc4zoie9.js",
+          "bytes": 32767,
+          "gzipBytes": 10387,
+          "editor": false
+        },
+        {
+          "path": "/_next/static/chunks/10bdj1mzs2bae.js",
+          "bytes": 35165,
+          "gzipBytes": 12238,
+          "editor": false
+        },
+        {
+          "path": "/_next/static/chunks/0.0ujgqvtwfgz.js",
+          "bytes": 227314,
+          "gzipBytes": 70981,
+          "editor": false
+        },
+        {
+          "path": "/_next/static/chunks/0jv5my5cx2k8d.js",
+          "bytes": 241973,
+          "gzipBytes": 63311,
+          "editor": false
+        },
+        {
+          "path": "/_next/static/chunks/0bx5motuk8ajz.js",
+          "bytes": 394000,
+          "gzipBytes": 92357,
+          "editor": false
+        }
+      ]
+    }
+  },
+  "flows": [
+    {
+      "width": 320,
+      "locale": "ko",
+      "theme": "light",
+      "editorLoadedOnDemand": true,
+      "inputPreserved": true,
+      "overflow": false
+    },
+    {
+      "width": 320,
+      "locale": "ko",
+      "theme": "dark",
+      "editorLoadedOnDemand": true,
+      "inputPreserved": true,
+      "overflow": false
+    },
+    {
+      "width": 320,
+      "locale": "en",
+      "theme": "light",
+      "editorLoadedOnDemand": true,
+      "inputPreserved": true,
+      "overflow": false
+    },
+    {
+      "width": 320,
+      "locale": "en",
+      "theme": "dark",
+      "editorLoadedOnDemand": true,
+      "inputPreserved": true,
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "locale": "ko",
+      "theme": "light",
+      "editorLoadedOnDemand": true,
+      "inputPreserved": true,
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "locale": "ko",
+      "theme": "dark",
+      "editorLoadedOnDemand": true,
+      "inputPreserved": true,
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "locale": "en",
+      "theme": "light",
+      "editorLoadedOnDemand": true,
+      "inputPreserved": true,
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "locale": "en",
+      "theme": "dark",
+      "editorLoadedOnDemand": true,
+      "inputPreserved": true,
+      "overflow": false
+    },
+    {
+      "width": 1440,
+      "locale": "ko",
+      "theme": "light",
+      "editorLoadedOnDemand": true,
+      "inputPreserved": true,
+      "overflow": false
+    },
+    {
+      "width": 1440,
+      "locale": "ko",
+      "theme": "dark",
+      "editorLoadedOnDemand": true,
+      "inputPreserved": true,
+      "overflow": false
+    },
+    {
+      "width": 1440,
+      "locale": "en",
+      "theme": "light",
+      "editorLoadedOnDemand": true,
+      "inputPreserved": true,
+      "overflow": false
+    },
+    {
+      "width": 1440,
+      "locale": "en",
+      "theme": "dark",
+      "editorLoadedOnDemand": true,
+      "inputPreserved": true,
+      "overflow": false
+    }
+  ],
+  "imagePreview": {
+    "replacement": true,
+    "invalidFileClearsPreview": true,
+    "cancelRevokesUrls": true
+  }
+}
