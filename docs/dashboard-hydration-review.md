@@ -21,9 +21,11 @@ the error at `MemberStatusBoard > time`:
 
 Both `formatStatusUpdatedAt` and the matching `formatShortDateTime` now explicitly
 use `America/Los_Angeles`. This covers status messages, feedback timestamps and
-new-family submission/sync labels. Stored timestamps, database reads, permissions,
+new-family submission/sync labels. The display includes year, date, time and the
+current GMT offset (GMT-8 in winter, GMT-7 in summer). Stored timestamps, database reads, permissions,
 invalid-value fallbacks and calendar DATE formatting are unchanged. No hydration
 warning suppression or client-only rendering is added.
+Mobile status cards show the timestamp on its own row instead of hiding it.
 
 ## Verification
 

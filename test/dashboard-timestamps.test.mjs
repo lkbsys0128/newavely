@@ -20,12 +20,12 @@ const formatters = vm.runInNewContext(`${compiled}\n({ ${names.join(", ")} })`);
 test("dashboard timestamps hydrate identically across server and browser timezones", () => {
   const original = process.env.TZ;
   const cases = [
-    ["2026-06-29T06:30:00Z", "6. 28. 오후 11:30"],
-    ["2026-12-13T07:30:00Z", "12. 12. 오후 11:30"],
-    ["2026-03-08T09:30:00Z", "3. 8. 오전 1:30"],
-    ["2026-03-08T10:30:00Z", "3. 8. 오전 3:30"],
-    ["2026-11-01T08:30:00Z", "11. 1. 오전 1:30"],
-    ["2026-11-01T09:30:00Z", "11. 1. 오전 1:30"],
+    ["2026-06-29T06:30:00Z", "2026. 6. 28. 오후 11:30 GMT-7"],
+    ["2026-12-13T07:30:00Z", "2026. 12. 12. 오후 11:30 GMT-8"],
+    ["2026-03-08T09:30:00Z", "2026. 3. 8. 오전 1:30 GMT-8"],
+    ["2026-03-08T10:30:00Z", "2026. 3. 8. 오전 3:30 GMT-7"],
+    ["2026-11-01T08:30:00Z", "2026. 11. 1. 오전 1:30 GMT-7"],
+    ["2026-11-01T09:30:00Z", "2026. 11. 1. 오전 1:30 GMT-8"],
   ];
   try {
     for (const [value, expected] of cases) {
@@ -50,4 +50,10 @@ test("invalid timestamp fallbacks and timestamp strings remain unchanged", () =>
   assert.equal(formatters.formatStatusUpdatedAt("invalid"), "방금");
   assert.equal(formatters.formatShortDateTime("invalid"), "invalid");
   assert.match(source, /<time dateTime=\{message\.updatedAt\}>\{formatStatusUpdatedAt\(message\.updatedAt\)\}<\/time>/);
+});
+
+test("mobile status cards keep the full timestamp visible below the content", () => {
+  const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
+  assert.match(css, /\.member-status-card time\s*\{\s*display: block;\s*grid-column: 1 \/ -1;\s*white-space: normal;/);
+  assert.doesNotMatch(css, /\.member-status-card time\s*\{\s*display: none;/);
 });

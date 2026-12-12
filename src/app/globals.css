@@ -6942,7 +6942,9 @@ button.prayer-source-link::after { display: none; }
   }
 
   .member-status-card time {
-    display: none;
+    display: block;
+    grid-column: 1 / -1;
+    white-space: normal;
   }
 
   .status-composer-form {
