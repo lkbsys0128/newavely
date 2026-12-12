@@ -1,5 +1,13 @@
 # Newavely
 
+## Pull Request Validation
+
+Use Node.js from `.node-version`. The `Validate` GitHub workflow runs locked dependency
+installation, changed-file lint, full typechecking, tests and a production build
+without application credentials. It never deploys or runs migrations. See
+[CI validation and rollout](docs/ci-validation.md) for local commands, limitations
+and the separate approval needed to make this check mandatory before merging.
+
 ## 요청 전 미승인 계정 (064)
 
 - `db/064_request_only_registration.sql`을 063 이후, 앱 배포 전에 적용합니다.
