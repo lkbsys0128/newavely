@@ -1,7 +1,7 @@
 "use client";
 
-import { useLayoutEffect, useRef, type ReactNode, type TouchEvent } from "react";
-import { tabSlideDirection, tabSwipeTarget } from "@/lib/tab-transition";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { tabDragOffset, tabSlideDirection, tabSwipeTarget } from "@/lib/tab-transition";
 import styles from "./tab-transition.module.css";
 
 const interactive = "a,button,input,select,textarea,label,summary,[contenteditable]:not([contenteditable=false]),[role=button],[role=slider],[role=dialog],[draggable=true],[data-no-tab-swipe]";
@@ -14,6 +14,11 @@ function blocksSwipe(target: Element, root: HTMLElement) {
   return false;
 }
 
+type Gesture = {
+  x: number; y: number; time: number; identifier: number;
+  width: number; offset: number; locked: boolean;
+};
+
 export function TabTransition({ active, ids, onChange, disabled = false, children, spaced = false }: {
   active: string;
   ids: string[];
@@ -24,52 +29,119 @@ export function TabTransition({ active, ids, onChange, disabled = false, childre
 }) {
   const root = useRef<HTMLDivElement>(null);
   const previous = useRef(active);
-  const gesture = useRef<{ x: number; y: number; time: number; active: string; identifier: number } | null>(null);
+  const change = useRef(onChange);
+  const released = useRef<{ target: string; offset: number; width: number } | null>(null);
   const order = ids.join("\u0000");
 
+  useLayoutEffect(() => { change.current = onChange; });
+
   useLayoutEffect(() => {
-    const direction = tabSlideDirection(order.split("\u0000"), previous.current, active);
-    previous.current = active;
-    gesture.current = null;
     const container = root.current;
-    const element = container?.firstElementChild;
+    const element = container?.firstElementChild as HTMLElement | null;
+    if (!container || !element) return;
+    const tabs = order.split("\u0000");
+    const direction = tabSlideDirection(tabs, previous.current, active);
+    previous.current = active;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (!direction || !container || !element?.animate || motion.matches) return;
-    container.dataset.animating = "true";
-    const animation = element.animate([
-      { transform: `translateX(${direction * 16}px)`, opacity: 0.65 },
-      { transform: "translateX(0)", opacity: 1 },
-    ], { duration: 180, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" });
-    const stop = () => { animation.cancel(); delete container.dataset.animating; };
-    animation.onfinish = () => { delete container.dataset.animating; };
-    motion.addEventListener("change", stop);
-    return () => { stop(); motion.removeEventListener("change", stop); };
-  }, [active, order]);
+    let gesture: Gesture | null = null;
+    let animation: Animation | null = null;
+    let frame: number | null = null;
 
-  function start(event: TouchEvent<HTMLDivElement>) {
-    gesture.current = null;
-    const touch = event.touches[0];
-    if (disabled || event.touches.length !== 1 || !touch || !(event.target instanceof Element)) return;
-    if (touch.clientX < 24 || touch.clientX > window.innerWidth - 24 || blocksSwipe(event.target, event.currentTarget)) return;
-    if (document.activeElement?.matches("input,select,textarea,[contenteditable=true]") || window.getSelection()?.toString()) return;
-    gesture.current = { x: touch.clientX, y: touch.clientY, time: performance.now(), active, identifier: touch.identifier };
-  }
+    function reset() {
+      if (frame !== null) cancelAnimationFrame(frame);
+      frame = null;
+      animation?.cancel();
+      animation = null;
+      element!.style.transform = "";
+      delete container!.dataset.animating;
+      delete container!.dataset.dragging;
+    }
 
-  function move(event: TouchEvent<HTMLDivElement>) {
-    const start = gesture.current;
-    const touch = event.touches[0];
-    if (!start || !touch) return;
-    if (event.touches.length !== 1 || touch.identifier !== start.identifier || (Math.abs(touch.clientY - start.y) > 12 && Math.abs(touch.clientY - start.y) > Math.abs(touch.clientX - start.x))) gesture.current = null;
-  }
+    function settle(from: number, opacity = 1, duration = 180) {
+      reset();
+      if (!from || motion.matches || !element!.animate) return;
+      container!.dataset.animating = "true";
+      animation = element!.animate([
+        { transform: `translateX(${from}px)`, opacity },
+        { transform: "translateX(0)", opacity: 1 },
+      ], { duration, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" });
+      animation.onfinish = () => { animation = null; delete container!.dataset.animating; };
+    }
 
-  function end(event: TouchEvent<HTMLDivElement>) {
-    const start = gesture.current;
-    gesture.current = null;
-    const touch = event.changedTouches[0];
-    if (!start || !touch || disabled || event.touches.length || touch.identifier !== start.identifier || active !== start.active || window.getSelection()?.toString()) return;
-    const next = tabSwipeTarget(ids, active, touch.clientX - start.x, touch.clientY - start.y, performance.now() - start.time);
-    if (next) onChange(next);
-  }
+    const release = released.current;
+    released.current = null;
+    if (direction) {
+      const fromDrag = release?.target === active;
+      settle(fromDrag ? direction * release.width + release.offset : direction * 16, fromDrag ? 1 : 0.65);
+    }
 
-  return <div ref={root} data-tab-transition="" className={styles.surface} onTouchStart={start} onTouchMove={move} onTouchEnd={end} onTouchCancel={() => { gesture.current = null; }}><div className={`${styles.content}${spaced ? ` ${styles.spaced}` : ""}`}>{children}</div></div>;
+    function cancel() {
+      const offset = gesture?.offset ?? 0;
+      gesture = null;
+      settle(offset, 1, 160);
+    }
+
+    function start(event: TouchEvent) {
+      if (gesture) cancel();
+      const touch = event.touches[0];
+      if (disabled || tabs.length < 2 || !tabs.includes(active) || event.touches.length !== 1 || !touch || !(event.target instanceof Element)) return;
+      if (touch.clientX < 24 || touch.clientX > window.innerWidth - 24 || blocksSwipe(event.target, container!)) return;
+      if (document.activeElement?.matches("input,select,textarea,[contenteditable=true]") || window.getSelection()?.toString()) return;
+      reset();
+      gesture = { x: touch.clientX, y: touch.clientY, time: performance.now(), identifier: touch.identifier, width: container!.clientWidth, offset: 0, locked: false };
+    }
+
+    function move(event: TouchEvent) {
+      const touch = event.touches[0];
+      if (!gesture || !touch) return;
+      if (event.touches.length !== 1 || touch.identifier !== gesture.identifier || !event.cancelable || window.getSelection()?.toString()) { cancel(); return; }
+      const dx = touch.clientX - gesture.x;
+      const dy = touch.clientY - gesture.y;
+      if (!gesture.locked) {
+        if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { cancel(); return; }
+        if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
+        gesture.locked = true;
+      }
+      // Capture only a deliberate horizontal drag; native vertical scrolling remains untouched.
+      event.preventDefault();
+      gesture.offset = tabDragOffset(tabs, active, dx, gesture.width);
+      if (motion.matches || frame !== null) return;
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        if (!gesture) return;
+        container!.dataset.dragging = "true";
+        element!.style.transform = `translateX(${gesture.offset}px)`;
+      });
+    }
+
+    function end(event: TouchEvent) {
+      const current = gesture;
+      const touch = event.changedTouches[0];
+      if (!current || !touch) return;
+      if (event.touches.length || touch.identifier !== current.identifier || window.getSelection()?.toString()) { cancel(); return; }
+      const next = tabSwipeTarget(tabs, active, touch.clientX - current.x, touch.clientY - current.y, performance.now() - current.time, current.width);
+      if (!next) { cancel(); return; }
+      gesture = null;
+      released.current = { target: next, offset: current.offset, width: current.width };
+      reset();
+      change.current(next);
+    }
+
+    function stopMotion() { gesture = null; reset(); }
+    container.addEventListener("touchstart", start, { passive: true });
+    container.addEventListener("touchmove", move, { passive: false });
+    container.addEventListener("touchend", end, { passive: true });
+    container.addEventListener("touchcancel", cancel, { passive: true });
+    motion.addEventListener("change", stopMotion);
+    return () => {
+      reset();
+      container.removeEventListener("touchstart", start);
+      container.removeEventListener("touchmove", move);
+      container.removeEventListener("touchend", end);
+      container.removeEventListener("touchcancel", cancel);
+      motion.removeEventListener("change", stopMotion);
+    };
+  }, [active, order, disabled]);
+
+  return <div ref={root} data-tab-transition="" className={styles.surface}><div className={`${styles.content}${spaced ? ` ${styles.spaced}` : ""}`}>{children}</div></div>;
 }
