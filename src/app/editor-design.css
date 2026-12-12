@@ -22,11 +22,25 @@
 .editor-section-nav { display: flex; min-width: 0; gap: 24px; overflow-x: auto; overscroll-behavior-x: contain; border-bottom: 1px solid var(--line); scrollbar-width: thin; }
 .editor-section-nav button { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; min-height: 48px; padding: 8px 0 10px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); font: inherit; font-size: 14px; font-weight: var(--font-weight-ui); white-space: nowrap; cursor: pointer; }
 .editor-section-nav button[aria-pressed="true"] { color: var(--interaction-ink); border-bottom-color: var(--accent); }
-.editor-section-nav button:hover { background: var(--interaction-hover); color: var(--ink); }
+@media (hover: hover) and (pointer: fine) {
+  .editor-section-nav button:hover:not([aria-pressed="true"]):not(:disabled) { color: var(--ink); }
+}
 .editor-section-nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .editor-section-nav button:disabled { opacity: .5; cursor: not-allowed; }
 .editor-section-nav small { color: var(--muted); font-size: 11px; font-weight: normal; font-variant-numeric: tabular-nums; }
 .editor-section-nav svg { width: 17px; height: 17px; flex-shrink: 0; }
+
+/* Tab selection stays still; reserve press/ripple effects for command buttons. */
+:is(.web-bulletin-reader-nav, .editor-section-nav) button {
+  transition: color 160ms ease, border-color 160ms ease;
+}
+:is(.web-bulletin-reader-nav, .editor-section-nav) button:not(:disabled):is(:hover, :active) {
+  transform: none; filter: none;
+}
+:is(.web-bulletin-reader-nav, .editor-section-nav) button::after { content: none; }
+@media (prefers-reduced-motion: reduce) {
+  :is(.web-bulletin-reader-nav, .editor-section-nav) button { transition: none; }
+}
 
 :root .main-content .section-nav { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; box-shadow: none; padding: 0; margin-block: 0 24px; }
 :root .main-content .section-nav-links { display: flex; flex-wrap: nowrap; gap: 24px; overflow-x: auto; min-width: 0; scrollbar-width: thin; }
