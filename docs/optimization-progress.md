@@ -1,5 +1,27 @@
 # Optimization review checkpoint
 
+## Private DB-boundary continuation: December 11, 2026
+
+Completed a source-wide mutation/RPC inventory beyond the prior actions-only
+scan, with ten new metadata-only regression tests. Reviewed the direct-write,
+Storage, dynamic and unresolved classifications without executing those calls.
+Detailed classifications and the candidate remain local/private.
+
+Integrated main `0714a56` into the private review branch. Eleven merge conflicts
+were resolved without changing the candidate application source or restoring
+legacy writes; historical main evidence was retained. Fresh Node 24.23.0 checks
+pass: 826 tests, zero failures/skips, typecheck and Next 16.5.1 build. These are
+local results, not a new hosted or Docker/PostgREST acceptance run.
+
+Read-only catalog metadata on the confirmed non-production project shows that
+the private candidate prerequisites are not installed. No data rows were read,
+no grants/schema/environment changes made and no paid call run. Existing public
+Preview success must not be reported as acceptance of the private candidate.
+Login-dependent work is deferred at the user's request. Remaining gates are
+policy decisions, privately reviewed compatible release packaging, explicitly
+approved isolated installation and later authenticated acceptance. Production
+remains unchanged; the private implementation has not been pushed.
+
 ## CI and framework follow-up: December 11, 2026
 
 Confirmed GitHub Validate and Vercel Preview success for #262 (`8aecd1b`) and
