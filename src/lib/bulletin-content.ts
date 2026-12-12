@@ -54,6 +54,7 @@ export function withWorshipLabels(row: BulletinRow): BulletinRow {
     "환영 및 광고": "Welcome & Announcements", "경배와찬양": "Praise & Worship", "기도": "Prayer",
     "성경봉독": "Scripture Reading", "말씀": "Message", "결단찬양": "Response Song", "축도": "Benediction",
     "파송 찬양": "Sending Song", "예배 후 광고": "Closing Announcements",
+    "경배와 찬양": "Praise & Worship", "성경 봉독": "Scripture Reading", "결단 찬양": "Response Song",
   };
   const people: Record<string, string> = { "다같이": "Everyone", "인도자": "Worship Leader", "뉴웨이브 찬양팀": "Newave Worship Team" };
   return { ...row, en: { ...row.en,
