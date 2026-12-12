@@ -1,5 +1,20 @@
 # Server performance instrumentation
 
+## December 11 integration refresh
+
+Refreshed against main `0714a566f838001011e208fe586707d2c0984dd7`.
+Resolved layout/page-loader conflicts by keeping the request-cached member reader
+and `renderSnapshot: true` inside the timing wrappers. No fresh duplicate member
+query was reintroduced. The actual RSC/SDK synthetic probe now runs these wrappers
+with logging both off and on: both modes make one member read per render and no
+user identifier appears in captured logs.
+
+Fresh Node 24.23.0 validation: 456 tests (zero failures/skips), typecheck, targeted
+lint and Next 16.2.6 production build pass. Nine focused cache/instrumentation
+tests also pass. Logging remains OFF by default; no hosted flag, data, SQL or
+Production setting changed. This preserves query reuse, not a measured real-user
+latency or cost improvement.
+
 `PERFORMANCE_LOGGING=1` enables structured server logs. It is server-only and disabled
 by default. This change does not enable it in Preview or Production and does not
 change query selection, permissions, caching or request scheduling.
@@ -24,6 +39,8 @@ Measured: shared authenticated user lookup, current member resolution, navigatio
 member lookup, app page loaders, dashboard member/group/event queries and common
 dashboard RPCs. Skipped/reused event queries and disabled role-count RPCs do not
 produce query spans. Existing React request deduplication remains unchanged.
+`query.navigation-member` measures awaiting the request-cached member snapshot;
+it may be a cache hit and is not proof of a separate database request.
 
 This is NOT a complete HTTP request trace: layout work can have a separate root,
 and middleware, serialization, browser rendering, auxiliary loaders, service-role

@@ -1,4 +1,6 @@
 import { hasPermission, roles, type Role } from "@/lib/rbac";
+import { randomUUID } from "node:crypto";
+import { classifyDataLoadError, type DataLoadErrorCode } from "@/lib/data-load-errors";
 import { indexAttendance } from "@/lib/attendance-index";
 import { measureServerWork } from "@/lib/server-performance";
 import { buildDailyAttendanceTotals, buildDailyGroupAttendance, type DailyAttendanceTotal, type DailyGroupAttendancePoint } from "@/lib/attendance-trend";
@@ -229,7 +231,7 @@ export type OnboardingAppPageData = {
 export type AppPageData =
   | { status: "setup" }
   | { status: "auth" }
-  | { status: "error"; message: string }
+  | { status: "error"; message: string; errorCode?: DataLoadErrorCode; reference?: string }
   | OnboardingAppPageData
   | ReadyAppPageData;
 
@@ -838,7 +840,7 @@ async function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData
       id: user.id,
       email: user.email,
       name: user.user_metadata?.full_name,
-    }));
+    }, { renderSnapshot: true }));
 
     if (currentMember.needsOnboarding) {
       const memberLinkRequests = currentMember.id ? await getMemberLinkRequests(supabase, currentMember.id, false) : [];
@@ -972,6 +974,9 @@ async function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData
       globalStats,
     };
   } catch (error) {
-    return { status: "error", message: formatSupabaseError(error) };
+    const errorCode = classifyDataLoadError(error);
+    const reference = randomUUID();
+    console.error("app_page_load_failed", { reference, code: errorCode });
+    return { status: "error", message: formatSupabaseError(error), errorCode, reference };
   }
 }
