@@ -1,4 +1,4 @@
-/* Shared typography and interactions inherit the original globals.css palette. */
+/* Quiet Wave interactions inherit the canonical palette in globals.css. */
 :root {
   --font-weight-ui: 650;
   --chart-total: var(--accent-dark);
@@ -10,8 +10,8 @@
   --interaction-selected: var(--soft-strong);
   --interaction-ink: var(--accent-dark);
   --interaction-border: var(--accent);
-  --interaction-solid: var(--accent-dark);
-  --interaction-solid-hover: var(--accent);
+  --interaction-solid: var(--accent);
+  --interaction-solid-hover: var(--accent-dark);
   --interaction-solid-ink: #ffffff;
 }
 

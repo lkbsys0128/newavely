@@ -18,6 +18,8 @@ import "./editorial.css";
 import "./autumn-theme.css";
 import "./christmas-theme.css";
 import "./editor-design.css";
+import "./quiet-wave.css";
+import "./profile-ui.css";
 import { SeasonalTheme } from "@/components/seasonal-theme";
 import { seasonalBootstrapScript } from "@/lib/seasonal-theme";
 import { getSeasonalSetting } from "@/lib/supabase/seasonal-setting";

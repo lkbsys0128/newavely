@@ -18,6 +18,7 @@ export async function deleteBulletin(input: { date: string; version: number }): 
     const result = await supabase.rpc("delete_bulletin", { p_date: input.date, p_version: input.version });
     if (result.error) return { ok: false, error: result.error.code === "40001" ? "conflict" : result.error.code === "42501" ? "forbidden" : "failed" };
     revalidatePath("/bulletin");
+    revalidatePath("/calendar");
     return { ok: true };
   } catch { return { ok: false, error: "failed" }; }
 }
@@ -71,6 +72,7 @@ export async function saveWebBulletin(input: { title: string; date: string; cont
     const result = await supabase.rpc("save_web_bulletin", { p_title: input.title, p_date: input.date, p_content: input.content, p_version: input.version, p_publish: input.publish });
     if (result.error) return { ok: false, message: result.error.code === "P0001" ? result.error.message : "저장하지 못했습니다. 연결 및 DB 설정을 확인해주세요." };
     revalidatePath("/bulletin");
+    if (input.publish) revalidatePath("/calendar");
     return { ok: true, message: input.publish ? "주보를 게시했습니다." : "초안을 저장했습니다." };
   } catch { return { ok: false, message: "저장하지 못했습니다. 다시 시도해주세요." }; }
 }
@@ -103,6 +105,7 @@ export async function publishBulletin(form: FormData): Promise<{ ok: boolean; me
       return { ok: false, message: saved.error.code === "P0001" ? saved.error.message : "주보를 저장하지 못했습니다." };
     }
     revalidatePath("/bulletin");
+    revalidatePath("/calendar");
     return { ok: true, message: "주보를 저장했습니다." };
   } catch {
     return { ok: false, message: "연결을 확인한 뒤 다시 시도해주세요." };

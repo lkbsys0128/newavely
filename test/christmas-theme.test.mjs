@@ -129,8 +129,12 @@ test("winter artwork covers the app as a single layer and clears native overlays
 });
 
 test("mobile art uses a stable bottom layer without per-scroll JavaScript", () => {
-  assert.match(css, /@media \(max-width: 1100px\) \{[\s\S]*?\.christmas-scene \{\s*--scene-left: 0px;\s*top: auto;\s*bottom: 0;\s*height: calc\(260px \+ env\(safe-area-inset-bottom\)\);\s*transform: translateZ\(0\);/);
-  assert.match(css, /\.christmas-scene\[data-intensity="full"\] \.christmas-star \{ top: auto; bottom: 176px; \}/);
+  assert.match(css, /top: auto; bottom: 0; height: calc\(var\(--landscape-height\) \+ env\(safe-area-inset-bottom\)\);/);
+  assert.match(css, /transform: translateZ\(0\);/);
+  assert.match(css, /--landscape-height: 48px/);
+  assert.match(css, /--landscape-height: 64px/);
+  assert.match(css, /--landscape-height: 80px/);
+  assert.match(css, /--landscape-height: 32px/);
   assert.doesNotMatch(component, /visualViewport|requestAnimationFrame|addEventListener\("scroll"/);
 });
 
@@ -164,17 +168,23 @@ test("pixel assets are small local transparent SVGs without external references 
   assert.ok(bytes < 25000, `SVG budget: ${bytes} bytes`);
 });
 
-test("winter palette foregrounds maintain WCAG AA contrast", () => {
+test("Quiet Wave palette foregrounds maintain WCAG AA contrast across seasons", () => {
   const luminance = hex => {
     const rgb = hex.match(/\w\w/g).map(v => parseInt(v, 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
     return rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722;
   };
-  const blocks = css.split(":root[data-season=\"christmas\"][data-theme=\"dark\"]");
+  assert.doesNotMatch(css, /--(?:bg|surface|ink|muted|accent|soft)\s*:/);
+  const palette = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
+  const blocks = palette.slice(0, palette.indexOf("\n* {")).split(':root[data-theme="dark"]');
   for (const block of blocks) {
     const tokens = Object.fromEntries([...block.split("}")[0].matchAll(/--([\w-]+):\s*#([0-9a-f]{6})/g)].map(m => [m[1], m[2]]));
-    for (const [fg, bg] of [["ink", "surface"], ["muted", "surface"], ["accent-dark", "soft-strong"]]) {
+    for (const [fg, bg] of [["ink", "surface"], ["muted", "surface"], ["ink", "bg"], ["muted", "bg"], ["accent-dark", "soft-strong"]]) {
       const values = [luminance(tokens[fg]), luminance(tokens[bg])].sort((a, b) => b - a);
       assert.ok((values[0] + .05) / (values[1] + .05) >= 4.5, `${fg} on ${bg}`);
+    }
+    for (const bg of ["bg", "surface"]) {
+      const values = [luminance(tokens["control-border"]), luminance(tokens[bg])].sort((a, b) => b - a);
+      assert.ok((values[0] + .05) / (values[1] + .05) >= 3, `control border on ${bg}`);
     }
   }
 });

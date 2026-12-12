@@ -4,7 +4,7 @@ import { createContext, useContext, useSyncExternalStore, type ReactNode } from 
 import type { MessageKey } from "@/lib/i18n";
 import { useLanguage } from "./language-provider";
 
-type View = { id: string; label: MessageKey; aliases?: string[] };
+type View = { id: string; label: MessageKey; aliases?: string[]; navigation?: boolean };
 const ActivePageView = createContext<string | undefined>(undefined);
 
 function subscribe(sync: () => void) {
@@ -27,6 +27,7 @@ export function PageViews({ views, defaultView, children }: {
   const { t, locale } = useLanguage();
   const hash = useSyncExternalStore(subscribe, readHash, readServerHash);
   const active = views.find(({ id, aliases }) => id === hash || aliases?.includes(hash))?.id ?? defaultView;
+  const navigationViews = views.filter((view) => view.navigation !== false);
 
   function select(id: string) {
     if (active !== id) {
@@ -37,8 +38,8 @@ export function PageViews({ views, defaultView, children }: {
 
   return (
     <ActivePageView.Provider value={active}>
-      {views.length > 1 ? <div className="web-bulletin-reader-nav page-view-tabs" role="group" aria-label={t("editorPageSections")} lang={locale}>
-        {views.map(({ id, label }) => (
+      {navigationViews.length > 1 ? <div className="web-bulletin-reader-nav page-view-tabs" role="group" aria-label={t("editorPageSections")} lang={locale}>
+        {navigationViews.map(({ id, label }) => (
           <button aria-pressed={active === id} key={id} onClick={() => select(id)} type="button">
             {t(label)}
           </button>
