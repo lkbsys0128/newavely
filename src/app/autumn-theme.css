@@ -94,12 +94,6 @@ h1, h2, h3, h4, h5, h6, strong, b, th { font-weight: var(--font-weight-ui); lett
   color: var(--season-berry);
   border-color: var(--line);
 }
-:root .editorial-shell .group-network-map { background: var(--surface-strong); border-color: var(--line); box-shadow: none; }
-:root .editorial-shell :is(.group-network-center, .group-network-node) { background: var(--surface); border-color: var(--line-strong); box-shadow: var(--shadow); }
-:root .editorial-shell .group-network-node.community-leader { background: var(--season-soft); border-color: var(--season-berry); }
-:root .editorial-shell .group-network-node:hover { background: var(--soft); border-color: var(--accent); }
-:root .editorial-shell .group-network-lines line { stroke: var(--line-strong); }
-:root .editorial-shell .group-network-node small { background: var(--soft); color: var(--accent-dark); }
 :root .editorial-shell :is(.member-status-card, .status-quick-list button, .status-input-shell textarea) { background: var(--surface); color: var(--ink); border-color: var(--line); }
 :root .editorial-shell .member-status-card :is(p, strong) { color: var(--ink); }
 :root .editorial-shell .member-status-card :is(span, time) { color: var(--muted); }
@@ -171,7 +165,6 @@ h1, h2, h3, h4, h5, h6, strong, b, th { font-weight: var(--font-weight-ui); lett
 :root .editorial-shell .theme-toggle-switch { border-color: var(--interaction-border); background: var(--interaction-hover); }
 :root .editorial-shell .theme-toggle-switch span { background: var(--interaction-solid); }
 :root .editorial-shell :is(input, select, textarea):focus { border-color: var(--interaction-border); box-shadow: none; }
-:root .editorial-shell .group-network-node:is(:hover, :focus-visible) { background: var(--interaction-hover); color: var(--interaction-hover-ink); border-color: var(--interaction-border); }
 :root .editorial-shell .calendar-day-card:hover { background: var(--interaction-hover); border-color: var(--interaction-border); }
 :root .editorial-shell .calendar-day-card.no-events:hover { background: var(--surface); border-color: var(--line); }
 :root .editorial-shell :is(.calendar-event, .calendar-day-detail-item):focus-visible { outline-color: var(--interaction-border); }

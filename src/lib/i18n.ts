@@ -5,6 +5,9 @@ export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
 
 const ko = {
+  groupTabsTitle: "순별 명단", groupTabsLeader: "순장", groupTabsUnassigned: "미배정",
+  groupTabsMember: "명", groupTabsMembers: "명", groupTabsDetails: "순 상세",
+  groupTabsRoster: "멤버 명단", groupTabsEmptyRoster: "표시할 멤버가 없습니다.", groupTabsEmpty: "표시할 순이 없습니다.",
   dataLoadEyebrow: "확인 필요", dataLoadTitle: "정보를 불러오지 못했습니다", dataLoadAccountTitle: "계정 확인이 필요합니다",
   dataLoadUnavailable: "잠시 후 새로고침해주세요. 문제가 계속되면 아래 문의 번호와 함께 관리자에게 알려주세요.",
   dataLoadForbidden: "이 정보에 접근할 수 없습니다. 권한 확인이 필요하면 관리자에게 문의해주세요.",
@@ -87,6 +90,9 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  groupTabsTitle: "Groups", groupTabsLeader: "Leader", groupTabsUnassigned: "Unassigned",
+  groupTabsMember: "member", groupTabsMembers: "members", groupTabsDetails: "Group details",
+  groupTabsRoster: "Member roster", groupTabsEmptyRoster: "No members to display.", groupTabsEmpty: "No groups to display.",
   dataLoadEyebrow: "Attention needed", dataLoadTitle: "Unable to load this information", dataLoadAccountTitle: "Your account needs attention",
   dataLoadUnavailable: "Refresh the page shortly. If the problem continues, contact an administrator with the reference below.",
   dataLoadForbidden: "You cannot access this information. Contact an administrator to review your permissions.",
