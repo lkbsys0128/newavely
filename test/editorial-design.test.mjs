@@ -52,9 +52,11 @@ test("selection controls share interaction tokens without recoloring semantic st
     assert.match(css, new RegExp(`--interaction-${token}:`));
     assert.match(interactions, new RegExp(`var\\(--interaction-${token}\\)`));
   }
-  for (const selector of [".segment.active", ".attendance-group-chip.active", ".new-family-stage-chip.is-active", '.nav-list a[aria-current="page"]', '.section-nav a[aria-current="location"]']) {
+  for (const selector of [".segment.active", ".attendance-group-chip.active", ".new-family-stage-chip.is-active", '.nav-list a[aria-current="page"]']) {
     assert.ok(interactions.includes(selector));
   }
+  const editorCss = readFileSync(new URL("../src/app/editor-design.css", import.meta.url), "utf8");
+  assert.match(editorCss, /\.section-nav a\[aria-current="location"\] \{ color: var\(--interaction-ink\); border-bottom-color: var\(--accent\); \}/);
   assert.doesNotMatch(interactions, /\.status-pill|\.snapshot-status-button|\.leader-extra-toggle/);
   assert.match(interactions, /:hover:not\(:disabled\)/);
 });
