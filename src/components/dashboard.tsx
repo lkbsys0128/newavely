@@ -5,6 +5,8 @@ import { X, ArrowUpRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2, Ellips
 import { useLanguage } from "@/components/language-provider";
 import { ActionOptions, IconAction } from "@/components/action-tools";
 import { MemberProfilePeek } from "@/components/member-avatar";
+import { mergeCommunityCalendarEvents, type BulletinCalendarSource } from "@/lib/community-calendar";
+import { pacificCalendarToday } from "@/lib/bulletin-calendar";
 import { EditorCloseButton } from "@/components/editor-close-button";
 import { restoreAttendanceEvents } from "@/lib/attendance-optimistic";
 import { useAttendanceReadState } from "@/components/use-attendance-read-state";
@@ -99,6 +101,8 @@ type AppDataProps = {
   groups: Group[];
   attendanceEvents?: AttendanceEvent[];
   calendarEvents?: CalendarEvent[];
+  bulletinCalendar?: BulletinCalendarSource | null;
+  bulletinCalendarUnavailable?: boolean;
   attendanceExtraCounts?: AttendanceExtraCount[];
   memberLinkRequests?: MemberLinkRequest[];
   deletedAuthUsers?: DeletedAuthUser[];
@@ -878,6 +882,10 @@ type CalendarEventItem = {
   href?: string;
   isPlanned?: boolean;
   sourceEvent?: CalendarEvent;
+  description?: string;
+  time?: string;
+  bulletin?: boolean;
+  externalUrl?: string;
 };
 
 const calendarEventTypeLabels: Record<CalendarEvent["eventType"], string> = {
@@ -886,10 +894,11 @@ const calendarEventTypeLabels: Record<CalendarEvent["eventType"], string> = {
   notice: "공지",
 };
 
-export function CalendarPageContent({ user, members, groups, attendanceEvents = [], calendarEvents = [], globalStats }: AppDataProps) {
-  const todayKey = useMemo(() => formatCalendarDateKey(new Date()), []);
+export function CalendarPageContent({ user, members, groups, attendanceEvents = [], calendarEvents = [], globalStats, bulletinCalendar = null, bulletinCalendarUnavailable = false }: AppDataProps) {
+  const { t, locale } = useLanguage();
+  const todayKey = useMemo(() => pacificCalendarToday(), []);
   const [visibleMonth, setVisibleMonth] = useState(() => {
-    const today = new Date();
+    const today = new Date(`${todayKey}T12:00:00`);
     return new Date(today.getFullYear(), today.getMonth(), 1);
   });
   const canManageCalendar = hasPermission(user.role, "roles:manage");
@@ -931,6 +940,7 @@ export function CalendarPageContent({ user, members, groups, attendanceEvents = 
     return nextMap;
   }, [attendanceEvents]);
   const calendarDays = useMemo(() => buildCalendarDays(monthYear, monthIndex, todayKey), [monthYear, monthIndex, todayKey]);
+  const communityEvents = useMemo(() => mergeCommunityCalendarEvents(calendarEvents, bulletinCalendar, `${monthYear}-${String(monthNumber).padStart(2, "0")}-01`, locale), [calendarEvents, bulletinCalendar, monthYear, monthNumber, locale]);
   const eventsByDate = useMemo(() => {
     const nextMap = new Map<string, CalendarEventItem[]>();
 
@@ -949,7 +959,7 @@ export function CalendarPageContent({ user, members, groups, attendanceEvents = 
         });
       }
 
-      if (day.date.getDay() === 0) {
+      if (day.date.getDay() === 0 && !communityEvents.some(event => event.eventDate === day.dateKey && event.isSundayWorship)) {
         const worshipEvent = worshipEventsByDate.get(day.dateKey);
         addCalendarEvent(nextMap, {
           id: `worship-${day.dateKey}`,
@@ -962,25 +972,27 @@ export function CalendarPageContent({ user, members, groups, attendanceEvents = 
         });
       }
 
-      for (const event of calendarEvents.filter((calendarEvent) => calendarEvent.eventDate === day.dateKey)) {
+      for (const event of communityEvents.filter((calendarEvent) => calendarEvent.eventDate === day.dateKey)) {
         addCalendarEvent(nextMap, {
           id: `calendar-${event.id}`,
           dateKey: event.eventDate,
           type: "custom",
           title: event.title,
-          meta: calendarEventTypeLabels[event.eventType],
-          sourceEvent: event,
+          meta: [event.time || (event.allDay ? t("sermonAllDay") : ""), event.bulletin ? t("calendarBulletinSource") : calendarEventTypeLabels[event.manual!.eventType]].filter(Boolean).join(" · "),
+          sourceEvent: event.manual,
+          description: event.description, time: event.allDay ? "00:00" : event.time, bulletin: event.bulletin, externalUrl: event.url,
         });
       }
     }
 
+    for (const events of nextMap.values()) events.sort((a, b) => (a.time || "99:99").localeCompare(b.time || "99:99") || calendarEventSortOrder(a) - calendarEventSortOrder(b));
     return nextMap;
-  }, [birthdaysByDay, calendarDays, calendarEvents, canManageCalendar, worshipEventsByDate]);
+  }, [birthdaysByDay, calendarDays, communityEvents, canManageCalendar, worshipEventsByDate, t]);
   const monthEvents = useMemo(
     () =>
       [...eventsByDate.values()]
         .flat()
-        .sort((first, second) => first.dateKey.localeCompare(second.dateKey) || calendarEventSortOrder(first) - calendarEventSortOrder(second)),
+        .sort((first, second) => first.dateKey.localeCompare(second.dateKey) || (first.time || "99:99").localeCompare(second.time || "99:99") || calendarEventSortOrder(first) - calendarEventSortOrder(second)),
     [eventsByDate],
   );
   const birthdayEventCount = monthEvents.filter((event) => event.type === "birthday").length;
@@ -993,7 +1005,7 @@ export function CalendarPageContent({ user, members, groups, attendanceEvents = 
   }
 
   function showToday() {
-    const today = new Date();
+    const today = new Date(`${pacificCalendarToday()}T12:00:00`);
     setVisibleMonth(new Date(today.getFullYear(), today.getMonth(), 1));
   }
 
@@ -1002,6 +1014,7 @@ export function CalendarPageContent({ user, members, groups, attendanceEvents = 
       <PageHeader eyebrow="공동체 일정" title="캘린더" user={user}>
         <span className="status-pill active">{monthNumber}월 일정</span>
       </PageHeader>
+      {bulletinCalendarUnavailable ? <p className="meta" role="status">{t("calendarBulletinUnavailable")}</p> : null}
 
       <PageViews defaultView="calendar-month" views={[
         { id: "calendar-month", label: "viewMonth" },
@@ -1014,7 +1027,7 @@ export function CalendarPageContent({ user, members, groups, attendanceEvents = 
         <div className="panel calendar-panel">
           <div className="calendar-toolbar">
             <div className="calendar-title-block">
-              <span>Birthdays & Worship</span>
+              <span>{t("calendarCombinedEvents")}</span>
               <strong>{monthLabel}</strong>
             </div>
             <div className="calendar-controls" aria-label="캘린더 월 이동">
@@ -1085,7 +1098,7 @@ export function CalendarPageContent({ user, members, groups, attendanceEvents = 
                 <strong>{worshipEventCount}</strong>
               </div>
               <div>
-                <span>직접 일정</span>
+                <span>{t("calendarCombinedEvents")}</span>
                 <strong>{customEventCount}</strong>
               </div>
             </div>
@@ -1207,7 +1220,9 @@ export function CalendarPageContent({ user, members, groups, attendanceEvents = 
                         <span>{event.meta}</span>
                       </span>
                       <strong>{event.title}</strong>
-                      {event.sourceEvent?.description ? <p>{event.sourceEvent.description}</p> : null}
+                      {event.description || event.sourceEvent?.description ? <p>{event.description || event.sourceEvent?.description}</p> : null}
+                      {event.bulletin ? <Link className="calendar-bulletin-link" href="/bulletin">{t("calendarBulletinOpen")}</Link> : null}
+                      {event.externalUrl ? <a className="calendar-bulletin-link" href={event.externalUrl} target="_blank" rel="noopener noreferrer">{t("bulletinCalendarLink")}</a> : null}
                       {event.isPlanned ? <p>아직 출석 이벤트가 생성되지 않은 예정 일정입니다.</p> : null}
                     </div>
                     {event.href && canManageCalendar ? (

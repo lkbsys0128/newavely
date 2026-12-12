@@ -18,14 +18,14 @@ test("personal timeline deduplicates dates and distinguishes absence from missin
   assert.equal(personalAttendanceDays({...member,attendanceHistoryHidden:true},events,"","2026-12-12").length,0);
   assert.equal(personalAttendanceDays(member,[],"2026-12-06","2026-12-06").length,1);
 });
-test("avatars accept only known presets and local private object paths", () => {
+test("avatars accept only known presets and never uploaded photos", () => {
   for (const value of [null,{kind:"photo",path:"https://example.com/x.jpg"},{kind:"photo",path:"../../a.jpg"},{kind:"preset",preset:"<script>"}]) assert.equal(parseMemberAvatar(value).preset,"default");
-  assert.equal(parseMemberAvatar({kind:"preset",preset:"smile"}).preset,"smile");
+  assert.equal(parseMemberAvatar({kind:"preset",preset:"cross"}).preset,"cross");
 });
 test("registered directory exposes only avatar metadata, never private profile fields", () => {
-  const target={id:"target",authUserId:"auth",email:"email@example.com",status:"active",groupId:"g",groupName:"A",phone:"private",notes:"private",customFields:{profile_avatar:{kind:"preset",preset:"sun",secret:"private"},birthdate:"private"},attendanceHistory:[{note:"private"}]};
+  const target={id:"target",authUserId:"auth",email:"email@example.com",status:"active",groupId:"g",groupName:"A",phone:"private",notes:"private",customFields:{profile_avatar:{kind:"preset",preset:"cross",secret:"private"},birthdate:"private"},attendanceHistory:[{note:"private"}]};
   const [visible]=scopeMembersForRole({role:"member",currentMemberId:"viewer",groups:[],members:[target]});
-  assert.equal(visible.customFields.profile_avatar.preset,"sun");
+  assert.equal(visible.customFields.profile_avatar.preset,"cross");
   assert.equal(visible.customFields.profile_avatar.secret,undefined);
   assert.equal(visible.customFields.birthdate,undefined);
   assert.equal(visible.email,""); assert.equal(visible.notes,""); assert.equal(visible.attendanceHistory.length,0);

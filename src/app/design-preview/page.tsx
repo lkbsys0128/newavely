@@ -19,6 +19,7 @@ import { decemberBulletin } from "./december-bulletin";
 import { SermonManager } from "@/components/sermon-manager";
 import { RoleViewInspector } from "@/components/role-view-inspector";
 import { AiSkillGuide } from "@/components/ai-skill-guide";
+import { publicBulletinCalendarSource } from "@/lib/community-calendar";
 
 export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
@@ -137,6 +138,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
         attendanceDate="2026-09-13"
         attendanceTitle="주일 예배"
         attendanceEvents={[]}
+        bulletinCalendar={view === "calendar" ? publicBulletinCalendarSource({event_date: "2026-12-06", published: true, content: decemberBulletin()}) : null}
         newFamilyApplicants={view === "new-family" ? [{
           id: "preview-applicant", sourceRowNumber: 2, submittedAt: "2026-12-06T00:00:00Z", name: "테스트 새가족",
           email: "preview@example.test", phone: "", groupInterest: "청년부", expectedGroup: "", memo: "모바일 화면 검증용 가상 항목",

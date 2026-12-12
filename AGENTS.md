@@ -217,7 +217,8 @@ npm run build
 
 ## UI/UX 기준
 
-- 프로필 아바타는 `069_member_avatars.sql`의 비공개 `member-avatars` 버킷과 `save_my_member_avatar` RPC를 사용합니다. active/care 등록 멤버끼리 사진·이름·순만 공유하며, `scopeMembersForRole`의 연락처·출석·메모 제한은 유지합니다. 사진은 본인만 RPC로 변경하고 일반 custom-fields 저장/교적 병합으로 다른 사람의 사진을 복사하지 않습니다. `/api/member-avatar`는 사용자 Storage RLS를 사용하며 공개 URL 또는 service-role 우회를 추가하지 않습니다. 서버 JPEG 재인코딩, 충돌 확인, 감사 로그, 익명·가입 대기·비활성·삭제 계정 차단을 유지합니다.
+- 프로필 아바타는 `069_member_avatars.sql`의 `save_my_member_avatar` RPC와 기독교 테마 preset 20종/기본 실루엣을 사용합니다. 사진 업로드·Storage 버킷·사진 API는 추가하지 않습니다. active/care 등록 멤버끼리 아바타·이름·순만 공유하며 연락처·출석·메모 제한은 유지합니다. 본인만 RPC로 변경하며 일반 custom-fields 저장/교적 병합은 아바타를 덮어쓰지 않습니다. preset allowlist, 충돌 확인, 감사 로그, 익명·가입 대기·비활성·삭제 계정 차단을 유지합니다.
+- 캘린더의 주보 일정은 `community-calendar.ts`에서 최신 `get_public_bulletin()` 공개 스냅샷만 합칩니다. 초안/숨김 섹션/과거 주보 조회를 추가하지 않습니다. 날짜·제목·시간 중복 제거는 표시 단계에서만 수행하고 기존 수동 일정은 삭제하지 않습니다.
 
 ### 공식 디자인: Quiet Wave
 
