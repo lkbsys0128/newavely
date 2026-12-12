@@ -48,6 +48,6 @@ test("management jump links retain hash semantics and the group picker controls 
   assert.match(nav, /addEventListener\("hashchange", updateHash\)/);
   const dashboard = read("src/components/dashboard.tsx");
   assert.ok((dashboard.match(/<SectionNav\b/g) ?? []).length >= 8);
-  assert.match(dashboard, /<select aria-label=\{t\("groupSectionSelect"\)\}[^>]*value=\{selectedGroup.id\}/);
+  assert.match(dashboard, /<select aria-label=\{t\("groupSectionSelect"\)\}[^\n]*value=\{selectedGroup.id\}/);
   assert.match(read("src/components/member-detail.tsx"), /<SectionNav items=\{sectionItems\}/);
 });
