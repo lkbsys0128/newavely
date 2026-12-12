@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { SectionNav } from "@/components/section-nav";
+import { PageView, PageViews } from "@/components/page-views";
 import { MemberLastAttendance } from "@/components/member-last-attendance";
 import { MemberAttendanceRates } from "@/components/member-attendance-rates";
 import type { AttendanceEvent } from "@/lib/types";
@@ -131,15 +131,6 @@ export function MemberDetailPageContent({
   const pendingLinkRequest = currentMemberLinkRequests.find(isActionableLinkRequest);
   const rejectedLinkRequest = currentMemberLinkRequests.find((request) => request.status === "rejected");
   const linkableMembers = assignableMembers.filter((item) => item.id !== member.id && !item.authUserId);
-  const sectionItems = [
-    ...(showLinkRequest ? [{ href: "#account-link", label: "계정 연결" }] : []),
-    ...(isOwnProfile ? [{ href: "#today-message", label: "오늘의 한마디" }] : []),
-    { href: "#basic-info", label: "기본 정보" },
-    { href: "#custom-fields", label: "추가 정보" },
-    { href: "#attendance-history", label: "출석 기록" },
-    { href: "#care-followups", label: "돌봄" },
-    ...(canManageDefinitions ? [{ href: "#custom-field-definitions", label: "정보 항목" }] : []),
-  ];
 
   return (
     <div className="editor-workspace" data-editor-active={canEditProfile ? "true" : undefined}>
@@ -165,10 +156,21 @@ export function MemberDetailPageContent({
           </Link>
         </div>
       </header>
-      <SectionNav items={sectionItems} />
+      <PageViews defaultView={showLinkRequest ? "account-link" : "basic-info"} views={[
+        { id: "basic-info", label: "viewBasicInfo" },
+        ...(isOwnProfile ? [{ id: "today-message", label: "viewUpdates" as const }] : []),
+        ...(showLinkRequest ? [{ id: "account-link", label: "viewLinkAccount" as const }] : []),
+        { id: "custom-fields", label: "viewAdditionalInfo" },
+        { id: "attendance-history", label: "viewAttendanceHistory" },
+        { id: "care-followups", label: "viewCare" },
+        ...(canManageDefinitions ? [{ id: "custom-field-definitions", label: "viewFields" as const }] : []),
+      ]}>
 
+      <PageView view="today-message">
       {isOwnProfile ? <MemberStatusComposer initialMessage={currentStatusMessage} /> : null}
+      </PageView>
 
+      <PageView view="account-link">
       {showLinkRequest ? (
         <section className="panel form-panel" id="account-link">
           <div className="panel-heading">
@@ -220,8 +222,9 @@ export function MemberDetailPageContent({
           )}
         </section>
       ) : null}
+      </PageView>
 
-      <div className="detail-layout">
+      <PageView view="basic-info">
         <section className="panel" id="basic-info">
           <div className="panel-heading">
             <h2>기본 정보</h2>
@@ -320,7 +323,9 @@ export function MemberDetailPageContent({
             </div>
           </form>
         </section>
+      </PageView>
 
+      <PageView view="custom-fields">
         <section className="panel" id="custom-fields">
           <div className="panel-heading">
             <h2>추가 정보</h2>
@@ -384,8 +389,9 @@ export function MemberDetailPageContent({
             </div>
           </form>
         </section>
-      </div>
+      </PageView>
 
+      <PageView view="attendance-history">
       <MemberAttendanceRates members={[member]} events={attendanceEvents} />
       <DisclosurePanel id="attendance-history" title="최근 출석 기록" meta={`${member.attendanceHistory.length}건`}>
         <div className="attendance-history">
@@ -416,7 +422,9 @@ export function MemberDetailPageContent({
           ) : null}
         </div>
       </DisclosurePanel>
+      </PageView>
 
+      <PageView view="care-followups">
       <section className="panel form-panel" id="care-followups">
         <div className="panel-heading">
           <h2>돌봄 팔로업</h2>
@@ -520,7 +528,9 @@ export function MemberDetailPageContent({
           </div>
         </form>
       </DisclosurePanel>
+      </PageView>
 
+      <PageView view="custom-field-definitions">
       {canManageDefinitions ? (
         <>
           <DisclosurePanel id="custom-field-definitions" title="정보 항목 관리" meta="항목 이름과 공개 범위 수정">
@@ -593,6 +603,8 @@ export function MemberDetailPageContent({
           </DisclosurePanel>
         </>
       ) : null}
+      </PageView>
+      </PageViews>
     </div>
   );
 }

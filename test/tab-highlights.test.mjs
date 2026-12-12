@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { appModuleLoader } from "./helpers/load-app-module.mjs";
 const read = file => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 
 test("reader tabs use a stable underline instead of a filled selected box", () => {
@@ -41,13 +44,35 @@ test("shared section links cannot inherit filled filter selection styles", () =>
   assert.match(css, /\.section-nav a:focus-visible \{ outline: 2px solid var\(--accent\); outline-offset: -3px; \}/);
 });
 
-test("management jump links retain hash semantics and the group picker controls the roster", () => {
-  const nav = read("src/components/section-nav.tsx");
-  assert.match(nav, /href=\{item.href\}/);
-  assert.match(nav, /aria-current=\{activeHref === item.href \? "location"/);
-  assert.match(nav, /addEventListener\("hashchange", updateHash\)/);
+test("management views preserve browser history and translated selection controls", () => {
+  const nav = read("src/components/page-views.tsx");
+  assert.match(nav, /aria-pressed=\{active === id\}/);
+  assert.match(nav, /window\.history\.pushState/);
+  assert.match(nav, /aliases\?\.includes\(hash\)/);
+  for (const event of ["hashchange", "popstate"]) {
+    assert.ok(nav.includes(`addEventListener("${event}", sync)`));
+    assert.ok(nav.includes(`removeEventListener("${event}", sync)`));
+  }
   const dashboard = read("src/components/dashboard.tsx");
-  assert.ok((dashboard.match(/<SectionNav\b/g) ?? []).length >= 8);
+  assert.ok((dashboard.match(/<PageViews\b/g) ?? []).length >= 7);
   assert.match(dashboard, /<select aria-label=\{t\("groupSectionSelect"\)\}[^\n]*value=\{selectedGroup.id\}/);
-  assert.match(read("src/components/member-detail.tsx"), /<SectionNav items=\{sectionItems\}/);
+  assert.match(read("src/components/member-detail.tsx"), /<PageViews defaultView=\{showLinkRequest \? "account-link" : "basic-info"\}/);
+});
+
+test("page views show the configured first task and preserve inactive form fields", () => {
+  const load = appModuleLoader({
+    mocks: { "./language-provider": { useLanguage: () => ({ t: key => key, locale: "en" }) } },
+  });
+  const { PageViews, PageView } = load("src/components/page-views.tsx");
+  const html = renderToStaticMarkup(createElement(PageViews, {
+    defaultView: "roster",
+    views: [{ id: "roster", label: "viewRoster" }, { id: "create", label: "viewAddMember" }],
+  }, [
+    createElement(PageView, { key: "roster", view: "roster" }, "Roster content"),
+    createElement(PageView, { key: "create", view: "create" }, createElement("input", { name: "draft" })),
+  ]));
+  assert.match(html, /aria-pressed="true"[^>]*>viewRoster/);
+  assert.match(html, /aria-pressed="false"[^>]*>viewAddMember/);
+  assert.match(html, /class="page-view">Roster content/);
+  assert.match(html, /class="page-view" hidden=""><input name="draft"/);
 });

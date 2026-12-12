@@ -224,16 +224,18 @@ test("stale member link request cleanup closes orphaned pending requests", () =>
   assert.match(staleLinkCleanupSource, /not exists/);
 });
 
-test("pages expose section navigation anchors for operator workflows", () => {
-  assert.match(sectionNavSource, /aria-label=\{t\("editorPageSections"\)\}/);
-  assert.doesNotMatch(sectionNavSource, /section-nav-label/);
-  assert.doesNotMatch(sectionNavSource, /빠른 이동/);
-  assert.match(sectionNavSource, /section-nav-links/);
-  assert.match(dashboardSource, /#member-list/);
-  assert.match(dashboardSource, /#attendance-checklist/);
-  assert.match(dashboardSource, /#link-requests/);
-  assert.match(memberDetailSource, /#basic-info/);
-  assert.match(memberDetailSource, /#care-followups/);
+test("management pages keep operator workflow anchors while opening task-specific views", () => {
+  const views = readFileSync(new URL("../src/components/page-views.tsx", import.meta.url), "utf8");
+  assert.match(views, /aria-label=\{t\("editorPageSections"\)\}/);
+  assert.match(views, /hidden=\{active !== view\}/);
+  for (const id of ["member-list", "attendance-checklist", "link-requests"]) {
+    assert.ok(dashboardSource.includes(`<PageView view="${id}">`));
+    assert.ok(dashboardSource.includes(`id="${id}"`));
+  }
+  for (const id of ["basic-info", "care-followups"]) {
+    assert.ok(memberDetailSource.includes(`<PageView view="${id}">`));
+    assert.ok(memberDetailSource.includes(`id="${id}"`));
+  }
 });
 
 test("app chrome uses compact emoji accents without replacing labels", () => {
@@ -732,7 +734,7 @@ test("permissions page exposes member search for role management", () => {
   assert.match(dashboardSource, /roleSearchQuery/);
   assert.match(dashboardSource, /멤버 검색/);
   assert.match(dashboardSource, /filteredRoleManagedMembers/);
-  assert.match(dashboardSource, /#permission-matrix[\s\S]*#admin-checks[\s\S]*#link-requests[\s\S]*#deleted-account-restore[\s\S]*#role-management/);
+  assert.match(dashboardSource, /aliases: \["admin-checks"\][\s\S]*id: "permission-matrix"[\s\S]*id: "link-requests"[\s\S]*id: "deleted-account-restore"[\s\S]*id: "role-management"/);
   assert.match(
     dashboardSource,
     /id="permission-matrix"[\s\S]*id="admin-checks"[\s\S]*id="link-requests"[\s\S]*id="deleted-account-restore"[\s\S]*id="role-management"/,

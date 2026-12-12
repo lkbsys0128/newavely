@@ -1,11 +1,8 @@
 .workspace { display: grid; gap: 20px; min-width: 0; width: 100%; max-width: 1040px; margin-inline: auto; }
-.workspace > :global(.management-form) { display: block; width: 100%; }
+.workspace :global(.management-form) { display: block; width: 100%; }
 .workspace > header h1 { margin: 0; }
 .workspace > header { margin-bottom: 0; }
-.workspace > .library { display: block; padding: 12px 0; border-top: 1px solid var(--line); }
-.library summary { cursor: pointer; min-height: 44px; align-content: center; font-size: 13px; font-weight: var(--font-weight-ui); }
-.library summary span { margin-left: 8px; color: var(--muted); font-size: 12px; }
-.library[open] summary { margin-bottom: 16px; }
+.workspace .library { padding: 0; border-bottom: 0; }
 .workspace .section[hidden] { display: none; }
 .workspace .section { border-bottom: 0; padding-top: 0; }
 .library, .section { display: grid; gap: 16px; padding-block: 20px; border-bottom: 1px solid var(--line); min-width: 0; }

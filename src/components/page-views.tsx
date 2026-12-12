@@ -1,0 +1,55 @@
+"use client";
+
+import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
+import type { MessageKey } from "@/lib/i18n";
+import { useLanguage } from "./language-provider";
+
+type View = { id: string; label: MessageKey; aliases?: string[] };
+const ActivePageView = createContext<string | undefined>(undefined);
+
+function subscribe(sync: () => void) {
+  window.addEventListener("hashchange", sync);
+  window.addEventListener("popstate", sync);
+  return () => {
+    window.removeEventListener("hashchange", sync);
+    window.removeEventListener("popstate", sync);
+  };
+}
+
+function readHash() { return window.location.hash.slice(1); }
+function readServerHash() { return ""; }
+
+export function PageViews({ views, defaultView, children }: {
+  views: View[];
+  defaultView: string;
+  children: ReactNode;
+}) {
+  const { t, locale } = useLanguage();
+  const hash = useSyncExternalStore(subscribe, readHash, readServerHash);
+  const active = views.find(({ id, aliases }) => id === hash || aliases?.includes(hash))?.id ?? defaultView;
+
+  function select(id: string) {
+    if (active !== id) {
+      window.history.pushState(null, "", `#${id}`);
+      window.dispatchEvent(new Event("hashchange"));
+    }
+  }
+
+  return (
+    <ActivePageView.Provider value={active}>
+      {views.length > 1 ? <div className="web-bulletin-reader-nav page-view-tabs" role="group" aria-label={t("editorPageSections")} lang={locale}>
+        {views.map(({ id, label }) => (
+          <button aria-pressed={active === id} key={id} onClick={() => select(id)} type="button">
+            {t(label)}
+          </button>
+        ))}
+      </div> : null}
+      {children}
+    </ActivePageView.Provider>
+  );
+}
+
+export function PageView({ view, children }: { view: string; children: ReactNode }) {
+  const active = useContext(ActivePageView);
+  return <div className="page-view" hidden={active !== view}>{children}</div>;
+}

@@ -107,8 +107,8 @@
 :root .main-content :is(.prayer-template-controls, .prayer-generation-panel) { border: 0; border-block: 1px solid var(--line); border-radius: 0; padding-inline: 0; box-shadow: none; background: transparent; }
 
 /* Editors remain above scenery; read-only pages keep the seasonal appearance. */
-:root[data-season] body:has([data-editor-active="true"], .member-detail-modal.open, .new-family-management-modal, .group-modal-admin-tools, .attendance-reason-modal, details[open] > .disclosure-body > form, .calendar-event-editor, .feedback-compose-panel, .bulletin-upload) :is(.christmas-scene, .christmas-snow) { display: none; }
-:root[data-season] body:has([data-editor-active="true"], .member-detail-modal.open, .new-family-management-modal, .group-modal-admin-tools, .attendance-reason-modal, details[open] > .disclosure-body > form, .calendar-event-editor, .feedback-compose-panel, .bulletin-upload) :is(.christmas-scene, .christmas-snow) * { animation-play-state: paused; }
+:root[data-season] body:has([data-editor-active="true"], .member-detail-modal.open, .new-family-management-modal, .group-modal-admin-tools, .attendance-reason-modal, details[open] > .disclosure-body > form:not(.page-view[hidden] *), :is(.calendar-event-editor, .feedback-compose-panel):not(.page-view[hidden] *), .bulletin-upload, .group-page-dialog[open]) :is(.christmas-scene, .christmas-snow) { display: none; }
+:root[data-season] body:has([data-editor-active="true"], .member-detail-modal.open, .new-family-management-modal, .group-modal-admin-tools, .attendance-reason-modal, details[open] > .disclosure-body > form:not(.page-view[hidden] *), :is(.calendar-event-editor, .feedback-compose-panel):not(.page-view[hidden] *), .bulletin-upload, .group-page-dialog[open]) :is(.christmas-scene, .christmas-snow) * { animation-play-state: paused; }
 :root .main-content :is(.member-detail-modal, .new-family-management-modal, .group-members-modal, .attendance-reason-modal) { border-radius: 8px; max-height: calc(100dvh - 32px); overscroll-behavior: contain; }
 
 @media (max-width: 640px) {
@@ -272,5 +272,79 @@
 @media (min-width: 701px) {
   :root .management-content #group-metrics .metric-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+:root .main-content .page-view-tabs {
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+  margin-bottom: 12px;
+  scrollbar-width: thin;
+}
+
+:root .main-content .page-view-tabs button {
+  flex: 1 0 auto;
+  min-height: 44px;
+  padding: 8px 12px;
+  white-space: nowrap;
+}
+
+:root .main-content .editorial-dashboard > .page-view-tabs {
+  margin-bottom: 0;
+}
+
+.page-view {
+  display: contents;
+}
+
+.page-view[hidden],
+.dashboard-insights:not(:has(> .page-view:not([hidden]))) {
+  display: none;
+}
+
+.calendar-layout.calendar-month-view {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.compact-page-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding-top: 12px;
+}
+
+.compact-page-pagination button {
+  min-height: 44px;
+}
+
+.member-extra-filters > summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+  font-weight: var(--font-weight-ui);
+}
+
+.member-extra-filters[open] > summary {
+  margin-bottom: 8px;
+}
+
+.resource-page .community-home-heading > .action-icon {
+  margin-inline-start: auto;
+}
+
+.resource-page .community-home-heading > div {
+  min-width: 0;
+}
+
+@media (max-width: 700px) {
+  :root .management-content .editorial-dashboard .metric-card {
+    min-height: 96px;
+    padding: 12px;
+  }
+
+  :root .management-content .editorial-dashboard .metric-card:last-child {
+    min-height: 0;
   }
 }

@@ -49,7 +49,7 @@ test("anonymous link UI has no mutation controls and does not load the roster", 
   assert.match(page, /isRegisteredMember\(member\)/);
   const ui = read("../src/components/dashboard.tsx").split("export function LinksPageContent")[1].split("const newFamilyStatusLabels")[0];
   assert.match(ui, /Boolean\(user && hasPermission\(user.role, "links:write"\)\)/);
-  assert.match(ui, /<details className="resource-create"/);
+  assert.match(ui, /canCreateLinks && showCreateLink \? \([\s\S]*<PageActionDialog title=\{t\("linksAdd"\)\}/);
   assert.match(ui, /community-home-links resource-list/);
   assert.match(ui, /window.confirm\(t\("linksDeleteConfirm"\)\)/);
   assert.match(ui, /rel="noopener noreferrer"/);
