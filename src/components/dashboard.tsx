@@ -1957,6 +1957,7 @@ function MemberMinistryLabels({
 
 export function GroupsPageContent({ user, members, groups, globalStats, attendanceEvents = [] }: AppDataProps) {
   const { t, locale } = useLanguage();
+  const [section, setSection] = useState("group-network");
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const canManageGroups = hasPermission(user.role, "groups:write");
   const canDeleteGroups = canUseDeleteActions(user.role);
@@ -1993,55 +1994,59 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
   const selectedMemberCount = groupStats?.groups.find((group) => group.id === selectedGroup?.id)?.memberCount
     ?? selectedMembers.length;
 
+  const sections = [
+    { id: "group-network", label: t("groupTabsTitle") },
+    { id: "group-metrics", label: t("groupSectionSummary") },
+    ...(!isMemberView ? [{ id: "unassigned-members", label: t("groupTabsUnassigned") }] : []),
+    ...(canManageGroups ? [{ id: "group-create", label: t("groupSectionAdd") }] : []),
+  ];
+  const activeSection = sections.find(({ id }) => id === section)?.id ?? "group-network";
+
   return (
     <>
-      <PageHeader eyebrow="순 관리" title="순" user={user} />
-      <SectionNav
-        items={[
-          { href: "#group-metrics", label: "요약" },
-          ...(canManageGroups ? [{ href: "#group-create", label: "순 추가" }] : []),
-          { href: "#group-network", label: t("groupTabsTitle") },
-          ...(!isMemberView ? [{ href: "#unassigned-members", label: "미배정" }] : []),
-        ]}
-      />
-      <div className="metric-grid" id="group-metrics">
-        <article className="metric-card">
-          <span>전체 활동 멤버</span>
-          <strong>{groupStats?.activeMembers ?? activeMembers.length}</strong>
-          <small>비활성 멤버 제외</small>
-        </article>
-        <article className="metric-card">
-          <span>순</span>
-          <strong>{visibleGroups.length}</strong>
-          <small>{isMemberView ? "내가 속한 순" : "현재 등록된 순"}</small>
-        </article>
-        <article className="metric-card">
-          <span>미배정</span>
-          <strong>{groupStats?.unassignedMembers ?? unassignedMembers.length}</strong>
-          <small>순 배정 필요</small>
-        </article>
-        <article className="metric-card">
-          <span>배정 완료</span>
-          <strong>{groupStats?.assignedMembers ?? assignedMembers.length}</strong>
-          <small>리더 {groupStats?.assignedLeaderCount ?? assignedLeaderCount}/{visibleGroups.length}명 배정</small>
-        </article>
+      <div lang={locale}>
+        <PageHeader eyebrow={t("groupSectionManagement")} title={t("groupSectionTitle")} user={null} />
+        <div className="web-bulletin-reader-nav group-section-nav" role="group" aria-label={t("editorPageSections")}>
+          {sections.map(({ id, label }) => (
+            <button aria-controls={id} aria-pressed={activeSection === id} key={id} onClick={() => setSection(id)} type="button">
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div hidden={activeSection !== "group-metrics"} id="group-metrics" lang={locale}>
+        <div className="metric-grid">
+          <article className="metric-card">
+            <span>{t("groupSectionActive")}</span>
+            <strong>{groupStats?.activeMembers ?? activeMembers.length}</strong>
+          </article>
+          <article className="metric-card">
+            <span>{t("groupSectionTitle")}</span>
+            <strong>{visibleGroups.length}</strong>
+          </article>
+          <article className="metric-card">
+            <span>{t("groupTabsUnassigned")}</span>
+            <strong>{groupStats?.unassignedMembers ?? unassignedMembers.length}</strong>
+          </article>
+          <article className="metric-card">
+            <span>{t("groupSectionAssigned")}</span>
+            <strong>{groupStats?.assignedMembers ?? assignedMembers.length}</strong>
+            <small>{t("groupTabsLeader")} {groupStats?.assignedLeaderCount ?? assignedLeaderCount}/{visibleGroups.length}</small>
+          </article>
+        </div>
       </div>
 
       {canManageGroups ? (
-        <DisclosurePanel
-          id="group-create"
-          title="순 추가"
-          meta="이름과 리더를 지정"
-        >
+        <section className="panel" hidden={activeSection !== "group-create"} id="group-create" lang={locale}>
           <form action={createGroupAction} className="member-form group-create-form">
             <label>
-              순 이름
-              <input name="name" required placeholder="예: 은미 순" />
+              {t("groupSectionName")}
+              <input name="name" required />
             </label>
             <label>
-              리더
+              {t("groupTabsLeader")}
               <select name="leaderMemberId">
-                <option value="">미배정</option>
+                <option value="">{t("groupTabsUnassigned")}</option>
                 {groupLeaderOptions.map((member) => (
                   <option key={member.id} value={member.id}>
                     {member.displayName} · {member.groupName}
@@ -2052,18 +2057,17 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
             <div className="form-actions">
               <ActionMessage state={createGroupState} />
               <button className="primary-button" type="submit" disabled={isCreatingGroup}>
-                추가
+                {t("groupSectionAdd")}
               </button>
             </div>
           </form>
-        </DisclosurePanel>
+        </section>
       ) : null}
 
-      <section className="panel group-tabs-panel" id="group-network" aria-labelledby="group-tabs-title" lang={locale}>
-        <h2 id="group-tabs-title">{t("groupTabsTitle")}</h2>
+      <section className="panel group-tabs-panel" hidden={activeSection !== "group-network"} id="group-network" aria-label={t("groupTabsTitle")} lang={locale}>
         {selectedGroup ? (
           <>
-            <div className="group-tabs" role="group" aria-labelledby="group-tabs-title">
+            <div className="group-tabs" role="group" aria-label={t("groupTabsTitle")}>
               {groupTabs.map((group) => (
                 <button
                   aria-controls="group-tab-content"
@@ -2102,8 +2106,8 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
             </div>
           </>
         ) : <p className="meta">{t("groupTabsEmpty")}</p>}
-        <ActionMessage state={deleteGroupState} />
       </section>
+      <ActionMessage state={deleteGroupState} />
 
       {groupMembersModal ? (
         <GroupMembersModal
@@ -2173,8 +2177,9 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
           </div>
         </div>
       ) : null}
-      {!isMemberView && unassignedMembers.length > 0 ? (
-        <DisclosurePanel id="unassigned-members" title="미배정 멤버" meta={`${unassignedMembers.length}명`}>
+      {!isMemberView ? (
+        <section className="panel" hidden={activeSection !== "unassigned-members"} id="unassigned-members" lang={locale}>
+          {unassignedMembers.length === 0 ? <p className="meta">{t("groupSectionNoUnassigned")}</p> : null}
           <div className="group-member-list">
             {unassignedMembers.map((member) => (
               <Link className="member-chip" href={`/members/${member.id}`} key={member.id}>
@@ -2182,7 +2187,7 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
               </Link>
             ))}
           </div>
-        </DisclosurePanel>
+        </section>
       ) : null}
     </>
   );

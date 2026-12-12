@@ -5,6 +5,8 @@ export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
 
 const ko = {
+  groupSectionTitle: "순", groupSectionManagement: "순 관리", groupSectionSummary: "요약", groupSectionAdd: "순 추가",
+  groupSectionName: "순 이름", groupSectionActive: "활동 멤버", groupSectionAssigned: "배정 완료", groupSectionNoUnassigned: "미배정 멤버가 없습니다.",
   groupTabsTitle: "순별 명단", groupTabsLeader: "순장", groupTabsUnassigned: "미배정",
   groupTabsMember: "명", groupTabsMembers: "명", groupTabsDetails: "순 상세",
   groupTabsRoster: "멤버 명단", groupTabsEmptyRoster: "표시할 멤버가 없습니다.", groupTabsEmpty: "표시할 순이 없습니다.",
@@ -90,6 +92,8 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  groupSectionTitle: "Groups", groupSectionManagement: "Group management", groupSectionSummary: "Overview", groupSectionAdd: "Add group",
+  groupSectionName: "Group name", groupSectionActive: "Active members", groupSectionAssigned: "Assigned", groupSectionNoUnassigned: "No unassigned members.",
   groupTabsTitle: "Groups", groupTabsLeader: "Leader", groupTabsUnassigned: "Unassigned",
   groupTabsMember: "member", groupTabsMembers: "members", groupTabsDetails: "Group details",
   groupTabsRoster: "Member roster", groupTabsEmptyRoster: "No members to display.", groupTabsEmpty: "No groups to display.",

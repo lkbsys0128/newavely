@@ -43,7 +43,7 @@ export function AppPageGate({
   }
 
   return (
-    <main className="main-content">
+    <main className="main-content management-content">
       <AdminNotificationBar data={data} />
       {children(data)}
     </main>

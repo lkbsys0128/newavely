@@ -719,6 +719,10 @@ test("group management uses active member choices and supports audited delete", 
 });
 
 test("group page shows the selected visible group's roster and keeps group details available", () => {
+  assert.match(dashboardSource, /const \[section, setSection\] = useState\("group-network"\)/);
+  for (const section of ["group-network", "group-metrics", "group-create", "unassigned-members"]) {
+    assert.ok(dashboardSource.includes(`hidden={activeSection !== "${section}"} id="${section}"`));
+  }
   assert.match(dashboardSource, /groupTabs\.find\(\(group\) => group.id === selectedGroupId\) \?\? groupTabs\[0\]/);
   assert.match(dashboardSource, /aria-pressed=\{group.id === selectedGroup.id\}/);
   assert.match(dashboardSource, /groupLeaderOptions\.filter\(\(member\) => member.groupId === selectedGroup.id\)/);
