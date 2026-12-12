@@ -56,6 +56,7 @@ const appPageDataSource = readFileSync(new URL("../src/lib/app-page-data.ts", im
 const rbacSource = readFileSync(new URL("../src/lib/rbac.ts", import.meta.url), "utf8");
 const globalCssSource = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
 const appGateSource = readFileSync(new URL("../src/components/app-page-gate.tsx", import.meta.url), "utf8");
+const errorPanelSource = readFileSync(new URL("../src/components/error-panel.tsx", import.meta.url), "utf8");
 const dashboardSource = readFileSync(new URL("../src/components/dashboard.tsx", import.meta.url), "utf8");
 const memberVisibilitySource = readFileSync(new URL("../src/lib/member-visibility.ts", import.meta.url), "utf8");
 const feedbackPageSource = readFileSync(new URL("../src/app/feedback/page.tsx", import.meta.url), "utf8");
@@ -185,15 +186,14 @@ test("member permanent delete follows role hierarchy and is audited", () => {
   assert.match(dashboardSource, /restoreDeletedAuthUser/);
   assert.match(dashboardSource, /restoreRequestedAt/);
   assert.match(dashboardSource, /restoreRequestNote/);
-  assert.match(appGateSource, /allowRestoreRequest=\{isDeletedAccountError\}/);
-  assert.match(appGateSource, /isDeletedAccountError/);
-  assert.match(appGateSource, /로그인할 수 없는 계정입니다/);
+  assert.match(errorPanelSource, /allowRestoreRequest = code === "account_deleted"/);
+  assert.match(appGateSource, /code=\{data.errorCode \?\? "unavailable"\}/);
   assert.match(dashboardSource, /복구/);
   assert.match(dataSource, /이전에 삭제된 멤버 계정/);
   assert.match(dataSource, /다시 활성화가 필요하면 Newavely 운영 관리자에게 연락해주세요/);
   assert.match(dataSource, /현재 비활성화되어 로그인할 수 없습니다/);
-  assert.match(appGateSource, /로그인할 수 없는 계정입니다/);
-  assert.match(appGateSource, /계정 확인 필요/);
+  assert.match(errorPanelSource, /dataLoadAccountTitle/);
+  assert.doesNotMatch(appGateSource, /data.message.includes/);
   assert.match(schemaSource, /create table deleted_auth_users/);
   assert.match(schemaSource, /authorized users can delete lower role members/);
   assert.match(deleteRolePoliciesSource, /authorized users can delete lower role members/);
