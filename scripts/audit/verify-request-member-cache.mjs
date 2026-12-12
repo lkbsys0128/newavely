@@ -9,6 +9,7 @@ const { renderToReadableStream } = require("next/dist/compiled/react-server-dom-
 const load = appModuleLoader();
 const { readCurrentMemberRow, getRenderMemberRow } = load("src/lib/supabase/current-member-row.ts");
 const { getOrCreateCurrentMember } = load("src/lib/supabase/data.ts");
+const { measureServerWork } = load("src/lib/server-performance.ts");
 const user = { id: "synthetic-actor" };
 
 function fixture() {
@@ -58,6 +59,31 @@ assert.equal(before.reads(), 2);
 const after = fixture();
 await render(() => getRenderMemberRow(after.client, user.id), () => getRenderMemberRow(after.client, user.id));
 assert.equal(after.reads(), 1);
+
+const loggingBefore = process.env.PERFORMANCE_LOGGING;
+const infoBefore = console.info;
+const measuredMemberReads = [];
+try {
+  for (const enabled of [false, true]) {
+    if (enabled) process.env.PERFORMANCE_LOGGING = "1";
+    else delete process.env.PERFORMANCE_LOGGING;
+    const logs = [];
+    console.info = value => logs.push(JSON.parse(value));
+    const db = fixture();
+    await render(
+      () => measureServerWork("query.navigation-member", () => getRenderMemberRow(db.client, user.id)),
+      () => measureServerWork("auth.member", () => getOrCreateCurrentMember(db.client, user, { renderSnapshot: true })),
+    );
+    assert.equal(db.reads(), 1, "Timing wrappers must preserve React render-local reuse");
+    measuredMemberReads.push(db.reads());
+    assert.equal(logs.length, enabled ? 2 : 0);
+    assert.equal(JSON.stringify(logs).includes(user.id), false);
+  }
+} finally {
+  console.info = infoBefore;
+  if (loggingBefore === undefined) delete process.env.PERFORMANCE_LOGGING;
+  else process.env.PERFORMANCE_LOGGING = loggingBefore;
+}
 
 for (const role of ["owner", "admin", "leader", "staff", "assistant", "welcome", "member"]) {
   for (const status of ["active", "care", "new", "inactive"]) {
@@ -228,7 +254,7 @@ await linksPageFixture("admin", "active", { publicError: true });
 await linksPageFixture("invalid-role", "active");
 
 console.log(JSON.stringify({ environment: "Real React Server Component renderer and Supabase SDK with synthetic fetch; no network or database",
-  beforeMemberReads: before.reads(), afterMemberReads: after.reads(), roleStateCases: 28,
+  beforeMemberReads: before.reads(), afterMemberReads: after.reads(), measuredMemberReads, roleStateCases: 28,
   concurrentRenders: 10, isolatedRequests: true, freshActions: true, revocationOnNextRequest: true,
   deletedUnlinkedAndErrorRecovery: true, sermonPageRoleCases: 28, linksPageRoleCases: 28,
   linksAuthReads: 1, linksMemberReads: 1, linksAnonymousUnlinkedAndErrors: true }));
