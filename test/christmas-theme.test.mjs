@@ -15,8 +15,8 @@ test("sermon readers never activate seasonal artwork, even when globally enabled
   }
   assert.equal(isSeasonalThemeExcluded("/bulletin"), false);
   assert.equal(isSeasonalThemeExcluded("/prayer"), false);
-  assert.match(component, /if \(!enabled \|\| excluded\) return null/);
-  assert.match(component, /\[preference, excluded\]/);
+  assert.match(component, /if \(!personalReady \|\| !enabled \|\| excluded\) return null/);
+  assert.match(component, /\[preference, excluded, personalReady\]/);
 });
 const css = readFileSync(new URL("../src/app/christmas-theme.css", import.meta.url), "utf8");
 const layout = readFileSync(new URL("../src/app/layout.tsx", import.meta.url), "utf8");

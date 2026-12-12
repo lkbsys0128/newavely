@@ -21,8 +21,8 @@ type SupabaseLike = {
   from: (table: string) => {
     upsert: (
       values: NewFamilyApplicantUpsert[],
-      options: { onConflict: string },
-    ) => { select: (columns: string, options?: { count?: "exact" }) => unknown };
+      options: { onConflict: string; count: "exact" },
+    ) => PromiseLike<{ error: { message: string } | null; count: number | null }>;
   };
 };
 
@@ -150,10 +150,9 @@ export async function syncNewFamilyApplicantsFromSheet(supabase: SupabaseLike) {
     };
   }
 
-  const { error, count } = (await supabase
+  const { error, count } = await supabase
     .from("new_family_applicants")
-    .upsert(rows, { onConflict: "source_key" })
-    .select("id", { count: "exact" })) as { error: { message: string } | null; count: number | null };
+    .upsert(rows, { onConflict: "source_key", count: "exact" });
 
   if (error) throw new Error(error.message);
 
