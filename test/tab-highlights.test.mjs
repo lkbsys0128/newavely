@@ -41,14 +41,13 @@ test("shared section links cannot inherit filled filter selection styles", () =>
   assert.match(css, /\.section-nav a:focus-visible \{ outline: 2px solid var\(--accent\); outline-offset: -3px; \}/);
 });
 
-test("management jump links retain hash semantics and group tabs select a single view", () => {
+test("management jump links retain hash semantics and the group picker controls the roster", () => {
   const nav = read("src/components/section-nav.tsx");
   assert.match(nav, /href=\{item.href\}/);
   assert.match(nav, /aria-current=\{activeHref === item.href \? "location"/);
   assert.match(nav, /addEventListener\("hashchange", updateHash\)/);
   const dashboard = read("src/components/dashboard.tsx");
   assert.ok((dashboard.match(/<SectionNav\b/g) ?? []).length >= 8);
-  assert.match(dashboard, /className="web-bulletin-reader-nav group-section-nav"/);
-  assert.match(dashboard, /aria-controls=\{id\} aria-pressed=\{activeSection === id\}/);
+  assert.match(dashboard, /<select aria-label=\{t\("groupSectionSelect"\)\}[^\n]*value=\{selectedGroup.id\}/);
   assert.match(read("src/components/member-detail.tsx"), /<SectionNav items=\{sectionItems\}/);
 });
