@@ -74,3 +74,22 @@ build pass. The actual Supabase SDK / disposable PostgreSQL 17.6 / PostgREST
 applicant, and app-managed fields preserved while sheet memo updates. Temporary
 containers/network were removed. No real sheet, applicant or production write.
 Partial data/audit success remains explicit, not transactional rollback.
+
+## December 11 merge verification
+
+Integrated main `be9ef66`, including PR 276, without conflicts. Clean locked
+installation on Node 24.22.3, typecheck, all 449 tests (no skips), changed-file
+lint (four files, no warnings), and production build passed.
+
+The actual Supabase SDK / disposable PostgreSQL 17.6 / PostgREST 13.0.7 check
+passed again: two upserts returned empty bodies and correct counts, retained
+one applicant, preserved managed fields, and updated the sheet-owned memo.
+The temporary containers and network were removed and their absence checked.
+The local production-mode Cron endpoint returned 401 for a request without
+authorization; the temporary application server was stopped afterward.
+
+No real Google Sheet, applicant, hosted database, Cron schedule, credentials or
+environment settings were changed. No Production sync was force-run. The next
+normal authorized sync still needs operational observation of data and audit
+outcomes; separate upsert/audit transactions and row-number identity limitations
+are unchanged.
