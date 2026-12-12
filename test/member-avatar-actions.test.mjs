@@ -10,9 +10,9 @@ const id="11111111-1111-4111-8111-111111111111";
 function load(path,mocks) {
  const source=readFileSync(new URL(path,import.meta.url),"utf8");
  const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
- const module={exports:{}};
- vm.runInNewContext(compiled,{module,exports:module.exports,require:name=>mocks[name]??require(name),Buffer,File,Blob,FormData,Response,URL});
- return module.exports;
+ const compiledModule={exports:{}};
+ vm.runInNewContext(compiled,{module:compiledModule,exports:compiledModule.exports,require:name=>mocks[name]??require(name),Buffer,File,Blob,FormData,Response,URL});
+ return compiledModule.exports;
 }
 function fixture(options={}) {
  const calls=[];

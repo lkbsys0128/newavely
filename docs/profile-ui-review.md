@@ -24,7 +24,7 @@ Date: 2026-12-12 (America/Los_Angeles)
 
 - `npm run typecheck`: passed.
 - `npm test`: 474 passed, including actual image decoding/re-encoding, mocked action/Storage error paths, and isolated PGlite policy/RPC/audit tests.
-- Targeted ESLint: no errors; three pre-existing unused-code warnings in `dashboard.tsx`.
+- `npm run lint:changed`: no errors; seven pre-existing unused-code warnings in `actions.ts` and `dashboard.tsx`.
 - `npm run build`: passed locally, without deployment.
 - Chrome/Playwright: 60 view/width/theme/language combinations across members, newcomers and profile at 320, 390, 430, 768 and 1440px, both light/dark and Korean/English. No document horizontal overflow or browser runtime errors.
 - Interactions checked: settings menu and Escape, add-member view, inactive filter, avatar dialog/preset/Escape, attendance dates and invalid custom range, select chevron inset.
