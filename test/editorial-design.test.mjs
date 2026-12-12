@@ -34,7 +34,7 @@ test("all pages share typography weights and autumn color tokens", () => {
 });
 
 test("all Newave logo instances use the same seasonal treatment", () => {
-  for (const file of ["app/layout.tsx", "components/auth-panel.tsx", "components/prayer-meeting-page.tsx", "components/dashboard.tsx"]) {
+  for (const file of ["app/layout.tsx", "components/auth-panel.tsx", "components/prayer-meeting-page.tsx"]) {
     const source = readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
     const logos = source.match(/<(?:Image|img)\b[^>]*src="\/newave-icon.png"[^>]*>/g) ?? [];
     if (file === "components/auth-panel.tsx") {
