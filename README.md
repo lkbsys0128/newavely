@@ -36,6 +36,14 @@ Choosing Site default removes that override. Legacy personal storage keys remain
 English sermon reading routes always disable seasonal decorations, regardless of either setting.
 No additional environment variables are required.
 
+### 프로필 사진 (069)
+
+`db/069_member_avatars.sql`을 068 다음에 **비운영 DB에서 먼저 검증**한 뒤 앱 배포 전에 적용합니다. 추가 환경 변수는 없습니다. `member-avatars`는 비공개 버킷이며, 등록된 active/care 멤버만 본인 사진·기본 아바타를 변경합니다. 등록 멤버끼리 사진·이름·순만 공유하고 연락처·출석·메모의 기존 권한은 유지합니다. 가입 대기·비활성·삭제 계정·익명은 사진을 읽거나 쓸 수 없습니다.
+
+사진은 브라우저에서 512px 정사각형으로 줄이고 서버에서 JPEG로 다시 인코딩해 EXIF를 제거합니다. 원본 최대 5MB, 업로드 최대 1MB. `/api/member-avatar`는 사용자 세션과 Storage RLS를 사용하며 외부 공개 URL/서비스 역할로 우회하지 않습니다. 저장 RPC는 본인만 변경, 충돌 검사, 감사 로그를 원자적으로 처리합니다. 파일은 DB dump에 포함되지 않으므로 Storage 백업 범위를 별도로 확인합니다. 기존 사진 교체 시 이전 파일 삭제는 best-effort이며 실패한 고아 파일은 비공개로 남습니다.
+
+검증: `npm test`의 `member-avatar-sql.test.mjs`는 격리된 PGlite에서 권한·충돌·감사·Storage 정책을 검사합니다. 실제 Storage 업로드는 Preview DB에 069 적용 후 확인해야 합니다. 운영 DB에는 자동 적용하지 않습니다.
+
 ### 설교 자료와 주보 작성 (068)
 
 `db/068_sermon_materials.sql`을 067 다음에 적용합니다. `/sermons`에서 승인된 관리자/최고관리자가 설교 원문과 나눔 자료를 저장하고 준비 완료로 표시합니다. 새 주보 편집기에서 설교를 선택하고, 영문 설교·나눔·광고 AI 초안을 각각 검토 후 적용합니다. 기존 주보 저장/게시와 버전 검사를 유지합니다. 최고관리자는 권한 페이지에서 역할별 메뉴를 확인할 수 있습니다.

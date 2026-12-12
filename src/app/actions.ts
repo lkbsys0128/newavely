@@ -256,7 +256,7 @@ const careFollowupSchema = z.object({
   note: z.string().min(1, "팔로업 메모를 입력해주세요."),
 });
 
-const internalCustomFieldKeys = new Set(["google_account_name", "google_account_email", "onboarding_status", "merged_source_member_id"]);
+const internalCustomFieldKeys = new Set(["google_account_name", "google_account_email", "onboarding_status", "merged_source_member_id", "profile_avatar"]);
 
 const updateCareFollowupSchema = careFollowupSchema.extend({
   id: z.string().uuid(),
@@ -574,6 +574,7 @@ function mergeCustomFields(survivorMember: Record<string, unknown>, sourceMember
   return {
     ...sourceFields,
     ...survivorFields,
+    profile_avatar: survivorFields.profile_avatar,
     google_account_name: survivorMember.name ?? null,
     merged_source_member_id: sourceMember.id,
     merged_source_member_name: sourceMember.name ?? null,
@@ -1603,6 +1604,7 @@ export async function updateMemberCustomFields(_previousState: ActionState, form
     for (const [key, value] of formData.entries()) {
       if (!key.startsWith("custom_")) continue;
       const fieldKey = key.replace(/^custom_/, "");
+      if (fieldKey === "profile_avatar") continue;
       const parsedValue = parseCustomFieldValue(value);
       if (fieldKey in customFields) {
         customFields[fieldKey] = [...(Array.isArray(customFields[fieldKey]) ? customFields[fieldKey] : [customFields[fieldKey]]), parsedValue];

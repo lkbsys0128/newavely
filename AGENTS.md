@@ -217,6 +217,8 @@ npm run build
 
 ## UI/UX 기준
 
+- 프로필 아바타는 `069_member_avatars.sql`의 비공개 `member-avatars` 버킷과 `save_my_member_avatar` RPC를 사용합니다. active/care 등록 멤버끼리 사진·이름·순만 공유하며, `scopeMembersForRole`의 연락처·출석·메모 제한은 유지합니다. 사진은 본인만 RPC로 변경하고 일반 custom-fields 저장/교적 병합으로 다른 사람의 사진을 복사하지 않습니다. `/api/member-avatar`는 사용자 Storage RLS를 사용하며 공개 URL 또는 service-role 우회를 추가하지 않습니다. 서버 JPEG 재인코딩, 충돌 확인, 감사 로그, 익명·가입 대기·비활성·삭제 계정 차단을 유지합니다.
+
 ### 공식 디자인: Quiet Wave
 
 모든 프론트엔드 변경은 루트 `DESIGN.md`를 먼저 읽고 따릅니다. Wave Line, 실제 공개 주보 날짜 기반 Weekly Edition, 작은 고정 Seasonal Pixel Landscape를 공식 시그니처로 유지합니다. 공통 토큰은 `globals.css`, 화면 표현은 `quiet-wave.css`, 계절 아트는 `christmas-theme.css`가 담당합니다. 계절 테마에서 UI 팔레트를 덮어쓰거나 별도 테마 시스템을 추가하지 않습니다.
