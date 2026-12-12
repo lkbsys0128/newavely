@@ -16,8 +16,15 @@ schema USAGE only in disposable PGlite fixtures. The 28 metadata requirements
 remain unchanged in number. Missing objects/roles still fail closed.
 
 This is a catalog readiness improvement, not an authorization policy audit,
-PostgREST schema-cache test, or hosted acceptance. No hosted SQL, Production
-change, role grant, member-data read, or paid provider request was performed.
+PostgREST schema-cache test, or hosted browser acceptance. A fresh catalog-only
+READ ONLY transaction on the confirmed `newavely-preview` project returned 27/28
+ready checks. The existing attendance direct-write prerequisite remains absent,
+as intentionally retained in the earlier review. No grant was added to make the
+report green. The test project reports PostgreSQL 17.11; local recovery checks
+use 17.6, so those environments must not be described as identical.
+
+No Production change, role grant, member-data read, or paid provider request was
+performed. The read-only transaction rolled back without calling application RPCs.
 See [Supabase schema access documentation](https://supabase.com/docs/guides/api/using-custom-schemas)
 for the distinction between schema and object privileges. Do not copy its broad
 example grants into this application's role model.
