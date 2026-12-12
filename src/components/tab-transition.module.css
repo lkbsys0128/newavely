@@ -1,0 +1,5 @@
+.surface { min-width: 0; }
+.surface[data-animating] { overflow-x: clip; }
+.content { min-width: 0; }
+.spaced { display: grid; gap: 24px; }
+@media (max-width: 640px) { .spaced { gap: 18px; } }

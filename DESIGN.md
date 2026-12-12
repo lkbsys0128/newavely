@@ -502,6 +502,7 @@ Sections 1-16 preserve the adopted source guide. This section records how it map
 | Shared interaction states | `src/app/autumn-theme.css`: existing `--interaction-*` aliases; filename retained for compatibility |
 | Quiet Wave page presentation | `src/app/quiet-wave.css`, imported last by `layout.tsx` |
 | Editors | `src/app/editor-design.css`, `EditorSectionNav`, `EditorCloseButton`, existing save bars |
+| Tab motion | `TabTransition`: 180ms directional 16px entrance, mounted panels, reduced-motion opt-out; shared by `PageViews`, bulletin reader and section editors |
 | Wave Line | `src/components/wave-line.tsx`: six static, decorative SVG paths using currentColor |
 | Edition typography | `src/components/weekly-edition.tsx`, `src/lib/weekly-edition.ts` |
 | Public edition data | `src/components/public-weekly-edition.tsx`: existing `get_public_bulletin` RPC; only valid `event_date` passed to the client |
@@ -523,6 +524,7 @@ Sections 1-16 preserve the adopted source guide. This section records how it map
 - The home performs one public RPC within a Suspense boundary. No new history reads, privileged client, database changes or data-write behavior. The existing registration gate and signed-in dashboard remain intact.
 - General page sections are unframed. Actual record cards, tables, popovers, dialogs and semantic statuses keep useful boundaries. Legacy CSS outside the common presentation layer is not wholesale rewritten.
 - Print hides the decorative Wave Line and seasonal art. The design-preview fixtures remain development-only.
+- Mobile tab swipes require a deliberate horizontal gesture, do not wrap, and never replace the visible tab buttons. Inputs, links, drag handles, nested tab surfaces, horizontal scrollers, text selection, multi-touch and browser-edge gestures are excluded. Use `data-no-tab-swipe` for additional custom interactive surfaces. Keep save bars outside section motion and do not key-remount forms on tab changes.
 
 ### Required regression checks
 
