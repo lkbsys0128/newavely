@@ -4,6 +4,7 @@ export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
 
 const ko = {
+  bulletinEditorLoading: "주보 편집기를 불러오는 중…",
   editorPageSections: "페이지 섹션", editorSermonSections: "설교 편집 섹션", editorPrayerModes: "기도회 생성 방식", editorBasicInfo: "기본 정보", editorSavePublic: "저장 · 공개", editorAddRow: "행 추가", editorCancel: "취소",
   ...sermonKo,
   bulletinEditorBasics: "기본 정보", bulletinEditorNew: "새 주보", bulletinEditorTitle: "주보 수정", bulletinEditorPreview: "미리보기", bulletinEditorSections: "주보 편집 섹션",
@@ -76,6 +77,7 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  bulletinEditorLoading: "Loading bulletin editor…",
   editorPageSections: "Page sections", editorSermonSections: "Sermon editing sections", editorPrayerModes: "Prayer creation method", editorBasicInfo: "Basics", editorSavePublic: "Save and publish", editorAddRow: "Add row", editorCancel: "Cancel",
   bulletinEditorBasics: "Basics", bulletinEditorNew: "New bulletin", bulletinEditorTitle: "Edit bulletin", bulletinEditorPreview: "Preview", bulletinEditorSections: "Bulletin editing sections",
   bulletinEditorDraftNotice: "Drafts stay private until published.", bulletinEditorCloseConfirm: "Close the editor? Unsaved changes will be lost.", bulletinEditorPublishConfirm: "Publish this bulletin?", bulletinEditorSaving: "Saving…", bulletinEditorPublish: "Publish",

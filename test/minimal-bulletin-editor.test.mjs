@@ -5,7 +5,7 @@ import test from "node:test";
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 
 test("minimal bulletin editor keeps labeled controls and selected section semantics", () => {
-  const source = read("../src/components/web-bulletin.tsx");
+  const source = read("../src/components/web-bulletin-editor.tsx");
   assert.match(source, /aria-label=\{t\(preview \? "edit" : "bulletinEditorPreview"\)\}/);
   assert.match(source, /<EditorSectionNav label=\{t\("bulletinEditorSections"\)\}/);
   assert.match(source, /aria-pressed=\{!editingEnglish\}/);
