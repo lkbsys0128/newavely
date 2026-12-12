@@ -2,8 +2,9 @@ import type { NextConfig } from "next";
 import { withWorkflow } from "workflow/next";
 
 const nextConfig: NextConfig = {
+  agentRules: false,
   outputFileTracingIncludes: { "/*": ["./agent/newavely-bulletin/SKILL.md", "./agent/newavely-bulletin/references/december-06-reference.md"] },
-  experimental: { serverActions: { bodySizeLimit: "4mb" } },
+  experimental: { agentUpgrade: false, serverActions: { bodySizeLimit: "4mb" } },
   turbopack: {
     root: __dirname,
   },
