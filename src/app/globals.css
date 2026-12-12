@@ -8571,9 +8571,11 @@ button.prayer-source-link::after { display: none; }
   .web-bulletin-quick-link > span { grid-column: 1 / -1; grid-row: 2; }
 }
 .web-bulletin-reader-nav { display: flex; border-bottom: 1px solid var(--line); background: var(--surface); }
-.web-bulletin-reader-nav button { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 12px 4px; min-height: 48px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
-.web-bulletin-reader-nav button[aria-pressed="true"] { border-bottom-color: var(--accent); color: var(--interaction-ink); background: var(--interaction-selected); font-weight: var(--font-weight-ui); }
-.web-bulletin-reader-nav button:hover { background: var(--interaction-hover); }
+.web-bulletin-reader-nav button { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 12px 4px; min-height: 48px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); font: inherit; font-size: 14px; font-weight: var(--font-weight-ui); cursor: pointer; }
+.web-bulletin-reader-nav button[aria-pressed="true"] { border-bottom-color: var(--accent); color: var(--interaction-ink); }
+@media (hover: hover) and (pointer: fine) {
+  .web-bulletin-reader-nav button:hover:not([aria-pressed="true"]):not(:disabled) { color: var(--ink); }
+}
 .web-bulletin-reader-nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 .web-bulletin-section { padding: 20px 0; }
 .web-bulletin-section[hidden] { display: none; }
