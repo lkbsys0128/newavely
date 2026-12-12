@@ -1,5 +1,62 @@
 # Optimization review checkpoint
 
+## Remaining-review refresh: December 11, 2026
+
+Production baseline is now `0714a566f838001011e208fe586707d2c0984dd7` after
+the user's earlier, specific approvals. This continuation does not approve or
+perform any further Production merge, deployment, SQL, environment or role change.
+
+The local-only review tree `a569ddb0c55c373997aa902933cc7dd2121235c2` combines
+pending PRs #267, #268, #269, #270 and #277 with that main. Fresh validation:
+
+- 485 Node 24.23.0 tests, no failures/skips; typecheck and Next 16.2.6 build pass.
+- Changed-file lint: 19 files, zero errors and four existing action-argument warnings.
+- Backup guards: 11 Python tests and a new network-isolated PostgreSQL 17.6
+  synthetic encryption/decryption/restore run pass; temporary containers removed.
+- Attendance provisioning: 1/5/10/25/50 mixed callers retain two events/two audits;
+  repeated calls do not add audits. Full-schema check retains four events/four
+  audits across two dates. No hosted write or real roster data was used.
+- Dependency pins leave all 789 resolved non-root lockfile records unchanged.
+- AI failure/cancellation/retry checks remain injected local tests, not paid calls.
+
+The next unit also refreshed #262 against the same main, preserving render-local
+member reuse inside timing wrappers. Both logging-off/on RSC probes make one
+member read. Standalone: 456 tests, typecheck, build, eight changed code files
+linted with zero warnings/errors. Logging was not activated on a hosted target.
+The final six-PR local tree `e2013230dd0677312067a9775882f91a97ef8930` passes
+492 tests, typecheck, production build and 25-file changed-code lint (zero errors,
+the same four existing action-argument warnings). This tree remains local and is
+not a release branch; only the independently reviewable #262/#277 were updated.
+
+PR #277 now checks required schema USAGE as well as object privileges; it never
+grants access. Its standalone 458 tests, typecheck, lint and build pass. A fresh
+READ ONLY catalog query on the confirmed Preview project returns 27/28 ready
+checks. The intentionally withheld attendance direct-write prerequisite remains
+open; no broad grants or policy changes were used to make the report green.
+This is not hosted Auth/browser/Storage acceptance. Preview currently reports
+PostgreSQL 17.11, while the synthetic restore/provisioning image is 17.6.
+
+Read-only GitHub metadata still shows successful backup run 47953084709 with one
+retained encrypted artifact. Its real-artifact restore check was not executed;
+health is `attention`, not a failed backup and not proven full recovery. This
+continuation did not download or decrypt that real backup.
+
+### Still approval-gated or unverified
+
+- Production selection/merge of the remaining PRs; migration 071 must precede
+  #269 app deployment after explicit target approval.
+- Private coordinated DB/read/write boundary review and intended-visibility
+  decisions. Private findings and candidate implementations are not published.
+- Hosted authenticated Preview acceptance through the existing logged-in browser
+  only; no temporary sharing links or protection bypasses.
+- Actual backup artifact plus Supabase Auth/Storage recovery, live AI accounting,
+  and real-device/field performance samples. Synthetic success does not close them.
+- Framework maintenance #285 stays separate from the validated six-PR tree;
+  unrelated UI PR #281 is not included in this optimization review.
+
+Earlier records below are historical evidence, not current open-PR counts or
+authorization to release the local combined tree.
+
 ## Latest checkpoint: December 11, 2026
 
 The private source-review continuation now passes **816 Node 24 test-runner
