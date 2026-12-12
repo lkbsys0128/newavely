@@ -708,7 +708,7 @@ test("group management uses active member choices and supports audited delete", 
   assert.match(dashboardSource, /GroupMembersModal/);
   assert.match(dashboardSource, /상세보기/);
   assert.match(dashboardSource, /group-modal-admin-tools/);
-  assert.match(dashboardSource, /setGroupMembersModal\(node\.group\)/);
+  assert.match(dashboardSource, /setGroupMembersModal\(selectedGroup\)/);
   assert.doesNotMatch(dashboardSource, /<section className="group-grid"/);
   assert.doesNotMatch(dashboardSource, /group-card-overview/);
   assert.doesNotMatch(dashboardSource, /group-member-preview/);
@@ -718,29 +718,13 @@ test("group management uses active member choices and supports audited delete", 
   assert.match(memberDetailSource, /!isMergedPlaceholderMember\(item\)/);
 });
 
-test("group page renders a central Newavely network map", () => {
-  assert.match(dashboardSource, /const networkGroups = communityLeaderNetworkGroup \? visibleGroups\.filter/);
-  assert.match(dashboardSource, /const networkNodes = networkGroups\.map/);
-  assert.match(dashboardSource, /communityLeaderNetworkNode/);
-  assert.match(dashboardSource, /const allNetworkNodes = communityLeaderNetworkNode \? \[communityLeaderNetworkNode, \.\.\.networkNodes\] : networkNodes/);
-  assert.match(dashboardSource, /className="panel group-network-panel"/);
-  assert.match(dashboardSource, /className="group-network-lines"/);
-  assert.match(dashboardSource, /className="group-network-center"/);
-  assert.match(dashboardSource, /src="\/newave-icon\.png"/);
-  assert.match(dashboardSource, /<strong>뉴웨이브<\/strong>/);
-  assert.match(dashboardSource, /순장 \{node\.group\.leaderName\}/);
-  assert.match(dashboardSource, /className=\{`group-network-node/);
-  assert.match(dashboardSource, /community-leader/);
-  assert.doesNotMatch(dashboardSource, /key=\{`outer-\$\{node\.group\.id\}`\}/);
-  assert.match(dashboardSource, /draggable=\{false\}/);
-  assert.match(globalCssSource, /\.group-network-map/);
-  assert.match(globalCssSource, /\.group-network-lines line/);
-  assert.match(globalCssSource, /\.group-network-center/);
-  assert.match(globalCssSource, /\.group-network-node\.community-leader/);
-  assert.match(globalCssSource, /\.group-network-node:hover/);
-  assert.match(globalCssSource, /\.group-network-node:not\(:disabled\):active/);
-  assert.doesNotMatch(globalCssSource, /\.group-network-node:hover[\s\S]{0,240}scale\(1\.05\)/);
-  assert.doesNotMatch(globalCssSource, /\.group-network-lines \.outer-line/);
+test("group page shows the selected visible group's roster and keeps group details available", () => {
+  assert.match(dashboardSource, /groupTabs\.find\(\(group\) => group.id === selectedGroupId\) \?\? groupTabs\[0\]/);
+  assert.match(dashboardSource, /aria-pressed=\{group.id === selectedGroup.id\}/);
+  assert.match(dashboardSource, /groupLeaderOptions\.filter\(\(member\) => member.groupId === selectedGroup.id\)/);
+  assert.match(dashboardSource, /groupStats\?\.groups\.find\(\(group\) => group.id === selectedGroup\?\.id\)\?\.memberCount/);
+  assert.match(globalCssSource, /\.group-tabs \{[^}]*overflow-x: auto/);
+  assert.doesNotMatch(dashboardSource, /group-network-map/);
 });
 
 test("permissions page exposes member search for role management", () => {

@@ -1956,6 +1956,8 @@ function MemberMinistryLabels({
 }
 
 export function GroupsPageContent({ user, members, groups, globalStats, attendanceEvents = [] }: AppDataProps) {
+  const { t, locale } = useLanguage();
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const canManageGroups = hasPermission(user.role, "groups:write");
   const canDeleteGroups = canUseDeleteActions(user.role);
   const currentMember = members.find((member) => member.authUserId === user.id) ?? members.find((member) => member.email === user.email);
@@ -1980,33 +1982,16 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
   const assignedLeaderCount = visibleGroups.filter((group) => group.leaderMemberId).length;
   const groupStats = isMemberView ? undefined : globalStats?.groupPage;
   const groupLeaderOptions = [...activeMembers].sort((a, b) => a.name.localeCompare(b.name));
-  const communityLeaderNetworkGroup = visibleGroups.find((group) => group.name.includes("공동체 리더")) ?? null;
-  const networkGroups = communityLeaderNetworkGroup ? visibleGroups.filter((group) => group.id !== communityLeaderNetworkGroup.id) : visibleGroups;
-  const communityLeaderMembers = communityLeaderNetworkGroup
-    ? activeMembers.filter((member) => member.groupId === communityLeaderNetworkGroup.id)
+  const communityLeaderGroup = visibleGroups.find((group) => group.name.includes("공동체 리더"));
+  const groupTabs = communityLeaderGroup
+    ? [communityLeaderGroup, ...visibleGroups.filter((group) => group.id !== communityLeaderGroup.id)]
+    : visibleGroups;
+  const selectedGroup = groupTabs.find((group) => group.id === selectedGroupId) ?? groupTabs[0];
+  const selectedMembers = selectedGroup
+    ? groupLeaderOptions.filter((member) => member.groupId === selectedGroup.id)
     : [];
-  const communityLeaderNetworkNode = communityLeaderNetworkGroup
-    ? {
-        group: communityLeaderNetworkGroup,
-        x: 50,
-        y: 12,
-        memberCount: groupStats?.groups.find((item) => item.id === communityLeaderNetworkGroup.id)?.memberCount ?? communityLeaderMembers.length,
-      }
-    : null;
-  const networkNodes = networkGroups.map((group, index) => {
-    const nodeCount = Math.max(networkGroups.length, 1);
-    const angle = nodeCount === 1 ? 90 : -28 + (index * 236) / (nodeCount - 1);
-    const radians = (angle * Math.PI) / 180;
-    const radius = nodeCount <= 5 ? 33 : 37;
-    const groupMembers = activeMembers.filter((member) => member.groupId === group.id);
-    return {
-      group,
-      x: 50 + Math.cos(radians) * radius,
-      y: 50 + Math.sin(radians) * radius,
-      memberCount: groupStats?.groups.find((item) => item.id === group.id)?.memberCount ?? groupMembers.length,
-    };
-  });
-  const allNetworkNodes = communityLeaderNetworkNode ? [communityLeaderNetworkNode, ...networkNodes] : networkNodes;
+  const selectedMemberCount = groupStats?.groups.find((group) => group.id === selectedGroup?.id)?.memberCount
+    ?? selectedMembers.length;
 
   return (
     <>
@@ -2015,7 +2000,7 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
         items={[
           { href: "#group-metrics", label: "요약" },
           ...(canManageGroups ? [{ href: "#group-create", label: "순 추가" }] : []),
-          { href: "#group-network", label: "순 연결지도" },
+          { href: "#group-network", label: t("groupTabsTitle") },
           ...(!isMemberView ? [{ href: "#unassigned-members", label: "미배정" }] : []),
         ]}
       />
@@ -2074,41 +2059,50 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
         </DisclosurePanel>
       ) : null}
 
-      <section className="panel group-network-panel" id="group-network" aria-labelledby="group-network-title">
-        <div className="panel-heading">
-          <div>
-            <span className="eyebrow">공동체 네트워크</span>
-            <h2 id="group-network-title">순 연결 지도</h2>
-            <p className="meta">중앙의 뉴웨이브를 중심으로 각 순이 연결된 모습을 한눈에 봅니다.</p>
-          </div>
-          <span>{visibleGroups.length}개 순</span>
-        </div>
-        <div className="group-network-map" role="img" aria-label="뉴웨이브 순 연결 지도">
-          <svg aria-hidden="true" className="group-network-lines" viewBox="0 0 100 100" preserveAspectRatio="none">
-            {allNetworkNodes.map((node) => (
-              <line className="center-line" key={`center-${node.group.id}`} x1="50" y1="50" x2={node.x} y2={node.y} />
-            ))}
-          </svg>
-          <div className="group-network-center" aria-hidden="true">
-            <img alt="" className="seasonal-logo" src="/newave-icon.png" />
-            <strong>뉴웨이브</strong>
-          </div>
-          {allNetworkNodes.map((node) => (
-            <button
-              className={`group-network-node${node.group.id === communityLeaderNetworkGroup?.id ? " community-leader" : ""}`}
-              key={node.group.id}
-              style={{ left: `${node.x}%`, top: `${node.y}%` }}
-              type="button"
-              draggable={false}
-              onDragStart={(event) => event.preventDefault()}
-              onClick={() => setGroupMembersModal(node.group)}
-            >
-              <strong>{node.group.name}</strong>
-              <span>순장 {node.group.leaderName}</span>
-              <small>{node.memberCount}명</small>
-            </button>
-          ))}
-        </div>
+      <section className="panel group-tabs-panel" id="group-network" aria-labelledby="group-tabs-title" lang={locale}>
+        <h2 id="group-tabs-title">{t("groupTabsTitle")}</h2>
+        {selectedGroup ? (
+          <>
+            <div className="group-tabs" role="group" aria-labelledby="group-tabs-title">
+              {groupTabs.map((group) => (
+                <button
+                  aria-controls="group-tab-content"
+                  aria-pressed={group.id === selectedGroup.id}
+                  key={group.id}
+                  onClick={() => setSelectedGroupId(group.id)}
+                  type="button"
+                >
+                  {group.name}
+                </button>
+              ))}
+            </div>
+            <div className="group-tab-content" id="group-tab-content">
+              <div className="panel-heading group-tab-heading">
+                <div>
+                  <h3>{selectedGroup.name}</h3>
+                  <p className="meta">
+                    {t("groupTabsLeader")} {selectedGroup.leaderMemberId ? selectedGroup.leaderName : t("groupTabsUnassigned")}
+                    {" · "}
+                    {locale === "ko" ? `${selectedMemberCount}명` : `${selectedMemberCount} ${t(selectedMemberCount === 1 ? "groupTabsMember" : "groupTabsMembers")}`}
+                  </p>
+                </div>
+                <button className="secondary-button" onClick={() => setGroupMembersModal(selectedGroup)} type="button">
+                  {t("groupTabsDetails")}
+                </button>
+              </div>
+              {selectedMembers.length ? (
+                <div className="group-member-list" aria-label={t("groupTabsRoster")}>
+                  {selectedMembers.map((member) => (
+                    <Link className="member-chip" href={`/members/${member.id}`} key={member.id}>
+                      {member.displayName}
+                    </Link>
+                  ))}
+                </div>
+              ) : <p className="meta">{t("groupTabsEmptyRoster")}</p>}
+            </div>
+          </>
+        ) : <p className="meta">{t("groupTabsEmpty")}</p>}
+        <ActionMessage state={deleteGroupState} />
       </section>
 
       {groupMembersModal ? (
