@@ -1430,6 +1430,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
       <PageView view="member-create">
       <DisclosurePanel
         id="member-create"
+        defaultOpen
         title="멤버 추가"
         meta={canManageMembers ? "필수 정보만 먼저 입력" : "관리자/리더 권한 필요"}
       >
@@ -1860,7 +1861,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
       </PageView>
 
       <PageView view="duplicate-candidates">
-      <DisclosurePanel id="duplicate-candidates" title="중복/계정 연결 확인" meta={`${duplicateMemberCandidates.length}건 후보`}>
+      <DisclosurePanel id="duplicate-candidates" defaultOpen title="중복/계정 연결 확인" meta={`${duplicateMemberCandidates.length}건 후보`}>
         <div className="duplicate-list">
           {duplicateMemberCandidates.map((candidate) => {
             const linkedMember = candidate.members.find((member) => member.authUserId);
@@ -3879,6 +3880,7 @@ export function AttendanceManager({
       <PageView view="attendance-create">
       <DisclosurePanel
         id="attendance-create"
+        defaultOpen
         title="새 출석 이벤트"
         meta={canManageAttendance ? "날짜를 선택하면 주일 예배와 순모임이 함께 준비됩니다" : "리더/관리자 권한 필요"}
       >
@@ -5280,6 +5282,13 @@ export function AuditLogPageContent({ user, auditLogs }: { user: AppUser; auditL
           <h2>최근 변경 내역</h2>
           <span>{canReadAuditLogs ? `${auditLogs.length}건` : "관리자 권한 필요"}</span>
         </div>
+        {canReadAuditLogs && pageCount > 1 ? (
+          <nav className="compact-page-pagination" aria-label={t("viewAuditPages")} lang={locale}>
+            <button className="secondary-button" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)} type="button">{t("viewPreviousPage")}</button>
+            <span aria-live="polite">{currentPage + 1} / {pageCount}</span>
+            <button className="secondary-button" disabled={currentPage === pageCount - 1} onClick={() => setPage(currentPage + 1)} type="button">{t("viewNextPage")}</button>
+          </nav>
+        ) : null}
         {canReadAuditLogs ? (
           <div className="audit-list">
             {auditLogs.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map((log) => (
@@ -5323,13 +5332,6 @@ export function AuditLogPageContent({ user, auditLogs }: { user: AppUser; auditL
             </div>
           </article>
         )}
-        {canReadAuditLogs && pageCount > 1 ? (
-          <nav className="compact-page-pagination" aria-label={t("viewAuditPages")} lang={locale}>
-            <button className="secondary-button" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)} type="button">{t("viewPreviousPage")}</button>
-            <span aria-live="polite">{currentPage + 1} / {pageCount}</span>
-            <button className="secondary-button" disabled={currentPage === pageCount - 1} onClick={() => setPage(currentPage + 1)} type="button">{t("viewNextPage")}</button>
-          </nav>
-        ) : null}
       </section>
     </>
   );

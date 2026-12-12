@@ -393,7 +393,7 @@ export function MemberDetailPageContent({
 
       <PageView view="attendance-history">
       <MemberAttendanceRates members={[member]} events={attendanceEvents} />
-      <DisclosurePanel id="attendance-history" title="최근 출석 기록" meta={`${member.attendanceHistory.length}건`}>
+      <DisclosurePanel id="attendance-history" defaultOpen title="최근 출석 기록" meta={`${member.attendanceHistory.length}건`}>
         <div className="attendance-history">
           {member.attendanceHistory.slice(0, 8).map((record) => (
             <article className="history-row" key={record.eventId}>

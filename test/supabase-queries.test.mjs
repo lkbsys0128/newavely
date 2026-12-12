@@ -591,7 +591,9 @@ test("attendance checklist uses roster members and exposes search filters", () =
   assert.match(dashboardSource, /unreadAttendanceEventIds/);
   assert.match(dashboardSource, /hasUnread \? "● " : ""/);
   assert.match(dashboardSource, /id="attendance-stats"/);
-  assert.doesNotMatch(dashboardSource, /defaultOpen[\s\S]*id="attendance-stats"/);
+  const statsPanel = dashboardSource.match(/<DisclosurePanel\s+id="attendance-stats"[^>]*>/)?.[0];
+  assert.ok(statsPanel);
+  assert.doesNotMatch(statsPanel, /defaultOpen/);
   assert.match(globalCssSource, /attendance-page-flow/);
   assert.match(globalCssSource, /\.attendance-page-flow #attendance-stats/);
   assert.match(appPageDataSource, /eventGroupTrend/);
