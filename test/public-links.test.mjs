@@ -41,8 +41,11 @@ test("public links RPC grants only function execution and no member or write acc
 test("anonymous link UI has no mutation controls and does not load the roster", () => {
   const page = read("../src/app/links/page.tsx");
   assert.doesNotMatch(page, /getAppPageData|AppPageGate|service-role/);
-  assert.match(page, /let user: AppUser \| null = null/);
-  assert.match(page, /if \(auth.user\)/);
+  assert.match(page, /let user: Pick<AppUser, "role"> \| null = null/);
+  assert.match(page, /if \(authUser\)/);
+  assert.match(page, /getRequestAuth\(\)/);
+  assert.match(page, /getRenderMemberRow\(supabase, authUser.id\)/);
+  assert.doesNotMatch(page, /\.auth\.getUser\(|\.from\("members"\)|member\.name|member\.id/);
   assert.match(page, /isRegisteredMember\(member\)/);
   const ui = read("../src/components/dashboard.tsx").split("export function LinksPageContent")[1].split("const newFamilyStatusLabels")[0];
   assert.match(ui, /Boolean\(user && hasPermission\(user.role, "links:write"\)\)/);

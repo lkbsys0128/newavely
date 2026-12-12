@@ -1,6 +1,7 @@
 import { type Role } from "@/lib/rbac";
 import { AccountAccessError, classifyDataLoadError, dataLoadMessageKey } from "@/lib/data-load-errors";
 import { translate } from "@/lib/i18n";
+import { getRenderMemberRow, readCurrentMemberRow } from "@/lib/supabase/current-member-row";
 import type {
   AdminFeedbackMessage,
   AttendanceExtraCount,
@@ -244,6 +245,7 @@ async function getDeletedAuthUserBlock(supabase: SupabaseClient, authUserId: str
 export async function getOrCreateCurrentMember(
   supabase: SupabaseClient,
   user: { id: string; email?: string; name?: string },
+  options: { renderSnapshot?: boolean } = {},
 ) {
   const deletedAuthUser = await getDeletedAuthUserBlock(supabase, user.id);
   if (deletedAuthUser) {
@@ -252,11 +254,8 @@ export async function getOrCreateCurrentMember(
     );
   }
 
-  const { data: existing, error: existingError } = await supabase
-    .from("members")
-    .select("id, group_id, role, status")
-    .eq("auth_user_id", user.id)
-    .maybeSingle();
+  const readMember = options.renderSnapshot ? getRenderMemberRow : readCurrentMemberRow;
+  const { data: existing, error: existingError } = await readMember(supabase, user.id);
 
   if (existingError) throw existingError;
   if (existing) {
