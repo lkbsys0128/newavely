@@ -85,7 +85,7 @@ import {
 } from "@/lib/member-field-options";
 import { getMemberEnglishName } from "@/lib/member-names";
 import { getPageEmoji } from "@/lib/ui-emojis";
-import { SectionNav } from "@/components/section-nav";
+import { PageView, PageViews } from "@/components/page-views";
 import { DisclosurePanel } from "@/components/disclosure-panel";
 import { MemberLastAttendance } from "@/components/member-last-attendance";
 import { MemberAttendanceRates } from "@/components/member-attendance-rates";
@@ -183,20 +183,16 @@ export function DashboardOverview({
     <>
       <div className="editorial-dashboard">
       <PageHeader eyebrow="NEWAVE COMMUNITY · SEATTLE" title="대시보드" user={user} />
-      <SectionNav
-        items={[
-          { href: "#overview-metrics", label: "요약" },
-          { href: "#member-status-board", label: "한마디" },
-          { href: "#statistics-summary", label: "통계" },
-          { href: "#birthday-overview", label: "생일" },
-          { href: "#group-roster", label: "순 배정표" },
-          { href: "#ministry-roster", label: "사역팀" },
-          { href: "#job-distribution", label: "직업" },
-          { href: "#age-distribution", label: "연령대" },
-          { href: "#group-summary", label: "순 현황" },
-        ]}
-      />
+      <PageViews defaultView="overview-metrics" views={[
+        { id: "overview-metrics", label: "viewOverview" },
+        { id: "member-status-board", label: "viewUpdates" },
+        { id: "statistics-summary", label: "viewStatistics", aliases: ["job-distribution", "age-distribution"] },
+        { id: "birthday-overview", label: "viewBirthdays" },
+        { id: "group-roster", label: "viewGroupRoster", aliases: ["group-summary"] },
+        { id: "ministry-roster", label: "viewMinistries" },
+      ]}>
 
+      <PageView view="overview-metrics">
       {canShowAttendanceShortcut ? (
         <section className="mobile-attendance-shortcut panel">
           <div>
@@ -244,11 +240,17 @@ export function DashboardOverview({
           <small>리더 배정 완료</small>
         </article>
       </div>
+      </PageView>
 
+      <PageView view="member-status-board">
       <MemberStatusBoard messages={memberStatusMessages} />
+      </PageView>
+      <PageView view="statistics-summary">
       <DashboardStatisticsSummary summary={statisticsSummary} />
+      </PageView>
       <DashboardRosterInsights insights={dashboardInsights} />
 
+      <PageView view="group-roster">
       <div className="dashboard-layout single-panel-layout">
         <GroupSummaryPanel
           attendanceEvents={attendanceEvents}
@@ -258,6 +260,8 @@ export function DashboardOverview({
           groups={groups}
         />
       </div>
+      </PageView>
+      </PageViews>
       </div>
     </>
   );
@@ -504,6 +508,7 @@ function StatisticsBarCard({ title, rows }: { title: string; rows: StatSummaryRo
 function DashboardRosterInsights({ insights }: { insights: DashboardInsights }) {
   return (
     <div className="dashboard-insights">
+      <PageView view="birthday-overview">
       <section className="panel insight-panel" id="birthday-overview">
         <div className="panel-heading">
           <div>
@@ -534,7 +539,9 @@ function DashboardRosterInsights({ insights }: { insights: DashboardInsights }) 
           ))}
         </div>
       </section>
+      </PageView>
 
+      <PageView view="group-roster">
       <section className="panel insight-panel" id="group-roster">
         <div className="panel-heading">
           <div>
@@ -548,7 +555,9 @@ function DashboardRosterInsights({ insights }: { insights: DashboardInsights }) 
           ))}
         </div>
       </section>
+      </PageView>
 
+      <PageView view="ministry-roster">
       <section className="panel insight-panel" id="ministry-roster">
         <div className="panel-heading">
           <div>
@@ -562,7 +571,9 @@ function DashboardRosterInsights({ insights }: { insights: DashboardInsights }) 
           ))}
         </div>
       </section>
+      </PageView>
 
+      <PageView view="statistics-summary">
       <section className="dashboard-insight-row">
         <div className="panel insight-panel" id="job-distribution">
           <div className="panel-heading">
@@ -592,6 +603,7 @@ function DashboardRosterInsights({ insights }: { insights: DashboardInsights }) 
           </div>
         </div>
       </section>
+      </PageView>
     </div>
   );
 }
@@ -990,14 +1002,14 @@ export function CalendarPageContent({ user, members, groups, attendanceEvents = 
         <span className="status-pill active">{monthNumber}월 일정</span>
       </PageHeader>
 
-      <SectionNav
-        items={[
-          { href: "#calendar-month", label: "월간" },
-          { href: "#calendar-list", label: "일정 목록" },
-        ]}
-      />
+      <PageViews defaultView="calendar-month" views={[
+        { id: "calendar-month", label: "viewMonth" },
+        { id: "calendar-list", label: "viewSchedule" },
+        ...(canManageCalendar ? [{ id: "calendar-edit", label: "viewCalendarEdit" as const }] : []),
+      ]}>
 
-      <section className="calendar-layout" id="calendar-month">
+      <PageView view="calendar-month">
+      <section className="calendar-layout calendar-month-view" id="calendar-month">
         <div className="panel calendar-panel">
           <div className="calendar-toolbar">
             <div className="calendar-title-block">
@@ -1051,7 +1063,9 @@ export function CalendarPageContent({ user, members, groups, attendanceEvents = 
             </div>
           </div>
         </div>
-
+      </section>
+      </PageView>
+      <PageView view="calendar-list">
         <aside className="calendar-summary-panel">
           <article className="panel calendar-mini-panel">
             <div className="panel-heading">
@@ -1076,8 +1090,47 @@ export function CalendarPageContent({ user, members, groups, attendanceEvents = 
             </div>
           </article>
 
+          <article className="panel calendar-mini-panel" id="calendar-list">
+            <div className="panel-heading">
+              <div>
+                <h2>일정 목록</h2>
+                <span>날짜순으로 정리</span>
+              </div>
+            </div>
+            <div className="calendar-list">
+              {monthEvents.length ? (
+                monthEvents.map((event) => (
+                  <div className="calendar-list-row" key={`${event.dateKey}-${event.id}`}>
+                    <div>
+                      <strong>{formatCalendarListDate(event.dateKey)}</strong>
+                      <CalendarEventBadge canManage={canManageCalendar} event={event} />
+                      {canManageCalendar && event.sourceEvent ? (
+                        <div className="calendar-list-actions">
+                          <button className="secondary-button compact-button" type="button" onClick={() => { setEditingCalendarEvent(event.sourceEvent ?? null); window.location.hash = "calendar-edit"; }}>
+                            수정
+                          </button>
+                          <form action={deleteCalendarEventAction}>
+                            <input name="id" type="hidden" value={event.sourceEvent.id} />
+                            <button className="danger-text-button compact-button" type="submit" disabled={isDeletingCalendarEvent}>
+                              삭제
+                            </button>
+                          </form>
+                        </div>
+                      ) : null}
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="empty-state compact-empty-state">이번 달에 표시할 일정이 없습니다.</div>
+              )}
+            </div>
+            <ActionMessage state={deleteCalendarEventState} />
+          </article>
+        </aside>
+      </PageView>
+      <PageView view="calendar-edit">
           {canManageCalendar ? (
-            <article className="panel calendar-mini-panel calendar-event-editor">
+            <article className="panel calendar-mini-panel calendar-event-editor" id="calendar-edit">
               <div className="panel-heading">
                 <div>
                   <h2>{editingCalendarEvent ? "일정 수정" : "일정 추가"}</h2>
@@ -1121,44 +1174,8 @@ export function CalendarPageContent({ user, members, groups, attendanceEvents = 
             </article>
           ) : null}
 
-          <article className="panel calendar-mini-panel" id="calendar-list">
-            <div className="panel-heading">
-              <div>
-                <h2>일정 목록</h2>
-                <span>날짜순으로 정리</span>
-              </div>
-            </div>
-            <div className="calendar-list">
-              {monthEvents.length ? (
-                monthEvents.map((event) => (
-                  <div className="calendar-list-row" key={`${event.dateKey}-${event.id}`}>
-                    <div>
-                      <strong>{formatCalendarListDate(event.dateKey)}</strong>
-                      <CalendarEventBadge canManage={canManageCalendar} event={event} />
-                      {canManageCalendar && event.sourceEvent ? (
-                        <div className="calendar-list-actions">
-                          <button className="secondary-button compact-button" type="button" onClick={() => setEditingCalendarEvent(event.sourceEvent ?? null)}>
-                            수정
-                          </button>
-                          <form action={deleteCalendarEventAction}>
-                            <input name="id" type="hidden" value={event.sourceEvent.id} />
-                            <button className="danger-text-button compact-button" type="submit" disabled={isDeletingCalendarEvent}>
-                              삭제
-                            </button>
-                          </form>
-                        </div>
-                      ) : null}
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="empty-state compact-empty-state">이번 달에 표시할 일정이 없습니다.</div>
-              )}
-            </div>
-            <ActionMessage state={deleteCalendarEventState} />
-          </article>
-        </aside>
-      </section>
+      </PageView>
+      </PageViews>
 
       {selectedCalendarDateKey ? (
         <div className="confirm-modal-backdrop" role="presentation" onClick={() => setSelectedCalendarDateKey(null)}>
@@ -1307,6 +1324,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
     exportMembersToGoogleSheet,
     initialActionState,
   );
+  const { t, locale } = useLanguage();
   const canManageMembers = hasPermission(user.role, "members:write");
   const canManageRoles = hasPermission(user.role, "roles:manage");
   const canExportMembers = hasPermission(user.role, "members:write");
@@ -1403,17 +1421,16 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
           </div>
         </div>
       ) : null}
-      <SectionNav
-        items={[
-          { href: "#member-create", label: "새 멤버" },
-          { href: "#member-filters", label: "필터" },
-          { href: "#member-list", label: "목록" },
-          { href: "#duplicate-candidates", label: "중복 후보" },
-        ]}
-      />
+      <PageViews defaultView="member-list" views={[
+        { id: "member-list", label: "viewRoster", aliases: ["member-filters"] },
+        ...(canManageMembers ? [{ id: "member-create", label: "viewAddMember" as const }] : []),
+        { id: "duplicate-candidates", label: "viewDuplicates" },
+      ]}>
 
+      <PageView view="member-create">
       <DisclosurePanel
         id="member-create"
+        defaultOpen
         title="멤버 추가"
         meta={canManageMembers ? "필수 정보만 먼저 입력" : "관리자/리더 권한 필요"}
       >
@@ -1501,17 +1518,21 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
           </div>
         </form>
       </DisclosurePanel>
+      </PageView>
 
+      <PageView view="member-list">
       <section className="panel filter-panel" id="member-filters">
-        <label className="search-field member-filter-search">
-          <span>검색</span>
+        <label className="search-field member-filter-search" lang={locale}>
+          <span>{t("viewMemberSearch")}</span>
           <input
             type="search"
-            placeholder="이름, 연락처, 순, 메모"
+            placeholder={t("viewMemberSearchPlaceholder")}
             value={filters.query}
             onChange={(event) => updateFilters({ query: event.target.value })}
           />
         </label>
+        <details className="member-extra-filters">
+        <summary lang={locale}>{t("viewFilters")}</summary>
         <div className="filter-grid">
           <label>
             순
@@ -1564,6 +1585,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
             필터 초기화
           </button>
         </div>
+        </details>
       </section>
 
       <section className="content-grid member-list-layout">
@@ -1836,8 +1858,10 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
           ) : null}
         </aside>
       </section>
+      </PageView>
 
-      <DisclosurePanel id="duplicate-candidates" title="중복/계정 연결 확인" meta={`${duplicateMemberCandidates.length}건 후보`}>
+      <PageView view="duplicate-candidates">
+      <DisclosurePanel id="duplicate-candidates" defaultOpen title="중복/계정 연결 확인" meta={`${duplicateMemberCandidates.length}건 후보`}>
         <div className="duplicate-list">
           {duplicateMemberCandidates.map((candidate) => {
             const linkedMember = candidate.members.find((member) => member.authUserId);
@@ -1893,6 +1917,8 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
           ) : null}
         </div>
       </DisclosurePanel>
+      </PageView>
+      </PageViews>
 
     </>
   );
@@ -2057,7 +2083,7 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
       <ActionMessage state={deleteGroupState} />
 
       {groupDialog === "create" && canManageGroups ? (
-        <GroupPageDialog title={t("groupSectionAdd")} pending={isCreatingGroup} onClose={() => setGroupDialog(null)}>
+        <PageActionDialog title={t("groupSectionAdd")} pending={isCreatingGroup} onClose={() => setGroupDialog(null)}>
           <form action={createGroupAction} className="member-form group-create-form">
             <label>
               {t("groupSectionName")}
@@ -2081,10 +2107,10 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
               </button>
             </div>
           </form>
-        </GroupPageDialog>
+        </PageActionDialog>
       ) : null}
       {groupDialog === "summary" ? (
-        <GroupPageDialog title={t("groupSectionSummary")} onClose={() => setGroupDialog(null)}>
+        <PageActionDialog title={t("groupSectionSummary")} onClose={() => setGroupDialog(null)}>
           <div id="group-metrics">
             <div className="metric-grid">
               <article className="metric-card">
@@ -2106,7 +2132,7 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
               </article>
             </div>
           </div>
-        </GroupPageDialog>
+        </PageActionDialog>
       ) : null}
 
       {groupMembersModal ? (
@@ -2178,7 +2204,7 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
         </div>
       ) : null}
       {groupDialog === "unassigned" && !isMemberView ? (
-        <GroupPageDialog title={t("groupTabsUnassigned")} onClose={() => setGroupDialog(null)}>
+        <PageActionDialog title={t("groupTabsUnassigned")} onClose={() => setGroupDialog(null)}>
           {unassignedMembers.length === 0 ? <p className="meta">{t("groupSectionNoUnassigned")}</p> : null}
           <div className="group-member-list">
             {unassignedMembers.map((member) => (
@@ -2187,13 +2213,13 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
               </Link>
             ))}
           </div>
-        </GroupPageDialog>
+        </PageActionDialog>
       ) : null}
     </>
   );
 }
 
-function GroupPageDialog({ title, pending = false, onClose, children }: {
+function PageActionDialog({ title, pending = false, onClose, children }: {
   title: string;
   pending?: boolean;
   onClose: () => void;
@@ -2232,9 +2258,14 @@ function GroupPageDialog({ title, pending = false, onClose, children }: {
 
 export function LinksPageContent({ user, importantLinks = [] }: { user: Pick<AppUser, "role"> | null; importantLinks?: PublicLink[] }) {
   const { t, locale } = useLanguage();
+  const [showCreateLink, setShowCreateLink] = useState(false);
   const canCreateLinks = Boolean(user && hasPermission(user.role, "links:write"));
   const canDeleteLinks = user?.role === "owner" || user?.role === "admin";
-  const [createLinkState, createLinkAction, isCreatingLink] = useActionState(createImportantLink, initialActionState);
+  const [createLinkState, createLinkAction, isCreatingLink] = useActionState(async (state: ActionState, formData: FormData) => {
+    const result = await createImportantLink(state, formData);
+    if (result.ok) setShowCreateLink(false);
+    return result;
+  }, initialActionState);
   const [deleteLinkState, deleteLinkAction, isDeletingLink] = useActionState(deleteImportantLink, initialActionState);
 
   return (
@@ -2246,6 +2277,11 @@ export function LinksPageContent({ user, importantLinks = [] }: { user: Pick<App
           <h1>{t("homeLinks")}</h1>
           <p className="community-home-subtitle">{t("homeLinksDetail")}</p>
         </div>
+        {canCreateLinks ? (
+          <button aria-haspopup="dialog" className="secondary-button action-icon" onClick={() => setShowCreateLink(true)} type="button" aria-label={t("linksAdd")} title={t("linksAdd")}>
+            <Plus size={20} aria-hidden="true" />
+          </button>
+        ) : null}
       </header>
 
       <div className="community-home-links resource-list" id="link-list" aria-label={t("homeLinks")}>
@@ -2279,9 +2315,9 @@ export function LinksPageContent({ user, importantLinks = [] }: { user: Pick<App
       </div>
       <ActionMessage state={deleteLinkState} />
 
-      {canCreateLinks ? (
-        <details className="resource-create" id="link-create">
-          <summary><Plus size={20} aria-hidden="true" />{t("linksAdd")}</summary>
+      {createLinkState.ok ? <ActionMessage state={createLinkState} /> : null}
+      {canCreateLinks && showCreateLink ? (
+        <PageActionDialog title={t("linksAdd")} pending={isCreatingLink} onClose={() => setShowCreateLink(false)}>
           <form action={createLinkAction} className="member-form link-form">
             <label>
               {t("linksName")}
@@ -2301,8 +2337,8 @@ export function LinksPageContent({ user, importantLinks = [] }: { user: Pick<App
               </button>
             </div>
           </form>
-          <ActionMessage state={createLinkState} />
-        </details>
+          {!createLinkState.ok ? <ActionMessage state={createLinkState} /> : null}
+        </PageActionDialog>
       ) : null}
     </section>
   );
@@ -2512,14 +2548,13 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
         <span className="status-pill new-family-header-pill">{activeCount}건 진행 중</span>
       </PageHeader>
 
-      <SectionNav
-        items={[
-          { href: "#new-family-insights", label: "통계" },
-          { href: "#new-family-sync", label: "동기화" },
-          { href: "#new-family-roster", label: "신청 목록" },
-        ]}
-      />
+      <PageViews defaultView="new-family-roster" views={[
+        { id: "new-family-roster", label: "viewApplications" },
+        { id: "new-family-insights", label: "viewStatistics" },
+        { id: "new-family-sync", label: "viewSync" },
+      ]}>
 
+      <PageView view="new-family-insights">
       <section className="panel new-family-quick-summary" aria-label="새가족 신청 핵심 요약">
         <span>
           전체 <strong>{newFamilyApplicants.length}</strong>
@@ -2564,7 +2599,9 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
         <NewFamilyBreakdownCard title="세례/등록" items={baptismBreakdown} total={newFamilyApplicants.length} />
         <NewFamilyBreakdownCard title="담당자" items={assigneeBreakdown} total={newFamilyApplicants.length} />
       </section>
+      </PageView>
 
+      <PageView view="new-family-roster">
       <section className="panel new-family-stage-panel" aria-label="새가족 상태 흐름">
         <button
           className={`new-family-stage-chip ${statusFilter === "all" ? "is-active" : ""}`}
@@ -2588,7 +2625,9 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
           </button>
         ))}
       </section>
+      </PageView>
 
+      <PageView view="new-family-sync">
       <section className="panel new-family-sync-panel" id="new-family-sync">
         <div>
           <p className="eyebrow">Google Form Intake</p>
@@ -2605,7 +2644,9 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
         </form>
       </section>
       <ActionMessage state={syncState} />
+      </PageView>
 
+      <PageView view="new-family-roster">
       <section className="panel new-family-filter-panel" aria-label="새가족 신청 필터">
         <label className="new-family-control search-field">
           <span>검색</span>
@@ -2710,7 +2751,7 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
                         <strong>{newFamilyApplicants.length === 0 ? "아직 동기화된 새가족 신청이 없습니다" : "현재 필터에 맞는 신청이 없습니다"}</strong>
                         <span>
                           {newFamilyApplicants.length === 0
-                            ? "Google Sheet 공유와 Vercel 환경 변수를 확인한 뒤 지금 동기화를 눌러주세요."
+                            ? "동기화 탭에서 신청 목록을 가져올 수 있습니다."
                             : "검색어를 지우거나 상태 필터를 전체 상태로 바꿔보세요."}
                         </span>
                       </div>
@@ -2722,6 +2763,8 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
           </div>
         </section>
       </section>
+      </PageView>
+      </PageViews>
       {selectedApplicant ? (
         <div className="confirm-modal-backdrop" role="presentation" onClick={() => setSelectedApplicantId(null)}>
           <section
@@ -3014,13 +3057,12 @@ export function FeedbackPageContent({ user, adminFeedbackMessages = [] }: AppDat
       <PageHeader eyebrow="운영 피드백" title="피드백" user={user}>
         <span className="status-pill">{canManageFeedback ? `${openCount + reviewingCount}건 진행 중` : "관리자에게 전달"}</span>
       </PageHeader>
-      <SectionNav
-        items={[
-          { href: "#feedback-create", label: "메시지 보내기" },
-          { href: "#feedback-list", label: canManageFeedback ? "접수함" : "내 요청" },
-        ]}
-      />
+      <PageViews defaultView="feedback-list" views={[
+        { id: "feedback-list", label: canManageFeedback ? "viewFeedbackInbox" : "viewFeedbackSent" },
+        { id: "feedback-create", label: "viewCompose" },
+      ]}>
 
+      <PageView view="feedback-create">
       <section className="feedback-hero panel" id="feedback-create">
         <div>
           <p className="eyebrow">Newavely Inbox</p>
@@ -3061,7 +3103,9 @@ export function FeedbackPageContent({ user, adminFeedbackMessages = [] }: AppDat
         </form>
         <ActionMessage state={createFeedbackState} />
       </section>
+      </PageView>
 
+      <PageView view="feedback-list">
       <section className="panel feedback-inbox-panel" id="feedback-list">
         <div className="panel-heading">
           <div>
@@ -3114,12 +3158,14 @@ export function FeedbackPageContent({ user, adminFeedbackMessages = [] }: AppDat
           {adminFeedbackMessages.length === 0 ? (
             <article className="empty-state">
               <strong>{canManageFeedback ? "접수된 피드백이 없습니다" : "아직 보낸 메시지가 없습니다"}</strong>
-              <span>필요한 기능이나 불편한 점이 생기면 위에서 바로 남겨주세요.</span>
+              <span>필요한 기능이나 불편한 점은 메시지 보내기에서 남겨주세요.</span>
             </article>
           ) : null}
         </div>
         <ActionMessage state={updateFeedbackState} />
       </section>
+      </PageView>
+      </PageViews>
     </>
   );
 }
@@ -3548,13 +3594,11 @@ export function AttendanceManager({
     <>
       <PageHeader eyebrow="출석 관리" title="출석" user={user} />
       {attendanceActionError ? <p role="alert" className="attendance-action-error">{attendanceActionError}</p> : null}
-      <SectionNav
-        items={[
-          { href: "#attendance-stats", label: "통계" },
-          { href: "#attendance-create", label: "새 이벤트" },
-          { href: "#attendance-checklist", label: "출석 체크" },
-        ]}
-      />
+      <PageViews defaultView="attendance-checklist" views={[
+        { id: "attendance-checklist", label: "viewAttendance" },
+        { id: "attendance-stats", label: "viewStatistics" },
+        ...(canManageAttendance ? [{ id: "attendance-create", label: "viewAddEvent" as const }] : []),
+      ]}>
       <div className="attendance-page-flow">
       {eventPendingDelete ? (
         <div
@@ -3615,6 +3659,7 @@ export function AttendanceManager({
         />
       ) : null}
 
+      <PageView view="attendance-stats">
       {canReadAttendanceTotals ? (
         <section className="attendance-total-panel pinned-attendance-total" aria-label="예배 총 출석 집계">
           <div className="attendance-total-heading">
@@ -3830,9 +3875,12 @@ export function AttendanceManager({
           </div>
         </section>
       </DisclosurePanel>
+      </PageView>
 
+      <PageView view="attendance-create">
       <DisclosurePanel
         id="attendance-create"
+        defaultOpen
         title="새 출석 이벤트"
         meta={canManageAttendance ? "날짜를 선택하면 주일 예배와 순모임이 함께 준비됩니다" : "리더/관리자 권한 필요"}
       >
@@ -3853,7 +3901,9 @@ export function AttendanceManager({
           </div>
         </form>
       </DisclosurePanel>
+      </PageView>
 
+      <PageView view="attendance-checklist">
       <section className="panel" id="attendance-checklist">
         <div className="attendance-check-header">
           <div>
@@ -4213,7 +4263,9 @@ export function AttendanceManager({
         </div>
         ) : null}
       </section>
+      </PageView>
       </div>
+      </PageViews>
     </>
   );
 }
@@ -4803,16 +4855,14 @@ export function PermissionsPageContent({ user, members, groups, memberLinkReques
   return (
     <>
       <PageHeader eyebrow="권한 관리" title="권한" user={user} />
-      <SectionNav
-        items={[
-          { href: "#permission-metrics", label: "요약" },
-          { href: "#permission-matrix", label: "권한표" },
-          { href: "#admin-checks", label: "관리자 체크" },
-          { href: "#link-requests", label: "연결 요청" },
-          { href: "#deleted-account-restore", label: "계정 복구" },
-          { href: "#role-management", label: "역할 변경" },
-        ]}
-      />
+      <PageViews defaultView="permission-metrics" views={[
+        { id: "permission-metrics", label: "viewOverview", aliases: ["admin-checks"] },
+        { id: "permission-matrix", label: "viewPermissionTable" },
+        { id: "link-requests", label: "viewLinkRequests" },
+        { id: "deleted-account-restore", label: "viewAccountRestore" },
+        { id: "role-management", label: "viewRoles" },
+      ]}>
+      <PageView view="permission-metrics">
       <div className="metric-grid" id="permission-metrics">
         <article className="metric-card">
           <span>관리자</span>
@@ -4832,7 +4882,9 @@ export function PermissionsPageContent({ user, members, groups, memberLinkReques
       </div>
 
       {roleViewInspector}
+      </PageView>
 
+      <PageView view="permission-matrix">
       <section className="panel form-panel" id="permission-matrix">
         <div className="panel-heading">
           <div>
@@ -4899,7 +4951,9 @@ export function PermissionsPageContent({ user, members, groups, memberLinkReques
           })}
         </div>
       </section>
+      </PageView>
 
+      <PageView view="permission-metrics">
       <DisclosurePanel
         id="admin-checks"
         title="관리자 온보딩 체크"
@@ -4917,7 +4971,9 @@ export function PermissionsPageContent({ user, members, groups, memberLinkReques
           </article>
         </div>
       </DisclosurePanel>
+      </PageView>
 
+      <PageView view="link-requests">
       <section className="panel form-panel link-request-section" id="link-requests">
         <div className="panel-heading link-request-heading">
           <div>
@@ -5085,7 +5141,9 @@ export function PermissionsPageContent({ user, members, groups, memberLinkReques
           </div>
         ) : null}
       </section>
+      </PageView>
 
+      <PageView view="deleted-account-restore">
       <section className="panel form-panel" id="deleted-account-restore">
         <div className="panel-heading">
           <div>
@@ -5133,7 +5191,9 @@ export function PermissionsPageContent({ user, members, groups, memberLinkReques
         </div>
         <ActionMessage state={restoreState} />
       </section>
+      </PageView>
 
+      <PageView view="role-management">
       <section className="panel form-panel" id="role-management">
         <div className="panel-heading">
           <h2>멤버 역할 변경</h2>
@@ -5199,26 +5259,39 @@ export function PermissionsPageContent({ user, members, groups, memberLinkReques
         </div>
         <ActionMessage state={roleState} />
       </section>
+      </PageView>
+      </PageViews>
 
     </>
   );
 }
 
 export function AuditLogPageContent({ user, auditLogs }: { user: AppUser; auditLogs: AuditLog[] }) {
+  const { t, locale } = useLanguage();
+  const [page, setPage] = useState(0);
+  const pageSize = 15;
+  const pageCount = Math.max(1, Math.ceil(auditLogs.length / pageSize));
+  const currentPage = Math.min(page, pageCount - 1);
   const canReadAuditLogs = hasPermission(user.role, "roles:manage");
 
   return (
     <>
       <PageHeader eyebrow="운영 감사" title="감사 로그" user={user} />
-      <SectionNav items={[{ href: "#audit-list", label: "최근 변경 내역" }]} />
       <section className="panel" id="audit-list">
         <div className="panel-heading">
           <h2>최근 변경 내역</h2>
           <span>{canReadAuditLogs ? `${auditLogs.length}건` : "관리자 권한 필요"}</span>
         </div>
+        {canReadAuditLogs && pageCount > 1 ? (
+          <nav className="compact-page-pagination" aria-label={t("viewAuditPages")} lang={locale}>
+            <button className="secondary-button" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)} type="button">{t("viewPreviousPage")}</button>
+            <span aria-live="polite">{currentPage + 1} / {pageCount}</span>
+            <button className="secondary-button" disabled={currentPage === pageCount - 1} onClick={() => setPage(currentPage + 1)} type="button">{t("viewNextPage")}</button>
+          </nav>
+        ) : null}
         {canReadAuditLogs ? (
           <div className="audit-list">
-            {auditLogs.map((log) => (
+            {auditLogs.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map((log) => (
               <article className="audit-row" key={log.id}>
                 <div className="person-block">
                   <strong>{auditActionLabels[log.action] ?? log.action}</strong>

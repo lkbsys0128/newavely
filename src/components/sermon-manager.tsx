@@ -8,6 +8,7 @@ import { getSermon, saveSermon, type SermonSummary } from "@/app/sermons/actions
 import { emptySermon, type Sermon, type SermonInput } from "@/lib/sermons";
 import type { MessageKey } from "@/lib/i18n";
 import styles from "./sermon-workflow.module.css";
+import { PageViews, PageView } from "./page-views";
 import { EditorSectionNav } from "./editor-section-nav";
 
 export function SermonManager({ initial, today, loadError = false }: { initial: SermonSummary[]; today: string; loadError?: boolean }) {
@@ -30,19 +31,25 @@ export function SermonManager({ initial, today, loadError = false }: { initial: 
   }); }
   return <div className={`${styles.workspace} editor-workspace`} data-editor-active="true" lang={locale}>
     <header className="editor-toolbar"><h1>{t("sermons")}</h1><button type="button" className="secondary-button action-icon" aria-label={t("sermonNew")} title={t("sermonNew")} disabled={pending} onClick={() => {
-      if (dirty && !confirm(t("sermonDiscard"))) return; setSelected(null); setData(emptySermon(today)); setDirty(false); setMessage(null); setSection("basics");
+      if (dirty && !confirm(t("sermonDiscard"))) return; setSelected(null); setData(emptySermon(today)); setDirty(false); setMessage(null); setSection("basics"); window.location.hash = "sermon-editor";
     }}><Plus size={20} /></button></header>
-    <p className="editor-notice" lang={locale}>{t("sermonEditorNotice")}</p>
-    <details className={styles.library}>
-      <summary>{t("sermonRecent")} <span>{list.length}</span></summary>
+    {message ? <p role="status">{t(message)}</p> : null}
+    <PageViews defaultView="sermon-editor" views={[
+      { id: "sermon-editor", label: "viewSermonEditor" },
+      { id: "sermon-library", label: "sermonRecent" },
+    ]}>
+    <PageView view="sermon-library">
+    <section className={styles.library} id="sermon-library">
       <label className={styles.field}>{t("sermonSearch")}<input type="search" value={query} onChange={e => setQuery(e.target.value)} /></label>
       <div className={styles.libraryList}>{list.filter(item => `${item.date} ${item.title} ${item.preacher}`.toLowerCase().includes(query.toLowerCase())).map(item => <button type="button" key={item.id} aria-pressed={selected?.id === item.id} disabled={pending} onClick={() => {
         if (dirty && !confirm(t("sermonDiscard"))) return;
-        startTransition(async () => { try { const result = await getSermon(item.id); if (result.sermon) { setSelected(result.sermon); setData(result.sermon.data); setDirty(false); setMessage(null); } else setMessage("sermonLoadFailed"); } catch { setMessage("sermonLoadFailed"); } });
+        startTransition(async () => { try { const result = await getSermon(item.id); if (result.sermon) { setSelected(result.sermon); setData(result.sermon.data); setDirty(false); setMessage(null); setSection("basics"); window.location.hash = "sermon-editor"; } else setMessage("sermonLoadFailed"); } catch { setMessage("sermonLoadFailed"); } });
       }}><time>{item.date}</time><strong>{item.title}</strong><span>{item.preacher} · {t(item.state === "ready" ? "sermonReady" : "sermonDraft")}</span></button>)}</div>
-    </details>
-    {message ? <p role="status">{t(message)}</p> : null}
-    <form className="management-form" onInvalidCapture={event => {
+    </section>
+    </PageView>
+    <PageView view="sermon-editor">
+    <p className="editor-notice" lang={locale}>{t("sermonEditorNotice")}</p>
+    <form className="management-form" id="sermon-editor" onInvalidCapture={event => {
       const field = event.target as HTMLInputElement;
       const targetSection = field.closest<HTMLElement>("[data-sermon-section]")?.dataset.sermonSection;
       if (targetSection) { setSection(targetSection); requestAnimationFrame(() => field.focus()); }
@@ -68,5 +75,7 @@ export function SermonManager({ initial, today, loadError = false }: { initial: 
         <div className="editor-save-bar"><button className="secondary-button" type="submit"><Save size={17} />{t("sermonSaveDraft")}</button><button className="primary-button" type="button" onClick={() => save("ready")}><Check size={17} />{t("sermonMarkReady")}</button></div>
       </fieldset>
     </form>
+    </PageView>
+    </PageViews>
   </div>;
 }
