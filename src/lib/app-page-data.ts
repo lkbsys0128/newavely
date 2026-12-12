@@ -836,11 +836,11 @@ async function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData
   }
 
   try {
-    const currentMember = await getOrCreateCurrentMember(supabase, {
+    const currentMember = await measureServerWork("auth.member", () => getOrCreateCurrentMember(supabase, {
       id: user.id,
       email: user.email,
       name: user.user_metadata?.full_name,
-    }, { renderSnapshot: true });
+    }, { renderSnapshot: true }));
 
     if (currentMember.needsOnboarding) {
       const memberLinkRequests = currentMember.id ? await getMemberLinkRequests(supabase, currentMember.id, false) : [];

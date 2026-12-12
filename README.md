@@ -63,7 +63,7 @@ No additional environment variables are required.
 - `db/063_atomic_attendance.sql`을 062 다음, 앱 배포 **전에** 적용합니다. 단일/모두 출석 체크가 이 RPC를 사용하므로 migration 없이 배포하면 저장이 실패합니다. 운영 적용 전 Preview DB에서 검증합니다.
 - 출석 상태 변경과 감사 기록이 한 트랜잭션입니다. 현재 등록 상태·역할·순 범위를 DB에서도 검사하고, 현재 사유를 보존하며 동일 기록은 잠금 후 변경합니다. service-role 대리 저장이나 비원자적 fallback은 없습니다.
 - 페이지별로 사용하지 않는 출석/돌봄 이력과 통계 계산을 생략합니다. 상세 페이지는 해당 멤버의 이력만 포함하며 기존 멤버 visibility는 유지합니다. 출석 공통 통계는 여전히 공통 명단으로 계산합니다.
-- `PERFORMANCE_LOGGING=1`은 선택적인 서버 전용 설정입니다. Preview에서 켜면 `page.*`, `query.members`의 소요 시간만 서버 로그에 남깁니다. 이름, ID, 쿼리, 원문 오류, 토큰은 기록하지 않습니다. 기본은 꺼짐이며 `NEXT_PUBLIC_` 접두사를 사용하지 않습니다.
+- `PERFORMANCE_LOGGING=1`은 선택적인 서버 전용 설정입니다. Preview에서 켜면 인증, 페이지 로더, 주요 조회의 시간과 성공/실패를 임의 trace ID로 연결합니다. 개인정보 ID, 쿼리, 원문 오류, 토큰은 기록하지 않습니다. 기본은 꺼짐이며 `NEXT_PUBLIC_` 접두사를 사용하지 않습니다. 범위와 해석은 [성능 측정 문서](docs/performance-instrumentation.md)를 참고합니다.
 - 재현 가능한 가짜 데이터 벤치마크: `node scripts/benchmark-app-stats.mjs --baseline=3312050`. DB/네트워크 시간은 포함하지 않으며 운영 데이터에 연결하지 않습니다.
 - `vercel.json`의 중복 `crons` 키를 하나로 합쳐 주일 이벤트 생성과 새가족 동기화를 모두 보존합니다. 현재 배포 플랜의 cron 개수 제한을 배포 전에 확인합니다.
 - RLS 인덱스 변경, 서버 지역 이동, 사용자 간 데이터 캐시는 포함하지 않습니다. 이 항목들은 운영 실행계획/latency 측정 이후 별도 검토합니다.

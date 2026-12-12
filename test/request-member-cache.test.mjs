@@ -8,6 +8,7 @@ test("member snapshots are deduplicated only inside a real RSC request", { timeo
   const result = JSON.parse(output.trim());
   assert.equal(result.beforeMemberReads, 2);
   assert.equal(result.afterMemberReads, 1);
+  assert.deepEqual(result.measuredMemberReads, [1, 1]);
   assert.equal(result.roleStateCases, 28);
   assert.equal(result.concurrentRenders, 10);
   assert.equal(result.freshActions, true);
