@@ -1,5 +1,27 @@
 # Framework maintenance validation
 
+## December 11 refresh
+
+Integrated main `0714a566f838001011e208fe586707d2c0984dd7` without conflicts.
+Fresh Node 24.23.0 checks pass: typecheck, 453 tests (zero failures/skips),
+four changed code files linted without warnings/errors, and Next 16.5.1
+production build. Workflow compilation retains 19 steps and one workflow.
+
+The local production HTTP checks and twelve Chrome editor flows pass again at
+320/390/1440px, Korean/English and light/dark. Preview/back retains input;
+there are no page errors or horizontal overflow. Representative 320px dark and
+390px light screenshots were inspected. The servers inherited no credentials,
+and the browser blocked external and write requests. The sermon-loading error
+is expected in this disconnected fixture; persistence and hosted OAuth remain
+unverified. The existing partial Korean field labels in English mode remain.
+Next emitted a non-fatal logo image LCP loading hint; no field-performance
+improvement is claimed from these synthetic checks. Both servers were stopped.
+
+This refresh does not include the other pending PRs or change dependencies beyond
+the already reviewed branch. It does not authorize a Production release, SQL,
+environment changes or paid calls. Exact-pin PR #268 must not downgrade this
+branch's reviewed Next/eslint-config-next versions when combined.
+
 ## December 10 refresh
 
 Merged main `d4f3773` and repeated the checks on the current mobile editor UI.
