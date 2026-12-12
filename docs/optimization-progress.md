@@ -1,5 +1,26 @@
 # Optimization review checkpoint
 
+## CI and framework follow-up: December 11, 2026
+
+Confirmed GitHub Validate and Vercel Preview success for #262 (`8aecd1b`) and
+#277 (`25b8661`). Vercel reports both as READY, non-Production targets, with
+matching Git commit metadata. #274 documentation Preview also completed.
+These statuses prove build/deployment completion, not authenticated acceptance.
+
+The next separate review, #285, now includes main `0714a56`. Fresh Node 24.23.0
+typecheck, 453 tests (none failed/skipped), four-file clean lint and Next 16.5.1
+production build pass. Twelve local Chrome editor flows at 320/390/1440px,
+Korean/English and light/dark retain input without overflow or page errors.
+Public local HTTP/image checks also pass; both temporary servers were stopped.
+Disconnected fixture errors and existing partial editor translations are not
+misrepresented as successful hosted reads/writes. No real data or paid call used.
+
+Remaining stages: authenticated Preview acceptance; private coordinated DB
+boundary review and packaging; real backup/Auth/Storage recovery; approved live
+provider accounting and field-performance evidence; final release selection and
+explicit Production approval. #281 remains unrelated and held. The six-PR
+Next 16.2.6 integration result below does not include the separate #285 upgrade.
+
 ## Remaining-review refresh: December 11, 2026
 
 Production baseline is now `0714a566f838001011e208fe586707d2c0984dd7` after
