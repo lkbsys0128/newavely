@@ -1,4 +1,5 @@
 import { sermonKo, sermonEn } from "./sermon-messages";
+import { aiSkillKo, aiSkillEn } from "./ai-skill-messages";
 export type Locale = "ko" | "en";
 export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
@@ -15,6 +16,7 @@ const ko = {
   bulletinEditorLoading: "주보 편집기를 불러오는 중…",
   editorPageSections: "페이지 섹션", editorSermonSections: "설교 편집 섹션", editorPrayerModes: "기도회 생성 방식", editorBasicInfo: "기본 정보", editorSavePublic: "저장 · 공개", editorAddRow: "행 추가", editorCancel: "취소",
   ...sermonKo,
+  ...aiSkillKo,
   bulletinEditorBasics: "기본 정보", bulletinEditorNew: "새 주보", bulletinEditorTitle: "주보 수정", bulletinEditorPreview: "미리보기", bulletinEditorSections: "주보 편집 섹션",
   bulletinEditorDraftNotice: "초안은 비공개이며, 게시 후 공개됩니다.", bulletinEditorCloseConfirm: "편집을 닫을까요? 저장하지 않은 내용은 사라집니다.", bulletinEditorPublishConfirm: "이 주보를 공개 게시할까요?", bulletinEditorSaving: "저장 중…", bulletinEditorPublish: "게시",
   prayerEditorNotice: "변경사항은 저장 후 반영되며, 가장 최신 날짜의 기도회는 누구나 볼 수 있습니다. 개인 연락처나 민감한 기도 제목은 포함하지 마세요.",
@@ -102,6 +104,7 @@ const en: Record<MessageKey, string> = {
   bulletinImageEditorNotice: "Image bulletins are published when saved, and the latest dated bulletin is public. Include only images suitable for public viewing.",
   sermonEditorNotice: "Sermon and discussion materials can be kept as drafts. Only ready materials are available for bulletin selection; sermon edits do not automatically update existing bulletins.",
   ...sermonEn,
+  ...aiSkillEn,
   bulletinCommunity: "Newave Community", bulletinWorshipTab: "Worship", bulletinNewsTab: "News", bulletinInfoTab: "Info", bulletinTabs: "Bulletin sections", bulletinCommunityLinks: "Community Links", bulletinNoLinks: "No links available.", bulletinWorshipOrder: "Order of Worship", bulletinPeople: "Our Leaders", bulletinReadBible: "Read Scripture (Korean)",
   bulletinEditLanguage: "Editing language", bulletinTranslationHelp: "Items without English text, or whose Korean source has changed, are shown in Korean.", bulletinTranslationStale: "The source has changed. Review and update the English text.", bulletinEnglishTitle: "Title (English)", bulletinEnglishBody: "Content (English)", bulletinEnglishPerson: "Leader (English)", bulletinEnglishLinkTitle: "Link label (English)", bulletinEnglishLinkDescription: "Link description (English)", bulletinEnglishNote: "Notes (English)",
   bulletinHistory: "Saved Bulletins", bulletinDraft: "Draft", bulletinLatestPublic: "Latest · Published", bulletinEmpty: "No bulletin has been published yet",

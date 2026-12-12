@@ -23,6 +23,9 @@
 .point { display: grid; gap: 12px; padding-block: 16px; border-top: 1px solid var(--line); }
 .actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 .actions > .field { flex: 1 1 200px; }
+.generationActions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.generationActions > div { min-width: 0; }
+@media (max-width: 600px) { .generationActions { grid-template-columns: 1fr; gap: 12px; } }
 .result { max-height: 420px; overflow: auto; padding: 16px 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
 .result h3 { font-size: 17px; margin-block: 16px 8px; }
 .menu { display: flex; flex-wrap: wrap; gap: 8px; }
