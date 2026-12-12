@@ -24,3 +24,29 @@ test("reader and editor tab highlights do not ripple or move on press", () => {
   assert.match(read("src/components/editor-section-nav.tsx"), /aria-pressed=\{value === section.id\}/);
   assert.match(read("src/components/web-bulletin.tsx"), /aria-pressed=\{current === sectionTitle\}/);
 });
+
+test("shared section links cannot inherit filled filter selection styles", () => {
+  const theme = read("src/app/autumn-theme.css");
+  for (const rule of theme.split("}")) {
+    if (rule.includes(".section-nav a") && !rule.includes(".ui-emoji")) {
+      assert.doesNotMatch(rule, /background:|border-color:|box-shadow:/);
+    }
+  }
+  const css = read("src/app/editor-design.css");
+  const base = css.match(/:root \.main-content \.section-nav a \{([^}]+)\}/)[1];
+  assert.match(base, /border-bottom: 2px solid transparent/);
+  assert.match(base, /background: transparent/);
+  assert.match(base, /box-shadow: none/);
+  assert.match(css, /\.section-nav a:is\(:hover, :focus-visible, :active\) \{ background: transparent; box-shadow: none; transform: none; \}/);
+  assert.match(css, /\.section-nav a:focus-visible \{ outline: 2px solid var\(--accent\); outline-offset: -3px; \}/);
+});
+
+test("all management section tabs retain the shared component and hash semantics", () => {
+  const nav = read("src/components/section-nav.tsx");
+  assert.match(nav, /href=\{item.href\}/);
+  assert.match(nav, /aria-current=\{activeHref === item.href \? "location"/);
+  assert.match(nav, /addEventListener\("hashchange", updateHash\)/);
+  const dashboard = read("src/components/dashboard.tsx");
+  assert.ok((dashboard.match(/<SectionNav\b/g) ?? []).length >= 9);
+  assert.match(read("src/components/member-detail.tsx"), /<SectionNav items=\{sectionItems\}/);
+});

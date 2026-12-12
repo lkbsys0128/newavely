@@ -44,9 +44,17 @@
 
 :root .main-content .section-nav { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; box-shadow: none; padding: 0; margin-block: 0 24px; }
 :root .main-content .section-nav-links { display: flex; flex-wrap: nowrap; gap: 24px; overflow-x: auto; min-width: 0; scrollbar-width: thin; }
-:root .main-content .section-nav a { flex: 0 0 auto; min-height: 48px; padding: 12px 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; color: var(--muted); font-size: 13px; transform: none; }
+:root .main-content .section-nav a { flex: 0 0 auto; min-height: 48px; padding: 12px 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; color: var(--muted); font-size: 13px; transform: none; transition: color 160ms ease, border-color 160ms ease; }
+/* Section links use an underline, not the filled selection style of filters. */
+:root .main-content .section-nav a:is(:hover, :focus-visible, :active) { background: transparent; box-shadow: none; transform: none; }
 :root .main-content .section-nav a[aria-current="location"] { color: var(--interaction-ink); border-bottom-color: var(--accent); }
-:root .main-content .section-nav a:hover { background: var(--interaction-hover); color: var(--ink); }
+@media (hover: hover) and (pointer: fine) {
+  :root .main-content .section-nav a:hover:not([aria-current="location"]) { color: var(--ink); }
+}
+:root .main-content .section-nav a:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+@media (prefers-reduced-motion: reduce) {
+  :root .main-content .section-nav a { transition: none; }
+}
 :root .main-content .section-nav-emoji { display: none; }
 
 /* Flatten page sections, not modal frames or confirmation dialogs. */
