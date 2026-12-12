@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { X, ArrowUpRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2 } from "lucide-react";
+import { X, ArrowUpRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2, Ellipsis } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
+import { ActionOptions } from "@/components/action-tools";
 import { EditorCloseButton } from "@/components/editor-close-button";
 import { restoreAttendanceEvents } from "@/lib/attendance-optimistic";
 import { useAttendanceReadState } from "@/components/use-attendance-read-state";
@@ -1957,7 +1958,7 @@ function MemberMinistryLabels({
 
 export function GroupsPageContent({ user, members, groups, globalStats, attendanceEvents = [] }: AppDataProps) {
   const { t, locale } = useLanguage();
-  const [section, setSection] = useState("group-network");
+  const [groupDialog, setGroupDialog] = useState<"create" | "summary" | "unassigned" | null>(null);
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const canManageGroups = hasPermission(user.role, "groups:write");
   const canDeleteGroups = canUseDeleteActions(user.role);
@@ -1971,7 +1972,11 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
   const [lastUpdatedGroupId, setLastUpdatedGroupId] = useState<string | null>(null);
   const [lastRenamedGroupId, setLastRenamedGroupId] = useState<string | null>(null);
   const [lastDeletedGroupId, setLastDeletedGroupId] = useState<string | null>(null);
-  const [createGroupState, createGroupAction, isCreatingGroup] = useActionState(createGroup, initialActionState);
+  const [createGroupState, createGroupAction, isCreatingGroup] = useActionState(async (state: ActionState, formData: FormData) => {
+    const result = await createGroup(state, formData);
+    if (result.ok) setGroupDialog(null);
+    return result;
+  }, initialActionState);
   const [updateGroupState, updateGroupAction, isUpdatingGroup] = useActionState(updateGroup, initialActionState);
   const [renameGroupState, renameGroupAction, isRenamingGroup] = useActionState(renameGroup, initialActionState);
   const [deleteGroupState, deleteGroupAction, isDeletingGroup] = useActionState(deleteGroup, initialActionState);
@@ -1983,65 +1988,80 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
   const assignedLeaderCount = visibleGroups.filter((group) => group.leaderMemberId).length;
   const groupStats = isMemberView ? undefined : globalStats?.groupPage;
   const groupLeaderOptions = [...activeMembers].sort((a, b) => a.name.localeCompare(b.name));
-  const communityLeaderGroup = visibleGroups.find((group) => group.name.includes("공동체 리더"));
-  const groupTabs = communityLeaderGroup
-    ? [communityLeaderGroup, ...visibleGroups.filter((group) => group.id !== communityLeaderGroup.id)]
-    : visibleGroups;
-  const selectedGroup = groupTabs.find((group) => group.id === selectedGroupId) ?? groupTabs[0];
+  const selectedGroup = visibleGroups.find((group) => group.id === selectedGroupId)
+    ?? visibleGroups.find((group) => group.id === currentMember?.groupId)
+    ?? visibleGroups[0];
+  const memberCounts = new Map<string, number>();
+  for (const member of assignedMembers) {
+    if (member.groupId) memberCounts.set(member.groupId, (memberCounts.get(member.groupId) ?? 0) + 1);
+  }
+  for (const group of groupStats?.groups ?? []) {
+    memberCounts.set(group.id, group.memberCount);
+  }
   const selectedMembers = selectedGroup
     ? groupLeaderOptions.filter((member) => member.groupId === selectedGroup.id)
     : [];
-  const selectedMemberCount = groupStats?.groups.find((group) => group.id === selectedGroup?.id)?.memberCount
-    ?? selectedMembers.length;
-
-  const sections = [
-    { id: "group-network", label: t("groupTabsTitle") },
-    { id: "group-metrics", label: t("groupSectionSummary") },
-    ...(!isMemberView ? [{ id: "unassigned-members", label: t("groupTabsUnassigned") }] : []),
-    ...(canManageGroups ? [{ id: "group-create", label: t("groupSectionAdd") }] : []),
-  ];
-  const activeSection = sections.find(({ id }) => id === section)?.id ?? "group-network";
+  function formatMemberCount(count: number) {
+    return locale === "ko" ? `${count}명` : `${count} ${t(count === 1 ? "groupTabsMember" : "groupTabsMembers")}`;
+  }
 
   return (
     <>
-      <div lang={locale}>
-        <PageHeader eyebrow={t("groupSectionManagement")} title={t("groupSectionTitle")} user={null} />
-        <div className="web-bulletin-reader-nav group-section-nav" role="group" aria-label={t("editorPageSections")}>
-          {sections.map(({ id, label }) => (
-            <button aria-controls={id} aria-pressed={activeSection === id} key={id} onClick={() => setSection(id)} type="button">
-              {label}
+      <header className="topbar group-roster-header" lang={locale}>
+        <h1>{t("groupSectionTitle")}</h1>
+        <div className="group-roster-actions">
+          {canManageGroups ? (
+            <button aria-haspopup="dialog" className="secondary-button" onClick={() => setGroupDialog("create")} type="button">
+              <Plus size={17} aria-hidden="true" />{t("groupSectionAdd")}
             </button>
-          ))}
+          ) : null}
+          <ActionOptions label={t("groupSectionMore")} icon={<Ellipsis size={20} aria-hidden="true" />}>
+            <button aria-haspopup="dialog" onClick={() => setGroupDialog("summary")} type="button">{t("groupSectionSummary")}</button>
+            {!isMemberView ? (
+              <button aria-haspopup="dialog" onClick={() => setGroupDialog("unassigned")} type="button">{t("groupTabsUnassigned")}</button>
+            ) : null}
+          </ActionOptions>
         </div>
-      </div>
-      <div hidden={activeSection !== "group-metrics"} id="group-metrics" lang={locale}>
-        <div className="metric-grid">
-          <article className="metric-card">
-            <span>{t("groupSectionActive")}</span>
-            <strong>{groupStats?.activeMembers ?? activeMembers.length}</strong>
-          </article>
-          <article className="metric-card">
-            <span>{t("groupSectionTitle")}</span>
-            <strong>{visibleGroups.length}</strong>
-          </article>
-          <article className="metric-card">
-            <span>{t("groupTabsUnassigned")}</span>
-            <strong>{groupStats?.unassignedMembers ?? unassignedMembers.length}</strong>
-          </article>
-          <article className="metric-card">
-            <span>{t("groupSectionAssigned")}</span>
-            <strong>{groupStats?.assignedMembers ?? assignedMembers.length}</strong>
-            <small>{t("groupTabsLeader")} {groupStats?.assignedLeaderCount ?? assignedLeaderCount}/{visibleGroups.length}</small>
-          </article>
-        </div>
-      </div>
+      </header>
+      <section className="panel group-roster-panel" id="group-network" aria-label={t("groupTabsRoster")} lang={locale}>
+        {selectedGroup ? (
+          <>
+            <div className="group-roster-controls">
+              <select aria-label={t("groupSectionSelect")} onChange={(event) => setSelectedGroupId(event.target.value)} value={selectedGroup.id}>
+                {visibleGroups.map((group) => (
+                  <option key={group.id} value={group.id}>
+                    {group.name} · {formatMemberCount(memberCounts.get(group.id) ?? 0)}
+                  </option>
+                ))}
+              </select>
+              <button aria-haspopup="dialog" className="secondary-button" onClick={() => setGroupMembersModal(selectedGroup)} type="button">
+                {t("groupTabsDetails")}
+              </button>
+            </div>
+            <p className="meta">
+              {t("groupTabsLeader")} {selectedGroup.leaderMemberId ? selectedGroup.leaderName : t("groupTabsUnassigned")}
+            </p>
+            {selectedMembers.length ? (
+              <div className="group-member-list">
+                {selectedMembers.map((member) => (
+                  <Link className="member-chip" href={`/members/${member.id}`} key={member.id}>
+                    {member.displayName}
+                  </Link>
+                ))}
+              </div>
+            ) : <p className="meta">{t("groupTabsEmptyRoster")}</p>}
+          </>
+        ) : <p className="meta">{t("groupTabsEmpty")}</p>}
+      </section>
+      {createGroupState.ok ? <ActionMessage state={createGroupState} /> : null}
+      <ActionMessage state={deleteGroupState} />
 
-      {canManageGroups ? (
-        <section className="panel" hidden={activeSection !== "group-create"} id="group-create" lang={locale}>
+      {groupDialog === "create" && canManageGroups ? (
+        <GroupPageDialog title={t("groupSectionAdd")} pending={isCreatingGroup} onClose={() => setGroupDialog(null)}>
           <form action={createGroupAction} className="member-form group-create-form">
             <label>
               {t("groupSectionName")}
-              <input name="name" required />
+              <input name="name" required autoFocus />
             </label>
             <label>
               {t("groupTabsLeader")}
@@ -2055,59 +2075,39 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
               </select>
             </label>
             <div className="form-actions">
-              <ActionMessage state={createGroupState} />
+              {!createGroupState.ok ? <ActionMessage state={createGroupState} /> : null}
               <button className="primary-button" type="submit" disabled={isCreatingGroup}>
                 {t("groupSectionAdd")}
               </button>
             </div>
           </form>
-        </section>
+        </GroupPageDialog>
       ) : null}
-
-      <section className="panel group-tabs-panel" hidden={activeSection !== "group-network"} id="group-network" aria-label={t("groupTabsTitle")} lang={locale}>
-        {selectedGroup ? (
-          <>
-            <div className="group-tabs" role="group" aria-label={t("groupTabsTitle")}>
-              {groupTabs.map((group) => (
-                <button
-                  aria-controls="group-tab-content"
-                  aria-pressed={group.id === selectedGroup.id}
-                  key={group.id}
-                  onClick={() => setSelectedGroupId(group.id)}
-                  type="button"
-                >
-                  {group.name}
-                </button>
-              ))}
+      {groupDialog === "summary" ? (
+        <GroupPageDialog title={t("groupSectionSummary")} onClose={() => setGroupDialog(null)}>
+          <div id="group-metrics">
+            <div className="metric-grid">
+              <article className="metric-card">
+                <span>{t("groupSectionActive")}</span>
+                <strong>{groupStats?.activeMembers ?? activeMembers.length}</strong>
+              </article>
+              <article className="metric-card">
+                <span>{t("groupSectionTitle")}</span>
+                <strong>{visibleGroups.length}</strong>
+              </article>
+              <article className="metric-card">
+                <span>{t("groupTabsUnassigned")}</span>
+                <strong>{groupStats?.unassignedMembers ?? unassignedMembers.length}</strong>
+              </article>
+              <article className="metric-card">
+                <span>{t("groupSectionAssigned")}</span>
+                <strong>{groupStats?.assignedMembers ?? assignedMembers.length}</strong>
+                <small>{t("groupTabsLeader")} {groupStats?.assignedLeaderCount ?? assignedLeaderCount}/{visibleGroups.length}</small>
+              </article>
             </div>
-            <div className="group-tab-content" id="group-tab-content">
-              <div className="panel-heading group-tab-heading">
-                <div>
-                  <h3>{selectedGroup.name}</h3>
-                  <p className="meta">
-                    {t("groupTabsLeader")} {selectedGroup.leaderMemberId ? selectedGroup.leaderName : t("groupTabsUnassigned")}
-                    {" · "}
-                    {locale === "ko" ? `${selectedMemberCount}명` : `${selectedMemberCount} ${t(selectedMemberCount === 1 ? "groupTabsMember" : "groupTabsMembers")}`}
-                  </p>
-                </div>
-                <button className="secondary-button" onClick={() => setGroupMembersModal(selectedGroup)} type="button">
-                  {t("groupTabsDetails")}
-                </button>
-              </div>
-              {selectedMembers.length ? (
-                <div className="group-member-list" aria-label={t("groupTabsRoster")}>
-                  {selectedMembers.map((member) => (
-                    <Link className="member-chip" href={`/members/${member.id}`} key={member.id}>
-                      {member.displayName}
-                    </Link>
-                  ))}
-                </div>
-              ) : <p className="meta">{t("groupTabsEmptyRoster")}</p>}
-            </div>
-          </>
-        ) : <p className="meta">{t("groupTabsEmpty")}</p>}
-      </section>
-      <ActionMessage state={deleteGroupState} />
+          </div>
+        </GroupPageDialog>
+      ) : null}
 
       {groupMembersModal ? (
         <GroupMembersModal
@@ -2177,8 +2177,8 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
           </div>
         </div>
       ) : null}
-      {!isMemberView ? (
-        <section className="panel" hidden={activeSection !== "unassigned-members"} id="unassigned-members" lang={locale}>
+      {groupDialog === "unassigned" && !isMemberView ? (
+        <GroupPageDialog title={t("groupTabsUnassigned")} onClose={() => setGroupDialog(null)}>
           {unassignedMembers.length === 0 ? <p className="meta">{t("groupSectionNoUnassigned")}</p> : null}
           <div className="group-member-list">
             {unassignedMembers.map((member) => (
@@ -2187,9 +2187,46 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
               </Link>
             ))}
           </div>
-        </section>
+        </GroupPageDialog>
       ) : null}
     </>
+  );
+}
+
+function GroupPageDialog({ title, pending = false, onClose, children }: {
+  title: string;
+  pending?: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const { locale } = useLanguage();
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+  function close() {
+    if (!pending) onClose();
+  }
+
+  return (
+    <dialog
+      aria-labelledby="group-page-dialog-title"
+      className="group-page-dialog"
+      lang={locale}
+      onCancel={(event) => { event.preventDefault(); close(); }}
+      onClick={(event) => { if (event.target === event.currentTarget) close(); }}
+      ref={dialog}
+    >
+      <div className="group-page-dialog-content">
+        <header>
+          <h2 id="group-page-dialog-title">{title}</h2>
+          <EditorCloseButton disabled={pending} onClick={close} />
+        </header>
+        {children}
+      </div>
+    </dialog>
   );
 }
 

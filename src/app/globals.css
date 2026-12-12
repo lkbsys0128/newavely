@@ -5030,57 +5030,6 @@ tbody tr:hover {
   box-shadow: 0 18px 36px rgba(23, 51, 59, 0.08);
 }
 
-.group-tabs-panel {
-  display: grid;
-  gap: 16px;
-  min-width: 0;
-}
-
-.group-tab-heading h3 {
-  margin: 0;
-}
-
-.group-tabs {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  padding: 4px;
-}
-
-.group-tabs button {
-  flex: none;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface);
-  color: var(--ink);
-  font-weight: var(--font-weight-ui);
-  white-space: nowrap;
-}
-
-.group-tabs button:is(:hover, :active) {
-  background: var(--interaction-hover);
-  color: var(--interaction-hover-ink);
-}
-
-.group-tabs button[aria-pressed="true"] {
-  background: var(--interaction-selected);
-  color: var(--interaction-selected-ink);
-  border-color: var(--interaction-selected-border);
-}
-
-.group-tab-content {
-  min-width: 0;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
-}
-
-.group-tab-heading {
-  flex-wrap: wrap;
-  gap: 8px 16px;
-}
-
 .group-card::before {
   position: absolute;
   inset: 12px;

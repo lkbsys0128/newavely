@@ -718,17 +718,14 @@ test("group management uses active member choices and supports audited delete", 
   assert.match(memberDetailSource, /!isMergedPlaceholderMember\(item\)/);
 });
 
-test("group page shows the selected visible group's roster and keeps group details available", () => {
-  assert.match(dashboardSource, /const \[section, setSection\] = useState\("group-network"\)/);
-  for (const section of ["group-network", "group-metrics", "group-create", "unassigned-members"]) {
-    assert.ok(dashboardSource.includes(`hidden={activeSection !== "${section}"} id="${section}"`));
-  }
-  assert.match(dashboardSource, /groupTabs\.find\(\(group\) => group.id === selectedGroupId\) \?\? groupTabs\[0\]/);
-  assert.match(dashboardSource, /aria-pressed=\{group.id === selectedGroup.id\}/);
+test("group picker defaults to the viewer's visible group and keeps shared counts and details available", () => {
+  assert.match(dashboardSource, /visibleGroups\.find\(\(group\) => group.id === selectedGroupId\)\s*\?\? visibleGroups\.find\(\(group\) => group.id === currentMember\?\.groupId\)\s*\?\? visibleGroups\[0\]/);
   assert.match(dashboardSource, /groupLeaderOptions\.filter\(\(member\) => member.groupId === selectedGroup.id\)/);
-  assert.match(dashboardSource, /groupStats\?\.groups\.find\(\(group\) => group.id === selectedGroup\?\.id\)\?\.memberCount/);
-  assert.match(globalCssSource, /\.group-tabs \{[^}]*overflow-x: auto/);
-  assert.doesNotMatch(dashboardSource, /group-network-map/);
+  assert.match(dashboardSource, /groupStats\?\.groups \?\? \[\][\s\S]*memberCounts\.set\(group.id, group.memberCount\)/);
+  assert.match(dashboardSource, /groupDialog === "create" && canManageGroups/);
+  assert.match(dashboardSource, /groupDialog === "unassigned" && !isMemberView/);
+  assert.match(dashboardSource, /setGroupMembersModal\(selectedGroup\)/);
+  assert.doesNotMatch(dashboardSource, /group-network-map|group-section-nav/);
 });
 
 test("permissions page exposes member search for role management", () => {
