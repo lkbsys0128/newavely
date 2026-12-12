@@ -104,3 +104,16 @@ recheck malformed paths, no-store denials, TTL requests, draft/hidden/latest acc
 role/state cases and rollback cleanup. Historical hosted results above were not
 rerun in this refresh. Real object upload, hosted URL expiry and full browser
 publication remain unverified; no production/Storage/permission change was made.
+
+## December 11 merge verification
+
+Integrated main `7065d5d` without conflicts. Node 24.22.3 clean locked install,
+typecheck, all 443 tests (no skips), changed-file lint (four files, no warnings),
+and production build passed. The actual production-mode local HTTP endpoint
+returned an empty 404 with `Cache-Control: private, no-store` and no redirect
+when the asset path was absent. The temporary server was stopped afterward.
+
+The current handler/SDK and disposable PGlite tests rechecked Storage visibility,
+draft/publication isolation, 28 role/state cases, audit and rollback cleanup.
+No hosted SQL, real image upload/download, publication, credential or environment
+change was performed. Hosted signed-URL expiry remains outside this validation.
