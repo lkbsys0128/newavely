@@ -1,5 +1,27 @@
 # Preview schema preflight
 
+## December 11 readiness follow-up
+
+Refreshed against main `0714a566f838001011e208fe586707d2c0984dd7`.
+The catalog check now requires schema USAGE for the expected callers, in addition
+to table/function privileges. Previously, object grants could appear ready even
+when the required role could not access the containing schema. Anonymous schema
+access is required only for intentionally public RPCs; service-role schema access
+is checked where that caller is required. No grants are added by the script.
+
+Nine focused tests and 458 repository tests pass with no failures or skips;
+typecheck and changed-file lint pass on Node 24.22.3. A fresh Next.js 16.2.6
+production build passes on the project's Node 24.23.0. Tests revoke/restore
+schema USAGE only in disposable PGlite fixtures. The 28 metadata requirements
+remain unchanged in number. Missing objects/roles still fail closed.
+
+This is a catalog readiness improvement, not an authorization policy audit,
+PostgREST schema-cache test, or hosted acceptance. No hosted SQL, Production
+change, role grant, member-data read, or paid provider request was performed.
+See [Supabase schema access documentation](https://supabase.com/docs/guides/api/using-custom-schemas)
+for the distinction between schema and object privileges. Do not copy its broad
+example grants into this application's role model.
+
 Validated December 8, 2026 against main
 `739af91790e0c0d02320ce9cab75a4c614cda36d`.
 
@@ -14,6 +36,8 @@ must not be treated as a contiguous, automatically applied sequence.
 `scripts/audit/preview-schema-preflight.sql` checks 28 selected requirements:
 
 - Exact RPC signatures, SECURITY DEFINER/INVOKER mode and execution privileges.
+- Schema USAGE for each required caller, separately from object privileges.
+  An object grant alone does not prove that the caller can resolve that object.
 - Bulletin/seasonal/sermon tables, RLS enabled, expected authenticated SELECT,
   and no direct anonymous or authenticated write grants on these private tables.
 - The proposed 071 attendance RPC is a separate `attendance-proposal` scope,

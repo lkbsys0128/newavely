@@ -37,13 +37,18 @@ with function_requirements(scope,migration,signature,definer,anon_execute,servic
   select r.scope,r.migration,'function' as object_kind,r.signature as object_name,
     p.oid is not null as present,
     coalesce(p.oid is not null and p.prosecdef=r.definer
+      and has_schema_privilege(to_regrole('authenticated'),p.pronamespace,'USAGE')
       and has_function_privilege(to_regrole('authenticated'),p.oid,'EXECUTE')
       and has_function_privilege(to_regrole('anon'),p.oid,'EXECUTE')=r.anon_execute
-      and (not r.service_execute or has_function_privilege(to_regrole('service_role'),p.oid,'EXECUTE')),false) as ready
+      and (not r.anon_execute or has_schema_privilege(to_regrole('anon'),p.pronamespace,'USAGE'))
+      and (not r.service_execute or (
+        has_schema_privilege(to_regrole('service_role'),p.pronamespace,'USAGE')
+        and has_function_privilege(to_regrole('service_role'),p.oid,'EXECUTE'))),false) as ready
   from function_requirements r left join pg_proc p on p.oid=to_regprocedure(r.signature)
   union all
   select r.scope,r.migration,'table',r.relation,c.oid is not null,
     coalesce(c.relkind='r' and c.relrowsecurity
+      and has_schema_privilege(to_regrole('authenticated'),c.relnamespace,'USAGE')
       and has_table_privilege(to_regrole('authenticated'),c.oid,'SELECT')=r.authenticated_select
       and not has_table_privilege(to_regrole('authenticated'),c.oid,'INSERT,UPDATE,DELETE,TRUNCATE')
       and not has_table_privilege(to_regrole('anon'),c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE'),false)
@@ -51,7 +56,9 @@ with function_requirements(scope,migration,signature,definer,anon_execute,servic
   union all
   select 'attendance-proposal','071','privilege',r.relation || ':' || r.role_name,
     c.oid is not null,
-    coalesce(c.relkind='r' and c.relrowsecurity and not exists(
+    coalesce(c.relkind='r' and c.relrowsecurity
+      and has_schema_privilege(to_regrole(r.role_name),c.relnamespace,'USAGE')
+      and not exists(
       select 1 from unnest(r.privileges) required_privilege
       where not coalesce(has_table_privilege(to_regrole(r.role_name),c.oid,required_privilege),false)
     ),false)
@@ -60,6 +67,7 @@ with function_requirements(scope,migration,signature,definer,anon_execute,servic
   select 'authenticated-page','existing','read-privilege',r.relation,
     c.oid is not null,
     coalesce(c.relkind='r' and c.relrowsecurity
+      and has_schema_privilege(to_regrole('authenticated'),c.relnamespace,'USAGE')
       and has_table_privilege(to_regrole('authenticated'),c.oid,'SELECT')
       and not has_table_privilege(to_regrole('anon'),c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')
       and exists(select 1 from pg_policy p where p.polrelid=c.oid
@@ -69,6 +77,7 @@ with function_requirements(scope,migration,signature,definer,anon_execute,servic
   select 'attendance-toggle','existing','write-privilege','public.attendance_records:authenticated',
     c.oid is not null,
     coalesce(c.relkind='r' and c.relrowsecurity
+      and has_schema_privilege(to_regrole('authenticated'),c.relnamespace,'USAGE')
       and not exists(select 1 from unnest(array['SELECT','INSERT','UPDATE']) privilege
         where not has_table_privilege(to_regrole('authenticated'),c.oid,privilege))
       and not has_table_privilege(to_regrole('anon'),c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')

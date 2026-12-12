@@ -74,6 +74,24 @@ test("authenticated page preflight checks read grants, RLS and registration boun
   } finally { await db.close(); }
 });
 
+test("preflight requires schema usage separately from object privileges", { timeout: 120000 }, async () => {
+  const db = new PGlite();
+  try {
+    await baseline(db);
+    const checks = async () => (await inspect(db)).filter(check => check.scope === "baseline");
+    assert.ok((await checks()).every(check => check.ready));
+    await db.exec("revoke usage on schema public from public,authenticated,anon,service_role;");
+    const inaccessible = await checks();
+    assert.ok(inaccessible.every(check => check.present && !check.ready));
+    await db.exec("grant usage on schema public to authenticated;");
+    assert.deepEqual((await checks()).filter(check => !check.ready).map(check => check.object_name), [
+      "public.get_public_bulletin()", "public.get_seasonal_setting()",
+    ]);
+    await db.exec("grant usage on schema public to anon;");
+    assert.ok((await checks()).every(check => check.ready));
+  } finally { await db.close(); }
+});
+
 test("onboarding preflight detects absent RPC and anonymous execution", { timeout: 120000 }, async () => {
   const db = new PGlite();
   try {
@@ -182,6 +200,10 @@ test("preflight checks exact RPC signature, invoker mode and service grants", { 
     assert.equal((await result()).ready, false);
     await db.exec("grant execute on function ensure_attendance_events(date,text[],boolean) to service_role;");
     assert.equal((await result()).ready, true);
+    await db.exec("revoke usage on schema public from public,service_role; grant usage on schema public to authenticated,anon;");
+    assert.equal((await result()).ready, false);
+    await db.exec("grant usage on schema public to service_role;");
+    assert.equal((await result()).ready, true);
   } finally { await db.close(); }
 });
 
@@ -202,6 +224,10 @@ test("invoker RPC readiness includes each underlying table privilege and RLS", {
     assert.deepEqual((await checks()).filter(check => !check.ready).map(check => check.object_name),
       ["public.attendance_events:authenticated", "public.attendance_events:service_role"]);
     await db.exec("grant insert on attendance_events to authenticated,service_role;");
+    assert.ok((await checks()).every(check => check.ready));
+    await db.exec("revoke usage on schema public from public,authenticated,service_role;");
+    assert.ok((await checks()).every(check => !check.ready));
+    await db.exec("grant usage on schema public to authenticated,service_role;");
     assert.ok((await checks()).every(check => check.ready));
     await db.exec("revoke insert on audit_logs from service_role; alter table attendance_events disable row level security;");
     assert.equal((await checks()).filter(check => !check.ready).length, 3);
