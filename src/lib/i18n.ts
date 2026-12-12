@@ -4,6 +4,15 @@ export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
 
 const ko = {
+  dataLoadEyebrow: "확인 필요", dataLoadTitle: "정보를 불러오지 못했습니다", dataLoadAccountTitle: "계정 확인이 필요합니다",
+  dataLoadUnavailable: "잠시 후 새로고침해주세요. 문제가 계속되면 아래 문의 번호와 함께 관리자에게 알려주세요.",
+  dataLoadForbidden: "이 정보에 접근할 수 없습니다. 권한 확인이 필요하면 관리자에게 문의해주세요.",
+  dataLoadTimeout: "정보를 불러오는 데 시간이 오래 걸리고 있습니다. 잠시 후 다시 시도해주세요.",
+  dataLoadDeleted: "이 계정은 삭제된 교적에 연결되어 있습니다. 다시 사용하려면 아래에서 복구를 요청해주세요.",
+  dataLoadInactive: "비활성화된 계정입니다. 재활성화가 필요하면 관리자에게 문의해주세요.", dataLoadReference: "문의 번호",
+  restoreNote: "관리자에게 남길 메모", restorePlaceholder: "예: 다시 Newavely 계정을 사용하고 싶습니다.",
+  restoreSubmit: "복구 요청 보내기", restorePending: "요청 중...", restoreSuccess: "복구 요청을 보냈습니다.", restoreFailed: "복구를 요청하지 못했습니다. 잠시 후 다시 시도해주세요.",
+  bulletinEditorLoading: "주보 편집기를 불러오는 중…",
   editorPageSections: "페이지 섹션", editorSermonSections: "설교 편집 섹션", editorPrayerModes: "기도회 생성 방식", editorBasicInfo: "기본 정보", editorSavePublic: "저장 · 공개", editorAddRow: "행 추가", editorCancel: "취소",
   ...sermonKo,
   bulletinEditorBasics: "기본 정보", bulletinEditorNew: "새 주보", bulletinEditorTitle: "주보 수정", bulletinEditorPreview: "미리보기", bulletinEditorSections: "주보 편집 섹션",
@@ -76,6 +85,15 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  dataLoadEyebrow: "Attention needed", dataLoadTitle: "Unable to load this information", dataLoadAccountTitle: "Your account needs attention",
+  dataLoadUnavailable: "Refresh the page shortly. If the problem continues, contact an administrator with the reference below.",
+  dataLoadForbidden: "You cannot access this information. Contact an administrator to review your permissions.",
+  dataLoadTimeout: "Loading is taking longer than expected. Please try again shortly.",
+  dataLoadDeleted: "This account is linked to a deleted membership. Request restoration below to use it again.",
+  dataLoadInactive: "This account is inactive. Contact an administrator to request reactivation.", dataLoadReference: "Reference",
+  restoreNote: "Note to the administrator", restorePlaceholder: "For example: I would like to use my Newavely account again.",
+  restoreSubmit: "Request restoration", restorePending: "Requesting...", restoreSuccess: "Your restoration request has been sent.", restoreFailed: "Unable to send your request. Please try again shortly.",
+  bulletinEditorLoading: "Loading bulletin editor…",
   editorPageSections: "Page sections", editorSermonSections: "Sermon editing sections", editorPrayerModes: "Prayer creation method", editorBasicInfo: "Basics", editorSavePublic: "Save and publish", editorAddRow: "Add row", editorCancel: "Cancel",
   bulletinEditorBasics: "Basics", bulletinEditorNew: "New bulletin", bulletinEditorTitle: "Edit bulletin", bulletinEditorPreview: "Preview", bulletinEditorSections: "Bulletin editing sections",
   bulletinEditorDraftNotice: "Drafts stay private until published.", bulletinEditorCloseConfirm: "Close the editor? Unsaved changes will be lost.", bulletinEditorPublishConfirm: "Publish this bulletin?", bulletinEditorSaving: "Saving…", bulletinEditorPublish: "Publish",
