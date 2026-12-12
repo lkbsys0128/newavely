@@ -95,9 +95,9 @@ test("decorations are inert, paused when hidden, and disabled for reduced motion
   assert.match(css, /orientation: landscape/);
 });
 
-test("snow is a separate non-interactive body overlay with independent pause and density", () => {
+test("snow sits between the page and foreground art and retains independent pause and density", () => {
   assert.match(component, /<\/div>\s*<div className="christmas-snow" data-intensity=\{intensity\} data-paused=\{paused\} aria-hidden="true"/);
-  assert.match(css, /\.christmas-snow \{[^}]*position: fixed;[^}]*pointer-events: none;[^}]*z-index: 20;/);
+  assert.match(css, /\.christmas-snow \{[^}]*position: fixed;[^}]*pointer-events: none;[^}]*z-index: 1;/);
   assert.match(css, /\.christmas-snow\[data-paused="true"\] \* \{ animation-play-state: paused !important;/);
   assert.match(css, /\.christmas-snow\[data-intensity="quiet"\] i:nth-child/);
 });
@@ -111,17 +111,18 @@ test("fixed winter landscape shares the page background without opaque page mask
   assert.doesNotMatch(css, /winter-sky-top|winter-sky-middle|winter-sky-bottom/);
 });
 
-test("characters layer above text while controls and end-of-page clearance remain accessible", () => {
+test("winter artwork covers the app as a single layer and clears native overlays", () => {
   const foreground = component.split('className="christmas-scene christmas-foreground"')[1].split('className="christmas-snow"')[0];
   for (const object of ["mountains", "village", "ground", "trees", "star", "snowman", "nativity", "lantern"]) {
     assert.ok(foreground.includes(`christmas-${object}`), `${object} must be in front of text`);
   }
   assert.doesNotMatch(foreground, /christmas-sky/);
   assert.match(css, /\.christmas-foreground\[data-intensity="quiet"\] :is\(\.christmas-mountains, \.christmas-village, \.christmas-ground, \.christmas-trees\) \{ opacity: 1; \}/);
-  assert.match(css, /\.christmas-foreground \{ z-index: 1; \}/);
-  assert.match(css, /:is\(form, button, summary, label, input, select, textarea, \[role="button"\]\) \{\s*position: relative;\s*z-index: 2;/);
-  assert.doesNotMatch(css, /:is\(form, button, a,/);
-  assert.doesNotMatch(css, /:has\(:is\(button, a,/);
+  assert.match(layout, /<SeasonalTheme signedIn=\{signedIn\} \/>\s*<div className="app-shell editorial-shell">/);
+  assert.match(css, /\.app-shell \{ isolation: isolate; \}/);
+  assert.match(css, /\.christmas-foreground \{ z-index: 2; \}/);
+  assert.match(css, /body:has\(:modal, :popover-open\) :is\(\.christmas-scene, \.christmas-snow\) \{ display: none; \}/);
+  assert.doesNotMatch(css, /:is\(form, button,/);
   assert.match(css, /\.page-transition \{\s*animation: none;\s*padding-bottom: calc\(var\(--winter-reserve\)/);
   assert.doesNotMatch(css, /height: calc\(100dvh - var\(--winter-reserve\)/);
   assert.match(css, /:is\(\.christmas-snowman, \.christmas-nativity, \.christmas-lantern\) \{ opacity: 1; \}/);

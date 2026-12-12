@@ -17,7 +17,8 @@
   --season-berry: #70617f;
   --season-evergreen: #597c8d;
   --winter-snow: #ffffff;
-  --winter-reserve: 144px;
+  --winter-reserve: 224px;
+  --winter-quiet-reserve: 144px;
 }
 :root[data-season="christmas"][data-theme="dark"] {
   --bg: #242a3a;
@@ -43,7 +44,9 @@
   display: block; position: fixed; inset: 0; overflow: hidden; pointer-events: none;
   z-index: -1; contain: strict; --pixel-scale: 2; --scene-left: 232px; --ground-height: 48px;
 }
-:root[data-season="christmas"] .christmas-foreground { z-index: 1; }
+/* Keep page stacking contexts below snowfall and the foreground artwork. */
+:root[data-season="christmas"] .app-shell { isolation: isolate; }
+:root[data-season="christmas"] .christmas-foreground { z-index: 2; }
 .christmas-scene * { pointer-events: none; }
 .christmas-scene img { position: absolute; display: block; max-width: none; image-rendering: pixelated; user-select: none; }
 .christmas-sky { position: absolute; inset: 0; background: var(--bg); }
@@ -60,7 +63,7 @@
 .christmas-nativity { bottom: max(8px, env(safe-area-inset-bottom)); right: max(12px, env(safe-area-inset-right)); width: calc(96px * var(--pixel-scale)); height: calc(80px * var(--pixel-scale)); }
 .christmas-lantern { bottom: max(14px, env(safe-area-inset-bottom)); left: calc(var(--scene-left) + 140px); width: calc(16px * var(--pixel-scale)); height: calc(24px * var(--pixel-scale)); animation: christmas-lantern 5s steps(3, end) infinite; }
 .christmas-star { top: clamp(24px, 8dvh, 96px); right: clamp(20px, 5vw, 180px); width: calc(32px * var(--pixel-scale)); height: calc(40px * var(--pixel-scale)); animation: christmas-star 6s steps(3, end) infinite; }
-.christmas-snow { display: none; position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 20; contain: strict; }
+.christmas-snow { display: none; position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; contain: strict; }
 :root[data-season="christmas"] .christmas-snow { display: block; }
 .christmas-snow * { pointer-events: none; }
 .christmas-snow i { box-shadow: 0 0 1px 1px #8ca3bf55; }
@@ -74,21 +77,16 @@
 @keyframes christmas-lantern { 0%, 100% { opacity: 1; } 40% { opacity: .8; } 60% { opacity: .95; } }
 
 /* The page and fixed landscape share one canvas; cards and form fields retain their surfaces. */
-/* Avoid an animated stacking context trapping controls beneath foreground art. */
+/* Leave room to scroll the last controls above the tallest foreground object. */
 :root[data-season="christmas"] .page-transition {
   animation: none;
   padding-bottom: calc(var(--winter-reserve) + env(safe-area-inset-bottom));
 }
-/* Low specificity preserves absolute/sticky positioning on existing controls. */
-:where(:root[data-season="christmas"]) :where(.main-content) :is(form, button, summary, label, input, select, textarea, [role="button"]) {
-  position: relative;
-  z-index: 2;
+:root[data-season="christmas"] body:has(> .christmas-foreground[data-intensity="quiet"]) .page-transition {
+  --winter-reserve: var(--winter-quiet-reserve);
 }
-/* Paint-contained list items must lift as a unit to keep their controls visible. */
-:root[data-season="christmas"] :is(.member-status-card, .link-card, .feedback-item, .summary-row, .audit-row, .role-management-row, .group-card, .attendance-card):has(:is(button, [role="button"], input, select, textarea, summary)) {
-  position: relative;
-  z-index: 2;
-}
+/* Native dialogs and popovers paint in the top layer. Clear the scene while they are open. */
+:root[data-season="christmas"] body:has(:modal, :popover-open) :is(.christmas-scene, .christmas-snow) { display: none; }
 :root[data-season="christmas"] .main-content { background: transparent; }
 :root[data-season="christmas"] .editorial-shell .sidebar { border-top: 0; background: var(--surface-strong); }
 :root[data-season="christmas"] .login-page { background: transparent; min-height: calc(100dvh - 220px); }
@@ -116,6 +114,7 @@
 .seasonal-theme-control select:focus-visible { outline: 2px solid var(--interaction-border); outline-offset: 2px; }
 
 @media (min-width: 1920px) {
+  :root[data-season="christmas"] { --winter-reserve: 344px; }
   :root[data-season="christmas"] .christmas-scene[data-intensity="full"] { --pixel-scale: 3; --ground-height: 72px; }
   .christmas-scene[data-intensity="full"] .christmas-lantern { left: calc(var(--scene-left) + 210px); }
   :root[data-season="christmas"]:has(.login-page) { --winter-reserve: 380px; }
@@ -125,9 +124,10 @@
   .christmas-lantern { left: calc(var(--scene-left) + 86px); }
   .christmas-village { width: 240px; height: 64px; }
   .christmas-mountains { height: 80px; background-size: 320px 80px; }
-  :root[data-season="christmas"]:has(.login-page) { --winter-reserve: 144px; }
 }
 @media (max-width: 1100px) {
+  :root[data-season="christmas"],
+  :root[data-season="christmas"]:has(.login-page) { --winter-reserve: 216px; }
   /* Keep both art layers the same size while mobile browser chrome resizes. */
   :root[data-season="christmas"] .christmas-scene {
     --scene-left: 0px;
@@ -151,8 +151,9 @@
   .seasonal-theme-control { grid-template-columns: 1fr minmax(0, 150px); align-items: center; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
-  :root[data-season="christmas"] { --winter-reserve: 96px; }
+  :root[data-season="christmas"] { --winter-reserve: 96px; --winter-quiet-reserve: 96px; }
   :root[data-season="christmas"]:has(.login-page) { --winter-reserve: 96px; }
+  :root[data-season="christmas"] .christmas-scene { --pixel-scale: 1; --ground-height: 24px; }
   .christmas-mountains, .christmas-village, .christmas-trees, .christmas-star { display: none; }
   .christmas-snow i:nth-child(n + 7) { display: none !important; }
 }
