@@ -87,6 +87,9 @@
 }
 /* Native dialogs and popovers paint in the top layer. Clear the scene while they are open. */
 :root[data-season="christmas"] body:has(:modal, :popover-open) :is(.christmas-scene, .christmas-snow) { display: none; }
+/* Keep expanded navigation and application dialogs legible through the bottom edge. */
+:root[data-season="christmas"] body:has(#navigation-panel > .mobile-menu-control:checked, [role="dialog"][aria-modal="true"]:not(.page-view[hidden] *))
+  :is(.christmas-foreground, .christmas-snow) { display: none; }
 :root[data-season="christmas"] .main-content { background: transparent; }
 :root[data-season="christmas"] .editorial-shell .sidebar { border-top: 0; background: var(--surface-strong); }
 :root[data-season="christmas"] .login-page { background: transparent; min-height: calc(100dvh - 220px); }

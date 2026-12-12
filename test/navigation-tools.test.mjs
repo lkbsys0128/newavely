@@ -58,3 +58,12 @@ test("compact tools keep accessible labels and stable touch dimensions", () => {
   for (const value of ["on", "off"]) assert.ok(seasonal.includes(`option value="${value}"`));
   assert.doesNotMatch(seasonal, /option value="(?:auto|default)"/);
 });
+
+test("a long menu scrolls independently above the winter foreground", () => {
+  const menu = read("../src/app/editorial.css");
+  const winter = read("../src/app/christmas-theme.css");
+  assert.match(menu, /sidebar-menu \{[^}]*max-height: calc\(100dvh[^}]*overflow-y: auto; overscroll-behavior-y: contain;/);
+  assert.match(menu, /sidebar-menu \.nav-list \{[^}]*flex: 0 0 auto;/);
+  assert.match(winter, /#navigation-panel > \.mobile-menu-control:checked[^\n]*\n\s*:is\(\.christmas-foreground, \.christmas-snow\) \{ display: none; \}/);
+  assert.match(winter, /\[role="dialog"\]\[aria-modal="true"\]:not\(\.page-view\[hidden\] \*\)/);
+});
