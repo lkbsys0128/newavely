@@ -9,6 +9,7 @@ import type { BulletinRow } from "@/lib/bulletin-content";
 import type { GenerationCandidate } from "@/lib/bulletin-generation";
 import type { MessageKey } from "@/lib/i18n";
 import { useLanguage } from "./language-provider";
+import { AiSkillGuide } from "./ai-skill-guide";
 
 export function BulletinAnnouncementSync({ disabled, date, onBusy, onApply }: {
   disabled: boolean; date: string; onBusy: (busy: boolean) => void;
@@ -61,6 +62,7 @@ export function BulletinAnnouncementSync({ disabled, date, onBusy, onApply }: {
       {source ? <button type="button" className="primary-button" disabled={disabled || Boolean(busy) || !rows.length} onClick={() => void generate()}><Sparkles size={16} />{t(busy === "ai" ? "sermonGenerating" : message ? "bulletinAiRetry" : "bulletinAiPrepare")}</button> : null}
       <a href={announcementSourceUrl} target="_blank" rel="noopener noreferrer" className="secondary-button"><ExternalLink size={16} />{t("bulletinSyncSource")}</a>
     </div>
+    <AiSkillGuide kind="announcements" />
     {busy === "ai" ? <div role="status"><p>{t("bulletinAiWorking")}</p><button type="button" className="secondary-button" onClick={() => {
       const id = run.current; run.current = null; uncertainRun.current = null; setBusy(null); onBusy(false); setMessage("sermonCancelled");
       if (id) void cancelBulletinPart(id).catch(() => {});

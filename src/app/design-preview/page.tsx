@@ -17,10 +17,14 @@ import { UnregisteredAccounts } from "@/components/unregistered-accounts";
 import { decemberBulletin } from "./december-bulletin";
 import { SermonManager } from "@/components/sermon-manager";
 import { RoleViewInspector } from "@/components/role-view-inspector";
+import { AiSkillGuide } from "@/components/ai-skill-guide";
 
 export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   const { view, edit, state, image, image2 } = await searchParams;
+  if (view === "ai-skills") return <main className="main-content">
+    {(["prayer", "sermon", "sharing", "announcements"] as const).map(kind => <AiSkillGuide key={kind} kind={kind} />)}
+  </main>;
   if (view === "profile") return <main className="main-content"><MemberDetailPageContent
     user={{ id: "design-preview", name: "미리보기", email: "preview@example.test", role: "admin" }}
     member={{ ...sampleMembers[0], authUserId: "design-preview", email: "preview@example.test" }}

@@ -6,6 +6,7 @@ import { ChevronRight, LoaderCircle, Music2, Pencil, Plus, Trash2, RefreshCw, X 
 import { cancelPrayerGeneration, getPrayerGenerationJob, listOwnPrayerGenerationJobs, startPrayerGeneration } from "@/app/prayer/generation-actions";
 import { maxPrayerSongs, type GenerationJob } from "@/lib/prayer-generation";
 import { startVisiblePolling } from "@/lib/visible-polling";
+import { AiSkillGuide } from "./ai-skill-guide";
 
 type Draft = { eventDate: string; beforeSongs: string[]; afterSongs: string[]; savedDraft?: GenerationJob["draft"] };
 type Submission = Draft & { requestId: string };
@@ -198,6 +199,7 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
         </div>
       {onClose ? <button type="button" className="prayer-icon-button" aria-label="자동 생성 닫기" onClick={onClose}><X size={18} /></button> : null}
     </div>
+    <AiSkillGuide kind="prayer" />
     {!generationEnabled ? <p className="prayer-generation-notice" role="status">AI 생성 연결을 준비 중입니다. 직접 작성은 사용할 수 있습니다.</p> : null}
     {!job ? <form className="management-form prayer-generation-form" onSubmit={(event) => {
       event.preventDefault(); if (!job && !uncertain) void generate();
