@@ -373,6 +373,7 @@ function formatStatusUpdatedAt(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "방금";
   return new Intl.DateTimeFormat("ko-KR", {
+    timeZone: "America/Los_Angeles",
     month: "numeric",
     day: "numeric",
     hour: "numeric",
@@ -384,6 +385,7 @@ function formatShortDateTime(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   return new Intl.DateTimeFormat("ko-KR", {
+    timeZone: "America/Los_Angeles",
     month: "numeric",
     day: "numeric",
     hour: "numeric",

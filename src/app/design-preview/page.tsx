@@ -138,6 +138,11 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
         attendanceDate="2026-09-13"
         attendanceTitle="주일 예배"
         attendanceEvents={[]}
+        memberStatusMessages={state === "timestamp-hydration" ? [{
+          memberId: "timestamp-preview", memberName: "테스트 멤버", groupName: "테스트 순",
+          message: "서버와 브라우저의 시간대가 달라도 같은 시간을 표시합니다.",
+          updatedAt: "2026-06-29T06:30:00Z",
+        }] : []}
         bulletinCalendar={view === "calendar" ? publicBulletinCalendarSource({event_date: "2026-12-06", published: true, content: decemberBulletin()}) : null}
         newFamilyApplicants={view === "new-family" ? [{
           id: "preview-applicant", sourceRowNumber: 2, submittedAt: "2026-12-06T00:00:00Z", name: "테스트 새가족",
