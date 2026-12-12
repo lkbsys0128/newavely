@@ -3132,3 +3132,27 @@ $$;
 revoke all on function app_private.guard_member_avatar_update() from public;
 create trigger guard_member_avatar_update before update of custom_fields on public.members
 for each row execute function app_private.guard_member_avatar_update();
+
+-- Registered directory shares only display fields; raw member RLS is unchanged.
+create or replace function public.get_member_profile_directory()
+returns table(id uuid, name text, group_id uuid, group_name text, profile_avatar jsonb)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if auth.uid() is null
+    or exists(select 1 from public.deleted_auth_users d where d.auth_user_id=auth.uid())
+    or not exists(select 1 from public.members a where a.auth_user_id=auth.uid() and a.status in ('active','care')) then
+    raise exception 'directory_forbidden' using errcode='42501';
+  end if;
+  return query select m.id, m.name, m.group_id, g.name,
+    jsonb_build_object('kind','preset','preset',
+      case when m.custom_fields->'profile_avatar'->>'kind'='preset'
+        and m.custom_fields->'profile_avatar'->>'preset' in
+          ('default','cross','church','bible','fish','wheat','grapes','heart','prayer','flame','sunrise','rainbow','anchor','crown','star','gift','praise','shield','footsteps','lamp','sprout')
+      then m.custom_fields->'profile_avatar'->>'preset' else 'default' end)
+    from public.members m left join public.groups g on g.id=m.group_id
+    where m.status in ('active','care') and coalesce(m.email,'') not ilike '%@merged.local'
+    order by m.name,m.id;
+end;
+$$;
+revoke all on function public.get_member_profile_directory() from public,anon;
+grant execute on function public.get_member_profile_directory() to authenticated;

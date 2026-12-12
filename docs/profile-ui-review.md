@@ -30,8 +30,13 @@ Date: 2026-12-12 (America/Los_Angeles)
 - Interactions checked: settings menu and Escape, add-member view, inactive filter, twenty-avatar dialog/preset/Escape (no file input), attendance dates and invalid custom range, select chevron inset, landing links and bulletin event rendering.
 - Local screenshots: `/tmp/newavely-profile-evidence/`.
 
-## Remaining Integration Check
+## Hosted Integration Check
 
-No hosted DB was changed. Before release, apply 069 to the non-production Supabase project and verify a real signed-in preset save/reload and cross-account directory view, including pending/anonymous denial. Also verify publication-to-calendar refresh against hosted data. Review the UI before merging the design dependency and this feature. Local fixtures and isolated DB tests are not hosted end-to-end verification.
+- Applied 069 to the isolated `newavely-preview` project. Feature Preview environment is branch-scoped to that DB; external writes and paid AI are disabled. The exact auth callback was added with approval.
+- Real Google login, preset save, reload persistence, reset to silhouette and two audit entries passed in Chrome.
+- Synthetic bulletin draft schedules remain absent; publishing displays the December 15 event once at 19:00, with a working detail-to-bulletin link.
+- Hosted two-account transaction testing found that existing raw-member RLS correctly hides other accounts. Added a dedicated registered-member directory RPC returning only ID/name/group/avatar; raw RLS remains unchanged. Both accounts read each other's presets through the directory, self-save succeeds, pending/anonymous calls are denied, and audit assertions pass. All synthetic accounts and their changes were rolled back.
+- The directory merge preserves accessible full records and supplies only masked entries for RLS-hidden records. It is scoped to members/groups and does not feed global statistics.
+- Two simultaneous Google browser sessions were not used; cross-account authorization was verified at the hosted database role/claim boundary plus application projection tests.
 
 Local visual preview: `http://localhost:3291/design-preview?view=profile#attendance-history`. The design-preview route is development-only and does not appear in deployed production builds.

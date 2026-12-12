@@ -259,6 +259,8 @@ npm run build
 
 ## 성능 기준
 
+- 멤버/순 페이지의 등록 멤버 공개 프로필은 `get_member_profile_directory()`와 `mergeProfileDirectory`로 보완합니다. 이름·순·검증된 아바타만 추가하며 기존 RLS 원본 조회, 출석·연락처 권한, 공통 통계 입력은 넓히지 않습니다. 가입 대기·익명·삭제 계정은 RPC에서 차단합니다.
+
 - `getAppPageData`는 모든 페이지에서 모든 auxiliary data를 가져오면 안 됩니다.
 - 페이지별로 필요한 데이터만 fetch합니다.
 - 긴 리스트는 `content-visibility` 같은 렌더링 최적화를 유지합니다.

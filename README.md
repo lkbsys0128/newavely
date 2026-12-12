@@ -42,7 +42,9 @@ No additional environment variables are required.
 
 저장 RPC는 본인만 변경, preset allowlist, 충돌 검사, 감사 로그를 원자적으로 처리합니다. 가입 대기·비활성·삭제 계정·익명은 저장할 수 없습니다. 일반 custom-fields 수정과 교적 병합으로 다른 사람의 아바타를 덮어쓰지 않습니다.
 
-검증: `npm test`의 `member-avatar-sql.test.mjs`는 격리된 PGlite에서 권한·충돌·감사를 검사합니다. Preview DB에 069 적용 후 실제 선택·저장을 확인해야 합니다. 운영 DB에는 자동 적용하지 않습니다.
+`get_member_profile_directory()`는 등록 멤버에게 이름·순·아바타만 반환합니다. 기존 members RLS를 넓히지 않으며 멤버/순 화면에서만 부족한 공개 프로필을 보완합니다. 공통 통계에는 이 목록을 사용하지 않습니다.
+
+검증: `npm test`의 `member-avatar-sql.test.mjs`는 격리된 PGlite에서 권한·충돌·감사와 디렉터리 반환 필드를 검사합니다. Preview DB에 069 적용 후 실제 선택·저장을 확인해야 합니다. 운영 DB에는 자동 적용하지 않습니다.
 
 캘린더는 `get_public_bulletin()`의 최신 게시본 일정과 기존 앱 일정을 합쳐 표시합니다. 주보 초안·숨긴 섹션은 제외하며 날짜·정규화한 제목·시간 기준으로 중복을 제거합니다. 같은 제목이라도 시간이 다른 일정은 유지합니다. DB에 복사하지 않으며, 게시/삭제 후 다음 조회에 반영됩니다. 주보 조회 실패 시 기존 일정은 유지합니다.
 

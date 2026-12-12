@@ -407,7 +407,7 @@ test("common aggregate stats use unscoped server data while pages receive scoped
   assert.match(testAccountStatsExclusionSource, /'test_account', m\.custom_fields -> 'test_account'/);
   assert.match(testAccountStatsExclusionSource, /coalesce\(\(m\.custom_fields ->> 'test_account'\)::boolean, false\) = false/);
   assert.match(appPageDataSource, /const isWelcomeAttendancePage = currentMember\.role === "welcome" && page === "attendance"/);
-  assert.match(appPageDataSource, /const scopedMembers = isWelcomeAttendancePage\s*\?\s*publicDashboardData\.members\s*:\s*scopeMembersForRole/);
+  assert.match(appPageDataSource, /let scopedMembers = isWelcomeAttendancePage\s*\?\s*publicDashboardData\.members\s*:\s*scopeMembersForRole/);
   assert.match(appPageDataSource, /members: scopedMembers/);
   assert.match(appPageDataSource, /publicDashboardData\.members/);
   assert.match(appPageDataSource, /publicDashboardData\.groups/);

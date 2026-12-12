@@ -5,6 +5,7 @@ import { loadTsModule } from "./load-ts-module.mjs";
 const { personalAttendanceDays } = loadTsModule("../src/lib/personal-attendance.ts");
 const { parseMemberAvatar } = loadTsModule("../src/lib/member-avatar.ts");
 const { scopeMembersForRole } = loadTsModule("../src/lib/member-visibility.ts");
+const { mergeProfileDirectory } = loadTsModule("../src/lib/member-profile-directory.ts");
 const read = (path) => readFileSync(new URL(path,import.meta.url),"utf8");
 
 test("personal timeline deduplicates dates and distinguishes absence from missing records", () => {
@@ -43,4 +44,21 @@ test("profile UI preserves actions and the new labels exist in both languages", 
   assert.deepEqual(Object.keys(profileKo).sort(),Object.keys(profileEn).sort());
   const migration=read("../db/069_member_avatars.sql");
   assert.ok(read("../db/schema.sql").includes(migration.trim()));
+});
+
+test("directory fills RLS-hidden members without changing private records or statistics loaders", () => {
+  const self = {id:"self",notes:"private self note",customFields:{profile_avatar:{kind:"preset",preset:"cross"}}};
+  const rows = [{id:"self",name:"Self"},{id:"other",name:"Other",group_id:"group",group_name:"Group",profile_avatar:{kind:"preset",preset:"bible",secret:"hidden"},email:"hidden"}];
+  const result = mergeProfileDirectory([self],rows);
+  assert.equal(result.length,2);
+  assert.equal(result[0],self);
+  assert.equal(result[1].displayName,"Other");
+  assert.equal(result[1].groupName,"Group");
+  assert.equal(result[1].customFields.profile_avatar.preset,"bible");
+  assert.equal(result[1].customFields.profile_avatar.secret,undefined);
+  assert.equal(result[1].email,"");
+  assert.equal(result[1].notes,"");
+  assert.equal(result[1].attendanceHistoryHidden,true);
+  assert.equal(result[1].attendanceHistory.length,0);
+  assert.match(read("../src/lib/app-page-data.ts"),/\["members", "groups"\]\.includes\(page\)/);
 });

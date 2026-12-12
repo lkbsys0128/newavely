@@ -11,7 +11,8 @@ test("preset avatars enforce self writes, registration, version checks and atomi
     await db.exec(`create role anon; create role authenticated; create schema auth;
       create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid',true),'')::uuid $$;
       grant usage on schema auth to anon,authenticated;
-      create table members(id uuid primary key,auth_user_id uuid,status text,role text,custom_fields jsonb default '{}',updated_at timestamptz);
+      create table groups(id uuid primary key,name text);
+      create table members(id uuid primary key,auth_user_id uuid,name text default 'Fixture',email text,group_id uuid,status text,role text,custom_fields jsonb default '{}',updated_at timestamptz);
       create table deleted_auth_users(auth_user_id uuid); grant select,update on members to authenticated;
       create table audit(action text,target uuid);
       create function record_audit_log(text,text,uuid,jsonb,jsonb) returns void language plpgsql as $$ begin insert into public.audit values($1,$3); end $$;
@@ -26,14 +27,21 @@ test("preset avatars enforce self writes, registration, version checks and atomi
     await db.exec(`select set_config('test.uid','${b}',false);`);
     for(const invalid of [null,{kind:"photo",path:"a.jpg"},{kind:"preset",preset:"sun"},{kind:"preset",preset:"cross",url:"https://example.com"}]) await assert.rejects(db.query("select save_my_member_avatar($1::jsonb,null)",[JSON.stringify(invalid)]),/avatar_invalid/);
     await db.query("select save_my_member_avatar($1::jsonb,null)",[value("bible")]);
+    const directory = (await db.query("select * from get_member_profile_directory()" )).rows;
+    assert.equal(directory.length,2);
+    assert.deepEqual(Object.keys(directory[0]).sort(),["group_id","group_name","id","name","profile_avatar"]);
+    assert.equal(directory.find(row=>row.id===a).profile_avatar.preset,"cross");
+    assert.equal(directory.find(row=>row.id===b).profile_avatar.preset,"bible");
     for(const status of ["new","inactive",null]){
       await db.exec("reset role");await db.query("update members set status=$1 where id=$2",[status,b]);await db.exec("set role authenticated");
       await assert.rejects(db.query("select save_my_member_avatar($1::jsonb,$2::jsonb)",[value("star"),value("bible")]),/avatar_forbidden/);
+      await assert.rejects(db.query("select * from get_member_profile_directory()"),/directory_forbidden/);
     }
     await db.exec(`reset role; update members set status='active' where id='${b}'; insert into deleted_auth_users values('${b}'); set role authenticated;`);
     await assert.rejects(db.query("select save_my_member_avatar($1::jsonb,null)",[value("cross")]),/avatar_forbidden/);
     await db.exec(`reset role; set role anon; select set_config('test.uid','',false);`);
     await assert.rejects(db.query("select save_my_member_avatar('{}',null)"));
+    await assert.rejects(db.query("select * from get_member_profile_directory()"));
     await db.exec(`reset role; select set_config('test.uid','${a}',false);`);
     for(const role of ["owner","admin","leader","staff","assistant","welcome","member"]){
       await db.query("update members set role=$1,custom_fields='{}' where id=$2",[role,a]);await db.exec("set role authenticated");

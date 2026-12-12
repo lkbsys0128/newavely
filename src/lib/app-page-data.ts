@@ -21,6 +21,7 @@ import type {
 } from "@/lib/types";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { scopeMembersForRole } from "@/lib/member-visibility";
+import { mergeProfileDirectory, type ProfileDirectoryRow } from "@/lib/member-profile-directory";
 import { isAttendanceRosterMember, isStatsExcludedMember } from "@/lib/member-filters";
 import { getAttendanceVisibleGroups } from "@/lib/group-filters";
 import { calculateKoreanAge, getMemberMinistryValues, ministryOptions, normalizeJobValue } from "@/lib/member-field-options";
@@ -928,7 +929,7 @@ async function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData
       : allCustomFieldDefinitions.filter((field) => !field.isSensitive);
     const memberStatusMessages = enrichMemberStatusMessages(memberStatusMessagesData, publicDashboardData.members);
     const isWelcomeAttendancePage = currentMember.role === "welcome" && page === "attendance";
-    const scopedMembers = isWelcomeAttendancePage
+    let scopedMembers = isWelcomeAttendancePage
       ? publicDashboardData.members
       : scopeMembersForRole({
           role: currentMember.role,
@@ -936,6 +937,11 @@ async function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData
           groups: dashboardData.groups,
           members: dashboardData.members,
         });
+    if (["members", "groups"].includes(page) && !["owner", "admin", "leader"].includes(currentMember.role)) {
+      const { data: directory, error } = await supabase.rpc("get_member_profile_directory");
+      if (error) throw error;
+      scopedMembers = mergeProfileDirectory(scopedMembers, (directory ?? []) as ProfileDirectoryRow[]);
+    }
     const publicPermissionRoleCounts =
       "permissionRoleCounts" in publicDashboardData ? (publicDashboardData.permissionRoleCounts as PermissionRoleCount[]) : undefined;
     const permissionRoleCounts = page === "permissions"
