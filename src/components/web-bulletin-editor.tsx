@@ -22,6 +22,7 @@ import { WebBulletinDocument } from "./web-bulletin";
 
 import editorStyles from "./bulletin-editor.module.css";
 import { EditorSectionNav } from "./editor-section-nav";
+import { TabTransition } from "./tab-transition";
 
 export function WebBulletinEditor({ bulletin, today, copy = false, onClose, links = [], linksError = "" }: { bulletin: Bulletin | null; today: string; copy?: boolean; onClose: () => void; links?: PublicLink[]; linksError?: string }) {
   const { t, locale } = useLanguage();
@@ -55,6 +56,7 @@ export function WebBulletinEditor({ bulletin, today, copy = false, onClose, link
     {preview ? <WebBulletinDocument title={title} date={date} content={content} links={links} linksError={linksError} /> : <fieldset className={`management-form web-bulletin-fields ${editorStyles.fields}`} disabled={pending}>
       <EditorSectionNav label={t("bulletinEditorSections")} value={String(activeSection)} onChange={value => setActiveSection(Number(value))} disabled={pending}
         sections={sectionLabels.map((label, index) => ({ id: String(index - 1), label, count: index > 0 ? content.sections[index - 1].rows.length : undefined }))} />
+      <TabTransition active={String(activeSection)} ids={sectionLabels.map((_, index) => String(index - 1))} onChange={value => setActiveSection(Number(value))} disabled={pending || generating} spaced>
       <div className={editorStyles.sectionHeader}><h2>{sectionLabels[activeSection + 1]}</h2><div className={editorStyles.languages} role="group" aria-label={t("bulletinEditLanguage")}>
         <button type="button" aria-pressed={!editingEnglish} onClick={() => setEditingEnglish(false)}>한글</button><span aria-hidden="true">/</span>
         <button type="button" aria-pressed={editingEnglish} onClick={() => setEditingEnglish(true)}>English</button>
@@ -144,6 +146,7 @@ export function WebBulletinEditor({ bulletin, today, copy = false, onClose, link
         <button type="button" className="secondary-button web-bulletin-add" disabled={pending || section.rows.length >= 50} onClick={() => { const row = newBulletinRow(); update(next => { next.sections[si].rows.push(row); }); setExpandedRow(row.id); }}><Plus size={16} />항목 추가</button>
       </section>)}
     </>}
+      </TabTransition>
     </fieldset>}
     <div className={editorStyles.saveBar} lang={locale}><button type="button" className={editorStyles.saveDraft} disabled={pending || generating} onClick={() => save(false)}><Save size={17} />{t("sermonSaveDraft")}</button>
       <button type="button" className="primary-button" disabled={pending || generating} onClick={() => { if (confirm(t("bulletinEditorPublishConfirm"))) save(true); }}><Send size={17} />{t(pending ? "bulletinEditorSaving" : "bulletinEditorPublish")}</button></div>

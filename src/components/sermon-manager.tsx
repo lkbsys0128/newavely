@@ -10,6 +10,7 @@ import type { MessageKey } from "@/lib/i18n";
 import styles from "./sermon-workflow.module.css";
 import { PageViews, PageView } from "./page-views";
 import { EditorSectionNav } from "./editor-section-nav";
+import { TabTransition } from "./tab-transition";
 
 export function SermonManager({ initial, today, loadError = false }: { initial: SermonSummary[]; today: string; loadError?: boolean }) {
   const { t, locale } = useLanguage();
@@ -57,6 +58,7 @@ export function SermonManager({ initial, today, loadError = false }: { initial: 
       <fieldset className={styles.fields} disabled={pending}>
         <EditorSectionNav label={t("editorSermonSections")} value={section} onChange={setSection} disabled={pending}
           sections={[{ id: "basics", label: t("editorBasicInfo") }, { id: "manuscript", label: t("sermonManuscript") }, { id: "sharing", label: t("bulletinDiscussionTab") }]} />
+        <TabTransition active={section} ids={["basics", "manuscript", "sharing"]} onChange={setSection} disabled={pending} spaced>
         <section className={styles.section} hidden={section !== "basics"} data-sermon-section="basics"><h2>{selected ? data.title : t("sermonNew")}</h2><div className={styles.columns}>
           <label>{t("sermonDate")}<input type="date" required value={data.date} onChange={e => change("date", e.target.value)} /></label>
           <label>{t("sermonPreacher")}<input required maxLength={120} value={data.preacher} onChange={e => change("preacher", e.target.value)} /></label>
@@ -72,6 +74,7 @@ export function SermonManager({ initial, today, loadError = false }: { initial: 
           <button className="secondary-button action-icon" type="button" disabled={data.reflections.length >= 12} aria-label={t("sermonAdd")} title={t("sermonAdd")} onClick={() => change("reflections", [...data.reflections, { text: "", answer: "", note: "" }])}><Plus size={18} /></button>
           <label>{t("sermonApplications")}<textarea rows={6} maxLength={6000} value={data.applications} onChange={e => change("applications", e.target.value)} /></label>
         </section>
+        </TabTransition>
         <div className="editor-save-bar"><button className="secondary-button" type="submit"><Save size={17} />{t("sermonSaveDraft")}</button><button className="primary-button" type="button" onClick={() => save("ready")}><Check size={17} />{t("sermonMarkReady")}</button></div>
       </fieldset>
     </form>

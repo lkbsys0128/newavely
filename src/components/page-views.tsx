@@ -3,6 +3,7 @@
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
 import type { MessageKey } from "@/lib/i18n";
 import { useLanguage } from "./language-provider";
+import { TabTransition } from "./tab-transition";
 
 type View = { id: string; label: MessageKey; aliases?: string[]; navigation?: boolean };
 const ActivePageView = createContext<string | undefined>(undefined);
@@ -45,7 +46,7 @@ export function PageViews({ views, defaultView, children }: {
           </button>
         ))}
       </div> : null}
-      {children}
+      <TabTransition active={active} ids={navigationViews.map(view => view.id)} onChange={select}>{children}</TabTransition>
     </ActivePageView.Provider>
   );
 }

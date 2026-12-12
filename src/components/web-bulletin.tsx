@@ -13,6 +13,7 @@ import { BulletinAnnouncements } from "./bulletin-announcements";
 import { translatedText, translatedBulletinRow } from "@/lib/bulletin-translation";
 import { EditionDate } from "./weekly-edition";
 import { WaveLine } from "./wave-line";
+import { TabTransition } from "./tab-transition";
 
 export function WebBulletinDocument({ title, date, content, links = [], linksError = "", editorialPreview = false }: { title: string; date: string; content: BulletinContent; links?: PublicLink[]; linksError?: string; editorialPreview?: boolean }) {
   const { t, locale } = useLanguage();
@@ -57,6 +58,7 @@ export function WebBulletinDocument({ title, date, content, links = [], linksErr
     </header>
     }
     <nav className="web-bulletin-reader-nav" aria-label={t("bulletinTabs")}>{navigation.filter(item => item.title === "섬기는 사람들" || sections.some(section => section.title === item.title)).map(({ title: sectionTitle, label, icon: Icon }) => <button type="button" key={sectionTitle} aria-label={label} aria-pressed={current === sectionTitle} onClick={() => setSelected(sectionTitle)}><Icon size={18} aria-hidden="true" /><span>{label}</span></button>)}</nav>
+    <TabTransition active={current} ids={navigation.filter(item => item.title === "섬기는 사람들" || sections.some(section => section.title === item.title)).map(item => item.title)} onChange={setSelected}>
     <section className="web-bulletin-section" hidden={current !== "섬기는 사람들"} aria-label={t("bulletinCommunityLinks")}>
       <h3>{t("bulletinCommunityLinks")}</h3>
       {linksError ? <p role="status">{linksError}</p> : orderedLinks.length === 0 ? <p className="meta">{t("bulletinNoLinks")}</p> : <ul className="web-bulletin-links">{orderedLinks.map(source => {
@@ -92,5 +94,6 @@ export function WebBulletinDocument({ title, date, content, links = [], linksErr
       {section.title === "예배 순서" && nextPrayerPerson ? <div className="web-bulletin-next-prayer"><span lang={locale}>{t("bulletinNextPrayer")}</span><span>{nextPrayerPerson}</span></div> : null}
       </>}
     </section>)}
+    </TabTransition>
   </article>;
 }
