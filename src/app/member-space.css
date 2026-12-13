@@ -373,17 +373,13 @@
   .mx-bottom a {
     min-height: 60px;
     display: flex;
-    flex-direction: column;
-    gap: 3px;
     justify-content: center;
     align-items: center;
     color: color-mix(in srgb, var(--muted) 80%, var(--ink));
     text-decoration: none;
-    font-size: 12px;
   }
   .mx-bottom [aria-current] {
     color: var(--accent);
-    font-weight: var(--font-weight-ui);
   }
   body:has(.mx-bottom):not(:has([data-editor-active="true"], input:focus, textarea:focus, select:focus))
     .app-shell {
