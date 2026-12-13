@@ -66,3 +66,31 @@ test("CLI only reads metadata and rejects malformed inputs", () => {
   const source=readFileSync(new URL("../scripts/audit/check-backup-health.mjs",import.meta.url),"utf8");
   assert.doesNotMatch(source,/"workflow","run"|"run","(?:rerun|download)"|--method|BACKUP_GPG_PASSPHRASE|SUPABASE_DB_URL/);
 });
+
+test("an operator record verifies only the matching retained archive", () => {
+  const input = fixture();
+  input.jobs[0].steps.at(-1).conclusion = "skipped";
+  const digest = "sha256:" + "a".repeat(64);
+  Object.assign(input.artifacts[0], { id: 22, digest });
+  const restoreEvidence = {
+    scope: "postgresql-dump", runId: 7, artifactId: 22, digest, verifiedAt: "2026-12-08T11:00:00Z",
+  };
+  const report = assessBackupHealth({ ...input, restoreEvidence });
+  assert.equal(report.status, "ok");
+  assert.equal(report.restoreVerificationSource, "operator-record");
+  assert.equal(report.fullSupabaseRecoveryVerified, false);
+
+  for (const mismatch of [
+    { runId: 8 }, { artifactId: 23 }, { digest: "sha256:" + "b".repeat(64) },
+    { scope: "supabase-recovery" }, { verifiedAt: "2026-12-06T11:00:00Z" },
+    { verifiedAt: "2026-12-09T11:00:00Z" },
+  ]) {
+    const unmatched = assessBackupHealth({ ...input, restoreEvidence: { ...restoreEvidence, ...mismatch } });
+    assert.equal(unmatched.status, "attention");
+    assert.equal(unmatched.restoreVerified, false);
+  }
+  input.artifacts[0].expired = true;
+  const expired = assessBackupHealth({ ...input, restoreEvidence });
+  assert.equal(expired.status, "blocked");
+  assert.equal(expired.restoreVerified, false);
+});

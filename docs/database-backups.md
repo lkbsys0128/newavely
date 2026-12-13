@@ -293,3 +293,38 @@ Read-only GitHub metadata still identifies successful run `47953084709`
 `attention` solely because restoration of that latest real backup is unverified.
 It does not report a failed backup or prove full Supabase Auth/Storage recovery.
 No scheduled workflow, secrets, production database or deployment was changed.
+
+## 실제 운영 백업 격리 복구 검증
+
+2026-12-13 UTC에 2026-12-08 운영 백업 실행 `47953084709`의 기존 암호화
+파일 `16120616043`을 표준 GitHub Actions 러너에서 검증했습니다. 보관 파일
+SHA-256, GPG 복호화와 안전한 압축 해제, 필수 확장 확인을 통과했습니다.
+공식 Supabase PostgreSQL 이미지 `17.6.1.136`에 custom-format 덤프 전체를
+단일 트랜잭션으로 복구했습니다. 대상 컨테이너의 네트워크와 호스트 포트는
+차단했습니다. 복구된 멤버, 새가족, 출석 이벤트, 출석 기록을 조회했습니다.
+운영 DB에 접속하지 않았고 새 백업을 생성하지 않았습니다.
+
+첫 실행 `49057820916`은 러너의 PostgreSQL 클라이언트가 덤프 목록 검사에
+실패했습니다. 복구 이미지의 클라이언트를 사용한 두 번째 실행
+`49057914981`은 복구와 리소스 정리를 통과했습니다. 둘 다 결과물 업로드는
+0건입니다. 저장소의 백업 상태 도구가 임시 복구 실행을 운영 백업으로
+오인할 수 있어 임시 실행 기록과 브랜치를 정리했습니다.
+
+이 결과의 범위는 기존 PostgreSQL 백업 파일입니다. 실제 Auth 로그인,
+Storage 파일 바이트, 백업에 포함되지 않은 역할·권한의 재구성은 별도
+검증 대상입니다. 무료 표준 러너를 사용했습니다.
+
+### 독립 복구 기록으로 백업 상태 확인
+
+기본 점검은 `scripts/audit/backup-restore-evidence.json`에 있는 확인 기록을
+읽습니다. 별도 기록을 검토할 때는
+`node scripts/audit/check-backup-health.mjs --restore-evidence <file.json>`을
+사용합니다. JSON에는
+`scope` (`postgresql-dump`), `runId`, `artifactId`, `digest`
+(GitHub의 `sha256:` 값), `verifiedAt` (UTC 시각)을 넣습니다.
+이 값은 실제 복구 성공을 확인한 뒤 기록합니다.
+
+도구는 기본 브랜치의 최신 성공 백업, 보관 중인 파일의 ID와 SHA-256을
+대조합니다. 파일 또는 백업 실행이 바뀌면 이 기록은 적용되지 않습니다.
+보고서에서 `restoreVerificationSource`로 백업 워크플로 단계
+(`backup-workflow`)와 별도 운영자 확인 (`operator-record`)을 구분합니다.
