@@ -67,31 +67,38 @@ export function Cover({
         .toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })
         .toUpperCase()
     : "";
+  const guest = viewer === "guest";
   return (
-    <section className="mx mx-cover" lang={locale}>
-      <Heading
-        eyebrow={"THE WEEKLY WAVE" + (stamp ? " / " + stamp : "")}
-        title={t("mxWeekly")}
-        subtitle={t("mxWeeklySub")}
-      />
+    <section className={guest ? "mx mx-cover mx-cover-guest" : "mx mx-cover"} lang={locale}>
+      <div>
+        <Heading
+          eyebrow={"THE WEEKLY WAVE" + (stamp ? " / " + stamp : "")}
+          title={t("mxWeekly")}
+          subtitle={t("mxWeeklySub")}
+          wave={!guest}
+        />
+        {guest && <Login viewer="guest" path="/" />}
+      </div>
       <div>
         <WeeklyEditionLink date={date} state={state} />
         {typeof viewer === "object" && <Opportunities actor={viewer} />}
-        {(
-          [
-            ["/prayer", "mxPrayer"],
-            ["/community?kind=group", "mxGroup"],
-            [typeof viewer === "object" ? "/calendar" : "/bulletin#calendar", "mxCalendar"],
-            ["/bulletin#news", "mxNews"],
-            ["/links", "mxLinks"],
-          ] as const
-        ).map(([href, label], i) => (
-          <Link className="mx-row" href={href} key={href}>
-            <small>0{i + 1}</small>
-            <span>{t(label)}</span>
-            <ArrowUpRight size={18} aria-hidden />
-          </Link>
-        ))}
+        <nav className="mx-cover-links" aria-label={t("homeResources")}>
+          {(
+            [
+              ["/prayer", "mxPrayer"],
+              ["/community?kind=group", "mxGroup"],
+              [typeof viewer === "object" ? "/calendar" : "/bulletin#calendar", "mxCalendar"],
+              ["/bulletin#news", "mxNews"],
+              ["/links", "mxLinks"],
+            ] as const
+          ).map(([href, label], i) => (
+            <Link className="mx-row" href={href} key={href}>
+              {!guest && <small>0{i + 1}</small>}
+              <span>{t(label)}</span>
+              <ArrowUpRight size={18} aria-hidden />
+            </Link>
+          ))}
+        </nav>
         <footer>
           <p className="mx-meta">
             {t("homeMottoLead")} {t("homeMottoRevival")}
@@ -99,7 +106,6 @@ export function Cover({
           <small>Community Church of Seattle · Newave</small>
           <small>{t("homeMottoMeaning")}</small>
         </footer>
-        {viewer === "guest" && <Login viewer="guest" path="/" />}
       </div>
     </section>
   );
