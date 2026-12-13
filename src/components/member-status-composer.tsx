@@ -2,6 +2,7 @@
 
 import { useActionState, useMemo, useState } from "react";
 import { updateMyStatusMessage, type ActionState } from "@/app/actions";
+import { EditableForm } from "./editable-form";
 
 const initialActionState: ActionState = { ok: false, message: "" };
 const statusMessageLimit = 80;
@@ -26,7 +27,7 @@ export function MemberStatusComposer({ initialMessage = "" }: { initialMessage?:
         </div>
         <span className={remaining < 12 ? "status-counter urgent" : "status-counter"}>{helperText}</span>
       </div>
-      <form action={action} className="status-composer-form">
+      <EditableForm action={action} initiallyEditing={!initialMessage} busy={isPending} className="status-composer-form">
         <div className="status-input-shell">
           <textarea
             aria-label="오늘의 한마디"
@@ -53,7 +54,7 @@ export function MemberStatusComposer({ initialMessage = "" }: { initialMessage?:
             {isPending ? "저장 중" : "저장"}
           </button>
         </div>
-      </form>
+      </EditableForm>
       {state.message ? (
         <p className={`action-message ${state.ok ? "success" : "error"}`} role="status">
           {state.message}

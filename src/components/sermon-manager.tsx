@@ -8,6 +8,7 @@ import { getSermon, saveSermon, type SermonSummary } from "@/app/sermons/actions
 import { emptySermon, type Sermon, type SermonInput } from "@/lib/sermons";
 import type { MessageKey } from "@/lib/i18n";
 import styles from "./sermon-workflow.module.css";
+import { EditableForm } from "./editable-form";
 import { PageViews, PageView } from "./page-views";
 import { EditorSectionNav } from "./editor-section-nav";
 import { TabTransition } from "./tab-transition";
@@ -50,7 +51,7 @@ export function SermonManager({ initial, today, loadError = false }: { initial: 
     </PageView>
     <PageView view="sermon-editor">
     <p className="editor-notice" lang={locale}>{t("sermonEditorNotice")}</p>
-    <form className="management-form" id="sermon-editor" onInvalidCapture={event => {
+    <EditableForm key={selected?.id ?? "new"} initiallyEditing={!selected} busy={pending} className="management-form" id="sermon-editor" onInvalidCapture={event => {
       const field = event.target as HTMLInputElement;
       const targetSection = field.closest<HTMLElement>("[data-sermon-section]")?.dataset.sermonSection;
       if (targetSection) { setSection(targetSection); requestAnimationFrame(() => field.focus()); }
@@ -77,7 +78,7 @@ export function SermonManager({ initial, today, loadError = false }: { initial: 
         </TabTransition>
         <div className="editor-save-bar"><button className="secondary-button" type="submit"><Save size={17} />{t("sermonSaveDraft")}</button><button className="primary-button" type="button" onClick={() => save("ready")}><Check size={17} />{t("sermonMarkReady")}</button></div>
       </fieldset>
-    </form>
+    </EditableForm>
     </PageView>
     </PageViews>
   </div>;

@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { X, ArrowUpRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2, Ellipsis, UserPlus, Settings2, Download, RefreshCw } from "lucide-react";
+import { X, ArrowUpRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2, Pencil, Ellipsis, UserPlus, Settings2, Download, RefreshCw } from "lucide-react";
+import { EditOptions } from "@/components/action-tools";
+import { EditableForm } from "@/components/editable-form";
 import { useLanguage } from "@/components/language-provider";
 import { ActionOptions, IconAction } from "@/components/action-tools";
 import { MemberProfilePeek } from "@/components/member-avatar";
@@ -273,6 +275,7 @@ export function DashboardOverview({
 }
 
 function MemberStatusBoard({ messages }: { messages: MemberStatusMessage[] }) {
+  const { t } = useLanguage();
   if (messages.length === 0) {
     return (
       <section className="member-status-board empty" id="member-status-board">
@@ -294,9 +297,7 @@ function MemberStatusBoard({ messages }: { messages: MemberStatusMessage[] }) {
           <p className="eyebrow">오늘의 한마디</p>
           <h2>최근 업데이트</h2>
         </div>
-        <Link className="secondary-button" href="/profile#today-message">
-          내 한마디 수정
-        </Link>
+        <EditOptions><Link href="/profile#today-message"><Pencil size={17} aria-hidden="true" />{t("editContent")}</Link></EditOptions>
       </div>
       <div className="member-status-list">
         {messages.slice(0, 8).map((message) => (
@@ -1129,15 +1130,17 @@ export function CalendarPageContent({ delegated = false, user, members, groups, 
                       <CalendarEventBadge canManage={canManageCalendar} event={event} />
                       {canManageCalendar && event.sourceEvent ? (
                         <div className="calendar-list-actions">
-                          <button className="secondary-button compact-button" type="button" onClick={() => { setEditingCalendarEvent(event.sourceEvent ?? null); window.location.hash = "calendar-edit"; }}>
-                            수정
-                          </button>
-                          <form action={deleteCalendarEventAction}>
-                            <input name="id" type="hidden" value={event.sourceEvent.id} />
-                            <button className="danger-text-button compact-button" type="submit" disabled={isDeletingCalendarEvent}>
-                              삭제
+                          <EditOptions disabled={isDeletingCalendarEvent || isUpdatingCalendarEvent}>
+                            <button type="button" onClick={() => { setEditingCalendarEvent(event.sourceEvent ?? null); window.location.hash = "calendar-edit"; }}>
+                              <Pencil size={17} aria-hidden="true" />{t("editContent")}
                             </button>
-                          </form>
+                            <form action={deleteCalendarEventAction} onSubmit={event => { if (!window.confirm(t("editDeleteConfirm"))) event.preventDefault(); }}>
+                              <input name="id" type="hidden" value={event.sourceEvent.id} />
+                              <button className="danger-text-button compact-button" type="submit" disabled={isDeletingCalendarEvent}>
+                                <Trash2 size={17} aria-hidden="true" />{t("editDeleteLabel")}
+                              </button>
+                            </form>
+                          </EditOptions>
                         </div>
                       ) : null}
                     </div>
@@ -1329,6 +1332,8 @@ function formatCalendarFullDate(dateKey: string) {
 }
 
 export function MembersManager({ user, members, groups, attendanceEvents = [] }: AppDataProps) {
+  const [memberDeleteOpen, setMemberDeleteOpen] = useState(false);
+  const deleteMemberForm = useRef<HTMLFormElement>(null);
   const [filters, setFilters] = useState<MemberFilters>(defaultMemberFilters);
   const [selectedMemberId, setSelectedMemberId] = useState("");
   const [memberDetailMessageMemberId, setMemberDetailMessageMemberId] = useState<string | null>(null);
@@ -1393,6 +1398,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
   }
 
   function openMemberDetail(memberId: string) {
+    setMemberDeleteOpen(false);
     setSelectedMemberId(memberId);
     setMemberDetailMessageMemberId(null);
   }
@@ -1723,7 +1729,11 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
             </div>
           ) : null}
           {selectedMember ? (
-            <form
+            <EditableForm canEdit={canManageSelectedMember} busy={isUpdatingMember || isDeletingMember}
+              menuActions={canDeleteSelectedMember ? <button type="button" className="danger-text-button" onClick={() => {
+                setMemberDeleteOpen(true);
+                requestAnimationFrame(() => { deleteMemberForm.current?.scrollIntoView({ block: "nearest" }); deleteMemberForm.current?.querySelector<HTMLInputElement>('input[name="confirmName"]')?.focus(); });
+              }}><Trash2 size={17} aria-hidden="true" />{t("editDeleteLabel")}</button> : null}
               action={updateMemberAction}
               className="management-form"
               key={selectedMember.id}
@@ -1827,7 +1837,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
                   저장
                 </button>
               </div>
-            </form>
+            </EditableForm>
           ) : null}
           {selectedMember ? (
             <form
@@ -1859,8 +1869,9 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
               </button>
             </form>
           ) : null}
-          {selectedMember && canDeleteSelectedMember ? (
+          {selectedMember && canDeleteSelectedMember && memberDeleteOpen ? (
             <form
+              ref={deleteMemberForm}
               action={deleteMemberAction}
               className="danger-zone-form member-delete-zone"
               onSubmit={() => setMemberDetailMessageMemberId(selectedMember.id)}
@@ -2902,7 +2913,7 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
               </div>
             </dl>
 
-            <form action={updateAction} className="new-family-side-form" key={`update-${selectedApplicant.id}`}>
+            <EditableForm busy={isUpdating} action={updateAction} className="new-family-side-form" key={`update-${selectedApplicant.id}`}>
               <input name="id" type="hidden" value={selectedApplicant.id} />
               <label>
                 상태
@@ -2947,7 +2958,7 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
               <button className="secondary-button" type="submit" disabled={isUpdating || Boolean(shouldGuideToMemberCreation)}>
                 {shouldGuideToMemberCreation ? "아래에서 멤버로 등록" : "상태 저장"}
               </button>
-            </form>
+            </EditableForm>
 
             <form
               action={convertAction}
@@ -3159,7 +3170,7 @@ export function FeedbackPageContent({ user, adminFeedbackMessages = [] }: AppDat
                 {message.adminNote ? <p className="feedback-admin-note">관리자 메모: {message.adminNote}</p> : null}
               </div>
               {canManageFeedback ? (
-                <form action={updateFeedbackAction} className="feedback-admin-form">
+                <EditableForm busy={isUpdatingFeedback} action={updateFeedbackAction} className="feedback-admin-form">
                   <input name="id" type="hidden" value={message.id} />
                   <label>
                     상태
@@ -3177,7 +3188,7 @@ export function FeedbackPageContent({ user, adminFeedbackMessages = [] }: AppDat
                   <button className="secondary-button" type="submit" disabled={isUpdatingFeedback}>
                     업데이트
                   </button>
-                </form>
+                </EditableForm>
               ) : null}
             </article>
           ))}
@@ -4516,6 +4527,7 @@ function GroupMembersModal({
   updateGroupAction: (payload: FormData) => void;
   updateGroupState: ActionState;
 }) {
+  const { t } = useLanguage();
   const sortedMembers = [...members].sort((a, b) => a.name.localeCompare(b.name));
 
   return (
@@ -4564,7 +4576,8 @@ function GroupMembersModal({
             <summary>순 관리</summary>
           <div className="group-modal-admin-tools">
             <GroupBulkAssignment group={group} groups={groups} members={bulkMembers} />
-            <form
+            <EditableForm busy={isRenamingGroup || isDeletingGroup}
+              menuActions={canDeleteGroups ? <button className="danger-text-button" type="button" onClick={() => { onClose(); setGroupPendingDelete(group); }}><Trash2 size={17} aria-hidden="true" />{t("editDeleteLabel")}</button> : null}
               action={renameGroupAction}
               className="management-form group-rename-form"
               onSubmit={() => setLastRenamedGroupId(group.id)}
@@ -4580,8 +4593,8 @@ function GroupMembersModal({
                   이름 변경
                 </button>
               </div>
-            </form>
-            <form
+            </EditableForm>
+            <EditableForm busy={isUpdatingGroup}
               action={updateGroupAction}
               className="management-form group-edit-form"
               onSubmit={() => setLastUpdatedGroupId(group.id)}
@@ -4603,23 +4616,13 @@ function GroupMembersModal({
               <button className="secondary-button" type="submit" disabled={isUpdatingGroup}>
                 리더 저장
               </button>
-            </form>
+            </EditableForm>
           </div>
           </details>
         ) : null}
         {canDeleteGroups ? (
           <div className="group-modal-delete-row">
-            <button
-              className="danger-text-button"
-              type="button"
-              disabled={isDeletingGroup}
-              onClick={() => {
-                onClose();
-                setGroupPendingDelete(group);
-              }}
-            >
-              삭제
-            </button>
+            {!canManageGroups ? <EditOptions disabled={isDeletingGroup}><button className="danger-text-button" type="button" onClick={() => { onClose(); setGroupPendingDelete(group); }}><Trash2 size={17} aria-hidden="true" />{t("editDeleteLabel")}</button></EditOptions> : null}
             {lastDeletedGroupId === group.id ? <ActionMessage state={deleteGroupState} /> : null}
           </div>
         ) : null}
