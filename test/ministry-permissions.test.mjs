@@ -18,7 +18,7 @@ test("four independent ministry grants work on registered members without changi
     await db.exec(read("db/003_audit_logs.sql").split("create or replace function record_audit_log")[0]);
     await db.exec(read("db/037_assistant_role.sql"));
     await db.exec("grant select on members,groups,deleted_auth_users,attendance_events to authenticated; grant insert on attendance_events to authenticated;");
-    assert.ok(read("db/schema.sql").trimEnd().endsWith(read("db/074_ministry_permissions.sql").trimEnd()));
+    assert.ok(read("db/schema.sql").includes(read("db/074_ministry_permissions.sql").trimEnd()));
     const results = await db.exec(read("test/sql/ministry-permissions.sql"));
     assert.equal(results.at(-2).rows[0].ministry_tasks,"passed");
     assert.equal((await db.query("select count(*)::int as n from members")).rows[0].n,0);

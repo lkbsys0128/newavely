@@ -130,9 +130,9 @@ test("winter artwork covers the app as a single layer and clears native overlays
 test("mobile art uses a stable bottom layer without per-scroll JavaScript", () => {
   assert.match(css, /top: auto; bottom: 0; height: calc\(var\(--landscape-height\) \+ env\(safe-area-inset-bottom\)\);/);
   assert.match(css, /transform: translateZ\(0\);/);
-  assert.match(css, /--landscape-height: 48px/);
-  assert.match(css, /--landscape-height: 64px/);
-  assert.match(css, /--landscape-height: 80px/);
+  assert.match(css, /--landscape-height: 40px/);
+  assert.match(css, /--landscape-height: 56px/);
+  assert.match(css, /--landscape-height: 68px/);
   assert.match(css, /--landscape-height: 32px/);
   assert.doesNotMatch(component, /visualViewport|requestAnimationFrame|addEventListener\("scroll"/);
 });

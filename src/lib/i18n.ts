@@ -1,4 +1,5 @@
 import { sermonKo, sermonEn } from "./sermon-messages";
+import { spaceKo, spaceEn } from "./space-messages";
 import { aiSkillKo, aiSkillEn } from "./ai-skill-messages";
 import { profileKo, profileEn } from "./profile-messages";
 import { roleLabKo, roleLabEn } from "./role-lab-messages";
@@ -8,6 +9,7 @@ export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
 
 const ko = {
+  ...spaceKo,
   ...roleLabKo,
   ...permissionKo,
   ...profileKo,
@@ -135,6 +137,7 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  ...spaceEn,
   editDeleteConfirm: "Delete this item?",
   editDeleteLabel: "Delete",
   editTemplateReplace: "Replace with current content",
@@ -263,6 +266,8 @@ const en: Record<MessageKey, string> = {
 export const messages = { ko, en };
 export function translate(locale: Locale, key: MessageKey) { return messages[locale][key]; }
 export const navMessageKeys: Record<string, MessageKey> = {
+  "/space": "mxSpace", "/community": "mxCommunity", "/space/notes": "mxNotes",
+  "/space/prayers": "mxPrayers", "/space/attendance": "mxVisits",
   "/sermons": "sermons",
   "/": "dashboard", "/profile": "profile", "/members": "members", "/new-family": "newcomers",
   "/groups": "groups", "/attendance": "attendance", "/calendar": "calendar", "/prayer": "prayer",

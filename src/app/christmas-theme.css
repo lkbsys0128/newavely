@@ -14,7 +14,7 @@
   --logo-ink: #87632a;
   --winter-snow: #ffffff;
   --winter-peak-light: 1;
-  --landscape-height: 80px;
+  --landscape-height: 68px;
   --winter-reserve: calc(var(--landscape-height) + 24px);
 }
 :root[data-theme="dark"][data-season="christmas"] {
@@ -44,7 +44,7 @@
 .christmas-scene { display: none; }
 :root[data-season="christmas"] .christmas-scene {
   display: block; position: fixed; inset: 0; overflow: hidden; pointer-events: none;
-  z-index: -1; contain: strict; --pixel-scale: .75; --scene-left: 0px; --ground-height: 16px;
+  z-index: -1; contain: strict; --pixel-scale: .675; --scene-left: 0px; --ground-height: 16px;
   top: auto; bottom: 0; height: calc(var(--landscape-height) + env(safe-area-inset-bottom));
   transform: translateZ(0); backface-visibility: hidden;
 }
@@ -113,12 +113,12 @@
 .seasonal-theme-control select:focus-visible { outline: 2px solid var(--interaction-border); outline-offset: 2px; }
 
 @media (max-width: 1024px) {
-  :root[data-season="christmas"] { --landscape-height: 64px; }
-  :root[data-season="christmas"] .christmas-scene { --pixel-scale: .625; --ground-height: 12px; }
+  :root[data-season="christmas"] { --landscape-height: 56px; }
+  :root[data-season="christmas"] .christmas-scene { --pixel-scale: .55; --ground-height: 12px; }
 }
 @media (max-width: 760px) {
-  :root[data-season="christmas"] { --landscape-height: 48px; }
-  :root[data-season="christmas"] .christmas-scene { --pixel-scale: .5; --ground-height: 8px; }
+  :root[data-season="christmas"] { --landscape-height: 40px; }
+  :root[data-season="christmas"] .christmas-scene { --pixel-scale: .4; --ground-height: 8px; }
   :root[data-season="christmas"] .main-content:not(.login-page) { width: 100%; }
   .christmas-snow i:nth-child(n + 11) { display: none !important; }
   .seasonal-theme-control { grid-template-columns: 1fr minmax(0, 150px); align-items: center; }
