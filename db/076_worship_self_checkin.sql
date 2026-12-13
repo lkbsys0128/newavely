@@ -87,7 +87,19 @@ begin
     ) h),'[]');
   end if;
   if op='sessions' then
-    return jsonb_build_object('groupName',(select name from public.groups where id=me.group_id),
+    -- Membership is independent of check-in. Never take a group id from the client.
+    return (case when args->'includeGroup'='true'::jsonb and me.group_id is not null then
+      jsonb_build_object('groupMembers',coalesce((
+        select jsonb_agg(jsonb_build_object(
+          'name',d.name,'avatar',d.profile_avatar,'self',d.id=me.id,
+          'leader',coalesce(d.id=t.leader_member_id,false)
+        ) order by (d.id=t.leader_member_id) desc,d.name,d.id)
+        from public.get_member_profile_directory() d
+        join public.groups t on t.id=d.group_id
+        join public.members m on m.id=d.id
+        where d.group_id=me.group_id and not (m.custom_fields @> '{"test_account":true}')
+      ),'[]'::jsonb))
+    else '{}'::jsonb end) || jsonb_build_object('groupName',(select name from public.groups where id=me.group_id),
       'items',coalesce((select jsonb_agg(jsonb_build_object('source',e.source,'kind',e.kind,'scope',e.scope,
         'label',e.label,'date',e.meeting_day,'session',s.id,'today',e.meeting_day=today,'until',s.expires_at,
         'manager',e.manager and (s.id is null or e.kind='group' or s.opened_by=me.id),

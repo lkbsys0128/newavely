@@ -92,6 +92,25 @@ test(
       assert.equal((await call(1, "delete", { edition, ...edited })).ok, true);
       assert.equal(await call(1, "note", { edition }), null);
 
+      // My group is visible even before check-in opens. Other screens do not fetch the roster.
+      const myGroup = (n) => call(n, "sessions", { includeGroup: true, scope: id(51) });
+      assert.equal((await call(1, "sessions")).groupMembers, undefined);
+      const peers = (await myGroup(1)).groupMembers;
+      assert.deepEqual(peers.map(p => p.name), [0, 1, 2, 3, 6].map(n => "Synthetic " + n));
+      assert.deepEqual(peers[0], {
+        name: "Synthetic 0", leader: true, self: false, avatar: { kind: "preset", preset: "default" }
+      });
+      assert.deepEqual(peers.filter(p => p.self).map(p => p.name), ["Synthetic 1"]);
+      const leaderView = (await myGroup(0)).groupMembers;
+      assert.deepEqual(leaderView.map(p => p.name), peers.map(p => p.name));
+      assert.equal(leaderView[0].self, true);
+      assert.deepEqual((await myGroup(4)).groupMembers.map(p => p.name), ["Synthetic 4"]);
+      await setup(`update members set group_id='${scope}' where id='${id(104)}'`);
+      assert.equal((await myGroup(4)).groupName, "A");
+      assert.equal((await myGroup(1)).groupMembers.length, peers.length + 1);
+      await setup(`update members set group_id='${id(51)}' where id='${id(104)}'`);
+      assert.equal((await myGroup(4)).groupMembers.length, 1);
+      await assert.rejects(myGroup(5), /unavailable/);
       assert.equal(await call(1, "open", { source, scope }), null);
       assert.equal(await call(0, "open", { source: id(61), scope }), null);
       const group = await call(0, "open", { source, scope });
@@ -156,6 +175,8 @@ test(
         ('${service}','${id(102)}','present','preserve','${id(103)}'),
         ('${service}','${id(103)}','absent','reason','${id(103)}')`);
       const services = async (n) => (await call(n, "sessions")).items.filter(s => s.kind === "worship");
+      assert.equal((await myGroup(4)).groupMembers, undefined);
+      assert.equal((await myGroup(1)).groupMembers.some(p => p.name === "Synthetic 6"), false);
       assert.equal((await services(3))[0].manager, true);
       assert.equal((await services(4))[0].eligible, true);
       assert.deepEqual(await services(6), []);

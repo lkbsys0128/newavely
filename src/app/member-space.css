@@ -52,6 +52,41 @@
 .mx .mx-heading .mx-meta {
   margin-top: 0;
 }
+.mx .mx-row + .mx-group-members {
+  margin-top: 24px;
+}
+.mx .mx-group-members {
+  margin-bottom: 24px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.mx .mx-group-members h2 span,
+.mx .mx-group-members small {
+  color: var(--accent);
+  font-size: 13px;
+}
+.mx .mx-group-members ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr));
+  gap: 12px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.mx .mx-group-members li {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  gap: 10px;
+  line-height: 1.45;
+}
+.mx .mx-group-members li > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mx .mx-group-members strong {
+  font-weight: var(--font-weight-ui);
+}
 .mx .wave-line {
   margin: 16px 0 0;
 }

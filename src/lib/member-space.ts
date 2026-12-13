@@ -14,7 +14,8 @@ export type Session = {
   confirmed: boolean;
   state: "waiting" | "open" | "limited" | "closed" | "revoked" | "cancelled";
 };
-export type Sessions = { groupName: string | null; items: Session[] };
+export type GroupMember = { name: string; avatar: unknown; self: boolean; leader: boolean };
+export type Sessions = { groupName: string | null; groupMembers?: GroupMember[]; items: Session[] };
 export type Note = {
   edition: string;
   date: string;

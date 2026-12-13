@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CalendarCheck, Check, Heart, LockKeyhole, Plus, RefreshCw, Users } from "lucide-react";
-import { visitTitle, type Actor, type Session, type Sessions, type Topic, type Visit } from "@/lib/member-space";
+import { visitTitle, type Actor, type GroupMember, type Session, type Sessions, type Topic, type Visit } from "@/lib/member-space";
+import { MemberAvatar } from "../member-avatar";
 import { useLanguage } from "../language-provider";
 import { Heading, Pager, Row, Status, useMutation, usePrivate } from "./common";
 
@@ -28,7 +29,8 @@ export function Gatherings({
   shared?: boolean;
 }) {
   const { t, locale } = useLanguage();
-  const listing = usePrivate<Sessions>(actor, "sessions", {}, 30000);
+  const myGroup = kind === "group" && !shared;
+  const listing = usePrivate<Sessions>(actor, "sessions", myGroup ? { includeGroup: true } : {}, 30000);
   const [selected, select] = useState(session || "");
   const [reading, read] = useState(false);
   const all = listing.data?.items || [];
@@ -51,6 +53,18 @@ export function Gatherings({
     read(false);
     listing.reload();
   }
+  const sessionRow = (s: Session) => (
+    <Row
+      key={s.source + ":" + s.scope}
+      icon={s.confirmed ? Check : CalendarCheck}
+      title={title(s)}
+      sub={day(s) + " · " + (s.confirmed ? t("mxConfirmed") : stateLabel(s))}
+      onClick={() => {
+        select(s.source + ":" + s.scope);
+        read(shared);
+      }}
+    />
+  );
   return (
     <>
       {selected && (
@@ -60,11 +74,11 @@ export function Gatherings({
       )}
       {!selected && !current && (
         <Heading
-          eyebrow={shared ? "MY SPACE / OUR PRAYERS" : "COMMUNITY"}
-          title={t(
-            shared ? "mxPrayers" : kind === "group" ? "mxGroup" : kind === "prayer" ? "mxPrayer" : kind === "worship" ? "mxWorship" : "mxGather",
+          eyebrow={shared ? "MY SPACE / OUR PRAYERS" : myGroup ? "MY SPACE / MY GROUP" : "COMMUNITY"}
+          title={myGroup ? listing.data?.groupName || t("mxMyGroup") : t(
+            shared ? "mxPrayers" : kind === "prayer" ? "mxPrayer" : kind === "worship" ? "mxWorship" : "mxGather",
           )}
-          subtitle={kind === "worship" ? undefined : t(shared ? "mxPrayersSub" : "mxGatherSub")}
+          subtitle={myGroup || kind === "worship" ? undefined : t(shared ? "mxPrayersSub" : "mxGatherSub")}
         />
       )}
       {!listing.data ? (
@@ -88,20 +102,12 @@ export function Gatherings({
         )
       ) : (
         <>
-          {kind === "group" && <h2>{listing.data.groupName || t("mxNoGroup")}</h2>}
-          {!items.length && <p>{t(shared ? "mxNoSessions" : "mxNone")}</p>}
-          {items.map((s) => (
-            <Row
-              key={s.source + ":" + s.scope}
-              icon={s.confirmed ? Check : CalendarCheck}
-              title={title(s)}
-              sub={day(s) + " · " + (s.confirmed ? t("mxConfirmed") : stateLabel(s))}
-              onClick={() => {
-                select(s.source + ":" + s.scope);
-                read(shared);
-              }}
-            />
-          ))}
+          {myGroup && !listing.data.groupName && <p>{t("mxNoGroup")}</p>}
+          {myGroup && items.filter(s => s.today).map(sessionRow)}
+          {myGroup && listing.data.groupMembers && <GroupMembers members={listing.data.groupMembers} />}
+          {myGroup && items.some(s => !s.today) && <h2>{t("mxGroupMeetings")}</h2>}
+          {!items.length && (!myGroup || listing.data.groupName) && <p>{t(shared ? "mxNoSessions" : "mxNone")}</p>}
+          {items.filter(s => !myGroup || !s.today).map(sessionRow)}
           <button type="button" onClick={listing.reload}>
             <RefreshCw size={16} aria-hidden />
             {t("mxRefresh")}
@@ -111,6 +117,28 @@ export function Gatherings({
         </>
       )}
     </>
+  );
+}
+
+function GroupMembers({ members }: { members: GroupMember[] }) {
+  const { t } = useLanguage();
+  return (
+    <section className="mx-group-members">
+      <h2>{t("mxGroupPeople")} <span>{members.length}</span></h2>
+      <ul>
+        {members.map((member, index) => (
+          <li key={index}>
+            <MemberAvatar value={member.avatar} />
+            <div>
+              <strong>{member.name}</strong>
+              {(member.leader || member.self) && (
+                <small>{[member.leader && t("mxGroupLeader"), member.self && t("mxGroupSelf")].filter(Boolean).join(" · ")}</small>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
