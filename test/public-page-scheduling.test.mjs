@@ -11,7 +11,17 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
-test("bulletin role/status matrix preserves admin-only drafts/history and ignores public dates", async () => {
+test("only web draft and publishing access extend bulletin history, without admin controls", async () => {
+  for (const key of ["bulletin","publish","sermons","sheetSync","calendar"]) {
+    const fixture = publicPageFixture({access:[key]});
+    const result = await fixture.render("bulletin",{date:olderBulletin.event_date});
+    assert.equal(result.canEdit,false);
+    assert.equal(result.bulletin, ["bulletin","publish"].includes(key) ? olderBulletin : publishedBulletin);
+    assert.deepEqual(result.access,[key]);
+  }
+});
+
+test("bulletin role/status matrix without grants preserves admin-only drafts/history and ignores public dates", async () => {
   for (const role of roles) for (const status of statuses) {
     const fixture = publicPageFixture({ role, status });
     const result = await fixture.render("bulletin", { date: "2026-11-29" });

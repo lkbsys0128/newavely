@@ -7,26 +7,27 @@ import type { MessageKey } from "@/lib/i18n";
 import { hasPermission, roles, type Role } from "@/lib/rbac";
 import { roleViewLabels } from "@/lib/role-view";
 import {
-  allowed, capabilities, changeChoices, eligibleRoles, gained, permissionName, scopeKeys, sections,
+  allowed, capabilities, changeChoices, isIndividualKey, type IndividualAccess, gained, permissionName, scopeKeys, sections,
   type Capability, type PermissionRequest, type RoleTarget,
 } from "@/lib/permission-center";
+import { AccessControls, AccessDialog, AccessHistory, type AccessChoice } from "./individual-permissions";
 import { useLanguage } from "./language-provider";
 import { PageView, PageViews } from "./page-views";
 import styles from "./permission-center.module.css";
 
 type Props = {
-  me: RoleTarget; members: RoleTarget[]; requests: PermissionRequest[];
+  access?: IndividualAccess[]; me: RoleTarget; members: RoleTarget[]; requests: PermissionRequest[];
   counts: { role: Role; count: number }[]; unavailable: boolean;
   inspector: ReactNode; accounts: ReactNode;
 };
 type Selection =
-  | { mode: "request"; target: RoleTarget; key: Capability }
+  | AccessChoice
   | { mode: "change"; target: RoleTarget }
   | { mode: "review" | "cancel"; target: RoleTarget; ticket: PermissionRequest };
 
 const statuses = { pending:"pcRequests", approved:"pcApproved", rejected:"pcRejected", cancelled:"pcCancelled" } as const;
 
-export function PermissionCenter({ me, members, requests, counts, unavailable, inspector, accounts }: Props) {
+export function PermissionCenter({ access = [], me, members, requests, counts, unavailable, inspector, accounts }: Props) {
   const { locale, t } = useLanguage();
   const [selection, select] = useState<Selection | null>(null);
   const [message, notify] = useState<MessageKey>();
@@ -36,7 +37,11 @@ export function PermissionCenter({ me, members, requests, counts, unavailable, i
   const history = requests.filter(r => r.member_id === me.id);
   const pending = history.find(r => r.status === "pending");
   const queue = manager ? requests.filter(r => r.member_id !== me.id && r.status === "pending") : [];
-  const granted = capabilities.filter(key => allowed(me.role,key)).length;
+  const mine = access.filter(row => row.member_id === me.id);
+  const extra = new Map(mine.filter(row => row.status === "granted").map(row => [row.capability,row]));
+  const hasAccess = (key:Capability) => allowed(me.role,key) || (isIndividualKey(key) && extra.has(key));
+  const pendingCount = queue.length + (manager ? access.filter(row => row.status === "pending" && row.member_id !== me.id).length : 0);
+  const granted = capabilities.filter(hasAccess).length;
   const totals = { pcAll: capabilities.length, pcGranted: granted, pcMissing: capabilities.length - granted };
   const views: {id:string; label:MessageKey; aliases?:string[]}[] = [
     {id:"my-access", label:"pcMine", aliases:["permission-metrics","permission-matrix","admin-checks"]},
@@ -48,7 +53,7 @@ export function PermissionCenter({ me, members, requests, counts, unavailable, i
   return <div className={styles.center} lang={locale}>
     <header className={styles.row}>
       <h1>{t("permissions")}</h1>
-      {queue.length > 0 && <a href="#role-management" className={styles.action}>{t("pcRequests")} {queue.length} <ChevronRight size={16}/></a>}
+      {pendingCount > 0 && <a href="#role-management" className={styles.action}>{t("pcRequests")} {pendingCount} <ChevronRight size={16}/></a>}
     </header>
     {unavailable && <p role="alert">{t("pcUnavailable")}</p>}
     {message && <p role="status">{t(message)}</p>}
@@ -75,6 +80,7 @@ export function PermissionCenter({ me, members, requests, counts, unavailable, i
               <strong>{t(statuses[r.status])}</strong>
             </div>)}
           </details>}
+          <AccessHistory items={mine}/>
           <div className={styles.filters} role="group" aria-label={t("pcFilter")}>
             {(["pcAll","pcGranted","pcMissing"] as const).map(option => <button key={option}
               aria-pressed={option === filter} onClick={() => setFilter(option)}>{t(option)} {totals[option]}</button>)}
@@ -82,19 +88,25 @@ export function PermissionCenter({ me, members, requests, counts, unavailable, i
           {filter !== "pcMissing" && <div><h3>{t("pcCommon")}</h3><p>{t("pcCommonText")}</p></div>}
           {filter === "pcMissing" && !totals.pcMissing && <p>{t("pcNoMissing")}</p>}
           {sections.map(section => {
-            const items = section.items.filter(key => filter === "pcAll" || allowed(me.role,key) === (filter === "pcGranted"));
+            const items = section.items.filter(key => filter === "pcAll" || hasAccess(key) === (filter === "pcGranted"));
             return items.length ? <section key={section.title}>
               <h3>{t(section.title)}</h3>
               {items.map(key => {
-                const has = allowed(me.role,key);
+                const has = hasAccess(key);
+                const item = mine.find(r => r.status === "pending" && r.capability === key);
+                const grant = isIndividualKey(key) && extra.get(key);
                 return <div key={key} className={styles.row}>
                   <div className={styles.item}>
                     {has ? <Check size={17} aria-hidden/> : <LockKeyhole className={styles.locked} size={15} aria-label={t("pcMissing")} role="img"/>}
                     {t(permissionName(key))}
                   </div>
-                  {has ? <span className={styles.granted}>{t("pcGranted")}</span> :
-                    pending || unavailable ? <small>{t(pending?.capability === key ? "pcRequests" : "pcMissing")}</small> :
-                    <button className={styles.action} onClick={() => select({mode:"request",target:me,key})}
+                  {has ? <span className={styles.granted}>{t(grant ? "pcIndividual" : "pcDefault")}
+                    {grant && grant.expires_on && <small>{t("pcExpiry")} {grant.expires_on}</small>}</span> :
+                    !isIndividualKey(key) ? <small>{t("pcRestricted")}</small> :
+                    item ? <button className={styles.action} aria-label={t("pcCancel") + ": " + t(permissionName(key))} disabled={unavailable}
+                      onClick={() => select({mode:"individual",action:"cancel",target:me,key,item})}>{t("pcRequests")} · {t("pcCancel")}</button> :
+                    <button className={styles.action} disabled={unavailable}
+                      onClick={() => select({mode:"individual",action:"request",target:me,key})}
                       aria-label={t("pcRequest") + ": " + t(permissionName(key))}>{t("pcAsk")} <ChevronRight size={15}/></button>}
                 </div>;
               })}
@@ -103,17 +115,17 @@ export function PermissionCenter({ me, members, requests, counts, unavailable, i
         </div>
       </PageView>
       {(manager || delegates) && <PageView view="role-management">
-        <RoleManagement {...{me,members,counts,queue,unavailable,select}} />
+        <RoleManagement {...{me,members,counts,queue,unavailable,select,access,pendingCount}} />
       </PageView>}
       {manager && accounts}
       {inspector && <PageView view="role-views">{inspector}</PageView>}
     </PageViews>
-    {selection && <PermissionDialog {...{me,selection}} close={result => {select(null); notify(result);}}/>}
+    {selection?.mode === "individual" ? <AccessDialog choice={selection} close={result => {select(null); notify(result);}}/> : selection && <PermissionDialog {...{me,selection,access,select}} close={result => {select(null); notify(result);}}/>}
   </div>;
 }
 
-function RoleManagement({ me, members, counts, queue, unavailable, select }: Pick<Props,"me"|"members"|"counts"|"unavailable"> & {
-  queue: PermissionRequest[]; select: (selection:Selection) => void;
+function RoleManagement({ me, members, counts, queue, unavailable, select, access, pendingCount }: Pick<Props,"me"|"members"|"counts"|"unavailable"> & {
+  access: IndividualAccess[]; pendingCount:number; queue: PermissionRequest[]; select: (selection:Selection) => void;
 }) {
   const { t } = useLanguage();
   const [query, setQuery] = useState("");
@@ -126,8 +138,18 @@ function RoleManagement({ me, members, counts, queue, unavailable, select }: Pic
     .sort((a,b) => a.name.localeCompare(b.name,"ko"));
   return <div className={styles.sheet}>
     {manager && <section>
-      <h2>{t("pcRequests")} · {queue.length}</h2>
-      {!queue.length && !unavailable && <p>{t("pcNone")}</p>}
+      <h2>{t("pcRequests")} · {pendingCount}</h2>
+      {!pendingCount && !unavailable && <p>{t("pcNone")}</p>}
+      {access.filter(r => r.status === "pending" && r.member_id !== me.id).map(item => {
+        const target = members.find(m => m.id === item.member_id);
+        if (!target) return <p key={item.id}>{t("pcStale")}</p>;
+        return <div className={styles.row} key={item.id}>
+          <div><strong>{target.name}</strong> · {t(permissionName(item.capability))}
+            <p>{t(roleViewLabels[target.role])} · {t("pcIndividual")}</p></div>
+          <button className={styles.action} disabled={unavailable}
+            onClick={() => select({mode:"individual",action:"review",item,target,key:item.capability})}>{t("pcReview")}</button>
+        </div>;
+      })}
       {queue.map(ticket => {
         const target = members.find(m => m.id === ticket.member_id);
         if (!target || target.role !== ticket.previous_role) return <p key={ticket.id}>{t("pcStale")}</p>;
@@ -170,19 +192,23 @@ function RoleManagement({ me, members, counts, queue, unavailable, select }: Pic
   </div>;
 }
 
-function PermissionDialog({ me, selection, close }: {me:RoleTarget; selection:Selection; close:(result?: MessageKey)=>void}) {
+function PermissionDialog({ me, selection, close, access, select }: {
+  me:RoleTarget; selection:Exclude<Selection,AccessChoice>; access:IndividualAccess[];
+  select:(selection:Selection)=>void; close:(result?: MessageKey)=>void}) {
   const { t } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
   const { mode, target } = selection;
   const ticket = "ticket" in selection ? selection.ticket : undefined;
-  const key = selection.mode === "request" ? selection.key : ticket?.capability;
-  const options = mode === "request" ? eligibleRoles(selection.key) : changeChoices(me.role,target.role);
+  const key = ticket?.capability;
+  const options = changeChoices(me.role,target.role);
   const [next,setNext] = useState<Role | "">(ticket?.requested_role ?? (options.length === 1 ? options[0] : ""));
-  const [reason,setReason] = useState("");
+  const manager = hasPermission(me.role,"roles:manage");
+  const items = access.filter(r => r.member_id === target.id);
   const [error,setError] = useState<MessageKey>();
   const [busy,start] = useTransition();
-  const label = {request:"pcRequest",review:"pcReview",cancel:"pcCancel",change:"pcSave"} as const;
-  const plus = next ? gained(target.role,next) : [];
+  const label = {review:"pcReview",cancel:"pcCancel",change:manager ? "pcManageAccess" : "pcSave"} as const;
+  const retained = (key:Capability) => items.some(row => row.status === "granted" && row.capability === key);
+  const plus = next ? gained(target.role,next).filter(k => !retained(k)) : [];
   const minus = next ? gained(next,target.role) : [];
   useEffect(() => {
     const el = dialog.current!;
@@ -190,16 +216,16 @@ function PermissionDialog({ me, selection, close }: {me:RoleTarget; selection:Se
     return () => el.close();
   },[]);
 
-  function submit(operation: "request"|"cancel"|"approve"|"reject"|"change") {
+  function submit(operation: "cancel"|"approve"|"reject"|"change") {
     if (!next || busy) return;
     start(async () => {
       try {
         const result = await submitPermissionChange({
           operation, memberId:target.id, expectedRole:target.role, nextRole:next, requestId:ticket?.id,
-          capability:key, reason:mode === "request" ? reason : undefined,
+          capability:key,
         });
         if (result.error) setError(result.error);
-        else close(operation === "request" ? "pcSent" : "pcDone");
+        else close("pcDone");
       } catch { setError("pcError"); }
     });
   }
@@ -216,12 +242,13 @@ function PermissionDialog({ me, selection, close }: {me:RoleTarget; selection:Se
         {key && <h3>{t(permissionName(key))}</h3>}
         {ticket && <p>{ticket.reason}</p>}
       </div>
-      {mode === "request" && <p>{t("pcBundle")}</p>}
+      {ticket && <p>{t("pcBundle")}</p>}
+      {manager && mode === "change" && !next && <AccessControls target={target} items={items} select={select}/>}
       {mode !== "cancel" && <>
         {ticket ? <strong>{t(roleViewLabels[target.role])} → {t(roleViewLabels[ticket.requested_role])}</strong> :
           <label>{t("pcRole")}
             <select value={next} disabled={busy} onChange={e => setNext(e.target.value as Role)}>
-              <option value="" disabled>{t("pcSelect")}</option>
+              <option value="">{t("pcSelect")}</option>
               {options.map(r => <option value={r} key={r}>{t(roleViewLabels[r])}</option>)}
             </select>
           </label>}
@@ -234,14 +261,11 @@ function PermissionDialog({ me, selection, close }: {me:RoleTarget; selection:Se
           {me.id === target.id && mode === "change" && <strong>{t("pcSelfChange")}</strong>}
         </div>}
       </>}
-      {mode === "request" && <label>{t("pcReason")}
-        <textarea rows={3} maxLength={400} value={reason} disabled={busy} onChange={e => setReason(e.target.value)}/>
-      </label>}
       {error && <p role="alert">{t(error)}</p>}
       <footer>
         {mode === "review" && <button className="secondary-button" disabled={busy} onClick={() => submit("reject")}>{t("pcReject")}</button>}
-        <button className="primary-button" disabled={!next || busy || (mode === "request" && !reason.trim())}
-          onClick={() => submit(mode === "review" ? "approve" : mode)}>{t(busy ? "pcProcessing" : mode === "review" ? "pcApprove" : label[mode])}</button>
+        <button className="primary-button" disabled={!next || busy}
+          onClick={() => submit(mode === "review" ? "approve" : mode)}>{t(busy ? "pcProcessing" : mode === "review" ? "pcApprove" : mode === "change" ? "pcSave" : label[mode])}</button>
       </footer>
     </div>
   </dialog>;

@@ -1,3 +1,5 @@
+import { renderAccess } from "@/lib/supabase/individual-access";
+import type { IndividualKey } from "@/lib/permission-center";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { getRenderMemberRow } from "@/lib/supabase/current-member-row";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
@@ -17,6 +19,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   let bulletin: Bulletin | null = null;
   let imageUrl = "";
   let canEdit = false;
+  let access: IndividualKey[] = [];
   let error = "";
   let links: PublicLink[] = [];
   let linksError = "";
@@ -40,8 +43,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
     if (result.error) throw result.error;
     bulletin = result.data as Bulletin | null;
     latestDate = bulletin?.event_date ?? "";
-    // Anonymous and non-admin viewers always receive only the latest bulletin.
-    if (canEdit) {
+    if (user && !canEdit) access = await renderAccess();
+    if (canEdit || access.includes("bulletin") || access.includes("publish")) {
       const past = await supabase.rpc("get_bulletin_history");
       if (past.error) throw past.error;
       history = (past.data ?? []) as Bulletin[];
@@ -50,7 +53,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
         bulletin = history.find((item) => item.event_date === params.date) ?? bulletin;
       }
     }
-    if (bulletin?.image_path) {
+    if (bulletin?.image_path && (canEdit || bulletin.event_date === latestDate)) {
       const signed = await supabase.storage.from(bulletinBucket).createSignedUrl(bulletin.image_path, 3600);
       if (signed.error) throw signed.error;
       imageUrl = signed.data.signedUrl;
@@ -58,5 +61,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   } catch {
     error = "주보를 불러오지 못했습니다. 잠시 후 새로고침해주세요.";
   }
-  return <main className="main-content bulletin-page"><BulletinPage key={bulletin?.event_date ?? "empty"} bulletin={bulletin} history={history} latestDate={latestDate} imageUrl={imageUrl} canEdit={canEdit && !error} error={error} today={seattleDate()} links={links} linksError={linksError} /></main>;
+  return <main className="main-content bulletin-page"><BulletinPage key={bulletin?.event_date ?? "empty"} bulletin={bulletin} history={history} latestDate={latestDate} imageUrl={imageUrl} access={error ? [] : access} canEdit={canEdit && !error} error={error} today={seattleDate()} links={links} linksError={linksError} /></main>;
 }

@@ -19,5 +19,5 @@ test("editor-only styling reduces decoration without changing public bulletin th
   assert.match(css, /:has\(\.editor\).*christmas-scene/);
   assert.match(read("../src/app/editor-design.css"), /overflow-x: auto/);
   assert.match(css, /safe-area-inset-bottom/);
-  assert.match(page, /canEdit && !webEdit && history.length > 0/);
+  assert.match(page, /\(canEdit \|\| publishable\) && !webEdit && history.length > 0/);
 });

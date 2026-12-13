@@ -17,7 +17,10 @@ const derived = {
   roster: ["members:write", "pcRoster"],
   deputies: ["members:write", "pcDeputies"],
   events: ["members:write", "pcEvents"],
-  bulletin: ["roles:manage", "scopeBulletinAdmin"],
+  bulletin: ["roles:manage", "pcDraft"],
+  publish: ["roles:manage", "pcPublish"],
+  sheetSync: ["roles:manage", "pcSheets"],
+  sermons: ["roles:manage", "pcSermons"],
   calendar: ["roles:manage", "scopeCalendarManage"],
   feedback: ["roles:manage", "scopeFeedbackManage"],
   audit: ["roles:manage", "scopeAudit"],
@@ -26,11 +29,22 @@ const derived = {
 } as const satisfies Record<string, readonly [Permission, MessageKey]>;
 
 export type Capability = Permission | keyof typeof derived;
+export const individualKeys = ["bulletin","publish","sheetSync","sermons","calendar"] as const satisfies readonly Capability[];
+export type IndividualKey = typeof individualKeys[number];
+export function isIndividualKey(key: unknown): key is IndividualKey {
+  return individualKeys.some(value => value === key);
+}
+export type IndividualAccess = {
+  id: string; member_id: string; capability: IndividualKey; reason: string | null;
+  status: "pending" | "granted" | "cancelled" | "rejected" | "revoked" | "expired";
+  expires_on: string | null; decision: string | null; updated_at: string;
+};
 export const sections: { title: MessageKey; items: Capability[] }[] = [
+  { title: "pcDelegable", items: [...individualKeys] },
   { title: "pcPeople", items: ["members:read","groups:read","roster","members:write","deputies","groups:write","sensitive:read"] },
   { title: "attendance", items: ["attendance:read","attendance:write","events","attendance:extras:read","attendance:extras:write"] },
   { title: "pcWelcome", items: ["new-family:read","new-family:write"] },
-  { title: "pcCommunity", items: ["links:read","links:write","removeLinks","bulletin","calendar","feedback"] },
+  { title: "pcCommunity", items: ["links:read","links:write","removeLinks","feedback"] },
   { title: "pcOperation", items: ["accounts","roles:manage","audit","owner:manage"] },
 ];
 export const capabilities = sections.flatMap(section => section.items);
@@ -58,7 +72,7 @@ export const scopeKeys = {
   assistant: "pcAssistantScope", welcome: "scopeWelcome", member: "scopeSelf",
 } satisfies Record<Role, MessageKey>;
 
-export type RoleTarget = { id: string; name: string; role: Role; groupName?: string | null; email?: string | null };
+export type RoleTarget = { id: string; name: string; role: Role; linked?: boolean; groupName?: string | null; email?: string | null };
 export type PermissionRequest = {
   id: string; member_id: string; previous_role: Role; requested_role: Role; capability: Capability;
   status: "pending" | "approved" | "rejected" | "cancelled"; reason: string; created_at: string;

@@ -25,11 +25,12 @@ export const navItems: NavItem[] = [
   { href: "/audit", label: "감사 로그", requiredPermission: "roles:manage" },
 ];
 
-export function getVisibleNavItems(role: Role | null) {
+export function getVisibleNavItems(role: Role | null, sermonAccess = false) {
   if (!role) return navItems.filter((item) => item.public);
 
   return navItems.filter((item) => {
     if (item.hiddenForRoles?.includes(role)) return false;
+    if (item.href === "/sermons" && sermonAccess) return true;
     if (!item.requiredPermission) return true;
     return hasPermission(role, item.requiredPermission);
   });

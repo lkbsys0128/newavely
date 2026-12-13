@@ -1,4 +1,5 @@
 "use server";
+import { readIndividualAccess } from "@/lib/supabase/individual-access";
 
 import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
@@ -18,16 +19,16 @@ const announcementInput = z.array(z.object({
   url: z.string().max(2000).refine(value => !value || (() => { try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password; } catch { return false; } })()),
 }).strict()).min(1).max(50).refine(rows => new Set(rows.map(row => row.id)).size === rows.length);
 
-async function editor() {
+async function editor(materialsOnly = false) {
   const { supabase, user } = await getRequestAuth();
   if (!user) throw new Error("forbidden");
   const member = await supabase.from("members").select("role,status").eq("auth_user_id", user.id).maybeSingle();
-  if (member.error || !canManageBulletin(member.data)) throw new Error("forbidden");
+  if (member.error || (!canManageBulletin(member.data) && !(materialsOnly && (await readIndividualAccess(supabase)).includes("sermons")))) throw new Error("forbidden");
   return supabase;
 }
 export async function listSermons() {
   try {
-    const supabase = await editor();
+    const supabase = await editor(true);
     const result = await supabase.from("sermon_materials").select("id,version,state,updated_at,date:data->>date,title:data->>title,preacher:data->>preacher").order("updated_at", { ascending: false }).limit(100);
     if (result.error) throw result.error;
     return { sermons: result.data as unknown as SermonSummary[], error: false };
@@ -35,7 +36,7 @@ export async function listSermons() {
 }
 export type SermonSummary = { id: string; version: number; state: "draft" | "ready"; date: string; title: string; preacher: string; updated_at: string };
 export async function getSermon(id: string) {
-  try { const supabase = await editor(); z.string().uuid().parse(id);
+  try { const supabase = await editor(true); z.string().uuid().parse(id);
     const result = await supabase.from("sermon_materials").select("*").eq("id", id).single();
     if (result.error) throw result.error;
     sermonInputSchema.parse(result.data.data);
@@ -44,7 +45,7 @@ export async function getSermon(id: string) {
 }
 export async function saveSermon(input: unknown) {
   try {
-    const supabase = await editor();
+    const supabase = await editor(true);
     const value = z.object({ id: z.string().uuid().nullable(), version: z.number().int().min(0), state: z.enum(["draft", "ready"]), data: sermonInputSchema }).strict().parse(input);
     if (value.state === "ready" && !sermonReady(value.data)) return { error: "sermonIncomplete" as const };
     const result = await supabase.rpc("save_sermon_material", { p_id: value.id, p_version: value.version, p_state: value.state, p_data: value.data });

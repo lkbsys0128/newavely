@@ -15,6 +15,7 @@ function setup({ role = "admin", status = "active", claim, failure, parseFailure
     async rpc(name, params) { calls.push({ name, params }); if(rpc) return rpc(name,params); return name === "claim_bulletin_generation" ? claim ?? { data: { claimed: true } } : { data: true }; },
   };
   const loader = createPrayerModuleLoader({ env: { BULLETIN_AI_ENABLED: "true", BULLETIN_AI_MODEL: "test", OPENAI_API_KEY: "not-a-real-key" }, mocks: {
+    "@/lib/supabase/individual-access": { readIndividualAccess: async () => ["sermons","bulletin","sheetSync"] },
     "next/cache": { revalidatePath() {} },
     "@/lib/supabase/request-auth": { getRequestAuth: async () => ({ supabase, user: { id: "editor" } }) },
     "@/lib/bulletin-content": { newBulletinRow: title => ({ title }) },

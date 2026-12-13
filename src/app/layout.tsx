@@ -7,6 +7,7 @@ import { isRegisteredMember } from "@/lib/registration-access";
 import { Suspense } from "react";
 import { MobileAwareNav } from "@/components/mobile-aware-nav";
 import { PageTransition } from "@/components/page-transition";
+import { renderAccess } from "@/lib/supabase/individual-access";
 import { getVisibleNavItems } from "@/lib/navigation";
 import { roles, type Role } from "@/lib/rbac";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
@@ -52,7 +53,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const authEnabled = hasSupabaseEnv();
   const locale = parseLocale((await cookies()).get(localeCookie)?.value);
   const { role: navRole, signedIn } = await getCurrentNavState();
-  const visibleNavItems = getVisibleNavItems(navRole);
+  const visibleNavItems = getVisibleNavItems(navRole, Boolean(navRole && navRole !== "admin" && navRole !== "owner" && (await renderAccess()).includes("sermons")));
   const seasonalSetting = await getSeasonalSetting();
   const themeScript = `
     (() => {

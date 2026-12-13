@@ -36,7 +36,7 @@ test("public bulletin uses a dedicated loader and private storage with versioned
   assert.ok(read("../db/schema.sql").includes(sql.trim()));
 });
 
-test("history is admin-only and dates are saved independently", () => {
+test("history requires administration or web draft access and dates are saved independently", () => {
   const read = (name) => readFileSync(new URL(name, import.meta.url), "utf8");
   const sql = read("../db/051_bulletin_history.sql");
   assert.match(sql, /primary key \(event_date\)/);
@@ -45,7 +45,7 @@ test("history is admin-only and dates are saved independently", () => {
   assert.match(sql, /where event_date=p_date/);
   assert.match(sql, /not public.is_saved_bulletin_image\(name\)/);
   assert.ok(read("../db/schema.sql").includes(sql.trim()));
-  assert.match(read("../src/app/bulletin/page.tsx"), /if \(canEdit\) \{[\s\S]*get_bulletin_history/);
+  assert.match(read("../src/app/bulletin/page.tsx"), /if \(canEdit \|\| access.includes\("bulletin"\) \|\| access.includes\("publish"\)\) \{[\s\S]*get_bulletin_history/);
 });
 
 test("bulletin deletion uses admin checks, confirmation and audited versioned RPC", () => {
@@ -67,6 +67,6 @@ test("bulletin deletion uses admin checks, confirmation and audited versioned RP
   assert.match(dialog, /bulletinDeleteLatest/);
   assert.match(dialog, /locked.current/);
   const page = read("../src/components/bulletin-page.tsx");
-  assert.match(page, /canEdit && bulletin && deleting/);
+  assert.match(page, /manager && bulletin && deleting/);
   assert.match(page, /router.replace\("\/bulletin"\)/);
 });
