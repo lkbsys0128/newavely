@@ -309,12 +309,6 @@
   gap: 36px;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
 }
-.mx-cover .mx-heading {
-  align-self: start;
-}
-.mx-cover .mx-heading h1 {
-  font-size: 36px;
-}
 .mx-cover .weekly-edition {
   margin: 0;
   border: 0;
@@ -340,20 +334,6 @@
   color: var(--accent);
   font-size: 42px;
   font-weight: 600;
-}
-.mx-cover .mx-row {
-  padding: 12px 0;
-}
-.mx-cover footer {
-  text-align: center;
-  margin: 24px 0;
-}
-.mx-cover footer .mx-meta {
-  margin: 0;
-}
-.mx-cover footer small {
-  justify-content: center;
-  font-size: 12px;
 }
 .mx-cover-guest {
   align-items: start;
@@ -419,11 +399,6 @@
     max-width: 620px;
     margin-top: 0;
   }
-  .mx-cover .mx-heading h1 {
-    font-size: 30px;
-  }
-}
-@media (max-width: 900px) {
   .mx-cover-guest {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

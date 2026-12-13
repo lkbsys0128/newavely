@@ -909,7 +909,10 @@ test("member status messages are short self-managed dashboard updates", () => {
   assert.match(homePageSource, /memberStatusMessages=\{readyData\.memberStatusMessages\}/);
   assert.match(dashboardSource, /MemberStatusBoard/);
   assert.match(homePageSource, /readyData\.user\.role === "member"[\s\S]*?<MemberDashboardNotes messages=\{readyData\.memberStatusMessages\}/);
-  assert.match(dashboardSource, /function MemberDashboardNotes[\s\S]*?messages\.length > 0[\s\S]*?<MemberStatusBoard[\s\S]*?: null/);
+  const memberHome = dashboardSource.split("function MemberDashboardNotes")[1].split("function MemberStatusBoard")[0];
+  assert.match(memberHome, /title=\{t\("dashboard"\)\}[\s\S]*?<MemberStatusBoard messages=\{messages\}/);
+  assert.doesNotMatch(memberHome, /messages\.length|DashboardOverview|dashboardMetrics/);
+  assert.match(dashboardSource, /function MemberStatusBoard[\s\S]*?messages\.length === 0[\s\S]*?t\("memberNotesEmpty"\)/);
   assert.match(memberDetailSource, /MemberStatusComposer/);
   assert.doesNotMatch(appGateSource, /data\.user\.role === "member"/);
   assert.match(memberStatusComposerSource, /quickStatusMessages/);
