@@ -7,7 +7,7 @@ const sha = "a".repeat(40), old = "b".repeat(40), tip = "c".repeat(40), next = "
 const success = { context: "Vercel", creator: { login: "vercel[bot]" },
   target_url: "https://vercel.com/newave-hub/newavehub/example", state: "success" };
 
-function fixture({ current = old, heads = [sha], drift = false, status = "ahead",
+function fixture({ current = old, heads = [sha], drift = false, status = "ahead", files = [],
   production = [success], preview = [success], race = false } = {}) {
   const writes = [];
   let branch = tip;
@@ -23,7 +23,7 @@ function fixture({ current = old, heads = [sha], drift = false, status = "ahead"
     };
     if (path === "git/commits/" + current || path === "git/commits/" + sha)
       return { tree: { sha: path.slice(-40) + "-tree" } };
-    if (path === "compare/" + current + "..." + sha + "?per_page=1") return { status };
+    if (path === "compare/" + current + "..." + sha + "?per_page=1") return { status, files };
     if (path === "git/commits" && method === "POST") return { sha: next };
     if (path === "git/refs/heads/" + lab && method === "PATCH") {
       if (race) throw new Error("HTTP 422");
@@ -32,10 +32,10 @@ function fixture({ current = old, heads = [sha], drift = false, status = "ahead"
     }
     assert.fail("Unexpected API call: " + path);
   };
-  return { writes, run: () => syncRoleLab(sha, api, async () => {}) };
+  return { writes, run: (migrate = () => {}) => syncRoleLab(sha, api, async () => {}, migrate) };
 }
 
-test("sync only follows a trusted main push validation with no PR payload or deployment secrets", () => {
+test("sync only follows validated main and uses just the isolated database secret", () => {
   const yaml = readFileSync(new URL("../.github/workflows/sync-role-lab.yml", import.meta.url), "utf8");
   assert.match(yaml, /workflow_run:\s+workflows: \[Validate\]\s+types: \[completed\]\s+branches: \[main\]/);
   for (const condition of ["head_repository.full_name == github.repository", "event == 'push'",
@@ -44,7 +44,26 @@ test("sync only follows a trusted main push validation with no PR payload or dep
   }
   assert.match(yaml, /actions\/checkout@[a-f0-9]{40}/);
   assert.match(yaml, /persist-credentials: false/);
-  assert.doesNotMatch(yaml, /secrets\.|pull_request|download-artifact|npm |write-all/);
+  assert.match(yaml, /ref: \$\{\{ github.event.workflow_run.head_sha \}\}/);
+  assert.deepEqual(yaml.match(/secrets\.\w+/g), ["secrets.ROLE_LAB_DB_URL"]);
+  assert.doesNotMatch(yaml, /SUPABASE_DB_URL|pull_request|download-artifact|npm |write-all/);
+});
+
+test("migrations gate the Preview push, not stale builds or retries of deployed code", async () => {
+  const schemaOnly = fixture({ files: [{ filename: "db/schema.sql" }] });
+  await assert.rejects(schemaOnly.run(), /without a numbered migration/);
+  assert.deepEqual(schemaOnly.writes, []);
+  const failed = fixture();
+  await assert.rejects(failed.run(() => { throw new Error("rollback"); }), /rollback/);
+  assert.deepEqual(failed.writes, []);
+  for (const options of [{ current: sha }, { heads: [old] }, { heads: [sha, old] }]) {
+    await fixture(options).run(() => assert.fail("unexpected migration"));
+  }
+  const superseded = fixture({ heads: [sha, sha, old] });
+  let calls = 0;
+  await superseded.run(() => { calls++; });
+  assert.equal(calls, 1);
+  assert.deepEqual(superseded.writes, []);
 });
 
 test("role lab receives exactly the validated tree without rewriting history", async () => {

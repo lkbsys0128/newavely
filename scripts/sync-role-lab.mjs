@@ -1,5 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
+import { migrateLab } from "./role-lab-migrations.mjs";
 
 const repo = "lkbsys0128/newavely";
 export const lab = "feature/role-lab-and-touch-consistency";
@@ -33,7 +34,7 @@ async function waitForDeployment(sha, api, sleep) {
   throw new Error(`No successful Vercel deployment for ${sha} within six minutes`);
 }
 
-export async function syncRoleLab(sha, api = github, sleep = delay) {
+export async function syncRoleLab(sha, api = github, sleep = delay, migrate = migrateLab) {
   if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error("Invalid validated SHA");
   const head = async branch => (await api(`git/ref/heads/${branch}`)).object.sha;
   if (await head("main") !== sha) return "Superseded main commit";
@@ -51,10 +52,13 @@ export async function syncRoleLab(sha, api = github, sleep = delay) {
   if (source !== sha) {
     const diff = await api(`compare/${source}...${sha}?per_page=1`);
     if (diff.status !== "ahead") throw new Error("Main history diverged from the role lab");
-    if (diff.files?.some(file => /^db\/.*\.sql$/.test(file.filename))) {
-      console.log("::warning::Database changes detected. Verify migrations separately on test Supabase.");
+    if (diff.files?.some(file => file.filename === "db/schema.sql") &&
+        !diff.files.some(file => file.status === "added" && /^db\/\d{3}_\w+\.sql$/.test(file.filename))) {
+      throw new Error("Schema changed without a numbered migration; review before role lab sync");
     }
     const main = await api(`git/commits/${sha}`);
+    if (await head("main") !== sha) return "Superseded main commit";
+    await migrate();
     if (await head("main") !== sha) return "Superseded main commit";
 
     // Keep both histories and a distinct deployment SHA, but exactly the validated file tree.
