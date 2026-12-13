@@ -29,7 +29,7 @@
   --soft: #283e35;
   --soft-strong: #314a40;
   --control-border: #7e978b;
-  --logo-ink: #e8ce96;
+  --logo-ink: var(--highlight-ink);
   --winter-snow: #f2f4f0;
   --winter-peak-light: .48;
 }

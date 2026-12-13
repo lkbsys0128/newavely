@@ -177,10 +177,16 @@ test("Quiet Wave palette foregrounds maintain WCAG AA contrast across seasons", 
   const blocks = palette.slice(0, palette.indexOf("\n* {")).split(':root[data-theme="dark"]');
   const winter = [...css.matchAll(/:root(?:\[data-theme="dark"\])?\[data-season="christmas"\]\s*\{([^}]*--logo-ink:[^}]*)\}/g)];
   assert.equal(winter.length, 2);
-  blocks.push(...winter.map(match => match[1]));
+  // Seasonal overrides inherit shared colors from the corresponding base theme.
+  blocks.push(...winter.map((match, index) => blocks[index].split("}")[0] + match[1]));
   for (const block of blocks) {
     const tokens = Object.fromEntries([...block.split("}")[0].matchAll(/--([\w-]+):\s*#([0-9a-f]{6})/g)].map(m => [m[1], m[2]]));
     const pairs = [["ink", "surface"], ["muted", "surface"], ["ink", "bg"], ["muted", "bg"], ["accent-dark", "soft-strong"]];
+    if (block.includes("--logo-ink: var(--highlight-ink)")) {
+      assert.equal(tokens["highlight-ink"], "e8ce96");
+      tokens["logo-ink"] = tokens["highlight-ink"];
+      pairs.push(["highlight-ink", "surface"], ["highlight-ink", "soft-strong"]);
+    }
     if (tokens["logo-ink"]) pairs.push(["logo-ink", "surface-strong"], ["logo-ink", "bg"], ["accent", "surface-strong"]);
     for (const [fg, bg] of pairs) {
       const values = [luminance(tokens[fg]), luminance(tokens[bg])].sort((a, b) => b - a);

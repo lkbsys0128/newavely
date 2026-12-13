@@ -6,6 +6,18 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { appModuleLoader } from "./helpers/load-app-module.mjs";
 const read = file => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 
+test("dark highlights follow the current menu and active tabs, not all links or controls", () => {
+  const globals = read("src/app/globals.css");
+  assert.doesNotMatch(globals.split(':root[data-theme="dark"]')[0], /--highlight-ink:/);
+  const css = read("src/app/quiet-wave.css");
+  assert.match(css, /:root\[data-theme="dark"\] \.nav-list a\[aria-current="page"\] \{[^}]*--interaction-ink: var\(--highlight-ink\)/);
+  const tabs = css.match(/:root\[data-theme="dark"\] :is\(([^{}]+)\) \{[^}]*--interaction-ink: var\(--highlight-ink\)/)[1];
+  for (const selector of [".web-bulletin-reader-nav", ".editor-section-nav", ".prayer-link-modes"]) {
+    assert.ok(tabs.includes(`${selector} button[aria-pressed="true"]`));
+  }
+  assert.ok(tabs.includes('.section-nav a[aria-current="location"]'));
+});
+
 test("reader tabs use a stable underline instead of a filled selected box", () => {
   const css = read("src/app/globals.css");
   const base = css.match(/\.web-bulletin-reader-nav button \{([^}]+)\}/)[1];
