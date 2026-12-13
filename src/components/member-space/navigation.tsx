@@ -28,12 +28,12 @@ export function BottomNav() {
         <Link
           key={href}
           href={href}
+          aria-label={t(label)}
           aria-current={
             path === href || (href === "/space" && path.startsWith("/space/")) ? "page" : undefined
           }
         >
           <Icon size={21} aria-hidden />
-          {t(label)}
         </Link>
       ))}
     </nav>
