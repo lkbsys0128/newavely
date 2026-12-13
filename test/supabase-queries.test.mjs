@@ -118,8 +118,10 @@ test("first-login onboarding does not auto-link or auto-admin new Google users",
   assert.doesNotMatch(dataSource, /\.update\(\{ auth_user_id: user\.id, role \}\)/);
   assert.match(dataSource, /status: "new"/);
   assert.match(dataSource, /needsOnboarding: true/);
-  assert.match(onboardingSource, /본인 교적을 연결해주세요/);
-  assert.match(onboardingSource, /교적 연결 요청/);
+  assert.match(onboardingSource, /t\("registrationLinkTitle"\)/);
+  assert.match(onboardingSource, /t\("registrationNoteInstructions"\)/);
+  assert.match(onboardingSource, /name="note"/);
+  assert.doesNotMatch(onboardingSource, /name="targetMemberId"/);
   assert.doesNotMatch(onboardingSource, /members\.filter|onboarding-candidate-list/);
   assert.match(globalCssSource, /position: sticky;[\s\S]*bottom: 12px/);
 });

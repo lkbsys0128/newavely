@@ -9,6 +9,18 @@ export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
 
 const ko = {
+  registrationLinkTitle: "교적 연결 요청",
+  registrationNoteInstructions: "이름과 배정된 순을 적어주세요. 새가족이라면 이름과 새가족 몇 주차인지 적어주세요.",
+  registrationNoteLabel: "관리자에게 남길 메시지",
+  registrationNoteExamples: "예시 · 김민수 / 도현 순 또는 김민수 / 새가족 2주차",
+  registrationSend: "연결 요청 보내기",
+  registrationSending: "요청 보내는 중…",
+  registrationRequestError: "요청을 보내지 못했습니다. 새로고침 후 다시 시도해주세요.",
+  registrationPendingTitle: "관리자 승인 대기 중",
+  registrationPendingDescription: "요청을 보냈습니다. 관리자가 교적을 확인하고 승인하면 기본 멤버 권한으로 이용할 수 있습니다.",
+  registrationRequestedProfile: "연결 요청 교적",
+  registrationRejectedTitle: "교적 연결 요청이 거절되었습니다",
+  registrationRejectedDescription: "재검토가 필요하면 Newave 운영 관리자에게 연락해주세요.",
   ...spaceKo,
   ...roleLabKo,
   ...permissionKo,
@@ -137,6 +149,18 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  registrationLinkTitle: "Request to link your member record",
+  registrationNoteInstructions: "Enter your name and assigned small group. If you are a newcomer, enter your name and which week of the newcomer program you are in.",
+  registrationNoteLabel: "Message to the administrator",
+  registrationNoteExamples: "Examples · Min Kim / Dohyun small group or Min Kim / Newcomer week 2",
+  registrationSend: "Send link request",
+  registrationSending: "Sending request…",
+  registrationRequestError: "Your request could not be sent. Refresh the page and try again.",
+  registrationPendingTitle: "Awaiting administrator approval",
+  registrationPendingDescription: "Your request has been sent. Once an administrator confirms and approves your record, you can use Newavely as a member.",
+  registrationRequestedProfile: "Requested member record",
+  registrationRejectedTitle: "Your link request was declined",
+  registrationRejectedDescription: "Contact a Newave administrator if you need the request reviewed again.",
   ...spaceEn,
   editDeleteConfirm: "Delete this item?",
   editDeleteLabel: "Delete",
