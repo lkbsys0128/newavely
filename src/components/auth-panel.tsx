@@ -48,7 +48,6 @@ export function AuthPanel({ edition }: { edition?: ReactNode }) {
         <section className="newave-landing-account" aria-label={t("homeAccount")}>
           <div className="community-home-signin">
             <button className="google-button" disabled={pending} aria-busy={pending} onClick={signInWithGoogle} type="button">
-              <span className="google-dot" aria-hidden="true" />
               {t(pending ? "homeSigningIn" : "homeGoogleSignIn")}
             </button>
             {failed ? <p role="alert">{t("homeSignInError")}</p> : null}

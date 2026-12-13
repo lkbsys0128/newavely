@@ -53,6 +53,16 @@ test("member-space landing places guest sign-in before the public links", () => 
   assert.doesNotMatch(cover, /<footer>|THE WEEKLY WAVE|mxGroup/);
 });
 
+test("guest sign-in identifies Google on both home layouts without changing other login prompts", () => {
+  const login = read("../src/components/member-space/common.tsx");
+  assert.match(login, /path === "\/" \? "google-button" : "mx-primary"/);
+  assert.match(login, /aria-busy=\{busy\}/);
+  assert.match(login, /provider: "google"/);
+  assert.match(read("../src/components/auth-panel.tsx"), /className="google-button"/);
+  assert.match(read("../src/app/quiet-wave.css"), /\.google-button::before[^}]*url\("\/google-g\.png"\)/);
+  assert.ok(readFileSync(new URL("../public/google-g.png", import.meta.url)).length > 0);
+});
+
 test("home reserves the landing for guests and keeps check-in and role dashboards for registered users", () => {
   const page = read("../src/app/page.tsx");
   const [entry, ready] = page.split("{(readyData) =>");
