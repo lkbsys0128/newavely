@@ -22,7 +22,7 @@ test("header centers the logo between menu and account while settings remain in 
   assert.ok(layout.indexOf("<BrandLink>") < layout.indexOf("<NavigationAccount"));
   assert.match(layout, /<NavigationAccount signedIn=\{signedIn\} authEnabled=\{authEnabled\}/);
   assert.doesNotMatch(layout, /<strong>Newavely|<LocalizedText id="community"/);
-  assert.match(layout, /src="\/newave-icon.png"/);
+  assert.match(layout, /className="newave-logo" aria-hidden="true"/);
   assert.match(tools, /aria-label=\{t\("signIn"\)\}/);
 });
 

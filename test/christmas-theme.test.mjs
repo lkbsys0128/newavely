@@ -72,7 +72,7 @@ test("theme is opt-in scoped and preserves logo, typography and semantic status 
   const nonVillageCss = css.replace(/\.christmas-foreground \.christmas-village,\s*\.christmas-foreground\[data-intensity="quiet"\] \.christmas-village \{[^}]*\}/, "");
   const nonArtworkCss = nonVillageCss.replace(/\.christmas-foreground \.christmas-(?:mountains|star) \{[^}]*\}/g, "");
   assert.doesNotMatch(nonArtworkCss, /filter\s*:/);
-  assert.match(layout, /src="\/newave-icon.png"/);
+  assert.match(layout, /className="newave-logo"/);
   assert.doesNotMatch(layout, /christmas-mark|Snowflake/);
   assert.match(layout, /<SeasonalTheme signedIn=\{signedIn\}/);
   assert.match(css, /:root\[data-season="christmas"\]/);
