@@ -42,3 +42,46 @@ test("incomplete, refused, and rate-limited responses never become completed dra
   let calls = 0; const api = client(async () => { calls++; return { ok: false, status: 429 }; });
   await assert.rejects(api.generateBulletinPart("sermon", {}), /rate_limit/); assert.equal(calls, 1);
 });
+
+test("provider failures are bounded to one request and expose only categorized errors", async () => {
+  const cases = [
+    { status:429, error:{code:"insufficient_quota",message:"private source"}, expected:"quota" },
+    { status:429, error:{code:"rate_limit_exceeded"}, expected:"rate_limit" },
+    { status:401, error:{message:"private credential detail"}, expected:"provider_error" },
+    { status:503, error:{message:"private upstream detail"}, expected:"provider_error" },
+  ];
+  for(const item of cases) {
+    let calls=0;
+    const api=client(async(_url,options)=>{
+      calls++; assert.equal(options.redirect,"error"); assert.equal(options.cache,"no-store");
+      assert.ok(options.signal instanceof AbortSignal);
+      return {ok:false,status:item.status,json:async()=>({error:item.error})};
+    });
+    await assert.rejects(api.generateBulletinPart("announcements",{}), error=>error.message===item.expected);
+    assert.equal(calls,1);
+  }
+});
+
+test("transport timeout and interrupted response bodies never trigger automatic resubmission", async()=>{
+  for(const bodyFailure of [false,true]) {
+    let calls=0; const failure=new DOMException("synthetic timeout","TimeoutError");
+    const api=client(async()=>{calls++; if(!bodyFailure) throw failure; return {ok:true,json:async()=>{throw failure;}};});
+    await assert.rejects(api.generateBulletinPart("sermon",{}),error=>error===failure);
+    assert.equal(calls,1);
+  }
+});
+
+test("malformed, oversized and non-message output cannot become a candidate", async()=>{
+  const message=text=>({status:"completed",output:[{type:"message",content:[{type:"output_text",text}]}]});
+  for(const payload of [message("{broken"),message("x".repeat(250001)),{status:"completed",output:null},
+    {status:"completed",output:[{type:"function_call",content:[{type:"output_text",text:'{"title":"ignored"}'}]}]}]) {
+    let calls=0; const api=client(async()=>{calls++;return {ok:true,json:async()=>payload};});
+    await assert.rejects(api.generateBulletinPart("sermon",{})); assert.equal(calls,1);
+  }
+});
+
+test("invalid usage metadata is omitted instead of inventing token totals", async()=>{
+  const api=client(async()=>({ok:true,json:async()=>({status:"completed",output:[{type:"message",content:[{type:"output_text",text:'{"title":"Synthetic"}'}]}],usage:{input_tokens:-1,output_tokens:2,total_tokens:1}})}));
+  const result=await api.generateBulletinPart("sermon",{});
+  assert.equal(result.usage.model,"configured-test-model"); assert.equal(result.usage.total_tokens,undefined);
+});
