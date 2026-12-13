@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { cookies } from "next/headers";
+import { spaceReturnPath } from "@/lib/member-space";
 
 export const dynamic = "force-dynamic";
 
@@ -7,6 +9,9 @@ export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get("code");
 
+  const jar = await cookies();
+  const destination = spaceReturnPath(jar.get("newavely-return")?.value);
+  jar.delete("newavely-return");
   if (code) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
@@ -17,5 +22,5 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.redirect(new URL("/", request.url));
+  return NextResponse.redirect(new URL(code ? destination : "/", request.url));
 }
