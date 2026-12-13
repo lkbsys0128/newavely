@@ -33,14 +33,13 @@ test("all pages share typography weights and autumn color tokens", () => {
   assert.match(chart, /var\(--chart-youth\)/);
 });
 
-test("all Newave logo instances use the same seasonal treatment", () => {
-  for (const file of ["app/layout.tsx", "components/auth-panel.tsx", "components/prayer-meeting-page.tsx"]) {
+test("landing and prayer pages use only the shared navigation logo", () => {
+  for (const file of ["app/layout.tsx", "components/auth-panel.tsx", "components/prayer-meeting-page.tsx", "components/prayer-program.tsx"]) {
     const source = readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
     const logos = source.match(/<(?:Image|img)\b[^>]*src="\/newave-icon.png"[^>]*>/g) ?? [];
-    if (file === "components/auth-panel.tsx") {
-      assert.equal(logos.length, 0, "landing uses the shared navigation logo without duplicating it");
-      assert.match(source, /<h1>Newave<\/h1>/);
-    } else assert.ok(logos.length > 0);
+    if (file === "app/layout.tsx") assert.ok(logos.length > 0);
+    else assert.equal(logos.length, 0, `${file} should not duplicate the shared navigation logo`);
+    if (file === "components/auth-panel.tsx") assert.match(source, /<h1>Newave<\/h1>/);
     for (const logo of logos) assert.match(logo, /className="[^"]*seasonal-logo/);
   }
 });

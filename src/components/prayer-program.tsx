@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { PrayerEntryLinks } from "@/components/prayer-entry-links";
 import { useLanguage } from "@/components/language-provider";
 import { formatPrayerDate, type PrayerMeeting } from "@/lib/prayer-meetings";
@@ -9,7 +8,6 @@ export function PrayerProgram({ meeting }: { meeting: PrayerMeeting }) {
   const { t, locale } = useLanguage();
   return <article className="web-bulletin prayer-worship-program" aria-labelledby="prayer-program-date">
     <header className="web-bulletin-title" lang={locale}>
-      <Image src="/newave-icon.png" alt="" width={32} height={38} />
       <p>{t("community")}</p>
       <h2 id="prayer-program-date"><time dateTime={meeting.event_date}>{formatPrayerDate(meeting.event_date, locale)}</time></h2>
       <p className="web-bulletin-date"><span>{meeting.entries.length}{locale === "ko" ? "" : " "}{t("orderItems")}</span></p>
