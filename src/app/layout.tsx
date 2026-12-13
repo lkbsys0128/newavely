@@ -4,7 +4,6 @@ import { LanguageProvider, NavigationRegion, BrandLink } from "@/components/lang
 import { MobileMenuButton, NavigationAccount, NavigationTools } from "@/components/navigation-tools";
 import { localeCookie, parseLocale } from "@/lib/i18n";
 import { isRegisteredMember } from "@/lib/registration-access";
-import Image from "next/image";
 import { Suspense } from "react";
 import { MobileAwareNav } from "@/components/mobile-aware-nav";
 import { PageTransition } from "@/components/page-transition";
@@ -85,7 +84,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <div className="brand-header">
             <MobileMenuButton />
             <BrandLink>
-              <Image alt="" className="brand-mark seasonal-logo" height={44} src="/newave-icon.png" width={34} />
+              <span className="newave-logo" aria-hidden="true" />
             </BrandLink>
             <NavigationAccount signedIn={signedIn} authEnabled={authEnabled} />
             </div>

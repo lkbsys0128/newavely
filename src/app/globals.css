@@ -375,17 +375,24 @@ a {
   justify-content: space-between;
 }
 
-.brand-mark {
-  width: 46px;
-  height: 46px;
-  border: 1px solid rgba(47, 154, 187, 0.24);
-  border-radius: 8px;
-  background: #ffffff;
-  object-fit: contain;
-  padding: 5px;
-  box-shadow:
-    0 8px 18px rgba(47, 154, 187, 0.11),
-    0 0 0 4px rgba(244, 200, 106, 0.08);
+.newave-logo {
+  --logo-image: url("/newave-icon.png");
+  display: block;
+  width: 28px;
+  height: 38px;
+  background: var(--logo-image) center / contain no-repeat;
+}
+
+@supports (mask-image: url("")) or (-webkit-mask-image: url("")) {
+  .newave-logo {
+    background: var(--logo-ink, var(--accent));
+    -webkit-mask: var(--logo-image) center / contain no-repeat;
+    mask: var(--logo-image) center / contain no-repeat;
+  }
+
+  @media (forced-colors: active) {
+    .newave-logo { forced-color-adjust: none; background: CanvasText; }
+  }
 }
 
 .brand span,
@@ -6579,11 +6586,6 @@ button.prayer-source-link::after { display: none; }
     align-items: center;
   }
 
-  .brand-mark {
-    width: 38px;
-    height: 38px;
-  }
-
   .sidebar-menu {
     flex: 0 0 auto;
     gap: 12px;
@@ -7289,7 +7291,6 @@ button.prayer-source-link::after { display: none; }
 }
 
 /* Sharper UI pass: keep the app friendly, but make controls feel more precise. */
-.brand-mark,
 .nav-list a,
 .google-button,
 .primary-button,
@@ -7398,7 +7399,6 @@ button.prayer-source-link::after { display: none; }
   box-shadow: 10px 0 30px rgba(0, 0, 0, 0.24);
 }
 
-:root[data-theme="dark"] .brand-mark,
 :root[data-theme="dark"] .google-button,
 :root[data-theme="dark"] .sign-out-button,
 :root[data-theme="dark"] .login-mark,
