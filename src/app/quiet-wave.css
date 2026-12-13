@@ -68,11 +68,49 @@ body { font-weight: 400; line-height: 1.65; }
 :root .editorial-shell :is(.bulletin-page, .prayer-page):not(:has([data-editor-active="true"])) { max-width: calc(var(--reading-width) + 64px); }
 :root .web-bulletin { width: 100%; max-width: var(--reading-width); margin-inline: auto; }
 :root .web-bulletin-title { border-top: 1px solid var(--line); padding-block: 20px 12px; }
-:root .web-bulletin-title-top { margin-bottom: 24px; }
-:root .web-bulletin-title .edition-label { margin-bottom: 16px; font-size: 11px; }
+:root .bulletin-page > .web-bulletin:first-child { margin-top: 0; }
+:root .web-bulletin-masthead .web-bulletin-title { padding-top: 8px; border-top: 0; }
+.web-bulletin-title-top .edition-label { margin: 0; }
+.web-bulletin-tools { display: flex; align-items: center; flex-shrink: 0; margin-right: -8px; }
+.web-bulletin-tools .language-toggle {
+  position: relative;
+  grid-template-columns: repeat(2, 44px);
+  gap: 0;
+  width: auto;
+}
+.web-bulletin-tools .language-toggle::after {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  height: 11px;
+  border-left: 1px solid var(--line);
+  transform: translateY(-50%) skew(-15deg);
+  pointer-events: none;
+}
+.web-bulletin-tools .language-toggle,
+.web-bulletin-tools .language-toggle button,
+.web-bulletin-tools > .action-icon.secondary-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  min-height: 44px;
+}
+.web-bulletin-tools .language-toggle button[aria-pressed="true"] {
+  background: transparent;
+  color: var(--highlight-ink, var(--ink));
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.web-bulletin-tools > .action-icon { --interaction-hover: transparent; }
+.web-bulletin-tools .language-toggle button:hover { color: var(--ink); }
+.web-bulletin-tools > .action-icon svg { width: 17px; height: 17px; }
+.bulletin-page-heading > .bulletin-actions:only-child { margin-left: auto; }
+@media print { .web-bulletin-tools { display: none; } }
 .bulletin-edition-heading { display: flex; align-items: center; gap: 28px; }
 .bulletin-edition-heading > div { min-width: 0; }
-:root .web-bulletin-title h2 { font-size: 28px; font-weight: 600; line-height: 1.4; }
+:root .web-bulletin-title :is(h1, h2) { font-size: 28px; font-weight: 600; line-height: 1.4; }
 :root .web-bulletin-title > .wave-line { max-height: 48px; margin-top: 20px; }
 :root .web-bulletin-row { padding-block: 20px; }
 :root .web-bulletin-row-content > p { line-height: 1.8; }
@@ -117,12 +155,11 @@ body { font-weight: 400; line-height: 1.65; }
 @media (max-width: 600px) {
   :root .editorial-shell .main-content { padding: 24px 16px; }
   :root .editorial-shell :is(.topbar h1, .community-home h1) { font-size: 28px; }
-  :root .web-bulletin-title h2, :root .prayer-program-date h2 { font-size: 22px; }
+  :root .web-bulletin-title :is(h1, h2), :root .prayer-program-date h2 { font-size: 22px; }
   .weekly-edition-link, .bulletin-edition-heading { gap: 16px; }
   .edition-date { min-width: 76px; font-size: 11px; }
   .edition-date strong { font-size: 40px; }
   .weekly-edition-copy strong { font-size: 18px; }
-  :root .web-bulletin-title-top { margin-bottom: 20px; }
   :root .web-bulletin-row { padding-block: 16px; }
   :root .editorial-shell :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select):not(.nav-tool-seasonal select) { font-size: 16px; }
 }
