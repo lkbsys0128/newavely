@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronRight, LockKeyhole, NotebookText, Trash2 } from "lucide-react";
+import { Check, ChevronRight, LockKeyhole, NotebookPen, NotebookText, Trash2, X } from "lucide-react";
 import type { Actor, Note, Summary, Viewer } from "@/lib/member-space";
 import type { MessageKey } from "@/lib/i18n";
 import { useLanguage } from "../language-provider";
@@ -10,30 +10,72 @@ import { Heading, Login, Pager, PrivateBoundary, Row, Status, errorKey, invoke, 
 
 export function BulletinNotes({ viewer, date, active }: { viewer: Viewer; date: string; active: boolean }) {
   const { t } = useLanguage();
-  const [opened, setOpened] = useState(active);
-  if (active && !opened) setOpened(true);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [opened, setOpened] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const open = useCallback(() => {
+    const panel = dialog.current;
+    if (!panel || panel.open) return;
+    // Even a direct archive or sign-in link needs a Sharing entry underneath.
+    if (location.hash !== "#notes" || history.state?.bulletinNote !== date) {
+      history.replaceState(null, "", "#sharing");
+      history.pushState({ bulletinNote: date }, "", "#notes");
+    }
+    setLoaded(true);
+    setOpened(true);
+    panel.showModal();
+    panel.scrollTop = 0;
+  }, [date]);
+  function dismiss() {
+    if (location.hash === "#notes" && history.state?.bulletinNote === date) history.back();
+    else dialog.current?.close();
+  }
   useEffect(() => {
-    if (!active || location.hash !== "#notes") return;
-    const timer = window.setTimeout(
-      () => document.getElementById("notes")?.scrollIntoView({ block: "start" }),
-      250,
-    );
-    return () => clearTimeout(timer);
-  }, [active]);
-  if (!opened && !active) return null;
+    function sync() {
+      if (active && location.hash === "#notes") open();
+      else dialog.current?.close();
+    }
+    sync();
+    window.addEventListener("popstate", sync);
+    window.addEventListener("hashchange", sync);
+    return () => {
+      window.removeEventListener("popstate", sync);
+      window.removeEventListener("hashchange", sync);
+    };
+  }, [active, open]);
   const path = "/bulletin?date=" + date + "#notes";
   return (
-    <div className="mx mx-notes" id="notes">
-      <h3>{t("mxNotes")}</h3>
-      {typeof viewer === "string" ? (
-        <Login viewer={viewer} path={path} note />
-      ) : (
-        <PrivateBoundary actor={viewer} key={viewer.account + viewer.member + date}>
-          <LoadNote actor={viewer} date={date} active={active} />
-        </PrivateBoundary>
+    <>
+      {active && (
+        <button type="button" className="mx-note-trigger" aria-label={t("mxNotes")} title={t("mxNotes")}
+          aria-haspopup="dialog" aria-expanded={opened} aria-controls="sermon-notes" onClick={open}>
+          <span role="status">{t("mxUnsaved")}</span>
+          <NotebookPen size={23} aria-hidden />
+        </button>
       )}
-      <Row icon={NotebookText} title={t("mxArchive")} sub={t("mxArchiveSub")} href="/space/notes" />
-    </div>
+      <dialog ref={dialog} className="mx mx-notes" id="sermon-notes" aria-labelledby="sermon-notes-title"
+        onCancel={(event) => { event.preventDefault(); dismiss(); }}
+        onClose={() => setOpened(false)}
+        onClick={(event) => { if (event.target === event.currentTarget) dismiss(); }}>
+        <div className="mx-note-panel">
+          <header>
+            <h3 id="sermon-notes-title">{t("mxNotes")}</h3>
+            <button type="button" aria-label={t("close")} title={t("close")} onClick={dismiss}>
+              <X size={22} aria-hidden />
+            </button>
+          </header>
+          {/* Keep the revision queue alive when the dialog closes during an autosave. */}
+          {loaded && (typeof viewer === "string" ? (
+            <Login viewer={viewer} path={path} note />
+          ) : (
+            <PrivateBoundary actor={viewer} key={viewer.account + viewer.member + date}>
+              <LoadNote actor={viewer} date={date} active={active && opened} />
+            </PrivateBoundary>
+          ))}
+          <Row icon={NotebookText} title={t("mxArchive")} sub={t("mxArchiveSub")} href="/space/notes" />
+        </div>
+      </dialog>
+    </>
   );
 }
 
@@ -242,7 +284,7 @@ function NoteEditor({
   }
   if (hidden) return <Status error={error} reload={() => requestResume((v) => v + 1)} />;
   return (
-    <div className="mx-editor">
+    <div className="mx-editor" data-save-blocked={dirty && (blank || !!error) || undefined}>
       {back && (
         <>
           <button type="button" disabled={busy} onClick={() => discard(back)}>

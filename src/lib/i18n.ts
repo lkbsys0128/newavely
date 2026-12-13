@@ -136,7 +136,7 @@ const ko = {
   homeResources: "공동체 소식", homeBulletin: "이번 주 주보", homeBulletinDetail: "예배 순서와 공동체 소식",
   homeLinks: "공동체 링크", homeLinksDetail: "홈페이지 · 영상 · 소셜 채널",
   homeAccount: "나의 공동체", homeAccountDetail: "함께 예배하고, 서로를 알아가는 뉴웨이브",
-  homeGoogleSignIn: "Google 계정으로 로그인", homeSigningIn: "로그인 연결 중…", homeSignInError: "로그인을 시작하지 못했습니다. 다시 시도해주세요.",
+  homeGoogleSignIn: "Google로 로그인", homeSigningIn: "로그인 연결 중…", homeSignInError: "로그인을 시작하지 못했습니다. 다시 시도해주세요.",
   homeRegistrationNote: "첫 로그인 후 교적 연결을 요청해주세요.",
   copyLink: "링크 복사", showQr: "QR코드 보기", back: "뒤로", expand: "크게 보기", shrink: "작게 보기", linkCopied: "링크를 복사했습니다.", copyFailed: "자동 복사를 사용할 수 없습니다. 아래 링크를 선택해 복사해주세요.", shareLink: "공유 링크", qrLabel: "공유 링크 QR코드",
   share: "공유하기", create: "만들기", edit: "수정", createWebBulletin: "웹 주보 만들기", copyBulletin: "복사해서 만들기", uploadBulletin: "이미지 주보 올리기", editContent: "내용 편집", replaceImage: "이미지 교체", viewOriginal: "원본 보기", createAi: "AI로 생성", createManual: "직접 작성",
