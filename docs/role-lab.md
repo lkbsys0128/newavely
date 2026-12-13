@@ -17,6 +17,8 @@ Production launches the stable branch URL `https://newavehub-git-feature-role-la
 
 ## Test database migrations
 
+The isolated psql process uses `verify-full` with [Supabase's public CA](https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt) in `scripts/supabase-prod-ca-2021.crt`. Before rotation or expiry (April 26, 2031), verify the replacement via **Database Settings > SSL configuration** on the test project, update the CA and its test together, and confirm a read-only connection from Actions. Do not disable hostname verification.
+
 1. **One time, already initialized on xghrctxjtjnnhnpqvzav.** On a rebuilt role lab only, verify its schema through 074 and its synthetic fixtures, identity RPC and four restrictive policies first. Run `scripts/role-lab-ledger.sql` there once. It records a digest of the existing numbered files (not a replay or a claim of full schema parity). Never run it against production or reset the ledger to resolve drift.
 2. Set the GitHub Actions repository secret `ROLE_LAB_DB_URL` to the **test** Session pooler URI: `postgresql://postgres.xghrctxjtjnnhnpqvzav:<encoded-password>@<pooler-host>:5432/postgres`, without query options. Not a Vercel variable. Only the 074 baseline can sync without this secret; the first new migration blocks until configured. No fallback to the backup URL.
 3. Append consecutive `db/075_name.sql`, `076_...`, etc. Do not edit historical migrations. Update `db/schema.sql` for clean installs, never as an incremental script. Only simple public ADD COLUMN and CREATE INDEX statements matching the closed grammar run automatically. Use backward-compatible changes: database work commits before the Preview push and is not undone by deployment failure.
