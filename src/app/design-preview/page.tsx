@@ -29,7 +29,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
   const { view, edit, state, image, image2 } = await searchParams;
   const viewer = state === "guest" || state === "pending" ? state : {account:"preview",member:"synthetic"};
   if (view === "member-home") {
-    if (viewer === "guest") return <main className="main-content"><GuestCover date="2026-12-13" /></main>;
+    if (viewer === "guest") return <main className="main-content"><GuestCover edition={<WeeklyEditionLink date="2026-12-13" />} /></main>;
     if (viewer === "pending") return <OnboardingPanel user={{ id: "preview", name: "미리보기", email: "", role: "member" }} memberLinkRequests={[]} />;
     return <main className="main-content management-content"><MemberDashboardNotes messages={[]} /></main>;
   }
