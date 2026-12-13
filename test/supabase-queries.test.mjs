@@ -371,7 +371,7 @@ test("dashboard metric cards use role-independent server metrics", () => {
   assert.match(dashboardSource, /const metrics = dashboardMetrics \?\?/);
   assert.match(dashboardSource, /globalStats\?\.statisticsSummary/);
   assert.match(dashboardSource, /globalStats\?\.groupAttendanceSummary/);
-  assert.match(dashboardSource, /globalStats\?\.permissions/);
+  assert.match(readFileSync(new URL("../src/app/permissions/page.tsx", import.meta.url), "utf8"), /readyData.globalStats.permissions.roleCounts/);
   assert.match(dashboardSource, /metrics\.totalMembers/);
   assert.match(dashboardSource, /metrics\.attendanceEligibleMembers/);
 });
@@ -740,29 +740,18 @@ test("group picker defaults to the viewer's visible group and keeps shared count
   assert.doesNotMatch(dashboardSource, /group-network-map|group-section-nav/);
 });
 
-test("permissions page exposes member search for role management", () => {
-  assert.match(dashboardSource, /roleSearchQuery/);
-  assert.match(dashboardSource, /멤버 검색/);
-  assert.match(dashboardSource, /filteredRoleManagedMembers/);
-  assert.match(dashboardSource, /aliases: \["admin-checks"\][\s\S]*id: "permission-matrix"[\s\S]*id: "link-requests"[\s\S]*id: "deleted-account-restore"[\s\S]*id: "role-management"/);
-  assert.match(
-    dashboardSource,
-    /id="permission-matrix"[\s\S]*id="admin-checks"[\s\S]*id="link-requests"[\s\S]*id="deleted-account-restore"[\s\S]*id="role-management"/,
-  );
-  assert.match(dashboardSource, /visiblePermissionEntries/);
-  assert.match(dashboardSource, /role !== "owner"/);
-  assert.match(dashboardSource, /<h2>역할 기반 권한<\/h2>/);
-  assert.match(dashboardSource, /permissionRoleCounts = globalStats\?\.permissions\.roleCounts \?\? \[\]/);
-  assert.match(dashboardSource, /activeAdminCount = globalStats\?\.permissions\.activeAdminCount \?\? activeAdmins\.length/);
-  assert.match(dashboardSource, /leaderAndStaffCount =\s*globalStats\?\.permissions\.leaderAndStaffCount/);
-  assert.match(dashboardSource, /roleMemberCount = roleCountByRole\.get\(role\) \?\? roleMembers\.length/);
-  assert.match(dashboardSource, /visibleRoleMembers/);
-  assert.match(dashboardSource, /roleMembers\.slice\(0, 12\)/);
-  assert.match(dashboardSource, /className="role-member-overlay"/);
-  assert.match(dashboardSource, /role="tooltip"/);
-  assert.match(globalCssSource, /\.permission-row:hover \.role-member-overlay/);
-  assert.match(globalCssSource, /\.permission-row:focus-within \.role-member-overlay/);
-  assert.doesNotMatch(dashboardSource, /<DisclosurePanel id="permission-matrix"/);
+test("permissions page separates personal access from manager search, role counts and account controls", () => {
+  const page = readFileSync(new URL("../src/app/permissions/page.tsx", import.meta.url), "utf8");
+  const center = readFileSync(new URL("../src/components/permission-center.tsx", import.meta.url), "utf8");
+  assert.match(page, /manager \? supabase\.rpc\("get_unregistered_accounts"\)/);
+  assert.match(page, /accounts=\{manager \? <PermissionAccounts/);
+  assert.match(page, /manager \? readyData.globalStats.permissions.roleCounts : \[\]/);
+  assert.match(page, /g.leaderMemberId === currentMemberId/);
+  assert.match(center, /type="search"/);
+  assert.match(center, /manager && accounts/);
+  assert.match(center, /"permission-metrics","permission-matrix","admin-checks"/);
+  assert.match(center, /"link-requests".*"deleted-account-restore"/);
+  assert.match(center, /"role-management"/);
   assert.match(dashboardSource, /link-request-section/);
   assert.match(dashboardSource, /request-count-pill/);
   assert.match(dashboardSource, /request-empty-state/);
@@ -811,8 +800,9 @@ test("assistant role can check attendance for own group but cannot edit members"
   assert.match(assistantRoleSource, /can_manage_attendance_events/);
   assert.match(assistantRoleSource, /current_member_role\(\) in \('owner', 'admin', 'leader', 'staff'\)/);
   assert.match(assistantRoleSource, /role in \('member', 'assistant'\)/);
-  assert.match(actionsSource, /function canManageAssistantAssignment/);
-  assert.match(actionsSource, /isAssistantAssignmentChange/);
+  const center = readFileSync(new URL("../src/app/permissions/actions.ts", import.meta.url), "utf8");
+  assert.match(center, /changeChoices\(actor.role,expectedRole\)/);
+  assert.match(center, /hasPermission\(actor.role,"roles:manage"\)/);
   assert.match(actionsSource, /부순장은 본인 순의 출석만 체크할 수 있습니다/);
   assert.match(actionsSource, /부순장은 출석 이벤트를 만들 수 없습니다/);
   assert.match(actionsSource, /assertCanManageAttendanceForMember\(\{ supabase, currentMember, targetMemberId: memberId \}\)/);

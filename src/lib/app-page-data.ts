@@ -54,6 +54,7 @@ export type AppUser = {
 
 export type ReadyAppPageData = {
   status: "ready";
+  currentMemberId: string;
   user: AppUser;
   attendanceDate: string;
   attendanceTitle: string;
@@ -959,6 +960,7 @@ async function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData
 
     return {
       status: "ready",
+      currentMemberId: currentMember.id,
       user: appUser,
       attendanceDate: dashboardData.attendanceDate,
       attendanceTitle: dashboardData.attendanceTitle,

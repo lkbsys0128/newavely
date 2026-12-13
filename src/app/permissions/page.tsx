@@ -1,5 +1,8 @@
 import { AppPageGate } from "@/components/app-page-gate";
-import { PermissionsPageContent } from "@/components/dashboard";
+import { PermissionAccounts } from "@/components/dashboard";
+import { PermissionCenter } from "@/components/permission-center";
+import { isMergedPlaceholderMember } from "@/lib/member-filters";
+import { changeChoices, type PermissionRequest } from "@/lib/permission-center";
 import { getAppPageData } from "@/lib/app-page-data";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { hasPermission } from "@/lib/rbac";
@@ -14,31 +17,50 @@ export default async function PermissionsPage() {
   const data = await getAppPageData({ page: "permissions" });
   let accounts: UnregisteredAccount[] = [];
   let accountError = false;
-  if (data.status === "ready" && hasPermission(data.user.role, "roles:manage")) {
+  let requests: PermissionRequest[] = [];
+  let unavailable = false;
+  const manager = data.status === "ready" && hasPermission(data.user.role, "roles:manage");
+  if (data.status === "ready") {
     const { supabase } = await getRequestAuth();
-    const result = await supabase.rpc("get_unregistered_accounts");
-    accountError = Boolean(result.error);
-    accounts = (result.data ?? []) as UnregisteredAccount[];
+    const fields = "id, member_id, previous_role, requested_role, capability, reason, status, created_at";
+    const [history, queue, unregistered] = await Promise.all([
+      supabase.from("permission_requests").select(fields).eq("member_id",data.currentMemberId)
+        .order("created_at",{ ascending:false }).limit(5),
+      manager ? supabase.from("permission_requests").select(fields).eq("status","pending")
+        .neq("member_id",data.currentMemberId).order("created_at") : null,
+      manager ? supabase.rpc("get_unregistered_accounts") : null,
+    ]);
+    accountError = Boolean(unregistered?.error);
+    accounts = (unregistered?.data ?? []) as UnregisteredAccount[];
+    unavailable = Boolean(history.error || queue?.error);
+    requests = [...(history.data ?? []), ...(queue?.data ?? [])] as PermissionRequest[];
   }
 
   return (
     <AppPageGate data={data}>
-      {(readyData) => (
-        <>
-        {hasPermission(readyData.user.role, "roles:manage") ? (
-          <UnregisteredAccounts accounts={accounts} error={accountError} />
-        ) : null}
-        <PermissionsPageContent
-          roleViewInspector={canInspectRoleViews(readyData.status, readyData.user.role) ? <RoleViewInspector labUrl={roleLabLaunchUrl(process.env)} /> : null}
-          user={readyData.user}
-          members={readyData.members}
-          groups={readyData.groups}
-          memberLinkRequests={readyData.memberLinkRequests}
-          deletedAuthUsers={readyData.deletedAuthUsers}
-          globalStats={readyData.globalStats}
-        />
-        </>
-      )}
+      {(readyData) => {
+        const { user, currentMemberId, members, groups } = readyData;
+        const led = new Set(groups.filter(g => g.leaderMemberId === currentMemberId).map(g => g.id));
+        const targets = members.filter(m =>
+          m.status !== "inactive" && !isMergedPlaceholderMember(m) &&
+          (manager || (changeChoices(user.role,m.role).length > 0 &&
+            (user.role !== "staff" || (m.groupId && led.has(m.groupId)))))
+        ).map(m => ({
+          id: m.id, name: m.displayName, role: m.role, groupName: m.groupName,
+          email: manager ? m.email : undefined,
+        }));
+        return <PermissionCenter
+          me={{id:currentMemberId, role:user.role, name:user.name}}
+          members={targets} requests={requests} unavailable={unavailable}
+          counts={manager ? readyData.globalStats.permissions.roleCounts : []}
+          inspector={canInspectRoleViews(readyData.status, readyData.user.role) ? <RoleViewInspector labUrl={roleLabLaunchUrl(process.env)} /> : null}
+          accounts={manager ? <PermissionAccounts
+            user={user} members={members} groups={groups}
+            memberLinkRequests={readyData.memberLinkRequests} deletedAuthUsers={readyData.deletedAuthUsers}
+            unregistered={<UnregisteredAccounts accounts={accounts} error={accountError} />}
+          /> : null}
+        />;
+      }}
     </AppPageGate>
   );
 }
