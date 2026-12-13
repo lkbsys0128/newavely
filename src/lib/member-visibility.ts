@@ -1,5 +1,6 @@
 import type { Role } from "@/lib/rbac";
 import type { Group, Member } from "@/lib/types";
+import { parseMemberAvatar } from "./member-avatar";
 
 function isMergedPlaceholderForVisibility(member: Pick<Member, "email">) {
   return member.email.trim().toLowerCase().endsWith("@merged.local");
@@ -47,7 +48,9 @@ export function maskMemberToDirectoryEntry(member: Member): Member {
     address: "비공개",
     baptismStatus: "비공개",
     notes: "",
-    customFields: {},
+    customFields: member.status === "active" || member.status === "care"
+      ? (member.customFields.profile_avatar ? { profile_avatar: parseMemberAvatar(member.customFields.profile_avatar) } : {})
+      : {},
     present: false,
     attendanceHistory: [],
     attendanceHistoryHidden: true,

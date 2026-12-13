@@ -1,5 +1,7 @@
 "use client";
 
+import { PageViews, PageView } from "./page-views";
+
 import Image from "next/image";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -125,11 +127,25 @@ export function PrayerMeetingPage({ meeting, history, canEdit, creating, today, 
       {message ? <p className="prayer-message" role="alert">{message}</p> : null}
       <div className="prayer-save-bar"><button className="secondary-button" type="button" disabled={pending} onClick={cancel}><X size={16} />{t("editorCancel")}</button>
         <button className="primary-button" disabled={pending} type="submit"><Save size={16} />{t(pending ? "bulletinEditorSaving" : "editorSavePublic")}</button></div>
-    </form> : !creating && meeting ? <PrayerProgram meeting={meeting} /> : !creating && !error ? <div className="prayer-empty"><h2>아직 등록된 기도회가 없습니다</h2>{canEdit ? <Link className="primary-button" href="/prayer?new=1"><Plus size={16} />첫 기도회 만들기</Link> : null}</div> : null}
-    {canEdit && !editing ? <section className="prayer-history" aria-labelledby="prayer-history-title"><div className="prayer-history-heading"><h2 id="prayer-history-title">지난 기도회</h2><span className="meta">{count}건 · 생성 최신순</span></div>
+    </form> : null}
+    {!editing && !creating ? (
+      <PageViews defaultView="prayer-program" views={[
+        { id: "prayer-program", label: "viewPrayerOrder" },
+        ...(canEdit ? [{ id: "prayer-history", label: "viewPrayerHistory" as const }] : []),
+      ]}>
+        <PageView view="prayer-program">
+          <div id="prayer-program">{meeting ? <PrayerProgram meeting={meeting} /> : !error ? <div className="prayer-empty"><h2>아직 등록된 기도회가 없습니다</h2>{canEdit ? <Link className="primary-button" href="/prayer?new=1"><Plus size={16} />첫 기도회 만들기</Link> : null}</div> : null}</div>
+        </PageView>
+        {canEdit ? (
+          <PageView view="prayer-history">
+            <section id="prayer-history" className="prayer-history" aria-labelledby="prayer-history-title"><div className="prayer-history-heading"><h2 id="prayer-history-title">지난 기도회</h2><span className="meta">{count}건 · 생성 최신순</span></div>
       {history.length ? <ul>{history.map((item) => <li key={item.id}><Link href={`/prayer?id=${item.id}&page=${page}`} aria-current={meeting?.id === item.id ? "page" : undefined}>
         <span>{formatPrayerDate(item.event_date)}</span><span className="meta">등록 {new Intl.DateTimeFormat("ko-KR", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(item.created_at))}</span><ChevronRight size={17} /></Link></li>)}</ul> : <p className="meta">등록된 기록이 없습니다.</p>}
-      <nav className="prayer-pagination" aria-label="기도회 목록 페이지">{page > 1 ? <Link className="secondary-button" href={`/prayer?page=${page - 1}`}><ChevronLeft size={16} />이전</Link> : null}<span>{page} / {Math.max(1, Math.ceil(count / 20))}</span>{page * 20 < count ? <Link className="secondary-button" href={`/prayer?page=${page + 1}`}>다음<ChevronRight size={16} /></Link> : null}</nav>
-    </section> : null}
+      <nav className="prayer-pagination" aria-label="기도회 목록 페이지">{page > 1 ? <Link className="secondary-button" href={`/prayer?page=${page - 1}#prayer-history`}><ChevronLeft size={16} />이전</Link> : null}<span>{page} / {Math.max(1, Math.ceil(count / 20))}</span>{page * 20 < count ? <Link className="secondary-button" href={`/prayer?page=${page + 1}#prayer-history`}>다음<ChevronRight size={16} /></Link> : null}</nav>
+    </section>
+          </PageView>
+        ) : null}
+      </PageViews>
+    ) : null}
   </div>;
 }

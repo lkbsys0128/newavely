@@ -1,5 +1,13 @@
 # Newavely
 
+## Pull Request Validation
+
+Use Node.js from `.node-version`. The `Validate` GitHub workflow runs locked dependency
+installation, changed-file lint, full typechecking, tests and a production build
+without application credentials. It never deploys or runs migrations. See
+[CI validation and rollout](docs/ci-validation.md) for local commands, limitations
+and the separate approval needed to make this check mandatory before merging.
+
 ## 요청 전 미승인 계정 (064)
 
 - `db/064_request_only_registration.sql`을 063 이후, 앱 배포 전에 적용합니다.
@@ -28,9 +36,21 @@ Choosing Site default removes that override. Legacy personal storage keys remain
 English sermon reading routes always disable seasonal decorations, regardless of either setting.
 No additional environment variables are required.
 
+### 프로필 아바타 (069)
+
+`db/069_member_avatars.sql`을 068 다음에 **비운영 DB에서 먼저 검증**한 뒤 앱 배포 전에 적용합니다. 추가 환경 변수나 Storage 버킷은 없습니다. active/care 등록 멤버는 기독교 테마 아바타 20종 또는 기본 실루엣을 선택합니다. 사진 업로드는 지원하지 않습니다. 등록 멤버끼리 아바타·이름·순만 공유하고 연락처·출석·메모의 기존 권한은 유지합니다.
+
+저장 RPC는 본인만 변경, preset allowlist, 충돌 검사, 감사 로그를 원자적으로 처리합니다. 가입 대기·비활성·삭제 계정·익명은 저장할 수 없습니다. 일반 custom-fields 수정과 교적 병합으로 다른 사람의 아바타를 덮어쓰지 않습니다.
+
+`get_member_profile_directory()`는 등록 멤버에게 이름·순·아바타만 반환합니다. 기존 members RLS를 넓히지 않으며 멤버/순 화면에서만 부족한 공개 프로필을 보완합니다. 공통 통계에는 이 목록을 사용하지 않습니다.
+
+검증: `npm test`의 `member-avatar-sql.test.mjs`는 격리된 PGlite에서 권한·충돌·감사와 디렉터리 반환 필드를 검사합니다. Preview DB에 069 적용 후 실제 선택·저장을 확인해야 합니다. 운영 DB에는 자동 적용하지 않습니다.
+
+캘린더는 `get_public_bulletin()`의 최신 게시본 일정과 기존 앱 일정을 합쳐 표시합니다. 주보 초안·숨긴 섹션은 제외하며 날짜·정규화한 제목·시간 기준으로 중복을 제거합니다. 같은 제목이라도 시간이 다른 일정은 유지합니다. DB에 복사하지 않으며, 게시/삭제 후 다음 조회에 반영됩니다. 주보 조회 실패 시 기존 일정은 유지합니다.
+
 ### 출석 이벤트 원자적 생성 (071)
 
-`db/071_atomic_attendance_events.sql`은 068까지 적용된 DB에 앱 배포 **전에** 적용합니다. 069/070은 별도 감사 작업에서 예약되어 있으며 이 변경의 의존성이 아닙니다. 자동/수동 생성이 동일 RPC를 사용하여 재시도·동시 요청 시 기존 이벤트를 보존하고 누락된 항목만 생성합니다. 이벤트와 감사 기록은 함께 커밋되거나 롤백됩니다. 기존 중복 행이나 출석 기록은 삭제·병합하지 않습니다. 부순장은 기존 출석을 조회·체크하지만 이벤트 자동 생성을 시도하지 않습니다. 새 환경변수나 Cron 스케줄 변경은 없습니다. 검증·적용·롤백은 `docs/attendance-event-provisioning.md`를 참고합니다. 운영 적용에는 별도 승인이 필요합니다.
+`db/071_atomic_attendance_events.sql`은 068까지 적용된 DB에 앱 배포 **전에** 적용합니다. 069 아바타 마이그레이션과 독립적입니다. 자동/수동 생성이 동일 RPC를 사용하여 재시도·동시 요청 시 기존 이벤트를 보존하고 누락된 항목만 생성합니다. 이벤트와 감사 기록은 함께 커밋되거나 롤백됩니다. 기존 중복 행이나 출석 기록은 삭제·병합하지 않습니다. 부순장은 기존 출석을 조회·체크하지만 이벤트 자동 생성을 시도하지 않습니다. 새 환경변수나 Cron 스케줄 변경은 없습니다. 검증·적용·롤백은 `docs/attendance-event-provisioning.md`를 참고합니다. 운영 적용에는 별도 승인이 필요합니다.
 
 ### 설교 자료와 주보 작성 (068)
 

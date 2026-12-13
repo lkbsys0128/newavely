@@ -1,0 +1,37 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync, existsSync} from "node:fs";
+import {createRequire} from "node:module";
+import vm from "node:vm";
+import ts from "typescript";
+const require=createRequire(import.meta.url);
+const id="11111111-1111-4111-8111-111111111111";
+function load(path,mocks) {
+ const source=readFileSync(new URL(path,import.meta.url),"utf8");
+ const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
+ const compiledModule={exports:{}};
+ vm.runInNewContext(compiled,{module:compiledModule,exports:compiledModule.exports,require:name=>mocks[name]??require(name),FormData});
+ return compiledModule.exports;
+}
+const avatar=load("../src/lib/member-avatar.ts",{});
+function fixture(options={}) {
+ const calls=[];
+ const client={auth:{getUser:async()=>({data:{user:options.anon?null:{id}}})},from:()=>({select:()=>({eq:(column,value)=>{assert.equal(column,"auth_user_id");assert.equal(value,id);return {single:async()=>({data:{id,status:options.status??"active"},error:null})};}})}),rpc:async(name,args)=>{calls.push({kind:"rpc",name,args});return {error:options.rpcError??null};}};
+ const mocks={"@/lib/supabase/server":{createClient:async()=>client},"@/lib/member-avatar":avatar,"next/cache":{revalidatePath:path=>calls.push({kind:"refresh",path})}};
+ return {calls,...load("../src/app/profile/avatar-actions.ts",mocks)};
+}
+function form(preset="cross") {const data=new FormData();data.set("expected","null");data.set("preset",preset);return data;}
+test("all twenty faith avatars and silhouette save through the self-service RPC",async()=>{
+ assert.equal(avatar.avatarPresets.length,21);
+ for(const preset of avatar.avatarPresets){const f=fixture();assert.equal((await f.saveMyAvatar(form(preset))).ok,true);const rpc=f.calls[0];assert.equal(rpc.name,"save_my_member_avatar");assert.equal(rpc.args.p_avatar.preset,preset);assert.equal(rpc.args.p_expected,null);}
+});
+test("avatar rejects pending, inactive, anonymous, unknown and photo requests",async()=>{
+ for(const options of [{anon:true},{status:"new"},{status:"inactive"}]) {const f=fixture(options);assert.equal((await f.saveMyAvatar(form())).ok,false);assert.equal(f.calls.length,0);}
+ const f=fixture();assert.equal((await f.saveMyAvatar(form("unknown"))).ok,false);
+ const data=form();data.set("photo","file");assert.equal((await f.saveMyAvatar(data)).ok,false);assert.equal(f.calls.length,0);
+ assert.equal(existsSync(new URL("../src/app/api/member-avatar/route.ts",import.meta.url)),false);
+});
+test("avatar conflict preserves the current value and does not refresh",async()=>{
+ const f=fixture({rpcError:{code:"40001"}});assert.equal((await f.saveMyAvatar(form())).message,"profileAvatarConflict");assert.equal(f.calls.some(c=>c.kind==="refresh"),false);
+ const bad=form();bad.set("expected","{");assert.equal((await fixture().saveMyAvatar(bad)).ok,false);
+});

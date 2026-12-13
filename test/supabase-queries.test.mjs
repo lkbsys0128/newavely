@@ -56,6 +56,7 @@ const appPageDataSource = readFileSync(new URL("../src/lib/app-page-data.ts", im
 const rbacSource = readFileSync(new URL("../src/lib/rbac.ts", import.meta.url), "utf8");
 const globalCssSource = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
 const appGateSource = readFileSync(new URL("../src/components/app-page-gate.tsx", import.meta.url), "utf8");
+const errorPanelSource = readFileSync(new URL("../src/components/error-panel.tsx", import.meta.url), "utf8");
 const dashboardSource = readFileSync(new URL("../src/components/dashboard.tsx", import.meta.url), "utf8");
 const memberVisibilitySource = readFileSync(new URL("../src/lib/member-visibility.ts", import.meta.url), "utf8");
 const feedbackPageSource = readFileSync(new URL("../src/app/feedback/page.tsx", import.meta.url), "utf8");
@@ -185,15 +186,14 @@ test("member permanent delete follows role hierarchy and is audited", () => {
   assert.match(dashboardSource, /restoreDeletedAuthUser/);
   assert.match(dashboardSource, /restoreRequestedAt/);
   assert.match(dashboardSource, /restoreRequestNote/);
-  assert.match(appGateSource, /allowRestoreRequest=\{isDeletedAccountError\}/);
-  assert.match(appGateSource, /isDeletedAccountError/);
-  assert.match(appGateSource, /로그인할 수 없는 계정입니다/);
+  assert.match(errorPanelSource, /allowRestoreRequest = code === "account_deleted"/);
+  assert.match(appGateSource, /code=\{data.errorCode \?\? "unavailable"\}/);
   assert.match(dashboardSource, /복구/);
   assert.match(dataSource, /이전에 삭제된 멤버 계정/);
   assert.match(dataSource, /다시 활성화가 필요하면 Newavely 운영 관리자에게 연락해주세요/);
   assert.match(dataSource, /현재 비활성화되어 로그인할 수 없습니다/);
-  assert.match(appGateSource, /로그인할 수 없는 계정입니다/);
-  assert.match(appGateSource, /계정 확인 필요/);
+  assert.match(errorPanelSource, /dataLoadAccountTitle/);
+  assert.doesNotMatch(appGateSource, /data.message.includes/);
   assert.match(schemaSource, /create table deleted_auth_users/);
   assert.match(schemaSource, /authorized users can delete lower role members/);
   assert.match(deleteRolePoliciesSource, /authorized users can delete lower role members/);
@@ -224,16 +224,18 @@ test("stale member link request cleanup closes orphaned pending requests", () =>
   assert.match(staleLinkCleanupSource, /not exists/);
 });
 
-test("pages expose section navigation anchors for operator workflows", () => {
-  assert.match(sectionNavSource, /aria-label=\{t\("editorPageSections"\)\}/);
-  assert.doesNotMatch(sectionNavSource, /section-nav-label/);
-  assert.doesNotMatch(sectionNavSource, /빠른 이동/);
-  assert.match(sectionNavSource, /section-nav-links/);
-  assert.match(dashboardSource, /#member-list/);
-  assert.match(dashboardSource, /#attendance-checklist/);
-  assert.match(dashboardSource, /#link-requests/);
-  assert.match(memberDetailSource, /#basic-info/);
-  assert.match(memberDetailSource, /#care-followups/);
+test("management pages keep operator workflow anchors while opening task-specific views", () => {
+  const views = readFileSync(new URL("../src/components/page-views.tsx", import.meta.url), "utf8");
+  assert.match(views, /aria-label=\{t\("editorPageSections"\)\}/);
+  assert.match(views, /hidden=\{active !== view\}/);
+  for (const id of ["member-list", "attendance-checklist", "link-requests"]) {
+    assert.ok(dashboardSource.includes(`<PageView view="${id}">`));
+    assert.ok(dashboardSource.includes(`id="${id}"`));
+  }
+  for (const id of ["basic-info", "care-followups"]) {
+    assert.ok(memberDetailSource.includes(`<PageView view="${id}">`));
+    assert.ok(memberDetailSource.includes(`id="${id}"`));
+  }
 });
 
 test("app chrome uses compact emoji accents without replacing labels", () => {
@@ -243,7 +245,7 @@ test("app chrome uses compact emoji accents without replacing labels", () => {
   assert.match(sectionNavSource, /section-nav-emoji/);
   assert.match(mobileAwareNavSource, /nav-emoji/);
   assert.match(dashboardSource, /page-title-emoji/);
-  assert.match(memberDetailSource, /page-title-emoji/);
+  assert.match(memberDetailSource, /ProfileAvatarEditor/);
   assert.match(globalCssSource, /\.page-title-emoji/);
   assert.match(globalCssSource, /\.nav-emoji/);
   assert.match(globalCssSource, /\.section-nav-emoji/);
@@ -405,7 +407,7 @@ test("common aggregate stats use unscoped server data while pages receive scoped
   assert.match(testAccountStatsExclusionSource, /'test_account', m\.custom_fields -> 'test_account'/);
   assert.match(testAccountStatsExclusionSource, /coalesce\(\(m\.custom_fields ->> 'test_account'\)::boolean, false\) = false/);
   assert.match(appPageDataSource, /const isWelcomeAttendancePage = currentMember\.role === "welcome" && page === "attendance"/);
-  assert.match(appPageDataSource, /const scopedMembers = isWelcomeAttendancePage\s*\?\s*publicDashboardData\.members\s*:\s*scopeMembersForRole/);
+  assert.match(appPageDataSource, /let scopedMembers = isWelcomeAttendancePage\s*\?\s*publicDashboardData\.members\s*:\s*scopeMembersForRole/);
   assert.match(appPageDataSource, /members: scopedMembers/);
   assert.match(appPageDataSource, /publicDashboardData\.members/);
   assert.match(appPageDataSource, /publicDashboardData\.groups/);
@@ -423,7 +425,7 @@ test("common aggregate stats use unscoped server data while pages receive scoped
   assert.match(dashboardSource, /globalStats\?\.groupPage/);
   assert.match(dashboardSource, /globalStats\?\.attendance/);
   assert.match(dashboardSource, /globalStats\?\.dashboardInsights \?\? buildDashboardInsights\(activeMembers, groups\)/);
-  assert.match(dashboardSource, /displayCurrentAttendanceRate/);
+  assert.match(dashboardSource, /groupAttendanceStats = attendanceStats\?\.groupAttendanceStats \?\?/);
   assert.match(dashboardSource, /displayAggregateGroupStats/);
 });
 
@@ -585,11 +587,13 @@ test("attendance checklist uses roster members and exposes search filters", () =
   assert.match(dashboardSource, /useSearchParams/);
   assert.match(dashboardSource, /hasExplicitAttendanceSelection/);
   assert.match(dashboardSource, /readAttendanceEventIds/);
-  assert.match(dashboardSource, /window\.localStorage\.setItem\(readEventsStorageKey/);
+  assert.match(dashboardSource, /useAttendanceReadState\(user.id, attendanceEvents, explicitAttendanceEventId\)/);
   assert.match(dashboardSource, /unreadAttendanceEventIds/);
   assert.match(dashboardSource, /hasUnread \? "● " : ""/);
   assert.match(dashboardSource, /id="attendance-stats"/);
-  assert.doesNotMatch(dashboardSource, /defaultOpen[\s\S]*id="attendance-stats"/);
+  const statsPanel = dashboardSource.match(/<DisclosurePanel\s+id="attendance-stats"[^>]*>/)?.[0];
+  assert.ok(statsPanel);
+  assert.doesNotMatch(statsPanel, /defaultOpen/);
   assert.match(globalCssSource, /attendance-page-flow/);
   assert.match(globalCssSource, /\.attendance-page-flow #attendance-stats/);
   assert.match(appPageDataSource, /eventGroupTrend/);
@@ -699,7 +703,8 @@ test("group management uses active member choices and supports audited delete", 
   assert.match(actionsSource, /assignLeaderToGroup/);
   assert.match(actionsSource, /group_id: groupId/);
   assert.match(dashboardSource, /groupPendingDelete/);
-  assert.match(dashboardSource, /if \(deleteGroupState\.ok\)/);
+  assert.match(dashboardSource, /onSubmit=\{\(\) => \{\s*setLastDeletedGroupId\(groupPendingDelete.id\);\s*setGroupPendingDelete\(null\)/);
+  assert.doesNotMatch(dashboardSource, /if \(deleteGroupState\.ok\)/);
   assert.match(dashboardSource, /setGroupPendingDelete\(null\)/);
   assert.match(dashboardSource, /정말 지우시겠습니까/);
   assert.match(dashboardSource, /danger-text-button/);
@@ -707,7 +712,7 @@ test("group management uses active member choices and supports audited delete", 
   assert.match(dashboardSource, /GroupMembersModal/);
   assert.match(dashboardSource, /상세보기/);
   assert.match(dashboardSource, /group-modal-admin-tools/);
-  assert.match(dashboardSource, /setGroupMembersModal\(node\.group\)/);
+  assert.match(dashboardSource, /setGroupMembersModal\(selectedGroup\)/);
   assert.doesNotMatch(dashboardSource, /<section className="group-grid"/);
   assert.doesNotMatch(dashboardSource, /group-card-overview/);
   assert.doesNotMatch(dashboardSource, /group-member-preview/);
@@ -717,36 +722,21 @@ test("group management uses active member choices and supports audited delete", 
   assert.match(memberDetailSource, /!isMergedPlaceholderMember\(item\)/);
 });
 
-test("group page renders a central Newavely network map", () => {
-  assert.match(dashboardSource, /const networkGroups = communityLeaderNetworkGroup \? visibleGroups\.filter/);
-  assert.match(dashboardSource, /const networkNodes = networkGroups\.map/);
-  assert.match(dashboardSource, /communityLeaderNetworkNode/);
-  assert.match(dashboardSource, /const allNetworkNodes = communityLeaderNetworkNode \? \[communityLeaderNetworkNode, \.\.\.networkNodes\] : networkNodes/);
-  assert.match(dashboardSource, /className="panel group-network-panel"/);
-  assert.match(dashboardSource, /className="group-network-lines"/);
-  assert.match(dashboardSource, /className="group-network-center"/);
-  assert.match(dashboardSource, /src="\/newave-icon\.png"/);
-  assert.match(dashboardSource, /<strong>뉴웨이브<\/strong>/);
-  assert.match(dashboardSource, /순장 \{node\.group\.leaderName\}/);
-  assert.match(dashboardSource, /className=\{`group-network-node/);
-  assert.match(dashboardSource, /community-leader/);
-  assert.doesNotMatch(dashboardSource, /key=\{`outer-\$\{node\.group\.id\}`\}/);
-  assert.match(dashboardSource, /draggable=\{false\}/);
-  assert.match(globalCssSource, /\.group-network-map/);
-  assert.match(globalCssSource, /\.group-network-lines line/);
-  assert.match(globalCssSource, /\.group-network-center/);
-  assert.match(globalCssSource, /\.group-network-node\.community-leader/);
-  assert.match(globalCssSource, /\.group-network-node:hover/);
-  assert.match(globalCssSource, /\.group-network-node:not\(:disabled\):active/);
-  assert.doesNotMatch(globalCssSource, /\.group-network-node:hover[\s\S]{0,240}scale\(1\.05\)/);
-  assert.doesNotMatch(globalCssSource, /\.group-network-lines \.outer-line/);
+test("group picker defaults to the viewer's visible group and keeps shared counts and details available", () => {
+  assert.match(dashboardSource, /visibleGroups\.find\(\(group\) => group.id === selectedGroupId\)\s*\?\? visibleGroups\.find\(\(group\) => group.id === currentMember\?\.groupId\)\s*\?\? visibleGroups\[0\]/);
+  assert.match(dashboardSource, /groupLeaderOptions\.filter\(\(member\) => member.groupId === selectedGroup.id\)/);
+  assert.match(dashboardSource, /groupStats\?\.groups \?\? \[\][\s\S]*memberCounts\.set\(group.id, group.memberCount\)/);
+  assert.match(dashboardSource, /groupDialog === "create" && canManageGroups/);
+  assert.match(dashboardSource, /groupDialog === "unassigned" && !isMemberView/);
+  assert.match(dashboardSource, /setGroupMembersModal\(selectedGroup\)/);
+  assert.doesNotMatch(dashboardSource, /group-network-map|group-section-nav/);
 });
 
 test("permissions page exposes member search for role management", () => {
   assert.match(dashboardSource, /roleSearchQuery/);
   assert.match(dashboardSource, /멤버 검색/);
   assert.match(dashboardSource, /filteredRoleManagedMembers/);
-  assert.match(dashboardSource, /#permission-matrix[\s\S]*#admin-checks[\s\S]*#link-requests[\s\S]*#deleted-account-restore[\s\S]*#role-management/);
+  assert.match(dashboardSource, /aliases: \["admin-checks"\][\s\S]*id: "permission-matrix"[\s\S]*id: "link-requests"[\s\S]*id: "deleted-account-restore"[\s\S]*id: "role-management"/);
   assert.match(
     dashboardSource,
     /id="permission-matrix"[\s\S]*id="admin-checks"[\s\S]*id="link-requests"[\s\S]*id="deleted-account-restore"[\s\S]*id="role-management"/,
@@ -786,7 +776,7 @@ test("member roster can be exported to Google Sheets without internal fields", (
   assert.match(dashboardSource, /showSheetLinkModal/);
   assert.match(dashboardSource, /Google Sheet를 확인할까요/);
   assert.match(dashboardSource, /href=\{exportedSheetUrl\}/);
-  assert.match(dashboardSource, /Google Sheet로 내보내기/);
+  assert.match(dashboardSource, /"memberExport"/);
   assert.match(googleSheetsSource, /GOOGLE_SERVICE_ACCOUNT_EMAIL/);
   assert.match(googleSheetsSource, /GOOGLE_PRIVATE_KEY/);
   assert.match(googleSheetsSource, /GOOGLE_SHEET_ID/);

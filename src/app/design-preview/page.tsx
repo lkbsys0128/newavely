@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { AuthPanel } from "@/components/auth-panel";
+import { WeeklyEditionLink } from "@/components/weekly-edition";
 import { WebBulletinDocument } from "@/components/web-bulletin";
 import { BulletinPage } from "@/components/bulletin-page";
 import { emptyBulletinContent } from "@/lib/bulletin-content";
@@ -17,14 +18,20 @@ import { UnregisteredAccounts } from "@/components/unregistered-accounts";
 import { decemberBulletin } from "./december-bulletin";
 import { SermonManager } from "@/components/sermon-manager";
 import { RoleViewInspector } from "@/components/role-view-inspector";
+import { AiSkillGuide } from "@/components/ai-skill-guide";
+import { publicBulletinCalendarSource } from "@/lib/community-calendar";
 
 export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   const { view, edit, state, image, image2 } = await searchParams;
+  if (view === "ai-skills") return <main className="main-content">
+    {(["prayer", "sermon", "sharing", "announcements"] as const).map(kind => <AiSkillGuide key={kind} kind={kind} />)}
+  </main>;
   if (view === "profile") return <main className="main-content"><MemberDetailPageContent
     user={{ id: "design-preview", name: "미리보기", email: "preview@example.test", role: "admin" }}
-    member={{ ...sampleMembers[0], authUserId: "design-preview", email: "preview@example.test" }}
-    members={sampleMembers} groups={sampleGroups} customFieldDefinitions={[]} /></main>;
+    member={{ ...sampleMembers[0], authUserId: "design-preview", email: "preview@example.test", attendanceHistory: ["2026-11-08", "2026-11-15", "2026-11-22", "2026-11-29", "2026-12-06"].flatMap((date, index) => ["주일 예배", "순모임"].map((title, kind) => ({ eventId: `${date}-${kind}`, eventDate: date, title, status: index === 2 ? "excused" as const : index === 3 && kind === 1 ? "absent" as const : "present" as const, note: index === 2 ? "개인 일정" : "", excuseStartDate: "", excuseEndDate: "" }))) }}
+    attendanceEvents={["2026-11-08", "2026-11-15", "2026-11-22", "2026-11-29", "2026-12-06"].flatMap((date) => ["주일 예배", "순모임"].map((title, kind) => ({ id: `${date}-${kind}`, eventDate: date, title })))}
+    backHref={null} members={sampleMembers} groups={sampleGroups} customFieldDefinitions={[]} /></main>;
   if (view === "feedback") return <main className="main-content"><FeedbackPageContent
     user={{ id: "design-preview", name: "미리보기", email: "preview@example.test", role: "admin" }}
     members={sampleMembers} groups={sampleGroups} adminFeedbackMessages={[{
@@ -37,7 +44,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
   if (view === "unregistered") return <main className="main-content"><UnregisteredAccounts accounts={[
     { auth_user_id: "06400000-0000-4000-8000-000000000001", name: "미승인 테스트 계정", email: "pending@example.test", created_at: "2026-11-30T00:00:00Z", legacy_member_id: null },
   ]} /></main>;
-  if (view === "home") return <main className="main-content"><AuthPanel /></main>;
+  if (view === "home") return <main className="main-content"><AuthPanel edition={<WeeklyEditionLink date={state === "empty" || state === "unavailable" ? "" : "2026-12-13"} state={state === "empty" || state === "unavailable" ? state : "ready"} />} /></main>;
   if (view === "web-bulletin" || view === "bulletin-editorial" || view === "bulletin-december" || view === "bulletin-priority" || view === "bulletin-calendar") {
     const content = view === "bulletin-december" || view === "bulletin-priority" || view === "bulletin-calendar" ? decemberBulletin() : emptyBulletinContent();
     if (view === "bulletin-calendar") {
@@ -131,6 +138,12 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
         attendanceDate="2026-09-13"
         attendanceTitle="주일 예배"
         attendanceEvents={[]}
+        memberStatusMessages={state === "timestamp-hydration" ? [{
+          memberId: "timestamp-preview", memberName: "테스트 멤버", groupName: "테스트 순",
+          message: "서버와 브라우저의 시간대가 달라도 같은 시간을 표시합니다.",
+          updatedAt: "2026-06-29T06:30:00Z",
+        }] : []}
+        bulletinCalendar={view === "calendar" ? publicBulletinCalendarSource({event_date: "2026-12-06", published: true, content: decemberBulletin()}) : null}
         newFamilyApplicants={view === "new-family" ? [{
           id: "preview-applicant", sourceRowNumber: 2, submittedAt: "2026-12-06T00:00:00Z", name: "테스트 새가족",
           email: "preview@example.test", phone: "", groupInterest: "청년부", expectedGroup: "", memo: "모바일 화면 검증용 가상 항목",
