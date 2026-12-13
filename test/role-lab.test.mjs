@@ -184,4 +184,6 @@ test("mobile role controls wrap without splitting the switch button or visible l
   assert.match(css, /\.controls button\s*\{[^}]*flex-shrink: 0;[^}]*white-space: nowrap/);
   assert.match(css, /\.controls\s*\{ flex: 1 1 180px/);
   assert.match(component, /className=\{styles\.returnForm\}/);
+  assert.match(css, /:global\(body\[data-role-lab="true"\] \.sidebar\) \{ top: var\(--role-lab-height, 80px\); height: auto; \}/);
+  assert.doesNotMatch(css, /height: calc\(100dvh/);
 });

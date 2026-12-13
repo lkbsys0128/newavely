@@ -14,12 +14,11 @@
 .bar button:disabled { opacity: .5; cursor: default; }
 .error { flex-basis: 100%; margin: 0; }
 .page { max-width: 760px; margin: 0 auto; padding: 24px 16px; }
-:global(body[data-role-lab="true"] .sidebar) { top: var(--role-lab-height, 80px); height: calc(100dvh - var(--role-lab-height, 80px)); }
+:global(body[data-role-lab="true"] .sidebar) { top: var(--role-lab-height, 80px); height: auto; }
 @media (max-width: 760px) {
   .bar { gap: 8px; padding-block: 8px; }
   .caption { flex-basis: 100%; }
   .controls { flex: 1 1 180px; }
   .bar select { flex: 1; min-width: 0; width: 100%; max-width: none; }
   .bar button, .bar select { font-size: 12px; }
-  :global(body[data-role-lab="true"] .sidebar) { height: auto; }
 }
