@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronRight, LockKeyhole, NotebookText, Trash2 } from "lucide-react";
 import type { Actor, Note, Summary, Viewer } from "@/lib/member-space";
 import type { MessageKey } from "@/lib/i18n";
@@ -322,11 +322,12 @@ function NoteEditor({
   );
 }
 
-export function Archive({ actor, recent = false }: { actor: Actor; recent?: boolean }) {
+export function Archive({ actor, recent = false, children }: { actor: Actor; recent?: boolean; children?: ReactNode }) {
   const { t, locale } = useLanguage();
   const [query, setQuery] = useState("");
   const [offset, setOffset] = useState(0);
   const [edition, select] = useState("");
+  const listPosition = useRef(0);
   const list = usePrivate<Summary[]>(
     actor,
     recent ? "recent" : "archive",
@@ -343,13 +344,15 @@ export function Archive({ actor, recent = false }: { actor: Actor; recent?: bool
         back={() => {
           select("");
           list.reload();
+          requestAnimationFrame(() => window.scrollTo({ top: listPosition.current, behavior: "instant" }));
         }}
       />
     );
   return (
     <>
+      {children}
       {recent ? (
-        <h2 className="mx-meta">RECENT NOTES</h2>
+        <h2 className="mx-meta">{t("mxRecent")}</h2>
       ) : (
         <>
           <Heading
@@ -390,10 +393,14 @@ export function Archive({ actor, recent = false }: { actor: Actor; recent?: bool
               <div key={n.edition}>
                 {!recent && group && (
                   <h2 className="mx-meta">
-                    {day.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })}
+                    {day.toLocaleDateString(locale, { month: "long", year: "numeric", timeZone: "UTC" })}
                   </h2>
                 )}
-                <button type="button" className="mx-row mx-entry" onClick={() => select(n.edition)}>
+                <button type="button" className="mx-row mx-entry" onClick={() => {
+                  listPosition.current = window.scrollY;
+                  select(n.edition);
+                  window.scrollTo({ top: 0, behavior: "instant" });
+                }}>
                   <time dateTime={n.date}>
                     {recent ? (
                       n.date.slice(5).replace("-", ".")

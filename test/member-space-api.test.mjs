@@ -6,6 +6,7 @@ test("member login returns only to local, fixed member contexts", () => {
   const { spaceReturnPath } = appModuleLoader()("src/lib/member-space.ts");
   for (const v of [
     "/community?kind=prayer",
+    "/community?kind=worship",
     "/bulletin?date=2026-12-13#notes",
     "/space/notes",
     "/community?session=00000000-0000-4000-8000-000000000001",
@@ -17,8 +18,22 @@ test("member login returns only to local, fixed member contexts", () => {
     "/audit",
     "https://example.test/",
     "/community%2fother",
+    "/community?kind=worship&next=other",
   ])
     assert.equal(spaceReturnPath(invalid), "/");
+});
+
+test("attendance history translates built-in events only", () => {
+  const load = appModuleLoader();
+  const { visitTitle } = load("src/lib/member-space.ts");
+  const { spaceKo, spaceEn } = load("src/lib/space-messages.ts");
+  for (const [messages, expected] of [
+    [spaceKo, ["주일 예배", "순모임", "오늘의 기도회", "특별 모임"]],
+    [spaceEn, ["Sunday worship", "Small group", "Prayer meeting", "특별 모임"]],
+  ]) {
+    assert.deepEqual(["주일 예배", "순모임", null, "특별 모임"].map(title =>
+      visitTitle(title, key => messages[key])), expected);
+  }
 });
 
 test("member API validates the current viewer, rejects stale tabs and never forwards diagnostics", async () => {

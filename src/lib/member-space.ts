@@ -2,7 +2,7 @@ export type Actor = { account: string; member: string };
 export type Viewer = Actor | "guest" | "pending";
 export type Session = {
   source: string;
-  kind: "prayer" | "group";
+  kind: "prayer" | "group" | "worship";
   scope: string | null;
   label: string | null;
   date: string;
@@ -14,7 +14,8 @@ export type Session = {
   confirmed: boolean;
   state: "waiting" | "open" | "limited" | "closed" | "revoked" | "cancelled";
 };
-export type Sessions = { groupName: string | null; items: Session[] };
+export type GroupMember = { name: string; avatar: unknown; self: boolean; leader: boolean };
+export type Sessions = { groupName: string | null; groupMembers?: GroupMember[]; items: Session[] };
 export type Note = {
   edition: string;
   date: string;
@@ -26,6 +27,13 @@ export type Note = {
 export type Summary = Pick<Note, "edition" | "date" | "title"> & { excerpt?: string };
 export type Topic = { name: string; body: string; mine: boolean; revision: string };
 export type Visit = { date: string; title: string | null; status: "present" | "absent" | "excused" };
+
+export function visitTitle(title: Visit["title"], t: (key: "mxPrayer" | "mxWorship" | "mxGroupEvent") => string) {
+  if (!title) return t("mxPrayer");
+  if (title === "순모임") return t("mxGroupEvent");
+  if (title === "주일 예배") return t("mxWorship");
+  return title;
+}
 export const noteActions = ["current", "note", "archive", "recent", "save", "delete"];
 export const meetingActions = [
   "sessions",
@@ -45,7 +53,7 @@ export const meetingActions = [
 // OAuth uses the existing callback URL. Only local, fixed contexts are accepted.
 export function spaceReturnPath(value?: string) {
   return value &&
-    /^\/(?:space(?:\/(?:notes|attendance|prayers))?|community(?:\?(?:kind=(?:group|prayer)|session=[a-f0-9-]{36}))?|bulletin\?date=\d{4}-\d{2}-\d{2}#notes)$/.test(
+    /^\/(?:space(?:\/(?:notes|attendance|prayers))?|community(?:\?(?:kind=(?:group|prayer|worship)|session=[a-f0-9-]{36}))?|bulletin\?date=\d{4}-\d{2}-\d{2}#notes)$/.test(
       value,
     )
     ? value
