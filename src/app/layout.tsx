@@ -53,7 +53,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const authEnabled = hasSupabaseEnv();
   const locale = parseLocale((await cookies()).get(localeCookie)?.value);
   const { role: navRole, signedIn } = await getCurrentNavState();
-  const visibleNavItems = getVisibleNavItems(navRole, Boolean(navRole && navRole !== "admin" && navRole !== "owner" && (await renderAccess()).includes("sermons")));
+  const access = navRole && navRole !== "admin" && navRole !== "owner" ? await renderAccess() : [];
+  const visibleNavItems = getVisibleNavItems(navRole, access);
   const seasonalSetting = await getSeasonalSetting();
   const themeScript = `
     (() => {

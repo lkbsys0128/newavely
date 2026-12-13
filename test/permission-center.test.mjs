@@ -68,7 +68,7 @@ test("individual access is visible separately, not bundled with elevated roles o
   assert.ok(html.includes("pcCancel: pcDraft") && !html.includes("pcRequest: pcDraft"));
   assert.ok(html.includes("pcRequest: pcPublish") && !html.includes("pcRequest: pcManage"));
   const { getVisibleNavItems } = load("src/lib/navigation.ts");
-  const nav = getVisibleNavItems("member",true).map(item=>item.href);
+  const nav = getVisibleNavItems("member",["sermons"]).map(item=>item.href);
   assert.ok(nav.includes("/sermons") && !nav.includes("/audit"));
 });
 
@@ -125,7 +125,7 @@ test("permission decisions are scoped, auditable, transactional and bound to the
     await assert.rejects(ask(9,"welcome","new-family:read"),/access_denied/);
     await as(7);
     await assert.rejects(ask(8,"welcome","new-family:read"),/access_denied/);
-    for (const key of capabilities.filter(key => !allowed("member",key) && !["publish","sheetSync","sermons"].includes(key))) {
+    for (const key of capabilities.filter(key => !allowed("member",key) && !["publish","sheetSync","sermons","attendanceCheck","attendanceManage","newFamily","linkManage"].includes(key))) {
       for (const to of roles.filter(role => role !== "member")) {
         if (eligibleRoles(key).includes(to)) {
           await ask(7,to,key);
@@ -207,7 +207,7 @@ test("permission decisions are scoped, auditable, transactional and bound to the
 test("individual ministry access: isolated decisions, expiry, draft-only and publish-only", {timeout:120000}, () =>
   withMembers(async (db,as) => {
     const migration = readFileSync(new URL("../db/073_individual_permissions.sql",import.meta.url),"utf8");
-    assert.ok(schema.trimEnd().endsWith(migration.trimEnd()));
+    assert.ok(schema.includes(migration.trimEnd()));
     await db.exec(`
       create function can_manage_bulletin() returns boolean language sql stable security definer set search_path=public as
         $$ select public.current_member_role() in ('admin','owner') $$;

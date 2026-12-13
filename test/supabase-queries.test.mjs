@@ -301,7 +301,7 @@ test("attendance check screen summarizes selected group worship and group attend
   assert.match(dashboardSource, /attendanceGroupOptions/);
   assert.match(dashboardSource, /attendance-group-strip/);
   assert.match(dashboardSource, /attendance-group-chip/);
-  assert.match(dashboardSource, /const isWelcomeAttendanceOnly = user\.role === "welcome"/);
+  assert.match(dashboardSource, /const isWelcomeAttendanceOnly = !canManageAttendance && canManageAttendanceExtraCounts/);
   assert.match(dashboardSource, /pinned-attendance-total/);
   assert.match(dashboardSource, /title="상세 출석 통계"/);
   assert.match(dashboardSource, /const worshipEventIdsForDate = sameDateEvents\.filter/);
@@ -311,7 +311,7 @@ test("attendance check screen summarizes selected group worship and group attend
   assert.match(dashboardSource, /const key = `\$\{event\.eventDate\}:\$\{event\.title\}`/);
   assert.match(dashboardSource, /getMemberAttendanceStatusForAnyEvent\(member, unit\.eventIds\)/);
   assert.match(dashboardSource, /welcome-attendance-input-panel/);
-  assert.match(dashboardSource, /aria-label="웰컴팀 예배 출석 입력"/);
+  assert.match(dashboardSource, /aria-label=\{t\("pcExtraEdit"\)\}/);
   assert.match(dashboardSource, /toggleLeaderExtraAttendance/);
   assert.match(dashboardSource, /communityLeaderRoleLabels/);
   assert.match(dashboardSource, /leader-extra-toggle/);
@@ -415,7 +415,7 @@ test("common aggregate stats use unscoped server data while pages receive scoped
   assert.match(testAccountStatsExclusionSource, /'test_account', m\.custom_fields -> 'test_account'/);
   assert.match(testAccountStatsExclusionSource, /coalesce\(\(m\.custom_fields ->> 'test_account'\)::boolean, false\) = false/);
   assert.match(appPageDataSource, /const isWelcomeAttendancePage = currentMember\.role === "welcome" && page === "attendance"/);
-  assert.match(appPageDataSource, /let scopedMembers = isWelcomeAttendancePage\s*\?\s*publicDashboardData\.members\s*:\s*scopeMembersForRole/);
+  assert.match(appPageDataSource, /let scopedMembers = isWelcomeAttendancePage \|\| fullCheck\s*\?\s*publicDashboardData\.members\s*:\s*scopeMembersForRole/);
   assert.match(appPageDataSource, /members: scopedMembers/);
   assert.match(appPageDataSource, /publicDashboardData\.members/);
   assert.match(appPageDataSource, /publicDashboardData\.groups/);
@@ -501,7 +501,7 @@ test("mobile navigation collapses into an expandable dropdown", () => {
 test("primary navigation hides pages without the current role permission", () => {
   assert.match(layoutSource, /role: navRole, signedIn.*await getCurrentNavState\(\)/);
   assert.match(layoutSource, /if \(!isRegisteredMember\(data\)\) return \{ role: null, signedIn: true \}/);
-  assert.match(layoutSource, /const visibleNavItems = getVisibleNavItems\(navRole, .*"sermons"/);
+  assert.match(layoutSource, /const visibleNavItems = getVisibleNavItems\(navRole, access\)/);
   assert.match(navigationSource, /\{ href: "\/calendar", label: "캘린더" \}/);
   assert.match(navigationSource, /requiredPermission: "new-family:read"/);
   assert.match(navigationSource, /requiredPermission: "attendance:read"/);
@@ -804,7 +804,7 @@ test("assistant role can check attendance for own group but cannot edit members"
   assert.match(center, /changeChoices\(actor.role,expectedRole\)/);
   assert.match(center, /hasPermission\(actor.role,"roles:manage"\)/);
   assert.match(actionsSource, /부순장은 본인 순의 출석만 체크할 수 있습니다/);
-  assert.match(actionsSource, /부순장은 출석 이벤트를 만들 수 없습니다/);
+  assert.match(actionsSource, /permission === "attendance:create" \? hasPermission\(role,"attendance:write"\) && role !== "assistant"/);
   assert.match(actionsSource, /assertCanManageAttendanceForMember\(\{ supabase, currentMember, targetMemberId: memberId \}\)/);
   assert.match(actionsSource, /assertCanManageAttendanceForMember\(\{ supabase, currentMember, targetMemberId: parsed\.memberId \}\)/);
   assert.match(memberVisibilitySource, /role === "assistant"/);
@@ -815,7 +815,7 @@ test("attendance page scopes soonjang and assistant checklist groups", () => {
   assert.match(dashboardSource, /const manageableAttendanceGroups =/);
   assert.match(dashboardSource, /user\.role === "staff"[\s\S]*group\.leaderMemberId === initialCurrentAttendanceMember\?\.id \|\| group\.id === initialCurrentAttendanceMember\?\.groupId/);
   assert.match(dashboardSource, /user\.role === "assistant"[\s\S]*group\.id === initialCurrentAttendanceMember\.groupId/);
-  assert.match(dashboardSource, /const shouldScopeAttendanceGroups = user\.role === "staff" \|\| user\.role === "assistant"/);
+  assert.match(dashboardSource, /const shouldScopeAttendanceGroups = !fullCheck && \(user\.role === "staff" \|\| user\.role === "assistant"/);
   assert.match(dashboardSource, /!shouldScopeAttendanceGroups \|\| Boolean\(member\.groupId && manageableAttendanceGroupIds\.has\(member\.groupId\)\)/);
   assert.match(dashboardSource, /shouldScopeAttendanceGroups \? \[\] : \[\{ id: "all", name: "전체" \}\]/);
   assert.match(dashboardSource, /isWelcomeAttendanceOnly \|\| shouldScopeAttendanceGroups/);
@@ -1027,7 +1027,8 @@ test("new family applicants sync from Google Sheets into a role-gated roster", (
   assert.match(actionsSource, /expected_group: parsed\.expectedGroup/);
   assert.match(actionsSource, /week_3/);
   assert.match(actionsSource, /export async function convertNewFamilyApplicantToMember/);
-  assert.match(actionsSource, /action: "new_family\.convert_to_member"/);
+  assert.match(actionsSource, /rpc\("convert_new_family_applicant"/);
+  assert.match(schemaSource, /record_audit_log\('new_family\.convert_to_member'/);
   assert.match(actionsSource, /pickNewFamilySourceValue/);
   assert.match(actionsSource, /new_family_assignee/);
   assert.match(actionsSource, /new_family_completion_due_date/);

@@ -22,6 +22,10 @@ const derived = {
   sheetSync: ["roles:manage", "pcSheets"],
   sermons: ["roles:manage", "pcSermons"],
   calendar: ["roles:manage", "scopeCalendarManage"],
+  attendanceCheck: ["roles:manage", "pcAttendanceCheck"],
+  attendanceManage: ["roles:manage", "pcAttendanceManage"],
+  newFamily: ["new-family:write", "pcFamilyManage"],
+  linkManage: ["roles:manage", "pcLinksManage"],
   feedback: ["roles:manage", "scopeFeedbackManage"],
   audit: ["roles:manage", "scopeAudit"],
   accounts: ["roles:manage", "pcAccounts"],
@@ -29,7 +33,7 @@ const derived = {
 } as const satisfies Record<string, readonly [Permission, MessageKey]>;
 
 export type Capability = Permission | keyof typeof derived;
-export const individualKeys = ["bulletin","publish","sheetSync","sermons","calendar"] as const satisfies readonly Capability[];
+export const individualKeys = ["bulletin","publish","sheetSync","sermons","calendar","attendanceCheck","attendanceManage","newFamily","linkManage"] as const satisfies readonly Capability[];
 export type IndividualKey = typeof individualKeys[number];
 export function isIndividualKey(key: unknown): key is IndividualKey {
   return individualKeys.some(value => value === key);
@@ -52,8 +56,24 @@ export function permissionName(key: Capability): MessageKey {
   return key in base ? base[key as Permission] : derived[key as keyof typeof derived][1];
 }
 export function allowed(role: Role, key: Capability) {
+  if (key === "attendanceCheck" && role === "leader") return true;
   return hasPermission(role, key in base ? key as Permission : derived[key as keyof typeof derived][0]);
 }
+// Each grant is one choice, even when it covers several rows in the detailed catalogue.
+const includes: Partial<Record<IndividualKey,Capability[]>> = {
+  attendanceCheck:["attendance:read","attendance:write"],
+  attendanceManage:["attendance:read","events","attendance:extras:read","attendance:extras:write"],
+  newFamily:["new-family:read","new-family:write"],
+  linkManage:["links:write","removeLinks"],
+};
+export function covers(grant:IndividualKey, key:Capability) {
+  return grant === key || Boolean(includes[grant]?.includes(key));
+}
+export const taskDescriptions = {
+  attendanceCheck:"pcCheckHint", attendanceManage:"pcManageHint",
+  newFamily:"pcFamilyHint", linkManage:"pcLinksHint", sheetSync:"pcSheetScope",
+} satisfies Partial<Record<IndividualKey,MessageKey>>;
+
 export function eligibleRoles(key: Capability) {
   return [...roles].reverse().filter(role => allowed(role, key) && (role !== "owner" || key === "owner:manage"));
 }

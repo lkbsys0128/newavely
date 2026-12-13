@@ -1,3 +1,5 @@
+import { renderAccess } from "@/lib/supabase/individual-access";
+import type { IndividualKey } from "@/lib/permission-center";
 import { hasPermission, roles, type Role } from "@/lib/rbac";
 import { randomUUID } from "node:crypto";
 import { classifyDataLoadError, type DataLoadErrorCode } from "@/lib/data-load-errors";
@@ -46,6 +48,7 @@ import {
 } from "@/lib/supabase/data";
 
 export type AppUser = {
+  individualAccess?: IndividualKey[];
   id: string;
   name: string;
   email: string;
@@ -879,7 +882,13 @@ async function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData
         : Promise.resolve(null),
     ]);
     const currentRosterMember = dashboardData.members.find((member) => member.id === currentMember.id);
+    const individualAccess = page === "attendance" || page === "new-family" ? await renderAccess() : [];
+    const fullCheck = page === "attendance" && individualAccess.includes("attendanceCheck");
+    // Delegated check-in requires the shared roster, never a fallback to private member rows.
+    if (fullCheck && !sharedDashboardData) throw new Error("Attendance roster unavailable");
+    const manageEvents = page === "attendance" && individualAccess.includes("attendanceManage");
     const appUser = {
+      individualAccess,
       id: user.id,
       name: currentRosterMember?.displayName ?? user.user_metadata?.full_name ?? user.email ?? "새 로그인 사용자",
       email: user.email ?? "",
@@ -888,7 +897,7 @@ async function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData
 
     const publicDashboardData = sharedDashboardData ?? dashboardData;
     const canManageRoles = hasPermission(currentMember.role, "roles:manage");
-    const canReadNewFamily = hasPermission(currentMember.role, "new-family:read");
+    const canReadNewFamily = hasPermission(currentMember.role, "new-family:read") || individualAccess.includes("newFamily");
     const shouldLoadCustomFields = page === "profile" || page === "member-detail";
     const shouldLoadAuditLogs = page === "audit";
     const shouldLoadDeletedAuthUsers = page === "permissions";
@@ -897,7 +906,7 @@ async function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData
     const shouldLoadAdminFeedback = canManageRoles || page === "feedback";
     const shouldLoadNewFamilyApplicants = page === "new-family";
     const shouldLoadCalendarEvents = page === "calendar";
-    const shouldLoadAttendanceExtraCounts = page === "attendance" && hasPermission(currentMember.role, "attendance:read");
+    const shouldLoadAttendanceExtraCounts = page === "attendance" && (hasPermission(currentMember.role, "attendance:read") || manageEvents);
     const [
       allCustomFieldDefinitions,
       auditLogs,
@@ -930,7 +939,7 @@ async function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData
       : allCustomFieldDefinitions.filter((field) => !field.isSensitive);
     const memberStatusMessages = enrichMemberStatusMessages(memberStatusMessagesData, publicDashboardData.members);
     const isWelcomeAttendancePage = currentMember.role === "welcome" && page === "attendance";
-    let scopedMembers = isWelcomeAttendancePage
+    let scopedMembers = isWelcomeAttendancePage || fullCheck
       ? publicDashboardData.members
       : scopeMembersForRole({
           role: currentMember.role,
@@ -938,6 +947,22 @@ async function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData
           groups: dashboardData.groups,
           members: dashboardData.members,
         });
+    if (fullCheck && dashboardData.attendanceEventId) {
+      // Use the shared roster, not private member rows. Only load notes for the displayed date.
+      const { data: notes, error } = await supabase.rpc("delegated_attendance_notes", {
+        p_event_id: dashboardData.attendanceEventId,
+      });
+      if (error) throw error;
+      type Note = {member_id:string; event_id:string; note:string; excuse_start_date:string; excuse_end_date:string};
+      const byRecord = new Map(((notes ?? []) as Note[]).map(row => [row.member_id + row.event_id,row]));
+      scopedMembers = scopedMembers.map(member => ({
+        ...member,
+        attendanceHistory:member.attendanceHistory.map(record => {
+          const row = byRecord.get(member.id + record.eventId);
+          return row ? {...record,note:row.note ?? "",excuseStartDate:row.excuse_start_date ?? "",excuseEndDate:row.excuse_end_date ?? ""} : record;
+        }),
+      }));
+    }
     if (["members", "groups"].includes(page) && !["owner", "admin", "leader"].includes(currentMember.role)) {
       const { data: directory, error } = await supabase.rpc("get_member_profile_directory");
       if (error) throw error;

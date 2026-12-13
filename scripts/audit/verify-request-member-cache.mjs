@@ -214,6 +214,7 @@ async function linksPageFixture(role, status, { signedIn = true, missing = false
   const authLoader = appModuleLoader({ mocks: { "./server": { createClient: async () => db.client } } });
   const auth = authLoader("src/lib/supabase/request-auth.ts");
   const pages = appModuleLoader({ mocks: {
+    "@/lib/supabase/individual-access": { renderAccess: async () => [] },
     "@/lib/supabase/request-auth": auth,
     "@/lib/supabase/env": { hasSupabaseEnv: () => true },
     "@/components/dashboard": { LinksPageContent: "links-view" },

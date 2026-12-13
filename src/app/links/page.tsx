@@ -1,3 +1,4 @@
+import { renderAccess } from "@/lib/supabase/individual-access";
 import { LinksPageContent } from "@/components/dashboard";
 import { isRegisteredMember } from "@/lib/registration-access";
 import type { AppUser } from "@/lib/app-page-data";
@@ -28,6 +29,6 @@ export default async function LinksPage() {
   }
   return <main className="main-content">
     {error ? <section className="panel"><h1>링크</h1><p role="alert" className="error-message">{error}</p></section>
-      : <LinksPageContent user={user} importantLinks={importantLinks} />}
+      : <LinksPageContent delegated={Boolean(user && (await renderAccess()).includes("linkManage"))} user={user} importantLinks={importantLinks} />}
   </main>;
 }

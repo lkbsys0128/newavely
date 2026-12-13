@@ -2282,11 +2282,11 @@ function PageActionDialog({ title, pending = false, onClose, children }: {
   );
 }
 
-export function LinksPageContent({ user, importantLinks = [] }: { user: Pick<AppUser, "role"> | null; importantLinks?: PublicLink[] }) {
+export function LinksPageContent({ user, importantLinks = [], delegated = false }: { delegated?: boolean; user: Pick<AppUser, "role"> | null; importantLinks?: PublicLink[] }) {
   const { t, locale } = useLanguage();
   const [showCreateLink, setShowCreateLink] = useState(false);
-  const canCreateLinks = Boolean(user && hasPermission(user.role, "links:write"));
-  const canDeleteLinks = user?.role === "owner" || user?.role === "admin";
+  const canCreateLinks = Boolean(user && (delegated || hasPermission(user.role, "links:write")));
+  const canDeleteLinks = Boolean(user && delegated) || user?.role === "owner" || user?.role === "admin";
   const [createLinkState, createLinkAction, isCreatingLink] = useActionState(async (state: ActionState, formData: FormData) => {
     const result = await createImportantLink(state, formData);
     if (result.ok) setShowCreateLink(false);
@@ -2490,8 +2490,8 @@ function getNewFamilyExpectedGroup(applicant: NewFamilyApplicant) {
 
 export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }: AppDataProps) {
   const { t } = useLanguage();
-  const canReadNewFamily = hasPermission(user.role, "new-family:read");
-  const canManageNewFamily = hasPermission(user.role, "new-family:write");
+  const canReadNewFamily = hasPermission(user.role, "new-family:read") || Boolean(user.individualAccess?.includes("newFamily"));
+  const canManageNewFamily = hasPermission(user.role, "new-family:write") || Boolean(user.individualAccess?.includes("newFamily"));
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<NewFamilyApplicant["status"] | "all">("all");
   const [sortBy, setSortBy] = useState<NewFamilySort>("latest");
@@ -3221,9 +3221,12 @@ export function AttendanceManager({
   const attendanceVisibleGroups = getAttendanceVisibleGroups(groups);
   const attendanceVisibleGroupIds = new Set(attendanceVisibleGroups.map((group) => group.id));
   const communityLeaderGroup = groups.find((group) => group.name.includes("공동체 리더")) ?? null;
+  const { t } = useLanguage();
+  const fullCheck = Boolean(user.individualAccess?.includes("attendanceCheck"));
+  const manageEvents = Boolean(user.individualAccess?.includes("attendanceManage"));
   const initialCurrentAttendanceMember = members.find((member) => member.authUserId === user.id) ?? members.find((member) => member.email === user.email);
   const manageableAttendanceGroups =
-    user.role === "staff"
+    fullCheck ? attendanceVisibleGroups : user.role === "staff"
       ? attendanceVisibleGroups.filter(
           (group) => group.leaderMemberId === initialCurrentAttendanceMember?.id || group.id === initialCurrentAttendanceMember?.groupId,
         )
@@ -3231,7 +3234,7 @@ export function AttendanceManager({
         ? attendanceVisibleGroups.filter((group) => initialCurrentAttendanceMember?.groupId && group.id === initialCurrentAttendanceMember.groupId)
         : attendanceVisibleGroups;
   const manageableAttendanceGroupIds = new Set(manageableAttendanceGroups.map((group) => group.id));
-  const shouldScopeAttendanceGroups = user.role === "staff" || user.role === "assistant";
+  const shouldScopeAttendanceGroups = !fullCheck && (user.role === "staff" || user.role === "assistant");
   const initialAttendanceGroupId =
     requestedAttendanceGroupId && manageableAttendanceGroups.some((group) => group.id === requestedAttendanceGroupId)
       ? requestedAttendanceGroupId
@@ -3249,10 +3252,12 @@ export function AttendanceManager({
   const [extraCountState, extraCountAction, isSavingExtraCounts] = useActionState(updateAttendanceExtraCounts, initialActionState);
   const [isPending, startTransition] = useTransition();
   const pendingAttendanceMembers = isPending ? pendingAttendanceSnapshot : new Set<string>();
-  const canManageAttendance = hasPermission(user.role, "attendance:write");
-  const canReadAttendanceTotals = hasPermission(user.role, "attendance:read");
-  const canManageAttendanceExtraCounts = hasPermission(user.role, "attendance:extras:write");
-  const isWelcomeAttendanceOnly = user.role === "welcome";
+  const canManageAttendance = fullCheck || hasPermission(user.role, "attendance:write");
+  const canCreateEvents = manageEvents || (hasPermission(user.role, "attendance:write") && user.role !== "assistant");
+  const canReadAttendanceTotals = fullCheck || manageEvents || hasPermission(user.role, "attendance:read");
+  const canCheckLeaders = hasPermission(user.role, "attendance:extras:write");
+  const canManageAttendanceExtraCounts = manageEvents || canCheckLeaders;
+  const isWelcomeAttendanceOnly = !canManageAttendance && canManageAttendanceExtraCounts;
   const canDeleteAttendanceEvents = canUseDeleteActions(user.role);
   const [attendanceSearchQuery, setAttendanceSearchQuery] = useState("");
   const [attendanceGroupId, setAttendanceGroupId] = useState(initialAttendanceGroupId);
@@ -3312,13 +3317,13 @@ export function AttendanceManager({
   const selectedAttendanceEvent = attendanceEvents.find((event) => event.id === attendanceEventId) ?? null;
   const unreadAttendanceEventIds = new Set(attendanceEvents.filter((event) => !readAttendanceEventIds.has(event.id)).map((event) => event.id));
   const currentAttendanceMember = localMembers.find((member) => member.authUserId === user.id) ?? localMembers.find((member) => member.email === user.email);
-  const attendanceStats = user.role === "member" ? undefined : globalStats?.attendance;
+  const attendanceStats = user.role === "member" && !fullCheck && !manageEvents ? undefined : globalStats?.attendance;
 
   const activeMembers = localMembers
     .filter(isAttendanceRosterMember)
     .filter((member) => !member.groupId || attendanceVisibleGroupIds.has(member.groupId))
     .filter((member) => !shouldScopeAttendanceGroups || Boolean(member.groupId && manageableAttendanceGroupIds.has(member.groupId)))
-    .filter((member) => user.role !== "member" || member.id === currentAttendanceMember?.id);
+    .filter((member) => fullCheck || user.role !== "member" || member.id === currentAttendanceMember?.id);
   const activeMemberCount = activeMembers.length;
   const groupAttendanceStats = attendanceStats?.groupAttendanceStats ?? attendanceVisibleGroups.map((group) => {
     const groupMembers = activeMembers.filter((member) => member.groupId === group.id);
@@ -3541,12 +3546,12 @@ export function AttendanceManager({
     ...(shouldScopeAttendanceGroups ? [] : [{ id: "all", name: "전체" }]),
     ...(isWelcomeAttendanceOnly
       ? []
-      : user.role === "member"
+      : !fullCheck && user.role === "member"
         ? attendanceVisibleGroups
             .filter((group) => currentAttendanceMember?.groupId && group.id === currentAttendanceMember.groupId)
             .map((group) => ({ id: group.id, name: group.name }))
         : manageableAttendanceGroups.map((group) => ({ id: group.id, name: group.name }))),
-    ...(isWelcomeAttendanceOnly || shouldScopeAttendanceGroups || (user.role === "member" && currentAttendanceMember?.groupId)
+    ...(isWelcomeAttendanceOnly || shouldScopeAttendanceGroups || (!fullCheck && user.role === "member" && currentAttendanceMember?.groupId)
       ? []
       : [{ id: "unassigned", name: "미배정" }]),
   ];
@@ -3623,7 +3628,7 @@ export function AttendanceManager({
       <PageViews defaultView="attendance-checklist" views={[
         { id: "attendance-checklist", label: "viewAttendance" },
         { id: "attendance-stats", label: "viewStatistics" },
-        ...(canManageAttendance ? [{ id: "attendance-create", label: "viewAddEvent" as const }] : []),
+        ...(canCreateEvents ? [{ id: "attendance-create", label: "viewAddEvent" as const }] : []),
       ]}>
       <div className="attendance-page-flow">
       {eventPendingDelete ? (
@@ -3666,7 +3671,7 @@ export function AttendanceManager({
         </div>
       ) : null}
       {selectedAttendanceModalMember && attendanceMemberModal?.mode === "menu" ? (
-        <AttendanceMemberActionModal
+        <AttendanceMemberActionModal hideDetails={fullCheck}
           attendanceEvents={attendanceOverviewEvents}
           member={selectedAttendanceModalMember}
           isPending={pendingAttendanceMembers.has(selectedAttendanceModalMember.id)}
@@ -3908,12 +3913,12 @@ export function AttendanceManager({
         id="attendance-create"
         defaultOpen
         title="새 출석 이벤트"
-        meta={canManageAttendance ? "날짜를 선택하면 주일 예배와 순모임이 함께 준비됩니다" : "리더/관리자 권한 필요"}
+        meta={canCreateEvents ? "날짜를 선택하면 주일 예배와 순모임이 함께 준비됩니다" : "리더/관리자 권한 필요"}
       >
         <form action={createEventAction} className="member-form compact-form">
           <label>
             날짜
-            <input name="eventDate" type="date" required disabled={!canManageAttendance} />
+            <input name="eventDate" type="date" required disabled={!canCreateEvents} />
           </label>
           <div className="event-create-note">
             <strong>생성되는 출석</strong>
@@ -3921,7 +3926,7 @@ export function AttendanceManager({
           </div>
           <div className="form-actions full-width">
             <ActionMessage state={createEventState} />
-            <button className="primary-button" type="submit" disabled={!canManageAttendance || isCreatingEvent}>
+            <button className="primary-button" type="submit" disabled={!canCreateEvents || isCreatingEvent}>
               만들기
             </button>
           </div>
@@ -3994,7 +3999,7 @@ export function AttendanceManager({
               </label>
             </>
           ) : null}
-          {!isWelcomeAttendanceOnly && hasExplicitAttendanceSelection && selectedAttendanceEvent ? (
+          {canDeleteAttendanceEvents && !isWelcomeAttendanceOnly && hasExplicitAttendanceSelection && selectedAttendanceEvent ? (
             <button
               className="danger-text-button attendance-event-delete-inline"
               type="button"
@@ -4006,22 +4011,22 @@ export function AttendanceManager({
           ) : null}
         </div>
         {canManageAttendanceExtraCounts ? (
-          <section className="welcome-attendance-input-panel" aria-label="웰컴팀 예배 출석 입력">
+          <section className="welcome-attendance-input-panel" aria-label={t("pcExtraEdit")}>
             <div className="panel-heading compact-heading">
               <div>
-                <p className="eyebrow">웰컴팀 전용</p>
+                <p className="eyebrow">{t("attendance")}</p>
                 <h3>예배 추가 출석</h3>
                 <p className="meta">
                   {hasExplicitAttendanceSelection
                     ? `${attendanceDate} 주일 예배 기준으로 체크합니다.`
-                    : "날짜를 선택하면 공동체 리더 순 출석과 방문자/새가족 인원을 입력할 수 있습니다."}
+                    : t("pcExtraHint")}
                 </p>
               </div>
               <span>{hasExplicitAttendanceSelection ? "입력 가능" : "날짜 선택 필요"}</span>
             </div>
             {hasExplicitAttendanceSelection ? (
               <div className="welcome-attendance-stack">
-                <div className="leader-extra-checklist">
+                {canCheckLeaders && <div className="leader-extra-checklist">
                   <div className="leader-extra-summary">
                     <span>교역자 {clergyAttendanceCount}명</span>
                     <span>팀장 이상 {teamLeaderPlusAttendanceCount}명</span>
@@ -4062,7 +4067,7 @@ export function AttendanceManager({
                       <span>이 날짜에 주일 예배 이벤트를 먼저 만들어주세요.</span>
                     </article>
                   )}
-                </div>
+                </div>}
                 <form action={extraCountAction} className="attendance-extra-form visitor-extra-form">
                   <input name="eventDate" type="hidden" value={attendanceDate} />
                   <label>
@@ -4297,12 +4302,14 @@ export function AttendanceManager({
 }
 
 function AttendanceMemberActionModal({
+  hideDetails,
   member,
   attendanceEvents,
   onClose,
   onOpenReason,
   isPending,
 }: {
+  hideDetails:boolean;
   member: Member;
   attendanceEvents: AttendanceEvent[];
   onClose: () => void;
@@ -4340,9 +4347,9 @@ function AttendanceMemberActionModal({
           })}
         </div>
         <div className="attendance-member-modal-actions">
-          <Link className="secondary-button" href={`/members/${member.id}`}>
+          {!hideDetails && <Link className="secondary-button" href={`/members/${member.id}`}>
             상세보기
-          </Link>
+          </Link>}
           <button className="primary-button" type="button" disabled={isPending} onClick={onOpenReason}>
             사유 입력
           </button>

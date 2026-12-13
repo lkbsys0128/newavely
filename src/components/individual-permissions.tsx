@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { submitIndividualChange } from "@/app/permissions/actions";
 import type { MessageKey } from "@/lib/i18n";
-import { allowed, individualKeys, permissionName, type IndividualAccess, type IndividualKey, type RoleTarget } from "@/lib/permission-center";
+import { allowed, taskDescriptions, individualKeys, permissionName, type IndividualAccess, type IndividualKey, type RoleTarget } from "@/lib/permission-center";
 import { roleViewLabels } from "@/lib/role-view";
 import { useLanguage } from "./language-provider";
 import styles from "./permission-center.module.css";
@@ -59,6 +59,7 @@ export function AccessControls({ target, items, select }: {
 export function AccessDialog({ choice, close }: {choice:AccessChoice; close:(message?:MessageKey)=>void}) {
   const { t } = useLanguage();
   const { target, key, action, item } = choice;
+  const hint = key in taskDescriptions ? taskDescriptions[key as keyof typeof taskDescriptions] : null;
   const dialog = useRef<HTMLDialogElement>(null);
   const [reason,setReason] = useState("");
   const [until,setUntil] = useState("");
@@ -94,7 +95,7 @@ export function AccessDialog({ choice, close }: {choice:AccessChoice; close:(mes
       </header>
       <div><strong>{target.name} · {t(roleViewLabels[target.role])}</strong>
         <h3>{t(permissionName(key))}</h3><p>{t("pcKeep")}</p>
-        {key === "sheetSync" && <p>{t("pcSheetScope")}</p>}
+        {hint && <p>{t(hint)}</p>}
         {item?.reason && <p>{t("pcReason")}: {item.reason}</p>}
       </div>
       {(action === "review" || action === "grant") && <label>{t("pcUntil")}
