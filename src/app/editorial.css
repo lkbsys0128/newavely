@@ -201,20 +201,6 @@ body:has(.editorial-dashboard) { background: var(--bg); }
   color: var(--season-berry);
   box-shadow: none;
 }
-.editorial-shell .nav-list .nav-emoji {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  min-width: 24px;
-  margin: 0;
-  line-height: 1;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  transform: none;
-  font-size: 15px;
-}
 .editorial-shell .auth-card { border-top: 1px solid var(--line); padding-top: 18px; }
 .editorial-shell .theme-toggle,
 .editorial-shell .sign-out-button,
