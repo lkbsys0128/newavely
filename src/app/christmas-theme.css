@@ -18,19 +18,24 @@
   --winter-reserve: calc(var(--landscape-height) + 24px);
 }
 :root[data-theme="dark"][data-season="christmas"] {
-  --bg: #17221f;
-  --surface: #1e2c28;
-  --surface-strong: #22332d;
-  --ink: #f2f4f0;
-  --muted: #aec0b7;
-  --line: #374b43;
-  --accent: #a8c9bc;
-  --accent-dark: #c1ded0;
-  --soft: #283e35;
-  --soft-strong: #314a40;
-  --control-border: #7e978b;
+  /* Midnight Candle: keep gold for highlights, not ordinary links. */
+  --bg: #171b24;
+  --surface: #1e232e;
+  --surface-strong: #222834;
+  --ink: #f5f3ee;
+  --muted: #b7bfcc;
+  --line: #343b48;
+  --line-strong: #8492a8;
+  --accent: #b5cdda;
+  --accent-dark: #d2e4ee;
+  --soft: #283242;
+  --soft-strong: #334154;
+  --control-border: var(--line-strong);
+  --highlight-ink: #f2d3a0;
   --logo-ink: var(--highlight-ink);
-  --winter-snow: #f2f4f0;
+  --winter-snow: #f5f3ee;
+  --winter-snow-shadow: #b5cdda44;
+  --winter-ground: #d9dfe8;
   --winter-peak-light: .48;
 }
 :root[data-season="christmas"] .newave-christmas-greeting p,
@@ -51,7 +56,7 @@
 .christmas-sky { position: absolute; inset: 0; background: var(--bg); }
 .christmas-mountains { position: absolute; bottom: calc(var(--ground-height) + env(safe-area-inset-bottom)); left: 0; right: 0; height: calc(var(--landscape-height) - var(--ground-height)); background: url("/seasonal/christmas/mountains.svg") repeat-x bottom / auto 100%; image-rendering: pixelated; opacity: .65; }
 .christmas-village { bottom: calc(var(--ground-height) + env(safe-area-inset-bottom)); left: 50%; width: calc(240px * var(--pixel-scale)); height: calc(64px * var(--pixel-scale)); transform: translateX(-50%); opacity: .85; }
-.christmas-ground { position: absolute; bottom: 0; inset-inline: 0; height: calc(var(--ground-height) + env(safe-area-inset-bottom)); background: url("/seasonal/christmas/ground.svg") repeat-x top / 256px 48px, #d6e4dc; image-rendering: pixelated; }
+.christmas-ground { position: absolute; bottom: 0; inset-inline: 0; height: calc(var(--ground-height) + env(safe-area-inset-bottom)); background: url("/seasonal/christmas/ground.svg") repeat-x top / 256px 48px, var(--winter-ground, #d6e4dc); image-rendering: pixelated; }
 .christmas-trees { position: absolute; width: calc(80px * var(--pixel-scale)); height: calc(96px * var(--pixel-scale)); bottom: env(safe-area-inset-bottom); }
 .christmas-trees-left { left: calc(var(--scene-left) + 8px); }
 .christmas-trees-right { right: 8px; transform: scaleX(-1); }
@@ -65,7 +70,7 @@
 .christmas-snow { display: none; position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; contain: strict; }
 :root[data-season="christmas"] .christmas-snow { display: block; }
 .christmas-snow * { pointer-events: none; }
-.christmas-snow i { box-shadow: 0 0 1px 1px #89a99c55; }
+.christmas-snow i { box-shadow: 0 0 1px 1px var(--winter-snow-shadow, #89a99c55); }
 .christmas-snow i { position: absolute; top: -16px; left: var(--snow-x); width: var(--snow-size); height: var(--snow-size); background: var(--winter-snow); opacity: .65; animation: pixel-snowfall var(--snow-duration) var(--snow-delay) linear infinite; }
 .christmas-snow i:nth-child(4n)::before, .christmas-snow i:nth-child(4n)::after { content: ""; position: absolute; background: inherit; }
 .christmas-snow i:nth-child(4n)::before { inset: -2px 1px; }

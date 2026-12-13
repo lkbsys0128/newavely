@@ -30,7 +30,7 @@ Newavely를 일반적인 AI 생성형 웹사이트나 획일적인 SaaS 대시�
 - 기존 로고, 공식 슬로건, 사용자 설정을 별도 승인 없이 변경하지 않는다.
 - 웹 로고는 원본의 실루엣을 유지하고 `--logo-ink`가 없으면 `--accent`를 사용한다. 마스크 미지원 환경에서는 파란 원본을 표시한다.
 - 다크 모드에서는 계절과 관계없이 샴페인 골드(`--highlight-ink`)로 로고, 현재 메뉴·탭, 홈 슬로건 뒷줄, 주보·기도회 날짜와 순서, 주보 Wave Line, 오늘 표시와 중요 광고를 강조한다. 일반 링크와 상태 색상은 유지한다.
-- 크리스마스 모드에서는 홈 인사말·Wave Line에도 `--logo-ink`를 적용한다. 눈과 산은 화이트·세이지, 별과 조명은 샴페인 골드, 목도리와 선물은 크랜베리로 맞춘다.
+- 크리스마스 모드에서는 홈 인사말·Wave Line에도 `--logo-ink`를 적용한다. 다크 모드는 Midnight Candle: 배경 #171B24, 메뉴 #222834, 본문 #F5F3EE, 링크 #B5CDDA, 강조 #F2D3A0. 눈과 산은 라이트에서 세이지, 다크에서 푸른 회색으로 표현하고 별과 창문의 따뜻한 불빛은 유지한다.
 - 별도의 승인 없이 production 배포를 수행하지 않는다.
 
 ## 2. Core Design Principles
@@ -518,7 +518,7 @@ Sections 1-16 preserve the adopted source guide. This section records how it map
 
 - Reading width remains 760px; general content is capped at 1200px. Editors keep the wider work area. Mobile gutters are 16px, desktop 32px.
 - UI uses the existing Pretendard/system fallback stack. No additional font downloads, libraries, generated imagery or dependency changes. Display/editorial serif fonts remain optional, not loaded globally.
-- Quiet Wave colors are independent of season. Artwork retains its own colors. State colors for attendance, warnings and errors are unchanged.
+- The existing Christmas selector in `christmas-theme.css` scopes the seasonal token values. Dark artwork follows the embedding element's color scheme. State colors for attendance, warnings and errors are unchanged.
 - `--line` is decorative. Form boundaries use the higher-contrast `--control-border`; focus uses Wave. Existing UI controls retain 650 weight, page headings use 600, display numerals 500, body 400.
 - Landscape heights: <=760px wide: 48px; 761-1024px: 64px; >1024px: 80px; landscape <=500px high: 32px. The reserved space is landscape height +24px +safe area, not a large standalone section. Sprite aspect ratios are unchanged.
 - The scene remains fixed and inert. Existing top-layer dialogs, open navigation and edit exclusions are preserved. Input focus hides decoration. Below 500px viewport height, save bars return to normal document flow to avoid covering keyboard-focused fields.
