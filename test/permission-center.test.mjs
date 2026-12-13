@@ -30,6 +30,26 @@ test("catalog covers every RBAC permission, including access lost when changing 
 
 const id = n => "00000000-0000-4000-8000-" + String(n).padStart(12,"0");
 
+test("ministry grants expose only their own pages and operations", () => {
+  const { covers, individualKeys } = loadTsModule("../src/lib/permission-center.ts");
+  const { getVisibleNavItems } = loadTsModule("../src/lib/navigation.ts");
+  const bundles = {
+    attendanceCheck: ["attendance:read", "attendance:write"],
+    attendanceManage: ["attendance:read", "events", "attendance:extras:read", "attendance:extras:write"],
+    newFamily: ["new-family:read", "new-family:write"],
+    linkManage: ["links:write", "removeLinks"],
+  };
+  assert.equal(individualKeys.length, 9);
+  for (const [task, rows] of Object.entries(bundles)) {
+    assert.equal(allowed("member", task), false);
+    assert.deepEqual(new Set(capabilities.filter(key => covers(task, key))), new Set([task, ...rows]));
+    const visible = getVisibleNavItems("member", [task]).map(item => item.href);
+    assert.equal(visible.includes("/new-family"), task === "newFamily");
+    assert.equal(visible.includes("/attendance"), task.startsWith("attendance"));
+    assert.ok(!visible.includes("/members") && !visible.includes("/audit"));
+  }
+});
+
 test("only managers render request review, role search and account controls", () => {
   const load = appModuleLoader({mocks:{
     "./language-provider": {useLanguage: () => ({locale:"en", t:key => key})},
@@ -47,6 +67,12 @@ test("only managers render request review, role search and account controls", ()
     assert.equal(html.includes('type="search"'),hasPermission(role,"members:write"));
     assert.equal(html.includes("INSPECTOR"),role === "owner");
     assert.equal(html.includes("pcRequest: pcOwner"),false);
+    if (role === "member") {
+      for (const key of ["pcAttendanceCheck","pcAttendanceManage","pcFamilyManage","pcLinksManage"]) {
+        assert.ok(html.includes("pcRequest: " + key));
+      }
+      assert.doesNotMatch(html, /pcNewEdit<\/div><small>pcRestricted/);
+    }
     assert.equal(html.includes("pcRequest: pcDraft"),!hasPermission(role,"roles:manage"));
   }
 });

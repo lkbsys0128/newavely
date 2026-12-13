@@ -7,7 +7,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { hasPermission, roles, type Role } from "@/lib/rbac";
 import { roleViewLabels } from "@/lib/role-view";
 import {
-  allowed, capabilities, changeChoices, covers, isIndividualKey, type IndividualAccess, gained, permissionName, scopeKeys, sections,
+  allowed, capabilities, changeChoices, covers, individualKeys, isIndividualKey, type IndividualAccess, gained, permissionName, scopeKeys, sections,
   type Capability, type PermissionRequest, type RoleTarget,
 } from "@/lib/permission-center";
 import { AccessControls, AccessDialog, AccessHistory, type AccessChoice } from "./individual-permissions";
@@ -102,7 +102,7 @@ export function PermissionCenter({ access = [], me, members, requests, counts, u
                   </div>
                   {has ? <span className={styles.granted}>{t(grant ? "pcIndividual" : "pcDefault")}
                     {grant && grant.expires_on && <small>{t("pcExpiry")} {grant.expires_on}</small>}</span> :
-                    !isIndividualKey(key) ? <small>{t("pcRestricted")}</small> :
+                    !isIndividualKey(key) ? <small>{t(individualKeys.some(task => covers(task, key)) ? "pcMissing" : "pcRestricted")}</small> :
                     item ? <button className={styles.action} aria-label={t("pcCancel") + ": " + t(permissionName(key))} disabled={unavailable}
                       onClick={() => select({mode:"individual",action:"cancel",target:me,key,item})}>{t("pcRequests")} · {t("pcCancel")}</button> :
                     <button className={styles.action} disabled={unavailable}
