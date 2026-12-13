@@ -8,6 +8,9 @@ import { PersonalAttendance } from "@/components/personal-attendance";
 import { MemberAvatar, ProfileAvatarEditor } from "@/components/member-avatar";
 import type { AttendanceEvent } from "@/lib/types";
 import { DisclosurePanel } from "@/components/disclosure-panel";
+import { EditableForm } from "@/components/editable-form";
+import { useLanguage } from "@/components/language-provider";
+import { Trash2 } from "lucide-react";
 import { MemberStatusComposer } from "@/components/member-status-composer";
 import {
   createCareFollowup,
@@ -80,6 +83,7 @@ export function MemberDetailPageContent({
   showLinkRequest?: boolean;
   attendanceEvents?: AttendanceEvent[];
 }) {
+  const { t } = useLanguage();
   const canManageMembers = canManageMemberDetail({
     role: user.role,
     currentMember: members.find((item) => item.authUserId === user.id),
@@ -234,7 +238,7 @@ export function MemberDetailPageContent({
             <h2>기본 정보</h2>
             <span>{canEditProfile ? "수정 가능" : "읽기 전용"}</span>
           </div>
-          <form action={profileAction} className="management-form">
+          <EditableForm key={`profile-${member.id}`} canEdit={canEditProfile} busy={isSavingProfile} action={profileAction} className="management-form">
             <input name="id" type="hidden" value={member.id} />
             <label>
               한국 이름
@@ -325,7 +329,7 @@ export function MemberDetailPageContent({
                 저장
               </button>
             </div>
-          </form>
+          </EditableForm>
         </section>
       </PageView>
 
@@ -335,7 +339,7 @@ export function MemberDetailPageContent({
             <h2>추가 정보</h2>
             <span>사역팀 · {additionalFieldDefinitions.length}개 항목</span>
           </div>
-          <form action={customFieldsAction} className="management-form">
+          <EditableForm key={`fields-${member.id}`} canEdit={canEditProfile} busy={isSavingCustomFields} action={customFieldsAction} className="management-form">
             <input name="id" type="hidden" value={member.id} />
             <section className="ministry-label-editor full-width" aria-label="사역팀">
               <div className="ministry-label-heading">
@@ -391,7 +395,7 @@ export function MemberDetailPageContent({
                 추가 정보 저장
               </button>
             </div>
-          </form>
+          </EditableForm>
         </section>
       </PageView>
 
@@ -408,7 +412,7 @@ export function MemberDetailPageContent({
         <div className="definition-list">
           {member.careFollowups.map((followup) => (
             <article className="definition-row" key={followup.id}>
-              <form action={updateFollowupAction} className="management-form">
+              <EditableForm canEdit={canManageMembers} busy={isUpdatingFollowup} action={updateFollowupAction} className="management-form">
                 <input name="id" type="hidden" value={followup.id} />
                 <input name="memberId" type="hidden" value={member.id} />
                 <label>
@@ -453,7 +457,7 @@ export function MemberDetailPageContent({
                     저장
                   </button>
                 </div>
-              </form>
+              </EditableForm>
             </article>
           ))}
           {member.careFollowups.length === 0 ? (
@@ -512,7 +516,8 @@ export function MemberDetailPageContent({
             <div className="definition-list">
               {customFieldDefinitions.map((field) => (
                 <article className="definition-row" key={field.id}>
-                  <form action={updateDefinitionAction} className="management-form">
+                  <EditableForm busy={isUpdatingDefinition || isDeletingDefinition} action={updateDefinitionAction} className="management-form"
+                    menuActions={<button type="submit" form={`delete-field-${field.id}`} className="danger-text-button"><Trash2 size={17} aria-hidden="true" />{t("editDeleteLabel")}</button>}>
                     <input name="id" type="hidden" value={field.id} />
                     <input name="fieldType" type="hidden" value={field.fieldType} />
                     <label>
@@ -529,13 +534,10 @@ export function MemberDetailPageContent({
                         수정
                       </button>
                     </div>
-                  </form>
-                  <form action={deleteDefinitionAction} className="single-action-form compact-action-form">
+                  </EditableForm>
+                  <form id={`delete-field-${field.id}`} action={deleteDefinitionAction} className="single-action-form compact-action-form" onSubmit={event => { if (!window.confirm(t("editDeleteConfirm"))) event.preventDefault(); }}>
                     <input name="id" type="hidden" value={field.id} />
                     <ActionMessage state={deleteDefinitionState} />
-                    <button className="danger-button" type="submit" disabled={isDeletingDefinition}>
-                      삭제
-                    </button>
                   </form>
                 </article>
               ))}

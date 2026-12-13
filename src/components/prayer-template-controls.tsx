@@ -5,10 +5,13 @@ import { Download, Save, Trash2, Plus, RefreshCw } from "lucide-react";
 import { listPrayerTemplates, savePrayerTemplate, deletePrayerTemplate } from "@/app/prayer/template-actions";
 import { serializePrayerEntry, type PrayerEntry } from "@/lib/prayer-meetings";
 import type { PrayerTemplate } from "@/lib/prayer-templates";
+import { EditOptions } from "./action-tools";
+import { useLanguage } from "./language-provider";
 
 export function PrayerTemplateControls({ entries, disabled, dirty, onLoad }: {
   entries: PrayerEntry[]; disabled: boolean; dirty: boolean; onLoad: (entries: PrayerEntry[]) => void;
 }) {
+  const { t } = useLanguage();
   const [templates, setTemplates] = useState<PrayerTemplate[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [name, setName] = useState("");
@@ -50,13 +53,16 @@ export function PrayerTemplateControls({ entries, disabled, dirty, onLoad }: {
           if (!selected || (dirty && !window.confirm("현재 작성한 순서를 템플릿으로 바꿀까요?"))) return;
           onLoad(selected.entries); setMessage("템플릿을 불러왔습니다.");
         }}><Download size={16} />불러오기</button>
-        <button type="button" className="secondary-button" disabled={busy || !selected} aria-label="선택한 템플릿 삭제" title="템플릿 삭제" onClick={() => {
+        <EditOptions disabled={busy || !selected}>
+        <button type="button" disabled={busy || !selected || !name.trim()} onClick={() => save(true)}><Save size={16} />{t("editTemplateReplace")}</button>
+        <button type="button" className="danger-text-button" disabled={busy || !selected} onClick={() => {
           if (!selected || !window.confirm(`“${selected.name}” 템플릿을 삭제할까요? 기존 기도회는 유지됩니다.`)) return;
           startTransition(async () => {
             const result = await deletePrayerTemplate({ id: selected.id, version: selected.version }); setMessage(result.message);
             if (result.ok) { setTemplates((current) => current.filter((item) => item.id !== selected.id)); setSelectedId(""); setName(""); }
           });
-        }}><Trash2 size={16} /></button>
+        }}><Trash2 size={16} />{t("editDeleteLabel")}</button>
+        </EditOptions>
         <button type="button" className="secondary-button" disabled={busy} title="템플릿 목록 새로고침" aria-label="템플릿 목록 새로고침" onClick={() => startTransition(async () => {
           const result = await listPrayerTemplates(); setTemplates(result.templates); setMessage(result.message);
         })}><RefreshCw size={16} /></button>
@@ -65,7 +71,6 @@ export function PrayerTemplateControls({ entries, disabled, dirty, onLoad }: {
         onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} /></label>
       <div className="prayer-template-buttons">
         <button type="button" className="secondary-button" disabled={busy || !name.trim()} onClick={() => save(false)}><Plus size={16} />새 템플릿 저장</button>
-        <button type="button" className="secondary-button" disabled={busy || !selected || !name.trim()} onClick={() => save(true)}><Save size={16} />선택 템플릿 변경</button>
       </div>
     </div>
     <div className="prayer-template-options">

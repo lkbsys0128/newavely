@@ -61,6 +61,9 @@ const ko = {
   bulletinEditorLoading: "주보 편집기를 불러오는 중…",
   editorPageSections: "페이지 섹션", editorSermonSections: "설교 편집 섹션", editorPrayerModes: "기도회 생성 방식", editorBasicInfo: "기본 정보", editorSavePublic: "저장 · 공개", editorAddRow: "행 추가", editorCancel: "취소",
   ...sermonKo,
+  editDeleteConfirm: "이 항목을 삭제할까요?",
+  editDeleteLabel: "삭제",
+  editTemplateReplace: "현재 내용으로 변경",
   ...aiSkillKo,
   bulletinEditorBasics: "기본 정보", bulletinEditorNew: "새 주보", bulletinEditorTitle: "주보 수정", bulletinEditorPreview: "미리보기", bulletinEditorSections: "주보 편집 섹션",
   bulletinEditorDraftNotice: "초안은 비공개이며, 게시 후 공개됩니다.", bulletinEditorCloseConfirm: "편집을 닫을까요? 저장하지 않은 내용은 사라집니다.", bulletinEditorPublishConfirm: "이 주보를 공개 게시할까요?", bulletinEditorSaving: "저장 중…", bulletinEditorPublish: "게시",
@@ -132,6 +135,9 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  editDeleteConfirm: "Delete this item?",
+  editDeleteLabel: "Delete",
+  editTemplateReplace: "Replace with current content",
   ...roleLabEn,
   ...permissionEn,
   ...profileEn,
