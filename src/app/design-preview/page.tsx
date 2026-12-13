@@ -1,4 +1,5 @@
-import { Cover } from "@/components/member-space/navigation";
+import { GuestCover } from "@/components/member-space/navigation";
+import { OnboardingPanel } from "@/components/onboarding-panel";
 import { SpacePage } from "@/components/member-space/pages";
 import { notFound } from "next/navigation";
 import { AuthPanel } from "@/components/auth-panel";
@@ -8,7 +9,7 @@ import { BulletinPage } from "@/components/bulletin-page";
 import { emptyBulletinContent } from "@/lib/bulletin-content";
 import { buildBibleLink } from "@/lib/bible-links";
 import { PrayerMeetingPage } from "@/components/prayer-meeting-page";
-import { AttendanceManager, CalendarPageContent, DashboardOverview, FeedbackPageContent, GroupsPageContent, LinksPageContent, MembersManager, NewFamilyPageContent } from "@/components/dashboard";
+import { AttendanceManager, CalendarPageContent, DashboardOverview, FeedbackPageContent, GroupsPageContent, LinksPageContent, MemberDashboardNotes, MembersManager, NewFamilyPageContent } from "@/components/dashboard";
 import { MemberDetailPageContent } from "@/components/member-detail";
 import { sampleGroups, sampleMembers } from "@/lib/sample-data";
 import { seattleDate } from "@/lib/prayer-meetings";
@@ -27,7 +28,11 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
   if (process.env.NODE_ENV !== "development") notFound();
   const { view, edit, state, image, image2 } = await searchParams;
   const viewer = state === "guest" || state === "pending" ? state : {account:"preview",member:"synthetic"};
-  if(view==="member-home")return <main className="main-content"><Cover viewer={viewer} date="2026-12-13"/></main>;
+  if (view === "member-home") {
+    if (viewer === "guest") return <main className="main-content"><GuestCover date="2026-12-13" /></main>;
+    if (viewer === "pending") return <OnboardingPanel user={{ id: "preview", name: "미리보기", email: "", role: "member" }} memberLinkRequests={[]} />;
+    return <main className="main-content management-content"><MemberDashboardNotes messages={[]} /></main>;
+  }
   if (view === "member-bulletin") {
     const content = emptyBulletinContent();
     for (const section of content.sections) for (const row of section.rows) row.person = "";

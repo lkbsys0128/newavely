@@ -275,11 +275,13 @@ export function DashboardOverview({
 }
 
 export function MemberDashboardNotes({ messages }: { messages: MemberStatusMessage[] }) {
-  return messages.length > 0 ? (
-    <div className="editorial-dashboard">
+  const { locale, t } = useLanguage();
+  return (
+    <div className="editorial-dashboard" lang={locale}>
+      <PageHeader eyebrow="NEWAVE COMMUNITY · SEATTLE" title={t("dashboard")} user={null} />
       <MemberStatusBoard messages={messages} />
     </div>
-  ) : null;
+  );
 }
 
 function MemberStatusBoard({ messages }: { messages: MemberStatusMessage[] }) {
