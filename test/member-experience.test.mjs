@@ -21,7 +21,8 @@ test(
       await db.exec(read("db/003_audit_logs.sql").split("create or replace function record_audit_log")[0]);
       const schema = read("db/schema.sql").trimEnd();
       assert.ok(schema.includes(read("db/075_member_experience.sql").trimEnd()));
-      assert.ok(schema.endsWith(read("db/076_worship_self_checkin.sql").trimEnd()));
+      assert.ok(schema.includes(read("db/076_worship_self_checkin.sql").trimEnd()));
+      assert.ok(schema.endsWith(read("db/077_sunday_worship_self_checkin.sql").trimEnd()));
       const id = (n) => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
       const setup = (sql) => db.exec("reset role; " + sql);
       const query = async (sql, values) => (await db.query(sql, values)).rows[0]?.v;
@@ -245,3 +246,70 @@ test(
     }
   },
 );
+
+test("Sunday self check-in creates only today's worship and preserves existing attendance", async () => {
+  const db = new PGlite();
+  const id = n => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
+  const setup = sql => db.exec("reset role; " + sql);
+  const query = async (sql, values = []) => (await db.query(sql, values)).rows[0].v;
+  const call = async (person, op, member = person) => {
+    await db.exec(`reset role; set role authenticated; set request.jwt.claim.sub = '${id(person)}';`);
+    return query("select public.my_sunday_worship($1,$2,$3) v", [id(person), id(member + 100), op]);
+  };
+  const clock = day => setup(`create or replace function app_private.worship_seattle_date()
+    returns date language sql stable set search_path='' as $$select date '${day}'$$;`);
+  try {
+    await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
+      create schema auth;
+      create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb default '{}',created_at timestamptz default now());
+      create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+      grant usage on schema auth to anon,authenticated;`);
+    await db.exec(read("test/sql/storage-fixture.sql"));
+    await db.exec(read("db/schema.sql"));
+    await db.exec(read("db/003_audit_logs.sql").split("create or replace function record_audit_log")[0]);
+
+    const saturday = "2099-12-12", sunday = "2099-12-13", monday = "2099-12-14";
+    for (const day of [saturday, sunday, monday]) {
+      assert.equal(await query("select extract(isodow from $1::date)::int v", [day]),
+        day === saturday ? 6 : day === sunday ? 7 : 1);
+    }
+    await setup("update app_private.space_policy set enabled=true");
+    for (const person of [1, 2, 3, 4]) {
+      await setup(`insert into auth.users(id) values('${id(person)}');
+        insert into public.members(id,auth_user_id,name,role,status,custom_fields)
+        values('${id(person + 100)}','${id(person)}','Fixture','member','${person === 3 ? "new" : "active"}',
+          '${person === 4 ? '{"test_account":true}' : '{}'}');`);
+    }
+    await clock(saturday);
+    assert.deepEqual(await call(1,"worship_check"), {state:"closed"});
+    await clock(sunday);
+    assert.deepEqual(await call(1,"worship_status"), {state:"open"});
+    await assert.rejects(call(1,"worship_check",2), /unavailable/);
+    await assert.rejects(call(3,"worship_check"), /unavailable/);
+    assert.deepEqual(await call(4,"worship_check"), {state:"unavailable"});
+    await setup("set role anon");
+    await assert.rejects(query("select public.my_sunday_worship(null,null,'worship_status') v"), /permission denied/);
+    await setup("select 1");
+    assert.equal(await query("select count(*)::int v from public.attendance_events"), 0);
+    await setup(`alter table public.audit_logs add constraint fixture_reject_checkin check (action <> 'checkin.confirm')`);
+    await assert.rejects(call(1,"worship_check"), /fixture_reject_checkin/);
+    await setup("alter table public.audit_logs drop constraint fixture_reject_checkin");
+    assert.equal(await query("select count(*)::int v from public.attendance_events"), 0);
+    assert.deepEqual(await call(1,"worship_check"), {state:"confirmed"});
+    assert.deepEqual(await call(1,"worship_check"), {state:"confirmed"});
+
+    await setup(`insert into public.attendance_events(id,event_date,title) values('${id(60)}','${sunday}','주일 예배');
+      insert into public.attendance_records(event_id,member_id,status,note) values('${id(60)}','${id(102)}','excused','Keep reason');`);
+    assert.deepEqual(await call(2,"worship_status"), {state:"correction"});
+    assert.deepEqual(await call(2,"worship_check"), {state:"correction"});
+    await clock(monday);
+    assert.deepEqual(await call(1,"worship_check"), {state:"closed"});
+    await setup("select 1");
+    assert.deepEqual(await query("select array_agg(status::text || ':' || coalesce(note,'') order by status::text) v from public.attendance_records"),
+      ["excused:Keep reason","present:"]);
+    assert.equal(await query("select count(*)::int v from public.audit_logs where action='checkin.confirm'"), 1);
+    assert.equal(await query("select count(*)::int v from public.attendance_events where title='순모임'"), 0);
+  } finally {
+    await db.close();
+  }
+});

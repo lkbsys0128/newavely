@@ -44,12 +44,14 @@ export function BottomNav() {
 export function OpenCheckIns({ actor }: { actor: Actor }) {
   const { t, locale } = useLanguage();
   const { data } = usePrivate<Sessions>(actor, "sessions", {}, 60000);
-  const open = data?.items.filter((s) => s.eligible && s.state === "open" && !s.confirmed);
-  if (!open?.length) return null;
+  const open = data?.items.filter((s) => s.kind !== "worship" && s.eligible && s.state === "open" && !s.confirmed);
   return <div className="mx" lang={locale}>
-    {open.map((s) => (
+    <Link className="mx-confirmed" href="/community?kind=worship">
+      {t("mxCheckWorship")} <ArrowUpRight size={18} aria-hidden />
+    </Link>
+    {open?.map((s) => (
       <Link className="mx-confirmed" key={s.session} href={"/community?session=" + s.session}>
-        {s.label || t(s.kind === "worship" ? "mxWorship" : "mxPrayer")} · {t("mxOpenNow")} <ArrowUpRight size={18} aria-hidden />
+        {s.label || t("mxPrayer")} · {t("mxOpenNow")} <ArrowUpRight size={18} aria-hidden />
       </Link>
     ))}
   </div>;
