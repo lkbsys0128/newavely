@@ -47,6 +47,8 @@
   --control-border: #74867b;
   --accent: #8dc2ae;
   --accent-dark: #a4d4c2;
+  --highlight-ink: #e8ce96;
+  --logo-ink: var(--highlight-ink);
   --accent-strong: #a7edf4;
   --accent-2: #ee857b;
   --danger: #ee857b;
