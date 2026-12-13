@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { X509Certificate } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { automatic, connectionEnv, migrateLab, migrationPlan, migrationSql, migrationsFromDisk }
@@ -18,6 +19,12 @@ test("only the exact test pooler is accepted; no URI options or credential diagn
   const env = connectionEnv(valid);
   assert.equal(env.PGPASSWORD, "dummy@pw");
   assert.equal(env.PGSSLMODE, "verify-full");
+  const ca = new X509Certificate(readFileSync(env.PGSSLROOTCERT));
+  assert.ok(ca.ca);
+  assert.match(ca.subject, /CN=Supabase Root 2021 CA/);
+  assert.ok(ca.verify(ca.publicKey));
+  const workflow = readFileSync(new URL("../.github/workflows/sync-role-lab.yml", import.meta.url), "utf8");
+  assert.ok(workflow.includes("/scripts/supabase-prod-ca-2021.crt"));
   assert.equal(env.GH_TOKEN, undefined);
   for (const invalid of [undefined, "dummy", valid.replace("5432","6543"), valid + "?host=other",
     valid.replace("xghrctxjtjnnhnpqvzav","pyunaujrwxyymjdqcjtx"), valid.replace(".com:",".com.invalid:"),

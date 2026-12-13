@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 const db = new URL("../db/", import.meta.url);
 const project = "xghrctxjtjnnhnpqvzav";
@@ -18,7 +19,8 @@ export function connectionEnv(raw) {
       return {
         PGHOST: u.hostname, PGPORT: "5432", PGUSER: u.username, PGPASSWORD: password,
         PGDATABASE: "postgres", PGCONNECT_TIMEOUT: "12", PGSSLMODE: "verify-full",
-        PGSSLROOTCERT: "/etc/ssl/certs/ca-certificates.crt", PGOPTIONS: "-c statement_timeout=90000",
+        PGSSLROOTCERT: fileURLToPath(new URL("supabase-prod-ca-2021.crt", import.meta.url)),
+        PGOPTIONS: "-c statement_timeout=90000",
       };
     }
   } catch { /* URL exceptions can contain credentials. */ }
