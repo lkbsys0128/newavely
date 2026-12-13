@@ -335,6 +335,7 @@ DB migration을 추가하면:
 
 새 환경 변수를 추가하면:
 
+- 앱 환경변수는 `test/role-lab-env.test.mjs`에서 플랫폼·환경별·외부 연동으로 분류합니다. 공개 가능한 공통 기능 스위치만 `src/lib/release-features.mjs`의 `sharedFlags`, 타입 선언과 `.env.example`에 등록하고 서버에서 `releaseFeatures(process.env)`로 읽습니다. 운영 비밀값·연동 설정을 체험 환경으로 복사하지 않습니다. [체험 환경 동기화](docs/role-lab.md#automatic-sync-after-merge)
 - README에 추가
 - Vercel Production/Preview env 설정 필요 여부 명시
 - 클라이언트 노출이 필요한 값인지 `NEXT_PUBLIC_` 여부 확인
