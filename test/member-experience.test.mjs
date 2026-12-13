@@ -22,12 +22,16 @@ test(
       const schema = read("db/schema.sql").trimEnd();
       assert.ok(schema.includes(read("db/075_member_experience.sql").trimEnd()));
       assert.ok(schema.includes(read("db/076_worship_self_checkin.sql").trimEnd()));
-      assert.ok(schema.endsWith(read("db/077_sunday_worship_self_checkin.sql").trimEnd()));
+      assert.ok(schema.includes(read("db/077_sunday_worship_self_checkin.sql").trimEnd()));
+      assert.ok(schema.endsWith(read("db/078_reopen_group_checkin.sql").trimEnd()));
       const id = (n) => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
       const setup = (sql) => db.exec("reset role; " + sql);
       const query = async (sql, values) => (await db.query(sql, values)).rows[0]?.v;
       const call = async (n, op, args = {}, spoof = n) => {
         await db.exec("reset role; set role authenticated; set request.jwt.claim.sub = '" + id(n) + "'");
+        if (op === "reopen_group") {
+          return query("select public.reopen_group_checkin($1,$2,$3) v", [id(spoof), id(spoof + 100), args.session]);
+        }
         const rpc = ["current", "note", "save", "delete", "recent", "archive"].includes(op)
           ? "my_sermon_notes"
           : "my_gatherings";
@@ -56,6 +60,7 @@ test(
         "member",
         "member",
         "member",
+        "assistant",
       ].entries()) {
         await setup(`insert into auth.users(id) values('${id(idx)}');
         insert into members(id,group_id,auth_user_id,name,status,role)
@@ -97,7 +102,7 @@ test(
       const myGroup = (n) => call(n, "sessions", { includeGroup: true, scope: id(51) });
       assert.equal((await call(1, "sessions")).groupMembers, undefined);
       const peers = (await myGroup(1)).groupMembers;
-      assert.deepEqual(peers.map(p => p.name), [0, 1, 2, 3, 6].map(n => "Synthetic " + n));
+      assert.deepEqual(peers.map(p => p.name), [0, 1, 2, 3, 6, 7].map(n => "Synthetic " + n));
       assert.deepEqual(peers[0], {
         name: "Synthetic 0", leader: true, self: false, avatar: { kind: "preset", preset: "default" }
       });
@@ -155,9 +160,39 @@ test(
         await query("select note v from attendance_records where member_id=$1", [id(102)]),
         "keep",
       );
+      // A renewed window stays on the same gathering and never regrants revoked access.
+      assert.equal(await call(0, "reopen_group", group), null);
+      assert.equal(await call(3, "reopen_group", prayer), null);
+      await setup(`update app_private.gatherings
+        set opened_at=now()-interval '2 hours', closes_at=now()-interval '1 minute', expires_at=now()+interval '1 day'
+        where id='${group.session}';
+        update members set role='staff' where id='${id(104)}';
+        update groups set leader_member_id='${id(104)}' where id='${id(51)}';`);
+      const sharingDeadline = await query("select expires_at::text v from app_private.gatherings where id=$1", [group.session]);
+      assert.equal((await call(0, "sessions")).items.find((r) => r.session === group.session).state, "closed");
+      for (const n of [1, 3, 4, 7]) assert.equal(await call(n, "reopen_group", group), null);
+      await assert.rejects(call(5, "reopen_group", group), /unavailable/);
+      await assert.rejects(call(7, "reopen_group", group, 0), /unavailable/);
+      const renewed = await call(0, "reopen_group", group);
+      assert.equal(renewed.session, group.session);
+      assert.match(renewed.code, /^[0-9A-F]{6}$/);
+      assert.notEqual(renewed.code, group.code);
+      assert.equal(await call(0, "reopen_group", group), null);
+      assert.equal((await call(7, "check", group)).error, "invalid");
+      assert.equal((await call(7, "check", renewed)).ok, true);
+      assert.equal((await call(6, "check", renewed)).error, "limited");
+      assert.equal((await call(2, "sessions")).items.find((r) => r.session === group.session).state, "revoked");
+      assert.equal(await call(2, "prayers", renewed), null);
+      await setup("select 1");
+      assert.equal(await query("select expires_at::text v from app_private.gatherings where id=$1", [group.session]), sharingDeadline);
+      assert.equal(await query(`select closes_at > now() and closes_at <= least(now() + interval '90 minutes',
+        ('${today}'::date+1)::timestamp at time zone 'America/Los_Angeles') v from app_private.gatherings where id=$1`,
+        [group.session]), true);
+      assert.equal(await query("select count(*)::int v from audit_logs where action='checkin.reopen'"), 1);
       await call(0, "cancel", group);
       assert.equal((await call(2, "sessions")).items.find((r) => r.source === source).state, "cancelled");
       assert.equal(await call(0, "check", group), null);
+      assert.equal(await call(0, "reopen_group", group), null);
       assert.equal(await call(0, "rotate", prayer), null);
       const rotated = await call(3, "rotate", prayer);
       if (rotated.code !== prayer.code) assert.equal((await call(2, "check", prayer)).error, "invalid");

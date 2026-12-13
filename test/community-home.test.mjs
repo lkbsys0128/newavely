@@ -77,3 +77,13 @@ test("home reserves the landing for guests and keeps check-in and role dashboard
   assert.match(nav, /\["\/", "mxHome", House\]/);
   assert.match(nav, /s.eligible && s.state === "open" && !s.confirmed/);
 });
+
+
+test("Sunday worship opens inline in My community instead of linking from home", () => {
+  const shortcuts = read("../src/components/member-space/navigation.tsx").split("export function OpenCheckIns")[1].split("const guestShortcuts")[0];
+  assert.doesNotMatch(shortcuts, /kind=worship|mxCheckWorship/);
+  const page = read("../src/components/member-space/pages.tsx");
+  assert.match(page, /initialWorshipOpen=\{kind === "worship"\}/);
+  assert.match(page, /<button\s+className="mx-row mx-worship-toggle"[\s\S]*?aria-controls=\{worshipPanel\}/);
+  assert.match(page, /id=\{worshipPanel\}[^>]*hidden=\{!worshipOpen\}>\s*\{worshipOpen && <SundayWorship actor=\{actor\} inline \/>\}/);
+});
