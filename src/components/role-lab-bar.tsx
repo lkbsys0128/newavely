@@ -32,14 +32,14 @@ export function RoleLabBar({ choices, current, authorized }: { choices: RoleLabC
         catch { setFailed(true); }
       });
     }}>
-      <label className="sr-only" htmlFor="role-lab-identity">{t("roleLabSelect")}</label>
+      <label className={styles.hiddenLabel} htmlFor="role-lab-identity">{t("roleLabSelect")}</label>
       <select id="role-lab-identity" value={selected} disabled={pending} onChange={event => setSelected(event.target.value)}>
         <option value="" disabled>{t("roleLabChoose")}</option>
         {choices.map(choice => <option key={choice.id} value={choice.id}>{t(roleViewLabels[choice.role])}{choice.groupLabel ? ` · ${choice.groupLabel}` : ""}</option>)}
       </select>
       <button type="submit" disabled={pending || !selected || selected === current}>{t(pending ? "roleLabPending" : "roleLabSwitch")}</button>
     </form> : <a href="/role-lab" className="meta">{t("roleLabExpired")}</a>}
-    <form action={exitRoleLab}><button type="submit" className={styles.return}><ArrowLeft size={16} aria-hidden="true" />{t("roleLabReturn")}</button></form>
+    <form action={exitRoleLab} className={styles.returnForm}><button type="submit" className={styles.return}><ArrowLeft size={16} aria-hidden="true" />{t("roleLabReturn")}</button></form>
     <noscript><a href={roleLabReturnUrl}>{t("roleLabReturn")}</a></noscript>
     {failed ? <p className={styles.error} role="alert">{t("roleLabFailed")}</p> : null}
   </div>;

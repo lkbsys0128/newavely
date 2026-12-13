@@ -175,3 +175,13 @@ test("role switching discards cached owner views, has bilingual controls, and gu
     assert.match(read(path), /readRoleLabConfig\(process.env\)/);
   }
 });
+
+test("mobile role controls wrap without splitting the switch button or visible label", () => {
+  const component = readFileSync(new URL("../src/components/role-lab-bar.tsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../src/components/role-lab.module.css", import.meta.url), "utf8");
+  assert.match(component, /className=\{styles\.hiddenLabel\} htmlFor="role-lab-identity"/);
+  assert.match(css, /\.hiddenLabel\s*\{[^}]*clip-path: inset\(50%\)/);
+  assert.match(css, /\.controls button\s*\{[^}]*flex-shrink: 0;[^}]*white-space: nowrap/);
+  assert.match(css, /\.controls\s*\{ flex: 1 1 180px/);
+  assert.match(component, /className=\{styles\.returnForm\}/);
+});
