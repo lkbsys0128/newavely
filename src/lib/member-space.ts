@@ -35,6 +35,7 @@ export function visitTitle(title: Visit["title"], t: (key: "mxPrayer" | "mxWorsh
   return title;
 }
 export const noteActions = ["current", "note", "archive", "recent", "save", "delete"];
+export const worshipActions = ["worship_status", "worship_check"];
 export const meetingActions = [
   "sessions",
   "history",

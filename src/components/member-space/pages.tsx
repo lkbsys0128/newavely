@@ -5,7 +5,7 @@ import type { Viewer } from "@/lib/member-space";
 import { CalendarCheck, Heart, NotebookText, Users } from "lucide-react";
 import { Gate, Heading, Row } from "./common";
 import { Archive } from "./notes";
-import { Gatherings, Visits } from "./gatherings";
+import { Gatherings, SundayWorship, Visits } from "./gatherings";
 
 export function SpacePage({
   viewer,
@@ -38,6 +38,8 @@ export function SpacePage({
             <Archive actor={actor} />
           ) : view === "attendance" ? (
             <Visits actor={actor} />
+          ) : view === "community" && kind === "worship" && !session ? (
+            <SundayWorship actor={actor} />
           ) : view === "community" || view === "prayers" ? (
             <Gatherings actor={actor} kind={kind} session={session} shared={view === "prayers"} />
           ) : (

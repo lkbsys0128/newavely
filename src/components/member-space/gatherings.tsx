@@ -17,6 +17,34 @@ const states = {
   limited: "mxLimited",
 } as const;
 
+type WorshipStatus = { state: "open" | "closed" | "confirmed" | "correction" | "unavailable" | "legacy" };
+
+export function SundayWorship({ actor }: { actor: Actor }) {
+  const { t } = useLanguage();
+  const listing = usePrivate<WorshipStatus>(actor, "worship_status", {}, 30000);
+  const mutation = useMutation(actor);
+  const state = listing.data?.state;
+  if (state === "legacy") return <Gatherings actor={actor} kind="worship" />;
+  return (
+    <>
+      <h1>{t("mxWorship")}</h1>
+      <div className="mx-block">
+        {!state ? <Status {...listing} /> : state === "open" ? (
+          <button className="mx-primary" type="button" disabled={mutation.busy}
+            onClick={() => void mutation.run<WorshipStatus>("worship_check", {}, listing.reload)}>
+            {t(mutation.busy ? "mxLoading" : "mxCheckWorship")}
+          </button>
+        ) : (
+          <p role="status">{t(state === "confirmed" ? "mxConfirmed" : state === "correction" ? "mxCorrection"
+            : state === "closed" ? "mxSundayOnly" : "mxUnavailable")}</p>
+        )}
+        {mutation.error && <p role="alert">{t(mutation.error)}</p>}
+      </div>
+      <Row icon={CalendarCheck} title={t("mxWorshipDone")} href="/space/attendance" />
+    </>
+  );
+}
+
 export function Gatherings({
   actor,
   kind,
@@ -59,7 +87,8 @@ export function Gatherings({
       icon={s.confirmed ? Check : CalendarCheck}
       title={title(s)}
       sub={day(s) + " · " + (s.confirmed ? t("mxConfirmed") : stateLabel(s))}
-      onClick={() => {
+      href={s.kind === "worship" ? "/community?kind=worship" : undefined}
+      onClick={s.kind === "worship" ? undefined : () => {
         select(s.source + ":" + s.scope);
         read(shared);
       }}
@@ -86,6 +115,8 @@ export function Gatherings({
       ) : selected || current ? (
         !current ? (
           <p>{t("mxUnavailable")}</p>
+        ) : current.kind === "worship" && kind !== "worship" ? (
+          <SundayWorship actor={actor} />
         ) : reading && current.confirmed && current.kind !== "worship" ? (
           <Prayers key={current.session} actor={actor} item={current} title={title(current)} />
         ) : (

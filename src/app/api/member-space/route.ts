@@ -2,7 +2,7 @@ import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { spaceEnabled, readViewer } from "@/lib/supabase/member-space";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { NextResponse } from "next/server";
-import { noteActions, meetingActions } from "@/lib/member-space";
+import { noteActions, meetingActions, worshipActions } from "@/lib/member-space";
 
 function reply(value: unknown, status = 200) {
   return NextResponse.json(value, {
@@ -25,17 +25,17 @@ export async function POST(request: Request) {
     if (Number(request.headers.get("content-length")) > 64000) return denied();
     const { op, account, member, args } = await request.json();
     const notes = noteActions.includes(op);
-    if (!notes && !meetingActions.includes(op)) return denied();
+    const worship = worshipActions.includes(op);
+    if (!notes && !worship && !meetingActions.includes(op)) return denied();
     const auth = await getRequestAuth();
     const viewer = await readViewer(auth);
     if (typeof viewer !== "object" || account !== viewer.account || member !== viewer.member) return denied();
     const { supabase } = auth;
-    const { data, error } = await supabase.rpc(notes ? "my_sermon_notes" : "my_gatherings", {
-      expected_account: viewer.account,
-      expected_member: viewer.member,
-      op,
-      args,
-    });
+    const identity = { expected_account: viewer.account, expected_member: viewer.member, op };
+    const { data, error } = worship
+      ? await supabase.rpc("my_sunday_worship", identity)
+      : await supabase.rpc(notes ? "my_sermon_notes" : "my_gatherings", { ...identity, args });
+    if (op === "worship_status" && error?.code === "PGRST202") return reply({ state: "legacy" });
     if (error && error.code !== "42501") return reply({ error: "retry" }, 503);
     if (error || data == null) return denied();
     return reply(data);
