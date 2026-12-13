@@ -1,9 +1,8 @@
 "use client";
 
-import { useId, useState } from "react";
 import { useLanguage } from "../language-provider";
 import type { Actor, Viewer } from "@/lib/member-space";
-import { CalendarCheck, ChevronDown, Heart, NotebookText, Users } from "lucide-react";
+import { CalendarCheck, Heart, NotebookText, Users } from "lucide-react";
 import { Gate, Heading, Row } from "./common";
 import { Archive } from "./notes";
 import { Gatherings, SundayWorship, Visits } from "./gatherings";
@@ -68,25 +67,10 @@ export function SpacePage({
 
 function CommunityHub({ actor, initialWorshipOpen }: { actor: Actor; initialWorshipOpen: boolean }) {
   const { t } = useLanguage();
-  const [worshipOpen, setWorshipOpen] = useState(initialWorshipOpen);
-  const worshipPanel = useId();
   return (
     <>
       <h1 className="mx-community-title">{t("homeAccount")}</h1>
-      <button
-        className="mx-row mx-worship-toggle"
-        type="button"
-        aria-expanded={worshipOpen}
-        aria-controls={worshipPanel}
-        onClick={() => setWorshipOpen((open) => !open)}
-      >
-        <CalendarCheck size={22} aria-hidden />
-        <strong>{t("mxSelfWorship")}</strong>
-        <ChevronDown size={20} aria-hidden />
-      </button>
-      <div id={worshipPanel} className="mx-worship-panel" hidden={!worshipOpen}>
-        {worshipOpen && <SundayWorship actor={actor} inline />}
-      </div>
+      <SundayWorship actor={actor} initiallyExpanded={initialWorshipOpen} />
       <Row href="/community?kind=group" icon={Users} title={t("mxMyGroup")} />
       <Row href="/community?kind=prayer" icon={Heart} title={t("mxPrayer")} />
     </>
