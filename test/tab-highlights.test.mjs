@@ -66,7 +66,9 @@ test("management views preserve browser history and translated selection control
     assert.ok(nav.includes(`removeEventListener("${event}", sync)`));
   }
   const dashboard = read("src/components/dashboard.tsx");
-  assert.ok((dashboard.match(/<PageViews\b/g) ?? []).length >= 7);
+  const permissions = read("src/components/permission-center.tsx");
+  assert.match(permissions, /<PageViews views=\{views\} defaultView="my-access"/);
+  assert.ok(((dashboard + permissions).match(/<PageViews\b/g) ?? []).length >= 7);
   assert.match(dashboard, /<select aria-label=\{t\("groupSectionSelect"\)\}[^\n]*value=\{selectedGroup.id\}/);
   assert.match(read("src/components/member-detail.tsx"), /<PageViews defaultView=\{showLinkRequest \? "account-link" : "basic-info"\}/);
 });

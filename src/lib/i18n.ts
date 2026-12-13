@@ -2,12 +2,14 @@ import { sermonKo, sermonEn } from "./sermon-messages";
 import { aiSkillKo, aiSkillEn } from "./ai-skill-messages";
 import { profileKo, profileEn } from "./profile-messages";
 import { roleLabKo, roleLabEn } from "./role-lab-messages";
+import { permissionKo, permissionEn } from "./permission-messages";
 export type Locale = "ko" | "en";
 export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
 
 const ko = {
   ...roleLabKo,
+  ...permissionKo,
   ...profileKo,
   editionLatest: "최신 주보", editionEmpty: "아직 게시된 주보가 없습니다.", editionUnavailable: "주보 페이지에서 최신 소식을 확인해주세요.", editionLoading: "최신 주보를 불러오는 중입니다.",
   viewOverview: "요약",
@@ -131,6 +133,7 @@ const ko = {
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
   ...roleLabEn,
+  ...permissionEn,
   ...profileEn,
   editionLatest: "Latest bulletin", editionEmpty: "No bulletin has been published yet.", editionUnavailable: "Visit the bulletin page for the latest updates.", editionLoading: "Loading the latest bulletin.",
   viewOverview: "Overview",

@@ -63,10 +63,6 @@ const mergeMemberProfileSchema = z.object({
   notesChoice: mergeChoice,
 });
 
-const updateMemberRoleSchema = z.object({
-  id: z.string().uuid(),
-  role: z.enum(["owner", "admin", "leader", "staff", "assistant", "welcome", "member"]),
-});
 
 const deleteMemberSchema = z.object({
   id: z.string().uuid(),
@@ -430,17 +426,6 @@ async function assertStaffCanCreateMemberInGroup({
   assertStaffCanUseGroup(ledGroupIds, groupId, "순장은 본인이 리드하는 순에만 멤버를 추가할 수 있습니다.");
 }
 
-function canManageAssistantAssignment(actorRole: Role) {
-  return actorRole === "owner" || actorRole === "admin" || actorRole === "leader" || actorRole === "staff";
-}
-
-function isAssistantAssignmentChange(currentRole: Role, nextRole: Role) {
-  return (
-    (currentRole === "member" && nextRole === "assistant") ||
-    (currentRole === "assistant" && nextRole === "member") ||
-    (currentRole === "assistant" && nextRole === "assistant")
-  );
-}
 
 function parseCustomFieldValue(value: FormDataEntryValue | null) {
   if (value === null) return null;
@@ -748,6 +733,7 @@ export async function updateMember(_previousState: ActionState, formData: FormDa
         updated_at: new Date().toISOString(),
       })
       .eq("id", parsed.id)
+      .eq("role", currentRole)
       .select("*")
       .single();
 
@@ -1049,7 +1035,7 @@ export async function convertNewFamilyApplicantToMember(_previousState: ActionSt
 
 export async function mergeMemberProfile(_previousState: ActionState, formData: FormData) {
   return runAction(async () => {
-    const { supabase } = await getAuthorizedCurrentMember("roles:manage");
+    const { supabase, currentMember } = await getAuthorizedCurrentMember("roles:manage");
     const parsed = mergeMemberProfileSchema.parse({
       survivorMemberId: formData.get("survivorMemberId"),
       sourceMemberId: formData.get("sourceMemberId"),
@@ -1079,6 +1065,9 @@ export async function mergeMemberProfile(_previousState: ActionState, formData: 
     const sourceMember = members.find((member) => member.id === parsed.sourceMemberId);
 
     if (!survivorMember || !sourceMember) throw new Error("멤버 정보를 찾을 수 없습니다.");
+    if (currentMember.role !== "owner" && (survivorMember.role === "owner" || sourceMember.role === "owner")) {
+      throw new Error("최고 관리자 교적은 최고 관리자만 연결할 수 있습니다.");
+    }
     if (!survivorMember.auth_user_id) throw new Error("살아남을 멤버에는 Google 계정이 연결되어 있어야 합니다.");
     if (sourceMember.auth_user_id) throw new Error("흡수할 교적 멤버에는 Google 계정이 연결되어 있지 않아야 합니다.");
 
@@ -1338,11 +1327,12 @@ export async function approveMemberLinkRequest(_previousState: ActionState, form
 
     const { data: targetMember, error: targetMemberError } = await supabase
       .from("members")
-      .select("id, status, auth_user_id")
+      .select("id, status, auth_user_id, role")
       .eq("id", targetMemberId)
       .single();
 
     if (targetMemberError) throw targetMemberError;
+    if (targetMember.role === "owner" && currentMember.role !== "owner") throw new Error("최고 관리자만 연결할 수 있습니다.");
     if (targetMember.status === "inactive") throw new Error("비활성화된 멤버에는 연결할 수 없습니다.");
     if (targetMember.auth_user_id) throw new Error("이미 다른 Google 계정에 연결된 교적입니다.");
 
@@ -1524,76 +1514,6 @@ export async function reopenMemberLinkRequest(_previousState: ActionState, formD
   });
 }
 
-export async function updateMemberRole(_previousState: ActionState, formData: FormData) {
-  return runAction(async () => {
-    const { supabase, currentMember } = await getAuthorizedCurrentMember("members:read");
-    const parsed = updateMemberRoleSchema.parse({
-      id: formData.get("id"),
-      role: formData.get("role"),
-    });
-
-    const { data: beforeData, error: beforeError } = await supabase
-      .from("members")
-      .select("*")
-      .eq("id", parsed.id)
-      .single();
-
-    if (beforeError) throw beforeError;
-    const targetCurrentRole = beforeData.role as Role;
-    const isAssistantChange = isAssistantAssignmentChange(targetCurrentRole, parsed.role);
-    const canManageRoles = hasPermission(currentMember.role, "roles:manage");
-
-    if (!canManageRoles) {
-      if (!isAssistantChange || !canManageAssistantAssignment(currentMember.role)) {
-        throw new Error("작업 권한이 없습니다.");
-      }
-      await assertStaffCanManageMember({ supabase, currentMember, targetMemberId: parsed.id });
-    }
-
-    const [
-      { count: activeAdminCount, error: activeAdminCountError },
-      { count: activeOwnerCount, error: activeOwnerCountError },
-    ] = await Promise.all([
-      supabase.from("members").select("id", { count: "exact", head: true }).eq("role", "admin").neq("status", "inactive"),
-      supabase.from("members").select("id", { count: "exact", head: true }).eq("role", "owner").neq("status", "inactive"),
-    ]);
-
-    if (activeAdminCountError) throw activeAdminCountError;
-    if (activeOwnerCountError) throw activeOwnerCountError;
-
-    const blockReason = getRoleChangeBlockReason({
-      actorRole: currentMember.role,
-      targetCurrentRole,
-      nextRole: parsed.role,
-      activeAdminCount: activeAdminCount ?? 0,
-      activeOwnerCount: activeOwnerCount ?? 0,
-    });
-
-    if (blockReason) throw new Error(blockReason);
-
-    const { data: afterData, error } = await supabase
-      .from("members")
-      .update({
-        role: parsed.role,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", parsed.id)
-      .select("*")
-      .single();
-
-    if (error) throw error;
-    await writeAuditLog({
-      supabase,
-      action: "member.role.update",
-      targetTable: "members",
-      targetId: parsed.id,
-      beforeData: beforeData as Record<string, unknown>,
-      afterData: afterData as Record<string, unknown>,
-    });
-    revalidateAppData();
-    return "멤버 역할을 변경했습니다.";
-  });
-}
 
 export async function updateMemberCustomFields(_previousState: ActionState, formData: FormData) {
   return runAction(async () => {
