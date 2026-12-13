@@ -45,21 +45,21 @@ export function AuthPanel({ edition }: { edition?: ReactNode }) {
         <WaveLine />
       </header>
       <div className="newave-landing-content">
-      {edition}
-      <nav className="community-home-links" aria-label={t("homeResources")}>
-        {!edition && <Link href="/bulletin"><Newspaper size={24} aria-hidden="true" /><span><strong>{t("homeBulletin")}</strong><small>{t("homeBulletinDetail")}</small></span><ArrowUpRight size={20} aria-hidden="true" /></Link>}
-        <Link href="/links"><Link2 size={24} aria-hidden="true" /><span><strong>{t("homeLinks")}</strong><small>{t("homeLinksDetail")}</small></span><ArrowUpRight size={20} aria-hidden="true" /></Link>
-      </nav>
-      <section className="newave-landing-account" aria-label={t("homeAccount")}>
-        <p>{t("homeRegistrationNote")}</p>
-        <div className="community-home-signin">
-          <button className="google-button" disabled={pending} aria-busy={pending} onClick={signInWithGoogle} type="button">
-            <span className="google-dot" aria-hidden="true" />
-            {t(pending ? "homeSigningIn" : "homeGoogleSignIn")}
-          </button>
-          {failed ? <p role="alert">{t("homeSignInError")}</p> : null}
-        </div>
-      </section>
+        <section className="newave-landing-account" aria-label={t("homeAccount")}>
+          <div className="community-home-signin">
+            <button className="google-button" disabled={pending} aria-busy={pending} onClick={signInWithGoogle} type="button">
+              <span className="google-dot" aria-hidden="true" />
+              {t(pending ? "homeSigningIn" : "homeGoogleSignIn")}
+            </button>
+            {failed ? <p role="alert">{t("homeSignInError")}</p> : null}
+          </div>
+          <p>{t("homeRegistrationNote")}</p>
+        </section>
+        {edition}
+        <nav className="community-home-links" aria-label={t("homeResources")}>
+          {!edition && <Link href="/bulletin"><Newspaper size={24} aria-hidden="true" /><span><strong>{t("homeBulletin")}</strong><small>{t("homeBulletinDetail")}</small></span><ArrowUpRight size={20} aria-hidden="true" /></Link>}
+          <Link href="/links"><Link2 size={24} aria-hidden="true" /><span><strong>{t("homeLinks")}</strong><small>{t("homeLinksDetail")}</small></span><ArrowUpRight size={20} aria-hidden="true" /></Link>
+        </nav>
       </div>
     </section>
   );

@@ -7,6 +7,7 @@ test("public home prioritizes bulletin and links without a prayer shortcut", () 
   const home = read("../src/components/auth-panel.tsx");
   assert.match(home, /href="\/bulletin"/);
   assert.match(home, /href="\/links"/);
+  assert.ok(home.indexOf('className="newave-landing-account"') < home.indexOf("{edition}"));
   assert.doesNotMatch(home, /href="\/prayer"|login-chips|공동체 관리/);
   assert.match(home, /useLanguage/);
   assert.match(home, /disabled=\{pending\}/);
@@ -42,4 +43,11 @@ test("home keyphrase is localized and keeps resources directly below it", () => 
 test("prayer page has no duplicate sign-in action", () => {
   assert.doesNotMatch(read("../src/components/prayer-meeting-page.tsx"), /t\("signIn"\)/);
   assert.match(read("../src/components/navigation-tools.tsx"), /t\("signIn"\)/);
+});
+
+test("member-space landing places guest sign-in before the public links", () => {
+  const cover = read("../src/components/member-space/navigation.tsx").split("export function Cover")[1];
+  assert.match(cover, /const guest = viewer === "guest"/);
+  assert.ok(cover.indexOf('<Login viewer="guest" path="/" />') < cover.indexOf("<WeeklyEditionLink"));
+  assert.ok(cover.indexOf("<WeeklyEditionLink") < cover.indexOf('className="mx-cover-links"'));
 });
