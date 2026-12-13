@@ -6,7 +6,7 @@ import { PGlite } from "@electric-sql/pglite";
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 
 test(
-  "member experience: personal editions, on-site group/prayer proof, consent and revocation",
+  "member experience: personal editions, on-site group/prayer/worship proof, consent and revocation",
   { timeout: 120000 },
   async () => {
     const db = new PGlite();
@@ -19,7 +19,9 @@ test(
       await db.exec(read("test/sql/storage-fixture.sql"));
       await db.exec(read("db/schema.sql"));
       await db.exec(read("db/003_audit_logs.sql").split("create or replace function record_audit_log")[0]);
-      assert.ok(read("db/schema.sql").trimEnd().endsWith(read("db/075_member_experience.sql").trimEnd()));
+      const schema = read("db/schema.sql").trimEnd();
+      assert.ok(schema.includes(read("db/075_member_experience.sql").trimEnd()));
+      assert.ok(schema.endsWith(read("db/076_worship_self_checkin.sql").trimEnd()));
       const id = (n) => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
       const setup = (sql) => db.exec("reset role; " + sql);
       const query = async (sql, values) => (await db.query(sql, values)).rows[0]?.v;
@@ -144,6 +146,54 @@ test(
       await call(1, "check", prayer);
       await call(1, "share", { ...topic, session: prayer.session, consent: true });
       assert.equal((await call(2, "prayers", prayer)).length, 1);
+      // Worship shares attendance records, never prayer visibility or group membership.
+      const service = id(70);
+      await setup(`insert into attendance_events(id,event_date,title) values
+        ('${service}','${today}','주일 예배'),('${id(71)}','${today}'::date-7,'주일 예배');
+        update members set group_id=null where id='${id(104)}';
+        update members set custom_fields='{"test_account":true}' where id='${id(106)}';
+        insert into attendance_records(event_id,member_id,status,note,checked_by_member_id) values
+        ('${service}','${id(102)}','present','preserve','${id(103)}'),
+        ('${service}','${id(103)}','absent','reason','${id(103)}')`);
+      const services = async (n) => (await call(n, "sessions")).items.filter(s => s.kind === "worship");
+      assert.equal((await services(3))[0].manager, true);
+      assert.equal((await services(4))[0].eligible, true);
+      assert.deepEqual(await services(6), []);
+      for (const n of [0, 1, 4]) assert.equal(await call(n, "open", { source: service }), null);
+      assert.equal(await call(3, "open", { source: id(71) }), null);
+      assert.equal(await call(3, "open", { source: service, scope }), null);
+      const worship = await call(3, "open", { source: service });
+      assert.ok(worship.code);
+      assert.equal((await call(3, "open", { source: service })).error, "changed");
+      assert.equal(await call(0, "roster", worship), null);
+      assert.equal(await call(0, "rotate", worship), null);
+      assert.equal(await call(0, "cancel", worship), null);
+      assert.equal(await call(6, "check", worship), null);
+      assert.equal((await call(3, "check", worship)).error, "correction");
+      assert.equal((await call(4, "check", { ...worship, code: "wrong" })).error, "invalid");
+      for (const n of [0, 2, 4, 4]) {
+        assert.equal((await call(n, "check", worship)).ok, true);
+        assert.equal((await services(n))[0].confirmed, true);
+        assert.equal((await call(n, "history")).filter(v => v.title === "주일 예배").length, 1);
+        assert.equal(await call(n, "prayers", worship), null);
+        assert.equal(await call(n, "share", { ...worship, consent: true, body: "forbidden" }), null);
+      }
+      assert.equal(await call(4, "prayers", group), null);
+      assert.equal(await call(4, "prayers", prayer), null);
+      assert.equal((await call(3, "roster", worship)).length, 3);
+      const replacement = await call(3, "rotate", worship);
+      assert.ok(replacement.code);
+      assert.equal((await call(1, "check", worship)).error, "invalid");
+      assert.equal((await services(4))[0].confirmed, true);
+      await setup("select 1");
+      assert.equal(await query("select count(*)::int v from attendance_records where event_id=$1 and status='present'", [service]), 3);
+      assert.equal(await query("select note v from attendance_records where event_id=$1 and member_id=$2 and checked_by_member_id=$3", [service,id(102),id(103)]), "preserve");
+      await setup(`update attendance_records set status='absent' where member_id='${id(100)}' and event_id='${service}'`);
+      assert.equal((await services(0))[0].confirmed, false);
+      assert.equal(await call(0, "check", worship), null);
+      assert.equal((await call(3, "cancel", worship)).ok, true);
+      assert.equal(await call(1, "check", { ...worship, code: replacement.code }), null);
+      assert.equal((await call(4, "history")).find(v => v.title === "주일 예배").status, "present");
       await setup(
         `update members set status='inactive' where id='${id(101)}';update app_private.gatherings set closes_at=now()-interval '1 minute'`,
       );

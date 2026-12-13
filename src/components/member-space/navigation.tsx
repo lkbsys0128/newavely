@@ -47,7 +47,7 @@ function Opportunities({ actor }: { actor: Actor }) {
     .filter((s) => s.eligible && s.state === "open" && !s.confirmed)
     .map((s) => (
       <Link className="mx-confirmed" key={s.session} href={"/community?session=" + s.session}>
-        {s.label || t("mxPrayer")} · {t("mxOpenNow")} <ArrowUpRight size={18} aria-hidden />
+        {s.label || t(s.kind === "worship" ? "mxWorship" : "mxPrayer")} · {t("mxOpenNow")} <ArrowUpRight size={18} aria-hidden />
       </Link>
     ));
 }

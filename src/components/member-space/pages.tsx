@@ -25,7 +25,7 @@ export function SpacePage({
       : "/space" + (view ? "/" + view : "");
   return (
     <main className="main-content mx" lang={locale}>
-      {(!view || typeof viewer === "string") && (
+      {typeof viewer === "string" && (
         <Heading
           eyebrow={view === "community" ? "COMMUNITY" : "MY SPACE"}
           title={t(view === "community" ? "mxGather" : "mxStart")}
@@ -41,7 +41,8 @@ export function SpacePage({
           ) : view === "community" || view === "prayers" ? (
             <Gatherings actor={actor} kind={kind} session={session} shared={view === "prayers"} />
           ) : (
-            <>
+            <Archive actor={actor} recent>
+              <Heading eyebrow="MY SPACE" title={t("mxStart")} subtitle={t("mxIntro")} />
               <Row href="/space/notes" icon={NotebookText} title={t("mxNotes")} sub={t("mxNotesSub")} />
               <Row href="/space/prayers" icon={Heart} title={t("mxPrayers")} sub={t("mxPrayersSub")} />
               <Row
@@ -51,8 +52,7 @@ export function SpacePage({
                 sub={t("mxVisitsSub")}
               />
               <Row href="/community?kind=group" icon={Users} title={t("mxMyGroup")} sub={t("mxMyGroupSub")} />
-              <Archive actor={actor} recent />
-            </>
+            </Archive>
           )
         }
       </Gate>

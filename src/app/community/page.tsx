@@ -16,7 +16,7 @@ export default async function Page({
     <SpacePage
       viewer={await spaceViewer()}
       view="community"
-      kind={kind === "group" || kind === "prayer" ? kind : undefined}
+      kind={kind === "group" || kind === "prayer" || kind === "worship" ? kind : undefined}
       session={session && /^[a-f0-9-]{36}$/.test(session) ? session : undefined}
     />
   );

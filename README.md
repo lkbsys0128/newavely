@@ -75,6 +75,8 @@ No additional environment variables are required.
 
 `db/075_member_experience.sql`은 074 이후 적용합니다. 단독으로는 활성화되지 않습니다. 서버 전용 `MEMBER_EXPERIENCE_ENABLED=true`와 별도 DB 정책이 모두 필요합니다. 역할 체험은 배포된 운영 버전의 스위치를 따르며 테스트 DB 정책은 독립적으로 유지합니다. [활성화 전 검토 사항 및 롤백](docs/member-experience.md).
 
+`db/076_worship_self_checkin.sql`은 075 이후 적용합니다. 기존 멤버 기능 스위치와 당일 `주일 예배` 이벤트를 사용합니다. 관리자가 공동체에서 출석을 열면 등록 멤버는 현장 코드로 체크인할 수 있습니다. 예배에는 기도제목 공유가 없습니다. 별도 환경변수나 cron 추가는 필요하지 않습니다.
+
 `db/074_ministry_permissions.sql`은 073 이후 앱 배포 전에 적용합니다. 같은 신청·승인·회수 절차로 다음 네 업무만 추가합니다. 기본 역할은 그대로이고 기존 계정에 자동 부여하지 않습니다.
 
 - 출석 체크: 전체 순 출석 체크와 사유 관리. 멤버 상세 편집은 포함하지 않습니다.

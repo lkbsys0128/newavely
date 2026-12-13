@@ -1,7 +1,8 @@
 "use client";
 import { BulletinNotes } from "./member-space/notes";
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ListOrdered, Megaphone, BookOpen, CalendarDays, Users, ExternalLink, Globe, SquarePlay, Camera, Network, HandHeart } from "lucide-react";
+import { ListOrdered, Megaphone, BookOpen, CalendarCheck, CalendarDays, Users, ExternalLink, Globe, SquarePlay, Camera, Network, HandHeart } from "lucide-react";
 import type { PublicLink } from "@/lib/public-links";
 import { bulletinLinks, bulletinLinkKind } from "@/lib/bulletin-links";
 import { bulletinEnglishSermonUrl, bulletinNextPrayerPerson, bulletinReaderSections, formatBulletinTime, safeBulletinUrl, type BulletinContent } from "@/lib/bulletin-content";
@@ -16,7 +17,7 @@ import { EditionDate } from "./weekly-edition";
 import { WaveLine } from "./wave-line";
 import { TabTransition } from "./tab-transition";
 
-export function WebBulletinDocument({ viewer, title, date, content, links = [], linksError = "", editorialPreview = false }: { viewer?: import("@/lib/member-space").Viewer; title: string; date: string; content: BulletinContent; links?: PublicLink[]; linksError?: string; editorialPreview?: boolean }) {
+export function WebBulletinDocument({ viewer, today, title, date, content, links = [], linksError = "", editorialPreview = false }: { viewer?: import("@/lib/member-space").Viewer; today?: string; title: string; date: string; content: BulletinContent; links?: PublicLink[]; linksError?: string; editorialPreview?: boolean }) {
   const { t, locale } = useLanguage();
   const sections = bulletinReaderSections(content);
   if (viewer && !sections.some(section => section.title === "말씀노트") &&
@@ -84,6 +85,11 @@ export function WebBulletinDocument({ viewer, title, date, content, links = [], 
     </section>
     {calendar ? <section className="web-bulletin-section" hidden={current !== "캘린더"} aria-label={t("bulletinCalendarTab")}><BulletinCalendar key={date} date={date} rows={calendarRows} /></section> : null}
     {sections.filter(section => section.title !== "캘린더").map(section => <section className={`web-bulletin-section ${section.title === "예배 순서" ? "web-bulletin-worship" : section.title === "섬기는 사람들" ? "web-bulletin-staff" : ""}`} key={section.title} hidden={current !== section.title} aria-label={navigation.find(item => item.title === section.title)?.label}>
+      {section.title === "예배 순서" && today === date && typeof viewer === "object" && !editorialPreview && (
+        <Link className="mx-meeting-link" href="/community?kind=worship">
+          <CalendarCheck size={18} aria-hidden />{t("mxCheckWorship")}
+        </Link>
+      )}
       {section.title === "예배 순서" ? <div className="web-bulletin-worship-links">
         {englishSermonUrl ? <a className="web-bulletin-quick-link web-bulletin-english-sermon" href={englishSermonUrl} target="_blank" rel="noopener noreferrer" aria-label={`English Sermon · ${t("bulletinEnglishIntro")}`}>
           <BookOpen size={20} aria-hidden="true" />
