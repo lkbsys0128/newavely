@@ -433,21 +433,9 @@ a {
     transform 160ms ease;
 }
 
-.nav-emoji {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 25px;
-  height: 25px;
-  border: 1px solid rgba(47, 154, 187, 0.2);
-  border-radius: 8px;
-  background: var(--season-soft);
-  font-size: 0.9rem;
-  transition:
-    background 160ms ease,
-    border-color 160ms ease,
-    box-shadow 160ms ease,
-    transform 160ms ease;
+.nav-list .nav-icon {
+  justify-self: center;
+  color: var(--accent);
 }
 
 .nav-list a:hover {
@@ -460,14 +448,6 @@ a {
   background: var(--season-soft);
   color: var(--season-berry);
   box-shadow: inset 3px 0 0 var(--season-accent);
-}
-
-.nav-list a:hover .nav-emoji,
-.nav-list a[aria-current="page"] .nav-emoji {
-  border-color: rgba(47, 154, 187, 0.34);
-  background: #ffffff;
-  transform: scale(1.05);
-  box-shadow: var(--shadow-soft);
 }
 
 .auth-card {
@@ -7492,7 +7472,6 @@ button.prayer-source-link::after { display: none; }
 }
 
 :root[data-theme="dark"] .page-title-emoji,
-:root[data-theme="dark"] .nav-emoji,
 :root[data-theme="dark"] .section-nav-emoji {
   border-color: rgba(105, 211, 236, 0.22);
   background: rgba(105, 211, 236, 0.11);
@@ -7504,11 +7483,6 @@ button.prayer-source-link::after { display: none; }
 :root[data-theme="dark"] .section-nav a:hover,
 :root[data-theme="dark"] .section-nav a:focus-visible {
   color: var(--accent-dark);
-}
-
-:root[data-theme="dark"] .nav-list a:hover .nav-emoji,
-:root[data-theme="dark"] .nav-list a[aria-current="page"] .nav-emoji {
-  background: rgba(105, 211, 236, 0.18);
 }
 
 :root[data-theme="dark"] .login-card,

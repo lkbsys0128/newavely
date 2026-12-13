@@ -238,16 +238,24 @@ test("management pages keep operator workflow anchors while opening task-specifi
   }
 });
 
-test("app chrome uses compact emoji accents without replacing labels", () => {
+test("primary navigation uses decorative line icons and keeps translated labels", () => {
+  for (const [, href] of navigationSource.matchAll(/href: "(\/[^"]*)"/g)) {
+    assert.ok(mobileAwareNavSource.includes(`"${href}": `), `missing icon for ${href}`);
+  }
+  assert.match(mobileAwareNavSource, /<Icon className="nav-icon"[^>]*aria-hidden="true"/);
+  assert.match(mobileAwareNavSource, /t\(navMessageKeys\[href\]\)/);
+  assert.doesNotMatch(mobileAwareNavSource, /getSectionEmoji/);
+  assert.match(globalCssSource, /\.nav-list \.nav-icon\s*\{[^}]*color: var\(--accent\)/);
+});
+
+test("page and section accents preserve labels", () => {
   assert.match(uiEmojisSource, /getPageEmoji/);
   assert.match(uiEmojisSource, /getSectionEmoji/);
   assert.match(uiEmojisSource, /캘린더: "🗓️"/);
   assert.match(sectionNavSource, /section-nav-emoji/);
-  assert.match(mobileAwareNavSource, /nav-emoji/);
   assert.match(dashboardSource, /page-title-emoji/);
   assert.match(memberDetailSource, /ProfileAvatarEditor/);
   assert.match(globalCssSource, /\.page-title-emoji/);
-  assert.match(globalCssSource, /\.nav-emoji/);
   assert.match(globalCssSource, /\.section-nav-emoji/);
 });
 
