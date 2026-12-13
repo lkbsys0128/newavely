@@ -1,4 +1,5 @@
 import { createSign } from "node:crypto";
+import { roleLabBlocksExternalEffects } from "./role-lab-config";
 
 const tokenUrl = "https://oauth2.googleapis.com/token";
 const sheetsScope = "https://www.googleapis.com/auth/spreadsheets";
@@ -57,6 +58,7 @@ function getPrivateKey() {
 }
 
 async function getGoogleAccessToken(scope = sheetsScope) {
+  if (roleLabBlocksExternalEffects(process.env)) throw new Error("role_lab_external_disabled");
   const email = getRequiredEnv("GOOGLE_SERVICE_ACCOUNT_EMAIL");
   const privateKey = getPrivateKey();
   const now = Math.floor(Date.now() / 1000);

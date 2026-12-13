@@ -1060,11 +1060,13 @@ export function CalendarPageContent({ user, members, groups, attendanceEvents = 
                 const events = eventsByDate.get(day.dateKey) ?? [];
                 return (
                   <button
+                    data-tab-swipe=""
                     aria-label={`${formatCalendarFullDate(day.dateKey)} 일정 ${events.length}개 보기`}
                     className={`calendar-day-card${day.isCurrentMonth ? "" : " outside"}${day.isToday ? " today" : ""}${events.length ? "" : " no-events"}`}
-                    disabled={!events.length}
+                    aria-disabled={!events.length}
+                    tabIndex={events.length ? 0 : -1}
                     key={day.dateKey}
-                    onClick={() => setSelectedCalendarDateKey(day.dateKey)}
+                    onClick={() => { if (events.length) setSelectedCalendarDateKey(day.dateKey); }}
                     type="button"
                   >
                     <div className="calendar-day-heading">

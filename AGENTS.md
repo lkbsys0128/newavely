@@ -65,6 +65,8 @@ Newavely는 Community Church of Seattle · Newave 공동체 운영을 위한 내
 
 ## 역할 모델
 
+- 역할 체험은 `docs/role-lab.md`의 비운영 Preview 전용입니다. 운영 역할을 임시 수정하거나 client role만 덮어쓰지 않습니다. 실제 테스트 계정 세션으로 기존 액션/RLS를 검증하며, 원래 최고관리자 확인·서명된 controller·fixture allowlist·감사 기록을 유지합니다. 외부 연동은 기본 차단합니다. 테스트 프로젝트의 owner 승격과 운영 launch URL 설정은 별도 승인을 받습니다.
+
 역할은 `src/lib/rbac.ts`의 `roles`가 기준입니다.
 
 - `owner`: 최고 관리자. owner 관련 변경과 최상위 관리 권한.

@@ -6,6 +6,7 @@ import { hasPermission } from "@/lib/rbac";
 import { UnregisteredAccounts, type UnregisteredAccount } from "@/components/unregistered-accounts";
 import { RoleViewInspector } from "@/components/role-view-inspector";
 import { canInspectRoleViews } from "@/lib/role-view";
+import { roleLabLaunchUrl } from "@/lib/role-lab-config";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +29,7 @@ export default async function PermissionsPage() {
           <UnregisteredAccounts accounts={accounts} error={accountError} />
         ) : null}
         <PermissionsPageContent
-          roleViewInspector={canInspectRoleViews(readyData.status, readyData.user.role) ? <RoleViewInspector /> : null}
+          roleViewInspector={canInspectRoleViews(readyData.status, readyData.user.role) ? <RoleViewInspector labUrl={roleLabLaunchUrl(process.env)} /> : null}
           user={readyData.user}
           members={readyData.members}
           groups={readyData.groups}

@@ -5,12 +5,13 @@ import { roleViewLabels, roleViewSnapshot, type ViewRole } from "@/lib/role-view
 import { navMessageKeys } from "@/lib/i18n";
 import styles from "./sermon-workflow.module.css";
 
-export function RoleViewInspector() {
+export function RoleViewInspector({ labUrl }: { labUrl?: string | null }) {
   const { t, locale } = useLanguage();
   const [role, setRole] = useState<ViewRole>("member");
   const snapshot = roleViewSnapshot(role);
   return <section className={styles.section} id="role-view-inspector" lang={locale}>
     <h2>{t("roleViews")}</h2><p className="meta">{t("roleViewOnly")}</p>
+    {labUrl ? <p><a className="secondary-button" href={labUrl}>{t("roleLabLaunch")}</a></p> : <p className="meta">{t("roleLabSetup")}</p>}
     <label className={styles.field}>{t("roleViewRole")}<select value={role} onChange={e => setRole(e.target.value as ViewRole)}>
       {(Object.keys(roleViewLabels) as ViewRole[]).map(value => <option key={value} value={value}>{t(roleViewLabels[value])}</option>)}
     </select></label>

@@ -3,8 +3,10 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { generationSchemas, type GenerationKind } from "./bulletin-generation";
+import { roleLabBlocksExternalEffects } from "./role-lab-config";
 
 export async function generateBulletinPart(kind: GenerationKind, input: unknown) {
+  if (roleLabBlocksExternalEffects(process.env)) throw new Error("not_configured");
   const key = process.env.OPENAI_API_KEY;
   const model = process.env.BULLETIN_AI_MODEL;
   if (process.env.BULLETIN_AI_ENABLED !== "true" || !key || !model) throw new Error("not_configured");

@@ -1,0 +1,50 @@
+# Role experience (isolated Preview)
+
+## What it does
+
+An authenticated, registered **owner** can open the role experience link in Permissions. A dedicated Preview uses a separate Supabase project containing fictional accounts and groups. Switching signs in as a real fixture account, so navigation, server actions, RLS, group scope, and registration gates use the existing application code. It is not a client-side role override and does not change the operator's production role.
+
+The top bar selects owner, admin, leader, staff, assistant, welcome, member, pending, or guest. Staff/assistant/member fixtures exist in two groups. Switching reloads the document to discard privileged router caches and unsaved forms. **Return to owner** signs out the local test session, clears the controller cookie, and opens production Permissions; the production session on the other hostname is unchanged.
+
+## Setup (server-only except the existing public Supabase URL/key)
+
+| Variable | Dedicated Preview | Production |
+| --- | --- | --- |
+| `ROLE_LAB_ENABLED` | `true` only after setup | unset / `false` |
+| `ROLE_LAB_PROJECT_REF` | test project reference | unset |
+| `ROLE_LAB_SIGNING_SECRET` | random secret, at least 32 characters | unset |
+| `ROLE_LAB_IDENTITIES_JSON` | provisioning output | unset |
+| `ROLE_LAB_URL` | optional | reviewed Preview origin, to show owner launch link |
+| `ROLE_LAB_ALLOW_EXTERNAL_EFFECTS` | unset / `false` | unset |
+| Supabase URL, anon key, service-role key | same isolated test project | existing production values unchanged |
+
+Do not inherit production service credentials, Google credentials, AI keys, cron secrets, or sheet IDs into the lab. The code additionally blocks Google token acquisition, prayer generation configuration, bulletin generation, and paid song search by default. This means paid AI and external write workflows are **not** covered by ordinary role-lab testing. Enabling external effects requires a separate review and test-only integrations.
+
+1. Use a non-production Supabase project with current schema/migrations and synthetic data only. No production member export is needed.
+2. A real operator must already have approved owner access in that project. The provisioner never changes existing users or grants the operator access. Google OAuth and the exact Preview callback must be configured separately.
+3. With the test project environment loaded securely, run:
+
+   ```sh
+   node scripts/provision-role-lab.mjs --confirm-test-project=TEST_PROJECT_REF
+   ```
+
+   Replace `TEST_PROJECT_REF` with the same value as `ROLE_LAB_PROJECT_REF`. The script rejects the known production project, a mismatched URL, missing confirmation, and production deployment context. It creates fresh synthetic users and two groups, prints only identity configuration, and records an audit entry. No email is sent and generated passwords are never printed. A failed run may leave explicitly marked partial fixtures; inspect them before retrying. Each run creates a new dataset, not an overwrite/reset.
+4. Put the output in server-only `ROLE_LAB_IDENTITIES_JSON`, configure the signing secret, and redeploy only that Preview.
+5. Sign in as the real test owner, open `/role-lab`, and start the one-hour switching session. Confirm both allowed actions and denied actions, own/other group scope, guest and pending restrictions, then return to production.
+6. Set the production **launch URL only** after review/approval. Do not enable the lab runtime in production. No SQL migration is needed for the feature.
+
+## Boundaries and audit
+
+- The signed HTTP-only, SameSite Strict controller cookie is scoped to the Preview hostname. Every switch rechecks the originating owner's current active/care state and role. Revocation or expiry stops further switching.
+- The server allowlist, Auth `app_metadata` marker, member marker, role, status, group, and email must all match before issuing a fixture session. Arbitrary account IDs are not accepted. Synthetic owners cannot create controller cookies.
+- Fixture emails use `example.invalid`. Their `custom_fields.role_lab` marker is only for identification, not application authorization. In the isolated DB they intentionally participate in ordinary attendance/statistics so those views can be exercised; do not copy them to production.
+- Role switches and normal writes have audit records. The switching audit identifies the original operator; subsequent normal app actions identify the synthetic actor. No capability, OTP, signing secret, or service key is returned to the UI.
+- Controller expiry stops switching, not an already-issued Supabase session. Use Return to owner when finished. A separate browser tab may share the current Preview session; use only one role-lab tab at a time. Do not treat this as independent per-tab impersonation.
+- This lab checks the deployed app against the **test DB** policies. It is not proof that production migrations, data, credentials, or third-party integrations match.
+
+## Validation checklist
+
+- Config rejection, signature/expiry, real-owner checks, allowlisted fixture matching, audit failure, wrong auth identity, local sign-out, bilingual labels: `test/role-lab.test.mjs`.
+- On Preview: start as approved owner; switch member, staff A/B, assistant, welcome, admin, pending and guest. Check navigation and actual allowed/denied writes. Confirm return and unchanged production account.
+- Mobile 320/390/430px, desktop, both languages and color modes: bar wraps without covering header/forms, keyboard select works, return remains available.
+- Do not claim live switching or RLS verification until the authenticated Preview workflow has actually been exercised.

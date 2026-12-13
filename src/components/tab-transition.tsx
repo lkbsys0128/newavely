@@ -7,7 +7,9 @@ import styles from "./tab-transition.module.css";
 const interactive = "a,button,input,select,textarea,label,summary,[contenteditable]:not([contenteditable=false]),[role=button],[role=slider],[role=dialog],[draggable=true],[data-no-tab-swipe]";
 
 function blocksSwipe(target: Element, root: HTMLElement) {
-  if (target.closest(interactive) || target.closest("[data-tab-transition]") !== root) return true;
+  if (target.closest("[data-no-tab-swipe],[role=dialog],[draggable=true]")) return true;
+  const control = target.closest(interactive);
+  if ((control && !control.matches("button[data-tab-swipe]")) || target.closest("[data-tab-transition]") !== root) return true;
   for (let node: Element | null = target; node && node !== root; node = node.parentElement) {
     if (node.scrollWidth > node.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(node).overflowX)) return true;
   }
@@ -16,7 +18,7 @@ function blocksSwipe(target: Element, root: HTMLElement) {
 
 type Gesture = {
   x: number; y: number; time: number; identifier: number;
-  width: number; offset: number; locked: boolean;
+  width: number; offset: number; locked: boolean; selection: string;
 };
 
 export function TabTransition({ active, ids, onChange, disabled = false, children, spaced = false }: {
@@ -31,6 +33,7 @@ export function TabTransition({ active, ids, onChange, disabled = false, childre
   const previous = useRef(active);
   const change = useRef(onChange);
   const released = useRef<{ target: string; offset: number; width: number } | null>(null);
+  const suppressClickUntil = useRef(0);
   const order = ids.join("\u0000");
 
   useLayoutEffect(() => { change.current = onChange; });
@@ -83,23 +86,26 @@ export function TabTransition({ active, ids, onChange, disabled = false, childre
 
     function start(event: TouchEvent) {
       if (gesture) cancel();
+      suppressClickUntil.current = 0;
       const touch = event.touches[0];
       if (disabled || tabs.length < 2 || !tabs.includes(active) || event.touches.length !== 1 || !touch || !(event.target instanceof Element)) return;
       if (touch.clientX < 24 || touch.clientX > window.innerWidth - 24 || blocksSwipe(event.target, container!)) return;
-      if (document.activeElement?.matches("input,select,textarea,[contenteditable=true]") || window.getSelection()?.toString()) return;
+      const selection = window.getSelection();
+      if (selection?.toString() && selection.containsNode(event.target, true)) return;
       reset();
-      gesture = { x: touch.clientX, y: touch.clientY, time: performance.now(), identifier: touch.identifier, width: container!.clientWidth, offset: 0, locked: false };
+      gesture = { x: touch.clientX, y: touch.clientY, time: performance.now(), identifier: touch.identifier, width: container!.clientWidth, offset: 0, locked: false, selection: selection?.toString() ?? "" };
     }
 
     function move(event: TouchEvent) {
       const touch = event.touches[0];
       if (!gesture || !touch) return;
-      if (event.touches.length !== 1 || touch.identifier !== gesture.identifier || !event.cancelable || window.getSelection()?.toString()) { cancel(); return; }
+      const selection = window.getSelection()?.toString();
+      if (event.touches.length !== 1 || touch.identifier !== gesture.identifier || !event.cancelable || (selection && selection !== gesture.selection)) { cancel(); return; }
       const dx = touch.clientX - gesture.x;
       const dy = touch.clientY - gesture.y;
       if (!gesture.locked) {
         if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { cancel(); return; }
-        if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
+        if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
         gesture.locked = true;
       }
       // Capture only a deliberate horizontal drag; native vertical scrolling remains untouched.
@@ -118,7 +124,9 @@ export function TabTransition({ active, ids, onChange, disabled = false, childre
       const current = gesture;
       const touch = event.changedTouches[0];
       if (!current || !touch) return;
-      if (event.touches.length || touch.identifier !== current.identifier || window.getSelection()?.toString()) { cancel(); return; }
+      const selection = window.getSelection()?.toString();
+      if (event.touches.length || touch.identifier !== current.identifier || (selection && selection !== current.selection)) { cancel(); return; }
+      if (current.locked) suppressClickUntil.current = performance.now() + 400;
       const next = tabSwipeTarget(tabs, active, touch.clientX - current.x, touch.clientY - current.y, performance.now() - current.time, current.width);
       if (!next) { cancel(); return; }
       gesture = null;
@@ -128,10 +136,18 @@ export function TabTransition({ active, ids, onChange, disabled = false, childre
     }
 
     function stopMotion() { gesture = null; reset(); }
+    function click(event: MouseEvent) {
+      if (event.detail > 0 && performance.now() < suppressClickUntil.current) {
+        suppressClickUntil.current = 0;
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }
     container.addEventListener("touchstart", start, { passive: true });
     container.addEventListener("touchmove", move, { passive: false });
     container.addEventListener("touchend", end, { passive: true });
     container.addEventListener("touchcancel", cancel, { passive: true });
+    container.addEventListener("click", click, true);
     motion.addEventListener("change", stopMotion);
     return () => {
       reset();
@@ -139,6 +155,7 @@ export function TabTransition({ active, ids, onChange, disabled = false, childre
       container.removeEventListener("touchmove", move);
       container.removeEventListener("touchend", end);
       container.removeEventListener("touchcancel", cancel);
+      container.removeEventListener("click", click, true);
       motion.removeEventListener("change", stopMotion);
     };
   }, [active, order, disabled]);
