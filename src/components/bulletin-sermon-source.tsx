@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { RefreshCw, Sparkles, X } from "lucide-react";
 import { useLanguage } from "./language-provider";
+import { AiSkillGuide } from "./ai-skill-guide";
 import { getSermon, listSermons, prepareBulletinPart, getPreparedBulletinParts, type SermonSummary } from "@/app/sermons/actions";
 import { applySermon, type Sermon } from "@/lib/sermons";
 import type { BulletinContent } from "@/lib/bulletin-content";
@@ -12,7 +13,7 @@ import type { MessageKey } from "@/lib/i18n";
 import styles from "./sermon-workflow.module.css";
 
 const kinds: { kind: GenerationKind; label: MessageKey }[] = [{ kind: "sermon", label: "sermonEnglish" }, { kind: "sharing", label: "sermonSharing" }];
-export function BulletinSermonSource({ content, date, onChange, onBusy }: { content: BulletinContent; date: string; onChange: (content: BulletinContent) => void; onBusy: (busy: boolean) => void }) {
+export function BulletinSermonSource({ content, date, onChange, onBusy, ai = true }: { ai?: boolean; content: BulletinContent; date: string; onChange: (content: BulletinContent) => void; onBusy: (busy: boolean) => void }) {
   const { t, locale } = useLanguage();
   const [list, setList] = useState<SermonSummary[]>([]), [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Sermon | null>(null);
@@ -34,6 +35,7 @@ export function BulletinSermonSource({ content, date, onChange, onBusy }: { cont
     setBusy("load"); onBusy(true);
     try { const result = await getSermon(id); if (result.sermon) {
       setSelected(result.sermon); setMessage(null);
+      if (!ai) return;
       const recovered = await getPreparedBulletinParts(id, result.sermon.version, date);
       const next: Partial<Record<GenerationKind, GenerationCandidate>> = {};
       for (const candidate of recovered.candidates) if (!next[candidate.kind]) next[candidate.kind] = candidate;
@@ -81,7 +83,10 @@ export function BulletinSermonSource({ content, date, onChange, onBusy }: { cont
         } catch { setMessage("sermonLoadFailed"); }
         finally { setBusy(null); onBusy(false); }
       }}>{t("sermonApply")}</button>
-      <div className={styles.actions}>{kinds.map(({ kind, label }) => <button type="button" key={kind} className="secondary-button" disabled={Boolean(busy)} onClick={() => void generate(kind)}><Sparkles size={16} />{t(busy === kind ? "sermonGenerating" : label)}</button>)}</div>
+      {ai && <div className={styles.generationActions}>{kinds.map(({ kind, label }) => <div key={kind}>
+        <button type="button" className="secondary-button" disabled={Boolean(busy)} onClick={() => void generate(kind)}><Sparkles size={16} />{t(busy === kind ? "sermonGenerating" : label)}</button>
+        <AiSkillGuide kind={kind} />
+      </div>)}</div>}
       {busy && busy !== "load" ? <button type="button" className="secondary-button" onClick={async () => {
         const id = run.current; run.current = null; setBusy(null); onBusy(false); setMessage("sermonCancelled");
         if (id) { try { await fetch("/api/bulletin-generation/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) }); } catch {} }

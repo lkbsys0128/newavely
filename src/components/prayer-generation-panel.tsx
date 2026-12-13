@@ -7,6 +7,8 @@ import { cancelPrayerGeneration, getPrayerGenerationJob, listOwnPrayerGeneration
 import { maxPrayerSongs, type GenerationJob } from "@/lib/prayer-generation";
 import { EditOptions } from "./action-tools";
 import { useLanguage } from "./language-provider";
+import { startVisiblePolling } from "@/lib/visible-polling";
+import { AiSkillGuide } from "./ai-skill-guide";
 
 type Draft = { eventDate: string; beforeSongs: string[]; afterSongs: string[]; savedDraft?: GenerationJob["draft"] };
 type Submission = Draft & { requestId: string };
@@ -41,6 +43,7 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
   const selectedId = useRef<string | null>(null);
   const submission = useRef<Submission | null>(null);
   const mutationPending = useRef(false);
+  const listPending = useRef(false);
   const draftTouched = useRef(false);
   const mounted = useRef(true);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -49,6 +52,8 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
   const saved = job?.status === "completed" && Boolean(job.meetingId);
   const fieldsDisabled = busy || !generationEnabled || Boolean(job) || uncertain;
   const shown = job ? jobDraft(job) : draft;
+  const selectedJobId = job?.id;
+  const selectedJobStatus = job?.status;
 
   // All action calls are serialized, including polling and manual refreshes.
   const request = useCallback(function runRequest<T>(work: () => Promise<T>): Promise<T> {
@@ -69,11 +74,15 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
   }, []);
 
   const refreshJobs = useCallback(async () => {
-    if (mutationPending.current) return;
-    setLoading(true);
+    if (mutationPending.current || listPending.current) return;
+    listPending.current = true;
     try {
-      const result = await request(actions.listOwnPrayerGenerationJobs);
-      if (!mounted.current) return;
+      const result = await request(async () => {
+        if (!mounted.current) return undefined;
+        setLoading(true);
+        return actions.listOwnPrayerGenerationJobs();
+      });
+      if (!mounted.current || !result) return;
       if (!result.ok) { setNotice({ message: result.message, error: true }); return; }
       const fetched = result.jobs ?? [];
       setJobs(fetched);
@@ -85,7 +94,7 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
       }
     } catch {
       if (mounted.current) setNotice({ message: "생성 요청을 불러오지 못했습니다. 입력한 내용은 유지됩니다.", error: true });
-    } finally { if (mounted.current) setLoading(false); }
+    } finally { listPending.current = false; if (mounted.current) setLoading(false); }
   }, [acceptJob, request, actions]);
 
   useEffect(() => {
@@ -100,24 +109,24 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
   }, [open, generationEnabled, refreshJobs]);
 
   useEffect(() => {
-    if (!open || !generationEnabled || !job || !activeJob(job)) return;
-    const id = job.id;
+    if (!open || !generationEnabled || !selectedJobId || !["queued", "running"].includes(selectedJobStatus ?? "")) return;
+    const id = selectedJobId;
     let cancelled = false;
     let failures = 0;
-    let timer: ReturnType<typeof setTimeout>;
     const deadline = Date.now() + 20 * 60_000;
-    setPollNotice("");
-    async function poll() {
-      if (cancelled) return;
+    async function poll(): Promise<number | null> {
+      if (cancelled) return null;
       if (Date.now() >= deadline || failures >= 5) {
         setPollNotice("자동 상태 확인을 잠시 멈췄습니다. ‘다시 확인’을 눌러주세요.");
-        return;
+        return null;
       }
-      if (document.visibilityState === "hidden" || mutationPending.current) { timer = setTimeout(poll, 15_000); return; }
+      if (mutationPending.current) return 15_000;
       let stillRunning = true;
       try {
-        const result = await request(async () => cancelled ? undefined : actions.getPrayerGenerationJob(id));
-        if (cancelled || !result || selectedId.current !== id) return;
+        const result = await request(async () => cancelled || document.visibilityState === "hidden" || mutationPending.current
+          ? undefined : actions.getPrayerGenerationJob(id));
+        if (cancelled || selectedId.current !== id) return null;
+        if (!result) return 8_000;
         if (result.ok && result.job) {
           failures = 0;
           acceptJob(result.job);
@@ -128,15 +137,15 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
           setPollNotice(result.message || "진행 상태를 확인하지 못했습니다. 잠시 후 다시 확인합니다.");
         }
       } catch {
-        if (cancelled) return;
+        if (cancelled) return null;
         failures += 1;
         setPollNotice("연결을 확인하지 못했습니다. 생성 요청을 새로 보내지 않고 진행 상태를 다시 확인합니다.");
       }
-      if (!cancelled && stillRunning) timer = setTimeout(poll, failures ? Math.min(30_000, 5_000 * 2 ** failures) : 8_000);
+      return !cancelled && stillRunning ? (failures ? Math.min(30_000, 5_000 * 2 ** failures) : 8_000) : null;
     }
-    timer = setTimeout(poll, pollEpoch ? 0 : 5_000);
-    return () => { cancelled = true; clearTimeout(timer); };
-  }, [open, generationEnabled, job?.id, job?.status, pollEpoch, acceptJob, request, actions]);
+    const stopPolling = startVisiblePolling(poll, pollEpoch ? 0 : 5_000);
+    return () => { cancelled = true; stopPolling(); };
+  }, [open, generationEnabled, selectedJobId, selectedJobStatus, pollEpoch, acceptJob, request, actions]);
 
   async function generate(retryJob?: GenerationJob) {
     if (!generationEnabled || mutationPending.current || loading) return;
@@ -193,6 +202,7 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
         </div>
       {onClose ? <button type="button" className="prayer-icon-button" aria-label="자동 생성 닫기" onClick={onClose}><X size={18} /></button> : null}
     </div>
+    <AiSkillGuide kind="prayer" />
     {!generationEnabled ? <p className="prayer-generation-notice" role="status">AI 생성 연결을 준비 중입니다. 직접 작성은 사용할 수 있습니다.</p> : null}
     {!job ? <form className="management-form prayer-generation-form" onSubmit={(event) => {
       event.preventDefault(); if (!job && !uncertain) void generate();

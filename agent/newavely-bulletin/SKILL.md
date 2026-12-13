@@ -50,6 +50,11 @@ endpoints actually available in the runtime.
 - Translate reader content into English while keeping personal names and the
   honorifics 형제/자매 unchanged. Follow `docs/bulletin-languages.md`: translations
   must carry their exact Korean `source`; stale translations need review.
+- Finalize Korean worship titles before assigning each English `source`. When
+  polishing spacing (for example 경배와찬양 → 경배와 찬양), preserve a reviewed
+  equivalent translation and update its source to the final title. Do not mark
+  a changed sermon title, passage, participant, date or announcement as reviewed
+  merely to clear a warning.
 - Use the existing five-section `BulletinContent` schema and safe URL validation.
   Do not add raw HTML, unsupported fields, scraped Bible text, or external trackers.
 
@@ -70,3 +75,8 @@ Before calling the draft ready, check Korean/English dates, participants, script
 blank answers/explanations, announcement facts, schedule duplicates, and links.
 Keep unknowns visible to the editor instead of copying old weekly information.
 Verify mobile readability and that English-sermon access appears only in Worship.
+Switch the final saved preview to ENG and inspect every worship row title, not
+just the sermon. Confirm Praise & Worship, Scripture Reading and Song of Response
+(or the existing approved equivalent) remain English after Korean copy edits.
+Personal Korean names and 형제/자매 are intentional exceptions, not translation
+failures. Recheck the published reader after an authorized publish.

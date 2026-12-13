@@ -33,7 +33,7 @@ export const sermonKo = {
   roleViews: "역할별 화면", roleViewRole: "확인할 역할", roleViewMenu: "메뉴에 표시", roleViewHidden: "메뉴에서 숨김", roleViewScope: "데이터 · 작업 범위", roleViewOnly: "권한 확인 전용 · 현재 계정의 권한은 유지됩니다",
   roleOwner: "최고관리자", roleAdmin: "관리자", roleLeader: "리더", roleStaff: "순장", roleAssistant: "부순장", roleWelcome: "웰컴팀", roleMember: "일반 멤버", roleGuest: "비로그인", rolePending: "승인 대기",
   scopePublic: "최신 공개 주보·기도회 및 공개 링크만 읽기", scopeAll: "전체 운영 데이터 · 역할별 관리 가능", scopeGroup: "본인 순 중심의 상세 정보·출석", scopeSelf: "본인 프로필·출석 및 공통 통계", scopeWelcome: "새가족 관리 · 총 출석 보정 · 일반 멤버 출석 체크 불가",
-  scopeBulletinAdmin: "주보·설교 작성 및 게시", scopeBulletinRead: "최신 공개 주보 읽기", scopePrayerEdit: "기도회 생성·수정·과거 조회", scopePermissionManage: "계정 연결·역할 관리", scopePermissionRead: "권한 요약 조회", scopeUnavailable: "공개 정보 외 접근 불가",
+  scopeBulletinAdmin: "주보·설교 작성 및 게시", scopeBulletinRead: "최신 공개 주보 읽기", scopePrayerEdit: "기도회 생성·수정·과거 조회", scopePermissionManage: "계정 연결·역할 관리", scopePermissionRead: "내 권한 확인 및 요청", scopeUnavailable: "공개 정보 외 접근 불가",
   scopeCalendarRead: "공동체 일정 읽기", scopeCalendarManage: "공동체 일정 조회·생성·수정·삭제", scopeLinksRead: "공개 링크 읽기", scopeLinksManage: "공개 링크 조회·관리", scopeFeedback: "피드백 제출 · 본인 피드백 조회", scopeFeedbackManage: "피드백 조회·처리", scopeShared: "공통 통계 및 본인 현황", scopeAudit: "감사 기록 조회",
 };
 export const sermonEn: Record<keyof typeof sermonKo, string> = {
@@ -71,6 +71,6 @@ export const sermonEn: Record<keyof typeof sermonKo, string> = {
   roleViews: "Views by role", roleViewRole: "Role to inspect", roleViewMenu: "Visible in menu", roleViewHidden: "Hidden from menu", roleViewScope: "Data & actions", roleViewOnly: "Access reference only · Your account permissions remain unchanged",
   roleOwner: "Owner", roleAdmin: "Administrator", roleLeader: "Leader", roleStaff: "Group leader", roleAssistant: "Assistant leader", roleWelcome: "Welcome team", roleMember: "Member", roleGuest: "Signed out", rolePending: "Awaiting approval",
   scopePublic: "Read latest public bulletin/prayer meeting and public links only", scopeAll: "Organization data with role-specific management", scopeGroup: "Group-scoped details and attendance", scopeSelf: "Own profile and attendance; shared statistics", scopeWelcome: "Newcomer management and attendance totals; no member attendance toggles",
-  scopeBulletinAdmin: "Edit and publish bulletins; author sermons", scopeBulletinRead: "Read latest published bulletin", scopePrayerEdit: "Create, edit, and browse prayer meetings", scopePermissionManage: "Manage account connections and roles", scopePermissionRead: "View permission summaries", scopeUnavailable: "No access beyond public information",
+  scopeBulletinAdmin: "Edit and publish bulletins; author sermons", scopeBulletinRead: "Read latest published bulletin", scopePrayerEdit: "Create, edit, and browse prayer meetings", scopePermissionManage: "Manage account connections and roles", scopePermissionRead: "View and request access", scopeUnavailable: "No access beyond public information",
   scopeCalendarRead: "Read community events", scopeCalendarManage: "Read, create, edit, and delete community events", scopeLinksRead: "Read public links", scopeLinksManage: "Read and manage public links", scopeFeedback: "Submit and view own feedback", scopeFeedbackManage: "Review and manage feedback", scopeShared: "Shared statistics and own activity", scopeAudit: "Read audit records",
 };

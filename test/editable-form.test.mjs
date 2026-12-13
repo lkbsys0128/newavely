@@ -69,7 +69,7 @@ test("shared edit menus preserve permission and dangerous-action confirmation bo
   for (const action of ["updateMemberAction", "updateAction", "updateFeedbackAction", "renameGroupAction", "updateGroupAction"]) {
     assert.ok(wrappedActions.has(action), action);
   }
-  assert.match(dashboard, /canUseDeleteActions\(user.role\) && memberDeleteOpen/);
+  assert.match(dashboard, /canDeleteSelectedMember && memberDeleteOpen/);
   assert.match(dashboard, /name="confirmName"/);
   assert.match(dashboard, /setGroupPendingDelete\(group\)/);
   assert.match(read("../src/components/member-detail.tsx"), /canEdit=\{canEditProfile\}/);

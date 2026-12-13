@@ -16,13 +16,14 @@ test("web bulletin SQL tests stay isolated from VM-transpiled modules", () => {
 });
 
 test("bulletin editor scopes sortable rows to each section and keeps heading numbers distinct", () => {
-  const editor = readFileSync(new URL("../src/components/web-bulletin.tsx", import.meta.url), "utf8");
+  const editor = readFileSync(new URL("../src/components/web-bulletin-editor.tsx", import.meta.url), "utf8");
   const sortable = readFileSync(new URL("../src/components/bulletin-sortable-row.tsx", import.meta.url), "utf8");
   assert.match(editor, /id=\{`bulletin-section-\$\{si\}`\}/);
   assert.match(editor, /if \(pending \|\| !over \|\| active.id === over.id\) return/);
   assert.match(editor, /next.sections\[si\].rows = arrayMove\(rows, from, to\)/);
   assert.match(editor, /sortableKeyboardCoordinates/);
-  assert.match(editor, /section.title === "말씀노트" \? t\("bulletinDiscussion"\) : section.title/);
+  const reader = readFileSync(new URL("../src/components/web-bulletin.tsx", import.meta.url), "utf8");
+  assert.match(reader, /section.title === "말씀노트" \? t\("bulletinDiscussion"\) : section.title/);
   assert.match(sortable, /setActivatorNodeRef/);
   assert.match(sortable, /event.stopPropagation\(\)/);
 });

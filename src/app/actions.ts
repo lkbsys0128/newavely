@@ -1,4 +1,5 @@
 "use server";
+import { readIndividualAccess } from "@/lib/supabase/individual-access";
 import { assertRegisteredMember } from "@/lib/registration-access";
 
 import { revalidatePath } from "next/cache";
@@ -6,7 +7,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { hasPermission, type Role } from "@/lib/rbac";
-import { getOrCreateCurrentMember } from "@/lib/supabase/data";
+import { createAttendanceEvents, getOrCreateCurrentMember } from "@/lib/supabase/data";
 import { canDeleteMemberRole, canUseDeleteActions, getRoleChangeBlockReason } from "@/lib/role-policy";
 import { replaceGoogleSheetValues } from "@/lib/google-sheets";
 import { syncNewFamilyApplicantsFromSheet } from "@/lib/new-family-sync";
@@ -63,10 +64,6 @@ const mergeMemberProfileSchema = z.object({
   notesChoice: mergeChoice,
 });
 
-const updateMemberRoleSchema = z.object({
-  id: z.string().uuid(),
-  role: z.enum(["owner", "admin", "leader", "staff", "assistant", "welcome", "member"]),
-});
 
 const deleteMemberSchema = z.object({
   id: z.string().uuid(),
@@ -256,7 +253,7 @@ const careFollowupSchema = z.object({
   note: z.string().min(1, "팔로업 메모를 입력해주세요."),
 });
 
-const internalCustomFieldKeys = new Set(["google_account_name", "google_account_email", "onboarding_status", "merged_source_member_id"]);
+const internalCustomFieldKeys = new Set(["google_account_name", "google_account_email", "onboarding_status", "merged_source_member_id", "profile_avatar"]);
 
 const updateCareFollowupSchema = careFollowupSchema.extend({
   id: z.string().uuid(),
@@ -319,8 +316,12 @@ async function getAuthorizedCurrentMember(
     | "members:write"
     | "groups:write"
     | "attendance:write"
+    | "attendance:create"
+    | "attendance:counts"
+    | "links:delete"
     | "attendance:extras:write"
     | "roles:manage"
+    | "calendar"
     | "owner:manage"
     | "links:write"
     | "new-family:write",
@@ -340,11 +341,20 @@ async function getAuthorizedCurrentMember(
   });
 
   if (!allowOnboarding) assertRegisteredMember(currentMember);
-  if (!hasPermission(currentMember.role, permission)) {
-    throw new Error("작업 권한이 없습니다.");
-  }
-
-  return { supabase, currentMember };
+  const role = currentMember.role;
+  const base = permission === "calendar" || permission === "links:delete" ? hasPermission(role,"roles:manage")
+    : permission === "attendance:create" ? hasPermission(role,"attendance:write") && role !== "assistant"
+    : permission === "attendance:counts" ? hasPermission(role,"attendance:extras:write")
+    : hasPermission(role,permission);
+  const task = permission === "calendar" ? "calendar"
+    : permission === "attendance:create" || permission === "attendance:counts" ? "attendanceManage"
+    : permission === "attendance:write" ? "attendanceCheck"
+    : permission === "links:write" || permission === "links:delete" ? "linkManage"
+    : permission === "new-family:write" ? "newFamily" : null;
+  const scopedCheck = task === "attendanceCheck" && (role === "assistant" || role === "staff");
+  const delegated = task && (!base || scopedCheck) && (await readIndividualAccess(supabase)).includes(task);
+  if (!base && !delegated) throw new Error("작업 권한이 없습니다.");
+  return { supabase, currentMember, delegated };
 }
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
@@ -430,17 +440,6 @@ async function assertStaffCanCreateMemberInGroup({
   assertStaffCanUseGroup(ledGroupIds, groupId, "순장은 본인이 리드하는 순에만 멤버를 추가할 수 있습니다.");
 }
 
-function canManageAssistantAssignment(actorRole: Role) {
-  return actorRole === "owner" || actorRole === "admin" || actorRole === "leader" || actorRole === "staff";
-}
-
-function isAssistantAssignmentChange(currentRole: Role, nextRole: Role) {
-  return (
-    (currentRole === "member" && nextRole === "assistant") ||
-    (currentRole === "assistant" && nextRole === "member") ||
-    (currentRole === "assistant" && nextRole === "assistant")
-  );
-}
 
 function parseCustomFieldValue(value: FormDataEntryValue | null) {
   if (value === null) return null;
@@ -574,6 +573,7 @@ function mergeCustomFields(survivorMember: Record<string, unknown>, sourceMember
   return {
     ...sourceFields,
     ...survivorFields,
+    profile_avatar: survivorFields.profile_avatar,
     google_account_name: survivorMember.name ?? null,
     merged_source_member_id: sourceMember.id,
     merged_source_member_name: sourceMember.name ?? null,
@@ -747,6 +747,7 @@ export async function updateMember(_previousState: ActionState, formData: FormDa
         updated_at: new Date().toISOString(),
       })
       .eq("id", parsed.id)
+      .eq("role", currentRole)
       .select("*")
       .single();
 
@@ -977,69 +978,31 @@ export async function convertNewFamilyApplicantToMember(_previousState: ActionSt
     const preferredLanguage = pickNewFamilySourceValue(sourceData, ["사용 언어", "사용언어", "언어"]);
     const privacyConsent = pickNewFamilySourceValue(sourceData, ["개인정보 수집동의", "개인정보 수집 동의", "개인정보동의"]);
     const rideNeeded = pickNewFamilySourceValue(sourceData, ["라이드 필요여부", "라이드 필요 여부", "라이드"]);
-    const placeholderEmail = `new-family-${applicant.id}@placeholder.local`;
-    const { data: insertedMember, error: insertError } = await supabase
-      .from("members")
-      .insert({
-        name: applicant.name,
-        email: applicant.email || placeholderEmail,
-        phone: applicant.phone || "미입력",
-        group_id: parsed.groupId,
-        role: "member",
-        status: "new",
-        address,
-        baptism_status: baptismStatus,
-        care_notes: applicant.memo || "새가족 신청에서 멤버로 등록됨",
-        custom_fields: {
-          source: pickNewFamilySourceValue(sourceData, ["source"]) === "legacy_new_family_csv_2026" ? "legacy_new_family_csv_2026" : "new_family_google_form",
-          new_family_applicant_id: applicant.id,
-          group_interest: applicant.group_interest,
-          expected_group: expectedGroup,
-          gender,
-          birthdate,
-          age,
-          new_family_assignee: assignee,
-          new_family_week_2_attendance_date: week2AttendanceDate,
-          new_family_week_3_attendance_date: week3AttendanceDate,
-          new_family_completion_due_date: completionDueDate,
-          new_family_first_visit_date: firstVisitDate,
-          new_family_visit_purpose: visitPurpose,
-          new_family_visit_path: visitPath,
-          new_family_referrer_name: referrerName,
-          new_family_preferred_language: preferredLanguage,
-          new_family_privacy_consent: privacyConsent,
-          new_family_ride_needed: rideNeeded,
-        },
-      })
-      .select("*")
-      .single();
-    if (insertError) throw insertError;
-
-    const convertedAt = new Date().toISOString();
-    const { data: updatedApplicant, error: updateError } = await supabase
-      .from("new_family_applicants")
-      .update({
-        status: "completed",
-        converted_member_id: insertedMember.id,
-        converted_at: convertedAt,
-        updated_at: convertedAt,
-      })
-      .eq("id", parsed.id)
-      .select("*")
-      .single();
-    if (updateError) throw updateError;
-
-    await writeAuditLog({
-      supabase,
-      action: "new_family.convert_to_member",
-      targetTable: "new_family_applicants",
-      targetId: parsed.id,
-      beforeData: applicant as Record<string, unknown>,
-      afterData: updatedApplicant as Record<string, unknown>,
-      metadata: {
-        memberId: insertedMember.id,
+    // Convert just this application; the RPC checks the version and fixes role and status.
+    const { error } = await supabase.rpc("convert_new_family_applicant", {
+      p_applicant_id:parsed.id, p_group_id:parsed.groupId, p_updated_at:applicant.updated_at,
+      p_address:address ?? null, p_baptism:baptismStatus ?? null, p_fields:{
+        source: pickNewFamilySourceValue(sourceData, ["source"]) === "legacy_new_family_csv_2026" ? "legacy_new_family_csv_2026" : "new_family_google_form",
+        new_family_applicant_id: applicant.id,
+        group_interest: applicant.group_interest,
+        expected_group: expectedGroup,
+        gender,
+        birthdate,
+        age,
+        new_family_assignee: assignee,
+        new_family_week_2_attendance_date: week2AttendanceDate,
+        new_family_week_3_attendance_date: week3AttendanceDate,
+        new_family_completion_due_date: completionDueDate,
+        new_family_first_visit_date: firstVisitDate,
+        new_family_visit_purpose: visitPurpose,
+        new_family_visit_path: visitPath,
+        new_family_referrer_name: referrerName,
+        new_family_preferred_language: preferredLanguage,
+        new_family_privacy_consent: privacyConsent,
+        new_family_ride_needed: rideNeeded,
       },
     });
+    if (error) throw error;
 
     revalidateAppData();
     return "새가족을 멤버 로스터에 등록했습니다.";
@@ -1048,7 +1011,7 @@ export async function convertNewFamilyApplicantToMember(_previousState: ActionSt
 
 export async function mergeMemberProfile(_previousState: ActionState, formData: FormData) {
   return runAction(async () => {
-    const { supabase } = await getAuthorizedCurrentMember("roles:manage");
+    const { supabase, currentMember } = await getAuthorizedCurrentMember("roles:manage");
     const parsed = mergeMemberProfileSchema.parse({
       survivorMemberId: formData.get("survivorMemberId"),
       sourceMemberId: formData.get("sourceMemberId"),
@@ -1078,6 +1041,9 @@ export async function mergeMemberProfile(_previousState: ActionState, formData: 
     const sourceMember = members.find((member) => member.id === parsed.sourceMemberId);
 
     if (!survivorMember || !sourceMember) throw new Error("멤버 정보를 찾을 수 없습니다.");
+    if (currentMember.role !== "owner" && (survivorMember.role === "owner" || sourceMember.role === "owner")) {
+      throw new Error("최고 관리자 교적은 최고 관리자만 연결할 수 있습니다.");
+    }
     if (!survivorMember.auth_user_id) throw new Error("살아남을 멤버에는 Google 계정이 연결되어 있어야 합니다.");
     if (sourceMember.auth_user_id) throw new Error("흡수할 교적 멤버에는 Google 계정이 연결되어 있지 않아야 합니다.");
 
@@ -1337,11 +1303,12 @@ export async function approveMemberLinkRequest(_previousState: ActionState, form
 
     const { data: targetMember, error: targetMemberError } = await supabase
       .from("members")
-      .select("id, status, auth_user_id")
+      .select("id, status, auth_user_id, role")
       .eq("id", targetMemberId)
       .single();
 
     if (targetMemberError) throw targetMemberError;
+    if (targetMember.role === "owner" && currentMember.role !== "owner") throw new Error("최고 관리자만 연결할 수 있습니다.");
     if (targetMember.status === "inactive") throw new Error("비활성화된 멤버에는 연결할 수 없습니다.");
     if (targetMember.auth_user_id) throw new Error("이미 다른 Google 계정에 연결된 교적입니다.");
 
@@ -1523,76 +1490,6 @@ export async function reopenMemberLinkRequest(_previousState: ActionState, formD
   });
 }
 
-export async function updateMemberRole(_previousState: ActionState, formData: FormData) {
-  return runAction(async () => {
-    const { supabase, currentMember } = await getAuthorizedCurrentMember("members:read");
-    const parsed = updateMemberRoleSchema.parse({
-      id: formData.get("id"),
-      role: formData.get("role"),
-    });
-
-    const { data: beforeData, error: beforeError } = await supabase
-      .from("members")
-      .select("*")
-      .eq("id", parsed.id)
-      .single();
-
-    if (beforeError) throw beforeError;
-    const targetCurrentRole = beforeData.role as Role;
-    const isAssistantChange = isAssistantAssignmentChange(targetCurrentRole, parsed.role);
-    const canManageRoles = hasPermission(currentMember.role, "roles:manage");
-
-    if (!canManageRoles) {
-      if (!isAssistantChange || !canManageAssistantAssignment(currentMember.role)) {
-        throw new Error("작업 권한이 없습니다.");
-      }
-      await assertStaffCanManageMember({ supabase, currentMember, targetMemberId: parsed.id });
-    }
-
-    const [
-      { count: activeAdminCount, error: activeAdminCountError },
-      { count: activeOwnerCount, error: activeOwnerCountError },
-    ] = await Promise.all([
-      supabase.from("members").select("id", { count: "exact", head: true }).eq("role", "admin").neq("status", "inactive"),
-      supabase.from("members").select("id", { count: "exact", head: true }).eq("role", "owner").neq("status", "inactive"),
-    ]);
-
-    if (activeAdminCountError) throw activeAdminCountError;
-    if (activeOwnerCountError) throw activeOwnerCountError;
-
-    const blockReason = getRoleChangeBlockReason({
-      actorRole: currentMember.role,
-      targetCurrentRole,
-      nextRole: parsed.role,
-      activeAdminCount: activeAdminCount ?? 0,
-      activeOwnerCount: activeOwnerCount ?? 0,
-    });
-
-    if (blockReason) throw new Error(blockReason);
-
-    const { data: afterData, error } = await supabase
-      .from("members")
-      .update({
-        role: parsed.role,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", parsed.id)
-      .select("*")
-      .single();
-
-    if (error) throw error;
-    await writeAuditLog({
-      supabase,
-      action: "member.role.update",
-      targetTable: "members",
-      targetId: parsed.id,
-      beforeData: beforeData as Record<string, unknown>,
-      afterData: afterData as Record<string, unknown>,
-    });
-    revalidateAppData();
-    return "멤버 역할을 변경했습니다.";
-  });
-}
 
 export async function updateMemberCustomFields(_previousState: ActionState, formData: FormData) {
   return runAction(async () => {
@@ -1603,6 +1500,7 @@ export async function updateMemberCustomFields(_previousState: ActionState, form
     for (const [key, value] of formData.entries()) {
       if (!key.startsWith("custom_")) continue;
       const fieldKey = key.replace(/^custom_/, "");
+      if (fieldKey === "profile_avatar") continue;
       const parsedValue = parseCustomFieldValue(value);
       if (fieldKey in customFields) {
         customFields[fieldKey] = [...(Array.isArray(customFields[fieldKey]) ? customFields[fieldKey] : [customFields[fieldKey]]), parsedValue];
@@ -1754,10 +1652,7 @@ export async function deleteCustomFieldDefinition(_previousState: ActionState, f
 
 export async function createAttendanceEvent(_previousState: ActionState, formData: FormData) {
   return runAction(async () => {
-    const { supabase, currentMember } = await getAuthorizedCurrentMember("attendance:write");
-    if (currentMember.role === "assistant") {
-      throw new Error("부순장은 출석 이벤트를 만들 수 없습니다.");
-    }
+    const { supabase } = await getAuthorizedCurrentMember("attendance:create");
     const submittedTitles = formData.getAll("titles");
     const legacyTitle = formData.get("title");
     const parsed = attendanceEventSchema.parse({
@@ -1765,40 +1660,12 @@ export async function createAttendanceEvent(_previousState: ActionState, formDat
       titles: submittedTitles.length > 0 ? submittedTitles : legacyTitle ? [legacyTitle] : ["주일 예배", "순모임"],
     });
 
-    const { data: existingEvents, error: existingEventError } = await supabase
-      .from("attendance_events")
-      .select("id, title")
-      .eq("event_date", parsed.eventDate)
-      .in("title", parsed.titles);
-
-    if (existingEventError) throw existingEventError;
-    const existingTitles = new Set((existingEvents ?? []).map((event) => String(event.title)));
-    const titlesToCreate = parsed.titles.filter((title) => !existingTitles.has(title));
+    const titlesToCreate = await createAttendanceEvents(supabase, parsed.eventDate, parsed.titles);
 
     if (titlesToCreate.length === 0) {
       return "선택한 출석 이벤트가 이미 모두 있습니다.";
     }
 
-    const { data: insertedEvents, error } = await supabase
-      .from("attendance_events")
-      .insert(titlesToCreate.map((title) => ({
-        event_date: parsed.eventDate,
-        title,
-        created_by_member_id: currentMember.id,
-      })))
-      .select("*")
-      .order("title", { ascending: true });
-
-    if (error) throw error;
-    for (const inserted of insertedEvents ?? []) {
-      await writeAuditLog({
-        supabase,
-        action: "attendance_event.create",
-        targetTable: "attendance_events",
-        targetId: inserted.id as string,
-        afterData: inserted as Record<string, unknown>,
-      });
-    }
     revalidateAppData();
     const skippedCount = parsed.titles.length - titlesToCreate.length;
     return skippedCount > 0
@@ -1857,7 +1724,7 @@ export async function deleteAttendanceEvent(_previousState: ActionState, formDat
 
 export async function updateAttendanceExtraCounts(_previousState: ActionState, formData: FormData) {
   return runAction(async () => {
-    const { supabase, currentMember } = await getAuthorizedCurrentMember("attendance:extras:write");
+    const { supabase, currentMember } = await getAuthorizedCurrentMember("attendance:counts");
     const parsed = attendanceExtraCountSchema.parse({
       eventDate: formData.get("eventDate"),
       visitorCount: formData.get("visitorCount"),
@@ -2333,10 +2200,7 @@ export async function createImportantLink(_previousState: ActionState, formData:
 
 export async function deleteImportantLink(_previousState: ActionState, formData: FormData) {
   return runAction(async () => {
-    const { supabase, currentMember } = await getAuthorizedCurrentMember("links:write");
-    if (!["owner", "admin"].includes(currentMember.role)) {
-      throw new Error("관리자 이상만 링크를 삭제할 수 있습니다.");
-    }
+    const { supabase } = await getAuthorizedCurrentMember("links:delete");
     const parsed = deleteImportantLinkSchema.parse({
       id: formData.get("id"),
     });
@@ -2344,7 +2208,7 @@ export async function deleteImportantLink(_previousState: ActionState, formData:
     const { data: beforeData, error: beforeError } = await supabase.from("important_links").select("*").eq("id", parsed.id).single();
     if (beforeError) throw beforeError;
 
-    const { error } = await supabase.from("important_links").delete().eq("id", parsed.id);
+    const { error } = await supabase.from("important_links").delete().eq("id", parsed.id).select("id").single();
     if (error) throw error;
     await writeAuditLog({
       supabase,
@@ -2360,7 +2224,7 @@ export async function deleteImportantLink(_previousState: ActionState, formData:
 
 export async function createCalendarEvent(_previousState: ActionState, formData: FormData) {
   return runAction(async () => {
-    const { supabase, currentMember } = await getAuthorizedCurrentMember("roles:manage");
+    const { supabase, currentMember } = await getAuthorizedCurrentMember("calendar");
     const parsed = calendarEventSchema.parse({
       eventDate: formData.get("eventDate"),
       title: formData.get("title"),
@@ -2395,7 +2259,7 @@ export async function createCalendarEvent(_previousState: ActionState, formData:
 
 export async function updateCalendarEvent(_previousState: ActionState, formData: FormData) {
   return runAction(async () => {
-    const { supabase } = await getAuthorizedCurrentMember("roles:manage");
+    const { supabase } = await getAuthorizedCurrentMember("calendar");
     const parsed = updateCalendarEventSchema.parse({
       id: formData.get("id"),
       eventDate: formData.get("eventDate"),
@@ -2436,7 +2300,7 @@ export async function updateCalendarEvent(_previousState: ActionState, formData:
 
 export async function deleteCalendarEvent(_previousState: ActionState, formData: FormData) {
   return runAction(async () => {
-    const { supabase } = await getAuthorizedCurrentMember("roles:manage");
+    const { supabase } = await getAuthorizedCurrentMember("calendar");
     const parsed = deleteCalendarEventSchema.parse({
       id: formData.get("id"),
     });
@@ -2816,9 +2680,9 @@ export async function toggleBothAttendance(memberId: string, eventIds: string[],
   z.string().uuid().parse(memberId);
   z.boolean().parse(nextPresent);
   if (new Set(parsedIds).size !== 2) throw new Error("서로 다른 예배와 순모임 이벤트를 선택해주세요.");
-  const { supabase, currentMember } = await getAuthorizedCurrentMember("attendance:write");
-  await assertCanManageAttendanceForMember({ supabase, currentMember, targetMemberId: memberId });
-  const { error } = await supabase.rpc("set_member_attendance", {
+  const { supabase, currentMember, delegated } = await getAuthorizedCurrentMember("attendance:write");
+  if (!delegated) await assertCanManageAttendanceForMember({ supabase, currentMember, targetMemberId: memberId });
+  const { error } = await supabase.rpc(delegated ? "set_delegated_attendance" : "set_member_attendance", {
     p_member_id: memberId, p_event_ids: parsedIds, p_present: nextPresent,
   });
   if (error) throw error;
@@ -2829,9 +2693,9 @@ export async function toggleAttendance(memberId: string, eventId: string, nextPr
   z.string().uuid().parse(memberId);
   z.string().uuid().parse(eventId);
   z.boolean().parse(nextPresent);
-  const { supabase, currentMember } = await getAuthorizedCurrentMember("attendance:write");
-  await assertCanManageAttendanceForMember({ supabase, currentMember, targetMemberId: memberId });
-  const { error } = await supabase.rpc("set_member_attendance", {
+  const { supabase, currentMember, delegated } = await getAuthorizedCurrentMember("attendance:write");
+  if (!delegated) await assertCanManageAttendanceForMember({ supabase, currentMember, targetMemberId: memberId });
+  const { error } = await supabase.rpc(delegated ? "set_delegated_attendance" : "set_member_attendance", {
     p_member_id: memberId, p_event_ids: [eventId], p_present: nextPresent,
   });
   if (error) throw error;
@@ -2840,7 +2704,7 @@ export async function toggleAttendance(memberId: string, eventId: string, nextPr
 
 export async function updateAttendanceReason(_previousState: ActionState, formData: FormData) {
   return runAction(async () => {
-    const { supabase, currentMember } = await getAuthorizedCurrentMember("attendance:write");
+    const { supabase, currentMember, delegated } = await getAuthorizedCurrentMember("attendance:write");
     const parsed = attendanceReasonSchema.parse({
       memberId: formData.get("memberId"),
       eventId: formData.get("eventId"),
@@ -2848,7 +2712,7 @@ export async function updateAttendanceReason(_previousState: ActionState, formDa
       excuseStartDate: formData.get("excuseStartDate"),
       excuseEndDate: formData.get("excuseEndDate"),
     });
-    await assertCanManageAttendanceForMember({ supabase, currentMember, targetMemberId: parsed.memberId });
+    if (!delegated) await assertCanManageAttendanceForMember({ supabase, currentMember, targetMemberId: parsed.memberId });
 
     let targetEventIds = [parsed.eventId];
 
@@ -2865,6 +2729,17 @@ export async function updateAttendanceReason(_previousState: ActionState, formDa
 
     if (targetEventIds.length === 0) {
       targetEventIds = [parsed.eventId];
+    }
+
+    if (delegated) {
+      const { error } = await supabase.rpc("set_delegated_attendance", {
+        p_present:null,
+        p_member_id:parsed.memberId, p_event_ids:targetEventIds, p_note:parsed.note || null,
+        p_start:parsed.excuseStartDate || null, p_end:parsed.excuseEndDate || null,
+      });
+      if (error) throw error;
+      revalidateAttendanceData(parsed.memberId);
+      return `${targetEventIds.length}개 이벤트에 출석 사유를 저장했습니다.`;
     }
 
     const { data: beforeData, error: beforeError } = await supabase

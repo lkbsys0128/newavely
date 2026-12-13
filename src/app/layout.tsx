@@ -4,22 +4,28 @@ import { LanguageProvider, NavigationRegion, BrandLink } from "@/components/lang
 import { MobileMenuButton, NavigationAccount, NavigationTools } from "@/components/navigation-tools";
 import { localeCookie, parseLocale } from "@/lib/i18n";
 import { isRegisteredMember } from "@/lib/registration-access";
-import Image from "next/image";
 import { Suspense } from "react";
 import { MobileAwareNav } from "@/components/mobile-aware-nav";
 import { PageTransition } from "@/components/page-transition";
+import { renderAccess } from "@/lib/supabase/individual-access";
 import { getVisibleNavItems } from "@/lib/navigation";
 import { roles, type Role } from "@/lib/rbac";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
+import { measureServerWork } from "@/lib/server-performance";
+import { getRenderMemberRow } from "@/lib/supabase/current-member-row";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import "./globals.css";
 import "./editorial.css";
 import "./autumn-theme.css";
 import "./christmas-theme.css";
+import "./editor-design.css";
+import "./quiet-wave.css";
+import "./profile-ui.css";
 import { SeasonalTheme } from "@/components/seasonal-theme";
 import { seasonalBootstrapScript } from "@/lib/seasonal-theme";
 import { getSeasonalSetting } from "@/lib/supabase/seasonal-setting";
 import { SeasonalSettingProvider } from "@/components/seasonal-setting-provider";
+import { RoleLabBanner } from "@/components/role-lab-banner";
 
 export const metadata: Metadata = {
   title: "Newavely · 뉴웨이브 공동체",
@@ -34,7 +40,7 @@ async function getCurrentNavState(): Promise<{ role: Role | null; signedIn: bool
     const { supabase, user } = await getRequestAuth();
     if (!user) return signedOut;
 
-    const { data } = await supabase.from("members").select("role, status").eq("auth_user_id", user.id).maybeSingle();
+    const { data } = await measureServerWork("query.navigation-member", () => getRenderMemberRow(supabase, user.id));
     if (!isRegisteredMember(data)) return { role: null, signedIn: true };
     const role = data?.role;
     return { role: roles.includes(role as Role) ? (role as Role) : null, signedIn: true };
@@ -47,7 +53,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const authEnabled = hasSupabaseEnv();
   const locale = parseLocale((await cookies()).get(localeCookie)?.value);
   const { role: navRole, signedIn } = await getCurrentNavState();
-  const visibleNavItems = getVisibleNavItems(navRole);
+  const access = navRole && navRole !== "admin" && navRole !== "owner" ? await renderAccess() : [];
+  const visibleNavItems = getVisibleNavItems(navRole, access);
   const seasonalSetting = await getSeasonalSetting();
   const themeScript = `
     (() => {
@@ -67,10 +74,11 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
 
   return (
     <html lang="ko" suppressHydrationWarning>
-      <body>
+      <body data-role-lab={process.env.ROLE_LAB_ENABLED === "true" ? "true" : undefined}>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <script dangerouslySetInnerHTML={{ __html: seasonalBootstrapScript(seasonalSetting.preference) }} />
         <LanguageProvider initialLocale={locale}>
+        <RoleLabBanner />
         <SeasonalSettingProvider initial={seasonalSetting}>
         <SeasonalTheme signedIn={signedIn} />
         <div className="app-shell editorial-shell">
@@ -78,7 +86,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <div className="brand-header">
             <MobileMenuButton />
             <BrandLink>
-              <Image alt="" className="brand-mark seasonal-logo" height={44} src="/newave-icon.png" width={34} />
+              <span className="newave-logo" aria-hidden="true" />
             </BrandLink>
             <NavigationAccount signedIn={signedIn} authEnabled={authEnabled} />
             </div>

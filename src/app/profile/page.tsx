@@ -41,8 +41,7 @@ export default async function ProfilePage() {
             memberLinkRequests={readyData.memberLinkRequests}
             memberStatusMessages={readyData.memberStatusMessages}
             eyebrow="내 프로필"
-            backHref="/"
-            backLabel="대시보드"
+            backHref={null}
             showLinkRequest={member.status === "new"}
           />
         );

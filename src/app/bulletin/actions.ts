@@ -1,4 +1,5 @@
 "use server";
+import { readIndividualAccess } from "@/lib/supabase/individual-access";
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -18,6 +19,7 @@ export async function deleteBulletin(input: { date: string; version: number }): 
     const result = await supabase.rpc("delete_bulletin", { p_date: input.date, p_version: input.version });
     if (result.error) return { ok: false, error: result.error.code === "40001" ? "conflict" : result.error.code === "42501" ? "forbidden" : "failed" };
     revalidatePath("/bulletin");
+    revalidatePath("/calendar");
     return { ok: true };
   } catch { return { ok: false, error: "failed" }; }
 }
@@ -28,7 +30,7 @@ export async function loadBulletinAnnouncements(): Promise<{ data?: Announcement
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { message: "로그인이 필요합니다." };
     const { data: member, error } = await supabase.from("members").select("role,status").eq("auth_user_id", user.id).maybeSingle();
-    if (error || !canManageBulletin(member)) return { message: "등록된 관리자만 광고를 가져올 수 있습니다." };
+    if (error || (!canManageBulletin(member) && !(await readIndividualAccess(supabase)).includes("sheetSync"))) return { message: "광고 동기화 권한이 필요합니다." };
     // Fixed server-owned spreadsheet and gid; never accept arbitrary sheet URLs from clients.
     const sheet = await readGoogleSheetTabCells(announcementSpreadsheetId, 0);
     let data: AnnouncementImport;
@@ -67,10 +69,11 @@ export async function saveWebBulletin(input: { title: string; date: string; cont
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { ok: false, message: "로그인이 필요합니다." };
     const { data: member } = await supabase.from("members").select("role,status").eq("auth_user_id", user.id).maybeSingle();
-    if (!canManageBulletin(member)) return { ok: false, message: "등록된 관리자만 수정할 수 있습니다." };
+    if (!canManageBulletin(member) && !(await readIndividualAccess(supabase)).includes(input.publish ? "publish" : "bulletin")) return { ok: false, message: "주보 권한을 확인해주세요." };
     const result = await supabase.rpc("save_web_bulletin", { p_title: input.title, p_date: input.date, p_content: input.content, p_version: input.version, p_publish: input.publish });
     if (result.error) return { ok: false, message: result.error.code === "P0001" ? result.error.message : "저장하지 못했습니다. 연결 및 DB 설정을 확인해주세요." };
     revalidatePath("/bulletin");
+    if (input.publish) revalidatePath("/calendar");
     return { ok: true, message: input.publish ? "주보를 게시했습니다." : "초안을 저장했습니다." };
   } catch { return { ok: false, message: "저장하지 못했습니다. 다시 시도해주세요." }; }
 }
@@ -103,6 +106,7 @@ export async function publishBulletin(form: FormData): Promise<{ ok: boolean; me
       return { ok: false, message: saved.error.code === "P0001" ? saved.error.message : "주보를 저장하지 못했습니다." };
     }
     revalidatePath("/bulletin");
+    revalidatePath("/calendar");
     return { ok: true, message: "주보를 저장했습니다." };
   } catch {
     return { ok: false, message: "연결을 확인한 뒤 다시 시도해주세요." };

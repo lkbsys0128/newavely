@@ -3,8 +3,8 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { loadTsModule } from "./load-ts-module.mjs";
 
-const { translatedText, translatedBulletinRow, validBulletinEnglish } = loadTsModule("../src/lib/bulletin-translation.ts");
-const { emptyBulletinContent, validBulletinContent, bulletinNextPrayerPerson } = loadTsModule("../src/lib/bulletin-content.ts");
+const { translatedText, translatedBulletinRow, validBulletinEnglish, bulletinTitleSourceMatches } = loadTsModule("../src/lib/bulletin-translation.ts");
+const { emptyBulletinContent, validBulletinContent, bulletinNextPrayerPerson, withWorshipLabels } = loadTsModule("../src/lib/bulletin-content.ts");
 const row = () => ({ id: "one", title: "기도", person: "김도현 형제", body: "공동체", url: "https://example.com", image: "", standing: true,
   en: { title: { source: "기도", value: "Prayer" }, person: { source: "김도현 형제", value: "김도현 형제" }, body: { source: "공동체", value: "Community" } } });
 
@@ -29,6 +29,40 @@ test("English reflection explanations require the matching source notes snapshot
   source.reflectionNotes[0].note = "변경";
   assert.equal(translatedBulletinRow(source, "en").reflectionNotes.length, 0);
   assert.equal(translatedBulletinRow(source, "ko").reflectionNotes[0].note, "변경");
+});
+
+test("reviewed worship title translations survive only approved spacing variants", () => {
+  const pairs = [["경배와찬양", "경배와 찬양", "Praise & Worship"], ["성경봉독", "성경 봉독", "Scripture Reading"], ["결단찬양", "결단 찬양", "Song of Response"]];
+  for (const [compact, spaced, english] of pairs) {
+    for (const [previous, current] of [[compact, spaced], [spaced, compact]]) {
+      const item = { ...row(), title: current, en: { title: { source: previous, value: english } } };
+      const before = JSON.stringify(item);
+      assert.equal(bulletinTitleSourceMatches(current, previous), true);
+      assert.equal(translatedBulletinRow(item, "en").title, english);
+      assert.equal(translatedBulletinRow(item, "ko").title, current);
+      assert.equal(JSON.stringify(item), before);
+      const defaults = withWorshipLabels({ ...row(), title: current, en: undefined });
+      assert.equal(defaults.en.title.source, current);
+      assert.equal(translatedBulletinRow(defaults, "en").title, defaults.en.title.value);
+      assert.notEqual(defaults.en.title.value, current);
+    }
+  }
+});
+
+test("title spacing exceptions never acknowledge changed facts or other fields", () => {
+  for (const [current, previous] of [["결단 찬양", "경배와찬양"], ["새 말씀 제목", "말씀 제목"], ["성경 봉독 누가복음", "성경봉독"], ["아버지 가방", "아버지가 방"], ["12/20 기도", "12/13 기도"]]) {
+    assert.equal(bulletinTitleSourceMatches(current, previous), false);
+    const item = { ...row(), title: current, en: { title: { source: previous, value: "Old translation" } } };
+    assert.equal(translatedBulletinRow(item, "en").title, current);
+  }
+  const item = { ...row(), title: "성경 봉독", body: "성경 봉독", person: "성경 봉독", linkLabel: "성경 봉독", en: Object.fromEntries(["title", "body", "person", "linkLabel"].map(key => [key, { source: "성경봉독", value: "Scripture Reading" }])) };
+  const english = translatedBulletinRow(item, "en");
+  assert.equal(english.title, "Scripture Reading");
+  for (const field of ["body", "person", "linkLabel"]) assert.equal(english[field], item[field]);
+  item.en.title.value = " ";
+  assert.equal(translatedBulletinRow(item, "en").title, item.title);
+  delete item.en.title;
+  assert.equal(translatedBulletinRow(item, "en").title, item.title);
 });
 
 test("English metadata validation rejects malformed, oversized and unsafe link data", () => {

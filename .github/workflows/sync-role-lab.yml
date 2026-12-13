@@ -1,0 +1,49 @@
+name: Sync role lab
+
+on:
+  workflow_run:
+    workflows: [Validate]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  sync:
+    name: Update isolated role preview
+    if: >-
+      github.repository == 'lkbsys0128/newavely' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.path == '.github/workflows/validate.yml' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: sync-newavely-role-lab
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      statuses: read
+    steps:
+      # Only load the trusted default-branch script. Never use PR artifacts or caches.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            /scripts/sync-role-lab.mjs
+            /scripts/role-lab-migrations.mjs
+            /scripts/supabase-prod-ca-2021.crt
+            /scripts/role-lab-migrate.sql
+            /db/
+          sparse-checkout-cone-mode: false
+
+      - name: Migrate isolated test database, mirror validated main and check Preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ROLE_LAB_DB_URL: ${{ secrets.ROLE_LAB_DB_URL }}
+          ROLE_LAB_SQL_APPROVALS: ${{ vars.ROLE_LAB_SQL_APPROVALS }}
+          VALIDATED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: node scripts/sync-role-lab.mjs

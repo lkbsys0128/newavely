@@ -1,10 +1,12 @@
 import { createHash, createHmac } from "node:crypto";
 import type { PrayerGenerationInput } from "./prayer-generation";
+import { roleLabBlocksExternalEffects } from "./role-lab-config";
 
 export type PrayerAgentConfig = { provider?: "workspace"; triggerId: string; accessToken: string; signingSecret: string; appUrl: string }
   | { provider: "responses"; triggerId: "responses_v1"; accessToken: string; signingSecret: string; appUrl: string; model: string };
 
 export function readPrayerAgentConfig(env: Record<string, string | undefined>): PrayerAgentConfig | null {
+  if (roleLabBlocksExternalEffects(env)) return null;
   if (env.PRAYER_GENERATION_ENABLED !== "true") return null;
   const responses = env.PRAYER_GENERATION_PROVIDER === "responses";
   if (env.PRAYER_GENERATION_PROVIDER && !["responses", "workspace"].includes(env.PRAYER_GENERATION_PROVIDER)) return null;

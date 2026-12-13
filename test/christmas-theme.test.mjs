@@ -15,8 +15,8 @@ test("sermon readers never activate seasonal artwork, even when globally enabled
   }
   assert.equal(isSeasonalThemeExcluded("/bulletin"), false);
   assert.equal(isSeasonalThemeExcluded("/prayer"), false);
-  assert.match(component, /if \(!enabled \|\| excluded\) return null/);
-  assert.match(component, /\[preference, excluded\]/);
+  assert.match(component, /if \(!personalReady \|\| !enabled \|\| excluded\) return null/);
+  assert.match(component, /\[preference, excluded, personalReady\]/);
 });
 const css = readFileSync(new URL("../src/app/christmas-theme.css", import.meta.url), "utf8");
 const layout = readFileSync(new URL("../src/app/layout.tsx", import.meta.url), "utf8");
@@ -69,10 +69,9 @@ test("personal theme choices override defaults without granting global write acc
 
 test("theme is opt-in scoped and preserves logo, typography and semantic status colors", () => {
   assert.doesNotMatch(css, /--danger\s*:|--accent-2\s*:|font-family\s*:/);
-  const nonVillageCss = css.replace(/\.christmas-foreground \.christmas-village,\s*\.christmas-foreground\[data-intensity="quiet"\] \.christmas-village \{[^}]*\}/, "");
-  const nonArtworkCss = nonVillageCss.replace(/\.christmas-foreground \.christmas-(?:mountains|star) \{[^}]*\}/g, "");
+  const nonArtworkCss = css.replace(/\.christmas-foreground \.christmas-mountains \{[^}]*\}/g, "");
   assert.doesNotMatch(nonArtworkCss, /filter\s*:/);
-  assert.match(layout, /src="\/newave-icon.png"/);
+  assert.match(layout, /className="newave-logo"/);
   assert.doesNotMatch(layout, /christmas-mark|Snowflake/);
   assert.match(layout, /<SeasonalTheme signedIn=\{signedIn\}/);
   assert.match(css, /:root\[data-season="christmas"\]/);
@@ -95,9 +94,9 @@ test("decorations are inert, paused when hidden, and disabled for reduced motion
   assert.match(css, /orientation: landscape/);
 });
 
-test("snow is a separate non-interactive body overlay with independent pause and density", () => {
+test("snow sits between the page and foreground art and retains independent pause and density", () => {
   assert.match(component, /<\/div>\s*<div className="christmas-snow" data-intensity=\{intensity\} data-paused=\{paused\} aria-hidden="true"/);
-  assert.match(css, /\.christmas-snow \{[^}]*position: fixed;[^}]*pointer-events: none;[^}]*z-index: 20;/);
+  assert.match(css, /\.christmas-snow \{[^}]*position: fixed;[^}]*pointer-events: none;[^}]*z-index: 1;/);
   assert.match(css, /\.christmas-snow\[data-paused="true"\] \* \{ animation-play-state: paused !important;/);
   assert.match(css, /\.christmas-snow\[data-intensity="quiet"\] i:nth-child/);
 });
@@ -111,32 +110,38 @@ test("fixed winter landscape shares the page background without opaque page mask
   assert.doesNotMatch(css, /winter-sky-top|winter-sky-middle|winter-sky-bottom/);
 });
 
-test("characters layer above text while controls and end-of-page clearance remain accessible", () => {
+test("winter artwork covers the app as a single layer and clears native overlays", () => {
   const foreground = component.split('className="christmas-scene christmas-foreground"')[1].split('className="christmas-snow"')[0];
   for (const object of ["mountains", "village", "ground", "trees", "star", "snowman", "nativity", "lantern"]) {
     assert.ok(foreground.includes(`christmas-${object}`), `${object} must be in front of text`);
   }
   assert.doesNotMatch(foreground, /christmas-sky/);
   assert.match(css, /\.christmas-foreground\[data-intensity="quiet"\] :is\(\.christmas-mountains, \.christmas-village, \.christmas-ground, \.christmas-trees\) \{ opacity: 1; \}/);
-  assert.match(css, /\.christmas-foreground \{ z-index: 1; \}/);
-  assert.match(css, /:is\(form, button, summary, label, input, select, textarea, \[role="button"\]\) \{\s*position: relative;\s*z-index: 2;/);
-  assert.doesNotMatch(css, /:is\(form, button, a,/);
-  assert.doesNotMatch(css, /:has\(:is\(button, a,/);
+  assert.match(layout, /<SeasonalTheme signedIn=\{signedIn\} \/>\s*<div className="app-shell editorial-shell">/);
+  assert.match(css, /\.app-shell \{ isolation: isolate; \}/);
+  assert.match(css, /\.christmas-foreground \{ z-index: 2; \}/);
+  assert.match(css, /body:has\(:modal, :popover-open\) :is\(\.christmas-scene, \.christmas-snow\) \{ display: none; \}/);
+  assert.doesNotMatch(css, /:is\(form, button,/);
   assert.match(css, /\.page-transition \{\s*animation: none;\s*padding-bottom: calc\(var\(--winter-reserve\)/);
   assert.doesNotMatch(css, /height: calc\(100dvh - var\(--winter-reserve\)/);
   assert.match(css, /:is\(\.christmas-snowman, \.christmas-nativity, \.christmas-lantern\) \{ opacity: 1; \}/);
 });
 
 test("mobile art uses a stable bottom layer without per-scroll JavaScript", () => {
-  assert.match(css, /@media \(max-width: 1100px\) \{[\s\S]*?\.christmas-scene \{\s*--scene-left: 0px;\s*top: auto;\s*bottom: 0;\s*height: calc\(260px \+ env\(safe-area-inset-bottom\)\);\s*transform: translateZ\(0\);/);
-  assert.match(css, /\.christmas-scene\[data-intensity="full"\] \.christmas-star \{ top: auto; bottom: 176px; \}/);
+  assert.match(css, /top: auto; bottom: 0; height: calc\(var\(--landscape-height\) \+ env\(safe-area-inset-bottom\)\);/);
+  assert.match(css, /transform: translateZ\(0\);/);
+  assert.match(css, /--landscape-height: 48px/);
+  assert.match(css, /--landscape-height: 64px/);
+  assert.match(css, /--landscape-height: 80px/);
+  assert.match(css, /--landscape-height: 32px/);
   assert.doesNotMatch(component, /visualViewport|requestAnimationFrame|addEventListener\("scroll"/);
 });
 
-test("village is subtly translucent in both full and quiet scenes", () => {
-  assert.match(css, /\.christmas-foreground \.christmas-village,\s*\.christmas-foreground\[data-intensity="quiet"\] \.christmas-village \{ opacity: \.6; filter: brightness\(\.75\); \}/);
-  assert.match(css, /\.christmas-mountains \{ filter: brightness\(\.5\); \}/);
-  assert.match(css, /\.christmas-star \{ filter: brightness\(1\.2\); \}/);
+test("mountain shadows adapt to the theme without dimming village lights or the star", () => {
+  assert.match(css, /\.christmas-foreground \.christmas-village,\s*\.christmas-foreground\[data-intensity="quiet"\] \.christmas-village \{ opacity: \.9; \}/);
+  assert.match(css, /\.christmas-mountains \{ filter: brightness\(var\(--winter-peak-light\)\); \}/);
+  assert.match(css, /--winter-peak-light: 1;/);
+  assert.match(css, /--winter-peak-light: \.48;/);
   assert.doesNotMatch(css, /\[data-intensity="quiet"\] \.christmas-star \{[^}]*animation: none/);
 });
 
@@ -163,17 +168,39 @@ test("pixel assets are small local transparent SVGs without external references 
   assert.ok(bytes < 25000, `SVG budget: ${bytes} bytes`);
 });
 
-test("winter palette foregrounds maintain WCAG AA contrast", () => {
+test("Quiet Wave palette foregrounds maintain WCAG AA contrast across seasons", () => {
   const luminance = hex => {
     const rgb = hex.match(/\w\w/g).map(v => parseInt(v, 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
     return rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722;
   };
-  const blocks = css.split(":root[data-season=\"christmas\"][data-theme=\"dark\"]");
-  for (const block of blocks) {
+  const palette = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
+  const blocks = palette.slice(0, palette.indexOf("\n* {")).split(':root[data-theme="dark"]');
+  const winter = [...css.matchAll(/:root(?:\[data-theme="dark"\])?\[data-season="christmas"\]\s*\{([^}]*--logo-ink:[^}]*)\}/g)];
+  assert.equal(winter.length, 2);
+  // Seasonal overrides inherit shared colors from the corresponding base theme.
+  blocks.push(...winter.map((match, index) => blocks[index].split("}")[0] + match[1]));
+  for (const [index, block] of blocks.entries()) {
     const tokens = Object.fromEntries([...block.split("}")[0].matchAll(/--([\w-]+):\s*#([0-9a-f]{6})/g)].map(m => [m[1], m[2]]));
-    for (const [fg, bg] of [["ink", "surface"], ["muted", "surface"], ["accent-dark", "soft-strong"]]) {
+    if (index === 3) {
+      assert.deepEqual([tokens.bg, tokens["surface-strong"], tokens.ink, tokens.accent, tokens["highlight-ink"]],
+        ["171b24", "222834", "f5f3ee", "b5cdda", "f2d3a0"]);
+      assert.match(block, /--control-border: var\(--line-strong\)/);
+      tokens["control-border"] = tokens["line-strong"];
+    }
+    const pairs = [["ink", "surface"], ["muted", "surface"], ["ink", "bg"], ["muted", "bg"], ["accent-dark", "soft-strong"]];
+    if (block.includes("--logo-ink: var(--highlight-ink)")) {
+      if (index === 1) assert.equal(tokens["highlight-ink"], "e8ce96");
+      tokens["logo-ink"] = tokens["highlight-ink"];
+      pairs.push(["highlight-ink", "surface"], ["highlight-ink", "soft-strong"], ["accent", "bg"], ["accent", "surface"]);
+    }
+    if (tokens["logo-ink"]) pairs.push(["logo-ink", "surface-strong"], ["logo-ink", "bg"], ["accent", "surface-strong"]);
+    for (const [fg, bg] of pairs) {
       const values = [luminance(tokens[fg]), luminance(tokens[bg])].sort((a, b) => b - a);
       assert.ok((values[0] + .05) / (values[1] + .05) >= 4.5, `${fg} on ${bg}`);
+    }
+    for (const bg of ["bg", "surface"]) {
+      const values = [luminance(tokens["control-border"]), luminance(tokens[bg])].sort((a, b) => b - a);
+      assert.ok((values[0] + .05) / (values[1] + .05) >= 3, `control border on ${bg}`);
     }
   }
 });
