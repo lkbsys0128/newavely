@@ -15,9 +15,9 @@
 .day[data-outside="true"] { color: var(--muted); }
 .day[aria-current="date"] .number { border: 1px solid currentColor; border-radius: 50%; font-weight: var(--font-weight-ui); }
 .day[aria-pressed="true"] { background: var(--interaction-selected); border-color: var(--interaction-border); color: var(--interaction-ink); }
-.marker { display: flex; align-items: center; justify-content: center; gap: 3px; height: 12px; }
-.marker i { width: 4px; height: 4px; background: currentColor; border-radius: 50%; }
-.marker small { font-size: 10px; line-height: 1; }
+.marker { display: flex; align-items: center; justify-content: center; gap: 3px; height: 12px; color: var(--accent); }
+.marker i { width: 14px; height: 4px; flex: 0 0 14px; background: var(--accent); border-radius: 2px; }
+.marker small { font-size: 10px; line-height: 1; font-weight: var(--font-weight-ui); }
 .details { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--line); }
 .detailHeading { flex-wrap: wrap; }
 .detailHeading > span { font-size: 12px; color: var(--muted); }

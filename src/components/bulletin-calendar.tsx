@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 import { useLanguage } from "./language-provider";
 import { safeBulletinUrl, type BulletinRow } from "@/lib/bulletin-content";
@@ -8,18 +8,18 @@ import { bulletinEventDates, calendarDays, calendarMonth, pacificCalendarToday, 
 import styles from "./bulletin-calendar.module.css";
 import { translatedBulletinRow } from "@/lib/bulletin-translation";
 
+function subscribeToday(update: () => void) {
+  document.addEventListener("visibilitychange", update);
+  return () => document.removeEventListener("visibilitychange", update);
+}
+function serverToday() { return ""; }
+
 export function BulletinCalendar({ rows, date }: { rows: BulletinRow[]; date: string }) {
   const { locale, t } = useLanguage();
-  const [month, setMonth] = useState(() => calendarMonth(date));
-  const [selected, setSelected] = useState(date);
-  const [today, setToday] = useState("");
-  useEffect(() => {
-    const current = pacificCalendarToday(); setMonth(calendarMonth(current)); setSelected(current);
-    const update = () => setToday(pacificCalendarToday());
-    update();
-    document.addEventListener("visibilitychange", update);
-    return () => document.removeEventListener("visibilitychange", update);
-  }, []);
+  const today = useSyncExternalStore(subscribeToday, pacificCalendarToday, serverToday);
+  const [selection, setSelection] = useState<{ month: string; day: string } | null>(null);
+  const month = selection?.month ?? calendarMonth(today || date);
+  const selected = selection?.day ?? (today || date);
   const days = calendarDays(month);
   const events = useMemo(() => rows.map(row => ({ row, dates: bulletinEventDates(row, date, month) })), [rows, date, month]);
   const byDay = new Map<string, BulletinRow[]>();
@@ -27,7 +27,7 @@ export function BulletinCalendar({ rows, date }: { rows: BulletinRow[]; date: st
   const selectedRows = sortBulletinEvents(byDay.get(selected) ?? []);
   const undated = events.filter(event => event.dates.length === 0 && !/매주/.test(`${event.row.title}\n${event.row.body}`));
   const format = (value: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale === "ko" ? "ko-KR" : "en-US", { timeZone: "UTC", ...options }).format(new Date(`${value}T00:00:00Z`));
-  const move = (offset: number) => { const next = calendarMonth(month, offset); setMonth(next); setSelected(next); };
+  const move = (offset: number) => { const next = calendarMonth(month, offset); setSelection({ month: next, day: next }); };
   const details = (items: BulletinRow[]) => items.map(original => { const row = translatedBulletinRow(original, locale); return <article key={row.id} className={styles.event}>
     <h4>{row.title}</h4><p className={styles.person}>{row.schedule?.time || t(row.schedule?.allDay ? "sermonAllDay" : "sermonUnknownTime")}</p>{row.person ? <p className={styles.person}>{row.person}</p> : null}
     {row.body ? <p>{row.body}</p> : null}
@@ -39,7 +39,7 @@ export function BulletinCalendar({ rows, date }: { rows: BulletinRow[]; date: st
       <h3 aria-live="polite">{format(month, { year: "numeric", month: "long" })}</h3>
       <div className={styles.controls}>
         <button type="button" title={t("bulletinCalendarPrevious")} aria-label={t("bulletinCalendarPrevious")} onClick={() => move(-1)}><ChevronLeft size={18} aria-hidden="true" /></button>
-        <button type="button" className={styles.todayButton} onClick={() => { const current = pacificCalendarToday(); setToday(current); setMonth(calendarMonth(current)); setSelected(current); }}>{t("bulletinCalendarToday")}</button>
+        <button type="button" className={styles.todayButton} onClick={() => { const current = pacificCalendarToday(); setSelection({ month: calendarMonth(current), day: current }); }}>{t("bulletinCalendarToday")}</button>
         <button type="button" title={t("bulletinCalendarNext")} aria-label={t("bulletinCalendarNext")} onClick={() => move(1)}><ChevronRight size={18} aria-hidden="true" /></button>
       </div>
     </div>
@@ -47,9 +47,9 @@ export function BulletinCalendar({ rows, date }: { rows: BulletinRow[]; date: st
     <div className={styles.grid} role="group" aria-label={t("bulletinCalendarDates")}>
       {days.map(day => {
         const count = byDay.get(day)?.length ?? 0;
-        return <button key={day} type="button" className={styles.day} data-outside={day.slice(0, 7) !== month.slice(0, 7)} aria-current={day === today ? "date" : undefined} aria-pressed={selected === day}
+        return <button key={day} type="button" data-tab-swipe="" className={styles.day} data-outside={day.slice(0, 7) !== month.slice(0, 7)} aria-current={day === today ? "date" : undefined} aria-pressed={selected === day}
           aria-label={`${format(day, { month: "long", day: "numeric", weekday: "long" })}${day === today ? `, ${t("bulletinCalendarToday")}` : ""}, ${t("bulletinCalendarEvents")} ${count}`}
-          aria-controls="bulletin-calendar-details" onClick={() => { setSelected(day); if (day.slice(0, 7) !== month.slice(0, 7)) setMonth(calendarMonth(day)); }}>
+          aria-controls="bulletin-calendar-details" onClick={() => setSelection({ month: calendarMonth(day), day })}>
           <span className={styles.number}>{Number(day.slice(8))}</span>
           <span className={styles.marker} aria-hidden="true">{count > 0 ? <><i />{count > 1 ? <small>{count}</small> : null}</> : null}</span>
         </button>;

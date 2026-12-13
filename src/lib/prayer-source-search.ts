@@ -1,5 +1,6 @@
 import { decodeHTML } from "entities";
 import { parseBibleLink } from "./bible-links";
+import { roleLabBlocksExternalEffects } from "./role-lab-config";
 
 export function safePrayerSourceUrl(value: string): boolean {
   return Boolean(parseBibleLink(value)) || safeSourceUrl(value);
@@ -18,6 +19,7 @@ export function safeSourceUrl(value: string): boolean {
 }
 
 export async function fetchPrayerSources(query: string, apiKey: string, request: typeof fetch = fetch): Promise<PrayerSourceResult[]> {
+  if (roleLabBlocksExternalEffects(process.env)) throw new Error("search-unavailable");
   const url = new URL("https://serpapi.com/search.json");
   url.search = new URLSearchParams({ engine: "google", q: `${query} 찬양 가사`, hl: "ko", gl: "kr", api_key: apiKey }).toString();
   // The provider requires the key in the query; never log this URL or return metadata.

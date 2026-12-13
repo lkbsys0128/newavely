@@ -1,5 +1,24 @@
 # Newavely
 
+## 역할 체험 환경
+
+최고관리자의 실제 역할별 화면/동작 확인은 별도 테스트 Supabase와 Preview에서 수행합니다. 운영 계정의 역할을 수정하지 않으며, 실제 테스트 계정 세션과 기존 서버 권한/RLS를 사용합니다. 설정과 검증 절차, `ROLE_LAB_*` 환경 변수는 [역할 체험 가이드](docs/role-lab.md)를 참고하세요. 기본 비활성이며 운영 DB migration은 없습니다.
+
+## Pull Request Validation
+
+Use Node.js from `.node-version`. The `Validate` GitHub workflow runs locked dependency
+installation, changed-file lint, full typechecking, tests and a production build
+without application credentials. It never deploys or runs migrations. See
+[CI validation and rollout](docs/ci-validation.md) for local commands, limitations
+and the separate approval needed to make this check mandatory before merging.
+
+## 운영 준비와 장애 대응
+
+주일 핵심 서비스 확인, 장애 분류, Cron 확인, 승인 후 적용 순서와 복구 한계는
+[운영 준비 런북](docs/operations-readiness.md)을 참고합니다. 문서의 제안은
+운영 설정 변경이나 배포 승인을 의미하지 않습니다.
+최적화 PR별 검증 범위와 미완료 외부 검증은 [검토 현황](docs/optimization-progress.md)에 정리합니다.
+
 ## 요청 전 미승인 계정 (064)
 
 - `db/064_request_only_registration.sql`을 063 이후, 앱 배포 전에 적용합니다.
@@ -28,6 +47,22 @@ Choosing Site default removes that override. Legacy personal storage keys remain
 English sermon reading routes always disable seasonal decorations, regardless of either setting.
 No additional environment variables are required.
 
+### 프로필 아바타 (069)
+
+`db/069_member_avatars.sql`을 068 다음에 **비운영 DB에서 먼저 검증**한 뒤 앱 배포 전에 적용합니다. 추가 환경 변수나 Storage 버킷은 없습니다. active/care 등록 멤버는 기독교 테마 아바타 20종 또는 기본 실루엣을 선택합니다. 사진 업로드는 지원하지 않습니다. 등록 멤버끼리 아바타·이름·순만 공유하고 연락처·출석·메모의 기존 권한은 유지합니다.
+
+저장 RPC는 본인만 변경, preset allowlist, 충돌 검사, 감사 로그를 원자적으로 처리합니다. 가입 대기·비활성·삭제 계정·익명은 저장할 수 없습니다. 일반 custom-fields 수정과 교적 병합으로 다른 사람의 아바타를 덮어쓰지 않습니다.
+
+`get_member_profile_directory()`는 등록 멤버에게 이름·순·아바타만 반환합니다. 기존 members RLS를 넓히지 않으며 멤버/순 화면에서만 부족한 공개 프로필을 보완합니다. 공통 통계에는 이 목록을 사용하지 않습니다.
+
+검증: `npm test`의 `member-avatar-sql.test.mjs`는 격리된 PGlite에서 권한·충돌·감사와 디렉터리 반환 필드를 검사합니다. Preview DB에 069 적용 후 실제 선택·저장을 확인해야 합니다. 운영 DB에는 자동 적용하지 않습니다.
+
+캘린더는 `get_public_bulletin()`의 최신 게시본 일정과 기존 앱 일정을 합쳐 표시합니다. 주보 초안·숨긴 섹션은 제외하며 날짜·정규화한 제목·시간 기준으로 중복을 제거합니다. 같은 제목이라도 시간이 다른 일정은 유지합니다. DB에 복사하지 않으며, 게시/삭제 후 다음 조회에 반영됩니다. 주보 조회 실패 시 기존 일정은 유지합니다.
+
+### 출석 이벤트 원자적 생성 (071)
+
+`db/071_atomic_attendance_events.sql`은 068까지 적용된 DB에 앱 배포 **전에** 적용합니다. 069 아바타 마이그레이션과 독립적입니다. 자동/수동 생성이 동일 RPC를 사용하여 재시도·동시 요청 시 기존 이벤트를 보존하고 누락된 항목만 생성합니다. 이벤트와 감사 기록은 함께 커밋되거나 롤백됩니다. 기존 중복 행이나 출석 기록은 삭제·병합하지 않습니다. 부순장은 기존 출석을 조회·체크하지만 이벤트 자동 생성을 시도하지 않습니다. 새 환경변수나 Cron 스케줄 변경은 없습니다. 검증·적용·롤백은 `docs/attendance-event-provisioning.md`를 참고합니다. 운영 적용에는 별도 승인이 필요합니다.
+
 ### 설교 자료와 주보 작성 (068)
 
 `db/068_sermon_materials.sql`을 067 다음에 적용합니다. `/sermons`에서 승인된 관리자/최고관리자가 설교 원문과 나눔 자료를 저장하고 준비 완료로 표시합니다. 새 주보 편집기에서 설교를 선택하고, 영문 설교·나눔·광고 AI 초안을 각각 검토 후 적용합니다. 기존 주보 저장/게시와 버전 검사를 유지합니다. 최고관리자는 권한 페이지에서 역할별 메뉴를 확인할 수 있습니다.
@@ -55,7 +90,7 @@ No additional environment variables are required.
 - `db/063_atomic_attendance.sql`을 062 다음, 앱 배포 **전에** 적용합니다. 단일/모두 출석 체크가 이 RPC를 사용하므로 migration 없이 배포하면 저장이 실패합니다. 운영 적용 전 Preview DB에서 검증합니다.
 - 출석 상태 변경과 감사 기록이 한 트랜잭션입니다. 현재 등록 상태·역할·순 범위를 DB에서도 검사하고, 현재 사유를 보존하며 동일 기록은 잠금 후 변경합니다. service-role 대리 저장이나 비원자적 fallback은 없습니다.
 - 페이지별로 사용하지 않는 출석/돌봄 이력과 통계 계산을 생략합니다. 상세 페이지는 해당 멤버의 이력만 포함하며 기존 멤버 visibility는 유지합니다. 출석 공통 통계는 여전히 공통 명단으로 계산합니다.
-- `PERFORMANCE_LOGGING=1`은 선택적인 서버 전용 설정입니다. Preview에서 켜면 `page.*`, `query.members`의 소요 시간만 서버 로그에 남깁니다. 이름, ID, 쿼리, 원문 오류, 토큰은 기록하지 않습니다. 기본은 꺼짐이며 `NEXT_PUBLIC_` 접두사를 사용하지 않습니다.
+- `PERFORMANCE_LOGGING=1`은 선택적인 서버 전용 설정입니다. Preview에서 켜면 인증, 페이지 로더, 주요 조회의 시간과 성공/실패를 임의 trace ID로 연결합니다. 개인정보 ID, 쿼리, 원문 오류, 토큰은 기록하지 않습니다. 기본은 꺼짐이며 `NEXT_PUBLIC_` 접두사를 사용하지 않습니다. 범위와 해석은 [성능 측정 문서](docs/performance-instrumentation.md)를 참고합니다.
 - 재현 가능한 가짜 데이터 벤치마크: `node scripts/benchmark-app-stats.mjs --baseline=3312050`. DB/네트워크 시간은 포함하지 않으며 운영 데이터에 연결하지 않습니다.
 - `vercel.json`의 중복 `crons` 키를 하나로 합쳐 주일 이벤트 생성과 새가족 동기화를 모두 보존합니다. 현재 배포 플랜의 cron 개수 제한을 배포 전에 확인합니다.
 - RLS 인덱스 변경, 서버 지역 이동, 사용자 간 데이터 캐시는 포함하지 않습니다. 이 항목들은 운영 실행계획/latency 측정 이후 별도 검토합니다.
@@ -254,8 +289,10 @@ test/
 의존성 설치:
 
 ```bash
-npm install
+npm ci
 ```
+
+기존 체크아웃은 `npm ci`로 잠금 파일을 그대로 설치합니다. 직접 의존성은 검증된 정확한 버전으로 고정하며 `.npmrc`의 `save-exact=true`를 유지합니다. 새 패키지나 업데이트는 별도 feature branch에서 `npm install package@version --save-exact`로 명시하고, `package.json`과 `package-lock.json`을 함께 검토합니다. `npm audit fix --force`나 잠금 파일 삭제로 일괄 업데이트하지 않습니다. 자세한 검증·업데이트 절차는 [의존성 관리](docs/dependency-management.md)를 참고하세요.
 
 로컬 환경 변수 파일에 아래 값을 추가합니다.
 

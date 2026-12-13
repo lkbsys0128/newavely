@@ -1,4 +1,6 @@
 import { hasPermission, roles, type Role } from "@/lib/rbac";
+import { randomUUID } from "node:crypto";
+import { classifyDataLoadError, type DataLoadErrorCode } from "@/lib/data-load-errors";
 import { indexAttendance } from "@/lib/attendance-index";
 import { measureServerWork } from "@/lib/server-performance";
 import { buildDailyAttendanceTotals, buildDailyGroupAttendance, type DailyAttendanceTotal, type DailyGroupAttendancePoint } from "@/lib/attendance-trend";
@@ -19,6 +21,7 @@ import type {
 } from "@/lib/types";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { scopeMembersForRole } from "@/lib/member-visibility";
+import { mergeProfileDirectory, type ProfileDirectoryRow } from "@/lib/member-profile-directory";
 import { isAttendanceRosterMember, isStatsExcludedMember } from "@/lib/member-filters";
 import { getAttendanceVisibleGroups } from "@/lib/group-filters";
 import { calculateKoreanAge, getMemberMinistryValues, ministryOptions, normalizeJobValue } from "@/lib/member-field-options";
@@ -229,7 +232,7 @@ export type OnboardingAppPageData = {
 export type AppPageData =
   | { status: "setup" }
   | { status: "auth" }
-  | { status: "error"; message: string }
+  | { status: "error"; message: string; errorCode?: DataLoadErrorCode; reference?: string }
   | OnboardingAppPageData
   | ReadyAppPageData;
 
@@ -834,11 +837,11 @@ async function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData
   }
 
   try {
-    const currentMember = await getOrCreateCurrentMember(supabase, {
+    const currentMember = await measureServerWork("auth.member", () => getOrCreateCurrentMember(supabase, {
       id: user.id,
       email: user.email,
       name: user.user_metadata?.full_name,
-    });
+    }, { renderSnapshot: true }));
 
     if (currentMember.needsOnboarding) {
       const memberLinkRequests = currentMember.id ? await getMemberLinkRequests(supabase, currentMember.id, false) : [];
@@ -850,7 +853,7 @@ async function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData
         memberLinkRequests,
       };
     }
-    if (page === "attendance" && hasPermission(currentMember.role, "attendance:write")) {
+    if (page === "attendance" && hasPermission(currentMember.role, "attendance:write") && currentMember.role !== "assistant") {
       await ensureAttendanceEvent(supabase, {
         autoCreateSundayWorship: true,
         createdByMemberId: currentMember.id,
@@ -926,7 +929,7 @@ async function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData
       : allCustomFieldDefinitions.filter((field) => !field.isSensitive);
     const memberStatusMessages = enrichMemberStatusMessages(memberStatusMessagesData, publicDashboardData.members);
     const isWelcomeAttendancePage = currentMember.role === "welcome" && page === "attendance";
-    const scopedMembers = isWelcomeAttendancePage
+    let scopedMembers = isWelcomeAttendancePage
       ? publicDashboardData.members
       : scopeMembersForRole({
           role: currentMember.role,
@@ -934,6 +937,11 @@ async function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData
           groups: dashboardData.groups,
           members: dashboardData.members,
         });
+    if (["members", "groups"].includes(page) && !["owner", "admin", "leader"].includes(currentMember.role)) {
+      const { data: directory, error } = await supabase.rpc("get_member_profile_directory");
+      if (error) throw error;
+      scopedMembers = mergeProfileDirectory(scopedMembers, (directory ?? []) as ProfileDirectoryRow[]);
+    }
     const publicPermissionRoleCounts =
       "permissionRoleCounts" in publicDashboardData ? (publicDashboardData.permissionRoleCounts as PermissionRoleCount[]) : undefined;
     const permissionRoleCounts = page === "permissions"
@@ -972,6 +980,9 @@ async function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData
       globalStats,
     };
   } catch (error) {
-    return { status: "error", message: formatSupabaseError(error) };
+    const errorCode = classifyDataLoadError(error);
+    const reference = randomUUID();
+    console.error("app_page_load_failed", { reference, code: errorCode });
+    return { status: "error", message: formatSupabaseError(error), errorCode, reference };
   }
 }

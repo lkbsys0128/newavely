@@ -65,6 +65,8 @@ Newavely는 Community Church of Seattle · Newave 공동체 운영을 위한 내
 
 ## 역할 모델
 
+- 역할 체험은 `docs/role-lab.md`의 비운영 Preview 전용입니다. 운영 역할을 임시 수정하거나 client role만 덮어쓰지 않습니다. 실제 테스트 계정 세션으로 기존 액션/RLS를 검증하며, 원래 최고관리자 확인·서명된 controller·fixture allowlist·감사 기록을 유지합니다. 외부 연동은 기본 차단합니다. 테스트 프로젝트의 owner 승격과 운영 launch URL 설정은 별도 승인을 받습니다.
+
 역할은 `src/lib/rbac.ts`의 `roles`가 기준입니다.
 
 - `owner`: 최고 관리자. owner 관련 변경과 최상위 관리 권한.
@@ -217,9 +219,21 @@ npm run build
 
 ## UI/UX 기준
 
+- 프로필 아바타는 `069_member_avatars.sql`의 `save_my_member_avatar` RPC와 기독교 테마 preset 20종/기본 실루엣을 사용합니다. 사진 업로드·Storage 버킷·사진 API는 추가하지 않습니다. active/care 등록 멤버끼리 아바타·이름·순만 공유하며 연락처·출석·메모 제한은 유지합니다. 본인만 RPC로 변경하며 일반 custom-fields 저장/교적 병합은 아바타를 덮어쓰지 않습니다. preset allowlist, 충돌 확인, 감사 로그, 익명·가입 대기·비활성·삭제 계정 차단을 유지합니다.
+- 캘린더의 주보 일정은 `community-calendar.ts`에서 최신 `get_public_bulletin()` 공개 스냅샷만 합칩니다. 초안/숨김 섹션/과거 주보 조회를 추가하지 않습니다. 날짜·제목·시간 중복 제거는 표시 단계에서만 수행하고 기존 수동 일정은 삭제하지 않습니다.
+
+### 공식 디자인: Quiet Wave
+
+모든 프론트엔드 변경은 루트 `DESIGN.md`를 먼저 읽고 따릅니다. Wave Line, 실제 공개 주보 날짜 기반 Weekly Edition, 작은 고정 Seasonal Pixel Landscape를 공식 시그니처로 유지합니다. 공통 토큰은 `globals.css`, 화면 표현은 `quiet-wave.css`, 계절 아트는 `christmas-theme.css`가 담당합니다. 계절 테마에서 UI 팔레트를 덮어쓰거나 별도 테마 시스템을 추가하지 않습니다.
+
+- 콘텐츠, 타이포그래피, 여백, 얇은 구분선을 기본으로 합니다. 페이지 섹션을 카드로 감싸거나 카드 안에 카드를 만들지 않습니다.
+- 픽셀 아트 에셋·시즌 판단·사용자 설정은 보존합니다. 풍경 높이는 모바일 48px, 태블릿 64px, 데스크톱 80px 이하이며 하단 여백을 동기화합니다. 짧은 가로 화면은 32px, 입력 포커스·편집·대화상자는 장식보다 우선합니다.
+- 날짜는 실제 공개 스냅샷만 사용합니다. 공개 데이터가 없거나 실패하면 빈 상태를 보여주고 초안·과거 주보·교적 데이터로 대체하지 않습니다.
+- 한/영, 라이트/다크, 계절 on/off, 모바일·키보드·reduced-motion 검증을 포함합니다. 새 폰트·애니메이션 의존성·데이터 노출 범위는 디자인을 이유로 늘리지 않습니다.
+
 - 새 기능과 수정하는 UI의 문구는 한국어/영어를 함께 제공합니다. `src/lib/i18n.ts`의 동일한 message key에 두 언어를 정의하고 client에서는 `useLanguage().t`, server에서는 `translate(locale, key)`를 사용합니다. `LanguageProvider`의 KOR/ENG 선택은 쿠키로 유지합니다. 새로운 네비게이션 경로는 `navMessageKeys`에도 등록합니다. 사용자 작성 내용, 이름, 찬양 제목을 자동 번역하지 않습니다. 버튼, 접근성 레이블, 로딩/빈 상태/오류 문구를 포함하고 한국어/영어 모바일 레이아웃을 모두 검사합니다. 기존 페이지 본문은 아직 한국어이며, 전체 번역 완료 전에는 문서의 기본 `lang="ko"`를 유지하고 번역된 영역에 해당 `lang`을 지정합니다.
 
-- 디자인은 새 레이아웃/정렬/폰트를 유지하고 색상은 `globals.css`의 기존 라이트/다크 팔레트를 사용합니다. 바닐라/제이드/라벤더/가넷 실험 팔레트를 다시 적용하지 않습니다. `autumn-theme.css`의 선택/hover 토큰은 기존 `--accent`, `--soft` 계열을 상속합니다.
+- 디자인 색상은 `DESIGN.md`의 Quiet Wave를 구현한 `globals.css` 라이트/다크 토큰을 사용합니다. 바닐라/제이드/라벤더/가넷 실험 팔레트를 다시 적용하지 않습니다. `autumn-theme.css`의 선택/hover 토큰은 `--accent`, `--soft` 계열을 상속합니다.
 - 폰트 굵기는 `--font-weight-ui`(650), 색상은 기존 공통 토큰을 사용합니다. 새 화면에 800~950 굵기나 색상 하드코딩을 추가하지 않습니다. 완료/경고/미출석 같은 의미 있는 상태 색상은 유지합니다. 뉴웨이브 로고는 기존 파란 `/newave-icon.png`를 색상 필터 없이 사용합니다.
 - Newavely는 내부 운영 도구입니다. 예쁘지만 과장된 랜딩 페이지가 아니라 빠르고 명확한 업무 화면이어야 합니다.
 - 모바일에서 메뉴는 접히고, 페이지 선택 후 닫혀야 합니다.
@@ -246,6 +260,8 @@ npm run build
 - 다크모드에서도 field background, border, placeholder, disabled 상태가 읽히는지 확인합니다.
 
 ## 성능 기준
+
+- 멤버/순 페이지의 등록 멤버 공개 프로필은 `get_member_profile_directory()`와 `mergeProfileDirectory`로 보완합니다. 이름·순·검증된 아바타만 추가하며 기존 RLS 원본 조회, 출석·연락처 권한, 공통 통계 입력은 넓히지 않습니다. 가입 대기·익명·삭제 계정은 RPC에서 차단합니다.
 
 - `getAppPageData`는 모든 페이지에서 모든 auxiliary data를 가져오면 안 됩니다.
 - 페이지별로 필요한 데이터만 fetch합니다.

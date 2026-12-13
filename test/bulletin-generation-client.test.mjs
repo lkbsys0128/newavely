@@ -7,15 +7,15 @@ import vm from "node:vm";
 import ts from "typescript";
 import { loadTsModule } from "./load-ts-module.mjs";
 const require = createRequire(import.meta.url);
-function client(fetch, enabled = "true") {
+function client(fetch, enabled = "true", extraEnv = {}) {
   const source = readFileSync(new URL("../src/lib/bulletin-generation-server.ts", import.meta.url), "utf8");
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const loaded = { exports: {} };
-  new vm.Script(code).runInNewContext({ module: loaded, exports: loaded.exports, AbortSignal, fetch,
-    process: { cwd: () => fileURLToPath(new URL("..", import.meta.url)), env: { OPENAI_API_KEY: "test-only-key", BULLETIN_AI_MODEL: "configured-test-model", BULLETIN_AI_ENABLED: enabled } },
-    require: name => name === "server-only" ? {} : name === "./bulletin-generation" ? loadTsModule("../src/lib/bulletin-generation.ts") : require(name),
+  const loadedModule = { exports: {} };
+  new vm.Script(code).runInNewContext({ module: loadedModule, exports: loadedModule.exports, AbortSignal, fetch,
+    process: { cwd: () => fileURLToPath(new URL("..", import.meta.url)), env: { OPENAI_API_KEY: "test-only-key", BULLETIN_AI_MODEL: "configured-test-model", BULLETIN_AI_ENABLED: enabled, ...extraEnv } },
+    require: name => name === "server-only" ? {} : ["./bulletin-generation", "./role-lab-config"].includes(name) ? loadTsModule(`../src/lib/${name.slice(2)}.ts`) : require(name),
   });
-  return loaded.exports;
+  return loadedModule.exports;
 }
 test("bulletin provider is opt-in and sends private server auth with strict structured output", async () => {
   let calls = 0;
@@ -31,6 +31,8 @@ test("bulletin provider is opt-in and sends private server auth with strict stru
   assert.equal(result.raw.text, "Full translation"); assert.equal(result.usage.total_tokens, 27); assert.equal(calls, 1);
   const disabled = client(async () => { throw new Error("must not fetch"); }, "false");
   await assert.rejects(disabled.generateBulletinPart("sermon", {}), /not_configured/);
+  const lab = client(async () => { throw new Error("must not fetch"); }, "true", { ROLE_LAB_ENABLED: "true" });
+  await assert.rejects(lab.generateBulletinPart("sermon", {}), /not_configured/);
 });
 test("incomplete, refused, and rate-limited responses never become completed drafts", async () => {
   for (const payload of [{ status: "incomplete" }, { status: "completed", output: [{ type: "message", content: [{ type: "refusal" }] }] }]) {

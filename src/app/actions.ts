@@ -6,7 +6,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { hasPermission, type Role } from "@/lib/rbac";
-import { getOrCreateCurrentMember } from "@/lib/supabase/data";
+import { createAttendanceEvents, getOrCreateCurrentMember } from "@/lib/supabase/data";
 import { canDeleteMemberRole, canUseDeleteActions, getRoleChangeBlockReason } from "@/lib/role-policy";
 import { replaceGoogleSheetValues } from "@/lib/google-sheets";
 import { syncNewFamilyApplicantsFromSheet } from "@/lib/new-family-sync";
@@ -256,7 +256,7 @@ const careFollowupSchema = z.object({
   note: z.string().min(1, "팔로업 메모를 입력해주세요."),
 });
 
-const internalCustomFieldKeys = new Set(["google_account_name", "google_account_email", "onboarding_status", "merged_source_member_id"]);
+const internalCustomFieldKeys = new Set(["google_account_name", "google_account_email", "onboarding_status", "merged_source_member_id", "profile_avatar"]);
 
 const updateCareFollowupSchema = careFollowupSchema.extend({
   id: z.string().uuid(),
@@ -574,6 +574,7 @@ function mergeCustomFields(survivorMember: Record<string, unknown>, sourceMember
   return {
     ...sourceFields,
     ...survivorFields,
+    profile_avatar: survivorFields.profile_avatar,
     google_account_name: survivorMember.name ?? null,
     merged_source_member_id: sourceMember.id,
     merged_source_member_name: sourceMember.name ?? null,
@@ -1603,6 +1604,7 @@ export async function updateMemberCustomFields(_previousState: ActionState, form
     for (const [key, value] of formData.entries()) {
       if (!key.startsWith("custom_")) continue;
       const fieldKey = key.replace(/^custom_/, "");
+      if (fieldKey === "profile_avatar") continue;
       const parsedValue = parseCustomFieldValue(value);
       if (fieldKey in customFields) {
         customFields[fieldKey] = [...(Array.isArray(customFields[fieldKey]) ? customFields[fieldKey] : [customFields[fieldKey]]), parsedValue];
@@ -1765,40 +1767,12 @@ export async function createAttendanceEvent(_previousState: ActionState, formDat
       titles: submittedTitles.length > 0 ? submittedTitles : legacyTitle ? [legacyTitle] : ["주일 예배", "순모임"],
     });
 
-    const { data: existingEvents, error: existingEventError } = await supabase
-      .from("attendance_events")
-      .select("id, title")
-      .eq("event_date", parsed.eventDate)
-      .in("title", parsed.titles);
-
-    if (existingEventError) throw existingEventError;
-    const existingTitles = new Set((existingEvents ?? []).map((event) => String(event.title)));
-    const titlesToCreate = parsed.titles.filter((title) => !existingTitles.has(title));
+    const titlesToCreate = await createAttendanceEvents(supabase, parsed.eventDate, parsed.titles);
 
     if (titlesToCreate.length === 0) {
       return "선택한 출석 이벤트가 이미 모두 있습니다.";
     }
 
-    const { data: insertedEvents, error } = await supabase
-      .from("attendance_events")
-      .insert(titlesToCreate.map((title) => ({
-        event_date: parsed.eventDate,
-        title,
-        created_by_member_id: currentMember.id,
-      })))
-      .select("*")
-      .order("title", { ascending: true });
-
-    if (error) throw error;
-    for (const inserted of insertedEvents ?? []) {
-      await writeAuditLog({
-        supabase,
-        action: "attendance_event.create",
-        targetTable: "attendance_events",
-        targetId: inserted.id as string,
-        afterData: inserted as Record<string, unknown>,
-      });
-    }
     revalidateAppData();
     const skippedCount = parsed.titles.length - titlesToCreate.length;
     return skippedCount > 0

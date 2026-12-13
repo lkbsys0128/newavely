@@ -3,11 +3,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, Newspaper, Link2 } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { WaveLine } from "./wave-line";
 import { useLanguage } from "@/components/language-provider";
 import { createClient } from "@/lib/supabase/browser";
 
-export function AuthPanel() {
+export function AuthPanel({ edition }: { edition?: ReactNode }) {
   const { t, locale } = useLanguage();
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -41,10 +42,12 @@ export function AuthPanel() {
             <p>{t("homeMottoMeaning")}</p>
           </div>
         </div>
+        <WaveLine />
       </header>
       <div className="newave-landing-content">
+      {edition}
       <nav className="community-home-links" aria-label={t("homeResources")}>
-        <Link href="/bulletin"><Newspaper size={24} aria-hidden="true" /><span><strong>{t("homeBulletin")}</strong><small>{t("homeBulletinDetail")}</small></span><ArrowUpRight size={20} aria-hidden="true" /></Link>
+        {!edition && <Link href="/bulletin"><Newspaper size={24} aria-hidden="true" /><span><strong>{t("homeBulletin")}</strong><small>{t("homeBulletinDetail")}</small></span><ArrowUpRight size={20} aria-hidden="true" /></Link>}
         <Link href="/links"><Link2 size={24} aria-hidden="true" /><span><strong>{t("homeLinks")}</strong><small>{t("homeLinksDetail")}</small></span><ArrowUpRight size={20} aria-hidden="true" /></Link>
       </nav>
       <section className="newave-landing-account" aria-label={t("homeAccount")}>

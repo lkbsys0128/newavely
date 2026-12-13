@@ -59,7 +59,7 @@ test("duplicate titles only inherit uniquely matching content and links", () => 
 });
 
 test("editor uses priority-preserving sync and rendering keeps links safe", () => {
-  const editor = readFileSync(new URL("../src/components/web-bulletin.tsx", import.meta.url), "utf8");
+  const editor = readFileSync(new URL("../src/components/web-bulletin-editor.tsx", import.meta.url), "utf8");
   const reader = readFileSync(new URL("../src/components/bulletin-announcements.tsx", import.meta.url), "utf8");
   assert.match(editor, /mergeAnnouncementPriorities\(next.sections\[si\].rows, rows\)/);
   assert.match(editor, /bulletinDeadlineRequired/);
