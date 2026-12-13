@@ -355,6 +355,27 @@
   justify-content: center;
   font-size: 12px;
 }
+.mx-cover-guest .mx-heading {
+  padding-bottom: 8px;
+}
+.mx-cover-guest .mx-login {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  text-align: start;
+}
+.mx-cover-guest .mx-login .mx-primary {
+  grid-row: 1;
+  margin: 0;
+}
+.mx-cover-guest .mx-login p {
+  margin: 0;
+  font-size: 13px;
+}
+.mx-cover-guest .mx-cover-links .mx-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
 .mx-bottom {
   display: none;
 }
@@ -369,7 +390,47 @@
   }
 }
 @media (max-width: 760px) {
-  .mx .mx-heading h1 {
+  :root .editorial-shell .main-content:has(.mx-cover-guest) {
+    padding-block: 10px 0;
+  }
+  .mx-cover-guest {
+    margin-bottom: 0;
+  }
+  .mx-cover-guest .mx-heading {
+    padding-block: 0 6px;
+  }
+  .mx-cover-guest .mx-heading p {
+    margin-block: 2px;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .mx-cover-guest .mx-heading h1 {
+    margin-block: 2px;
+    font-size: clamp(22px, 6vw, 28px);
+  }
+  .mx-cover-guest .mx-cover-links {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 12px;
+  }
+  .mx-cover-guest .mx-cover-links .mx-row {
+    min-height: 44px;
+    padding-block: 5px;
+    gap: 4px;
+    font-size: 14px;
+    line-height: 1.3;
+  }
+  .mx-cover-guest .mx-row svg {
+    width: 14px;
+  }
+  .mx-cover-guest footer {
+    margin: 2px 0 0;
+  }
+  .mx-cover-guest footer :is(p, small) {
+    font-size: 11px;
+    line-height: 1.25;
+  }
+  .mx:not(.mx-cover-guest) .mx-heading h1 {
     font-size: 28px;
   }
   .mx .mx-row {
@@ -393,6 +454,25 @@
   }
   .mx-cover .edition-date strong {
     font-size: 36px;
+  }
+  .mx-cover-guest .weekly-edition-link {
+    min-height: 60px;
+    padding-block: 6px;
+  }
+  .mx-cover-guest .edition-date {
+    gap: 0;
+    font-size: 10px;
+    line-height: 1.2;
+  }
+  .mx-cover-guest .edition-date strong {
+    font-size: 24px;
+  }
+  .mx-cover-guest .mx-login .mx-primary {
+    min-height: 44px;
+    padding-block: 6px;
+  }
+  .mx-cover-guest .mx-login p {
+    line-height: 1.35;
   }
   .mx-bottom {
     position: fixed;
