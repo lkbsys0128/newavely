@@ -20,6 +20,7 @@ import type {
 } from "@/lib/types";
 import type { createClient } from "@/lib/supabase/server";
 import { formatMemberDisplayName } from "@/lib/member-names";
+import type { ProfileDirectoryRow } from "@/lib/member-profile-directory";
 import { measureServerWork } from "@/lib/server-performance";
 
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
@@ -170,11 +171,6 @@ type DbMemberStatusMessage = {
   member_id: string;
   message: string;
   updated_at: string;
-  members?: { name: string | null; custom_fields: Record<string, unknown> | null; groups?: { name: string | null } | Array<{ name: string | null }> | null } | Array<{
-    name: string | null;
-    custom_fields: Record<string, unknown> | null;
-    groups?: { name: string | null } | Array<{ name: string | null }> | null;
-  }> | null;
 };
 
 type DbAdminFeedbackMessage = {
@@ -740,7 +736,7 @@ export async function getCalendarEvents(supabase: SupabaseClient): Promise<Calen
 export async function getMemberStatusMessages(supabase: SupabaseClient): Promise<MemberStatusMessage[]> {
   const { data, error } = await supabase
     .from("member_status_messages")
-    .select("member_id, message, updated_at, members!member_status_messages_member_id_fkey(name, custom_fields, groups!members_group_id_fkey(name))")
+    .select("member_id, message, updated_at")
     .order("updated_at", { ascending: false })
     .limit(24);
 
@@ -748,21 +744,37 @@ export async function getMemberStatusMessages(supabase: SupabaseClient): Promise
     if (error.code === "42P01") return [];
     throw error;
   }
+  const messages = (data ?? []) as DbMemberStatusMessage[];
+  if (!messages.length) return [];
 
-  return ((data ?? []) as unknown as DbMemberStatusMessage[]).map((status) => {
-    const member = Array.isArray(status.members) ? status.members[0] : status.members;
-    const group = Array.isArray(member?.groups) ? member?.groups[0] : member?.groups;
-    return {
+  // Author labels come from the registered-member directory rather than a viewer-scoped roster.
+  const { data: directory, error: directoryError } = await supabase.rpc("get_member_profile_directory");
+  if (directoryError) throw directoryError;
+  const authors = new Map(((directory ?? []) as ProfileDirectoryRow[]).map((row) => [row.id, row]));
+  return messages.flatMap((status) => {
+    const author = authors.get(status.member_id);
+    return author ? [{
       memberId: status.member_id,
-      memberName: formatMemberDisplayName({
-        name: member?.name ?? "알 수 없음",
-        customFields: member?.custom_fields ?? {},
-      }),
-      groupName: group?.name ?? "미배정",
+      memberName: author.name,
+      groupName: author.group_name ?? "",
       message: status.message,
       updatedAt: status.updated_at,
-    };
+    }] : [];
   });
+}
+
+export async function getMyMemberStatusMessage(supabase: SupabaseClient, memberId: string): Promise<MemberStatusMessage[]> {
+  const { data, error } = await supabase
+    .from("member_status_messages")
+    .select("message, updated_at")
+    .eq("member_id", memberId)
+    .maybeSingle();
+
+  if (error) {
+    if (error.code === "42P01") return [];
+    throw error;
+  }
+  return data ? [{ memberId, memberName: "", groupName: "", message: data.message, updatedAt: data.updated_at }] : [];
 }
 
 export async function getAdminFeedbackMessages(

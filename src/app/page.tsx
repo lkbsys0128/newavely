@@ -1,5 +1,5 @@
 import { AppPageGate } from "@/components/app-page-gate";
-import { DashboardOverview } from "@/components/dashboard";
+import { DashboardOverview, MemberDashboardNotes } from "@/components/dashboard";
 import { getAppPageData } from "@/lib/app-page-data";
 import { Suspense } from "react";
 import { Cover } from "@/components/member-space/navigation";
@@ -23,16 +23,20 @@ export default async function HomePage() {
     <AppPageGate data={data} authPanel={spaceEnabled ? edition : <AuthPanel edition={edition} />}>
       {(readyData) => (
         <>
-        {edition}
-        <DashboardOverview
-          user={readyData.user}
-          members={readyData.members}
-          groups={readyData.groups}
-          attendanceEvents={readyData.attendanceEvents}
-          memberStatusMessages={readyData.memberStatusMessages}
-          dashboardMetrics={readyData.dashboardMetrics}
-          globalStats={readyData.globalStats}
-        />
+          {edition}
+          {readyData.user.role === "member" ? (
+            <MemberDashboardNotes messages={readyData.memberStatusMessages} />
+          ) : (
+            <DashboardOverview
+              user={readyData.user}
+              members={readyData.members}
+              groups={readyData.groups}
+              attendanceEvents={readyData.attendanceEvents}
+              memberStatusMessages={readyData.memberStatusMessages}
+              dashboardMetrics={readyData.dashboardMetrics}
+              globalStats={readyData.globalStats}
+            />
+          )}
         </>
       )}
     </AppPageGate>

@@ -274,37 +274,43 @@ export function DashboardOverview({
   );
 }
 
+export function MemberDashboardNotes({ messages }: { messages: MemberStatusMessage[] }) {
+  return messages.length > 0 ? (
+    <div className="editorial-dashboard">
+      <MemberStatusBoard messages={messages} />
+    </div>
+  ) : null;
+}
+
 function MemberStatusBoard({ messages }: { messages: MemberStatusMessage[] }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   if (messages.length === 0) {
     return (
-      <section className="member-status-board empty" id="member-status-board">
+      <section className="member-status-board empty" id="member-status-board" lang={locale}>
         <div>
-          <p className="eyebrow">오늘의 한마디</p>
-          <h2>아직 올라온 한마디가 없습니다</h2>
+          <h2>{t("memberNotesEmpty")}</h2>
         </div>
         <Link className="secondary-button" href="/profile#today-message">
-          내 한마디 쓰기
+          {t("writeMyNote")}
         </Link>
       </section>
     );
   }
 
   return (
-    <section className="member-status-board" id="member-status-board" aria-label="멤버 오늘의 한마디">
+    <section className="member-status-board" id="member-status-board" aria-labelledby="member-status-title" lang={locale}>
       <div className="member-status-board-heading">
-        <div>
-          <p className="eyebrow">오늘의 한마디</p>
-          <h2>최근 업데이트</h2>
-        </div>
-        <EditOptions><Link href="/profile#today-message"><Pencil size={17} aria-hidden="true" />{t("editContent")}</Link></EditOptions>
+        <h2 id="member-status-title">{t("memberNotesTitle")}</h2>
+        <Link className="secondary-button action-icon" href="/profile#today-message" aria-label={t("writeMyNote")} title={t("writeMyNote")}>
+          <Pencil size={17} aria-hidden="true" />
+        </Link>
       </div>
       <div className="member-status-list">
         {messages.slice(0, 8).map((message) => (
           <article className="member-status-card" key={message.memberId}>
             <div className="member-status-person">
               <strong>{message.memberName}</strong>
-              <span>{message.groupName}</span>
+              {message.groupName ? <span>{message.groupName}</span> : null}
             </div>
             <p>{message.message}</p>
             <time dateTime={message.updatedAt}>{formatStatusUpdatedAt(message.updatedAt)}</time>
