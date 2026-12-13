@@ -51,3 +51,11 @@ Do not inherit production service credentials, Google credentials, AI keys, cron
 - On Preview: start as approved owner; switch member, staff A/B, assistant, welcome, admin, pending and guest. Check navigation and actual allowed/denied writes. Confirm return and unchanged production account.
 - Mobile 320/390/430px, desktop, both languages and color modes: bar wraps without covering header/forms, keyboard select works, return remains available.
 - Do not claim live switching or RLS verification until the authenticated Preview workflow has actually been exercised.
+
+## Preview verification notes (2026-12-12, Pacific)
+
+- The approved exact branch Preview `/auth/callback` was added to the test project's allowlist. Existing entries and Site URL were preserved. Google sign-in returned to the correct Preview and the real test owner started the controller session.
+- Browser switching to member A and staff A succeeded. Their dashboard aggregate counts matched (11 total, 11 active, 0 inactive, 2 groups). Member navigation omitted management-only sections. Staff A saw own-group details and redacted other-group details.
+- This revealed a UI mismatch: the member modal still enabled edit controls for a staff user's out-of-group directory entry. Both member editors now use target-scoped management checks, independently of read visibility. Server actions and database permissions are unchanged.
+- An allowed own-group save did **not** pass: the test database lacks the `authenticated` UPDATE privilege on `public.members`, while the current `updateMember` action uses that table directly. The visible result was `permission denied for table members`. Do not widen grants just to make the check pass; reconcile the test database's earlier audit configuration with the approved write architecture before declaring writes verified.
+- Browser verification was interrupted by an OS lock. Remaining roles, return-to-owner, live verification of the editor fix, and actual mobile touch gestures remain unverified. Automated tests are not a substitute for those checks. No production configuration, data or deployment was changed.
