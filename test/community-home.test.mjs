@@ -46,10 +46,22 @@ test("prayer page has no duplicate sign-in action", () => {
 });
 
 test("member-space landing places guest sign-in before the public links", () => {
-  const cover = read("../src/components/member-space/navigation.tsx").split("export function Cover")[1];
-  assert.match(cover, /if \(viewer === "guest"\)/);
+  const cover = read("../src/components/member-space/navigation.tsx").split("export function GuestCover")[1];
+  assert.match(cover, /<Login viewer="guest" path="\/" \/>/);
   assert.ok(cover.indexOf('<Login viewer="guest" path="/" />') < cover.indexOf("<WeeklyEditionLink"));
   assert.ok(cover.indexOf("<WeeklyEditionLink") < cover.indexOf('className="mx-guest-shortcuts"'));
-  const guest = cover.slice(0, cover.indexOf("const stamp"));
-  assert.doesNotMatch(guest, /<footer>|THE WEEKLY WAVE|mxGroup/);
+  assert.doesNotMatch(cover, /<footer>|THE WEEKLY WAVE|mxGroup/);
+});
+
+test("home reserves the landing for guests and keeps check-in and role dashboards for registered users", () => {
+  const page = read("../src/app/page.tsx");
+  const [entry, ready] = page.split("{(readyData) =>");
+  assert.match(entry, /authPanel=\{spaceEnabled \? edition : <AuthPanel edition=\{edition\}/);
+  assert.match(entry, /typeof viewer === "object" \? <OpenCheckIns actor=\{viewer\} \/> : null/);
+  assert.doesNotMatch(ready, /edition|WeeklyEdition|GuestLanding|GuestCover|AuthPanel/);
+  assert.match(ready, /spaceEnabled && .*<DashboardAttendance/);
+  assert.match(ready, /readyData.user.role === "member"[\s\S]*<MemberDashboardNotes[\s\S]*: \([\s\S]*<DashboardOverview/);
+  const nav = read("../src/components/member-space/navigation.tsx");
+  assert.match(nav, /\["\/", "mxHome", House\]/);
+  assert.match(nav, /s.eligible && s.state === "open" && !s.confirmed/);
 });
