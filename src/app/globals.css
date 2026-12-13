@@ -385,7 +385,7 @@ a {
 
 @supports (mask-image: url("")) or (-webkit-mask-image: url("")) {
   .newave-logo {
-    background: var(--accent);
+    background: var(--logo-ink, var(--accent));
     -webkit-mask: var(--logo-image) center / contain no-repeat;
     mask: var(--logo-image) center / contain no-repeat;
   }

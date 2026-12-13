@@ -69,8 +69,7 @@ test("personal theme choices override defaults without granting global write acc
 
 test("theme is opt-in scoped and preserves logo, typography and semantic status colors", () => {
   assert.doesNotMatch(css, /--danger\s*:|--accent-2\s*:|font-family\s*:/);
-  const nonVillageCss = css.replace(/\.christmas-foreground \.christmas-village,\s*\.christmas-foreground\[data-intensity="quiet"\] \.christmas-village \{[^}]*\}/, "");
-  const nonArtworkCss = nonVillageCss.replace(/\.christmas-foreground \.christmas-(?:mountains|star) \{[^}]*\}/g, "");
+  const nonArtworkCss = css.replace(/\.christmas-foreground \.christmas-mountains \{[^}]*\}/g, "");
   assert.doesNotMatch(nonArtworkCss, /filter\s*:/);
   assert.match(layout, /className="newave-logo"/);
   assert.doesNotMatch(layout, /christmas-mark|Snowflake/);
@@ -138,10 +137,11 @@ test("mobile art uses a stable bottom layer without per-scroll JavaScript", () =
   assert.doesNotMatch(component, /visualViewport|requestAnimationFrame|addEventListener\("scroll"/);
 });
 
-test("village is subtly translucent in both full and quiet scenes", () => {
-  assert.match(css, /\.christmas-foreground \.christmas-village,\s*\.christmas-foreground\[data-intensity="quiet"\] \.christmas-village \{ opacity: \.6; filter: brightness\(\.75\); \}/);
-  assert.match(css, /\.christmas-mountains \{ filter: brightness\(\.5\); \}/);
-  assert.match(css, /\.christmas-star \{ filter: brightness\(1\.2\); \}/);
+test("mountain shadows adapt to the theme without dimming village lights or the star", () => {
+  assert.match(css, /\.christmas-foreground \.christmas-village,\s*\.christmas-foreground\[data-intensity="quiet"\] \.christmas-village \{ opacity: \.9; \}/);
+  assert.match(css, /\.christmas-mountains \{ filter: brightness\(var\(--winter-peak-light\)\); \}/);
+  assert.match(css, /--winter-peak-light: 1;/);
+  assert.match(css, /--winter-peak-light: \.48;/);
   assert.doesNotMatch(css, /\[data-intensity="quiet"\] \.christmas-star \{[^}]*animation: none/);
 });
 
@@ -173,12 +173,16 @@ test("Quiet Wave palette foregrounds maintain WCAG AA contrast across seasons", 
     const rgb = hex.match(/\w\w/g).map(v => parseInt(v, 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
     return rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722;
   };
-  assert.doesNotMatch(css, /--(?:bg|surface|ink|muted|accent|soft)\s*:/);
   const palette = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
   const blocks = palette.slice(0, palette.indexOf("\n* {")).split(':root[data-theme="dark"]');
+  const winter = [...css.matchAll(/:root(?:\[data-theme="dark"\])?\[data-season="christmas"\]\s*\{([^}]*--logo-ink:[^}]*)\}/g)];
+  assert.equal(winter.length, 2);
+  blocks.push(...winter.map(match => match[1]));
   for (const block of blocks) {
     const tokens = Object.fromEntries([...block.split("}")[0].matchAll(/--([\w-]+):\s*#([0-9a-f]{6})/g)].map(m => [m[1], m[2]]));
-    for (const [fg, bg] of [["ink", "surface"], ["muted", "surface"], ["ink", "bg"], ["muted", "bg"], ["accent-dark", "soft-strong"]]) {
+    const pairs = [["ink", "surface"], ["muted", "surface"], ["ink", "bg"], ["muted", "bg"], ["accent-dark", "soft-strong"]];
+    if (tokens["logo-ink"]) pairs.push(["logo-ink", "surface-strong"], ["logo-ink", "bg"], ["accent", "surface-strong"]);
+    for (const [fg, bg] of pairs) {
       const values = [luminance(tokens[fg]), luminance(tokens[bg])].sort((a, b) => b - a);
       assert.ok((values[0] + .05) / (values[1] + .05) >= 4.5, `${fg} on ${bg}`);
     }

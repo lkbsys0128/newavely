@@ -76,7 +76,7 @@ test("design uses the Quiet Wave accent on the original Newave silhouette", () =
   assert.match(css, /--interaction-ink: var\(--accent-dark\)/);
   const globals = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
   assert.match(globals, /\.newave-logo\s*\{[^}]*--logo-image: url\("\/newave-icon\.png"\)/);
-  assert.match(globals, /\.newave-logo\s*\{[^}]*background: var\(--accent\);[^}]*mask: var\(--logo-image\) center \/ contain no-repeat/);
+  assert.match(globals, /\.newave-logo\s*\{[^}]*background: var\(--logo-ink, var\(--accent\)\);[^}]*mask: var\(--logo-image\) center \/ contain no-repeat/);
   assert.match(globals, /--bg: #f7f6f2/);
   assert.match(globals, /--bg: #171c1a/);
 });
