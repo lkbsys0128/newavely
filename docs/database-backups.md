@@ -316,8 +316,10 @@ Storage 파일 바이트, 백업에 포함되지 않은 역할·권한의 재구
 
 ### 독립 복구 기록으로 백업 상태 확인
 
-`node scripts/audit/check-backup-health.mjs --restore-evidence <file.json>`로
-별도 격리 실행의 운영자 확인 기록을 함께 읽을 수 있습니다. JSON에는
+기본 점검은 `scripts/audit/backup-restore-evidence.json`에 있는 확인 기록을
+읽습니다. 별도 기록을 검토할 때는
+`node scripts/audit/check-backup-health.mjs --restore-evidence <file.json>`을
+사용합니다. JSON에는
 `scope` (`postgresql-dump`), `runId`, `artifactId`, `digest`
 (GitHub의 `sha256:` 값), `verifiedAt` (UTC 시각)을 넣습니다.
 이 값은 실제 복구 성공을 확인한 뒤 기록합니다.

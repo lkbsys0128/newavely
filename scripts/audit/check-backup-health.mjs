@@ -83,14 +83,17 @@ function gh(args) {
 
 function main() {
   const args = process.argv.slice(2);
-  let restoreEvidence;
-  if (args.length) {
-    if (args.length !== 2 || args[0] !== "--restore-evidence") {
-      throw new Error("Usage: check-backup-health.mjs [--restore-evidence <file.json>]");
-    }
-    restoreEvidence = JSON.parse(readFileSync(args[1], "utf8"));
-    if (!isRestoreEvidence(restoreEvidence)) throw new Error("Invalid restore evidence");
+  if (args.length && (args.length !== 2 || args[0] !== "--restore-evidence")) {
+    throw new Error("Usage: check-backup-health.mjs [--restore-evidence <file.json>]");
   }
+  const evidencePath = args[1] ?? new URL("./backup-restore-evidence.json", import.meta.url);
+  let restoreEvidence;
+  try {
+    restoreEvidence = JSON.parse(readFileSync(evidencePath, "utf8"));
+  } catch {
+    throw new Error("Could not read restore evidence");
+  }
+  if (!isRestoreEvidence(restoreEvidence)) throw new Error("Invalid restore evidence");
   const runs = gh(["run","list","--repo",REPOSITORY,"--workflow","Database Backup","--branch","main","--limit","20",
     "--json","databaseId,conclusion,status,createdAt,event"]);
   const run = latestSuccessfulBackup(runs);
