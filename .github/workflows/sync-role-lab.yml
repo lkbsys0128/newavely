@@ -35,6 +35,7 @@ jobs:
           sparse-checkout: |
             /scripts/sync-role-lab.mjs
             /scripts/role-lab-migrations.mjs
+            /scripts/supabase-prod-ca-2021.crt
             /scripts/role-lab-migrate.sql
             /db/
           sparse-checkout-cone-mode: false
