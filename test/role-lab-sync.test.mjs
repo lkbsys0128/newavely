@@ -1,16 +1,21 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { lab, syncRoleLab } from "../scripts/sync-role-lab.mjs";
+import { checkLabPolicy, lab, productionFeatures, syncRoleLab } from "../scripts/sync-role-lab.mjs";
+import { mirrorMessage, releaseFeatures } from "../src/lib/release-features.mjs";
+
+const flags = { memberExperience: true };
 
 const sha = "a".repeat(40), old = "b".repeat(40), tip = "c".repeat(40), next = "d".repeat(40);
 const success = { context: "Vercel", creator: { login: "vercel[bot]" },
   target_url: "https://vercel.com/newave-hub/newavehub/example", state: "success" };
 
 function fixture({ current = old, heads = [sha], drift = false, status = "ahead", files = [],
-  production = [success], preview = [success], race = false } = {}) {
+  production = [success], preview = [success], race = false,
+  message = current === sha ? mirrorMessage(sha, flags) : "Sync role lab from main " + current } = {}) {
   const writes = [];
   let branch = tip;
+  let deployed;
   const api = async (path, method = "GET", data) => {
     if (method !== "GET") writes.push({ path, method, data });
     if (path === "git/ref/heads/main") return { object: { sha: heads.shift() ?? sha } };
@@ -18,13 +23,17 @@ function fixture({ current = old, heads = [sha], drift = false, status = "ahead"
     if (path === "commits/" + sha + "/statuses") return production;
     if (path === "commits/" + branch + "/statuses") return preview;
     if (path === "git/commits/" + tip) return {
-      parents: [{ sha: "first" }, { sha: current }], message: "Sync role lab from main " + current,
+      parents: [{ sha: "first" }, { sha: current }], message,
       tree: { sha: drift ? "custom" : current + "-tree" },
     };
     if (path === "git/commits/" + current || path === "git/commits/" + sha)
       return { tree: { sha: path.slice(-40) + "-tree" } };
     if (path === "compare/" + current + "..." + sha + "?per_page=1") return { status, files };
-    if (path === "git/commits" && method === "POST") return { sha: next };
+    if (path === "git/commits/" + next) return deployed;
+    if (path === "git/commits" && method === "POST") {
+      deployed = data;
+      return { sha: next };
+    }
     if (path === "git/refs/heads/" + lab && method === "PATCH") {
       if (race) throw new Error("HTTP 422");
       branch = data.sha;
@@ -32,7 +41,8 @@ function fixture({ current = old, heads = [sha], drift = false, status = "ahead"
     }
     assert.fail("Unexpected API call: " + path);
   };
-  return { writes, run: (migrate = () => {}) => syncRoleLab(sha, api, async () => {}, migrate) };
+  return { writes, run: (migrate = () => {}, read = async () => flags, check = () => {}) =>
+    syncRoleLab(sha, api, async () => {}, migrate, read, check) };
 }
 
 test("sync only follows validated main and uses just the isolated database secret", () => {
@@ -71,7 +81,7 @@ test("role lab receives exactly the validated tree without rewriting history", a
   assert.ok((await run()).includes(next));
   assert.deepEqual(writes, [
     { path: "git/commits", method: "POST", data: {
-      message: "Sync role lab from main " + sha, tree: sha + "-tree", parents: [tip, sha],
+      message: mirrorMessage(sha, flags), tree: sha + "-tree", parents: [tip, sha],
     } },
     { path: "git/refs/heads/feature/role-lab-and-touch-consistency", method: "PATCH", data: { sha: next, force: false } },
   ]);
@@ -99,4 +109,73 @@ test("role sync reports a rejected branch update or unsuccessful preview even on
   await assert.rejects(fixture({ race: true }).run(), /422/);
   await assert.rejects(fixture({ preview: [{...success, state:"error"}] }).run(), /Vercel failed/);
   await assert.rejects(fixture({ current: sha, preview: [] }).run(), /No successful/);
+});
+
+const labEnv = {
+  VERCEL_ENV: "preview", VERCEL_GIT_COMMIT_REF: lab, ROLE_LAB_ENABLED: "true",
+  ROLE_LAB_PROJECT_REF: "xghrctxjtjnnhnpqvzav", NEXT_PUBLIC_SUPABASE_URL: "https://xghrctxjtjnnhnpqvzav.supabase.co",
+  VERCEL_GIT_COMMIT_MESSAGE: mirrorMessage(sha, flags),
+};
+
+test("only the public feature is carried to the isolated branch in either direction", async () => {
+  for (const enabled of [false, true]) {
+    const features = releaseFeatures({
+      MEMBER_EXPERIENCE_ENABLED: String(enabled), GOOGLE_PRIVATE_KEY: "private",
+      BULLETIN_AI_ENABLED: "true", SUPABASE_SERVICE_ROLE_KEY: "private",
+    });
+    assert.deepEqual(features, { memberExperience: enabled });
+    const { run, writes } = fixture({ message: mirrorMessage(old, flags) });
+    await run(undefined, async () => features);
+    assert.equal(writes[0].data.message, "Sync role lab from main " + sha + " flags=memberExperience:" + Number(enabled));
+    assert.deepEqual(releaseFeatures({ ...labEnv, MEMBER_EXPERIENCE_ENABLED: String(!enabled),
+      VERCEL_GIT_COMMIT_MESSAGE: writes[0].data.message + "\n" }), features);
+  }
+  assert.deepEqual(releaseFeatures({ VERCEL_GIT_COMMIT_MESSAGE: labEnv.VERCEL_GIT_COMMIT_MESSAGE }), { memberExperience: false });
+  assert.throws(() => releaseFeatures({ MEMBER_EXPERIENCE_ENABLED: "1" }), /boolean/);
+});
+
+test("invalid metadata or an incorrectly configured lab fails the build", () => {
+  for (const overrides of [{ VERCEL_ENV: "production" }, { VERCEL_GIT_COMMIT_REF: "main" },
+    { ROLE_LAB_ENABLED: undefined }, { ROLE_LAB_PROJECT_REF: "other" }, { NEXT_PUBLIC_SUPABASE_URL: "" },
+    { ROLE_LAB_ALLOW_EXTERNAL_EFFECTS: "true" }, ...[undefined, "Sync role lab from main " + sha,
+      mirrorMessage(sha, flags) + ",memberExperience:0", mirrorMessage(sha, flags) + ",apiKey:1",
+      mirrorMessage(sha, flags).slice(0, -1) + "x"].map(VERCEL_GIT_COMMIT_MESSAGE => ({ VERCEL_GIT_COMMIT_MESSAGE }))]) {
+    assert.throws(() => releaseFeatures({ ...labEnv, ...overrides }));
+  }
+});
+
+test("public snapshot retries stale aliases, never sends credentials and rejects unknown flags", async () => {
+  const noWait = async () => {};
+  let calls = 0;
+  const request = async (url, options) => {
+    assert.equal(url, "https://newavely.com/api/release-features");
+    assert.equal(options.redirect, "error");
+    assert.equal(options.headers, undefined);
+    return Response.json({ revision: ++calls === 1 ? old : sha, features: flags });
+  };
+  assert.deepEqual(await productionFeatures(sha, request, noWait), flags);
+  assert.equal(calls, 2);
+  await assert.rejects(productionFeatures(old, request, noWait), /did not match/);
+  for (const features of [{}, { memberExperience: "true" }, { ...flags, extra: true }]) {
+    await assert.rejects(productionFeatures(sha, async () => Response.json({ revision: sha, features }), noWait), /Unexpected/);
+  }
+});
+
+test("a disabled test DB blocks enabled features before push; drift after deployment fails verification", async () => {
+  const env = { ROLE_LAB_DB_URL: "postgresql://postgres.xghrctxjtjnnhnpqvzav:dummy@aws-1-us-east-2.pooler.supabase.com:5432/postgres" };
+  checkLabPolicy({ memberExperience: false }, {}, () => assert.fail("not needed"));
+  checkLabPolicy(flags, env, (cmd, args, opts) => {
+    assert.equal(cmd, "psql");
+    assert.match(args.at(-1), /^select enabled from app_private.space_policy where singleton$/);
+    assert.equal(opts.env.GH_TOKEN, undefined);
+    return { status: 0, stdout: "t\n" };
+  });
+  const blocked = fixture();
+  await assert.rejects(blocked.run(undefined, undefined, f =>
+    checkLabPolicy(f, env, () => ({ status: 0, stdout: "f" }))), /enabled test DB policy/);
+  assert.deepEqual(blocked.writes, []);
+  const snapshots = [flags, { memberExperience: false }];
+  await assert.rejects(fixture().run(undefined, async () => snapshots.shift()), /snapshot mismatch/);
+  const stale = fixture({ current: sha, message: mirrorMessage(sha, { memberExperience: false }) });
+  await assert.rejects(stale.run(), /snapshot mismatch/);
 });

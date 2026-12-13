@@ -4,8 +4,9 @@ import { getRenderMemberRow } from "./current-member-row";
 import { hasSupabaseEnv } from "./env";
 import { isRegisteredMember } from "../registration-access";
 import type { Viewer } from "../member-space";
+import { releaseFeatures } from "../release-features.mjs";
 
-export const spaceEnabled = process.env.MEMBER_EXPERIENCE_ENABLED === "true";
+export const spaceEnabled = releaseFeatures(process.env).memberExperience;
 
 export async function readViewer({
   user,

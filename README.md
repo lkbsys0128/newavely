@@ -2,7 +2,7 @@
 
 ## 역할 체험 환경
 
-`main` 검사와 운영 배포 성공 후 `Sync role lab`이 테스트 DB의 새 마이그레이션을 먼저 확인·적용하고, 동일한 코드를 역할 체험 Preview로 배포합니다. 운영 DB에는 실행하지 않으며 운영 데이터와 환경변수도 복사하지 않습니다.
+`main` 검사와 운영 배포 성공 후 `Sync role lab`이 해당 버전의 공개 기능 상태와 테스트 DB 마이그레이션·정책을 확인하고 동일한 코드를 역할 체험 Preview로 배포합니다. 현재 `MEMBER_EXPERIENCE_ENABLED`의 켜짐·꺼짐만 자동 반영합니다. 운영 DB·인증 정보·외부 API 설정은 복사하지 않습니다. [동기화와 새 환경변수 분류](docs/role-lab.md#automatic-sync-after-merge)
 
 GitHub Actions 전용 Secret `ROLE_LAB_DB_URL`에는 테스트 프로젝트 Session pooler(5432) 주소만 등록합니다. Vercel이나 클라이언트에는 설정하지 않습니다. 미등록 시 기존 074 기준 코드만 동기화되고 새 SQL부터 중단됩니다. 단순 열·인덱스 추가 외 변경은 파일별 검토 후 Actions 변수 `ROLE_LAB_SQL_APPROVALS`로 승인합니다. [초기 설정 및 재실행](docs/role-lab.md#test-database-migrations)
 
@@ -73,7 +73,7 @@ No additional environment variables are required.
 
 만료일은 시애틀 현지 기준 해당 날짜까지 포함합니다. 역할 변경 시 대기 요청을 취소하며, 이미 부여한 권한은 계정 재연결·비활성화·관리자 승격·회수·만료 전까지 유지됩니다. 개별 권한은 역할 통계나 권한 체험의 역할 기본값을 바꾸지 않습니다. 새 환경변수는 없습니다.
 
-`db/075_member_experience.sql`은 074 이후 검토용으로 적용합니다. 단독으로는 활성화되지 않습니다. 서버 전용 `MEMBER_EXPERIENCE_ENABLED=true`와 별도 DB 정책이 모두 필요합니다. [활성화 전 검토 사항 및 롤백](docs/member-experience.md).
+`db/075_member_experience.sql`은 074 이후 적용합니다. 단독으로는 활성화되지 않습니다. 서버 전용 `MEMBER_EXPERIENCE_ENABLED=true`와 별도 DB 정책이 모두 필요합니다. 역할 체험은 배포된 운영 버전의 스위치를 따르며 테스트 DB 정책은 독립적으로 유지합니다. [활성화 전 검토 사항 및 롤백](docs/member-experience.md).
 
 `db/074_ministry_permissions.sql`은 073 이후 앱 배포 전에 적용합니다. 같은 신청·승인·회수 절차로 다음 네 업무만 추가합니다. 기본 역할은 그대로이고 기존 계정에 자동 부여하지 않습니다.
 
