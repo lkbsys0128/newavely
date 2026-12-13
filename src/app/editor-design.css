@@ -98,7 +98,6 @@
 .editor-save-bar > .secondary-button:hover, :root .main-content .prayer-save-bar > .secondary-button:hover { background: var(--interaction-hover); color: var(--ink); }
 
 :root .main-content .prayer-heading.editor-toolbar { margin-bottom: 20px; padding: 0; }
-.prayer-heading.editor-toolbar .prayer-brand img { display: none; }
 .editor-workspace .editor-section-nav { margin-bottom: 24px; }
 :root .main-content .prayer-editor .prayer-link-modes { padding: 0; gap: 20px; border-radius: 0; background: transparent; border-bottom: 1px solid var(--line); }
 :root .main-content .prayer-editor .prayer-link-modes button { padding: 8px 0; min-height: 44px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; }

@@ -15,7 +15,7 @@ test("editorial styling is scoped and constrains mobile grid width", () => {
   assert.match(css, /:root\[data-theme="dark"\] \.editorial-dashboard/);
   assert.match(css, /@media \(max-width: 700px\)/);
   const layout = readFileSync(new URL("../src/app/layout.tsx", import.meta.url), "utf8");
-  assert.match(layout, /getVisibleNavItems\(navRole\)/);
+  assert.match(layout, /getVisibleNavItems\(navRole, access\)/);
 });
 
 test("all pages share typography weights and autumn color tokens", () => {
@@ -33,15 +33,12 @@ test("all pages share typography weights and autumn color tokens", () => {
   assert.match(chart, /var\(--chart-youth\)/);
 });
 
-test("all Newave logo instances use the same seasonal treatment", () => {
-  for (const file of ["app/layout.tsx", "components/auth-panel.tsx", "components/prayer-meeting-page.tsx"]) {
+test("landing and prayer pages use only the shared navigation logo", () => {
+  for (const file of ["app/layout.tsx", "components/auth-panel.tsx", "components/prayer-meeting-page.tsx", "components/prayer-program.tsx"]) {
     const source = readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
-    const logos = source.match(/<(?:Image|img)\b[^>]*src="\/newave-icon.png"[^>]*>/g) ?? [];
-    if (file === "components/auth-panel.tsx") {
-      assert.equal(logos.length, 0, "landing uses the shared navigation logo without duplicating it");
-      assert.match(source, /<h1>Newave<\/h1>/);
-    } else assert.ok(logos.length > 0);
-    for (const logo of logos) assert.match(logo, /className="[^"]*seasonal-logo/);
+    if (file === "app/layout.tsx") assert.match(source, /<BrandLink>\s*<span className="newave-logo" aria-hidden="true" \/>\s*<\/BrandLink>/);
+    else assert.doesNotMatch(source, /newave-logo|newave-icon\.png/, `${file} should not duplicate the shared navigation logo`);
+    if (file === "components/auth-panel.tsx") assert.match(source, /<h1>Newave<\/h1>/);
   }
 });
 
@@ -72,13 +69,14 @@ test("navigation and filter selections expose accessible state", () => {
   }
 });
 
-test("design uses the official Quiet Wave palette and unfiltered logo", () => {
+test("design uses the Quiet Wave accent on the original Newave silhouette", () => {
   const css = readFileSync(new URL("../src/app/autumn-theme.css", import.meta.url), "utf8");
   assert.doesNotMatch(css, /--palette-|--(?:bg|surface|ink|accent|season-accent):/);
-  assert.match(css, /--logo-filter: none/);
   assert.match(css, /--interaction-selected: var\(--soft-strong\)/);
   assert.match(css, /--interaction-ink: var\(--accent-dark\)/);
   const globals = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
+  assert.match(globals, /\.newave-logo\s*\{[^}]*--logo-image: url\("\/newave-icon\.png"\)/);
+  assert.match(globals, /\.newave-logo\s*\{[^}]*background: var\(--logo-ink, var\(--accent\)\);[^}]*mask: var\(--logo-image\) center \/ contain no-repeat/);
   assert.match(globals, /--bg: #f7f6f2/);
   assert.match(globals, /--bg: #171c1a/);
 });

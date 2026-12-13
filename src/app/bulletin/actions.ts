@@ -1,4 +1,5 @@
 "use server";
+import { readIndividualAccess } from "@/lib/supabase/individual-access";
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -29,7 +30,7 @@ export async function loadBulletinAnnouncements(): Promise<{ data?: Announcement
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { message: "로그인이 필요합니다." };
     const { data: member, error } = await supabase.from("members").select("role,status").eq("auth_user_id", user.id).maybeSingle();
-    if (error || !canManageBulletin(member)) return { message: "등록된 관리자만 광고를 가져올 수 있습니다." };
+    if (error || (!canManageBulletin(member) && !(await readIndividualAccess(supabase)).includes("sheetSync"))) return { message: "광고 동기화 권한이 필요합니다." };
     // Fixed server-owned spreadsheet and gid; never accept arbitrary sheet URLs from clients.
     const sheet = await readGoogleSheetTabCells(announcementSpreadsheetId, 0);
     let data: AnnouncementImport;
@@ -68,7 +69,7 @@ export async function saveWebBulletin(input: { title: string; date: string; cont
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { ok: false, message: "로그인이 필요합니다." };
     const { data: member } = await supabase.from("members").select("role,status").eq("auth_user_id", user.id).maybeSingle();
-    if (!canManageBulletin(member)) return { ok: false, message: "등록된 관리자만 수정할 수 있습니다." };
+    if (!canManageBulletin(member) && !(await readIndividualAccess(supabase)).includes(input.publish ? "publish" : "bulletin")) return { ok: false, message: "주보 권한을 확인해주세요." };
     const result = await supabase.rpc("save_web_bulletin", { p_title: input.title, p_date: input.date, p_content: input.content, p_version: input.version, p_publish: input.publish });
     if (result.error) return { ok: false, message: result.error.code === "P0001" ? result.error.message : "저장하지 못했습니다. 연결 및 DB 설정을 확인해주세요." };
     revalidatePath("/bulletin");

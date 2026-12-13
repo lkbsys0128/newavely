@@ -11,9 +11,10 @@ import type { MessageKey } from "@/lib/i18n";
 import { useLanguage } from "./language-provider";
 import { AiSkillGuide } from "./ai-skill-guide";
 
-export function BulletinAnnouncementSync({ disabled, date, onBusy, onApply }: {
+export function BulletinAnnouncementSync({ disabled, date, onBusy, onApply, ai = true }: {
+  ai?: boolean;
   disabled: boolean; date: string; onBusy: (busy: boolean) => void;
-  onApply: (rows: BulletinRow[], dates: BulletinRow[]) => boolean;
+  onApply?: (rows: BulletinRow[], dates: BulletinRow[]) => boolean;
 }) {
   const { t, locale } = useLanguage();
   const [source, setSource] = useState<AnnouncementImport | null>(null);
@@ -54,15 +55,15 @@ export function BulletinAnnouncementSync({ disabled, date, onBusy, onApply }: {
     finally { if (run.current === id) { run.current = null; setBusy(null); onBusy(false); } }
   }
   return <div className="bulletin-announcement-sync" lang={locale} aria-busy={Boolean(busy)}>
-    <ol className="bulletin-sync-steps" aria-label={t("bulletinAiSteps")}>
+    {ai && <ol className="bulletin-sync-steps" aria-label={t("bulletinAiSteps")}>
       {["bulletinAiStepSource", "bulletinAiStepPrepare", "bulletinAiStepReview"].map((key, index) => <li key={key} aria-current={index === (!source ? 0 : generated ? 2 : 1) ? "step" : undefined}><span>{index + 1}</span>{t(key as MessageKey)}</li>)}
-    </ol>
+    </ol>}
     <div className="bulletin-actions">
       <button type="button" className="secondary-button" disabled={disabled || Boolean(busy)} onClick={() => void load()}><RefreshCw size={16} className={busy === "sheet" ? "spin" : undefined} />{t(busy === "sheet" ? "bulletinSyncLoading" : "bulletinSync")}</button>
-      {source ? <button type="button" className="primary-button" disabled={disabled || Boolean(busy) || !rows.length} onClick={() => void generate()}><Sparkles size={16} />{t(busy === "ai" ? "sermonGenerating" : message ? "bulletinAiRetry" : "bulletinAiPrepare")}</button> : null}
+      {ai && source ? <button type="button" className="primary-button" disabled={disabled || Boolean(busy) || !rows.length} onClick={() => void generate()}><Sparkles size={16} />{t(busy === "ai" ? "sermonGenerating" : message ? "bulletinAiRetry" : "bulletinAiPrepare")}</button> : null}
       <a href={announcementSourceUrl} target="_blank" rel="noopener noreferrer" className="secondary-button"><ExternalLink size={16} />{t("bulletinSyncSource")}</a>
     </div>
-    <AiSkillGuide kind="announcements" />
+    {ai && <AiSkillGuide kind="announcements" />}
     {busy === "ai" ? <div role="status"><p>{t("bulletinAiWorking")}</p><button type="button" className="secondary-button" onClick={() => {
       const id = run.current; run.current = null; uncertainRun.current = null; setBusy(null); onBusy(false); setMessage("sermonCancelled");
       if (id) void cancelBulletinPart(id).catch(() => {});
@@ -76,11 +77,11 @@ export function BulletinAnnouncementSync({ disabled, date, onBusy, onApply }: {
       {!showOriginal && generated?.excluded?.length ? <details><summary>{t("bulletinAiExcluded")} · {generated.excluded.length}</summary><ul>{generated.excluded.map((row, index) => <li key={index}><strong>{row.title}</strong><p>{row.body}</p></li>)}</ul></details> : null}
       {warnings.length ? <ul role="alert">{warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul> : null}
       <div className="bulletin-actions"><button type="button" className="secondary-button" disabled={disabled || Boolean(busy)} onClick={() => { setSource(null); setCandidate(null); setMessage(null); setReference(""); }}><X size={16} />{t("bulletinSyncCancel")}</button>
-        <button type="button" className="primary-button" disabled={disabled || Boolean(busy) || !previewRows.length} onClick={() => {
+        {onApply && <button type="button" className="primary-button" disabled={disabled || Boolean(busy) || !previewRows.length} onClick={() => {
           if (!confirm(t("bulletinSyncConfirm"))) return;
           if (!onApply(structuredClone(previewRows), structuredClone(previewDates))) { setMessage("bulletinSyncLimit"); return; }
           setSource(null); setCandidate(null); setReference(""); setMessage("bulletinSyncDone");
-        }}><Check size={16} />{t(generated && !showOriginal ? "sermonApplyResult" : "bulletinAiApplySource")}</button></div>
+        }}><Check size={16} />{t(generated && !showOriginal ? "sermonApplyResult" : "bulletinAiApplySource")}</button>}</div>
     </div> : null}
   </div>;
 }

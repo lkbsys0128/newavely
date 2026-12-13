@@ -4,10 +4,10 @@ import { LanguageProvider, NavigationRegion, BrandLink } from "@/components/lang
 import { MobileMenuButton, NavigationAccount, NavigationTools } from "@/components/navigation-tools";
 import { localeCookie, parseLocale } from "@/lib/i18n";
 import { isRegisteredMember } from "@/lib/registration-access";
-import Image from "next/image";
 import { Suspense } from "react";
 import { MobileAwareNav } from "@/components/mobile-aware-nav";
 import { PageTransition } from "@/components/page-transition";
+import { renderAccess } from "@/lib/supabase/individual-access";
 import { getVisibleNavItems } from "@/lib/navigation";
 import { roles, type Role } from "@/lib/rbac";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
@@ -53,7 +53,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const authEnabled = hasSupabaseEnv();
   const locale = parseLocale((await cookies()).get(localeCookie)?.value);
   const { role: navRole, signedIn } = await getCurrentNavState();
-  const visibleNavItems = getVisibleNavItems(navRole);
+  const access = navRole && navRole !== "admin" && navRole !== "owner" ? await renderAccess() : [];
+  const visibleNavItems = getVisibleNavItems(navRole, access);
   const seasonalSetting = await getSeasonalSetting();
   const themeScript = `
     (() => {
@@ -85,7 +86,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <div className="brand-header">
             <MobileMenuButton />
             <BrandLink>
-              <Image alt="" className="brand-mark seasonal-logo" height={44} src="/newave-icon.png" width={34} />
+              <span className="newave-logo" aria-hidden="true" />
             </BrandLink>
             <NavigationAccount signedIn={signedIn} authEnabled={authEnabled} />
             </div>

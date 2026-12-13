@@ -154,7 +154,6 @@ body:has(.editorial-dashboard) { background: var(--bg); }
 .brand-header .brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 .editorial-shell .brand strong { font-size: 22px; font-weight: var(--font-weight-ui); }
 .editorial-shell .brand span { font-size: 11px; margin-top: 3px; }
-.editorial-shell .brand-mark { border: 0; background: transparent; box-shadow: none; padding: 3px; }
 .editorial-shell .nav-list { gap: 4px; }
 .language-toggle { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; width: 132px; max-width: 100%; padding: 3px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
 .language-toggle button { min-width: 0; min-height: 36px; padding: 6px 10px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: var(--font-weight-ui); cursor: pointer; }
@@ -201,20 +200,6 @@ body:has(.editorial-dashboard) { background: var(--bg); }
   color: var(--season-berry);
   box-shadow: none;
 }
-.editorial-shell .nav-list .nav-emoji {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  min-width: 24px;
-  margin: 0;
-  line-height: 1;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  transform: none;
-  font-size: 15px;
-}
 .editorial-shell .auth-card { border-top: 1px solid var(--line); padding-top: 18px; }
 .editorial-shell .theme-toggle,
 .editorial-shell .sign-out-button,
@@ -229,7 +214,6 @@ body:has(.editorial-dashboard) { background: var(--bg); }
 .navigation-tools .nav-tool-menu { display: inline-flex; }
 .header-menu-tools, .header-account-tool { display: flex; padding: 0; border: 0; }
 .header-account-tool { justify-self: end; }
-.editorial-shell .brand-header .brand-mark { width: 34px; height: 44px; }
 .navigation-tools .nav-tool-menu[aria-expanded="true"] { background: var(--interaction-selected); color: var(--interaction-ink); border-color: var(--interaction-border); }
 .editorial-shell .sidebar-menu { position: absolute; top: 100%; left: max(12px, env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 10px; width: min(360px, calc(100% - 24px)); max-height: calc(100dvh - 80px - env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior-y: contain; scroll-padding-block: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 0 0 6px 6px; background: var(--surface-strong); }
 .editorial-shell .sidebar-menu:has(.mobile-menu-control:not(:checked)) { display: none; }

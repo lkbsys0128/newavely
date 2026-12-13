@@ -47,6 +47,8 @@
   --control-border: #74867b;
   --accent: #8dc2ae;
   --accent-dark: #a4d4c2;
+  --highlight-ink: #e8ce96;
+  --logo-ink: var(--highlight-ink);
   --accent-strong: #a7edf4;
   --accent-2: #ee857b;
   --danger: #ee857b;
@@ -375,17 +377,24 @@ a {
   justify-content: space-between;
 }
 
-.brand-mark {
-  width: 46px;
-  height: 46px;
-  border: 1px solid rgba(47, 154, 187, 0.24);
-  border-radius: 8px;
-  background: #ffffff;
-  object-fit: contain;
-  padding: 5px;
-  box-shadow:
-    0 8px 18px rgba(47, 154, 187, 0.11),
-    0 0 0 4px rgba(244, 200, 106, 0.08);
+.newave-logo {
+  --logo-image: url("/newave-icon.png");
+  display: block;
+  width: 28px;
+  height: 38px;
+  background: var(--logo-image) center / contain no-repeat;
+}
+
+@supports (mask-image: url("")) or (-webkit-mask-image: url("")) {
+  .newave-logo {
+    background: var(--logo-ink, var(--accent));
+    -webkit-mask: var(--logo-image) center / contain no-repeat;
+    mask: var(--logo-image) center / contain no-repeat;
+  }
+
+  @media (forced-colors: active) {
+    .newave-logo { forced-color-adjust: none; background: CanvasText; }
+  }
 }
 
 .brand span,
@@ -433,21 +442,9 @@ a {
     transform 160ms ease;
 }
 
-.nav-emoji {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 25px;
-  height: 25px;
-  border: 1px solid rgba(47, 154, 187, 0.2);
-  border-radius: 8px;
-  background: var(--season-soft);
-  font-size: 0.9rem;
-  transition:
-    background 160ms ease,
-    border-color 160ms ease,
-    box-shadow 160ms ease,
-    transform 160ms ease;
+.nav-list .nav-icon {
+  justify-self: center;
+  color: var(--accent);
 }
 
 .nav-list a:hover {
@@ -460,14 +457,6 @@ a {
   background: var(--season-soft);
   color: var(--season-berry);
   box-shadow: inset 3px 0 0 var(--season-accent);
-}
-
-.nav-list a:hover .nav-emoji,
-.nav-list a[aria-current="page"] .nav-emoji {
-  border-color: rgba(47, 154, 187, 0.34);
-  background: #ffffff;
-  transform: scale(1.05);
-  box-shadow: var(--shadow-soft);
 }
 
 .auth-card {
@@ -5563,7 +5552,6 @@ tbody tr:hover {
 }
 
 .prayer-heading,
-.prayer-brand,
 .prayer-commands,
 .prayer-history-heading,
 .prayer-save-bar,
@@ -5581,7 +5569,6 @@ tbody tr:hover {
 }
 
 .prayer-heading h1 { font-size: 1.65rem; margin: 0; }
-.prayer-brand img { object-fit: contain; flex: 0 0 auto; }
 .prayer-commands { flex-wrap: wrap; }
 .prayer-commands .primary-button,
 .prayer-commands .secondary-button,
@@ -6601,11 +6588,6 @@ button.prayer-source-link::after { display: none; }
     align-items: center;
   }
 
-  .brand-mark {
-    width: 38px;
-    height: 38px;
-  }
-
   .sidebar-menu {
     flex: 0 0 auto;
     gap: 12px;
@@ -7311,7 +7293,6 @@ button.prayer-source-link::after { display: none; }
 }
 
 /* Sharper UI pass: keep the app friendly, but make controls feel more precise. */
-.brand-mark,
 .nav-list a,
 .google-button,
 .primary-button,
@@ -7420,7 +7401,6 @@ button.prayer-source-link::after { display: none; }
   box-shadow: 10px 0 30px rgba(0, 0, 0, 0.24);
 }
 
-:root[data-theme="dark"] .brand-mark,
 :root[data-theme="dark"] .google-button,
 :root[data-theme="dark"] .sign-out-button,
 :root[data-theme="dark"] .login-mark,
@@ -7492,7 +7472,6 @@ button.prayer-source-link::after { display: none; }
 }
 
 :root[data-theme="dark"] .page-title-emoji,
-:root[data-theme="dark"] .nav-emoji,
 :root[data-theme="dark"] .section-nav-emoji {
   border-color: rgba(105, 211, 236, 0.22);
   background: rgba(105, 211, 236, 0.11);
@@ -7504,11 +7483,6 @@ button.prayer-source-link::after { display: none; }
 :root[data-theme="dark"] .section-nav a:hover,
 :root[data-theme="dark"] .section-nav a:focus-visible {
   color: var(--accent-dark);
-}
-
-:root[data-theme="dark"] .nav-list a:hover .nav-emoji,
-:root[data-theme="dark"] .nav-list a[aria-current="page"] .nav-emoji {
-  background: rgba(105, 211, 236, 0.18);
 }
 
 :root[data-theme="dark"] .login-card,

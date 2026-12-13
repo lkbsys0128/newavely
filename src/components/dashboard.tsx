@@ -46,11 +46,10 @@ import {
   updateCalendarEvent,
   updateGroup,
   updateMember,
-  updateMemberRole,
   updateNewFamilyApplicant,
   type ActionState,
 } from "@/app/actions";
-import { hasPermission, permissionsByRole, type Role } from "@/lib/rbac";
+import { hasPermission, type Role } from "@/lib/rbac";
 import { canDeleteMemberRole, canUseDeleteActions } from "@/lib/role-policy";
 import { canManageMemberDetail } from "@/lib/member-management";
 import type { AppUser, DashboardMetrics, GlobalAppStats } from "@/lib/app-page-data";
@@ -901,14 +900,15 @@ const calendarEventTypeLabels: Record<CalendarEvent["eventType"], string> = {
   notice: "공지",
 };
 
-export function CalendarPageContent({ user, members, groups, attendanceEvents = [], calendarEvents = [], globalStats, bulletinCalendar = null, bulletinCalendarUnavailable = false }: AppDataProps) {
+export function CalendarPageContent({ delegated = false, user, members, groups, attendanceEvents = [], calendarEvents = [], globalStats, bulletinCalendar = null, bulletinCalendarUnavailable = false }: AppDataProps & { delegated?: boolean }) {
   const { t, locale } = useLanguage();
   const todayKey = useMemo(() => pacificCalendarToday(), []);
   const [visibleMonth, setVisibleMonth] = useState(() => {
     const today = new Date(`${todayKey}T12:00:00`);
     return new Date(today.getFullYear(), today.getMonth(), 1);
   });
-  const canManageCalendar = hasPermission(user.role, "roles:manage");
+  const canFollowAdminLinks = hasPermission(user.role, "roles:manage");
+  const canManageCalendar = delegated || canFollowAdminLinks;
   const [editingCalendarEvent, setEditingCalendarEvent] = useState<CalendarEvent | null>(null);
   const [selectedCalendarDateKey, setSelectedCalendarDateKey] = useState<string | null>(null);
   const [createCalendarEventState, createCalendarEventAction, isCreatingCalendarEvent] = useActionState(createCalendarEvent, initialActionState);
@@ -962,7 +962,7 @@ export function CalendarPageContent({ user, members, groups, attendanceEvents = 
           type: "birthday",
           title: birthday.name,
           meta: birthday.meta ?? `${day.day}일 생일`,
-          href: canManageCalendar ? `/members?memberId=${birthday.id}` : undefined,
+          href: canFollowAdminLinks ? `/members?memberId=${birthday.id}` : undefined,
         });
       }
 
@@ -974,7 +974,7 @@ export function CalendarPageContent({ user, members, groups, attendanceEvents = 
           type: "worship",
           title: "주일 예배",
           meta: worshipEvent ? "출석 이벤트 연결됨" : "예정",
-          href: worshipEvent && canManageCalendar ? `/attendance?eventId=${worshipEvent.id}` : canManageCalendar ? "/attendance#event-setup" : undefined,
+          href: worshipEvent && canFollowAdminLinks ? `/attendance?eventId=${worshipEvent.id}` : canFollowAdminLinks ? "/attendance#event-setup" : undefined,
           isPlanned: !worshipEvent,
         });
       }
@@ -994,7 +994,7 @@ export function CalendarPageContent({ user, members, groups, attendanceEvents = 
 
     for (const events of nextMap.values()) events.sort((a, b) => (a.time || "99:99").localeCompare(b.time || "99:99") || calendarEventSortOrder(a) - calendarEventSortOrder(b));
     return nextMap;
-  }, [birthdaysByDay, calendarDays, communityEvents, canManageCalendar, worshipEventsByDate, t]);
+  }, [birthdaysByDay, calendarDays, communityEvents, canFollowAdminLinks, worshipEventsByDate, t]);
   const monthEvents = useMemo(
     () =>
       [...eventsByDate.values()]
@@ -2282,11 +2282,11 @@ function PageActionDialog({ title, pending = false, onClose, children }: {
   );
 }
 
-export function LinksPageContent({ user, importantLinks = [] }: { user: Pick<AppUser, "role"> | null; importantLinks?: PublicLink[] }) {
+export function LinksPageContent({ user, importantLinks = [], delegated = false }: { delegated?: boolean; user: Pick<AppUser, "role"> | null; importantLinks?: PublicLink[] }) {
   const { t, locale } = useLanguage();
   const [showCreateLink, setShowCreateLink] = useState(false);
-  const canCreateLinks = Boolean(user && hasPermission(user.role, "links:write"));
-  const canDeleteLinks = user?.role === "owner" || user?.role === "admin";
+  const canCreateLinks = Boolean(user && (delegated || hasPermission(user.role, "links:write")));
+  const canDeleteLinks = Boolean(user && delegated) || user?.role === "owner" || user?.role === "admin";
   const [createLinkState, createLinkAction, isCreatingLink] = useActionState(async (state: ActionState, formData: FormData) => {
     const result = await createImportantLink(state, formData);
     if (result.ok) setShowCreateLink(false);
@@ -2490,8 +2490,8 @@ function getNewFamilyExpectedGroup(applicant: NewFamilyApplicant) {
 
 export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }: AppDataProps) {
   const { t } = useLanguage();
-  const canReadNewFamily = hasPermission(user.role, "new-family:read");
-  const canManageNewFamily = hasPermission(user.role, "new-family:write");
+  const canReadNewFamily = hasPermission(user.role, "new-family:read") || Boolean(user.individualAccess?.includes("newFamily"));
+  const canManageNewFamily = hasPermission(user.role, "new-family:write") || Boolean(user.individualAccess?.includes("newFamily"));
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<NewFamilyApplicant["status"] | "all">("all");
   const [sortBy, setSortBy] = useState<NewFamilySort>("latest");
@@ -3221,9 +3221,12 @@ export function AttendanceManager({
   const attendanceVisibleGroups = getAttendanceVisibleGroups(groups);
   const attendanceVisibleGroupIds = new Set(attendanceVisibleGroups.map((group) => group.id));
   const communityLeaderGroup = groups.find((group) => group.name.includes("공동체 리더")) ?? null;
+  const { t } = useLanguage();
+  const fullCheck = Boolean(user.individualAccess?.includes("attendanceCheck"));
+  const manageEvents = Boolean(user.individualAccess?.includes("attendanceManage"));
   const initialCurrentAttendanceMember = members.find((member) => member.authUserId === user.id) ?? members.find((member) => member.email === user.email);
   const manageableAttendanceGroups =
-    user.role === "staff"
+    fullCheck ? attendanceVisibleGroups : user.role === "staff"
       ? attendanceVisibleGroups.filter(
           (group) => group.leaderMemberId === initialCurrentAttendanceMember?.id || group.id === initialCurrentAttendanceMember?.groupId,
         )
@@ -3231,7 +3234,7 @@ export function AttendanceManager({
         ? attendanceVisibleGroups.filter((group) => initialCurrentAttendanceMember?.groupId && group.id === initialCurrentAttendanceMember.groupId)
         : attendanceVisibleGroups;
   const manageableAttendanceGroupIds = new Set(manageableAttendanceGroups.map((group) => group.id));
-  const shouldScopeAttendanceGroups = user.role === "staff" || user.role === "assistant";
+  const shouldScopeAttendanceGroups = !fullCheck && (user.role === "staff" || user.role === "assistant");
   const initialAttendanceGroupId =
     requestedAttendanceGroupId && manageableAttendanceGroups.some((group) => group.id === requestedAttendanceGroupId)
       ? requestedAttendanceGroupId
@@ -3249,10 +3252,12 @@ export function AttendanceManager({
   const [extraCountState, extraCountAction, isSavingExtraCounts] = useActionState(updateAttendanceExtraCounts, initialActionState);
   const [isPending, startTransition] = useTransition();
   const pendingAttendanceMembers = isPending ? pendingAttendanceSnapshot : new Set<string>();
-  const canManageAttendance = hasPermission(user.role, "attendance:write");
-  const canReadAttendanceTotals = hasPermission(user.role, "attendance:read");
-  const canManageAttendanceExtraCounts = hasPermission(user.role, "attendance:extras:write");
-  const isWelcomeAttendanceOnly = user.role === "welcome";
+  const canManageAttendance = fullCheck || hasPermission(user.role, "attendance:write");
+  const canCreateEvents = manageEvents || (hasPermission(user.role, "attendance:write") && user.role !== "assistant");
+  const canReadAttendanceTotals = fullCheck || manageEvents || hasPermission(user.role, "attendance:read");
+  const canCheckLeaders = hasPermission(user.role, "attendance:extras:write");
+  const canManageAttendanceExtraCounts = manageEvents || canCheckLeaders;
+  const isWelcomeAttendanceOnly = !canManageAttendance && canManageAttendanceExtraCounts;
   const canDeleteAttendanceEvents = canUseDeleteActions(user.role);
   const [attendanceSearchQuery, setAttendanceSearchQuery] = useState("");
   const [attendanceGroupId, setAttendanceGroupId] = useState(initialAttendanceGroupId);
@@ -3312,13 +3317,13 @@ export function AttendanceManager({
   const selectedAttendanceEvent = attendanceEvents.find((event) => event.id === attendanceEventId) ?? null;
   const unreadAttendanceEventIds = new Set(attendanceEvents.filter((event) => !readAttendanceEventIds.has(event.id)).map((event) => event.id));
   const currentAttendanceMember = localMembers.find((member) => member.authUserId === user.id) ?? localMembers.find((member) => member.email === user.email);
-  const attendanceStats = user.role === "member" ? undefined : globalStats?.attendance;
+  const attendanceStats = user.role === "member" && !fullCheck && !manageEvents ? undefined : globalStats?.attendance;
 
   const activeMembers = localMembers
     .filter(isAttendanceRosterMember)
     .filter((member) => !member.groupId || attendanceVisibleGroupIds.has(member.groupId))
     .filter((member) => !shouldScopeAttendanceGroups || Boolean(member.groupId && manageableAttendanceGroupIds.has(member.groupId)))
-    .filter((member) => user.role !== "member" || member.id === currentAttendanceMember?.id);
+    .filter((member) => fullCheck || user.role !== "member" || member.id === currentAttendanceMember?.id);
   const activeMemberCount = activeMembers.length;
   const groupAttendanceStats = attendanceStats?.groupAttendanceStats ?? attendanceVisibleGroups.map((group) => {
     const groupMembers = activeMembers.filter((member) => member.groupId === group.id);
@@ -3541,12 +3546,12 @@ export function AttendanceManager({
     ...(shouldScopeAttendanceGroups ? [] : [{ id: "all", name: "전체" }]),
     ...(isWelcomeAttendanceOnly
       ? []
-      : user.role === "member"
+      : !fullCheck && user.role === "member"
         ? attendanceVisibleGroups
             .filter((group) => currentAttendanceMember?.groupId && group.id === currentAttendanceMember.groupId)
             .map((group) => ({ id: group.id, name: group.name }))
         : manageableAttendanceGroups.map((group) => ({ id: group.id, name: group.name }))),
-    ...(isWelcomeAttendanceOnly || shouldScopeAttendanceGroups || (user.role === "member" && currentAttendanceMember?.groupId)
+    ...(isWelcomeAttendanceOnly || shouldScopeAttendanceGroups || (!fullCheck && user.role === "member" && currentAttendanceMember?.groupId)
       ? []
       : [{ id: "unassigned", name: "미배정" }]),
   ];
@@ -3623,7 +3628,7 @@ export function AttendanceManager({
       <PageViews defaultView="attendance-checklist" views={[
         { id: "attendance-checklist", label: "viewAttendance" },
         { id: "attendance-stats", label: "viewStatistics" },
-        ...(canManageAttendance ? [{ id: "attendance-create", label: "viewAddEvent" as const }] : []),
+        ...(canCreateEvents ? [{ id: "attendance-create", label: "viewAddEvent" as const }] : []),
       ]}>
       <div className="attendance-page-flow">
       {eventPendingDelete ? (
@@ -3666,7 +3671,7 @@ export function AttendanceManager({
         </div>
       ) : null}
       {selectedAttendanceModalMember && attendanceMemberModal?.mode === "menu" ? (
-        <AttendanceMemberActionModal
+        <AttendanceMemberActionModal hideDetails={fullCheck}
           attendanceEvents={attendanceOverviewEvents}
           member={selectedAttendanceModalMember}
           isPending={pendingAttendanceMembers.has(selectedAttendanceModalMember.id)}
@@ -3908,12 +3913,12 @@ export function AttendanceManager({
         id="attendance-create"
         defaultOpen
         title="새 출석 이벤트"
-        meta={canManageAttendance ? "날짜를 선택하면 주일 예배와 순모임이 함께 준비됩니다" : "리더/관리자 권한 필요"}
+        meta={canCreateEvents ? "날짜를 선택하면 주일 예배와 순모임이 함께 준비됩니다" : "리더/관리자 권한 필요"}
       >
         <form action={createEventAction} className="member-form compact-form">
           <label>
             날짜
-            <input name="eventDate" type="date" required disabled={!canManageAttendance} />
+            <input name="eventDate" type="date" required disabled={!canCreateEvents} />
           </label>
           <div className="event-create-note">
             <strong>생성되는 출석</strong>
@@ -3921,7 +3926,7 @@ export function AttendanceManager({
           </div>
           <div className="form-actions full-width">
             <ActionMessage state={createEventState} />
-            <button className="primary-button" type="submit" disabled={!canManageAttendance || isCreatingEvent}>
+            <button className="primary-button" type="submit" disabled={!canCreateEvents || isCreatingEvent}>
               만들기
             </button>
           </div>
@@ -3994,7 +3999,7 @@ export function AttendanceManager({
               </label>
             </>
           ) : null}
-          {!isWelcomeAttendanceOnly && hasExplicitAttendanceSelection && selectedAttendanceEvent ? (
+          {canDeleteAttendanceEvents && !isWelcomeAttendanceOnly && hasExplicitAttendanceSelection && selectedAttendanceEvent ? (
             <button
               className="danger-text-button attendance-event-delete-inline"
               type="button"
@@ -4006,22 +4011,22 @@ export function AttendanceManager({
           ) : null}
         </div>
         {canManageAttendanceExtraCounts ? (
-          <section className="welcome-attendance-input-panel" aria-label="웰컴팀 예배 출석 입력">
+          <section className="welcome-attendance-input-panel" aria-label={t("pcExtraEdit")}>
             <div className="panel-heading compact-heading">
               <div>
-                <p className="eyebrow">웰컴팀 전용</p>
+                <p className="eyebrow">{t("attendance")}</p>
                 <h3>예배 추가 출석</h3>
                 <p className="meta">
                   {hasExplicitAttendanceSelection
                     ? `${attendanceDate} 주일 예배 기준으로 체크합니다.`
-                    : "날짜를 선택하면 공동체 리더 순 출석과 방문자/새가족 인원을 입력할 수 있습니다."}
+                    : t("pcExtraHint")}
                 </p>
               </div>
               <span>{hasExplicitAttendanceSelection ? "입력 가능" : "날짜 선택 필요"}</span>
             </div>
             {hasExplicitAttendanceSelection ? (
               <div className="welcome-attendance-stack">
-                <div className="leader-extra-checklist">
+                {canCheckLeaders && <div className="leader-extra-checklist">
                   <div className="leader-extra-summary">
                     <span>교역자 {clergyAttendanceCount}명</span>
                     <span>팀장 이상 {teamLeaderPlusAttendanceCount}명</span>
@@ -4062,7 +4067,7 @@ export function AttendanceManager({
                       <span>이 날짜에 주일 예배 이벤트를 먼저 만들어주세요.</span>
                     </article>
                   )}
-                </div>
+                </div>}
                 <form action={extraCountAction} className="attendance-extra-form visitor-extra-form">
                   <input name="eventDate" type="hidden" value={attendanceDate} />
                   <label>
@@ -4297,12 +4302,14 @@ export function AttendanceManager({
 }
 
 function AttendanceMemberActionModal({
+  hideDetails,
   member,
   attendanceEvents,
   onClose,
   onOpenReason,
   isPending,
 }: {
+  hideDetails:boolean;
   member: Member;
   attendanceEvents: AttendanceEvent[];
   onClose: () => void;
@@ -4340,9 +4347,9 @@ function AttendanceMemberActionModal({
           })}
         </div>
         <div className="attendance-member-modal-actions">
-          <Link className="secondary-button" href={`/members/${member.id}`}>
+          {!hideDetails && <Link className="secondary-button" href={`/members/${member.id}`}>
             상세보기
-          </Link>
+          </Link>}
           <button className="primary-button" type="button" disabled={isPending} onClick={onOpenReason}>
             사유 입력
           </button>
@@ -4831,175 +4838,26 @@ function updateLocalAttendanceHistory({
   return currentRecord ? history.map((record) => (record.eventId === eventId ? nextRecord : record)) : [nextRecord, ...history];
 }
 
-export function PermissionsPageContent({ user, members, groups, memberLinkRequests = [], deletedAuthUsers = [], globalStats, roleViewInspector }: AppDataProps & { roleViewInspector?: ReactNode }) {
-  const [roleSearchQuery, setRoleSearchQuery] = useState("");
-  const [roleState, roleAction, isUpdatingRole] = useActionState(updateMemberRole, initialActionState);
+export function PermissionAccounts({ user, members, groups, memberLinkRequests = [], deletedAuthUsers = [], unregistered }: AppDataProps & { unregistered: ReactNode }) {
   const [approveState, approveAction, isApprovingRequest] = useActionState(approveMemberLinkRequest, initialActionState);
   const [rejectState, rejectAction, isRejectingRequest] = useActionState(rejectMemberLinkRequest, initialActionState);
   const [reopenState, reopenAction, isReopeningRequest] = useActionState(reopenMemberLinkRequest, initialActionState);
   const [restoreState, restoreAction, isRestoringDeletedUser] = useActionState(restoreDeletedAuthUser, initialActionState);
   const canManageRoles = hasPermission(user.role, "roles:manage");
-  const assignableRoleEntries = getAssignableRoleEntries(user.role);
-  const userLedGroupIds = new Set(groups.filter((group) => group.leaderMemberId === user.id).map((group) => group.id));
   const pendingLinkRequests = memberLinkRequests.filter(isActionableLinkRequest);
   const rejectedLinkRequests = memberLinkRequests
     .filter((request) => request.status === "rejected" && request.requesterStatus !== "inactive")
     .slice(0, 10);
-  const permissionRoleCounts = globalStats?.permissions.roleCounts ?? [];
-  const roleCountByRole = new Map(permissionRoleCounts.map((row) => [row.role, row.count]));
-  const activeAdmins = members.filter((member) => member.role === "admin" && member.status !== "inactive");
-  const activeAdminCount = globalStats?.permissions.activeAdminCount ?? activeAdmins.length;
-  const leaderAndStaffCount =
-    globalStats?.permissions.leaderAndStaffCount ??
-    members.filter((member) => member.status !== "inactive" && (member.role === "leader" || member.role === "staff")).length;
-  const ownerAndAdmins = members.filter(
-    (member) => (member.role === "owner" || member.role === "admin") && member.status !== "inactive",
-  );
-  const visiblePermissionEntries = (Object.entries(permissionsByRole) as Array<[Role, (typeof permissionsByRole)[Role]]>).filter(
-    (entry): entry is [Exclude<Role, "owner">, (typeof permissionsByRole)[Exclude<Role, "owner">]] => entry[0] !== "owner",
-  );
-  const visibleRoleMembers = members.filter((member) => member.status !== "inactive" && !isMergedPlaceholderMember(member));
-  const unlinkedActiveMembers = members
-    .filter((member) => !member.authUserId && member.status !== "inactive" && !isMergedPlaceholderMember(member))
-    .sort((a, b) => a.name.localeCompare(b.name));
-  const roleManagedMembers = [...members]
-    .filter((member) => member.status !== "inactive")
-    .sort((a, b) => roleOrder[a.role] - roleOrder[b.role] || a.name.localeCompare(b.name));
-  const normalizedRoleSearchQuery = roleSearchQuery.trim().toLowerCase();
-  const filteredRoleManagedMembers = roleManagedMembers.filter((member) => {
-    if (!normalizedRoleSearchQuery) return true;
-
-    return [
-      member.displayName,
-      member.email,
-      member.groupName,
-      roleLabels[member.role],
-      member.authUserId ? "google 연결" : "미연결",
-    ].some((value) => (value ?? "").toLowerCase().includes(normalizedRoleSearchQuery));
-  });
+  if (!canManageRoles) return null;
+  const unlinkedActiveMembers = members.filter(member =>
+    !member.authUserId && member.status !== "inactive" && !isMergedPlaceholderMember(member) &&
+    (member.role !== "owner" || user.role === "owner")
+  ).sort((a,b) => a.name.localeCompare(b.name));
 
   return (
     <>
-      <PageHeader eyebrow="권한 관리" title="권한" user={user} />
-      <PageViews defaultView="permission-metrics" views={[
-        { id: "permission-metrics", label: "viewOverview", aliases: ["admin-checks"] },
-        { id: "permission-matrix", label: "viewPermissionTable" },
-        { id: "link-requests", label: "viewLinkRequests" },
-        { id: "deleted-account-restore", label: "viewAccountRestore" },
-        { id: "role-management", label: "viewRoles" },
-      ]}>
-      <PageView view="permission-metrics">
-      <div className="metric-grid" id="permission-metrics">
-        <article className="metric-card">
-          <span>관리자</span>
-          <strong>{activeAdminCount}</strong>
-          <small>운영 관리자</small>
-        </article>
-        <article className="metric-card">
-          <span>리더/순장</span>
-          <strong>{leaderAndStaffCount}</strong>
-          <small>운영 권한 보유</small>
-        </article>
-        <article className="metric-card">
-          <span>웰컴팀</span>
-          <strong>{roleCountByRole.get("welcome") ?? visibleRoleMembers.filter((member) => member.role === "welcome").length}</strong>
-          <small>새가족/예배 보조</small>
-        </article>
-      </div>
-
-      {roleViewInspector}
-      </PageView>
-
-      <PageView view="permission-matrix">
-      <section className="panel form-panel" id="permission-matrix">
-        <div className="panel-heading">
-          <div>
-            <h2>역할 기반 권한</h2>
-            <p className="meta">로그인한 사용자 역할에 따라 메뉴와 데이터 접근이 제한됩니다.</p>
-          </div>
-        </div>
-        <div className="permission-matrix">
-          {visiblePermissionEntries.map(([role, permissions]) => {
-            const summary = rolePermissionSummaries[role];
-            const roleMembers = visibleRoleMembers.filter((member) => member.role === role).sort((a, b) => a.name.localeCompare(b.name));
-            const roleMemberCount = roleCountByRole.get(role) ?? roleMembers.length;
-            const hasFullRoleMemberList = roleMembers.length === roleMemberCount;
-            return (
-              <article className="permission-row" key={role} tabIndex={0}>
-                <div className="person-block permission-role-summary">
-                  <strong>{roleLabels[role]}</strong>
-                  <span>{roleMemberCount}명 배정</span>
-                  <div className="role-member-overlay" role="tooltip">
-                    <div className="role-member-overlay-heading">
-                      <strong>{roleLabels[role]} 멤버</strong>
-                      <span>{roleMemberCount}명</span>
-                    </div>
-                    <div className="role-member-overlay-list">
-                      {roleMembers.slice(0, 12).map((member) => (
-                        <span className="role-member-overlay-item" key={member.id}>
-                          <strong>{member.displayName}</strong>
-                          <small>{member.groupName}</small>
-                        </span>
-                      ))}
-                      {hasFullRoleMemberList && roleMembers.length > 12 ? (
-                        <span className="role-member-overlay-more">+{roleMembers.length - 12}명 더 있음</span>
-                      ) : null}
-                      {!hasFullRoleMemberList ? (
-                        <span className="role-member-overlay-more">상세 명단은 현재 열람 가능한 멤버만 표시됩니다</span>
-                      ) : null}
-                      {roleMemberCount === 0 ? <span className="role-member-overlay-empty">배정된 멤버가 없습니다</span> : null}
-                    </div>
-                  </div>
-                </div>
-                <div className="permission-summary-grid" aria-label={`${roleLabels[role]} 권한 요약`}>
-                  <div>
-                    <span>접근 범위</span>
-                    <strong>{summary.scope}</strong>
-                  </div>
-                  <div>
-                    <span>주요 가능 작업</span>
-                    <strong>{summary.can}</strong>
-                  </div>
-                  <div>
-                    <span>제한</span>
-                    <strong>{summary.limits}</strong>
-                  </div>
-                </div>
-                <div className="permission-list">
-                  {permissions.map((permission) => (
-                    <span className="permission-chip" key={permission}>
-                      {permissionLabels[permission]}
-                    </span>
-                  ))}
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      </section>
-      </PageView>
-
-      <PageView view="permission-metrics">
-      <DisclosurePanel
-        id="admin-checks"
-        title="관리자 온보딩 체크"
-        meta={canManageRoles ? "역할 변경은 관리자 이상만 가능합니다" : "관리자 권한 필요"}
-      >
-        <div className="onboarding-list">
-          <article className="detail-row">
-            <div className="person-block">
-              <strong>관리자 Google 계정 연결</strong>
-              <span>관리자 권한은 실제 로그인 계정과 연결된 멤버에 부여하는 것이 안전합니다.</span>
-            </div>
-            <span className={`status-pill ${ownerAndAdmins.some((member) => member.authUserId) ? "active" : ""}`}>
-              {ownerAndAdmins.some((member) => member.authUserId) ? "정상" : "확인 필요"}
-            </span>
-          </article>
-        </div>
-      </DisclosurePanel>
-      </PageView>
-
       <PageView view="link-requests">
+      {unregistered}
       <section className="panel form-panel link-request-section" id="link-requests">
         <div className="panel-heading link-request-heading">
           <div>
@@ -5219,74 +5077,6 @@ export function PermissionsPageContent({ user, members, groups, memberLinkReques
       </section>
       </PageView>
 
-      <PageView view="role-management">
-      <section className="panel form-panel" id="role-management">
-        <div className="panel-heading">
-          <h2>멤버 역할 변경</h2>
-          <span>
-            {filteredRoleManagedMembers.length} / {roleManagedMembers.length}명
-          </span>
-        </div>
-        <div className="role-management-toolbar">
-          <label className="search-field">
-            멤버 검색
-            <input
-              type="search"
-              value={roleSearchQuery}
-              onChange={(event) => setRoleSearchQuery(event.target.value)}
-              placeholder="이름, 이메일, 순, 역할"
-            />
-          </label>
-          <button
-            className="secondary-button"
-            type="button"
-            disabled={!roleSearchQuery}
-            onClick={() => setRoleSearchQuery("")}
-          >
-            초기화
-          </button>
-        </div>
-        <div className="role-management-list">
-          {filteredRoleManagedMembers.map((member) => {
-            const canManageAssistantRole =
-              (user.role === "leader" || user.role === "staff") &&
-              (member.role === "member" || member.role === "assistant") &&
-              (user.role === "leader" || Boolean(member.groupId && userLedGroupIds.has(member.groupId)));
-            const canUseRoleControl = canManageRoles || canManageAssistantRole;
-            const roleOptions = canUseRoleControl ? assignableRoleEntries : ([[member.role, roleLabels[member.role]]] as Array<[Role, string]>);
-            return (
-              <form action={roleAction} className="role-management-row" key={member.id}>
-                <input name="id" type="hidden" value={member.id} />
-                <div className="person-block">
-                  <strong>{member.displayName}</strong>
-                  <span>
-                    {member.groupName} · {member.email || "이메일 없음"} · {member.authUserId ? "Google 연결" : "미연결"}
-                  </span>
-                </div>
-                <select name="role" defaultValue={member.role} disabled={!canUseRoleControl}>
-                  {roleOptions.map(([role, label]) => (
-                    <option key={role} value={role}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-                <button className="secondary-button" type="submit" disabled={!canUseRoleControl || isUpdatingRole}>
-                  변경
-                </button>
-              </form>
-            );
-          })}
-          {filteredRoleManagedMembers.length === 0 ? (
-            <article className="empty-state">
-              <strong>검색 결과가 없습니다</strong>
-              <span>이름, 이메일, 순 이름, 역할을 다시 확인해주세요.</span>
-            </article>
-          ) : null}
-        </div>
-        <ActionMessage state={roleState} />
-      </section>
-      </PageView>
-      </PageViews>
 
     </>
   );
@@ -5586,48 +5376,6 @@ const roleLabels: Record<Role, string> = {
   member: "멤버",
 };
 
-const rolePermissionSummaries: Record<Exclude<Role, "owner">, { scope: string; can: string; limits: string }> = {
-  admin: {
-    scope: "운영 전체",
-    can: "멤버, 출석, 순, 권한, 새가족, 민감 정보 관리",
-    limits: "최고 관리자 권한은 변경 불가",
-  },
-  leader: {
-    scope: "공동체 운영",
-    can: "멤버/출석/순 운영, 링크 추가, 삭제 가능",
-    limits: "권한 변경, 민감 정보, 새가족 관리는 불가",
-  },
-  staff: {
-    scope: "본인 순 운영",
-    can: "본인이 리드하는 순 멤버 수정, 출석 체크, 부순장 지정, 링크 추가",
-    limits: "다른 순 멤버 수정/출석 체크, 권한 변경, 새가족 관리는 불가",
-  },
-  assistant: {
-    scope: "본인 순 출석",
-    can: "본인 소속 순 멤버 출석 체크와 사유 입력",
-    limits: "멤버 정보 수정, 다른 순 출석 체크, 권한 변경은 불가",
-  },
-  welcome: {
-    scope: "웰컴팀 업무",
-    can: "새가족 읽기/수정, 예배 추가 출석 입력, 링크 보기",
-    limits: "멤버 수정, 순 수정, 멤버 출석 체크, 권한 변경은 불가",
-  },
-  member: {
-    scope: "본인 중심",
-    can: "대시보드, 내 프로필, 내 출석, 순 기본 정보, 링크 보기",
-    limits: "운영 데이터 수정과 관리자 기능은 불가",
-  },
-};
-
-const roleOrder: Record<Role, number> = {
-  owner: 0,
-  admin: 1,
-  leader: 2,
-  staff: 3,
-  assistant: 4,
-  welcome: 5,
-  member: 6,
-};
 
 function getAssignableRoleEntries(actorRole: Role): Array<[Role, string]> {
   const entries = Object.entries(roleLabels) as Array<[Role, string]>;
@@ -5659,25 +5407,12 @@ const attendanceStatusLabels = {
   excused: "사유 있음",
 };
 
-const permissionLabels = {
-  "members:read": "멤버 보기",
-  "members:write": "멤버 수정",
-  "attendance:read": "출석 보기",
-  "attendance:write": "출석 체크",
-  "attendance:extras:read": "총 출석 보기",
-  "attendance:extras:write": "총 출석 입력",
-  "groups:read": "순 보기",
-  "groups:write": "순 수정",
-  "roles:manage": "권한 관리",
-  "owner:manage": "최고 관리자 관리",
-  "sensitive:read": "민감 정보 열람",
-  "links:read": "링크 보기",
-  "links:write": "링크 추가",
-  "new-family:read": "새가족 보기",
-  "new-family:write": "새가족 수정",
-};
 
 const auditActionLabels: Record<string, string> = {
+  "permission.request": "권한 요청",
+  "permission.cancel": "권한 요청 취소",
+  "permission.approve": "권한 요청 승인",
+  "permission.reject": "권한 요청 거절",
   "member.create": "멤버 생성",
   "member.update": "멤버 수정",
   "member.deactivate": "멤버 비활성화",

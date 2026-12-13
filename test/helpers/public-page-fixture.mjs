@@ -7,7 +7,7 @@ export const latestMeeting = { id: "latest", event_date: "2026-12-06", version: 
 export const olderMeeting = { ...latestMeeting, id: "older", event_date: "2026-11-29" };
 export const meetingHistory = [latestMeeting, olderMeeting].map(({ id, event_date }) => ({ id, event_date, created_at: event_date }));
 
-export function publicPageFixture({ role = "member", status = "active", user = true, member = true, overrides = {}, read } = {}) {
+export function publicPageFixture({ role = "member", status = "active", user = true, member = true, access = [], overrides = {}, read } = {}) {
   const calls = [];
   const defaults = {
     auth: { user: user ? { id: "synthetic-auth" } : null },
@@ -42,6 +42,7 @@ export function publicPageFixture({ role = "member", status = "active", user = t
     storage: { from: bucket => ({ createSignedUrl: (path, ttl) => invoke("signed", { bucket, path, ttl }) }) },
   };
   const load = appModuleLoader({ read, mocks: {
+    "@/lib/supabase/individual-access": { renderAccess: async () => access },
     "@/lib/supabase/env": { hasSupabaseEnv: () => true },
     "@/lib/supabase/request-auth": { getRequestAuth: async () => ({ ...await invoke("auth"), supabase }) },
     "@/lib/prayer-agent-server": { getPrayerAgentConfig: () => null },

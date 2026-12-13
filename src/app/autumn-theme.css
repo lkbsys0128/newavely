@@ -4,7 +4,6 @@
   --chart-total: var(--accent-dark);
   --chart-youth: var(--accent-3);
   --button-ink: #ffffff;
-  --logo-filter: none;
   --interaction-hover: var(--soft);
   --interaction-hover-ink: var(--accent-dark);
   --interaction-selected: var(--soft-strong);
@@ -27,8 +26,6 @@ button, input, select, textarea { font-family: inherit; letter-spacing: 0; }
 h1, h2, h3, h4, h5, h6, strong, b, th { font-weight: var(--font-weight-ui); letter-spacing: 0; }
 :root .editorial-shell :is(input, select, textarea) { font-weight: 450; }
 :root .editorial-shell :is(button, summary, .primary-button, .secondary-button, .table-action) { font-weight: var(--font-weight-ui); }
-:root .seasonal-logo { filter: var(--logo-filter); }
-:root .editorial-shell .brand-mark { background: transparent; box-shadow: none; }
 :root .editorial-shell :is(thead, .statistics-table-heading) { background: var(--surface-strong); }
 :root .editorial-shell :is(.role-pill, .account-pill) { background: var(--soft); color: var(--accent-dark); }
 :root .editorial-shell .status-pill.active { background: var(--soft); color: var(--accent-dark); }

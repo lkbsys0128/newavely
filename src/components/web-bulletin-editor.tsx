@@ -24,7 +24,7 @@ import editorStyles from "./bulletin-editor.module.css";
 import { EditorSectionNav } from "./editor-section-nav";
 import { TabTransition } from "./tab-transition";
 
-export function WebBulletinEditor({ bulletin, today, copy = false, onClose, links = [], linksError = "" }: { bulletin: Bulletin | null; today: string; copy?: boolean; onClose: () => void; links?: PublicLink[]; linksError?: string }) {
+export function WebBulletinEditor({ manager = true, publishable = manager, sync = manager, sermons = manager, bulletin, today, copy = false, onClose, links = [], linksError = "" }: { manager?: boolean; publishable?: boolean; sync?: boolean; sermons?: boolean; bulletin: Bulletin | null; today: string; copy?: boolean; onClose: () => void; links?: PublicLink[]; linksError?: string }) {
   const { t, locale } = useLanguage();
   const router = useRouter();
   const [title, setTitle] = useState(bulletin?.draft_title || bulletin?.title || "뉴웨이브 주일 주보");
@@ -66,7 +66,7 @@ export function WebBulletinEditor({ bulletin, today, copy = false, onClose, link
       <div className="bulletin-upload-fields"><label>주보 제목<input value={title} maxLength={120} onChange={e => setTitle(e.target.value)} /></label>
         <label>날짜<input type="date" value={date} disabled={generating} readOnly={Boolean(bulletin) && !copy} onChange={e => setDate(e.target.value)} /></label>
         <label>예배 시간<input type="time" value={content.time} onChange={e => update(next => { next.time = e.target.value; })} /></label></div>
-      <BulletinSermonSource content={content} date={date} onChange={setContent} onBusy={setGenerating} />
+      {sermons && <BulletinSermonSource ai={manager} content={content} date={date} onChange={setContent} onBusy={setGenerating} />}
       {content.englishSermon ? <details className="web-bulletin-attachments"><summary>{t("sermonEnglish")}</summary><div className="web-bulletin-extra">
         <label>{t("sermonEnglishTitle")}<input maxLength={200} value={content.englishSermon.title} onChange={e => update(next => { next.englishSermon!.title = e.target.value; })} /></label>
         <label>{t("sermonEnglishText")}<textarea rows={16} maxLength={100000} value={content.englishSermon.text} onChange={e => update(next => { next.englishSermon!.text = e.target.value; })} /></label>
@@ -74,7 +74,7 @@ export function WebBulletinEditor({ bulletin, today, copy = false, onClose, link
       </section>
       {content.sections.map((section, si) => <section className="web-bulletin-edit-section" key={section.title} hidden={activeSection !== si}>
         <div className="bulletin-heading"><h3>{section.title} <small>{section.rows.length}개 항목</small></h3><label className="web-bulletin-toggle"><input type="checkbox" checked={section.visible} onChange={e => update(next => { next.sections[si].visible = e.target.checked; })} />주보에 표시</label></div>
-        {section.title === "광고" ? <BulletinAnnouncementSync disabled={pending} date={date} onBusy={setGenerating} onApply={(rows, dates) => {
+        {sync && section.title === "광고" ? <BulletinAnnouncementSync ai={manager} disabled={pending} date={date} onBusy={setGenerating} onApply={(rows, dates) => {
           let calendar;
           try { calendar = mergeAnnouncementCalendar(content.sections[3].rows, dates); }
           catch { return false; }
@@ -131,12 +131,12 @@ export function WebBulletinEditor({ bulletin, today, copy = false, onClose, link
               <label>관련 링크<input type="url" value={row.url} maxLength={2000} onChange={e => update(next => { next.sections[si].rows[ri].url = e.target.value; })} /></label>
               {section.title === "광고" ? <label>{t("bulletinAnnouncementLinkLabel")}<input value={row.linkLabel ?? ""} maxLength={80} placeholder={t("bulletinAnnouncementDetails")} onChange={e => update(next => { next.sections[si].rows[ri].linkLabel = e.target.value; })} /></label> : null}
               <label>이미지 주소 (HTTPS)<input type="url" value={row.image} maxLength={2000} onChange={e => update(next => { next.sections[si].rows[ri].image = e.target.value; })} /></label>
-              <label>이미지 업로드 · JPEG / PNG · 3MB<input type="file" accept="image/jpeg,image/png" onChange={e => {
+              {manager && <label>이미지 업로드 · JPEG / PNG · 3MB<input type="file" accept="image/jpeg,image/png" onChange={e => {
                 const file = e.target.files?.[0]; if (!file) return;
                 const form = new FormData(); form.set("image", file);
                 startTransition(async () => { const result = await uploadBulletinAsset(form); setMessage(result.message);
                   if (result.url) update(next => { const target = next.sections[si].rows.find(item => item.id === row.id); if (target) target.image = result.url!; }); });
-              }} /></label>
+              }} /></label>}
               {row.image ? <button type="button" className="secondary-button" onClick={() => update(next => { next.sections[si].rows[ri].image = ""; })}><X size={16} />이미지 제거</button> : null}
             </div></details></> : null}
           </div>
@@ -149,6 +149,6 @@ export function WebBulletinEditor({ bulletin, today, copy = false, onClose, link
       </TabTransition>
     </fieldset>}
     <div className={editorStyles.saveBar} lang={locale}><button type="button" className={editorStyles.saveDraft} disabled={pending || generating} onClick={() => save(false)}><Save size={17} />{t("sermonSaveDraft")}</button>
-      <button type="button" className="primary-button" disabled={pending || generating} onClick={() => { if (confirm(t("bulletinEditorPublishConfirm"))) save(true); }}><Send size={17} />{t(pending ? "bulletinEditorSaving" : "bulletinEditorPublish")}</button></div>
+      {publishable && <button type="button" className="primary-button" disabled={pending || generating} onClick={() => { if (confirm(t("bulletinEditorPublishConfirm"))) save(true); }}><Send size={17} />{t(pending ? "bulletinEditorSaving" : "bulletinEditorPublish")}</button>}</div>
   </section>;
 }

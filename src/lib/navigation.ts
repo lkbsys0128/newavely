@@ -1,3 +1,4 @@
+import type { IndividualKey } from "./permission-center";
 import { hasPermission, type Permission, type Role } from "./rbac";
 
 export type NavItem = {
@@ -25,11 +26,14 @@ export const navItems: NavItem[] = [
   { href: "/audit", label: "감사 로그", requiredPermission: "roles:manage" },
 ];
 
-export function getVisibleNavItems(role: Role | null) {
+export function getVisibleNavItems(role: Role | null, access: readonly IndividualKey[] = []) {
   if (!role) return navItems.filter((item) => item.public);
 
   return navItems.filter((item) => {
     if (item.hiddenForRoles?.includes(role)) return false;
+    if (item.href === "/sermons" && access.includes("sermons")) return true;
+    if (item.href === "/attendance" && (access.includes("attendanceCheck") || access.includes("attendanceManage"))) return true;
+    if (item.href === "/new-family" && access.includes("newFamily")) return true;
     if (!item.requiredPermission) return true;
     return hasPermission(role, item.requiredPermission);
   });
