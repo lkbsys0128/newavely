@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight, BookOpen, House, UserRound, Users } from "lucide-react";
+import { ArrowUpRight, Bell, BookOpen, CalendarDays, House, Link2, UserRound, Users } from "lucide-react";
 import type { Actor, Sessions, Viewer } from "@/lib/member-space";
 import { useLanguage } from "../language-provider";
 import { WeeklyEditionLink } from "../weekly-edition";
@@ -52,6 +52,13 @@ function Opportunities({ actor }: { actor: Actor }) {
     ));
 }
 
+const guestShortcuts = [
+  ["/prayer", "mxPrayer", BookOpen],
+  ["/bulletin#calendar", "mxCalendar", CalendarDays],
+  ["/bulletin#news", "mxNews", Bell],
+  ["/links", "mxLinks", Link2],
+] as const;
+
 export function Cover({
   viewer,
   date,
@@ -62,22 +69,41 @@ export function Cover({
   state?: "empty" | "unavailable";
 }) {
   const { t, locale } = useLanguage();
+  if (viewer === "guest") {
+    return (
+      <section className="mx mx-cover mx-cover-guest" lang={locale}>
+        <div>
+          <h1 className="mx-guest-title">{t("mxWeekly")}</h1>
+          <Login viewer="guest" path="/" />
+        </div>
+        <div>
+          <WeeklyEditionLink date={date} state={state} />
+          <nav className="mx-guest-shortcuts" aria-label={t("homeResources")}>
+            {guestShortcuts.map(([href, label, Icon]) => (
+              <Link href={href} key={href}>
+                <Icon size={18} aria-hidden />
+                {t(label)}
+              </Link>
+            ))}
+          </nav>
+        </div>
+      </section>
+    );
+  }
+
   const stamp = date
     ? new Date(date + "T12:00:00Z")
         .toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })
         .toUpperCase()
     : "";
-  const guest = viewer === "guest";
   return (
-    <section className={guest ? "mx mx-cover mx-cover-guest" : "mx mx-cover"} lang={locale}>
+    <section className="mx mx-cover" lang={locale}>
       <div>
         <Heading
           eyebrow={"THE WEEKLY WAVE" + (stamp ? " / " + stamp : "")}
           title={t("mxWeekly")}
           subtitle={t("mxWeeklySub")}
-          wave={!guest}
         />
-        {guest && <Login viewer="guest" path="/" />}
       </div>
       <div>
         <WeeklyEditionLink date={date} state={state} />
@@ -93,7 +119,7 @@ export function Cover({
             ] as const
           ).map(([href, label], i) => (
             <Link className="mx-row" href={href} key={href}>
-              {!guest && <small>0{i + 1}</small>}
+              <small>0{i + 1}</small>
               <span>{t(label)}</span>
               <ArrowUpRight size={18} aria-hidden />
             </Link>
