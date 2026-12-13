@@ -7,7 +7,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { hasPermission, roles, type Role } from "@/lib/rbac";
 import { roleViewLabels } from "@/lib/role-view";
 import {
-  allowed, capabilities, changeChoices, isIndividualKey, type IndividualAccess, gained, permissionName, scopeKeys, sections,
+  allowed, capabilities, changeChoices, covers, individualKeys, isIndividualKey, type IndividualAccess, gained, permissionName, scopeKeys, sections,
   type Capability, type PermissionRequest, type RoleTarget,
 } from "@/lib/permission-center";
 import { AccessControls, AccessDialog, AccessHistory, type AccessChoice } from "./individual-permissions";
@@ -38,8 +38,8 @@ export function PermissionCenter({ access = [], me, members, requests, counts, u
   const pending = history.find(r => r.status === "pending");
   const queue = manager ? requests.filter(r => r.member_id !== me.id && r.status === "pending") : [];
   const mine = access.filter(row => row.member_id === me.id);
-  const extra = new Map(mine.filter(row => row.status === "granted").map(row => [row.capability,row]));
-  const hasAccess = (key:Capability) => allowed(me.role,key) || (isIndividualKey(key) && extra.has(key));
+  const extra = (key:Capability) => mine.find(row => row.status === "granted" && covers(row.capability,key));
+  const hasAccess = (key:Capability) => allowed(me.role,key) || Boolean(extra(key));
   const pendingCount = queue.length + (manager ? access.filter(row => row.status === "pending" && row.member_id !== me.id).length : 0);
   const granted = capabilities.filter(hasAccess).length;
   const totals = { pcAll: capabilities.length, pcGranted: granted, pcMissing: capabilities.length - granted };
@@ -94,7 +94,7 @@ export function PermissionCenter({ access = [], me, members, requests, counts, u
               {items.map(key => {
                 const has = hasAccess(key);
                 const item = mine.find(r => r.status === "pending" && r.capability === key);
-                const grant = isIndividualKey(key) && extra.get(key);
+                const grant = !allowed(me.role,key) && extra(key);
                 return <div key={key} className={styles.row}>
                   <div className={styles.item}>
                     {has ? <Check size={17} aria-hidden/> : <LockKeyhole className={styles.locked} size={15} aria-label={t("pcMissing")} role="img"/>}
@@ -102,7 +102,7 @@ export function PermissionCenter({ access = [], me, members, requests, counts, u
                   </div>
                   {has ? <span className={styles.granted}>{t(grant ? "pcIndividual" : "pcDefault")}
                     {grant && grant.expires_on && <small>{t("pcExpiry")} {grant.expires_on}</small>}</span> :
-                    !isIndividualKey(key) ? <small>{t("pcRestricted")}</small> :
+                    !isIndividualKey(key) ? <small>{t(individualKeys.some(task => covers(task, key)) ? "pcMissing" : "pcRestricted")}</small> :
                     item ? <button className={styles.action} aria-label={t("pcCancel") + ": " + t(permissionName(key))} disabled={unavailable}
                       onClick={() => select({mode:"individual",action:"cancel",target:me,key,item})}>{t("pcRequests")} · {t("pcCancel")}</button> :
                     <button className={styles.action} disabled={unavailable}
@@ -207,9 +207,9 @@ function PermissionDialog({ me, selection, close, access, select }: {
   const [error,setError] = useState<MessageKey>();
   const [busy,start] = useTransition();
   const label = {review:"pcReview",cancel:"pcCancel",change:manager ? "pcManageAccess" : "pcSave"} as const;
-  const retained = (key:Capability) => items.some(row => row.status === "granted" && row.capability === key);
+  const retained = (key:Capability) => items.some(row => row.status === "granted" && covers(row.capability,key));
   const plus = next ? gained(target.role,next).filter(k => !retained(k)) : [];
-  const minus = next ? gained(next,target.role) : [];
+  const minus = next ? gained(next,target.role).filter(k => !retained(k)) : [];
   useEffect(() => {
     const el = dialog.current!;
     el.showModal();

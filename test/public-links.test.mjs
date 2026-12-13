@@ -48,7 +48,7 @@ test("anonymous link UI has no mutation controls and does not load the roster", 
   assert.doesNotMatch(page, /\.auth\.getUser\(|\.from\("members"\)|member\.name|member\.id/);
   assert.match(page, /isRegisteredMember\(member\)/);
   const ui = read("../src/components/dashboard.tsx").split("export function LinksPageContent")[1].split("const newFamilyStatusLabels")[0];
-  assert.match(ui, /Boolean\(user && hasPermission\(user.role, "links:write"\)\)/);
+  assert.match(ui, /Boolean\(user && \(delegated \|\| hasPermission\(user.role, "links:write"\)\)\)/);
   assert.match(ui, /canCreateLinks && showCreateLink \? \([\s\S]*<PageActionDialog title=\{t\("linksAdd"\)\}/);
   assert.match(ui, /community-home-links resource-list/);
   assert.match(ui, /window.confirm\(t\("linksDeleteConfirm"\)\)/);
@@ -58,7 +58,7 @@ test("anonymous link UI has no mutation controls and does not load the roster", 
   const actions = read("../src/app/actions.ts");
   for (const action of ["createImportantLink", "deleteImportantLink"]) {
     const body = actions.split(`export async function ${action}`)[1].split("export async function")[0];
-    assert.match(body, /getAuthorizedCurrentMember\("links:write"\)/);
+    assert.match(body, action === "createImportantLink" ? /getAuthorizedCurrentMember\("links:write"\)/ : /getAuthorizedCurrentMember\("links:delete"\)/);
     assert.match(body, /writeAuditLog/);
   }
 });

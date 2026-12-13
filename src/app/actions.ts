@@ -316,6 +316,9 @@ async function getAuthorizedCurrentMember(
     | "members:write"
     | "groups:write"
     | "attendance:write"
+    | "attendance:create"
+    | "attendance:counts"
+    | "links:delete"
     | "attendance:extras:write"
     | "roles:manage"
     | "calendar"
@@ -338,14 +341,20 @@ async function getAuthorizedCurrentMember(
   });
 
   if (!allowOnboarding) assertRegisteredMember(currentMember);
-  const authorized = permission === "calendar"
-    ? hasPermission(currentMember.role, "roles:manage") || (await readIndividualAccess(supabase)).includes("calendar")
-    : hasPermission(currentMember.role, permission);
-  if (!authorized) {
-    throw new Error("작업 권한이 없습니다.");
-  }
-
-  return { supabase, currentMember };
+  const role = currentMember.role;
+  const base = permission === "calendar" || permission === "links:delete" ? hasPermission(role,"roles:manage")
+    : permission === "attendance:create" ? hasPermission(role,"attendance:write") && role !== "assistant"
+    : permission === "attendance:counts" ? hasPermission(role,"attendance:extras:write")
+    : hasPermission(role,permission);
+  const task = permission === "calendar" ? "calendar"
+    : permission === "attendance:create" || permission === "attendance:counts" ? "attendanceManage"
+    : permission === "attendance:write" ? "attendanceCheck"
+    : permission === "links:write" || permission === "links:delete" ? "linkManage"
+    : permission === "new-family:write" ? "newFamily" : null;
+  const scopedCheck = task === "attendanceCheck" && (role === "assistant" || role === "staff");
+  const delegated = task && (!base || scopedCheck) && (await readIndividualAccess(supabase)).includes(task);
+  if (!base && !delegated) throw new Error("작업 권한이 없습니다.");
+  return { supabase, currentMember, delegated };
 }
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
@@ -969,69 +978,31 @@ export async function convertNewFamilyApplicantToMember(_previousState: ActionSt
     const preferredLanguage = pickNewFamilySourceValue(sourceData, ["사용 언어", "사용언어", "언어"]);
     const privacyConsent = pickNewFamilySourceValue(sourceData, ["개인정보 수집동의", "개인정보 수집 동의", "개인정보동의"]);
     const rideNeeded = pickNewFamilySourceValue(sourceData, ["라이드 필요여부", "라이드 필요 여부", "라이드"]);
-    const placeholderEmail = `new-family-${applicant.id}@placeholder.local`;
-    const { data: insertedMember, error: insertError } = await supabase
-      .from("members")
-      .insert({
-        name: applicant.name,
-        email: applicant.email || placeholderEmail,
-        phone: applicant.phone || "미입력",
-        group_id: parsed.groupId,
-        role: "member",
-        status: "new",
-        address,
-        baptism_status: baptismStatus,
-        care_notes: applicant.memo || "새가족 신청에서 멤버로 등록됨",
-        custom_fields: {
-          source: pickNewFamilySourceValue(sourceData, ["source"]) === "legacy_new_family_csv_2026" ? "legacy_new_family_csv_2026" : "new_family_google_form",
-          new_family_applicant_id: applicant.id,
-          group_interest: applicant.group_interest,
-          expected_group: expectedGroup,
-          gender,
-          birthdate,
-          age,
-          new_family_assignee: assignee,
-          new_family_week_2_attendance_date: week2AttendanceDate,
-          new_family_week_3_attendance_date: week3AttendanceDate,
-          new_family_completion_due_date: completionDueDate,
-          new_family_first_visit_date: firstVisitDate,
-          new_family_visit_purpose: visitPurpose,
-          new_family_visit_path: visitPath,
-          new_family_referrer_name: referrerName,
-          new_family_preferred_language: preferredLanguage,
-          new_family_privacy_consent: privacyConsent,
-          new_family_ride_needed: rideNeeded,
-        },
-      })
-      .select("*")
-      .single();
-    if (insertError) throw insertError;
-
-    const convertedAt = new Date().toISOString();
-    const { data: updatedApplicant, error: updateError } = await supabase
-      .from("new_family_applicants")
-      .update({
-        status: "completed",
-        converted_member_id: insertedMember.id,
-        converted_at: convertedAt,
-        updated_at: convertedAt,
-      })
-      .eq("id", parsed.id)
-      .select("*")
-      .single();
-    if (updateError) throw updateError;
-
-    await writeAuditLog({
-      supabase,
-      action: "new_family.convert_to_member",
-      targetTable: "new_family_applicants",
-      targetId: parsed.id,
-      beforeData: applicant as Record<string, unknown>,
-      afterData: updatedApplicant as Record<string, unknown>,
-      metadata: {
-        memberId: insertedMember.id,
+    // Convert just this application; the RPC checks the version and fixes role and status.
+    const { error } = await supabase.rpc("convert_new_family_applicant", {
+      p_applicant_id:parsed.id, p_group_id:parsed.groupId, p_updated_at:applicant.updated_at,
+      p_address:address ?? null, p_baptism:baptismStatus ?? null, p_fields:{
+        source: pickNewFamilySourceValue(sourceData, ["source"]) === "legacy_new_family_csv_2026" ? "legacy_new_family_csv_2026" : "new_family_google_form",
+        new_family_applicant_id: applicant.id,
+        group_interest: applicant.group_interest,
+        expected_group: expectedGroup,
+        gender,
+        birthdate,
+        age,
+        new_family_assignee: assignee,
+        new_family_week_2_attendance_date: week2AttendanceDate,
+        new_family_week_3_attendance_date: week3AttendanceDate,
+        new_family_completion_due_date: completionDueDate,
+        new_family_first_visit_date: firstVisitDate,
+        new_family_visit_purpose: visitPurpose,
+        new_family_visit_path: visitPath,
+        new_family_referrer_name: referrerName,
+        new_family_preferred_language: preferredLanguage,
+        new_family_privacy_consent: privacyConsent,
+        new_family_ride_needed: rideNeeded,
       },
     });
+    if (error) throw error;
 
     revalidateAppData();
     return "새가족을 멤버 로스터에 등록했습니다.";
@@ -1681,10 +1652,7 @@ export async function deleteCustomFieldDefinition(_previousState: ActionState, f
 
 export async function createAttendanceEvent(_previousState: ActionState, formData: FormData) {
   return runAction(async () => {
-    const { supabase, currentMember } = await getAuthorizedCurrentMember("attendance:write");
-    if (currentMember.role === "assistant") {
-      throw new Error("부순장은 출석 이벤트를 만들 수 없습니다.");
-    }
+    const { supabase } = await getAuthorizedCurrentMember("attendance:create");
     const submittedTitles = formData.getAll("titles");
     const legacyTitle = formData.get("title");
     const parsed = attendanceEventSchema.parse({
@@ -1756,7 +1724,7 @@ export async function deleteAttendanceEvent(_previousState: ActionState, formDat
 
 export async function updateAttendanceExtraCounts(_previousState: ActionState, formData: FormData) {
   return runAction(async () => {
-    const { supabase, currentMember } = await getAuthorizedCurrentMember("attendance:extras:write");
+    const { supabase, currentMember } = await getAuthorizedCurrentMember("attendance:counts");
     const parsed = attendanceExtraCountSchema.parse({
       eventDate: formData.get("eventDate"),
       visitorCount: formData.get("visitorCount"),
@@ -2232,10 +2200,7 @@ export async function createImportantLink(_previousState: ActionState, formData:
 
 export async function deleteImportantLink(_previousState: ActionState, formData: FormData) {
   return runAction(async () => {
-    const { supabase, currentMember } = await getAuthorizedCurrentMember("links:write");
-    if (!["owner", "admin"].includes(currentMember.role)) {
-      throw new Error("관리자 이상만 링크를 삭제할 수 있습니다.");
-    }
+    const { supabase } = await getAuthorizedCurrentMember("links:delete");
     const parsed = deleteImportantLinkSchema.parse({
       id: formData.get("id"),
     });
@@ -2243,7 +2208,7 @@ export async function deleteImportantLink(_previousState: ActionState, formData:
     const { data: beforeData, error: beforeError } = await supabase.from("important_links").select("*").eq("id", parsed.id).single();
     if (beforeError) throw beforeError;
 
-    const { error } = await supabase.from("important_links").delete().eq("id", parsed.id);
+    const { error } = await supabase.from("important_links").delete().eq("id", parsed.id).select("id").single();
     if (error) throw error;
     await writeAuditLog({
       supabase,
@@ -2715,9 +2680,9 @@ export async function toggleBothAttendance(memberId: string, eventIds: string[],
   z.string().uuid().parse(memberId);
   z.boolean().parse(nextPresent);
   if (new Set(parsedIds).size !== 2) throw new Error("서로 다른 예배와 순모임 이벤트를 선택해주세요.");
-  const { supabase, currentMember } = await getAuthorizedCurrentMember("attendance:write");
-  await assertCanManageAttendanceForMember({ supabase, currentMember, targetMemberId: memberId });
-  const { error } = await supabase.rpc("set_member_attendance", {
+  const { supabase, currentMember, delegated } = await getAuthorizedCurrentMember("attendance:write");
+  if (!delegated) await assertCanManageAttendanceForMember({ supabase, currentMember, targetMemberId: memberId });
+  const { error } = await supabase.rpc(delegated ? "set_delegated_attendance" : "set_member_attendance", {
     p_member_id: memberId, p_event_ids: parsedIds, p_present: nextPresent,
   });
   if (error) throw error;
@@ -2728,9 +2693,9 @@ export async function toggleAttendance(memberId: string, eventId: string, nextPr
   z.string().uuid().parse(memberId);
   z.string().uuid().parse(eventId);
   z.boolean().parse(nextPresent);
-  const { supabase, currentMember } = await getAuthorizedCurrentMember("attendance:write");
-  await assertCanManageAttendanceForMember({ supabase, currentMember, targetMemberId: memberId });
-  const { error } = await supabase.rpc("set_member_attendance", {
+  const { supabase, currentMember, delegated } = await getAuthorizedCurrentMember("attendance:write");
+  if (!delegated) await assertCanManageAttendanceForMember({ supabase, currentMember, targetMemberId: memberId });
+  const { error } = await supabase.rpc(delegated ? "set_delegated_attendance" : "set_member_attendance", {
     p_member_id: memberId, p_event_ids: [eventId], p_present: nextPresent,
   });
   if (error) throw error;
@@ -2739,7 +2704,7 @@ export async function toggleAttendance(memberId: string, eventId: string, nextPr
 
 export async function updateAttendanceReason(_previousState: ActionState, formData: FormData) {
   return runAction(async () => {
-    const { supabase, currentMember } = await getAuthorizedCurrentMember("attendance:write");
+    const { supabase, currentMember, delegated } = await getAuthorizedCurrentMember("attendance:write");
     const parsed = attendanceReasonSchema.parse({
       memberId: formData.get("memberId"),
       eventId: formData.get("eventId"),
@@ -2747,7 +2712,7 @@ export async function updateAttendanceReason(_previousState: ActionState, formDa
       excuseStartDate: formData.get("excuseStartDate"),
       excuseEndDate: formData.get("excuseEndDate"),
     });
-    await assertCanManageAttendanceForMember({ supabase, currentMember, targetMemberId: parsed.memberId });
+    if (!delegated) await assertCanManageAttendanceForMember({ supabase, currentMember, targetMemberId: parsed.memberId });
 
     let targetEventIds = [parsed.eventId];
 
@@ -2764,6 +2729,17 @@ export async function updateAttendanceReason(_previousState: ActionState, formDa
 
     if (targetEventIds.length === 0) {
       targetEventIds = [parsed.eventId];
+    }
+
+    if (delegated) {
+      const { error } = await supabase.rpc("set_delegated_attendance", {
+        p_present:null,
+        p_member_id:parsed.memberId, p_event_ids:targetEventIds, p_note:parsed.note || null,
+        p_start:parsed.excuseStartDate || null, p_end:parsed.excuseEndDate || null,
+      });
+      if (error) throw error;
+      revalidateAttendanceData(parsed.memberId);
+      return `${targetEventIds.length}개 이벤트에 출석 사유를 저장했습니다.`;
     }
 
     const { data: beforeData, error: beforeError } = await supabase

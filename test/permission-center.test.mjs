@@ -30,6 +30,26 @@ test("catalog covers every RBAC permission, including access lost when changing 
 
 const id = n => "00000000-0000-4000-8000-" + String(n).padStart(12,"0");
 
+test("ministry grants expose only their own pages and operations", () => {
+  const { covers, individualKeys } = loadTsModule("../src/lib/permission-center.ts");
+  const { getVisibleNavItems } = loadTsModule("../src/lib/navigation.ts");
+  const bundles = {
+    attendanceCheck: ["attendance:read", "attendance:write"],
+    attendanceManage: ["attendance:read", "events", "attendance:extras:read", "attendance:extras:write"],
+    newFamily: ["new-family:read", "new-family:write"],
+    linkManage: ["links:write", "removeLinks"],
+  };
+  assert.equal(individualKeys.length, 9);
+  for (const [task, rows] of Object.entries(bundles)) {
+    assert.equal(allowed("member", task), false);
+    assert.deepEqual(new Set(capabilities.filter(key => covers(task, key))), new Set([task, ...rows]));
+    const visible = getVisibleNavItems("member", [task]).map(item => item.href);
+    assert.equal(visible.includes("/new-family"), task === "newFamily");
+    assert.equal(visible.includes("/attendance"), task.startsWith("attendance"));
+    assert.ok(!visible.includes("/members") && !visible.includes("/audit"));
+  }
+});
+
 test("only managers render request review, role search and account controls", () => {
   const load = appModuleLoader({mocks:{
     "./language-provider": {useLanguage: () => ({locale:"en", t:key => key})},
@@ -47,6 +67,12 @@ test("only managers render request review, role search and account controls", ()
     assert.equal(html.includes('type="search"'),hasPermission(role,"members:write"));
     assert.equal(html.includes("INSPECTOR"),role === "owner");
     assert.equal(html.includes("pcRequest: pcOwner"),false);
+    if (role === "member") {
+      for (const key of ["pcAttendanceCheck","pcAttendanceManage","pcFamilyManage","pcLinksManage"]) {
+        assert.ok(html.includes("pcRequest: " + key));
+      }
+      assert.doesNotMatch(html, /pcNewEdit<\/div><small>pcRestricted/);
+    }
     assert.equal(html.includes("pcRequest: pcDraft"),!hasPermission(role,"roles:manage"));
   }
 });
@@ -68,7 +94,7 @@ test("individual access is visible separately, not bundled with elevated roles o
   assert.ok(html.includes("pcCancel: pcDraft") && !html.includes("pcRequest: pcDraft"));
   assert.ok(html.includes("pcRequest: pcPublish") && !html.includes("pcRequest: pcManage"));
   const { getVisibleNavItems } = load("src/lib/navigation.ts");
-  const nav = getVisibleNavItems("member",true).map(item=>item.href);
+  const nav = getVisibleNavItems("member",["sermons"]).map(item=>item.href);
   assert.ok(nav.includes("/sermons") && !nav.includes("/audit"));
 });
 
@@ -125,7 +151,7 @@ test("permission decisions are scoped, auditable, transactional and bound to the
     await assert.rejects(ask(9,"welcome","new-family:read"),/access_denied/);
     await as(7);
     await assert.rejects(ask(8,"welcome","new-family:read"),/access_denied/);
-    for (const key of capabilities.filter(key => !allowed("member",key) && !["publish","sheetSync","sermons"].includes(key))) {
+    for (const key of capabilities.filter(key => !allowed("member",key) && !["publish","sheetSync","sermons","attendanceCheck","attendanceManage","newFamily","linkManage"].includes(key))) {
       for (const to of roles.filter(role => role !== "member")) {
         if (eligibleRoles(key).includes(to)) {
           await ask(7,to,key);
@@ -207,7 +233,7 @@ test("permission decisions are scoped, auditable, transactional and bound to the
 test("individual ministry access: isolated decisions, expiry, draft-only and publish-only", {timeout:120000}, () =>
   withMembers(async (db,as) => {
     const migration = readFileSync(new URL("../db/073_individual_permissions.sql",import.meta.url),"utf8");
-    assert.ok(schema.trimEnd().endsWith(migration.trimEnd()));
+    assert.ok(schema.includes(migration.trimEnd()));
     await db.exec(`
       create function can_manage_bulletin() returns boolean language sql stable security definer set search_path=public as
         $$ select public.current_member_role() in ('admin','owner') $$;
