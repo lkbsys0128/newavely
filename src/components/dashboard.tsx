@@ -52,6 +52,7 @@ import {
 } from "@/app/actions";
 import { hasPermission, permissionsByRole, type Role } from "@/lib/rbac";
 import { canDeleteMemberRole, canUseDeleteActions } from "@/lib/role-policy";
+import { canManageMemberDetail } from "@/lib/member-management";
 import type { AppUser, DashboardMetrics, GlobalAppStats } from "@/lib/app-page-data";
 import type {
   AttendanceExtraCount,
@@ -1060,11 +1061,13 @@ export function CalendarPageContent({ user, members, groups, attendanceEvents = 
                 const events = eventsByDate.get(day.dateKey) ?? [];
                 return (
                   <button
+                    data-tab-swipe=""
                     aria-label={`${formatCalendarFullDate(day.dateKey)} 일정 ${events.length}개 보기`}
                     className={`calendar-day-card${day.isCurrentMonth ? "" : " outside"}${day.isToday ? " today" : ""}${events.length ? "" : " no-events"}`}
-                    disabled={!events.length}
+                    aria-disabled={!events.length}
+                    tabIndex={events.length ? 0 : -1}
                     key={day.dateKey}
-                    onClick={() => setSelectedCalendarDateKey(day.dateKey)}
+                    onClick={() => { if (events.length) setSelectedCalendarDateKey(day.dateKey); }}
                     type="button"
                   >
                     <div className="calendar-day-heading">
@@ -1360,7 +1363,14 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
     [members],
   );
   const selectedMember = visibleMembers.find((member) => member.id === selectedMemberId) ?? null;
-  const canDeleteSelectedMember = selectedMember
+  const canManageSelectedMember = canManageMemberDetail({
+    role: user.role,
+    currentMember: members.find((member) => member.authUserId === user.id),
+    target: selectedMember,
+    groups,
+  });
+  const canManageSelectedMemberRole = canManageSelectedMember && canManageRoles;
+  const canDeleteSelectedMember = selectedMember && canManageSelectedMember
     ? canDeleteMemberRole({ actorRole: user.role, targetRole: selectedMember.role })
     : false;
   const filteredMembers = useMemo(() => {
@@ -1722,28 +1732,28 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
               <input name="id" type="hidden" value={selectedMember.id} />
               <label>
                 한국 이름
-                <input name="name" required defaultValue={selectedMember.name} disabled={!canManageMembers} />
+                <input name="name" required defaultValue={selectedMember.name} disabled={!canManageSelectedMember} />
               </label>
               <label>
                 영어 이름
                 <input
                   name="englishName"
                   defaultValue={typeof selectedMember.customFields.english_name === "string" ? selectedMember.customFields.english_name : ""}
-                  disabled={!canManageMembers}
+                  disabled={!canManageSelectedMember}
                   placeholder="예: Daniel"
                 />
               </label>
               <label>
                 이메일
-                <input name="email" type="email" defaultValue={selectedMember.email} disabled={!canManageMembers} />
+                <input name="email" type="email" defaultValue={selectedMember.email} disabled={!canManageSelectedMember} />
               </label>
               <label>
                 연락처
-                <input name="phone" required defaultValue={selectedMember.phone} disabled={!canManageMembers} />
+                <input name="phone" required defaultValue={selectedMember.phone} disabled={!canManageSelectedMember} />
               </label>
               <label>
                 순
-                <select name="groupId" defaultValue={selectedMember.groupId ?? ""} disabled={!canManageMembers}>
+                <select name="groupId" defaultValue={selectedMember.groupId ?? ""} disabled={!canManageSelectedMember}>
                   <option value="">미배정</option>
                   {groups.map((group) => (
                     <option key={group.id} value={group.id}>
@@ -1754,18 +1764,18 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
               </label>
               <label>
                 역할
-                <select name="role" defaultValue={selectedMember.role} disabled={!canManageRoles}>
+                <select name="role" defaultValue={selectedMember.role} disabled={!canManageSelectedMemberRole}>
                   {assignableRoleEntries.map(([role, label]) => (
                     <option key={role} value={role}>
                       {label}
                     </option>
                   ))}
                 </select>
-                {!canManageRoles ? <input name="role" type="hidden" value={selectedMember.role} /> : null}
+                {!canManageSelectedMemberRole ? <input name="role" type="hidden" value={selectedMember.role} /> : null}
               </label>
               <label>
                 상태
-                <select name="status" defaultValue={selectedMember.status} disabled={!canManageMembers}>
+                <select name="status" defaultValue={selectedMember.status} disabled={!canManageSelectedMember}>
                   <option value="active">활동</option>
                   <option value="new">새가족</option>
                   <option value="care">돌봄 필요</option>
@@ -1778,21 +1788,21 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
                     name="isTestAccount"
                     type="checkbox"
                     defaultChecked={selectedMember.customFields.test_account === true}
-                    disabled={!canManageRoles}
+                    disabled={!canManageSelectedMemberRole}
                   />
                   테스트 계정으로 표시하고 모든 통계에서 제외
                 </label>
               ) : null}
               <label>
                 주소
-                <input name="address" defaultValue={selectedMember.address} disabled={!canManageMembers} />
+                <input name="address" defaultValue={selectedMember.address} disabled={!canManageSelectedMember} />
               </label>
               <label>
                 공동체 리더 구분
                 <select
                   name="communityLeaderRole"
                   defaultValue={getCommunityLeaderRole(selectedMember)}
-                  disabled={!canManageMembers}
+                  disabled={!canManageSelectedMember}
                 >
                   <option value="">해당 없음</option>
                   {Object.entries(communityLeaderRoleLabels).map(([value, label]) => (
@@ -1804,16 +1814,16 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
               </label>
               <label>
                 세례/등록
-                <BaptismStatusSelect value={selectedMember.baptismStatus} disabled={!canManageMembers} />
+                <BaptismStatusSelect value={selectedMember.baptismStatus} disabled={!canManageSelectedMember} />
               </label>
               <label className="full-width">
                 커스텀 메모
-                <textarea name="notes" defaultValue={selectedMember.notes} disabled={!canManageMembers} />
+                <textarea name="notes" defaultValue={selectedMember.notes} disabled={!canManageSelectedMember} />
               </label>
-              <MemberMinistryEditor member={selectedMember} disabled={!canManageMembers} />
+              <MemberMinistryEditor member={selectedMember} disabled={!canManageSelectedMember} />
               <div className="form-actions member-detail-actions full-width">
                 {memberDetailMessageMemberId === selectedMember.id ? <ActionMessage state={updateMemberState} /> : null}
-                <button className="primary-button" type="submit" disabled={!canManageMembers || isUpdatingMember}>
+                <button className="primary-button" type="submit" disabled={!canManageSelectedMember || isUpdatingMember}>
                   저장
                 </button>
               </div>
@@ -1830,7 +1840,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
               <button
                 className="danger-button"
                 type="submit"
-                disabled={!canManageMembers || selectedMember.status === "inactive" || isDeactivatingMember}
+                disabled={!canManageSelectedMember || selectedMember.status === "inactive" || isDeactivatingMember}
               >
                 비활성화
               </button>
@@ -1844,12 +1854,12 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
             >
               <input name="id" type="hidden" value={selectedMember.id} />
               {memberDetailMessageMemberId === selectedMember.id ? <ActionMessage state={reactivateMemberState} /> : null}
-              <button className="primary-button" type="submit" disabled={!canManageMembers || isReactivatingMember}>
+              <button className="primary-button" type="submit" disabled={!canManageSelectedMember || isReactivatingMember}>
                 다시 활성화
               </button>
             </form>
           ) : null}
-          {selectedMember && canUseDeleteActions(user.role) ? (
+          {selectedMember && canDeleteSelectedMember ? (
             <form
               action={deleteMemberAction}
               className="danger-zone-form member-delete-zone"

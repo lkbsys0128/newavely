@@ -15,7 +15,7 @@ test("tab swipe follows order without wrapping or opening non-navigation views",
 });
 
 test("short, vertical, diagonal, and slow gestures do not switch tabs", () => {
-  for (const [dx, dy, elapsed] of [[30, 0, 200], [80, 100, 200], [90, 60, 200], [90, 0, 900], [90, 0, -1]]) {
+  for (const [dx, dy, elapsed] of [[30, 0, 200], [80, 100, 200], [90, 80, 200], [90, 0, 900], [90, 0, -1]]) {
     assert.equal(tabSwipeTarget(ids, "middle", dx, dy, elapsed), null);
   }
 });

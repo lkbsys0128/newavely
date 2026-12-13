@@ -525,6 +525,7 @@ Sections 1-16 preserve the adopted source guide. This section records how it map
 - General page sections are unframed. Actual record cards, tables, popovers, dialogs and semantic statuses keep useful boundaries. Legacy CSS outside the common presentation layer is not wholesale rewritten.
 - Print hides the decorative Wave Line and seasonal art. The design-preview fixtures remain development-only.
 - Mobile tab swipes require a deliberate horizontal gesture, do not wrap, and never replace the visible tab buttons. Inputs, links, drag handles, nested tab surfaces, horizontal scrollers, text selection, multi-touch and browser-edge gestures are excluded. Use `data-no-tab-swipe` for additional custom interactive surfaces. Keep save bars outside section motion and do not key-remount forms on tab changes.
+- Calendar date buttons opt in with `data-tab-swipe`: a horizontal drag navigates tabs, while an ordinary tap still selects the date. Only the synthetic click following a drag is suppressed; the next tap or keyboard activation must work immediately. Role experience uses a compact, wrapping top toolbar with a persistent return action, never a replacement for the production navigation.
 
 ### Required regression checks
 

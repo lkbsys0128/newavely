@@ -1,0 +1,72 @@
+# Role experience (isolated Preview)
+
+## What it does
+
+An authenticated, registered **owner** can open the role experience link in Permissions. A dedicated Preview uses a separate Supabase project containing fictional accounts and groups. Switching signs in as a real fixture account, so navigation, server actions, RLS, group scope, and registration gates use the existing application code. It is not a client-side role override and does not change the operator's production role.
+
+The top bar selects owner, admin, leader, staff, assistant, welcome, member, pending, or guest. Staff/assistant/member fixtures exist in two groups. Switching reloads the document to discard privileged router caches and unsaved forms. **Return to owner** signs out the local test session, clears the controller cookie, and opens production Permissions; the production session on the other hostname is unchanged.
+
+## Setup (server-only except the existing public Supabase URL/key)
+
+| Variable | Dedicated Preview | Production |
+| --- | --- | --- |
+| `ROLE_LAB_ENABLED` | `true` only after setup | unset / `false` |
+| `ROLE_LAB_PROJECT_REF` | test project reference | unset |
+| `ROLE_LAB_SIGNING_SECRET` | random secret, at least 32 characters | unset |
+| `ROLE_LAB_IDENTITIES_JSON` | provisioning output | unset |
+| `ROLE_LAB_URL` | optional | reviewed Preview origin, to show owner launch link |
+| `ROLE_LAB_ALLOW_EXTERNAL_EFFECTS` | unset / `false` | unset |
+| Supabase URL, anon key, service-role key | same isolated test project | existing production values unchanged |
+
+Do not inherit production service credentials, Google credentials, AI keys, cron secrets, or sheet IDs into the lab. The code additionally blocks Google token acquisition, prayer generation configuration, bulletin generation, and paid song search by default. This means paid AI and external write workflows are **not** covered by ordinary role-lab testing. Enabling external effects requires a separate review and test-only integrations.
+
+1. Use a non-production Supabase project with current schema/migrations and synthetic data only. No production member export is needed. Apply `scripts/role-lab-test-setup.sql` **only to that test project**. It adds a service-only identity projection, not raw roster grants: only role/state/group/IDs and the fixture marker are returned, and only for marked synthetic users or an active test owner. Anon/authenticated callers cannot execute it. Production does not need this function.
+2. A real operator must already have approved owner access and `custom_fields.test_account = true` in that project. The provisioner never changes existing users or grants the operator access. Google OAuth and the exact Preview callback must be configured separately.
+3. With the test project environment loaded securely, run:
+
+   ```sh
+   node scripts/provision-role-lab.mjs --confirm-test-project=TEST_PROJECT_REF
+   ```
+
+   Replace `TEST_PROJECT_REF` with the same value as `ROLE_LAB_PROJECT_REF`. The script rejects the known production project, a mismatched URL, missing confirmation, and production deployment context. It creates fresh synthetic users and two groups, prints only identity configuration, and records an audit entry. No email is sent and generated passwords are never printed. A failed run may leave explicitly marked partial fixtures; inspect them before retrying. Each run creates a new dataset, not an overwrite/reset.
+   If direct service-role table inserts are intentionally revoked, do not widen grants. Add `--auth-only` to create only Auth fixtures and output a structured plan (`groups`, `members`, `identities`). An authorized test DB operator must insert the groups and members, assign the provided leader IDs, and record a `role_lab.provision` audit event in one transaction. Verify each Auth ID has the synthetic app-metadata marker before applying that plan. Only the plan's `identities` array goes into the environment variable.
+4. Put the output in server-only `ROLE_LAB_IDENTITIES_JSON`, configure the signing secret, and redeploy only that Preview.
+5. Sign in as the real test owner, open `/role-lab`, and start the one-hour switching session. Confirm both allowed actions and denied actions, own/other group scope, guest and pending restrictions, then return to production.
+6. Set the production **launch URL only** after review/approval. Do not enable the lab runtime in production. The test-only setup SQL is not a production migration.
+
+## Boundaries and audit
+
+- The signed HTTP-only, SameSite Strict controller cookie is scoped to the Preview hostname. Every switch rechecks the originating owner's current active/care state and role. Revocation or expiry stops further switching.
+- The server allowlist, Auth `app_metadata` marker, member marker, role, status, group, and email must all match before issuing a fixture session. Arbitrary account IDs are not accepted. Synthetic owners cannot create controller cookies.
+- Fixture emails use `example.invalid`. Their `custom_fields.role_lab` marker is only for identification, not application authorization. In the isolated DB they intentionally participate in ordinary attendance/statistics so those views can be exercised; do not copy them to production.
+- Role switches and normal writes have audit records. The switching audit identifies the original operator; subsequent normal app actions identify the synthetic actor. No capability, OTP, signing secret, or service key is returned to the UI.
+- Controller expiry stops switching, not an already-issued Supabase session. Use Return to owner when finished. A separate browser tab may share the current Preview session; use only one role-lab tab at a time. Do not treat this as independent per-tab impersonation.
+- This lab checks the deployed app against the **test DB** policies. It is not proof that production migrations, data, credentials, or third-party integrations match.
+
+## Validation checklist
+
+- Optional non-browser Auth/RPC smoke test: with test-only env and the fixture identities loaded, run `node scripts/verify-role-lab.mjs --confirm-test-project=TEST_PROJECT_REF`. It issues sessions only for marked synthetic accounts, checks their actual DB role and server-only RPC denial, and signs out locally. It does not replace browser, cookie-controller, allowed/denied write, or mobile verification.
+
+- Config rejection, signature/expiry, real-owner checks, allowlisted fixture matching, audit failure, wrong auth identity, local sign-out, bilingual labels: `test/role-lab.test.mjs`. `test/role-lab-sql.test.mjs` verifies projection fields, owner revocation, synthetic markers, client denial, and unchanged raw roster grants in an isolated local DB.
+- On Preview: start as approved owner; switch member, staff A/B, assistant, welcome, admin, pending and guest. Check navigation and actual allowed/denied writes. Confirm return and unchanged production account.
+- Mobile 320/390/430px, desktop, both languages and color modes: bar wraps without covering header/forms, keyboard select works, return remains available.
+- Do not claim live switching or RLS verification until the authenticated Preview workflow has actually been exercised.
+
+## Preview verification notes (2026-12-12, Pacific)
+
+- The approved exact branch Preview `/auth/callback` was added to the test project's allowlist. Existing entries and Site URL were preserved. Google sign-in returned to the correct Preview and the real test owner started the controller session.
+- Browser switching to member A and staff A succeeded. Their dashboard aggregate counts matched (11 total, 11 active, 0 inactive, 2 groups). Member navigation omitted management-only sections. Staff A saw own-group details and redacted other-group details.
+- This revealed a UI mismatch: the member modal still enabled edit controls for a staff user's out-of-group directory entry. Both member editors now use target-scoped management checks, independently of read visibility. Server actions and database permissions are unchanged.
+- An allowed own-group save did **not** pass: the test database lacks the `authenticated` UPDATE privilege on `public.members`, while the current `updateMember` action uses that table directly. The visible result was `permission denied for table members`. Do not widen grants just to make the check pass; reconcile the test database's earlier audit configuration with the approved write architecture before declaring writes verified.
+- After the OS lock was cleared, the editor fix was verified live: staff A's other-group controls were disabled and the delete section was absent. Assistant A, welcome A, pending, admin A, leader A and guest switches also succeeded. Pending users saw the onboarding gate even on `/members`; guests saw public content. Registered-role dashboard totals remained equal.
+- Return to owner opened production Permissions with the original owner account intact. Revisiting the Preview required owner authentication again, confirming that the test session/controller had ended.
+- Chrome's iPhone 16 touch emulation verified content swipes, horizontal swipes starting on calendar date buttons, consecutive reverse swipes, and date taps after swiping. Selecting December 15 displayed the synthetic event and its 19:00 time. These checks do not claim physical iOS/Android-device coverage or sub-frame gesture timing.
+- Staff B switching also succeeded and its attendance group selector showed only group B. A read-only DB check confirmed the failed synthetic attendance write left no row for that member/event. Full functional verification remains blocked: `authenticated` lacks INSERT/UPDATE on `attendance_records` and SELECT on `new_family_applicants`, in addition to the missing member UPDATE grant. Assistant A's synthetic attendance save failed and rolled back its optimistic UI; welcome A's new-family page showed the permission error. No grants were widened. Successful write flows remain unverified.
+- Mobile inspection also found a missing visually-hidden label style and a wrapping switch caption in the role toolbar; scoped CSS now keeps its accessible label hidden and controls wrapping as units. The corrected toolbar was checked at 320/390/430px in Korean/dark and English/light combinations without horizontal overflow. Desktop inspection found a legacy full-viewport sidebar height; the lab now retains the current horizontal header's automatic height. No production configuration, data or deployment was changed.
+
+### Follow-up: isolated write validation
+
+- At 1440px the deployed header measured 61px and the main content began at 132px with no horizontal overflow.
+- After approval, the isolated test project received column-level privileges with four additional restrictive policies tied to the synthetic run. Member edits are limited to the two active member fixtures with their existing group, role, email and active status. Attendance writes target only fixtures, and newcomer reads are limited to a single demo entry. The real operator is excluded. These are test-only prerequisites, not a migration to apply to production.
+- Staff B saved a note on member B. Assistant B checked member B into worship, and the status persisted after reloading. The test DB showed one member edit and one attendance audit with the expected actors. Welcome A saw the demo application; member B was denied that page and saw only disabled controls for personal attendance. Synthetic owner A opened Permissions and the operator returned to the original production owner account.
+- This supersedes the blocked checks above. It does not establish parity for other DB privileges, event provisioning, external integrations or production writes.

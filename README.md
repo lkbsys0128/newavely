@@ -1,5 +1,9 @@
 # Newavely
 
+## 역할 체험 환경
+
+최고관리자의 실제 역할별 화면/동작 확인은 별도 테스트 Supabase와 Preview에서 수행합니다. 운영 계정의 역할을 수정하지 않으며, 실제 테스트 계정 세션과 기존 서버 권한/RLS를 사용합니다. 설정과 검증 절차, `ROLE_LAB_*` 환경 변수는 [역할 체험 가이드](docs/role-lab.md)를 참고하세요. 기본 비활성이며 운영 DB migration은 없습니다.
+
 ## Pull Request Validation
 
 Use Node.js from `.node-version`. The `Validate` GitHub workflow runs locked dependency

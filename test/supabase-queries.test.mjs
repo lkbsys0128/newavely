@@ -937,7 +937,7 @@ test("member role can self-serve profile groups and attendance without admin con
   assert.match(memberDetailSource, /<input name="groupId" type="hidden"/);
   assert.match(memberDetailSource, /<input name="role" type="hidden"/);
   assert.match(memberDetailSource, /<input name="status" type="hidden"/);
-  assert.match(dashboardSource, /!canManageRoles \? <input name="role" type="hidden" value=\{selectedMember\.role\}/);
+  assert.match(dashboardSource, /!canManageSelectedMemberRole \? <input name="role" type="hidden" value=\{selectedMember\.role\}/);
   assert.match(dashboardSource, /const isMemberView = user\.role === "member"/);
   assert.match(dashboardSource, /visibleGroups/);
   assert.match(dashboardSource, /user\.role !== "member" \|\| member\.id === currentAttendanceMember\?\.id/);

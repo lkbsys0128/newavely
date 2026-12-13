@@ -23,9 +23,15 @@ function fixture() {
     scrollWidth = 200;
     overflowX = "visible";
     blocked = false;
+    allowSwipe = false;
+    protectedScope = false;
     parentElement = null;
-    closest(selector) { return selector === "[data-tab-transition]" ? this.scope : this.blocked ? this : null; }
-    matches() { return this.blocked; }
+    closest(selector) {
+      if (selector === "[data-tab-transition]") return this.scope;
+      if (selector === "[data-no-tab-swipe],[role=dialog],[draggable=true]") return this.protectedScope ? this : null;
+      return this.blocked ? this : null;
+    }
+    matches(selector) { return selector === "button[data-tab-swipe]" ? this.allowSwipe : this.blocked; }
   }
   const root = new Element();
   root.clientWidth = 390;
@@ -45,7 +51,7 @@ function fixture() {
   const loadedModule = { exports: {} };
   vm.runInNewContext(compiled, {
     module: loadedModule, exports: loadedModule.exports, Element, document,
-    window: { innerWidth: 390, matchMedia: () => media, getSelection: () => ({ toString: () => selection }) },
+    window: { innerWidth: 390, matchMedia: () => media, getSelection: () => ({ toString: () => selection, containsNode: () => true }) },
     performance: { now: () => clock }, getComputedStyle: node => ({ overflowX: node.overflowX }),
     requestAnimationFrame: callback => { frames.set(++frameId, callback); return frameId; },
     cancelAnimationFrame: id => frames.delete(id),
@@ -78,6 +84,7 @@ function fixture() {
     move: (x, y, count = 1, cancelable = true) => dispatch("touchmove", { ...event(x, y, count), cancelable }),
     end: (x = 120, y = 100, elapsed = 200) => { clock += elapsed; return dispatch("touchend", event(x, y, 1, true)); },
     cancel: () => dispatch("touchcancel", {}),
+    click: (detail = 1) => dispatch("click", { detail, prevented: false, stopped: false, preventDefault() { this.prevented = true; }, stopPropagation() { this.stopped = true; } }),
     flush: () => { const pending = [...frames.values()]; frames.clear(); for (const callback of pending) callback(); },
     select: value => { selection = value; },
     cleanup: () => { for (const effect of effects) effect.cleanup?.(); },
@@ -101,8 +108,31 @@ test("actual tab handlers protect fields, horizontal scrollers, nested tabs and 
   f.target.scrollWidth = 400; f.target.overflowX = "auto"; f.start(); f.end(); f.target.scrollWidth = 200;
   const root = f.target.scope; f.target.scope = {}; f.start(); f.end(); f.target.scope = root;
   f.start(10); f.end(); f.start(380); f.end();
-  f.document.activeElement = { matches: () => true }; f.start(); f.end(); f.document.activeElement = null;
   f.select("selected text"); f.start(); f.end();
+  assert.deepEqual(f.changes, []);
+});
+
+test("calendar cells allow dragging but suppress only the resulting click, never a subsequent tap", () => {
+  const f = fixture(); f.target.blocked = true; f.target.allowSwipe = true;
+  f.start(); f.move(120, 115); f.flush(); f.end(120, 115); f.render("middle");
+  assert.deepEqual(f.changes, ["middle"]);
+  assert.equal(f.click().prevented, true);
+  f.start(); f.end(250, 100); assert.equal(f.click().prevented, false);
+  f.start(); f.move(120, 100); f.end();
+  assert.equal(f.click(0).prevented, false);
+});
+
+test("rapid consecutive swipes interrupt settling without a cooldown or stale focused-field block", () => {
+  const f = fixture(); f.document.activeElement = { matches: () => true };
+  f.start(); f.move(120, 105); f.end(); f.render("middle");
+  f.start(); f.move(120, 105); f.end(); f.render("last");
+  assert.deepEqual(f.changes, ["middle", "last"]);
+  assert.equal(f.animations[0].cancelled, true);
+});
+
+test("calendar opt-in never overrides an enclosing dialog, drag surface or explicit swipe exclusion", () => {
+  const f = fixture(); f.target.blocked = true; f.target.allowSwipe = true; f.target.protectedScope = true;
+  f.start(); f.move(120, 100); f.end();
   assert.deepEqual(f.changes, []);
 });
 

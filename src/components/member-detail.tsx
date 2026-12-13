@@ -21,6 +21,7 @@ import {
   type ActionState,
 } from "@/app/actions";
 import { hasPermission } from "@/lib/rbac";
+import { canManageMemberDetail } from "@/lib/member-management";
 import type { Role } from "@/lib/rbac";
 import { isMergedPlaceholderMember } from "@/lib/member-filters";
 import { isActionableLinkRequest } from "@/lib/member-link-requests";
@@ -79,11 +80,16 @@ export function MemberDetailPageContent({
   showLinkRequest?: boolean;
   attendanceEvents?: AttendanceEvent[];
 }) {
-  const canManageMembers = hasPermission(user.role, "members:write");
+  const canManageMembers = canManageMemberDetail({
+    role: user.role,
+    currentMember: members.find((item) => item.authUserId === user.id),
+    target: member,
+    groups,
+  });
   const isOwnProfile = member.authUserId === user.id || Boolean(member.email && member.email === user.email);
   const canEditProfile = canManageMembers || isOwnProfile;
   const canManageDefinitions = hasPermission(user.role, "roles:manage");
-  const canManageRoles = hasPermission(user.role, "roles:manage");
+  const canManageRoles = canManageMembers && hasPermission(user.role, "roles:manage");
   const assignableRoleEntries = getAssignableRoleEntries(user.role);
   const assignableMembers = members.filter((item) => item.status !== "inactive" && !isMergedPlaceholderMember(item));
   const additionalFieldDefinitions = customFieldDefinitions.filter(

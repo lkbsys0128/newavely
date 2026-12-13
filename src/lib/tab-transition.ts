@@ -1,7 +1,7 @@
 export function tabSwipeTarget(ids: readonly string[], active: string, dx: number, dy: number, elapsed: number, width = 390): string | null {
   const dragThreshold = Math.max(80, Math.min(160, width * 0.25));
   const deliberateDrag = Math.abs(dx) >= dragThreshold;
-  if (elapsed < 0 || (!deliberateDrag && elapsed > 650) || Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy) * 1.8) return null;
+  if (elapsed < 0 || (!deliberateDrag && elapsed > 650) || Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy) * 1.25) return null;
   const index = ids.indexOf(active);
   if (index < 0) return null;
   return ids[index + (dx < 0 ? 1 : -1)] ?? null;
