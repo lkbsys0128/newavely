@@ -47,7 +47,9 @@ test("prayer page has no duplicate sign-in action", () => {
 
 test("member-space landing places guest sign-in before the public links", () => {
   const cover = read("../src/components/member-space/navigation.tsx").split("export function Cover")[1];
-  assert.match(cover, /const guest = viewer === "guest"/);
+  assert.match(cover, /if \(viewer === "guest"\)/);
   assert.ok(cover.indexOf('<Login viewer="guest" path="/" />') < cover.indexOf("<WeeklyEditionLink"));
-  assert.ok(cover.indexOf("<WeeklyEditionLink") < cover.indexOf('className="mx-cover-links"'));
+  assert.ok(cover.indexOf("<WeeklyEditionLink") < cover.indexOf('className="mx-guest-shortcuts"'));
+  const guest = cover.slice(0, cover.indexOf("const stamp"));
+  assert.doesNotMatch(guest, /<footer>|THE WEEKLY WAVE|mxGroup/);
 });
