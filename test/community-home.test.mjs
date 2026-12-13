@@ -45,11 +45,12 @@ test("prayer page has no duplicate sign-in action", () => {
   assert.match(read("../src/components/navigation-tools.tsx"), /t\("signIn"\)/);
 });
 
-test("member-space landing places guest sign-in before the public links", () => {
+test("guest home places the public bulletin above navigation and Google sign-in", () => {
   const cover = read("../src/components/member-space/navigation.tsx").split("export function GuestCover")[1];
   assert.match(cover, /<Login viewer="guest" path="\/" \/>/);
-  assert.ok(cover.indexOf('<Login viewer="guest" path="/" />') < cover.indexOf("<WeeklyEditionLink"));
-  assert.ok(cover.indexOf("<WeeklyEditionLink") < cover.indexOf('className="mx-guest-shortcuts"'));
+  assert.match(cover, /\{edition\}\s*<div className="mx-guest-access">\s*<nav className="mx-guest-shortcuts"[\s\S]*?<\/nav>\s*<Login viewer="guest"/);
+  const styles = read("../src/app/member-space.css");
+  assert.match(styles, /\.mx-guest-access \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1\.16fr\)/);
   assert.doesNotMatch(cover, /<footer>|THE WEEKLY WAVE|mxGroup/);
 });
 
@@ -66,7 +67,8 @@ test("guest sign-in identifies Google on both home layouts without changing othe
 test("home reserves the landing for guests and keeps check-in and role dashboards for registered users", () => {
   const page = read("../src/app/page.tsx");
   const [entry, ready] = page.split("{(readyData) =>");
-  assert.match(entry, /authPanel=\{spaceEnabled \? edition : <AuthPanel edition=\{edition\}/);
+  assert.match(entry, /authPanel=\{<GuestCover edition=\{edition\}/);
+  assert.match(entry, /<PublicWeeklyEdition \/>/);
   assert.match(entry, /typeof viewer === "object" \? <OpenCheckIns actor=\{viewer\} \/> : null/);
   assert.doesNotMatch(ready, /edition|WeeklyEdition|GuestLanding|GuestCover|AuthPanel/);
   assert.match(ready, /spaceEnabled && .*<DashboardAttendance/);

@@ -303,12 +303,8 @@
   border-left: 3px solid var(--danger);
 }
 .mx-cover-guest {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  align-items: center;
-  max-width: 960px;
+  max-width: 700px;
   margin: clamp(24px, 6dvh, 64px) auto 32px;
-  gap: 64px;
 }
 
 .mx-guest-intro {
@@ -333,13 +329,25 @@
   color: var(--highlight-ink, var(--accent));
   margin: 12px auto 22px;
 }
+.mx-guest-access {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.16fr);
+  align-items: center;
+  margin-top: 12px;
+}
+.mx-cover-guest[lang="ko"] .mx-guest-access {
+  grid-template-columns: minmax(0, 0.83fr) minmax(0, 1.17fr);
+}
 .mx-cover-guest .mx-login {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  word-break: keep-all;
   scroll-margin-top: 80px;
   gap: 10px;
   max-width: 360px;
   margin-inline: auto;
-  padding: 0;
+  padding: 0 0 0 16px;
   border: 0;
 }
 .mx-cover-guest .mx-login .google-button {
@@ -349,7 +357,8 @@
   margin: 0;
   font-size: 13px;
   color: var(--mx-secondary);
-  line-height: 1.5;
+  padding-inline: 4px;
+  line-height: 1.6;
   text-wrap: balance;
 }
 .mx-cover-guest .mx-login [role="alert"] {
@@ -364,8 +373,7 @@
 .mx-cover .edition-label {
   display: none;
 }
-.mx-cover .weekly-edition-link,
-.mx .mx-guest-shortcuts a {
+.mx-cover .weekly-edition-link {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) 20px;
   gap: 14px;
@@ -374,8 +382,6 @@
   border-radius: 0;
   border-bottom: 1px solid var(--line);
   text-align: start;
-}
-.mx-cover .weekly-edition-link {
   min-height: 104px;
   border-top: 1px solid var(--line);
 }
@@ -396,18 +402,23 @@
   gap: 4px;
   line-height: 1.4;
 }
+.mx-guest-shortcuts {
+  border-right: 1px solid var(--line);
+  padding-right: 12px;
+}
 .mx .mx-guest-shortcuts a {
-  min-height: 56px;
-  font-size: 16px;
+  display: flex;
+  justify-content: flex-start;
+  gap: 9px;
+  padding: 8px 4px;
+  color: var(--ink);
+  min-height: 50px;
+  font-size: 15px;
   font-weight: var(--font-weight-ui);
   line-height: 1.4;
 }
-.mx-guest-shortcuts svg:first-child {
+.mx-guest-shortcuts svg {
   color: var(--accent);
-}
-.mx-guest-shortcuts svg:last-child {
-  color: var(--muted);
-  justify-self: center;
 }
 .mx .mx-guest-shortcuts a:hover {
   color: var(--accent);
@@ -418,9 +429,6 @@
 }
 @media (max-width: 900px) {
   .mx-cover-guest {
-    grid-template-columns: minmax(0, 1fr);
-    max-width: 480px;
-    gap: clamp(24px, 4dvh, 36px);
     margin-top: 0;
   }
   .mx-guest-title {
@@ -451,9 +459,6 @@
   }
   .mx-cover .edition-date strong {
     font-size: 30px;
-  }
-  .mx .mx-guest-shortcuts a {
-    min-height: clamp(46px, 6.5dvh, 56px);
   }
   .mx:not(.mx-cover-guest) .mx-heading h1 {
     font-size: 28px;
@@ -518,6 +523,31 @@
     scroll-padding-bottom: 124px;
   }
 }
+@media (max-width: 460px) {
+  .mx-cover-guest .mx-login { padding-left: 12px; }
+  .mx-guest-shortcuts { padding-right: 8px; }
+  :root .editorial-shell .mx-cover-guest .mx-login .google-button {
+    padding-inline: 8px;
+    gap: 7px;
+    font-size: 14px;
+    text-wrap: balance;
+  }
+}
+@media (max-width: 385px) {
+  .mx .mx-guest-shortcuts a {
+    gap: 5px;
+    font-size: 13px;
+    min-height: 46px;
+    padding-inline: 0;
+  }
+  .mx-guest-shortcuts svg { width: 16px; }
+  .mx-guest-shortcuts { padding-right: 6px; }
+  .mx-cover-guest .mx-login { padding-left: 9px; }
+  :root .editorial-shell .mx-cover-guest .mx-login .google-button {
+    font-size: 13px;
+    gap: 5px;
+  }
+}
 @media (max-width: 360px) {
   .mx-guest-title {
     font-size: 25px;
@@ -527,9 +557,6 @@
   :root .editorial-shell .main-content:has(.mx-cover-guest) {
     padding-block: 16px;
   }
-  .mx-cover-guest {
-    gap: 18px;
-  }
   .mx-guest-intro .wave-line {
     width: 144px;
     margin: 6px auto 14px;
@@ -538,22 +565,6 @@
     min-height: 80px;
     padding-block: 8px;
     gap: 10px;
-  }
-  .mx-guest-shortcuts {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 12px;
-  }
-  .mx .mx-guest-shortcuts a {
-    display: flex;
-    justify-content: start;
-    padding: 8px 0;
-    gap: 6px;
-    font-size: 14px;
-    min-height: 48px;
-  }
-  .mx-guest-shortcuts svg:last-child {
-    display: none;
   }
 }
 @media (max-height: 500px) {
