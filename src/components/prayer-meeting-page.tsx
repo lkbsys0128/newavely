@@ -2,7 +2,6 @@
 
 import { PageViews, PageView } from "./page-views";
 
-import Image from "next/image";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -66,7 +65,7 @@ export function PrayerMeetingPage({ meeting, history, canEdit, creating, today, 
   }
   return <div className={editing || creating ? "editor-workspace" : undefined} data-editor-active={editing || creating ? "true" : undefined}>
     <header className={`prayer-heading${editing || creating ? " editor-toolbar" : ""}`} lang={locale}>
-      <div className="prayer-brand"><Image className="seasonal-logo" src="/newave-icon.png" width={36} height={46} alt="Newave" /><h1>{t(creating ? "newPrayer" : editing ? "editPrayer" : "prayer")}</h1></div>
+      <h1>{t(creating ? "newPrayer" : editing ? "editPrayer" : "prayer")}</h1>
       <div className="prayer-commands">
         {meeting && !editing && !error ? <PrayerShare key={meeting.id} meetingId={meeting.id} eventDate={meeting.event_date} /> : null}
         {canEdit && !editing ? <>

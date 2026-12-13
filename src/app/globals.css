@@ -5543,7 +5543,6 @@ tbody tr:hover {
 }
 
 .prayer-heading,
-.prayer-brand,
 .prayer-commands,
 .prayer-history-heading,
 .prayer-save-bar,
@@ -5561,7 +5560,6 @@ tbody tr:hover {
 }
 
 .prayer-heading h1 { font-size: 1.65rem; margin: 0; }
-.prayer-brand img { object-fit: contain; flex: 0 0 auto; }
 .prayer-commands { flex-wrap: wrap; }
 .prayer-commands .primary-button,
 .prayer-commands .secondary-button,
