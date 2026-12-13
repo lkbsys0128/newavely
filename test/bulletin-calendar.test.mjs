@@ -7,6 +7,19 @@ const row = (body, id = "manual") => ({ id, title: "모임", body, url: "", imag
 const dates = text => Array.from(bulletinEventDates(row(text), "2026-12-06", "2026-12-01"));
 const { mergeAnnouncementCalendar } = loadTsModule("../src/lib/bulletin-announcements.ts");
 
+test("calendar event markers use an accent bar distinct from seasonal snow", () => {
+  const css = readFileSync(new URL("../src/components/bulletin-calendar.module.css", import.meta.url), "utf8");
+  const marker = css.match(/\.marker i\s*\{([^}]+)\}/)?.[1] ?? "";
+  assert.match(marker, /width:\s*14px/);
+  assert.match(marker, /height:\s*4px/);
+  assert.match(marker, /background:\s*var\(--accent\)/);
+  assert.match(marker, /flex:\s*0 0 14px/);
+  assert.doesNotMatch(marker, /currentColor|50%/);
+  const component = readFileSync(new URL("../src/components/bulletin-calendar.tsx", import.meta.url), "utf8");
+  assert.match(component, /styles\.marker\} aria-hidden="true"/);
+  assert.match(component, /bulletinCalendarEvents.*\$\{count\}/);
+});
+
 test("calendar removes link-only duplicates and keeps current announcement links", () => {
   const announcements = [
     { ...row("12월 13일 2부 예배", "announcement-1"), title: "수료식", url: "https://example.com/form" },

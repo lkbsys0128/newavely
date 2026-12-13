@@ -34,7 +34,7 @@ test("all pages share typography weights and autumn color tokens", () => {
 });
 
 test("all Newave logo instances use the same seasonal treatment", () => {
-  for (const file of ["app/layout.tsx", "components/auth-panel.tsx", "components/prayer-meeting-page.tsx", "components/dashboard.tsx"]) {
+  for (const file of ["app/layout.tsx", "components/auth-panel.tsx", "components/prayer-meeting-page.tsx"]) {
     const source = readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
     const logos = source.match(/<(?:Image|img)\b[^>]*src="\/newave-icon.png"[^>]*>/g) ?? [];
     if (file === "components/auth-panel.tsx") {
@@ -52,9 +52,11 @@ test("selection controls share interaction tokens without recoloring semantic st
     assert.match(css, new RegExp(`--interaction-${token}:`));
     assert.match(interactions, new RegExp(`var\\(--interaction-${token}\\)`));
   }
-  for (const selector of [".segment.active", ".attendance-group-chip.active", ".new-family-stage-chip.is-active", '.nav-list a[aria-current="page"]', '.section-nav a[aria-current="location"]']) {
+  for (const selector of [".segment.active", ".attendance-group-chip.active", ".new-family-stage-chip.is-active", '.nav-list a[aria-current="page"]']) {
     assert.ok(interactions.includes(selector));
   }
+  const editorCss = readFileSync(new URL("../src/app/editor-design.css", import.meta.url), "utf8");
+  assert.match(editorCss, /\.section-nav a\[aria-current="location"\] \{ color: var\(--interaction-ink\); border-bottom-color: var\(--accent\); \}/);
   assert.doesNotMatch(interactions, /\.status-pill|\.snapshot-status-button|\.leader-extra-toggle/);
   assert.match(interactions, /:hover:not\(:disabled\)/);
 });
@@ -70,13 +72,13 @@ test("navigation and filter selections expose accessible state", () => {
   }
 });
 
-test("design keeps the original palette and unfiltered logo", () => {
+test("design uses the official Quiet Wave palette and unfiltered logo", () => {
   const css = readFileSync(new URL("../src/app/autumn-theme.css", import.meta.url), "utf8");
   assert.doesNotMatch(css, /--palette-|--(?:bg|surface|ink|accent|season-accent):/);
   assert.match(css, /--logo-filter: none/);
   assert.match(css, /--interaction-selected: var\(--soft-strong\)/);
   assert.match(css, /--interaction-ink: var\(--accent-dark\)/);
   const globals = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
-  assert.match(globals, /--bg: #f6f7f5/);
-  assert.match(globals, /--bg: #121a17/);
+  assert.match(globals, /--bg: #f7f6f2/);
+  assert.match(globals, /--bg: #171c1a/);
 });

@@ -1,4 +1,7 @@
 import { type Role } from "@/lib/rbac";
+import { AccountAccessError, classifyDataLoadError, dataLoadMessageKey } from "@/lib/data-load-errors";
+import { translate } from "@/lib/i18n";
+import { getRenderMemberRow, readCurrentMemberRow } from "@/lib/supabase/current-member-row";
 import type {
   AdminFeedbackMessage,
   AttendanceExtraCount,
@@ -242,24 +245,22 @@ async function getDeletedAuthUserBlock(supabase: SupabaseClient, authUserId: str
 export async function getOrCreateCurrentMember(
   supabase: SupabaseClient,
   user: { id: string; email?: string; name?: string },
+  options: { renderSnapshot?: boolean } = {},
 ) {
   const deletedAuthUser = await getDeletedAuthUserBlock(supabase, user.id);
   if (deletedAuthUser) {
-    throw new Error(
+    throw new AccountAccessError("account_deleted",
       `이 Google 계정은 이전에 삭제된 멤버 계정과 연결되어 있어 지금은 로그인할 수 없습니다. 다시 활성화가 필요하면 Newavely 운영 관리자에게 연락해주세요.`,
     );
   }
 
-  const { data: existing, error: existingError } = await supabase
-    .from("members")
-    .select("id, group_id, role, status")
-    .eq("auth_user_id", user.id)
-    .maybeSingle();
+  const readMember = options.renderSnapshot ? getRenderMemberRow : readCurrentMemberRow;
+  const { data: existing, error: existingError } = await readMember(supabase, user.id);
 
   if (existingError) throw existingError;
   if (existing) {
     if (existing.status === "inactive") {
-      throw new Error("이 계정은 현재 비활성화되어 로그인할 수 없습니다. 다시 활성화가 필요하면 Newavely 운영 관리자에게 연락해주세요.");
+      throw new AccountAccessError("account_inactive", "이 계정은 현재 비활성화되어 로그인할 수 없습니다. 다시 활성화가 필요하면 Newavely 운영 관리자에게 연락해주세요.");
     }
 
     return {
@@ -359,16 +360,7 @@ export async function ensureAttendanceEvent(
 }
 
 export function formatSupabaseError(error: unknown) {
-  if (error instanceof Error) return error.message;
-  if (error && typeof error === "object") {
-    const maybeError = error as { message?: unknown; details?: unknown; hint?: unknown; code?: unknown };
-    return [maybeError.message, maybeError.details, maybeError.hint, maybeError.code]
-      .filter(Boolean)
-      .map(String)
-      .join(" · ");
-  }
-
-  return String(error);
+  return translate("ko", dataLoadMessageKey(classifyDataLoadError(error)));
 }
 
 export async function getDashboardData(supabase: SupabaseClient, selectedEventId?: string, options: {

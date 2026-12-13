@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { SectionNav } from "@/components/section-nav";
+import { PageView, PageViews } from "@/components/page-views";
 import { MemberLastAttendance } from "@/components/member-last-attendance";
-import { MemberAttendanceRates } from "@/components/member-attendance-rates";
+import { PersonalAttendance } from "@/components/personal-attendance";
+import { MemberAvatar, ProfileAvatarEditor } from "@/components/member-avatar";
 import type { AttendanceEvent } from "@/lib/types";
 import { DisclosurePanel } from "@/components/disclosure-panel";
 import { MemberStatusComposer } from "@/components/member-status-composer";
@@ -35,7 +36,6 @@ import {
   normalizeJobValue,
   normalizeMinistryValue,
 } from "@/lib/member-field-options";
-import { getPageEmoji } from "@/lib/ui-emojis";
 import type { AppUser } from "@/lib/app-page-data";
 import type { CustomFieldDefinition, Group, Member, MemberLinkRequest, MemberStatusMessage } from "@/lib/types";
 
@@ -74,7 +74,7 @@ export function MemberDetailPageContent({
   memberLinkRequests?: MemberLinkRequest[];
   memberStatusMessages?: MemberStatusMessage[];
   eyebrow?: string;
-  backHref?: string;
+  backHref?: string | null;
   backLabel?: string;
   showLinkRequest?: boolean;
   attendanceEvents?: AttendanceEvent[];
@@ -131,23 +131,12 @@ export function MemberDetailPageContent({
   const pendingLinkRequest = currentMemberLinkRequests.find(isActionableLinkRequest);
   const rejectedLinkRequest = currentMemberLinkRequests.find((request) => request.status === "rejected");
   const linkableMembers = assignableMembers.filter((item) => item.id !== member.id && !item.authUserId);
-  const sectionItems = [
-    ...(showLinkRequest ? [{ href: "#account-link", label: "계정 연결" }] : []),
-    ...(isOwnProfile ? [{ href: "#today-message", label: "오늘의 한마디" }] : []),
-    { href: "#basic-info", label: "기본 정보" },
-    { href: "#custom-fields", label: "추가 정보" },
-    { href: "#attendance-history", label: "출석 기록" },
-    { href: "#care-followups", label: "돌봄" },
-    ...(canManageDefinitions ? [{ href: "#custom-field-definitions", label: "정보 항목" }] : []),
-  ];
 
   return (
     <div className="editor-workspace" data-editor-active={canEditProfile ? "true" : undefined}>
       <header className="topbar">
         <div className="topbar-title-group">
-          <span className="ui-emoji page-title-emoji" aria-hidden="true">
-            {getPageEmoji(eyebrow)}
-          </span>
+          {member.authUserId === user.id ? <ProfileAvatarEditor value={member.customFields.profile_avatar} /> : <MemberAvatar value={member.customFields.profile_avatar} size="large" />}
           <div>
             <p className="eyebrow">{eyebrow}</p>
             <h1>{member.displayName}</h1>
@@ -159,16 +148,27 @@ export function MemberDetailPageContent({
             <MemberLastAttendance member={member} />
           </div>
         </div>
-        <div className="topbar-actions">
+        {backHref ? <div className="topbar-actions">
           <Link className="secondary-button" href={backHref}>
             {backLabel}
           </Link>
-        </div>
+        </div> : null}
       </header>
-      <SectionNav items={sectionItems} />
+      <PageViews defaultView={showLinkRequest ? "account-link" : "basic-info"} views={[
+        { id: "basic-info", label: "viewBasicInfo" },
+        ...(isOwnProfile ? [{ id: "today-message", label: "viewUpdates" as const }] : []),
+        ...(showLinkRequest ? [{ id: "account-link", label: "viewLinkAccount" as const }] : []),
+        { id: "custom-fields", label: "viewAdditionalInfo" },
+        { id: "attendance-history", label: "viewAttendanceHistory" },
+        { id: "care-followups", label: "viewCare" },
+        ...(canManageDefinitions ? [{ id: "custom-field-definitions", label: "viewFields" as const }] : []),
+      ]}>
 
+      <PageView view="today-message">
       {isOwnProfile ? <MemberStatusComposer initialMessage={currentStatusMessage} /> : null}
+      </PageView>
 
+      <PageView view="account-link">
       {showLinkRequest ? (
         <section className="panel form-panel" id="account-link">
           <div className="panel-heading">
@@ -220,8 +220,9 @@ export function MemberDetailPageContent({
           )}
         </section>
       ) : null}
+      </PageView>
 
-      <div className="detail-layout">
+      <PageView view="basic-info">
         <section className="panel" id="basic-info">
           <div className="panel-heading">
             <h2>기본 정보</h2>
@@ -320,7 +321,9 @@ export function MemberDetailPageContent({
             </div>
           </form>
         </section>
+      </PageView>
 
+      <PageView view="custom-fields">
         <section className="panel" id="custom-fields">
           <div className="panel-heading">
             <h2>추가 정보</h2>
@@ -384,39 +387,13 @@ export function MemberDetailPageContent({
             </div>
           </form>
         </section>
-      </div>
+      </PageView>
 
-      <MemberAttendanceRates members={[member]} events={attendanceEvents} />
-      <DisclosurePanel id="attendance-history" title="최근 출석 기록" meta={`${member.attendanceHistory.length}건`}>
-        <div className="attendance-history">
-          {member.attendanceHistory.slice(0, 8).map((record) => (
-            <article className="history-row" key={record.eventId}>
-              <div className="person-block">
-                <strong>{record.title}</strong>
-                <span>
-                  {record.eventDate}
-                  {record.excuseStartDate || record.excuseEndDate
-                    ? ` · ${record.excuseStartDate || "시작일 미입력"} - ${record.excuseEndDate || "종료일 미입력"}`
-                    : ""}
-                </span>
-                {record.note ? <span>사유: {record.note}</span> : null}
-              </div>
-              <span className={`attendance-pill ${record.status}`}>
-                {attendanceStatusLabels[record.status]}
-              </span>
-            </article>
-          ))}
-          {member.attendanceHistory.length === 0 ? (
-            <article className="care-item">
-              <div className="person-block">
-                <strong>아직 출석 기록이 없습니다</strong>
-                <span>출석 페이지에서 이벤트를 선택하고 체크하면 여기에 표시됩니다.</span>
-              </div>
-            </article>
-          ) : null}
-        </div>
-      </DisclosurePanel>
+      <PageView view="attendance-history">
+      <PersonalAttendance member={member} events={attendanceEvents} />
+      </PageView>
 
+      <PageView view="care-followups">
       <section className="panel form-panel" id="care-followups">
         <div className="panel-heading">
           <h2>돌봄 팔로업</h2>
@@ -520,7 +497,9 @@ export function MemberDetailPageContent({
           </div>
         </form>
       </DisclosurePanel>
+      </PageView>
 
+      <PageView view="custom-field-definitions">
       {canManageDefinitions ? (
         <>
           <DisclosurePanel id="custom-field-definitions" title="정보 항목 관리" meta="항목 이름과 공개 범위 수정">
@@ -593,6 +572,8 @@ export function MemberDetailPageContent({
           </DisclosurePanel>
         </>
       ) : null}
+      </PageView>
+      </PageViews>
     </div>
   );
 }
@@ -750,12 +731,6 @@ const statusLabels: Record<Member["status"], string> = {
   new: "새가족",
   care: "돌봄 필요",
   inactive: "비활성화",
-};
-
-const attendanceStatusLabels = {
-  present: "출석",
-  absent: "미출석",
-  excused: "사유 있음",
 };
 
 const careFollowupStatusLabels = {
