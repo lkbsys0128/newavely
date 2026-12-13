@@ -1,1 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 80" width="320" height="80" shape-rendering="crispEdges"><path d="M0 48h16V36h16V24h16V12h16V0h16v12h16v12h16v12h16v12h16v16h16v16H0Z" fill="#89a99e"/><path d="M32 24h16V12h16V0h16v12h16v12h-8v8H72v-8H56v8H32Z" fill="#d4e5db"/><path d="M112 64h16V48h16V36h16V24h16V12h16v12h16v12h16v12h16v16h16v16H112Z" fill="#789b90"/><path d="M160 24h16V12h16v12h16v12h-16v-4h-16v8h-16Z" fill="#c1dbcf"/><path d="M224 64h16V48h16V32h16V16h16v16h16v16h16v32h-96Z" fill="#9ab9ab"/><path d="M256 32h16V16h16v16h16v8h-16v-4h-16v8h-16Z" fill="#e2eee5"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 80" width="320" height="80" shape-rendering="crispEdges">
+<style>
+  @media (prefers-color-scheme: dark) {
+    [fill="#89a99e"] { fill: #959eab; }
+    [fill="#d4e5db"] { fill: #d9dee5; }
+    [fill="#789b90"] { fill: #868f9c; }
+    [fill="#c1dbcf"] { fill: #cdd2d9; }
+    [fill="#9ab9ab"] { fill: #a4adba; }
+    [fill="#e2eee5"] { fill: #e4e9f0; }
+  }
+</style>
+<path d="M0 48h16V36h16V24h16V12h16V0h16v12h16v12h16v12h16v12h16v16h16v16H0Z" fill="#89a99e"/><path d="M32 24h16V12h16V0h16v12h16v12h-8v8H72v-8H56v8H32Z" fill="#d4e5db"/><path d="M112 64h16V48h16V36h16V24h16V12h16v12h16v12h16v12h16v16h16v16H112Z" fill="#789b90"/><path d="M160 24h16V12h16v12h16v12h-16v-4h-16v8h-16Z" fill="#c1dbcf"/><path d="M224 64h16V48h16V32h16V16h16v16h16v16h16v32h-96Z" fill="#9ab9ab"/><path d="M256 32h16V16h16v16h16v8h-16v-4h-16v8h-16Z" fill="#e2eee5"/></svg>
