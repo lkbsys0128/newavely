@@ -13,6 +13,8 @@ import { navMessageKeys } from "@/lib/i18n";
 
 const navIcons: Record<string, LucideIcon> = {
   "/": LayoutDashboard,
+  "/space": CircleUserRound,
+  "/community": UsersRound,
   "/profile": CircleUserRound,
   "/members": UsersRound,
   "/new-family": UserRoundPlus,

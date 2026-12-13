@@ -4,7 +4,7 @@ import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { validBulletinDate } from "@/lib/bulletin";
 import { WeeklyEditionLink } from "./weekly-edition";
 
-async function readEdition(): Promise<{ date?: string; state?: "empty" | "unavailable" }> {
+export async function readEdition(): Promise<{ date?: string; state?: "empty" | "unavailable" }> {
   try {
     if (!hasSupabaseEnv()) return { state: "unavailable" };
     const supabase = await createClient();

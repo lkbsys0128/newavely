@@ -14,6 +14,8 @@ import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { measureServerWork } from "@/lib/server-performance";
 import { getRenderMemberRow } from "@/lib/supabase/current-member-row";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
+import { BottomNav } from "@/components/member-space/navigation";
+import { spaceEnabled } from "@/lib/supabase/member-space";
 import "./globals.css";
 import "./editorial.css";
 import "./autumn-theme.css";
@@ -21,6 +23,7 @@ import "./christmas-theme.css";
 import "./editor-design.css";
 import "./quiet-wave.css";
 import "./profile-ui.css";
+import "./member-space.css";
 import { SeasonalTheme } from "@/components/seasonal-theme";
 import { seasonalBootstrapScript } from "@/lib/seasonal-theme";
 import { getSeasonalSetting } from "@/lib/supabase/seasonal-setting";
@@ -55,6 +58,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const { role: navRole, signedIn } = await getCurrentNavState();
   const access = navRole && navRole !== "admin" && navRole !== "owner" ? await renderAccess() : [];
   const visibleNavItems = getVisibleNavItems(navRole, access);
+  if (spaceEnabled) visibleNavItems.push({href:"/community",label:"공동체"},{href:"/space",label:"나의 공간"});
   const seasonalSetting = await getSeasonalSetting();
   const themeScript = `
     (() => {
@@ -88,7 +92,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <BrandLink>
               <span className="newave-logo" aria-hidden="true" />
             </BrandLink>
-            <NavigationAccount signedIn={signedIn} authEnabled={authEnabled} />
+            <NavigationAccount signedIn={signedIn} authEnabled={authEnabled} loginPath={spaceEnabled ? "/#sign-in" : "/"} />
             </div>
 
             <div className="sidebar-menu" id="navigation-panel">
@@ -102,6 +106,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <PageTransition>{children}</PageTransition>
           </Suspense>
         </div>
+        {spaceEnabled && <BottomNav/>}
         </SeasonalSettingProvider>
         </LanguageProvider>
       </body>

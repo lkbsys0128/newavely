@@ -1,3 +1,5 @@
+import { Cover } from "@/components/member-space/navigation";
+import { SpacePage } from "@/components/member-space/pages";
 import { notFound } from "next/navigation";
 import { AuthPanel } from "@/components/auth-panel";
 import { WeeklyEditionLink } from "@/components/weekly-edition";
@@ -24,6 +26,15 @@ import { publicBulletinCalendarSource } from "@/lib/community-calendar";
 export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   const { view, edit, state, image, image2 } = await searchParams;
+  const viewer = state === "guest" || state === "pending" ? state : {account:"preview",member:"synthetic"};
+  if(view==="member-home")return <main className="main-content"><Cover viewer={viewer} date="2026-12-13"/></main>;
+  if (view === "member-bulletin") {
+    const content = emptyBulletinContent();
+    for (const section of content.sections) for (const row of section.rows) row.person = "";
+    content.sections[2].rows = [{ id:"demo", title:"적용하기", body:"이번 주에 감사한 순간을 기억하고, 그 마음을 누구에게 전할 수 있을지 나눠 봅시다.", person:"", url:"", image:"", standing:false }];
+    return <main className="main-content bulletin-page"><WebBulletinDocument viewer={viewer} title="주일 주보" date="2026-12-13" content={content}/></main>;
+  }
+  if(view==="member-space")return <SpacePage viewer={viewer} view={edit}/>;
   if (view === "ai-skills") return <main className="main-content">
     {(["prayer", "sermon", "sharing", "announcements"] as const).map(kind => <AiSkillGuide key={kind} kind={kind} />)}
   </main>;

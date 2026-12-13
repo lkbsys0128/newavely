@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { BulletinNotes } from "./member-space/notes";
+import { useEffect, useState } from "react";
 import { ListOrdered, Megaphone, BookOpen, CalendarDays, Users, ExternalLink, Globe, SquarePlay, Camera, Network, HandHeart } from "lucide-react";
 import type { PublicLink } from "@/lib/public-links";
 import { bulletinLinks, bulletinLinkKind } from "@/lib/bulletin-links";
@@ -15,9 +16,13 @@ import { EditionDate } from "./weekly-edition";
 import { WaveLine } from "./wave-line";
 import { TabTransition } from "./tab-transition";
 
-export function WebBulletinDocument({ title, date, content, links = [], linksError = "", editorialPreview = false }: { title: string; date: string; content: BulletinContent; links?: PublicLink[]; linksError?: string; editorialPreview?: boolean }) {
+export function WebBulletinDocument({ viewer, title, date, content, links = [], linksError = "", editorialPreview = false }: { viewer?: import("@/lib/member-space").Viewer; title: string; date: string; content: BulletinContent; links?: PublicLink[]; linksError?: string; editorialPreview?: boolean }) {
   const { t, locale } = useLanguage();
   const sections = bulletinReaderSections(content);
+  if (viewer && !sections.some(section => section.title === "말씀노트") &&
+    content.sections.some(section => section.visible && section.title === "말씀노트")) {
+    sections.push({title:"말씀노트",visible:true,rows:[]});
+  }
   const calendar = content.sections.find(section => section.title === "캘린더" && section.visible);
   if (calendar && !sections.some(section => section.title === "캘린더")) sections.push(calendar);
   const calendarRows = bulletinCalendarRows(content);
@@ -28,6 +33,15 @@ export function WebBulletinDocument({ title, date, content, links = [], linksErr
   const englishSermonUrl = content.englishSermon?.text ? `/bulletin/sermon/${date}` : bulletinEnglishSermonUrl(content);
   const nextPrayerPerson = bulletinNextPrayerPerson(content, locale);
   const [selected, setSelected] = useState("");
+  useEffect(()=>{
+    function follow(){
+      const tab = location.hash==="#notes"?"말씀노트":location.hash==="#calendar"?"캘린더":location.hash==="#news"?"광고":"";
+      if(tab) setSelected(tab);
+    }
+    follow();
+    window.addEventListener("hashchange",follow);
+    return ()=>window.removeEventListener("hashchange",follow);
+  },[]);
   const current = selected === "섬기는 사람들" || sections.some(section => section.title === selected) ? selected : sections[0]?.title ?? "섬기는 사람들";
   const orderedLinks = bulletinLinks(links);
   const linkIcons = { linktree: Network, youtube: SquarePlay, instagram: Camera, website: Globe };
@@ -90,6 +104,7 @@ export function WebBulletinDocument({ title, date, content, links = [], linksErr
           {safeBulletinUrl(row.url) ? <a href={safeBulletinUrl(row.url)} target="_blank" rel="noopener noreferrer">{row.linkLabel || (parseBibleLink(row.url) ? locale === "en" ? t("bulletinReadBible") : parseBibleLink(row.url)?.label : source.title === "English Sermon" ? t("bulletinEnglish") : t("bulletinAnnouncementDetails"))}<ExternalLink size={14} aria-hidden="true" /></a> : null}
           {safeBulletinUrl(row.image, true) ? <img src={safeBulletinUrl(row.image, true)} alt={row.title} loading="lazy" referrerPolicy="no-referrer" /> : null}</div> : null}
       </div>; })}</div>
+      {viewer && section.title==="말씀노트" && <BulletinNotes viewer={viewer} date={date} active={current===section.title}/>}
       {section.rows.some(row => row.standing) ? <p className="web-bulletin-footnote">{t("bulletinStandNote")}</p> : null}
       {section.title === "예배 순서" && nextPrayerPerson ? <div className="web-bulletin-next-prayer"><span lang={locale}>{t("bulletinNextPrayer")}</span><span>{nextPrayerPerson}</span></div> : null}
       </>}

@@ -1,0 +1,45 @@
+import { getRequestAuth } from "@/lib/supabase/request-auth";
+import { spaceEnabled, readViewer } from "@/lib/supabase/member-space";
+import { hasSupabaseEnv } from "@/lib/supabase/env";
+import { NextResponse } from "next/server";
+import { noteActions, meetingActions } from "@/lib/member-space";
+
+function reply(value: unknown, status = 200) {
+  return NextResponse.json(value, {
+    status,
+    headers: { "Cache-Control": "private, no-store", Vary: "Cookie" },
+  });
+}
+
+export async function POST(request: Request) {
+  const denied = () => reply({ error: "unavailable" }, 403);
+  if (
+    !spaceEnabled ||
+    !hasSupabaseEnv() ||
+    request.headers.get("content-type") !== "application/json" ||
+    request.headers.get("x-newavely") !== "member" ||
+    (request.headers.has("sec-fetch-site") && request.headers.get("sec-fetch-site") !== "same-origin")
+  )
+    return denied();
+  try {
+    if (Number(request.headers.get("content-length")) > 64000) return denied();
+    const { op, account, member, args } = await request.json();
+    const notes = noteActions.includes(op);
+    if (!notes && !meetingActions.includes(op)) return denied();
+    const auth = await getRequestAuth();
+    const viewer = await readViewer(auth);
+    if (typeof viewer !== "object" || account !== viewer.account || member !== viewer.member) return denied();
+    const { supabase } = auth;
+    const { data, error } = await supabase.rpc(notes ? "my_sermon_notes" : "my_gatherings", {
+      expected_account: viewer.account,
+      expected_member: viewer.member,
+      op,
+      args,
+    });
+    if (error && error.code !== "42501") return reply({ error: "retry" }, 503);
+    if (error || data == null) return denied();
+    return reply(data);
+  } catch {
+    return reply({ error: "retry" }, 503);
+  }
+}
