@@ -17,7 +17,8 @@ import { EditionDate } from "./weekly-edition";
 import { WaveLine } from "./wave-line";
 import { TabTransition } from "./tab-transition";
 
-export function WebBulletinDocument({ viewer, today, title, date, content, links = [], linksError = "", editorialPreview = false }: { viewer?: import("@/lib/member-space").Viewer; today?: string; title: string; date: string; content: BulletinContent; links?: PublicLink[]; linksError?: string; editorialPreview?: boolean }) {
+export function WebBulletinDocument({ viewer, today, mainTitle = false, shareAction, title, date, content, links = [], linksError = "", editorialPreview = false }: { mainTitle?: boolean; shareAction?: React.ReactNode; viewer?: import("@/lib/member-space").Viewer; today?: string; title: string; date: string; content: BulletinContent; links?: PublicLink[]; linksError?: string; editorialPreview?: boolean }) {
+  const Title = mainTitle ? "h1" : "h2";
   const { t, locale } = useLanguage();
   const sections = bulletinReaderSections(content);
   if (viewer && !sections.some(section => section.title === "말씀노트") &&
@@ -62,14 +63,21 @@ export function WebBulletinDocument({ viewer, today, title, date, content, links
       <p className="bulletin-editorial-scripture">{scripture?.body}{scripture?.body && sermon?.person ? <span aria-hidden="true"> · </span> : null}{sermon?.person}</p>
       <div className="bulletin-editorial-rule" aria-hidden="true" />
     </header> :
-    <header className="web-bulletin-title">
-      <div className="web-bulletin-title-top"><p>{t("bulletinCommunity")}</p><div className="web-bulletin-language"><LanguageToggle /></div></div>
-      <p className="edition-label" lang="en">THE WEEKLY WAVE</p>
-      <div className="bulletin-edition-heading"><EditionDate date={date} /><div>
-      <h2>{displayTitle}</h2>
-      <p className="web-bulletin-date"><span>{formatBulletinTime(content.time, locale)}</span></p>
-      </div></div>
-      <WaveLine />
+    <header className="web-bulletin-masthead">
+      <div className="web-bulletin-title-top">
+        <p className="edition-label" lang="en">THE WEEKLY WAVE</p>
+        <div className="web-bulletin-tools"><LanguageToggle />{shareAction}</div>
+      </div>
+      <div className="web-bulletin-title">
+        <div className="bulletin-edition-heading">
+          <EditionDate date={date} />
+          <div>
+            <Title>{displayTitle}</Title>
+            <p className="web-bulletin-date"><span>{formatBulletinTime(content.time, locale)}</span></p>
+          </div>
+        </div>
+        <WaveLine />
+      </div>
     </header>
     }
     <nav className="web-bulletin-reader-nav" aria-label={t("bulletinTabs")}>{navigation.filter(item => item.title === "섬기는 사람들" || sections.some(section => section.title === item.title)).map(({ title: sectionTitle, label, icon: Icon }) => <button type="button" key={sectionTitle} aria-label={label} aria-pressed={current === sectionTitle} onClick={() => setSelected(sectionTitle)}><Icon size={18} aria-hidden="true" /><span>{label}</span></button>)}</nav>
