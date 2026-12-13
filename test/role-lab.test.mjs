@@ -40,6 +40,7 @@ test("role lab defaults off and rejects production, mismatched projects and inva
   assert.equal(config.roleLabBlocksExternalEffects(env), true);
   assert.equal(config.roleLabBlocksExternalEffects({}), false);
   assert.equal(config.roleLabBlocksExternalEffects({ ...env, ROLE_LAB_ALLOW_EXTERNAL_EFFECTS: "true" }), false);
+  assert.equal(config.parseRoleLabMember({ id: ownerId, role: "owner", private_note: "not a projection" }), null);
 });
 
 test("role lab launch URL only permits a configured HTTPS preview without query secrets", () => {
@@ -60,10 +61,10 @@ test("controller cookies are signed, project-bound and expire after one hour", (
 });
 
 function serverFixture() {
-  let owner = { id: ownerId, auth_user_id: ownerId, role: "owner", status: "active", custom_fields: {} };
+  let owner = { id: ownerId, auth_user_id: ownerId, role: "owner", status: "active", group_id: null, custom_fields: { role_lab: false } };
   let cookie = token.signRoleLabController(ownerId, project, secret);
   let error = null;
-  const admin = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: owner, error }) }) }) }) };
+  const admin = { rpc: () => ({ maybeSingle: async () => ({ data: owner, error }) }) };
   const server = moduleWithMocks("../src/lib/role-lab-server.ts", {
     "server-only": {}, "next/headers": { cookies: async () => ({ get: () => ({ value: cookie }) }) },
     "./supabase/service-role": { createServiceRoleClient: () => admin },
@@ -77,7 +78,7 @@ test("controller authorization rechecks the original owner and rejects disabled 
   const f = serverFixture();
   assert.ok(await f.server.getRoleLabController());
   for (const change of [{ role: "member" }, { status: "inactive" }, { custom_fields: { role_lab: true } }]) {
-    f.setOwner({ id: ownerId, role: "owner", status: "active", custom_fields: {}, ...change });
+    f.setOwner({ id: ownerId, auth_user_id: ownerId, role: "owner", status: "active", group_id: null, custom_fields: { role_lab: false }, ...change });
     assert.equal(await f.server.getRoleLabController(), null);
   }
   f.setOwner(null); assert.equal(await f.server.getRoleLabController(), null);
@@ -100,11 +101,11 @@ test("only server-marked allowlisted fixtures with matching role and group can b
 function actionsFixture() {
   const calls = [];
   const state = { ownerRole: "owner", ownerStatus: "active", synthetic: false, authorized: true, valid: true, auditError: false, linkId: fixtureId, verifiedId: fixtureId };
-  const fixture = { id: fixtureId, auth_user_id: fixtureId };
+  const fixture = { id: fixtureId, auth_user_id: fixtureId, role: "member", status: "active", group_id: groupId, custom_fields: { role_lab: true } };
   const admin = { auth: { admin: {
     getUserById: async () => ({ data: { user: fixture }, error: null }),
     generateLink: async () => { calls.push("generate"); return { data: { user: { id: state.linkId }, properties: { hashed_token: "test-token" } }, error: null }; },
-  } }, from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: fixture, error: null }) }) }) }) };
+  } }, rpc: () => ({ maybeSingle: async () => ({ data: fixture, error: null }) }) };
   const supabase = { auth: {
     getUser: async () => ({ data: { user: { id: ownerId, app_metadata: { newavely_role_lab: state.synthetic } } }, error: null }),
     verifyOtp: async () => { calls.push("verify"); return { data: { user: { id: state.verifiedId } }, error: null }; },

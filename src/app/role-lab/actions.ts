@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { readCurrentMemberRow } from "@/lib/supabase/current-member-row";
 import { isRegisteredMember } from "@/lib/registration-access";
-import { readRoleLabConfig, roleLabCookie, roleLabLifetime, roleLabReturnUrl } from "@/lib/role-lab-config";
+import { readRoleLabConfig, parseRoleLabMember, roleLabCookie, roleLabLifetime, roleLabReturnUrl } from "@/lib/role-lab-config";
 import { signRoleLabController } from "@/lib/role-lab-token";
 import { getRoleLabController, auditRoleLab, validRoleLabFixture } from "@/lib/role-lab-server";
 
@@ -40,7 +40,8 @@ export async function switchRoleLab(identityId: string): Promise<{ ok: boolean }
       const identity = controller.config.identities.find(item => item.id === identityId);
       if (!identity) return { ok: false };
       const { data: { user }, error } = await controller.admin.auth.admin.getUserById(identity.authUserId);
-      const { data: member, error: memberError } = await controller.admin.from("members").select("id, auth_user_id, role, status, group_id, custom_fields").eq("auth_user_id", identity.authUserId).maybeSingle();
+      const { data, error: memberError } = await controller.admin.rpc("role_lab_read_identity", { p_auth_user_id: identity.authUserId }).maybeSingle();
+      const member = parseRoleLabMember(data);
       if (error || memberError || !user || !validRoleLabFixture(identity, user, member)) return { ok: false };
       await auditRoleLab(controller, `role_lab.switch.${identity.role}`, member!.id);
       const { data: link, error: linkError } = await controller.admin.auth.admin.generateLink({ type: "magiclink", email: identity.email });

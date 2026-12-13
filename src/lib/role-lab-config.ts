@@ -15,6 +15,16 @@ const identitySchema = z.object({
 }).strict();
 export type RoleLabIdentity = z.infer<typeof identitySchema>;
 
+const memberSchema = z.object({
+  id: z.string().uuid(), auth_user_id: z.string().uuid(), role: z.enum(roles),
+  status: z.enum(["active", "care", "new", "inactive"]), group_id: z.string().uuid().nullable(),
+  custom_fields: z.object({ role_lab: z.boolean() }).strict(),
+}).strict();
+export function parseRoleLabMember(value: unknown) {
+  const result = memberSchema.safeParse(value);
+  return result.success ? result.data : null;
+}
+
 export function readRoleLabConfig(env: Record<string, string | undefined>) {
   if (env.ROLE_LAB_ENABLED !== "true") return null;
   const project = env.ROLE_LAB_PROJECT_REF ?? "";

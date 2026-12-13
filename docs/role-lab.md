@@ -20,8 +20,8 @@ The top bar selects owner, admin, leader, staff, assistant, welcome, member, pen
 
 Do not inherit production service credentials, Google credentials, AI keys, cron secrets, or sheet IDs into the lab. The code additionally blocks Google token acquisition, prayer generation configuration, bulletin generation, and paid song search by default. This means paid AI and external write workflows are **not** covered by ordinary role-lab testing. Enabling external effects requires a separate review and test-only integrations.
 
-1. Use a non-production Supabase project with current schema/migrations and synthetic data only. No production member export is needed.
-2. A real operator must already have approved owner access in that project. The provisioner never changes existing users or grants the operator access. Google OAuth and the exact Preview callback must be configured separately.
+1. Use a non-production Supabase project with current schema/migrations and synthetic data only. No production member export is needed. Apply `scripts/role-lab-test-setup.sql` **only to that test project**. It adds a service-only identity projection, not raw roster grants: only role/state/group/IDs and the fixture marker are returned, and only for marked synthetic users or an active test owner. Anon/authenticated callers cannot execute it. Production does not need this function.
+2. A real operator must already have approved owner access and `custom_fields.test_account = true` in that project. The provisioner never changes existing users or grants the operator access. Google OAuth and the exact Preview callback must be configured separately.
 3. With the test project environment loaded securely, run:
 
    ```sh
@@ -29,9 +29,10 @@ Do not inherit production service credentials, Google credentials, AI keys, cron
    ```
 
    Replace `TEST_PROJECT_REF` with the same value as `ROLE_LAB_PROJECT_REF`. The script rejects the known production project, a mismatched URL, missing confirmation, and production deployment context. It creates fresh synthetic users and two groups, prints only identity configuration, and records an audit entry. No email is sent and generated passwords are never printed. A failed run may leave explicitly marked partial fixtures; inspect them before retrying. Each run creates a new dataset, not an overwrite/reset.
+   If direct service-role table inserts are intentionally revoked, do not widen grants. Add `--auth-only` to create only Auth fixtures and output a structured plan (`groups`, `members`, `identities`). An authorized test DB operator must insert the groups and members, assign the provided leader IDs, and record a `role_lab.provision` audit event in one transaction. Verify each Auth ID has the synthetic app-metadata marker before applying that plan. Only the plan's `identities` array goes into the environment variable.
 4. Put the output in server-only `ROLE_LAB_IDENTITIES_JSON`, configure the signing secret, and redeploy only that Preview.
 5. Sign in as the real test owner, open `/role-lab`, and start the one-hour switching session. Confirm both allowed actions and denied actions, own/other group scope, guest and pending restrictions, then return to production.
-6. Set the production **launch URL only** after review/approval. Do not enable the lab runtime in production. No SQL migration is needed for the feature.
+6. Set the production **launch URL only** after review/approval. Do not enable the lab runtime in production. The test-only setup SQL is not a production migration.
 
 ## Boundaries and audit
 
@@ -44,7 +45,9 @@ Do not inherit production service credentials, Google credentials, AI keys, cron
 
 ## Validation checklist
 
-- Config rejection, signature/expiry, real-owner checks, allowlisted fixture matching, audit failure, wrong auth identity, local sign-out, bilingual labels: `test/role-lab.test.mjs`.
+- Optional non-browser Auth/RPC smoke test: with test-only env and the fixture identities loaded, run `node scripts/verify-role-lab.mjs --confirm-test-project=TEST_PROJECT_REF`. It issues sessions only for marked synthetic accounts, checks their actual DB role and server-only RPC denial, and signs out locally. It does not replace browser, cookie-controller, allowed/denied write, or mobile verification.
+
+- Config rejection, signature/expiry, real-owner checks, allowlisted fixture matching, audit failure, wrong auth identity, local sign-out, bilingual labels: `test/role-lab.test.mjs`. `test/role-lab-sql.test.mjs` verifies projection fields, owner revocation, synthetic markers, client denial, and unchanged raw roster grants in an isolated local DB.
 - On Preview: start as approved owner; switch member, staff A/B, assistant, welcome, admin, pending and guest. Check navigation and actual allowed/denied writes. Confirm return and unchanged production account.
 - Mobile 320/390/430px, desktop, both languages and color modes: bar wraps without covering header/forms, keyboard select works, return remains available.
 - Do not claim live switching or RLS verification until the authenticated Preview workflow has actually been exercised.

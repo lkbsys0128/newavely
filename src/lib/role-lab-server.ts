@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { createServiceRoleClient } from "./supabase/service-role";
-import { readRoleLabConfig, roleLabCookie, type RoleLabIdentity } from "./role-lab-config";
+import { readRoleLabConfig, parseRoleLabMember, roleLabCookie, type RoleLabIdentity } from "./role-lab-config";
 import { verifyRoleLabController } from "./role-lab-token";
 import { isRegisteredMember } from "./registration-access";
 
@@ -11,7 +11,8 @@ export async function getRoleLabController() {
   const token = verifyRoleLabController((await cookies()).get(roleLabCookie)?.value, config.project, config.secret);
   if (!token) return null;
   const admin = createServiceRoleClient();
-  const { data: owner, error } = await admin.from("members").select("id, auth_user_id, role, status, custom_fields").eq("auth_user_id", token.owner).maybeSingle();
+  const { data, error } = await admin.rpc("role_lab_read_identity", { p_auth_user_id: token.owner }).maybeSingle();
+  const owner = parseRoleLabMember(data);
   if (error || !owner || owner.role !== "owner" || !isRegisteredMember(owner) || owner.custom_fields?.role_lab === true) return null;
   return { config, admin, owner, token };
 }
