@@ -1,10 +1,36 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
-import { migrateLab } from "./role-lab-migrations.mjs";
+import { spawnSync } from "node:child_process";
+import { connectionEnv, migrateLab } from "./role-lab-migrations.mjs";
+import { checkedFeatures, labBranch, mirrorMessage } from "../src/lib/release-features.mjs";
 
 const repo = "lkbsys0128/newavely";
-export const lab = "feature/role-lab-and-touch-consistency";
-const message = sha => `Sync role lab from main ${sha}`;
+export const lab = labBranch;
+
+export async function productionFeatures(sha, request = fetch, sleep = delay) {
+  // No GitHub or database credentials on this request. Allow for alias propagation.
+  for (let attempt = 0; attempt < 6; attempt++) {
+    if (attempt) await sleep(5000);
+    const response = await request("https://newavely.com/api/release-features", {
+      redirect: "error", cache: "no-store", signal: AbortSignal.timeout(10000),
+    }).catch(() => null);
+    if (!response?.ok) continue;
+    const body = await response.json().catch(() => null);
+    if (body?.revision === sha) return checkedFeatures(body.features);
+  }
+  throw new Error("Production feature snapshot did not match validated main");
+}
+
+export function checkLabPolicy(features, env = process.env, run = spawnSync) {
+  if (!features.memberExperience) return;
+  const result = run("psql", ["-X", "-w", "-At", "-v", "ON_ERROR_STOP=1", "-c",
+    "select enabled from app_private.space_policy where singleton"], {
+    input: "", env: connectionEnv(env.ROLE_LAB_DB_URL), encoding: "utf8", timeout: 30000,
+  });
+  if (result.status !== 0 || result.stdout.trim() !== "t") {
+    throw new Error("Member experience requires an enabled test DB policy; review migration 075");
+  }
+}
 
 async function github(path, method = "GET", data) {
   const response = await fetch(`https://api.github.com/repos/${repo}/${path}`, {
@@ -34,7 +60,8 @@ async function waitForDeployment(sha, api, sleep) {
   throw new Error(`No successful Vercel deployment for ${sha} within six minutes`);
 }
 
-export async function syncRoleLab(sha, api = github, sleep = delay, migrate = migrateLab) {
+export async function syncRoleLab(sha, api = github, sleep = delay, migrate = migrateLab,
+  readFeatures = productionFeatures, verifyPolicy = checkLabPolicy) {
   if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error("Invalid validated SHA");
   const head = async branch => (await api(`git/ref/heads/${branch}`)).object.sha;
   if (await head("main") !== sha) return "Superseded main commit";
@@ -43,11 +70,17 @@ export async function syncRoleLab(sha, api = github, sleep = delay, migrate = mi
   const previous = await head(lab);
   const tip = await api(`git/commits/${previous}`);
   const source = tip.parents[1]?.sha;
-  if (tip.parents.length !== 2 || tip.message.trim() !== message(source) ||
+  // Accept the pre-snapshot mirror during rollout. Older releases may have fewer flags.
+  const marker = "Sync role lab from main " + source;
+  const suffix = tip.message.trim().slice(marker.length);
+  if (tip.parents.length !== 2 || !tip.message.trim().startsWith(marker) ||
+      (suffix && !/^ flags=[a-zA-Z]\w*:[01](?:,[a-zA-Z]\w*:[01])*$/.test(suffix)) ||
       tip.tree.sha !== (await api(`git/commits/${source}`)).tree.sha) {
     throw new Error("Unexpected role-lab changes; review the branch before syncing");
   }
 
+  const features = await readFeatures(sha);
+  const message = mirrorMessage(sha, features);
   let preview = previous;
   if (source !== sha) {
     const diff = await api(`compare/${source}...${sha}?per_page=1`);
@@ -60,16 +93,23 @@ export async function syncRoleLab(sha, api = github, sleep = delay, migrate = mi
     if (await head("main") !== sha) return "Superseded main commit";
     await migrate();
     if (await head("main") !== sha) return "Superseded main commit";
+    verifyPolicy(features);
 
     // Keep both histories and a distinct deployment SHA, but exactly the validated file tree.
     const commit = await api("git/commits", "POST", {
-      message: message(sha), tree: main.tree.sha, parents: [previous, sha],
+      message, tree: main.tree.sha, parents: [previous, sha],
     });
     preview = commit.sha;
     await api(`git/refs/heads/${lab}`, "PATCH", { sha: preview, force: false });
   }
   await waitForDeployment(preview, api, sleep);
+  if (await head("main") !== sha) return "Superseded main commit";
   if (await head(lab) !== preview) throw new Error("Role lab moved during deployment");
+  const deployed = await api(`git/commits/${preview}`);
+  if (deployed.message.trim() !== message || mirrorMessage(sha, await readFeatures(sha)) !== message) {
+    throw new Error("Deployed feature snapshot mismatch");
+  }
+  verifyPolicy(features);
   return `Role lab ${preview} deployed from main ${sha}`;
 }
 
