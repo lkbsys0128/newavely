@@ -2,7 +2,7 @@ import { AppPageGate } from "@/components/app-page-gate";
 import { PermissionAccounts } from "@/components/dashboard";
 import { PermissionCenter } from "@/components/permission-center";
 import { isMergedPlaceholderMember } from "@/lib/member-filters";
-import { changeChoices, type IndividualAccess, type PermissionRequest } from "@/lib/permission-center";
+import type { IndividualAccess, PermissionRequest } from "@/lib/permission-center";
 import { getAppPageData } from "@/lib/app-page-data";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { hasPermission } from "@/lib/rbac";
@@ -34,7 +34,8 @@ export default async function PermissionsPage() {
     ]);
     accountError = Boolean(unregistered?.error);
     accounts = (unregistered?.data ?? []) as UnregisteredAccount[];
-    access = individual.data ?? [];
+    const overview: IndividualAccess[] = individual.data ?? [];
+    access = manager ? overview : overview.filter(row => row.member_id === data.currentMemberId);
     unavailable = Boolean(history.error || queue?.error || individual.error);
     requests = [...(history.data ?? []), ...(queue?.data ?? [])] as PermissionRequest[];
   }
@@ -43,17 +44,15 @@ export default async function PermissionsPage() {
     <AppPageGate data={data}>
       {(readyData) => {
         const { user, currentMemberId, members, groups } = readyData;
-        const led = new Set(groups.filter(g => g.leaderMemberId === currentMemberId).map(g => g.id));
-        const targets = members.filter(m =>
-          m.status !== "inactive" && !isMergedPlaceholderMember(m) &&
-          (manager || (changeChoices(user.role,m.role).length > 0 &&
-            (user.role !== "staff" || (m.groupId && led.has(m.groupId)))))
+        const targets = manager ? members.filter(m =>
+          m.status !== "inactive" && !isMergedPlaceholderMember(m)
         ).map(m => ({
           id: m.id, name: m.displayName, role: m.role, groupName: m.groupName,
-          linked: manager && !!m.authUserId && (m.status === "active" || m.status === "care"),
-          email: manager ? m.email : undefined,
-        }));
+          linked: !!m.authUserId && (m.status === "active" || m.status === "care"),
+          email: m.email,
+        })) : [];
         return <PermissionCenter
+          key={currentMemberId + ":" + user.role}
           me={{id:currentMemberId, role:user.role, name:user.name}}
           access={access} members={targets} requests={requests} unavailable={unavailable}
           counts={manager ? readyData.globalStats.permissions.roleCounts : []}

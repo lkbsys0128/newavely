@@ -33,7 +33,7 @@ export function PermissionCenter({ access = [], me, members, requests, counts, u
   const [message, notify] = useState<MessageKey>();
   const [filter, setFilter] = useState<"pcAll" | "pcGranted" | "pcMissing">("pcAll");
   const manager = hasPermission(me.role,"roles:manage");
-  const delegates = me.role === "leader" || me.role === "staff";
+  const showInspector = me.role === "owner" && inspector;
   const history = requests.filter(r => r.member_id === me.id);
   const pending = history.find(r => r.status === "pending");
   const queue = manager ? requests.filter(r => r.member_id !== me.id && r.status === "pending") : [];
@@ -41,14 +41,19 @@ export function PermissionCenter({ access = [], me, members, requests, counts, u
   const extra = (key:Capability) => mine.find(row => row.status === "granted" && covers(row.capability,key));
   const hasAccess = (key:Capability) => allowed(me.role,key) || Boolean(extra(key));
   const pendingCount = queue.length + (manager ? access.filter(row => row.status === "pending" && row.member_id !== me.id).length : 0);
-  const granted = capabilities.filter(hasAccess).length;
-  const totals = { pcAll: capabilities.length, pcGranted: granted, pcMissing: capabilities.length - granted };
+  const granted = capabilities.filter(hasAccess);
+  const totals = { pcAll: capabilities.length, pcGranted: granted.length, pcMissing: capabilities.length - granted.length };
+  // A personal grant is one task, not a list of its underlying operations.
+  const visibleSections: typeof sections = manager ? sections : [
+    { title: "pcMine", items: granted.filter(key => isIndividualKey(key) || allowed(me.role,key)) },
+    { title: "pcRequest", items: individualKeys.filter(key => !hasAccess(key)) },
+  ];
   const views: {id:string; label:MessageKey; aliases?:string[]}[] = [
     {id:"my-access", label:"pcMine", aliases:["permission-metrics","permission-matrix","admin-checks"]},
   ];
-  if (manager || delegates) views.push({id:"role-management",label:manager ? "pcManageTab" : "pcDeputies"});
-  if (manager) views.push({id:"link-requests",label:"viewLinkRequests"},{id:"deleted-account-restore",label:"viewAccountRestore"});
-  if (inspector) views.push({id:"role-views",label:"roleViews"});
+  if (manager) views.push({id:"role-management",label:"pcManageTab"},
+    {id:"link-requests",label:"viewLinkRequests"},{id:"deleted-account-restore",label:"viewAccountRestore"});
+  if (showInspector) views.push({id:"role-views",label:"roleViews"});
 
   return <div className={styles.center} lang={locale}>
     <header className={styles.row}>
@@ -80,14 +85,14 @@ export function PermissionCenter({ access = [], me, members, requests, counts, u
               <strong>{t(statuses[r.status])}</strong>
             </div>)}
           </details>}
-          <AccessHistory items={mine}/>
-          <div className={styles.filters} role="group" aria-label={t("pcFilter")}>
+          {manager && <AccessHistory items={mine}/>}
+          {manager && <div className={styles.filters} role="group" aria-label={t("pcFilter")}>
             {(["pcAll","pcGranted","pcMissing"] as const).map(option => <button key={option}
               aria-pressed={option === filter} onClick={() => setFilter(option)}>{t(option)} {totals[option]}</button>)}
-          </div>
+          </div>}
           {filter !== "pcMissing" && <div><h3>{t("pcCommon")}</h3><p>{t("pcCommonText")}</p></div>}
           {filter === "pcMissing" && !totals.pcMissing && <p>{t("pcNoMissing")}</p>}
-          {sections.map(section => {
+          {visibleSections.map(section => {
             const items = section.items.filter(key => filter === "pcAll" || hasAccess(key) === (filter === "pcGranted"));
             return items.length ? <section key={section.title}>
               <h3>{t(section.title)}</h3>
@@ -97,7 +102,7 @@ export function PermissionCenter({ access = [], me, members, requests, counts, u
                 const grant = !allowed(me.role,key) && extra(key);
                 return <div key={key} className={styles.row}>
                   <div className={styles.item}>
-                    {has ? <Check size={17} aria-hidden/> : <LockKeyhole className={styles.locked} size={15} aria-label={t("pcMissing")} role="img"/>}
+                    {has ? <Check size={17} aria-hidden/> : manager && <LockKeyhole className={styles.locked} size={15} aria-label={t("pcMissing")} role="img"/>}
                     {t(permissionName(key))}
                   </div>
                   {has ? <span className={styles.granted}>{t(grant ? "pcIndividual" : "pcDefault")}
@@ -112,13 +117,14 @@ export function PermissionCenter({ access = [], me, members, requests, counts, u
               })}
             </section> : null;
           })}
+          {!manager && <AccessHistory items={mine}/>}
         </div>
       </PageView>
-      {(manager || delegates) && <PageView view="role-management">
+      {manager && <PageView view="role-management">
         <RoleManagement {...{me,members,counts,queue,unavailable,select,access,pendingCount}} />
       </PageView>}
       {manager && accounts}
-      {inspector && <PageView view="role-views">{inspector}</PageView>}
+      {showInspector && <PageView view="role-views">{inspector}</PageView>}
     </PageViews>
     {selection?.mode === "individual" ? <AccessDialog choice={selection} close={result => {select(null); notify(result);}}/> : selection && <PermissionDialog {...{me,selection,access,select}} close={result => {select(null); notify(result);}}/>}
   </div>;
@@ -131,13 +137,12 @@ function RoleManagement({ me, members, counts, queue, unavailable, select, acces
   const [query, setQuery] = useState("");
   const [role, setRole] = useState("");
   const [limit, setLimit] = useState(30);
-  const manager = hasPermission(me.role,"roles:manage");
   const term = query.trim().toLowerCase();
   const matches = members.filter(m => (!role || m.role === role) &&
     [m.name,m.groupName,m.email,t(roleViewLabels[m.role])].some(s => s?.toLowerCase().includes(term)))
     .sort((a,b) => a.name.localeCompare(b.name,"ko"));
   return <div className={styles.sheet}>
-    {manager && <section>
+    <section>
       <h2>{t("pcRequests")} · {pendingCount}</h2>
       {!pendingCount && !unavailable && <p>{t("pcNone")}</p>}
       {access.filter(r => r.status === "pending" && r.member_id !== me.id).map(item => {
@@ -159,15 +164,15 @@ function RoleManagement({ me, members, counts, queue, unavailable, select, acces
           <button className={styles.action} disabled={unavailable} onClick={() => select({mode:"review",ticket,target})}>{t("pcReview")}</button>
         </div>;
       })}
-    </section>}
+    </section>
     <section>
-      <h2>{t(manager ? "pcMembers" : "pcDeputies")}</h2>
+      <h2>{t("pcMembers")}</h2>
       <div className={styles.search}>
         <input type="search" value={query} aria-label={t("pcSearch")} placeholder={t("pcSearch")}
           onChange={e => {setQuery(e.target.value);setLimit(30);}}/>
         <select aria-label={t("pcAllRoles")} value={role} onChange={e => {setRole(e.target.value);setLimit(30);}}>
           <option value="">{t("pcAllRoles")}</option>
-          {roles.filter(r => manager || changeChoices(me.role,r).length).map(r => {
+          {roles.map(r => {
             const count = counts.find(c => c.role === r);
             return <option value={r} key={r}>{t(roleViewLabels[r])}{count ? " · " + count.count : ""}</option>;
           })}

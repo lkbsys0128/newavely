@@ -746,7 +746,7 @@ test("permissions page separates personal access from manager search, role count
   assert.match(page, /manager \? supabase\.rpc\("get_unregistered_accounts"\)/);
   assert.match(page, /accounts=\{manager \? <PermissionAccounts/);
   assert.match(page, /manager \? readyData.globalStats.permissions.roleCounts : \[\]/);
-  assert.match(page, /g.leaderMemberId === currentMemberId/);
+  assert.match(page, /const targets = manager \? members\.filter/);
   assert.match(center, /type="search"/);
   assert.match(center, /manager && accounts/);
   assert.match(center, /"permission-metrics","permission-matrix","admin-checks"/);
