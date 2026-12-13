@@ -1,4 +1,5 @@
 "use server";
+import { readIndividualAccess } from "@/lib/supabase/individual-access";
 import { assertRegisteredMember } from "@/lib/registration-access";
 
 import { revalidatePath } from "next/cache";
@@ -317,6 +318,7 @@ async function getAuthorizedCurrentMember(
     | "attendance:write"
     | "attendance:extras:write"
     | "roles:manage"
+    | "calendar"
     | "owner:manage"
     | "links:write"
     | "new-family:write",
@@ -336,7 +338,10 @@ async function getAuthorizedCurrentMember(
   });
 
   if (!allowOnboarding) assertRegisteredMember(currentMember);
-  if (!hasPermission(currentMember.role, permission)) {
+  const authorized = permission === "calendar"
+    ? hasPermission(currentMember.role, "roles:manage") || (await readIndividualAccess(supabase)).includes("calendar")
+    : hasPermission(currentMember.role, permission);
+  if (!authorized) {
     throw new Error("작업 권한이 없습니다.");
   }
 
@@ -2254,7 +2259,7 @@ export async function deleteImportantLink(_previousState: ActionState, formData:
 
 export async function createCalendarEvent(_previousState: ActionState, formData: FormData) {
   return runAction(async () => {
-    const { supabase, currentMember } = await getAuthorizedCurrentMember("roles:manage");
+    const { supabase, currentMember } = await getAuthorizedCurrentMember("calendar");
     const parsed = calendarEventSchema.parse({
       eventDate: formData.get("eventDate"),
       title: formData.get("title"),
@@ -2289,7 +2294,7 @@ export async function createCalendarEvent(_previousState: ActionState, formData:
 
 export async function updateCalendarEvent(_previousState: ActionState, formData: FormData) {
   return runAction(async () => {
-    const { supabase } = await getAuthorizedCurrentMember("roles:manage");
+    const { supabase } = await getAuthorizedCurrentMember("calendar");
     const parsed = updateCalendarEventSchema.parse({
       id: formData.get("id"),
       eventDate: formData.get("eventDate"),
@@ -2330,7 +2335,7 @@ export async function updateCalendarEvent(_previousState: ActionState, formData:
 
 export async function deleteCalendarEvent(_previousState: ActionState, formData: FormData) {
   return runAction(async () => {
-    const { supabase } = await getAuthorizedCurrentMember("roles:manage");
+    const { supabase } = await getAuthorizedCurrentMember("calendar");
     const parsed = deleteCalendarEventSchema.parse({
       id: formData.get("id"),
     });

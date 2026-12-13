@@ -46,6 +46,10 @@
 .item .locked, .sheet small { color: var(--muted); }
 .granted, .sheet small, .action, .item svg { flex-shrink: 0; }
 .granted { font-size: .84rem; color: var(--accent-dark); padding-inline: 8px; }
+.granted small { display: block; text-align: end; }
+.row > :first-child { min-width: 0; }
+.row > button.action { flex-shrink: 1; max-width: 48%; justify-content: flex-end; }
+.body section .row { min-height: 44px; border-bottom: 1px solid var(--line); }
 .history summary { cursor: pointer; font-size: .9rem; line-height: 2; }
 .filters { border-block: 1px solid var(--line); gap: 4px; padding: 4px 0; }
 .filters button, .center .action {
@@ -67,7 +71,7 @@
 .filters button[aria-pressed="true"] { background: var(--interaction-selected); color: var(--interaction-selected-ink); }
 .center .action:active, .filters button:active { background: var(--interaction-selected); }
 .search { display: grid; grid-template-columns: minmax(0,1fr) minmax(0, 35%); gap: 10px; margin: 16px 0; }
-.search input, .search select, .body select, .body textarea {
+.search input, .search select, .body select, .body input, .body textarea {
   min-width: 0;
   width: 100%;
   min-height: 44px;
@@ -79,6 +83,7 @@
   color: var(--ink);
 }
 .search select, .body select { padding-inline-end: 34px; }
+.body input { box-sizing: border-box; }
 .body label { display: grid; gap: 8px; font-size: .9rem; }
 .dialog {
   width: min(500px, 100% - 24px);

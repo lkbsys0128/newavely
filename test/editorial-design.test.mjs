@@ -15,7 +15,7 @@ test("editorial styling is scoped and constrains mobile grid width", () => {
   assert.match(css, /:root\[data-theme="dark"\] \.editorial-dashboard/);
   assert.match(css, /@media \(max-width: 700px\)/);
   const layout = readFileSync(new URL("../src/app/layout.tsx", import.meta.url), "utf8");
-  assert.match(layout, /getVisibleNavItems\(navRole\)/);
+  assert.match(layout, /getVisibleNavItems\(navRole, .*"sermons"/);
 });
 
 test("all pages share typography weights and autumn color tokens", () => {

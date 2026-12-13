@@ -1,3 +1,4 @@
+import { renderAccess } from "@/lib/supabase/individual-access";
 import { redirect } from "next/navigation";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { getRenderMemberRow } from "@/lib/supabase/current-member-row";
@@ -12,7 +13,7 @@ export default async function Page() {
   const { supabase, user } = await getRequestAuth();
   if (!user) redirect("/");
   const member = await getRenderMemberRow(supabase, user.id);
-  if (member.error || !canManageBulletin(member.data)) redirect("/");
+  if (member.error || (!canManageBulletin(member.data) && !(await renderAccess()).includes("sermons"))) redirect("/");
   const result = await listSermons();
   return <main className="main-content"><SermonManager initial={result.sermons} loadError={result.error} today={seattleDate()} /></main>;
 }

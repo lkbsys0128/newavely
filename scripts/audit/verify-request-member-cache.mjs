@@ -172,6 +172,7 @@ async function sermonPageFixture(role, status, signedIn = true) {
   Object.assign(db.rows.get(user.id), { role, status });
   let listCalls = 0;
   const pages = appModuleLoader({ mocks: {
+    "@/lib/supabase/individual-access": { renderAccess: async () => [] },
     "@/lib/supabase/request-auth": { getRequestAuth: async () => ({ supabase: db.client, user: signedIn ? user : null }) },
     "@/components/sermon-manager": { SermonManager: "sermons-view" },
     "next/navigation": { redirect: () => { throw new Error("synthetic-redirect"); } },

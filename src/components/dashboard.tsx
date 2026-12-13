@@ -900,14 +900,15 @@ const calendarEventTypeLabels: Record<CalendarEvent["eventType"], string> = {
   notice: "공지",
 };
 
-export function CalendarPageContent({ user, members, groups, attendanceEvents = [], calendarEvents = [], globalStats, bulletinCalendar = null, bulletinCalendarUnavailable = false }: AppDataProps) {
+export function CalendarPageContent({ delegated = false, user, members, groups, attendanceEvents = [], calendarEvents = [], globalStats, bulletinCalendar = null, bulletinCalendarUnavailable = false }: AppDataProps & { delegated?: boolean }) {
   const { t, locale } = useLanguage();
   const todayKey = useMemo(() => pacificCalendarToday(), []);
   const [visibleMonth, setVisibleMonth] = useState(() => {
     const today = new Date(`${todayKey}T12:00:00`);
     return new Date(today.getFullYear(), today.getMonth(), 1);
   });
-  const canManageCalendar = hasPermission(user.role, "roles:manage");
+  const canFollowAdminLinks = hasPermission(user.role, "roles:manage");
+  const canManageCalendar = delegated || canFollowAdminLinks;
   const [editingCalendarEvent, setEditingCalendarEvent] = useState<CalendarEvent | null>(null);
   const [selectedCalendarDateKey, setSelectedCalendarDateKey] = useState<string | null>(null);
   const [createCalendarEventState, createCalendarEventAction, isCreatingCalendarEvent] = useActionState(createCalendarEvent, initialActionState);
@@ -961,7 +962,7 @@ export function CalendarPageContent({ user, members, groups, attendanceEvents = 
           type: "birthday",
           title: birthday.name,
           meta: birthday.meta ?? `${day.day}일 생일`,
-          href: canManageCalendar ? `/members?memberId=${birthday.id}` : undefined,
+          href: canFollowAdminLinks ? `/members?memberId=${birthday.id}` : undefined,
         });
       }
 
@@ -973,7 +974,7 @@ export function CalendarPageContent({ user, members, groups, attendanceEvents = 
           type: "worship",
           title: "주일 예배",
           meta: worshipEvent ? "출석 이벤트 연결됨" : "예정",
-          href: worshipEvent && canManageCalendar ? `/attendance?eventId=${worshipEvent.id}` : canManageCalendar ? "/attendance#event-setup" : undefined,
+          href: worshipEvent && canFollowAdminLinks ? `/attendance?eventId=${worshipEvent.id}` : canFollowAdminLinks ? "/attendance#event-setup" : undefined,
           isPlanned: !worshipEvent,
         });
       }
@@ -993,7 +994,7 @@ export function CalendarPageContent({ user, members, groups, attendanceEvents = 
 
     for (const events of nextMap.values()) events.sort((a, b) => (a.time || "99:99").localeCompare(b.time || "99:99") || calendarEventSortOrder(a) - calendarEventSortOrder(b));
     return nextMap;
-  }, [birthdaysByDay, calendarDays, communityEvents, canManageCalendar, worshipEventsByDate, t]);
+  }, [birthdaysByDay, calendarDays, communityEvents, canFollowAdminLinks, worshipEventsByDate, t]);
   const monthEvents = useMemo(
     () =>
       [...eventsByDate.values()]

@@ -13,7 +13,7 @@ const sql = readFileSync(new URL("../db/072_permission_requests.sql",import.meta
 const schema = readFileSync(new URL("../db/schema.sql",import.meta.url),"utf8");
 
 test("catalog covers every RBAC permission, including access lost when changing ministries", () => {
-  assert.ok(schema.trimEnd().endsWith(sql.trimEnd()));
+  assert.ok(schema.includes(sql.trimEnd()));
   assert.equal(new Set(capabilities).size,capabilities.length);
   for (const key of permissions) {
     assert.ok(capabilities.includes(key));
@@ -46,11 +46,33 @@ test("only managers render request review, role search and account controls", ()
     assert.equal(html.includes("pcManageTab"),hasPermission(role,"roles:manage"));
     assert.equal(html.includes('type="search"'),hasPermission(role,"members:write"));
     assert.equal(html.includes("INSPECTOR"),role === "owner");
-    assert.equal(html.includes("pcRequest: pcOwner"),role !== "owner");
+    assert.equal(html.includes("pcRequest: pcOwner"),false);
+    assert.equal(html.includes("pcRequest: pcDraft"),!hasPermission(role,"roles:manage"));
   }
 });
 
-test("permission decisions are scoped, auditable, transactional and bound to the original member", {timeout:120000}, async () => {
+test("individual access is visible separately, not bundled with elevated roles or audit navigation", () => {
+  const load = appModuleLoader({mocks:{
+    "./language-provider": {useLanguage: () => ({locale:"en", t:key => key})},
+    "@/app/permissions/actions": {},
+  }});
+  const { PermissionCenter } = load("src/components/permission-center.tsx");
+  const html = renderToStaticMarkup(createElement(PermissionCenter,{
+    me:{id:"me",name:"Current",role:"member"}, members:[], requests:[], counts:[], unavailable:false,
+    access:[
+      {id:"1",member_id:"me",capability:"calendar",status:"granted",expires_on:"2030-05-10",updated_at:"2026-12-01"},
+      {id:"2",member_id:"me",capability:"bulletin",status:"pending",updated_at:"2026-12-01"},
+    ],
+  }));
+  assert.ok(html.includes("pcIndividual") && html.includes("2030-05-10"));
+  assert.ok(html.includes("pcCancel: pcDraft") && !html.includes("pcRequest: pcDraft"));
+  assert.ok(html.includes("pcRequest: pcPublish") && !html.includes("pcRequest: pcManage"));
+  const { getVisibleNavItems } = load("src/lib/navigation.ts");
+  const nav = getVisibleNavItems("member",true).map(item=>item.href);
+  assert.ok(nav.includes("/sermons") && !nav.includes("/audit"));
+});
+
+async function withMembers(check) {
   const db = new PGlite();
   try {
     await db.exec(`
@@ -87,6 +109,12 @@ test("permission decisions are scoped, auditable, transactional and bound to the
     await db.query("insert into groups(id,name,leader_member_id) values ($1,'A',$2)",[id(90),id(4)]);
     await db.query("update members set group_id=$1 where id=$2",[id(90),id(7)]);
     const as = async n => db.exec("set role authenticated; set test.uid='"+id(n+100)+"'");
+    await check(db,as);
+  } finally { await db.close(); }
+}
+
+test("permission decisions are scoped, auditable, transactional and bound to the original member", {timeout:120000}, () =>
+  withMembers(async (db,as) => {
     const run = (op,n,from,to,ticket=null,key=null) => db.query(
       "select manage_permission_request($1,$2,$3,$4,$5,$6,'test')",[op,id(n),from,to,ticket,key]);
     const rows = async () => (await db.query("select * from permission_requests")).rows;
@@ -97,7 +125,7 @@ test("permission decisions are scoped, auditable, transactional and bound to the
     await assert.rejects(ask(9,"welcome","new-family:read"),/access_denied/);
     await as(7);
     await assert.rejects(ask(8,"welcome","new-family:read"),/access_denied/);
-    for (const key of capabilities.filter(key => !allowed("member",key))) {
+    for (const key of capabilities.filter(key => !allowed("member",key) && !["publish","sheetSync","sermons"].includes(key))) {
       for (const to of roles.filter(role => role !== "member")) {
         if (eligibleRoles(key).includes(to)) {
           await ask(7,to,key);
@@ -174,5 +202,98 @@ test("permission decisions are scoped, auditable, transactional and bound to the
     for (const action of ["member.role.update","permission.request","permission.approve","permission.reject","permission.cancel"]) {
       assert.ok(actions.includes(action));
     }
-  } finally { await db.close(); }
-});
+  }));
+
+test("individual ministry access: isolated decisions, expiry, draft-only and publish-only", {timeout:120000}, () =>
+  withMembers(async (db,as) => {
+    const migration = readFileSync(new URL("../db/073_individual_permissions.sql",import.meta.url),"utf8");
+    assert.ok(schema.trimEnd().endsWith(migration.trimEnd()));
+    await db.exec(`
+      create function can_manage_bulletin() returns boolean language sql stable security definer set search_path=public as
+        $$ select public.current_member_role() in ('admin','owner') $$;
+      create table bulletin (event_date date primary key, title text, image_path text, version int,
+        content jsonb, draft_content jsonb, draft_title text, published boolean, updated_at timestamptz);
+      ${schema.slice(schema.indexOf("create table calendar_events"),schema.indexOf("create table attendance_records"))}
+      alter table calendar_events enable row level security;
+      grant select on calendar_events to authenticated;
+      create policy read_events on calendar_events for select to authenticated using(true);
+      ${schema.slice(schema.indexOf("create table public.sermon_materials"),schema.indexOf("create or replace function public.save_sermon_material"))}
+      alter function record_audit_log(text,text,uuid,jsonb,jsonb,jsonb) rename to audit_fixture;
+      create function record_audit_log(text,text,uuid,jsonb,jsonb,jsonb default '{}') returns uuid language sql
+        as $$select public.audit_fixture($1,$2,$3,$4,$5,$6)$$;
+    `);
+    await db.exec(migration);
+    const act = (op,n,key,ticket=null,until=null,role="member") => db.query(
+      "select manage_individual_permission($1,$2,$3,$4,$5,'note',$6)",[op,id(n),key,role,ticket,until]);
+    const overview = async () => (await db.query("select individual_permission_overview() as items")).rows[0].items;
+    const grants = async () => (await db.query("select my_individual_permissions() as keys")).rows[0].keys;
+    const draft = { time:"14:00", sections:["예배 순서","광고","말씀노트","캘린더","섬기는 사람들"].map(title=>({title,visible:true,rows:[]})) };
+    const save = (version,publish,title="Test",data=draft) => db.query(
+      "select save_web_bulletin($1,'2026-12-13',$2,$3,$4)",[title,JSON.stringify(data),version,publish]);
+    await as(9);
+    await assert.rejects(act("request",9,"calendar"),/access_denied/);
+    await as(7);
+    await assert.rejects(db.query("select manage_permission_request('request',$1,'member','admin',null,'calendar','test')",[id(7)]),/role_requests_retired/);
+    await assert.rejects(act("request",7,"roles:manage"),/invalid_transition/);
+    await act("request",7,"bulletin");
+    await act("request",7,"sheetSync");
+    await act("request",7,"calendar");
+    await assert.rejects(act("request",7,"calendar"),/duplicate key/);
+    const find = async key => (await overview()).find(row=>row.capability===key).id;
+    const ticket = await find("bulletin");
+    await act("cancel",7,"sheetSync",await find("sheetSync"));
+    await assert.rejects(act("approve",7,"bulletin",ticket),/access_denied/);
+    await as(8);
+    assert.deepEqual(await overview(),[]);
+    await assert.rejects(act("grant",7,"calendar"),/access_denied/);
+    await as(2);
+    await assert.rejects(act("grant",1,"calendar",null,null,"owner"),/access_denied/);
+    await assert.rejects(act("approve",7,"calendar",ticket),/stale_request/);
+    await act("reject",7,"calendar",await find("calendar"));
+    await act("approve",7,"bulletin",ticket);
+    await assert.rejects(act("approve",7,"bulletin",ticket),/stale_request/);
+    await act("grant",8,"publish");
+    await as(7);
+    assert.deepEqual(await grants(),["bulletin"]);
+    assert.equal((await db.query("select current_member_role() as role")).rows[0].role,"member");
+    await save(0,false);
+    await assert.rejects(save(1,true),/access_denied/);
+    await as(8);
+    await assert.rejects(save(1,false),/access_denied/);
+    await assert.rejects(save(1,true,"Changed"),/saved_draft_only/);
+    await assert.rejects(save(1,true,"Test",{...draft,time:"18:00"}),/saved_draft_only/);
+    await save(1,true);
+    await assert.rejects(save(1,true),/주보가 변경/);
+    await as(2);
+    await act("revoke",7,"bulletin",ticket);
+    await assert.rejects(act("grant",7,"calendar",null,"2000-01-01"),/invalid_transition/);
+    await act("grant",7,"calendar",null,"2099-01-01");
+    await as(7);
+    assert.deepEqual(await grants(),["calendar"]);
+    await assert.rejects(db.query("select get_bulletin_history()"),/access_denied/);
+    await db.exec("insert into calendar_events(event_date,title,created_by_member_id) values(current_date,'test',current_member_id())");
+    await db.exec("reset role; update individual_permissions set expires_on=current_date-3 where capability='calendar'");
+    await as(7);
+    assert.deepEqual(await grants(),[]);
+    await assert.rejects(db.exec("insert into calendar_events(event_date,title,created_by_member_id) values(current_date,'test',current_member_id())"),/row-level security/);
+    await as(1);
+    await db.exec("set test.fail='yes'");
+    await assert.rejects(act("grant",7,"sermons"),/audit failed/);
+    await db.exec("set test.fail='no'");
+    await act("grant",7,"sermons");
+    await as(7);
+    const sermon = {date:"2026-12-13",title:"Title",preacher:"Name",passage:"",bibleUrl:"",manuscript:"",introduction:"",applications:"",reflections:[]};
+    await db.query("select save_sermon_material(null,0,'draft',$1)",[JSON.stringify(sermon)]);
+    assert.equal((await db.query("select * from sermon_materials")).rows.length,1);
+    await as(8);
+    assert.equal((await db.query("select * from sermon_materials")).rows.length,0);
+    await as(2);
+    await db.query("update members set status='inactive' where id=$1",[id(7)]);
+    await db.query("update members set status='active' where id=$1",[id(7)]);
+    await db.query("update members set auth_user_id=null where id=$1",[id(8)]);
+    await db.query("update members set auth_user_id=$1 where id=$2",[id(108),id(8)]);
+    for(const n of [7,8]) {
+      await as(n);
+      assert.deepEqual(await grants(),[]);
+    }
+  }));
