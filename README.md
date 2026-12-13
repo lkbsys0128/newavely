@@ -2,7 +2,9 @@
 
 ## 역할 체험 환경
 
-`main` 자동 검사와 Vercel 배포가 성공하면 `Sync role lab`이 동일한 코드를 역할 체험용 Preview에 반영하고 배포 결과를 확인합니다. 운영 데이터와 환경변수는 복사하지 않습니다. DB 변경은 별도로 검토합니다.
+`main` 검사와 운영 배포 성공 후 `Sync role lab`이 테스트 DB의 새 마이그레이션을 먼저 확인·적용하고, 동일한 코드를 역할 체험 Preview로 배포합니다. 운영 DB에는 실행하지 않으며 운영 데이터와 환경변수도 복사하지 않습니다.
+
+GitHub Actions 전용 Secret `ROLE_LAB_DB_URL`에는 테스트 프로젝트 Session pooler(5432) 주소만 등록합니다. Vercel이나 클라이언트에는 설정하지 않습니다. 미등록 시 기존 074 기준 코드만 동기화되고 새 SQL부터 중단됩니다. 단순 열·인덱스 추가 외 변경은 파일별 검토 후 Actions 변수 `ROLE_LAB_SQL_APPROVALS`로 승인합니다. [초기 설정 및 재실행](docs/role-lab.md#test-database-migrations)
 
 최고관리자의 실제 역할별 화면/동작 확인은 별도 테스트 Supabase와 Preview에서 수행합니다. 운영 계정의 역할을 수정하지 않으며, 실제 테스트 계정 세션과 기존 서버 권한/RLS를 사용합니다. 설정과 검증 절차, `ROLE_LAB_*` 환경 변수는 [역할 체험 가이드](docs/role-lab.md)를 참고하세요. 기본 비활성이며 운영 DB migration은 없습니다.
 
