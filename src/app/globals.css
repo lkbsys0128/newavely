@@ -3374,12 +3374,54 @@ tbody tr:hover {
   display: block;
 }
 
-.new-family-table {
-  min-width: 980px;
+.new-family-roster-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
-.new-family-table .member-name-cell .meta {
-  font-size: 0.82rem;
+.new-family-roster-list li {
+  border-top: 1px solid var(--line-soft);
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 64px;
+}
+
+.new-family-roster-button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.new-family-roster-button:hover,
+.new-family-roster-button:active {
+  background: var(--interaction-hover);
+}
+
+.new-family-roster-button:focus-visible {
+  outline: 2px solid var(--interaction-border);
+  outline-offset: -2px;
+}
+
+.new-family-roster-person {
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.new-family-roster-button .new-family-status {
+  max-width: 9rem;
+  white-space: normal;
+  text-align: center;
 }
 
 .new-family-detail-list {
@@ -3639,39 +3681,6 @@ tbody tr:hover {
 .new-family-status.archived {
   background: var(--soft);
   color: var(--muted);
-}
-
-.new-family-raw {
-  border-top: 1px solid var(--line);
-  padding-top: 12px;
-}
-
-.new-family-raw summary {
-  cursor: pointer;
-  font-weight: var(--font-weight-ui);
-}
-
-.new-family-raw dl {
-  display: grid;
-  gap: 8px;
-  margin: 12px 0 0;
-}
-
-.new-family-raw dl div {
-  display: grid;
-  grid-template-columns: 160px 1fr;
-  gap: 12px;
-  border-bottom: 1px solid var(--line-soft);
-  padding-bottom: 8px;
-}
-
-.new-family-raw dt {
-  color: var(--muted);
-  font-weight: var(--font-weight-ui);
-}
-
-.new-family-raw dd {
-  margin: 0;
 }
 
 .new-family-empty-state {
@@ -8048,8 +8057,7 @@ button.prayer-source-link::after { display: none; }
   .new-family-filter-panel,
   .new-family-update-form,
   .new-family-convert-form,
-  .new-family-detail-list,
-  .new-family-raw dl div {
+  .new-family-detail-list {
     grid-template-columns: 1fr;
   }
 
@@ -8107,8 +8115,17 @@ button.prayer-source-link::after { display: none; }
     border-bottom: 0;
   }
 
-  .new-family-table {
-    min-width: 680px;
+  .new-family-filter-panel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .new-family-filter-panel .search-field {
+    grid-column: 1 / -1;
+  }
+
+  .new-family-control input,
+  .new-family-control select {
+    font-size: 1rem;
   }
 
   :root[data-theme="dark"] .sidebar {

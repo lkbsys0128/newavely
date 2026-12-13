@@ -1018,15 +1018,10 @@ test("new family applicants sync from Google Sheets into a role-gated roster", (
   assert.doesNotMatch(newFamilySyncSource, /newFamilySheetColumnIndexes|pickCell/);
   assert.match(newFamilySyncSource, /source_key: `\$\{spreadsheetId\}:\$\{sheetName\}:\$\{sourceRowNumber\}`/);
   assert.match(dashboardSource, /function getNewFamilySubmittedDateLabel/);
-  assert.match(dashboardSource, /newFamilyBirthdateKeys/);
-  assert.match(dashboardSource, /newFamilyGenderKeys/);
-  assert.match(dashboardSource, /신청일 미입력/);
-  assert.match(dashboardSource, /방문 목적/);
-  assert.match(dashboardSource, /방문 경위/);
-  assert.match(dashboardSource, /지인 이름/);
-  assert.match(dashboardSource, /사용 언어/);
-  assert.match(dashboardSource, /개인정보 동의/);
-  assert.match(dashboardSource, /라이드 필요/);
+  assert.match(dashboardSource, /newFamilyDateMissing/);
+  const rosterAndDetails = dashboardSource.split('<section className="new-family-roster-layout"')[1]
+    .split('function NewFamilyBreakdownCard')[0];
+  assert.doesNotMatch(rosterAndDetails, /sourceData|담당자|세례<|방문 목적|방문 경위|지인 이름|사용 언어|개인정보 동의|라이드 필요/);
   assert.doesNotMatch(dashboardSource, /Sheet \$\{applicant\.sourceRowNumber\}행/);
   assert.doesNotMatch(dashboardSource, /Sheet \$\{selectedApplicant\.sourceRowNumber\}행/);
   assert.match(actionsSource, /export async function syncNewFamilyApplicants/);
@@ -1053,7 +1048,7 @@ test("new family applicants sync from Google Sheets into a role-gated roster", (
   assert.match(dashboardSource, /hasPermission\(user\.role, "new-family:write"\)/);
   assert.match(dashboardSource, /new-family-metrics/);
   assert.match(dashboardSource, /newFamilyStatusOrder/);
-  assert.match(dashboardSource, /수료예정/);
+  assert.match(dashboardSource, /newFamilyStatusReady/);
   assert.match(dashboardSource, /sortBy/);
   assert.match(dashboardSource, /NewFamilyBreakdownCard/);
   assert.match(dashboardSource, /normalizeNewFamilyBaptismLabel/);
@@ -1067,9 +1062,11 @@ test("new family applicants sync from Google Sheets into a role-gated roster", (
   assert.match(dashboardSource, /시트 값 사용/);
   assert.match(dashboardSource, /예정 순/);
   assert.match(dashboardSource, /new-family-roster-layout/);
-  assert.match(dashboardSource, /new-family-table/);
+  assert.match(dashboardSource, /new-family-roster-list/);
+  assert.match(dashboardSource, /aria-haspopup="dialog"/);
+  assert.doesNotMatch(dashboardSource, /new-family-table|new-family-raw/);
   assert.match(dashboardSource, /new-family-quick-summary/);
-  assert.match(dashboardSource, /아직 동기화된 새가족 신청이 없습니다/);
+  assert.match(dashboardSource, /newFamilyNoApplications/);
   assert.match(dashboardSource, /멤버로 등록/);
   assert.match(dashboardSource, /수료\/등록은 멤버 로스터 등록으로 완료됩니다/);
   assert.doesNotMatch(dashboardSource, /데이터 출처/);
