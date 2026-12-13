@@ -9,6 +9,10 @@ export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
 
 const ko = {
+  memberNotesTitle: "오늘의 한마디",
+  memberNotesEmpty: "아직 올라온 한마디가 없습니다",
+  writeMyNote: "내 한마디 쓰기",
+  memberNoteSharing: "로그인한 등록 멤버가 볼 수 있어요. 80자 이내로 적어주세요.",
   registrationLinkTitle: "교적 연결 요청",
   registrationNoteInstructions: "이름과 배정된 순을 적어주세요. 새가족이라면 이름과 새가족 몇 주차인지 적어주세요.",
   registrationNoteLabel: "관리자에게 남길 메시지",
@@ -149,6 +153,10 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  memberNotesTitle: "Community notes",
+  memberNotesEmpty: "No notes have been posted yet",
+  writeMyNote: "Write my note",
+  memberNoteSharing: "Signed-in members can see your note. Keep it to 80 characters.",
   registrationLinkTitle: "Request to link your member record",
   registrationNoteInstructions: "Enter your name and assigned small group. If you are a newcomer, enter your name and which week of the newcomer program you are in.",
   registrationNoteLabel: "Message to the administrator",

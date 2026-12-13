@@ -42,6 +42,7 @@ import {
   getImportantLinks,
   getMemberLinkRequests,
   getMemberStatusMessages,
+  getMyMemberStatusMessage,
   getNewFamilyApplicants,
   getOrCreateCurrentMember,
   getPublicDashboardData,
@@ -374,26 +375,6 @@ async function getServiceRoleAttendanceExtraCounts(): Promise<AttendanceExtraCou
   }
 }
 
-export function enrichMemberStatusMessages(messages: MemberStatusMessage[], members: Member[]): MemberStatusMessage[] {
-  const membersById = new Map(
-    members
-      .filter((member) => !isStatsExcludedMember(member))
-      .map((member) => [member.id, member]),
-  );
-
-  return messages
-    .map((message) => {
-      const member = membersById.get(message.memberId);
-      if (!member || member.status === "inactive") return null;
-
-      return {
-        ...message,
-        memberName: member.displayName,
-        groupName: member.groupName,
-      };
-    })
-    .filter((message): message is MemberStatusMessage => Boolean(message));
-}
 
 function isMissingPublicDashboardDataRpc(error: unknown) {
   if (!error || typeof error !== "object") return false;
@@ -902,7 +883,6 @@ async function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData
     const shouldLoadAuditLogs = page === "audit";
     const shouldLoadDeletedAuthUsers = page === "permissions";
     const shouldLoadImportantLinks = page === "links";
-    const shouldLoadMemberStatusMessages = page === "dashboard";
     const shouldLoadAdminFeedback = canManageRoles || page === "feedback";
     const shouldLoadNewFamilyApplicants = page === "new-family";
     const shouldLoadCalendarEvents = page === "calendar";
@@ -912,7 +892,7 @@ async function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData
       auditLogs,
       deletedAuthUsers,
       importantLinks,
-      memberStatusMessagesData,
+      memberStatusMessages,
       adminFeedbackMessages,
       memberLinkRequests,
       newFamilyApplicants,
@@ -925,7 +905,8 @@ async function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData
       shouldLoadAuditLogs && canManageRoles ? getAuditLogs(supabase) : Promise.resolve(undefined),
       shouldLoadDeletedAuthUsers && canManageRoles ? getDeletedAuthUsers(supabase) : Promise.resolve([]),
       shouldLoadImportantLinks && hasPermission(currentMember.role, "links:read") ? getImportantLinks(supabase) : Promise.resolve([]),
-      shouldLoadMemberStatusMessages ? getMemberStatusMessages(supabase) : Promise.resolve([]),
+      page === "dashboard" ? getMemberStatusMessages(supabase)
+        : page === "profile" ? getMyMemberStatusMessage(supabase, currentMember.id) : Promise.resolve([]),
       shouldLoadAdminFeedback ? getAdminFeedbackMessages(supabase, currentMember.id, canManageRoles) : Promise.resolve([]),
       getMemberLinkRequests(supabase, currentMember.id, canManageRoles),
       shouldLoadNewFamilyApplicants && canReadNewFamily ? getNewFamilyApplicants(supabase) : Promise.resolve([]),
@@ -937,7 +918,6 @@ async function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData
     const customFieldDefinitions = hasPermission(currentMember.role, "sensitive:read")
       ? allCustomFieldDefinitions
       : allCustomFieldDefinitions.filter((field) => !field.isSensitive);
-    const memberStatusMessages = enrichMemberStatusMessages(memberStatusMessagesData, publicDashboardData.members);
     const isWelcomeAttendancePage = currentMember.role === "welcome" && page === "attendance";
     let scopedMembers = isWelcomeAttendancePage || fullCheck
       ? publicDashboardData.members

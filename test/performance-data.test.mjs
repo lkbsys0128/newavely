@@ -59,7 +59,7 @@ test("loader keeps common attendance totals for every role and scopes raw member
         getDashboardData:async(_client,_event,options)=>{calls.push(options);return data;},
         getPublicDashboardData:async()=>{calls.push("common");return data;},
         getAdminFeedbackMessages:async()=>[],getMemberLinkRequests:async()=>[],getAttendanceExtraCounts:async()=>[],
-        getCustomFieldDefinitions:async()=>[],formatSupabaseError:String,
+        getCustomFieldDefinitions:async()=>[],getMyMemberStatusMessage:async()=>[],formatSupabaseError:String,
       },
     };
     const {getAppPageData}=appModuleLoader({mocks})("src/lib/app-page-data.ts");
@@ -77,4 +77,32 @@ test("loader keeps common attendance totals for every role and scopes raw member
     assert.ok(!calls.includes("common"));
     assert.equal(profile.globalStats.attendance.eventTrend.length,0);
   }
+});
+
+test("community notes resolve authors outside the viewer roster and profile queries only its own note", async () => {
+  const {getMemberStatusMessages,getMyMemberStatusMessage} = appModuleLoader()("src/lib/supabase/data.ts");
+  const note = {member_id:"other-group",message:"Shared note",updated_at:"2026-12-12T00:00:00Z"};
+  const calls = [];
+  const query = {
+    select(fields){ calls.push(fields); return query; },
+    order(){ return query; },
+    limit(){ return {data:[note,{...note,member_id:"inactive"}],error:null}; },
+    eq(field,value){ calls.push([field,value]); return query; },
+    maybeSingle(){ return {data:note,error:null}; },
+  };
+  const client = {
+    from(table){ assert.equal(table,"member_status_messages"); return query; },
+    async rpc(name){
+      assert.equal(name,"get_member_profile_directory");
+      calls.push(name);
+      return {data:[{id:"other-group",name:"Other member",group_name:"Other group"}],error:null};
+    },
+  };
+  const board = await getMemberStatusMessages(client);
+  assert.deepEqual(plain(board), [{memberId:"other-group",memberName:"Other member",groupName:"Other group",message:"Shared note",updatedAt:note.updated_at}]);
+  assert.deepEqual(calls, ["member_id, message, updated_at","get_member_profile_directory"]);
+  calls.length = 0;
+  const own = await getMyMemberStatusMessage(client, "other-group");
+  assert.equal(own[0]?.message, "Shared note");
+  assert.deepEqual(calls, ["message, updated_at",["member_id","other-group"]]);
 });
