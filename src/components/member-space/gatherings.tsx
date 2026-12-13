@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { CalendarCheck, Check, Heart, LockKeyhole, Plus, RefreshCw, Users } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import { CalendarCheck, Check, ChevronDown, CircleCheck, Heart, LockKeyhole, Plus, RefreshCw, Users } from "lucide-react";
 import { visitTitle, type Actor, type GroupMember, type Session, type Sessions, type Topic, type Visit } from "@/lib/member-space";
 import { MemberAvatar } from "../member-avatar";
 import { useLanguage } from "../language-provider";
@@ -19,28 +19,77 @@ const states = {
 
 type WorshipStatus = { state: "open" | "closed" | "confirmed" | "correction" | "unavailable" | "legacy" };
 
-export function SundayWorship({ actor, inline = false }: { actor: Actor; inline?: boolean }) {
+const worshipSummaries = {
+  open: "mxOpenNow",
+  confirmed: "mxWorshipConfirmed",
+  closed: "mxWorshipSunday",
+  correction: "mxWorshipReview",
+  unavailable: "mxWorshipUnavailable",
+  legacy: null,
+} as const;
+
+export function SundayWorship({ actor, initiallyExpanded }: { actor: Actor; initiallyExpanded?: boolean }) {
   const { t } = useLanguage();
-  const listing = usePrivate<WorshipStatus>(actor, "worship_status", {}, 30000);
+  const inline = initiallyExpanded !== undefined;
+  const [expanded, setExpanded] = useState(initiallyExpanded ?? true);
+  const panelId = useId();
+  const listing = usePrivate<WorshipStatus>(actor, "worship_status", {}, expanded ? 30000 : 0);
   const mutation = useMutation(actor);
   const state = listing.data?.state;
-  if (state === "legacy") return <Gatherings actor={actor} kind="worship" />;
+  const confirmed = state === "confirmed";
+  const summary = state ? worshipSummaries[state] : null;
+  const content = state === "legacy" ? <Gatherings actor={actor} kind="worship" /> : (
+    <>
+      {(!inline || !confirmed) && (
+        <div className="mx-block">
+          {!state ? <Status {...listing} /> : state === "open" ? (
+            <button className="mx-primary" type="button" disabled={mutation.busy}
+              onClick={() => void mutation.run<WorshipStatus>("worship_check", {}, listing.reload)}>
+              {t(mutation.busy ? "mxWorshipSaving" : "mxCheckWorship")}
+            </button>
+          ) : (
+            <p role="status">{t(confirmed ? "mxWorshipConfirmed" : state === "correction" ? "mxCorrection"
+              : state === "closed" ? "mxSundayOnly" : "mxUnavailable")}</p>
+          )}
+          {mutation.error && <p role="alert">{t(mutation.error)}</p>}
+        </div>
+      )}
+      <Row icon={CalendarCheck} title={t("mxWorshipDone")} href="/space/attendance" />
+    </>
+  );
+  if (!inline) {
+    return (
+      <>
+        {state !== "legacy" && <h1>{t("mxWorship")}</h1>}
+        {content}
+      </>
+    );
+  }
+
   return (
     <>
-      {!inline && <h1>{t("mxWorship")}</h1>}
-      <div className="mx-block">
-        {!state ? <Status {...listing} /> : state === "open" ? (
-          <button className="mx-primary" type="button" disabled={mutation.busy}
-            onClick={() => void mutation.run<WorshipStatus>("worship_check", {}, listing.reload)}>
-            {t(mutation.busy ? "mxLoading" : "mxCheckWorship")}
-          </button>
+      <button
+        className="mx-row mx-worship-toggle"
+        type="button"
+        aria-expanded={expanded}
+        aria-controls={panelId}
+        onClick={() => setExpanded((open) => !open)}
+      >
+        {confirmed ? (
+          <CircleCheck className="mx-worship-check" size={22} aria-hidden />
         ) : (
-          <p role="status">{t(state === "confirmed" ? "mxConfirmed" : state === "correction" ? "mxCorrection"
-            : state === "closed" ? "mxSundayOnly" : "mxUnavailable")}</p>
+          <CalendarCheck size={22} aria-hidden />
         )}
-        {mutation.error && <p role="alert">{t(mutation.error)}</p>}
+        <span>
+          <strong>{t("mxSelfWorship")}</strong>
+          <small className="mx-worship-summary">{summary && t(summary)}</small>
+        </span>
+        <ChevronDown size={20} aria-hidden />
+      </button>
+      <span className="mx-worship-announcement" role="status">{confirmed && t("mxWorshipConfirmed")}</span>
+      <div id={panelId} className="mx-worship-panel" hidden={!expanded}>
+        {expanded && content}
       </div>
-      <Row icon={CalendarCheck} title={t("mxWorshipDone")} href="/space/attendance" />
     </>
   );
 }
