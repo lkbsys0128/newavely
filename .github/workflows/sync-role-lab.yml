@@ -30,13 +30,19 @@ jobs:
       # Only load the trusted default-branch script. Never use PR artifacts or caches.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
-          sparse-checkout: scripts/sync-role-lab.mjs
+          sparse-checkout: |
+            /scripts/sync-role-lab.mjs
+            /scripts/role-lab-migrations.mjs
+            /scripts/role-lab-migrate.sql
+            /db/
           sparse-checkout-cone-mode: false
 
-      - name: Mirror validated main and check Preview
+      - name: Migrate isolated test database, mirror validated main and check Preview
         env:
           GH_TOKEN: ${{ github.token }}
+          ROLE_LAB_DB_URL: ${{ secrets.ROLE_LAB_DB_URL }}
+          ROLE_LAB_SQL_APPROVALS: ${{ vars.ROLE_LAB_SQL_APPROVALS }}
           VALIDATED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: node scripts/sync-role-lab.mjs
