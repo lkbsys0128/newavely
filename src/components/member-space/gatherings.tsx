@@ -19,7 +19,7 @@ const states = {
 
 type WorshipStatus = { state: "open" | "closed" | "confirmed" | "correction" | "unavailable" | "legacy" };
 
-export function SundayWorship({ actor }: { actor: Actor }) {
+export function SundayWorship({ actor, inline = false }: { actor: Actor; inline?: boolean }) {
   const { t } = useLanguage();
   const listing = usePrivate<WorshipStatus>(actor, "worship_status", {}, 30000);
   const mutation = useMutation(actor);
@@ -27,7 +27,7 @@ export function SundayWorship({ actor }: { actor: Actor }) {
   if (state === "legacy") return <Gatherings actor={actor} kind="worship" />;
   return (
     <>
-      <h1>{t("mxWorship")}</h1>
+      {!inline && <h1>{t("mxWorship")}</h1>}
       <div className="mx-block">
         {!state ? <Status {...listing} /> : state === "open" ? (
           <button className="mx-primary" type="button" disabled={mutation.busy}
@@ -297,6 +297,7 @@ function Host({ actor, item: s, reload }: { actor: Actor; item: Session; reload:
   const [show, toggle] = useState(false);
   const { busy, error, run } = useMutation(actor);
   const [revision, bump] = useState(0);
+  const reopen = s.kind === "group" && s.today && s.state === "closed";
   function action(op: string, member?: string) {
     if ((op === "revoke" || op === "cancel") && !confirm(t(s.kind === "worship" ? "mxStopWorshipAsk" : "mxConfirm"))) return;
     void run<{ code?: string }>(op, { session: s.session, source: s.source, scope: s.scope, member }, (r) => {
@@ -306,7 +307,7 @@ function Host({ actor, item: s, reload }: { actor: Actor; item: Session; reload:
     });
   }
   return (
-    <details className="mx-block">
+    <details className="mx-block" open={reopen || !!code || undefined}>
       <summary>{t("mxHost")}</summary>
       {code && s.state !== "closed" && (
         <p role="status">
@@ -320,6 +321,11 @@ function Host({ actor, item: s, reload }: { actor: Actor; item: Session; reload:
           </button>
         ) : (
           <>
+            {reopen && (
+              <button disabled={busy} onClick={() => action("reopen_group")} type="button">
+                {t("mxReopenGroup")}
+              </button>
+            )}
             {s.today && s.state !== "closed" && (
               <button disabled={busy} onClick={() => action("rotate")}>
                 {t("mxRotate")}
