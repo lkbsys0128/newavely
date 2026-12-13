@@ -315,48 +315,19 @@ export async function ensureAttendanceEvent(
   supabase: SupabaseClient,
   options: { autoCreateSundayWorship?: boolean; createdByMemberId?: string; targetDate?: string } = {},
 ) {
-  const { count: eventCount, error: eventCountError } = await supabase
-    .from("attendance_events")
-    .select("id", { count: "exact", head: true });
+  return createAttendanceEvents(supabase,
+    options.autoCreateSundayWorship ? options.targetDate || getLosAngelesMostRecentSunday() : "2026-05-24",
+    [...DEFAULT_ATTENDANCE_TITLES], !options.autoCreateSundayWorship);
+}
 
-  if (eventCountError) throw eventCountError;
-
-  const eventsToEnsure: Array<{ event_date: string; title: string; created_by_member_id?: string }> = [];
-  if (options.autoCreateSundayWorship) {
-    const eventDate = options.targetDate || getLosAngelesMostRecentSunday();
-    for (const title of DEFAULT_ATTENDANCE_TITLES) {
-      const event = {
-        event_date: eventDate,
-        title,
-        ...(options.createdByMemberId ? { created_by_member_id: options.createdByMemberId } : {}),
-      };
-      eventsToEnsure.push(event);
-    }
-  } else if (!eventCount) {
-    for (const title of DEFAULT_ATTENDANCE_TITLES) {
-      eventsToEnsure.push({
-        event_date: "2026-05-24",
-        title,
-        ...(options.createdByMemberId ? { created_by_member_id: options.createdByMemberId } : {}),
-      });
-    }
-  }
-
-  for (const event of eventsToEnsure) {
-    const { data: existingEvent, error: existingEventError } = await supabase
-      .from("attendance_events")
-      .select("id")
-      .eq("event_date", event.event_date)
-      .eq("title", event.title)
-      .limit(1)
-      .maybeSingle();
-
-    if (existingEventError) throw existingEventError;
-    if (existingEvent) continue;
-
-    const { error } = await supabase.from("attendance_events").insert(event);
-    if (error) throw error;
-  }
+export async function createAttendanceEvents(
+  supabase: SupabaseClient, eventDate: string, titles: string[], onlyIfEmpty = false,
+) {
+  const { data, error } = await supabase.rpc("ensure_attendance_events", {
+    p_event_date: eventDate, p_titles: titles, p_only_if_empty: onlyIfEmpty,
+  });
+  if (error) throw error;
+  return (data ?? []) as string[];
 }
 
 export function formatSupabaseError(error: unknown) {
@@ -384,15 +355,15 @@ export async function getDashboardData(supabase: SupabaseClient, selectedEventId
     { data: groupsData, error: groupsError },
     { data: membersData, error: membersError },
   ] = await Promise.all([
-    options.attendanceEvents === false ? Promise.resolve({ data: [], error: null }) : supabase
+    options.attendanceEvents === false ? Promise.resolve({ data: [], error: null }) : measureServerWork("query.attendance-events", () => supabase
       .from("attendance_events")
       .select("id, event_date, title")
       .order("event_date", { ascending: false })
-      .order("title", { ascending: true }),
-    supabase
+      .order("title", { ascending: true })),
+    measureServerWork("query.groups", () => supabase
       .from("groups")
       .select("id, name, leader_member_id, leader:members!groups_leader_member_id_fkey(name)")
-      .order("name"),
+      .order("name")),
     measureServerWork("query.members", () => membersQuery),
   ]);
 
@@ -511,14 +482,14 @@ export async function getPublicDashboardData(supabase: SupabaseClient, selectedE
     { data: membersData, error: membersError },
     { data: roleCountsData, error: roleCountsError },
   ] = await Promise.all([
-    existingEvents ? existingEvents.then((events) => ({ data: events.map((event) => ({ id: event.id, event_date: event.eventDate, title: event.title })), error: null })) : supabase
+    existingEvents ? existingEvents.then((events) => ({ data: events.map((event) => ({ id: event.id, event_date: event.eventDate, title: event.title })), error: null })) : measureServerWork("query.attendance-events", () => supabase
       .from("attendance_events")
       .select("id, event_date, title")
       .order("event_date", { ascending: false })
-      .order("title", { ascending: true }),
-    supabase.rpc("get_public_dashboard_groups"),
-    supabase.rpc("get_public_dashboard_members"),
-    includeRoleCounts ? supabase.rpc("get_public_permission_role_counts") : Promise.resolve({ data: [], error: null }),
+      .order("title", { ascending: true })),
+    measureServerWork("query.common-groups", () => supabase.rpc("get_public_dashboard_groups")),
+    measureServerWork("query.common-members", () => supabase.rpc("get_public_dashboard_members")),
+    includeRoleCounts ? measureServerWork("query.role-counts", () => supabase.rpc("get_public_permission_role_counts")) : Promise.resolve({ data: [], error: null }),
   ]);
 
   if (eventsError) throw eventsError;
