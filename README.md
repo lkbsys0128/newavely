@@ -2,6 +2,8 @@
 
 ## 역할 체험 환경
 
+`main` 자동 검사와 Vercel 배포가 성공하면 `Sync role lab`이 동일한 코드를 역할 체험용 Preview에 반영하고 배포 결과를 확인합니다. 운영 데이터와 환경변수는 복사하지 않습니다. DB 변경은 별도로 검토합니다.
+
 최고관리자의 실제 역할별 화면/동작 확인은 별도 테스트 Supabase와 Preview에서 수행합니다. 운영 계정의 역할을 수정하지 않으며, 실제 테스트 계정 세션과 기존 서버 권한/RLS를 사용합니다. 설정과 검증 절차, `ROLE_LAB_*` 환경 변수는 [역할 체험 가이드](docs/role-lab.md)를 참고하세요. 기본 비활성이며 운영 DB migration은 없습니다.
 
 ## Pull Request Validation

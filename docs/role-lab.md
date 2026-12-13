@@ -6,6 +6,15 @@ An authenticated, registered **owner** can open the role experience link in Perm
 
 The top bar selects owner, admin, leader, staff, assistant, welcome, member, pending, or guest. Staff/assistant/member fixtures exist in two groups. Switching reloads the document to discard privileged router caches and unsaved forms. **Return to owner** signs out the local test session, clears the controller cookie, and opens production Permissions; the production session on the other hostname is unchanged.
 
+## Automatic sync after merge
+
+Production launches the stable branch URL `https://newavehub-git-feature-role-lab-and-touch-consistency-newave-hub.vercel.app/role-lab`. Keep this branch and its Preview-only environment. Do not replace the launch URL with a deployment-specific URL or point the lab at production Supabase.
+
+- After **Validate** succeeds for a push to main, **Sync role lab** waits for the production Vercel status. PRs, failed checks, forks, stale SHAs and manually dispatched validation do not publish. The sync workflow uses the built-in repository token, not application or database keys.
+- The dedicated branch is deployment-only. Its new commit has the prior preview and verified main commit as parents and the exact main file tree. The non-forced update triggers the Vercel Preview. A separate status check waits for that deployment. Do not merge this branch back into main or auto-delete it.
+- Only code is mirrored. Review DB changes and apply required migrations separately to the isolated test project. New environment variables also need a Preview review. Never copy live accounts, settings or production data. External effects remain disabled.
+- Recovery: review a failed run before retrying. For transient errors, re-run **Sync role lab** for the latest successful main push. If the branch already points to that version, the job checks deployment status without duplicating the commit. If Vercel failed, fix the Preview and redeploy that commit first. If the branch diverged, preserve and review its changes before restoring the mirror; do not force-push.
+
 ## Setup (server-only except the existing public Supabase URL/key)
 
 | Variable | Dedicated Preview | Production |
