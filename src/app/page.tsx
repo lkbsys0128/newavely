@@ -4,15 +4,10 @@ import { getAppPageData } from "@/lib/app-page-data";
 import { Suspense } from "react";
 import { GuestCover, OpenCheckIns } from "@/components/member-space/navigation";
 import { spaceEnabled, spaceViewer } from "@/lib/supabase/member-space";
-import { AuthPanel } from "@/components/auth-panel";
-import { PublicWeeklyEdition, readEdition } from "@/components/public-weekly-edition";
+import { PublicWeeklyEdition } from "@/components/public-weekly-edition";
 import { WeeklyEditionLink } from "@/components/weekly-edition";
 
 export const dynamic = "force-dynamic";
-
-async function GuestLanding() {
-  return <GuestCover {...await readEdition()} />;
-}
 
 async function DashboardAttendance() {
   const viewer = await spaceViewer();
@@ -21,10 +16,10 @@ async function DashboardAttendance() {
 
 export default async function HomePage() {
   const data = await getAppPageData({ page: "dashboard" });
-  const edition = <Suspense fallback={<WeeklyEditionLink state="loading" />}>{spaceEnabled ? <GuestLanding /> : <PublicWeeklyEdition />}</Suspense>;
+  const edition = <Suspense fallback={<WeeklyEditionLink state="loading" />}><PublicWeeklyEdition /></Suspense>;
 
   return (
-    <AppPageGate data={data} authPanel={spaceEnabled ? edition : <AuthPanel edition={edition} />}>
+    <AppPageGate data={data} authPanel={<GuestCover edition={edition} />}>
       {(readyData) => (
         <>
           {spaceEnabled && <Suspense fallback={null}><DashboardAttendance /></Suspense>}

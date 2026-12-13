@@ -630,13 +630,6 @@ a {
   opacity: 0.58;
 }
 
-.google-dot {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: conic-gradient(#4285f4 0 25%, #34a853 0 50%, #fbbc05 0 75%, #ea4335 0);
-}
-
 .login-page {
   min-height: calc(100vh - 56px);
   display: grid;

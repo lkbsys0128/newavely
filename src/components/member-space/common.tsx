@@ -109,6 +109,8 @@ export function Login({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   async function signIn() {
+    if (busy) return;
+    setFailed(false);
     setBusy(true);
     try {
       document.cookie =
@@ -135,7 +137,7 @@ export function Login({
           {t("mxConnect")}
         </Link>
       ) : (
-        <button className="mx-primary" type="button" disabled={busy} onClick={signIn}>
+        <button className={path === "/" ? "google-button" : "mx-primary"} type="button" disabled={busy} aria-busy={busy} onClick={signIn}>
           {t(busy ? "homeSigningIn" : note ? "mxSignWrite" : path === "/" ? "homeGoogleSignIn" : "mxSign")}
         </button>
       )}

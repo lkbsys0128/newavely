@@ -92,7 +92,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <BrandLink>
               <span className="newave-logo" aria-hidden="true" />
             </BrandLink>
-            <NavigationAccount signedIn={signedIn} authEnabled={authEnabled} loginPath={spaceEnabled ? "/#sign-in" : "/"} />
+            <NavigationAccount signedIn={signedIn} authEnabled={authEnabled} loginPath="/#sign-in" />
             </div>
 
             <div className="sidebar-menu" id="navigation-panel">
