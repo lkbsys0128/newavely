@@ -24,20 +24,31 @@ export function groupAnnouncements(rows: BulletinRow[], today: string) {
   return { featured, regular: sorted.filter(item => !featured.includes(item.row)).map(item => item.row) };
 }
 
+const titleKey = (row: BulletinRow) => row.title.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+
+// A sheet row number is a position, not an identity. Repeated titles need an exact match.
+export function matchAnnouncement(existing: BulletinRow[], incoming: BulletinRow[], row: BulletinRow) {
+  const title = titleKey(row);
+  if (!title) return;
+  const sameTitle = (other: BulletinRow) => titleKey(other) === title;
+  const matches = existing.filter(sameTitle);
+  const candidates = incoming.filter(sameTitle);
+  if (matches.length === 1 && candidates.length === 1) return matches[0];
+  const exact = (other: BulletinRow) => other.body === row.body && other.url === row.url;
+  const unique = matches.filter(exact);
+  if (unique.length === 1 && candidates.filter(exact).length === 1) return unique[0];
+}
+
+export function mergeAnnouncement(old: BulletinRow, row: BulletinRow): BulletinRow {
+  return {
+    ...old, title: row.title, body: row.body, url: row.url,
+    ...(row.en && { en: { ...old.en, ...row.en } }),
+  };
+}
+
 export function mergeAnnouncementPriorities(existing: BulletinRow[], incoming: BulletinRow[]) {
-  const titleKey = (row: BulletinRow) => row.title.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
   return incoming.map(row => {
-    const title = titleKey(row);
-    if (!title) return { ...row };
-    let matches = existing.filter(old => titleKey(old) === title);
-    const incomingMatches = incoming.filter(next => titleKey(next) === title);
-    // Sheet row numbers are positions, not identities. Ambiguous matches must not inherit another announcement's settings.
-    if (matches.length !== 1 || incomingMatches.length !== 1) {
-      matches = matches.filter(old => old.body === row.body && old.url === row.url);
-      if (incomingMatches.filter(next => next.body === row.body && next.url === row.url).length !== 1) return { ...row };
-    }
-    if (matches.length !== 1) return { ...row };
-    const old = matches[0];
-    return { ...row, announcementPriority: old.announcementPriority, deadlineDate: old.deadlineDate, linkLabel: old.linkLabel, en: { ...old.en, ...row.en } };
+    const old = matchAnnouncement(existing, incoming, row);
+    return old ? { ...mergeAnnouncement(old, row), id: row.id } : { ...row };
   });
 }

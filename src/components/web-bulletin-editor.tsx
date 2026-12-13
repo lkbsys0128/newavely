@@ -7,14 +7,13 @@ import { useRouter } from "next/navigation";
 import { ArrowUp, ArrowDown, Plus, Trash2, X, Eye, Pencil, Save, Send } from "lucide-react";
 import type { PublicLink } from "@/lib/public-links";
 import { emptyBulletinContent, newBulletinRow, type BulletinContent } from "@/lib/bulletin-content";
-import { mergeAnnouncementCalendar } from "@/lib/bulletin-announcements";
 import type { Bulletin } from "@/lib/bulletin";
 import { PrayerBiblePicker } from "./prayer-bible-picker";
 import { BulletinAnnouncementSync } from "./bulletin-announcement-sync";
 import { saveWebBulletin, uploadBulletinAsset } from "@/app/bulletin/actions";
 import { useLanguage } from "./language-provider";
 import { reflectionParagraphs } from "@/lib/bulletin-reflection";
-import { mergeAnnouncementPriorities, validAnnouncementDate } from "@/lib/bulletin-announcement-priority";
+import { validAnnouncementDate } from "@/lib/bulletin-announcement-priority";
 import { BulletinEnglishEditor } from "./bulletin-english-editor";
 import { BulletinSermonSource } from "./bulletin-sermon-source";
 import { upcomingSunday } from "@/lib/sermons";
@@ -74,12 +73,9 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
       </section>
       {content.sections.map((section, si) => <section className="web-bulletin-edit-section" key={section.title} hidden={activeSection !== si}>
         <div className="bulletin-heading"><h3>{section.title} <small>{section.rows.length}개 항목</small></h3><label className="web-bulletin-toggle"><input type="checkbox" checked={section.visible} onChange={e => update(next => { next.sections[si].visible = e.target.checked; })} />주보에 표시</label></div>
-        {sync && section.title === "광고" ? <BulletinAnnouncementSync ai={manager} disabled={pending} date={date} onBusy={setGenerating} onApply={(rows, dates) => {
-          let calendar;
-          try { calendar = mergeAnnouncementCalendar(content.sections[3].rows, dates); }
-          catch { return false; }
-          update(next => { next.sections[si].rows = mergeAnnouncementPriorities(next.sections[si].rows, rows); next.sections[3].rows = calendar; });
-          return true;
+        {sync && section.title === "광고" ? <BulletinAnnouncementSync ai={manager} disabled={pending} date={date} onBusy={setGenerating}
+          draft={{ rows: section.rows, dates: content.sections[3].rows }} onApply={({ rows, dates }) => {
+          update(next => { next.sections[si].rows = rows; next.sections[3].rows = dates; });
         }} /> : null}
         {section.rows.length === 0 ? <p className="web-bulletin-empty">등록된 항목이 없습니다.</p> : null}
         <DndContext id={`bulletin-section-${si}`} sensors={sensors} collisionDetection={closestCenter} onDragEnd={({ active, over }) => {
