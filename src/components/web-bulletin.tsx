@@ -37,7 +37,7 @@ export function WebBulletinDocument({ viewer, today, mainTitle = false, shareAct
   const [selected, setSelected] = useState("");
   useEffect(()=>{
     function follow(){
-      const tab = location.hash==="#notes"?"말씀노트":location.hash==="#calendar"?"캘린더":location.hash==="#news"?"광고":"";
+      const tab = ["#notes", "#sharing"].includes(location.hash)?"말씀노트":location.hash==="#calendar"?"캘린더":location.hash==="#news"?"광고":"";
       if(tab) setSelected(tab);
     }
     follow();
@@ -118,11 +118,13 @@ export function WebBulletinDocument({ viewer, today, mainTitle = false, shareAct
           {safeBulletinUrl(row.url) ? <a href={safeBulletinUrl(row.url)} target="_blank" rel="noopener noreferrer">{row.linkLabel || (parseBibleLink(row.url) ? locale === "en" ? t("bulletinReadBible") : parseBibleLink(row.url)?.label : source.title === "English Sermon" ? t("bulletinEnglish") : t("bulletinAnnouncementDetails"))}<ExternalLink size={14} aria-hidden="true" /></a> : null}
           {safeBulletinUrl(row.image, true) ? <img src={safeBulletinUrl(row.image, true)} alt={row.title} loading="lazy" referrerPolicy="no-referrer" /> : null}</div> : null}
       </div>; })}</div>
-      {viewer && section.title==="말씀노트" && <BulletinNotes viewer={viewer} date={date} active={current===section.title}/>}
       {section.rows.some(row => row.standing) ? <p className="web-bulletin-footnote">{t("bulletinStandNote")}</p> : null}
       {section.title === "예배 순서" && nextPrayerPerson ? <div className="web-bulletin-next-prayer"><span lang={locale}>{t("bulletinNextPrayer")}</span><span>{nextPrayerPerson}</span></div> : null}
       </>}
     </section>)}
     </TabTransition>
+    {viewer && sections.some(section => section.title === "말씀노트") && (
+      <BulletinNotes key={date} viewer={viewer} date={date} active={current === "말씀노트"} />
+    )}
   </article>;
 }

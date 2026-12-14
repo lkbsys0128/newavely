@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { CalendarCheck, Check, Heart, LockKeyhole, Plus, RefreshCw, Users } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import { CalendarCheck, Check, ChevronDown, CircleCheck, Heart, LockKeyhole, Plus, RefreshCw, Users } from "lucide-react";
 import { visitTitle, type Actor, type GroupMember, type Session, type Sessions, type Topic, type Visit } from "@/lib/member-space";
 import { MemberAvatar } from "../member-avatar";
 import { useLanguage } from "../language-provider";
@@ -16,6 +16,83 @@ const states = {
   revoked: "mxRevoked",
   limited: "mxLimited",
 } as const;
+
+type WorshipStatus = { state: "open" | "closed" | "confirmed" | "correction" | "unavailable" | "legacy" };
+
+const worshipSummaries = {
+  open: "mxOpenNow",
+  confirmed: "mxWorshipConfirmed",
+  closed: "mxWorshipSunday",
+  correction: "mxWorshipReview",
+  unavailable: "mxWorshipUnavailable",
+  legacy: null,
+} as const;
+
+export function SundayWorship({ actor, initiallyExpanded }: { actor: Actor; initiallyExpanded?: boolean }) {
+  const { t } = useLanguage();
+  const inline = initiallyExpanded !== undefined;
+  const [expanded, setExpanded] = useState(initiallyExpanded ?? true);
+  const panelId = useId();
+  const listing = usePrivate<WorshipStatus>(actor, "worship_status", {}, expanded ? 30000 : 0);
+  const mutation = useMutation(actor);
+  const state = listing.data?.state;
+  const confirmed = state === "confirmed";
+  const summary = state ? worshipSummaries[state] : null;
+  const content = state === "legacy" ? <Gatherings actor={actor} kind="worship" /> : (
+    <>
+      {(!inline || !confirmed) && (
+        <div className="mx-block">
+          {!state ? <Status {...listing} /> : state === "open" ? (
+            <button className="mx-primary" type="button" disabled={mutation.busy}
+              onClick={() => void mutation.run<WorshipStatus>("worship_check", {}, listing.reload)}>
+              {t(mutation.busy ? "mxWorshipSaving" : "mxCheckWorship")}
+            </button>
+          ) : (
+            <p role="status">{t(confirmed ? "mxWorshipConfirmed" : state === "correction" ? "mxCorrection"
+              : state === "closed" ? "mxSundayOnly" : "mxUnavailable")}</p>
+          )}
+          {mutation.error && <p role="alert">{t(mutation.error)}</p>}
+        </div>
+      )}
+      <Row icon={CalendarCheck} title={t("mxWorshipDone")} href="/space/attendance" />
+    </>
+  );
+  if (!inline) {
+    return (
+      <>
+        {state !== "legacy" && <h1>{t("mxWorship")}</h1>}
+        {content}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <button
+        className="mx-row mx-worship-toggle"
+        type="button"
+        aria-expanded={expanded}
+        aria-controls={panelId}
+        onClick={() => setExpanded((open) => !open)}
+      >
+        {confirmed ? (
+          <CircleCheck className="mx-worship-check" size={22} aria-hidden />
+        ) : (
+          <CalendarCheck size={22} aria-hidden />
+        )}
+        <span>
+          <strong>{t("mxSelfWorship")}</strong>
+          <small className="mx-worship-summary">{summary && t(summary)}</small>
+        </span>
+        <ChevronDown size={20} aria-hidden />
+      </button>
+      <span className="mx-worship-announcement" role="status">{confirmed && t("mxWorshipConfirmed")}</span>
+      <div id={panelId} className="mx-worship-panel" hidden={!expanded}>
+        {expanded && content}
+      </div>
+    </>
+  );
+}
 
 export function Gatherings({
   actor,
@@ -59,7 +136,8 @@ export function Gatherings({
       icon={s.confirmed ? Check : CalendarCheck}
       title={title(s)}
       sub={day(s) + " · " + (s.confirmed ? t("mxConfirmed") : stateLabel(s))}
-      onClick={() => {
+      href={s.kind === "worship" ? "/community?kind=worship" : undefined}
+      onClick={s.kind === "worship" ? undefined : () => {
         select(s.source + ":" + s.scope);
         read(shared);
       }}
@@ -86,6 +164,8 @@ export function Gatherings({
       ) : selected || current ? (
         !current ? (
           <p>{t("mxUnavailable")}</p>
+        ) : current.kind === "worship" && kind !== "worship" ? (
+          <SundayWorship actor={actor} />
         ) : reading && current.confirmed && current.kind !== "worship" ? (
           <Prayers key={current.session} actor={actor} item={current} title={title(current)} />
         ) : (
@@ -266,6 +346,7 @@ function Host({ actor, item: s, reload }: { actor: Actor; item: Session; reload:
   const [show, toggle] = useState(false);
   const { busy, error, run } = useMutation(actor);
   const [revision, bump] = useState(0);
+  const reopen = s.kind === "group" && s.today && s.state === "closed";
   function action(op: string, member?: string) {
     if ((op === "revoke" || op === "cancel") && !confirm(t(s.kind === "worship" ? "mxStopWorshipAsk" : "mxConfirm"))) return;
     void run<{ code?: string }>(op, { session: s.session, source: s.source, scope: s.scope, member }, (r) => {
@@ -275,7 +356,7 @@ function Host({ actor, item: s, reload }: { actor: Actor; item: Session; reload:
     });
   }
   return (
-    <details className="mx-block">
+    <details className="mx-block" open={reopen || !!code || undefined}>
       <summary>{t("mxHost")}</summary>
       {code && s.state !== "closed" && (
         <p role="status">
@@ -289,6 +370,11 @@ function Host({ actor, item: s, reload }: { actor: Actor; item: Session; reload:
           </button>
         ) : (
           <>
+            {reopen && (
+              <button disabled={busy} onClick={() => action("reopen_group")} type="button">
+                {t("mxReopenGroup")}
+              </button>
+            )}
             {s.today && s.state !== "closed" && (
               <button disabled={busy} onClick={() => action("rotate")}>
                 {t("mxRotate")}

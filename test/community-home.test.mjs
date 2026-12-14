@@ -77,3 +77,18 @@ test("home reserves the landing for guests and keeps check-in and role dashboard
   assert.match(nav, /\["\/", "mxHome", House\]/);
   assert.match(nav, /s.eligible && s.state === "open" && !s.confirmed/);
 });
+
+
+test("Sunday worship opens inline in My community instead of linking from home", () => {
+  const shortcuts = read("../src/components/member-space/navigation.tsx").split("export function OpenCheckIns")[1].split("const guestShortcuts")[0];
+  assert.doesNotMatch(shortcuts, /kind=worship|mxCheckWorship/);
+  const page = read("../src/components/member-space/pages.tsx");
+  assert.match(page, /initialWorshipOpen=\{kind === "worship"\}/);
+  assert.match(page, /<SundayWorship actor=\{actor\} initiallyExpanded=\{initialWorshipOpen\} \/>/);
+  const worship = read("../src/components/member-space/gatherings.tsx").split("export function SundayWorship")[1].split("export function Gatherings")[0];
+  assert.match(worship, /<button\s+className="mx-row mx-worship-toggle"[\s\S]*?aria-controls=\{panelId\}/);
+  assert.match(worship, /id=\{panelId\}[^>]*hidden=\{!expanded\}>\s*\{expanded && content\}/);
+  assert.match(worship, /const confirmed = state === "confirmed"/);
+  assert.match(worship, /\{confirmed \? \(\s*<CircleCheck className="mx-worship-check"/);
+  assert.match(worship, /role="status">\{confirmed && t\("mxWorshipConfirmed"\)\}/);
+});
