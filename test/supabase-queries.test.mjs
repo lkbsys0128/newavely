@@ -1063,7 +1063,12 @@ test("new family applicants sync from Google Sheets into a role-gated roster", (
   assert.match(dashboardSource, /new-family-roster-layout/);
   assert.match(dashboardSource, /new-family-table/);
   assert.match(dashboardSource, /new-family-quick-summary/);
-  assert.match(dashboardSource, /아직 동기화된 새가족 신청이 없습니다/);
+  assert.match(dashboardSource, /newFamilyEmpty/);
+  const roster = dashboardSource.split('className="new-family-roster-layout"')[1].split('</PageView>')[0];
+  assert.doesNotMatch(roster, /applicant\.email|이메일/);
+  assert.match(roster, /pageApplicants\.map/);
+  assert.match(roster, /new-family-mobile-meta/);
+  assert.match(globalCssSource, /\.new-family-table \.new-family-desktop-cell\s*\{\s*display: none/);
   assert.match(dashboardSource, /멤버로 등록/);
   assert.match(dashboardSource, /수료\/등록은 멤버 로스터 등록으로 완료됩니다/);
   assert.doesNotMatch(dashboardSource, /데이터 출처/);

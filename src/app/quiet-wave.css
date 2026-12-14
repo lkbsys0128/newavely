@@ -10,7 +10,7 @@ body { font-weight: 400; line-height: 1.65; }
 :root .editorial-shell :is(.eyebrow, .meta) { color: var(--muted); }
 
 /* Page sections are unframed; individual records, dialogs and interactive tools retain boundaries. */
-:root .main-content :is(.panel, .calendar-layout, .new-family-sheet-panel, .new-family-stage-panel, .new-family-filter-panel):not([role="dialog"]):not(.member-detail-modal):not(.new-family-management-modal):not(.group-members-modal):not(.attendance-reason-modal) {
+:root .main-content :is(.panel, .calendar-layout, .new-family-sheet-panel, .new-family-stage-panel):not([role="dialog"]):not(.member-detail-modal):not(.new-family-management-modal):not(.group-members-modal):not(.attendance-reason-modal) {
   border: 0; border-radius: 0; border-bottom: 1px solid var(--line); padding: 24px 0; background: transparent; box-shadow: none;
 }
 :root .editorial-dashboard .panel { padding-top: 0; }

@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { X, ArrowUpRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2, Pencil, Ellipsis, UserPlus, Settings2, Download, RefreshCw } from "lucide-react";
+import { X, ArrowUpRight, ChevronLeft, ChevronRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2, Pencil, Ellipsis, UserPlus, Settings2, Download, RefreshCw } from "lucide-react";
 import { EditOptions } from "@/components/action-tools";
 import { EditableForm } from "@/components/editable-form";
 import { useLanguage } from "@/components/language-provider";
+import type { MessageKey } from "@/lib/i18n";
 import { ActionOptions, IconAction } from "@/components/action-tools";
 import { MemberProfilePeek } from "@/components/member-avatar";
 import { mergeCommunityCalendarEvents, type BulletinCalendarSource } from "@/lib/community-calendar";
@@ -2389,14 +2390,14 @@ export function LinksPageContent({ user, importantLinks = [], delegated = false 
   );
 }
 
-const newFamilyStatusLabels: Record<NewFamilyApplicant["status"], string> = {
-  new: "새 신청",
-  contacted: "연락 완료",
-  week_1: "1주차",
-  week_2: "2주차",
-  week_3: "수료예정",
-  completed: "수료/등록",
-  archived: "보관",
+const newFamilyStatusLabels: Record<NewFamilyApplicant["status"], MessageKey> = {
+  new: "newFamilyStateNew",
+  contacted: "newFamilyStateContacted",
+  week_1: "newFamilyStateWeek1",
+  week_2: "newFamilyStateWeek2",
+  week_3: "newFamilyStateWeek3",
+  completed: "newFamilyStateCompleted",
+  archived: "newFamilyStateArchived",
 };
 
 const newFamilyStatusOrder: NewFamilyApplicant["status"][] = [
@@ -2411,11 +2412,11 @@ const newFamilyStatusOrder: NewFamilyApplicant["status"][] = [
 
 type NewFamilySort = "latest" | "oldest" | "name" | "status";
 
-const newFamilySortLabels: Record<NewFamilySort, string> = {
-  latest: "최신순",
-  oldest: "오래된순",
-  name: "이름순",
-  status: "상태순",
+const newFamilySortLabels: Record<NewFamilySort, MessageKey> = {
+  latest: "newFamilySortLatest",
+  oldest: "newFamilySortOldest",
+  name: "newFamilySortName",
+  status: "newFamilySortStatus",
 };
 
 const newFamilySubmittedDateKeys = ["신청일", "신청 일", "신청일자", "신청 일자", "등록 일자", "등록일", "방문일", "첫 방문일"];
@@ -2508,12 +2509,13 @@ function getNewFamilyExpectedGroup(applicant: NewFamilyApplicant) {
 }
 
 export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }: AppDataProps) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const canReadNewFamily = hasPermission(user.role, "new-family:read") || Boolean(user.individualAccess?.includes("newFamily"));
   const canManageNewFamily = hasPermission(user.role, "new-family:write") || Boolean(user.individualAccess?.includes("newFamily"));
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<NewFamilyApplicant["status"] | "all">("all");
   const [sortBy, setSortBy] = useState<NewFamilySort>("latest");
+  const [page, setPage] = useState(0);
   const [selectedApplicantId, setSelectedApplicantId] = useState<string | null>(null);
   const [statusDraft, setStatusDraft] = useState<{ source: string; value: NewFamilyApplicant["status"] }>({ source: "", value: "new" });
   const [syncState, syncAction, isSyncing] = useActionState(syncNewFamilyApplicants, initialActionState);
@@ -2536,6 +2538,15 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
       }
       return getNewFamilyTimestamp(second) - getNewFamilyTimestamp(first);
     });
+  const pageSize = 8;
+  const pageCount = Math.max(1, Math.ceil(visibleApplicants.length / pageSize));
+  const currentPage = Math.min(page, pageCount - 1);
+  const pageApplicants = visibleApplicants.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
+  const listDate = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", timeZone: "America/Los_Angeles" });
+  function filterByStatus(status: typeof statusFilter) {
+    setStatusFilter(status);
+    setPage(0);
+  }
   const selectedApplicant = visibleApplicants.find((applicant) => applicant.id === selectedApplicantId) ?? null;
   const statusDraftSource = selectedApplicant ? `${selectedApplicant.id}:${selectedApplicant.status}` : "";
   const selectedStatusDraft = statusDraft.source === statusDraftSource ? statusDraft.value : selectedApplicant?.status ?? "new";
@@ -2649,32 +2660,6 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
       </section>
       </PageView>
 
-      <PageView view="new-family-roster">
-      <section className="panel new-family-stage-panel" aria-label="새가족 상태 흐름">
-        <button
-          className={`new-family-stage-chip ${statusFilter === "all" ? "is-active" : ""}`}
-          aria-pressed={statusFilter === "all"}
-          type="button"
-          onClick={() => setStatusFilter("all")}
-        >
-          <span>전체</span>
-          <strong>{newFamilyApplicants.length}</strong>
-        </button>
-        {newFamilyStatusOrder.map((status) => (
-          <button
-            className={`new-family-stage-chip ${statusFilter === status ? "is-active" : ""} ${status}`}
-            aria-pressed={statusFilter === status}
-            type="button"
-            key={status}
-            onClick={() => setStatusFilter(status)}
-          >
-            <span>{newFamilyStatusLabels[status]}</span>
-            <strong>{statusCounts[status]}</strong>
-          </button>
-        ))}
-      </section>
-      </PageView>
-
       <PageView view="new-family-sync">
       <section className="panel new-family-sync-panel" id="new-family-sync">
         <div>
@@ -2692,121 +2677,151 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
       </PageView>
 
       <PageView view="new-family-roster">
-      <section className="panel new-family-filter-panel" aria-label="새가족 신청 필터">
-        <label className="new-family-control search-field">
-          <span>검색</span>
+      <section className="panel new-family-stage-panel" aria-label={t("newFamilyStage")} lang={locale}>
+        <button
+          className={`new-family-stage-chip ${statusFilter === "all" ? "is-active" : ""}`}
+          aria-pressed={statusFilter === "all"}
+          type="button"
+          onClick={() => filterByStatus("all")}
+        >
+          <span>{t("newFamilyAll")}</span>
+          <strong>{newFamilyApplicants.length}</strong>
+        </button>
+        {newFamilyStatusOrder.map((status) => (
+          <button
+            className={`new-family-stage-chip ${statusFilter === status ? "is-active" : ""} ${status}`}
+            aria-pressed={statusFilter === status}
+            type="button"
+            key={status}
+            onClick={() => filterByStatus(status)}
+          >
+            <span>{t(newFamilyStatusLabels[status])}</span>
+            <strong>{statusCounts[status]}</strong>
+          </button>
+        ))}
+      </section>
+      <section className="new-family-filter-panel" aria-label={t("newFamilyFilters")} data-filtered={statusFilter !== "all" || sortBy !== "latest"} lang={locale}>
+        <label className="new-family-control">
+          <span>{t("viewMemberSearch")}</span>
           <input
             type="search"
             autoComplete="off"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="이름, 이메일, 전화, 예정 순, 메모"
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setPage(0);
+            }}
+            placeholder={t("newFamilySearch")}
           />
         </label>
-        <label className="new-family-control">
-          <span>상태</span>
-          <select
-            autoComplete="off"
-            value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value as NewFamilyApplicant["status"] | "all")}
-          >
-            <option value="all">전체 상태</option>
-            {Object.entries(newFamilyStatusLabels).map(([status, label]) => (
-              <option key={status} value={status}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="new-family-control">
-          <span>정렬</span>
-          <select
-            autoComplete="off"
-            value={sortBy}
-            onChange={(event) => setSortBy(event.target.value as NewFamilySort)}
-          >
-            {Object.entries(newFamilySortLabels).map(([sort, label]) => (
-              <option key={sort} value={sort}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <ActionOptions label={t("viewFilters")} icon={<Settings2 size={20} aria-hidden="true" />}>
+          <div className="new-family-filter-options">
+            <label className="new-family-control">
+              <span>{t("newFamilyStatus")}</span>
+              <select value={statusFilter} onChange={(event) => filterByStatus(event.target.value as typeof statusFilter)}>
+                <option value="all">{t("newFamilyAll")} ({newFamilyApplicants.length})</option>
+                {newFamilyStatusOrder.map((status) => (
+                  <option key={status} value={status}>
+                    {t(newFamilyStatusLabels[status])} ({statusCounts[status]})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="new-family-control">
+              <span>{t("newFamilySort")}</span>
+              <select value={sortBy} onChange={(event) => {
+                setSortBy(event.target.value as NewFamilySort);
+                setPage(0);
+              }}>
+                {Object.entries(newFamilySortLabels).map(([sort, label]) => (
+                  <option key={sort} value={sort}>{t(label)}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </ActionOptions>
       </section>
 
-      <section className="new-family-roster-layout" id="new-family-roster">
-        <section className="panel">
-          <div className="panel-heading">
-            <h2>새가족 신청 목록</h2>
-            <span>{visibleApplicants.length}건</span>
+      <section className="new-family-roster-layout" id="new-family-roster" aria-label={t("viewApplications")} lang={locale}>
+        <div className="new-family-roster-bar">
+          <span role="status">{t("newFamilyResults")} {visibleApplicants.length}</span>
+          {pageCount > 1 ? (
+            <nav className="compact-page-pagination" aria-label={t("newFamilyPages")}>
+              <IconAction label={t("viewPreviousPage")} disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>
+                <ChevronLeft size={18} aria-hidden="true" />
+              </IconAction>
+              <span aria-live="polite">{currentPage + 1} / {pageCount}</span>
+              <IconAction label={t("viewNextPage")} disabled={currentPage === pageCount - 1} onClick={() => setPage(currentPage + 1)}>
+                <ChevronRight size={18} aria-hidden="true" />
+              </IconAction>
+            </nav>
+          ) : null}
+        </div>
+        {pageApplicants.length === 0 ? (
+          <div className="empty-table-state">
+            <strong>{t(newFamilyApplicants.length === 0 ? "newFamilyEmpty" : "newFamilyNoMatches")}</strong>
           </div>
+        ) : (
           <div className="table-wrap">
-            <table className="member-list-table new-family-table">
+            <table className="member-list-table new-family-table" aria-label={t("viewApplications")}>
               <thead>
                 <tr>
-                  <th>이름</th>
-                  <th>상태</th>
-                  <th>신청일</th>
-                  <th>예정 순</th>
-                  <th>담당자</th>
-                  <th>세례</th>
-                  <th>연락처</th>
-                  <th>관리</th>
+                  <th scope="col">{t("newFamilyName")}</th>
+                  <th scope="col" className="new-family-status-cell">{t("newFamilyStatus")}</th>
+                  <th scope="col" className="new-family-desktop-cell">{t("newFamilySubmitted")}</th>
+                  <th scope="col" className="new-family-desktop-cell">{t("newFamilyGroup")}</th>
+                  <th scope="col" className="new-family-desktop-cell">{t("newFamilyAssignee")}</th>
+                  <th scope="col" className="new-family-desktop-cell">{t("newFamilyBaptism")}</th>
+                  <th scope="col" className="new-family-desktop-cell">{t("newFamilyPhone")}</th>
+                  <th scope="col" className="new-family-action-cell">{t("newFamilyManage")}</th>
                 </tr>
               </thead>
               <tbody>
-                {visibleApplicants.map((applicant) => (
-                  <tr
-                    className={selectedApplicant?.id === applicant.id ? "selected-row" : ""}
-                    key={applicant.id}
-                    onClick={() => setSelectedApplicantId(applicant.id)}
-                  >
-                    <td>
-                      <div className="member-name-cell">
-                        <strong>{applicant.name}</strong>
-                        <span className="meta">{applicant.email || "이메일 미입력"}</span>
-                      </div>
-                    </td>
-                    <td>
-                      <span className={`status-pill new-family-status ${applicant.status}`}>{newFamilyStatusLabels[applicant.status]}</span>
-                    </td>
-                    <td>{getNewFamilySubmittedDateLabel(applicant)}</td>
-                    <td>{getNewFamilyExpectedGroup(applicant) || "미입력"}</td>
-                    <td>{getNewFamilySourceValue(applicant, ["담당자", "assignee", "owner"]) || "미배정"}</td>
-                    <td>{getNewFamilySourceValue(applicant, ["세례 유무", "baptismStatus"]) || "미입력"}</td>
-                    <td>{applicant.phone || "미입력"}</td>
-                    <td>
-                      <button
-                        className="secondary-button table-action"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setSelectedApplicantId(applicant.id);
-                        }}
-                        type="button"
-                      >
-                        관리
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-                {visibleApplicants.length === 0 ? (
-                  <tr>
-                    <td colSpan={8}>
-                      <div className="empty-table-state">
-                        <strong>{newFamilyApplicants.length === 0 ? "아직 동기화된 새가족 신청이 없습니다" : "현재 필터에 맞는 신청이 없습니다"}</strong>
-                        <span>
-                          {newFamilyApplicants.length === 0
-                            ? "동기화 탭에서 신청 목록을 가져올 수 있습니다."
-                            : "검색어를 지우거나 상태 필터를 전체 상태로 바꿔보세요."}
-                        </span>
-                      </div>
-                    </td>
-                  </tr>
-                ) : null}
+                {pageApplicants.map((applicant) => {
+                  const group = getNewFamilyExpectedGroup(applicant);
+                  const submittedAt = applicant.submittedAt ? new Date(applicant.submittedAt) : null;
+                  const shortDate = submittedAt && Number.isFinite(submittedAt.getTime()) ? listDate.format(submittedAt)
+                    : getNewFamilySourceValue(applicant, newFamilySubmittedDateKeys);
+                  return (
+                    <tr
+                      className={selectedApplicant?.id === applicant.id ? "selected-row" : ""}
+                      key={applicant.id}
+                      onClick={() => setSelectedApplicantId(applicant.id)}
+                    >
+                      <td>
+                        <div className="member-name-cell">
+                          <strong title={applicant.name}>{applicant.name}</strong>
+                          {shortDate || group ? <small className="new-family-mobile-meta">{[shortDate, group].filter(Boolean).join(" · ")}</small> : null}
+                        </div>
+                      </td>
+                      <td className="new-family-status-cell">
+                        <span className={`status-pill new-family-status ${applicant.status}`}>{t(newFamilyStatusLabels[applicant.status])}</span>
+                      </td>
+                      <td className="new-family-desktop-cell">{shortDate || t("newFamilyDateMissing")}</td>
+                      <td className="new-family-desktop-cell">{group || t("newFamilyMissing")}</td>
+                      <td className="new-family-desktop-cell">{getNewFamilySourceValue(applicant, ["담당자", "assignee", "owner"]) || t("newFamilyUnassigned")}</td>
+                      <td className="new-family-desktop-cell">{getNewFamilySourceValue(applicant, ["세례 유무", "baptismStatus"]) || t("newFamilyMissing")}</td>
+                      <td className="new-family-desktop-cell">{applicant.phone || t("newFamilyMissing")}</td>
+                      <td className="new-family-action-cell">
+                        <IconAction
+                          className="new-family-open-applicant"
+                          label={`${applicant.name} · ${t("newFamilyManage")}`}
+                          aria-haspopup="dialog"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setSelectedApplicantId(applicant.id);
+                          }}
+                        >
+                          <ChevronRight size={18} aria-hidden="true" />
+                        </IconAction>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
-        </section>
+        )}
       </section>
       </PageView>
       </PageViews>
@@ -2835,7 +2850,7 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
                 <dt>상태</dt>
                 <dd>
                   <span className={`status-pill new-family-status ${selectedApplicant.status}`}>
-                    {newFamilyStatusLabels[selectedApplicant.status]}
+                    {t(newFamilyStatusLabels[selectedApplicant.status])}
                   </span>
                 </dd>
               </div>
@@ -2932,7 +2947,7 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
                 >
                   {newFamilyStatusOrder.map((status) => (
                     <option key={status} value={status}>
-                      {newFamilyStatusLabels[status]}
+                      {t(newFamilyStatusLabels[status])}
                     </option>
                   ))}
                 </select>
