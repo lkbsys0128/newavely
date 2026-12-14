@@ -3400,7 +3400,7 @@ tbody tr:hover {
 }
 
 .new-family-table {
-  min-width: 840px;
+  min-width: 640px;
 }
 
 .new-family-table :is(th, td).new-family-action-cell {
@@ -3498,7 +3498,8 @@ tbody tr:hover {
   border-right: 0;
 }
 
-.new-family-detail-list div:nth-last-child(-n + 2) {
+.new-family-detail-list div:nth-last-child(2):nth-child(odd),
+.new-family-detail-list div:last-child {
   border-bottom: 0;
 }
 
@@ -8137,12 +8138,15 @@ button.prayer-source-link::after { display: none; }
     text-align: center;
   }
 
-  .new-family-detail-list div,
-  .new-family-detail-list div:nth-child(2n) {
+  .new-family-detail-list div {
+    grid-template-columns: minmax(86px, 1fr) minmax(0, 2fr);
+    align-items: baseline;
+    gap: 8px;
     border-right: 0;
+    padding: 8px 10px;
   }
 
-  .new-family-detail-list div:nth-last-child(-n + 2) {
+  .new-family-detail-list div:nth-last-child(2):nth-child(odd) {
     border-bottom: 1px solid var(--line-soft);
   }
 

@@ -1013,12 +1013,12 @@ test("new family applicants sync from Google Sheets into a role-gated roster", (
   assert.match(dashboardSource, /function getNewFamilySubmittedDateLabel/);
   assert.match(dashboardSource, /newFamilyBirthdateKeys/);
   assert.match(dashboardSource, /newFamilyGenderKeys/);
-  assert.match(dashboardSource, /신청일 미입력/);
+  assert.match(dashboardSource, /selectedSubmittedDate \? <p className="meta">/);
   assert.match(dashboardSource, /방문 목적/);
   assert.match(dashboardSource, /방문 경위/);
   assert.match(dashboardSource, /지인 이름/);
   assert.match(dashboardSource, /사용 언어/);
-  assert.match(dashboardSource, /개인정보 동의/);
+  assert.match(dashboardSource, /newFamilyConsent/);
   assert.match(dashboardSource, /라이드 필요/);
   assert.doesNotMatch(dashboardSource, /Sheet \$\{applicant\.sourceRowNumber\}행/);
   assert.doesNotMatch(dashboardSource, /Sheet \$\{selectedApplicant\.sourceRowNumber\}행/);
@@ -1056,7 +1056,7 @@ test("new family applicants sync from Google Sheets into a role-gated roster", (
   assert.match(dashboardSource, /new-family-breakdown-bar/);
   assert.match(dashboardSource, /getNewFamilySourceValue/);
   assert.match(dashboardSource, /getNewFamilyExpectedGroup/);
-  assert.match(dashboardSource, /applicant\.expectedGroup \|\| applicant\.groupInterest/);
+  assert.match(dashboardSource, /applicant\.expectedGroup\.trim\(\) \|\| applicant\.groupInterest\.trim\(\)/);
   assert.match(dashboardSource, /name="expectedGroup"/);
   assert.match(dashboardSource, /시트 값 사용/);
   assert.match(dashboardSource, /예정 순/);
@@ -1068,6 +1068,10 @@ test("new family applicants sync from Google Sheets into a role-gated roster", (
   assert.doesNotMatch(roster, /applicant\.email|이메일/);
   assert.match(roster, /pageApplicants\.map/);
   assert.match(roster, /new-family-mobile-meta/);
+  assert.doesNotMatch(roster, /newFamily(?:Missing|Unassigned|DateMissing)/);
+  const applicantDetails = dashboardSource.split("function NewFamilyApplicantDetails")[1].split("export function NewFamilyPageContent")[0];
+  assert.match(applicantDetails, /fields\.filter\(\(\[, value\]\) => value\.trim\(\)\)/);
+  assert.match(applicantDetails, /\["newFamilyPhone", applicant\.phone\]/);
   assert.match(globalCssSource, /\.new-family-table \.new-family-desktop-cell\s*\{\s*display: none/);
   assert.match(dashboardSource, /멤버로 등록/);
   assert.match(dashboardSource, /수료\/등록은 멤버 로스터 등록으로 완료됩니다/);

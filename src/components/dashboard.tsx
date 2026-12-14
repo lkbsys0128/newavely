@@ -2436,9 +2436,12 @@ function getNewFamilyTimestamp(applicant: NewFamilyApplicant) {
   return new Date(applicant.submittedAt ?? applicant.createdAt ?? applicant.updatedAt).getTime() || 0;
 }
 
-function getNewFamilySubmittedDateLabel(applicant: NewFamilyApplicant) {
-  if (applicant.submittedAt) return formatShortDateTime(applicant.submittedAt);
-  return getNewFamilySourceValue(applicant, newFamilySubmittedDateKeys) || "신청일 미입력";
+function getNewFamilySubmittedDateLabel(applicant: NewFamilyApplicant, formatter?: Intl.DateTimeFormat) {
+  if (applicant.submittedAt) {
+    const date = new Date(applicant.submittedAt);
+    if (Number.isFinite(date.getTime())) return formatter ? formatter.format(date) : formatShortDateTime(applicant.submittedAt);
+  }
+  return getNewFamilySourceValue(applicant, newFamilySubmittedDateKeys);
 }
 
 function getNewFamilySourceValue(applicant: NewFamilyApplicant, keys: string[]) {
@@ -2505,7 +2508,47 @@ function normalizeNewFamilyGroupName(value: string) {
 }
 
 function getNewFamilyExpectedGroup(applicant: NewFamilyApplicant) {
-  return applicant.expectedGroup || applicant.groupInterest || getNewFamilySourceValue(applicant, ["예정 순", "희망순", "관심 순", "관심순", "순"]) || "";
+  return applicant.expectedGroup.trim() || applicant.groupInterest.trim() || getNewFamilySourceValue(applicant, ["예정 순", "희망순", "관심 순", "관심순", "순"]);
+}
+
+function NewFamilyApplicantDetails({ applicant, expectedGroup }: { applicant: NewFamilyApplicant; expectedGroup: string }) {
+  const { t, locale } = useLanguage();
+  const fields: [MessageKey, string][] = [
+    ["newFamilyPhone", applicant.phone],
+    ["newFamilyGroup", expectedGroup],
+    ["newFamilyGender", getNewFamilySourceValue(applicant, newFamilyGenderKeys)],
+    ["newFamilyBirthdate", getNewFamilySourceValue(applicant, newFamilyBirthdateKeys)],
+    ["newFamilyAge", getNewFamilyAge(applicant.sourceData)],
+    ["newFamilyEmail", applicant.email],
+    ["newFamilyResidence", getNewFamilySourceValue(applicant, newFamilyResidenceKeys)],
+    ["newFamilyFirstVisit", getNewFamilySourceValue(applicant, newFamilyFirstVisitKeys)],
+    ["newFamilyBaptism", getNewFamilySourceValue(applicant, newFamilyBaptismKeys)],
+    ["newFamilyAssignee", getNewFamilySourceValue(applicant, ["담당자", "assignee", "owner"])],
+    ["newFamilyVisitPurpose", getNewFamilySourceValue(applicant, newFamilyVisitPurposeKeys)],
+    ["newFamilyVisitPath", getNewFamilySourceValue(applicant, newFamilyVisitPathKeys)],
+    ["newFamilyReferrer", getNewFamilySourceValue(applicant, newFamilyReferrerKeys)],
+    ["newFamilyLanguage", getNewFamilySourceValue(applicant, newFamilyLanguageKeys)],
+    ["newFamilyConsent", getNewFamilySourceValue(applicant, newFamilyPrivacyConsentKeys)],
+    ["newFamilyRide", getNewFamilySourceValue(applicant, newFamilyRideNeededKeys)],
+    ["newFamilyWeekTwoDate", getNewFamilySourceValue(applicant, ["2주차 출석일"])],
+    ["newFamilyWeekThreeDate", getNewFamilySourceValue(applicant, ["3주차 출석일"])],
+    ["newFamilyCompletionDate", getNewFamilySourceValue(applicant, ["수료 예정일"])],
+    ["newFamilyNote", getNewFamilySourceValue(applicant, ["비고", "note", "memo"]) || applicant.memo],
+  ];
+  return (
+    <dl className="new-family-detail-list" lang={locale}>
+      <div>
+        <dt>{t("newFamilyStatus")}</dt>
+        <dd><span className={`status-pill new-family-status ${applicant.status}`}>{t(newFamilyStatusLabels[applicant.status])}</span></dd>
+      </div>
+      {fields.filter(([, value]) => value.trim()).map(([label, value]) => (
+        <div key={label}>
+          <dt>{t(label)}</dt>
+          <dd>{value.trim()}</dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
 
 export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }: AppDataProps) {
@@ -2541,6 +2584,8 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
   const pageSize = 8;
   const pageCount = Math.max(1, Math.ceil(visibleApplicants.length / pageSize));
   const currentPage = Math.min(page, pageCount - 1);
+  const showGroups = visibleApplicants.some(getNewFamilyExpectedGroup);
+  const showPhones = visibleApplicants.some((applicant) => applicant.phone.trim());
   const pageApplicants = visibleApplicants.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
   const listDate = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", timeZone: "America/Los_Angeles" });
   function filterByStatus(status: typeof statusFilter) {
@@ -2548,6 +2593,7 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
     setPage(0);
   }
   const selectedApplicant = visibleApplicants.find((applicant) => applicant.id === selectedApplicantId) ?? null;
+  const selectedSubmittedDate = selectedApplicant ? getNewFamilySubmittedDateLabel(selectedApplicant) : "";
   const statusDraftSource = selectedApplicant ? `${selectedApplicant.id}:${selectedApplicant.status}` : "";
   const selectedStatusDraft = statusDraft.source === statusDraftSource ? statusDraft.value : selectedApplicant?.status ?? "new";
   if (statusDraft.source !== statusDraftSource) {
@@ -2769,19 +2815,15 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
                   <th scope="col">{t("newFamilyName")}</th>
                   <th scope="col" className="new-family-status-cell">{t("newFamilyStatus")}</th>
                   <th scope="col" className="new-family-desktop-cell">{t("newFamilySubmitted")}</th>
-                  <th scope="col" className="new-family-desktop-cell">{t("newFamilyGroup")}</th>
-                  <th scope="col" className="new-family-desktop-cell">{t("newFamilyAssignee")}</th>
-                  <th scope="col" className="new-family-desktop-cell">{t("newFamilyBaptism")}</th>
-                  <th scope="col" className="new-family-desktop-cell">{t("newFamilyPhone")}</th>
+                  {showGroups ? <th scope="col" className="new-family-desktop-cell">{t("newFamilyGroup")}</th> : null}
+                  {showPhones ? <th scope="col" className="new-family-desktop-cell">{t("newFamilyPhone")}</th> : null}
                   <th scope="col" className="new-family-action-cell">{t("newFamilyManage")}</th>
                 </tr>
               </thead>
               <tbody>
                 {pageApplicants.map((applicant) => {
                   const group = getNewFamilyExpectedGroup(applicant);
-                  const submittedAt = applicant.submittedAt ? new Date(applicant.submittedAt) : null;
-                  const shortDate = submittedAt && Number.isFinite(submittedAt.getTime()) ? listDate.format(submittedAt)
-                    : getNewFamilySourceValue(applicant, newFamilySubmittedDateKeys);
+                  const shortDate = getNewFamilySubmittedDateLabel(applicant, listDate);
                   return (
                     <tr
                       className={selectedApplicant?.id === applicant.id ? "selected-row" : ""}
@@ -2797,11 +2839,9 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
                       <td className="new-family-status-cell">
                         <span className={`status-pill new-family-status ${applicant.status}`}>{t(newFamilyStatusLabels[applicant.status])}</span>
                       </td>
-                      <td className="new-family-desktop-cell">{shortDate || t("newFamilyDateMissing")}</td>
-                      <td className="new-family-desktop-cell">{group || t("newFamilyMissing")}</td>
-                      <td className="new-family-desktop-cell">{getNewFamilySourceValue(applicant, ["담당자", "assignee", "owner"]) || t("newFamilyUnassigned")}</td>
-                      <td className="new-family-desktop-cell">{getNewFamilySourceValue(applicant, ["세례 유무", "baptismStatus"]) || t("newFamilyMissing")}</td>
-                      <td className="new-family-desktop-cell">{applicant.phone || t("newFamilyMissing")}</td>
+                      <td className="new-family-desktop-cell">{shortDate}</td>
+                      {showGroups ? <td className="new-family-desktop-cell">{group}</td> : null}
+                      {showPhones ? <td className="new-family-desktop-cell">{applicant.phone}</td> : null}
                       <td className="new-family-action-cell">
                         <IconAction
                           className="new-family-open-applicant"
@@ -2838,103 +2878,12 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
               <div>
                 <p className="eyebrow">새가족 관리</p>
                 <h2 id="new-family-modal-title">{selectedApplicant.name}</h2>
-                <p className="meta">
-                  {getNewFamilySubmittedDateLabel(selectedApplicant)}
-                </p>
+                {selectedSubmittedDate ? <p className="meta">{selectedSubmittedDate}</p> : null}
               </div>
               <EditorCloseButton onClick={() => setSelectedApplicantId(null)} />
             </div>
 
-            <dl className="new-family-detail-list">
-              <div>
-                <dt>상태</dt>
-                <dd>
-                  <span className={`status-pill new-family-status ${selectedApplicant.status}`}>
-                    {t(newFamilyStatusLabels[selectedApplicant.status])}
-                  </span>
-                </dd>
-              </div>
-              <div>
-                <dt>이메일</dt>
-                <dd>{selectedApplicant.email || "미입력"}</dd>
-              </div>
-              <div>
-                <dt>연락처</dt>
-                <dd>{selectedApplicant.phone || "미입력"}</dd>
-              </div>
-              <div>
-                <dt>예정 순</dt>
-                <dd>{getNewFamilyExpectedGroup(selectedApplicant) || "미입력"}</dd>
-              </div>
-              <div>
-                <dt>담당자</dt>
-                <dd>{getNewFamilySourceValue(selectedApplicant, ["담당자", "assignee", "owner"]) || "미배정"}</dd>
-              </div>
-              <div>
-                <dt>성별</dt>
-                <dd>{getNewFamilyGender(selectedApplicant)}</dd>
-              </div>
-              <div>
-                <dt>생년월일</dt>
-                <dd>{getNewFamilySourceValue(selectedApplicant, newFamilyBirthdateKeys) || "미입력"}</dd>
-              </div>
-              <div>
-                <dt>만 나이</dt>
-                <dd>{getNewFamilyAge(selectedApplicant.sourceData) || "미입력"}</dd>
-              </div>
-              <div>
-                <dt>거주 지역</dt>
-                <dd>{getNewFamilySourceValue(selectedApplicant, newFamilyResidenceKeys) || "미입력"}</dd>
-              </div>
-              <div>
-                <dt>세례/등록</dt>
-                <dd>{getNewFamilySourceValue(selectedApplicant, newFamilyBaptismKeys) || "미입력"}</dd>
-              </div>
-              <div>
-                <dt>첫 방문일</dt>
-                <dd>{getNewFamilySourceValue(selectedApplicant, newFamilyFirstVisitKeys) || "미입력"}</dd>
-              </div>
-              <div>
-                <dt>방문 목적</dt>
-                <dd>{getNewFamilySourceValue(selectedApplicant, newFamilyVisitPurposeKeys) || "미입력"}</dd>
-              </div>
-              <div>
-                <dt>방문 경위</dt>
-                <dd>{getNewFamilySourceValue(selectedApplicant, newFamilyVisitPathKeys) || "미입력"}</dd>
-              </div>
-              <div>
-                <dt>지인 이름</dt>
-                <dd>{getNewFamilySourceValue(selectedApplicant, newFamilyReferrerKeys) || "미입력"}</dd>
-              </div>
-              <div>
-                <dt>사용 언어</dt>
-                <dd>{getNewFamilySourceValue(selectedApplicant, newFamilyLanguageKeys) || "미입력"}</dd>
-              </div>
-              <div>
-                <dt>개인정보 동의</dt>
-                <dd>{getNewFamilySourceValue(selectedApplicant, newFamilyPrivacyConsentKeys) || "미입력"}</dd>
-              </div>
-              <div>
-                <dt>라이드 필요</dt>
-                <dd>{getNewFamilySourceValue(selectedApplicant, newFamilyRideNeededKeys) || "미입력"}</dd>
-              </div>
-              <div>
-                <dt>2주차 출석일</dt>
-                <dd>{getNewFamilySourceValue(selectedApplicant, ["2주차 출석일"]) || "미입력"}</dd>
-              </div>
-              <div>
-                <dt>3주차 출석일</dt>
-                <dd>{getNewFamilySourceValue(selectedApplicant, ["3주차 출석일"]) || "미입력"}</dd>
-              </div>
-              <div>
-                <dt>수료 예정일</dt>
-                <dd>{getNewFamilySourceValue(selectedApplicant, ["수료 예정일"]) || "미입력"}</dd>
-              </div>
-              <div>
-                <dt>비고</dt>
-                <dd>{getNewFamilySourceValue(selectedApplicant, ["비고", "note", "memo"]) || selectedApplicant.memo || "미입력"}</dd>
-              </div>
-            </dl>
+            <NewFamilyApplicantDetails applicant={selectedApplicant} expectedGroup={selectedExpectedGroup} />
 
             <EditableForm busy={isUpdating} action={updateAction} className="new-family-side-form" key={`update-${selectedApplicant.id}`}>
               <input name="id" type="hidden" value={selectedApplicant.id} />
