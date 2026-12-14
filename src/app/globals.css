@@ -3337,10 +3337,23 @@ tbody tr:hover {
 }
 
 .new-family-filter-panel {
-  grid-template-columns: minmax(260px, 1fr) minmax(150px, 190px) minmax(140px, 170px);
-  align-items: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
   gap: 10px;
-  padding: 12px;
+  padding-block: 8px 12px;
+}
+
+.new-family-filter-options {
+  display: grid;
+  gap: 12px;
+  padding: 0 12px 12px;
+}
+
+.new-family-filter-panel[data-filtered="true"] .action-icon {
+  background: var(--interaction-selected);
+  border-color: var(--interaction-selected-border);
+  color: var(--interaction-selected-ink);
 }
 
 .new-family-control {
@@ -3366,15 +3379,102 @@ tbody tr:hover {
 }
 
 .new-family-roster-layout {
-  display: block;
+  min-width: 0;
+}
+
+.new-family-roster-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.new-family-roster-bar .compact-page-pagination {
+  gap: 6px;
+  padding-bottom: 0;
 }
 
 .new-family-table {
-  min-width: 980px;
+  min-width: 640px;
 }
 
-.new-family-table .member-name-cell .meta {
-  font-size: 0.82rem;
+.new-family-table :is(th, td).new-family-action-cell {
+  padding-inline: 0;
+  text-align: center;
+  width: 56px;
+}
+
+.new-family-open-applicant.secondary-button {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.new-family-mobile-meta {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  :root .main-content .new-family-stage-panel {
+    display: none;
+  }
+
+  .new-family-filter-panel {
+    gap: 8px;
+    padding-block: 0 8px;
+  }
+
+  .new-family-table {
+    min-width: 0;
+    table-layout: fixed;
+  }
+
+  .new-family-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .new-family-table .new-family-desktop-cell {
+    display: none;
+  }
+
+  .new-family-table :is(th, td) {
+    padding: 4px 6px;
+    white-space: normal;
+  }
+
+  .new-family-table .new-family-status-cell {
+    width: 6.5rem;
+  }
+
+  .new-family-table :is(th, td).new-family-action-cell {
+    width: 44px;
+  }
+
+  .new-family-table .member-name-cell {
+    gap: 0;
+  }
+
+  .new-family-table .member-name-cell strong,
+  .new-family-mobile-meta {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .new-family-mobile-meta {
+    display: block;
+    color: var(--muted);
+    font-size: 0.76rem;
+  }
 }
 
 .new-family-detail-list {
@@ -3398,7 +3498,8 @@ tbody tr:hover {
   border-right: 0;
 }
 
-.new-family-detail-list div:nth-last-child(-n + 2) {
+.new-family-detail-list div:nth-last-child(2):nth-child(odd),
+.new-family-detail-list div:last-child {
   border-bottom: 0;
 }
 
@@ -7946,6 +8047,15 @@ button.prayer-source-link::after { display: none; }
 }
 
 @media (max-width: 760px) {
+  :root .management-content .topbar:has(.new-family-header-pill) {
+    align-items: center;
+    min-height: 44px;
+  }
+
+  :root .management-content .topbar:has(.new-family-header-pill) :is(.eyebrow, .meta) {
+    display: none;
+  }
+
   .new-family-header-pill {
     font-size: 0.78rem;
     padding: 5px 8px;
@@ -7995,27 +8105,11 @@ button.prayer-source-link::after { display: none; }
   }
 
   .new-family-sync-panel,
-  .new-family-filter-panel,
   .new-family-update-form,
   .new-family-convert-form,
   .new-family-detail-list,
   .new-family-raw dl div {
     grid-template-columns: 1fr;
-  }
-
-  .new-family-stage-panel {
-    margin-top: 12px;
-    margin-inline: 0;
-    padding: 8px;
-  }
-
-  .new-family-stage-chip {
-    min-width: 78px;
-    padding: 8px 9px;
-  }
-
-  .new-family-stage-chip strong {
-    font-size: 0.98rem;
   }
 
   .new-family-row {
@@ -8044,21 +8138,20 @@ button.prayer-source-link::after { display: none; }
     text-align: center;
   }
 
-  .new-family-detail-list div,
-  .new-family-detail-list div:nth-child(2n) {
+  .new-family-detail-list div {
+    grid-template-columns: minmax(86px, 1fr) minmax(0, 2fr);
+    align-items: baseline;
+    gap: 8px;
     border-right: 0;
+    padding: 8px 10px;
   }
 
-  .new-family-detail-list div:nth-last-child(-n + 2) {
+  .new-family-detail-list div:nth-last-child(2):nth-child(odd) {
     border-bottom: 1px solid var(--line-soft);
   }
 
   .new-family-detail-list div:last-child {
     border-bottom: 0;
-  }
-
-  .new-family-table {
-    min-width: 680px;
   }
 
   :root[data-theme="dark"] .sidebar {
