@@ -51,7 +51,7 @@ export function BulletinPage({ viewer, bulletin, imageUrl, canEdit: manager, acc
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
   const webReader = !webEdit && !editing && !review && !!bulletin?.content;
-  const share = bulletin && (imageUrl || bulletin.content) && bulletin.event_date === latestDate ? <BulletinShare eventDate={bulletin.event_date} /> : null;
+  const share = bulletin && (imageUrl || bulletin.content) && bulletin.event_date === latestDate ? <BulletinShare /> : null;
   return <>
     {!webEdit && (!webReader || canEdit || imageUrl) ? <header className="bulletin-heading bulletin-page-heading" lang={locale}>
       {!webReader && <div><p className="eyebrow">{t("bulletinCommunity")}</p><h1><Newspaper size={28} />{t("bulletin")}</h1></div>}
