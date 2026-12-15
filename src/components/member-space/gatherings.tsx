@@ -185,7 +185,7 @@ export function Gatherings({
           <Prayers key={current.session} actor={actor} item={current} title={title(current)} />
         ) : (
           <Checkin
-            key={current.source + ":" + current.scope + ":" + Boolean(scanned)}
+            key={current.source + ":" + current.scope + ":" + (scanned || "")}
             scanned={current.session === session && current.board ? scanned : undefined}
             actor={actor}
             item={current}

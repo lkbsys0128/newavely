@@ -13,25 +13,33 @@ function useScannedCode(session: string | undefined, viewer: Viewer) {
   const [scan, setScan] = useState<{ session: string; code: string }>();
   useEffect(() => {
     if (!session) return;
-    const code = /^#check=([A-F0-9]{6})$/.exec(location.hash)?.[1];
-    if (code) history.replaceState(history.state, "", location.pathname + location.search);
-    const key = "newavely-checkin";
-    try {
-      if (viewer === "guest") {
-        if (code) sessionStorage.setItem(key, JSON.stringify({ session, code, expires: Date.now() + 600000 }));
-        return;
+    const capture = () => {
+      const code = /^#check=([A-F0-9]{6})$/.exec(location.hash)?.[1];
+      if (code) history.replaceState(history.state, "", location.pathname + location.search);
+      const key = "newavely-checkin";
+      try {
+        if (viewer === "guest") {
+          if (code) sessionStorage.setItem(key, JSON.stringify({ session, code, expires: Date.now() + 600000 }));
+          return;
+        }
+        const saved = sessionStorage.getItem(key);
+        sessionStorage.removeItem(key);
+        if (!code && saved && viewer !== "pending") {
+          const pending = JSON.parse(saved);
+          if (pending.session === session && pending.expires > Date.now() && /^[A-F0-9]{6}$/.test(pending.code))
+            setScan({ session, code: pending.code });
+        }
+      } catch {
+        // Storage may be disabled. Manual entry remains available after login.
       }
-      const saved = sessionStorage.getItem(key);
-      sessionStorage.removeItem(key);
-      if (!code && saved && viewer !== "pending") {
-        const pending = JSON.parse(saved);
-        if (pending.session === session && pending.expires > Date.now() && /^[A-F0-9]{6}$/.test(pending.code))
-          setScan({ session, code: pending.code });
-      }
-    } catch {
-      // Storage may be disabled. Manual entry remains available after login.
-    }
-    if (code && typeof viewer === "object") setScan({ session, code });
+      if (code && typeof viewer === "object") setScan({ session, code });
+    };
+    const timer = window.setTimeout(capture, 0);
+    window.addEventListener("hashchange", capture);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("hashchange", capture);
+    };
   }, [session, viewer]);
   return scan && scan.session === session ? scan.code : undefined;
 }
