@@ -24,7 +24,8 @@ test(
       assert.ok(schema.includes(read("db/076_worship_self_checkin.sql").trimEnd()));
       assert.ok(schema.includes(read("db/077_sunday_worship_self_checkin.sql").trimEnd()));
       assert.ok(schema.includes(read("db/078_reopen_group_checkin.sql").trimEnd()));
-      assert.ok(schema.endsWith(read("db/079_restore_cancelled_group_checkin.sql").trimEnd()));
+      assert.ok(schema.includes(read("db/079_restore_cancelled_group_checkin.sql").trimEnd()));
+      assert.ok(schema.endsWith(read("db/080_prayer_sharing.sql").trimEnd()));
       const id = (n) => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
       const setup = (sql) => db.exec("reset role; " + sql);
       const query = async (sql, values) => (await db.query(sql, values)).rows[0]?.v;
@@ -33,7 +34,7 @@ test(
         if (op === "reopen_group") {
           return query("select public.reopen_group_checkin($1,$2,$3) v", [id(spoof), id(spoof + 100), args.session]);
         }
-        const rpc = ["current", "note", "save", "delete", "recent", "archive"].includes(op)
+        const rpc = ["current", "reflection", "note", "save", "delete", "recent", "archive"].includes(op)
           ? "my_sermon_notes"
           : "my_gatherings";
         return query("select public." + rpc + "($1,$2,$3,$4) v", [
@@ -98,6 +99,15 @@ test(
       assert.equal(after.body, "edited");
       assert.equal((await call(1, "delete", { edition, ...edited })).ok, true);
       assert.equal(await call(1, "note", { edition }), null);
+      const reflection = { edition: id(62), prayer: true, body: "my private text" };
+      assert.equal((await call(1, "reflection", reflection)).prayer, true);
+      assert.equal(await call(1, "save", { ...reflection, edition: source }), null);
+      assert.ok((await call(1, "save", reflection)).revision);
+      assert.equal((await call(1, "reflection", reflection)).body, reflection.body);
+      assert.equal((await call(1, "archive"))[0].prayer, true);
+      assert.equal((await call(3, "reflection", reflection)).body, "");
+      assert.equal(await call(3, "note", reflection), null);
+      assert.equal((await call(1, "save", reflection)).error, "conflict");
 
       // My group is visible even before check-in opens. Other screens do not fetch the roster.
       const myGroup = (n) => call(n, "sessions", { includeGroup: true, scope: id(51) });
@@ -122,7 +132,15 @@ test(
       assert.equal(await call(0, "open", { source: id(61), scope }), null);
       const group = await call(0, "open", { source, scope });
       assert.ok(group.code);
-      const prayer = await call(3, "open", { source: id(62) });
+      const prayer = await call(3, "open", { source: id(62), board: true });
+      for (const role of ["leader", "owner", "welcome", "member"]) {
+        await setup(`update members set role='${role}' where id='${id(106)}'`);
+        const entry = (await call(6, "sessions")).items.find(s => s.kind === "prayer");
+        assert.equal(entry.board, true);
+        assert.equal(entry.manager, role === "leader" || role === "owner");
+        assert.equal(await call(6, "board", prayer), null);
+        assert.equal(await call(6, "cancel", prayer), null);
+      }
       assert.equal(await call(4, "check", group), null);
       for (let i = 1; i <= 5; i++)
         assert.equal(
@@ -249,7 +267,8 @@ test(
       assert.equal(await call(0, "restore_group", otherGroup), null);
       assert.deepEqual(await call(4, "restore_group", otherGroup), { ok: true });
       assert.ok((await call(4, "reopen_group", otherGroup)).code);
-      assert.equal(await call(0, "rotate", prayer), null);
+      assert.ok((await call(0, "rotate", prayer)).code);
+      assert.equal(await call(7, "rotate", prayer), null);
       const rotated = await call(3, "rotate", prayer);
       if (rotated.code !== prayer.code) assert.equal((await call(2, "check", prayer)).error, "invalid");
       prayer.code = rotated.code;
@@ -257,6 +276,35 @@ test(
       await call(1, "check", prayer);
       await call(1, "share", { ...topic, session: prayer.session, consent: true });
       assert.equal((await call(2, "prayers", prayer)).length, 1);
+      const writeFor = { ...prayer, member: id(101), body: "private prayer edited", consent: true };
+      assert.equal(await call(3, "board", prayer), null);
+      for (const n of [2,3]) assert.equal(await call(n, "share_for", writeFor), null);
+      assert.equal(await call(2, "candidates", { ...prayer, query: "Synthetic" }), null);
+      const participants = await call(2, "board", prayer);
+      assert.equal(participants.length, 2);
+      assert.ok(participants.every(p => !p.member && !p.account));
+      assert.equal(participants[0].body, null);
+      const person = { ...prayer, member: id(107) };
+      for (const n of [100,105]) assert.equal(await call(0, "confirm_prayer", { ...prayer, member: id(n) }), null);
+      assert.equal((await call(0, "candidates", { ...prayer, query: "Synthetic 7" }))[0].member, id(107));
+      assert.ok((await call(0, "confirm_prayer", person)).ok);
+      assert.equal((await call(7, "board", prayer)).length, 3);
+      await call(0, "check", prayer);
+      const target = (await call(0, "board", prayer)).find(p => p.member === id(101));
+      assert.equal((await call(0, "share_for", writeFor)).error, "changed");
+      assert.equal(await call(0, "share_for", { ...writeFor, member: id(104) }), null);
+      assert.equal(await call(0, "share_for", { ...writeFor, revision: target.revision, consent: false }), null);
+      assert.ok((await call(0, "share_for", { ...writeFor, revision: target.revision })).ok);
+      assert.equal((await call(1, "board", prayer))[0].managed, true);
+      const own = (await call(1, "board", prayer))[0];
+      assert.ok((await call(1, "share", { ...writeFor, revision: own.revision, body: "private prayer by author" })).ok);
+      assert.equal((await call(1, "board", prayer))[0].managed, false);
+      assert.ok((await call(0, "share_for", { ...writeFor, ...person })).ok);
+      assert.ok((await call(3, "revoke", person)).ok);
+      assert.equal(await call(7, "board", prayer), null);
+      assert.equal(await call(7, "check", prayer), null);
+      await call(3, "confirm_prayer", person);
+      assert.equal((await call(7, "board", prayer))[0].body, null);
       // Worship shares attendance records, never prayer visibility or group membership.
       const service = id(70);
       await setup(`insert into attendance_events(id,event_date,title) values
@@ -317,6 +365,8 @@ test(
       assert.equal(await call(4, "check", prayer), null);
       await setup("update app_private.gatherings set expires_at=now()-interval '1 minute'");
       assert.equal(await call(2, "prayers", prayer), null);
+      assert.equal(await call(0, "board", prayer), null);
+      assert.equal(await call(0, "share_for", writeFor), null);
       assert.deepEqual(await call(2, "erase_closed"), { ok: true });
       await setup("select 1");
       assert.equal(

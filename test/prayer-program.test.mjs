@@ -67,6 +67,24 @@ test("prayer reader uses the bulletin's document header and compact numbered row
   assert.match(page, /savePrayerMeeting/);
 });
 
+test("the reader adds one sharing step after reflection without changing the public program", () => {
+  const language = { useLanguage: () => ({ locale: "ko", t: key => key }) };
+  const { PrayerProgram } = appModuleLoader({ mocks: {
+    "@/components/language-provider": language, "./language-provider": language,
+  } })("src/components/prayer-program.tsx");
+  const meeting = { id: "11111111-1111-4111-8111-111111111110", entries: [
+    { title: "묵상/나눔", detail: "본문" }, { title: "찬양", detail: "제목" },
+  ] };
+  const render = () => load(renderToStaticMarkup(createElement(PrayerProgram, { meeting, sharing: true })));
+  const $ = render();
+  assert.equal($("li").length, 3);
+  assert.equal($("li").eq(1).find("a").attr("href"), "/community?prayer=" + meeting.id);
+  assert.equal(meeting.entries.length, 2);
+  meeting.entries.splice(1, 0, { title: "기도제목 나눔", detail: "기존 안내" });
+  assert.equal(render()("li").length, 3);
+  assert.equal(render()("li").eq(1).find("p").text(), "기존 안내");
+});
+
 test("prayer date supports Korean and English without shifting the date", () => {
   const { formatPrayerDate } = loadTsModule("../src/lib/prayer-meetings.ts");
   assert.equal(formatPrayerDate("2026-09-21"), "2026년 9월 21일 월요일");

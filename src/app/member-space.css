@@ -216,6 +216,38 @@
   border-top: 1px solid var(--line);
   margin-top: 12px;
 }
+.mx-topic-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mx .mx-topic-line h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.mx-check-qr {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin-block: 16px;
+}
+.mx-check-qr svg {
+  width: min(248px, 100%);
+  height: auto;
+}
+.prayer-worship-content .mx-prayer-board-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 6px;
+  color: var(--accent);
+  font-weight: var(--font-weight-ui);
+  text-decoration: none;
+}
+.mx-prayer-board-link:hover { text-decoration: underline; }
+.page-view:has(> .mx-note-trigger),
 .web-bulletin:has(.mx-note-trigger) {
   padding-bottom: 72px;
 }
