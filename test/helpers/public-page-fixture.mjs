@@ -16,6 +16,7 @@ export function publicPageFixture({ role = "member", status = "active", user = t
     get_public_bulletin: { data: publishedBulletin, error: null },
     get_bulletin_history: { data: [draftBulletin, olderBulletin], error: null },
     get_latest_prayer_meeting: { data: latestMeeting, error: null },
+    get_member_profile_directory: { data: [], count: 0, error: null },
     history: { data: meetingHistory, error: null, count: 2 },
     selected: { data: latestMeeting, error: null },
     signed: { data: { signedUrl: "https://example.com/synthetic-signed-image" }, error: null },
@@ -38,7 +39,10 @@ export function publicPageFixture({ role = "member", status = "active", user = t
       };
       return query;
     },
-    rpc(name, args) { return invoke(name, { args }); },
+    rpc(name, args, options) {
+      if (name === "get_member_profile_directory") return { select: columns => invoke(name, { args, options, columns }) };
+      return invoke(name, { args });
+    },
     storage: { from: bucket => ({ createSignedUrl: (path, ttl) => invoke("signed", { bucket, path, ttl }) }) },
   };
   const load = appModuleLoader({ read, mocks: {

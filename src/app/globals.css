@@ -8383,22 +8383,78 @@ button.prayer-source-link::after { display: none; }
 .web-bulletin-sequence { min-width: 22px; color: var(--accent); font-size: 12px; font-variant-numeric: tabular-nums; }
 .web-bulletin-standing { font-size: 15px; color: var(--muted); font-weight: var(--font-weight-ui); }
 .web-bulletin-worship .web-bulletin-row-content { margin-left: 28px; }
-.prayer-worship-section { padding: 20px 0; }
-.prayer-worship-section > h3 { margin: 0; padding-bottom: 12px; border-bottom: 1px solid var(--line); font-size: 18px; font-weight: var(--font-weight-ui); }
+.prayer-reader { max-width: var(--reading-width); margin-inline: auto; }
+.prayer-masthead .prayer-commands { flex-wrap: nowrap; gap: 0; margin-right: -8px; }
+:root .editorial-shell .prayer-masthead .prayer-commands .action-icon {
+  border: 0; box-shadow: none; background: transparent; color: var(--muted);
+}
+:root .editorial-shell .prayer-masthead .prayer-commands .action-icon:hover { color: var(--ink); background: var(--interaction-hover); }
+:root .prayer-masthead .web-bulletin-title > .wave-line { margin-top: 12px; }
+.prayer-masthead .web-bulletin-title h1 { margin: 0 0 6px; }
+.prayer-masthead .web-bulletin-date { gap: 8px; }
+.prayer-masthead .web-bulletin-date span + span::before { content: "·"; margin-right: 8px; }
+.prayer-reader .prayer-history { margin-top: 0; border: 0; padding-top: 12px; }
+.prayer-reader .prayer-history-heading { margin: 0; padding: 4px 0 12px; border-bottom: 1px solid var(--line); }
+.prayer-reader .prayer-history .meta { font-size: 13px; }
+.prayer-reader .prayer-history li a { padding: 14px 10px; font-weight: var(--font-weight-ui); }
+.prayer-reader .prayer-history li .meta { font-weight: 400; }
+.prayer-worship-program { margin-block: 0; }
 .prayer-worship-list { list-style: none; margin: 0; padding: 0; }
-.prayer-worship-row { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.prayer-worship-row {
+  display: grid; grid-template-columns: 124px minmax(0, 1fr); column-gap: 16px;
+  align-items: baseline; padding-block: 18px; border-bottom: 1px solid var(--line);
+}
+.prayer-worship-row:has(.prayer-entry-links) { padding-bottom: 6px; }
 .prayer-worship-row:last-child { border-bottom: 0; }
-.prayer-worship-row h4 { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: baseline; gap: 6px; width: 100%; margin: 0; font-size: 16px; line-height: 1.5; font-weight: var(--font-weight-ui); }
-.prayer-worship-content { margin-left: 28px; min-width: 0; }
-.prayer-worship-content > p { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.75; }
-.prayer-worship-content .prayer-source-link { min-height: 40px; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.prayer-worship-row .web-bulletin-row-heading {
+  display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 6px; margin: 0;
+  color: var(--muted); font-size: 14px; font-weight: var(--font-weight-ui); line-height: 1.6;
+}
+.prayer-worship-row:not([data-kind]) { grid-template-columns: minmax(0, 1fr); }
+.prayer-worship-row:not([data-kind]) h2 { color: var(--ink); font-size: 16px; }
+.prayer-worship-row:not([data-kind]) .prayer-worship-content { padding-left: 28px; }
+.prayer-worship-content { min-width: 0; }
+.prayer-worship-content > p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 16px; line-height: 1.65; }
+.prayer-worship-row[data-kind="prayerSong"] p, .prayer-worship-content strong { font-weight: var(--font-weight-ui); }
+.prayer-line { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; min-height: 1.65em; }
+.prayer-leader, .prayer-reading { color: var(--muted); font-size: 14px; }
+.prayer-line:has(.member-avatar) + .prayer-line,
+.prayer-line + .prayer-line:has(.member-avatar) { margin-top: 6px; }
+.prayer-leader, .prayer-person-options button { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.prayer-line .prayer-leader:has(.member-avatar) { color: inherit; font-size: 15px; font-weight: var(--font-weight-ui); }
+.prayer-leader .member-avatar, .prayer-person-options .member-avatar { width: 30px; height: 30px; }
+.prayer-person-field { min-width: 0; }
+.prayer-person-options, .prayer-person-matches:not(:empty) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 6px; }
+.prayer-person-options button {
+  min-height: 44px; padding: 4px 8px; border: 0; border-radius: 6px; color: inherit;
+  font: inherit; font-size: 14px; background: var(--soft); cursor: pointer;
+}
+.prayer-person-options button:is(:hover, :focus-visible) { background: var(--interaction-hover); }
+.prayer-person-options button:focus-visible { outline: 2px solid var(--accent); }
+.prayer-reading { display: block; margin-top: 3px; }
+.prayer-worship-content .prayer-entry-links { gap: 0 18px; }
+.prayer-worship-content .prayer-source-link {
+  margin: 0; min-height: 44px; min-width: 44px; max-width: 100%; font-size: 14px;
+  color: var(--accent); font-weight: 500; text-decoration: none;
+}
+.prayer-worship-content .prayer-source-link:hover { text-decoration: underline; text-underline-offset: 4px; }
 .prayer-worship-content .prayer-source-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (min-width: 701px) {
+  .prayer-worship-row:has(.prayer-entry-links) { align-items: center; padding-block: 10px; }
+  .prayer-worship-content:has(.prayer-entry-links) {
+    display: flex; align-items: center; justify-content: space-between; gap: 0 20px; flex-wrap: wrap;
+  }
+  .prayer-worship-content .prayer-entry-links { margin-left: auto; }
+}
 @media (max-width: 600px) {
-  .prayer-worship-program { margin-block: 16px; }
-  .prayer-worship-program .web-bulletin-title h2 { font-size: 21px; }
-  .prayer-worship-section { padding-block: 16px; }
-  .prayer-worship-row h4 { font-size: 15px; }
-  .prayer-worship-content > p { font-size: 14px; }
+  .prayer-masthead .bulletin-edition-heading { gap: 14px; }
+  .prayer-worship-row { grid-template-columns: 88px minmax(0, 1fr); column-gap: 10px; padding-block: 14px; }
+  .prayer-worship-row .web-bulletin-row-heading { font-size: 13px; gap: 3px; }
+  .prayer-worship-content .prayer-entry-links { gap: 0 14px; }
+}
+@media (max-width: 360px) {
+  .prayer-worship-row { column-gap: 6px; }
+  .prayer-worship-content .prayer-entry-links { gap: 0 10px; }
 }
 .web-bulletin-footnote { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.6; color: var(--muted); }
 .web-bulletin-links { list-style: none; padding: 0; margin: 0; }
