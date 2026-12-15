@@ -16,6 +16,7 @@ import { DndContext, closestCenter, PointerSensor, KeyboardSensor, useSensor, us
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { PrayerEditRow } from "@/components/prayer-edit-row";
 import { toPrayerEditEntry } from "@/lib/prayer-editor";
+import type { PrayerLeader } from "@/lib/prayer-leaders";
 import { createPrayerGenerationDraft } from "@/lib/prayer-generation-draft";
 import { savePrayerMeeting } from "@/app/prayer/actions";
 import { formatPrayerDate, serializePrayerEntry, type PrayerMeeting, type PrayerSummary } from "@/lib/prayer-meetings";
@@ -24,7 +25,7 @@ const PrayerGenerationPanel = dynamic(() => import("@/components/prayer-generati
 
 type Props = { meeting: PrayerMeeting | null; history: PrayerSummary[]; canEdit: boolean; creating: boolean; today: string; page: number; count: number; error: string; generationEnabled?: boolean; editingRequested?: boolean; initialCreationMode?: "ai" | "manual" };
 
-export function PrayerMeetingPage({ meeting, history, canEdit, creating, today, page, count, error, generationEnabled = false, editingRequested = false, initialCreationMode }: Props) {
+export function PrayerMeetingPage({ meeting, leaders = [], history, canEdit, creating, today, page, count, error, generationEnabled = false, editingRequested = false, initialCreationMode }: Props & { leaders?: PrayerLeader[] }) {
   const { t, locale } = useLanguage();
   const router = useRouter();
   const [editing, setEditing] = useState(canEdit && (creating || (editingRequested && Boolean(meeting))));
@@ -119,7 +120,7 @@ export function PrayerMeetingPage({ meeting, history, canEdit, creating, today, 
         setDirty(true);
       }} accessibility={{ screenReaderInstructions: { draggable: "스페이스 키로 순서를 잡고 위아래 방향키로 이동하세요. 스페이스 키로 놓거나 Escape 키로 취소할 수 있습니다." } }}>
         <SortableContext items={entries.map((entry) => entry.key)} strategy={verticalListSortingStrategy}>
-          <div className="prayer-edit-rows">{entries.map((entry, index) => <PrayerEditRow key={entry.key} entry={entry} index={index} pending={pending} onlyRow={entries.length === 1}
+          <div className="prayer-edit-rows">{entries.map((entry, index) => <PrayerEditRow key={entry.key} entry={entry} leaders={leaders} index={index} pending={pending} onlyRow={entries.length === 1}
             onChange={(changed) => { setEntries((current) => current.map((item) => item.key === changed.key ? changed : item)); setDirty(true); }}
             onDelete={() => { setEntries((current) => current.filter((item) => item.key !== entry.key)); setDirty(true); }} />)}</div>
         </SortableContext>
@@ -135,7 +136,7 @@ export function PrayerMeetingPage({ meeting, history, canEdit, creating, today, 
         ...(canEdit ? [{ id: "prayer-history", label: "viewPrayerHistory" as const }] : []),
       ]}>
         <PageView view="prayer-program">
-          <div id="prayer-program">{meeting ? <PrayerProgram meeting={meeting} /> : !error ? <div className="prayer-empty"><h2>{t("prayerEmpty")}</h2>{canEdit ? <Link className="primary-button" href="/prayer?new=1"><Plus size={16} />{t("prayerFirst")}</Link> : null}</div> : null}</div>
+          <div id="prayer-program">{meeting ? <PrayerProgram meeting={meeting} leaders={canEdit ? leaders : []} /> : !error ? <div className="prayer-empty"><h2>{t("prayerEmpty")}</h2>{canEdit ? <Link className="primary-button" href="/prayer?new=1"><Plus size={16} />{t("prayerFirst")}</Link> : null}</div> : null}</div>
         </PageView>
         {canEdit ? (
           <PageView view="prayer-history">

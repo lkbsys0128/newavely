@@ -8416,8 +8416,21 @@ button.prayer-source-link::after { display: none; }
 .prayer-worship-content { min-width: 0; }
 .prayer-worship-content > p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 16px; line-height: 1.65; }
 .prayer-worship-row[data-kind="prayerSong"] p, .prayer-worship-content strong { font-weight: var(--font-weight-ui); }
-.prayer-line { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 0 8px; min-height: 1.65em; }
+.prayer-line { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; min-height: 1.65em; }
 .prayer-leader, .prayer-reading { color: var(--muted); font-size: 14px; }
+.prayer-line:has(.member-avatar) + .prayer-line,
+.prayer-line + .prayer-line:has(.member-avatar) { margin-top: 6px; }
+.prayer-leader, .prayer-person-options button { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.prayer-line .prayer-leader:has(.member-avatar) { color: inherit; font-size: 15px; font-weight: var(--font-weight-ui); }
+.prayer-leader .member-avatar, .prayer-person-options .member-avatar { width: 30px; height: 30px; }
+.prayer-person-field { min-width: 0; }
+.prayer-person-options, .prayer-person-matches:not(:empty) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 6px; }
+.prayer-person-options button {
+  min-height: 44px; padding: 4px 8px; border: 0; border-radius: 6px; color: inherit;
+  font: inherit; font-size: 14px; background: var(--soft); cursor: pointer;
+}
+.prayer-person-options button:is(:hover, :focus-visible) { background: var(--interaction-hover); }
+.prayer-person-options button:focus-visible { outline: 2px solid var(--accent); }
 .prayer-reading { display: block; margin-top: 3px; }
 .prayer-worship-content .prayer-entry-links { gap: 0 18px; }
 .prayer-worship-content .prayer-source-link {

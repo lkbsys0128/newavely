@@ -8,6 +8,49 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { load } from "cheerio";
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 
+test("leader suggestions change only one line and expose no directory identifiers", () => {
+  const { prayerLeaderDirectory, assignPrayerLeader, visiblePrayerLeaders, findPrayerLeader } = appModuleLoader()("src/lib/prayer-leaders.ts");
+  const rows = ["김하늘", "김예시", "김예시", "이소망"].map(name => ({
+    name, id: "private", group_name: "private", profile_avatar: { kind: "preset", preset: "heart", extra: "private" },
+  }));
+  const leaders = prayerLeaderDirectory(rows);
+  assert.doesNotMatch(JSON.stringify(leaders), /private/);
+  assert.equal(findPrayerLeader("김예시", leaders).avatar, null);
+  assert.equal(findPrayerLeader("김하", leaders), undefined);
+  const detail = assignPrayerLeader("시작기도 - 김\n릴레이 기도\n마무리 기도", 0, "김하늘");
+  assert.equal(detail, "시작기도 - 김하늘\n릴레이 기도\n마무리 기도");
+  assert.equal(assignPrayerLeader("김", 0, "김하늘"), "김하늘");
+  const visible = visiblePrayerLeaders([{title:"기도", detail}, {title:"찬양", detail:"이소망"}], leaders);
+  assert.deepEqual(Array.from(visible, p => p.name), ["김하늘"]);
+});
+
+test("only unambiguous exact names in prayer lines get member avatars, never in public", () => {
+  const language = { useLanguage: () => ({ locale: "ko", t: key => key }) };
+  const loadApp = appModuleLoader({ mocks: {
+    "@/components/language-provider": language, "./language-provider": language,
+  } });
+  const { PrayerProgram } = loadApp("src/components/prayer-program.tsx");
+  const meeting = { entries: [
+    {title:"기도", detail:"시작기도 - 김하늘 형제\n이소망\n마무리 기도 - 박예시\n김하늘을 위한 기도"},
+    {title:"찬양", detail:"김하늘"},
+  ] };
+  const leaders = [
+    {name:"김하늘", avatar:{kind:"preset",preset:"heart"}},
+    {name:"이소망", avatar:{kind:"preset",preset:"default"}},
+    {name:"박예시", avatar:null},
+  ];
+  const $ = load(renderToStaticMarkup(createElement(PrayerProgram, { meeting, leaders })));
+  assert.equal($(".member-avatar").length, 2);
+  assert.equal($(".prayer-line").eq(0).find(".avatar-rose").length, 1);
+  assert.match($(".prayer-line").eq(0).text(), /김하늘 형제/);
+  assert.equal($(".prayer-line").eq(1).find(".avatar-neutral").length, 1);
+  assert.match($(".prayer-line").eq(2).text(), /박예시/);
+  assert.equal($(".prayer-line").eq(3).text(), "김하늘을 위한 기도");
+  const guest = load(renderToStaticMarkup(createElement(PrayerProgram, { meeting })));
+  assert.equal(guest(".member-avatar").length, 0);
+  assert.match(guest(".prayer-line").first().text(), /김하늘 형제/);
+});
+
 test("prayer reader uses the bulletin's document header and compact numbered rows", () => {
   const source = read("../src/components/prayer-program.tsx");
   assert.match(source, /web-bulletin-title/);

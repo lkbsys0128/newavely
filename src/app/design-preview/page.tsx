@@ -142,14 +142,20 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     }));
     return <main className="main-content prayer-page"><PrayerMeetingPage
       meeting={{ ...history[0], updated_at: history[0].created_at, version: 1, entries: [
-        { title: "기도", detail: "시작기도 - 인도자" },
+        { title: "기도", detail: "시작기도 - 김하늘 형제" },
         song("주님의 사랑"), song("나의 안에 거하라"),
-        { title: "기도", detail: "릴레이 기도\n마무리 기도 - 인도자" },
+        { title: "기도", detail: "릴레이 기도\n마무리 기도 - 이소망" },
         { title: "묵상/나눔", detail: "시편 23:1–6\n생명의삶 — 나의 목자 되신 주님", sourceUrl: "https://example.org/passage", sourceLabels: { "https://example.org/passage": "성경 말씀" } },
         song("주의 아름다움은 말로 다"), { title: "찬양", detail: "감사함으로" },
         { title: "기도", detail: "통성기도\n마무리 기도" },
       ] }}
-      history={history} canEdit={edit === "1"} creating={false} generationEnabled today="2026-12-09" page={1} count={history.length} error="" />
+      leaders={edit === "1" ? [
+        { name: "김하늘", avatar: { kind: "preset", preset: "star" } },
+        { name: "이소망", avatar: { kind: "preset", preset: "sprout" } },
+        { name: "김예시", avatar: { kind: "preset", preset: "heart" } },
+        { name: "박예시", avatar: null },
+      ] : []}
+      history={history} canEdit={edit === "1"} editingRequested={edit === "1" && state === "edit"} creating={false} generationEnabled today="2026-12-09" page={1} count={history.length} error="" />
     </main>;
   }
   if (view === "prayer") return <main className="main-content prayer-page"><PrayerMeetingPage
