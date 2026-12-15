@@ -6,6 +6,7 @@ import { getRenderMemberRow } from "@/lib/supabase/current-member-row";
 import { seattleDate, type PrayerMeeting, type PrayerSummary } from "@/lib/prayer-meetings";
 import { getPrayerAgentConfig } from "@/lib/prayer-agent-server";
 import { PrayerApiUsage } from "@/components/prayer-api-usage";
+import { prayerLeaderDirectory, visiblePrayerLeaders, type PrayerLeader } from "@/lib/prayer-leaders";
 
 import { spaceEnabled } from "@/lib/supabase/member-space";
 import { LocalizedText } from "@/components/language-provider";
@@ -26,6 +27,7 @@ export default async function PrayerPage({ searchParams }: { searchParams: Promi
   let error = "";
   const page = Math.max(1, Math.min(10000, Number.parseInt(String(params.page ?? "1"), 10) || 1));
   let creating = false;
+  let leaders: PrayerLeader[] = [];
   try {
     if (!hasSupabaseEnv()) throw new Error("setup");
     const { supabase, user } = await getRequestAuth();
@@ -40,13 +42,16 @@ export default async function PrayerPage({ searchParams }: { searchParams: Promi
       const historyQuery = supabase.from("prayer_meetings").select("id, event_date, created_at", { count: "exact" })
         .order("created_at", { ascending: false }).order("id", { ascending: false }).range((page - 1) * 20, page * 20 - 1);
       const meetingQuery = creating ? null : supabase.from("prayer_meetings").select("id, event_date, entries, version, created_at, updated_at");
-      const [result, selected] = await Promise.all([
+      const [result, selected, directory] = await Promise.all([
         historyQuery,
         meetingQuery
           ? typeof params.id === "string"
             ? meetingQuery.eq("id", params.id).maybeSingle()
             : meetingQuery.order("event_date", { ascending: false }).limit(1).maybeSingle()
           : Promise.resolve({ data: null, error: null }),
+        // A partial directory cannot reliably distinguish people with identical names.
+        Promise.resolve(supabase.rpc("get_member_profile_directory", {}, { count: "exact" })
+          .select("name,profile_avatar")).catch(() => null),
       ]);
       if (result.error) throw result.error;
       history = result.data as PrayerSummary[];
@@ -55,6 +60,10 @@ export default async function PrayerPage({ searchParams }: { searchParams: Promi
         if (selected.error) throw selected.error;
         meeting = selected.data as PrayerMeeting | null;
         if (params.id && !meeting) error = "선택한 기도회를 찾을 수 없습니다.";
+      }
+      if (!error && directory && !directory.error && Array.isArray(directory.data) && directory.count === directory.data.length) {
+        const profiles = prayerLeaderDirectory(directory.data);
+        leaders = creating || params.edit === "1" ? profiles : visiblePrayerLeaders(meeting?.entries ?? [], profiles);
       }
     } else {
       // Ignore all event/history query parameters for public viewers.
@@ -71,7 +80,7 @@ export default async function PrayerPage({ searchParams }: { searchParams: Promi
       <Link className="mx-meeting-link" href="/community?kind=prayer"><LocalizedText id="mxCheckPrayer"/></Link>}
     <PrayerMeetingPage key={`${meeting?.id ?? (creating ? "new" : "empty")}:${meeting?.version ?? 0}:${editingRequested}:${params.mode}`}
     initialCreationMode={params.mode === "manual" ? "manual" : params.mode === "ai" && getPrayerAgentConfig() ? "ai" : undefined}
-    meeting={meeting} history={history} canEdit={canEdit && !error} creating={creating} today={today}
+    meeting={meeting} leaders={leaders} history={history} canEdit={canEdit && !error} creating={creating} today={today}
     page={page} count={count} error={error} generationEnabled={Boolean(getPrayerAgentConfig())} editingRequested={editingRequested} />
     {canViewUsage && !creating && !editingRequested ? <PrayerApiUsage /> : null}</main>;
 }

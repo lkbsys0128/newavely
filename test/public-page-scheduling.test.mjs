@@ -47,6 +47,8 @@ test("anonymous and unlinked viewers use only latest public content, without his
     assert.ok(!fixture.calls.some(call => ["get_bulletin_history", "history", "selected"].includes(call.name)));
     if (identity.user === false) assert.ok(!fixture.calls.some(call => call.name === "member"));
     if (route === "prayer") {
+      assert.ok(!fixture.calls.some(call => call.name === "get_member_profile_directory"));
+      assert.equal(result.leaders.length, 0);
       assert.equal(result.creating, false);
       assert.equal(result.editingRequested, false);
       assert.equal(fixture.calls.find(call => call.name === "get_latest_prayer_meeting").args, undefined);
@@ -100,6 +102,7 @@ test("prayer role/status matrix gates concurrent private reads on active/care me
     assert.equal(result.canEdit, registered, `${role}/${status}`);
     assert.equal(result.meeting, registered ? olderMeeting : latestMeeting);
     assert.equal(result.editingRequested, registered);
+    assert.equal(fixture.calls.some(call => call.name === "get_member_profile_directory"), registered);
     assert.equal(result.history.length, registered ? 2 : 0);
     const history = fixture.calls.find(call => call.name === "history");
     const selected = fixture.calls.find(call => call.name === "selected");
@@ -113,6 +116,28 @@ test("prayer role/status matrix gates concurrent private reads on active/care me
   }
 });
 
+test("prayer readers receive only matches and directory errors never block the order", async () => {
+  const meeting = { ...latestMeeting, entries: [{ title: "기도", detail: "시작기도 - 김하늘" }] };
+  const data = ["김하늘", "이소망"].map(name => ({ name, id: "private", profile_avatar: {kind: "preset", preset: "star"} }));
+  const overrides = {
+    selected: async () => ({ data: meeting, error: null }),
+    get_member_profile_directory: async () => ({ data, count: 2, error: null }),
+  };
+  const fixture = publicPageFixture({ overrides });
+  const reader = await fixture.render("prayer");
+  assert.deepEqual(Array.from(reader.leaders, person => person.name), ["김하늘"]);
+  assert.doesNotMatch(JSON.stringify(reader.leaders), /private/);
+  assert.equal(fixture.calls.find(call => call.name === "get_member_profile_directory").columns, "name,profile_avatar");
+  assert.equal((await fixture.render("prayer", { edit: "1" })).leaders.length, 2);
+  for (const failure of [async () => ({ data, count: 3 }), async () => { throw new Error("offline"); }]) {
+    const fallback = publicPageFixture({ overrides: { ...overrides, get_member_profile_directory: failure } });
+    const result = await fallback.render("prayer");
+    assert.equal(result.error, "");
+    assert.equal(result.meeting, meeting);
+    assert.equal(result.leaders.length, 0);
+  }
+});
+
 test("prayer history and body overlap only after membership; creation skips the body read", async () => {
   const member = deferred(), history = deferred(), selected = deferred();
   const fixture = publicPageFixture({ overrides: {
@@ -123,7 +148,7 @@ test("prayer history and body overlap only after membership; creation skips the 
   assert.deepEqual(fixture.calls.map(call => call.name), ["auth", "member"]);
   member.resolve({ data: { role: "member", status: "active" }, error: null });
   await tick();
-  assert.deepEqual(new Set(fixture.calls.map(call => call.name)), new Set(["auth", "member", "history", "selected"]));
+  assert.deepEqual(new Set(fixture.calls.map(call => call.name)), new Set(["auth", "member", "history", "selected", "get_member_profile_directory"]));
   const body = fixture.calls.find(call => call.name === "selected");
   assert.deepEqual(structuredClone(body.orders), [["event_date", { ascending: false }]]);
   assert.equal(body.limit, 1);
