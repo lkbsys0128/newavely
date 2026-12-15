@@ -111,13 +111,19 @@ export function Gatherings({
   const [selected, select] = useState(session || "");
   const [reading, read] = useState(false);
   const all = listing.data?.items || [];
-  const items = all.filter((s) => shared ? s.confirmed && s.kind !== "worship" : !kind || s.kind === kind);
+  const items = all.filter((s) => shared ? canReadPrayers(s) : !kind || s.kind === kind);
   const current = kind === "worship" && !shared
     ? items[0]
     : items.find((s) => s.session === selected || s.source + ":" + s.scope === selected);
   const title = (s: Session) => s.kind === "group" ? s.label + " · " + t("mxGroup")
     : t(s.kind === "worship" ? "mxWorship" : "mxPrayer");
-  const stateLabel = (s: Session) => t(s.kind === "worship" && s.state === "cancelled" ? "mxWorshipStopped" : states[s.state]);
+  const stateLabel = (s: Session) => {
+    if (s.state === "cancelled") {
+      if (s.kind === "worship") return t("mxWorshipStopped");
+      if (s.kind === "group") return t("mxGroupCheckinCancelled");
+    }
+    return t(states[s.state]);
+  };
   const day = (s: Session) =>
     new Date(s.date + "T12:00:00Z").toLocaleDateString(locale, {
       month: "long",
@@ -166,7 +172,7 @@ export function Gatherings({
           <p>{t("mxUnavailable")}</p>
         ) : current.kind === "worship" && kind !== "worship" ? (
           <SundayWorship actor={actor} />
-        ) : reading && current.confirmed && current.kind !== "worship" ? (
+        ) : reading && canReadPrayers(current) ? (
           <Prayers key={current.session} actor={actor} item={current} title={title(current)} />
         ) : (
           <Checkin
@@ -245,6 +251,10 @@ function EraseClosed({ actor }: { actor: Actor }) {
   );
 }
 
+function canReadPrayers(session: Session) {
+  return session.kind !== "worship" && session.confirmed && !session.sharingClosed;
+}
+
 function Checkin({
   actor,
   item: s,
@@ -265,6 +275,7 @@ function Checkin({
   const { t } = useLanguage();
   const [enter, setEnter] = useState(false);
   const worship = s.kind === "worship";
+  const sharingEnded = s.sharingClosed || s.state === "cancelled";
   const [code, input] = useState("");
   const { busy, error, run } = useMutation(actor);
   return (
@@ -278,7 +289,7 @@ function Checkin({
               <Check aria-hidden />
               {t("mxConfirmed")}
             </p>
-            {!worship && <p>{t("mxConfirmedSub")}</p>}
+            {canReadPrayers(s) && <p>{t("mxConfirmedSub")}</p>}
           </>
         ) : s.state === "open" && s.eligible ? (
           enter ? (
@@ -319,7 +330,9 @@ function Checkin({
       </div>
       {worship ? (
         <Row icon={CalendarCheck} title={t("mxWorshipDone")} href="/space/attendance" />
-      ) : s.confirmed ? (
+      ) : sharingEnded ? (
+        <small>{t("mxSharingEnded")}</small>
+      ) : canReadPrayers(s) ? (
         <Row icon={Heart} title={t("mxToday")} sub={t("mxConfirmedSub")} onClick={read} />
       ) : (
         <div className="mx-row">
@@ -330,12 +343,12 @@ function Checkin({
           </span>
         </div>
       )}
-      {!worship && <small>{t("mxSeparate")}</small>}
+      {!worship && !sharingEnded && <small>{t("mxSeparate")}</small>}
       <button type="button" onClick={reload}>
         <RefreshCw size={16} aria-hidden />
         {t("mxRefresh")}
       </button>
-      {s.manager && s.state !== "cancelled" && <Host actor={actor} item={s} reload={reload} />}
+      {s.manager && (s.state !== "cancelled" || s.restoreAvailable) && <Host actor={actor} item={s} reload={reload} />}
     </>
   );
 }
@@ -346,25 +359,39 @@ function Host({ actor, item: s, reload }: { actor: Actor; item: Session; reload:
   const [show, toggle] = useState(false);
   const { busy, error, run } = useMutation(actor);
   const [revision, bump] = useState(0);
-  const reopen = s.kind === "group" && s.today && s.state === "closed";
+  const cancelled = s.state === "cancelled";
+  const closed = s.attendanceClosed ?? (s.state === "closed");
+  const reopen = s.kind === "group" && s.today && closed && !cancelled;
   function action(op: string, member?: string) {
-    if ((op === "revoke" || op === "cancel") && !confirm(t(s.kind === "worship" ? "mxStopWorshipAsk" : "mxConfirm"))) return;
+    if (op === "cancel") {
+      const question = s.kind === "worship" ? "mxStopWorshipAsk" : s.kind === "group" ? "mxCancelGroupAsk" : "mxConfirm";
+      if (!confirm(t(question))) return;
+    }
+    if (op === "revoke" && !confirm(t("mxConfirm"))) return;
     void run<{ code?: string }>(op, { session: s.session, source: s.source, scope: s.scope, member }, (r) => {
       if (r.code) setCode(r.code);
+      if (op === "cancel" || op === "restore_group") {
+        setCode("");
+        toggle(false);
+      }
       bump((v) => v + 1);
       reload();
     });
   }
   return (
-    <details className="mx-block" open={reopen || !!code || undefined}>
+    <details className="mx-block" open={s.restoreAvailable || reopen || !!code || undefined}>
       <summary>{t("mxHost")}</summary>
-      {code && s.state !== "closed" && (
+      {code && !closed && !cancelled && (
         <p role="status">
           {t("mxCode")} <strong className="mx-code">{code}</strong>
         </p>
       )}
       <div className="mx-tools">
-        {!s.session ? (
+        {cancelled ? (
+          <button disabled={busy} onClick={() => action("restore_group")} type="button">
+            {t("mxRestoreGroup")}
+          </button>
+        ) : !s.session ? (
           <button disabled={busy || !!code} onClick={() => action("open")}>
             {t("mxOpen")}
           </button>
@@ -375,7 +402,7 @@ function Host({ actor, item: s, reload }: { actor: Actor; item: Session; reload:
                 {t("mxReopenGroup")}
               </button>
             )}
-            {s.today && s.state !== "closed" && (
+            {s.today && !closed && (
               <button disabled={busy} onClick={() => action("rotate")}>
                 {t("mxRotate")}
               </button>
@@ -384,13 +411,13 @@ function Host({ actor, item: s, reload }: { actor: Actor; item: Session; reload:
               {t("mxRoster")}
             </button>
             <button disabled={busy} onClick={() => action("cancel")}>
-              {t(s.kind === "worship" ? "mxStopWorship" : "mxCancelSession")}
+              {t(s.kind === "worship" ? "mxStopWorship" : s.kind === "group" ? "mxCancelGroup" : "mxCancelSession")}
             </button>
           </>
         )}
       </div>
       {error && <p role="alert">{t(error)}</p>}
-      {show && s.session && (
+      {show && s.session && !cancelled && (
         <Roster
           actor={actor}
           session={s.session}
