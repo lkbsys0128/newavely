@@ -65,7 +65,7 @@ export function PrayerMeetingPage({ meeting, leaders = [], history, canEdit, cre
     }
   }
   const commands = <div className="prayer-commands">
-        {meeting && !editing && !error ? <PrayerShare key={meeting.id} meetingId={meeting.id} eventDate={meeting.event_date} /> : null}
+        {meeting && !editing && !error ? <PrayerShare /> : null}
         {canEdit && !editing ? <>
           <ActionOptions label={t("newPrayer")} icon={<Plus size={20} aria-hidden="true" />}>
             {generationEnabled ? <Link href="/prayer?new=1&mode=ai"><Sparkles size={17} />{t("createAi")}</Link> : null}

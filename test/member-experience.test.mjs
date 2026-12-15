@@ -23,7 +23,8 @@ test(
       assert.ok(schema.includes(read("db/075_member_experience.sql").trimEnd()));
       assert.ok(schema.includes(read("db/076_worship_self_checkin.sql").trimEnd()));
       assert.ok(schema.includes(read("db/077_sunday_worship_self_checkin.sql").trimEnd()));
-      assert.ok(schema.endsWith(read("db/078_reopen_group_checkin.sql").trimEnd()));
+      assert.ok(schema.includes(read("db/078_reopen_group_checkin.sql").trimEnd()));
+      assert.ok(schema.endsWith(read("db/079_restore_cancelled_group_checkin.sql").trimEnd()));
       const id = (n) => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
       const setup = (sql) => db.exec("reset role; " + sql);
       const query = async (sql, values) => (await db.query(sql, values)).rows[0]?.v;
@@ -189,10 +190,65 @@ test(
         ('${today}'::date+1)::timestamp at time zone 'America/Los_Angeles') v from app_private.gatherings where id=$1`,
         [group.session]), true);
       assert.equal(await query("select count(*)::int v from audit_logs where action='checkin.reopen'"), 1);
+      // Restoring an accidental cancellation enables attendance management without republishing prayers.
+      assert.equal((await call(7, "share", { ...topic, consent: true })).ok, true);
+      assert.equal((await call(7, "prayers", renewed)).length, 1);
+      assert.equal(await call(0, "restore_group", renewed), null);
       await call(0, "cancel", group);
-      assert.equal((await call(2, "sessions")).items.find((r) => r.source === source).state, "cancelled");
+      const sessionFor = async (viewer) => (await call(viewer, "sessions")).items.find((r) => r.session === group.session);
+      assert.equal((await sessionFor(2)).state, "cancelled");
+      assert.equal((await sessionFor(0)).restoreAvailable, true);
+      assert.equal((await sessionFor(7)).restoreAvailable, false);
       assert.equal(await call(0, "check", group), null);
       assert.equal(await call(0, "reopen_group", group), null);
+      for (const n of [1, 3, 4, 7]) assert.equal(await call(n, "restore_group", group), null);
+      await assert.rejects(call(5, "restore_group", group), /unavailable/);
+      await assert.rejects(call(7, "restore_group", group, 0), /unavailable/);
+      assert.equal(await call(3, "restore_group", prayer), null);
+      const pastSession = id(90);
+      await setup(`insert into app_private.gatherings
+        (id,event_id,group_id,event_date,opened_at,closes_at,expires_at,cancelled,code_hash)
+        values('${pastSession}','${id(61)}','${scope}','${today}'::date-1,now()-interval '1 day',
+          now()-interval '12 hours',now()+interval '1 day',true,sha256('former'::bytea))`);
+      assert.equal(await call(0, "restore_group", { session: pastSession }), null);
+      await setup(`alter table public.audit_logs add constraint fixture_reject_restore
+        check (action <> 'checkin.cancel_corrected')`);
+      await assert.rejects(call(0, "restore_group", group), /fixture_reject_restore/);
+      assert.equal((await sessionFor(0)).state, "cancelled");
+      await setup("alter table public.audit_logs drop constraint fixture_reject_restore");
+      assert.deepEqual(await call(0, "restore_group", group), { ok: true });
+      assert.equal(await call(0, "restore_group", group), null);
+      const restored = await sessionFor(0);
+      assert.equal(restored.state, "closed");
+      assert.equal(restored.attendanceClosed, true);
+      assert.equal(restored.sharingClosed, true);
+      assert.equal(restored.restoreAvailable, false);
+      assert.equal(await call(0, "check", renewed), null);
+      assert.equal((await sessionFor(7)).confirmed, true);
+      assert.equal((await call(0, "roster", group)).length, 1);
+      assert.equal(await call(7, "prayers", group), null);
+      assert.equal(await call(7, "share", { ...topic, consent: true }), null);
+      const reopened = await call(0, "reopen_group", group);
+      assert.equal(reopened.session, group.session);
+      assert.notEqual(reopened.code, renewed.code);
+      assert.equal((await call(0, "check", renewed)).error, "invalid");
+      assert.equal((await call(0, "check", reopened)).ok, true);
+      assert.equal((await sessionFor(2)).state, "revoked");
+      assert.equal(await call(0, "prayers", group), null);
+      assert.equal(await call(0, "share", { ...topic, consent: true }), null);
+      await setup("select 1");
+      assert.equal(await query("select count(*)::int v from public.audit_logs where action='checkin.cancel_corrected'"), 1);
+      assert.equal(await query("select expires_at::text v from app_private.gatherings where id=$1", [group.session]), sharingDeadline);
+      const ownSharingCount = () => query("select count(*)::int v from app_private.shared_prayers where session_id=$1 and member=$2", [group.session, id(107)]);
+      assert.equal(await ownSharingCount(), 1);
+      assert.deepEqual(await call(7, "erase_closed"), { ok: true });
+      await setup("select 1");
+      assert.equal(await ownSharingCount(), 0);
+      const otherGroup = await call(4, "open", { source, scope: id(51) });
+      await call(4, "cancel", otherGroup);
+      assert.equal(await call(0, "restore_group", otherGroup), null);
+      assert.deepEqual(await call(4, "restore_group", otherGroup), { ok: true });
+      assert.ok((await call(4, "reopen_group", otherGroup)).code);
       assert.equal(await call(0, "rotate", prayer), null);
       const rotated = await call(3, "rotate", prayer);
       if (rotated.code !== prayer.code) assert.equal((await call(2, "check", prayer)).error, "invalid");

@@ -3,22 +3,21 @@
 import { useRef, useState } from "react";
 import { Share2, Copy, QrCode, X, ArrowLeft, Maximize2, Minimize2 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { buildPrayerShareLink } from "@/lib/prayer-share-link";
-import { formatPrayerDate } from "@/lib/prayer-meetings";
+import { prayerShareLink } from "@/lib/prayer-share-link";
 import { IconAction } from "@/components/action-tools";
 import { useLanguage } from "@/components/language-provider";
 
-export function PrayerShare({ meetingId, eventDate }: { meetingId: string; eventDate: string }) {
+export function PrayerShare() {
   const { t } = useLanguage();
-  return <PageShare eventDate={eventDate} title={t("prayer")} buildLink={(origin) => buildPrayerShareLink(origin, meetingId)} />;
+  return <PageShare description={t("prayerPermanentShare")} title={t("prayer")} buildLink={() => prayerShareLink} />;
 }
 
-export function BulletinShare({ eventDate }: { eventDate: string }) {
+export function BulletinShare() {
   const { t } = useLanguage();
-  return <PageShare eventDate={eventDate} description={t("bulletinPermanentQr")} title={t("bulletin")} buildLink={(origin) => new URL("/bulletin", origin).href} />;
+  return <PageShare description={t("bulletinPermanentQr")} title={t("bulletin")} buildLink={(origin) => new URL("/bulletin", origin).href} />;
 }
 
-function PageShare({ eventDate, title, description, buildLink }: { eventDate: string; title: string; description?: string; buildLink: (origin: string) => string }) {
+function PageShare({ title, description, buildLink }: { title: string; description: string; buildLink: (origin: string) => string }) {
   const { t } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
   const [url, setUrl] = useState("");
@@ -48,7 +47,7 @@ function PageShare({ eventDate, title, description, buildLink }: { eventDate: st
           <h2 id="prayer-share-title">{qr ? title : t("share")}</h2>
           <button className="prayer-icon-button" type="button" aria-label={t("close")} title={t("close")} onClick={() => dialog.current?.close()}><X size={20} /></button>
         </header>
-        <p className="meta">{description || formatPrayerDate(eventDate)}</p>
+        <p className="meta">{description}</p>
         {qr ? <>
           <div className="prayer-share-qr"><QRCodeSVG value={url} size={640} level="M" marginSize={4} bgColor="#ffffff" fgColor="#000000" title={t("qrLabel")} /></div>
           <div className="prayer-share-actions">

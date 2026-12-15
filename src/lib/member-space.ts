@@ -12,6 +12,9 @@ export type Session = {
   manager: boolean;
   eligible: boolean;
   confirmed: boolean;
+  restoreAvailable?: boolean;
+  attendanceClosed?: boolean;
+  sharingClosed?: boolean;
   state: "waiting" | "open" | "limited" | "closed" | "revoked" | "cancelled";
 };
 export type GroupMember = { name: string; avatar: unknown; self: boolean; leader: boolean };
@@ -44,6 +47,7 @@ export const meetingActions = [
   "revoke",
   "roster",
   "cancel",
+  "restore_group",
   "check",
   "prayers",
   "share",
