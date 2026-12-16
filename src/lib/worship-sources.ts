@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { announcementSourceUrl, announcementSpreadsheetId, parseAnnouncementCells } from "./bulletin-announcements";
 import { readGoogleSheetTabCells, worshipMetadataToken } from "./google-sheets";
-import { archiveMatches, matchesSunday, scriptRows, type Materials } from "./worship-materials";
+import { archiveMatches, matchesSunday, matchesWorshipTitle, scriptRows, type Materials } from "./worship-materials";
 import type { Week } from "./weekly-worship";
 
 const songDoc = "1XRkspYWkzw57ZzSTFKpck4GnU3K_N5mUxDgZGjjhu-0";
@@ -24,7 +24,7 @@ async function songs(day: string) {
   const doc = await google<{tabs?: {tabProperties:{title:string;tabId:string}}[]}>(
     "https://docs.googleapis.com/v1/documents/"+songDoc+"?includeTabsContent=true&fields=tabs(tabProperties(title,tabId))",token);
   if (!doc.tabs) throw new Error("tabs");
-  const matches = doc.tabs.map(t=>t.tabProperties).filter(t=>matchesSunday(t.title,day));
+  const matches = doc.tabs.map(t=>t.tabProperties).filter(t=>matchesWorshipTitle(t.title,day));
   if (matches.length>1) throw new Error("ambiguous");
   return {tab:matches[0]?.tabId};
 }
@@ -52,7 +52,7 @@ async function slides(day: string) {
     } while (pageToken);
     return files;
   }
-  const folders = (await list(slideFolder,true)).filter(f=>matchesSunday(f.name,day));
+  const folders = (await list(slideFolder,true)).filter(f=>matchesWorshipTitle(f.name,day));
   if (folders.length>1) throw new Error("ambiguous");
   if (!folders.length) return {};
   const folder=folders[0].id;

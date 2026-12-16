@@ -12,6 +12,24 @@ const rows = [
 
 const fixture=(options={})=>sourceFixture({sheetRows:rows,...options});
 
+test("worship: select the live M/D tab, never a previous Sunday or an archived tab",async()=>{
+  const {api,paths}=fixture({tabTitle:"12/13",archivedTitle:"12/6"});
+  assert.equal((await api.checkWorshipSources("2026-12-13")).tab,"t.sunday");
+  assert.equal((await api.checkWorshipSources("2026-12-06")).tab,undefined);
+  assert.equal((await api.checkWorshipSources(day)).tab,undefined);
+  assert.equal((await fixture({tabTitle:"12/6"}).api.checkWorshipSources("2026-12-06")).tab,"t.sunday");
+  assert.ok(!paths.includes("/v1/responses"));
+});
+
+test("worship: accept labeled Sunday folders but never pick a duplicate or an archived week",async()=>{
+  const check=folderNames=>fixture({folderNames}).api.checkWorshipSources("2026-12-13");
+  const result=await check(["[뉴웨이브] 주일예배_20261213","Archived 12/13","주일예배 2025-12-13"]);
+  assert.equal(result.folder,"sunday");
+  assert.ok(result.sermonZip && result.adsZip);
+  assert.equal((await check(["뉴웨이브 12/13","20261213"])).driveError,true);
+  assert.equal((await check(["주일 12/6","12/13/2025","보관 12/13","12/130"])).folder,undefined);
+});
+
 test("worship sources: read-only scoped tokens, paged archives, no sheet content in snapshot",async()=>{
   const {api,scopes}=fixture();
   const result=await api.checkWorshipSources(day);

@@ -5,7 +5,8 @@ import { createPrayerModuleLoader } from "./load-prayer-module.mjs";
 // Synthetic Google and OpenAI HTTP responses only. No requests leave this loader.
 const key = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({type:"pkcs8",format:"pem"});
 export function sourceFixture({sheetRows,duplicate=false,missing=false,lab=false,tabName="이번주 광고",
-  mocks={},sunday="2026-12-20",rewrite}={}) {
+  mocks={},sunday="2026-12-20",rewrite,tabTitle=sunday,archivedTitle=tabTitle,
+  folderNames=[sunday.replaceAll("-","")]}={}) {
   const scopes=[];
   const paths=[];
   const env={ BULLETIN_AI_ENABLED:"true", BULLETIN_AI_MODEL:"test-model", OPENAI_API_KEY:"local-only", GOOGLE_SERVICE_ACCOUNT_EMAIL:"test@example.invalid", GOOGLE_PRIVATE_KEY:key,
@@ -33,8 +34,9 @@ export function sourceFixture({sheetRows,duplicate=false,missing=false,lab=false
     assert.equal(options.headers.Authorization,"Bearer fake");
     if (url.hostname==="docs.googleapis.com") {
       assert.equal(url.searchParams.get("fields"),"tabs(tabProperties(title,tabId))");
-      const tab={tabProperties:{title:sunday,tabId:"t.sunday"}};
-      return Response.json({tabs:[tab,...(duplicate?[tab]:[]),{tabProperties:{title:"Archived"},childTabs:[tab]}]});
+      const tab={tabProperties:{title:tabTitle,tabId:"t.sunday"}};
+      const archived={tabProperties:{title:archivedTitle,tabId:"t.old"}};
+      return Response.json({tabs:[tab,...(duplicate?[tab]:[]),{tabProperties:{title:"Archived"},childTabs:[archived]}]});
     }
     if(url.hostname==="sheets.googleapis.com") {
       if (!url.searchParams.has("ranges")) return Response.json({sheets:[{properties:{sheetId:0,title:"지난주 광고"}},{properties:{sheetId:7,title:tabName,gridProperties:{rowCount:28}}}]});
@@ -49,7 +51,7 @@ export function sourceFixture({sheetRows,duplicate=false,missing=false,lab=false
       {name:"광고.zip",id:"ads",modifiedTime:"2026-12-18"},
     ]});
     if(!url.searchParams.has("pageToken")) return Response.json({files:[],nextPageToken:"next"});
-    return Response.json({files:[{name:sunday.replaceAll("-",""),id:"sunday"}]});
+    return Response.json({files:folderNames.map((name,i)=>({name,id:i===0?"sunday":"other"+i}))});
   }});
   return {load,api:load("src/lib/worship-sources.ts"), scopes, paths};
 }
