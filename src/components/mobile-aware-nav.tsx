@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  BookOpenText, CalendarDays, CircleUserRound, ClipboardCheck, HandHeart,
+  BookOpenText, CalendarDays, CircleUserRound, ClipboardCheck, HandHeart, ListChecks,
   LayoutDashboard, Link2, MessageSquareText, Network, Newspaper, ScrollText,
   ShieldCheck, UserRoundPlus, UsersRound, type LucideIcon,
 } from "lucide-react";
@@ -24,6 +24,7 @@ const navIcons: Record<string, LucideIcon> = {
   "/prayer": HandHeart,
   "/bulletin": Newspaper,
   "/sermons": BookOpenText,
+  "/worship": ListChecks,
   "/links": Link2,
   "/feedback": MessageSquareText,
   "/permissions": ShieldCheck,

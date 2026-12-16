@@ -39,7 +39,8 @@ test("ministry grants expose only their own pages and operations", () => {
     newFamily: ["new-family:read", "new-family:write"],
     linkManage: ["links:write", "removeLinks"],
   };
-  assert.equal(individualKeys.length, 9);
+  assert.equal(individualKeys.length, 10);
+  assert.ok(individualKeys.includes("ministryLead"));
   for (const [task, rows] of Object.entries(bundles)) {
     assert.equal(allowed("member", task), false);
     assert.deepEqual(new Set(capabilities.filter(key => covers(task, key))), new Set([task, ...rows]));
@@ -151,7 +152,7 @@ test("permission decisions are scoped, auditable, transactional and bound to the
     await assert.rejects(ask(9,"welcome","new-family:read"),/access_denied/);
     await as(7);
     await assert.rejects(ask(8,"welcome","new-family:read"),/access_denied/);
-    for (const key of capabilities.filter(key => !allowed("member",key) && !["publish","sheetSync","sermons","attendanceCheck","attendanceManage","newFamily","linkManage"].includes(key))) {
+    for (const key of capabilities.filter(key => !allowed("member",key) && !["publish","sheetSync","sermons","ministryLead","attendanceCheck","attendanceManage","newFamily","linkManage"].includes(key))) {
       for (const to of roles.filter(role => role !== "member")) {
         if (eligibleRoles(key).includes(to)) {
           await ask(7,to,key);

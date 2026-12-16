@@ -21,6 +21,7 @@ const derived = {
   publish: ["roles:manage", "pcPublish"],
   sheetSync: ["roles:manage", "pcSheets"],
   sermons: ["roles:manage", "pcSermons"],
+  ministryLead: ["roles:manage", "wwPermission"],
   calendar: ["roles:manage", "scopeCalendarManage"],
   attendanceCheck: ["roles:manage", "pcAttendanceCheck"],
   attendanceManage: ["roles:manage", "pcAttendanceManage"],
@@ -33,7 +34,7 @@ const derived = {
 } as const satisfies Record<string, readonly [Permission, MessageKey]>;
 
 export type Capability = Permission | keyof typeof derived;
-export const individualKeys = ["bulletin","publish","sheetSync","sermons","calendar","attendanceCheck","attendanceManage","newFamily","linkManage"] as const satisfies readonly Capability[];
+export const individualKeys = ["bulletin","publish","sheetSync","sermons","ministryLead","calendar","attendanceCheck","attendanceManage","newFamily","linkManage"] as const satisfies readonly Capability[];
 export type IndividualKey = typeof individualKeys[number];
 export function isIndividualKey(key: unknown): key is IndividualKey {
   return individualKeys.some(value => value === key);
@@ -70,6 +71,7 @@ export function covers(grant:IndividualKey, key:Capability) {
   return grant === key || Boolean(includes[grant]?.includes(key));
 }
 export const taskDescriptions = {
+  ministryLead:"wwPermissionHint",
   attendanceCheck:"pcCheckHint", attendanceManage:"pcManageHint",
   newFamily:"pcFamilyHint", linkManage:"pcLinksHint", sheetSync:"pcSheetScope",
 } satisfies Partial<Record<IndividualKey,MessageKey>>;
