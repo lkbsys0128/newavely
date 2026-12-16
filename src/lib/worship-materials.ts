@@ -33,9 +33,14 @@ export function matchesSunday(title: string, day: string) {
   const [year, month, date] = day.split("-");
   const m = "0?" + Number(month), d = "0?" + Number(date);
   const sep = "[ ./_-]+";
+  const label = title.normalize().trim().replace(/^주일\s*/, "").replace(/[년월]/g,"/");
+  const yearAtEnd = new RegExp("^"+m+sep+d+"(?:\\s*[./_-]\\s*(\\d{4}|\\d{2})|\\s+(\\d{4}))(?=$|[^0-9])").exec(label);
+  if (yearAtEnd) {
+    const statedYear = yearAtEnd[1] ?? yearAtEnd[2];
+    return statedYear === year || statedYear === year.slice(2);
+  }
   const pattern = "(?:(?:"+year+"|"+year.slice(2)+")"+sep+")?"+m+sep+d+"|(?:"+year+"|"+year.slice(2)+")?"+month+date+"|"+month+date+year;
-  return new RegExp("^(?:"+pattern+")(?=$|[^0-9])").test(
-    title.normalize().trim().replace(/^주일\s*/, "").replace(/[년월]/g,"/"));
+  return new RegExp("^(?:"+pattern+")(?=$|[^0-9])").test(label);
 }
 
 export function archiveMatches(file: string, kind:"sermon"|"ads") {

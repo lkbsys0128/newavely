@@ -25,10 +25,11 @@ test("weekly worship: seven steps and local Sunday boundaries", () => {
 });
 
 test("worship: match the exact Sunday and distinguish slide archives",()=>{
-  for (const title of ["12/20","주일 12월 20일","2026-12-20 예배","261220","20261220","12202026"]) {
+  for (const title of ["12/20","12/20 10:00 예배","주일 12월 20일","2026-12-20 예배","261220","20261220","12202026",
+    "12/20/2026","12-20-26 예배","12 20 2026"]) {
     assert.ok(matchesSunday(title,"2026-12-20"),title);
   }
-  for (const title of ["12/200","12/21","2025-12-20","20251220","Archived"]) {
+  for (const title of ["12/200","12/21","2025-12-20","20251220","Archived","12/20/2025","12.20.25 예배","12 20 2025"]) {
     assert.equal(matchesSunday(title,"2026-12-20"),false,title);
   }
   assert.ok(archiveMatches("말씀 슬라이드.zip".normalize("NFD"),"sermon"));
