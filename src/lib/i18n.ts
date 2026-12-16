@@ -413,7 +413,7 @@ const en: Record<MessageKey, string> = {
   homeLinks: "Community links", homeLinksDetail: "Website · Videos · Social channels",
   homeAccount: "My community", homeAccountDetail: "Worship together. Get to know one another.",
   homeGoogleSignIn: "Sign in with Google", homeSigningIn: "Connecting…", homeSignInError: "Could not start sign-in. Please try again.",
-  homeRegistrationNote: "First time? Sign in to link your member record.",
+  homeRegistrationNote: "After your first sign-in, request to link your member record.",
   copyLink: "Copy link", showQr: "Show QR code", back: "Back", expand: "Expand", shrink: "Shrink", linkCopied: "Link copied.", copyFailed: "Could not copy automatically. Select and copy the link below.", shareLink: "Share link", qrLabel: "Share link QR code",
   share: "Share", create: "Create", edit: "Edit", createWebBulletin: "Create web bulletin", copyBulletin: "Create from copy", uploadBulletin: "Upload image bulletin", editContent: "Edit content", replaceImage: "Replace image", viewOriginal: "View original", createAi: "Generate with AI", createManual: "Write manually",
   dashboard: "Dashboard", profile: "My Profile", members: "Members", newcomers: "Newcomers",

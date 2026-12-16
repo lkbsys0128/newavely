@@ -142,7 +142,7 @@ export function PrayerMeetingPage({ meeting, viewer, isAdmin = false, leaders = 
           <div id="prayer-program">{meeting ? <PrayerProgram meeting={meeting} viewer={viewer} leaders={canEdit ? leaders : []} /> : !error ? <div className="prayer-empty"><h2>{t("prayerEmpty")}</h2>{canEdit ? <Link className="primary-button" href="/prayer?new=1"><Plus size={16} />{t("prayerFirst")}</Link> : null}</div> : null}</div>
           {meeting && isAdmin && canEdit && typeof viewer === "object" &&
             <PrayerAttendanceDialog actor={viewer} prayer={meeting.id} />}
-          {meeting && canEdit && typeof viewer === "object" &&
+          {meeting && viewer &&
             <BulletinNotes viewer={viewer} date={meeting.event_date} prayerId={meeting.id} active />}
         </PageView>
         {canEdit ? (

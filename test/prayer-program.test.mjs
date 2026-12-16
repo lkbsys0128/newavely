@@ -67,6 +67,15 @@ test("prayer reader uses the bulletin's document header and compact numbered row
   assert.match(page, /savePrayerMeeting/);
 });
 
+test("the reflection overlay is available to guest viewers with the attendance overlay still restricted", () => {
+  const page = read("../src/components/prayer-meeting-page.tsx");
+  assert.match(page, /meeting && viewer &&\s*<BulletinNotes viewer=\{viewer\}/);
+  assert.match(page, /meeting && isAdmin && canEdit && typeof viewer === "object" &&\s*<PrayerAttendanceDialog/);
+  const overlay = read("../src/components/member-space/notes.tsx");
+  assert.match(overlay, /prayerId \? "\/prayer#notes"/);
+  assert.match(overlay, /typeof viewer === "string" \? \(\s*<Login viewer=\{viewer\} path=\{path\} note=\{prayerId \? "prayer" : "bulletin"\}/);
+});
+
 test("the reader adds one sharing step after reflection without changing the public program", () => {
   const language = { useLanguage: () => ({ locale: "ko", t: key => key }) };
   const { PrayerProgram } = appModuleLoader({ mocks: {

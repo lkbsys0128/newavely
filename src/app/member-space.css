@@ -390,6 +390,7 @@ html:has(.mx-notes[open]) { overflow: hidden; }
 .mx .mx-login strong {
   font-size: 18px;
 }
+.mx-login > p + .google-sign-in { margin-top: 16px; }
 .mx .mx-primary,
 .mx .mx-confirmed {
   display: flex;
@@ -508,7 +509,6 @@ html:has(.mx-notes[open]) { overflow: hidden; }
   border: 0;
 }
 .mx-cover-guest .mx-login .google-button {
-  grid-row: 1;
   white-space: nowrap;
 }
 .mx-cover-guest .mx-login p {

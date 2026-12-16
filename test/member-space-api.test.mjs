@@ -8,6 +8,7 @@ test("member login returns only to local, fixed member contexts", () => {
     "/community?kind=prayer",
     "/community?kind=worship",
     "/bulletin?date=2026-12-13#notes",
+    "/prayer#notes",
     "/space/notes",
     "/community?session=00000000-0000-4000-8000-000000000001",
     "/community?prayer=00000000-0000-4000-8000-000000000001",
@@ -22,6 +23,8 @@ test("member login returns only to local, fixed member contexts", () => {
     "/community%2fother",
     "/community?kind=worship&next=other",
     "/community?prayer=not-a-uuid",
+    "/prayer?next=https://example.test/#notes",
+    "/prayer#notes/extra",
     "/community?session=00000000-0000-4000-8000-000000000001#check=ABCDEF",
   ])
     assert.equal(spaceReturnPath(invalid), "/");

@@ -3,30 +3,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, Newspaper, Link2 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { GoogleSignIn } from "./google-sign-in";
 import { WaveLine } from "./wave-line";
 import { useLanguage } from "@/components/language-provider";
-import { createClient } from "@/lib/supabase/browser";
 
 export function AuthPanel({ edition }: { edition?: ReactNode }) {
   const { t, locale } = useLanguage();
-  const [pending, setPending] = useState(false);
-  const [failed, setFailed] = useState(false);
-  async function signInWithGoogle() {
-    if (pending) return;
-    setPending(true); setFailed(false);
-    try {
-    const supabase = createClient();
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
-      },
-    });
-    if (error) throw error;
-    } catch { setFailed(true); setPending(false); }
-  }
-
   return (
     <section className="community-home newave-landing" lang={locale}>
       <header className="newave-landing-hero">
@@ -45,14 +28,8 @@ export function AuthPanel({ edition }: { edition?: ReactNode }) {
         <WaveLine />
       </header>
       <div className="newave-landing-content">
-        <section className="newave-landing-account" aria-label={t("homeAccount")}>
-          <div className="community-home-signin">
-            <button className="google-button" disabled={pending} aria-busy={pending} onClick={signInWithGoogle} type="button">
-              {t(pending ? "homeSigningIn" : "homeGoogleSignIn")}
-            </button>
-            {failed ? <p role="alert">{t("homeSignInError")}</p> : null}
-          </div>
-          <p>{t("homeRegistrationNote")}</p>
+        <section className="newave-landing-account" id="sign-in" aria-label={t("homeAccount")}>
+          <GoogleSignIn />
         </section>
         {edition}
         <nav className="community-home-links" aria-label={t("homeResources")}>
