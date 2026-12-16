@@ -8,8 +8,9 @@ import type { MessageKey } from "@/lib/i18n";
 import { useLanguage } from "../language-provider";
 import { Heading, Login, Pager, PrivateBoundary, Row, Status, errorKey, invoke, usePrivate } from "./common";
 
-export function BulletinNotes({ viewer, date, active }: { viewer: Viewer; date: string; active: boolean }) {
+export function BulletinNotes({ viewer, date, active, prayerId }: { viewer: Viewer; date: string; active: boolean; prayerId?: string }) {
   const { t } = useLanguage();
+  const label = t(prayerId ? "mxReflection" : "mxNotes");
   const dialog = useRef<HTMLDialogElement>(null);
   const [opened, setOpened] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -18,14 +19,14 @@ export function BulletinNotes({ viewer, date, active }: { viewer: Viewer; date: 
     if (!panel || panel.open) return;
     // Even a direct archive or sign-in link needs a Sharing entry underneath.
     if (location.hash !== "#notes" || history.state?.bulletinNote !== date) {
-      history.replaceState(null, "", "#sharing");
+      history.replaceState(null, "", prayerId ? "#prayer-program" : "#sharing");
       history.pushState({ bulletinNote: date }, "", "#notes");
     }
     setLoaded(true);
     setOpened(true);
     panel.showModal();
     panel.scrollTop = 0;
-  }, [date]);
+  }, [date, prayerId]);
   function dismiss() {
     if (location.hash === "#notes" && history.state?.bulletinNote === date) history.back();
     else dialog.current?.close();
@@ -47,7 +48,7 @@ export function BulletinNotes({ viewer, date, active }: { viewer: Viewer; date: 
   return (
     <>
       {active && (
-        <button type="button" className="mx-note-trigger" aria-label={t("mxNotes")} title={t("mxNotes")}
+        <button type="button" className="mx-note-trigger" aria-label={label} title={label}
           aria-haspopup="dialog" aria-expanded={opened} aria-controls="sermon-notes" onClick={open}>
           <span role="status">{t("mxUnsaved")}</span>
           <NotebookPen size={23} aria-hidden />
@@ -59,7 +60,7 @@ export function BulletinNotes({ viewer, date, active }: { viewer: Viewer; date: 
         onClick={(event) => { if (event.target === event.currentTarget) dismiss(); }}>
         <div className="mx-note-panel">
           <header>
-            <h3 id="sermon-notes-title">{t("mxNotes")}</h3>
+            <h3 id="sermon-notes-title">{label}</h3>
             <button type="button" aria-label={t("close")} title={t("close")} onClick={dismiss}>
               <X size={22} aria-hidden />
             </button>
@@ -69,7 +70,7 @@ export function BulletinNotes({ viewer, date, active }: { viewer: Viewer; date: 
             <Login viewer={viewer} path={path} note />
           ) : (
             <PrivateBoundary actor={viewer} key={viewer.account + viewer.member + date}>
-              <LoadNote actor={viewer} date={date} active={active && opened} />
+              <LoadNote actor={viewer} date={date} edition={prayerId} active={active && opened} />
             </PrivateBoundary>
           ))}
           <Row icon={NotebookText} title={t("mxArchive")} sub={t("mxArchiveSub")} href="/space/notes" />
@@ -97,7 +98,7 @@ function LoadNote({
   const [version, reload] = useState(0);
   useEffect(() => {
     let current = true;
-    invoke<Note>(actor, date ? "current" : "note", { date, edition }).then(
+    invoke<Note>(actor, date && edition ? "reflection" : date ? "current" : "note", { date, edition }).then(
       (value) => {
         if (current) setNote(value);
       },
@@ -175,7 +176,7 @@ function NoteEditor({
         const result = await invoke<{ revision: string }>(
           actor,
           "save",
-          { edition: note.edition, revision: state.revision, body },
+          { edition: note.edition, revision: state.revision, body, prayer: note.prayer },
           keepalive,
         );
         state.saved = body;
@@ -190,7 +191,7 @@ function NoteEditor({
         if (!state.blocked && state.value !== body) await save(true);
       }
     },
-    [actor, note.edition],
+    [actor, note.edition, note.prayer],
   );
   useEffect(() => {
     if (!dirty || error || removing) return;
@@ -207,7 +208,7 @@ function NoteEditor({
         return;
       }
       const revision = ref.current.revision;
-      invoke<Note>(actor, revision ? "note" : "current", { edition: note.edition, date: note.date }).then(
+      invoke<Note>(actor, revision ? "note" : note.prayer ? "reflection" : "current", { edition: note.edition, date: note.date }).then(
         (current) => {
           if (disposed || document.hidden) return;
           const state = ref.current;
@@ -264,7 +265,7 @@ function NoteEditor({
       document.removeEventListener("visibilitychange", visibility);
       document.removeEventListener("click", navigate, true);
     };
-  }, [actor, flush, note.date, note.edition, reset, resume]);
+  }, [actor, flush, note.date, note.edition, note.prayer, reset, resume]);
   async function remove() {
     if (ref.current.saving || !window.confirm(t("mxDeleteNote"))) return;
     ref.current.blocked = true;
@@ -296,7 +297,7 @@ function NoteEditor({
       <label>
         <span>{t("mxHint")}</span>
         <textarea
-          aria-label={t("mxNotes")}
+          aria-label={t(note.prayer ? "mxReflection" : "mxNotes")}
           rows={back ? 12 : 6}
           maxLength={10000}
           autoComplete="off"
@@ -349,9 +350,10 @@ function NoteEditor({
       <div className="mx-tools">
         {back &&
           (note.current ? (
+            note.prayer ? <Link href={"/prayer?id=" + note.edition + "#notes"}>{t("mxPrayer")}</Link> :
             <Link href={"/bulletin?date=" + note.date + "#notes"}>{t("mxBulletin")}</Link>
           ) : (
-            <small>{t("mxPast")}</small>
+            <small>{t(note.prayer ? "mxUnavailable" : "mxPast")}</small>
           ))}
         {saved && (
           <button type="button" disabled={busy || removing} onClick={remove}>
@@ -398,8 +400,8 @@ export function Archive({ actor, recent = false, children }: { actor: Actor; rec
       ) : (
         <>
           <Heading
-            eyebrow="MY SPACE / SERMON NOTES"
-            title={t("mxNotes")}
+            eyebrow="MY SPACE / NOTES"
+            title={t("mxAllNotes")}
             subtitle={t("mxNoteIntro")}
             wave={false}
           />
@@ -454,6 +456,7 @@ export function Archive({ actor, recent = false, children }: { actor: Actor; rec
                     )}
                   </time>
                   <span>
+                    <small>{t(n.prayer ? "mxReflection" : "mxNotes")}</small>
                     <strong>{n.title}</strong>
                     {!recent && <small>{n.excerpt}</small>}
                   </span>

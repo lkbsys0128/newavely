@@ -10,6 +10,8 @@ import { Plus, Pencil, Sparkles, Save, X, ChevronLeft, ChevronRight } from "luci
 import { PrayerShare } from "@/components/prayer-share";
 import { ActionOptions, EditOptions } from "@/components/action-tools";
 import { PrayerMasthead, PrayerProgram } from "@/components/prayer-program";
+import type { Viewer } from "@/lib/member-space";
+import { BulletinNotes } from "./member-space/notes";
 import { useLanguage } from "@/components/language-provider";
 import { PrayerTemplateControls } from "@/components/prayer-template-controls";
 import { DndContext, closestCenter, PointerSensor, KeyboardSensor, useSensor, useSensors } from "@dnd-kit/core";
@@ -25,7 +27,7 @@ const PrayerGenerationPanel = dynamic(() => import("@/components/prayer-generati
 
 type Props = { meeting: PrayerMeeting | null; history: PrayerSummary[]; canEdit: boolean; creating: boolean; today: string; page: number; count: number; error: string; generationEnabled?: boolean; editingRequested?: boolean; initialCreationMode?: "ai" | "manual" };
 
-export function PrayerMeetingPage({ meeting, leaders = [], history, canEdit, creating, today, page, count, error, generationEnabled = false, editingRequested = false, initialCreationMode }: Props & { leaders?: PrayerLeader[] }) {
+export function PrayerMeetingPage({ meeting, viewer, leaders = [], history, canEdit, creating, today, page, count, error, generationEnabled = false, editingRequested = false, initialCreationMode }: Props & { leaders?: PrayerLeader[]; viewer?: Viewer }) {
   const { t, locale } = useLanguage();
   const router = useRouter();
   const [editing, setEditing] = useState(canEdit && (creating || (editingRequested && Boolean(meeting))));
@@ -75,7 +77,7 @@ export function PrayerMeetingPage({ meeting, leaders = [], history, canEdit, cre
         {canEdit && (creating || editing) ? <button type="button" className="secondary-button action-icon" aria-label={t("close")} title={t("close")} onClick={cancel} disabled={pending}><X size={20} /></button> : null}
       </div>;
   return <div className={editing || creating ? "editor-workspace" : "prayer-reader"} data-editor-active={editing || creating ? "true" : undefined}>
-    {meeting && !editing && !creating ? <PrayerMasthead meeting={meeting}>{commands}</PrayerMasthead> :
+    {meeting && !editing && !creating ? <PrayerMasthead meeting={meeting} sharing={!!viewer}>{commands}</PrayerMasthead> :
       <header className={`prayer-heading${editing || creating ? " editor-toolbar" : ""}`} lang={locale}>
         <h1>{t(creating ? "newPrayer" : editing ? "editPrayer" : "prayer")}</h1>
         {commands}
@@ -102,7 +104,7 @@ export function PrayerMeetingPage({ meeting, leaders = [], history, canEdit, cre
         setDirty(false); setEditing(false); router.push(`/prayer?id=${result.id}`); router.refresh();
       });
     }}>
-      <p className="editor-notice" lang={locale}>{t("prayerEditorNotice")}</p>
+      <p className="editor-notice" lang={locale}>{t("prayerEditorNotice")} {viewer && t("mxAutoSharing")}</p>
       <div className="prayer-editor-top"><label>기도회 날짜<input type="date" required value={date} disabled={pending} onChange={(event) => { setDate(event.target.value); setDirty(true); }} /></label>
       </div>
       {generationDraft && draftIssues.length ? <div role="status"><strong>초안에서 보완이 필요한 항목</strong><ul>{draftIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul></div> : null}
@@ -136,7 +138,9 @@ export function PrayerMeetingPage({ meeting, leaders = [], history, canEdit, cre
         ...(canEdit ? [{ id: "prayer-history", label: "viewPrayerHistory" as const }] : []),
       ]}>
         <PageView view="prayer-program">
-          <div id="prayer-program">{meeting ? <PrayerProgram meeting={meeting} leaders={canEdit ? leaders : []} /> : !error ? <div className="prayer-empty"><h2>{t("prayerEmpty")}</h2>{canEdit ? <Link className="primary-button" href="/prayer?new=1"><Plus size={16} />{t("prayerFirst")}</Link> : null}</div> : null}</div>
+          <div id="prayer-program">{meeting ? <PrayerProgram meeting={meeting} sharing={!!viewer} leaders={canEdit ? leaders : []} /> : !error ? <div className="prayer-empty"><h2>{t("prayerEmpty")}</h2>{canEdit ? <Link className="primary-button" href="/prayer?new=1"><Plus size={16} />{t("prayerFirst")}</Link> : null}</div> : null}</div>
+          {meeting && canEdit && typeof viewer === "object" &&
+            <BulletinNotes viewer={viewer} date={meeting.event_date} prayerId={meeting.id} active />}
         </PageView>
         {canEdit ? (
           <PageView view="prayer-history">

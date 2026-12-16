@@ -1,28 +1,68 @@
 "use client";
 
 import { useLanguage } from "../language-provider";
+import { useEffect, useState } from "react";
 import type { Actor, Viewer } from "@/lib/member-space";
 import { CalendarCheck, Heart, NotebookText, Users } from "lucide-react";
 import { Gate, Heading, Row } from "./common";
 import { Archive } from "./notes";
 import { Gatherings, SundayWorship, Visits } from "./gatherings";
 
+// The check-in code travels in a fragment, never in the server URL or OAuth cookie.
+function useScannedCode(session: string | undefined, viewer: Viewer) {
+  const [scan, setScan] = useState<{ session: string; code: string }>();
+  useEffect(() => {
+    if (!session) return;
+    const capture = () => {
+      const code = /^#check=([A-F0-9]{6})$/.exec(location.hash)?.[1];
+      if (code) history.replaceState(history.state, "", location.pathname + location.search);
+      const key = "newavely-checkin";
+      try {
+        if (viewer === "guest") {
+          if (code) sessionStorage.setItem(key, JSON.stringify({ session, code, expires: Date.now() + 600000 }));
+          return;
+        }
+        const saved = sessionStorage.getItem(key);
+        sessionStorage.removeItem(key);
+        if (!code && saved && viewer !== "pending") {
+          const pending = JSON.parse(saved);
+          if (pending.session === session && pending.expires > Date.now() && /^[A-F0-9]{6}$/.test(pending.code))
+            setScan({ session, code: pending.code });
+        }
+      } catch {
+        // Storage may be disabled. Manual entry remains available after login.
+      }
+      if (code && typeof viewer === "object") setScan({ session, code });
+    };
+    const timer = window.setTimeout(capture, 0);
+    window.addEventListener("hashchange", capture);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("hashchange", capture);
+    };
+  }, [session, viewer]);
+  return scan && scan.session === session ? scan.code : undefined;
+}
+
 export function SpacePage({
   viewer,
   view = "",
   kind,
   session,
+  prayer,
 }: {
   viewer: Viewer;
   view?: string;
   kind?: string;
   session?: string;
+  prayer?: string;
 }) {
   const { locale, t } = useLanguage();
-  const communityHub = view === "community" && !session && (!kind || kind === "worship");
+  const scanned = useScannedCode(session, viewer);
+  const communityHub = view === "community" && !session && !prayer && (!kind || kind === "worship");
   const path =
     view === "community"
-      ? "/community" + (session ? "?session=" + session : kind ? "?kind=" + kind : "")
+      ? "/community" + (session ? "?session=" + session : prayer ? "?prayer=" + prayer : kind ? "?kind=" + kind : "")
       : "/space" + (view ? "/" + view : "");
   return (
     <main className="main-content mx" lang={locale}>
@@ -44,11 +84,12 @@ export function SpacePage({
           ) : communityHub ? (
             <CommunityHub key={kind || "overview"} actor={actor} initialWorshipOpen={kind === "worship"} />
           ) : view === "community" || view === "prayers" ? (
-            <Gatherings actor={actor} kind={kind} session={session} shared={view === "prayers"} />
+            <Gatherings key={path} actor={actor} kind={prayer ? "prayer" : kind} prayer={prayer}
+              session={session} scanned={scanned} shared={view === "prayers"} />
           ) : (
             <Archive actor={actor} recent>
               <Heading eyebrow="MY SPACE" title={t("mxStart")} subtitle={t("mxIntro")} />
-              <Row href="/space/notes" icon={NotebookText} title={t("mxNotes")} sub={t("mxNotesSub")} />
+              <Row href="/space/notes" icon={NotebookText} title={t("mxAllNotes")} sub={t("mxNotesSub")} />
               <Row href="/space/prayers" icon={Heart} title={t("mxPrayers")} sub={t("mxPrayersSub")} />
               <Row
                 href="/space/attendance"
