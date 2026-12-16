@@ -48,6 +48,13 @@
   min-height:44px; font-size:.875rem; font-weight:var(--font-weight-ui);
 }
 .panel .generate { margin:8px 0 -12px; }
+.panel .unchanged { display:block; margin-top:14px; }
+.compareTitle { scroll-margin-block-start:104px; }
+.reviewActions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px 16px; }
+.reviewActions button { font-size:.875rem; }
+.reviewActions .save { padding-inline:14px; }
+.panel label:has(input[type="checkbox"]) { margin:0; }
+.panel input[type="checkbox"] { border:initial; padding:0; }
 .panel .warning { color:var(--review); font-size:.875rem; margin:0 0 12px; }
 .panel > small + form { margin-top:12px; }
 .board h2 { display: flex; gap: 10px; margin: 0; align-items: baseline; font-size: .9375rem; color: var(--muted); font-weight: var(--font-weight-ui); }

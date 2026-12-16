@@ -1,0 +1,54 @@
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLanguage } from "@/components/language-provider";
+import { applyScriptChanges, reviewScript } from "@/lib/worship-script-review";
+import styles from "@/components/bulletin-sync-review.module.css";
+import css from "./worship.module.css";
+
+export function ScriptReview({ current, proposed, cancel, apply }: {
+  current: string; proposed: string; cancel: () => void; apply: (script: string) => void;
+}) {
+  const { t } = useLanguage();
+  const heading = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    heading.current?.focus({preventScroll:true});
+    heading.current?.scrollIntoView({block:"start",behavior:"instant"});
+  }, []);
+  const changes = useMemo(() => reviewScript(current, proposed), [current, proposed]);
+  const [selected, setSelected] = useState<number[]>([]);
+  const all = selected.length === changes.length;
+  const next = applyScriptChanges(current, changes.filter((_, i) => selected.includes(i)));
+  const invalid = next.length > 30000 || !next.trim();
+
+  return <div className={styles.review} role="group" aria-label={t("wwCompare")}>
+    <div className={styles.summary}>
+      <strong ref={heading} tabIndex={-1} className={css.compareTitle} aria-live="polite">{t("wwCompare")} · {selected.length}/{changes.length}</strong>
+      <button type="button" onClick={() => setSelected(all ? [] : changes.map((_, i) => i))}>
+        {t(all ? "syncNone" : "syncAll")}
+      </button>
+    </div>
+    <ul className={styles.list}>
+      {changes.map(({ from, before, after }, i) => {
+        const checked = selected.includes(i);
+        return <li key={from+":"+before.length}>
+          <label>
+            <input type="checkbox" checked={checked} aria-describedby={"host-change-" + i}
+              onChange={() => setSelected(checked ? selected.filter(id => id !== i) : [...selected, i])}/>
+            <span>{t(!before.length ? "syncNew" : !after.length ? "wwOmit" : "syncEdited")}<span className={css.sr}> {i+1}</span></span>
+          </label>
+          <div id={"host-change-" + i} className={styles.field}>
+            <div className={styles.values}>
+              {before.length>0 && <p><small>{t("syncBefore")}</small>{before.join("\n\n")}</p>}
+              {after.length>0 && <p><small>{t("syncAfter")}</small>{after.join("\n\n")}</p>}
+            </div>
+          </div>
+        </li>;
+      })}
+    </ul>
+    {invalid && <small role="alert">{t("wwScriptLimit")}</small>}
+    <div className={css.reviewActions}>
+      <button type="button" onClick={cancel}>{t("wwKeepScript")}</button>
+      <button type="button" className={css.save} onClick={() => apply(next)}
+        disabled={invalid || !selected.length || next===current}>{t("syncSelected")}</button>
+    </div>
+  </div>;
+}

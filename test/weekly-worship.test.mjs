@@ -7,6 +7,7 @@ import { loadTsModule } from "./load-ts-module.mjs";
 const read = file => readFileSync(new URL("../"+file,import.meta.url),"utf8");
 const { isSunday, shiftWeek, steps, groups } = loadTsModule("../src/lib/weekly-worship.ts");
 const { getVisibleNavItems } = loadTsModule("../src/lib/navigation.ts");
+const { reviewScript, applyScriptChanges } = loadTsModule("../src/lib/worship-script-review.ts");
 const { matchesSunday, archiveMatches, scriptRows, draftScript, needsReview, adsConfirmed } = loadTsModule("../src/lib/worship-materials.ts");
 const id = n => "00000000-0000-4000-8000-"+ String(n).padStart(12,"0");
 
@@ -47,6 +48,28 @@ test("worship: only include closing notices on the first Sunday and never includ
   assert.equal(draftScript("2027-01-03",rows.slice(1),"ko"),"");
   const typo=scriptRows([{name:"에배 후 광고",rows:[{title:"title1",body:"body1"}]}]);
   assert.match(draftScript("2027-01-03",[rows[0],...typo],"ko"),/body1/);
+});
+
+test("worship: keep custom host copy when selecting only a late addition",()=>{
+  const original = "Welcome\n\n1. First\nPersonal wording\n\n[Closing]\n\n1. Close\nOriginal";
+  const next = "Welcome\n\n1. First\nRevised\n\n2. Late item\nNew details\n\n[Closing]\n\n1. Close\nOriginal";
+  const changes = reviewScript(original,next);
+  assert.equal(changes.length,2);
+  assert.equal(applyScriptChanges(original,[changes[1]]),original.replace("[Closing]","2. Late item\nNew details\n\n[Closing]"));
+  assert.equal(applyScriptChanges(original,[changes[0]]),original.replace("Personal wording","Revised"));
+  assert.equal(applyScriptChanges(original,changes),next);
+  assert.equal(reviewScript(original,original).length,0);
+});
+
+test("worship: merges round trip removals, repeated titles, whitespace and reordered copy",()=>{
+  for(const [before,after] of [
+    ["a\n\nb\n\nc","a\n\nc"],["a\n\nb","b\n\na"],["A\n\nA\n\nB","A\n\nB"],
+    ["1. Same\nA\n\n1. Same\nB","1. Same\nX\n\n1. Same\nY"],["a\n\n\n\nb  ","b\n\n"],
+    ["\n".repeat(30000),"b"],["a\n\nb","A\n\nb\n\nc"],
+  ]) {
+    assert.equal(applyScriptChanges(before,[]),before);
+    assert.equal(applyScriptChanges(before,reviewScript(before,after)),after);
+  }
 });
 
 test("weekly worship: a ministry grant reveals only preparation, not sermon or audit access",()=>{

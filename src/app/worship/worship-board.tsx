@@ -9,6 +9,7 @@ import { groups, isSunday, labels, recentSteps, shiftWeek, stateLabels, states, 
   type Step, type Task, type Update, type Week } from "@/lib/weekly-worship";
 import { adsConfirmed, draftScript, materialLabel, needsReview, usesAds, type Notice } from "@/lib/worship-materials";
 import { hostDraft, worshipAction } from "./actions";
+import { ScriptReview } from "./script-review";
 import css from "./worship.module.css";
 
 const symbols = { done:CircleCheck, todo:Circle, working:CircleDashed, review:Clock3 };
@@ -23,6 +24,7 @@ export function WorshipBoard({initial,current,preview}:{initial:Week;current:str
   const demo=useRef<Record<string,Week>>({[initial.day]:initial});
   const [open,setOpen]=useState<Step>();
   const [draft,setDraft]=useState<Update>(fields());
+  const [proposal,setProposal]=useState<string>();
   const [busy,setBusy]=useState(false);
   const [checking,setChecking]=useState(false);
   const [notice,setNotice]=useState<MessageKey>();
@@ -47,19 +49,23 @@ export function WorshipBoard({initial,current,preview}:{initial:Week;current:str
     if (!canLeave()) return;
     setOpen(open===key ? undefined : key);
     setDraft(fields(tasks[key]));
+    setProposal(undefined);
     setError(undefined);
     setNotice(undefined);
   }
 
   async function generate() {
-    if (busy || !materials?.digest || !adsConfirmed(week) || (draft.script && !window.confirm(t("wwReplace")))) return;
+    if (busy || !materials?.digest || !adsConfirmed(week)) return;
     setBusy(true);
     setError(undefined);
+    setNotice(undefined);
     try {
       const result=preview ? {text:draftScript(day,materials.digest==="revised"
         ? [...preview,{phase:"start",title:"주차 안내",body:"오늘은 북쪽 주차장을 이용해주세요."}]
         : preview,locale)} : await hostDraft(day,locale,materials.digest);
       if (result.error) setError(result.error);
+      else if (result.text === draft.script) setNotice("syncNoChanges");
+      else if (draft.script?.trim()) setProposal(result.text);
       else setDraft({...draft,state:"review",script:result.text});
     } catch { setError("wwError"); }
     finally { setBusy(false); }
@@ -100,6 +106,7 @@ export function WorshipBoard({initial,current,preview}:{initial:Week;current:str
         if (day!==target) history.replaceState(history.state,"",target===current?"/worship":"/worship?date="+target);
       }
       setWeek(next);
+      setProposal(undefined);
       setOpen(undefined);
       setNotice(key?"wwSaved":day===target?"wwRefreshed":undefined);
     } catch {
@@ -110,7 +117,7 @@ export function WorshipBoard({initial,current,preview}:{initial:Week;current:str
     }
   }
 
-  return <div className={css.board} lang={locale} aria-busy={busy}>
+  return <div className={css.board} lang={locale} aria-busy={busy} data-editor-active={editor && open ? "true" : undefined}>
     <header>
       <div className={css.top}>
         <h1>{t(isCurrent?"wwTitle":"wwWeek")}</h1>
@@ -177,7 +184,11 @@ export function WorshipBoard({initial,current,preview}:{initial:Week;current:str
               </div>
               {changed && <p className={css.warning}>{t("wwChanged")}</p>}
               {editor && blocked && <small>{t("wwCheckAds")}</small>}
-              {editor ? <form onSubmit={event=>{event.preventDefault();void change(day,key);}}>
+              {editor && key==="script" && proposal ? <ScriptReview current={draft.script ?? ""} proposed={proposal}
+                cancel={()=>setProposal(undefined)} apply={script=>{
+                  setDraft({...draft,script,state:"review"});
+                  setProposal(undefined);
+                }}/> : editor ? <form onSubmit={event=>{event.preventDefault();void change(day,key);}}>
                 <fieldset disabled={busy}>
                   <legend>{t("wwStatus")}</legend>
                   <div className={css.options}>
@@ -187,10 +198,14 @@ export function WorshipBoard({initial,current,preview}:{initial:Week;current:str
                   {key==="script" && <>
                     {isCurrent && (week.canImport ?
                       <button className={css.generate} type="button" disabled={!adsConfirmed(week)} onClick={generate}>
-                        <FilePenLine size={16} aria-hidden/>{t("wwMakeScript")}</button> :
+                        <FilePenLine size={16} aria-hidden/>{t(draft.script?.trim()?"wwCompare":"wwMakeScript")}</button> :
                       <small>{t("wwScriptAccess")}</small>)}
+                    {notice==="syncNoChanges" && <small className={css.unchanged}>{t(notice)}</small>}
                     <label>{t("wwScriptText")}<textarea value={draft.script ?? ""} rows={9} maxLength={30000}
-                      required={draft.state==="done"} onChange={event=>setDraft({...draft,script:event.target.value})}/></label>
+                      required={draft.state==="done"} onChange={event=>{
+                        setNotice(undefined);
+                        setDraft({...draft,script:event.target.value});
+                      }}/></label>
                   </>}
                   <label>{t("wwAssignee")}<input maxLength={60} value={draft.assignee} placeholder={t("wwName")}
                     onChange={event=>setDraft({...draft,assignee:event.target.value})}/></label>
