@@ -1,10 +1,19 @@
+import type { Materials } from "./worship-materials";
+
 export const steps = ["sermon", "music", "ads", "sermonSlides", "adSlides", "bulletin", "script"] as const;
 export const states = ["todo", "working", "review", "done"] as const;
 export type Step = typeof steps[number];
 export type Progress = typeof states[number];
-export type Update = { state: Progress; note: string; assignee: string };
-export type Task = Update & { revision: number; who: string | null; at: string };
-export type Week = { day: string; editor: boolean; tasks: Partial<Record<Step, Task>> };
+export type Update = { state: Progress; note: string; assignee: string; script?: string };
+export type Task = Update & { revision: number; who: string | null; at: string; basis?: string };
+export type Week = {
+  day: string; editor: boolean; tasks: Partial<Record<Step, Task>>;
+  canSermon?: boolean; canBulletin?: boolean; canImport?: boolean;
+  materials?: Materials; checked?: string; sourceRevision?: number;
+  basis?: Partial<Record<Step,string>>;
+  sermon?: "ready" | "draft"; bulletin?: "published" | "draft";
+  links?: Partial<Record<Step,string>>;
+};
 
 export const groups = [
   { label: "wwSources", rows: ["sermon", "music", "ads"] },

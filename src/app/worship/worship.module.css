@@ -40,6 +40,16 @@
 .summary svg { min-width: 0; max-width: 180px; color: var(--gold); opacity: .8; }
 .track { height: 5px; margin-top: 10px; background: var(--line); overflow: hidden; border-radius: 4px; }
 .track div { height: 100%; background: var(--gold); border-radius: inherit; }
+.sources, .source { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.sources { margin-bottom:-10px; }
+.source { color:var(--muted); font-size:.875rem; min-height:44px; margin-bottom:8px; }
+.sources button, .source a, .panel .generate {
+  display:inline-flex; align-items:center; gap:6px; flex-shrink:0; color:var(--accent);
+  min-height:44px; font-size:.875rem; font-weight:var(--font-weight-ui);
+}
+.panel .generate { margin:8px 0 -12px; }
+.panel .warning { color:var(--review); font-size:.875rem; margin:0 0 12px; }
+.panel > small + form { margin-top:12px; }
 .board h2 { display: flex; gap: 10px; margin: 0; align-items: baseline; font-size: .9375rem; color: var(--muted); font-weight: var(--font-weight-ui); }
 .section, .recent { margin-top: 32px; }
 .section h2 { padding-bottom: 10px; border-bottom: 1px solid var(--line); }

@@ -67,6 +67,8 @@ create table app_private.worship_tasks (
   state text not null check (state in ('todo','working','review','done')),
   assignee text not null check (length(assignee)<=60),
   note text not null check (length(note)<=500),
+  script text check (script is null or (step='script' and length(script)<=30000)),
+  basis text,
   revision integer not null default 1,
   updated_by uuid references public.members(id) on delete set null,
   updated_at timestamptz not null default now(),
@@ -75,16 +77,35 @@ create table app_private.worship_tasks (
 alter table app_private.worship_tasks enable row level security;
 revoke all on app_private.worship_tasks from public,anon,authenticated,service_role;
 
--- Supplying a step requests a write. Never take the actor or permission from the client.
+-- Only metadata. Source documents, raw announcements and credentials never live here.
+create table app_private.worship_materials (
+  sunday date primary key,
+  revision integer not null,
+  snapshot jsonb not null,
+  checked_at timestamptz not null default now()
+);
+alter table app_private.worship_materials enable row level security;
+revoke all on app_private.worship_materials from public,anon,authenticated,service_role;
+
 create function public.worship_week(p_day date, p_step text default null,
   p_revision integer default null, p_state text default null,
-  p_assignee text default '', p_note text default '')
+  p_assignee text default '', p_note text default '', p_script text default null,
+  p_materials jsonb default null, p_basis text default null)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
   actor public.members;
   permissions text[] := coalesce(public.my_individual_permissions(),'{}');
   editor boolean;
   saved app_private.worship_tasks;
+  src app_private.worship_materials;
+  snapshot jsonb;
+  local_day date := (now() at time zone 'America/Los_Angeles')::date;
+  sermon text;
+  sermon_ref text;
+  issue text;
+  issue_ref text;
+  refs jsonb;
+  k text;
 begin
   select * into actor from public.members where auth_user_id=auth.uid() and status in ('active','care')
     and not exists(select from public.deleted_auth_users where auth_user_id=auth.uid());
@@ -95,26 +116,85 @@ begin
   if p_day is null or p_day not between date '2000-01-01' and date '2099-12-31'
     or extract(isodow from p_day)<>7 then raise exception 'invalid_day'; end if;
 
+  if (p_step is not null or p_materials is not null) and not editor then
+    raise exception 'forbidden' using errcode='42501';
+  end if;
+  if p_step is not null or p_materials is not null then
+    perform pg_advisory_xact_lock(84001,p_day-date '2000-01-01');
+  end if;
+  select * into src from app_private.worship_materials where sunday=p_day;
+  if p_materials is not null then
+    if p_step is not null or p_day not between local_day and local_day+6 or
+       jsonb_typeof(p_materials)<>'object' or octet_length(p_materials::text)>1024 then raise exception 'invalid'; end if;
+    if p_revision is distinct from coalesce(src.revision,0) then raise exception 'changed'; end if;
+    for k in select jsonb_object_keys(p_materials) loop
+      if not (case
+        when k in ('docsError','driveError','sheetError') then p_materials->k='true'::jsonb
+        when k in ('tab','folder') then jsonb_typeof(p_materials->k)='string' and p_materials->>k ~ '^[a-zA-Z0-9_.-]{1,160}$'
+        when k in ('sermonZip','adsZip','digest') then jsonb_typeof(p_materials->k)='string' and p_materials->>k ~ '^[a-f0-9]{64}$'
+        when k='count' then jsonb_typeof(p_materials->k)='number' and p_materials->>k ~ '^([1-9]|[1-4][0-9]|50)$'
+        else false end) then raise exception 'invalid'; end if;
+    end loop;
+    if not (p_materials ? 'sheetError' or p_materials ?& array['digest','count']) then raise exception 'invalid'; end if;
+    snapshot:=p_materials;
+    -- Failed checks retain prior evidence, visibly flagged as unverified.
+    if snapshot ? 'sheetError' then
+      snapshot:=snapshot || jsonb_build_object('digest',src.snapshot->'digest','count',src.snapshot->'count');
+    end if;
+    if snapshot ? 'docsError' then snapshot:=snapshot || jsonb_build_object('tab',src.snapshot->'tab'); end if;
+    if snapshot ? 'driveError' then
+      snapshot:=snapshot || jsonb_build_object('folder',src.snapshot->'folder',
+        'sermonZip',src.snapshot->'sermonZip','adsZip',src.snapshot->'adsZip');
+    end if;
+    insert into app_private.worship_materials(sunday,revision,snapshot)
+      values(p_day,p_revision+1,jsonb_strip_nulls(snapshot))
+      on conflict(sunday) do update set revision=excluded.revision,snapshot=excluded.snapshot,checked_at=now()
+      returning * into src;
+    perform public.record_audit_log('worship.sync','worship_materials',null,null,null,
+      jsonb_build_object('sunday',p_day,'revision',src.revision));
+  end if;
+  snapshot:=src.snapshot;
+  select state,id::text||':'||version into sermon,sermon_ref
+    from public.sermon_materials where data->>'date'=to_char(p_day,'YYYY-MM-DD')
+    order by (state='ready') desc,updated_at desc,id limit 1;
+  select case when published and (draft_content is null or
+    (draft_content=content and draft_title is not distinct from title)) then 'published' else 'draft' end,
+    version::text into issue,issue_ref from public.bulletin where event_date=p_day;
+  refs:=jsonb_strip_nulls(jsonb_build_object(
+    'sermon',md5(sermon_ref),'music',snapshot->>'tab','ads',snapshot->>'digest','script',snapshot->>'digest',
+    'sermonSlides',md5(jsonb_build_array(sermon_ref,snapshot->>'sermonZip')::text),
+    'adSlides',md5(jsonb_build_array(snapshot->>'digest',snapshot->>'adsZip')::text),
+    'bulletin',md5(jsonb_build_array(sermon_ref,issue_ref,snapshot->>'tab',snapshot->>'digest')::text)));
   if p_step is not null then
-    if not editor then raise exception 'forbidden' using errcode='42501'; end if;
+    if p_state='done' and p_basis is distinct from refs->>p_step then raise exception 'changed'; end if;
+    if p_step='script' and p_state='done' and nullif(btrim(p_script),'') is null then raise exception 'invalid'; end if;
+    if p_state='done' and p_step in ('ads','adSlides','script','bulletin') and snapshot is not null and
+      (snapshot ? 'sheetError' or (p_step<>'ads' and not exists (
+        select from app_private.worship_tasks where sunday=p_day and step='ads' and state='done' and basis=snapshot->>'digest'
+      ))) then raise exception 'check_ads'; end if;
     if p_revision=0 then
-      insert into app_private.worship_tasks(sunday,step,state,assignee,note,updated_by)
-      values(p_day,p_step,p_state,trim(p_assignee),trim(p_note),actor.id)
+      insert into app_private.worship_tasks(sunday,step,state,assignee,note,updated_by,script,basis)
+      values(p_day,p_step,p_state,trim(p_assignee),trim(p_note),actor.id,p_script,refs->>p_step)
       on conflict do nothing returning * into saved;
     else
       update app_private.worship_tasks set state=p_state,assignee=trim(p_assignee),note=trim(p_note),
-        revision=revision+1,updated_at=now(),updated_by=actor.id
+        revision=revision+1,updated_at=now(),updated_by=actor.id,script=p_script,basis=refs->>p_step
       where sunday=p_day and step=p_step and revision=p_revision returning * into saved;
     end if;
     if not found then raise exception 'changed'; end if;
     perform public.record_audit_log('worship.update','worship_tasks',null,null,null,
       jsonb_build_object('sunday',p_day,'step',p_step,'state',saved.state,'revision',saved.revision));
   end if;
-  return jsonb_build_object('day',p_day,'editor',editor,'tasks',coalesce((
-    select jsonb_object_agg(t.step,jsonb_build_object('state',t.state,'assignee',t.assignee,'note',t.note,
-      'revision',t.revision,'at',t.updated_at,'who',m.name))
+  return jsonb_build_object('day',p_day,'editor',editor,
+    'canSermon',actor.role in ('owner','admin') or 'sermons'=any(permissions),
+    'canBulletin',actor.role in ('owner','admin') or permissions && array['bulletin','publish'],
+    'canImport',editor and (actor.role in ('owner','admin') or 'sheetSync'=any(permissions)),
+    'sermon',sermon,'bulletin',issue,'basis',refs,'materials',snapshot,
+    'checked',src.checked_at,'sourceRevision',coalesce(src.revision,0),'tasks',coalesce((
+    select jsonb_object_agg(t.step,jsonb_strip_nulls(jsonb_build_object('state',t.state,'assignee',t.assignee,'note',t.note,
+      'revision',t.revision,'at',t.updated_at,'who',m.name,'basis',t.basis,'script',t.script)))
     from app_private.worship_tasks t left join public.members m on m.id=t.updated_by where t.sunday=p_day
   ),'{}'::jsonb));
 end $$;
-revoke all on function public.worship_week(date,text,integer,text,text,text) from public,anon,authenticated,service_role;
-grant execute on function public.worship_week(date,text,integer,text,text,text) to authenticated;
+revoke all on function public.worship_week(date,text,integer,text,text,text,text,jsonb,text) from public,anon,authenticated,service_role;
+grant execute on function public.worship_week(date,text,integer,text,text,text,text,jsonb,text) to authenticated;

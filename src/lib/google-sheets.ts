@@ -57,6 +57,11 @@ function getPrivateKey() {
   return getRequiredEnv("GOOGLE_PRIVATE_KEY").replace(/^"|"$/g, "").replace(/\\n/g, "\n");
 }
 
+export function worshipMetadataToken(source: "docs" | "drive") {
+  const scope = source === "docs" ? "documents.readonly" : "drive.metadata.readonly";
+  return getGoogleAccessToken("https://www.googleapis.com/auth/" + scope);
+}
+
 async function getGoogleAccessToken(scope = sheetsScope) {
   if (roleLabBlocksExternalEffects(process.env)) throw new Error("role_lab_external_disabled");
   const email = getRequiredEnv("GOOGLE_SERVICE_ACCOUNT_EMAIL");

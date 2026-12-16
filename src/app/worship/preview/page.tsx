@@ -12,13 +12,16 @@ export default async function Preview({ searchParams }: {searchParams:Promise<{v
   });
   const week:Week = {
     day:"2026-12-20", editor:(await searchParams).view!=="read",
+    canImport:true, sermon:"ready", bulletin:"draft", checked:"2026-12-19T21:00:00-08:00",
+    materials:{tab:"sample",sermonZip:"sample",count:6,digest:"sample"},
+    basis:{ads:"sample",bulletin:"sample",adSlides:"sample",script:"sample"},
     tasks:{
       sermon:sample("done","김하늘","14:12"),
       music:sample("done","이하람","20:32","마지막 곡은 결단찬양으로 진행합니다."),
-      ads:sample("review","박지안","21:15","성탄 예배 시간 최종 확인 부탁드립니다."),
+      ads:{...sample("done","박지안","21:15","성탄 예배 시간 확인했습니다."),basis:"sample"},
       sermonSlides:sample("done","최시온","19:10"),
       adSlides:sample("working","최시온","18:28"),
-      bulletin:sample("done","한서준","20:10"),
+      bulletin:sample("review","한서준","20:10"),
       script:sample("todo","정유진","14:05"),
     },
   };
