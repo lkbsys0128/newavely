@@ -5,7 +5,7 @@
 - 기존 Google 로그인, 교적 연결 및 active/care 판정, 서버 요청별 인증, 공개 주보와 기도회 RPC, 순장 출석 도구를 사용한다. 미연결 계정은 홈의 기존 연결 절차로 안내한다. OAuth 복귀에는 허용 경로만 담은 10분 쿠키를 사용하며 외부 도메인, 본문, 검색어는 받지 않는다.
 - /space → 개인 노트, 열람 가능한 회차, 날짜별 개인 출석, 소속 순. /community → 해당일 또는 본인이 확인한 유효한 회차. 서버가 읽는 교적과 DB의 auth.uid()를 모두 검증한다. 브라우저의 account/member는 이전 탭을 구별하기 위한 기대값이지 권한 증명이 아니다.
 - 공개 주보는 날짜 PK, 단일 말씀 행과 공개/초안 스냅샷을 유지한다. 부가 UUID edition_id는 같은 행 재게시 시 유지되고 삭제 후 같은 날짜 재생성 시 달라진다. 공개 RPC에 노트/식별자를 추가하지 않는다. 최신 공개 웹주보의 보이는 나눔 탭에서만 새 노트를 시작할 수 있다. 이미지·미리보기·비공개 주보는 제외.
-- 순은 기존 groups.leader_member_id 및 members.group_id를 사용한다. 과거 소속·일회성 게스트 승인을 증명하는 모델이 없어 과거 인증 역산 또는 타 순 체크인을 허용하지 않는다. 공동체 리더 순과 테스트 계정은 순모임 출석 명단에서 제외한다. 기도회 출석은 082의 회차별 권한을 사용한다. 순서지의 인도자 텍스트는 권한 근거가 아니다.
+- 순은 기존 groups.leader_member_id 및 members.group_id를 사용한다. 과거 소속·일회성 게스트 승인을 증명하는 모델이 없어 과거 인증 역산 또는 타 순 체크인을 허용하지 않는다. 공동체 리더 순과 테스트 계정은 순모임 출석 명단에서 제외한다. 기도회 출석은 083의 회차별 권한을 사용한다. 순서지의 인도자 텍스트는 권한 근거가 아니다.
 
 ## 권한표
 
@@ -41,11 +41,11 @@ POST /api/member-space → 로그인 세션으로 my_sermon_notes / my_gathering
 ### 기도회 나눔 및 묵상노트 (080)
 
 - 순서지의 묵상/나눔 뒤에 기도제목 나눔 링크가 자동으로 붙는다. 묵상 순서가 없으면 마지막에 표시하며, 기존 나눔 항목이 있으면 재사용한다. 기도제목 본문은 공개 순서지나 템플릿에 입력하지 않는다.
-- 순서지 공유 QR은 https://newavely.com/prayer 로 연결한다. 082부터 기도회 출석은 담당자가 기록한다.
+- 순서지 공유 QR은 https://newavely.com/prayer 로 연결한다. 083부터 기도회 출석은 담당자가 기록한다.
 - 참석 확인 후에는 미작성자도 이름이 보인다. 일반 참석자는 자기 글만 작성·수정·철회한다. 참석한 담당자가 다른 참석자의 동의를 확인해 대신 작성·수정하면 표시와 감사 기록이 남는다. 출석 취소 시 해당 글은 숨겨지며 재확인만으로 다시 공개되지 않는다. 같은 회차의 모든 글은 기존 열람 기한을 따른다.
 - 묵상노트는 출석과 별개다. 등록 멤버가 순서지의 노트 버튼으로 열고, 기도회 ID를 판본으로 사용해 설교노트와 함께 본인 보관함에 저장한다. 다른 참석자나 담당자에게 공개하지 않는다.
 
-### 기도회 출석 (082)
+### 기도회 출석 (083)
 
 - 순서지를 저장하면 순서지의 ‘기도회 출석’과 나의 공동체 → 오늘의 기도회에서 해당 회차를 열 수 있다. 최고관리자와 관리자는 미리 대리 담당자를 지정할 수 있다. 출석 확인과 정정은 시애틀 기준 회차 당일에 가능하다.
 - 지정한 계정에는 해당 회차의 명단과 출석 기록·취소 권한을 부여한다. 본인 출석과 대리 권한 부여·회수는 다른 담당자 또는 관리자가 처리한다. 출석 업무를 위임해도 기도제목 열람·대리 작성 권한이 생기지 않는다. 권한 부여·회수와 출석 변경은 감사 로그에 남는다.
@@ -62,7 +62,7 @@ POST /api/member-space → 로그인 세션으로 my_sermon_notes / my_gathering
 
 - test/member-experience.test.mjs는 임시 PGlite에만 합성 계정과 일정을 넣는다. test/member-space-api.test.mjs는 응답과 OAuth 복귀 경계를 검증한다. 기존 테스트, typecheck, lint:changed, build를 함께 실행한다.
 - 개발 전용 /design-preview?view=member-home&state=guest, /design-preview?view=member-bulletin&state=guest#notes 및 /design-preview?view=member-space&edit=community는 레이아웃용이다. 합성 viewer는 실제 사용자 인증을 대체하지 않는다. 실사용 테스트는 격리한 비운영 DB와 두 개 이상의 별도 테스트 계정에서 진행한다.
-- 기존 설치는 079 다음 db/080_prayer_sharing.sql, db/081_audit_search.sql, db/082_managed_prayer_attendance.sql 순서로 앱보다 먼저 적용한다. 기존 기능 스위치를 재사용한다.
+- 기존 설치는 079 다음 db/080_prayer_sharing.sql, db/081_audit_search.sql, db/082_audit_name_scope.sql, db/083_managed_prayer_attendance.sql 순서로 앱보다 먼저 적용한다. 기존 기능 스위치를 재사용한다.
 - 승인 후 074 다음 db/075_member_experience.sql을 한 트랜잭션으로 적용한다. Role Lab 자동화는 복합 SQL에 대해 ROLE_LAB_SQL_APPROVALS에 파일명:SHA256 별도 승인이 필요하다. 기존 승인 목록을 지우지 않는다. 마이그레이션 자체로 활성화되지 않는다.
 - 격리 환경에서 정책 확인 후 DB 관리자가 `update app_private.space_policy set enabled=true where singleton;`을 실행하고 해당 서버에만 MEMBER_EXPERIENCE_ENABLED=true를 설정한다. 기존 로그인·계정 전환, 비활성·정정, 두 기기 동시 수정, 모바일 재진입을 확인한다. 운영은 별도 승인 이후만 가능하다.
 - 중단은 DB에서 enabled=false로 먼저 차단하고 서버 환경변수를 제거하거나 이전 앱 버전으로 되돌린다. 앱 플래그만 내려서는 직접 RPC가 차단되지 않는다. 기존 자료가 있는 테이블이나 판본 ID는 삭제하지 않는다.

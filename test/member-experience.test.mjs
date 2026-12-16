@@ -18,7 +18,7 @@ test(
       grant usage on schema auth to anon,authenticated;`);
       await db.exec(read("test/sql/storage-fixture.sql"));
       const schema = read("db/schema.sql").trimEnd();
-      const managed = read("db/082_managed_prayer_attendance.sql").trimEnd();
+      const managed = read("db/083_managed_prayer_attendance.sql").trimEnd();
       const managedStart = schema.indexOf(managed);
       assert.ok(managedStart > 0);
       // Check existing 080 data and the retired code flow before testing the migration.
@@ -411,10 +411,10 @@ test("prayer attendance is available after saving and can only be recorded by ad
       create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
       grant usage on schema auth to anon,authenticated;`);
     await db.exec(read("test/sql/storage-fixture.sql"));
-    const migration = read("db/082_managed_prayer_attendance.sql").trimEnd();
+    const migration = read("db/083_managed_prayer_attendance.sql").trimEnd();
     const schema = read("db/schema.sql").trimEnd();
     const managedStart = schema.indexOf(migration);
-    assert.ok(managedStart > 0);
+    assert.ok(managedStart > 0 && schema.endsWith(migration));
     await db.exec(schema.slice(0, managedStart));
     await db.exec(read("db/003_audit_logs.sql").split("create or replace function record_audit_log")[0]);
     await setup(`update app_private.space_policy set enabled=true;
@@ -440,6 +440,7 @@ test("prayer attendance is available after saving and can only be recorded by ad
     assert.equal((await run(3, "view", {}, legacy)).confirmed, true);
     assert.equal(await gathering(4, "check", legacyCode), null);
     assert.equal(await gathering(1, "rotate", legacyCode), null);
+    assert.equal(await gathering(1, "cancel", legacyCode), null);
     assert.equal(await gathering(1, "open", { source: future, board: true }), null);
     assert.equal(await gathering(1, "confirm_prayer", { ...legacyCode, ...member(4) }), null);
     assert.ok((await gathering(3, "sessions", { includeUpcomingPrayers: true })).items.some(x => x.source === future));
@@ -468,6 +469,8 @@ test("prayer attendance is available after saving and can only be recorded by ad
     assert.ok(candidates.some(p => p.id === id(105)));
     assert.ok(candidates.every(p => ![id(106), id(107)].includes(p.id)));
     assert.equal((await run(2, "mark", member(3))).ok, true);
+    assert.equal(await call(2, null, { prayer: future, ...member(3) }), null);
+    assert.equal((await run(3, "view")).confirmed, true);
     assert.equal((await run(2, "mark", member(5))).ok, true);
     assert.equal((await run(2, "mark", member(5))).ok, true);
     assert.deepEqual((await run(1, "view")).roster.map(p => p.id), [id(103), id(105)]);
@@ -497,6 +500,11 @@ test("prayer attendance is available after saving and can only be recorded by ad
     await signedIn(1);
     const audit = await query("select public.search_audit_logs('Person 2','permissions') v");
     assert.equal(audit.total, 3);
+    const scoped = (scope, name) => query(
+      "select public.search_audit_logs_by_person($1,$2,'permissions') v", [scope, name]);
+    assert.equal((await scoped("actor", "Person 1")).total, 3);
+    assert.equal((await scoped("target", "Person 2")).total, 3);
+    assert.equal((await scoped("actor", "Person 2")).total, 0);
   } finally {
     await db.close();
   }

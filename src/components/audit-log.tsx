@@ -4,13 +4,14 @@ import { useState } from "react";
 import { ChevronLeft, ChevronRight, RotateCcw, Search } from "lucide-react";
 import { searchAuditLogs } from "@/app/audit/search";
 import { auditKo } from "@/lib/audit-messages";
-import { auditCategories, auditPageSize, auditPeriods, changedFields, defaultAuditFilters,
+import { auditCategories, auditNameScopes, auditPageSize, auditPeriods, changedFields, defaultAuditFilters,
   validAuditFilters, type AuditFilters, type AuditPage } from "@/lib/audit-search";
 import { hasPermission, type Role } from "@/lib/rbac";
 import type { AuditLog } from "@/lib/types";
 import { useLanguage } from "./language-provider";
 import "@/app/audit/audit.css";
 
+const scopes = { all: "auditBoth", actor: "auditActor", target: "auditAffected" } as const;
 const periods = { all: "auditAny", today: "auditNow", week: "auditWeek", month: "auditMonth", custom: "auditCustom" } as const;
 const categories = { all: "auditAll", members: "members", groups: "groups", attendance: "attendance",
   permissions: "permissions", newcomers: "newcomers", prayer: "prayer", bulletin: "bulletin", sermons: "sermons", other: "auditOther" } as const;
@@ -75,7 +76,12 @@ export function AuditLogPageContent({ role, initial }: { role: Role; initial?: A
       <section className="panel" id="audit-list">
         <form onSubmit={event => { event.preventDefault(); void search(filters); }}>
           <fieldset disabled={busy} className="audit-filters">
-            <label className="audit-who">{t("auditWho")}
+            <label>{t("auditScope")}
+              <select value={filters.scope} onChange={e => setFilters({ ...filters, scope: e.target.value as AuditFilters["scope"] })}>
+                {auditNameScopes.map(key => <option key={key} value={key}>{t(scopes[key])}</option>)}
+              </select>
+            </label>
+            <label>{t("auditWho")}
               <input type="search" placeholder={t("auditPlaceholder")} autoComplete="off" maxLength={80}
                 value={filters.name} onChange={e => setFilters({ ...filters, name: e.target.value })} />
             </label>

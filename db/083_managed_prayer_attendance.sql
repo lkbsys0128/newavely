@@ -32,7 +32,7 @@ declare
   upcoming jsonb;
 begin
   -- Keep the published RPC for group, worship and prayer sharing. Old clients cannot use prayer codes.
-  if op in ('open', 'check', 'rotate', 'roster', 'revoke', 'candidates', 'confirm_prayer') then
+  if op in ('open', 'check', 'rotate', 'roster', 'revoke', 'cancel', 'candidates', 'confirm_prayer') then
     perform app_private.space_actor(expected_account, expected_member);
     if op in ('candidates', 'confirm_prayer') or (op='open' and exists (
       select from public.prayer_meetings where id=(args->>'source')::uuid
@@ -140,8 +140,8 @@ begin
     ) row), '[]'::jsonb);
   end if;
 
-  if not ((op='prayer_attendance_grant' and can_assign)
-    or (op in ('prayer_attendance_mark', 'prayer_attendance_remove') and can_record)) then return null; end if;
+  if ((op='prayer_attendance_grant' and can_assign)
+    or (op in ('prayer_attendance_mark', 'prayer_attendance_remove') and can_record)) is not true then return null; end if;
 
   select * into target from public.members m where m.id=(args->>'member')::uuid and m.id<>me.id for share;
   if not found then return null; end if;
