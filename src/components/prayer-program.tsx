@@ -1,8 +1,10 @@
 "use client";
 
-import type { ReactNode } from "react";
-import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
+import type { Viewer } from "@/lib/member-space";
+import { PrivateBoundary } from "./member-space/common";
+import { MeetingPrayers } from "./member-space/gatherings";
 import { PrayerEntryLinks } from "@/components/prayer-entry-links";
 import { useLanguage } from "@/components/language-provider";
 import { EditionDate } from "@/components/weekly-edition";
@@ -11,7 +13,7 @@ import { MemberAvatar } from "./member-avatar";
 import { findPrayerLeader, prayerLine, type PrayerLeader } from "@/lib/prayer-leaders";
 import type { PrayerEntry, PrayerMeeting } from "@/lib/prayer-meetings";
 
-// This link belongs to the reader, never to public meeting data or AI prompts.
+// The sharing step belongs to the reader, never to public meeting data or AI prompts.
 function program(entries: PrayerEntry[], sharing: boolean) {
   if (!sharing) return { entries, slot: -1 };
   const existing = entries.findIndex(e => /^기도\s*제목\s*(나눔|공유)?$/.test(e.title.trim()));
@@ -73,12 +75,44 @@ function EntryDetail({ entry, leaders }: { entry: PrayerEntry; leaders: PrayerLe
   return <p>{entry.detail}</p>;
 }
 
-export function PrayerProgram({ meeting, leaders = [], sharing = false }: { meeting: PrayerMeeting; leaders?: PrayerLeader[]; sharing?: boolean }) {
+function SharingStep({ meeting, viewer, index, entry, leaders }: {
+  meeting: PrayerMeeting; viewer: Viewer; index: number; entry: PrayerEntry; leaders: PrayerLeader[];
+}) {
+  const { t } = useLanguage();
+  const [open, setOpen] = useState(false);
+  const panel = useId();
+  return <li className="prayer-worship-row prayer-sharing-step" data-kind="mxSharing">
+    <h2>
+      <button type="button" aria-expanded={open} aria-controls={panel} onClick={() => setOpen(!open)}>
+        <span className="web-bulletin-sequence" aria-hidden>{String(index + 1).padStart(2, "0")}</span>
+        {t("mxPrayerSharing")}
+        <ChevronDown size={19} aria-hidden />
+      </button>
+    </h2>
+    {(entry.detail || entry.sourceUrl) && <div className="prayer-worship-content">
+      <EntryDetail entry={entry} leaders={leaders} />
+      <PrayerEntryLinks entry={entry} />
+    </div>}
+    <div className="mx prayer-sharing-panel" id={panel} hidden={!open}>
+      {open && (typeof viewer === "string" ? (
+        <p>{t(viewer === "guest" ? "mxPrayerSignIn" : "mxPending")}</p>
+      ) : (
+        <PrivateBoundary actor={viewer}>
+          <MeetingPrayers actor={viewer} prayer={meeting.id} date={meeting.event_date} />
+        </PrivateBoundary>
+      ))}
+    </div>
+  </li>;
+}
+
+export function PrayerProgram({ meeting, leaders = [], viewer }: { meeting: PrayerMeeting; leaders?: PrayerLeader[]; viewer?: Viewer }) {
   const { t, locale } = useLanguage();
-  const { entries, slot } = program(meeting.entries, sharing);
+  const { entries, slot } = program(meeting.entries, !!viewer);
   return <article className="web-bulletin prayer-worship-program" aria-label={t("prayerOrder")} lang={locale}>
     <ol className="prayer-worship-list">{entries.map((entry, index) => {
-      const kind = index === slot ? "mxSharing" : entry.title === "찬양" ? "prayerSong" : entry.title === "기도" ? "prayerKind"
+      if (index === slot && viewer) return <SharingStep key={meeting.id} meeting={meeting} viewer={viewer}
+        index={index} entry={entry} leaders={leaders} />;
+      const kind = entry.title === "찬양" ? "prayerSong" : entry.title === "기도" ? "prayerKind"
         : entry.title === "묵상/나눔" ? "prayerReflection" : null;
       return <li className="prayer-worship-row" data-kind={kind} key={index}>
         <h2 className="web-bulletin-row-heading">
@@ -86,10 +120,6 @@ export function PrayerProgram({ meeting, leaders = [], sharing = false }: { meet
           {kind ? <span>{t(kind)}</span> : <span>{entry.title}</span>}
         </h2>
         <div className="prayer-worship-content">
-          {index === slot && <Link className="mx-prayer-board-link" prefetch={false}
-            href={meeting.id ? "/community?prayer=" + meeting.id : "/community?kind=prayer"}>
-            {t("mxPrayerSharing")} <ArrowUpRight size={17} aria-hidden />
-          </Link>}
           <EntryDetail entry={entry} leaders={leaders} />
           <PrayerEntryLinks entry={entry} />
         </div>

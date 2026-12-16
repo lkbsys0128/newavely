@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { CalendarCheck, Check, Heart } from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { CalendarCheck, Check, Heart, X } from "lucide-react";
 import type { Actor } from "@/lib/member-space";
 import { useLanguage } from "../language-provider";
-import { Heading, Row, Status, useMutation, usePrivate } from "./common";
+import { Heading, PrivateBoundary, Row, Status, useMutation, usePrivate } from "./common";
 
 type Person = { id: string; name: string; group: string | null };
 type Attendance = {
@@ -23,7 +23,41 @@ function personLabel(person: Person) {
   return [person.name, person.group].filter(Boolean).join(" · ");
 }
 
-export function PrayerAttendance({ actor, prayer }: { actor: Actor; prayer: string }) {
+type AttendanceProps = { actor: Actor; prayer: string };
+
+export function PrayerAttendanceDialog({ actor, prayer }: AttendanceProps) {
+  const { t } = useLanguage();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  const [opened, setOpened] = useState(false);
+  const label = t("mxPrayerAttendance");
+  return <>
+    <button type="button" className="mx-note-trigger mx-attendance-trigger" title={label} aria-label={label}
+      aria-haspopup="dialog" aria-controls={id} aria-expanded={opened} onClick={() => {
+        dialog.current?.showModal();
+        setOpened(true);
+      }}>
+      <CalendarCheck size={22} aria-hidden />
+    </button>
+    <dialog ref={dialog} id={id} className="mx mx-notes" aria-label={label}
+      onClose={() => setOpened(false)}
+      onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
+      <div className="mx-note-panel">
+        <header>
+          <h3>{label}</h3>
+          <button type="button" aria-label={t("close")} title={t("close")} onClick={() => dialog.current?.close()}>
+            <X size={22} aria-hidden />
+          </button>
+        </header>
+        {opened && <PrivateBoundary actor={actor}>
+          <PrayerAttendance actor={actor} prayer={prayer} inline />
+        </PrivateBoundary>}
+      </div>
+    </dialog>
+  </>;
+}
+
+export function PrayerAttendance({ actor, prayer, inline = false }: AttendanceProps & { inline?: boolean }) {
   const { t, locale } = useLanguage();
   const view = usePrivate<Attendance>(actor, "prayer_attendance_view", { prayer }, 20000);
   const mutation = useMutation(actor);
@@ -45,7 +79,7 @@ export function PrayerAttendance({ actor, prayer }: { actor: Actor; prayer: stri
 
   return (
     <>
-      <Heading eyebrow={date} title={t("mxPrayerAttendance")} wave={false} />
+      {inline ? <p>{date}</p> : <Heading eyebrow={date} title={t("mxPrayerAttendance")} wave={false} />}
       {item.cancelled ? <p>{t("mxCancelled")}</p> : item.confirmed ? (
         <p className="mx-confirmed"><Check aria-hidden />{t("mxConfirmed")}</p>
       ) : <p>{t(item.upcoming ? "mxPrayerAttendanceUpcoming" : "mxPrayerAttendancePending")}</p>}
@@ -96,8 +130,8 @@ export function PrayerAttendance({ actor, prayer }: { actor: Actor; prayer: stri
           ))}
         </section>
       )}
-      {item.canShare && <Row icon={Heart} title={t("mxPrayerSharing")} href={"/community?prayer=" + prayer} />}
-      <Row icon={CalendarCheck} title={t("viewPrayerOrder")} href={"/prayer?id=" + prayer} />
+      {!inline && item.canShare && <Row icon={Heart} title={t("mxPrayerSharing")} href={"/community?prayer=" + prayer} />}
+      {!inline && <Row icon={CalendarCheck} title={t("viewPrayerOrder")} href={"/prayer?id=" + prayer} />}
     </>
   );
 }

@@ -75,14 +75,59 @@ test("the reader adds one sharing step after reflection without changing the pub
   const meeting = { id: "11111111-1111-4111-8111-111111111110", entries: [
     { title: "묵상/나눔", detail: "본문" }, { title: "찬양", detail: "제목" },
   ] };
-  const render = () => load(renderToStaticMarkup(createElement(PrayerProgram, { meeting, sharing: true })));
+  const render = (viewer = { account: "fixture", member: "member" }) =>
+    load(renderToStaticMarkup(createElement(PrayerProgram, { meeting, viewer })));
   const $ = render();
   assert.equal($("li").length, 3);
-  assert.equal($("li").eq(1).find("a").attr("href"), "/community?prayer=" + meeting.id);
+  const toggle = $("li").eq(1).find("button");
+  assert.equal(toggle.attr("aria-expanded"), "false");
+  assert.equal(toggle.text(), "02mxPrayerSharing");
+  assert.equal($("li").eq(1).find("a").length, 0);
+  assert.equal($(".prayer-sharing-panel[hidden]").attr("id"), toggle.attr("aria-controls"));
+  assert.equal($(".prayer-sharing-panel").text(), "");
+  assert.equal(render("guest")(".prayer-sharing-panel").text(), "");
   assert.equal(meeting.entries.length, 2);
   meeting.entries.splice(1, 0, { title: "기도제목 나눔", detail: "기존 안내" });
   assert.equal(render()("li").length, 3);
   assert.equal(render()("li").eq(1).find("p").text(), "기존 안내");
+});
+
+test("inline sharing only loads requests for the matching confirmed session", () => {
+  const actor = { account: "fixture", member: "member" };
+  const valid = { kind: "prayer", date: "2026-12-16", source: "current", session: "session", confirmed: true,
+    state: "closed", board: true, until: "2026-12-23T00:00:00Z" };
+  let item;
+  const calls = [];
+  const { MeetingPrayers } = appModuleLoader({ mocks: {
+    "../language-provider": { useLanguage: () => ({ locale: "ko", t: key => key }) },
+    "./common": {
+      useMutation: () => ({}),
+      usePrivate: (_actor, op, args) => {
+        calls.push([op, args.session]);
+        return { data: op === "sessions" ? { items: [item] } : [{ name: "Person", body: "private topic" }] };
+      },
+    },
+  } })("src/components/member-space/gatherings.tsx");
+  function render(change) {
+    item = { ...valid, ...change };
+    calls.length = 0;
+    return renderToStaticMarkup(createElement(MeetingPrayers, { actor, prayer: valid.source, date: valid.date }));
+  }
+  for (const change of [{ kind: "group" }, { source: "other" }, { date: "2026-12-09" }, { session: null },
+    { confirmed: false, manager: true }, { sharingClosed: true }, { state: "revoked" }, { state: "cancelled" }]) {
+    assert.doesNotMatch(render(change), /private topic/);
+    assert.deepEqual(calls, [["sessions", undefined]]);
+  }
+  assert.match(render({}), /private topic/);
+  assert.deepEqual(calls, [["sessions", undefined], ["board", "session"]]);
+});
+
+test("prayer attendance overlay is gated by admin role, registered viewer and reading mode", () => {
+  const page = read("../src/app/prayer/page.tsx");
+  assert.match(page, /isAdmin = canEdit && \["owner", "admin"\]\.includes\(member\?\.role/);
+  assert.doesNotMatch(page, /community\?attendance/);
+  const reader = read("../src/components/prayer-meeting-page.tsx");
+  assert.match(reader, /meeting && isAdmin && canEdit && typeof viewer === "object" &&\s*<PrayerAttendanceDialog/);
 });
 
 test("prayer date supports Korean and English without shifting the date", () => {
