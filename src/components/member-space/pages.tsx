@@ -10,12 +10,16 @@ import { Gatherings, SundayWorship, Visits } from "./gatherings";
 
 // The check-in code travels in a fragment, never in the server URL or OAuth cookie.
 function useScannedCode(session: string | undefined, viewer: Viewer) {
-  const [scan, setScan] = useState<{ session: string; code: string }>();
+  const [scan, setScan] = useState<{ session: string; code: string; sequence: number }>();
   useEffect(() => {
     if (!session) return;
-    const capture = () => {
-      const code = /^#check=([A-F0-9]{6})$/.exec(location.hash)?.[1];
-      if (code) history.replaceState(history.state, "", location.pathname + location.search);
+    const accept = (code: string) => {
+      setScan((previous) => ({ session, code, sequence: (previous?.sequence ?? 0) + 1 }));
+    };
+    const capture = (url: URL) => {
+      if (url.searchParams.get("session") !== session) return;
+      const code = /^#check=([A-F0-9]{6})$/.exec(url.hash)?.[1];
+      if (code && url.href === location.href) history.replaceState(history.state, "", url.pathname + url.search);
       const key = "newavely-checkin";
       try {
         if (viewer === "guest") {
@@ -27,21 +31,23 @@ function useScannedCode(session: string | undefined, viewer: Viewer) {
         if (!code && saved && viewer !== "pending") {
           const pending = JSON.parse(saved);
           if (pending.session === session && pending.expires > Date.now() && /^[A-F0-9]{6}$/.test(pending.code))
-            setScan({ session, code: pending.code });
+            accept(pending.code);
         }
       } catch {
         // Storage may be disabled. Manual entry remains available after login.
       }
-      if (code && typeof viewer === "object") setScan({ session, code });
+      if (code && typeof viewer === "object") accept(code);
     };
-    const timer = window.setTimeout(capture, 0);
-    window.addEventListener("hashchange", capture);
+    // The router may already have cleared the fragment by the time this event runs.
+    const onHashChange = (event: HashChangeEvent) => capture(new URL(event.newURL));
+    const timer = window.setTimeout(() => capture(new URL(location.href)), 0);
+    window.addEventListener("hashchange", onHashChange);
     return () => {
       window.clearTimeout(timer);
-      window.removeEventListener("hashchange", capture);
+      window.removeEventListener("hashchange", onHashChange);
     };
   }, [session, viewer]);
-  return scan && scan.session === session ? scan.code : undefined;
+  return scan?.session === session ? scan : undefined;
 }
 
 export function SpacePage({
