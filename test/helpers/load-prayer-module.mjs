@@ -33,7 +33,7 @@ export function createPrayerModuleLoader({ mocks = {}, env = {}, fetch: request 
         }
         return nativeRequire(specifier);
       },
-      process: { env }, fetch: request, Request, Response, Headers, URL, URLSearchParams, AbortSignal,
+      process: { env, cwd:()=>root }, fetch: request, Request, Response, Headers, URL, URLSearchParams, AbortSignal,
       setTimeout, clearTimeout, TextEncoder, TextDecoder, TextDecoderStream, ReadableStream, Buffer, console,
     });
     new vm.Script(compiled, { filename: absolute }).runInContext(context);

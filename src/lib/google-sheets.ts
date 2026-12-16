@@ -41,7 +41,7 @@ export async function readGoogleSheetTabCells(spreadsheetId: string, sheetId: nu
     text: cell.formattedValue ?? "",
     links: [...new Set([cell.hyperlink, ...(cell.textFormatRuns ?? []).map(run => run.format?.link?.uri)].filter((link): link is string => Boolean(link)))],
   })));
-  return { sheetName: selected.title, cells };
+  return { sheetId: selected.sheetId, sheetName: selected.title, cells };
 }
 
 function base64UrlEncode(value: string | Buffer) {

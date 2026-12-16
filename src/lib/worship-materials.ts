@@ -13,7 +13,19 @@ export type Materials = {
   docsError?: boolean;
   driveError?: boolean;
   sheetError?: boolean;
+  sheetId?: number;
+  sheetIssue?: "wrong_week" | "ambiguous_link" | "no_opening" | "layout";
 };
+
+export function sheetErrorLabel(issue?:Materials["sheetIssue"]) {
+  switch (issue) {
+    case "wrong_week": return "wwWrongWeek";
+    case "ambiguous_link": return "wwSheetLink";
+    case "no_opening": return "wwNoOpening";
+    case "layout": return "wwSheetFormat";
+    default: return "wwUnavailable";
+  }
+}
 
 export function firstSunday(day: string) { return hostFields(day).closing; }
 
@@ -66,6 +78,6 @@ export function materialLabel(week: Week, key: Step) {
   if (key === "script") return firstSunday(week.day) ? "wwBoth" : "wwOpening";
   if (!m) return "wwUnchecked";
   if (key === "music") return m.docsError ? "wwUnavailable" : m.tab ? "wwTab" : "wwMissing";
-  if (key === "ads") return m.sheetError ? "wwUnavailable" : adsConfirmed(week) ? "wwApproved" : "wwSheet";
+  if (key === "ads") return m.sheetError ? "wwRetrySheet" : adsConfirmed(week) ? "wwApproved" : "wwSheet";
   return m.driveError ? "wwUnavailable" : (key==="sermonSlides" ? m.sermonZip : m.adsZip) ? "wwZip" : "wwMissing";
 }

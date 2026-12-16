@@ -4,8 +4,8 @@ import { z } from "zod";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { upcomingSunday } from "@/lib/sermons";
 import { seattleDate } from "@/lib/prayer-meetings";
-import { announcements, checkWorshipSources, withLinks } from "@/lib/worship-sources";
-import { adsConfirmed, usesAds } from "@/lib/worship-materials";
+import { announcements, checkWorshipSources, withLinks, WorshipSheetError } from "@/lib/worship-sources";
+import { adsConfirmed, sheetErrorLabel, usesAds } from "@/lib/worship-materials";
 import { isSunday, states, steps, type Week } from "@/lib/weekly-worship";
 
 import { createScript, hostSchema, scriptIssue, sameFacts, incomplete, type Host, type Scope } from "@/lib/worship-mc";
@@ -47,10 +47,12 @@ export async function worshipAction(input: z.input<typeof request>): Promise<
       if (sync!==undefined) {
         if (sync!==week.sourceRevision) return {error:"wwConflict"};
         materials=await checkWorshipSources(day);
-      } else if (week.materials) {
-        if (!week.materials.digest || week.materials.sheetError) return {error:"wwCheckAds"};
-        const sheet=await announcements(day).catch(()=>null);
-        if (!sheet) return {error:"wwUnavailable"};
+      } else if (week.materials || update?.key==="ads") {
+        if (week.materials?.sheetError) return {error:sheetErrorLabel(week.materials.sheetIssue)};
+        if (!week.materials?.digest) return {error:"wwCheckAds"};
+        let sheet;
+        try { sheet=await announcements(day); }
+        catch (error) {return {error:sheetErrorLabel(error instanceof WorshipSheetError?error.issue:undefined)};}
         if (sheet.digest!==week.materials.digest || sheet.digest!==update?.digest) return {error:"wwSheetChanged"};
         if (publishing) {
           const task=week.tasks.script;
@@ -130,5 +132,7 @@ export async function hostDraft(day:string,digest:string,input:Host,scope:Scope,
     const text=createScript(sheet.rows,host,scope,previous);
     if (!text || text.length>30000) return {error:"wwScriptError"} as const;
     return {text,canRetain:scope==="all" && !!previous && !scriptIssue(host,previous,sheet.rows)} as const;
-  } catch { return {error:"wwUnavailable"} as const; }
+  } catch (error) {
+    return {error:sheetErrorLabel(error instanceof WorshipSheetError?error.issue:undefined)} as const;
+  }
 }

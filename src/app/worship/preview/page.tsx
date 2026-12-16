@@ -6,10 +6,11 @@ import { WorshipBoard } from "../worship-board";
 export const dynamic = "force-dynamic";
 export const metadata = { robots:{index:false, follow:false} };
 
-export default async function Preview({ searchParams }: {searchParams:Promise<{view?:string;first?:string}>}) {
+export default async function Preview({ searchParams }: {searchParams:Promise<{view?:string;first?:string;wrongWeek?:string}>}) {
   if (process.env.NODE_ENV !== "development" && process.env.VERCEL_ENV !== "preview") notFound();
   const params=await searchParams;
   const first=params.first==="1";
+  const wrongWeek=params.wrongWeek==="1";
   const saturday=first?"2027-01-02":"2026-12-19";
   const notices:Notice[]=[
     first ? {phase:"start",title:"새해 인사",body:"옆 사람과 새해 인사를 나눠주세요."}
@@ -25,7 +26,8 @@ export default async function Preview({ searchParams }: {searchParams:Promise<{v
     day:first?"2027-01-03":"2026-12-20", editor:params.view!=="read",
     canImport:true, sermon:"ready", sermonInfo:{title:"세상의 빛",passage:"마태복음 5:14-16"},
     bulletin:"draft", checked:saturday+"T21:00:00-08:00",
-    materials:{tab:"sample",sermonZip:"sample",count:notices.length,digest:"sample"},
+    materials:{tab:"sample",sermonZip:"sample",count:notices.length,digest:"sample",
+      ...(wrongWeek && {sheetError:true,sheetIssue:"wrong_week" as const})},
     basis:{ads:"sample",bulletin:"sample",adSlides:"sample",script:"sample"},
     tasks:{
       sermon:sample("done","김하늘","14:12"),

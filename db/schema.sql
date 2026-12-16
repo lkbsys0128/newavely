@@ -5675,6 +5675,8 @@ begin
     for k in select jsonb_object_keys(p_materials) loop
       if not (case
         when k in ('docsError','driveError','sheetError') then p_materials->k='true'::jsonb
+        when k='sheetId' then jsonb_typeof(p_materials->k)='number' and p_materials->>k ~ '^(0|[1-9][0-9]{0,9})$'
+        when k='sheetIssue' then p_materials ? 'sheetError' and p_materials->>k in ('wrong_week','ambiguous_link','no_opening','layout')
         when k in ('tab','folder') then jsonb_typeof(p_materials->k)='string' and p_materials->>k ~ '^[a-zA-Z0-9_.-]{1,160}$'
         when k in ('sermonZip','adsZip','digest') then jsonb_typeof(p_materials->k)='string' and p_materials->>k ~ '^[a-f0-9]{64}$'
         when k='count' then jsonb_typeof(p_materials->k)='number' and p_materials->>k ~ '^([1-9]|[1-4][0-9]|50)$'
@@ -5684,7 +5686,8 @@ begin
     snapshot:=p_materials;
     -- Failed checks retain prior evidence, visibly flagged as unverified.
     if snapshot ? 'sheetError' then
-      snapshot:=snapshot || jsonb_build_object('digest',src.snapshot->'digest','count',src.snapshot->'count');
+      snapshot:=snapshot || jsonb_build_object('digest',src.snapshot->'digest','count',src.snapshot->'count',
+        'sheetId',coalesce(snapshot->'sheetId',src.snapshot->'sheetId'));
     end if;
     if snapshot ? 'docsError' then snapshot:=snapshot || jsonb_build_object('tab',src.snapshot->'tab'); end if;
     if snapshot ? 'driveError' then
@@ -5716,6 +5719,8 @@ begin
     'bulletin',md5(jsonb_build_array(sermon_ref,issue_ref,snapshot->>'tab',snapshot->>'digest')::text)));
   if p_step is not null then
     if p_state='done' and p_basis is distinct from refs->>p_step then raise exception 'changed'; end if;
+    if p_step='ads' and p_state='done' and p_day between local_day and local_day+6
+      and snapshot->>'digest' is null then raise exception 'check_ads'; end if;
     if p_host is not null and (p_step<>'script' or jsonb_typeof(p_host)<>'object'
       or octet_length(p_host::text)>20000) then raise exception 'invalid'; end if;
     if p_state='done' and p_step in ('ads','adSlides','script','bulletin') and snapshot is not null and

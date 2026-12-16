@@ -42,6 +42,7 @@
 .track div { height: 100%; background: var(--gold); border-radius: inherit; }
 .sources, .source { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .sources { margin-bottom:-10px; }
+.board .sheetWarning { margin:12px 0 0; font-size:.875rem; line-height:1.55; color:var(--review); }
 .source { color:var(--muted); font-size:.875rem; min-height:44px; margin-bottom:8px; }
 .sources button, .source a, .panel .generate {
   display:inline-flex; align-items:center; gap:6px; flex-shrink:0; color:var(--accent);

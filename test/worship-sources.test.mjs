@@ -1,53 +1,16 @@
 import assert from "node:assert/strict";
-import { generateKeyPairSync } from "node:crypto";
+import { sourceFixture } from "./helpers/worship-sources.mjs";
 import test from "node:test";
 import { createPrayerModuleLoader } from "./helpers/load-prayer-module.mjs";
 
 const day = "2026-12-20";
-const key = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({type:"pkcs8",format:"pem"});
 const header = ["순서","제목","세부 내용","종류","링크"];
 const rows = [
   ["예배 시작광고"],header,["1","One","Opening A"],["2","Two","Opening B"],["3","Three","Opening C"],[],
   ["예배 후 광고 (매월 첫째 주)"],header,["1","Four","Closing D"],
 ];
 
-function fixture({ duplicate=false, missing=false, lab=false, sheetRows=rows,tabName="이번주 광고" }={}) {
-  const scopes=[];
-  const paths=[];
-  const env={ GOOGLE_SERVICE_ACCOUNT_EMAIL:"test@example.invalid", GOOGLE_PRIVATE_KEY:key,
-    ROLE_LAB_ENABLED:lab ? "true" : "false" };
-  const load=createPrayerModuleLoader({env, mocks:{"server-only":{}},fetch:async(input, options)=>{
-    const url=new URL(input);
-    paths.push(url.pathname);
-    if(url.hostname==="oauth2.googleapis.com") {
-      const payload=options.body.get("assertion").split(".")[1];
-      scopes.push(JSON.parse(Buffer.from(payload,"base64url")).scope);
-      return Response.json({access_token:"fake"});
-    }
-    assert.equal(options.method ?? "GET","GET");
-    assert.equal(options.headers.Authorization,"Bearer fake");
-    if (url.hostname==="docs.googleapis.com") {
-      assert.equal(url.searchParams.get("fields"),"tabs(tabProperties(title,tabId))");
-      const tab={tabProperties:{title:"12/20",tabId:"t.sunday"}};
-      return Response.json({tabs:[tab,...(duplicate?[tab]:[]),{tabProperties:{title:"Archived"},childTabs:[tab]}]});
-    }
-    if(url.hostname==="sheets.googleapis.com") {
-      if (!url.searchParams.has("ranges")) return Response.json({sheets:[{properties:{sheetId:0,title:"지난주 광고"}},{properties:{sheetId:7,title:tabName,gridProperties:{rowCount:28}}}]});
-      assert.equal(url.searchParams.get("ranges"),"'이번주 광고'!A1:E28");
-      const rowData=sheetRows.map(row=>({values:row.map(formattedValue=>({formattedValue}))}));
-      return Response.json({sheets:[{data:[{rowData}]}]});
-    }
-    assert.equal(url.hostname,"www.googleapis.com");
-    if(!url.searchParams.has("q")) return missing ? new Response("not found",{status:404}) : Response.json({id:"root"});
-    if(url.searchParams.get("q").startsWith("'sunday'")) return Response.json({files:[
-      {name:"설교.zip",id:"sermon",modifiedTime:"2026-12-18"},
-      {name:"광고.zip",id:"ads",modifiedTime:"2026-12-18"},
-    ]});
-    if(!url.searchParams.has("pageToken")) return Response.json({files:[],nextPageToken:"next"});
-    return Response.json({files:[{name:"20261220",id:"sunday"}]});
-  }});
-  return {api:load("src/lib/worship-sources.ts"), scopes, paths};
-}
+const fixture=(options={})=>sourceFixture({sheetRows:rows,...options});
 
 test("worship sources: read-only scoped tokens, paged archives, no sheet content in snapshot",async()=>{
   const {api,scopes}=fixture();
@@ -61,6 +24,7 @@ test("worship sources: read-only scoped tokens, paged archives, no sheet content
   const {links}=api.withLinks({day,materials:result});
   assert.equal(links.sermon,undefined);
   assert.equal(links.bulletin,undefined);
+  assert.equal(new URL(links.ads).hash,"#gid=7");
   assert.match(links.music,/tab=t\.sunday$/);
   assert.match(links.adSlides,/folders\/sunday$/);
 });
@@ -80,6 +44,17 @@ test("worship: never fall back to gid zero or week-mismatched material",async()=
   await assert.rejects(fixture({tabName:"지난 주"}).api.announcements(day));
   await assert.rejects(fixture({sheetRows:[["예배 시작광고 2026-12-13"],...rows.slice(1)]}).api.announcements(day),/wrong_week/);
   assert.notEqual((await fixture().api.announcements(day)).digest,(await fixture().api.announcements("2026-12-13")).digest);
+  const late=rows.map(row=>row[0]?.startsWith("예배 후")?["예배 후 광고 12월 13일"]:row);
+  const conflict=await fixture({sheetRows:late}).api.checkWorshipSources(day);
+  assert.equal(conflict.sheetIssue,"wrong_week");
+  assert.equal(conflict.sheetError,true);
+  assert.equal(conflict.digest,undefined);
+  const upcoming=rows.map(row=>row[0]==="1"?["1","성탄예배","12월 25일 오전 11시"]:row);
+  assert.equal((await fixture({sheetRows:upcoming}).api.checkWorshipSources(day)).sheetError,undefined);
+  assert.equal((await fixture({sheetRows:rows.slice(-3)}).api.checkWorshipSources(day)).sheetIssue,"no_opening");
+  assert.equal((await fixture({sheetRows:[["bad"]]}).api.checkWorshipSources(day)).sheetIssue,"layout");
+  const badLink=[...rows,["2","신청","내용","","broken link"]];
+  assert.equal((await fixture({sheetRows:badLink}).api.checkWorshipSources(day)).sheetIssue,"ambiguous_link");
 });
 
 test("worship host draft: requires current approval and sheet access before and after reading",async()=>{

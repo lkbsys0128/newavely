@@ -7,7 +7,7 @@ import { WaveLine } from "@/components/wave-line";
 import type { MessageKey } from "@/lib/i18n";
 import { groups, isSunday, labels, recentSteps, shiftWeek, stateLabels, states, steps,
   type Step, type Task, type Update, type Week } from "@/lib/weekly-worship";
-import { adsConfirmed, materialLabel, needsReview, usesAds, type Notice } from "@/lib/worship-materials";
+import { adsConfirmed, materialLabel, needsReview, sheetErrorLabel, usesAds, type Notice } from "@/lib/worship-materials";
 import { worshipAction } from "./actions";
 import { ScriptEditor, ScriptReader } from "./script-editor";
 import css from "./worship.module.css";
@@ -32,7 +32,7 @@ export function WorshipBoard({initial,current,preview}:{initial:Week;current:str
   const {day,tasks,editor}=week;
   const done=steps.filter(key=>tasks[key]?.state==="done" && !needsReview(week,key)).length;
   const {materials,checked}=week;
-  const incomplete=materials?.docsError || materials?.driveError || materials?.sheetError;
+  const incomplete=materials?.docsError || materials?.driveError || (materials?.sheetError && !materials.sheetIssue);
   const recent=recentSteps(tasks);
   const isCurrent=current===day;
   const date=new Intl.DateTimeFormat(locale==="ko"?"ko-KR":"en-US",{
@@ -42,13 +42,18 @@ export function WorshipBoard({initial,current,preview}:{initial:Week;current:str
     timeZone:"America/Los_Angeles",month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit",
   }).format(new Date(task.at));
 
+  function initialFields(key:Step) {
+    const value=fields(tasks[key]);
+    if (key==="ads" && needsReview(week,key)) value.state="review";
+    return value;
+  }
   function canLeave() {
-    return !open || !editor || JSON.stringify(draft)===JSON.stringify(fields(tasks[open])) || window.confirm(t("wwDiscard"));
+    return !open || !editor || JSON.stringify(draft)===JSON.stringify(initialFields(open)) || window.confirm(t("wwDiscard"));
   }
   function toggle(key:Step) {
     if (!canLeave()) return;
     setOpen(open===key ? undefined : key);
-    setDraft(fields(tasks[key]));
+    setDraft(initialFields(key));
     setVerified(false);
     setError(undefined);
     setNotice(undefined);
@@ -69,7 +74,8 @@ export function WorshipBoard({initial,current,preview}:{initial:Week;current:str
         next=demo.current[target] ?? {day:target, editor, tasks:{}};
         if (sync && editor) {
           const digest="revised";
-          next={...next,checked:new Date().toISOString(),materials:{...materials,digest,count:preview.length+1},
+          next={...next,checked:new Date().toISOString(),materials:{...materials,digest,count:preview.length+1,
+              sheetError:undefined,sheetIssue:undefined},
             basis:{...week.basis,ads:digest,bulletin:digest,adSlides:digest,script:digest}};
           demo.current[target]=next;
         }
@@ -135,6 +141,7 @@ export function WorshipBoard({initial,current,preview}:{initial:Week;current:str
           <CloudDownload size={16} aria-hidden/>{t(checking?"wwSyncing":"wwSync")}
         </button>}
       </div>}
+      {materials?.sheetIssue && <p className={css.sheetWarning} role="status">{t(sheetErrorLabel(materials.sheetIssue))}</p>}
       {incomplete && <small role="status">{t("wwPartial")}</small>}
       {error && !open && <p role="alert">{t(error)}</p>}
     </header>
@@ -147,7 +154,8 @@ export function WorshipBoard({initial,current,preview}:{initial:Week;current:str
         const state=changed ? "review" : task?.state ?? "todo";
         const label=materialLabel(week,key);
         const link=week.links?.[key];
-        const blocked=Boolean(materials && ((usesAds(key) && !adsConfirmed(week)) || (key==="ads" && materials.sheetError)));
+        const blocked=key==="ads" ? Boolean(materials?.sheetError || (isCurrent && !materials?.digest))
+          : Boolean(materials && usesAds(key) && !adsConfirmed(week));
         const Symbol=symbols[state];
         const expanded=open===key;
         const [name,team]=labels[key];
@@ -183,8 +191,8 @@ export function WorshipBoard({initial,current,preview}:{initial:Week;current:str
                 <span>{t(label)}{key==="ads" && materials?.count && !materials.sheetError ? " · "+materials.count+t("wwCount") : ""}</span>
                 {link && <a href={link} target="_blank" rel="noopener noreferrer">{t("wwSource")}<ExternalLink size={14} aria-hidden/></a>}
               </div>
-              {changed && <p className={css.warning}>{t("wwChanged")}</p>}
-              {editor && blocked && <small>{t("wwCheckAds")}</small>}
+              {changed && !(key==="ads" && blocked) && <p className={css.warning}>{t("wwChanged")}</p>}
+              {editor && blocked && key!=="ads" && <small>{t("wwCheckAds")}</small>}
               {key==="script" && (task?.published && !changed && adsConfirmed(week)
                 ? <ScriptReader text={task.published} day={day}/> : <small>{t("mcNoScript")}</small>)}
               {editor ? <form onSubmit={event=>{event.preventDefault();void change(day,key);}}>
@@ -198,7 +206,7 @@ export function WorshipBoard({initial,current,preview}:{initial:Week;current:str
                     {states.map(value=><button key={value} type="button" disabled={value==="done" && blocked} aria-pressed={draft.state===value}
                       onClick={()=>setDraft({...draft,state:value})}>{t(stateLabels[value])}</button>)}
                   </div>
-                  {key==="ads" && draft.state==="done" && materials?.digest && <label className={css.check}>
+                  {key==="ads" && !blocked && draft.state==="done" && materials?.digest && <label className={css.check}>
                     <input required type="checkbox" checked={verified} onChange={e=>setVerified(e.target.checked)}/>
                     {t("mcDate")} · {day}</label>}
                   {controls}

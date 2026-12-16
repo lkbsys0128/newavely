@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { loadTsModule } from "./load-ts-module.mjs";
-import { createPrayerModuleLoader } from "./helpers/load-prayer-module.mjs";
+import { sourceFixture } from "./helpers/worship-sources.mjs";
 
 const read = file => readFileSync(new URL("../"+file,import.meta.url),"utf8");
 const { isSunday, shiftWeek, steps, groups } = loadTsModule("../src/lib/weekly-worship.ts");
@@ -160,8 +160,10 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
       grant usage on schema auth to anon,authenticated;`);
     await db.exec(read("test/sql/storage-fixture.sql"));
     const schema=read("db/schema.sql");
-    assert.ok(schema.includes(read("db/084_weekly_worship.sql").trimEnd()));
-    await db.exec(schema);
+    const migration=read("db/084_weekly_worship.sql").trimEnd();
+    assert.ok(schema.trimEnd().endsWith(migration));
+    await db.exec(schema.slice(0,schema.lastIndexOf(migration)));
+    await db.exec(migration);
     await db.exec(read("db/003_audit_logs.sql").split("create or replace function record_audit_log")[0]);
     for(const [n,role] of [[1,"admin"],[2,"leader"],[3,"member"],[4,"member"],[5,"owner"]]){
       await db.exec(`insert into auth.users(id) values('${id(n)}');
@@ -216,6 +218,9 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
     await assert.rejects(sync(0,files,shiftWeek(sunday,-1)),/invalid/);
     await assert.rejects(sync(0,{...files,rows:["private"]}),/invalid/);
     await assert.rejects(sync(0,{...files,folder:"../../bad"}),/invalid/);
+    await assert.rejects(sync(0,{...files,sheetId:"bad"}),/invalid/);
+    await assert.rejects(sync(0,{sheetError:true,sheetIssue:"raw provider response"}),/invalid/);
+    await assert.rejects(save("ads",0,null),/check_ads/);
     const synced=await sync(0);
     await assert.rejects(sync(0),/changed/);
     await assert.rejects(save("script",0,synced.basis.script),/check_ads/);
@@ -279,34 +284,54 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
     assert.equal(metadata.sermon,"ready");
     assert.equal(metadata.canSermon,false);
     assert.doesNotMatch(JSON.stringify(metadata),/secret/);
-    await login(1);
-    const fresh=await readWeek();
-    const currentDigest=fresh.materials.digest;
-    await save("ads",1,currentDigest);
-    const sourceRows=[{phase:"start",title:"주일 모임",body:"오후 3시 본당에서 만납니다."}];
-    let live=currentDigest;
+    await login(5);
+    const header=["순서","제목","세부 내용","종류","링크"];
+    const sheetRows=[["예배 시작광고 "+sunday],header,["1","주일 모임","오후 3시 본당에서 만납니다."],
+      ["예배 후 광고 "+shiftWeek(sunday,-1)],header,["1","순모임","순별로 모입니다."]];
+    const aiInputs=[];
     const rpc=async(name,params)=>{
       const entries=Object.entries(params).filter(([,v])=>v!==undefined);
       const args=entries.map(([key],i)=>key+"=>$"+(i+1)).join(",");
-      assert.ok(["worship_week","review_worship_script"].includes(name));
+      assert.ok(["worship_week","review_worship_script","claim_worship_edit"].includes(name));
       const data=(await db.query("select public."+name+"("+args+") v",entries.map(([,v])=>typeof v==="object"?JSON.stringify(v):v))).rows[0].v;
       return {data};
     };
-    const load=createPrayerModuleLoader({mocks:{
+    const {load}=sourceFixture({sunday,sheetRows,rewrite:input=>{
+      aiInputs.push(input);
+      return {text:"먼저, 오후 3시 본당에서 만나겠습니다.",warnings:[]};
+    },mocks:{
       "@/lib/prayer-meetings":{seattleDate:()=>sunday},
-      "@/lib/bulletin-generation-server":{},
-      "@/lib/worship-sources":{announcements:async()=>({digest:live,rows:sourceRows}),withLinks:v=>v},
-      "@/lib/supabase/request-auth":{getRequestAuth:async()=>({user:{id:id(1)},supabase:{rpc}})},
+      "@/lib/supabase/request-auth":{getRequestAuth:async()=>({user:{id:id(5)},supabase:{rpc}})},
       "@/lib/supabase/service-role":{createServiceRoleClient:()=>({rpc:async(...args)=>{
         await db.exec("reset role; set role service_role");
-        try{return await rpc(...args);}finally{await login(1);}
+        try{return await rpc(...args);}finally{await login(5);}
       }})},
     }});
     const actions=load("src/app/worship/actions.ts");
-    const fields={...host,source:fresh.basis.script,closing:false};
+    const failed=await actions.worshipAction({day:sunday,sync:3});
+    assert.equal(failed.week.materials.sheetIssue,"wrong_week");
+    assert.equal(adsConfirmed(failed.week),false);
+    assert.equal(failed.week.tasks.script.script,"private script");
+    sheetRows[3][0]="예배 후 광고 "+sunday;
+    const {week:fresh}=await actions.worshipAction({day:sunday,sync:4});
+    assert.equal(fresh.materials.sheetIssue,undefined);
+    assert.equal(fresh.materials.sheetId,7);
+    assert.match(fresh.links.ads,/#gid=7$/);
+    assert.equal(fresh.materials.count,2);
+    const currentDigest=fresh.materials.digest;
+    const approved=await actions.worshipAction({day:sunday,update:{key:"ads",state:"done",revision:1,
+      digest:currentDigest,basis:currentDigest,assignee:"",note:""}});
+    assert.ok(adsConfirmed(approved.week));
+    const fields={...host,source:fresh.basis.script,closing:true,birthdays:"김예시",prayer:true,instructions:"정중하게"};
     const generated=await actions.hostDraft(sunday,currentDigest,fields,"all","");
     assert.match(generated.text,/오후 3시/);
-    const update={key:"script",state:"review",revision:4,script:generated.text.replace("만납니다","만나겠습니다"),
+    const body=splitScript(generated.text).start[2].split("\n")[1];
+    const edited=await actions.hostDraft(sunday,currentDigest,fields,"all",generated.text,
+      {kind:"start",title:"주일 모임",body});
+    assert.match(edited.text,/만나겠습니다/);
+    assert.equal(aiInputs.length,1);
+    assert.doesNotMatch(JSON.stringify(aiInputs),/김예시|순모임|secret/);
+    const update={key:"script",state:"review",revision:4,script:generated.text.replace(body,edited.text),
       host:fields,basis:fresh.basis.script,digest:currentDigest,assignee:"",note:""};
     const compare=(text,scope="all")=>actions.hostDraft(sunday,currentDigest,fields,scope,text);
     assert.equal((await compare(update.script)).canRetain,true);
@@ -315,16 +340,20 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
     const stored=await actions.worshipAction({day:sunday,update});
     assert.equal(stored.week.tasks.script.revision,5);
     const final={...update,state:"done",revision:5,reviewed:true};
-    live=digest;
+    sheetRows[3][0]="예배 후 광고 "+shiftWeek(sunday,-1);
+    assert.equal((await actions.worshipAction({day:sunday,update:final})).error,"wwWrongWeek");
+    sheetRows[3][0]="예배 후 광고 "+sunday;
+    sheetRows[2][2]="오후 6시 본당에서 만납니다.";
     assert.equal((await actions.worshipAction({day:sunday,update:final})).error,"wwSheetChanged");
-    live=currentDigest;
+    sheetRows[2][2]="오후 3시 본당에서 만납니다.";
     const publicResult=await actions.worshipAction({day:sunday,update:final});
     assert.equal(publicResult.week.tasks.script.published,update.script);
+    assert.match(publicResult.week.tasks.script.published,/\[목사님 기도\]$/);
     await login(2);
     assert.equal((await readWeek()).tasks.script.published,update.script);
     assert.equal(await actions.scriptHistory(sunday).catch(()=>null),null);
     await db.exec("reset role");
-    assert.doesNotMatch(JSON.stringify((await db.query("select * from public.audit_logs where action like 'worship.%'")).rows),/private script|confidential handoff/);
+    assert.doesNotMatch(JSON.stringify((await db.query("select * from public.audit_logs where action like 'worship.%'")).rows),/private script|confidential handoff|김예시|정중하게/);
     await login(5);
     await permit(4,"revoke",ticket);
     await login(4);

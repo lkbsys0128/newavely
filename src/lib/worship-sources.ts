@@ -65,37 +65,54 @@ async function slides(day: string) {
   return {folder,sermonZip:signature("sermon"),adsZip:signature("ads")};
 }
 
+export class WorshipSheetError extends Error {
+  constructor(readonly issue:NonNullable<Materials["sheetIssue"]>,readonly sheetId:number) {
+    super(issue);
+  }
+}
+
 export async function announcements(day:string) {
   const sheet=await readGoogleSheetTabCells(announcementSpreadsheetId,"이번주 광고");
-  const header=sheet.cells.slice(0, sheet.cells.findIndex(row=>row.some(cell=>cell.text.trim()==="제목")));
-  for (const cell of header.flat()) {
-    const date=cell.text.match(/(?:20\d\d[년./-]\s*)?\d{1,2}[월./-]\s*\d{1,2}/);
-    if (date && !matchesSunday(date[0],day)) throw new Error("wrong_week");
+  let parsed;
+  try {
+    parsed=parseAnnouncementCells(sheet.cells);
+  } catch {
+    throw new WorshipSheetError("layout",sheet.sheetId);
   }
-  const parsed=parseAnnouncementCells(sheet.cells);
-  if (parsed.warnings.length) throw new Error("ambiguous_link");
+  // Service dates belong to section headings, not to event times in the notices.
+  for (const section of parsed.sections) {
+    const dates=section.name.matchAll(/(?<!\d)(?:20\d\d[년./-]\s*)?\d{1,2}[월./-]\s*\d{1,2}(?!\d)/g);
+    for (const [date] of dates) {
+      if (!matchesSunday(date,day)) throw new WorshipSheetError("wrong_week",sheet.sheetId);
+    }
+  }
+  if (parsed.warnings.length) throw new WorshipSheetError("ambiguous_link",sheet.sheetId);
   const rows=scriptRows(parsed.sections);
-  if (!rows.some(row=>row.phase==="start")) throw new Error("no_opening");
-  return {digest:hash([day,parsed.sections]),rows};
+  if (!rows.some(row=>row.phase==="start")) throw new WorshipSheetError("no_opening",sheet.sheetId);
+  return {digest:hash([day,sheet.sheetId,parsed.sections]),sheetId:sheet.sheetId,rows};
 }
 
 export async function checkWorshipSources(day: string): Promise<Materials> {
   const [music,files,sheet]=await Promise.all([
     songs(day).catch(()=>({docsError:true})),
     slides(day).catch(()=>({driveError:true})),
-    announcements(day).then(({digest,rows})=>({digest,count:rows.length})).catch(()=>({sheetError:true})),
+    announcements(day).then(({digest,sheetId,rows})=>({digest,sheetId,count:rows.length}))
+      .catch(error=>error instanceof WorshipSheetError
+        ? {sheetError:true,sheetIssue:error.issue,sheetId:error.sheetId} : {sheetError:true}),
   ]);
   return {...music,...files,...sheet};
 }
 
 // Google still enforces the viewer's file permissions. Never accept a URL from a task.
 export function withLinks(week:Week):Week {
-  const {tab,folder}=week.materials ?? {};
+  const {tab,folder,sheetId}=week.materials ?? {};
+  const ads=new URL(announcementSourceUrl);
+  if (typeof sheetId==="number" && Number.isSafeInteger(sheetId) && sheetId>=0) ads.hash="gid="+sheetId;
   const drive="https://drive.google.com/drive/folders/"+encodeURIComponent(folder || slideFolder);
   return {...week,links:{
     sermon:week.canSermon ? "/sermons" : undefined,
     bulletin:week.canBulletin ? "/bulletin?date="+week.day : undefined,
     music:"https://docs.google.com/document/d/"+songDoc+"/edit"+(tab?"?tab="+encodeURIComponent(tab):""),
-    ads:announcementSourceUrl,sermonSlides:drive,adSlides:drive,
+    ads:ads.href,sermonSlides:drive,adSlides:drive,
   }};
 }

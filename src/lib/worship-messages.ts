@@ -1,4 +1,9 @@
 export const worshipKo = {
+  wwRetrySheet:"시트 수정 후 ‘자료 확인’을 다시 눌러 주세요.",
+  wwWrongWeek:"광고 구역의 날짜가 선택한 주일과 다릅니다. 시작·예배 후 광고 날짜를 확인해 주세요.",
+  wwSheetLink:"광고 링크를 확인해 주세요. 각 행에는 유효한 링크 하나만 넣을 수 있습니다.",
+  wwNoOpening:"‘이번주 광고’ 탭에 예배 시작광고가 없습니다.",
+  wwSheetFormat:"‘이번주 광고’ 탭의 구역 제목, 열 이름과 빈 항목을 확인해 주세요.",
   mcRetain:"원본 확인 완료 · 내 문구 유지",mcRecheck:"최신 자료와 대본 전체를 비교한 뒤 초안을 저장해 주세요.",
   mcRaw:"대본 전체 직접 편집",
   mcLimit:"AI 수정은 한 시간에 12회까지 가능합니다. 직접 편집은 계속할 수 있습니다.",
@@ -43,6 +48,11 @@ export const worshipKo = {
   wwDemo:"미리보기", wwRefreshed:"최신 현황을 불러왔습니다.", wwName:"이름", wwMemoPrompt:"다음 담당자에게 전할 내용",
 };
 export const worshipEn: Record<keyof typeof worshipKo, string> = {
+  wwRetrySheet:"After correcting the sheet, select Check sources again.",
+  wwWrongWeek:"A section date differs from the selected Sunday. Check both opening and closing dates.",
+  wwSheetLink:"Check the announcement links. Each row accepts at most one valid link.",
+  wwNoOpening:"No opening announcements found on the ‘이번주 광고’ tab.",
+  wwSheetFormat:"Check section headings, column names and missing fields on the ‘이번주 광고’ tab.",
   mcRetain:"Reviewed · Keep my wording",mcRecheck:"Compare both sections with the latest sources, then save the draft.",
   mcRaw:"Edit full script",
   mcLimit:"AI edits are limited to 12 per hour. You can still edit manually.",

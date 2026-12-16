@@ -27,7 +27,7 @@ if (process.env.VERCEL_ENV === "production" || ROLE_LAB_ENABLED === "true") {
     docs: m.docsError ? "unavailable" : m.tab ? "matched" : "no_matching_tab",
     drive: m.driveError ? "unavailable" : m.folder ? "matched" : "no_matching_folder",
     sermonArchive: Boolean(m.sermonZip), announcementArchive: Boolean(m.adsZip),
-    sheet: m.sheetError ? "unavailable" : "parsed",
+    sheet: m.sheetError ? m.sheetIssue ?? "unavailable" : "parsed",
   }));
   if (m.docsError || m.driveError || m.sheetError) process.exitCode = 1;
 }
