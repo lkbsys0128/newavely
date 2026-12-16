@@ -16,9 +16,10 @@ function useScannedCode(session: string | undefined, viewer: Viewer) {
     const accept = (code: string) => {
       setScan((previous) => ({ session, code, sequence: (previous?.sequence ?? 0) + 1 }));
     };
-    const capture = () => {
-      const code = /^#check=([A-F0-9]{6})$/.exec(location.hash)?.[1];
-      if (code) history.replaceState(history.state, "", location.pathname + location.search);
+    const capture = (url: URL) => {
+      if (url.searchParams.get("session") !== session) return;
+      const code = /^#check=([A-F0-9]{6})$/.exec(url.hash)?.[1];
+      if (code && url.href === location.href) history.replaceState(history.state, "", url.pathname + url.search);
       const key = "newavely-checkin";
       try {
         if (viewer === "guest") {
@@ -37,11 +38,13 @@ function useScannedCode(session: string | undefined, viewer: Viewer) {
       }
       if (code && typeof viewer === "object") accept(code);
     };
-    const timer = window.setTimeout(capture, 0);
-    window.addEventListener("hashchange", capture);
+    // The router may already have cleared the fragment by the time this event runs.
+    const onHashChange = (event: HashChangeEvent) => capture(new URL(event.newURL));
+    const timer = window.setTimeout(() => capture(new URL(location.href)), 0);
+    window.addEventListener("hashchange", onHashChange);
     return () => {
       window.clearTimeout(timer);
-      window.removeEventListener("hashchange", capture);
+      window.removeEventListener("hashchange", onHashChange);
     };
   }, [session, viewer]);
   return scan?.session === session ? scan : undefined;
