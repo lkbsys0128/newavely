@@ -26,10 +26,16 @@ const emptyDraft = (today: string): Draft => ({ eventDate: today, beforeSongs: [
 const jobDraft = (job: GenerationJob): Draft => ({ eventDate: job.eventDate,
   beforeSongs: [...job.beforeSongs], afterSongs: [...job.afterSongs] });
 
+function jobProgressStage(job: GenerationJob | null | undefined) {
+  return job?.progressStage ?? (job?.status === "running" ? "research" : job?.status === "queued" ? "queue" : undefined);
+}
+
 function newestJob(previous: GenerationJob | undefined, next: GenerationJob) {
   if (previous && (Date.parse(previous.updatedAt) > Date.parse(next.updatedAt) || (!activeJob(previous) && activeJob(next)))) return previous;
-  if (previous?.progressStage && (!next.progressStage || prayerProgressStageIndex[previous.progressStage] > prayerProgressStageIndex[next.progressStage])) {
-    return { ...next, progressStage: previous.progressStage };
+  const reached = jobProgressStage(previous);
+  const incoming = jobProgressStage(next);
+  if (reached && (!incoming || prayerProgressStageIndex[reached] > prayerProgressStageIndex[incoming])) {
+    return { ...next, progressStage: reached };
   }
   return next;
 }
@@ -63,8 +69,8 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
   const progressState: AiProgressState = saved ? "complete" : job?.status === "completed" ? "uncertain"
     : job?.status === "needs_input" ? "needsInput" : job?.status === "failed" ? "failed" : job?.status === "cancelled" ? "cancelled"
     : uncertain && !pending ? "uncertain" : !job && notice?.error && !pending ? "failed" : "active";
-  const progressStep = job?.progressStage ? prayerProgressStageIndex[job.progressStage]
-    : activeJob(job) ? job?.status === "running" ? 2 : 1 : !job ? 0 : undefined;
+  const progressStage = jobProgressStage(job);
+  const progressStep = progressStage ? prayerProgressStageIndex[progressStage] : !job ? 0 : undefined;
 
   // All action calls are serialized, including polling and manual refreshes.
   const request = useCallback(function runRequest<T>(work: () => Promise<T>): Promise<T> {
