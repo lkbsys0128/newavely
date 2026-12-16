@@ -12,6 +12,7 @@ import { EditableForm } from "@/components/editable-form";
 import { useLanguage } from "@/components/language-provider";
 import { Trash2 } from "lucide-react";
 import { MemberStatusComposer } from "@/components/member-status-composer";
+import { DeputyRoleControl } from "@/components/permission-center";
 import {
   createCareFollowup,
   createCustomFieldDefinition,
@@ -84,9 +85,10 @@ export function MemberDetailPageContent({
   attendanceEvents?: AttendanceEvent[];
 }) {
   const { t } = useLanguage();
+  const currentMember = members.find((item) => item.authUserId === user.id);
   const canManageMembers = canManageMemberDetail({
     role: user.role,
-    currentMember: members.find((item) => item.authUserId === user.id),
+    currentMember,
     target: member,
     groups,
   });
@@ -159,6 +161,8 @@ export function MemberDetailPageContent({
           </div>
         </div>
         {backHref ? <div className="topbar-actions">
+          {currentMember && <DeputyRoleControl key={member.id}
+            me={{ id: currentMember.id, role: user.role, name: user.name }} member={member} groups={groups}/>}
           <Link className="secondary-button" href={backHref}>
             {backLabel}
           </Link>

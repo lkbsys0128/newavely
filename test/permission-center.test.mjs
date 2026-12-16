@@ -58,14 +58,21 @@ test("only managers render request review, role search and account controls", ()
   }});
   const { PermissionCenter } = load("src/components/permission-center.tsx");
   for (const role of roles) {
+    const manager = hasPermission(role,"roles:manage");
     const html = renderToStaticMarkup(createElement(PermissionCenter,{
-      me:{id:"me",name:"Current",role}, members:[], requests:[], counts:[], unavailable:false,
-      accounts:"ACCOUNT_PANEL", inspector:role === "owner" ? "INSPECTOR" : null,
+      me:{id:"me",name:"Current",role}, members:[{id:"other",name:"OTHER_PERSON",role:"member"}],
+      requests:[], counts:[], unavailable:false, accounts:"ACCOUNT_PANEL", inspector:"INSPECTOR",
     }));
-    assert.ok(html.includes("pcGranted") && html.includes("pcMissing"));
-    assert.equal(html.includes("ACCOUNT_PANEL"),hasPermission(role,"roles:manage"));
-    assert.equal(html.includes("pcManageTab"),hasPermission(role,"roles:manage"));
-    assert.equal(html.includes('type="search"'),hasPermission(role,"members:write"));
+    for (const marker of ["pcGranted","pcMissing","ACCOUNT_PANEL","pcManageTab","pcOperation",
+      "OTHER_PERSON",'type="search"',"pcAllRoles","viewLinkRequests","viewAccountRestore"]) {
+      assert.equal(html.includes(marker),manager,role + ": " + marker);
+    }
+    if (!manager) {
+      assert.ok(html.includes("pcMine") && html.includes("pcRequest") && html.includes("pcCommonText"));
+      assert.doesNotMatch(html,/pcRestricted|pcOwner|pcAccounts|pcReview|pcManageTab|page-view-tabs/);
+      assert.equal(html.includes("pcRequest: pcFamilyManage"),role !== "welcome");
+      assert.equal(html.includes("pcRequest: pcAttendanceCheck"),role !== "leader");
+    }
     assert.equal(html.includes("INSPECTOR"),role === "owner");
     assert.equal(html.includes("pcRequest: pcOwner"),false);
     if (role === "member") {
@@ -76,6 +83,71 @@ test("only managers render request review, role search and account controls", ()
     }
     assert.equal(html.includes("pcRequest: pcDraft"),!hasPermission(role,"roles:manage"));
   }
+});
+
+test("personal permission pages do not send other members, role counts or admin slots", async () => {
+  for (const role of ["member","assistant","welcome","staff","leader"]) {
+    const data = {status:"ready",currentMemberId:"me",user:{role,name:"Me"},
+      groups:[{id:"group",leaderMemberId:"me"}],
+      members:[{id:"other",displayName:"Other",role:"member",groupId:"group",status:"active"}]};
+    const supabase = {
+      from(table) {
+        assert.equal(table,"permission_requests");
+        return {
+          select() { return this; },
+          eq(column,value) {
+            assert.equal(column,"member_id");
+            assert.equal(value,"me");
+            return this;
+          },
+          order() { return this; },
+          limit() { return {data:[]}; },
+        };
+      },
+      rpc(name) {
+        assert.equal(name,"individual_permission_overview");
+        return {data:[{member_id:"me"},{member_id:"other"}]};
+      },
+    };
+    const load = appModuleLoader({mocks:{
+      "@/lib/app-page-data":{getAppPageData:async()=>data},
+      "@/lib/supabase/request-auth":{getRequestAuth:async()=>({supabase})},
+      "@/components/app-page-gate":{AppPageGate:"gate"},
+      "@/components/permission-center":{PermissionCenter:"center"},
+      "@/components/dashboard":{}, "@/components/role-view-inspector":{},
+      "@/components/unregistered-accounts":{}, "@/lib/role-lab-config":{},
+    }});
+    const gate = await load("src/app/permissions/page.tsx").default();
+    const props = gate.props.children(data).props;
+    assert.equal(props.members.length,0);
+    assert.equal(props.counts.length,0);
+    assert.equal(props.accounts,null);
+    assert.equal(props.inspector,null);
+    assert.deepEqual(props.access,[{member_id:"me"}]);
+  }
+});
+
+test("member details preserve assistant assignment within the delegated scope", () => {
+  const load = appModuleLoader({mocks:{
+    "./language-provider": {useLanguage: () => ({locale:"en", t:key => key})},
+    "@/app/permissions/actions": {},
+  }});
+  const { DeputyRoleControl } = load("src/components/permission-center.tsx");
+  const member = {id:"person", role:"member", status:"active", displayName:"Person", groupId:"led", email:""};
+  const groups = [{id:"led", leaderMemberId:"actor"}, {id:"other", leaderMemberId:"other-staff"}];
+  const render = (role, changes = {}) => renderToStaticMarkup(createElement(DeputyRoleControl, {
+    me:{id:"actor", role, name:"Actor"}, member:{...member, ...changes}, groups,
+  }));
+
+  assert.match(render("staff"), /pcAssignAssistant/);
+  assert.match(render("staff", {role:"assistant"}), /pcRemoveAssistant/);
+  assert.equal(render("staff", {groupId:"other"}), "");
+  assert.equal(render("staff", {groupId:null}), "");
+  assert.match(render("leader", {groupId:"other"}), /pcAssignAssistant/);
+  assert.equal(render("leader", {role:"welcome"}), "");
+  assert.equal(render("leader", {status:"inactive"}), "");
+  assert.equal(render("leader", {email:"person@merged.local"}), "");
+  for (const role of ["owner", "admin", "assistant", "welcome", "member"]) assert.equal(render(role), "");
 });
 
 test("individual access is visible separately, not bundled with elevated roles or audit navigation", () => {
