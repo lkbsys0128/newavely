@@ -54,12 +54,13 @@ async function getCurrentNavState(): Promise<{ role: Role | null; signedIn: bool
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const authEnabled = hasSupabaseEnv();
-  const locale = parseLocale((await cookies()).get(localeCookie)?.value);
-  const { role: navRole, signedIn } = await getCurrentNavState();
+  const [cookieStore, { role: navRole, signedIn }, seasonalSetting] = await Promise.all([
+    cookies(), getCurrentNavState(), getSeasonalSetting(),
+  ]);
+  const locale = parseLocale(cookieStore.get(localeCookie)?.value);
   const access = navRole && navRole !== "admin" && navRole !== "owner" ? await renderAccess() : [];
   const visibleNavItems = getVisibleNavItems(navRole, access);
   if (spaceEnabled) visibleNavItems.push({href:"/community",label:"공동체"},{href:"/space",label:"나의 공간"});
-  const seasonalSetting = await getSeasonalSetting();
   const themeScript = `
     (() => {
       try {
