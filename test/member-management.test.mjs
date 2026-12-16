@@ -45,7 +45,9 @@ test("both member editors use target-scoped permissions without weakening server
   assert.match(dashboard, /selectedMember && canManageSelectedMember\s*\? canDeleteMemberRole/);
   assert.doesNotMatch(modal, /disabled=\{!canManageMembers/);
   assert.match(modal, /selectedMember && canDeleteSelectedMember && memberDeleteOpen \?/);
+  assert.match(modal, /<DeputyRoleControl[^>]*member=\{selectedMember\}/);
   assert.match(detail, /canManageMembers = canManageMemberDetail/);
   assert.match(detail, /canEditProfile = canManageMembers \|\| isOwnProfile/);
+  assert.match(detail, /<DeputyRoleControl[^>]*member=\{member\}/);
   assert.match(actions, /await assertStaffCanManageMember\(/);
 });
