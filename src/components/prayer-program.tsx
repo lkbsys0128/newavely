@@ -75,24 +75,21 @@ function EntryDetail({ entry, leaders }: { entry: PrayerEntry; leaders: PrayerLe
   return <p>{entry.detail}</p>;
 }
 
-function SharingStep({ meeting, viewer, index, entry, leaders }: {
-  meeting: PrayerMeeting; viewer: Viewer; index: number; entry: PrayerEntry; leaders: PrayerLeader[];
+function SharingStep({ meeting, viewer, entry, leaders }: {
+  meeting: PrayerMeeting; viewer: Viewer; entry: PrayerEntry; leaders: PrayerLeader[];
 }) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const panel = useId();
-  return <li className="prayer-worship-row prayer-sharing-step" data-kind="mxSharing">
-    <h2>
-      <button type="button" aria-expanded={open} aria-controls={panel} onClick={() => setOpen(!open)}>
-        <span className="web-bulletin-sequence" aria-hidden>{String(index + 1).padStart(2, "0")}</span>
-        {t("mxPrayerSharing")}
+  return <>
+    <div className="prayer-worship-content">
+      <button type="button" className="prayer-sharing-toggle" aria-expanded={open} aria-controls={panel} onClick={() => setOpen(!open)}>
+        <strong>{t("mxPrayerSharing")}</strong>
         <ChevronDown size={19} aria-hidden />
       </button>
-    </h2>
-    {(entry.detail || entry.sourceUrl) && <div className="prayer-worship-content">
       <EntryDetail entry={entry} leaders={leaders} />
       <PrayerEntryLinks entry={entry} />
-    </div>}
+    </div>
     <div className="mx prayer-sharing-panel" id={panel} hidden={!open}>
       {open && (typeof viewer === "string" ? (
         <p>{t(viewer === "guest" ? "mxPrayerSignIn" : "mxPending")}</p>
@@ -102,7 +99,7 @@ function SharingStep({ meeting, viewer, index, entry, leaders }: {
         </PrivateBoundary>
       ))}
     </div>
-  </li>;
+  </>;
 }
 
 export function PrayerProgram({ meeting, leaders = [], viewer }: { meeting: PrayerMeeting; leaders?: PrayerLeader[]; viewer?: Viewer }) {
@@ -110,19 +107,19 @@ export function PrayerProgram({ meeting, leaders = [], viewer }: { meeting: Pray
   const { entries, slot } = program(meeting.entries, !!viewer);
   return <article className="web-bulletin prayer-worship-program" aria-label={t("prayerOrder")} lang={locale}>
     <ol className="prayer-worship-list">{entries.map((entry, index) => {
-      if (index === slot && viewer) return <SharingStep key={meeting.id} meeting={meeting} viewer={viewer}
-        index={index} entry={entry} leaders={leaders} />;
-      const kind = entry.title === "찬양" ? "prayerSong" : entry.title === "기도" ? "prayerKind"
-        : entry.title === "묵상/나눔" ? "prayerReflection" : null;
-      return <li className="prayer-worship-row" data-kind={kind} key={index}>
+      const sharing = index === slot && viewer;
+      const kind = sharing || entry.title === "묵상/나눔" ? "prayerReflection"
+        : entry.title === "찬양" ? "prayerSong" : entry.title === "기도" ? "prayerKind" : null;
+      return <li className="prayer-worship-row" data-kind={kind} key={sharing ? meeting.id : index}>
         <h2 className="web-bulletin-row-heading">
           <span className="web-bulletin-sequence" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
           {kind ? <span>{t(kind)}</span> : <span>{entry.title}</span>}
         </h2>
+        {sharing ? <SharingStep meeting={meeting} viewer={sharing} entry={entry} leaders={leaders} /> :
         <div className="prayer-worship-content">
           <EntryDetail entry={entry} leaders={leaders} />
           <PrayerEntryLinks entry={entry} />
-        </div>
+        </div>}
       </li>;
     })}</ol>
   </article>;
