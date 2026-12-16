@@ -207,9 +207,11 @@ test("Responses worker registration failure can recover without another model di
 test("Responses progress reads can finalize through the server and expose only a saved meeting ID", async () => {
   let row = jobRow();
   let invalidations = 0;
+  const background = [];
   const load = createPrayerModuleLoader({ env: { ...configuredEnv, PRAYER_GENERATION_PROVIDER: "responses", OPENAI_API_KEY: "fixture" }, mocks: {
     "@/lib/supabase/server": { createClient: async () => memberClient(async () => ({ data: row })) },
     "next/cache": { revalidatePath() { invalidations += 1; } },
+    "next/server": { after(work) { background.push(work); } },
     "@/lib/prayer-workflow-server": { schedulePrayerCompletion: async () => { throw new Error("queue down"); } },
     "@/lib/prayer-response-completion": { completePrayerResponse: async (id, original) => {
       assert.equal(id, requestId);
@@ -217,7 +219,13 @@ test("Responses progress reads can finalize through the server and expose only a
       row = jobRow({ status: "completed", meeting_id: "50000000-0000-4000-8000-000000000001", run_id: "resp_private" });
     } },
   } });
-  const result = await load("src/app/prayer/generation-actions.ts").getPrayerGenerationJob(requestId);
+  const actions = load("src/app/prayer/generation-actions.ts");
+  const waiting = await actions.getPrayerGenerationJob(requestId);
+  assert.equal(waiting.job.progressStage, "queue");
+  assert.equal(invalidations, 0);
+  assert.equal(background.length, 1);
+  await background[0]();
+  const result = await actions.getPrayerGenerationJob(requestId);
   assert.equal(result.job.status, "completed");
   assert.ok(result.job.meetingId);
   assert.equal(JSON.stringify(result).includes("resp_private"), false);

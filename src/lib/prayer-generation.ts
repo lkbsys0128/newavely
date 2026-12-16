@@ -2,6 +2,7 @@ import { z } from "zod";
 import { bibleBooks, buildBibleLink } from "./bible-links";
 import { prayerMeetingSchema, type PrayerEntry } from "./prayer-meetings";
 import { safeSourceUrl } from "./prayer-source-search";
+import { prayerProgressMessages, type PrayerProgressStage } from "./ai-generation-progress";
 
 const singleLine = (max: number) => z.string().trim().min(1).max(max).refine((value) => !/[\r\n\u0000-\u001f]/.test(value), "한 줄로 입력해주세요.");
 const sourceUrl = z.string().max(2000).refine(safeSourceUrl, "HTTPS 자료 링크를 확인해주세요.");
@@ -32,6 +33,7 @@ export type GenerationJob = {
   afterSongs: string[];
   status: GenerationStatus;
   message: string;
+  progressStage?: PrayerProgressStage;
   meetingId?: string;
   createdAt: string;
   updatedAt: string;
@@ -174,9 +176,12 @@ const publicJobSchema = z.object({
 /** Explicit projection: never forward DB/provider/capability fields to a browser. */
 export function toGenerationJob(value: unknown): GenerationJob {
   const row = publicJobSchema.parse(value);
+  const progressStage = row.status === "queued" ? "queue" : row.status !== "running" ? undefined
+    : row.message === prayerProgressMessages.validation ? "validation" : row.message === prayerProgressMessages.save ? "save" : "research";
   return { id: row.id, eventDate: row.event_date, beforeSongs: row.input.beforeSongs, afterSongs: row.input.afterSongs,
     status: row.status, message: row.message ?? "", ...(row.meeting_id ? { meetingId: row.meeting_id } : {}),
     createdAt: row.created_at, updatedAt: row.updated_at,
+    ...(progressStage ? { progressStage } : {}),
     ...(row.draft ? { draft: row.draft } : {}),
     ...(row.result_summary ? { resultSummary: row.result_summary } : {}) };
 }
