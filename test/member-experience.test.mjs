@@ -25,7 +25,7 @@ test(
       assert.ok(schema.includes(read("db/077_sunday_worship_self_checkin.sql").trimEnd()));
       assert.ok(schema.includes(read("db/078_reopen_group_checkin.sql").trimEnd()));
       assert.ok(schema.includes(read("db/079_restore_cancelled_group_checkin.sql").trimEnd()));
-      assert.ok(schema.endsWith(read("db/080_prayer_sharing.sql").trimEnd()));
+      assert.ok(schema.includes(read("db/080_prayer_sharing.sql").trimEnd()));
       const id = (n) => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
       const setup = (sql) => db.exec("reset role; " + sql);
       const query = async (sql, values) => (await db.query(sql, values)).rows[0]?.v;

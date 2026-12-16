@@ -59,7 +59,6 @@ import type { AppUser, DashboardMetrics, GlobalAppStats } from "@/lib/app-page-d
 import type {
   AttendanceExtraCount,
   AttendanceEvent,
-  AuditLog,
   CalendarEvent,
   DeletedAuthUser,
   Group,
@@ -5057,77 +5056,6 @@ export function PermissionAccounts({ user, members, groups, memberLinkRequests =
   );
 }
 
-export function AuditLogPageContent({ user, auditLogs }: { user: AppUser; auditLogs: AuditLog[] }) {
-  const { t, locale } = useLanguage();
-  const [page, setPage] = useState(0);
-  const pageSize = 15;
-  const pageCount = Math.max(1, Math.ceil(auditLogs.length / pageSize));
-  const currentPage = Math.min(page, pageCount - 1);
-  const canReadAuditLogs = hasPermission(user.role, "roles:manage");
-
-  return (
-    <>
-      <PageHeader eyebrow="운영 감사" title="감사 로그" user={user} />
-      <section className="panel" id="audit-list">
-        <div className="panel-heading">
-          <h2>최근 변경 내역</h2>
-          <span>{canReadAuditLogs ? `${auditLogs.length}건` : "관리자 권한 필요"}</span>
-        </div>
-        {canReadAuditLogs && pageCount > 1 ? (
-          <nav className="compact-page-pagination" aria-label={t("viewAuditPages")} lang={locale}>
-            <button className="secondary-button" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)} type="button">{t("viewPreviousPage")}</button>
-            <span aria-live="polite">{currentPage + 1} / {pageCount}</span>
-            <button className="secondary-button" disabled={currentPage === pageCount - 1} onClick={() => setPage(currentPage + 1)} type="button">{t("viewNextPage")}</button>
-          </nav>
-        ) : null}
-        {canReadAuditLogs ? (
-          <div className="audit-list">
-            {auditLogs.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map((log) => (
-              <article className="audit-row" key={log.id}>
-                <div className="person-block">
-                  <strong>{auditActionLabels[log.action] ?? log.action}</strong>
-                  <span>
-                    {log.actorName} · {log.targetTable}
-                    {log.targetId ? ` · ${log.targetId.slice(0, 8)}` : ""}
-                  </span>
-                  {log.eventSummaries.length > 0 ? (
-                    <span>이벤트: {log.eventSummaries.join(", ")}</span>
-                  ) : null}
-                  {log.memberSummaries.length > 0 ? (
-                    <span>멤버: {log.memberSummaries.join(", ")}</span>
-                  ) : null}
-                </div>
-                <time className="meta" dateTime={log.createdAt}>
-                  {new Date(log.createdAt).toLocaleString("ko-KR")}
-                </time>
-                <details className="audit-details">
-                  <summary>변경값</summary>
-                  <pre>{JSON.stringify({ before: log.beforeData, after: log.afterData, metadata: log.metadata }, null, 2)}</pre>
-                </details>
-              </article>
-            ))}
-            {auditLogs.length === 0 ? (
-              <article className="care-item">
-                <div className="person-block">
-                  <strong>아직 기록이 없습니다</strong>
-                  <span>멤버/순/출석 변경이 발생하면 이곳에 기록됩니다.</span>
-                </div>
-              </article>
-            ) : null}
-          </div>
-        ) : (
-          <article className="care-item">
-            <div className="person-block">
-              <strong>감사 로그 접근 제한</strong>
-              <span>관리자만 감사 로그를 확인할 수 있습니다.</span>
-            </div>
-          </article>
-        )}
-      </section>
-    </>
-  );
-}
-
 function ActionMessage({ state }: { state: ActionState }) {
   if (!state.message) return null;
 
@@ -5380,28 +5308,4 @@ const attendanceStatusLabels = {
   present: "출석",
   absent: "미출석",
   excused: "사유 있음",
-};
-
-
-const auditActionLabels: Record<string, string> = {
-  "permission.request": "권한 요청",
-  "permission.cancel": "권한 요청 취소",
-  "permission.approve": "권한 요청 승인",
-  "permission.reject": "권한 요청 거절",
-  "member.create": "멤버 생성",
-  "member.update": "멤버 수정",
-  "member.deactivate": "멤버 비활성화",
-  "member.reactivate": "멤버 다시 활성화",
-  "member.account_merge": "멤버 계정 연결",
-  "member.profile_merge": "멤버 프로필 병합",
-  "member.custom_fields.update": "멤버 커스텀 필드 수정",
-  "group.create": "순 생성",
-  "group.update": "순 수정",
-  "group.delete": "순 삭제",
-  "attendance_event.create": "출석 이벤트 생성",
-  "attendance.toggle": "출석 변경",
-  "attendance.reason.update": "출석 사유 수정",
-  "care_followup.create": "돌봄 팔로업 생성",
-  "care_followup.update": "돌봄 팔로업 수정",
-  "custom_field.create": "커스텀 필드 생성",
 };
