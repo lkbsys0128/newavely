@@ -115,8 +115,8 @@ begin
     delete from app_private.prayer_attendance_delegates
     where prayer_id=prayer.id and member_id=(args->>'member')::uuid returning member_id into target.id;
     if found then
-      perform public.record_audit_log('prayer.attendance_delegate_revoked', 'prayer_meetings', prayer.id,
-        jsonb_build_object('member', target.id));
+      perform public.record_audit_log('permission.prayer_attendance.revoke', 'prayer_meetings', prayer.id,
+        jsonb_build_object('member_id', target.id));
     end if;
     return '{"ok":true}';
   end if;
@@ -157,8 +157,8 @@ begin
     on conflict (prayer_id, member_id) do update set account_id=excluded.account_id
     where d.account_id<>excluded.account_id;
     if found then
-      perform public.record_audit_log('prayer.attendance_delegate_granted', 'prayer_meetings', prayer.id,
-        null, jsonb_build_object('member', target.id));
+      perform public.record_audit_log('permission.prayer_attendance.grant', 'prayer_meetings', prayer.id,
+        null, jsonb_build_object('member_id', target.id));
     end if;
     return '{"ok":true}';
   end if;

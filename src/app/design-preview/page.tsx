@@ -1,4 +1,5 @@
 import { GuestCover } from "@/components/member-space/navigation";
+import { AuditLogPageContent } from "@/components/audit-log";
 import { OnboardingPanel } from "@/components/onboarding-panel";
 import { SpacePage } from "@/components/member-space/pages";
 import { notFound } from "next/navigation";
@@ -27,6 +28,16 @@ import { publicBulletinCalendarSource } from "@/lib/community-calendar";
 export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string; session?: string; prayer?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   const { view, edit, state, image, image2, session, prayer } = await searchParams;
+  if (view === "audit") return <main className="main-content management-content">
+    <AuditLogPageContent role={state === "denied" ? "member" : "admin"} initial={{ total: 126, page: 1, items: [
+      { id: "1", action: "member.role.update", actorName: "김예시", targetTable: "members", targetId: null,
+        memberSummaries: ["이하늘 · 시애틀 순"], eventSummaries: [], createdAt: "2026-12-15T19:12:00Z",
+        beforeData: { role: "member", status: "active" }, afterData: { role: "staff", status: "active" }, metadata: {} },
+      { id: "2", action: "attendance.toggle", actorName: "이하늘", targetTable: "attendance_records", targetId: null,
+        memberSummaries: ["김예시 · 시애틀 순"], eventSummaries: ["2026-12-13 · 순모임"], createdAt: "2026-12-14T00:11:00Z",
+        beforeData: { status: "absent" }, afterData: { status: "present" }, metadata: {} },
+    ] }} />
+  </main>;
   const viewer = state === "guest" || state === "pending" ? state : {account:"preview",member:"synthetic"};
   if (view === "member-home") {
     if (viewer === "guest") return <main className="main-content"><GuestCover edition={<WeeklyEditionLink date="2026-12-13" />} /></main>;

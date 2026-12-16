@@ -1,4 +1,5 @@
 import { type Role } from "@/lib/rbac";
+import { defaultAuditFilters, type AuditPage } from "@/lib/audit-search";
 import { AccountAccessError, classifyDataLoadError, dataLoadMessageKey } from "@/lib/data-load-errors";
 import { translate } from "@/lib/i18n";
 import { getRenderMemberRow, readCurrentMemberRow } from "@/lib/supabase/current-member-row";
@@ -573,18 +574,16 @@ export async function getCustomFieldDefinitions(supabase: SupabaseClient) {
   }));
 }
 
-export async function getAuditLogs(supabase: SupabaseClient) {
-  const { data, error } = await supabase
-    .from("audit_logs")
-    .select(
-      "id, action, target_table, target_id, before_data, after_data, metadata, created_at, actor:members!audit_logs_actor_member_id_fkey(name)",
-    )
-    .order("created_at", { ascending: false })
-    .limit(100);
+export async function getAuditLogs(supabase: SupabaseClient, filters = defaultAuditFilters, page = 1): Promise<AuditPage> {
+  const { data, error } = await supabase.rpc("search_audit_logs", {
+    p_name: filters.name.trim(), p_category: filters.category, p_period: filters.period,
+    p_start: filters.period === "custom" ? filters.start : null,
+    p_end: filters.period === "custom" ? filters.end : null, p_page: page,
+  });
 
   if (error) throw error;
 
-  const logs = data as unknown as DbAuditLog[];
+  const logs = data.items as DbAuditLog[];
   const eventIds = new Set<string>();
   const memberIds = new Set<string>();
 
@@ -626,7 +625,7 @@ export async function getAuditLogs(supabase: SupabaseClient) {
     }
   }
 
-  return logs.map<AuditLog>((log) => {
+  const items = logs.map<AuditLog>((log) => {
     const actor = Array.isArray(log.actor) ? log.actor[0] : log.actor;
     const logEventIds = getAuditLogEventIds(log);
     const logMemberIds = getAuditLogMemberIds(log);
@@ -635,7 +634,7 @@ export async function getAuditLogs(supabase: SupabaseClient) {
       action: log.action,
       targetTable: log.target_table,
       targetId: log.target_id,
-      actorName: actor?.name ?? "알 수 없음",
+      actorName: actor?.name ?? "",
       beforeData: log.before_data,
       afterData: log.after_data,
       metadata: log.metadata ?? {},
@@ -644,6 +643,7 @@ export async function getAuditLogs(supabase: SupabaseClient) {
       createdAt: log.created_at,
     };
   });
+  return { items, total: data.total, page: data.page };
 }
 
 function getAuditLogEventIds(log: DbAuditLog) {
@@ -666,10 +666,14 @@ function getAuditLogEventIds(log: DbAuditLog) {
 function getAuditLogMemberIds(log: DbAuditLog) {
   const ids = new Set<string>();
   const collect = (value: unknown) => {
-    if (typeof value === "string" && value.trim()) ids.add(value);
+    if (typeof value === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value)) ids.add(value);
   };
 
   collect(log.metadata?.memberId);
+  collect(log.metadata?.member);
+  collect(log.metadata?.targetMemberId);
+  collect(log.before_data?.target_member_id);
+  collect(log.after_data?.target_member_id);
   if (Array.isArray(log.metadata?.memberIds)) {
     for (const memberId of log.metadata.memberIds) collect(memberId);
   }

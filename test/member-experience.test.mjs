@@ -18,10 +18,11 @@ test(
       grant usage on schema auth to anon,authenticated;`);
       await db.exec(read("test/sql/storage-fixture.sql"));
       const schema = read("db/schema.sql").trimEnd();
-      const managed = read("db/081_managed_prayer_attendance.sql").trimEnd();
-      assert.ok(schema.endsWith(managed));
+      const managed = read("db/082_managed_prayer_attendance.sql").trimEnd();
+      const managedStart = schema.indexOf(managed);
+      assert.ok(managedStart > 0);
       // Check existing 080 data and the retired code flow before testing the migration.
-      const previousSchema = schema.slice(0, -managed.length).trimEnd();
+      const previousSchema = schema.slice(0, managedStart).trimEnd();
       await db.exec(previousSchema);
       await db.exec(read("db/003_audit_logs.sql").split("create or replace function record_audit_log")[0]);
       assert.ok(schema.includes(read("db/075_member_experience.sql").trimEnd()));
@@ -29,7 +30,7 @@ test(
       assert.ok(schema.includes(read("db/077_sunday_worship_self_checkin.sql").trimEnd()));
       assert.ok(schema.includes(read("db/078_reopen_group_checkin.sql").trimEnd()));
       assert.ok(schema.includes(read("db/079_restore_cancelled_group_checkin.sql").trimEnd()));
-      assert.ok(previousSchema.endsWith(read("db/080_prayer_sharing.sql").trimEnd()));
+      assert.ok(previousSchema.includes(read("db/080_prayer_sharing.sql").trimEnd()));
       const id = (n) => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
       const setup = (sql) => db.exec("reset role; " + sql);
       const query = async (sql, values) => (await db.query(sql, values)).rows[0]?.v;
@@ -410,10 +411,11 @@ test("prayer attendance is available after saving and can only be recorded by ad
       create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
       grant usage on schema auth to anon,authenticated;`);
     await db.exec(read("test/sql/storage-fixture.sql"));
-    const migration = read("db/081_managed_prayer_attendance.sql").trimEnd();
+    const migration = read("db/082_managed_prayer_attendance.sql").trimEnd();
     const schema = read("db/schema.sql").trimEnd();
-    assert.ok(schema.endsWith(migration));
-    await db.exec(schema.slice(0, -migration.length));
+    const managedStart = schema.indexOf(migration);
+    assert.ok(managedStart > 0);
+    await db.exec(schema.slice(0, managedStart));
     await db.exec(read("db/003_audit_logs.sql").split("create or replace function record_audit_log")[0]);
     await setup(`update app_private.space_policy set enabled=true;
       insert into public.groups (id,name) values ('${id(30)}','Fixture group');`);
@@ -487,9 +489,14 @@ test("prayer attendance is available after saving and can only be recorded by ad
     assert.equal((await query("select public.my_prayer_attendance($1,$2,'prayer_attendance_view',$3) v",
       [id(8), id(102), JSON.stringify({ prayer: future })])).canRecord, false);
     await setup("select 1");
-    assert.equal(await query("select count(*)::int v from public.audit_logs where action='prayer.attendance_delegate_granted'"), 2);
-    assert.equal(await query("select count(*)::int v from public.audit_logs where action='prayer.attendance_delegate_revoked'"), 1);
+    assert.equal(await query("select count(*)::int v from public.audit_logs where action='permission.prayer_attendance.grant'"), 2);
+    assert.equal(await query("select count(*)::int v from public.audit_logs where action='permission.prayer_attendance.revoke'"), 1);
     assert.equal(await query("select count(*)::int v from public.audit_logs where action='checkin.revoke'"), 1);
+    await setup(`grant select on public.audit_logs, public.members to authenticated;
+      create policy admin_read on public.audit_logs for select to authenticated using (current_member_role() in ('owner','admin'));`);
+    await signedIn(1);
+    const audit = await query("select public.search_audit_logs('Person 2','permissions') v");
+    assert.equal(audit.total, 3);
   } finally {
     await db.close();
   }

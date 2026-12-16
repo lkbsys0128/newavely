@@ -85,7 +85,7 @@ No additional environment variables are required.
 
 `db/080_prayer_sharing.sql`은 079 이후 앱 배포 전에 적용합니다. 기존 성도 경험 스위치를 재사용합니다. 새 기도회 출석 QR과 참석자별 기도제목, 담당자 출석 정정·대리 작성 및 비공개 묵상노트를 지원합니다. [참석·열람·동의 기준](docs/member-experience.md).
 
-`db/081_managed_prayer_attendance.sql`은 080 이후 앱 배포 전에 적용합니다. 기도회 순서지를 저장하면 해당 회차의 출석 페이지에 접근할 수 있습니다. 최고관리자·관리자와 해당 회차의 지정 담당자가 시애틀 기준 당일에 출석을 기록합니다. 기도회 출석 QR과 현장 코드 사용은 종료됩니다. [출석과 권한 기준](docs/member-experience.md#기도회-출석-081)
+`db/082_managed_prayer_attendance.sql`은 081 이후 앱 배포 전에 적용합니다. 기도회 순서지를 저장하면 해당 회차의 출석 페이지에 접근할 수 있습니다. 최고관리자·관리자와 해당 회차의 지정 담당자가 시애틀 기준 당일에 출석을 기록합니다. 기도회 출석 QR과 현장 코드 사용은 종료됩니다. [출석과 권한 기준](docs/member-experience.md#기도회-출석-082)
 
 `db/074_ministry_permissions.sql`은 073 이후 앱 배포 전에 적용합니다. 같은 신청·승인·회수 절차로 다음 네 업무만 추가합니다. 기본 역할은 그대로이고 기존 계정에 자동 부여하지 않습니다.
 
@@ -574,11 +574,13 @@ CSV import 후 출석 사유에 `Imported from 2026 annual attendance CSV`가 �
 - DB RLS policy도 admin read만 허용합니다.
 - 쓰기는 `record_audit_log` security definer function을 통해서만 수행합니다.
 
-관리자는 `/audit`에서 최근 감사 로그를 확인할 수 있습니다.
+승인된 관리자·최고관리자는 `/audit`에서 보관된 전체 기록을 검색할 수 있습니다. 작업자명·대상 멤버명, 작업 분류와 시애틀 기준 기간을 조합합니다. 기간은 오늘, 최근 7일·30일(오늘 포함), 직접 지정(양 끝 날짜 포함), 전체 기간입니다. 같은 이름은 함께 검색되며 삭제된 멤버의 이름은 멤버 변경 당시 기록에 남아 있을 때만 찾을 수 있습니다.
+
+080 이후 앱 배포 전에 `db/081_audit_search.sql`을 적용합니다. 기존 003 감사 테이블과 045 등록 경계가 필요합니다. 검색 함수는 호출자 RLS를 유지하며 최신순으로 15건씩 반환합니다. 검색어는 페이지 URL에 넣지 않습니다. 변경값에서 달라진 필드만 먼저 표시하고 원본을 별도로 펼칠 수 있습니다.
 
 ### 감사 로그 보관 정책
 
-기본 운영 정책은 **최근 12개월 감사 로그를 검색 가능한 상태로 보관**하는 것입니다.
+기본 운영 정책은 **최소 3년간 감사 로그를 검색 가능한 상태로 보관**하는 것입니다. 3년이 지난 기록도 별도 검토 전까지 자동 삭제하거나 검색에서 제외하지 않습니다. 백업 보관 정책과는 별개입니다.
 
 현재는 별도 압축/아카이브 기능을 구현하지 않습니다. Supabase/Postgres는 큰 JSONB 값을 내부적으로 압축할 수 있고, 지금 규모에서는 직접 gzip/decompress 계층을 만드는 것보다 조회 가능성과 단순함을 유지하는 편이 더 안전합니다.
 
@@ -590,11 +592,9 @@ CSV import 후 출석 사유에 `Imported from 2026 annual attendance CSV`가 �
 
 추후 TODO:
 
-- `/audit`에 날짜 범위, 작업 종류, actor 필터 추가
-- Vercel Cron 또는 Supabase scheduled job으로 12개월 초과 로그 archive/delete 자동화
+- 3년 초과 기록의 보관·파기 방식을 검토한 후 별도 승인
 - archive 대상은 `audit_log_archives` 테이블 또는 Supabase Storage JSON export 중 선택
 - 민감 정보가 감사 로그에 과도하게 남지 않도록 before/after payload masking 정책 검토
-- 실제 운영 데이터 증가량을 보고 보관 기간을 12개월, 24개월, 36개월 중 재검토
 
 ## 배포
 
