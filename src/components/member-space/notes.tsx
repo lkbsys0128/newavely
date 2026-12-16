@@ -44,7 +44,7 @@ export function BulletinNotes({ viewer, date, active, prayerId }: { viewer: View
       window.removeEventListener("hashchange", sync);
     };
   }, [active, open]);
-  const path = "/bulletin?date=" + date + "#notes";
+  const path = prayerId ? "/prayer#notes" : "/bulletin?date=" + date + "#notes";
   return (
     <>
       {active && (
@@ -67,13 +67,15 @@ export function BulletinNotes({ viewer, date, active, prayerId }: { viewer: View
           </header>
           {/* Keep the revision queue alive when the dialog closes during an autosave. */}
           {loaded && (typeof viewer === "string" ? (
-            <Login viewer={viewer} path={path} note />
+            <Login viewer={viewer} path={path} note={prayerId ? "prayer" : "bulletin"} />
           ) : (
             <PrivateBoundary actor={viewer} key={viewer.account + viewer.member + date}>
               <LoadNote actor={viewer} date={date} edition={prayerId} active={active && opened} />
             </PrivateBoundary>
           ))}
-          <Row icon={NotebookText} title={t("mxArchive")} sub={t("mxArchiveSub")} href="/space/notes" />
+          {(!prayerId || typeof viewer === "object") && (
+            <Row icon={NotebookText} title={t("mxArchive")} sub={t("mxArchiveSub")} href="/space/notes" />
+          )}
         </div>
       </dialog>
     </>

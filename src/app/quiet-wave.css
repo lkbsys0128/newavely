@@ -59,11 +59,12 @@ body { font-weight: 400; line-height: 1.65; }
 :root .newave-landing .community-home-links { grid-template-columns: minmax(0, 1fr); gap: 0; }
 :root .newave-landing .community-home-links a { padding: 20px 0; }
 :root .newave-landing .community-home-links strong { font-size: 17px; font-weight: 600; }
-:root .newave-landing-account { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: 6px; padding-block: 0 12px; }
-:root .newave-landing-account > p { max-width: none; margin: 0; text-align: left; font-size: 13px; line-height: 1.7; color: var(--muted); }
-:root .newave-landing-account .community-home-signin { min-width: 0; width: 100%; }
-/* Google Identity light button, shared by the two guest landing layouts. */
-:root .editorial-shell :is(.mx-login, .newave-landing-account) .google-button {
+:root .newave-landing-account { padding-block: 0 12px; }
+.google-sign-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.google-sign-in .google-sign-in-note { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.google-sign-in .google-sign-in-error { margin: 0; color: var(--danger); font-size: 13px; }
+/* Match the Google Identity light button in each sign-in surface. */
+:root .editorial-shell .google-sign-in .google-button {
   display: flex;
   width: 100%;
   min-height: 48px;
@@ -88,14 +89,17 @@ body { font-weight: 400; line-height: 1.65; }
   height: 20px;
   background: url("/google-g.png") center / contain no-repeat;
 }
-:root .editorial-shell :is(.mx-login, .newave-landing-account) .google-button:hover:not(:disabled) {
+:root .editorial-shell .google-sign-in .google-button:hover:not(:disabled) {
   background: #f2f2f2;
+}
+:root .editorial-shell .google-sign-in .google-button:active:not(:disabled) {
+  background: #e8e8e8;
 }
 :root .editorial-shell .google-button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
-:root .editorial-shell :is(.mx-login, .newave-landing-account) .google-button:disabled {
+:root .editorial-shell .google-sign-in .google-button:disabled {
   cursor: wait;
   opacity: .7;
 }
@@ -205,7 +209,6 @@ body { font-weight: 400; line-height: 1.65; }
   :root .newave-landing-content .weekly-edition-link { min-height: 60px; padding-block: 6px; }
   :root .newave-landing-content .edition-date { gap: 0; font-size: 10px; line-height: 1.2; }
   :root .newave-landing-content .edition-date strong { font-size: 24px; }
-  :root .newave-landing-account > p,
   :root .newave-landing .community-home-links small { line-height: 1.35; }
   :root .editorial-shell :is(.topbar h1, .community-home h1) { font-size: 28px; }
   :root .web-bulletin-title :is(h1, h2), :root .prayer-program-date h2 { font-size: 22px; }

@@ -7,6 +7,7 @@ import type { Actor, Viewer } from "@/lib/member-space";
 import type { MessageKey } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/browser";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
+import { GoogleSignIn } from "../google-sign-in";
 import { useLanguage } from "../language-provider";
 import { WaveLine } from "../wave-line";
 
@@ -99,49 +100,29 @@ export function PrivateBoundary({ actor, children }: { actor: Actor; children: R
 export function Login({
   viewer,
   path,
-  note = false,
+  note,
 }: {
   viewer: "pending" | "guest";
   path: string;
-  note?: boolean;
+  note?: "bulletin" | "prayer";
 }) {
   const { t } = useLanguage();
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-  async function signIn() {
-    if (busy) return;
-    setFailed(false);
-    setBusy(true);
-    try {
-      document.cookie =
-        "newavely-return=" +
-        encodeURIComponent(path) +
-        "; Path=/; Max-Age=600; SameSite=Lax" +
-        (location.protocol === "https:" ? "; Secure" : "");
-      const { error } = await createClient().auth.signInWithOAuth({
-        provider: "google",
-        options: { redirectTo: location.origin + "/auth/callback" },
-      });
-      if (error) throw error;
-    } catch {
-      setBusy(false);
-      setFailed(true);
-    }
-  }
+  const description = note === "prayer" ? "mxReflectionGuest"
+    : note === "bulletin" ? "mxWriteSub" : path === "/" ? undefined : "mxGuest";
   return (
     <div className="mx-login" id={path === "/" ? "sign-in" : undefined}>
-      {note && <strong>{t("mxWrite")}</strong>}
-      <p>{t(viewer === "pending" ? "mxPending" : note ? "mxWriteSub" : path === "/" ? "homeRegistrationNote" : "mxGuest")}</p>
+      {note === "bulletin" && <strong>{t("mxWrite")}</strong>}
       {viewer === "pending" ? (
-        <Link className="mx-primary" href="/">
-          {t("mxConnect")}
-        </Link>
+        <>
+          <p>{t("mxPending")}</p>
+          <Link className="mx-primary" href="/">{t("mxConnect")}</Link>
+        </>
       ) : (
-        <button className={path === "/" ? "google-button" : "mx-primary"} type="button" disabled={busy} aria-busy={busy} onClick={signIn}>
-          {t(busy ? "homeSigningIn" : note ? "mxSignWrite" : path === "/" ? "homeGoogleSignIn" : "mxSign")}
-        </button>
+        <>
+          {description && <p>{t(description)}</p>}
+          <GoogleSignIn returnTo={path} />
+        </>
       )}
-      {failed && <p role="alert">{t("homeSignInError")}</p>}
     </div>
   );
 }
