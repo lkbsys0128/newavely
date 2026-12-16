@@ -4,8 +4,10 @@ import { Check, ChevronRight, LockKeyhole, Pencil, ShieldCheck, X } from "lucide
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { submitPermissionChange } from "@/app/permissions/actions";
 import type { MessageKey } from "@/lib/i18n";
+import { isMergedPlaceholderMember } from "@/lib/member-filters";
 import { hasPermission, roles, type Role } from "@/lib/rbac";
 import { roleViewLabels } from "@/lib/role-view";
+import type { Group, Member } from "@/lib/types";
 import {
   allowed, capabilities, changeChoices, covers, individualKeys, isIndividualKey, type IndividualAccess, gained, permissionName, scopeKeys, sections,
   type Capability, type PermissionRequest, type RoleTarget,
@@ -26,6 +28,30 @@ type Selection =
   | { mode: "review" | "cancel"; target: RoleTarget; ticket: PermissionRequest };
 
 const statuses = { pending:"pcRequests", approved:"pcApproved", rejected:"pcRejected", cancelled:"pcCancelled" } as const;
+
+export function DeputyRoleControl({ me, member, groups }: {
+  me: RoleTarget;
+  member: Pick<Member, "id" | "role" | "status" | "displayName" | "groupId" | "groupName" | "email">;
+  groups: Pick<Group, "id" | "leaderMemberId">[];
+}) {
+  const { locale, t } = useLanguage();
+  const [open, setOpen] = useState(false);
+  const [message, setMessage] = useState<MessageKey>();
+  if ((me.role !== "leader" && me.role !== "staff") || !changeChoices(me.role, member.role).length ||
+      member.status === "inactive" || isMergedPlaceholderMember(member) ||
+      (me.role === "staff" && !groups.some(group => group.id === member.groupId && group.leaderMemberId === me.id))) return null;
+
+  const target = { id: member.id, role: member.role, name: member.displayName, groupName: member.groupName };
+  return <>
+    <button type="button" className="secondary-button" lang={locale} aria-haspopup="dialog"
+      onClick={() => { setMessage(undefined); setOpen(true); }}>
+      {t(member.role === "assistant" ? "pcRemoveAssistant" : "pcAssignAssistant")}
+    </button>
+    {open && <PermissionDialog me={me} selection={{mode:"change", target}} access={[]}
+      close={result => { setMessage(result); setOpen(false); }}/>}
+    {message && <span lang={locale} role="status">{t(message)}</span>}
+  </>;
+}
 
 export function PermissionCenter({ access = [], me, members, requests, counts, unavailable, inspector, accounts }: Props) {
   const { locale, t } = useLanguage();
@@ -199,8 +225,8 @@ function RoleManagement({ me, members, counts, queue, unavailable, select, acces
 
 function PermissionDialog({ me, selection, close, access, select }: {
   me:RoleTarget; selection:Exclude<Selection,AccessChoice>; access:IndividualAccess[];
-  select:(selection:Selection)=>void; close:(result?: MessageKey)=>void}) {
-  const { t } = useLanguage();
+  select?:(selection:Selection)=>void; close:(result?: MessageKey)=>void}) {
+  const { locale, t } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
   const { mode, target } = selection;
   const ticket = "ticket" in selection ? selection.ticket : undefined;
@@ -211,7 +237,8 @@ function PermissionDialog({ me, selection, close, access, select }: {
   const items = access.filter(r => r.member_id === target.id);
   const [error,setError] = useState<MessageKey>();
   const [busy,start] = useTransition();
-  const label = {review:"pcReview",cancel:"pcCancel",change:manager ? "pcManageAccess" : "pcSave"} as const;
+  const label = {review:"pcReview",cancel:"pcCancel",change:manager ? "pcManageAccess" :
+    target.role === "assistant" ? "pcRemoveAssistant" : "pcAssignAssistant"} as const;
   const retained = (key:Capability) => items.some(row => row.status === "granted" && covers(row.capability,key));
   const plus = next ? gained(target.role,next).filter(k => !retained(k)) : [];
   const minus = next ? gained(next,target.role).filter(k => !retained(k)) : [];
@@ -234,7 +261,7 @@ function PermissionDialog({ me, selection, close, access, select }: {
       } catch { setError("pcError"); }
     });
   }
-  return <dialog ref={dialog} className={styles.dialog} aria-labelledby="permission-title"
+  return <dialog ref={dialog} className={styles.dialog} lang={locale} aria-labelledby="permission-title"
     onCancel={e => {e.preventDefault(); if (!busy) close();}}
     onClick={e => {if (e.target === e.currentTarget && !busy) close();}}>
     <div className={styles.body}>
@@ -248,7 +275,7 @@ function PermissionDialog({ me, selection, close, access, select }: {
         {ticket && <p>{ticket.reason}</p>}
       </div>
       {ticket && <p>{t("pcBundle")}</p>}
-      {manager && mode === "change" && !next && <AccessControls target={target} items={items} select={select}/>}
+      {manager && mode === "change" && !next && select && <AccessControls target={target} items={items} select={select}/>}
       {mode !== "cancel" && <>
         {ticket ? <strong>{t(roleViewLabels[target.role])} → {t(roleViewLabels[ticket.requested_role])}</strong> :
           <label>{t("pcRole")}

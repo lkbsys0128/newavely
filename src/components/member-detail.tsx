@@ -9,6 +9,7 @@ import { MemberAvatar, ProfileAvatarEditor } from "@/components/member-avatar";
 import type { AttendanceEvent } from "@/lib/types";
 import { DisclosurePanel } from "@/components/disclosure-panel";
 import { MemberStatusComposer } from "@/components/member-status-composer";
+import { DeputyRoleControl } from "@/components/permission-center";
 import {
   createCareFollowup,
   createCustomFieldDefinition,
@@ -80,9 +81,10 @@ export function MemberDetailPageContent({
   showLinkRequest?: boolean;
   attendanceEvents?: AttendanceEvent[];
 }) {
+  const currentMember = members.find((item) => item.authUserId === user.id);
   const canManageMembers = canManageMemberDetail({
     role: user.role,
-    currentMember: members.find((item) => item.authUserId === user.id),
+    currentMember,
     target: member,
     groups,
   });
@@ -155,6 +157,8 @@ export function MemberDetailPageContent({
           </div>
         </div>
         {backHref ? <div className="topbar-actions">
+          {currentMember && <DeputyRoleControl key={member.id}
+            me={{ id: currentMember.id, role: user.role, name: user.name }} member={member} groups={groups}/>}
           <Link className="secondary-button" href={backHref}>
             {backLabel}
           </Link>

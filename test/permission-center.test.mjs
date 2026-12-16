@@ -126,6 +126,29 @@ test("personal permission pages do not send other members, role counts or admin 
   }
 });
 
+test("member details preserve assistant assignment within the delegated scope", () => {
+  const load = appModuleLoader({mocks:{
+    "./language-provider": {useLanguage: () => ({locale:"en", t:key => key})},
+    "@/app/permissions/actions": {},
+  }});
+  const { DeputyRoleControl } = load("src/components/permission-center.tsx");
+  const member = {id:"person", role:"member", status:"active", displayName:"Person", groupId:"led", email:""};
+  const groups = [{id:"led", leaderMemberId:"actor"}, {id:"other", leaderMemberId:"other-staff"}];
+  const render = (role, changes = {}) => renderToStaticMarkup(createElement(DeputyRoleControl, {
+    me:{id:"actor", role, name:"Actor"}, member:{...member, ...changes}, groups,
+  }));
+
+  assert.match(render("staff"), /pcAssignAssistant/);
+  assert.match(render("staff", {role:"assistant"}), /pcRemoveAssistant/);
+  assert.equal(render("staff", {groupId:"other"}), "");
+  assert.equal(render("staff", {groupId:null}), "");
+  assert.match(render("leader", {groupId:"other"}), /pcAssignAssistant/);
+  assert.equal(render("leader", {role:"welcome"}), "");
+  assert.equal(render("leader", {status:"inactive"}), "");
+  assert.equal(render("leader", {email:"person@merged.local"}), "");
+  for (const role of ["owner", "admin", "assistant", "welcome", "member"]) assert.equal(render(role), "");
+});
+
 test("individual access is visible separately, not bundled with elevated roles or audit navigation", () => {
   const load = appModuleLoader({mocks:{
     "./language-provider": {useLanguage: () => ({locale:"en", t:key => key})},
