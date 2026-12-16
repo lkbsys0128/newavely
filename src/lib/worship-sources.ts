@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { announcementSourceUrl, announcementSpreadsheetId, parseAnnouncementCells } from "./bulletin-announcements";
 import { readGoogleSheetTabCells, worshipMetadataToken } from "./google-sheets";
-import { archiveMatches, matchesSunday, matchesWorshipTitle, scriptRows, type Materials } from "./worship-materials";
+import { archiveMatches, isSlideArchive, matchesSunday, matchesWorshipTitle, scriptRows, type Materials } from "./worship-materials";
 import type { Week } from "./weekly-worship";
 
 const songDoc = "1XRkspYWkzw57ZzSTFKpck4GnU3K_N5mUxDgZGjjhu-0";
@@ -63,15 +63,44 @@ async function slideDirectory() {
   return { folders: await list(slideFolder,true), contents: (id:string)=>list(id,false) };
 }
 
+type SlideKind = "sermon" | "ads";
+function slideEntry(file:Entry, category?:SlideKind, parent?:string) {
+  const folder=file.mimeType==="application/vnd.google-apps.folder";
+  const usable=!folder && file.mimeType!=="application/vnd.google-apps.shortcut" && isSlideArchive(file.name);
+  const sermon=archiveMatches(file.name,"sermon"), ads=archiveMatches(file.name,"ads");
+  return {
+    id:file.id, modifiedTime:file.modifiedTime, folder, name:parent ? parent+" / "+file.name : file.name,
+    sermon:usable && (category ? category==="sermon" && !ads : sermon),
+    ads:usable && (category ? category==="ads" && !sermon : ads),
+  };
+}
+
+// The team uploads to YYYYMMDD/{설교,광고}. Never recurse into arbitrary
+// folders, follow shortcuts, or treat an empty folder as a finished upload.
+async function slideInventory(contents:(id:string)=>Promise<Entry[]>, id:string, inspect:boolean) {
+  const direct=(await contents(id)).map(file=>slideEntry(file));
+  if (!inspect) return {files:direct,incomplete:false};
+  const nested=await Promise.all((["sermon","ads"] as const).map(async kind=>{
+    const label=kind==="sermon" ? "설교" : "광고";
+    const folders=direct.filter(f=>f.folder && f.name.normalize("NFKC").trim()===label);
+    if (!folders.length) return [];
+    if (folders.length>1) return null;
+    const children=await contents(folders[0].id).catch(()=>null);
+    return children?.map(file=>slideEntry(file,kind,label)) ?? null;
+  }));
+  return {files:[...direct,...nested.flatMap(group=>group ?? [])],incomplete:nested.includes(null)};
+}
+
 async function slides(day: string) {
   const directory=await slideDirectory();
   const folders = directory.folders.filter(f=>matchesWorshipTitle(f.name,day));
   if (folders.length>1) throw new Error("ambiguous");
   if (!folders.length) return {};
   const folder=folders[0].id;
-  const files=await directory.contents(folder);
+  const {files,incomplete}=await slideInventory(directory.contents,folder,true);
+  if (incomplete) throw new Error("incomplete");
   function signature(kind:"sermon"|"ads") {
-    const matches=files.filter(f=>f.mimeType!=="application/vnd.google-apps.folder" && archiveMatches(f.name,kind))
+    const matches=files.filter(f=>f[kind])
       .map(f=>f.id+":"+f.modifiedTime).sort();
     return matches.length ? hash(matches) : undefined;
   }
@@ -100,13 +129,12 @@ async function diagnoseSlides(day:string) {
   const {folders,contents}=await slideDirectory();
   const matches=folders.filter(folder=>matchesWorshipTitle(folder.name,day));
   const choices=matches.length ? matches : folders.filter(folder=>dateCandidate(folder.name,day));
-  // Only inspect direct children returned by the fixed parent. No client-supplied IDs.
+  // Inspect category folders only under one unambiguous Sunday.
   const items=await Promise.all(choices.slice(0,4).map(async folder=>{
-    const files=await contents(folder.id).catch(()=>null);
-    return {name:folder.name, count:files?.length, files:files?.slice(0,60).map(file=>({
-      name:file.name,
-      folder:file.mimeType==="application/vnd.google-apps.folder",
-      sermon:archiveMatches(file.name,"sermon"), ads:archiveMatches(file.name,"ads"),
+    const inventory=await slideInventory(contents,folder.id,matches.length===1).catch(()=>null);
+    const files=inventory?.files;
+    return {name:folder.name, incomplete:inventory?.incomplete, count:files?.length, files:files?.slice(0,60).map(file=>({
+      name:file.name, folder:file.folder, sermon:file.sermon, ads:file.ads,
     })) ?? null};
   }));
   return {items,matched:matches.length,total:choices.length};
