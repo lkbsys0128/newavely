@@ -81,9 +81,10 @@ export async function announcements(day:string) {
   }
   // Service dates belong to section headings, not to event times in the notices.
   for (const section of parsed.sections) {
-    const dates=section.name.matchAll(/(?<!\d)(?:20\d\d[년./-]\s*)?\d{1,2}[월./-]\s*\d{1,2}(?!\d)/g);
-    for (const [date] of dates) {
-      if (!matchesSunday(date,day)) throw new WorshipSheetError("wrong_week",sheet.sheetId);
+    const dates=section.name.matchAll(/(?<!\d)(?:\d{4}[년./_-]\s*)?\d{1,2}(?:[월./_-]\s*\d{1,2}|\s+\d{1,2}\s+\d{4})(?!\d)/g);
+    for (const date of dates) {
+      // Keep the suffix: matchesSunday distinguishes a trailing year from a service time.
+      if (!matchesSunday(section.name.slice(date.index),day)) throw new WorshipSheetError("wrong_week",sheet.sheetId);
     }
   }
   if (parsed.warnings.length) throw new WorshipSheetError("ambiguous_link",sheet.sheetId);

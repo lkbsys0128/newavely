@@ -57,6 +57,19 @@ test("worship: never fall back to gid zero or week-mismatched material",async()=
   assert.equal((await fixture({sheetRows:badLink}).api.checkWorshipSources(day)).sheetIssue,"ambiguous_link");
 });
 
+test("worship: sheet headings preserve trailing years without treating a time as a year",async()=>{
+  const sheetRows=rows.map(row=>[...row]);
+  const {api}=fixture({sheetRows});
+  for (const label of ["12/20/2025","12.20.25","12 20 2025","12/20/2026 · 12/20/2025"]) {
+    sheetRows[6][0]="예배 후 광고 "+label;
+    await assert.rejects(api.announcements(day),/wrong_week/,label);
+  }
+  for (const label of ["12/20/2026","12-20-26","12 20 2026","12/20 10:00 예배"]) {
+    sheetRows[6][0]="예배 후 광고 "+label;
+    assert.equal((await api.announcements(day)).rows.at(-1).phase,"end",label);
+  }
+});
+
 test("worship host draft: requires current approval and sheet access before and after reading",async()=>{
   const digest="a".repeat(64);
   let reads=0, access=true, revoked=false, changed=false;
