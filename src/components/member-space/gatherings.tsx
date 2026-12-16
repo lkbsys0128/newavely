@@ -107,7 +107,7 @@ export function Gatherings({
   kind?: string;
   session?: string;
   prayer?: string;
-  scanned?: string;
+  scanned?: { code: string; sequence: number };
   shared?: boolean;
 }) {
   const { t, locale } = useLanguage();
@@ -120,6 +120,7 @@ export function Gatherings({
   const current = kind === "worship" && !shared
     ? items[0]
     : items.find((s) => s.session === selected || s.source + ":" + s.scope === selected);
+  const currentScan = current?.board && current.session === session ? scanned : undefined;
   const title = (s: Session) => s.kind === "group" ? s.label + " · " + t("mxGroup")
     : t(s.kind === "worship" ? "mxWorship" : "mxPrayer");
   const stateLabel = (s: Session) => {
@@ -185,8 +186,8 @@ export function Gatherings({
           <Prayers key={current.session} actor={actor} item={current} title={title(current)} />
         ) : (
           <Checkin
-            key={current.source + ":" + current.scope + ":" + (scanned || "")}
-            scanned={current.session === session && current.board ? scanned : undefined}
+            key={current.source + ":" + current.scope + ":" + (currentScan?.sequence ?? 0)}
+            scanned={currentScan?.code}
             actor={actor}
             item={current}
             date={day(current)}
