@@ -151,6 +151,22 @@ export function WorshipBoard({initial,current,preview}:{initial:Week;current:str
         const Symbol=symbols[state];
         const expanded=open===key;
         const [name,team]=labels[key];
+        const controls=expanded && editor && <>
+            <label>{t("wwAssignee")}<input maxLength={60} value={draft.assignee} placeholder={t("wwName")}
+              onChange={event=>setDraft({...draft,assignee:event.target.value})}/></label>
+            <label>{t("wwNote")}<textarea maxLength={500} value={draft.note} rows={3} placeholder={t("wwMemoPrompt")}
+              onChange={event=>setDraft({...draft,note:event.target.value})}/></label>
+            {notice==="wwSaved" && <small role="status">{t(notice)}</small>}
+            {error && <p role="alert">{t(error)}</p>}
+            <div className={css.actions}>
+              <button type="button" aria-label={t("wwCancel")} title={t("wwCancel")} className={css.icon}
+                onClick={()=>toggle(key)}><X size={18} aria-hidden/></button>
+              <button type="submit" className={css.save}
+                disabled={key!=="script" && draft.state==="done" && blocked}>
+                {t(key==="script"?"mcSave":key==="ads" && draft.state==="done" && materials?.digest?"wwApprove":"wwSave")}
+              </button>
+            </div>
+          </>;
         return <div key={key} className={css.item} data-open={expanded}>
           <button type="button" className={css.row} disabled={busy} aria-expanded={expanded} aria-controls={"prep-"+key}
             data-state={state} onClick={()=>toggle(key)}>
@@ -176,7 +192,7 @@ export function WorshipBoard({initial,current,preview}:{initial:Week;current:str
                   {key==="script" ? <ScriptEditor key={task?.revision} week={week} current={isCurrent} preview={preview}
                     draft={draft} busy={busy} setBusy={setBusy} setDraft={value=>{setDraft(value);setError(undefined);}}
                     clean={JSON.stringify(draft)===JSON.stringify(fields(task))}
-                    publish={()=>change(day,key,false,true)} /> : <>
+                    publish={()=>change(day,key,false,true)}>{controls}</ScriptEditor> : <>
                   <legend>{t("wwStatus")}</legend>
                   <div className={css.options}>
                     {states.map(value=><button key={value} type="button" disabled={value==="done" && blocked} aria-pressed={draft.state===value}
@@ -185,21 +201,8 @@ export function WorshipBoard({initial,current,preview}:{initial:Week;current:str
                   {key==="ads" && draft.state==="done" && materials?.digest && <label className={css.check}>
                     <input required type="checkbox" checked={verified} onChange={e=>setVerified(e.target.checked)}/>
                     {t("mcDate")} · {day}</label>}
+                  {controls}
                   </>}
-                  <label>{t("wwAssignee")}<input maxLength={60} value={draft.assignee} placeholder={t("wwName")}
-                    onChange={event=>setDraft({...draft,assignee:event.target.value})}/></label>
-                  <label>{t("wwNote")}<textarea maxLength={500} value={draft.note} rows={3} placeholder={t("wwMemoPrompt")}
-                    onChange={event=>setDraft({...draft,note:event.target.value})}/></label>
-                  {notice==="wwSaved" && <small role="status">{t(notice)}</small>}
-                  {error && <p role="alert">{t(error)}</p>}
-                  <div className={css.actions}>
-                    <button type="button" aria-label={t("wwCancel")} title={t("wwCancel")} className={css.icon}
-                      onClick={()=>toggle(key)}><X size={18} aria-hidden/></button>
-                    <button type="submit" className={css.save}
-                      disabled={key!=="script" && draft.state==="done" && blocked}>
-                      {t(key==="script"?"mcSave":key==="ads" && draft.state==="done" && materials?.digest?"wwApprove":"wwSave")}
-                    </button>
-                  </div>
                 </fieldset>
               </form> : <><strong>{t("wwNote")}</strong><p>{task?.note || t("wwNoNote")}</p></>}
               {task && <small>{task.who && task.who+" · "}<time dateTime={task.at}>{stamp(task)} PT</time></small>}

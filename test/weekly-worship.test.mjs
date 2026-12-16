@@ -94,6 +94,43 @@ test("worship: keep custom host copy when selecting only a late addition",()=>{
   assert.equal(reviewScript(original,original).length,0);
 });
 
+test("MC: a late insertion does not require accepting a rewrite of the next notice",()=>{
+  const host={...hostFields("2027-01-03"),title:"빛",passage:"마 5:14"};
+  const rows=[
+    {phase:"start",title:"환영",body:"환영합니다."},
+    {phase:"start",title:"모임",body:"본당에서 모입니다."},
+    {phase:"end",title:"모임",body:"각 순별로 모입니다."},
+  ];
+  const parking={phase:"start",title:"주차",body:"북쪽입니다."};
+  const before=createScript(rows,host).replace("본당에서 모입니다.","본당에서 함께 만나요.");
+  const nextRows=[rows[0],parking,...rows.slice(1)];
+  const proposed=createScript(nextRows,host);
+  const changes=reviewScript(before,proposed);
+  assert.equal(changes.length,2);
+  assert.match(changes[0].after[0],/^2\. 주차/);
+  const selected=applyScriptChanges(before,[changes[0]]);
+  assert.match(selected,/3\. 모임\n마지막으로, 본당에서 함께 만나요\./);
+  assert.equal(scriptIssue(host,selected,nextRows),undefined);
+  assert.deepEqual(splitScript(selected).end,splitScript(before).end);
+  assert.equal(applyScriptChanges(before,changes),proposed);
+  assert.equal(applyScriptChanges(before,[changes[1]]),createScript(rows,host));
+  const removed=reviewScript(selected,createScript(rows,host));
+  assert.equal(applyScriptChanges(selected,[removed[0]]),before);
+});
+
+test("MC: inserting between notices changes only automatic numbering and transition cues",()=>{
+  const host={...hostFields("2027-01-03"),title:"평안",passage:"요 14:27"};
+  const rows=["첫 소식","회의","보충","마침"].map(title=>({phase:"start",title,body:title+"입니다."}));
+  const before=createScript(rows,host);
+  for(let i=0;i<=rows.length;i++) {
+    const after=createScript(rows.toSpliced(i,0,{phase:"start",title:"추가",body:"추가합니다."}),host);
+    const changes=reviewScript(before,after);
+    assert.equal(changes.length,1);
+    assert.equal(applyScriptChanges(before,changes),after);
+    assert.equal(applyScriptChanges(after,reviewScript(after,before)),before);
+  }
+});
+
 test("worship: merges round trip removals, repeated titles, whitespace and reordered copy",()=>{
   for(const [before,after] of [
     ["a\n\nb\n\nc","a\n\nc"],["a\n\nb","b\n\na"],["A\n\nA\n\nB","A\n\nB"],
@@ -271,6 +308,10 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
     assert.match(generated.text,/오후 3시/);
     const update={key:"script",state:"review",revision:4,script:generated.text.replace("만납니다","만나겠습니다"),
       host:fields,basis:fresh.basis.script,digest:currentDigest,assignee:"",note:""};
+    const compare=(text,scope="all")=>actions.hostDraft(sunday,currentDigest,fields,scope,text);
+    assert.equal((await compare(update.script)).canRetain,true);
+    assert.equal((await compare(update.script,"start")).canRetain,false);
+    assert.equal((await compare(update.script.replace("오후 3시","오후 5시"))).canRetain,false);
     const stored=await actions.worshipAction({day:sunday,update});
     assert.equal(stored.week.tasks.script.revision,5);
     const final={...update,state:"done",revision:5,reviewed:true};

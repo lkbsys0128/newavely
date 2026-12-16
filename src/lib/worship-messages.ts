@@ -1,4 +1,5 @@
 export const worshipKo = {
+  mcRetain:"원본 확인 완료 · 내 문구 유지",mcRecheck:"최신 자료와 대본 전체를 비교한 뒤 초안을 저장해 주세요.",
   mcRaw:"대본 전체 직접 편집",
   mcLimit:"AI 수정은 한 시간에 12회까지 가능합니다. 직접 편집은 계속할 수 있습니다.",
   mcTitle:"설교 제목",mcPassage:"성경 본문",mcGreetingText:"회중 인사",mcRefresh:"이번 주 설교 반영",
@@ -42,6 +43,7 @@ export const worshipKo = {
   wwDemo:"미리보기", wwRefreshed:"최신 현황을 불러왔습니다.", wwName:"이름", wwMemoPrompt:"다음 담당자에게 전할 내용",
 };
 export const worshipEn: Record<keyof typeof worshipKo, string> = {
+  mcRetain:"Reviewed · Keep my wording",mcRecheck:"Compare both sections with the latest sources, then save the draft.",
   mcRaw:"Edit full script",
   mcLimit:"AI edits are limited to 12 per hour. You can still edit manually.",
   mcTitle:"Sermon title",mcPassage:"Bible passage",mcGreetingText:"Congregational greeting",mcRefresh:"Use this week’s sermon",

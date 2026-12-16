@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, BookOpen, Copy, Minus, Plus, Sparkles, X } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { AiSkillGuide } from "@/components/ai-skill-guide";
@@ -62,16 +62,16 @@ export function ScriptReader({text,day}:{text:string;day:string}) {
   </>;
 }
 
-type Props={week:Week;current:boolean;preview?:Notice[];draft:Update;clean:boolean;
+type Props={week:Week;current:boolean;preview?:Notice[];draft:Update;clean:boolean;children:ReactNode;
   busy:boolean;setBusy:(busy:boolean)=>void;setDraft:(draft:Update)=>void;publish:()=>void};
 
-export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setDraft,publish}:Props) {
+export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setDraft,publish,children}:Props) {
   const {t}=useLanguage();
   const {day,materials,sermonInfo}=week;
   const [scope,setScope]=useState<Scope>("all");
   const [message,setMessage]=useState<MessageKey>();
   const [versions,setVersions]=useState<Revision[]>();
-  const [proposal,setProposal]=useState<string>();
+  const [proposal,setProposal]=useState<{text:string;full:boolean;canRetain:boolean}>();
   const [suggestion,setSuggestion]=useState<string>();
   const [confirmed,setConfirmed]=useState(false);
   const host=hostSchema.safeParse(draft.host).data ?? hostFields(day,sermonInfo);
@@ -79,8 +79,9 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
   const sections=splitScript(text);
   const available=current && week.canImport && adsConfirmed(week);
   const source=week.basis?.script ?? "";
-  const rows=preview && materials?.digest==="revised" ? [...preview,
-    {phase:"start" as const,title:"주차 안내",body:"오늘은 북쪽 주차장을 이용해주세요."}] : preview;
+  const stale=Boolean(text && source!==host.source);
+  const rows=preview && materials?.digest==="revised" ? [...preview.slice(0,1),
+    {phase:"start" as const,title:"주차 안내",body:"오늘은 북쪽 주차장을 이용해주세요."},...preview.slice(1)] : preview;
 
   function edit(script:string,fields=host) {
     setConfirmed(false);
@@ -100,7 +101,8 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
     setMessage(undefined);
     try {
       const [title,...body]=target && target!=="greeting"?sections[target][index].split("\n"):[""];
-      const result=rows ? {text:createScript(rows,host,scope,text)}
+      const full=!target && scope==="all";
+      const result=rows ? {text:createScript(rows,host,scope,text),canRetain:!scriptIssue(host,text,rows)}
         : await hostDraft(day,materials.digest,{...host,source},scope,text,target?
           {kind:target,title:title.replace(/^\d+\. /,""),body:body.join("\n")}:undefined);
       if (result.error) {setMessage(result.error);return;}
@@ -108,9 +110,9 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
       const next=target?replace(target,sections[target].map((b,i)=>i===index?title+"\n"+result.text:b)):result.text;
       if (!next || next.length>30000) setMessage("wwScriptError");
       else if (next===text) {
-        if (host.source!==source && scope==="all") update({source});
+        if (stale && full) update({source});
         setMessage("syncNoChanges");
-      } else if (text) setProposal(next);
+      } else if (text) setProposal({text:next,full,canRetain:full && stale && "canRetain" in result && !!result.canRetain});
       else edit(next,{...host,source});
     } catch {setMessage("wwError");}
     finally {setBusy(false);}
@@ -133,9 +135,9 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
       onClick={()=>generate(kind,index)}><Sparkles size={17}/></button>;
   }
   const issue=text && scriptIssue(host,text,rows);
-  if (proposal) return <ScriptReview current={text} proposed={proposal} cancel={()=>setProposal(undefined)}
-    apply={value=>edit(value,{...host,source})}/>;
-  return <div className={css.editor}>
+  if (proposal) return <ScriptReview current={text} proposed={proposal.text} cancel={()=>setProposal(undefined)}
+    canRetain={proposal.canRetain} apply={value=>edit(value,proposal.full?{...host,source}:host)}/>;
+  return <><div className={css.editor}>
     {available && <AiSkillGuide kind="host"/>}
     <details open={!text}>
       <summary>{t("mcSermon")}</summary>
@@ -154,6 +156,7 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
       <label className={css.check}><input type="checkbox" checked={host.prayer} onChange={e=>update({prayer:e.target.checked})}/>{t("mcPray")}</label>
     </details>}
     {available && <>
+      {stale && <p className={css.warning}>{t("mcRecheck")}</p>}
       {host.closing && <div className={css.options}>
         {(["all","start","end"] as const).map(key=><button key={key} type="button" aria-pressed={scope===key}
           onClick={()=>setScope(key)}>{t(key==="all"?"mcAll":key==="start"?"mcStart":"mcEnd")}</button>)}
@@ -209,5 +212,5 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
       <label className={css.check}><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>{t("mcConfirm")}</label>
       <button type="button" className={css.save} disabled={!confirmed} onClick={()=>{if (window.confirm(t("mcRelease"))) publish();}}>{t("mcPublish")}</button>
     </> : <small>{t(host.source===source?"mcReview":"wwChanged")}</small>)}
-  </div>;
+  </div>{children}</>;
 }

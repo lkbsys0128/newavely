@@ -129,6 +129,6 @@ export async function hostDraft(day:string,digest:string,input:Host,scope:Scope,
     }
     const text=createScript(sheet.rows,host,scope,previous);
     if (!text || text.length>30000) return {error:"wwScriptError"} as const;
-    return {text} as const;
+    return {text,canRetain:scope==="all" && !!previous && !scriptIssue(host,previous,sheet.rows)} as const;
   } catch { return {error:"wwUnavailable"} as const; }
 }

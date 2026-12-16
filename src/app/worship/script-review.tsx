@@ -4,8 +4,8 @@ import { applyScriptChanges, reviewScript } from "@/lib/worship-script-review";
 import styles from "@/components/bulletin-sync-review.module.css";
 import css from "./worship.module.css";
 
-export function ScriptReview({ current, proposed, cancel, apply }: {
-  current: string; proposed: string; cancel: () => void; apply: (script: string) => void;
+export function ScriptReview({ current, proposed, cancel, apply, canRetain }: {
+  current: string; proposed: string; cancel: () => void; apply: (script: string) => void; canRetain:boolean;
 }) {
   const { t } = useLanguage();
   const heading = useRef<HTMLElement>(null);
@@ -46,9 +46,11 @@ export function ScriptReview({ current, proposed, cancel, apply }: {
     </ul>
     {invalid && <small role="alert">{t("wwScriptLimit")}</small>}
     <div className={css.reviewActions}>
-      <button type="button" onClick={cancel}>{t("wwKeepScript")}</button>
-      <button type="button" className={css.save} onClick={() => apply(next)}
-        disabled={invalid || !selected.length || next===current}>{t("syncSelected")}</button>
+      <button type="button" onClick={cancel}>{t(canRetain?"wwCancel":"wwKeepScript")}</button>
+      {canRetain && !selected.length ?
+        <button type="button" className={css.save} onClick={()=>apply(current)}>{t("mcRetain")}</button> :
+        <button type="button" className={css.save} onClick={() => apply(next)}
+          disabled={invalid || !selected.length || next===current}>{t("syncSelected")}</button>}
     </div>
   </div>;
 }

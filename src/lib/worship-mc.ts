@@ -101,10 +101,13 @@ function endItems(rows:Notice[],host:Host) {
   return result;
 }
 
+function transition(index:number,count:number) {
+  return index===1?"먼저, ":index===count?"마지막으로, ":index%2?"이어서, ":"다음으로, ";
+}
+
 function numbered(list:Notice[]) {
   return list.map(({title,body},i)=>{
-    const transition=i===0?"먼저, ":i===list.length-1?"마지막으로, ":i%2?"다음으로, ":"이어서 ";
-    return (i+1)+". "+title+"\n"+transition+(body || "[확인 필요: "+title+"]");
+    return (i+1)+". "+title+"\n"+transition(i+1,list.length)+(body || "[확인 필요: "+title+"]");
   });
 }
 
@@ -140,15 +143,22 @@ export function sameFacts(a:string,b:string) {
 }
 export const incomplete = /(?:\{\{|\}\}|___|TBD|TODO|확인 필요|미정|\[(?:입력|이름|날짜|설교|명단|미확인)|<[^>]+>)/i;
 export function isItem(block:string) { return /^\d+\. [^\n]+\n/.test(block); }
+export function numberItem(block:string,index:number,count:number) {
+  return block.replace(/^\d+\. /,index+". ")
+    .replace(/^([^\n]+\n)(먼저|마지막으로|다음으로|이어서), /,(_,heading)=>heading+transition(index,count));
+}
+export function numberItems(blocks:string[]) {
+  const count=blocks.filter(isItem).length;
+  let n=0;
+  return blocks.map(block=>isItem(block)?numberItem(block,++n,count):block);
+}
+
 export function reorder(blocks:string[],i:number,offset:number) {
   const next=[...blocks];
   const j=i+offset;
   if (!isItem(next[i]) || !isItem(next[j])) return blocks;
   [next[i],next[j]]=[next[j],next[i]];
-  let n=0;
-  const count=blocks.filter(isItem).length;
-  return next.map(block=>isItem(block)?block.replace(/^\d+\. /,++n+". ")
-    .replace(/\n(먼저|마지막으로|다음으로|이어서), /,"\n"+(n===1?"먼저":n===count?"마지막으로":n%2?"이어서":"다음으로")+", "):block);
+  return numberItems(next);
 }
 
 export function scriptIssue(host:Host,text:string,rows?:Notice[]) {
