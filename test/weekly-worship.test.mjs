@@ -34,6 +34,9 @@ test("worship: match the exact Sunday and distinguish slide archives",()=>{
   }
   assert.ok(archiveMatches("말씀 슬라이드.zip".normalize("NFD"),"sermon"));
   assert.ok(archiveMatches("광고.ZIP","ads"));
+  assert.ok(archiveMatches("12.13 광 고.ZIP ","ads"));
+  assert.ok(archiveMatches("12.13 설 교.7z","sermon"));
+  assert.equal(archiveMatches("설교.zip.bak","sermon"),false);
   assert.equal(archiveMatches("광고.zip","sermon"),false);
   assert.equal(archiveMatches("광고.zip.exe","ads"),false);
 });

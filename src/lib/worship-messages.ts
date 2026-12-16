@@ -1,4 +1,9 @@
 export const worshipKo = {
+  wwDiagnose:"자료 진단", wwReadSources:"읽기 전용 · 준비 현황은 변경되지 않습니다.",
+  wwTabs:"찬양 문서 탭", wwFolders:"슬라이드 폴더", wwArchived:"보관됨 · 제외",
+  wwCandidate:"날짜 후보 · 자동 선택 안 함", wwDuplicate:"중복 · 자동 선택 안 함",
+  wwRecognized:"날짜 일치", wwOther:"인식 안 됨", wwFolder:"하위 폴더", wwEmpty:"파일 없음",
+  wwShown:"표시 수 / 전체",
   wwRetrySheet:"시트 수정 후 ‘자료 확인’을 다시 눌러 주세요.",
   wwWrongWeek:"광고 구역의 날짜가 선택한 주일과 다릅니다. 시작·예배 후 광고 날짜를 확인해 주세요.",
   wwSheetLink:"광고 링크를 확인해 주세요. 각 행에는 유효한 링크 하나만 넣을 수 있습니다.",
@@ -48,6 +53,11 @@ export const worshipKo = {
   wwDemo:"미리보기", wwRefreshed:"최신 현황을 불러왔습니다.", wwName:"이름", wwMemoPrompt:"다음 담당자에게 전할 내용",
 };
 export const worshipEn: Record<keyof typeof worshipKo, string> = {
+  wwDiagnose:"Source diagnostics", wwReadSources:"Read only · Preparation status stays unchanged.",
+  wwTabs:"Song document tabs", wwFolders:"Slide folders", wwArchived:"Archived · excluded",
+  wwCandidate:"Possible date · not selected", wwDuplicate:"Multiple matches · not selected",
+  wwRecognized:"Date matched", wwOther:"Not recognized", wwFolder:"Subfolder", wwEmpty:"No files",
+  wwShown:"Shown / total",
   wwRetrySheet:"After correcting the sheet, select Check sources again.",
   wwWrongWeek:"A section date differs from the selected Sunday. Check both opening and closing dates.",
   wwSheetLink:"Check the announcement links. Each row accepts at most one valid link.",

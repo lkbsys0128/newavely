@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { announcementSourceUrl, announcementSpreadsheetId, parseAnnouncementCells } from "./bulletin-announcements";
 import { readGoogleSheetTabCells, worshipMetadataToken } from "./google-sheets";
-import { archiveMatches, matchesSunday, scriptRows, type Materials } from "./worship-materials";
+import { archiveMatches, matchesSunday, matchesWorshipTitle, scriptRows, type Materials } from "./worship-materials";
 import type { Week } from "./weekly-worship";
 
 const songDoc = "1XRkspYWkzw57ZzSTFKpck4GnU3K_N5mUxDgZGjjhu-0";
@@ -18,18 +18,26 @@ async function google<T>(url: string, token: string): Promise<T> {
   return res.json();
 }
 
+type Tab = {tabProperties:{title:string;tabId:string};childTabs?:Tab[]};
+
+async function songTabs(includeArchive = false) {
+  const token = await worshipMetadataToken("docs");
+  const fields = includeArchive ? "tabs(tabProperties(title,tabId),childTabs(tabProperties(title,tabId)))"
+    : "tabs(tabProperties(title,tabId))";
+  const doc = await google<{tabs?: Tab[]}>(
+    "https://docs.googleapis.com/v1/documents/"+songDoc+"?includeTabsContent=true&fields="+fields,token);
+  if (!doc.tabs) throw new Error("tabs");
+  return doc.tabs;
+}
+
 async function songs(day: string) {
   // Only current top-level tabs: an archived 12/13 might be from a different year.
-  const token = await worshipMetadataToken("docs");
-  const doc = await google<{tabs?: {tabProperties:{title:string;tabId:string}}[]}>(
-    "https://docs.googleapis.com/v1/documents/"+songDoc+"?includeTabsContent=true&fields=tabs(tabProperties(title,tabId))",token);
-  if (!doc.tabs) throw new Error("tabs");
-  const matches = doc.tabs.map(t=>t.tabProperties).filter(t=>matchesSunday(t.title,day));
+  const matches = (await songTabs()).map(t=>t.tabProperties).filter(t=>matchesWorshipTitle(t.title,day));
   if (matches.length>1) throw new Error("ambiguous");
   return {tab:matches[0]?.tabId};
 }
 
-async function slides(day: string) {
+async function slideDirectory() {
   const token = await worshipMetadataToken("drive");
   const base = "https://www.googleapis.com/drive/v3/files";
   await google(base+"/"+slideFolder+"?supportsAllDrives=true&fields=id",token);
@@ -52,11 +60,16 @@ async function slides(day: string) {
     } while (pageToken);
     return files;
   }
-  const folders = (await list(slideFolder,true)).filter(f=>matchesSunday(f.name,day));
+  return { folders: await list(slideFolder,true), contents: (id:string)=>list(id,false) };
+}
+
+async function slides(day: string) {
+  const directory=await slideDirectory();
+  const folders = directory.folders.filter(f=>matchesWorshipTitle(f.name,day));
   if (folders.length>1) throw new Error("ambiguous");
   if (!folders.length) return {};
   const folder=folders[0].id;
-  const files=await list(folder,false);
+  const files=await directory.contents(folder);
   function signature(kind:"sermon"|"ads") {
     const matches=files.filter(f=>f.mimeType!=="application/vnd.google-apps.folder" && archiveMatches(f.name,kind))
       .map(f=>f.id+":"+f.modifiedTime).sort();
@@ -64,6 +77,49 @@ async function slides(day: string) {
   }
   return {folder,sermonZip:signature("sermon"),adsZip:signature("ads")};
 }
+
+// Candidates explain nonstandard names but never become synchronization evidence.
+function dateCandidate(name:string, day:string) {
+  const [,m,d]=day.split("-");
+  const label=name.normalize("NFKC").replace(/월/g,"/");
+  return new RegExp("(^|[^0-9])0?"+Number(m)+"[ ./_-]+0?"+Number(d)+"(?![0-9])").test(label)
+    || label.includes(m+d);
+}
+
+async function diagnoseTabs(day:string) {
+  const tabs=await songTabs(true);
+  const active=tabs.map(tab=>tab.tabProperties.title);
+  const matched=active.filter(name=>matchesWorshipTitle(name,day));
+  const archived=tabs.filter(tab=>tab.tabProperties.title.trim().toLowerCase()==="archived")
+    .flatMap(tab=>tab.childTabs ?? []).map(tab=>tab.tabProperties.title)
+    .filter(name=>matchesWorshipTitle(name,day));
+  return {matched,archived,candidates:active.filter(name=>!matched.includes(name) && dateCandidate(name,day))};
+}
+
+async function diagnoseSlides(day:string) {
+  const {folders,contents}=await slideDirectory();
+  const matches=folders.filter(folder=>matchesWorshipTitle(folder.name,day));
+  const choices=matches.length ? matches : folders.filter(folder=>dateCandidate(folder.name,day));
+  // Only inspect direct children returned by the fixed parent. No client-supplied IDs.
+  const items=await Promise.all(choices.slice(0,4).map(async folder=>{
+    const files=await contents(folder.id).catch(()=>null);
+    return {name:folder.name, count:files?.length, files:files?.slice(0,60).map(file=>({
+      name:file.name,
+      folder:file.mimeType==="application/vnd.google-apps.folder",
+      sermon:archiveMatches(file.name,"sermon"), ads:archiveMatches(file.name,"ads"),
+    })) ?? null};
+  }));
+  return {items,matched:matches.length,total:choices.length};
+}
+
+export async function diagnoseWorshipSources(day:string) {
+  const [music,slides]=await Promise.all([
+    diagnoseTabs(day).catch(()=>null),diagnoseSlides(day).catch(()=>null),
+  ]);
+  return {music,slides};
+}
+
+export type WorshipDiagnostics = Awaited<ReturnType<typeof diagnoseWorshipSources>>;
 
 export class WorshipSheetError extends Error {
   constructor(readonly issue:NonNullable<Materials["sheetIssue"]>,readonly sheetId:number) {
