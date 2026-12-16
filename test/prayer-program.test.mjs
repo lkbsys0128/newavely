@@ -79,9 +79,12 @@ test("the reader adds one sharing step after reflection without changing the pub
     load(renderToStaticMarkup(createElement(PrayerProgram, { meeting, viewer })));
   const $ = render();
   assert.equal($("li").length, 3);
-  const toggle = $("li").eq(1).find("button");
+  const sharing = $("li").eq(1);
+  assert.equal(sharing.attr("data-kind"), "prayerReflection");
+  assert.equal(sharing.find(".web-bulletin-row-heading").text(), "02prayerReflection");
+  const toggle = sharing.find(".prayer-worship-content button");
   assert.equal(toggle.attr("aria-expanded"), "false");
-  assert.equal(toggle.text(), "02mxPrayerSharing");
+  assert.equal(toggle.find("strong").text(), "mxPrayerSharing");
   assert.equal($("li").eq(1).find("a").length, 0);
   assert.equal($(".prayer-sharing-panel[hidden]").attr("id"), toggle.attr("aria-controls"));
   assert.equal($(".prayer-sharing-panel").text(), "");
@@ -89,6 +92,7 @@ test("the reader adds one sharing step after reflection without changing the pub
   assert.equal(meeting.entries.length, 2);
   meeting.entries.splice(1, 0, { title: "기도제목 나눔", detail: "기존 안내" });
   assert.equal(render()("li").length, 3);
+  assert.equal(render()("li").eq(1).find(".web-bulletin-row-heading").text(), "02prayerReflection");
   assert.equal(render()("li").eq(1).find("p").text(), "기존 안내");
 });
 
