@@ -501,7 +501,7 @@ test("mobile navigation collapses into an expandable dropdown", () => {
 });
 
 test("primary navigation hides pages without the current role permission", () => {
-  assert.match(layoutSource, /role: navRole, signedIn.*await getCurrentNavState\(\)/);
+  assert.match(layoutSource, /role: navRole, signedIn[\s\S]*?await Promise\.all\(\[\s*cookies\(\), getCurrentNavState\(\), getSeasonalSetting\(\)/);
   assert.match(layoutSource, /if \(!isRegisteredMember\(data\)\) return \{ role: null, signedIn: true \}/);
   assert.match(layoutSource, /const visibleNavItems = getVisibleNavItems\(navRole, access\)/);
   assert.match(navigationSource, /\{ href: "\/calendar", label: "캘린더" \}/);
