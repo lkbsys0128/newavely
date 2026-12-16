@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { canManagePrayer } from "@/lib/prayer-access";
 import { createClient } from "@/lib/supabase/server";
 import { buildPrayerAgentInput, createPrayerRequestToken, getPrayerAgentConfig, hashPrayerRequestToken } from "@/lib/prayer-agent-server";
@@ -103,11 +104,10 @@ export async function getPrayerGenerationJob(id: string): Promise<ActionResult> 
       const input: PrayerGenerationInput = { eventDate: job.eventDate, beforeSongs: [...job.beforeSongs], afterSongs: [...job.afterSongs] };
       const requestToken = createPrayerRequestToken(config.signingSecret, id, input);
       if (config.provider === "responses") {
-        try { await schedulePrayerCompletion(id, input); } catch { /* The authenticated request can also finalize. */ }
-        try { await completePrayerResponse(id, input); } catch { /* Retry reads, never redispatch research. */ }
-        const latest = await client.rpc("get_prayer_generation_request", { p_id: id });
-        if (!latest.error && latest.data) job = toGenerationJob(latest.data);
-        if (job.status === "completed") revalidatePath("/prayer");
+        after(async () => {
+          try { await schedulePrayerCompletion(id, input); } catch { /* This server request can also finalize. */ }
+          try { await completePrayerResponse(id, input); } catch { /* Retry reads, never redispatch research. */ }
+        });
         return { ok: true, message: job.message, job };
       }
       const claim = await client.rpc("claim_prayer_generation_poll", { p_id: id, p_token: requestToken });

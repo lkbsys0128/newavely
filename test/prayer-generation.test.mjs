@@ -8,6 +8,19 @@ const { prayerGenerationInputSchema, prepareGeneratedPrayer, toGenerationJob } =
 const { readPrayerAgentConfig, createPrayerRequestToken, hashPrayerRequestToken, buildPrayerAgentInput } = load("src/lib/prayer-agent-server.ts");
 const now = Date.parse("2026-11-04T20:01:00.000Z");
 
+test("prayer progress measures confirmed milestones rather than assuming completion from provider work", () => {
+  const { prayerProgressMessages, prayerProgressStageIndex, milestonePercentage } = load("src/lib/ai-generation-progress.ts");
+  assert.equal(toGenerationJob(jobRow()).progressStage, "queue");
+  assert.equal(toGenerationJob(jobRow({ status: "running", message: "research underway" })).progressStage, "research");
+  for (const stage of ["validation", "save"]) {
+    const job = toGenerationJob(jobRow({ status: "running", message: prayerProgressMessages[stage] }));
+    assert.equal(job.progressStage, stage);
+    assert.equal(milestonePercentage(prayerProgressStageIndex[job.progressStage], 5, "active"), stage === "validation" ? 60 : 80);
+  }
+  assert.equal(milestonePercentage(4, 5, "failed"), 80);
+  assert.equal(milestonePercentage(4, 5, "complete"), 100);
+});
+
 test("score pages preserve order, labels and reject duplicate or excessive pages", () => {
   const result = verifiedResult();
   result.songs[0].additionalScoreImageUrls = ["https://example.com/page2.png", "https://example.com/page3.png"];

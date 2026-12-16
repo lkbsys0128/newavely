@@ -5,11 +5,13 @@ import { aiSkillKo, aiSkillEn } from "./ai-skill-messages";
 import { profileKo, profileEn } from "./profile-messages";
 import { roleLabKo, roleLabEn } from "./role-lab-messages";
 import { permissionKo, permissionEn } from "./permission-messages";
+import { aiProgressKo, aiProgressEn } from "./ai-progress-messages";
 export type Locale = "ko" | "en";
 export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
 
 const ko = {
+  ...aiProgressKo,
   memberNotesTitle: "오늘의 한마디",
   memberNotesEmpty: "아직 올라온 한마디가 없습니다",
   writeMyNote: "내 한마디 쓰기",
@@ -219,6 +221,7 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  ...aiProgressEn,
   memberNotesTitle: "Community notes",
   memberNotesEmpty: "No notes have been posted yet",
   writeMyNote: "Write my note",
