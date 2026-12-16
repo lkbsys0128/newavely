@@ -11,6 +11,7 @@ test("member login returns only to local, fixed member contexts", () => {
     "/space/notes",
     "/community?session=00000000-0000-4000-8000-000000000001",
     "/community?prayer=00000000-0000-4000-8000-000000000001",
+    "/community?attendance=00000000-0000-4000-8000-000000000001",
   ])
     assert.equal(spaceReturnPath(v), v);
   for (const invalid of [
@@ -56,12 +57,12 @@ test("member API validates the current viewer, rejects stale tabs and never forw
       "@/lib/supabase/env": { hasSupabaseEnv: () => true },
     },
   })("src/app/api/member-space/route.ts");
-  const send = (op = "archive", site = "same-origin") =>
+  const send = (op = "archive", site = "same-origin", args = {}) =>
     POST(
       new Request("https://example.test/api/member-space", {
         method: "POST",
         headers: { "content-type": "application/json", "x-newavely": "member", "sec-fetch-site": site },
-        body: JSON.stringify({ op, account: "a", member: "m", args: {} }),
+        body: JSON.stringify({ op, account: "a", member: "m", args }),
       }),
     );
   for (viewer of [
@@ -70,8 +71,8 @@ test("member API validates the current viewer, rejects stale tabs and never forw
     { account: "other", member: "m" },
     { account: "a", member: "relinked" },
   ]) {
-    for (const op of ["archive", "board", "share_for", "confirm_prayer", "reflection"])
-      assert.equal((await send(op)).status, 403);
+    for (const op of ["archive", "board", "share_for", "reflection", "prayer_attendance_view"])
+      assert.equal((await send(op, "same-origin", { prayer: "00000000-0000-4000-8000-000000000001" })).status, 403);
   }
   viewer = { account: "a", member: "m" };
   assert.equal((await send("archive", "cross-site")).status, 403);
@@ -84,8 +85,14 @@ test("member API validates the current viewer, rejects stale tabs and never forw
     ["my_gatherings", "prayers", "a", "m"],
   ]);
   assert.deepEqual(await (await send("save")).json(), { error: "retry" });
-  for (const op of ["reflection", "board", "candidates", "confirm_prayer", "share_for"]) {
+  for (const op of ["reflection", "board", "share_for"]) {
     assert.equal((await send(op)).status, 200);
     assert.deepEqual(calls.at(-1), [op === "reflection" ? "my_sermon_notes" : "my_gatherings", op, "a", "m"]);
   }
+  const prayer = "00000000-0000-4000-8000-000000000001";
+  assert.equal((await send("prayer_attendance_mark", "same-origin", { prayer })).status, 403);
+  assert.equal((await send("prayer_attendance_find", "same-origin", { prayer, purpose: "other", query: "Name" })).status, 403);
+  assert.equal((await send("confirm_prayer", "same-origin", { prayer })).status, 403);
+  assert.equal((await send("prayer_attendance_view", "same-origin", { prayer })).status, 200);
+  assert.deepEqual(calls.at(-1), ["my_prayer_attendance", "prayer_attendance_view", "a", "m"]);
 });

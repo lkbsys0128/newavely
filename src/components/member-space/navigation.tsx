@@ -44,7 +44,7 @@ export function BottomNav() {
 export function OpenCheckIns({ actor }: { actor: Actor }) {
   const { t, locale } = useLanguage();
   const { data } = usePrivate<Sessions>(actor, "sessions", {}, 60000);
-  const open = data?.items.filter((s) => s.kind !== "worship" && s.eligible && s.state === "open" && !s.confirmed);
+  const open = data?.items.filter((s) => s.kind === "group" && s.eligible && s.state === "open" && !s.confirmed);
   if (!open?.length) return null;
   return <div className="mx" lang={locale}>
     {open.map((s) => (
