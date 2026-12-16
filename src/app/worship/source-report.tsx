@@ -22,8 +22,9 @@ export function SourceReport({day,report}:{day:string;report:WorshipDiagnostics}
       <h2>{t("wwFolders")}</h2>
       {!slides ? <p>{t("wwUnavailable")}</p> : !slides.items.length ? <p>{t("wwMissing")}</p> : <>
         {shown(slides.items.length,slides.total)}
-        {slides.items.map(({name,files,count},i)=><div key={i}>
+        {slides.items.map(({name,files,count,incomplete},i)=><div key={i}>
           <h3><bdi>{name}</bdi><small>{status(slides.matched)}</small></h3>
+          {incomplete && <p>{t("wwIncompleteSlides")}</p>}
           {!files ? <p>{t("wwUnavailable")}</p> : !files.length ? <p>{t("wwEmpty")}</p> : <>
             <ul>{files.map((file,j)=><li key={j}>
               <bdi>{file.name}</bdi>
