@@ -17,15 +17,19 @@ test(
       create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
       grant usage on schema auth to anon,authenticated;`);
       await db.exec(read("test/sql/storage-fixture.sql"));
-      await db.exec(read("db/schema.sql"));
-      await db.exec(read("db/003_audit_logs.sql").split("create or replace function record_audit_log")[0]);
       const schema = read("db/schema.sql").trimEnd();
+      const managed = read("db/081_managed_prayer_attendance.sql").trimEnd();
+      assert.ok(schema.endsWith(managed));
+      // Check existing 080 data and the retired code flow before testing the migration.
+      const previousSchema = schema.slice(0, -managed.length).trimEnd();
+      await db.exec(previousSchema);
+      await db.exec(read("db/003_audit_logs.sql").split("create or replace function record_audit_log")[0]);
       assert.ok(schema.includes(read("db/075_member_experience.sql").trimEnd()));
       assert.ok(schema.includes(read("db/076_worship_self_checkin.sql").trimEnd()));
       assert.ok(schema.includes(read("db/077_sunday_worship_self_checkin.sql").trimEnd()));
       assert.ok(schema.includes(read("db/078_reopen_group_checkin.sql").trimEnd()));
       assert.ok(schema.includes(read("db/079_restore_cancelled_group_checkin.sql").trimEnd()));
-      assert.ok(schema.endsWith(read("db/080_prayer_sharing.sql").trimEnd()));
+      assert.ok(previousSchema.endsWith(read("db/080_prayer_sharing.sql").trimEnd()));
       const id = (n) => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
       const setup = (sql) => db.exec("reset role; " + sql);
       const query = async (sql, values) => (await db.query(sql, values)).rows[0]?.v;
@@ -387,6 +391,109 @@ test(
     }
   },
 );
+
+test("prayer attendance is available after saving and can only be recorded by administrators or meeting delegates", async () => {
+  const db = new PGlite();
+  const id = n => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
+  const setup = sql => db.exec("reset role; " + sql);
+  const query = async (sql, values = []) => (await db.query(sql, values)).rows[0].v;
+  const signedIn = n => db.exec(`reset role; set role authenticated; set request.jwt.claim.sub='${id(n)}'`);
+  const call = async (n, op, args, rpc = "my_prayer_attendance") => {
+    await signedIn(n);
+    return query(`select public.${rpc}($1,$2,$3,$4) v`, [id(n), id(100 + n), op, JSON.stringify(args)]);
+  };
+  const gathering = (n, op, args = {}) => call(n, op, args, "my_gatherings");
+  try {
+    await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
+      create schema auth;
+      create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb default '{}',created_at timestamptz default now());
+      create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+      grant usage on schema auth to anon,authenticated;`);
+    await db.exec(read("test/sql/storage-fixture.sql"));
+    const migration = read("db/081_managed_prayer_attendance.sql").trimEnd();
+    const schema = read("db/schema.sql").trimEnd();
+    assert.ok(schema.endsWith(migration));
+    await db.exec(schema.slice(0, -migration.length));
+    await db.exec(read("db/003_audit_logs.sql").split("create or replace function record_audit_log")[0]);
+    await setup(`update app_private.space_policy set enabled=true;
+      insert into public.groups (id,name) values ('${id(30)}','Fixture group');`);
+    for (const [n, role] of [[1, "admin"], [2, "member"], [3, "member"], [4, "staff"], [5, "member"], [6, "member"], [7, "member"], [8, "member"]]) {
+      await setup(`insert into auth.users(id) values('${id(n)}');
+        insert into public.members(id,auth_user_id,name,role,status,group_id,custom_fields)
+        values('${id(n + 100)}',${n === 5 ? "null" : `'${id(n)}'`},'Person ${n}','${role}',
+          '${n === 6 ? "new" : "active"}','${id(30)}','${n === 7 ? '{"test_account":true}' : '{}'}');`);
+    }
+    const today = "(now() at time zone 'America/Los_Angeles')::date";
+    await signedIn(1);
+    const save = day => query(`select public.save_prayer_meeting(null,0,${day},'[{"title":"기도","detail":"시작기도"}]') v`);
+    const legacy = (await save(today)).id;
+    const legacyCode = await gathering(1, "open", { source: legacy, board: true });
+    assert.equal((await gathering(3, "check", legacyCode)).ok, true);
+    await signedIn(1);
+    const future = (await save(`${today}+1`)).id;
+    await setup(migration);
+
+    const run = (person, op, args = {}, prayer = future) => call(person, "prayer_attendance_" + op, { prayer, ...args });
+    const member = n => ({ member: id(100 + n) });
+    assert.equal((await run(3, "view", {}, legacy)).confirmed, true);
+    assert.equal(await gathering(4, "check", legacyCode), null);
+    assert.equal(await gathering(1, "rotate", legacyCode), null);
+    assert.equal(await gathering(1, "open", { source: future, board: true }), null);
+    assert.equal(await gathering(1, "confirm_prayer", { ...legacyCode, ...member(4) }), null);
+    assert.ok((await gathering(3, "sessions", { includeUpcomingPrayers: true })).items.some(x => x.source === future));
+    assert.deepEqual(await run(2, "view"), {
+      date: await query(`select (${today}+1)::text v`), upcoming: true, canAssign: false, canRecord: false,
+      cancelled: false, confirmed: false, canShare: false, roster: null, delegates: null,
+    });
+    assert.equal(await run(2, "grant", member(4)), null);
+    assert.equal(await run(4, "find", { purpose: "attendance", query: "Person" }, legacy), null);
+    for (const n of [1, 5, 6, 7]) assert.equal(await run(1, "grant", member(n)), null);
+    assert.equal((await run(1, "grant", member(2))).ok, true);
+    assert.equal((await run(1, "view")).delegates[0].id, id(102));
+    assert.equal(await run(1, "mark", member(8)), null);
+    assert.equal(await run(2, "mark", member(8), legacy), null);
+    await assert.rejects(run(6, "view"), /unavailable/);
+    await assert.rejects(query("select * from app_private.prayer_attendance_delegates v"), /permission denied/);
+    await setup(`update public.prayer_meetings set event_date=${today}-1 where id='${legacy}';
+      update public.prayer_meetings set event_date=${today} where id='${future}';`);
+
+    assert.equal((await run(2, "view")).canRecord, true);
+    assert.equal((await run(2, "view")).delegates, null);
+    assert.equal(await run(2, "grant", member(3)), null);
+    assert.equal(await run(2, "mark", member(2)), null);
+    assert.equal(await run(4, "mark", member(3)), null);
+    const candidates = await run(2, "find", { purpose: "attendance", query: "Person" });
+    assert.ok(candidates.some(p => p.id === id(105)));
+    assert.ok(candidates.every(p => ![id(106), id(107)].includes(p.id)));
+    assert.equal((await run(2, "mark", member(3))).ok, true);
+    assert.equal((await run(2, "mark", member(5))).ok, true);
+    assert.equal((await run(2, "mark", member(5))).ok, true);
+    assert.deepEqual((await run(1, "view")).roster.map(p => p.id), [id(103), id(105)]);
+    assert.equal((await run(3, "view")).canShare, true);
+    const session = (await gathering(3, "sessions")).items.find(p => p.source === future).session;
+    assert.equal(await gathering(2, "board", { session }), null);
+    assert.equal((await gathering(3, "share", { session, body: "Private fixture text", consent: true })).ok, true);
+    assert.equal((await run(2, "remove", member(3))).ok, true);
+    assert.equal(await gathering(3, "board", { session }), null);
+    assert.equal((await run(1, "mark", member(3))).ok, true);
+    assert.equal((await gathering(3, "board", { session }))[0].body, null);
+    assert.equal((await run(1, "revoke", member(2))).ok, true);
+    assert.equal(await run(2, "remove", member(3)), null);
+    assert.equal((await run(2, "view")).roster, null);
+    assert.equal((await run(1, "grant", member(2))).ok, true);
+    await setup(`update public.members set auth_user_id=null where id='${id(108)}';
+      update public.members set auth_user_id='${id(8)}' where id='${id(102)}';`);
+    await signedIn(8);
+    assert.equal((await query("select public.my_prayer_attendance($1,$2,'prayer_attendance_view',$3) v",
+      [id(8), id(102), JSON.stringify({ prayer: future })])).canRecord, false);
+    await setup("select 1");
+    assert.equal(await query("select count(*)::int v from public.audit_logs where action='prayer.attendance_delegate_granted'"), 2);
+    assert.equal(await query("select count(*)::int v from public.audit_logs where action='prayer.attendance_delegate_revoked'"), 1);
+    assert.equal(await query("select count(*)::int v from public.audit_logs where action='checkin.revoke'"), 1);
+  } finally {
+    await db.close();
+  }
+});
 
 test("Sunday self check-in creates only today's worship and preserves existing attendance", async () => {
   const db = new PGlite();

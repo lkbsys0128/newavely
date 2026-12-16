@@ -2,7 +2,7 @@ import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { spaceEnabled, readViewer } from "@/lib/supabase/member-space";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { NextResponse } from "next/server";
-import { noteActions, meetingActions, worshipActions } from "@/lib/member-space";
+import { noteActions, meetingActions, prayerAttendanceActions, spaceUuid, worshipActions } from "@/lib/member-space";
 
 function reply(value: unknown, status = 200) {
   return NextResponse.json(value, {
@@ -27,9 +27,16 @@ export async function POST(request: Request) {
     const notes = noteActions.includes(op);
     const worship = worshipActions.includes(op);
     const reopen = op === "reopen_group";
-    if (!notes && !worship && !reopen && !meetingActions.includes(op)) return denied();
-    if (reopen && (typeof args?.session !== "string" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(args.session))) {
-      return denied();
+    const prayerAttendance = prayerAttendanceActions.includes(op);
+    if (!notes && !worship && !reopen && !prayerAttendance && !meetingActions.includes(op)) return denied();
+    if (reopen && (typeof args?.session !== "string" || !spaceUuid.test(args.session))) return denied();
+    if (prayerAttendance) {
+      if (typeof args?.prayer !== "string" || !spaceUuid.test(args.prayer)) return denied();
+      if (op === "prayer_attendance_find") {
+        if (typeof args.query !== "string" || args.query.length > 100 || !["attendance", "delegate"].includes(args.purpose)) return denied();
+      } else if (op !== "prayer_attendance_view" && (typeof args.member !== "string" || !spaceUuid.test(args.member))) {
+        return denied();
+      }
     }
     const auth = await getRequestAuth();
     const viewer = await readViewer(auth);
@@ -40,7 +47,7 @@ export async function POST(request: Request) {
       ? await supabase.rpc("reopen_group_checkin", { ...identity, session_id: args.session })
       : worship
         ? await supabase.rpc("my_sunday_worship", { ...identity, op })
-        : await supabase.rpc(notes ? "my_sermon_notes" : "my_gatherings", { ...identity, op, args });
+        : await supabase.rpc(notes ? "my_sermon_notes" : prayerAttendance ? "my_prayer_attendance" : "my_gatherings", { ...identity, op, args });
     if (op === "worship_status" && error?.code === "PGRST202") return reply({ state: "legacy" });
     if (error && error.code !== "42501") return reply({ error: "retry" }, 503);
     if (error || data == null) return denied();

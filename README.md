@@ -85,6 +85,8 @@ No additional environment variables are required.
 
 `db/080_prayer_sharing.sql`은 079 이후 앱 배포 전에 적용합니다. 기존 성도 경험 스위치를 재사용합니다. 새 기도회 출석 QR과 참석자별 기도제목, 담당자 출석 정정·대리 작성 및 비공개 묵상노트를 지원합니다. [참석·열람·동의 기준](docs/member-experience.md).
 
+`db/081_managed_prayer_attendance.sql`은 080 이후 앱 배포 전에 적용합니다. 기도회 순서지를 저장하면 해당 회차의 출석 페이지에 접근할 수 있습니다. 최고관리자·관리자와 해당 회차의 지정 담당자가 시애틀 기준 당일에 출석을 기록합니다. 기도회 출석 QR과 현장 코드 사용은 종료됩니다. [출석과 권한 기준](docs/member-experience.md#기도회-출석-081)
+
 `db/074_ministry_permissions.sql`은 073 이후 앱 배포 전에 적용합니다. 같은 신청·승인·회수 절차로 다음 네 업무만 추가합니다. 기본 역할은 그대로이고 기존 계정에 자동 부여하지 않습니다.
 
 - 출석 체크: 전체 순 출석 체크와 사유 관리. 멤버 상세 편집은 포함하지 않습니다.
