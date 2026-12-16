@@ -12,6 +12,46 @@ const rows = [
 
 const fixture=(options={})=>sourceFixture({sheetRows:rows,...options});
 
+test("automatic worship refresh: Seattle Sunday, shared Google read, revision conflict and role lab isolation",async()=>{
+  const initial={day,editor:true,tasks:{},sourceRevision:0};
+  let saved;
+  let user={id:"fixture"};
+  const writes=[];
+  const rpc=async(name,params)=>{
+    assert.equal(name,"worship_week");
+    assert.equal(params.p_day,day);
+    if (!params.p_materials) return {data:saved ?? initial};
+    writes.push(params);
+    assert.deepEqual(Object.keys(params).sort(),["p_day","p_materials","p_revision"]);
+    if (saved) return {error:{message:"changed"}};
+    saved={...initial,checked:new Date().toISOString(),sourceRevision:1,materials:params.p_materials};
+    return {data:saved};
+  };
+  const mocks={
+    "@/lib/prayer-meetings":{seattleDate:()=>"2026-12-16"},
+    "@/lib/supabase/request-auth":{getRequestAuth:async()=>({user,supabase:{rpc}})},
+    "@/lib/supabase/service-role":{createServiceRoleClient:assert.fail},
+  };
+  const lab=fixture({mocks,lab:true});
+  const labResult=await lab.load("src/app/worship/actions.ts").refreshWorshipWeek();
+  assert.equal(labResult.week.sourceRevision,0);
+  assert.equal(lab.paths.length,0);
+  const {load,paths,scopes}=fixture({mocks});
+  const {refreshWorshipWeek}=load("src/app/worship/actions.ts");
+  user=null;
+  assert.equal((await refreshWorshipWeek()).error,"wwForbidden");
+  assert.equal(paths.length,0);
+  user={id:"fixture"};
+  const results=await Promise.all([refreshWorshipWeek(),refreshWorshipWeek()]);
+  assert.equal(writes.length,2);
+  assert.ok(writes.every(write=>write.p_revision===0));
+  assert.ok(results.every(result=>result.week.sourceRevision===1 && result.week.materials.count===4));
+  assert.equal(scopes.length,3);
+  assert.equal((await refreshWorshipWeek()).week.sourceRevision,1);
+  assert.equal(scopes.length,3);
+  assert.ok(!paths.includes("/v1/responses"));
+});
+
 test("Drive: 20261213 category folders use the same evidence in diagnostics and sync",async()=>{
   const folder=(id,name)=>({id,name,mimeType:"application/vnd.google-apps.folder"});
   const sunday=[folder("praise","찬양"),folder("message","설교"),folder("news","광고")];

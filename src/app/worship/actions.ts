@@ -46,7 +46,7 @@ export async function worshipAction(input: z.input<typeof request>): Promise<
       if (publishing && (!week.canImport || !adsConfirmed(week))) return {error:"wwCheckAds"};
       if (sync!==undefined) {
         if (sync!==week.sourceRevision) return {error:"wwConflict"};
-        materials=await checkWorshipSources(day);
+        materials=await sharedSources(day,sync);
       } else if (week.materials || update?.key==="ads") {
         if (week.materials?.sheetError) return {error:sheetErrorLabel(week.materials.sheetIssue)};
         if (!week.materials?.digest) return {error:"wwCheckAds"};
@@ -87,6 +87,42 @@ export async function scriptHistory(day:string,before?:number) {
   if (!user) return null;
   const {data,error}=await supabase.rpc("worship_week",{p_day:day,p_history:true,p_before:before});
   return !error && data?.editor ? (data as Week).versions : null;
+}
+
+// Only share the Google metadata request. Each viewer's read and the eventual
+// write must still pass through their own authenticated worship_week RPC.
+const pendingSources=new Map<string,ReturnType<typeof checkWorshipSources>>();
+
+function sharedSources(day:string,revision:number) {
+  const key=day+":"+revision;
+  let request=pendingSources.get(key);
+  if (!request) {
+    request=checkWorshipSources(day).finally(()=>pendingSources.delete(key));
+    pendingSources.set(key,request);
+  }
+  return request;
+}
+
+export async function refreshWorshipWeek(): Promise<{week:Week}|{error:MessageKey}> {
+  const day=upcomingSunday(seattleDate());
+  const current=await worshipAction({day});
+  if ("error" in current) return current;
+  const {editor,checked,sourceRevision}=current.week;
+  if (!editor || process.env.ROLE_LAB_ENABLED==="true" || sourceRevision===undefined ||
+    (checked && Date.now()-Date.parse(checked)<5*60_000)) return current;
+  if (!process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || !process.env.GOOGLE_PRIVATE_KEY) return current;
+  try {
+    const materials=await sharedSources(day,sourceRevision);
+    const {supabase,user}=await getRequestAuth();
+    if (!user) return {error:"wwForbidden"};
+    const {data,error}=await supabase.rpc("worship_week",{
+      p_day:day,p_materials:materials,p_revision:sourceRevision,
+    });
+    // A manual check or another instance won. Never replay a stale snapshot.
+    if (error?.message==="changed") return worshipAction({day});
+    if (error || !data) return {error:error?.code==="42501"?"wwForbidden":"wwError"};
+    return {week:withLinks(data)};
+  } catch { return {error:"wwError"}; }
 }
 
 const rewrite=z.object({kind:z.enum(["start","end","greeting"]),title:z.string().max(120),
