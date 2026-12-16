@@ -6,6 +6,7 @@ import { prepareGeneratedPrayer, type PrayerGenerationInput } from "./prayer-gen
 import { continuePrayerResponse, getPrayerResponse, verifyPrayerScoreImages } from "./prayer-responses-client";
 import { preparePartialPrayer } from "./prayer-partial-result";
 import { createPrayerUsageObserver } from "./prayer-usage";
+import { prayerProgressMessages } from "./ai-generation-progress";
 
 /** Returns true only when no more work is needed. No provider payload or capability is returned. */
 export async function completePrayerResponse(requestId: string, input: PrayerGenerationInput, timedOut = false) {
@@ -23,7 +24,7 @@ export async function completePrayerResponse(requestId: string, input: PrayerGen
   const report = async (status: "needs_input" | "failed" | "running", message: string) => {
     const result = await handlers.report({ requestId, requestToken, status, message });
     if (result.isError) throw new Error("prayer-status-unavailable");
-    return status !== "running";
+    return status !== "running" || !["queued", "running"].includes(result.status);
   };
   if (timedOut) return report("failed", "생성 제한 시간을 초과했습니다. 자료를 확인한 뒤 다시 요청해주세요.");
   const claim = await client.rpc("claim_prayer_response_result", { p_id: requestId, p_token: requestToken });
@@ -67,6 +68,7 @@ export async function completePrayerResponse(requestId: string, input: PrayerGen
     return report("failed", messages[response.reason ?? "provider_error"]);
   }
   if (response.status === "needs_input" && response.candidate) {
+    if (await report("running", prayerProgressMessages.validation)) return true;
     const draft = await preparePartialPrayer(input, response.candidate,
       (song) => verifyPrayerScoreImages(config, { songs: [song] }, fetch, createPrayerUsageObserver(client, requestId, requestToken)),
       { createdAt: task.data.created_at, requestToken, issues: response.issues });
@@ -75,6 +77,7 @@ export async function completePrayerResponse(requestId: string, input: PrayerGen
     return true;
   }
   if (response.status === "needs_input") return report("needs_input", response.message ?? "찬양 또는 말씀 자료를 확인하지 못했습니다. 관리자에게 알려주세요.");
+  if (response.status === "queued") return false;
   if (response.status !== "completed") return report("running", "찬양과 말씀 자료를 확인하고 있습니다.");
   try {
     prepareGeneratedPrayer(input, { ...response.result,

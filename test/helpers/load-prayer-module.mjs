@@ -19,10 +19,10 @@ export function createPrayerModuleLoader({ mocks = {}, env = {}, fetch: request 
     const compiled = ts.transpileModule(source, { compilerOptions: {
       module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
     } }).outputText;
-    const module = { exports: {} };
-    cache.set(absolute, module);
+    const loadedModule = { exports: {} };
+    cache.set(absolute, loadedModule);
     const context = vm.createContext({
-      exports: module.exports, module,
+      exports: loadedModule.exports, module: loadedModule,
       require(specifier) {
         if (Object.hasOwn(mocks, specifier)) return mocks[specifier];
         if (specifier === "entities") return entities;
@@ -34,10 +34,10 @@ export function createPrayerModuleLoader({ mocks = {}, env = {}, fetch: request 
         return nativeRequire(specifier);
       },
       process: { env }, fetch: request, Request, Response, Headers, URL, URLSearchParams, AbortSignal,
-      setTimeout, clearTimeout, TextEncoder, TextDecoder, Buffer, console,
+      setTimeout, clearTimeout, TextEncoder, TextDecoder, TextDecoderStream, ReadableStream, Buffer, console,
     });
     new vm.Script(compiled, { filename: absolute }).runInContext(context);
-    return module.exports;
+    return loadedModule.exports;
   }
   return load;
 }

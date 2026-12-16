@@ -3,7 +3,6 @@
 import { useMemo, useRef, useState } from "react";
 import { ExternalLink, RefreshCw, Sparkles, X } from "lucide-react";
 import { loadBulletinAnnouncements } from "@/app/bulletin/actions";
-import { prepareBulletinPart, cancelBulletinPart } from "@/app/sermons/actions";
 import { announcementSourceUrl, allAnnouncementRows, announcementCalendarRows, type AnnouncementImport } from "@/lib/bulletin-announcements";
 import type { AnnouncementDraft } from "@/lib/bulletin-sync-review";
 import { BulletinSyncReview } from "./bulletin-sync-review";
@@ -11,6 +10,9 @@ import type { GenerationCandidate } from "@/lib/bulletin-generation";
 import type { MessageKey } from "@/lib/i18n";
 import { useLanguage } from "./language-provider";
 import { AiSkillGuide } from "./ai-skill-guide";
+import { AiGenerationProgress } from "./ai-generation-progress";
+import { useBulletinProgress } from "./use-bulletin-progress";
+import { bulletinProgressSteps } from "@/lib/ai-generation-progress";
 
 export function BulletinAnnouncementSync({ disabled, date, onBusy, draft, onApply, ai = true }: {
   ai?: boolean;
@@ -26,7 +28,9 @@ export function BulletinAnnouncementSync({ disabled, date, onBusy, draft, onAppl
   const [busy, setBusy] = useState<"sheet" | "ai" | null>(null);
   const [showOriginal, setShowOriginal] = useState(false);
   const run = useRef<string | null>(null);
-  const uncertainRun = useRef<string | null>(null);
+  const uncertainRun = useRef<{ id: string; date: string } | null>(null);
+  const generation = useBulletinProgress();
+  const progress = generation.progress?.context === date ? generation.progress : undefined;
   const rows = useMemo(() => source ? allAnnouncementRows(source) : [], [source]);
   const generated = candidate?.context?.date === date ? candidate : null;
   const { rows: previewRows, dates: previewDates } = useMemo(() => generated && !showOriginal
@@ -35,6 +39,7 @@ export function BulletinAnnouncementSync({ disabled, date, onBusy, draft, onAppl
   const warnings = [...(source?.warnings ?? []), ...(!showOriginal ? generated?.warnings ?? [] : [])];
   function dismiss() {
     setSource(null); setCandidate(null); setMessage(null); setReference("");
+    generation.reset();
   }
   async function load() {
     dismiss();
@@ -48,20 +53,29 @@ export function BulletinAnnouncementSync({ disabled, date, onBusy, draft, onAppl
     finally { setBusy(null); onBusy(false); }
   }
   async function generate() {
-    if (!rows.length || busy) return;
-    const id = uncertainRun.current ?? crypto.randomUUID(); run.current = id;
+    if (!rows.length || busy || run.current) return;
+    const id = uncertainRun.current?.date === date ? uncertainRun.current.id : crypto.randomUUID(); run.current = id;
     setBusy("ai"); onBusy(true); setMessage(null); setReference("");
     try {
-      const result = await prepareBulletinPart({ id, kind: "announcements", date,
-        announcements: rows.map(({ id, title, body, url }) => ({ id, title, body, url })) });
+      const result = await generation.prepare({ id, kind: "announcements", date,
+        announcements: rows.map(({ id, title, body, url }) => ({ id, title, body, url })) }, date);
       if (run.current !== id) return;
-      uncertainRun.current = result.error === "bulletinAiRunning" ? id : null;
+      uncertainRun.current = result.error === "bulletinAiRunning" ? { id, date } : null;
       if (result.candidate) { setCandidate(result.candidate); setShowOriginal(false); }
       else { setMessage(result.error ?? "sermonGenerateFailed"); setReference(result.requestId ?? id); }
-    } catch { if (run.current === id) { uncertainRun.current = id; setMessage("bulletinAiConnection"); setReference(id); } }
+    } catch { if (run.current === id) { uncertainRun.current = { id, date }; setMessage("bulletinAiConnection"); setReference(id); } }
     finally { if (run.current === id) { run.current = null; setBusy(null); onBusy(false); } }
   }
-  return <div className="bulletin-announcement-sync" lang={locale} aria-busy={Boolean(busy)}>
+  async function cancelGeneration() {
+    const id = run.current;
+    if (!id) return;
+    run.current = null;
+    const cancelled = await generation.cancel(id);
+    uncertainRun.current = cancelled ? null : { id, date };
+    setBusy(null); onBusy(false); setMessage(cancelled ? "sermonCancelled" : "bulletinAiConnection");
+    if (!cancelled) setReference(id);
+  }
+  return <div className="bulletin-announcement-sync" lang={locale} aria-busy={busy === "sheet"}>
     {ai && <ol className="bulletin-sync-steps" aria-label={t("bulletinAiSteps")}>
       {["bulletinAiStepSource", "bulletinAiStepPrepare", "bulletinAiStepReview"].map((key, index) => <li key={key} aria-current={index === (!source ? 0 : generated ? 2 : 1) ? "step" : undefined}><span>{index + 1}</span>{t(key as MessageKey)}</li>)}
     </ol>}
@@ -71,10 +85,9 @@ export function BulletinAnnouncementSync({ disabled, date, onBusy, draft, onAppl
       <a href={announcementSourceUrl} target="_blank" rel="noopener noreferrer" className="secondary-button"><ExternalLink size={16} />{t("bulletinSyncSource")}</a>
     </div>
     {ai && <AiSkillGuide kind="announcements" />}
-    {busy === "ai" ? <div role="status"><p>{t("bulletinAiWorking")}</p><button type="button" className="secondary-button" onClick={() => {
-      const id = run.current; run.current = null; uncertainRun.current = null; setBusy(null); onBusy(false); setMessage("sermonCancelled");
-      if (id) void cancelBulletinPart(id).catch(() => {});
-    }}><X size={16} />{t("sermonCancel")}</button></div> : null}
+    {progress ? <AiGenerationProgress key={progress.attempt} task="aiProgressAnnouncements" steps={bulletinProgressSteps("announcements")}
+      step={progress.step} state={progress.state} message={progress.message ? t(progress.message) : undefined}
+      cancel={progress.state === "active" ? () => void cancelGeneration() : undefined} /> : null}
     {message ? <div role="status" className="bulletin-sync-notice"><p>{t(message)}</p>{reference ? <small>{t("bulletinAiReference")}: {reference}</small> : null}</div> : null}
     {source ? <div className="bulletin-sync-preview">
       <div className="bulletin-heading"><strong>{t(generated && !showOriginal ? "sermonReview" : "bulletinSyncAll")} · {previewRows.length}</strong>

@@ -15,6 +15,7 @@ function setup({ role = "admin", status = "active", claim, failure, parseFailure
     async rpc(name, params) { calls.push({ name, params }); if(rpc) return rpc(name,params); return name === "claim_bulletin_generation" ? claim ?? { data: { claimed: true } } : { data: true }; },
   };
   const loader = createPrayerModuleLoader({ env: { BULLETIN_AI_ENABLED: "true", BULLETIN_AI_MODEL: "test", OPENAI_API_KEY: "not-a-real-key" }, mocks: {
+    "server-only": {},
     "@/lib/supabase/individual-access": { readIndividualAccess: async () => ["sermons","bulletin","sheetSync"] },
     "next/cache": { revalidatePath() {} },
     "@/lib/supabase/request-auth": { getRequestAuth: async () => ({ supabase, user: { id: "editor" } }) },
@@ -23,7 +24,7 @@ function setup({ role = "admin", status = "active", claim, failure, parseFailure
     "@/lib/bulletin-generation": { ...loadTsModule("../src/lib/bulletin-generation.ts"), parseBulletinGeneration: () => { if (parseFailure) throw new Error(parseFailure); return structuredClone(candidate); } },
     "@/lib/bulletin-generation-server": { generateBulletinPart: async () => { providerCalls++; if (provider) return provider(); if (failure) throw typeof failure === "string" ? new Error(failure) : failure; return { raw: {}, usage: { total_tokens: 42 } }; } },
   } });
-  return { actions: loader("src/app/sermons/actions.ts"), calls, providerCalls: () => providerCalls };
+  return { actions: loader("src/app/sermons/actions.ts"), load: loader, calls, providerCalls: () => providerCalls };
 }
 test("announcement candidates use the reviewed source without requiring a sermon or publishing", async () => {
   const app = setup(); const result = await app.actions.prepareBulletinPart(input);
@@ -46,6 +47,55 @@ test("invalid links and duplicate source identifiers never reach the provider", 
 test("completed retries recover the candidate without a second API charge", async () => {
   const app = setup({ claim: { data: { claimed: false, state: "completed", result: candidate } } });
   assert.equal((await app.actions.prepareBulletinPart(input)).candidate.kind, "announcements"); assert.equal(app.providerCalls(), 0);
+});
+
+test("bulletin progress emits real milestones and resolves only after the candidate is saved", async () => {
+  let releaseProvider, releaseSave, markSaveStarted;
+  const saveStarted = new Promise(resolve => { markSaveStarted = resolve; });
+  const app = setup({
+    provider: () => new Promise(resolve => { releaseProvider = resolve; }),
+    rpc: async (name) => name === "claim_bulletin_generation" ? { data: { claimed: true } } : new Promise(resolve => {
+      markSaveStarted(); releaseSave = resolve;
+    }),
+  });
+  const { POST } = app.load("src/app/api/bulletin-generation/prepare/route.ts");
+  const url = "https://example.test/api/bulletin-generation/prepare";
+  const request = (origin) => new Request(url, { method: "POST", body: JSON.stringify(input), headers: { origin, "content-type": "application/json" } });
+  assert.equal((await POST(request("https://other.test"))).status, 403);
+  assert.equal(app.providerCalls(), 0);
+  let markProviderVisible;
+  const providerVisible = new Promise(resolve => { markProviderVisible = resolve; });
+  const stages = [];
+  const client = createPrayerModuleLoader({ fetch: async () => {
+    const response = await POST(request("https://example.test"));
+    assert.equal(response.headers.get("Cache-Control"), "private, no-store");
+    return response;
+  } })("src/lib/bulletin-progress-client.ts");
+  let complete = false;
+  const result = client.prepareBulletinWithProgress(input, stage => {
+    stages.push(stage);
+    if (stage === "provider") markProviderVisible();
+  }).then(value => { complete = true; return value; });
+  await providerVisible;
+  assert.deepEqual(stages, ["input", "provider"]);
+  releaseProvider({ raw: {}, usage: { total_tokens: 42 } });
+  await saveStarted;
+  assert.equal(complete, false);
+  releaseSave({ data: true });
+  assert.equal((await result).candidate.context.date, input.date);
+  assert.deepEqual(stages, ["input", "provider", "validation", "save"]);
+});
+
+test("a dropped progress stream does not confirm a result or restart the request", async () => {
+  let requests = 0;
+  const { prepareBulletinWithProgress } = createPrayerModuleLoader({ fetch: async () => {
+    requests++;
+    return new Response('{"stage":"provider"}\n{"stage":"input"}\n');
+  } })("src/lib/bulletin-progress-client.ts");
+  const stages = [];
+  await assert.rejects(prepareBulletinWithProgress(input, stage => stages.push(stage)), /unconfirmed/);
+  assert.deepEqual(stages, ["provider"]);
+  assert.equal(requests, 1);
 });
 test("validation failure retains usage and returns only safe diagnostics", async () => {
   const app = setup({ parseFailure: "incomplete_sources" });

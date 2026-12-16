@@ -50,6 +50,15 @@ export function visitTitle(title: Visit["title"], t: (key: "mxPrayer" | "mxWorsh
 }
 export const noteActions = ["current", "reflection", "note", "archive", "recent", "save", "delete"];
 export const worshipActions = ["worship_status", "worship_check"];
+export const prayerAttendanceActions = [
+  "prayer_attendance_view",
+  "prayer_attendance_find",
+  "prayer_attendance_grant",
+  "prayer_attendance_revoke",
+  "prayer_attendance_mark",
+  "prayer_attendance_remove",
+];
+export const spaceUuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 export const meetingActions = [
   "sessions",
   "history",
@@ -62,8 +71,6 @@ export const meetingActions = [
   "check",
   "prayers",
   "board",
-  "candidates",
-  "confirm_prayer",
   "share_for",
   "share",
   "withdraw",
@@ -73,7 +80,7 @@ export const meetingActions = [
 // OAuth uses the existing callback URL. Only local, fixed contexts are accepted.
 export function spaceReturnPath(value?: string) {
   return value &&
-    /^\/(?:space(?:\/(?:notes|attendance|prayers))?|community(?:\?(?:kind=(?:group|prayer|worship)|(?:session|prayer)=[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}))?|bulletin\?date=\d{4}-\d{2}-\d{2}#notes)$/.test(
+    /^\/(?:space(?:\/(?:notes|attendance|prayers))?|community(?:\?(?:kind=(?:group|prayer|worship)|(?:session|prayer|attendance)=[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}))?|bulletin\?date=\d{4}-\d{2}-\d{2}#notes)$/.test(
       value,
     )
     ? value

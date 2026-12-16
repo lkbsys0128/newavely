@@ -79,8 +79,10 @@ export default async function PrayerPage({ searchParams }: { searchParams: Promi
   }
   const editingRequested = canEdit && params.edit === "1";
   return <main className="main-content prayer-page">
-    {spaceEnabled && !creating && !editingRequested && meeting?.event_date===today &&
-      <Link className="mx-meeting-link" href="/community?kind=prayer"><LocalizedText id="mxCheckPrayer"/></Link>}
+    {spaceEnabled && !creating && !editingRequested && !error && meeting &&
+      <Link className="mx-meeting-link" href={`/community?attendance=${meeting.id}`} prefetch={false}>
+        <LocalizedText id="mxPrayerAttendance"/>
+      </Link>}
     <PrayerMeetingPage key={`${meeting?.id ?? (creating ? "new" : "empty")}:${meeting?.version ?? 0}:${editingRequested}:${params.mode}`}
     initialCreationMode={params.mode === "manual" ? "manual" : params.mode === "ai" && getPrayerAgentConfig() ? "ai" : undefined}
     meeting={meeting} viewer={spaceEnabled && !error ? viewer : undefined} leaders={leaders} history={history} canEdit={canEdit && !error} creating={creating} today={today}

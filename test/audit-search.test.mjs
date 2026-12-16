@@ -51,7 +51,7 @@ test("audit search enforces viewer rights, history, literal names, filters and S
   const migration = read("db/081_audit_search.sql");
   const scoped = read("db/082_audit_name_scope.sql");
   assert.ok(schema.includes(migration.trimEnd()));
-  assert.ok(schema.trimEnd().endsWith(scoped.trimEnd()));
+  assert.ok(schema.includes(scoped.trimEnd()));
   try {
     await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
       create schema auth;

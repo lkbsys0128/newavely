@@ -8228,9 +8228,6 @@ button.prayer-source-link::after { display: none; }
 .prayer-generation-history li button > span:last-child { flex-shrink: 0; }
 .prayer-generation-history li button:hover:not(:disabled) { background: var(--interaction-hover); color: var(--interaction-hover-ink); border-color: var(--interaction-border); }
 .prayer-generation-history li button[aria-pressed="true"] { background: var(--interaction-selected); color: var(--interaction-ink); border-color: var(--interaction-border); }
-.prayer-generation-spinner { display: inline-flex; animation: prayer-generation-spin 1.1s linear infinite; }
-@keyframes prayer-generation-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .prayer-generation-spinner { animation: none; } }
 @media (max-width: 640px) {
   .prayer-generation-panel { padding: 0; }
   .prayer-generation-date, .prayer-generation-song-groups { grid-template-columns: minmax(0, 1fr); gap: 18px; }
