@@ -10,8 +10,6 @@ import { prayerLeaderDirectory, visiblePrayerLeaders, type PrayerLeader } from "
 
 import { spaceEnabled } from "@/lib/supabase/member-space";
 import type { Viewer } from "@/lib/member-space";
-import { LocalizedText } from "@/components/language-provider";
-import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -22,7 +20,7 @@ export default async function PrayerPage({ searchParams }: { searchParams: Promi
   const today = seattleDate();
   let canEdit = false;
   let viewer: Viewer = "guest";
-  let canViewUsage = false;
+  let isAdmin = false;
   let meeting: PrayerMeeting | null = null;
   let history: PrayerSummary[] = [];
   let count = 0;
@@ -38,7 +36,7 @@ export default async function PrayerPage({ searchParams }: { searchParams: Promi
       if (memberError) throw memberError;
       canEdit = canManagePrayer(member);
       viewer = canEdit && member ? { account: user.id, member: member.id } : "pending";
-      canViewUsage = canEdit && ["owner", "admin"].includes(member?.role ?? "");
+      isAdmin = canEdit && ["owner", "admin"].includes(member?.role ?? "");
     }
     if (canEdit) {
       creating = params.new === "1";
@@ -79,13 +77,9 @@ export default async function PrayerPage({ searchParams }: { searchParams: Promi
   }
   const editingRequested = canEdit && params.edit === "1";
   return <main className="main-content prayer-page">
-    {spaceEnabled && !creating && !editingRequested && !error && meeting &&
-      <Link className="mx-meeting-link" href={`/community?attendance=${meeting.id}`} prefetch={false}>
-        <LocalizedText id="mxPrayerAttendance"/>
-      </Link>}
     <PrayerMeetingPage key={`${meeting?.id ?? (creating ? "new" : "empty")}:${meeting?.version ?? 0}:${editingRequested}:${params.mode}`}
     initialCreationMode={params.mode === "manual" ? "manual" : params.mode === "ai" && getPrayerAgentConfig() ? "ai" : undefined}
-    meeting={meeting} viewer={spaceEnabled && !error ? viewer : undefined} leaders={leaders} history={history} canEdit={canEdit && !error} creating={creating} today={today}
+    meeting={meeting} viewer={spaceEnabled && !error ? viewer : undefined} isAdmin={isAdmin} leaders={leaders} history={history} canEdit={canEdit && !error} creating={creating} today={today}
     page={page} count={count} error={error} generationEnabled={Boolean(getPrayerAgentConfig())} editingRequested={editingRequested} />
-    {canViewUsage && !creating && !editingRequested ? <PrayerApiUsage /> : null}</main>;
+    {isAdmin && !creating && !editingRequested ? <PrayerApiUsage /> : null}</main>;
 }
