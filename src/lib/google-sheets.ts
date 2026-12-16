@@ -23,12 +23,13 @@ export type SheetReadResult = {
 export type GoogleSheetCell = { text: string; links: string[] };
 
 // Read a specific tab by its stable gid, including hyperlink targets hidden by labels.
-export async function readGoogleSheetTabCells(spreadsheetId: string, sheetId: number) {
+export async function readGoogleSheetTabCells(spreadsheetId: string, sheetId: number | string) {
   const accessToken = await getGoogleAccessToken(`${sheetsScope}.readonly`);
   const metadata = await callSheetsApi(`${spreadsheetId}?fields=sheets.properties`, accessToken) as {
     sheets?: Array<{ properties: { sheetId: number; title: string; gridProperties?: { rowCount: number; columnCount: number } } }>;
   };
-  const selected = metadata.sheets?.find(sheet => sheet.properties.sheetId === sheetId)?.properties;
+  const selected = metadata.sheets?.find(({properties}) => typeof sheetId === "number"
+    ? properties.sheetId === sheetId : properties.title.trim() === sheetId)?.properties;
   if (!selected) throw new Error("광고 원본 탭을 찾을 수 없습니다.");
   const rowCount = Math.min(selected.gridProperties?.rowCount ?? 500, 500);
   const range = `'${selected.title.replace(/'/g, "''")}'!A1:E${rowCount}`;

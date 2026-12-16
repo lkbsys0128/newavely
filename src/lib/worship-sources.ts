@@ -65,18 +65,25 @@ async function slides(day: string) {
   return {folder,sermonZip:signature("sermon"),adsZip:signature("ads")};
 }
 
-export async function announcements() {
-  const sheet=await readGoogleSheetTabCells(announcementSpreadsheetId,0);
+export async function announcements(day:string) {
+  const sheet=await readGoogleSheetTabCells(announcementSpreadsheetId,"이번주 광고");
+  const header=sheet.cells.slice(0, sheet.cells.findIndex(row=>row.some(cell=>cell.text.trim()==="제목")));
+  for (const cell of header.flat()) {
+    const date=cell.text.match(/(?:20\d\d[년./-]\s*)?\d{1,2}[월./-]\s*\d{1,2}/);
+    if (date && !matchesSunday(date[0],day)) throw new Error("wrong_week");
+  }
   const parsed=parseAnnouncementCells(sheet.cells);
+  if (parsed.warnings.length) throw new Error("ambiguous_link");
   const rows=scriptRows(parsed.sections);
-  return {digest:hash(parsed.sections),rows};
+  if (!rows.some(row=>row.phase==="start")) throw new Error("no_opening");
+  return {digest:hash([day,parsed.sections]),rows};
 }
 
 export async function checkWorshipSources(day: string): Promise<Materials> {
   const [music,files,sheet]=await Promise.all([
     songs(day).catch(()=>({docsError:true})),
     slides(day).catch(()=>({driveError:true})),
-    announcements().then(({digest,rows})=>({digest,count:rows.length})).catch(()=>({sheetError:true})),
+    announcements(day).then(({digest,rows})=>({digest,count:rows.length})).catch(()=>({sheetError:true})),
   ]);
   return {...music,...files,...sheet};
 }

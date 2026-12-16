@@ -11,7 +11,7 @@ const rows = [
   ["예배 후 광고 (매월 첫째 주)"],header,["1","Four","Closing D"],
 ];
 
-function fixture({ duplicate=false, missing=false, lab=false }={}) {
+function fixture({ duplicate=false, missing=false, lab=false, sheetRows=rows,tabName="이번주 광고" }={}) {
   const scopes=[];
   const paths=[];
   const env={ GOOGLE_SERVICE_ACCOUNT_EMAIL:"test@example.invalid", GOOGLE_PRIVATE_KEY:key,
@@ -32,9 +32,9 @@ function fixture({ duplicate=false, missing=false, lab=false }={}) {
       return Response.json({tabs:[tab,...(duplicate?[tab]:[]),{tabProperties:{title:"Archived"},childTabs:[tab]}]});
     }
     if(url.hostname==="sheets.googleapis.com") {
-      if (!url.searchParams.has("ranges")) return Response.json({sheets:[{properties:{sheetId:0,title:"이번주 광고",gridProperties:{rowCount:28}}}]});
+      if (!url.searchParams.has("ranges")) return Response.json({sheets:[{properties:{sheetId:0,title:"지난주 광고"}},{properties:{sheetId:7,title:tabName,gridProperties:{rowCount:28}}}]});
       assert.equal(url.searchParams.get("ranges"),"'이번주 광고'!A1:E28");
-      const rowData=rows.map(row=>({values:row.map(formattedValue=>({formattedValue}))}));
+      const rowData=sheetRows.map(row=>({values:row.map(formattedValue=>({formattedValue}))}));
       return Response.json({sheets:[{data:[{rowData}]}]});
     }
     assert.equal(url.hostname,"www.googleapis.com");
@@ -76,11 +76,21 @@ test("worship sources: ambiguous tabs and denied folders are not missing uploads
   assert.deepEqual(lab.paths,[]);
 });
 
+test("worship: never fall back to gid zero or week-mismatched material",async()=>{
+  await assert.rejects(fixture({tabName:"지난 주"}).api.announcements(day));
+  await assert.rejects(fixture({sheetRows:[["예배 시작광고 2026-12-13"],...rows.slice(1)]}).api.announcements(day),/wrong_week/);
+  assert.notEqual((await fixture().api.announcements(day)).digest,(await fixture().api.announcements("2026-12-13")).digest);
+});
+
 test("worship host draft: requires current approval and sheet access before and after reading",async()=>{
   const digest="a".repeat(64);
   let reads=0, access=true, revoked=false, changed=false;
-  const week={editor:true,materials:{digest},tasks:{ads:{state:"done",basis:digest}}};
+  const week={editor:true,basis:{script:digest},materials:{digest},tasks:{ads:{state:"done",basis:digest}}};
   const load=createPrayerModuleLoader({mocks:{
+    "@/lib/bulletin-generation-server":{rewriteWorshipItem:async input=>{
+      assert.doesNotMatch(JSON.stringify(input),/private name|Opening B/);
+      return {text:input.instructions==="change time"?"오후 8시":"새로운 안내입니다.",warnings:[]};
+    }}, "@/lib/supabase/service-role":{},
     "@/lib/prayer-meetings":{seattleDate:()=>day},
     "@/lib/supabase/request-auth":{getRequestAuth:async()=>({user:{},supabase:{rpc:async()=>({
       data:{...week,canImport:access},
@@ -93,18 +103,24 @@ test("worship host draft: requires current approval and sheet access before and 
       }))};
     }},
   }});
-  const {hostDraft}=load("src/app/worship/actions.ts");
-  assert.equal((await hostDraft("2026-12-13","ko",digest)).error,"wwError");
+  const {hostFields}=load("src/lib/worship-mc.ts");
+  const hostDraft=(date)=>load("src/app/worship/actions.ts").hostDraft(date,digest,{...hostFields(day),source:digest},"all","");
+  assert.equal((await hostDraft("2026-12-13")).error,"wwError");
   access=false;
-  assert.equal((await hostDraft(day,"ko",digest)).error,"wwCheckAds");
+  assert.equal((await hostDraft(day)).error,"wwCheckAds");
   assert.equal(reads,0);
   access=true;
-  const {text}=await hostDraft(day,"ko",digest);
+  const {text}=await hostDraft(day);
   assert.equal(text.match(/Opening/g).length,3);
   assert.doesNotMatch(text,/Closing/);
+  const rewrite=instructions=>load("src/app/worship/actions.ts").hostDraft(day,digest,
+    {...hostFields(day),source:digest,birthdays:"private name",instructions},"all",text,
+    {kind:"start",title:"One",body:"Opening A"});
+  assert.equal((await rewrite("짧게")).text,"새로운 안내입니다.");
+  assert.equal((await rewrite("change time")).error,"mcFacts");
   changed=true;
-  assert.equal((await hostDraft(day,"ko",digest)).error,"wwSheetChanged");
+  assert.equal((await hostDraft(day)).error,"wwSheetChanged");
   changed=false;
   revoked=true;
-  assert.equal((await hostDraft(day,"ko",digest)).error,"wwSheetChanged");
+  assert.equal((await hostDraft(day)).error,"wwSheetChanged");
 });

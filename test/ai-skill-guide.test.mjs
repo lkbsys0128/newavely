@@ -6,10 +6,10 @@ import { loadTsModule } from "./load-ts-module.mjs";
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const { aiSkillKo, aiSkillEn } = loadTsModule("../src/lib/ai-skill-messages.ts");
 
-test("all four skill guides provide input, process and review instructions in both languages", () => {
+test("all skill guides provide input, process and review instructions in both languages", () => {
   assert.deepEqual(Object.keys(aiSkillKo).sort(), Object.keys(aiSkillEn).sort());
   for (const language of [aiSkillKo, aiSkillEn]) {
-    for (const kind of ["Prayer", "Sermon", "Sharing", "Announcements"]) {
+    for (const kind of ["Prayer", "Sermon", "Sharing", "Announcements", "Host"]) {
       for (const part of ["Title", "Input", "Process", "Review"]) assert.ok(language[`aiSkill${kind}${part}`]?.trim());
     }
     assert.match(language.aiSkillContact, /임주환/);
@@ -34,6 +34,7 @@ test("skill help is read-only, collapsed by default, keyboard accessible and pre
 });
 
 test("guides are attached to every existing generation entry point", () => {
+  assert.match(read("src/app/worship/script-editor.tsx"), /<AiSkillGuide kind="host"/);
   assert.match(read("src/components/prayer-generation-panel.tsx"), /<AiSkillGuide kind="prayer"/);
   assert.match(read("src/components/bulletin-announcement-sync.tsx"), /<AiSkillGuide kind="announcements"/);
   const sermons = read("src/components/bulletin-sermon-source.tsx");

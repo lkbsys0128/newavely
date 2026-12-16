@@ -56,6 +56,29 @@
 .panel label:has(input[type="checkbox"]) { margin:0; }
 .panel input[type="checkbox"] { border:initial; padding:0; }
 .panel .warning { color:var(--review); font-size:.875rem; margin:0 0 12px; }
+.editor { display:grid; gap:12px; grid-template-columns:minmax(0,1fr); margin:16px 0; }
+.editor details { border-bottom:1px solid var(--line); padding-bottom:10px; }
+.editor summary { cursor:pointer; font-weight:var(--font-weight-ui); padding:12px 0; }
+.editor h3 { font-size:1rem; margin:14px 0; color:var(--gold); }
+.editor textarea { margin-bottom:8px; field-sizing:content; min-height:84px; }
+.editor label { margin:0; }
+.tools { display:flex; align-items:center; gap:2px; flex-wrap:wrap; }
+.tools > :first-child { margin-right:auto; }
+.tools label, .tools strong { flex:1; min-width:0; }
+.tools label + button { align-self:flex-end; }
+.panel .check { display:flex; align-items:center; gap:10px; min-height:44px; }
+.panel .check input[type="checkbox"] { width:18px; height:18px; min-height:0; flex:none; accent-color:var(--accent); }
+.editor .options, .reader .options { grid-template-columns:repeat(auto-fit,minmax(70px,1fr)); }
+.reader { background:var(--bg); color:var(--ink); border:0; padding:0; width:min(100%,var(--reading-width)); max-width:100%;
+  max-height:100dvh; height:100dvh; overscroll-behavior:contain; overflow-wrap:anywhere; }
+.reader::backdrop { background:color-mix(in srgb,var(--bg) 85%,transparent); }
+.reader > div { padding-inline:clamp(16px,4%,36px); min-height:100%; }
+.reader header { position:sticky; top:0; background:var(--bg); padding-top:env(safe-area-inset-top); border-bottom:1px solid var(--line); }
+.reader article { padding-bottom:calc(48px + env(safe-area-inset-bottom)); word-break:keep-all; line-height:1.7; }
+.reader article section { padding:22px 0; border-bottom:1px solid var(--line); }
+.reader article strong { font-size:.8em; color:var(--accent); }
+.reader article p { margin:.45em 0; font-size:inherit; line-height:inherit; }
+.reader article .cue { padding:.5em; font-size:.85em; background:var(--soft); color:var(--gold); }
 .panel > small + form { margin-top:12px; }
 .board h2 { display: flex; gap: 10px; margin: 0; align-items: baseline; font-size: .9375rem; color: var(--muted); font-weight: var(--font-weight-ui); }
 .section, .recent { margin-top: 32px; }
