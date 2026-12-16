@@ -1,5 +1,6 @@
 import { sermonKo, sermonEn } from "./sermon-messages";
 import { spaceKo, spaceEn } from "./space-messages";
+import { auditKo, auditEn } from "./audit-messages";
 import { aiSkillKo, aiSkillEn } from "./ai-skill-messages";
 import { profileKo, profileEn } from "./profile-messages";
 import { roleLabKo, roleLabEn } from "./role-lab-messages";
@@ -26,6 +27,7 @@ const ko = {
   registrationRejectedTitle: "교적 연결 요청이 거절되었습니다",
   registrationRejectedDescription: "재검토가 필요하면 Newave 운영 관리자에게 연락해주세요.",
   ...spaceKo,
+  ...auditKo,
   ...roleLabKo,
   ...permissionKo,
   ...profileKo,
@@ -234,6 +236,7 @@ const en: Record<MessageKey, string> = {
   registrationRejectedTitle: "Your link request was declined",
   registrationRejectedDescription: "Contact a Newave administrator if you need the request reviewed again.",
   ...spaceEn,
+  ...auditEn,
   editDeleteConfirm: "Delete this item?",
   editDeleteLabel: "Delete",
   editTemplateReplace: "Replace with current content",

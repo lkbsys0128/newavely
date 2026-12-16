@@ -10,7 +10,6 @@ import type {
   AdminFeedbackMessage,
   AttendanceExtraCount,
   AttendanceEvent,
-  AuditLog,
   CalendarEvent,
   CustomFieldDefinition,
   DeletedAuthUser,
@@ -69,7 +68,7 @@ export type ReadyAppPageData = {
   members: Member[];
   groups: Group[];
   memberLinkRequests: MemberLinkRequest[];
-  auditLogs?: AuditLog[];
+  auditLogs?: Awaited<ReturnType<typeof getAuditLogs>>;
   deletedAuthUsers: DeletedAuthUser[];
   importantLinks: ImportantLink[];
   memberStatusMessages: MemberStatusMessage[];
