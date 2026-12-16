@@ -3,15 +3,17 @@ import type { AuditLog } from "./types";
 export const auditCategories = ["all", "members", "attendance", "permissions", "groups", "newcomers", "prayer", "bulletin", "sermons", "other"] as const;
 export const auditPeriods = ["all", "today", "week", "month", "custom"] as const;
 export const auditPageSize = 15;
+export const auditNameScopes = ["all", "actor", "target"] as const;
 export type AuditPage = { items: AuditLog[]; total: number; page: number };
 export type AuditFilters = {
+  scope: typeof auditNameScopes[number];
   name: string;
   category: typeof auditCategories[number];
   period: typeof auditPeriods[number];
   start: string;
   end: string;
 };
-export const defaultAuditFilters: AuditFilters = { name: "", category: "all", period: "all", start: "", end: "" };
+export const defaultAuditFilters: AuditFilters = { scope: "all", name: "", category: "all", period: "all", start: "", end: "" };
 
 function validDay(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -21,7 +23,7 @@ function validDay(value: string) {
 
 export function validAuditFilters(f: AuditFilters) {
   return !!f && typeof f.name === "string" && f.name.length <= 80 &&
-    auditCategories.includes(f.category) && auditPeriods.includes(f.period) &&
+    auditNameScopes.includes(f.scope) && auditCategories.includes(f.category) && auditPeriods.includes(f.period) &&
     (f.period !== "custom" || (typeof f.start === "string" && typeof f.end === "string" &&
       validDay(f.start) && validDay(f.end) && f.start <= f.end));
 }
