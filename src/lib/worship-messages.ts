@@ -1,4 +1,5 @@
 export const worshipKo = {
+  wwRefreshFailed:"현황을 갱신하지 못했습니다. 이전 내용을 유지하고 잠시 후 다시 확인합니다.",
   wwDiagnose:"자료 진단", wwReadSources:"읽기 전용 · 준비 현황은 변경되지 않습니다.",
   wwTabs:"찬양 문서 탭", wwFolders:"슬라이드 폴더", wwArchived:"보관됨 · 제외",
   wwCandidate:"날짜 후보 · 자동 선택 안 함", wwDuplicate:"중복 · 자동 선택 안 함",
@@ -54,6 +55,7 @@ export const worshipKo = {
   wwDemo:"미리보기", wwRefreshed:"최신 현황을 불러왔습니다.", wwName:"이름", wwMemoPrompt:"다음 담당자에게 전할 내용",
 };
 export const worshipEn: Record<keyof typeof worshipKo, string> = {
+  wwRefreshFailed:"Showing the last known status. Automatic refresh will retry shortly.",
   wwDiagnose:"Source diagnostics", wwReadSources:"Read only · Preparation status stays unchanged.",
   wwTabs:"Song document tabs", wwFolders:"Slide folders", wwArchived:"Archived · excluded",
   wwCandidate:"Possible date · not selected", wwDuplicate:"Multiple matches · not selected",

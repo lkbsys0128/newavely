@@ -314,7 +314,7 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
       const data=(await db.query("select public."+name+"("+args+") v",entries.map(([,v])=>typeof v==="object"?JSON.stringify(v):v))).rows[0].v;
       return {data};
     };
-    const {load}=sourceFixture({sunday,sheetRows,rewrite:input=>{
+    const {load,paths}=sourceFixture({sunday,sheetRows,rewrite:input=>{
       aiInputs.push(input);
       return {text:"먼저, 오후 3시 본당에서 만나겠습니다.",warnings:[]};
     },mocks:{
@@ -326,8 +326,23 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
       }})},
     }});
     const actions=load("src/app/worship/actions.ts");
-    const failed=await actions.worshipAction({day:sunday,sync:3});
+    await db.exec("reset role");
+    await db.query("update app_private.worship_materials set checked_at=now()-interval '6 minutes' where sunday=$1",[sunday]);
+    await login(2);
+    const reader=await actions.refreshWorshipWeek();
+    assert.equal(reader.week.editor,false);
+    assert.equal(reader.week.sourceRevision,3);
+    assert.equal(paths.length,0);
+    await login(5);
+    const failed=await actions.refreshWorshipWeek();
     assert.equal(failed.week.materials.sheetIssue,"wrong_week");
+    assert.equal(failed.week.sourceRevision,4);
+    assert.ok(paths.length>0);
+    const checks=paths.length;
+    const unchanged=await actions.refreshWorshipWeek();
+    assert.equal(unchanged.week.sourceRevision,4);
+    assert.equal(paths.length,checks);
+    assert.equal(aiInputs.length,0);
     assert.equal(adsConfirmed(failed.week),false);
     assert.equal(failed.week.tasks.script.script,"private script");
     sheetRows[3][0]="예배 후 광고 "+sunday;
