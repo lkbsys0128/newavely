@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleDashed, Clock3, RefreshCw, X, ExternalLink, CloudDownload, ScanSearch } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { WaveLine } from "@/components/wave-line";
@@ -8,7 +8,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { groups, isSunday, labels, recentSteps, shiftWeek, stateLabels, states, steps,
   type Step, type Task, type Update, type Week } from "@/lib/weekly-worship";
 import { adsConfirmed, materialLabel, needsReview, sheetErrorLabel, usesAds, type Notice } from "@/lib/worship-materials";
-import { worshipAction } from "./actions";
+import { refreshWorshipWeek, worshipAction } from "./actions";
 import { ScriptEditor, ScriptReader } from "./script-editor";
 import css from "./worship.module.css";
 
@@ -27,6 +27,7 @@ export function WorshipBoard({initial,current,preview,canDiagnose=false}:{initia
   const [verified,setVerified]=useState(false);
   const [busy,setBusy]=useState(false);
   const [checking,setChecking]=useState(false);
+  const [refreshFailed,setRefreshFailed]=useState(false);
   const [notice,setNotice]=useState<MessageKey>();
   const [error,setError]=useState<MessageKey>();
   const {day,tasks,editor}=week;
@@ -35,6 +36,51 @@ export function WorshipBoard({initial,current,preview,canDiagnose=false}:{initia
   const incomplete=materials?.docsError || materials?.driveError || (materials?.sheetError && !materials.sheetIssue);
   const recent=recentSteps(tasks);
   const isCurrent=current===day;
+  const paused=!!preview || !isCurrent || busy || !!open;
+  useEffect(()=>{
+    if (paused) return;
+    let stopped=false;
+    let running=false;
+    let timer:number;
+    function schedule(delay:number) {
+      window.clearTimeout(timer);
+      if (!stopped && !document.hidden && navigator.onLine) timer=window.setTimeout(refresh,delay);
+    }
+    async function refresh() {
+      if (stopped || running || document.hidden || !navigator.onLine) return;
+      running=true;
+      try {
+        const result=await refreshWorshipWeek();
+        if (stopped || document.hidden) return;
+        if ("error" in result) {
+          if (result.error==="wwForbidden") window.location.replace("/");
+          setRefreshFailed(true);
+          return;
+        }
+        if (result.week.day!==day) {
+          window.location.replace("/worship");
+          return;
+        }
+        setWeek(result.week);
+        setRefreshFailed(false);
+      } catch {
+        if (!stopped) setRefreshFailed(true);
+      } finally {
+        running=false;
+        schedule(60_000);
+      }
+    }
+    const resume=()=>schedule(0);
+    resume();
+    document.addEventListener("visibilitychange",resume);
+    window.addEventListener("online",resume);
+    return ()=>{
+      stopped=true;
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange",resume);
+      window.removeEventListener("online",resume);
+    };
+  },[paused,day]);
   const date=new Intl.DateTimeFormat(locale==="ko"?"ko-KR":"en-US",{
     timeZone:"UTC",month:"long",day:"numeric",year:"numeric",weekday:locale==="ko"?undefined:"short",
   }).format(new Date(day+"T12:00:00Z"))+(locale==="ko"?" 주일":"");
@@ -96,6 +142,7 @@ export function WorshipBoard({initial,current,preview,canDiagnose=false}:{initia
         if (day!==target) history.replaceState(history.state,"",target===current?"/worship":"/worship?date="+target);
       }
       setWeek(next);
+      setRefreshFailed(false);
       setVerified(false);
       if (key==="script" && !publish) setDraft(fields(next.tasks.script));
       else setOpen(undefined);
@@ -146,6 +193,7 @@ export function WorshipBoard({initial,current,preview,canDiagnose=false}:{initia
       </div>}
       {materials?.sheetIssue && <p className={css.sheetWarning} role="status">{t(sheetErrorLabel(materials.sheetIssue))}</p>}
       {incomplete && <small role="status">{t("wwPartial")}</small>}
+      {refreshFailed && isCurrent && <small role="status">{t("wwRefreshFailed")}</small>}
       {error && !open && <p role="alert">{t(error)}</p>}
     </header>
 
@@ -156,6 +204,8 @@ export function WorshipBoard({initial,current,preview,canDiagnose=false}:{initia
         const changed=needsReview(week,key);
         const state=changed ? "review" : task?.state ?? "todo";
         const label=materialLabel(week,key);
+        const found=label==="wwReady" || label==="wwDraft" || label==="wwPublished" ||
+          label==="wwTab" || label==="wwZip" || label==="wwSheet";
         const link=week.links?.[key];
         const blocked=key==="ads" ? Boolean(materials?.sheetError || (isCurrent && !materials?.digest))
           : Boolean(materials && usesAds(key) && !adsConfirmed(week));
@@ -183,7 +233,9 @@ export function WorshipBoard({initial,current,preview,canDiagnose=false}:{initia
             data-state={state} onClick={()=>toggle(key)}>
             <Symbol size={20} aria-hidden />
             <span className={css.detail}><strong>{t(name)}</strong>
-              <small>{t(team)}{task?.assignee && " · "+task.assignee}</small>
+              <small>{t(team)}{task?.assignee && " · "+task.assignee}
+                {found && state!=="done" && <> · {t(label)}{key==="ads" && materials?.count ? " "+materials.count+t("wwCount") : ""}</>}
+              </small>
             </span>
             <span className={css.status}>{t(stateLabels[state])}</span>
             <ChevronDown className={css.arrow} size={16} aria-hidden/>
