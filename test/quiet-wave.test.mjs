@@ -48,10 +48,19 @@ test("public edition projects only a valid published date and safely handles emp
   ]) {
     const exports = {};
     const calls = [];
+    const values = [];
     vm.runInNewContext(code, { exports, require: name => {
       if (name === "server-only") return {};
       if (name === "react/jsx-runtime") return { jsx: (_component, props) => props };
-      if (name.endsWith("supabase/server")) return { createClient: async () => ({ rpc: async (...args) => { calls.push(args); if (!response) throw new Error("offline"); return response; } }) };
+      if (name.endsWith("supabase/cached-public-read")) return {
+        bulletinEditionTag: "edition-fixture",
+        cachedPublicRead: (tag, load) => async () => {
+          assert.equal(tag, "edition-fixture");
+          const value = await load({ rpc: async (...args) => { calls.push(args); if (!response) throw new Error("offline"); return response; } });
+          values.push(value);
+          return value;
+        },
+      };
       if (name.endsWith("supabase/env")) return { hasSupabaseEnv: () => true };
       if (name.endsWith("lib/bulletin")) return { validBulletinDate };
       if (name === "./weekly-edition") return { WeeklyEditionLink: () => null };
@@ -60,6 +69,7 @@ test("public edition projects only a valid published date and safely handles emp
     const result = await exports.PublicWeeklyEdition();
     assert.deepEqual(JSON.parse(JSON.stringify(result)), expected);
     assert.deepEqual(calls, [["get_public_bulletin"]]);
+    assert.deepEqual(values, expected.date ? [expected.date] : expected.state === "empty" ? [null] : []);
   }
 });
 
