@@ -414,7 +414,7 @@ test("prayer attendance is available after saving and can only be recorded by ad
     const migration = read("db/083_managed_prayer_attendance.sql").trimEnd();
     const schema = read("db/schema.sql").trimEnd();
     const managedStart = schema.indexOf(migration);
-    assert.ok(managedStart > 0 && schema.endsWith(migration));
+    assert.ok(managedStart > 0 && managedStart < schema.indexOf(read("db/084_weekly_worship.sql").trimEnd()));
     await db.exec(schema.slice(0, managedStart));
     await db.exec(read("db/003_audit_logs.sql").split("create or replace function record_audit_log")[0]);
     await setup(`update app_private.space_policy set enabled=true;

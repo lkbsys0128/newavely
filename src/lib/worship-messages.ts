@@ -1,0 +1,28 @@
+export const worshipKo = {
+  wwTitle:"이번 주 예배", wwWeek:"주일 예배", wwPermission:"사역팀장 · 예배 준비",
+  wwPermissionHint:"이번 주 예배의 담당자, 준비 상태와 인계 메모를 수정합니다. 설교·주보 편집 권한은 별도입니다.",
+  wwRead:"예배 준비 현황 열람", wwReadOnly:"열람 전용", wwPrevious:"지난 주일", wwNext:"다음 주일", wwCurrent:"이번 주",
+  wwProgress:"준비 현황", wwReview:"검토 필요", wwTodo:"대기", wwWorking:"진행 중", wwDone:"완료",
+  wwReload:"현황 새로고침", wwSources:"예배 준비 자료", wwProduction:"예배 자료 제작", wwHost:"예배 진행",
+  wwSermon:"설교 원문", wwMusic:"찬양곡 선정", wwAds:"이번 주 광고", wwSermonSlides:"설교 슬라이드", wwAdSlides:"광고 슬라이드", wwBulletin:"주보", wwScript:"사회자 광고 스크립트",
+  wwPastor:"담당 목사", wwBand:"찬양팀", wwTeam:"사역팀장", wwOps:"예배운영팀", wwMC:"사회자",
+  wwAssignee:"담당자", wwNote:"인계 메모", wwStatus:"준비 상태", wwSave:"저장", wwCancel:"닫기", wwSaved:"저장했습니다.",
+  wwDiscard:"저장하지 않은 변경사항을 버릴까요?", wwError:"현황을 불러오거나 저장하지 못했습니다. 다시 시도해주세요.",
+  wwConflict:"다른 멤버가 이 항목을 수정했습니다. 입력 내용을 확인한 뒤 새로고침해주세요.",
+  wwForbidden:"예배 준비 권한이 필요합니다.", wwRecent:"최근 업데이트", wwNoNote:"등록된 인계 메모가 없습니다.",
+  wwDemo:"미리보기", wwRefreshed:"최신 현황을 불러왔습니다.", wwName:"이름", wwMemoPrompt:"다음 담당자에게 전할 내용",
+};
+export const worshipEn: Record<keyof typeof worshipKo, string> = {
+  wwTitle:"This Sunday", wwWeek:"Sunday worship", wwPermission:"Ministry lead · Worship prep",
+  wwPermissionHint:"Edit assignments, preparation status and handoff notes. Sermon and bulletin editing require separate access.",
+  wwRead:"View worship preparation", wwReadOnly:"View only", wwPrevious:"Previous Sunday", wwNext:"Next Sunday", wwCurrent:"This week",
+  wwProgress:"Preparation", wwReview:"Review", wwTodo:"Waiting", wwWorking:"In progress", wwDone:"Done",
+  wwReload:"Refresh status", wwSources:"Source material", wwProduction:"Production", wwHost:"Service",
+  wwSermon:"Sermon manuscript", wwMusic:"Song selection", wwAds:"Announcements", wwSermonSlides:"Sermon slides", wwAdSlides:"Announcement slides", wwBulletin:"Bulletin", wwScript:"Host script",
+  wwPastor:"Preacher", wwBand:"Worship team", wwTeam:"Ministry lead", wwOps:"Service team", wwMC:"Host",
+  wwAssignee:"Assigned to", wwNote:"Handoff note", wwStatus:"Status", wwSave:"Save", wwCancel:"Close", wwSaved:"Saved.",
+  wwDiscard:"Discard unsaved changes?", wwError:"Could not load or save this week. Please try again.",
+  wwConflict:"Someone updated this item. Check your edits before refreshing.",
+  wwForbidden:"Worship preparation access required.", wwRecent:"Recent updates", wwNoNote:"No handoff note yet.",
+  wwDemo:"Preview", wwRefreshed:"Status refreshed.", wwName:"Name", wwMemoPrompt:"Leave a note for the next person",
+};
