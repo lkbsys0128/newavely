@@ -12,6 +12,63 @@ const rows = [
 
 const fixture=(options={})=>sourceFixture({sheetRows:rows,...options});
 
+test("diagnostics: worship editors are not necessarily admins; no Google requests without explicit access",async()=>{
+  let data={role:"admin",status:"active"};
+  let user={id:"auth"};
+  const mocks={
+    "@/lib/supabase/request-auth":{getRequestAuth:async()=>({user})},
+    "@/lib/supabase/current-member-row":{getRenderMemberRow:async()=>({data})},
+  };
+  const {load,paths,scopes}=fixture({mocks});
+  const {worshipDiagnostics:check}=load("src/lib/worship-diagnostics.ts");
+  assert.equal((await check(day,true,false)).report,null);
+  assert.equal(await check(day,false,true),null);
+  assert.equal(await check("2026-12-14",true,true),null);
+  const lab=fixture({mocks,lab:true});
+  assert.equal(await lab.load("src/lib/worship-diagnostics.ts").worshipDiagnostics(day,true,true),null);
+  assert.equal(lab.paths.length,0);
+  for(const role of ["member","leader","staff","assistant","welcome"]) {
+    data={role,status:"active"};
+    assert.equal(await check(day,true,true),null);
+  }
+  data={role:"admin",status:"new"};
+  assert.equal(await check(day,true,true),null);
+  data={role:"owner",status:"care"};
+  user=null;
+  assert.equal(await check(day,true,true),null);
+  assert.equal(paths.length,0);
+  user={id:"auth"};
+  assert.ok((await check(day,true,false)));
+  data={role:"admin",status:"active"};
+  const {report}=await check(day,true,true);
+  assert.equal(report.slides.items[0].files[0].sermon,true);
+  assert.equal(report.slides.items[0].files[1].ads,true);
+  assert.equal(report.music.matched.length,1);
+  assert.equal(report.music.archived.length,1);
+  assert.doesNotMatch(JSON.stringify(report),/t\.sunday|t\.old|fake|modifiedTime|"id"/);
+  assert.deepEqual(scopes.sort(),["documents.readonly","drive.metadata.readonly"].map(s=>"https://www.googleapis.com/auth/"+s));
+  assert.ok(paths.every(path=>/^\/(?:token|drive\/|v1\/documents\/)/.test(path)));
+});
+
+test("diagnostics: distinguish candidates, duplicates and denied access without changing sync",async()=>{
+  const {api}=fixture({folderNames:["기타_1220","20261213"],tabTitle:"행사 12/20"});
+  const report=await api.diagnoseWorshipSources(day);
+  assert.equal(report.slides.matched,0);
+  assert.equal(report.slides.items.length,1);
+  assert.equal(report.slides.items[0].name,"기타_1220");
+  assert.equal(report.music.candidates.length,1);
+  const sync=await api.checkWorshipSources(day);
+  assert.equal(sync.folder,undefined);
+  assert.equal(sync.tab,undefined);
+  assert.doesNotMatch(JSON.stringify(sync),/기타|행사/);
+  const denied=await fixture({missing:true,duplicate:true}).api.diagnoseWorshipSources(day);
+  assert.equal(denied.slides,null);
+  assert.equal(denied.music.matched.length,2);
+  const multi=await fixture({folderNames:Array(6).fill(day)}).api.diagnoseWorshipSources(day);
+  assert.equal(multi.slides.matched,6);
+  assert.equal(multi.slides.items.length,4);
+});
+
 test("worship: select the live M/D tab, never a previous Sunday or an archived tab",async()=>{
   const {api,paths}=fixture({tabTitle:"12/13",archivedTitle:"12/6"});
   assert.equal((await api.checkWorshipSources("2026-12-13")).tab,"t.sunday");

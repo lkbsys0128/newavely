@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleDashed, Clock3, RefreshCw, X, ExternalLink, CloudDownload } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleDashed, Clock3, RefreshCw, X, ExternalLink, CloudDownload, ScanSearch } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { WaveLine } from "@/components/wave-line";
 import type { MessageKey } from "@/lib/i18n";
@@ -18,7 +18,7 @@ function fields(task?:Task):Update {
   return {state:task?.state ?? "todo", assignee:task?.assignee ?? "", note:task?.note ?? "", script:task?.script, host:task?.host};
 }
 
-export function WorshipBoard({initial,current,preview}:{initial:Week;current:string;preview?:Notice[]}) {
+export function WorshipBoard({initial,current,preview,canDiagnose=false}:{initial:Week;current:string;preview?:Notice[];canDiagnose?:boolean}) {
   const {locale,t}=useLanguage();
   const [week,setWeek]=useState(initial);
   const demo=useRef<Record<string,Week>>({[initial.day]:initial});
@@ -134,8 +134,11 @@ export function WorshipBoard({initial,current,preview}:{initial:Week;current:str
         <div style={{width:(done/steps.length*100)+"%"}}/>
       </div>
       <span className={css.sr} role="status">{notice && t(notice)}</span>
-      {(checked || (isCurrent && editor)) && <div className={css.sources}>
+      {(checked || (isCurrent && editor) || canDiagnose) && <div className={css.sources}>
         <small>{checked ? <>{t("wwChecked")} <time dateTime={checked}>{stamp({at:checked})} PT</time></> : t("wwUnchecked")}</small>
+        {canDiagnose && editor && <a href={"/worship?date="+day+"&diagnose=1"} target="_blank" rel="noopener noreferrer">
+          <ScanSearch size={16} aria-hidden/>{t("wwDiagnose")}
+        </a>}
         {isCurrent && editor && <button type="button" disabled={busy} onClick={()=>change(day,undefined,true)}
           title={t(preview?"wwSampleSync":"wwSync")}>
           <CloudDownload size={16} aria-hidden/>{t(checking?"wwSyncing":"wwSync")}

@@ -33,7 +33,8 @@ export function sourceFixture({sheetRows,duplicate=false,missing=false,lab=false
     assert.equal(options.method ?? "GET","GET");
     assert.equal(options.headers.Authorization,"Bearer fake");
     if (url.hostname==="docs.googleapis.com") {
-      assert.equal(url.searchParams.get("fields"),"tabs(tabProperties(title,tabId))");
+      assert.ok(["tabs(tabProperties(title,tabId))","tabs(tabProperties(title,tabId),childTabs(tabProperties(title,tabId)))"]
+        .includes(url.searchParams.get("fields")));
       const tab={tabProperties:{title:tabTitle,tabId:"t.sunday"}};
       const archived={tabProperties:{title:archivedTitle,tabId:"t.old"}};
       return Response.json({tabs:[tab,...(duplicate?[tab]:[]),{tabProperties:{title:"Archived"},childTabs:[archived]}]});
