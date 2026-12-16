@@ -38,6 +38,7 @@ test("audit search actions recheck identity and reject unauthorized roles and ma
   member = { role: "admin", status: "care" };
   assert.equal(await searchAuditLogs({ ...filters, period: "custom", start: "2026-02-29", end: "2026-03-01" }, 1), null);
   assert.equal(await searchAuditLogs({ ...filters, category: "secret" }, 1), null);
+  assert.equal(await searchAuditLogs({ ...filters, scope: "secret" }, 1), null);
   assert.equal(await searchAuditLogs(filters, 0), null);
   assert.equal(reads, 0);
   assert.equal((await searchAuditLogs(filters, 2)).page, 2);
@@ -48,7 +49,9 @@ test("audit search enforces viewer rights, history, literal names, filters and S
   const db = new PGlite();
   const schema = read("db/schema.sql");
   const migration = read("db/081_audit_search.sql");
-  assert.ok(schema.trimEnd().endsWith(migration.trimEnd()));
+  const scoped = read("db/082_audit_name_scope.sql");
+  assert.ok(schema.includes(migration.trimEnd()));
+  assert.ok(schema.trimEnd().endsWith(scoped.trimEnd()));
   try {
     await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
       create schema auth;
@@ -72,14 +75,19 @@ test("audit search enforces viewer rights, history, literal names, filters and S
         from unnest(array['2020-03-08 07:59:59+00','2020-03-08 08:00:00+00','2020-03-09 06:59:59+00','2020-03-09 07:00:00+00']) stamp;
       insert into audit_logs(action,target_table,before_data) values('member.role.update','members','{"name":"Former"}');`);
     await db.exec(migration);
+    await db.exec(scoped);
     const asUser = n => db.exec("reset role; set role authenticated; set request.jwt.claim.sub = '00000000-0000-4000-8000-00000000000"+n+"'");
     const search = async (name="",category="all",period="all",from=null,to=null,page=1) =>
       (await db.query("select public.search_audit_logs($1,$2,$3,$4,$5,$6) as v",[name,category,period,from,to,page])).rows[0].v;
+    const byName = async (scope, name, category = "all") =>
+      (await db.query("select public.search_audit_logs_by_person($1,$2,$3) as v", [scope, name, category])).rows[0].v;
     await db.exec("set role anon");
     await assert.rejects(search(), /permission denied/);
+    await assert.rejects(byName("actor", "Admin"), /permission denied/);
     for (const n of [3,4,5]) {
       await asUser(n);
       await assert.rejects(search(), /unavailable/);
+      await assert.rejects(byName("target", "김예시"), /unavailable/);
     }
     for (const n of [1,2]) {
       await asUser(n);
@@ -92,6 +100,14 @@ test("audit search enforces viewer rights, history, literal names, filters and S
       assert.equal((await search("김예시","attendance")).total,4);
       assert.equal((await search("admIN","attendance","custom","2020-03-08","2020-03-08")).total,2);
       assert.equal((await search("former","permissions")).total,1);
+      assert.equal((await byName("actor","admIN","attendance")).total,4);
+      assert.equal((await byName("target","Admin")).total,0);
+      assert.equal((await byName("actor","김예시")).total,0);
+      assert.equal((await byName("target","김예시","attendance")).total,4);
+      assert.equal((await byName("target","Former","permissions")).total,1);
+      assert.equal((await byName("all","김예시")).total,4);
+      assert.equal((await byName("target","")).total,106);
+      await assert.rejects(byName("invalid","Admin"), /invalid filter/);
       assert.equal((await search("%")).total,0);
       assert.equal((await search("","bulletin","today")).total,101);
       await assert.rejects(search("","all","custom","2020-05-02","2020-05-01"), /invalid dates/);
