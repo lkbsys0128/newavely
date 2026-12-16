@@ -43,10 +43,18 @@ export function matchesSunday(title: string, day: string) {
   return new RegExp("^(?:"+pattern+")(?=$|[^0-9])").test(label);
 }
 
+// Only strip known labels before a service date. Never scan arbitrary titles for
+// a date: archive names and references to other services are not candidates.
+export function matchesWorshipTitle(title: string, day: string) {
+  const label = title.normalize("NFKC").trim()
+    .replace(/^(?:[\s[\]()._·-]|뉴웨이브|newave|주일|예배|찬양|슬라이드|ppt|sunday|worship)+/i, "");
+  return matchesSunday(label, day);
+}
+
 export function archiveMatches(file: string, kind:"sermon"|"ads") {
-  const name=file.normalize();
+  const name=file.normalize("NFKC").trim();
   if (!/\.(zip|7z|rar)$/i.test(name)) return false;
-  return (kind==="sermon" ? /설교|말씀|sermon/i : /광고|announcement/i).test(name);
+  return (kind==="sermon" ? /설\s*교|말\s*씀|sermon/i : /광\s*고|announcement/i).test(name);
 }
 
 export function scriptRows(sections: AnnouncementImport["sections"]): Notice[] {

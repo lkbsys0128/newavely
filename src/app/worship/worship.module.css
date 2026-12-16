@@ -41,10 +41,21 @@
 .track { height: 5px; margin-top: 10px; background: var(--line); overflow: hidden; border-radius: 4px; }
 .track div { height: 100%; background: var(--gold); border-radius: inherit; }
 .sources, .source { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-.sources { margin-bottom:-10px; }
+.sources { margin-bottom:-10px; flex-wrap:wrap; }
+.sources small { margin-right:auto; }
+.report { margin-top:28px; }
+.report h2 { font-size:1.125rem; margin:0 0 10px; }
+.report ul { margin:0; padding:0; list-style:none; }
+.report li, .report h3 {
+  display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:4px 16px;
+  padding:12px 0; border-top:1px solid var(--line); font-size:.9375rem;
+}
+.report h3 { color:var(--gold); margin:12px 0 0; font-weight:var(--font-weight-ui); }
+.report p { color:var(--muted); font-size:.9375rem; }
+.report bdi { min-width:0; overflow-wrap:anywhere; }
 .board .sheetWarning { margin:12px 0 0; font-size:.875rem; line-height:1.55; color:var(--review); }
 .source { color:var(--muted); font-size:.875rem; min-height:44px; margin-bottom:8px; }
-.sources button, .source a, .panel .generate {
+.sources button, .sources a, .source a, .panel .generate {
   display:inline-flex; align-items:center; gap:6px; flex-shrink:0; color:var(--accent);
   min-height:44px; font-size:.875rem; font-weight:var(--font-weight-ui);
 }
