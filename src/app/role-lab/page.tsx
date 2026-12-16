@@ -29,7 +29,7 @@ export default async function RoleLabPage() {
     <h1>{t("roleLabTitle")}</h1><p>{t("roleLabNotice")}</p><p>{t("roleLabExternal")}</p>
     {!configured ? <p role="status">{t("roleLabSetup")}</p> : authorized ? <p>{t("roleLabChoose")}</p> : canBegin
       ? <form action={beginRoleLab}><button className="primary-button" type="submit">{t("roleLabBegin")}</button></form>
-      : <><p>{t("roleLabOwnerLogin")}</p><Link href="/">{t("signIn")}</Link></>}
+      : <><p>{t("roleLabOwnerLogin")}</p><Link href="/#sign-in">{t("signIn")}</Link></>}
     <p><a href={roleLabReturnUrl}>{t("roleLabReturn")}</a></p>
   </main>;
 }

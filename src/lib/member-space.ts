@@ -79,6 +79,7 @@ export const meetingActions = [
 
 // OAuth uses the existing callback URL. Only local, fixed contexts are accepted.
 export function spaceReturnPath(value?: string) {
+  if (value === "/prayer#notes") return value;
   return value &&
     /^\/(?:space(?:\/(?:notes|attendance|prayers))?|community(?:\?(?:kind=(?:group|prayer|worship)|(?:session|prayer|attendance)=[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}))?|bulletin\?date=\d{4}-\d{2}-\d{2}#notes)$/.test(
       value,

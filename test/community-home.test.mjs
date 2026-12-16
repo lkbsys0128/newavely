@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { load } from "cheerio";
+import { appModuleLoader } from "./helpers/load-app-module.mjs";
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 
 test("public home prioritizes bulletin and links without a prayer shortcut", () => {
@@ -10,10 +14,7 @@ test("public home prioritizes bulletin and links without a prayer shortcut", () 
   assert.ok(home.indexOf('className="newave-landing-account"') < home.indexOf("{edition}"));
   assert.doesNotMatch(home, /href="\/prayer"|login-chips|공동체 관리/);
   assert.match(home, /useLanguage/);
-  assert.match(home, /disabled=\{pending\}/);
-  assert.match(home, /role="alert"/);
-  assert.match(home, /provider: "google"/);
-  assert.match(home, /window.location.origin\}\/auth\/callback/);
+  assert.match(home, /<GoogleSignIn \/>/);
 });
 
 test("desktop navigation keeps icon columns and utility alignment stable", () => {
@@ -54,12 +55,30 @@ test("guest home places the public bulletin above navigation and Google sign-in"
   assert.doesNotMatch(cover, /<footer>|THE WEEKLY WAVE|mxGroup/);
 });
 
-test("guest sign-in identifies Google on both home layouts without changing other login prompts", () => {
-  const login = read("../src/components/member-space/common.tsx");
-  assert.match(login, /path === "\/" \? "google-button" : "mx-primary"/);
-  assert.match(login, /aria-busy=\{busy\}/);
-  assert.match(login, /provider: "google"/);
-  assert.match(read("../src/components/auth-panel.tsx"), /className="google-button"/);
+test("guest login uses the same Google button and first-login help in every account surface", () => {
+  const language = { useLanguage: () => ({ locale: "ko", t: key => key }) };
+  const getModule = appModuleLoader({ mocks: {
+    "@/components/language-provider": language, "../language-provider": language,
+  } });
+  const { Login } = getModule("src/components/member-space/common.tsx");
+  for (const props of [{ path: "/" }, { path: "/space" }, { path: "/prayer#notes", note: "prayer" }]) {
+    const $ = load(renderToStaticMarkup(createElement(Login, { viewer: "guest", ...props })));
+    const button = $(".google-button");
+    assert.equal(button.text(), "homeGoogleSignIn");
+    assert.equal(button.attr("aria-busy"), "false");
+    const notice = $(".google-sign-in-note");
+    assert.equal(notice.text(), "homeRegistrationNote");
+    assert.equal(button.attr("aria-describedby"), notice.attr("id"));
+    assert.equal($(".mx-login > p").text(), props.note === "prayer" ? "mxReflectionGuest" : props.path === "/" ? "" : "mxGuest");
+  }
+  const pending = load(renderToStaticMarkup(createElement(Login, { viewer: "pending", path: "/prayer#notes", note: "prayer" })));
+  assert.equal(pending(".google-button").length, 0);
+  assert.equal(pending(".mx-primary").text(), "mxConnect");
+  const signIn = read("../src/components/google-sign-in.tsx");
+  assert.match(signIn, /disabled=\{pending\}/);
+  assert.match(signIn, /role="alert"/);
+  assert.match(signIn, /provider: "google"/);
+  assert.match(signIn, /window.location.origin\}\/auth\/callback/);
   assert.match(read("../src/app/quiet-wave.css"), /\.google-button::before[^}]*url\("\/google-g\.png"\)/);
   assert.ok(readFileSync(new URL("../public/google-g.png", import.meta.url)).length > 0);
 });
