@@ -24,9 +24,9 @@ import { RoleViewInspector } from "@/components/role-view-inspector";
 import { AiSkillGuide } from "@/components/ai-skill-guide";
 import { publicBulletinCalendarSource } from "@/lib/community-calendar";
 
-export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string }> }) {
+export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string; session?: string; prayer?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
-  const { view, edit, state, image, image2 } = await searchParams;
+  const { view, edit, state, image, image2, session, prayer } = await searchParams;
   const viewer = state === "guest" || state === "pending" ? state : {account:"preview",member:"synthetic"};
   if (view === "member-home") {
     if (viewer === "guest") return <main className="main-content"><GuestCover edition={<WeeklyEditionLink date="2026-12-13" />} /></main>;
@@ -39,7 +39,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     content.sections[2].rows = [{ id:"demo", title:"적용하기", body:"이번 주에 감사한 순간을 기억하고, 그 마음을 누구에게 전할 수 있을지 나눠 봅시다.", person:"", url:"", image:"", standing:false }];
     return <main className="main-content bulletin-page"><WebBulletinDocument viewer={viewer} title="주일 주보" date="2026-12-13" content={content}/></main>;
   }
-  if(view==="member-space")return <SpacePage viewer={viewer} view={edit}/>;
+  if(view==="member-space")return <SpacePage viewer={viewer} view={edit} session={session} prayer={prayer}/>;
   if (view === "ai-skills") return <main className="main-content">
     {(["prayer", "sermon", "sharing", "announcements"] as const).map(kind => <AiSkillGuide key={kind} kind={kind} />)}
   </main>;
@@ -141,6 +141,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
       id: `11111111-1111-4111-8111-11111111111${i}`, event_date: date, created_at: date + "T17:00:00Z",
     }));
     return <main className="main-content prayer-page"><PrayerMeetingPage
+      viewer={edit === "1" ? viewer : "guest"}
       meeting={{ ...history[0], updated_at: history[0].created_at, version: 1, entries: [
         { title: "기도", detail: "시작기도 - 김하늘 형제" },
         song("주님의 사랑"), song("나의 안에 거하라"),

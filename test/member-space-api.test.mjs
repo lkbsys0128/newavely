@@ -10,6 +10,7 @@ test("member login returns only to local, fixed member contexts", () => {
     "/bulletin?date=2026-12-13#notes",
     "/space/notes",
     "/community?session=00000000-0000-4000-8000-000000000001",
+    "/community?prayer=00000000-0000-4000-8000-000000000001",
   ])
     assert.equal(spaceReturnPath(v), v);
   for (const invalid of [
@@ -19,6 +20,8 @@ test("member login returns only to local, fixed member contexts", () => {
     "https://example.test/",
     "/community%2fother",
     "/community?kind=worship&next=other",
+    "/community?prayer=not-a-uuid",
+    "/community?session=00000000-0000-4000-8000-000000000001#check=ABCDEF",
   ])
     assert.equal(spaceReturnPath(invalid), "/");
 });
@@ -67,7 +70,8 @@ test("member API validates the current viewer, rejects stale tabs and never forw
     { account: "other", member: "m" },
     { account: "a", member: "relinked" },
   ]) {
-    assert.equal((await send()).status, 403);
+    for (const op of ["archive", "board", "share_for", "confirm_prayer", "reflection"])
+      assert.equal((await send(op)).status, 403);
   }
   viewer = { account: "a", member: "m" };
   assert.equal((await send("archive", "cross-site")).status, 403);
@@ -80,4 +84,8 @@ test("member API validates the current viewer, rejects stale tabs and never forw
     ["my_gatherings", "prayers", "a", "m"],
   ]);
   assert.deepEqual(await (await send("save")).json(), { error: "retry" });
+  for (const op of ["reflection", "board", "candidates", "confirm_prayer", "share_for"]) {
+    assert.equal((await send(op)).status, 200);
+    assert.deepEqual(calls.at(-1), [op === "reflection" ? "my_sermon_notes" : "my_gatherings", op, "a", "m"]);
+  }
 });

@@ -9,6 +9,7 @@ import { PrayerApiUsage } from "@/components/prayer-api-usage";
 import { prayerLeaderDirectory, visiblePrayerLeaders, type PrayerLeader } from "@/lib/prayer-leaders";
 
 import { spaceEnabled } from "@/lib/supabase/member-space";
+import type { Viewer } from "@/lib/member-space";
 import { LocalizedText } from "@/components/language-provider";
 import Link from "next/link";
 
@@ -20,6 +21,7 @@ export default async function PrayerPage({ searchParams }: { searchParams: Promi
   const params = await searchParams;
   const today = seattleDate();
   let canEdit = false;
+  let viewer: Viewer = "guest";
   let canViewUsage = false;
   let meeting: PrayerMeeting | null = null;
   let history: PrayerSummary[] = [];
@@ -35,6 +37,7 @@ export default async function PrayerPage({ searchParams }: { searchParams: Promi
       const { data: member, error: memberError } = await getRenderMemberRow(supabase, user.id);
       if (memberError) throw memberError;
       canEdit = canManagePrayer(member);
+      viewer = canEdit && member ? { account: user.id, member: member.id } : "pending";
       canViewUsage = canEdit && ["owner", "admin"].includes(member?.role ?? "");
     }
     if (canEdit) {
@@ -80,7 +83,7 @@ export default async function PrayerPage({ searchParams }: { searchParams: Promi
       <Link className="mx-meeting-link" href="/community?kind=prayer"><LocalizedText id="mxCheckPrayer"/></Link>}
     <PrayerMeetingPage key={`${meeting?.id ?? (creating ? "new" : "empty")}:${meeting?.version ?? 0}:${editingRequested}:${params.mode}`}
     initialCreationMode={params.mode === "manual" ? "manual" : params.mode === "ai" && getPrayerAgentConfig() ? "ai" : undefined}
-    meeting={meeting} leaders={leaders} history={history} canEdit={canEdit && !error} creating={creating} today={today}
+    meeting={meeting} viewer={spaceEnabled && !error ? viewer : undefined} leaders={leaders} history={history} canEdit={canEdit && !error} creating={creating} today={today}
     page={page} count={count} error={error} generationEnabled={Boolean(getPrayerAgentConfig())} editingRequested={editingRequested} />
     {canViewUsage && !creating && !editingRequested ? <PrayerApiUsage /> : null}</main>;
 }

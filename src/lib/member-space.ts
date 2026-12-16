@@ -10,6 +10,9 @@ export type Session = {
   today: boolean;
   until: string | null;
   manager: boolean;
+  board?: boolean;
+  canCancel?: boolean;
+  closesAt?: string | null;
   eligible: boolean;
   confirmed: boolean;
   restoreAvailable?: boolean;
@@ -20,6 +23,7 @@ export type Session = {
 export type GroupMember = { name: string; avatar: unknown; self: boolean; leader: boolean };
 export type Sessions = { groupName: string | null; groupMembers?: GroupMember[]; items: Session[] };
 export type Note = {
+  prayer?: boolean;
   edition: string;
   date: string;
   title: string;
@@ -27,8 +31,15 @@ export type Note = {
   current: boolean;
   revision: string | null;
 };
-export type Summary = Pick<Note, "edition" | "date" | "title"> & { excerpt?: string };
-export type Topic = { name: string; body: string; mine: boolean; revision: string };
+export type Summary = Pick<Note, "edition" | "date" | "title" | "prayer"> & { excerpt?: string };
+export type Topic = {
+  name: string;
+  body: string | null;
+  mine: boolean;
+  revision: string | null;
+  member?: string | null;
+  managed?: boolean;
+};
 export type Visit = { date: string; title: string | null; status: "present" | "absent" | "excused" };
 
 export function visitTitle(title: Visit["title"], t: (key: "mxPrayer" | "mxWorship" | "mxGroupEvent") => string) {
@@ -37,7 +48,7 @@ export function visitTitle(title: Visit["title"], t: (key: "mxPrayer" | "mxWorsh
   if (title === "주일 예배") return t("mxWorship");
   return title;
 }
-export const noteActions = ["current", "note", "archive", "recent", "save", "delete"];
+export const noteActions = ["current", "reflection", "note", "archive", "recent", "save", "delete"];
 export const worshipActions = ["worship_status", "worship_check"];
 export const meetingActions = [
   "sessions",
@@ -50,6 +61,10 @@ export const meetingActions = [
   "restore_group",
   "check",
   "prayers",
+  "board",
+  "candidates",
+  "confirm_prayer",
+  "share_for",
   "share",
   "withdraw",
   "erase_closed",
@@ -58,7 +73,7 @@ export const meetingActions = [
 // OAuth uses the existing callback URL. Only local, fixed contexts are accepted.
 export function spaceReturnPath(value?: string) {
   return value &&
-    /^\/(?:space(?:\/(?:notes|attendance|prayers))?|community(?:\?(?:kind=(?:group|prayer|worship)|session=[a-f0-9-]{36}))?|bulletin\?date=\d{4}-\d{2}-\d{2}#notes)$/.test(
+    /^\/(?:space(?:\/(?:notes|attendance|prayers))?|community(?:\?(?:kind=(?:group|prayer|worship)|(?:session|prayer)=[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}))?|bulletin\?date=\d{4}-\d{2}-\d{2}#notes)$/.test(
       value,
     )
     ? value
