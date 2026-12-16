@@ -94,6 +94,7 @@ import { PageView, PageViews } from "@/components/page-views";
 import { DisclosurePanel } from "@/components/disclosure-panel";
 import { MemberLastAttendance } from "@/components/member-last-attendance";
 import { MemberAttendanceRates } from "@/components/member-attendance-rates";
+import { DeputyRoleControl } from "@/components/permission-center";
 import { readNewFamilyField, getNewFamilyAge } from "@/lib/new-family-fields";
 import type { PublicLink } from "@/lib/public-links";
 
@@ -1376,9 +1377,10 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
     [members],
   );
   const selectedMember = visibleMembers.find((member) => member.id === selectedMemberId) ?? null;
+  const currentMember = members.find((member) => member.authUserId === user.id);
   const canManageSelectedMember = canManageMemberDetail({
     role: user.role,
-    currentMember: members.find((member) => member.authUserId === user.id),
+    currentMember,
     target: selectedMember,
     groups,
   });
@@ -1734,6 +1736,8 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
               <MemberMinistryLabels member={selectedMember} showEmpty />
               <MemberLastAttendance member={selectedMember} />
               <MemberAttendanceRates members={[selectedMember]} events={attendanceEvents} />
+              {currentMember && <DeputyRoleControl key={selectedMember.id}
+                me={{ id: currentMember.id, role: user.role, name: user.name }} member={selectedMember} groups={groups}/>}
             </div>
           ) : null}
           {selectedMember ? (
