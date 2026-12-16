@@ -51,9 +51,13 @@ export function matchesWorshipTitle(title: string, day: string) {
   return matchesSunday(label, day);
 }
 
+export function isSlideArchive(file:string) {
+  return /\.(zip|7z|rar)$/i.test(file.normalize("NFKC").trim());
+}
+
 export function archiveMatches(file: string, kind:"sermon"|"ads") {
   const name=file.normalize("NFKC").trim();
-  if (!/\.(zip|7z|rar)$/i.test(name)) return false;
+  if (!isSlideArchive(name)) return false;
   return (kind==="sermon" ? /설\s*교|말\s*씀|sermon/i : /광\s*고|announcement/i).test(name);
 }
 

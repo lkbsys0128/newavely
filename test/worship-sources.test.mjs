@@ -12,6 +12,42 @@ const rows = [
 
 const fixture=(options={})=>sourceFixture({sheetRows:rows,...options});
 
+test("Drive: 20261213 category folders use the same evidence in diagnostics and sync",async()=>{
+  const folder=(id,name)=>({id,name,mimeType:"application/vnd.google-apps.folder"});
+  const sunday=[folder("praise","찬양"),folder("message","설교"),folder("news","광고")];
+  const subfolders={sunday,praise:null,message:[{id:"a",name:"slides.zip",modifiedTime:"v1"}],
+    news:[{id:"b",name:"광고.zip",modifiedTime:"v2"}]};
+  const sundayDate="2026-12-13";
+  const {api}=fixture({sunday:sundayDate,subfolders});
+  const report=await api.diagnoseWorshipSources(sundayDate);
+  const item=report.slides.items[0];
+  assert.equal(item.name,"20261213");
+  assert.equal(item.incomplete,false);
+  assert.equal(item.files.length,5);
+  assert.ok(item.files.find(f=>f.name==="설교 / slides.zip")?.sermon);
+  assert.ok(item.files.find(f=>f.name==="광고 / 광고.zip")?.ads);
+  const sync=()=>api.checkWorshipSources(sundayDate);
+  const first=await sync();
+  assert.ok(first.sermonZip && first.adsZip);
+  assert.doesNotMatch(JSON.stringify(first),/slides.zip|광고/);
+  subfolders.message[0].modifiedTime="v3";
+  const changed=await sync();
+  assert.notEqual(changed.sermonZip,first.sermonZip);
+  assert.equal(changed.adsZip,first.adsZip);
+  subfolders.news=[];
+  subfolders.message=[folder("next","설교.zip"),{name:"광고.zip"},{name:"image.jpg"},
+    {name:"slides.rar",mimeType:"application/vnd.google-apps.shortcut"}];
+  const empty=await sync();
+  assert.equal(empty.adsZip,undefined);
+  assert.equal(empty.sermonZip,undefined);
+  subfolders.news=null;
+  assert.equal((await sync()).driveError,true);
+  assert.equal((await api.diagnoseWorshipSources(sundayDate)).slides.items[0].incomplete,true);
+  subfolders.news=[];
+  sunday.push(folder("more","광고"));
+  assert.equal((await sync()).driveError,true);
+});
+
 test("diagnostics: worship editors are not necessarily admins; no Google requests without explicit access",async()=>{
   let data={role:"admin",status:"active"};
   let user={id:"auth"};

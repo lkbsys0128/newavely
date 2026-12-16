@@ -6,7 +6,7 @@ import { createPrayerModuleLoader } from "./load-prayer-module.mjs";
 const key = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({type:"pkcs8",format:"pem"});
 export function sourceFixture({sheetRows,duplicate=false,missing=false,lab=false,tabName="이번주 광고",
   mocks={},sunday="2026-12-20",rewrite,tabTitle=sunday,archivedTitle=tabTitle,
-  folderNames=[sunday.replaceAll("-","")]}={}) {
+  folderNames=[sunday.replaceAll("-","")],subfolders}={}) {
   const scopes=[];
   const paths=[];
   const env={ BULLETIN_AI_ENABLED:"true", BULLETIN_AI_MODEL:"test-model", OPENAI_API_KEY:"local-only", GOOGLE_SERVICE_ACCOUNT_EMAIL:"test@example.invalid", GOOGLE_PRIVATE_KEY:key,
@@ -47,6 +47,11 @@ export function sourceFixture({sheetRows,duplicate=false,missing=false,lab=false
     }
     assert.equal(url.hostname,"www.googleapis.com");
     if(!url.searchParams.has("q")) return missing ? new Response("not found",{status:404}) : Response.json({id:"root"});
+    const parent=url.searchParams.get("q").split("'")[1];
+    if(subfolders && Object.hasOwn(subfolders,parent)) {
+      const files=subfolders[parent];
+      return files ? Response.json({files}) : new Response("denied",{status:403});
+    }
     if(url.searchParams.get("q").startsWith("'sunday'")) return Response.json({files:[
       {name:"설교.zip",id:"sermon",modifiedTime:"2026-12-18"},
       {name:"광고.zip",id:"ads",modifiedTime:"2026-12-18"},
