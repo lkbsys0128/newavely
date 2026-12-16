@@ -575,7 +575,8 @@ export async function getCustomFieldDefinitions(supabase: SupabaseClient) {
 }
 
 export async function getAuditLogs(supabase: SupabaseClient, filters = defaultAuditFilters, page = 1): Promise<AuditPage> {
-  const { data, error } = await supabase.rpc("search_audit_logs", {
+  const { data, error } = await supabase.rpc("search_audit_logs_by_person", {
+    p_scope: filters.scope,
     p_name: filters.name.trim(), p_category: filters.category, p_period: filters.period,
     p_start: filters.period === "custom" ? filters.start : null,
     p_end: filters.period === "custom" ? filters.end : null, p_page: page,
