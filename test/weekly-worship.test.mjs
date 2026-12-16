@@ -164,14 +164,24 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
     const migration=read("db/084_weekly_worship.sql").trimEnd();
     assert.ok(schema.trimEnd().endsWith(migration));
     await db.exec(schema.slice(0,schema.lastIndexOf(migration)));
-    await db.exec(migration);
     await db.exec(read("db/003_audit_logs.sql").split("create or replace function record_audit_log")[0]);
-    for(const [n,role] of [[1,"admin"],[2,"leader"],[3,"member"],[4,"member"],[5,"owner"]]){
+    for(const [n,role] of [[1,"admin"],[2,"leader"],[3,"member"],[4,"member"],[5,"owner"],[6,"member"]]){
       await db.exec(`insert into auth.users(id) values('${id(n)}');
         insert into public.members(id,auth_user_id,name,role,status)
         values('${id(n+100)}','${id(n)}','Person ${n}','${role}','active')`);
     }
     const login=n=>db.exec(`reset role; set role authenticated; set request.jwt.claim.sub='${id(n)}'`);
+    await login(1);
+    await db.query("select public.manage_individual_permission('grant',$1,'sermons','member')",[id(106)]);
+    await login(6);
+    await db.query("select public.manage_individual_permission('request',$1,'calendar','member',p_reason=>'Fixture')",[id(106)]);
+    await db.exec("reset role");
+    const existingPermissions=()=>db.query("select id,capability,status from public.individual_permissions order by capability");
+    const before=(await existingPermissions()).rows;
+    assert.deepEqual(before.map(({capability,status})=>[capability,status]),[["calendar","pending"],["sermons","granted"]]);
+    await db.transaction(async(tx)=>{ await tx.exec(migration); });
+    assert.deepEqual((await existingPermissions()).rows,before);
+
     const week=async (step=null,rev=null,day="2026-12-20")=>(await db.query(
       "select public.worship_week($1,$2,$3,'done','Tester','confidential handoff') v",[day,step,rev])).rows[0].v;
     const permit=(n,op="grant",ticket=null)=>db.query(
@@ -184,6 +194,10 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
     await login(2);
     assert.equal((await week()).editor,false);
     await assert.rejects(week("music",0),/forbidden/);
+    await login(6);
+    const existingReader=await week();
+    assert.equal(existingReader.canSermon,true);
+    assert.equal(existingReader.editor,false);
     await login(1);
     assert.equal((await week()).editor,true);
     await permit(3);
