@@ -1,0 +1,88 @@
+export type Actor = { account: string; member: string };
+export type Viewer = Actor | "guest" | "pending";
+export type Session = {
+  source: string;
+  kind: "prayer" | "group" | "worship";
+  scope: string | null;
+  label: string | null;
+  date: string;
+  session: string | null;
+  today: boolean;
+  until: string | null;
+  manager: boolean;
+  board?: boolean;
+  canCancel?: boolean;
+  closesAt?: string | null;
+  eligible: boolean;
+  confirmed: boolean;
+  restoreAvailable?: boolean;
+  attendanceClosed?: boolean;
+  sharingClosed?: boolean;
+  state: "waiting" | "open" | "limited" | "closed" | "revoked" | "cancelled";
+};
+export type GroupMember = { name: string; avatar: unknown; self: boolean; leader: boolean };
+export type Sessions = { groupName: string | null; groupMembers?: GroupMember[]; items: Session[] };
+export type Note = {
+  prayer?: boolean;
+  edition: string;
+  date: string;
+  title: string;
+  body: string;
+  current: boolean;
+  revision: string | null;
+};
+export type Summary = Pick<Note, "edition" | "date" | "title" | "prayer"> & { excerpt?: string };
+export type Topic = {
+  name: string;
+  body: string | null;
+  mine: boolean;
+  revision: string | null;
+  member?: string | null;
+  managed?: boolean;
+};
+export type Visit = { date: string; title: string | null; status: "present" | "absent" | "excused" };
+
+export function visitTitle(title: Visit["title"], t: (key: "mxPrayer" | "mxWorship" | "mxGroupEvent") => string) {
+  if (!title) return t("mxPrayer");
+  if (title === "순모임") return t("mxGroupEvent");
+  if (title === "주일 예배") return t("mxWorship");
+  return title;
+}
+export const noteActions = ["current", "reflection", "note", "archive", "recent", "save", "delete"];
+export const worshipActions = ["worship_status", "worship_check"];
+export const prayerAttendanceActions = [
+  "prayer_attendance_view",
+  "prayer_attendance_find",
+  "prayer_attendance_grant",
+  "prayer_attendance_revoke",
+  "prayer_attendance_mark",
+  "prayer_attendance_remove",
+];
+export const spaceUuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+export const meetingActions = [
+  "sessions",
+  "history",
+  "open",
+  "rotate",
+  "revoke",
+  "roster",
+  "cancel",
+  "restore_group",
+  "check",
+  "prayers",
+  "board",
+  "share_for",
+  "share",
+  "withdraw",
+  "erase_closed",
+];
+
+// OAuth uses the existing callback URL. Only local, fixed contexts are accepted.
+export function spaceReturnPath(value?: string) {
+  return value &&
+    /^\/(?:space(?:\/(?:notes|attendance|prayers))?|community(?:\?(?:kind=(?:group|prayer|worship)|(?:session|prayer|attendance)=[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}))?|bulletin\?date=\d{4}-\d{2}-\d{2}#notes)$/.test(
+      value,
+    )
+    ? value
+    : "/";
+}

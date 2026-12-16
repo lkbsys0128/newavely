@@ -2,7 +2,54 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { loadTsModule } from "./load-ts-module.mjs";
+import { appModuleLoader } from "./helpers/load-app-module.mjs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { load } from "cheerio";
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
+
+test("leader suggestions change only one line and expose no directory identifiers", () => {
+  const { prayerLeaderDirectory, assignPrayerLeader, visiblePrayerLeaders, findPrayerLeader } = appModuleLoader()("src/lib/prayer-leaders.ts");
+  const rows = ["김하늘", "김예시", "김예시", "이소망"].map(name => ({
+    name, id: "private", group_name: "private", profile_avatar: { kind: "preset", preset: "heart", extra: "private" },
+  }));
+  const leaders = prayerLeaderDirectory(rows);
+  assert.doesNotMatch(JSON.stringify(leaders), /private/);
+  assert.equal(findPrayerLeader("김예시", leaders).avatar, null);
+  assert.equal(findPrayerLeader("김하", leaders), undefined);
+  const detail = assignPrayerLeader("시작기도 - 김\n릴레이 기도\n마무리 기도", 0, "김하늘");
+  assert.equal(detail, "시작기도 - 김하늘\n릴레이 기도\n마무리 기도");
+  assert.equal(assignPrayerLeader("김", 0, "김하늘"), "김하늘");
+  const visible = visiblePrayerLeaders([{title:"기도", detail}, {title:"찬양", detail:"이소망"}], leaders);
+  assert.deepEqual(Array.from(visible, p => p.name), ["김하늘"]);
+});
+
+test("only unambiguous exact names in prayer lines get member avatars, never in public", () => {
+  const language = { useLanguage: () => ({ locale: "ko", t: key => key }) };
+  const loadApp = appModuleLoader({ mocks: {
+    "@/components/language-provider": language, "./language-provider": language,
+  } });
+  const { PrayerProgram } = loadApp("src/components/prayer-program.tsx");
+  const meeting = { entries: [
+    {title:"기도", detail:"시작기도 - 김하늘 형제\n이소망\n마무리 기도 - 박예시\n김하늘을 위한 기도"},
+    {title:"찬양", detail:"김하늘"},
+  ] };
+  const leaders = [
+    {name:"김하늘", avatar:{kind:"preset",preset:"heart"}},
+    {name:"이소망", avatar:{kind:"preset",preset:"default"}},
+    {name:"박예시", avatar:null},
+  ];
+  const $ = load(renderToStaticMarkup(createElement(PrayerProgram, { meeting, leaders })));
+  assert.equal($(".member-avatar").length, 2);
+  assert.equal($(".prayer-line").eq(0).find(".avatar-rose").length, 1);
+  assert.match($(".prayer-line").eq(0).text(), /김하늘 형제/);
+  assert.equal($(".prayer-line").eq(1).find(".avatar-neutral").length, 1);
+  assert.match($(".prayer-line").eq(2).text(), /박예시/);
+  assert.equal($(".prayer-line").eq(3).text(), "김하늘을 위한 기도");
+  const guest = load(renderToStaticMarkup(createElement(PrayerProgram, { meeting })));
+  assert.equal(guest(".member-avatar").length, 0);
+  assert.match(guest(".prayer-line").first().text(), /김하늘 형제/);
+});
 
 test("prayer reader uses the bulletin's document header and compact numbered rows", () => {
   const source = read("../src/components/prayer-program.tsx");
@@ -20,8 +67,55 @@ test("prayer reader uses the bulletin's document header and compact numbered row
   assert.match(page, /savePrayerMeeting/);
 });
 
+test("the reader adds one sharing step after reflection without changing the public program", () => {
+  const language = { useLanguage: () => ({ locale: "ko", t: key => key }) };
+  const { PrayerProgram } = appModuleLoader({ mocks: {
+    "@/components/language-provider": language, "./language-provider": language,
+  } })("src/components/prayer-program.tsx");
+  const meeting = { id: "11111111-1111-4111-8111-111111111110", entries: [
+    { title: "묵상/나눔", detail: "본문" }, { title: "찬양", detail: "제목" },
+  ] };
+  const render = () => load(renderToStaticMarkup(createElement(PrayerProgram, { meeting, sharing: true })));
+  const $ = render();
+  assert.equal($("li").length, 3);
+  assert.equal($("li").eq(1).find("a").attr("href"), "/community?prayer=" + meeting.id);
+  assert.equal(meeting.entries.length, 2);
+  meeting.entries.splice(1, 0, { title: "기도제목 나눔", detail: "기존 안내" });
+  assert.equal(render()("li").length, 3);
+  assert.equal(render()("li").eq(1).find("p").text(), "기존 안내");
+});
+
 test("prayer date supports Korean and English without shifting the date", () => {
   const { formatPrayerDate } = loadTsModule("../src/lib/prayer-meetings.ts");
   assert.equal(formatPrayerDate("2026-09-21"), "2026년 9월 21일 월요일");
   assert.equal(formatPrayerDate("2026-09-21", "en"), "Monday, September 21, 2026");
+});
+
+test("reader preserves historical rows, leader names, custom links and score modes", () => {
+  const language = { useLanguage: () => ({ locale: "en", t: key => key }) };
+  const loadApp = appModuleLoader({ mocks: {
+    "@/components/language-provider": language, "./language-provider": language,
+  } });
+  const { PrayerProgram, PrayerMasthead } = loadApp("src/components/prayer-program.tsx");
+  const url = "https://example.org/score.jpg";
+  const meeting = { event_date: "2026-12-09", entries: [
+    { title: "기도", detail: "릴레이 기도\n마무리 기도 - 김 - 예시" },
+    { title: "찬양", detail: "A - B", sourceUrl: url, sourceModes: { [url]: "external" }, sourceLabels: { [url]: "직접 입력" } },
+    { title: "묵상/나눔", detail: "시편 23:1-6" },
+    { title: "찬양", detail: "C", sourceUrl: url, additionalSourceUrls: ["https://example.org/two.jpg"] },
+    { title: "인사", detail: "새 소식 - 안내" },
+  ] };
+  const $ = load(renderToStaticMarkup(createElement(PrayerProgram, { meeting })));
+  assert.deepEqual($(".web-bulletin-sequence").toArray().map(el => $(el).text()), ["01","02","03","04","05"]);
+  assert.equal($(".prayer-line").first().text(), "prayerRelay");
+  assert.equal($(".prayer-leader").text(), "김 - 예시");
+  assert.equal($(".prayer-worship-row").eq(1).find("p").text(), "A - B");
+  assert.equal($("a.prayer-source-link").text(), "직접 입력");
+  assert.equal($("a.prayer-source-link").attr("href"), url);
+  assert.equal($("button.prayer-source-link").length, 1);
+  assert.equal($(".prayer-reading, img").length, 0);
+  assert.equal($(".prayer-worship-row").last().find("p").text(), "새 소식 - 안내");
+  const header = load(renderToStaticMarkup(createElement(PrayerMasthead, { meeting })));
+  assert.equal(header("time").attr("datetime"), meeting.event_date);
+  assert.equal(header(".wave-line").length, 1);
 });

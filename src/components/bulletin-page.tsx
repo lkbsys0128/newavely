@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { ExternalLink, Upload, X, Newspaper, Plus, Pencil, ChevronDown, Copy, Trash2 } from "lucide-react";
-import { ActionOptions } from "@/components/action-tools";
+import { ActionOptions, EditOptions } from "@/components/action-tools";
 import { useLanguage } from "@/components/language-provider";
 import type { IndividualKey } from "@/lib/permission-center";
 import { BulletinAnnouncementSync } from "./bulletin-announcement-sync";
@@ -28,8 +28,9 @@ const WebBulletinEditor = dynamic(
   { loading: BulletinEditorLoading },
 );
 
-export function BulletinPage({ bulletin, imageUrl, canEdit: manager, access = [], error, today, history = [], latestDate = bulletin?.event_date ?? "", links = [], linksError = "" }: {
+export function BulletinPage({ viewer, bulletin, imageUrl, canEdit: manager, access = [], error, today, history = [], latestDate = bulletin?.event_date ?? "", links = [], linksError = "" }: {
   bulletin: Bulletin | null; imageUrl: string; canEdit: boolean; error: string; today: string;
+  viewer?: import("@/lib/member-space").Viewer;
   access?: IndividualKey[]; history?: Bulletin[]; latestDate?: string;
   links?: PublicLink[]; linksError?: string;
 }) {
@@ -49,20 +50,23 @@ export function BulletinPage({ bulletin, imageUrl, canEdit: manager, access = []
   const [pending, startTransition] = useTransition();
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  const webReader = !webEdit && !editing && !review && !!bulletin?.content;
+  const share = bulletin && (imageUrl || bulletin.content) && bulletin.event_date === latestDate ? <BulletinShare /> : null;
   return <>
-    {!webEdit ? <header className="bulletin-heading bulletin-page-heading" lang={locale}><div><p className="eyebrow">{t("bulletinCommunity")}</p><h1><Newspaper size={28} />{t("bulletin")}</h1></div>
+    {!webEdit && (!webReader || canEdit || imageUrl) ? <header className="bulletin-heading bulletin-page-heading" lang={locale}>
+      {!webReader && <div><p className="eyebrow">{t("bulletinCommunity")}</p><h1><Newspaper size={28} />{t("bulletin")}</h1></div>}
       {!webEdit && !editing ? <div className="bulletin-actions" lang={locale}>{imageUrl ? <a className="secondary-button action-icon" aria-label={t("viewOriginal")} title={t("viewOriginal")} href={imageUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={19} aria-hidden="true" /></a> : null}
-        {bulletin && (imageUrl || bulletin.content) && bulletin.event_date === latestDate ? <BulletinShare eventDate={bulletin.event_date} /> : null}
+        {!webReader && share}
         {canEdit ? <ActionOptions label={t("create")} icon={<Plus size={20} aria-hidden="true" />}>
           <button type="button" onClick={() => { setEditing(false); setWebEdit("new"); }}><Plus size={17} />{t("createWebBulletin")}</button>
           {bulletin?.content || bulletin?.draft_content ? <button type="button" onClick={() => { setEditing(false); setWebEdit("copy"); }}><Copy size={17} />{t("copyBulletin")}</button> : null}
           {manager && <button type="button" disabled={pending} onClick={() => { setWebEdit(null); setEditing(true); setReplacing(false); setFile(null); setMessage(""); }}><Upload size={17} />{t("uploadBulletin")}</button>}
         </ActionOptions> : null}
-        {canEdit && bulletin ? <ActionOptions label={t("edit")} icon={<Pencil size={19} aria-hidden="true" />}>
+        {canEdit && bulletin ? <EditOptions>
           <button type="button" onClick={() => { setEditing(false); setWebEdit("edit"); }}><Pencil size={17} />{t("editContent")}</button>
           {manager && imageUrl ? <button type="button" disabled={pending} onClick={() => { setWebEdit(null); setEditing(true); setReplacing(true); setFile(null); setMessage(""); }}><Upload size={17} />{t("replaceImage")}</button> : null}
           {manager && <button type="button" disabled={pending} onClick={() => setDeleting(true)}><Trash2 size={17} aria-hidden="true" />{t("bulletinDelete")}</button>}
-        </ActionOptions> : null}</div> : null}
+        </EditOptions> : null}</div> : null}
     </header> : null}
     {manager && bulletin && deleting ? <BulletinDeleteDialog bulletin={bulletin} latest={bulletin.event_date === latestDate}
       onClose={() => setDeleting(false)} onDeleted={() => { setDeleting(false); setMessage(t("bulletinDeleted")); router.replace("/bulletin"); router.refresh(); }} /> : null}
@@ -116,7 +120,7 @@ export function BulletinPage({ bulletin, imageUrl, canEdit: manager, access = []
       <div className="bulletin-actions"><button type="button" className="secondary-button" disabled={pending} onClick={() => { setEditing(false); setFile(null); }}><X size={16} />취소</button>
         <button type="submit" className="primary-button" disabled={pending || !file}><Upload size={16} />{pending ? "저장 중..." : "주보 저장"}</button></div>
     </form> : null}
-    {review?.draft_content ? <WebBulletinDocument title={review.draft_title || review.title} date={review.event_date} content={review.draft_content} links={links} linksError={linksError} /> : !webEdit && bulletin?.content ? <WebBulletinDocument title={bulletin.title} date={bulletin.event_date} content={bulletin.content} links={links} linksError={linksError} /> : !webEdit && bulletin?.draft_content && bulletin.published === false ? <><p className="meta">아직 게시하지 않은 초안입니다.</p><WebBulletinDocument title={bulletin.draft_title || bulletin.title} date={bulletin.event_date} content={bulletin.draft_content} links={links} linksError={linksError} /></> : !webEdit && bulletin && imageUrl ? <article className="bulletin-document"><div className="bulletin-caption"><h2>{bulletin.title}</h2><time dateTime={bulletin.event_date}>{formatPrayerDate(bulletin.event_date)}</time></div>
+    {review?.draft_content ? <WebBulletinDocument title={review.draft_title || review.title} date={review.event_date} content={review.draft_content} links={links} linksError={linksError} /> : !webEdit && bulletin?.content ? <WebBulletinDocument today={today} mainTitle={webReader} shareAction={webReader ? share : null} viewer={bulletin.event_date===latestDate ? viewer : undefined} title={bulletin.title} date={bulletin.event_date} content={bulletin.content} links={links} linksError={linksError} /> : !webEdit && bulletin?.draft_content && bulletin.published === false ? <><p className="meta">아직 게시하지 않은 초안입니다.</p><WebBulletinDocument title={bulletin.draft_title || bulletin.title} date={bulletin.event_date} content={bulletin.draft_content} links={links} linksError={linksError} /></> : !webEdit && bulletin && imageUrl ? <article className="bulletin-document"><div className="bulletin-caption"><h2>{bulletin.title}</h2><time dateTime={bulletin.event_date}>{formatPrayerDate(bulletin.event_date)}</time></div>
       <a href={imageUrl} target="_blank" rel="noopener noreferrer" aria-label="주보 원본 크게 보기"><img src={imageUrl} alt={`${bulletin.event_date} ${bulletin.title}`} className="bulletin-image" /></a>
     </article> : !error && !webEdit ? <section className="prayer-empty"><Newspaper size={32} /><h2>{t("bulletinEmpty")}</h2></section> : null}
   </>;

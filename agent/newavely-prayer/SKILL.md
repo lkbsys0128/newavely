@@ -1,20 +1,42 @@
 ---
 name: newavely-prayer
 description: >-
-  Process a trusted Newavely prayer-generation job containing a request ID,
-  request capability, meeting date, and 1-8 worship songs. Verify Bugs lyrics
-  pages, direct score images, and the date's official 생명의삶 metadata, then
-  submit the result through the Newavely MCP callback tools. Use for API-triggered
+  Research a trusted Newavely prayer-generation job with a meeting date and
+  1-8 worship songs. Return structured metadata to the app server in Responses
+  mode. Only an explicitly configured Workspace job uses MCP callbacks. Use for API-triggered
   Newavely 기도회 자동 생성 jobs; never save through browser UI or include a
   생명의삶 URL in the published meeting.
 ---
 
 # Newavely 기도회 생성 — 서버 연결
 
-신뢰된 Newavely 작업 입력을 받아 자료를 검증하고, 지정된 MCP 도구로 결과를 제출한다.
-한국어로 짧게 상태를 보고한다. 서버가 순서지를 구성하고 저장한다.
+서버가 순서지를 구성하고 저장한다. 실행 환경이 지정한 계약만 사용한다.
 
-## 작업 입력과 권한 경계
+## 앱 서버 방식 (Responses)
+
+- 실제 실행 지침은 `src/lib/prayer-responses-client.ts`의 `prayerResearchInstructions`이다.
+- 묵상/나눔 다음의 기도제목 나눔은 앱이 표시하는 전용 링크다. 생성 결과나 공개 순서지에 행을 추가하지 말고, 참석자 명단·현장 코드·개인 기도제목·묵상노트를 수집하거나 포함하지 않는다.
+  서버가 제공한 날짜와 앞·뒤 곡 목록으로 구조화된 조사 결과만 반환한다. MCP 도구, 요청 토큰,
+  브라우저 로그인이나 직접 저장이 필요하지 않다. 아래의 MCP 전용 절차와 섞지 않는다.
+- 곡 한 개가 불확실해도 뒤의 곡과 말씀까지 확인한다. 누락된 자리를 삭제하지 말고
+  `needs_input`에 누락 사유와 확인된 필드를 남긴다. 이미지 판정은 서버가 하므로
+  이 모드에서는 `scoreImageVerified`를 false로 반환한다. 외부 블로그는 이미지가 아니다.
+  부분 결과는 비공개 보완용이며 저장 또는 게시 성공으로 안내하지 않는다.
+
+## 순서지 표시 계약 (공통)
+
+- 2026-09-22부터 2026-12-09까지 12회 중 11회는 기본 2+2곡, 한 회는 3+2곡이었다. 이 예시는 구성 참고용이다.
+  요청의 실제 곡 수와 말씀 전후 순서를 유지한다. 지난 회차 담당자나 날짜를 복사하지 않는다.
+- 제목에는 확인한 곡명만, 가수는 artist에 넣는다. 공식 버전명이 곡명의 일부이면 유지한다.
+  말씀은 범위와 공식 제목을 각각 passage와 title로 제출한다. 영어 UI에서도 원문을 번역하지 않는다.
+  손으로 번호, 마크다운, HTML, 버튼 라벨, 제목 앞의 ‘생명의삶 —’ 접두사를 덧붙이지 않는다.
+- 서버가 아래 표대로 행과 줄바꿈을 만들고 화면이 날짜·순번·곡 수와 가사·악보·성경 링크를
+  표시한다. 종료 기도의 두 번째 줄을 새 순서로 분리하거나 담당자를 추측하지 않는다.
+  담당자는 생성 후 편집자가 각 기도 줄에 직접 입력한다(예: `시작기도 - 이름`).
+  멤버 이름 대조와 아바타 표시는 등록 멤버용 앱에서만 처리한다. 생성 과정에서
+  멤버 명단을 요청하거나 순서지에 프로필 ID, 아바타 데이터를 삽입하지 않는다.
+
+## Workspace MCP 전용: 작업 입력과 권한 경계
 
 - 서버의 작업 입력에서 받은 `requestId`, `requestToken`, 날짜, 요청한 찬양 목록만 사용한다.
   `requestToken`은 발급 후 24시간 동안 해당 요청에만 유효한 수행 권한이다.
@@ -87,7 +109,7 @@ description: >-
 5. 미래 자료가 미공개이거나 날짜·제목·본문을 검증하지 못하면 `needs_input`으로 보고한다.
    다른 날짜의 말씀이나 임의 제목으로 빈 항목을 채우지 않는다.
 
-## 실행 순서
+## Workspace MCP 전용: 실행 순서
 
 1. 신뢰된 작업 입력과 도구 계약을 확인한다. 필요한 capability가 없으면 제출하지 않는다.
 2. `report_prayer_generation_status`를 `status: "running"`으로 호출한다.

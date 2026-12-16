@@ -42,6 +42,8 @@ Newavely는 Community Church of Seattle · Newave 공동체 운영을 위한 내
 
 ## 주요 라우트
 
+- 성도 경험은 [docs/member-experience.md](docs/member-experience.md) 및 075 참조. `/space`, `/community`, 주보 개인노트는 앱·DB 별도 활성화가 필요합니다. 개인 본문은 공개 주보·기도회·SSR·로그·브라우저 영속 저장에 넣지 않습니다. 순장 행정 출석은 기도제목 읽기 권한이 아닙니다. `test/member-experience.test.mjs`와 `test/member-space-api.test.mjs`로 변경을 검증합니다.
+
 - `/sermons`: 등록된 owner/admin 전용 설교 자료 작성. `068_sermon_materials.sql`의 비공개 원본·버전 이력과 감사 RPC를 사용합니다. 주보 불러오기는 선택한 버전의 스냅샷이며 원본 수정으로 공개본을 자동 변경하지 않습니다. AI 초안은 `agent/newavely-bulletin/SKILL.md`와 12/6 참조를 서버에서 읽고, 영역별 검토·적용 후 기존 주보 저장/게시 RPC를 사용합니다. `BULLETIN_AI_ENABLED`는 Preview 연결 검증 전 활성화하지 않습니다. 자세한 흐름은 `docs/sermon-bulletin-workflow.md`를 따릅니다.
 
 - 웹형 주보는 `065_web_bulletins.sql`의 `content` 공개 스냅샷과 `draft_content` 관리자 초안을 분리합니다. `save_web_bulletin`만 저장하며 게시 전 초안은 공개 RPC에 포함하지 않습니다. 숨긴 영역은 공개 응답에서도 제거합니다. `bulletin-assets`는 비공개이며 `/api/bulletin-image`는 사용자 RLS로 최신 공개 이미지 또는 관리자 접근만 허용합니다. 기존 이미지형 주보는 계속 지원합니다.
@@ -299,7 +301,7 @@ npm run build
 
 - 기도회 권한은 `canManagePrayer`의 상태 allowlist(`active`, `care`)를 사용합니다. 최초 로그인 계정도 members 행이 있지만 `new`이므로 편집/생성/과거 조회/원문 검색을 허용하지 않습니다. DB RLS와 RPC도 `044_prayer_registered_members.sql`의 동일한 null-safe 조건을 유지합니다.
 
-- 기도회 공유는 `PrayerShare`의 링크 복사/QR 표시를 사용합니다. QR은 qrcode.react로 브라우저에서 생성하며 외부 QR 서비스에 URL을 보내지 않습니다. 링크와 QR은 동일한 이벤트 ID를 사용하되 익명은 계속 최신 기도회만 조회합니다. QR은 다크모드에서도 흰 배경/검은 패턴과 4모듈 여백을 유지합니다.
+- 기도회 공유는 `PrayerShare`의 링크 복사/QR 표시를 사용합니다. QR은 qrcode.react로 브라우저에서 생성하며 외부 QR 서비스에 URL을 보내지 않습니다. 지난 회차를 보더라도 공유 주소는 ID 없이 https://newavely.com/prayer 로 고정합니다. 등록 멤버의 개별 회차 탐색은 유지하고 익명은 계속 최신 기도회만 조회합니다. QR은 다크모드에서도 흰 배경/검은 패턴과 4모듈 여백을 유지합니다.
 
 - 기도회(`db/041_prayer_meetings.sql`)는 공개 데이터입니다. 익명 조회는 인자 없는 `get_latest_prayer_meeting()` RPC만 사용하고, query string의 ID/페이지로 과거 데이터를 노출하지 않습니다. 공통 멤버 데이터 로더를 공개 페이지에 사용하지 않습니다.
 - 기도회 날짜는 unique이며 저장은 버전 검사와 감사 로그를 함께 처리하는 `save_prayer_meeting` RPC만 사용합니다. 모든 활성 등록 역할이 편집 가능하지만 미연결 계정/비활성 멤버는 제외합니다. 직접 테이블 쓰기나 익명 SELECT 권한을 추가하지 않습니다.
@@ -333,6 +335,7 @@ DB migration을 추가하면:
 
 새 환경 변수를 추가하면:
 
+- 앱 환경변수는 `test/role-lab-env.test.mjs`에서 플랫폼·환경별·외부 연동으로 분류합니다. 공개 가능한 공통 기능 스위치만 `src/lib/release-features.mjs`의 `sharedFlags`, 타입 선언과 `.env.example`에 등록하고 서버에서 `releaseFeatures(process.env)`로 읽습니다. 운영 비밀값·연동 설정을 체험 환경으로 복사하지 않습니다. [체험 환경 동기화](docs/role-lab.md#automatic-sync-after-merge)
 - README에 추가
 - Vercel Production/Preview env 설정 필요 여부 명시
 - 클라이언트 노출이 필요한 값인지 `NEXT_PUBLIC_` 여부 확인

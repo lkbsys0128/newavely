@@ -61,7 +61,9 @@ test("duplicate titles only inherit uniquely matching content and links", () => 
 test("editor uses priority-preserving sync and rendering keeps links safe", () => {
   const editor = readFileSync(new URL("../src/components/web-bulletin-editor.tsx", import.meta.url), "utf8");
   const reader = readFileSync(new URL("../src/components/bulletin-announcements.tsx", import.meta.url), "utf8");
-  assert.match(editor, /mergeAnnouncementPriorities\(next.sections\[si\].rows, rows\)/);
+  assert.match(editor, /draft=\{\{ rows: section.rows, dates: content.sections\[3\].rows \}\}/);
+  const review = readFileSync(new URL("../src/lib/bulletin-sync-review.ts", import.meta.url), "utf8");
+  assert.match(review, /mergeAnnouncement\(before, row\)/);
   assert.match(editor, /bulletinDeadlineRequired/);
   assert.match(reader, /safeBulletinUrl\(row.url\)/);
   assert.match(reader, /rel="noopener noreferrer"/);

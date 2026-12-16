@@ -1,0 +1,32 @@
+.status { margin-block: 8px; }
+.status > button { display: inline-flex; gap: 8px; align-items: center; }
+.dialog {
+  width: min(480px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  color: var(--ink);
+  background: var(--surface);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.dialog::backdrop { background: rgb(0 0 0 / 55%); }
+.content { display: grid; gap: 16px; padding: clamp(14px, 4vw, 24px); }
+.header, .metrics, .actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.header { align-items: flex-start; }
+.header h2, .header p, .summary p { margin: 0; overflow-wrap: anywhere; }
+.header h2 { font-size: 1.15rem; font-weight: var(--font-weight-ui); }
+.header p, .summary small, .stepsSummary dt { color: var(--muted); }
+.summary { display: grid; gap: 8px; }
+.metrics strong { font-size: 1.5rem; font-weight: var(--font-weight-ui); }
+.summary progress { display: block; width: 100%; height: 8px; accent-color: var(--accent); }
+.stepsSummary { display: grid; gap: 6px; margin: 4px 0 0; }
+.stepsSummary div { display: grid; grid-template-columns: minmax(65px, max-content) 1fr; gap: 12px; }
+.stepsSummary dd { margin: 0; overflow-wrap: anywhere; }
+.steps { display: grid; gap: 1px; list-style: none; margin: 0; padding: 0; }
+.steps li { display: flex; align-items: center; gap: 9px; min-height: 34px; padding: 4px 8px; color: var(--muted); }
+.steps svg { flex: none; }
+.steps li[data-done] { color: var(--ink); }
+.steps li[aria-current] { color: var(--interaction-ink); background: var(--interaction-selected); border-radius: var(--radius-control); }
+.actions { flex-wrap: wrap; justify-content: flex-end; }

@@ -1,4 +1,5 @@
 import { type Role } from "@/lib/rbac";
+import { defaultAuditFilters, type AuditPage } from "@/lib/audit-search";
 import { AccountAccessError, classifyDataLoadError, dataLoadMessageKey } from "@/lib/data-load-errors";
 import { translate } from "@/lib/i18n";
 import { getRenderMemberRow, readCurrentMemberRow } from "@/lib/supabase/current-member-row";
@@ -20,6 +21,7 @@ import type {
 } from "@/lib/types";
 import type { createClient } from "@/lib/supabase/server";
 import { formatMemberDisplayName } from "@/lib/member-names";
+import type { ProfileDirectoryRow } from "@/lib/member-profile-directory";
 import { measureServerWork } from "@/lib/server-performance";
 
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
@@ -170,11 +172,6 @@ type DbMemberStatusMessage = {
   member_id: string;
   message: string;
   updated_at: string;
-  members?: { name: string | null; custom_fields: Record<string, unknown> | null; groups?: { name: string | null } | Array<{ name: string | null }> | null } | Array<{
-    name: string | null;
-    custom_fields: Record<string, unknown> | null;
-    groups?: { name: string | null } | Array<{ name: string | null }> | null;
-  }> | null;
 };
 
 type DbAdminFeedbackMessage = {
@@ -577,18 +574,17 @@ export async function getCustomFieldDefinitions(supabase: SupabaseClient) {
   }));
 }
 
-export async function getAuditLogs(supabase: SupabaseClient) {
-  const { data, error } = await supabase
-    .from("audit_logs")
-    .select(
-      "id, action, target_table, target_id, before_data, after_data, metadata, created_at, actor:members!audit_logs_actor_member_id_fkey(name)",
-    )
-    .order("created_at", { ascending: false })
-    .limit(100);
+export async function getAuditLogs(supabase: SupabaseClient, filters = defaultAuditFilters, page = 1): Promise<AuditPage> {
+  const { data, error } = await supabase.rpc("search_audit_logs_by_person", {
+    p_scope: filters.scope,
+    p_name: filters.name.trim(), p_category: filters.category, p_period: filters.period,
+    p_start: filters.period === "custom" ? filters.start : null,
+    p_end: filters.period === "custom" ? filters.end : null, p_page: page,
+  });
 
   if (error) throw error;
 
-  const logs = data as unknown as DbAuditLog[];
+  const logs = data.items as DbAuditLog[];
   const eventIds = new Set<string>();
   const memberIds = new Set<string>();
 
@@ -630,7 +626,7 @@ export async function getAuditLogs(supabase: SupabaseClient) {
     }
   }
 
-  return logs.map<AuditLog>((log) => {
+  const items = logs.map<AuditLog>((log) => {
     const actor = Array.isArray(log.actor) ? log.actor[0] : log.actor;
     const logEventIds = getAuditLogEventIds(log);
     const logMemberIds = getAuditLogMemberIds(log);
@@ -639,7 +635,7 @@ export async function getAuditLogs(supabase: SupabaseClient) {
       action: log.action,
       targetTable: log.target_table,
       targetId: log.target_id,
-      actorName: actor?.name ?? "알 수 없음",
+      actorName: actor?.name ?? "",
       beforeData: log.before_data,
       afterData: log.after_data,
       metadata: log.metadata ?? {},
@@ -648,6 +644,7 @@ export async function getAuditLogs(supabase: SupabaseClient) {
       createdAt: log.created_at,
     };
   });
+  return { items, total: data.total, page: data.page };
 }
 
 function getAuditLogEventIds(log: DbAuditLog) {
@@ -670,10 +667,14 @@ function getAuditLogEventIds(log: DbAuditLog) {
 function getAuditLogMemberIds(log: DbAuditLog) {
   const ids = new Set<string>();
   const collect = (value: unknown) => {
-    if (typeof value === "string" && value.trim()) ids.add(value);
+    if (typeof value === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value)) ids.add(value);
   };
 
   collect(log.metadata?.memberId);
+  collect(log.metadata?.member);
+  collect(log.metadata?.targetMemberId);
+  collect(log.before_data?.target_member_id);
+  collect(log.after_data?.target_member_id);
   if (Array.isArray(log.metadata?.memberIds)) {
     for (const memberId of log.metadata.memberIds) collect(memberId);
   }
@@ -740,7 +741,7 @@ export async function getCalendarEvents(supabase: SupabaseClient): Promise<Calen
 export async function getMemberStatusMessages(supabase: SupabaseClient): Promise<MemberStatusMessage[]> {
   const { data, error } = await supabase
     .from("member_status_messages")
-    .select("member_id, message, updated_at, members!member_status_messages_member_id_fkey(name, custom_fields, groups!members_group_id_fkey(name))")
+    .select("member_id, message, updated_at")
     .order("updated_at", { ascending: false })
     .limit(24);
 
@@ -748,21 +749,37 @@ export async function getMemberStatusMessages(supabase: SupabaseClient): Promise
     if (error.code === "42P01") return [];
     throw error;
   }
+  const messages = (data ?? []) as DbMemberStatusMessage[];
+  if (!messages.length) return [];
 
-  return ((data ?? []) as unknown as DbMemberStatusMessage[]).map((status) => {
-    const member = Array.isArray(status.members) ? status.members[0] : status.members;
-    const group = Array.isArray(member?.groups) ? member?.groups[0] : member?.groups;
-    return {
+  // Author labels come from the registered-member directory rather than a viewer-scoped roster.
+  const { data: directory, error: directoryError } = await supabase.rpc("get_member_profile_directory");
+  if (directoryError) throw directoryError;
+  const authors = new Map(((directory ?? []) as ProfileDirectoryRow[]).map((row) => [row.id, row]));
+  return messages.flatMap((status) => {
+    const author = authors.get(status.member_id);
+    return author ? [{
       memberId: status.member_id,
-      memberName: formatMemberDisplayName({
-        name: member?.name ?? "알 수 없음",
-        customFields: member?.custom_fields ?? {},
-      }),
-      groupName: group?.name ?? "미배정",
+      memberName: author.name,
+      groupName: author.group_name ?? "",
       message: status.message,
       updatedAt: status.updated_at,
-    };
+    }] : [];
   });
+}
+
+export async function getMyMemberStatusMessage(supabase: SupabaseClient, memberId: string): Promise<MemberStatusMessage[]> {
+  const { data, error } = await supabase
+    .from("member_status_messages")
+    .select("message, updated_at")
+    .eq("member_id", memberId)
+    .maybeSingle();
+
+  if (error) {
+    if (error.code === "42P01") return [];
+    throw error;
+  }
+  return data ? [{ memberId, memberName: "", groupName: "", message: data.message, updatedAt: data.updated_at }] : [];
 }
 
 export async function getAdminFeedbackMessages(

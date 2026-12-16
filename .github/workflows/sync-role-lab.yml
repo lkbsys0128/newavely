@@ -37,13 +37,17 @@ jobs:
             /scripts/role-lab-migrations.mjs
             /scripts/supabase-prod-ca-2021.crt
             /scripts/role-lab-migrate.sql
+            /src/lib/release-features.mjs
             /db/
           sparse-checkout-cone-mode: false
 
-      - name: Migrate isolated test database, mirror validated main and check Preview
+      - name: Check public features, migrate isolated test database and verify Preview
         env:
           GH_TOKEN: ${{ github.token }}
           ROLE_LAB_DB_URL: ${{ secrets.ROLE_LAB_DB_URL }}
           ROLE_LAB_SQL_APPROVALS: ${{ vars.ROLE_LAB_SQL_APPROVALS }}
           VALIDATED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: node scripts/sync-role-lab.mjs
+      - name: Report role lab drift
+        if: failure()
+        run: echo "::error::Role lab sync failed. Check deployment, feature snapshot and isolated database policy before retrying."

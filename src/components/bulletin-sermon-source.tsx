@@ -2,15 +2,18 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { RefreshCw, Sparkles, X } from "lucide-react";
+import { RefreshCw, Sparkles } from "lucide-react";
 import { useLanguage } from "./language-provider";
 import { AiSkillGuide } from "./ai-skill-guide";
-import { getSermon, listSermons, prepareBulletinPart, getPreparedBulletinParts, type SermonSummary } from "@/app/sermons/actions";
+import { getSermon, listSermons, getPreparedBulletinParts, type SermonSummary } from "@/app/sermons/actions";
 import { applySermon, type Sermon } from "@/lib/sermons";
 import type { BulletinContent } from "@/lib/bulletin-content";
 import type { GenerationCandidate, GenerationKind } from "@/lib/bulletin-generation";
 import type { MessageKey } from "@/lib/i18n";
 import styles from "./sermon-workflow.module.css";
+import { AiGenerationProgress } from "./ai-generation-progress";
+import { useBulletinProgress } from "./use-bulletin-progress";
+import { bulletinProgressSteps } from "@/lib/ai-generation-progress";
 
 const kinds: { kind: GenerationKind; label: MessageKey }[] = [{ kind: "sermon", label: "sermonEnglish" }, { kind: "sharing", label: "sermonSharing" }];
 export function BulletinSermonSource({ content, date, onChange, onBusy, ai = true }: { ai?: boolean; content: BulletinContent; date: string; onChange: (content: BulletinContent) => void; onBusy: (busy: boolean) => void }) {
@@ -21,8 +24,11 @@ export function BulletinSermonSource({ content, date, onChange, onBusy, ai = tru
   const [busy, setBusy] = useState<GenerationKind | "load" | null>(null);
   const [results, setResults] = useState<Partial<Record<GenerationKind, GenerationCandidate>>>({});
   const run = useRef<string | null>(null);
+  const retry = useRef<{ id: string; context: string } | undefined>(undefined);
+  const generation = useBulletinProgress();
   const currentContent = useRef(content);
   const context = `${selected?.id}:${selected?.version}:${date}`;
+  const progress = generation.progress?.context === context ? generation.progress : undefined;
   const latestContext = useRef(context);
   useEffect(() => { currentContent.current = content; latestContext.current = context; }, [content, context]);
   useEffect(() => { let active = true; void listSermons().then(result => { if (active) { setList(result.sermons); if (result.error) setMessage("sermonLoadFailed"); } }).catch(() => { if (active) setMessage("sermonLoadFailed"); }); return () => { active = false; }; }, []);
@@ -45,17 +51,28 @@ export function BulletinSermonSource({ content, date, onChange, onBusy, ai = tru
     finally { setBusy(null); onBusy(false); }
   }
   async function generate(kind: GenerationKind) {
-    if (!selected || busy) return;
+    if (!selected || busy || run.current) return;
     if (selected.data.date !== date && !confirm(t("sermonDateMismatch"))) return;
-    const id = crypto.randomUUID(); run.current = id; setBusy(kind); onBusy(true); setMessage(null);
     const startedContext = context;
+    const attempt = `${startedContext}:${kind}`;
+    const id = retry.current?.context === attempt ? retry.current.id : crypto.randomUUID();
+    run.current = id; setBusy(kind); onBusy(true); setMessage(null);
     try {
-      const result = await prepareBulletinPart({ id, sermonId: selected.id, version: selected.version, date, kind });
+      const result = await generation.prepare({ id, sermonId: selected.id, version: selected.version, date, kind }, startedContext);
       if (run.current !== id || latestContext.current !== startedContext) return;
+      retry.current = result.error === "bulletinAiRunning" ? { id, context: attempt } : undefined;
       if (result.candidate) setResults(old => ({ ...old, [kind]: result.candidate }));
       else setMessage(result.error ?? "sermonGenerateFailed");
-    } catch { if (run.current === id) setMessage("sermonGenerateFailed"); }
+    } catch { if (run.current === id) { retry.current = { id, context: attempt }; setMessage("bulletinAiConnection"); } }
     finally { if (run.current === id) { run.current = null; setBusy(null); onBusy(false); } }
+  }
+  async function cancelGeneration() {
+    const id = run.current;
+    if (!id || !busy || busy === "load") return;
+    run.current = null;
+    const cancelled = await generation.cancel(id);
+    retry.current = cancelled ? undefined : { id, context: `${context}:${busy}` };
+    setBusy(null); onBusy(false); setMessage(cancelled ? "sermonCancelled" : "bulletinAiConnection");
   }
   const ready = list.filter(item => item.state === "ready" && `${item.date} ${item.title} ${item.preacher}`.toLowerCase().includes(query.toLowerCase()));
   const sourceUpdate = content.sermonSource && list.find(item => item.id === content.sermonSource!.id && item.version !== content.sermonSource!.version);
@@ -87,10 +104,10 @@ export function BulletinSermonSource({ content, date, onChange, onBusy, ai = tru
         <button type="button" className="secondary-button" disabled={Boolean(busy)} onClick={() => void generate(kind)}><Sparkles size={16} />{t(busy === kind ? "sermonGenerating" : label)}</button>
         <AiSkillGuide kind={kind} />
       </div>)}</div>}
-      {busy && busy !== "load" ? <button type="button" className="secondary-button" onClick={async () => {
-        const id = run.current; run.current = null; setBusy(null); onBusy(false); setMessage("sermonCancelled");
-        if (id) { try { await fetch("/api/bulletin-generation/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) }); } catch {} }
-      }}><X size={16} />{t("sermonCancel")}</button> : null}
+      {progress ? <AiGenerationProgress key={progress.attempt} task={progress.kind === "sermon" ? "sermonEnglish" : "sermonSharing"}
+        steps={bulletinProgressSteps(progress.kind)} step={progress.step} state={progress.state}
+        message={progress.message ? t(progress.message) : undefined}
+        cancel={progress.state === "active" ? () => void cancelGeneration() : undefined} /> : null}
     </> : null}
     {message ? <p role="status">{t(message)}</p> : null}
     {kinds.map(({ kind, label }) => { const result = results[kind]; if (!result || result.context?.date !== date || result.context.sermonId !== selected?.id || result.context.version !== selected?.version) return null;

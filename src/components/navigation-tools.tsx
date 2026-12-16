@@ -18,11 +18,11 @@ export function NavigationTools({ canManageSeasonal = false }: { canManageSeason
   </div>;
 }
 
-export function NavigationAccount({ signedIn, authEnabled }: { signedIn: boolean; authEnabled: boolean }) {
+export function NavigationAccount({ signedIn, authEnabled, loginPath = "/" }: { signedIn: boolean; authEnabled: boolean; loginPath?: string }) {
   const { t, locale } = useLanguage();
   return <div className="navigation-tools header-account-tool" lang={locale}>
     {signedIn ? <SignOutButton enabled={authEnabled} compact /> :
-      <Link className="nav-tool nav-tool-account" href="/" aria-label={t("signIn")} title={t("signIn")} data-tooltip={t("signIn")}>
+      <Link className="nav-tool nav-tool-account" href={loginPath} aria-label={t("signIn")} title={t("signIn")} data-tooltip={t("signIn")}>
         <LogIn size={18} aria-hidden="true" />
       </Link>}
   </div>;

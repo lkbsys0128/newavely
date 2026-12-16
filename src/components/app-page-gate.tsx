@@ -37,8 +37,6 @@ export function AppPageGate({
     return (
       <OnboardingPanel
         user={data.user}
-        currentMemberId={data.currentMemberId}
-        members={data.members}
         memberLinkRequests={data.memberLinkRequests}
       />
     );

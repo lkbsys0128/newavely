@@ -1,3 +1,7 @@
+import { GuestCover } from "@/components/member-space/navigation";
+import { AuditLogPageContent } from "@/components/audit-log";
+import { OnboardingPanel } from "@/components/onboarding-panel";
+import { SpacePage } from "@/components/member-space/pages";
 import { notFound } from "next/navigation";
 import { AuthPanel } from "@/components/auth-panel";
 import { WeeklyEditionLink } from "@/components/weekly-edition";
@@ -6,7 +10,7 @@ import { BulletinPage } from "@/components/bulletin-page";
 import { emptyBulletinContent } from "@/lib/bulletin-content";
 import { buildBibleLink } from "@/lib/bible-links";
 import { PrayerMeetingPage } from "@/components/prayer-meeting-page";
-import { AttendanceManager, CalendarPageContent, DashboardOverview, FeedbackPageContent, GroupsPageContent, LinksPageContent, MembersManager, NewFamilyPageContent } from "@/components/dashboard";
+import { AttendanceManager, CalendarPageContent, DashboardOverview, FeedbackPageContent, GroupsPageContent, LinksPageContent, MemberDashboardNotes, MembersManager, NewFamilyPageContent } from "@/components/dashboard";
 import { MemberDetailPageContent } from "@/components/member-detail";
 import { sampleGroups, sampleMembers } from "@/lib/sample-data";
 import { seattleDate } from "@/lib/prayer-meetings";
@@ -21,9 +25,32 @@ import { RoleViewInspector } from "@/components/role-view-inspector";
 import { AiSkillGuide } from "@/components/ai-skill-guide";
 import { publicBulletinCalendarSource } from "@/lib/community-calendar";
 
-export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string }> }) {
+export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string; session?: string; prayer?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
-  const { view, edit, state, image, image2 } = await searchParams;
+  const { view, edit, state, image, image2, session, prayer } = await searchParams;
+  if (view === "audit") return <main className="main-content management-content">
+    <AuditLogPageContent role={state === "denied" ? "member" : "admin"} initial={{ total: 126, page: 1, items: [
+      { id: "1", action: "member.role.update", actorName: "김예시", targetTable: "members", targetId: null,
+        memberSummaries: ["이하늘 · 시애틀 순"], eventSummaries: [], createdAt: "2026-12-15T19:12:00Z",
+        beforeData: { role: "member", status: "active" }, afterData: { role: "staff", status: "active" }, metadata: {} },
+      { id: "2", action: "attendance.toggle", actorName: "이하늘", targetTable: "attendance_records", targetId: null,
+        memberSummaries: ["김예시 · 시애틀 순"], eventSummaries: ["2026-12-13 · 순모임"], createdAt: "2026-12-14T00:11:00Z",
+        beforeData: { status: "absent" }, afterData: { status: "present" }, metadata: {} },
+    ] }} />
+  </main>;
+  const viewer = state === "guest" || state === "pending" ? state : {account:"preview",member:"synthetic"};
+  if (view === "member-home") {
+    if (viewer === "guest") return <main className="main-content"><GuestCover edition={<WeeklyEditionLink date="2026-12-13" />} /></main>;
+    if (viewer === "pending") return <OnboardingPanel user={{ id: "preview", name: "미리보기", email: "", role: "member" }} memberLinkRequests={[]} />;
+    return <main className="main-content management-content"><MemberDashboardNotes messages={[]} /></main>;
+  }
+  if (view === "member-bulletin") {
+    const content = emptyBulletinContent();
+    for (const section of content.sections) for (const row of section.rows) row.person = "";
+    content.sections[2].rows = [{ id:"demo", title:"적용하기", body:"이번 주에 감사한 순간을 기억하고, 그 마음을 누구에게 전할 수 있을지 나눠 봅시다.", person:"", url:"", image:"", standing:false }];
+    return <main className="main-content bulletin-page"><WebBulletinDocument viewer={viewer} title="주일 주보" date="2026-12-13" content={content}/></main>;
+  }
+  if(view==="member-space")return <SpacePage viewer={viewer} view={edit} session={session} prayer={prayer}/>;
   if (view === "ai-skills") return <main className="main-content">
     {(["prayer", "sermon", "sharing", "announcements"] as const).map(kind => <AiSkillGuide key={kind} kind={kind} />)}
   </main>;
@@ -116,6 +143,33 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     bulletin={{ title: "뉴웨이브 주일 주보", event_date: "2026-10-18", image_path: "preview", version: 1 }}
     history={["2026-10-18", "2026-10-11", "2026-10-04"].map((date) => ({ title: "뉴웨이브 주일 주보", event_date: date, image_path: "preview", version: 1 }))}
     imageUrl="/bulletin-preview.jpeg" canEdit={edit === "1"} today="2026-10-23" error="" /></main>;
+  if (view === "prayer-reader") {
+    const song = (detail: string) => ({
+      title: "찬양", detail, sourceUrl: "https://example.org/lyrics", additionalSourceUrls: ["https://example.org/score.png"],
+      sourceLabels: { "https://example.org/lyrics": "가사" },
+    });
+    const history = ["2026-12-09", "2026-12-02", "2026-11-25"].map((date, i) => ({
+      id: `11111111-1111-4111-8111-11111111111${i}`, event_date: date, created_at: date + "T17:00:00Z",
+    }));
+    return <main className="main-content prayer-page"><PrayerMeetingPage
+      viewer={edit === "1" ? viewer : "guest"}
+      meeting={{ ...history[0], updated_at: history[0].created_at, version: 1, entries: [
+        { title: "기도", detail: "시작기도 - 김하늘 형제" },
+        song("주님의 사랑"), song("나의 안에 거하라"),
+        { title: "기도", detail: "릴레이 기도\n마무리 기도 - 이소망" },
+        { title: "묵상/나눔", detail: "시편 23:1–6\n생명의삶 — 나의 목자 되신 주님", sourceUrl: "https://example.org/passage", sourceLabels: { "https://example.org/passage": "성경 말씀" } },
+        song("주의 아름다움은 말로 다"), { title: "찬양", detail: "감사함으로" },
+        { title: "기도", detail: "통성기도\n마무리 기도" },
+      ] }}
+      leaders={edit === "1" ? [
+        { name: "김하늘", avatar: { kind: "preset", preset: "star" } },
+        { name: "이소망", avatar: { kind: "preset", preset: "sprout" } },
+        { name: "김예시", avatar: { kind: "preset", preset: "heart" } },
+        { name: "박예시", avatar: null },
+      ] : []}
+      history={history} canEdit={edit === "1"} editingRequested={edit === "1" && state === "edit"} creating={false} generationEnabled today="2026-12-09" page={1} count={history.length} error="" />
+    </main>;
+  }
   if (view === "prayer") return <main className="main-content prayer-page"><PrayerMeetingPage
     meeting={{ id: "11111111-1111-4111-8111-111111111111", event_date: "2026-09-21", entries: [{ title: "기도", detail: "오프닝 기도" }, { title: "찬양", detail: "주님의 사랑" }, { title: "찬양", detail: "나의 안에 거하라" }, { title: "묵상/나눔", detail: "오늘 우리에게 주신 말씀\n감사한 순간과 함께 나누고 싶은 마음" }, { title: "기도", detail: "공동체를 위한 기도" }, { title: "마무리 기도", detail: "" }], version: 1, created_at: "2026-09-21T00:00:00Z", updated_at: "2026-09-21T00:00:00Z" }}
     history={[]} canEdit={edit === "1"} creating={edit === "1" && state !== "edit"} editingRequested={state === "edit"} today="2026-09-21" page={1} count={1} error="" /></main>;

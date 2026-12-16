@@ -1,20 +1,24 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Check, ExternalLink, RefreshCw, Sparkles, X } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { ExternalLink, RefreshCw, Sparkles, X } from "lucide-react";
 import { loadBulletinAnnouncements } from "@/app/bulletin/actions";
-import { prepareBulletinPart, cancelBulletinPart } from "@/app/sermons/actions";
 import { announcementSourceUrl, allAnnouncementRows, announcementCalendarRows, type AnnouncementImport } from "@/lib/bulletin-announcements";
-import type { BulletinRow } from "@/lib/bulletin-content";
+import type { AnnouncementDraft } from "@/lib/bulletin-sync-review";
+import { BulletinSyncReview } from "./bulletin-sync-review";
 import type { GenerationCandidate } from "@/lib/bulletin-generation";
 import type { MessageKey } from "@/lib/i18n";
 import { useLanguage } from "./language-provider";
 import { AiSkillGuide } from "./ai-skill-guide";
+import { AiGenerationProgress } from "./ai-generation-progress";
+import { useBulletinProgress } from "./use-bulletin-progress";
+import { bulletinProgressSteps } from "@/lib/ai-generation-progress";
 
-export function BulletinAnnouncementSync({ disabled, date, onBusy, onApply, ai = true }: {
+export function BulletinAnnouncementSync({ disabled, date, onBusy, draft, onApply, ai = true }: {
   ai?: boolean;
   disabled: boolean; date: string; onBusy: (busy: boolean) => void;
-  onApply?: (rows: BulletinRow[], dates: BulletinRow[]) => boolean;
+  draft?: AnnouncementDraft;
+  onApply?: (next: AnnouncementDraft) => void;
 }) {
   const { t, locale } = useLanguage();
   const [source, setSource] = useState<AnnouncementImport | null>(null);
@@ -24,14 +28,22 @@ export function BulletinAnnouncementSync({ disabled, date, onBusy, onApply, ai =
   const [busy, setBusy] = useState<"sheet" | "ai" | null>(null);
   const [showOriginal, setShowOriginal] = useState(false);
   const run = useRef<string | null>(null);
-  const uncertainRun = useRef<string | null>(null);
-  const rows = source ? allAnnouncementRows(source) : [];
+  const uncertainRun = useRef<{ id: string; date: string } | null>(null);
+  const generation = useBulletinProgress();
+  const progress = generation.progress?.context === date ? generation.progress : undefined;
+  const rows = useMemo(() => source ? allAnnouncementRows(source) : [], [source]);
   const generated = candidate?.context?.date === date ? candidate : null;
-  const previewRows = generated && !showOriginal ? generated.rows ?? [] : rows;
-  const previewDates = generated && !showOriginal ? generated.events ?? [] : announcementCalendarRows(rows);
+  const { rows: previewRows, dates: previewDates } = useMemo(() => generated && !showOriginal
+    ? { rows: generated.rows ?? [], dates: generated.events ?? [] }
+    : { rows, dates: announcementCalendarRows(rows) }, [generated, showOriginal, rows]);
   const warnings = [...(source?.warnings ?? []), ...(!showOriginal ? generated?.warnings ?? [] : [])];
+  function dismiss() {
+    setSource(null); setCandidate(null); setMessage(null); setReference("");
+    generation.reset();
+  }
   async function load() {
-    setBusy("sheet"); onBusy(true); setMessage(null); setReference("");
+    dismiss();
+    setBusy("sheet"); onBusy(true);
     try {
       const result = await loadBulletinAnnouncements();
       if (!result.data) { setMessage("bulletinAiSheetFailed"); return; }
@@ -41,20 +53,29 @@ export function BulletinAnnouncementSync({ disabled, date, onBusy, onApply, ai =
     finally { setBusy(null); onBusy(false); }
   }
   async function generate() {
-    if (!rows.length || busy) return;
-    const id = uncertainRun.current ?? crypto.randomUUID(); run.current = id;
+    if (!rows.length || busy || run.current) return;
+    const id = uncertainRun.current?.date === date ? uncertainRun.current.id : crypto.randomUUID(); run.current = id;
     setBusy("ai"); onBusy(true); setMessage(null); setReference("");
     try {
-      const result = await prepareBulletinPart({ id, kind: "announcements", date,
-        announcements: rows.map(({ id, title, body, url }) => ({ id, title, body, url })) });
+      const result = await generation.prepare({ id, kind: "announcements", date,
+        announcements: rows.map(({ id, title, body, url }) => ({ id, title, body, url })) }, date);
       if (run.current !== id) return;
-      uncertainRun.current = result.error === "bulletinAiRunning" ? id : null;
+      uncertainRun.current = result.error === "bulletinAiRunning" ? { id, date } : null;
       if (result.candidate) { setCandidate(result.candidate); setShowOriginal(false); }
       else { setMessage(result.error ?? "sermonGenerateFailed"); setReference(result.requestId ?? id); }
-    } catch { if (run.current === id) { uncertainRun.current = id; setMessage("bulletinAiConnection"); setReference(id); } }
+    } catch { if (run.current === id) { uncertainRun.current = { id, date }; setMessage("bulletinAiConnection"); setReference(id); } }
     finally { if (run.current === id) { run.current = null; setBusy(null); onBusy(false); } }
   }
-  return <div className="bulletin-announcement-sync" lang={locale} aria-busy={Boolean(busy)}>
+  async function cancelGeneration() {
+    const id = run.current;
+    if (!id) return;
+    run.current = null;
+    const cancelled = await generation.cancel(id);
+    uncertainRun.current = cancelled ? null : { id, date };
+    setBusy(null); onBusy(false); setMessage(cancelled ? "sermonCancelled" : "bulletinAiConnection");
+    if (!cancelled) setReference(id);
+  }
+  return <div className="bulletin-announcement-sync" lang={locale} aria-busy={busy === "sheet"}>
     {ai && <ol className="bulletin-sync-steps" aria-label={t("bulletinAiSteps")}>
       {["bulletinAiStepSource", "bulletinAiStepPrepare", "bulletinAiStepReview"].map((key, index) => <li key={key} aria-current={index === (!source ? 0 : generated ? 2 : 1) ? "step" : undefined}><span>{index + 1}</span>{t(key as MessageKey)}</li>)}
     </ol>}
@@ -64,24 +85,23 @@ export function BulletinAnnouncementSync({ disabled, date, onBusy, onApply, ai =
       <a href={announcementSourceUrl} target="_blank" rel="noopener noreferrer" className="secondary-button"><ExternalLink size={16} />{t("bulletinSyncSource")}</a>
     </div>
     {ai && <AiSkillGuide kind="announcements" />}
-    {busy === "ai" ? <div role="status"><p>{t("bulletinAiWorking")}</p><button type="button" className="secondary-button" onClick={() => {
-      const id = run.current; run.current = null; uncertainRun.current = null; setBusy(null); onBusy(false); setMessage("sermonCancelled");
-      if (id) void cancelBulletinPart(id).catch(() => {});
-    }}><X size={16} />{t("sermonCancel")}</button></div> : null}
+    {progress ? <AiGenerationProgress key={progress.attempt} task="aiProgressAnnouncements" steps={bulletinProgressSteps("announcements")}
+      step={progress.step} state={progress.state} message={progress.message ? t(progress.message) : undefined}
+      cancel={progress.state === "active" ? () => void cancelGeneration() : undefined} /> : null}
     {message ? <div role="status" className="bulletin-sync-notice"><p>{t(message)}</p>{reference ? <small>{t("bulletinAiReference")}: {reference}</small> : null}</div> : null}
     {source ? <div className="bulletin-sync-preview">
       <div className="bulletin-heading"><strong>{t(generated && !showOriginal ? "sermonReview" : "bulletinSyncAll")} · {previewRows.length}</strong>
         {generated ? <button type="button" className="secondary-button" aria-pressed={showOriginal} onClick={() => setShowOriginal(!showOriginal)}>{t(showOriginal ? "bulletinAiShowResult" : "bulletinAiShowSource")}</button> : null}</div>
-      <ol>{previewRows.map(row => <li key={row.id}><strong>{row.title}</strong><p>{row.body}</p>{row.en?.title ? <strong lang="en">{row.en.title.value}</strong> : null}{row.en?.body ? <p lang="en">{row.en.body.value}</p> : null}{row.url ? <a href={row.url} target="_blank" rel="noopener noreferrer">{t("bulletinSyncLink")}</a> : null}</li>)}</ol>
-      <section><h4>{t("bulletinSyncCalendar")} · {previewDates.length}</h4><ul>{previewDates.map(row => <li key={row.id}>{row.schedule?.date} {row.schedule?.time} {row.title}</li>)}</ul></section>
       {!showOriginal && generated?.excluded?.length ? <details><summary>{t("bulletinAiExcluded")} · {generated.excluded.length}</summary><ul>{generated.excluded.map((row, index) => <li key={index}><strong>{row.title}</strong><p>{row.body}</p></li>)}</ul></details> : null}
       {warnings.length ? <ul role="alert">{warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul> : null}
-      <div className="bulletin-actions"><button type="button" className="secondary-button" disabled={disabled || Boolean(busy)} onClick={() => { setSource(null); setCandidate(null); setMessage(null); setReference(""); }}><X size={16} />{t("bulletinSyncCancel")}</button>
-        {onApply && <button type="button" className="primary-button" disabled={disabled || Boolean(busy) || !previewRows.length} onClick={() => {
-          if (!confirm(t("bulletinSyncConfirm"))) return;
-          if (!onApply(structuredClone(previewRows), structuredClone(previewDates))) { setMessage("bulletinSyncLimit"); return; }
-          setSource(null); setCandidate(null); setReference(""); setMessage("bulletinSyncDone");
-        }}><Check size={16} />{t(generated && !showOriginal ? "sermonApplyResult" : "bulletinAiApplySource")}</button>}</div>
+      {onApply && draft ? <BulletinSyncReview key={date} date={date} draft={draft} rows={previewRows} dates={previewDates}
+        disabled={disabled || Boolean(busy)} cancel={dismiss} onApply={next => {
+          onApply(next); dismiss(); setMessage("bulletinSyncDone");
+        }} /> : <>
+        <ol>{previewRows.map(row => <li key={row.id}><strong>{row.title}</strong><p>{row.body}</p>{row.en?.title ? <strong lang="en">{row.en.title.value}</strong> : null}{row.en?.body ? <p lang="en">{row.en.body.value}</p> : null}{row.url ? <a href={row.url} target="_blank" rel="noopener noreferrer">{t("bulletinSyncLink")}</a> : null}</li>)}</ol>
+        <section><h4>{t("bulletinSyncCalendar")} · {previewDates.length}</h4><ul>{previewDates.map(row => <li key={row.id}>{row.schedule?.date} {row.schedule?.time} {row.title}</li>)}</ul></section>
+        <button type="button" className="secondary-button" disabled={disabled || Boolean(busy)} onClick={dismiss}><X size={16} />{t("bulletinSyncCancel")}</button>
+      </>}
     </div> : null}
   </div>;
 }
