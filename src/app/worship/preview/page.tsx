@@ -1,0 +1,43 @@
+import { notFound } from "next/navigation";
+import type { Task, Week } from "@/lib/weekly-worship";
+import type { Notice } from "@/lib/worship-materials";
+import { WorshipBoard } from "../worship-board";
+
+export const dynamic = "force-dynamic";
+export const metadata = { robots:{index:false, follow:false} };
+
+export default async function Preview({ searchParams }: {searchParams:Promise<{view?:string;first?:string;wrongWeek?:string}>}) {
+  if (process.env.NODE_ENV !== "development" && process.env.VERCEL_ENV !== "preview") notFound();
+  const params=await searchParams;
+  const first=params.first==="1";
+  const wrongWeek=params.wrongWeek==="1";
+  const saturday=first?"2027-01-02":"2026-12-19";
+  const notices:Notice[]=[
+    first ? {phase:"start",title:"새해 인사",body:"옆 사람과 새해 인사를 나눠주세요."}
+      : {phase:"start",title:"성탄 예배",body:"12월 25일 오전 11시에 함께 예배드립니다."},
+    {phase:"start",title:"새가족 모임",body:"예배 후 웰컴 데스크에서 만나요."},
+    {phase:"start",title:"수요 기도회",body:"이번 수요일 오후 8시에 모입니다."},
+    {phase:"end",title:"순모임 안내",body:"예배 후 각 순별로 모여주세요."},
+  ];
+  const sample = (state:Task["state"], assignee:string, time:string, note=""):Task => ({
+    state, assignee, revision:1, at:saturday+"T"+time+":00-08:00", who:assignee, note,
+  });
+  const week:Week = {
+    day:first?"2027-01-03":"2026-12-20", editor:params.view!=="read",
+    canImport:true, sermon:"ready", sermonInfo:{title:"세상의 빛",passage:"마태복음 5:14-16"},
+    bulletin:"draft", checked:saturday+"T21:00:00-08:00",
+    materials:{tab:"sample",sermonZip:"sample",count:notices.length,digest:"sample",
+      ...(wrongWeek && {sheetError:true,sheetIssue:"wrong_week" as const})},
+    basis:{ads:"sample",bulletin:"sample",adSlides:"sample",script:"sample"},
+    tasks:{
+      sermon:sample("done","김하늘","14:12"),
+      music:sample("done","이하람","20:32","마지막 곡은 결단찬양으로 진행합니다."),
+      ads:{...sample("done","박지안","21:15","이번 주 광고를 확인했습니다."),basis:"sample"},
+      sermonSlides:sample("done","최시온","19:10"),
+      adSlides:sample("working","최시온","18:28"),
+      bulletin:sample("review","한서준","20:10"),
+      script:sample("todo","정유진","14:05"),
+    },
+  };
+  return <main className="main-content"><WorshipBoard initial={week} current={week.day} preview={notices} /></main>;
+}

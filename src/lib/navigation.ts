@@ -19,6 +19,7 @@ export const navItems: NavItem[] = [
   { href: "/calendar", label: "캘린더" },
   { href: "/prayer", label: "오늘의 기도회", public: true },
   { href: "/bulletin", label: "주보", public: true },
+  { href: "/worship", label: "이번 주 예배", requiredPermission: "roles:manage" },
   { href: "/sermons", label: "설교 자료", requiredPermission: "roles:manage" },
   { href: "/links", label: "링크", requiredPermission: "links:read", public: true },
   { href: "/feedback", label: "피드백" },
@@ -31,6 +32,8 @@ export function getVisibleNavItems(role: Role | null, access: readonly Individua
 
   return navItems.filter((item) => {
     if (item.hiddenForRoles?.includes(role)) return false;
+    if (item.href === "/worship" && (role === "leader" || access.some(key =>
+      ["ministryLead","sermons","bulletin","publish","sheetSync"].includes(key)))) return true;
     if (item.href === "/sermons" && access.includes("sermons")) return true;
     if (item.href === "/attendance" && (access.includes("attendanceCheck") || access.includes("attendanceManage"))) return true;
     if (item.href === "/new-family" && access.includes("newFamily")) return true;

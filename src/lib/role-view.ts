@@ -12,6 +12,7 @@ export function roleViewSnapshot(role: ViewRole) {
   const scope: MessageKey = !registered ? "scopePublic" : role === "welcome" ? "scopeWelcome" : role === "member" ? "scopeSelf" : role === "staff" || role === "assistant" ? "scopeGroup" : "scopeAll";
   return { scope, rows: navItems.map(item => ({ ...item, visible: visible.has(item.href), detail: (
     !registered ? item.public ? "scopePublic" : "scopeUnavailable"
+      : item.href === "/worship" ? admin ? "wwPermission" : role === "leader" ? "wwRead" : "scopeUnavailable"
       : item.requiredPermission && !hasPermission(role, item.requiredPermission) ? "scopeUnavailable"
       : item.href === "/profile" ? "scopeSelf"
       : item.href === "/" ? "scopeShared"
