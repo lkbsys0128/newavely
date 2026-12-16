@@ -7,7 +7,7 @@ import { WaveLine } from "@/components/wave-line";
 import type { MessageKey } from "@/lib/i18n";
 import { groups, isSunday, labels, recentSteps, shiftWeek, stateLabels, states, steps,
   type Step, type Task, type Update, type Week } from "@/lib/weekly-worship";
-import { adsConfirmed, draftScript, materialLabel, needsReview, usesAds } from "@/lib/worship-materials";
+import { adsConfirmed, draftScript, materialLabel, needsReview, usesAds, type Notice } from "@/lib/worship-materials";
 import { hostDraft, worshipAction } from "./actions";
 import css from "./worship.module.css";
 
@@ -17,7 +17,7 @@ function fields(task?:Task):Update {
   return {state:task?.state ?? "todo", assignee:task?.assignee ?? "", note:task?.note ?? "", script:task?.script};
 }
 
-export function WorshipBoard({initial,current,preview=false}:{initial:Week;current:string;preview?:boolean}) {
+export function WorshipBoard({initial,current,preview}:{initial:Week;current:string;preview?:Notice[]}) {
   const {locale,t}=useLanguage();
   const [week,setWeek]=useState(initial);
   const demo=useRef<Record<string,Week>>({[initial.day]:initial});
@@ -56,11 +56,9 @@ export function WorshipBoard({initial,current,preview=false}:{initial:Week;curre
     setBusy(true);
     setError(undefined);
     try {
-      const result=preview ? {text:draftScript(day,[
-        {phase:"start",title:"성탄 예배",body:"12월 25일 오전 11시에 함께 예배드립니다."},
-        {phase:"start",title:"새가족 모임",body:"예배 후 웰컴 데스크에서 만나요."},
-        {phase:"end",title:"순모임 안내",body:"예배 후 각 순별로 모여주세요."},
-      ],locale)} : await hostDraft(day,locale,materials.digest);
+      const result=preview ? {text:draftScript(day,materials.digest==="revised"
+        ? [...preview,{phase:"start",title:"주차 안내",body:"오늘은 북쪽 주차장을 이용해주세요."}]
+        : preview,locale)} : await hostDraft(day,locale,materials.digest);
       if (result.error) setError(result.error);
       else setDraft({...draft,state:"review",script:result.text});
     } catch { setError("wwError"); }
@@ -81,7 +79,7 @@ export function WorshipBoard({initial,current,preview=false}:{initial:Week;curre
         next=demo.current[target] ?? {day:target, editor, tasks:{}};
         if (sync && editor) {
           const digest="revised";
-          next={...next,checked:new Date().toISOString(),materials:{...materials,digest,count:7},
+          next={...next,checked:new Date().toISOString(),materials:{...materials,digest,count:preview.length+1},
             basis:{...week.basis,ads:digest,bulletin:digest,adSlides:digest,script:digest}};
           demo.current[target]=next;
         }

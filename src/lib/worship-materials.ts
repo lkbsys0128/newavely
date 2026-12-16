@@ -33,22 +33,23 @@ export function archiveMatches(file: string, kind:"sermon"|"ads") {
 
 export function scriptRows(sections: AnnouncementImport["sections"]): Notice[] {
   return sections.flatMap(section => {
-    const name = section.name.replace(/\s/g,"");
-    const phase = /^(예배시작|예배전)광고/.test(name) ? "start" : name.startsWith("예배후광고") ? "end" : "other";
-    return section.rows.map(({ title,body }) => ({ phase, title, body } as Notice));
+    const name = section.name.normalize().replace(/\s/g,"").replace(/^에배/, "예배");
+    const phase: Notice["phase"] = /^(예배시작|예배전)광고/.test(name) ? "start" : name.startsWith("예배후광고") ? "end" : "other";
+    return section.rows.map(({ title,body }) => ({ phase, title, body }));
   });
 }
 
 export function draftScript(day: string, rows: Notice[], locale: "ko" | "en") {
   const ko = locale === "ko";
   const start = rows.filter(r => r.phase === "start");
+  if (!start.length) return "";
   const end = firstSunday(day) ? rows.filter(r => r.phase === "end") : [];
   const items = (list: Notice[]) => list.map(({title,body},i) =>
     (i+1)+". "+title+(body.trim() ? "\n"+body.trim() : "")).join("\n\n");
   return [
-    start.length ? [ko ? "[예배 시작광고]" : "[Opening announcements]",
+    [ko ? "[예배 시작광고]" : "[Opening announcements]",
       ko ? "뉴웨이브 주일예배에 오신 여러분을 환영합니다. 함께 나눌 소식입니다." : "Welcome to Newave Sunday worship. Here are our announcements.",
-      items(start)].join("\n\n") : "",
+      items(start)].join("\n\n"),
     end.length ? [ko ? "[예배 후 광고]" : "[Closing announcements]",
       ko ? "예배를 마치며 몇 가지 소식을 더 전해드립니다." : "Before we go, a few more announcements.",
       items(end)].join("\n\n") : "",

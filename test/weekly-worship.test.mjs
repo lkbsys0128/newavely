@@ -44,6 +44,9 @@ test("worship: only include closing notices on the first Sunday and never includ
     assert.doesNotMatch(draftScript("2026-12-20",rows,locale),/title[12]/);
   }
   assert.equal(draftScript("2026-12-20",rows.slice(1),"ko"),"");
+  assert.equal(draftScript("2027-01-03",rows.slice(1),"ko"),"");
+  const typo=scriptRows([{name:"에배 후 광고",rows:[{title:"title1",body:"body1"}]}]);
+  assert.match(draftScript("2027-01-03",[rows[0],...typo],"ko"),/body1/);
 });
 
 test("weekly worship: a ministry grant reveals only preparation, not sermon or audit access",()=>{
