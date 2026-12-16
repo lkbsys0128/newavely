@@ -236,16 +236,35 @@
   width: 100%;
   min-width: 0;
 }
-.prayer-worship-content .mx-prayer-board-link {
-  display: inline-flex;
+.prayer-worship-row.prayer-sharing-step {
+  grid-template-columns: minmax(0, 1fr);
+  padding-block: 8px;
+}
+.prayer-sharing-step > h2 { margin: 0; }
+.prayer-sharing-step > h2 button {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  width: 100%;
+  text-align: start;
   align-items: center;
   min-height: 44px;
   gap: 6px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
   color: var(--accent);
+  font-size: 16px;
   font-weight: var(--font-weight-ui);
-  text-decoration: none;
 }
-.mx-prayer-board-link:hover { text-decoration: underline; }
+.prayer-sharing-step > h2 button:is(:hover, :active) { background: var(--interaction-hover); }
+.prayer-sharing-step > h2 button:focus-visible { outline: 2px solid var(--accent); }
+.prayer-sharing-step button[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.prayer-sharing-step > .prayer-worship-content { padding-inline-start: 28px; }
+.prayer-sharing-panel:not([hidden]) { padding: 4px 0 12px; }
+.prayer-sharing-panel .mx-block { padding-block: 12px 0; }
+.prayer-sharing-panel .mx-topic-line h2 { font-size: 16px; }
+.prayer-sharing-panel .mx-topic-line, .mx-prayer-attendance .mx-tools { scroll-margin-bottom: 150px; }
 .page-view:has(> .mx-note-trigger),
 .web-bulletin:has(.mx-note-trigger) {
   padding-bottom: 72px;
@@ -266,6 +285,13 @@
   background: var(--interaction-solid);
   color: var(--interaction-solid-ink);
   cursor: pointer;
+}
+.page-view:has(> .mx-attendance-trigger) { padding-bottom: 132px; }
+.mx-note-trigger.mx-attendance-trigger {
+  translate: 0 -62px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--accent);
 }
 .mx-note-trigger:hover { filter: brightness(1.08); }
 .mx-note-trigger span { display: none; }

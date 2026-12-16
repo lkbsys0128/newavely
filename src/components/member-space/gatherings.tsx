@@ -467,7 +467,20 @@ function Roster({
   );
 }
 
-function Prayers({ actor, item, title }: { actor: Actor; item: Session; title: string }) {
+export function MeetingPrayers({ actor, prayer, date }: { actor: Actor; prayer: string; date: string }) {
+  const { t } = useLanguage();
+  const listing = usePrivate<Sessions>(actor, "sessions", { includeUpcomingPrayers: true }, 30000);
+  if (!listing.data) return <Status {...listing} />;
+  const item = listing.data.items.find(s => s.kind === "prayer" && s.source === prayer && s.date === date);
+  if (!item || item.sharingClosed) return <p>{t("mxPrayerUnavailable")}</p>;
+  if (item.state === "cancelled" || item.state === "revoked") return <p>{t(states[item.state])}</p>;
+  if (!item.session || !canReadPrayers(item)) {
+    return <p>{t(item.state === "waiting" && !item.today ? "mxPrayerAttendanceUpcoming" : "mxPrayerUnconfirmed")}</p>;
+  }
+  return <Prayers key={item.session} actor={actor} item={item} />;
+}
+
+function Prayers({ actor, item, title }: { actor: Actor; item: Session; title?: string }) {
   const { locale, t } = useLanguage();
   const session = item.session;
   const result = usePrivate<Topic[]>(actor, item.board ? "board" : "prayers", { session }, 15000);
@@ -524,7 +537,7 @@ function Prayers({ actor, item, title }: { actor: Actor; item: Session; title: s
   if (!result.data) return <Status {...result} />;
   return (
     <>
-      <Heading eyebrow={item.date + " · " + title} title={t("mxMutual")} wave={false} />
+      {title && <Heading eyebrow={item.date + " · " + title} title={t("mxMutual")} wave={false} />}
       <small>
         <Users aria-hidden size={16} />
         {t("mxOnly")}

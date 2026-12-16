@@ -153,6 +153,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     }));
     return <main className="main-content prayer-page"><PrayerMeetingPage
       viewer={edit === "1" ? viewer : "guest"}
+      isAdmin={edit === "1" && state === "admin"}
       meeting={{ ...history[0], updated_at: history[0].created_at, version: 1, entries: [
         { title: "기도", detail: "시작기도 - 김하늘 형제" },
         song("주님의 사랑"), song("나의 안에 거하라"),
