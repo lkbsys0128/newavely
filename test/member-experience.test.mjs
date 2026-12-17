@@ -419,7 +419,7 @@ test("prayer attendance is available after saving and can only be recorded by ad
     await db.exec(read("db/003_audit_logs.sql").split("create or replace function record_audit_log")[0]);
     await setup(`update app_private.space_policy set enabled=true;
       insert into public.groups (id,name) values ('${id(30)}','Fixture group');`);
-    for (const [n, role] of [[1, "admin"], [2, "member"], [3, "member"], [4, "staff"], [5, "member"], [6, "member"], [7, "member"], [8, "member"]]) {
+    for (const [n, role] of [[1, "admin"], [2, "member"], [3, "member"], [4, "staff"], [5, "member"], [6, "member"], [7, "member"], [8, "member"], [9, "owner"]]) {
       await setup(`insert into auth.users(id) values('${id(n)}');
         insert into public.members(id,auth_user_id,name,role,status,group_id,custom_fields)
         values('${id(n + 100)}',${n === 5 ? "null" : `'${id(n)}'`},'Person ${n}','${role}',
@@ -460,6 +460,13 @@ test("prayer attendance is available after saving and can only be recorded by ad
     await setup(`update public.prayer_meetings set event_date=${today}-1 where id='${legacy}';
       update public.prayer_meetings set event_date=${today} where id='${future}';`);
 
+    assert.equal((await run(9, "view")).canRecord, true);
+    assert.deepEqual(await run(9, "find", { purpose: "attendance", query: "Person 9" }), []);
+    assert.equal(await run(9, "mark", member(9)), null);
+    assert.deepEqual((await run(2, "find", { purpose: "attendance", query: "Person 9" })).map(p => p.id), [id(109)]);
+    assert.equal((await run(2, "mark", member(9))).ok, true);
+    assert.equal((await run(9, "view")).confirmed, true);
+
     assert.equal((await run(2, "view")).canRecord, true);
     assert.equal((await run(2, "view")).delegates, null);
     assert.equal(await run(2, "grant", member(3)), null);
@@ -473,7 +480,7 @@ test("prayer attendance is available after saving and can only be recorded by ad
     assert.equal((await run(3, "view")).confirmed, true);
     assert.equal((await run(2, "mark", member(5))).ok, true);
     assert.equal((await run(2, "mark", member(5))).ok, true);
-    assert.deepEqual((await run(1, "view")).roster.map(p => p.id), [id(103), id(105)]);
+    assert.deepEqual((await run(1, "view")).roster.map(p => p.id), [id(103), id(105), id(109)]);
     assert.equal((await run(3, "view")).canShare, true);
     const session = (await gathering(3, "sessions")).items.find(p => p.source === future).session;
     assert.equal(await gathering(2, "board", { session }), null);

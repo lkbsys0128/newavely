@@ -82,7 +82,8 @@ export function PrayerAttendance({ actor, prayer, inline = false }: AttendancePr
       {inline ? <p>{date}</p> : <Heading eyebrow={date} title={t("mxPrayerAttendance")} wave={false} />}
       {item.cancelled ? <p>{t("mxCancelled")}</p> : item.confirmed ? (
         <p className="mx-confirmed"><Check aria-hidden />{t("mxConfirmed")}</p>
-      ) : <p>{t(item.upcoming ? "mxPrayerAttendanceUpcoming" : "mxPrayerAttendancePending")}</p>}
+      ) : <p>{t(item.canRecord ? "mxPrayerAttendanceAskAnother" :
+        item.upcoming ? "mxPrayerAttendanceUpcoming" : "mxPrayerAttendancePending")}</p>}
       {announcement && <small role="status">{announcement}</small>}
       {mutation.error && <p role="alert">{t(mutation.error)}</p>}
       {item.canAssign && (
