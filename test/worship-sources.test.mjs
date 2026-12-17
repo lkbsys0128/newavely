@@ -259,7 +259,7 @@ test("worship: sheet headings preserve trailing years without treating a time as
   }
 });
 
-test("worship host draft: requires current approval and sheet access before and after reading",async()=>{
+test("worship host draft: live unconfirmed notices allow drafts but not AI; recheck sources and access",async()=>{
   const digest="a".repeat(64);
   let reads=0, access=true, revoked=false, changed=false;
   const week={editor:true,basis:{script:digest},materials:{digest},tasks:{ads:{state:"done",basis:digest}}};
@@ -287,12 +287,29 @@ test("worship host draft: requires current approval and sheet access before and 
   assert.equal((await hostDraft(day)).error,"wwCheckAds");
   assert.equal(reads,0);
   access=true;
+  delete week.tasks.ads;
+  week.materials.sheetError=true;
+  assert.ok((await hostDraft(day)).error);
+  delete week.materials.sheetError;
+  week.materials.sheetPending=true;
+  assert.ok((await hostDraft(day)).error);
+  delete week.materials.sheetPending;
+  assert.equal(reads,0);
   const {text}=await hostDraft(day);
   assert.equal(text.match(/Opening/g).length,3);
   assert.doesNotMatch(text,/Closing/);
   const rewrite=instructions=>load("src/app/worship/actions.ts").hostDraft(day,digest,
     {...hostFields(day),source:digest,birthdays:"private name",instructions},"all",text,
     {kind:"start",title:"One",body:"Opening A"});
+  assert.equal((await rewrite("짧게")).error,"wwCheckAds");
+  assert.equal(reads,1);
+  changed=true;
+  assert.equal((await hostDraft(day)).error,"wwSheetChanged");
+  changed=false;
+  week.tasks.ads={state:"done",basis:"b".repeat(64)};
+  assert.equal((await hostDraft(day)).text,text);
+  assert.equal((await rewrite("짧게")).error,"wwCheckAds");
+  week.tasks.ads.basis=digest;
   assert.equal((await rewrite("짧게")).text,"새로운 안내입니다.");
   assert.equal((await rewrite("change time")).error,"mcFacts");
   changed=true;

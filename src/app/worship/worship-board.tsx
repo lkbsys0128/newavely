@@ -280,7 +280,7 @@ export function WorshipBoard({initial,current,preview,canDiagnose=false}:{initia
                 {link && <a href={link} target="_blank" rel="noopener noreferrer">{t("wwSource")}<ExternalLink size={14} aria-hidden/></a>}
               </div>
               {changed && !(key==="ads" && blocked) && <p className={css.warning}>{t("wwChanged")}</p>}
-              {editor && blocked && key!=="ads" && <small>{t(early?"wwAdsLater":"wwCheckAds")}</small>}
+              {editor && blocked && key!=="ads" && (early || key!=="script") && <small>{t(early?"wwAdsLater":"wwCheckAds")}</small>}
               {key==="script" && (task?.published && !changed && adsConfirmed(week)
                 ? <ScriptReader text={task.published} day={day}/> : <small>{t("mcNoScript")}</small>)}
               {editor ? <form onSubmit={event=>{event.preventDefault();void change(day,key);}}>
