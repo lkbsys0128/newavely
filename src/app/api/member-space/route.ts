@@ -34,6 +34,8 @@ export async function POST(request: Request) {
       if (typeof args?.prayer !== "string" || !spaceUuid.test(args.prayer)) return denied();
       if (op === "prayer_attendance_find") {
         if (typeof args.query !== "string" || args.query.length > 100 || !["attendance", "delegate"].includes(args.purpose)) return denied();
+      } else if (op === "prayer_attendance_self") {
+        if (Object.hasOwn(args, "member")) return denied();
       } else if (op !== "prayer_attendance_view" && (typeof args.member !== "string" || !spaceUuid.test(args.member))) {
         return denied();
       }

@@ -74,7 +74,7 @@ test("member API validates the current viewer, rejects stale tabs and never forw
     { account: "other", member: "m" },
     { account: "a", member: "relinked" },
   ]) {
-    for (const op of ["archive", "board", "share_for", "reflection", "prayer_attendance_view"])
+    for (const op of ["archive", "board", "share_for", "reflection", "prayer_attendance_view", "prayer_attendance_self"])
       assert.equal((await send(op, "same-origin", { prayer: "00000000-0000-4000-8000-000000000001" })).status, 403);
   }
   viewer = { account: "a", member: "m" };
@@ -98,4 +98,7 @@ test("member API validates the current viewer, rejects stale tabs and never forw
   assert.equal((await send("confirm_prayer", "same-origin", { prayer })).status, 403);
   assert.equal((await send("prayer_attendance_view", "same-origin", { prayer })).status, 200);
   assert.deepEqual(calls.at(-1), ["my_prayer_attendance", "prayer_attendance_view", "a", "m"]);
+  assert.equal((await send("prayer_attendance_self", "same-origin", { prayer, member: prayer })).status, 403);
+  assert.equal((await send("prayer_attendance_self", "same-origin", { prayer })).status, 200);
+  assert.deepEqual(calls.at(-1), ["my_prayer_attendance", "prayer_attendance_self", "a", "m"]);
 });

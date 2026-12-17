@@ -165,8 +165,9 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
     await db.exec(read("test/sql/storage-fixture.sql"));
     const schema=read("db/schema.sql");
     const migration=read("db/084_weekly_worship.sql").trimEnd()+"\n\n"+read("db/085_worship_week_access.sql").trimEnd();
-    assert.ok(schema.trimEnd().endsWith(migration));
-    await db.exec(schema.slice(0,schema.lastIndexOf(migration)));
+    const migrationStart=schema.indexOf(migration);
+    assert.ok(migrationStart>0);
+    await db.exec(schema.slice(0,migrationStart));
     await db.exec(read("db/003_audit_logs.sql").split("create or replace function record_audit_log")[0]);
     for(const [n,role] of [[1,"admin"],[2,"leader"],[3,"member"],[4,"member"],[5,"owner"],[6,"member"]]){
       await db.exec(`insert into auth.users(id) values('${id(n)}');
