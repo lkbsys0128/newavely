@@ -8,7 +8,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { groups, isSunday, labels, recentSteps, shiftWeek, stateLabels, states, steps,
   type Step, type Task, type Update, type Week } from "@/lib/weekly-worship";
 import { adsConfirmed, materialLabel, needsReview, sheetErrorLabel, usesAds, type Notice } from "@/lib/worship-materials";
-import { refreshWorshipWeek, worshipAction } from "./actions";
+import { refreshWorshipWeek, setNextWorshipOpen, worshipAction } from "./actions";
 import { ScriptEditor, ScriptReader } from "./script-editor";
 import css from "./worship.module.css";
 
@@ -30,13 +30,17 @@ export function WorshipBoard({initial,current,preview,canDiagnose=false}:{initia
   const [refreshFailed,setRefreshFailed]=useState(false);
   const [notice,setNotice]=useState<MessageKey>();
   const [error,setError]=useState<MessageKey>();
-  const {day,tasks,editor}=week;
+  const {day,tasks}=week;
+  const editor=week.editor && day>=current;
   const done=steps.filter(key=>tasks[key]?.state==="done" && !needsReview(week,key)).length;
   const {materials,checked}=week;
   const incomplete=materials?.docsError || materials?.driveError || (materials?.sheetError && !materials.sheetIssue);
   const recent=recentSteps(tasks);
   const isCurrent=current===day;
-  const paused=!!preview || !isCurrent || busy || !!open;
+  const early=day>current;
+  const nextDay=shiftWeek(day,1);
+  const canAdvance=day<current || (isCurrent && week.nextOpen);
+  const paused=!!preview || day<current || busy || !!open;
   useEffect(()=>{
     if (paused) return;
     let stopped=false;
@@ -50,14 +54,15 @@ export function WorshipBoard({initial,current,preview,canDiagnose=false}:{initia
       if (stopped || running || document.hidden || !navigator.onLine) return;
       running=true;
       try {
-        const result=await refreshWorshipWeek();
+        const result=early ? await worshipAction({day}) : await refreshWorshipWeek();
         if (stopped || document.hidden) return;
         if ("error" in result) {
           if (result.error==="wwForbidden") window.location.replace("/");
+          if (result.error==="wwLocked") window.location.replace("/worship");
           setRefreshFailed(true);
           return;
         }
-        if (result.week.day!==day) {
+        if (result.week.day!==day || (early && result.week.currentSunday!==current)) {
           window.location.replace("/worship");
           return;
         }
@@ -80,7 +85,7 @@ export function WorshipBoard({initial,current,preview,canDiagnose=false}:{initia
       document.removeEventListener("visibilitychange",resume);
       window.removeEventListener("online",resume);
     };
-  },[paused,day]);
+  },[paused,day,early,current]);
   const date=new Intl.DateTimeFormat(locale==="ko"?"ko-KR":"en-US",{
     timeZone:"UTC",month:"long",day:"numeric",year:"numeric",weekday:locale==="ko"?undefined:"short",
   }).format(new Date(day+"T12:00:00Z"))+(locale==="ko"?" 주일":"");
@@ -105,6 +110,25 @@ export function WorshipBoard({initial,current,preview,canDiagnose=false}:{initia
     setNotice(undefined);
   }
 
+  async function toggleOpening() {
+    if (busy || open || !isCurrent || !week.canManageOpening) return;
+    setBusy(true);
+    setError(undefined);
+    setNotice(undefined);
+    try {
+      const nextOpen=!week.nextOpen;
+      if (preview) {
+        demo.current[day]={...week,nextOpen};
+        setWeek(demo.current[day]);
+      } else {
+        const result=await setNextWorshipOpen(nextDay,nextOpen);
+        if ("error" in result) setError(result.error);
+        else setWeek(result.week);
+      }
+    } catch { setError("wwError"); }
+    finally { setBusy(false); }
+  }
+
   async function change(target:string, key?:Step, sync=false, publish=false) {
     if (busy || !isSunday(target) || (!key && !canLeave())) return;
     setBusy(true);
@@ -117,8 +141,11 @@ export function WorshipBoard({initial,current,preview,canDiagnose=false}:{initia
         basis:week.basis?.[key],digest:preview?undefined:materials?.digest} : undefined;
       let next:Week;
       if (preview) {
-        next=demo.current[target] ?? {day:target, editor, tasks:{}};
-        if (sync && editor) {
+        next=demo.current[target] ?? {day:target, editor:initial.editor && target>=current, tasks:{}};
+        if (sync && editor && early) {
+          next={...next,checked:new Date().toISOString(),materials:{sheetPending:true,tab:"sample",sermonZip:"sample"}};
+          demo.current[target]=next;
+        } else if (sync && editor) {
           const digest="revised";
           next={...next,checked:new Date().toISOString(),materials:{...materials,digest,count:preview.length+1,
               sheetError:undefined,sheetIssue:undefined},
@@ -160,7 +187,7 @@ export function WorshipBoard({initial,current,preview,canDiagnose=false}:{initia
       <div className={css.top}>
         <h1>{t(isCurrent?"wwTitle":"wwWeek")}</h1>
         {preview && <small>{t("wwDemo")}</small>}
-        {!editor && <small>{t("wwReadOnly")}</small>}
+        {!editor && <small>{t(day<current?"wwPast":"wwReadOnly")}</small>}
         <button className={css.icon} type="button" disabled={busy} onClick={()=>change(day)}
           title={t("wwReload")} aria-label={t("wwReload")}><RefreshCw size={18} aria-hidden /></button>
       </div>
@@ -168,10 +195,16 @@ export function WorshipBoard({initial,current,preview,canDiagnose=false}:{initia
         <button type="button" className={css.icon} aria-label={t("wwPrevious")} title={t("wwPrevious")}
           disabled={busy||!isSunday(shiftWeek(day,-1))} onClick={()=>change(shiftWeek(day,-1))}><ChevronLeft aria-hidden /></button>
         <time dateTime={day}>{date}</time>
-        <button type="button" className={css.icon} aria-label={t("wwNext")} title={t("wwNext")}
-          disabled={busy||!isSunday(shiftWeek(day,1))} onClick={()=>change(shiftWeek(day,1))}><ChevronRight aria-hidden /></button>
+        {canAdvance && isSunday(nextDay) ? <button type="button" className={css.icon} aria-label={t("wwNext")} title={t("wwNext")}
+          disabled={busy} onClick={()=>change(nextDay)}><ChevronRight aria-hidden /></button> : <span className={css.icon} aria-hidden/>}
       </div>
+      {isCurrent && week.canManageOpening && <label className={css.opening}>
+        <input type="checkbox" role="switch" checked={!!week.nextOpen} disabled={busy || !!open}
+          onChange={toggleOpening}/>
+        {t("wwOpenNext")} <time dateTime={nextDay}>{nextDay.slice(5).replace("-","/")}</time>
+      </label>}
       {!isCurrent && <button className={css.jump} type="button" disabled={busy} onClick={()=>change(current)}>{t("wwCurrent")}</button>}
+      {early && <small className={css.early}>{t("wwEarlyInfo")}</small>}
       <div className={css.summary}>
         <div><span>{t("wwProgress")}</span><strong>{done} / {steps.length}</strong></div>
         <WaveLine/>
@@ -181,19 +214,19 @@ export function WorshipBoard({initial,current,preview,canDiagnose=false}:{initia
         <div style={{width:(done/steps.length*100)+"%"}}/>
       </div>
       <span className={css.sr} role="status">{notice && t(notice)}</span>
-      {(checked || (isCurrent && editor) || canDiagnose) && <div className={css.sources}>
+      {(checked || editor || canDiagnose) && <div className={css.sources}>
         <small>{checked ? <>{t("wwChecked")} <time dateTime={checked}>{stamp({at:checked})} PT</time></> : t("wwUnchecked")}</small>
-        {canDiagnose && editor && <a href={"/worship?date="+day+"&diagnose=1"} target="_blank" rel="noopener noreferrer">
+        {canDiagnose && <a href={"/worship?date="+day+"&diagnose=1"} target="_blank" rel="noopener noreferrer">
           <ScanSearch size={16} aria-hidden/>{t("wwDiagnose")}
         </a>}
-        {isCurrent && editor && <button type="button" disabled={busy} onClick={()=>change(day,undefined,true)}
+        {editor && <button type="button" disabled={busy} onClick={()=>change(day,undefined,true)}
           title={t(preview?"wwSampleSync":"wwSync")}>
           <CloudDownload size={16} aria-hidden/>{t(checking?"wwSyncing":"wwSync")}
         </button>}
       </div>}
       {materials?.sheetIssue && <p className={css.sheetWarning} role="status">{t(sheetErrorLabel(materials.sheetIssue))}</p>}
       {incomplete && <small role="status">{t("wwPartial")}</small>}
-      {refreshFailed && isCurrent && <small role="status">{t("wwRefreshFailed")}</small>}
+      {refreshFailed && day>=current && <small role="status">{t("wwRefreshFailed")}</small>}
       {error && !open && <p role="alert">{t(error)}</p>}
     </header>
 
@@ -203,12 +236,12 @@ export function WorshipBoard({initial,current,preview,canDiagnose=false}:{initia
         const task=tasks[key];
         const changed=needsReview(week,key);
         const state=changed ? "review" : task?.state ?? "todo";
-        const label=materialLabel(week,key);
+        const label=early && key==="ads" ? "wwAdsLater" : materialLabel(week,key);
         const found=label==="wwReady" || label==="wwDraft" || label==="wwPublished" ||
           label==="wwTab" || label==="wwZip" || label==="wwSheet";
-        const link=week.links?.[key];
-        const blocked=key==="ads" ? Boolean(materials?.sheetError || (isCurrent && !materials?.digest))
-          : Boolean(materials && usesAds(key) && !adsConfirmed(week));
+        const link=key==="ads" && !isCurrent ? undefined : week.links?.[key];
+        const blocked=key==="ads" ? Boolean(materials?.sheetError || !materials?.digest)
+          : Boolean((early || materials) && usesAds(key) && !adsConfirmed(week));
         const Symbol=symbols[state];
         const expanded=open===key;
         const [name,team]=labels[key];
@@ -247,7 +280,7 @@ export function WorshipBoard({initial,current,preview,canDiagnose=false}:{initia
                 {link && <a href={link} target="_blank" rel="noopener noreferrer">{t("wwSource")}<ExternalLink size={14} aria-hidden/></a>}
               </div>
               {changed && !(key==="ads" && blocked) && <p className={css.warning}>{t("wwChanged")}</p>}
-              {editor && blocked && key!=="ads" && <small>{t("wwCheckAds")}</small>}
+              {editor && blocked && key!=="ads" && <small>{t(early?"wwAdsLater":"wwCheckAds")}</small>}
               {key==="script" && (task?.published && !changed && adsConfirmed(week)
                 ? <ScriptReader text={task.published} day={day}/> : <small>{t("mcNoScript")}</small>)}
               {editor ? <form onSubmit={event=>{event.preventDefault();void change(day,key);}}>

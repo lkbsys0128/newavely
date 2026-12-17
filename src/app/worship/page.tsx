@@ -20,9 +20,10 @@ export default async function Page({searchParams}:{searchParams:Promise<{date?:s
   const result=await worshipAction({day});
   if ("error" in result) {
     if (result.error==="wwForbidden") redirect("/");
+    if (result.error==="wwLocked") redirect("/worship");
     return <main className="main-content"><LocalizedText id="wwError" /></main>;
   }
-  const diagnostics=await worshipDiagnostics(day,result.week.editor,requested);
+  const diagnostics=await worshipDiagnostics(day,result.week.editor || !!result.week.canManageOpening,requested);
   if (requested) {
     if (!diagnostics?.report) notFound();
     return <main className="main-content"><SourceReport day={day} report={diagnostics.report}/></main>;

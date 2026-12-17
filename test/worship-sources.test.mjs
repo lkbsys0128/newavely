@@ -12,6 +12,44 @@ const rows = [
 
 const fixture=(options={})=>sourceFixture({sheetRows:rows,...options});
 
+test("early Sunday uses only date-specific sources until Seattle Monday, then locks the archive",async()=>{
+  let today="2026-12-13",nextOpen=false,saved;
+  const rpc=async(name,params)=>{
+    if(name==="set_worship_week_open"){
+      assert.equal(params.p_day,day);
+      nextOpen=params.p_open;
+      return {};
+    }
+    assert.equal(name,"worship_week");
+    if(params.p_day===day && today==="2026-12-13" && !nextOpen) return {error:{message:"week_locked"}};
+    if(params.p_materials) saved={checked:new Date().toISOString(),sourceRevision:params.p_revision+1,
+      materials:today==="2026-12-13"?{...params.p_materials,sheetPending:true}:params.p_materials};
+    return {data:{day:params.p_day,nextOpen,editor:true,tasks:{},sourceRevision:0,...saved}};
+  };
+  const {load,paths,scopes}=fixture({sunday:day,mocks:{
+    "@/lib/prayer-meetings":{seattleDate:()=>today},
+    "@/lib/supabase/request-auth":{getRequestAuth:async()=>({user:{id:"fixture"},supabase:{rpc}})},
+    "@/lib/supabase/service-role":{createServiceRoleClient:assert.fail},
+  }});
+  const {worshipAction,setNextWorshipOpen,refreshWorshipWeek}=load("src/app/worship/actions.ts");
+  assert.equal((await worshipAction({day,sync:0})).error,"wwLocked");
+  assert.equal((await setNextWorshipOpen("2026-12-27",true)).error,"wwLocked");
+  assert.equal(paths.length,0);
+  assert.ok((await setNextWorshipOpen(day,true)).week.nextOpen);
+  const early=await worshipAction({day,sync:0});
+  assert.ok(early.week.materials.sheetPending);
+  assert.equal(early.week.materials.digest,undefined);
+  assert.equal(scopes.length,2);
+  assert.doesNotMatch(JSON.stringify(paths),/spreadsheets/);
+  today="2026-12-14";
+  const current=await refreshWorshipWeek();
+  assert.equal(current.week.materials.count,4);
+  assert.equal(current.week.sourceRevision,2);
+  const count=paths.length;
+  assert.equal((await worshipAction({day:"2026-12-13",sync:0})).error,"wwPast");
+  assert.equal(paths.length,count);
+});
+
 test("automatic worship refresh: Seattle Sunday, shared Google read, revision conflict and role lab isolation",async()=>{
   const initial={day,editor:true,tasks:{},sourceRevision:0};
   let saved;
