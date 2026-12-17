@@ -24,6 +24,7 @@ export default async function Preview({ searchParams }: {searchParams:Promise<{v
   });
   const week:Week = {
     day:first?"2027-01-03":"2026-12-20", editor:params.view!=="read",
+    canManageOpening:params.view!=="read" && params.view!=="editor", nextOpen:false,
     canImport:true, sermon:"ready", sermonInfo:{title:"세상의 빛",passage:"마태복음 5:14-16"},
     bulletin:"draft", checked:saturday+"T21:00:00-08:00",
     materials:{tab:"sample",sermonZip:"sample",count:notices.length,digest:"sample",

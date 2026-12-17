@@ -6,7 +6,7 @@ import { upcomingSunday } from "@/lib/sermons";
 import { seattleDate } from "@/lib/prayer-meetings";
 import { announcements, checkWorshipSources, withLinks, WorshipSheetError } from "@/lib/worship-sources";
 import { adsConfirmed, sheetErrorLabel, usesAds } from "@/lib/worship-materials";
-import { isSunday, states, steps, type Week } from "@/lib/weekly-worship";
+import { isSunday, shiftWeek, states, steps, type Week } from "@/lib/weekly-worship";
 
 import { createScript, hostSchema, scriptIssue, sameFacts, incomplete, type Host, type Scope } from "@/lib/worship-mc";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
@@ -30,8 +30,11 @@ export async function worshipAction(input: z.input<typeof request>): Promise<
   const parsed = request.safeParse(input);
   if (!parsed.success) return {error:"wwError"};
   const {day, update, sync} = parsed.data;
-  const current = day===upcomingSunday(seattleDate());
-  if (sync!==undefined && (update || !current)) return {error:"wwError"};
+  const sunday=upcomingSunday(seattleDate());
+  const current=day===sunday, early=day>sunday;
+  if (sync!==undefined && update) return {error:"wwError"};
+  if (day<sunday && (update || sync!==undefined)) return {error:"wwPast"};
+  if (day>shiftWeek(sunday,1)) return {error:"wwLocked"};
   try {
     const {supabase, user} = await getRequestAuth();
     if (!user) return {error:"wwForbidden"};
@@ -42,11 +45,12 @@ export async function worshipAction(input: z.input<typeof request>): Promise<
     if (update?.key==="script" && !publishing && update.state!=="review") return {error:"mcReview"};
     if (sync!==undefined || checkAds) {
       const {data:week,error}=await supabase.rpc("worship_week",{p_day:day});
+      if (error?.message==="week_locked" || (early && week && !week.nextOpen)) return {error:"wwLocked"};
       if (error || !week?.editor) return {error:"wwForbidden"};
       if (publishing && (!week.canImport || !adsConfirmed(week))) return {error:"wwCheckAds"};
       if (sync!==undefined) {
         if (sync!==week.sourceRevision) return {error:"wwConflict"};
-        materials=await sharedSources(day,sync);
+        materials=await sharedSources(day,sync,early);
       } else if (week.materials || update?.key==="ads") {
         if (week.materials?.sheetError) return {error:sheetErrorLabel(week.materials.sheetIssue)};
         if (!week.materials?.digest) return {error:"wwCheckAds"};
@@ -74,10 +78,24 @@ export async function worshipAction(input: z.input<typeof request>): Promise<
       ...(update && {p_step:update.key, p_revision:update.revision, p_state:update.state,
         p_assignee:update.assignee, p_note:update.note, p_script:update.script,p_host:update.host,p_review:review, p_basis:update.basis}),
     });
+    if (error?.message==="week_locked" || (early && data && !data.nextOpen)) return {error:"wwLocked"};
+    if (error?.message==="week_read_only") return {error:"wwPast"};
     if (error?.message==="review_required") return {error:"mcReview"};
     if (error?.message==="check_ads") return {error:"wwCheckAds"};
     if (error || !data) return {error: error?.code==="42501" ? "wwForbidden" : error?.message==="changed" ? "wwConflict" : "wwError"};
-    return {week:withLinks(data)};
+    return {week:withLinks({...data,currentSunday:sunday,editor:data.editor && day>=sunday})};
+  } catch { return {error:"wwError"}; }
+}
+
+export async function setNextWorshipOpen(day:string,open:boolean):Promise<{week:Week}|{error:MessageKey}> {
+  const sunday=upcomingSunday(seattleDate());
+  if (day!==shiftWeek(sunday,1) || typeof open!=="boolean") return {error:"wwLocked"};
+  try {
+    const {supabase,user}=await getRequestAuth();
+    if (!user) return {error:"wwForbidden"};
+    const {error}=await supabase.rpc("set_worship_week_open",{p_day:day,p_open:open});
+    if (error) return {error:error.code==="42501"?"wwForbidden":error.message==="invalid_day"?"wwLocked":"wwError"};
+    return worshipAction({day:sunday});
   } catch { return {error:"wwError"}; }
 }
 
@@ -93,11 +111,11 @@ export async function scriptHistory(day:string,before?:number) {
 // write must still pass through their own authenticated worship_week RPC.
 const pendingSources=new Map<string,ReturnType<typeof checkWorshipSources>>();
 
-function sharedSources(day:string,revision:number) {
-  const key=day+":"+revision;
+function sharedSources(day:string,revision:number,early=false) {
+  const key=day+":"+revision+":"+early;
   let request=pendingSources.get(key);
   if (!request) {
-    request=checkWorshipSources(day).finally(()=>pendingSources.delete(key));
+    request=checkWorshipSources(day,early).finally(()=>pendingSources.delete(key));
     pendingSources.set(key,request);
   }
   return request;
@@ -109,7 +127,7 @@ export async function refreshWorshipWeek(): Promise<{week:Week}|{error:MessageKe
   if ("error" in current) return current;
   const {editor,checked,sourceRevision}=current.week;
   if (!editor || process.env.ROLE_LAB_ENABLED==="true" || sourceRevision===undefined ||
-    (checked && Date.now()-Date.parse(checked)<5*60_000)) return current;
+    (!current.week.materials?.sheetPending && checked && Date.now()-Date.parse(checked)<5*60_000)) return current;
   if (!process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || !process.env.GOOGLE_PRIVATE_KEY) return current;
   try {
     const materials=await sharedSources(day,sourceRevision);

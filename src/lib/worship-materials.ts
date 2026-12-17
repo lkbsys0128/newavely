@@ -13,6 +13,7 @@ export type Materials = {
   docsError?: boolean;
   driveError?: boolean;
   sheetError?: boolean;
+  sheetPending?: boolean;
   sheetId?: number;
   sheetIssue?: "wrong_week" | "ambiguous_link" | "no_opening" | "layout";
 };
@@ -94,6 +95,7 @@ export function materialLabel(week: Week, key: Step) {
   if (key === "bulletin") return week.bulletin==="published" ? "wwPublished" : week.bulletin ? "wwDraft" : "wwMissing";
   if (key === "script") return firstSunday(week.day) ? "wwBoth" : "wwOpening";
   if (!m) return "wwUnchecked";
+  if (key === "ads" && m.sheetPending) return "wwAdsLater";
   if (key === "music") return m.docsError ? "wwUnavailable" : m.tab ? "wwTab" : "wwMissing";
   if (key === "ads") return m.sheetError ? "wwRetrySheet" : adsConfirmed(week) ? "wwApproved" : "wwSheet";
   return m.driveError ? "wwUnavailable" : (key==="sermonSlides" ? m.sermonZip : m.adsZip) ? "wwZip" : "wwMissing";

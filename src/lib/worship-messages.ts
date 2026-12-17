@@ -1,4 +1,8 @@
 export const worshipKo = {
+  wwOpenNext:"다음 주 미리 열기", wwPast:"지난 예배 · 열람 전용",
+  wwLocked:"아직 열리지 않은 주일입니다. 이번 주 현황을 다시 확인해 주세요.",
+  wwEarlyInfo:"찬양과 슬라이드를 미리 확인할 수 있습니다. 광고는 해당 주 월요일부터 확인합니다.",
+  wwAdsLater:"해당 주 월요일부터 광고 확인 가능",
   wwRefreshFailed:"현황을 갱신하지 못했습니다. 이전 내용을 유지하고 잠시 후 다시 확인합니다.",
   wwDiagnose:"자료 진단", wwReadSources:"읽기 전용 · 준비 현황은 변경되지 않습니다.",
   wwTabs:"찬양 문서 탭", wwFolders:"슬라이드 폴더", wwArchived:"보관됨 · 제외",
@@ -55,6 +59,10 @@ export const worshipKo = {
   wwDemo:"미리보기", wwRefreshed:"최신 현황을 불러왔습니다.", wwName:"이름", wwMemoPrompt:"다음 담당자에게 전할 내용",
 };
 export const worshipEn: Record<keyof typeof worshipKo, string> = {
+  wwOpenNext:"Open next week early", wwPast:"Past service · View only",
+  wwLocked:"This Sunday is not open. Refresh this week’s status.",
+  wwEarlyInfo:"Check songs and slides early. Announcements are available from Monday of the service week.",
+  wwAdsLater:"Announcements available from Monday of the service week",
   wwRefreshFailed:"Showing the last known status. Automatic refresh will retry shortly.",
   wwDiagnose:"Source diagnostics", wwReadSources:"Read only · Preparation status stays unchanged.",
   wwTabs:"Song document tabs", wwFolders:"Slide folders", wwArchived:"Archived · excluded",

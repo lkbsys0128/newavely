@@ -177,11 +177,11 @@ export async function announcements(day:string) {
   return {digest:hash([day,sheet.sheetId,parsed.sections]),sheetId:sheet.sheetId,rows};
 }
 
-export async function checkWorshipSources(day: string): Promise<Materials> {
+export async function checkWorshipSources(day: string, early=false): Promise<Materials> {
   const [music,files,sheet]=await Promise.all([
     songs(day).catch(()=>({docsError:true})),
     slides(day).catch(()=>({driveError:true})),
-    announcements(day).then(({digest,sheetId,rows})=>({digest,sheetId,count:rows.length}))
+    early ? {} : announcements(day).then(({digest,sheetId,rows})=>({digest,sheetId,count:rows.length}))
       .catch(error=>error instanceof WorshipSheetError
         ? {sheetError:true,sheetIssue:error.issue,sheetId:error.sheetId} : {sheetError:true}),
   ]);

@@ -32,6 +32,21 @@
 .board small { font-size: .8125rem; color: var(--muted); line-height: 1.5; }
 .date { justify-content: space-between; margin: 12px -8px 14px; }
 .date time { font-size: 1.125rem; font-weight: var(--font-weight-ui); text-align: center; }
+.board .opening {
+  display:flex; align-items:center; justify-content:center; gap:8px; width:fit-content;
+  min-height:44px; margin:-8px auto 10px; cursor:pointer; color:var(--muted); font-size:.875rem;
+}
+.opening time { font-variant-numeric:tabular-nums; }
+.opening input[type="checkbox"] {
+  appearance:none; width:32px; height:18px; min-height:0; padding:2px; margin:0; border-radius:10px;
+  border:1px solid currentColor; color:var(--muted); background:transparent; cursor:pointer;
+}
+.opening input::before { content:""; display:block; width:12px; height:12px; border-radius:50%; background:currentColor; }
+.opening input:checked { background:var(--interaction-solid); color:var(--interaction-solid-ink); border-color:var(--interaction-solid); }
+.opening input:checked::before { transform:translateX(14px); }
+.opening input:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+.opening:has(:disabled) { opacity:.6; cursor:default; }
+.early { display:block; margin:0 0 14px; text-align:center; text-wrap:balance; }
 .board .jump { display: block; margin: -12px auto 8px; color: var(--accent); font-size: .875rem; }
 .summary { justify-content: space-between; gap: 16px; }
 .summary > div { color:var(--muted); font-size: .875rem; flex-shrink: 0; }
