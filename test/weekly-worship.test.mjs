@@ -164,7 +164,7 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
       grant usage on schema auth to anon,authenticated;`);
     await db.exec(read("test/sql/storage-fixture.sql"));
     const schema=read("db/schema.sql");
-    const migration=read("db/084_weekly_worship.sql").trimEnd();
+    const migration=read("db/084_weekly_worship.sql").trimEnd()+"\n\n"+read("db/085_worship_week_access.sql").trimEnd();
     assert.ok(schema.trimEnd().endsWith(migration));
     await db.exec(schema.slice(0,schema.lastIndexOf(migration)));
     await db.exec(read("db/003_audit_logs.sql").split("create or replace function record_audit_log")[0]);
@@ -185,17 +185,23 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
     await db.transaction(async(tx)=>{ await tx.exec(migration); });
     assert.deepEqual((await existingPermissions()).rows,before);
 
-    const week=async (step=null,rev=null,day="2026-12-20")=>(await db.query(
+    const sunday=(await db.query("select to_char(d+(7-extract(isodow from d)::int),'YYYY-MM-DD') v from (select (now() at time zone 'America/Los_Angeles')::date d) t")).rows[0].v;
+    const past=shiftWeek(sunday,-1),next=shiftWeek(sunday,1),later=shiftWeek(sunday,2);
+    const opening=(open,day=next)=>db.query("select public.set_worship_week_open($1,$2)",[day,open]);
+    let target=sunday;
+    const week=async (step=null,rev=null,day=target)=>(await db.query(
       "select public.worship_week($1,$2,$3,'done','Tester','confidential handoff') v",[day,step,rev])).rows[0].v;
     const permit=(n,op="grant",ticket=null)=>db.query(
       "select public.manage_individual_permission($1,$2,'ministryLead','member',$3)",[op,id(100+n),ticket]);
     await db.exec("set role anon");
     await assert.rejects(week(),/permission denied/);
+    await assert.rejects(opening(true),/permission denied/);
     await login(3);
     await assert.rejects(week(),/forbidden/);
     await assert.rejects(permit(4),/access_denied/);
     await login(2);
     assert.equal((await week()).editor,false);
+    await assert.rejects(opening(true),/forbidden/);
     await assert.rejects(week("music",0),/forbidden/);
     await login(6);
     const existingReader=await week();
@@ -205,7 +211,22 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
     assert.equal((await week()).editor,true);
     await permit(3);
     await permit(4);
+    assert.equal((await week()).canManageOpening,true);
+    assert.equal((await week()).nextOpen,false);
+    await assert.rejects(week(null,null,next),/week_locked/);
+    for (const date of [past,sunday,later]) await assert.rejects(opening(true,date),/invalid_day/);
+    assert.equal((await week(null,null,past)).editor,false);
+    await assert.rejects(week("music",0,past),/week_read_only/);
+    await opening(true);
+    await opening(true);
+    assert.equal((await week()).nextOpen,true);
+    target=next;
     await login(3);
+    assert.equal((await week()).canManageOpening,false);
+    await assert.rejects(opening(false),/forbidden/);
+    await assert.rejects(db.query("select * from app_private.worship_early_openings"),/permission denied/);
+    await assert.rejects(week(null,null,later),/week_locked/);
+    await assert.rejects(week("ads",0),/check_ads/);
     await assert.rejects(db.query("select * from app_private.worship_tasks"),/permission denied/);
     assert.equal((await week("music",0)).tasks.music.revision,1);
     await login(4);
@@ -214,13 +235,22 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
     assert.equal((await week("music",1)).tasks.music.who,"Person 4");
     await assert.rejects(week("music",1),/changed/);
     await assert.rejects(week("music",0,"2026-12-21"),/invalid_day/);
-    assert.deepEqual((await week(null,null,"2026-12-27")).tasks,{});
+    assert.deepEqual((await week(null,null,sunday)).tasks,{});
+    await login(5);
+    await assert.rejects(week("sermon",0,past),/week_read_only/);
+    await opening(false);
+    await login(4);
+    await assert.rejects(week(),/week_locked/);
+    await assert.rejects(week("music",2),/week_locked/);
+    await login(1);
+    await opening(true);
+    assert.equal((await week()).tasks.music.revision,2);
     await db.exec("reset role");
+    assert.equal((await db.query("select * from public.audit_logs where action='worship.opening'")).rows.length,3);
     const ticket=(await db.query("select id from public.individual_permissions where member_id=$1",[id(104)])).rows[0].id;
     const entries=(await db.query("select * from public.audit_logs where action='worship.update'")).rows;
     assert.equal(entries.length,3);
     assert.doesNotMatch(JSON.stringify(entries),/confidential handoff/);
-    const sunday=(await db.query("select to_char(d+(7-extract(isodow from d)::int),'YYYY-MM-DD') v from (select (now() at time zone 'America/Los_Angeles')::date d) t")).rows[0].v;
     const readWeek=()=>week(null,null,sunday);
     const digest="a".repeat(64);
     const files={tab:"t.123",folder:"folder",digest,count:4,adsZip:"c".repeat(64)};
@@ -233,7 +263,11 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
     await assert.rejects(sync(0),/forbidden/);
     await login(3);
     assert.equal((await readWeek()).canImport,false);
-    await assert.rejects(sync(0,files,shiftWeek(sunday,-1)),/invalid/);
+    await assert.rejects(sync(0,files,past),/week_read_only/);
+    await assert.rejects(sync(0,files,next),/invalid/);
+    const early=await sync(0,{tab:"t.123"},next);
+    assert.equal(early.materials.sheetPending,true);
+    assert.equal(early.canImport,false);
     await assert.rejects(sync(0,{...files,rows:["private"]}),/invalid/);
     await assert.rejects(sync(0,{...files,folder:"../../bad"}),/invalid/);
     await assert.rejects(sync(0,{...files,sheetId:"bad"}),/invalid/);
@@ -266,6 +300,7 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
     const review=async()=>(await db.query("select public.review_worship_script($1,2,$2) token",[sunday,id(1)])).rows[0].token;
     await assert.rejects(review(),/permission denied/);
     await db.exec("reset role; set role service_role");
+    await assert.rejects(db.query("select public.review_worship_script($1,2,$2)",[past,id(1)]),/week_locked/);
     const token=await review();
     await login(1);
     await assert.rejects(saveDraft(2,script+"unsaved","done",token),/review_required/);
