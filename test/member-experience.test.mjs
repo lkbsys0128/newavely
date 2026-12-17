@@ -512,6 +512,54 @@ test("prayer attendance is available after saving and can only be recorded by ad
     assert.equal((await scoped("actor", "Person 1")).total, 3);
     assert.equal((await scoped("target", "Person 2")).total, 3);
     assert.equal((await scoped("actor", "Person 2")).total, 0);
+
+    const selfMigration = read("db/086_prayer_attendance_self_check.sql").trimEnd();
+    assert.ok(schema.endsWith(selfMigration));
+    await db.exec("reset role");
+    await db.transaction(tx => tx.exec(selfMigration));
+
+    assert.equal((await run(9, "view")).canShare, true);
+    assert.equal((await run(9, "self")).ok, true);
+    assert.equal((await run(9, "view")).selfReported, false);
+    assert.equal(await run(1, "self", {}, legacy), null);
+    assert.equal(await run(4, "self"), null);
+    assert.equal(await run(1, "self", member(9)), null);
+    assert.equal((await run(1, "view")).canSelfRecord, true);
+    assert.equal((await run(1, "self")).ok, true);
+    assert.equal((await run(1, "self")).ok, true);
+    const selfRecorded = await run(1, "view");
+    assert.equal(selfRecorded.confirmed, true);
+    assert.equal(selfRecorded.selfReported, true);
+    assert.equal(selfRecorded.roster.find(p => p.id === id(101)).selfReported, true);
+    assert.equal(selfRecorded.canShare, false);
+    assert.equal(await gathering(1, "board", { session }), null);
+    assert.ok((await gathering(1, "history")).some(entry => entry.date === selfRecorded.date && entry.status === "present"));
+    assert.equal((await run(9, "mark", member(1))).ok, true);
+    assert.equal((await run(1, "view")).selfReported, false);
+    assert.equal((await run(1, "view")).canShare, true);
+    assert.ok((await gathering(1, "board", { session })).some(person => person.mine));
+
+    await signedIn(1);
+    const next = (await save(`${today}+1`)).id;
+    assert.equal(await run(1, "self", {}, next), null);
+    assert.equal((await run(1, "grant", member(4), next)).ok, true);
+    await setup(`update public.prayer_meetings set event_date=${today}-7 where id='${future}';
+      update public.prayer_meetings set event_date=${today} where id='${next}';
+      update public.members set role='owner' where id='${id(107)}';`);
+    assert.equal(await run(7, "self", {}, next), null);
+    assert.equal((await run(4, "view", {}, next)).canSelfRecord, true);
+    assert.equal((await run(4, "self", {}, next)).ok, true);
+    assert.equal((await run(4, "view", {}, next)).selfReported, true);
+    assert.equal(await run(4, "remove", member(4), next), null);
+    assert.equal((await run(1, "revoke", member(4), next)).ok, true);
+    assert.equal(await run(4, "self", {}, next), null);
+    await setup(`update app_private.gatherings set cancelled=true where prayer_id='${next}';`);
+    assert.equal(await run(9, "self", {}, next), null);
+    await setup("select 1");
+    assert.equal(await query(`select count(*)::int v from public.audit_logs where action='checkin.add'
+      and metadata->'self_reported'='true'::jsonb`), 2);
+    await db.exec("set role anon");
+    await assert.rejects(query("select public.my_prayer_attendance(null,null,'prayer_attendance_self','{}') v"), /permission denied/);
   } finally {
     await db.close();
   }

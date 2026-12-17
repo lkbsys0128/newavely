@@ -6,7 +6,7 @@ import type { Actor } from "@/lib/member-space";
 import { useLanguage } from "../language-provider";
 import { Heading, PrivateBoundary, Row, Status, useMutation, usePrivate } from "./common";
 
-type Person = { id: string; name: string; group: string | null };
+type Person = { id: string; name: string; group: string | null; selfReported?: boolean };
 type Attendance = {
   date: string;
   upcoming: boolean;
@@ -14,7 +14,9 @@ type Attendance = {
   confirmed: boolean;
   canShare: boolean;
   canRecord: boolean;
+  canSelfRecord?: boolean;
   canAssign: boolean;
+  selfReported?: boolean;
   roster: Person[] | null;
   delegates: Person[] | null;
 };
@@ -77,11 +79,27 @@ export function PrayerAttendance({ actor, prayer, inline = false }: AttendancePr
     });
   }
 
+  function confirmAttendee(person: Person) {
+    if (confirm(`${personLabel(person)}\n${t("mxConfirmAttendee")}`)) {
+      change("prayer_attendance_mark", person, t("mxConfirmed"));
+    }
+  }
+
   return (
     <>
       {inline ? <p>{date}</p> : <Heading eyebrow={date} title={t("mxPrayerAttendance")} wave={false} />}
       {item.cancelled ? <p>{t("mxCancelled")}</p> : item.confirmed ? (
-        <p className="mx-confirmed"><Check aria-hidden />{t("mxConfirmed")}</p>
+        <>
+          <p className="mx-confirmed" role="status"><Check aria-hidden />
+            {t(item.selfReported ? "mxPrayerSelfRecorded" : "mxConfirmed")}
+          </p>
+          {item.selfReported && <p>{t("mxPrayerSharingNeedsConfirmation")}</p>}
+        </>
+      ) : item.canSelfRecord ? (
+        <button className="mx-primary" type="button" disabled={mutation.busy}
+          onClick={() => void mutation.run("prayer_attendance_self", { prayer }, view.reload)}>
+          <Check size={18} aria-hidden />{t("mxPrayerSelfCheck")}
+        </button>
       ) : <p>{t(item.canRecord ? "mxPrayerAttendanceAskAnother" :
         item.upcoming ? "mxPrayerAttendanceUpcoming" : "mxPrayerAttendancePending")}</p>}
       {announcement && <small role="status">{announcement}</small>}
@@ -110,16 +128,18 @@ export function PrayerAttendance({ actor, prayer, inline = false }: AttendancePr
           <h2>{t("mxRoster")} · {item.roster.length}</h2>
           {item.canRecord && (
             <PersonSearch actor={actor} prayer={prayer} purpose="attendance" busy={mutation.busy}
-              selected={item.roster} choose={(person) => {
-                if (confirm(`${personLabel(person)}\n${t("mxConfirmAttendee")}`)) {
-                  change("prayer_attendance_mark", person, t("mxConfirmed"));
-                }
-              }} />
+              selected={item.roster} choose={confirmAttendee} />
           )}
           {!item.roster.length && <p>{t("mxNoRecords")}</p>}
           {item.roster.map((person) => (
             <div className="mx-tools" key={person.id}>
-              <span>{personLabel(person)}</span>
+              <span>{personLabel(person)}{person.selfReported && <small>{t("mxPrayerSelfRecorded")}</small>}</span>
+              {item.canRecord && person.id !== actor.member && person.selfReported && (
+                <button type="button" disabled={mutation.busy}
+                  aria-label={`${personLabel(person)} · ${t("mxAddAttendee")}`} onClick={() => confirmAttendee(person)}>
+                  {t("mxAddAttendee")}
+                </button>
+              )}
               {item.canRecord && person.id !== actor.member && (
                 <button type="button" disabled={mutation.busy} onClick={() => {
                   if (confirm(`${personLabel(person)}\n${t("mxPrayerAttendanceRemoveAsk")}`)) {

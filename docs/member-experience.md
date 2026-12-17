@@ -48,7 +48,7 @@ POST /api/member-space → 로그인 세션으로 my_sermon_notes / my_gathering
 ### 기도회 출석 (083)
 
 - 순서지를 저장하면 순서지의 ‘기도회 출석’과 나의 공동체 → 오늘의 기도회에서 해당 회차를 열 수 있다. 최고관리자와 관리자는 미리 대리 담당자를 지정할 수 있다. 출석 확인과 정정은 시애틀 기준 회차 당일에 가능하다.
-- 지정한 계정에는 해당 회차의 명단과 출석 기록·취소 권한을 부여한다. 본인 출석과 대리 권한 부여·회수는 다른 담당자 또는 관리자가 처리한다. 출석 업무를 위임해도 기도제목 열람·대리 작성 권한이 생기지 않는다. 권한 부여·회수와 출석 변경은 감사 로그에 남는다.
+- 지정한 계정에는 해당 회차의 명단과 출석 기록·취소 권한을 부여한다. 086부터 관리자·최고관리자와 해당 회차의 지정 담당자는 당일에 **내 출석 기록하기**로 본인 출석을 남길 수 있다. 명단과 개인 출석 이력에 반영되며, 다른 관리자나 지정 담당자가 그 기록을 확인하면 기존 동의·열람 조건에 따라 기도제목을 열람할 수 있다. 권한 부여·회수, 본인 기록 및 다른 담당자의 확인은 감사 로그에 남는다.
 - 교적에 로그인 계정이 연결되지 않은 참석자도 이름으로 검색해 출석에 포함할 수 있다. 연결 계정의 기도제목 접근은 출석 확인과 기존 동의·열람 조건을 따른다. 출석을 취소하면 공개 중인 글도 숨긴다. 출석 QR과 현장 코드로 기도회 출석을 여는 기존 RPC는 차단한다.
 - 기존 같은 날짜의 출석과 나눔은 유지한다. 첫 직접 출석 기록부터 만드는 회차의 나눔 기한은 당일 자정에 설정된 열람 일수를 더해 계산한다. 기도회 날짜를 변경하면 새 날짜의 출석을 별도로 기록한다.
 
@@ -63,6 +63,7 @@ POST /api/member-space → 로그인 세션으로 my_sermon_notes / my_gathering
 - test/member-experience.test.mjs는 임시 PGlite에만 합성 계정과 일정을 넣는다. test/member-space-api.test.mjs는 응답과 OAuth 복귀 경계를 검증한다. 기존 테스트, typecheck, lint:changed, build를 함께 실행한다.
 - 개발 전용 /design-preview?view=member-home&state=guest, /design-preview?view=member-bulletin&state=guest#notes 및 /design-preview?view=member-space&edit=community는 레이아웃용이다. 합성 viewer는 실제 사용자 인증을 대체하지 않는다. 실사용 테스트는 격리한 비운영 DB와 두 개 이상의 별도 테스트 계정에서 진행한다.
 - 기존 설치는 079 다음 db/080_prayer_sharing.sql, db/081_audit_search.sql, db/082_audit_name_scope.sql, db/083_managed_prayer_attendance.sql 순서로 앱보다 먼저 적용한다. 기존 기능 스위치를 재사용한다.
+- 담당자 본인 출석은 085 다음 `db/086_prayer_attendance_self_check.sql`을 앱보다 먼저 적용한다. 기존 확인 기록에는 기존 열람 조건을 적용한다.
 - 승인 후 074 다음 db/075_member_experience.sql을 한 트랜잭션으로 적용한다. Role Lab 자동화는 복합 SQL에 대해 ROLE_LAB_SQL_APPROVALS에 파일명:SHA256 별도 승인이 필요하다. 기존 승인 목록을 지우지 않는다. 마이그레이션 자체로 활성화되지 않는다.
 - 격리 환경에서 정책 확인 후 DB 관리자가 `update app_private.space_policy set enabled=true where singleton;`을 실행하고 해당 서버에만 MEMBER_EXPERIENCE_ENABLED=true를 설정한다. 기존 로그인·계정 전환, 비활성·정정, 두 기기 동시 수정, 모바일 재진입을 확인한다. 운영은 별도 승인 이후만 가능하다.
 - 중단은 DB에서 enabled=false로 먼저 차단하고 서버 환경변수를 제거하거나 이전 앱 버전으로 되돌린다. 앱 플래그만 내려서는 직접 RPC가 차단되지 않는다. 기존 자료가 있는 테이블이나 판본 ID는 삭제하지 않는다.
