@@ -10,7 +10,7 @@ const { isSunday, shiftWeek, steps, groups } = loadTsModule("../src/lib/weekly-w
 const { getVisibleNavItems } = loadTsModule("../src/lib/navigation.ts");
 const { reviewScript, applyScriptChanges } = loadTsModule("../src/lib/worship-script-review.ts");
 const { matchesSunday, archiveMatches, scriptRows, needsReview, adsConfirmed } = loadTsModule("../src/lib/worship-materials.ts");
-const { createScript, hostFields, scriptIssue, reorder, splitScript, combine } = loadTsModule("../src/lib/worship-mc.ts");
+const { createScript, hostFields, scriptIssue, reorder, splitScript, combine, numberItems, welcome, greeting } = loadTsModule("../src/lib/worship-mc.ts");
 const draftScript=(day,rows)=>createScript(rows,hostFields(day));
 const id = n => "00000000-0000-4000-8000-"+ String(n).padStart(12,"0");
 
@@ -85,6 +85,41 @@ test("MC: separate Korean reading sections, explicit rosters, preserved facts an
   assert.ok(scriptIssue(host,text.replace("생일을 진심으로","박수로 생일을 진심으로"),rows));
   assert.ok(scriptIssue(host,text.replace("진심으로","TBD"),rows));
   assert.ok(scriptIssue(host,createScript(rows.slice(1),host),rows));
+});
+
+test("MC: skip the duplicate opening welcome and keep the other announcements",()=>{
+  const host={...hostFields("2027-01-03"),title:"빛",passage:"마 5:14",greeting:"세상의 빛으로 살아요"};
+  const duplicate={phase:"start",title:"예배 환영",body:"함께 예배하시는 여러분을 환영합니다."};
+  const rows=[
+    duplicate,
+    {phase:"start",title:"새가족 등록",body:"웰컴 데스크에 와 주세요."},
+    {phase:"start",title:"예배 환영 행사",body:"안내 데스크에서 신청하세요."},
+    {phase:"end",title:"순모임 안내",body:"각 순별로 모여 주세요."},
+  ];
+  const text=createScript(rows,host);
+  const {start,end}=splitScript(text);
+  assert.deepEqual([...start.slice(0,2)],[welcome,greeting(host)]);
+  assert.match(text,/1\. 새가족 등록\n먼저, 웰컴 데스크에 와 주세요\./);
+  assert.match(text,/2\. 예배 환영 행사\n마지막으로, 안내 데스크에서 신청하세요\./);
+  assert.match(text,/1\. 순모임 안내/);
+  assert.doesNotMatch(text,/함께 예배하시는 여러분을 환영합니다/);
+  assert.equal(scriptIssue(host,text,rows),undefined);
+
+  const existing=combine(numberItems([...start.slice(0,2),"1. 예배 환영\n먼저, "+duplicate.body,...start.slice(2)]),end)
+    .replace("웰컴 데스크에 와 주세요.","웰컴 데스크에서 만나요.");
+  assert.equal(scriptIssue(host,existing,rows),"mcOrder");
+  const removal=reviewScript(existing,text).find(change=>change.before[0].startsWith("1. 예배 환영\n"));
+  assert.ok(removal);
+  assert.equal(removal.after.length,0);
+  const updated=applyScriptChanges(existing,[removal]);
+  assert.equal(updated,text.replace("웰컴 데스크에 와 주세요.","웰컴 데스크에서 만나요."));
+  assert.equal(scriptIssue(host,updated,rows),undefined);
+
+  const welcomeOnly=[{...duplicate,title:" 예배  환영 ".normalize("NFD")}];
+  const openingOnly=createScript(welcomeOnly,host);
+  const {start:opening}=splitScript(openingOnly);
+  assert.deepEqual([...opening],[welcome,greeting(host),start.at(-1)]);
+  assert.equal(scriptIssue(host,openingOnly,welcomeOnly),undefined);
 });
 
 test("worship: keep custom host copy when selecting only a late addition",()=>{

@@ -125,7 +125,8 @@ export function createScript(rows:Notice[],host:Host,scope:Scope="all",previous=
   const source=(phase:Notice["phase"])=>rows.filter(r=>r.phase===phase).map(r=>({...r,body:cleanBody(r)}));
   const opening=source("start");
   if (!opening.length) return "";
-  const start=scope==="end"?old.start:[welcome,greeting(host),...numbered(opening),finish+"\n"+stand].filter(Boolean);
+  const openingNotices=opening.filter(({title})=>title.normalize().replace(/\s/g,"")!=="예배환영");
+  const start=scope==="end"?old.start:[welcome,greeting(host),...numbered(openingNotices),finish+"\n"+stand].filter(Boolean);
   const endRows=endItems(source("end"),host);
   const end=scope==="start"?old.end:host.closing && (endRows.length || host.prayer)
     ? [...numbered(endRows),closingWords(host)] : [];
