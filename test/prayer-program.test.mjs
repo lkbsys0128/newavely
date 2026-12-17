@@ -143,6 +143,24 @@ test("prayer attendance overlay is gated by admin role, registered viewer and re
   assert.match(reader, /meeting && isAdmin && canEdit && typeof viewer === "object" &&\s*<PrayerAttendanceDialog/);
 });
 
+test("unconfirmed attendance managers see who can record their attendance", () => {
+  const base = { date: "2026-12-16", canRecord: true, roster: [] };
+  let data;
+  const { PrayerAttendance } = appModuleLoader({ mocks: {
+    "../language-provider": { useLanguage: () => ({ locale: "ko", t: key => key }) },
+    "./common": { usePrivate: () => ({ data }), useMutation: () => ({}) },
+  } })("src/components/member-space/prayer-attendance.tsx");
+  function render(change) {
+    data = { ...base, ...change };
+    return renderToStaticMarkup(createElement(PrayerAttendance, {
+      actor: { account: "fixture", member: "member" }, prayer: "prayer", inline: true,
+    }));
+  }
+  assert.match(render({}), /mxPrayerAttendanceAskAnother/);
+  assert.match(render({ canRecord: false }), /mxPrayerAttendancePending/);
+  assert.doesNotMatch(render({ confirmed: true }), /mxPrayerAttendanceAskAnother/);
+});
+
 test("prayer date supports Korean and English without shifting the date", () => {
   const { formatPrayerDate } = loadTsModule("../src/lib/prayer-meetings.ts");
   assert.equal(formatPrayerDate("2026-09-21"), "2026년 9월 21일 월요일");
