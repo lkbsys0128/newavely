@@ -36,6 +36,8 @@
   accent-color: var(--interaction-solid);
 }
 .field { margin: 8px 0 10px 30px; }
+.review .list label.field span { flex-shrink: 1; }
+.values a { overflow-wrap: anywhere; }
 .field > strong, .values small { color: var(--muted); font-size: 12px; }
 .values { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px; }
 .values p { line-height: 1.55; margin: 4px 0; }

@@ -6,7 +6,7 @@ import { bulletinEditionTag } from "@/lib/supabase/cached-public-read";
 import { createClient } from "@/lib/supabase/server";
 import { bulletinBucket, bulletinImageType, bulletinMaxBytes, canManageBulletin, validBulletinDate } from "@/lib/bulletin";
 import { validBulletinContent } from "@/lib/bulletin-content";
-import { announcementSpreadsheetId, parseAnnouncementCells, type AnnouncementImport } from "@/lib/bulletin-announcements";
+import { allAnnouncementRows, announcementSpreadsheetId, checkAnnouncementLinks, parseAnnouncementCells, type AnnouncementImport } from "@/lib/bulletin-announcements";
 import { readGoogleSheetTabCells } from "@/lib/google-sheets";
 
 export async function deleteBulletin(input: { date: string; version: number }): Promise<{ ok: boolean; error?: "invalid" | "forbidden" | "conflict" | "failed" }> {
@@ -39,6 +39,14 @@ export async function loadBulletinAnnouncements(): Promise<{ data?: Announcement
     let data: AnnouncementImport;
     try { data = parseAnnouncementCells(sheet.cells); }
     catch (error) { return { message: error instanceof Error ? error.message : "광고 형식을 확인해주세요." }; }
+    if (allAnnouncementRows(data).some(row => row.url)) {
+      try {
+        const archive = await readGoogleSheetTabCells(announcementSpreadsheetId, "지난 광고");
+        checkAnnouncementLinks(data, archive.cells);
+      } catch {
+        data.warnings.push("지난 광고와 링크를 대조하지 못했습니다. 링크를 직접 확인해 주세요. / Link history unavailable. Verify links manually.");
+      }
+    }
     return { data, sheetName: sheet.sheetName, fetchedAt: new Date().toISOString(), message: "광고를 불러왔습니다." };
   } catch {
     return { message: "시트를 읽지 못했습니다. Google 서비스 계정의 뷰어 권한과 서버 설정을 확인한 뒤 다시 시도해주세요." };
