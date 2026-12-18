@@ -83,6 +83,11 @@ export function usesAds(key: Step) {
   return key === "adSlides" || key === "bulletin" || key === "script";
 }
 
+export function canDraftFromSheet(week: Week) {
+  const m=week.materials;
+  return Boolean(week.editor && week.canImport && m?.digest && !m.sheetError && !m.sheetPending && week.basis?.script);
+}
+
 export function adsConfirmed(week: Week) {
   const ads=week.tasks.ads;
   return Boolean(week.materials?.digest && !week.materials.sheetError &&

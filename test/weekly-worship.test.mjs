@@ -423,6 +423,23 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
     assert.match(fresh.links.ads,/#gid=7$/);
     assert.equal(fresh.materials.count,2);
     const currentDigest=fresh.materials.digest;
+    const earlyHost={...hostFields(sunday),source:fresh.basis.script};
+    assert.equal(adsConfirmed(fresh),false);
+    const provisional=await actions.hostDraft(sunday,currentDigest,earlyHost,"all","");
+    assert.match(provisional.text,/오후 3시 본당/);
+    assert.equal(aiInputs.length,0);
+    const earlyUpdate={key:"script",state:"review",revision:4,script:provisional.text,host:earlyHost,
+      basis:fresh.basis.script,digest:currentDigest,assignee:"",note:""};
+    const provisionalSave=await actions.worshipAction({day:sunday,update:earlyUpdate});
+    assert.equal(provisionalSave.week.tasks.script.revision,5);
+    assert.equal(provisionalSave.week.tasks.script.script,provisional.text);
+    assert.equal(adsConfirmed(provisionalSave.week),false);
+    assert.equal((await actions.worshipAction({day:sunday,update:{...earlyUpdate,revision:5,state:"done",reviewed:true}})).error,"wwCheckAds");
+    await login(2);
+    const readOnly=await readWeek();
+    assert.equal(readOnly.tasks.script.script,undefined);
+    assert.equal(readOnly.tasks.script.published,undefined);
+    await login(5);
     const approved=await actions.worshipAction({day:sunday,update:{key:"ads",state:"done",revision:1,
       digest:currentDigest,basis:currentDigest,assignee:"",note:""}});
     assert.ok(adsConfirmed(approved.week));
@@ -435,15 +452,15 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
     assert.match(edited.text,/만나겠습니다/);
     assert.equal(aiInputs.length,1);
     assert.doesNotMatch(JSON.stringify(aiInputs),/김예시|순모임|secret/);
-    const update={key:"script",state:"review",revision:4,script:generated.text.replace(body,edited.text),
+    const update={key:"script",state:"review",revision:5,script:generated.text.replace(body,edited.text),
       host:fields,basis:fresh.basis.script,digest:currentDigest,assignee:"",note:""};
     const compare=(text,scope="all")=>actions.hostDraft(sunday,currentDigest,fields,scope,text);
     assert.equal((await compare(update.script)).canRetain,true);
     assert.equal((await compare(update.script,"start")).canRetain,false);
     assert.equal((await compare(update.script.replace("오후 3시","오후 5시"))).canRetain,false);
     const stored=await actions.worshipAction({day:sunday,update});
-    assert.equal(stored.week.tasks.script.revision,5);
-    const final={...update,state:"done",revision:5,reviewed:true};
+    assert.equal(stored.week.tasks.script.revision,6);
+    const final={...update,state:"done",revision:6,reviewed:true};
     sheetRows[3][0]="예배 후 광고 "+shiftWeek(sunday,-1);
     assert.equal((await actions.worshipAction({day:sunday,update:final})).error,"wwWrongWeek");
     sheetRows[3][0]="예배 후 광고 "+sunday;
