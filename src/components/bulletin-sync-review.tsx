@@ -31,7 +31,7 @@ function Differences({ change, date }: { change: AnnouncementChange; date: strin
     { label: t("syncLink"), old: before?.url, next: after.url, link: true },
     { label: t("syncDates"), old: before && linkedText(previousDates, before), next: linkedText(nextDates, after), skip: !change.datesChanged },
   ];
-  return fields.filter(field => !field.skip && (field.old || "") !== field.next).map(field => {
+  return fields.filter(field => !field.skip && ((field.old || "") !== field.next || (field.link && change.reviewLink))).map(field => {
     const display = (value?: string) => value && field.link && safeBulletinUrl(value)
       ? <a href={value} target="_blank" rel="noopener noreferrer">{value}</a>
       : value || t("syncNoValue");
@@ -55,17 +55,21 @@ export function BulletinSyncReview({ draft, rows, dates, date, disabled, onApply
     [current, calendar, rows, dates]);
   // A new import or a draft edit invalidates all prior approvals.
   const [selection, setSelection] = useState<{ review: typeof review; ids: string[] }>();
+  const [approved, setApproved] = useState<AnnouncementChange[]>([]);
   const ids = selection?.review === review ? selection.ids : [];
   const { changes, unchanged, kept } = review;
   const selected = changes.filter(change => ids.includes(change.after.id));
   const all = selected.length === changes.length;
-  const result = selected.length ? applyAnnouncementChanges(draft, selected) : null;
+  const result = selected.length ? applyAnnouncementChanges(draft, selected, approved) : null;
   return <div className={styles.review}>
     <p>{t(changes.length ? "syncChoose" : "syncNoChanges")}</p>
     {changes.length > 0 && <>
       <div className={styles.summary}>
         <strong aria-live="polite">{selected.length} / {changes.length}</strong>
-        <button type="button" disabled={disabled} onClick={() => setSelection({ review, ids: all ? [] : changes.map(c => c.after.id) })}>
+        <button type="button" disabled={disabled} onClick={() => {
+          if (all) setApproved([]);
+          setSelection({ review, ids: all ? [] : changes.map(c => c.after.id) });
+        }}>
           {t(all ? "syncNone" : "syncAll")}
         </button>
       </div>
@@ -75,12 +79,20 @@ export function BulletinSyncReview({ draft, rows, dates, date, disabled, onApply
           const checked = ids.includes(id);
           return <li key={id}>
             <label>
-              <input type="checkbox" checked={checked} disabled={disabled} onChange={() =>
-                setSelection({ review, ids: checked ? ids.filter(value => value !== id) : [...ids, id] })} />
+              <input type="checkbox" checked={checked} disabled={disabled} onChange={() => {
+                if (checked) setApproved(approved.filter(item => item !== change));
+                setSelection({ review, ids: checked ? ids.filter(value => value !== id) : [...ids, id] });
+              }} />
               <span>{t(change.before ? "syncEdited" : "syncNew")}</span>
               <strong>{title}</strong>
             </label>
             <Differences change={change} date={date} />
+            {change.reviewLink && <label className={styles.field}>
+              <input type="checkbox" checked={checked && approved.includes(change)} disabled={disabled || !checked}
+                aria-label={title + ": " + t("syncApproveLink")}
+                onChange={e => setApproved(e.target.checked ? [...approved, change] : approved.filter(item => item !== change))} />
+              <span>{t("syncApproveLink")}</span>
+            </label>}
           </li>;
         })}
       </ul>

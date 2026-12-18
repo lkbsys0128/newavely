@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { loadTsModule } from "./load-ts-module.mjs";
 
-const { reviewAnnouncements, applyAnnouncementChanges, syncTranslation } = loadTsModule("../src/lib/bulletin-sync-review.ts");
-const { announcementCalendarRows } = loadTsModule("../src/lib/bulletin-announcements.ts");
+const { reviewAnnouncements, applyAnnouncementChanges, syncTranslation, editAnnouncementLink, resetCopiedSheetLinks } = loadTsModule("../src/lib/bulletin-sync-review.ts");
+const { announcementCalendarRows, parseAnnouncementCells, allAnnouncementRows } = loadTsModule("../src/lib/bulletin-announcements.ts");
 const notice = (n, title, body = "") => ({ id: "sheet-0-row-" + n, title, body, person: "", url: "", image: "", standing: false });
 const event = (row, time) => ({
   ...row, id: "generated-" + row.id + "-0",
@@ -81,11 +81,63 @@ test("translation-only, link-only and event-only changes require review", () => 
   ]) {
     const { changes } = reviewAnnouncements(draft, incoming);
     assert.equal(changes.length, 1);
-    assert.equal(reviewAnnouncements(applyAnnouncementChanges(draft, changes), incoming).changes.length, 0);
+    assert.equal(reviewAnnouncements(applyAnnouncementChanges(draft, changes, changes), incoming).changes.length, 0);
   }
   const { changes } = reviewAnnouncements(draft, { rows: [{ ...row, body: "아침" }], dates: [] });
   assert.equal(syncTranslation(changes[0].after, "body"), "");
   assert.equal(draft.rows[0].en.body.value, "Evening");
+});
+
+test("a hidden RSVP link is opt-in per notice on raw and summarized sync, even after reimport", () => {
+  const cells = [["예배 시작광고"], ["제목", "세부 내용", "링크"], ["성탄 연합 예배", "12/20 본당", "RSVP"]]
+    .map(row => row.map(text => ({ text, links: [] })));
+  cells[2][2].links.push("https://example.org/newcomer-dinner");
+  const [noticeRow] = allAnnouncementRows(parseAnnouncementCells(cells));
+  const other = { ...notice(4, "수련회", "12/20"), url: "https://example.org/register" };
+  const rows = [noticeRow, other];
+  for (const dates of [announcementCalendarRows(rows), rows.map(row => event(row, "13:00"))]) {
+    const draft = { rows: [], dates: [] };
+    const incoming = { rows, dates };
+    const { changes } = reviewAnnouncements(draft, incoming);
+    const next = applyAnnouncementChanges(draft, changes, [changes[1]]);
+    for (const list of [next.rows, next.dates]) {
+      assert.equal(list[0].url, "");
+      assert.equal(list[1].url, other.url);
+    }
+    const retry = reviewAnnouncements(next, incoming).changes;
+    assert.equal(retry.length, 1);
+    const reapplied = applyAnnouncementChanges(next, retry, changes);
+    assert.equal(reapplied.rows[0].url, "");
+    assert.equal(reapplied.dates.find(item => item.title === noticeRow.title).url, "");
+    assert.equal(dates[0].url, "https://example.org/newcomer-dinner");
+  }
+});
+
+test("a reused link after a text change is not retained in an otherwise unchanged calendar copy", () => {
+  const old = { ...notice(7, "예배", "지난주"), url: "https://example.org/old" };
+  const fresh = { ...old, body: "이번주" };
+  const draft = { rows: [old], dates: [event(fresh, "12:00")] };
+  const { changes } = reviewAnnouncements(draft, { rows: [fresh], dates: draft.dates });
+  const next = applyAnnouncementChanges(draft, changes);
+  assert.equal(next.rows[0].url, "");
+  assert.equal(next.dates[0].url, "");
+  assert.equal(draft.dates[0].url, old.url);
+});
+
+test("editing or copying a notice clears only its own inherited links", () => {
+  const row = { ...notice(7, "예배", "12/20"), url: "https://example.org/form" };
+  const manual = { ...row, id: "manual" };
+  const custom = { ...event(row, "10:00"), url: "https://example.org/other" };
+  const dates = [event(row, "09:00"), ...announcementCalendarRows([row]), custom, event(manual, "11:00")];
+  const content = { sections: [{}, { rows: [row, manual] }, {}, { rows: dates }] };
+  const copy = structuredClone(content);
+  resetCopiedSheetLinks(copy);
+  assert.deepEqual(copy.sections[3].rows.map(item => item.url), ["", "", custom.url, manual.url]);
+  assert.equal(copy.sections[1].rows[0].url, "");
+  assert.equal(copy.sections[1].rows[1].url, manual.url);
+  assert.equal(row.url, manual.url);
+  editAnnouncementLink(content, row, "");
+  assert.deepEqual(dates.map(item => item.url), ["", "", custom.url, manual.url]);
 });
 
 test("either section exceeding its limit blocks the whole selection without truncation", () => {
