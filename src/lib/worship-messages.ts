@@ -1,4 +1,7 @@
 export const worshipKo = {
+  mcMakeEarly:"초안 미리 생성",
+  mcUnconfirmed:"아직 확정되지 않은 광고입니다. 초안은 저장할 수 있고, AI 수정과 공개는 광고 확정 후 가능합니다.",
+  mcCheckSources:"초안을 만들려면 ‘자료 확인’으로 이번 주 광고를 불러와 주세요.",
   wwOpenNext:"다음 주 미리 열기", wwPast:"지난 예배 · 열람 전용",
   wwLocked:"아직 열리지 않은 주일입니다. 이번 주 현황을 다시 확인해 주세요.",
   wwEarlyInfo:"찬양과 슬라이드를 미리 확인할 수 있습니다. 광고는 해당 주 월요일부터 확인합니다.",
@@ -59,6 +62,9 @@ export const worshipKo = {
   wwDemo:"미리보기", wwRefreshed:"최신 현황을 불러왔습니다.", wwName:"이름", wwMemoPrompt:"다음 담당자에게 전할 내용",
 };
 export const worshipEn: Record<keyof typeof worshipKo, string> = {
+  mcMakeEarly:"Generate early draft",
+  mcUnconfirmed:"Announcements are not final. You can save a draft now. AI editing and publishing require confirmed announcements.",
+  mcCheckSources:"Use Check sources to load this week’s announcements before generating a draft.",
   wwOpenNext:"Open next week early", wwPast:"Past service · View only",
   wwLocked:"This Sunday is not open. Refresh this week’s status.",
   wwEarlyInfo:"Check songs and slides early. Announcements are available from Monday of the service week.",

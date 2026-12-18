@@ -6,7 +6,7 @@ import { useLanguage } from "@/components/language-provider";
 import { AiSkillGuide } from "@/components/ai-skill-guide";
 import type { MessageKey } from "@/lib/i18n";
 import type { Revision, Update, Week } from "@/lib/weekly-worship";
-import { adsConfirmed, type Notice } from "@/lib/worship-materials";
+import { adsConfirmed, canDraftFromSheet, type Notice } from "@/lib/worship-materials";
 import { combine, createScript, hostFields, hostSchema, isItem, reorder, scriptIssue, splitScript, type Host, type Scope } from "@/lib/worship-mc";
 import { hostDraft, scriptHistory } from "./actions";
 import { ScriptReview } from "./script-review";
@@ -77,7 +77,8 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
   const host=hostSchema.safeParse(draft.host).data ?? hostFields(day,sermonInfo);
   const text=draft.script ?? "";
   const sections=splitScript(text);
-  const available=current && week.canImport && adsConfirmed(week);
+  const canDraft=current && canDraftFromSheet(week);
+  const approved=canDraft && adsConfirmed(week);
   const source=week.basis?.script ?? "";
   const stale=Boolean(text && source!==host.source);
   const rows=preview && materials?.digest==="revised" ? [...preview.slice(0,1),
@@ -95,7 +96,7 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
     return phase==="start"?combine(blocks,sections.end):combine(sections.start,blocks);
   }
   async function generate(target?:"start"|"end"|"greeting",index=0) {
-    if (busy || !available || !materials?.digest) return;
+    if (busy || !canDraft || !materials?.digest || (target && !approved)) return;
     if (target && preview) {setMessage("mcAiPreview");return;}
     setBusy(true);
     setMessage(undefined);
@@ -131,14 +132,16 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
     return <label>{t(label)}<input value={host[key]} maxLength={500} onChange={e=>update({[key]:e.target.value})}/></label>;
   }
   function ai(kind:"start"|"end"|"greeting",index?:number) {
-    return available && <button type="button" className={css.icon} aria-label={t("mcAi")} title={t("mcAi")}
+    return approved && <button type="button" className={css.icon} aria-label={t("mcAi")} title={t("mcAi")}
       onClick={()=>generate(kind,index)}><Sparkles size={17}/></button>;
   }
   const issue=text && scriptIssue(host,text,rows);
   if (proposal) return <ScriptReview current={text} proposed={proposal.text} cancel={()=>setProposal(undefined)}
     canRetain={proposal.canRetain} apply={value=>edit(value,proposal.full?{...host,source}:host)}/>;
   return <><div className={css.editor}>
-    {available && <AiSkillGuide kind="host"/>}
+    {canDraft && <AiSkillGuide kind="host"/>}
+    {canDraft && !approved && <small>{t("mcUnconfirmed")}</small>}
+    {current && week.canImport && !canDraft && <small>{t("mcCheckSources")}</small>}
     <details open={!text}>
       <summary>{t("mcSermon")}</summary>
       {field("title","mcTitle")}{field("passage","mcPassage")}
@@ -155,19 +158,19 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
       {field("range","mcRange")}{field("readers","mcReaders")}
       <label className={css.check}><input type="checkbox" checked={host.prayer} onChange={e=>update({prayer:e.target.checked})}/>{t("mcPray")}</label>
     </details>}
-    {available && <>
+    {canDraft && <>
       {stale && <p className={css.warning}>{t("mcRecheck")}</p>}
       {host.closing && <div className={css.options}>
         {(["all","start","end"] as const).map(key=><button key={key} type="button" aria-pressed={scope===key}
           onClick={()=>setScope(key)}>{t(key==="all"?"mcAll":key==="start"?"mcStart":"mcEnd")}</button>)}
       </div>}
       <div className={css.tools}>
-        <button type="button" className={css.save} onClick={()=>generate()}>{t(text?"wwCompare":"mcMake")}</button>
+        <button type="button" className={css.save} onClick={()=>generate()}>{t(text?"wwCompare":approved?"mcMake":"mcMakeEarly")}</button>
         {text && <CopyScript text={text}/>}
       </div>
-      {field("instructions","mcRequest")}<small>{t("mcHint")}</small>
+      {approved && <>{field("instructions","mcRequest")}<small>{t("mcHint")}</small></>}
     </>}
-    {!week.canImport && <small>{t("wwScriptAccess")}</small>}
+    {current && !week.canImport && <small>{t("wwScriptAccess")}</small>}
     {message && <p role="status">{t(message)}</p>}
     {(["start","end"] as const).map(phase=>sections[phase].length>0 && <section key={phase}>
       <h3>{t(phase==="start"?"mcStart":"mcEnd")}</h3>
@@ -208,7 +211,7 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
       </details>)}
       {!preview && (versions?.at(-1)?.revision ?? 0)>1 && <button type="button" onClick={()=>history(true)}>{t("mcMore")}</button>}
     </details>}
-    {available && text && !issue && draft.state!=="done" && (clean && source===host.source ? <>
+    {approved && text && !issue && draft.state!=="done" && (clean && source===host.source ? <>
       <label className={css.check}><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>{t("mcConfirm")}</label>
       <button type="button" className={css.save} disabled={!confirmed} onClick={()=>{if (window.confirm(t("mcRelease"))) publish();}}>{t("mcPublish")}</button>
     </> : <small>{t(host.source===source?"mcReview":"wwChanged")}</small>)}

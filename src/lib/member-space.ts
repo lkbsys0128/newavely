@@ -56,6 +56,7 @@ export const prayerAttendanceActions = [
   "prayer_attendance_grant",
   "prayer_attendance_revoke",
   "prayer_attendance_mark",
+  "prayer_attendance_self",
   "prayer_attendance_remove",
 ];
 export const spaceUuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;

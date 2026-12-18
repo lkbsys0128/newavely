@@ -5,7 +5,7 @@ import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { upcomingSunday } from "@/lib/sermons";
 import { seattleDate } from "@/lib/prayer-meetings";
 import { announcements, checkWorshipSources, withLinks, WorshipSheetError } from "@/lib/worship-sources";
-import { adsConfirmed, sheetErrorLabel, usesAds } from "@/lib/worship-materials";
+import { adsConfirmed, canDraftFromSheet, sheetErrorLabel, usesAds } from "@/lib/worship-materials";
 import { isSunday, shiftWeek, states, steps, type Week } from "@/lib/weekly-worship";
 
 import { createScript, hostSchema, scriptIssue, sameFacts, incomplete, type Host, type Scope } from "@/lib/worship-mc";
@@ -158,8 +158,8 @@ export async function hostDraft(day:string,digest:string,input:Host,scope:Scope,
     if (!user) return {error:"wwForbidden"} as const;
     async function allowed() {
       const {data,error}=await supabase.rpc("worship_week",{p_day:day});
-      return !error && data?.editor && data.canImport && adsConfirmed(data) && data.materials.digest===digest &&
-        host.source===data.basis.script;
+      return !error && data && canDraftFromSheet(data) && data.materials.digest===digest &&
+        host.source===data.basis.script && (!item || adsConfirmed(data));
     }
     if (!await allowed()) return {error:"wwCheckAds"} as const;
     const sheet=await announcements(day);

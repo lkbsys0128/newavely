@@ -10,6 +10,18 @@ const event = (row, time) => ({
   schedule: { sourceId: row.id, date: "2026-12-13", time, allDay: false },
 });
 
+test("sync removes a linked empty-time copy only when the change is accepted", () => {
+  const item = notice(11, "새벽기도", "12월 13일 새벽 5시");
+  const draft = { rows: [item], dates: [event(item, "05:00"), { ...event(item, ""), id: "duplicate" }] };
+  const { changes } = reviewAnnouncements(draft, draft);
+  assert.equal(changes.length, 1);
+  assert.equal(changes[0].nextDates.length, 1);
+  assert.equal(applyAnnouncementChanges(draft, []).dates.length, 2);
+  const updated = applyAnnouncementChanges(draft, changes);
+  assert.equal(updated.dates[0].schedule.time, "05:00");
+  assert.equal(reviewAnnouncements(updated, draft).changes.length, 0);
+});
+
 test("checking one update leaves skipped, missing and manual notices and dates intact", () => {
   const first = { ...notice(1, "수련회", "기존"), image: "https://example.org/photo.jpg", person: "담당자",
     linkLabel: "신청", announcementPriority: "deadline", deadlineDate: "2026-12-15" };

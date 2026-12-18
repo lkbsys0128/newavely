@@ -159,6 +159,14 @@ test("unconfirmed attendance managers see who can record their attendance", () =
   assert.match(render({}), /mxPrayerAttendanceAskAnother/);
   assert.match(render({ canRecord: false }), /mxPrayerAttendancePending/);
   assert.doesNotMatch(render({ confirmed: true }), /mxPrayerAttendanceAskAnother/);
+  assert.match(render({ canSelfRecord: true }), /mxPrayerSelfCheck/);
+  assert.doesNotMatch(render({ canSelfRecord: true, cancelled: true }), /mxPrayerSelfCheck/);
+  const selfRecorded = render({ confirmed: true, canSelfRecord: true, selfReported: true, roster: [
+    { id: "member", name: "Me", selfReported: true }, { id: "other", name: "Another coordinator", selfReported: true },
+  ] });
+  assert.match(selfRecorded, /mxPrayerSharingNeedsConfirmation/);
+  assert.doesNotMatch(selfRecorded, /mxPrayerSelfCheck|Me · mxAddAttendee/);
+  assert.match(selfRecorded, /Another coordinator · mxAddAttendee/);
 });
 
 test("prayer date supports Korean and English without shifting the date", () => {

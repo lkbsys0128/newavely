@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Sermon } from "./sermons";
 import { newBulletinRow, type BulletinRow } from "./bulletin-content";
 import { validAnnouncementDate } from "./bulletin-announcement-priority";
+import { deduplicateCalendarRows } from "./bulletin-calendar";
 
 const pair = z.object({ ko: z.string().max(6000), en: z.string().max(8000) }).strict();
 export const generationKind = z.enum(["sermon", "sharing", "announcements"]);
@@ -67,6 +68,7 @@ export function parseBulletinGeneration(kind: GenerationKind, raw: unknown, sour
       return item.sourceIds.map(id => ({ ...sources.get(id)! }));
     }
     const row = { ...bilingualRow(item.title.ko, item.title.en, item.body), id: source.id, url: urls[0] ?? "" };
+    const itemEvents: BulletinRow[] = [];
     for (const [index, event] of item.events.entries()) {
       if (!validAnnouncementDate(event.date) || (event.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(event.time)) || (event.allDay && event.time)) {
         warnings.push(`${source.title}: 일정 날짜·시간을 확인하지 못해 달력에 넣지 않았습니다. / Unverified date or time omitted from calendar; review this announcement.`);
@@ -77,8 +79,9 @@ export function parseBulletinGeneration(kind: GenerationKind, raw: unknown, sour
         time = "";
         warnings.push(`${source.title}: 오전·오후가 명확하지 않은 시간은 비워 두었습니다. / Unconfirmed time left blank; check AM/PM in the source.`);
       }
-      events.push({ ...row, id: `generated-${source.id}-${index}`, schedule: { ...event, time, sourceId: source.id } });
+      itemEvents.push({ ...row, id: `generated-${source.id}-${index}`, schedule: { ...event, time, sourceId: source.id } });
     }
+    events.push(...deduplicateCalendarRows(itemEvents));
     return [row];
   });
   // A missing summary must never remove its original announcement.
