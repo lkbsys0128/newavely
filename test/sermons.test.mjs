@@ -4,6 +4,18 @@ import { loadTsModule } from "./load-ts-module.mjs";
 const { upcomingSunday, emptySermon, sermonReady, sermonInputSchema, applySermon } = loadTsModule("../src/lib/sermons.ts");
 const { emptyBulletinContent, validBulletinContent } = loadTsModule("../src/lib/bulletin-content.ts");
 const { parseBulletinGeneration, bulletinGenerationInput } = loadTsModule("../src/lib/bulletin-generation.ts");
+
+test("generation keeps each explicit time once and only falls back to unknown on other dates", () => {
+  const source = { id: "a", title: "새벽기도", body: "새벽 5시, 새벽 6시", url: "" };
+  const event = (time, date = "2026-12-18") => ({ date, time, allDay: false });
+  const result = parseBulletinGeneration("announcements", {
+    items: [{ sourceIds: [source.id], title: { ko: source.title, en: "Prayer" }, body: { ko: source.body, en: "Morning" },
+      events: [event(""), event("05:00"), event("05:00"), event("06:00"), event("", "2026-12-19")] }],
+    warnings: [], excludedSourceIds: [],
+  }, [source]);
+  assert.deepEqual(Array.from(result.events, e => e.schedule.date + "/" + e.schedule.time),
+    ["2026-12-18/05:00", "2026-12-18/06:00", "2026-12-19/"]);
+});
 const { buildBibleLink } = loadTsModule("../src/lib/bible-links.ts");
 const { pacificCalendarToday, bulletinCalendarRows, bulletinEventDates, sortBulletinEvents } = loadTsModule("../src/lib/bulletin-calendar.ts");
 const { roles } = loadTsModule("../src/lib/rbac.ts");
@@ -96,7 +108,8 @@ test("structured calendar avoids source duplicates and sorts all-day, timed, unk
   const content = emptyBulletinContent(); const base = { ...content.sections[0].rows[0], title: "일정", body: "12/13" };
   content.sections[1].rows = [{ ...base, id: "sheet-a" }];
   const event = (id, time, allDay = false) => ({ ...base, id, schedule: { date: "2026-12-13", time, allDay, sourceId: "sheet-a" } });
-  content.sections[3].rows = [event("late", "16:00"), event("unknown", ""), event("early", "09:00"), event("all", "", true)];
+  content.sections[3].rows = [event("late", "16:00"), event("duplicate", ""), event("early", "09:00"),
+    event("all", "", true), { ...event("unknown", ""), title: "별도 모임" }];
   const rows = bulletinCalendarRows(content); assert.equal(rows.length, 4);
   assert.deepEqual(Array.from(sortBulletinEvents(rows), row => row.id), ["all", "early", "late", "unknown"]);
   assert.deepEqual(Array.from(bulletinEventDates(rows[0], "2026-12-06", "2026-12-01")), ["2026-12-13"]);
