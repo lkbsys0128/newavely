@@ -10,6 +10,7 @@ import { emptyBulletinContent, newBulletinRow, type BulletinContent } from "@/li
 import type { Bulletin } from "@/lib/bulletin";
 import { PrayerBiblePicker } from "./prayer-bible-picker";
 import { BulletinAnnouncementSync } from "./bulletin-announcement-sync";
+import { editAnnouncementLink, resetCopiedSheetLinks } from "@/lib/bulletin-sync-review";
 import { saveWebBulletin, uploadBulletinAsset } from "@/app/bulletin/actions";
 import { useLanguage } from "./language-provider";
 import { reflectionParagraphs } from "@/lib/bulletin-reflection";
@@ -28,12 +29,17 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
   const router = useRouter();
   const [title, setTitle] = useState(bulletin?.draft_title || bulletin?.title || "뉴웨이브 주일 주보");
   const [date, setDate] = useState(copy ? upcomingSunday(today) : bulletin?.event_date || upcomingSunday(today));
-  const [content, setContent] = useState<BulletinContent>(() => structuredClone(bulletin?.draft_content || bulletin?.content || emptyBulletinContent()));
+  const [content, setContent] = useState<BulletinContent>(() => {
+    const next = structuredClone(bulletin?.draft_content || bulletin?.content || emptyBulletinContent());
+    if (copy) resetCopiedSheetLinks(next);
+    return next;
+  });
   const [preview, setPreview] = useState(false);
   const [editingEnglish, setEditingEnglish] = useState(false);
   const [activeSection, setActiveSection] = useState(-1);
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(copy && (bulletin?.draft_content || bulletin?.content)?.sections[1].rows
+    .some(row => row.id.startsWith("sheet-") && row.url) ? t("bulletinCopyLinks") : "");
   const [generating, setGenerating] = useState(false);
   const [pending, startTransition] = useTransition();
   const sectionLabels = [t("bulletinEditorBasics"), t("bulletinWorshipTab"), t("bulletinNewsTab"), t("bulletinDiscussionTab"), t("bulletinCalendarTab"), t("bulletinInfoTab")];
@@ -124,7 +130,14 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
             {si === 0 ? <label className="web-bulletin-toggle"><input type="checkbox" checked={row.standing} onChange={e => update(next => { next.sections[si].rows[ri].standing = e.target.checked; })} />{t("bulletinStand")}</label> : null}
             <details className="web-bulletin-attachments"><summary>{si === 0 || si === 2 ? "성경 말씀 · 링크 · 이미지" : "링크 · 이미지"}</summary><div className="web-bulletin-extra">
               {(si === 0 || si === 2) ? <PrayerBiblePicker label={`${section.title} ${ri + 1}`} disabled={pending} sourceUrl={row.url} onSelect={url => update(next => { next.sections[si].rows[ri].url = url; })} /> : null}
-              <label>관련 링크<input type="url" value={row.url} maxLength={2000} onChange={e => update(next => { next.sections[si].rows[ri].url = e.target.value; })} /></label>
+              <label>{t("bulletinCalendarLink")}<input type="url" value={row.url} maxLength={2000} onChange={e => {
+                const url = e.target.value;
+                update(next => {
+                  const item = next.sections[si].rows[ri];
+                  if (section.title === "광고") editAnnouncementLink(next, item, url);
+                  else item.url = url;
+                });
+              }} /></label>
               {section.title === "광고" ? <label>{t("bulletinAnnouncementLinkLabel")}<input value={row.linkLabel ?? ""} maxLength={80} placeholder={t("bulletinAnnouncementDetails")} onChange={e => update(next => { next.sections[si].rows[ri].linkLabel = e.target.value; })} /></label> : null}
               <label>이미지 주소 (HTTPS)<input type="url" value={row.image} maxLength={2000} onChange={e => update(next => { next.sections[si].rows[ri].image = e.target.value; })} /></label>
               {manager && <label>이미지 업로드 · JPEG / PNG · 3MB<input type="file" accept="image/jpeg,image/png" onChange={e => {

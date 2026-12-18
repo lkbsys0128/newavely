@@ -1,5 +1,5 @@
 import { matchAnnouncement, mergeAnnouncement } from "./bulletin-announcement-priority";
-import type { BulletinRow } from "./bulletin-content";
+import type { BulletinContent, BulletinRow } from "./bulletin-content";
 import { deduplicateCalendarRows } from "./bulletin-calendar";
 
 export type AnnouncementDraft = { rows: BulletinRow[]; dates: BulletinRow[] };
@@ -9,10 +9,25 @@ export type AnnouncementChange = {
   previousDates: BulletinRow[];
   nextDates: BulletinRow[];
   datesChanged: boolean;
+  reviewLink: boolean;
 };
 
 function linkedDates(dates: BulletinRow[], id: string) {
   return dates.filter(event => event.schedule ? event.schedule.sourceId === id : event.id === "calendar-" + id);
+}
+
+// Only update calendar copies that still share the original link, not independent edits.
+export function editAnnouncementLink(content: BulletinContent, row: BulletinRow, url: string) {
+  for (const event of linkedDates(content.sections[3].rows, row.id)) {
+    if (event.url === row.url) event.url = url;
+  }
+  row.url = url;
+}
+
+export function resetCopiedSheetLinks(copy: BulletinContent) {
+  for (const row of copy.sections[1].rows) {
+    if (row.id.startsWith("sheet-")) editAnnouncementLink(copy, row, "");
+  }
 }
 
 function reserve(used: Set<string>, id: string) {
@@ -59,17 +74,27 @@ export function reviewAnnouncements(draft: AnnouncementDraft, incoming: Announce
         continue;
       }
     }
-    changes.push({ before, after, previousDates, nextDates, datesChanged });
+    const reviewLink = Boolean(after.url && (before?.url !== after.url ||
+      before.title !== after.title || before.body !== after.body));
+    changes.push({ before, after, previousDates, nextDates, datesChanged, reviewLink });
   }
   return { changes, unchanged, kept: draft.rows.filter(row => !matched.has(row.id)) };
 }
 
 // Replace in place, append additions in sheet order and leave all other rows untouched.
-export function applyAnnouncementChanges(draft: AnnouncementDraft, selected: AnnouncementChange[]) {
-  const replacements = new Map(selected.map(change => [change.after.id, change.after]));
+export function applyAnnouncementChanges(draft: AnnouncementDraft, selected: AnnouncementChange[],
+  approvedLinks: readonly AnnouncementChange[] = []) {
+  // Selecting a notice (including "select all") is not approval of its sheet URL.
+  const accepted = selected.map(change => {
+    const url = change.reviewLink && !approvedLinks.includes(change) ? "" : change.after.url;
+    const nextDates = change.nextDates.map(event => event.url && event.url !== url ? { ...event, url: "" } : event);
+    return { ...change, after: { ...change.after, url }, nextDates,
+      datesChanged: change.datesChanged || nextDates.some((event, i) => event !== change.nextDates[i]) };
+  });
+  const replacements = new Map(accepted.map(change => [change.after.id, change.after]));
   const rows = draft.rows.map(row => replacements.get(row.id) ?? row);
-  rows.push(...selected.filter(change => !change.before).map(change => change.after));
-  const changedDates = selected.filter(change => change.datesChanged);
+  rows.push(...accepted.filter(change => !change.before).map(change => change.after));
+  const changedDates = accepted.filter(change => change.datesChanged);
   const replacedDates = new Set(changedDates.flatMap(change => change.previousDates));
   const dates = draft.dates.filter(event => !replacedDates.has(event));
   const used = new Set(dates.map(event => event.id));
