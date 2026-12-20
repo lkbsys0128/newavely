@@ -24,6 +24,7 @@
 }
 :root .editorial-shell :is(.group-roster-panel .group-member-list, .audit-log-list, .link-grid) { min-width: 0; }
 .attendance-group-totals summary { min-height: 44px; align-content: center; cursor: pointer; }
+.attendance-stats-breakdown h2 { margin: 0 0 8px; font-size: var(--section-title-size); }
 .mx-record-links { padding-block-start: 12px; border-top: 1px solid var(--line); }
 
 :root .editorial-shell .weekly-edition-feature { border: 0; padding: 0; }
@@ -208,7 +209,7 @@
     padding-inline: 0;
   }
   .attendance-page-flow .attendance-total-hero-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  :root .attendance-page-flow .attendance-total-hero-card {
+  :root .main-content .attendance-page-flow .attendance-total-hero-card {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
@@ -222,6 +223,7 @@
     box-shadow: none;
   }
   .attendance-total-hero-card > strong { grid-column: 2; grid-row: 1; margin: 0; font-size: 1.375rem; font-variant-numeric: tabular-nums; }
+  :root .attendance-page-flow .attendance-total-hero-card.primary > strong { font-size: 1.75rem; }
   .attendance-total-hero-card > :is(small, div) { grid-column: 1 / -1; }
   .attendance-total-hero-card .attendance-total-substats { margin-top: 0; }
   :root .main-content .attendance-page-flow :is(.attendance-total-panel, .attendance-kpi-strip article, .attendance-total-breakdown article, .attendance-total-chip) {

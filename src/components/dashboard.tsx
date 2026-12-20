@@ -3736,7 +3736,6 @@ export function AttendanceManager({
             <div>
               <span className="eyebrow">예배 총 출석 집계</span>
               <h2>{attendanceDate}</h2>
-              <p>순별 예배 또는 순모임 출석에 교역자/팀장 이상/방문자/새가족을 더해 총 출석을 계산합니다.</p>
             </div>
           </div>
           <div className="attendance-total-hero-grid">
@@ -3759,38 +3758,6 @@ export function AttendanceManager({
               </div>
             </article>
           </div>
-          <div className="attendance-total-breakdown" aria-label="예배 총 출석 세부 집계">
-            <article>
-              <span>교역자</span>
-              <strong>{clergyAttendanceCount}</strong>
-            </article>
-            <article>
-              <span>팀장 이상</span>
-              <strong>{teamLeaderPlusAttendanceCount}</strong>
-            </article>
-            <article>
-              <span>방문자</span>
-              <strong>{attendanceExtraValues.visitorCount}</strong>
-            </article>
-            <article>
-              <span>새가족</span>
-              <strong>{attendanceExtraValues.newFamilyCount}</strong>
-            </article>
-          </div>
-          <details className="attendance-group-totals" lang={locale}>
-            <summary>{t("atGroupTotals")}</summary>
-            <div className="attendance-total-grid" aria-label={t("atGroupTotals")}>
-            {attendanceGroupTotalRows.map((group) => (
-              <div className="attendance-total-chip" key={group.id}>
-                <span>{group.name}</span>
-                <strong>{group.presentCount}</strong>
-                <small>
-                  예배 {group.worshipPresentCount} · 순모임 {group.groupMeetingPresentCount}
-                </small>
-              </div>
-            ))}
-            </div>
-          </details>
         </section>
       ) : null}
 
@@ -3805,6 +3772,42 @@ export function AttendanceManager({
         </div>
         <AttendanceLineChart points={dailyTrendPoints} totals={dailyTotalPoints} youthLabel={statsGroupId === "all" ? "청년 출석" : "선택 순 출석"} />
       </section>
+
+      {canReadAttendanceTotals && <section className="attendance-stats-breakdown" lang={locale}>
+        <h2>{t("atExtra")}</h2>
+        <div className="attendance-total-breakdown" aria-label={t("atExtra")}>
+          <article>
+            <span>교역자</span>
+            <strong>{clergyAttendanceCount}</strong>
+          </article>
+          <article>
+            <span>팀장 이상</span>
+            <strong>{teamLeaderPlusAttendanceCount}</strong>
+          </article>
+          <article>
+            <span>방문자</span>
+            <strong>{attendanceExtraValues.visitorCount}</strong>
+          </article>
+          <article>
+            <span>새가족</span>
+            <strong>{attendanceExtraValues.newFamilyCount}</strong>
+          </article>
+        </div>
+        <details className="attendance-group-totals" lang={locale}>
+          <summary>{t("atGroupTotals")}</summary>
+          <div className="attendance-total-grid" aria-label={t("atGroupTotals")}>
+          {attendanceGroupTotalRows.map((group) => (
+            <div className="attendance-total-chip" key={group.id}>
+              <span>{group.name}</span>
+              <strong>{group.presentCount}</strong>
+              <small>
+                예배 {group.worshipPresentCount} · 순모임 {group.groupMeetingPresentCount}
+              </small>
+            </div>
+          ))}
+          </div>
+        </details>
+      </section>}
 
       {!isWelcomeAttendanceOnly && (canManageAttendance || user.role === "leader") && (
         <AttendanceFollowup members={activeMembers} events={attendanceEvents} groups={manageableAttendanceGroups} today={today}
