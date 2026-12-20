@@ -329,7 +329,7 @@ test("attendance check screen summarizes selected group worship and group attend
   assert.match(dashboardSource, /<AttendanceMemberTrigger/);
   assert.match(dashboardSource, /<AttendanceMemberDialog/);
   assert.match(dashboardSource, /AttendanceReasonModal/);
-  assert.match(dashboardSource, /<AttendanceMemberDialog[\s\S]*selected=\{attendanceMemberModal\.fromStats \? \[\] : attendanceCheckEvents\}/);
+  assert.match(dashboardSource, /<AttendanceMemberDialog[\s\S]*selected=\{attendanceMemberModal\.followup \? \[\] : attendanceCheckEvents\}/);
   assert.match(dashboardSource, /<AttendanceReasonModal[\s\S]*attendanceEvents=\{attendanceCheckEvents\}/);
   assert.match(dashboardSource, /snapshot-grid-row snapshot-member-row/);
   assert.match(dashboardSource, /snapshot-member-name/);

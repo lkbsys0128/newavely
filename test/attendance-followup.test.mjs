@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadTsModule } from "./load-ts-module.mjs";
 
-const { attendanceNote, formatAttendanceNote, makeAttendanceFollowupUnits, buildAttendanceFollowup } =
+const { attendanceNote, formatAttendanceNote, makeAttendanceFollowupUnits, buildAttendanceFollowup, completedAttendanceRange } =
   loadTsModule("../src/lib/attendance-followup.ts");
 
 test("reason categories round trip with optional text and leave legacy notes readable", () => {
@@ -46,4 +46,9 @@ test("a member has no attendance rate when there are no matching events", () => 
   const [row] = buildAttendanceFollowup([{ id: "member", attendanceHistory: [] }], []);
   assert.equal(row.rate, null);
   assert.equal(row.streak, 0);
+});
+
+test("the follow-up window ends yesterday and spans four full weeks across year boundaries", () => {
+  assert.deepEqual({ ...completedAttendanceRange("2027-01-01", 4) }, { start: "2026-12-04", end: "2026-12-31" });
+  assert.deepEqual({ ...completedAttendanceRange("2026-12-20", 12) }, { start: "2026-09-27", end: "2026-12-19" });
 });

@@ -7,7 +7,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEve
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import type { AttendanceEvent, Member } from "@/lib/types";
-import { attendanceNote, attendanceReasonCategories, type AttendanceReasonFilter } from "@/lib/attendance-followup";
+import { attendanceNote, attendanceReasonCategories, type AttendanceFollowupDetails, type AttendanceReasonFilter } from "@/lib/attendance-followup";
 import { attendancePeriodStart, memberAttendanceRates } from "@/lib/member-attendance-rates";
 import css from "./attendance-overview.module.css";
 
@@ -20,18 +20,19 @@ export function attendanceEventLabel(title: string, t: (key: MessageKey) => stri
   return title === "주일 예배" ? t("atWorship") : title === "순모임" ? t("atGroup") : title;
 }
 
-type Overview = { member: Member; events: AttendanceEvent[]; selected: AttendanceEvent[]; end: string; showRecentNotes?: boolean };
+type Overview = { member: Member; events: AttendanceEvent[]; selected: AttendanceEvent[]; end: string; followup?: AttendanceFollowupDetails };
 
-function AttendanceOverview({ member, events, selected, end, showRecentNotes = true }: Overview) {
+function AttendanceOverview({ member, events, selected, end, followup }: Overview) {
   const { t } = useLanguage();
-  const rates = memberAttendanceRates(member, events, attendancePeriodStart(end, 4), end);
+  const eventType = followup?.eventType ?? "all";
+  const rates = memberAttendanceRates(member, events, followup?.start ?? attendancePeriodStart(end, 4), followup?.end ?? end);
   if (!rates) return <p className={css.muted}>{t("atNoHistory")}</p>;
-  const recentNotes = showRecentNotes ? member.attendanceHistory
+  const recentNotes = followup ? [] : member.attendanceHistory
     .filter((record) => record.eventDate <= end && !selected.some((event) => event.id === record.eventId))
     .map((record) => ({ record, ...attendanceNote(record.note) }))
     .filter(({ category, text }) => category || text)
     .sort((a, b) => b.record.eventDate.localeCompare(a.record.eventDate))
-    .slice(0, 2) : [];
+    .slice(0, 2);
   return <>
     {selected.length > 0 && <ul className={css.detailList}>
       {selected.map((event) => {
@@ -46,9 +47,12 @@ function AttendanceOverview({ member, events, selected, end, showRecentNotes = t
       })}
     </ul>}
     <div className={css.rateBlock}>
-      <p className={css.muted}>{t("atRecent4")}</p>
+      <p className={css.muted}>
+        {t(followup?.weeks === 12 ? "atRecent12" : "atRecent4")}
+        {followup && <> · {followup.start} – {followup.end}</>}
+      </p>
       <dl className={css.rates}>
-        {rates.map(({ title, rate, present, total }) => <div key={title}>
+        {rates.filter(({ title }) => eventType === "all" || eventType === title).map(({ title, rate, present, total }) => <div key={title}>
           <dt>{attendanceEventLabel(title, t)}</dt>
           <dd><strong>{rate === null ? "—" : rate + "%"}</strong>{total > 0 && <small>{present}/{total}</small>}</dd>
         </div>)}
@@ -59,6 +63,13 @@ function AttendanceOverview({ member, events, selected, end, showRecentNotes = t
         <span>{record.eventDate} · {attendanceEventLabel(record.title, t)}</span>
         {category && <strong>{t(reasonLabels[category])}</strong>}
         {text && <p>{text}</p>}
+      </li>)}
+    </ul>}
+    {!!followup?.reasons.length && <ul className={css.detailList} aria-label={t("atReason")}>
+      {followup.reasons.map(({ date, title, category, text }) => <li key={date + ":" + title}>
+        <span>{date} · {attendanceEventLabel(title, t)}</span>
+        <strong>{t(reasonLabels[category])}</strong>
+        <p>{text || t("atNoReason")}</p>
       </li>)}
     </ul>}
   </>;
@@ -125,7 +136,7 @@ export function AttendanceMemberTrigger({ member, events, selected, end, onOpen,
   </>;
 }
 
-export function AttendanceMemberDialog({ member, events, selected, end, showRecentNotes, canViewDetail, onClose, onReason }: Overview & {
+export function AttendanceMemberDialog({ member, events, selected, end, followup, canViewDetail, onClose, onReason }: Overview & {
   canViewDetail: boolean;
   onClose: () => void;
   onReason?: () => void;
@@ -141,7 +152,7 @@ export function AttendanceMemberDialog({ member, events, selected, end, showRece
         <div><h2 id={title}>{member.displayName}</h2><p className={css.muted}>{member.groupName}</p></div>
         <button type="button" className="secondary-button" onClick={() => dialog.current?.close()}>{t("atClose")}</button>
       </header>
-      <AttendanceOverview member={member} events={events} selected={selected} end={end} showRecentNotes={showRecentNotes} />
+      <AttendanceOverview member={member} events={events} selected={selected} end={end} followup={followup} />
       {(canViewDetail || onReason) && <footer className={css.dialogActions}>
         {canViewDetail && <Link className="secondary-button" href={`/members/${member.id}`}>{t("atDetails")}</Link>}
         {onReason && <button type="button" className="primary-button" onClick={onReason}>{t("atEditReason")}</button>}
@@ -168,6 +179,7 @@ export function AttendanceReasonFields({ member, attendanceDate, events }: {
         {events.map((event) => <option key={event.id} value={event.id}>{attendanceEventLabel(event.title, t)}</option>)}
       </select>
     </label>
+    <p className={css.reasonScope}>{t("atReasonScope")}</p>
     <label key={eventId + "-category"}>{t("atReasonType")}
       <select name="reasonCategory" defaultValue={category ?? ""}>
         <option value="">{t("atReasonOptional")}</option>

@@ -202,15 +202,19 @@ const deleteAttendanceEventSchema = z.object({
   id: z.string().uuid(),
 });
 
+const optionalAttendanceDate = nullableText.pipe(z.iso.date().nullable());
+
 const attendanceReasonSchema = z
   .object({
     memberId: z.string().uuid(),
     eventId: z.string().uuid(),
     note: nullableText,
     reasonCategory: z.enum(attendanceReasonCategories).optional(),
-    excuseStartDate: nullableText,
-    excuseEndDate: nullableText,
+    excuseStartDate: optionalAttendanceDate,
+    excuseEndDate: optionalAttendanceDate,
   })
+  .refine((value) => Boolean(value.excuseStartDate) === Boolean(value.excuseEndDate),
+    { message: "사유 기간은 시작일과 종료일을 함께 입력해주세요." })
   .refine(
     (value) => {
       if (!value.excuseStartDate || !value.excuseEndDate) return true;
@@ -2721,18 +2725,26 @@ export async function updateAttendanceReason(_previousState: ActionState, formDa
     let targetEventIds = [parsed.eventId];
 
     if (parsed.excuseStartDate && parsed.excuseEndDate) {
-      const { data: eventsInRange, error: eventsError } = await supabase
+      const { data: selectedEvent, error: selectedEventError } = await supabase
         .from("attendance_events")
-        .select("id")
-        .gte("event_date", parsed.excuseStartDate)
-        .lte("event_date", parsed.excuseEndDate);
+        .select("title, event_date")
+        .eq("id", parsed.eventId)
+        .single();
 
-      if (eventsError) throw eventsError;
-      targetEventIds = (eventsInRange as Array<{ id: string }>).map((event) => event.id);
-    }
+      if (selectedEventError) throw selectedEventError;
+      if (!selectedEvent) throw new Error("선택한 출석 회차를 찾을 수 없습니다.");
+      if (parsed.excuseStartDate !== selectedEvent.event_date || parsed.excuseEndDate !== selectedEvent.event_date) {
+        const { data: eventsInRange, error: eventsError } = await supabase
+          .from("attendance_events")
+          .select("id")
+          .eq("title", selectedEvent.title)
+          .gte("event_date", parsed.excuseStartDate)
+          .lte("event_date", parsed.excuseEndDate);
 
-    if (targetEventIds.length === 0) {
-      targetEventIds = [parsed.eventId];
+        if (eventsError) throw eventsError;
+        targetEventIds = (eventsInRange ?? []).map((event) => event.id);
+        if (!targetEventIds.length) throw new Error("선택한 기간에 해당하는 출석 회차가 없습니다.");
+      }
     }
 
     if (delegated) {

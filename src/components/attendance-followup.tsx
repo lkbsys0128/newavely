@@ -1,8 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { attendanceReasonCategories, buildAttendanceFollowup, makeAttendanceFollowupUnits, type AttendanceReasonFilter } from "@/lib/attendance-followup";
-import { attendancePeriodStart } from "@/lib/member-attendance-rates";
+import { attendanceReasonCategories, buildAttendanceFollowup, completedAttendanceRange, makeAttendanceFollowupUnits, type AttendanceFollowupDetails, type AttendanceReasonFilter } from "@/lib/attendance-followup";
 import type { AttendanceEvent, Group, Member } from "@/lib/types";
 import type { MessageKey } from "@/lib/i18n";
 import { attendanceEventLabel, reasonLabels } from "./attendance-member-overview";
@@ -20,7 +19,7 @@ export function AttendanceFollowup({ members, events, groups, today, onOpenMembe
   events: AttendanceEvent[];
   groups: Group[];
   today: string;
-  onOpenMember: (id: string) => void;
+  onOpenMember: (id: string, details: AttendanceFollowupDetails) => void;
   allowUnassigned: boolean;
   showReasonNotes: boolean;
 }) {
@@ -32,10 +31,11 @@ export function AttendanceFollowup({ members, events, groups, today, onOpenMembe
   const [category, setCategory] = useState<AttendanceReasonFilter | "all">("all");
   const [streakMinimum, setStreakMinimum] = useState(3);
   const [limit, setLimit] = useState(pageSize);
-  const start = attendancePeriodStart(today, period);
+  const { start, end } = completedAttendanceRange(today, period);
   const units = useMemo(() => makeAttendanceFollowupUnits(events.filter(({ eventDate, title }) =>
-    eventDate >= start && eventDate <= today && (eventType === "all" || eventType === title))),
-  [events, start, today, eventType]);
+    eventDate >= start && eventDate <= end && (title === "주일 예배" || title === "순모임") &&
+    (eventType === "all" || eventType === title))),
+  [events, start, end, eventType]);
   const rows = useMemo(() => buildAttendanceFollowup(members.filter((member) =>
     group === "all" || (group === "unassigned" ? !member.groupId : member.groupId === group)), units), [members, group, units]);
   const categoryCounts = new Map<AttendanceReasonFilter, number>();
@@ -53,7 +53,7 @@ export function AttendanceFollowup({ members, events, groups, today, onOpenMembe
     (a.rate ?? 0) - (b.rate ?? 0) || a.member.displayName.localeCompare(b.member.displayName));
   return <section className={css.followup} aria-label={t("atFollowup")} lang={locale}>
     <div className={css.sectionHeading}>
-      <div><h2>{t("atFollowup")}</h2><p className={css.muted}>{start} – {today}</p></div>
+      <div><h2>{t("atFollowup")}</h2><p className={css.muted}>{start} – {end} · {t("atThroughYesterday")}</p></div>
       <span>{visible.length} {t("atMemberCount")}</span>
     </div>
     <div className={`attendance-stats-toolbar ${css.filters}`}>
@@ -96,9 +96,11 @@ export function AttendanceFollowup({ members, events, groups, today, onOpenMembe
     </div>}
     {visible.length ? <ul className={css.followupList}>
       {visible.slice(0, limit).map(({ member, rate, unconfirmed, streak, excuses }) => {
-        const latest = view === "excused" && category !== "all" ? excuses.find((reason) => reason.category === category) : excuses[0];
+        const reasons = !showReasonNotes ? [] : view === "excused" && category !== "all"
+          ? excuses.filter((reason) => reason.category === category) : excuses;
+        const latest = reasons[0];
         return <li key={member.id}>
-          <button type="button" onClick={() => onOpenMember(member.id)} aria-haspopup="dialog">
+          <button type="button" onClick={() => onOpenMember(member.id, { weeks: period, start, end, eventType, reasons })} aria-haspopup="dialog">
             <span><strong>{member.displayName}</strong> <small>{member.groupName}</small></span>
             <span className={css.followupRate}>{rate}%</span>
           </button>
@@ -106,7 +108,7 @@ export function AttendanceFollowup({ members, events, groups, today, onOpenMembe
             <span>{t("atMissedCount")} {unconfirmed} {t("atCount")}</span><span>{t("atReasonCount")} {excuses.length} {t("atCount")}</span>
             {streak > 1 && <span>{t("atStreak")} {streak} {t("atCount")}</span>}
           </div>
-          {showReasonNotes && latest && <p className={css.reasonExcerpt}>
+          {latest && <p className={css.reasonExcerpt}>
             <span>{latest.date} · {attendanceEventLabel(latest.title, t)} · {t(reasonLabels[latest.category])}</span>
             <span>{latest.text || t("atNoReason")}</span>
           </p>}

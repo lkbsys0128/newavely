@@ -18,6 +18,7 @@ import { AttendanceFollowup } from "@/components/attendance-followup";
 import { AttendanceExtraCounts } from "@/components/attendance-extra-counts";
 import { AttendanceMemberDialog, AttendanceMemberTrigger, AttendanceReasonFields, attendanceEventLabel, checkStatusLabels } from "@/components/attendance-member-overview";
 import attendanceCss from "@/components/attendance-overview.module.css";
+import { completedAttendanceRange, type AttendanceFollowupDetails } from "@/lib/attendance-followup";
 import { attendancePresetRange, buildDailyGroupAttendance, filterDailyAttendance, inAttendanceRange, type AttendanceRange } from "@/lib/attendance-trend";
 import { GroupBulkAssignment } from "@/components/group-bulk-assignment";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -3238,8 +3239,11 @@ export function AttendanceManager({
   const [statsPeriod, setStatsPeriod] = useState("all");
   const [statsGroupId, setStatsGroupId] = useState("all");
   const [eventPendingDelete, setEventPendingDelete] = useState<AttendanceEvent | null>(null);
-  const [attendanceMemberModal, setAttendanceMemberModal] = useState<{ memberId: string; mode: "menu" | "reason"; fromStats?: boolean } | null>(null);
+  const [attendanceMemberModal, setAttendanceMemberModal] = useState<{
+    memberId: string; mode: "menu" | "reason"; followup?: AttendanceFollowupDetails;
+  } | null>(null);
   const today = pacificCalendarToday();
+  const recentThrough = attendanceDate && attendanceDate < today ? attendanceDate : completedAttendanceRange(today, 4).end;
   const readAttendanceEventIds = useAttendanceReadState(user.id, attendanceEvents, explicitAttendanceEventId);
   const hasExplicitAttendanceSelection = Boolean(explicitAttendanceEventId);
   const buildAttendanceHref = (eventId: string, hash = "") => {
@@ -3626,13 +3630,13 @@ export function AttendanceManager({
       {selectedAttendanceModalMember && attendanceMemberModal?.mode === "menu" ? (
         <AttendanceMemberDialog
           events={attendanceEvents}
-          selected={attendanceMemberModal.fromStats ? [] : attendanceCheckEvents}
-          end={attendanceMemberModal.fromStats || attendanceDate > today ? today : attendanceDate}
+          selected={attendanceMemberModal.followup ? [] : attendanceCheckEvents}
+          end={recentThrough}
+          followup={attendanceMemberModal.followup}
           member={selectedAttendanceModalMember}
           canViewDetail={!fullCheck && !selectedAttendanceModalMember.attendanceHistoryHidden}
-          showRecentNotes={!attendanceMemberModal.fromStats || !fullCheck}
           onClose={() => setAttendanceMemberModal(null)}
-          onReason={canManageAttendance && !attendanceMemberModal.fromStats && !pendingAttendanceMembers.has(selectedAttendanceModalMember.id)
+          onReason={canManageAttendance && !attendanceMemberModal.followup && !pendingAttendanceMembers.has(selectedAttendanceModalMember.id)
             ? () => setAttendanceMemberModal({ memberId: selectedAttendanceModalMember.id, mode: "reason" }) : undefined}
         />
       ) : null}
@@ -3651,7 +3655,7 @@ export function AttendanceManager({
       {!isWelcomeAttendanceOnly && (canManageAttendance || user.role === "leader") && (
         <AttendanceFollowup members={activeMembers} events={attendanceEvents} groups={manageableAttendanceGroups} today={today}
           allowUnassigned={!shouldScopeAttendanceGroups} showReasonNotes={!fullCheck}
-          onOpenMember={(memberId) => setAttendanceMemberModal({ memberId, mode: "menu", fromStats: true })} />
+          onOpenMember={(memberId, followup) => setAttendanceMemberModal({ memberId, mode: "menu", followup })} />
       )}
       {canReadAttendanceTotals ? (
         <section className="attendance-total-panel pinned-attendance-total" aria-label="예배 총 출석 집계">
@@ -4016,7 +4020,7 @@ export function AttendanceManager({
                   key={member.id}
                 >
                   <AttendanceMemberTrigger className="snapshot-member-name" member={member} events={attendanceEvents}
-                    selected={attendanceOverviewEvents} end={attendanceDate > today ? today : attendanceDate}
+                    selected={attendanceOverviewEvents} end={recentThrough}
                     onOpen={() => setAttendanceMemberModal({ memberId: member.id, mode: "menu" })} />
                   {statuses.map(({ event, status }) => {
                     return (
@@ -4063,7 +4067,7 @@ export function AttendanceManager({
               <AttendanceRow
                 attendanceEvents={sameDateEvents}
                 historyEvents={attendanceEvents}
-                historyEnd={attendanceDate > today ? today : attendanceDate}
+                historyEnd={recentThrough}
                 canManageAttendance={canManageAttendance}
                 isPending={pendingAttendanceMembers.has(member.id) || isRefreshingRoster}
                 key={member.id}
