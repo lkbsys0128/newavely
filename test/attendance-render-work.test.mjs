@@ -27,7 +27,10 @@ test("the selected-date member checklist and the welcome count form remain role 
   const adminHtml = renderSelected(admin);
   assert.match(adminHtml, /Synthetic 0 · atOpenOverview · atNote/);
   assert.match(adminHtml, /Synthetic 0 atWorship atPresent/);
-  assert.match(adminHtml, /Synthetic 0 atGroup atExcused/);
+  const reasonButton = adminHtml.match(/<button[^>]*aria-label="Synthetic 0 atGroup atExcused"[^>]*>/)?.[0];
+  assert.match(reasonButton ?? "", /aria-haspopup="dialog"/);
+  assert.doesNotMatch(reasonButton ?? "", /aria-pressed=/);
+  assert.match(adminHtml, /type="search" aria-label="atMemberSearch"/);
   assert.match(adminHtml, /atFollowup/);
 
   const welcome = renderSelected(attendanceFixture({ role:"welcome" }));

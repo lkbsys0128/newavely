@@ -16,7 +16,7 @@ import { useAttendanceReadState } from "@/components/use-attendance-read-state";
 import { AttendanceLineChart } from "@/components/attendance-line-chart";
 import { AttendanceFollowup } from "@/components/attendance-followup";
 import { AttendanceExtraCounts } from "@/components/attendance-extra-counts";
-import { AttendanceMemberDialog, AttendanceMemberTrigger, AttendanceReasonFields, attendanceEventLabel, checkStatusLabels } from "@/components/attendance-member-overview";
+import { AttendanceMemberDialog, AttendanceMemberTrigger, AttendanceReasonFields, AttendanceStatusButton, attendanceEventLabel, checkStatusLabels } from "@/components/attendance-member-overview";
 import attendanceCss from "@/components/attendance-overview.module.css";
 import { completedAttendanceRange, type AttendanceFollowupDetails } from "@/lib/attendance-followup";
 import { attendancePresetRange, buildDailyGroupAttendance, filterDailyAttendance, inAttendanceRange, type AttendanceRange } from "@/lib/attendance-trend";
@@ -3240,7 +3240,7 @@ export function AttendanceManager({
   const [statsGroupId, setStatsGroupId] = useState("all");
   const [eventPendingDelete, setEventPendingDelete] = useState<AttendanceEvent | null>(null);
   const [attendanceMemberModal, setAttendanceMemberModal] = useState<{
-    memberId: string; mode: "menu" | "reason"; followup?: AttendanceFollowupDetails;
+    memberId: string; mode: "menu" | "reason"; followup?: AttendanceFollowupDetails; focusEventId?: string;
   } | null>(null);
   const today = pacificCalendarToday();
   const recentThrough = attendanceDate && attendanceDate < today ? attendanceDate : completedAttendanceRange(today, 4).end;
@@ -3633,20 +3633,28 @@ export function AttendanceManager({
           selected={attendanceMemberModal.followup ? [] : attendanceCheckEvents}
           end={recentThrough}
           followup={attendanceMemberModal.followup}
+          focusEventId={attendanceMemberModal.focusEventId}
           member={selectedAttendanceModalMember}
           canViewDetail={!fullCheck && !selectedAttendanceModalMember.attendanceHistoryHidden}
           onClose={() => setAttendanceMemberModal(null)}
           onReason={canManageAttendance && !attendanceMemberModal.followup && !pendingAttendanceMembers.has(selectedAttendanceModalMember.id)
-            ? () => setAttendanceMemberModal({ memberId: selectedAttendanceModalMember.id, mode: "reason" }) : undefined}
+            ? () => setAttendanceMemberModal({ ...attendanceMemberModal, mode: "reason" }) : undefined}
+          onMarkPresent={canManageAttendance && !attendanceMemberModal.followup && !isRefreshingRoster &&
+            !pendingAttendanceMembers.has(selectedAttendanceModalMember.id)
+            ? (event) => {
+              setAttendanceMemberModal(null);
+              handleToggleAttendanceEvent(selectedAttendanceModalMember, event, true);
+            } : undefined}
         />
       ) : null}
       {selectedAttendanceModalMember && attendanceMemberModal?.mode === "reason" ? (
         <AttendanceReasonModal
           attendanceDate={attendanceDate}
           attendanceEvents={attendanceCheckEvents}
+          focusEventId={attendanceMemberModal.focusEventId}
           canManageAttendance={canManageAttendance}
           member={selectedAttendanceModalMember}
-          onBack={() => setAttendanceMemberModal({ memberId: selectedAttendanceModalMember.id, mode: "menu" })}
+          onBack={() => setAttendanceMemberModal({ ...attendanceMemberModal, mode: "menu" })}
           onClose={() => setAttendanceMemberModal(null)}
         />
       ) : null}
@@ -3895,13 +3903,15 @@ export function AttendanceManager({
             </label>
           )}
         </div>
+        {!isWelcomeAttendanceOnly && hasExplicitAttendanceSelection && (
+          <div className={`attendance-check-toolbar ${attendanceCss.rosterSearch}`}>
+            <input type="search" aria-label={t("atMemberSearch")} value={attendanceSearchQuery}
+              onChange={(event) => setAttendanceSearchQuery(event.target.value)} placeholder={t("atMemberSearchHint")} />
+          </div>
+        )}
         {!isWelcomeAttendanceOnly && attendanceEvents.length > 0 && <details className={attendanceCss.dateSearch}>
           <summary>{t(hasExplicitAttendanceSelection ? "atSearchOptions" : "atDateSearch")}</summary>
           <div className={`attendance-check-toolbar ${attendanceCss.checkToolbar}`}>
-            {hasExplicitAttendanceSelection && <label>{t("atMemberSearch")}
-              <input type="search" value={attendanceSearchQuery} onChange={(event) => setAttendanceSearchQuery(event.target.value)}
-                placeholder={t("atMemberSearchHint")} />
-            </label>}
             <label>{t("atDateSearch")}
               <input type="search" placeholder={today.slice(0, 7)} value={eventSearchQuery} onChange={(event) => setEventSearchQuery(event.target.value)} />
             </label>
@@ -3920,7 +3930,8 @@ export function AttendanceManager({
               {hasExplicitAttendanceSelection ? <>
                 <AttendanceExtraCounts key={attendanceDate + ":" + (selectedExtraCounts?.updatedAt ?? "")}
                   date={attendanceDate} values={attendanceExtraValues} action={extraCountAction} pending={isSavingExtraCounts}
-                  feedback={<ActionMessage state={extraCountState} />} />
+                  hasSavedCount={Boolean(selectedExtraCounts) || extraCountState.ok}
+                  feedback={extraCountState.ok ? null : <ActionMessage state={extraCountState} />} />
                 {canCheckLeaders && <details>
                   <summary><span>{t("atLeaders")}</span><small>{t("atClergy")} {clergyAttendanceCount} · {t("atTeamLeaders")} {teamLeaderPlusAttendanceCount}</small></summary>
                   {worshipEventForDate ? (
@@ -4022,22 +4033,13 @@ export function AttendanceManager({
                   <AttendanceMemberTrigger className="snapshot-member-name" member={member} events={attendanceEvents}
                     selected={attendanceOverviewEvents} end={recentThrough}
                     onOpen={() => setAttendanceMemberModal({ memberId: member.id, mode: "menu" })} />
-                  {statuses.map(({ event, status }) => {
-                    return (
-                      <button
-                        aria-label={`${member.displayName} ${attendanceEventLabel(event.title, t)} ${t(checkStatusLabels[status])}`}
-                        aria-pressed={status === "present"}
-                        className={`snapshot-status snapshot-status-button ${status}`}
-                        disabled={!canManageAttendance || pendingAttendanceMembers.has(member.id) || isRefreshingRoster}
-                        aria-busy={pendingAttendanceMembers.has(member.id)}
-                        key={event.id}
-                        onClick={() => handleToggleAttendanceEvent(member, event, status !== "present")}
-                        type="button"
-                      >
-                        {t(checkStatusLabels[status])}
-                      </button>
-                    );
-                  })}
+                  {statuses.map(({ event, status }) => (
+                    <AttendanceStatusButton key={event.id} memberName={member.displayName} event={event} status={status}
+                      className={`snapshot-status snapshot-status-button ${status}`} canChange={canManageAttendance}
+                      pending={pendingAttendanceMembers.has(member.id) || isRefreshingRoster}
+                      onOpenReason={() => setAttendanceMemberModal({ memberId: member.id, mode: "menu", focusEventId: event.id })}
+                      onToggle={() => handleToggleAttendanceEvent(member, event, status !== "present")} />
+                  ))}
                   {hasCombinedAttendance && (
                     <button type="button"
                       className={`snapshot-status snapshot-status-button ${presentCount === statuses.length ? "present" : "absent"}`}
@@ -4072,7 +4074,7 @@ export function AttendanceManager({
                 isPending={pendingAttendanceMembers.has(member.id) || isRefreshingRoster}
                 key={member.id}
                 member={member}
-                onOpen={() => setAttendanceMemberModal({ memberId: member.id, mode: "menu" })}
+                onOpen={(focusEventId) => setAttendanceMemberModal({ memberId: member.id, mode: "menu", focusEventId })}
                 onToggleEvent={(event, nextPresent) => handleToggleAttendanceEvent(member, event, nextPresent)}
                 status={status}
               />
@@ -4098,6 +4100,7 @@ function AttendanceReasonModal({
   member,
   attendanceDate,
   attendanceEvents,
+  focusEventId,
   canManageAttendance,
   onBack,
   onClose,
@@ -4105,6 +4108,7 @@ function AttendanceReasonModal({
   member: Member;
   attendanceDate: string;
   attendanceEvents: AttendanceEvent[];
+  focusEventId?: string;
   canManageAttendance: boolean;
   onBack: () => void;
   onClose: () => void;
@@ -4135,7 +4139,8 @@ function AttendanceReasonModal({
         {attendanceEvents.length > 0 ? (
           <form action={reasonAction} className="reason-form attendance-modal-reason-form">
             <fieldset disabled={!canManageAttendance || isSavingReason} className={attendanceCss.reasonFields}>
-              <AttendanceReasonFields key={member.id + attendanceDate} member={member} attendanceDate={attendanceDate} events={attendanceEvents} />
+              <AttendanceReasonFields key={member.id + attendanceDate} member={member} attendanceDate={attendanceDate} events={attendanceEvents}
+                focusEventId={focusEventId} />
             </fieldset>
             <ActionMessage state={reasonState} />
             <div className="attendance-member-modal-actions">
@@ -4327,12 +4332,10 @@ function AttendanceRow({
   historyEnd: string;
   canManageAttendance: boolean;
   isPending: boolean;
-  onOpen: () => void;
+  onOpen: (focusEventId?: string) => void;
   onToggleEvent: (event: AttendanceEvent, nextPresent: boolean) => void;
   status: AttendanceStatus;
 }) {
-  const { t } = useLanguage();
-
   return (
     <article className={`attendance-row attendance-card ${status}`}>
       <div className="person-block">
@@ -4343,20 +4346,12 @@ function AttendanceRow({
       <div className="attendance-actions attendance-type-actions">
         {attendanceEvents.map((event) => {
           const eventStatus = getMemberAttendanceStatus(member, event.id);
-          const eventLabel = attendanceEventLabel(event.title, t);
           return (
             <div className={`attendance-type-action ${eventStatus}`} key={event.id}>
               <div className="attendance-type-action-main">
-                <button
-                  aria-label={`${eventLabel} ${t(checkStatusLabels[eventStatus])}`}
-                  aria-pressed={eventStatus === "present"}
-                  className={`attendance-toggle ${eventStatus}`}
-                  disabled={!canManageAttendance || isPending}
-                  onClick={() => onToggleEvent(event, eventStatus !== "present")}
-                  type="button"
-                >
-                  {eventLabel} {t(checkStatusLabels[eventStatus])}
-                </button>
+                <AttendanceStatusButton memberName={member.displayName} event={event} status={eventStatus} showEvent
+                  className={`attendance-toggle ${eventStatus}`} canChange={canManageAttendance} pending={isPending}
+                  onOpenReason={() => onOpen(event.id)} onToggle={() => onToggleEvent(event, eventStatus !== "present")} />
               </div>
             </div>
           );

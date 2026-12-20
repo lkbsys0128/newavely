@@ -7,17 +7,20 @@ import css from "./attendance-overview.module.css";
 
 type Values = { visitorCount: number; newFamilyCount: number; note: string };
 
-export function AttendanceExtraCounts({ date, values, action, pending, feedback }: {
+export function AttendanceExtraCounts({ date, values, action, pending, hasSavedCount, feedback }: {
   date: string;
   values: Values;
   action: (data: FormData) => void;
   pending: boolean;
+  hasSavedCount: boolean;
   feedback: ReactNode;
 }) {
   const { t } = useLanguage();
   const [visitors, setVisitors] = useState(String(values.visitorCount));
   const [newFamily, setNewFamily] = useState(String(values.newFamilyCount));
   const [note, setNote] = useState(values.note);
+  const dirty = Number(visitors) !== values.visitorCount || Number(newFamily) !== values.newFamilyCount || note.trim() !== values.note.trim();
+  const status = pending ? t("atSaving") : dirty ? t("atUnsaved") : hasSavedCount ? t("atSaved") : "";
   const fields = [
     { name: "visitorCount", label: t("atVisitors"), value: visitors, set: setVisitors },
     { name: "newFamilyCount", label: t("atNewFamily"), value: newFamily, set: setNewFamily },
@@ -35,12 +38,13 @@ export function AttendanceExtraCounts({ date, values, action, pending, feedback 
           onClick={() => set(String(Math.min(9999, Number(value) + 1)))}><Plus aria-hidden size={17} /></button>
       </div>
     </div>)}
+    <p className={css.extraTotal}>{t("atExtraTotal")} <strong>{Number(visitors) + Number(newFamily)} {t("atMemberCount")}</strong></p>
     <label className={css.extraNote}>{t("atExtraNote")}
       <textarea name="note" rows={2} maxLength={500} value={note} readOnly={pending} onChange={(event) => setNote(event.target.value)} />
     </label>
     <div className={css.extraActions}>
-      <p>{t("atExtraTotal")} <strong>{Number(visitors) + Number(newFamily)} {t("atMemberCount")}</strong></p>
-      <button type="submit" className="primary-button" disabled={pending}>{t("atExtraSave")}</button>
+      <p role="status">{status}</p>
+      <button type="submit" className="primary-button" disabled={pending || (hasSavedCount && !dirty)}>{t("atExtraSave")}</button>
     </div>
     {feedback}
   </form>;

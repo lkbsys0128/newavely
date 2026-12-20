@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { MessageSquare } from "lucide-react";
+import { Check, Circle, MessageSquare } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { useLanguage } from "@/components/language-provider";
@@ -15,14 +15,45 @@ export const reasonLabels: Record<AttendanceReasonFilter, MessageKey> = {
   health: "atHealth", work: "atWork", family: "atFamily", travel: "atTravel", other: "atOther", unclassified: "atUnclassified",
 };
 export const checkStatusLabels = { present: "atPresent", excused: "atExcused", absent: "atAbsent" } as const;
+const statusIcons = { present: Check, excused: MessageSquare, absent: Circle };
 
 export function attendanceEventLabel(title: string, t: (key: MessageKey) => string) {
   return title === "주일 예배" ? t("atWorship") : title === "순모임" ? t("atGroup") : title;
 }
 
+export function AttendanceStatusButton({ memberName, event, status, className, canChange, pending, showEvent, onOpenReason, onToggle }: {
+  memberName: string;
+  event: AttendanceEvent;
+  status: keyof typeof checkStatusLabels;
+  className: string;
+  canChange: boolean;
+  pending: boolean;
+  showEvent?: boolean;
+  onOpenReason: () => void;
+  onToggle: () => void;
+}) {
+  const { t } = useLanguage();
+  const label = attendanceEventLabel(event.title, t);
+  const opensReason = status === "excused";
+  const Icon = statusIcons[status];
+  return <button type="button" className={className + " " + css.statusButton}
+    aria-label={`${memberName} ${label} ${t(checkStatusLabels[status])}`}
+    aria-haspopup={opensReason ? "dialog" : undefined}
+    aria-pressed={opensReason ? undefined : status === "present"}
+    disabled={!opensReason && (!canChange || pending)}
+    aria-busy={!opensReason && pending}
+    onClick={opensReason ? onOpenReason : onToggle}>
+    <Icon size={13} aria-hidden />
+    <span>{showEvent && label + " "}{t(checkStatusLabels[status])}</span>
+  </button>;
+}
+
 type Overview = { member: Member; events: AttendanceEvent[]; selected: AttendanceEvent[]; end: string; followup?: AttendanceFollowupDetails };
 
-function AttendanceOverview({ member, events, selected, end, followup }: Overview) {
+function AttendanceOverview({ member, events, selected, end, followup, focusEventId, onMarkPresent }: Overview & {
+  focusEventId?: string;
+  onMarkPresent?: (event: AttendanceEvent) => void;
+}) {
   const { t } = useLanguage();
   const eventType = followup?.eventType ?? "all";
   const rates = memberAttendanceRates(member, events, followup?.start ?? attendancePeriodStart(end, 4), followup?.end ?? end);
@@ -33,19 +64,31 @@ function AttendanceOverview({ member, events, selected, end, followup }: Overvie
     .filter(({ category, text }) => category || text)
     .sort((a, b) => b.record.eventDate.localeCompare(a.record.eventDate))
     .slice(0, 2);
+  const focused = selected.find((event) => event.id === focusEventId);
+  const shownEvents = focused ? [focused, ...selected.filter((event) => event.id !== focused.id)] : selected;
   return <>
-    {selected.length > 0 && <ul className={css.detailList}>
-      {selected.map((event) => {
+    {selected.length > 0 && <section aria-label={t("atSelectedDate")} className={css.selectedDetails}>
+      <time dateTime={selected[0].eventDate}>{selected[0].eventDate}</time>
+      <ul className={css.detailList}>
+      {shownEvents.map((event) => {
         const record = member.attendanceHistory.find(({ eventId }) => eventId === event.id);
         const { category, text } = attendanceNote(record?.note);
         const status = record?.status ?? "absent";
         return <li key={event.id}>
           <span>{attendanceEventLabel(event.title, t)}</span>
           <strong className={css[status]}>{t(checkStatusLabels[status])}</strong>
-          {(category || text) && <p>{category && <b>{t(reasonLabels[category])} </b>}{text}</p>}
+          {(category || text || status === "excused") && <p>
+            {category && <b>{t(reasonLabels[category])} </b>}{text || (!category && t("atNoReason"))}
+          </p>}
+          {focused?.id === event.id && status === "excused" && onMarkPresent && (
+            <button type="button" className={`secondary-button ${css.markPresent}`}
+              aria-label={attendanceEventLabel(event.title, t) + " · " + t("atMarkPresent")}
+              onClick={() => onMarkPresent(event)}>{t("atMarkPresent")}</button>
+          )}
         </li>;
       })}
-    </ul>}
+      </ul>
+    </section>}
     <div className={css.rateBlock}>
       <p className={css.muted}>
         {t(followup?.weeks === 12 ? "atRecent12" : "atRecent4")}
@@ -54,7 +97,9 @@ function AttendanceOverview({ member, events, selected, end, followup }: Overvie
       <dl className={css.rates}>
         {rates.filter(({ title }) => eventType === "all" || eventType === title).map(({ title, rate, present, total }) => <div key={title}>
           <dt>{attendanceEventLabel(title, t)}</dt>
-          <dd><strong>{rate === null ? "—" : rate + "%"}</strong>{total > 0 && <small>{present}/{total}</small>}</dd>
+          <dd>{rate === null ? <span>{t("atNoEvents")}</span> : <>
+            <strong>{present}/{total} {t("atCount")}</strong><small>{rate}%</small>
+          </>}</dd>
         </div>)}
       </dl>
     </div>
@@ -136,10 +181,12 @@ export function AttendanceMemberTrigger({ member, events, selected, end, onOpen,
   </>;
 }
 
-export function AttendanceMemberDialog({ member, events, selected, end, followup, canViewDetail, onClose, onReason }: Overview & {
+export function AttendanceMemberDialog({ member, events, selected, end, followup, focusEventId, canViewDetail, onClose, onReason, onMarkPresent }: Overview & {
+  focusEventId?: string;
   canViewDetail: boolean;
   onClose: () => void;
   onReason?: () => void;
+  onMarkPresent?: (event: AttendanceEvent) => void;
 }) {
   const { t, locale } = useLanguage();
   const title = useId();
@@ -152,7 +199,8 @@ export function AttendanceMemberDialog({ member, events, selected, end, followup
         <div><h2 id={title}>{member.displayName}</h2><p className={css.muted}>{member.groupName}</p></div>
         <button type="button" className="secondary-button" onClick={() => dialog.current?.close()}>{t("atClose")}</button>
       </header>
-      <AttendanceOverview member={member} events={events} selected={selected} end={end} followup={followup} />
+      <AttendanceOverview member={member} events={events} selected={selected} end={end} followup={followup}
+        focusEventId={focusEventId} onMarkPresent={onMarkPresent} />
       {(canViewDetail || onReason) && <footer className={css.dialogActions}>
         {canViewDetail && <Link className="secondary-button" href={`/members/${member.id}`}>{t("atDetails")}</Link>}
         {onReason && <button type="button" className="primary-button" onClick={onReason}>{t("atEditReason")}</button>}
@@ -161,15 +209,18 @@ export function AttendanceMemberDialog({ member, events, selected, end, followup
   </dialog>;
 }
 
-export function AttendanceReasonFields({ member, attendanceDate, events }: {
+export function AttendanceReasonFields({ member, attendanceDate, events, focusEventId }: {
   member: Member;
   attendanceDate: string;
   events: AttendanceEvent[];
+  focusEventId?: string;
 }) {
   const { t } = useLanguage();
-  const [eventId, setEventId] = useState(() => events.find((event) =>
-    !member.attendanceHistory.some((record) => record.eventId === event.id && record.status === "present")
-  )?.id ?? events[0]?.id ?? "");
+  const [eventId, setEventId] = useState(() => (
+    events.find((event) => event.id === focusEventId) ??
+    events.find((event) => !member.attendanceHistory.some((record) => record.eventId === event.id && record.status === "present")) ??
+    events[0]
+  )?.id ?? "");
   const record = member.attendanceHistory.find((item) => item.eventId === eventId);
   const { category, text } = attendanceNote(record?.note);
   return <>
