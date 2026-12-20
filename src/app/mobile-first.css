@@ -1,0 +1,146 @@
+:root {
+  --mobile-gutter: 16px;
+  --touch-target: 44px;
+  --mobile-app-bar-height: 53px;
+  --mobile-dock-height: 52px;
+}
+
+@media (max-width: 760px) {
+  :root { scroll-padding-top: calc(var(--mobile-app-bar-height) + env(safe-area-inset-top) + 8px); }
+  :root .editorial-shell .sidebar {
+    padding-block: calc(4px + env(safe-area-inset-top)) 4px;
+    padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+  }
+  :root .editorial-shell .sidebar-menu {
+    max-height: calc(100dvh - var(--mobile-app-bar-height) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  :root .editorial-shell .main-content {
+    padding-inline: max(var(--mobile-gutter), env(safe-area-inset-left)) max(var(--mobile-gutter), env(safe-area-inset-right));
+    padding-block-start: 16px;
+  }
+
+  /* Views show a single selection and keep the native horizontal scroll area for long labels. */
+  :root .main-content .page-view-tabs {
+    gap: 14px;
+    margin-block-end: 8px;
+  }
+  :root .main-content .page-view-tabs button {
+    flex: 0 0 auto;
+    min-width: var(--touch-target);
+    padding: 8px 4px;
+    border-block-end-width: 1px;
+    font-size: .875rem;
+  }
+
+  :root .main-content .workspace-heading {
+    gap: 8px 12px;
+    padding-block: 0;
+    margin-block-end: 8px;
+  }
+  :root .main-content .workspace-heading :is(.page-title-emoji, .eyebrow) { display: none; }
+  :root .main-content .workspace-heading h1 { margin: 0; font-size: clamp(1.5rem, 4vw, 1.75rem); }
+  :root .main-content .workspace-heading .meta { margin: 2px 0 0; }
+  :root .main-content .editorial-dashboard { gap: 10px; }
+
+  :root .editorial-shell .main-content:has(.mx-cover-guest) { padding-block-start: 16px; }
+  .mx-cover-guest .mx-guest-intro { text-align: start; }
+  .mx-cover-guest .mx-guest-intro p { margin-block-end: 4px; }
+  .mx-cover-guest .mx-guest-intro .wave-line { width: min(40%, 144px); margin: 6px 0 0; max-height: 13px; }
+  .mx-cover-guest .mx-guest-title { font-size: clamp(1.375rem, 5vw, 1.75rem); text-wrap: initial; }
+  .mx-cover-guest .weekly-edition { margin-block-start: 12px; }
+  .mx-cover-guest .weekly-edition-link { min-height: 68px; padding: 8px 0; }
+  .mx-cover-guest .mx-guest-access { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .mx-cover-guest .mx-login { max-width: none; padding: 0; gap: 5px; }
+  .mx-cover-guest .mx-login p { padding: 0; text-wrap: wrap; }
+  .mx-cover-guest .mx-guest-shortcuts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border: 0;
+    padding: 0;
+    column-gap: 12px;
+  }
+  .mx-cover-guest .mx-guest-shortcuts a { min-height: var(--touch-target); padding: 4px 0; font-size: .875rem; overflow-wrap: anywhere; }
+  .mx-guest-shortcuts svg { flex: 0 0 16px; }
+
+  :root .main-content #overview-metrics { grid-template-columns: minmax(0, 1fr); border: 0; }
+  :root .main-content #overview-metrics .metric-card {
+    display: grid;
+    grid-template: "label value" auto "detail value" auto / minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 12px;
+    min-height: 55px;
+    padding: 8px 0;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  #overview-metrics .metric-card > span { grid-area: label; color: var(--ink); font-weight: var(--font-weight-ui); }
+  #overview-metrics .metric-card > small { grid-area: detail; }
+  :root .main-content #overview-metrics .metric-card > strong {
+    grid-area: value;
+    margin: 0;
+    font-size: 1.375rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :root .main-content :is(#member-list, #member-filters, .attendance-checklist-panel) { padding-block: 8px 12px; }
+  :root .main-content #member-list > .roster-heading { margin-bottom: 6px; }
+  :root .main-content #member-list .table-wrap { margin-block-start: 0; }
+  :root .main-content :is(#member-list .member-list-table, .new-family-table) th {
+    background: var(--bg);
+    box-shadow: none;
+  }
+  :root .main-content :is(.mini-roster-card, .new-family-breakdown-card, .statistics-table-card) {
+    background: transparent;
+    border-width: 0 0 1px;
+    border-radius: 0;
+    box-shadow: none;
+    padding-inline: 0;
+  }
+  .attendance-page-flow .attendance-total-hero-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  :root .attendance-page-flow .attendance-total-hero-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 5px 12px;
+    min-height: 0;
+    padding: 10px 0;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .attendance-total-hero-card > strong { grid-column: 2; grid-row: 1; margin: 0; font-size: 1.375rem; font-variant-numeric: tabular-nums; }
+  .attendance-total-hero-card > :is(small, div) { grid-column: 1 / -1; }
+  .attendance-total-hero-card .attendance-total-substats { margin-top: 0; }
+
+  :root .main-content .web-bulletin-row { padding-block: 12px; }
+  :root .main-content .prayer-program-date { padding-block: 12px; }
+  :root .main-content .web-bulletin-title > .wave-line { margin-block-start: 12px; max-height: 36px; }
+  :root .main-content .mx-heading { margin-block-end: 12px; }
+  :root .main-content .onboarding-panel { padding-block: 4px 16px; }
+  .onboarding-hero { margin-block-end: 14px; }
+  .onboarding-hero-copy { gap: 3px; }
+  .onboarding-hero-copy :is(h1, p) { margin: 0; }
+  .onboarding-hero-copy h1 { font-size: 1.5rem; }
+  .onboarding-request-admin > p { margin: 0; }
+  .onboarding-request-admin > label { margin-block-end: -6px; }
+}
+
+@media (max-width: 760px) and (min-height: 501px) {
+  /* Use the same visibility conditions for the dock, its reserve, and the scene. */
+  body:has(.mx-bottom):not(:has([data-editor-active="true"], input:focus, textarea:focus, select:focus, dialog[open], [aria-modal="true"], .mobile-menu-control:checked)) {
+    --mobile-dock-reserve: calc(var(--mobile-dock-height) + 1px + env(safe-area-inset-bottom));
+  }
+  body:has(.mx-bottom) .app-shell { padding-bottom: var(--mobile-dock-reserve, 0px); }
+  :root[data-season="christmas"] { --landscape-height: 34px; }
+  :root[data-season="christmas"] .christmas-scene { --pixel-scale: .375; }
+  :root[data-season="christmas"] body:has(.mx-bottom) .christmas-scene {
+    bottom: var(--mobile-dock-reserve, 0px);
+  }
+  :root[data-season="christmas"] .christmas-foreground { background: var(--bg); }
+  :root[data-season="christmas"] body:has(.mobile-menu-control:checked, dialog[open], [aria-modal="true"]) .christmas-foreground { display: none; }
+}

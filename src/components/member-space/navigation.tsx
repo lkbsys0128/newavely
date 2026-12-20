@@ -73,6 +73,7 @@ export function GuestCover({ edition }: { edition: ReactNode }) {
       </header>
       {edition}
       <div className="mx-guest-access">
+        <Login viewer="guest" path="/" />
         <nav className="mx-guest-shortcuts" aria-label={t("homeResources")}>
           {guestShortcuts.map(([href, label, Icon]) => (
             <Link href={href} key={href}>
@@ -81,7 +82,6 @@ export function GuestCover({ edition }: { edition: ReactNode }) {
             </Link>
           ))}
         </nav>
-        <Login viewer="guest" path="/" />
       </div>
     </section>
   );

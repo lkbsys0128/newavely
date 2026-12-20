@@ -34,7 +34,11 @@ test("the selected-date member checklist and the welcome count form remain role 
   assert.match(adminHtml, /atFollowup/);
 
   const welcome = renderSelected(attendanceFixture({ role:"welcome" }));
+  assert.match(welcome, /<h2>atExtra<\/h2>/);
   assert.match(welcome, /name="visitorCount"/);
   assert.match(welcome, /name="newFamilyCount"/);
-  assert.doesNotMatch(welcome, /atOpenOverview|atFollowup/);
+  assert.doesNotMatch(welcome, /atOpenOverview|atFollowup|href="#attendance-create"/);
+  assert.match(adminHtml, /<a [^>]*href="#attendance-create"/);
+  assert.match(adminHtml, /aria-label="atPreviousDate"/);
+  assert.match(adminHtml, /aria-label="atNextDate" disabled/);
 });

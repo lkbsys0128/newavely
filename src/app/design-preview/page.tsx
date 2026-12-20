@@ -24,10 +24,11 @@ import { SermonManager } from "@/components/sermon-manager";
 import { RoleViewInspector } from "@/components/role-view-inspector";
 import { AiSkillGuide } from "@/components/ai-skill-guide";
 import { publicBulletinCalendarSource } from "@/lib/community-calendar";
+import { makeAttendanceDesignFixture } from "./attendance-fixture";
 
-export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string; session?: string; prayer?: string }> }) {
+export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string; session?: string; prayer?: string; eventId?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
-  const { view, edit, state, image, image2, session, prayer } = await searchParams;
+  const { view, edit, state, image, image2, session, prayer, eventId } = await searchParams;
   if (view === "audit") return <main className="main-content management-content">
     <AuditLogPageContent role={state === "denied" ? "member" : "admin"} initial={{ total: 126, page: 1, items: [
       { id: "1", action: "member.role.update", actorName: "김예시", targetTable: "members", targetId: null,
@@ -181,7 +182,9 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
       { id: "youtube", title: "뉴웨이브 유튜브", description: "말씀과 찬양 영상", url: "https://youtube.com/@ccsnewave", iconKey: "youtube" },
       { id: "instagram", title: "뉴웨이브 인스타그램", description: "함께하는 일상의 순간들", url: "https://instagram.com/ccsnewave", iconKey: "instagram" },
     ]} /></main>;
-  const views = { attendance: AttendanceManager, calendar: CalendarPageContent, groups: GroupsPageContent, members: MembersManager, "new-family": NewFamilyPageContent };
+  if (view === "attendance") return <main className="main-content management-content"><AttendanceManager
+    {...makeAttendanceDesignFixture(state === "welcome", eventId)} /></main>;
+  const views = { calendar: CalendarPageContent, groups: GroupsPageContent, members: MembersManager, "new-family": NewFamilyPageContent };
   const Preview = view && Object.hasOwn(views, view) ? views[view as keyof typeof views] : DashboardOverview;
 
   return (
@@ -190,8 +193,6 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
         user={{ id: "design-preview", name: "미리보기", email: "preview@example.com", role: "admin" }}
         members={sampleMembers}
         groups={sampleGroups}
-        attendanceDate="2026-09-13"
-        attendanceTitle="주일 예배"
         attendanceEvents={[]}
         memberStatusMessages={state === "timestamp-hydration" ? [{
           memberId: "timestamp-preview", memberName: "테스트 멤버", groupName: "테스트 순",

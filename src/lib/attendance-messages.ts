@@ -23,6 +23,8 @@ export const attendanceKo = {
   atName: "이름", atBoth: "둘 다", atMarkBoth: "동시 체크", atUnmarkBoth: "동시 해제",
   atRosterEmpty: "조건에 맞는 멤버가 없습니다.", atOpenOverview: "출석 요약 열기",
   atWorshipShort: "예배", atDate: "날짜", atMemberSearch: "멤버 검색", atMemberSearchHint: "이름 또는 순 검색",
+  atChooseDate: "출석 날짜 선택", atPreviousDate: "이전 출석 날짜", atNextDate: "다음 출석 날짜",
+  atRefreshRoster: "명단 새로고침", atRefreshingRoster: "명단 불러오는 중",
   atDateSearch: "지난 날짜 검색", atDeleteEvent: "회차 삭제", atSearchOptions: "회차 관리", atAllGroups: "전체 순",
 };
 export const attendanceEn: Record<keyof typeof attendanceKo, string> = {
@@ -50,5 +52,7 @@ export const attendanceEn: Record<keyof typeof attendanceKo, string> = {
   atName: "Name", atBoth: "Both", atMarkBoth: "Mark both", atUnmarkBoth: "Clear both",
   atRosterEmpty: "No matching members.", atOpenOverview: "Open attendance overview",
   atWorshipShort: "Worship", atDate: "Date", atMemberSearch: "Find members", atMemberSearchHint: "Search by name or group",
+  atChooseDate: "Select attendance date", atPreviousDate: "Previous attendance date", atNextDate: "Next attendance date",
+  atRefreshRoster: "Refresh roster", atRefreshingRoster: "Refreshing roster",
   atDateSearch: "Find a past date", atDeleteEvent: "Delete event", atSearchOptions: "Event options", atAllGroups: "All groups",
 };
