@@ -20,6 +20,7 @@ import {
   normalizeMinistryValue,
 } from "@/lib/member-field-options";
 import { splitCompositeMemberName } from "@/lib/member-names";
+import { attendanceReasonCategories, formatAttendanceNote } from "@/lib/attendance-followup";
 
 const nullableUuid = z.preprocess((value) => {
   const normalized = String(value ?? "").trim();
@@ -206,6 +207,7 @@ const attendanceReasonSchema = z
     memberId: z.string().uuid(),
     eventId: z.string().uuid(),
     note: nullableText,
+    reasonCategory: z.enum(attendanceReasonCategories).optional(),
     excuseStartDate: nullableText,
     excuseEndDate: nullableText,
   })
@@ -2709,10 +2711,12 @@ export async function updateAttendanceReason(_previousState: ActionState, formDa
       memberId: formData.get("memberId"),
       eventId: formData.get("eventId"),
       note: formData.get("note"),
+      reasonCategory: formData.get("reasonCategory") || undefined,
       excuseStartDate: formData.get("excuseStartDate"),
       excuseEndDate: formData.get("excuseEndDate"),
     });
     if (!delegated) await assertCanManageAttendanceForMember({ supabase, currentMember, targetMemberId: parsed.memberId });
+    const note = formatAttendanceNote(parsed.note, parsed.reasonCategory);
 
     let targetEventIds = [parsed.eventId];
 
@@ -2734,7 +2738,7 @@ export async function updateAttendanceReason(_previousState: ActionState, formDa
     if (delegated) {
       const { error } = await supabase.rpc("set_delegated_attendance", {
         p_present:null,
-        p_member_id:parsed.memberId, p_event_ids:targetEventIds, p_note:parsed.note || null,
+        p_member_id:parsed.memberId, p_event_ids:targetEventIds, p_note:note,
         p_start:parsed.excuseStartDate || null, p_end:parsed.excuseEndDate || null,
       });
       if (error) throw error;
@@ -2757,7 +2761,7 @@ export async function updateAttendanceReason(_previousState: ActionState, formDa
           event_id: eventId,
           member_id: parsed.memberId,
           status: "excused",
-          note: parsed.note,
+          note,
           excuse_start_date: parsed.excuseStartDate,
           excuse_end_date: parsed.excuseEndDate,
           checked_by_member_id: currentMember.id,
