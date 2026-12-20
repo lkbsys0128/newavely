@@ -3300,7 +3300,8 @@ export function AttendanceManager({
     if (!date || (hasExplicitAttendanceSelection && date === attendanceDate)) return;
     const event = attendanceEvents.find((item) => item.eventDate === date && item.title === "주일 예배") ??
       attendanceEvents.find((item) => item.eventDate === date);
-    if (event) window.location.href = buildAttendanceHref(event.id, "#attendance-checklist");
+    // Reload the date so saved and unsaved form state cannot carry into a different event.
+    if (event) window.location.assign(buildAttendanceHref(event.id, "#attendance-checklist"));
   }
   const selectedAttendanceEvent = attendanceEvents.find((event) => event.id === attendanceEventId) ?? null;
   const unreadAttendanceEventIds = new Set(attendanceEvents.filter((event) => !readAttendanceEventIds.has(event.id)).map((event) => event.id));
