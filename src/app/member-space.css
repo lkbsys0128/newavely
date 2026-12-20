@@ -6,7 +6,7 @@
   display: block;
 }
 .mx {
-  --mx-secondary: color-mix(in srgb, var(--muted) 83%, var(--ink));
+  --mx-secondary: var(--secondary-ink);
   color: var(--ink);
   overflow-wrap: anywhere;
   text-align: left;
@@ -309,7 +309,7 @@
 body:has(.mobile-menu-control:checked) .mx-note-trigger { visibility: hidden; }
 @media (max-width: 760px) and (min-height: 501px) {
   body:has(.mx-bottom) .mx-note-trigger {
-    bottom: calc(77px + var(--landscape-height, 0px) + env(safe-area-inset-bottom));
+    bottom: calc(var(--mobile-dock-height) + 16px + var(--landscape-height, 0px) + env(safe-area-inset-bottom));
   }
 }
 html:has(.mx-notes[open]) { overflow: hidden; }
@@ -635,16 +635,23 @@ html:has(.mx-notes[open]) { overflow: hidden; }
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     border-top: 1px solid var(--line);
-    background: var(--surface);
+    background: var(--bg);
     padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
   .mx-bottom a {
     min-height: var(--mobile-dock-height);
     display: flex;
+    flex-direction: column;
+    gap: 4px;
     justify-content: center;
     align-items: center;
-    color: color-mix(in srgb, var(--muted) 80%, var(--ink));
+    color: var(--secondary-ink);
     text-decoration: none;
+    padding: 5px 2px;
+    font-size: .6875rem;
+    line-height: 1.15;
+    text-align: center;
+    overflow-wrap: anywhere;
   }
   .mx-bottom [aria-current] {
     color: var(--accent);

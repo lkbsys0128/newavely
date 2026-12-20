@@ -88,7 +88,7 @@ test("next prayer semantic lookup remains Korean while its displayed text is loc
 test("public bulletin exposes the shared language selector without a menu or editor", () => {
   const component = readFileSync(new URL("../src/components/web-bulletin.tsx", import.meta.url), "utf8");
   const document = component.split("export function WebBulletinEditor")[0];
-  assert.match(document, /className="web-bulletin-title-top">\s*<p className="edition-label" lang="en">THE WEEKLY WAVE<\/p>\s*<div className="web-bulletin-tools"><LanguageToggle \/>\{shareAction\}/);
+  assert.match(document, /className="reader-title-bar">\s*<Title>\{displayTitle\}<\/Title>\s*<div className="web-bulletin-tools"><LanguageToggle \/>\{shareAction\}/);
   assert.doesNotMatch(document, /t\("bulletinCommunity"\)/);
   const page = readFileSync(new URL("../src/components/bulletin-page.tsx", import.meta.url), "utf8");
   assert.match(page, /!webReader && share/);

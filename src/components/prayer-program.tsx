@@ -29,21 +29,16 @@ export function PrayerMasthead({ meeting, children, sharing = false }: { meeting
   const { t, locale } = useLanguage();
   const songs = meeting.entries.filter(entry => entry.title === "찬양").length;
   return <header className="web-bulletin-masthead prayer-masthead" lang={locale}>
-    <div className="web-bulletin-title-top">
-      <p className="edition-label" lang="en">NEWAVE · PRAYER</p>
-      {children}
-    </div>
     <div className="web-bulletin-title">
-      <div className="bulletin-edition-heading">
-        <EditionDate date={meeting.event_date} />
-        <div>
-          <h1>{t("prayer")}</h1>
-          <p className="web-bulletin-date">
-            <span>{t("prayerItemCount").replace("{count}", String(program(meeting.entries, sharing).entries.length))}</span>
-            {songs > 0 && <span>{t("prayerSongCount").replace("{count}", String(songs))}</span>}
-          </p>
-        </div>
+      <div className="reader-title-bar">
+        <h1>{t("prayer")}</h1>
+        {children}
       </div>
+      <p className="web-bulletin-date"><EditionDate date={meeting.event_date} inline /></p>
+      <p className="web-bulletin-date">
+        {songs > 0 && <span>{t("prayerSongCount").replace("{count}", String(songs))}</span>}
+        <span>{t("prayerItemCount").replace("{count}", String(program(meeting.entries, sharing).entries.length))}</span>
+      </p>
       <WaveLine />
     </div>
   </header>;
@@ -111,13 +106,12 @@ export function PrayerProgram({ meeting, leaders = [], viewer }: { meeting: Pray
       const kind = sharing || entry.title === "묵상/나눔" ? "prayerReflection"
         : entry.title === "찬양" ? "prayerSong" : entry.title === "기도" ? "prayerKind" : null;
       return <li className="prayer-worship-row" data-kind={kind} key={sharing ? meeting.id : index}>
-        <h2 className="web-bulletin-row-heading">
-          <span className="web-bulletin-sequence" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
-          {kind ? <span>{t(kind)}</span> : <span>{entry.title}</span>}
-        </h2>
+        <span className="web-bulletin-sequence" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+        {kind && (entry.detail || sharing) && <h2 className="prayer-worship-kind">{t(kind)}</h2>}
         {sharing ? <SharingStep meeting={meeting} viewer={sharing} entry={entry} leaders={leaders} /> :
         <div className="prayer-worship-content">
-          <EntryDetail entry={entry} leaders={leaders} />
+          {!kind && entry.detail && <h2>{entry.title}</h2>}
+          {entry.detail ? <EntryDetail entry={entry} leaders={leaders} /> : <p>{entry.title}</p>}
           <PrayerEntryLinks entry={entry} />
         </div>}
       </li>;

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight, Bell, BookOpen, CalendarDays, House, Link2, UserRound, Users } from "lucide-react";
+import { ArrowUpRight, Bell, BookOpen, CalendarDays, ChevronRight, House, Link2, UserRound, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Actor, Sessions } from "@/lib/member-space";
 import { useLanguage } from "../language-provider";
@@ -11,11 +11,7 @@ import { Login, usePrivate } from "./common";
 export function BottomNav() {
   const path = usePathname();
   const { t, locale } = useLanguage();
-  if (
-    !["/", "/prayer", "/bulletin", "/community", "/design-preview", "/links"].includes(path) &&
-    !path.startsWith("/space")
-  )
-    return null;
+  if (path === "/role-lab" || path === "/worship/preview") return null;
   return (
     <nav lang={locale} className="mx-bottom" aria-label={t("mxCommunity")}>
       {(
@@ -31,10 +27,11 @@ export function BottomNav() {
           href={href}
           aria-label={t(label)}
           aria-current={
-            path === href || (href === "/space" && path.startsWith("/space/")) ? "page" : undefined
+            path === href || (href !== "/" && path.startsWith(href + "/")) ? "page" : undefined
           }
         >
           <Icon size={21} aria-hidden />
+          <span>{t(label)}</span>
         </Link>
       ))}
     </nav>
@@ -78,7 +75,8 @@ export function GuestCover({ edition }: { edition: ReactNode }) {
           {guestShortcuts.map(([href, label, Icon]) => (
             <Link href={href} key={href}>
               <Icon size={20} aria-hidden />
-              {t(label)}
+              <span>{t(label)}</span>
+              <ChevronRight size={17} aria-hidden />
             </Link>
           ))}
         </nav>

@@ -8,7 +8,7 @@ test("header centers the logo between menu and account while settings remain in 
   assert.ok(layout.indexOf('className="brand-header"') < layout.indexOf("<NavigationTools"));
   assert.ok(layout.indexOf("<MobileMenuButton") < layout.indexOf('className="sidebar-menu"'));
   assert.ok(layout.indexOf("<NavigationTools") > layout.indexOf('className="sidebar-menu"'));
-  assert.ok(layout.indexOf("<NavigationTools") < layout.indexOf("<MobileAwareNav"));
+  assert.ok(layout.indexOf("<MobileAwareNav") < layout.indexOf("<NavigationTools"));
   assert.doesNotMatch(layout, /className="auth-card"/);
   const tools = read("../src/components/navigation-tools.tsx");
   for (const tag of ["LanguageToggle", "ThemeToggle", "SeasonalThemeControl"]) assert.match(tools, new RegExp(`<${tag} compact`));

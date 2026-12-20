@@ -11,6 +11,7 @@ import { SignOutButton } from "@/components/sign-out-button";
 export function NavigationTools({ canManageSeasonal = false }: { canManageSeasonal?: boolean }) {
   const { t, locale } = useLanguage();
   return <div className="navigation-tools" role="group" aria-label={t("account")} lang={locale}>
+    <p className="nav-preferences-title">{t("navPreferences")}</p>
     <LanguageToggle compact />
     <ThemeToggle compact />
     <PersonalSeasonalControl compact />

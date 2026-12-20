@@ -1,12 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, Newspaper } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useLanguage } from "./language-provider";
-import { editionDateParts } from "@/lib/weekly-edition";
+import { editionDateParts, editionDayLabel } from "@/lib/weekly-edition";
 
-export function EditionDate({ date }: { date: string }) {
+export function EditionDate({ date, inline = false }: { date: string; inline?: boolean }) {
   const { locale } = useLanguage();
+  if (inline) {
+    const label = editionDayLabel(date, locale);
+    return label ? <time dateTime={date}>{label}</time> : null;
+  }
   const parts = editionDateParts(date, locale);
   if (!parts) return null;
   return <time className="edition-date" dateTime={date} aria-label={parts.label}>
@@ -16,13 +20,12 @@ export function EditionDate({ date }: { date: string }) {
 
 export function WeeklyEditionLink({ date = "", state = "ready" }: { date?: string; state?: "ready" | "empty" | "unavailable" | "loading" }) {
   const { t, locale } = useLanguage();
-  const parts = editionDateParts(date, locale);
-  return <div className="weekly-edition" lang={locale}>
-    <p className="edition-label" lang="en">THE WEEKLY WAVE</p>
+  return <div className="weekly-edition weekly-edition-feature" lang={locale}>
     <Link className="weekly-edition-link" href="/bulletin">
-      {parts ? <EditionDate date={date} /> : <Newspaper size={28} aria-hidden="true" />}
+      <span className="edition-feature-label" lang="en">THE WEEKLY WAVE</span>
       <span className="weekly-edition-copy"><strong>{t("editionLatest")}</strong><span>{t(state === "empty" ? "editionEmpty" : state === "unavailable" ? "editionUnavailable" : state === "loading" ? "editionLoading" : "homeBulletinDetail")}</span></span>
-      <ArrowUpRight size={20} aria-hidden="true" />
+      {state === "ready" && <EditionDate date={date} inline />}
+      <ChevronRight size={20} aria-hidden="true" />
     </Link>
   </div>;
 }

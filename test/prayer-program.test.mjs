@@ -54,7 +54,7 @@ test("only unambiguous exact names in prayer lines get member avatars, never in 
 test("prayer reader uses the bulletin's document header and compact numbered rows", () => {
   const source = read("../src/components/prayer-program.tsx");
   assert.match(source, /web-bulletin-title/);
-  assert.match(source, /web-bulletin-row-heading/);
+  assert.match(source, /prayer-worship-kind/);
   assert.match(source, /web-bulletin-sequence/);
   assert.match(source, /<ol className="prayer-worship-list"/);
   assert.match(source, /\{entry.title\}/);
@@ -90,7 +90,8 @@ test("the reader adds one sharing step after reflection without changing the pub
   assert.equal($("li").length, 3);
   const sharing = $("li").eq(1);
   assert.equal(sharing.attr("data-kind"), "prayerReflection");
-  assert.equal(sharing.find(".web-bulletin-row-heading").text(), "02prayerReflection");
+  assert.equal(sharing.find(".web-bulletin-sequence").text(), "02");
+  assert.equal(sharing.find(".prayer-worship-kind").text(), "prayerReflection");
   const toggle = sharing.find(".prayer-worship-content button");
   assert.equal(toggle.attr("aria-expanded"), "false");
   assert.equal(toggle.find("strong").text(), "mxPrayerSharing");
@@ -101,7 +102,7 @@ test("the reader adds one sharing step after reflection without changing the pub
   assert.equal(meeting.entries.length, 2);
   meeting.entries.splice(1, 0, { title: "기도제목 나눔", detail: "기존 안내" });
   assert.equal(render()("li").length, 3);
-  assert.equal(render()("li").eq(1).find(".web-bulletin-row-heading").text(), "02prayerReflection");
+  assert.equal(render()("li").eq(1).find(".prayer-worship-kind").text(), "prayerReflection");
   assert.equal(render()("li").eq(1).find("p").text(), "기존 안내");
 });
 

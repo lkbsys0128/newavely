@@ -1,38 +1,11 @@
-/* White Christmas: frosted sage for navigation, warm light for the brand and stars. */
+/* The seasonal setting changes the scene, while controls use the shared theme. */
 :root[data-season="christmas"] {
-  --bg: #f4f7f3;
-  --surface: #ffffff;
-  --surface-strong: #e8efe9;
-  --ink: #17221f;
-  --muted: #54675f;
-  --line: #cfdcd4;
-  --accent: #305d50;
-  --accent-dark: #1c493c;
-  --soft: #e4eee7;
-  --soft-strong: #d7e6dc;
-  --control-border: #70837a;
-  --logo-ink: #87632a;
   --winter-snow: #ffffff;
   --winter-peak-light: 1;
   --landscape-height: 68px;
   --winter-reserve: calc(var(--landscape-height) + 24px);
 }
 :root[data-theme="dark"][data-season="christmas"] {
-  /* Midnight Candle: keep gold for highlights, not ordinary links. */
-  --bg: #171b24;
-  --surface: #1e232e;
-  --surface-strong: #222834;
-  --ink: #f5f3ee;
-  --muted: #b7bfcc;
-  --line: #343b48;
-  --line-strong: #8492a8;
-  --accent: #b5cdda;
-  --accent-dark: #d2e4ee;
-  --soft: #283242;
-  --soft-strong: #334154;
-  --control-border: var(--line-strong);
-  --highlight-ink: #f2d3a0;
-  --logo-ink: var(--highlight-ink);
   --winter-snow: #f5f3ee;
   --winter-snow-shadow: #b5cdda44;
   --winter-ground: #d9dfe8;

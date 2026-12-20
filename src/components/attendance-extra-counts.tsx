@@ -25,7 +25,7 @@ export function AttendanceExtraCounts({ date, values, action, pending, hasSavedC
     { name: "visitorCount", label: t("atVisitors"), value: visitors, set: setVisitors },
     { name: "newFamilyCount", label: t("atNewFamily"), value: newFamily, set: setNewFamily },
   ] as const;
-  return <form className={`attendance-extra-form ${css.extraForm}`} action={action}>
+  return <form className={`attendance-extra-form ${css.extraForm}`} action={action} aria-busy={pending}>
     <input type="hidden" name="eventDate" value={date} />
     {fields.map(({ name, label, value, set }) => <div key={name} className={css.counter}>
       <label htmlFor={`attendance-extra-${name}`}>{label}</label>
@@ -40,7 +40,8 @@ export function AttendanceExtraCounts({ date, values, action, pending, hasSavedC
     </div>)}
     <p className={css.extraTotal}><span>{t("atExtraTotal")}</span><strong>{Number(visitors) + Number(newFamily)} {t("atMemberCount")}</strong></p>
     <label className={css.extraNote}>{t("atExtraNote")}
-      <textarea name="note" rows={2} maxLength={500} value={note} readOnly={pending} onChange={(event) => setNote(event.target.value)} />
+      <textarea name="note" rows={2} maxLength={500} value={note} readOnly={pending}
+        placeholder={t("atExtraNoteHint")} onChange={(event) => setNote(event.target.value)} />
     </label>
     <div className={css.extraActions}>
       <p role="status">{status}</p>

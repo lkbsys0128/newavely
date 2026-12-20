@@ -22,6 +22,8 @@ import { UnregisteredAccounts } from "@/components/unregistered-accounts";
 import { decemberBulletin } from "./december-bulletin";
 import { SermonManager } from "@/components/sermon-manager";
 import { RoleViewInspector } from "@/components/role-view-inspector";
+import { PermissionCenter } from "@/components/permission-center";
+import { roles } from "@/lib/rbac";
 import { AiSkillGuide } from "@/components/ai-skill-guide";
 import { publicBulletinCalendarSource } from "@/lib/community-calendar";
 import { makeAttendanceDesignFixture } from "./attendance-fixture";
@@ -68,6 +70,11 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
       status: "open", adminNote: "", createdAt: "2026-12-10T00:00:00Z", updatedAt: "2026-12-10T00:00:00Z", resolvedAt: null,
     }]} /></main>;
   if (view === "role-views") return <main className="main-content"><RoleViewInspector /></main>;
+  if (view === "permissions") return <main className="main-content management-content"><PermissionCenter
+    me={{ id: "fixture-admin", name: "미리보기", role: state === "member" ? "member" : "admin" }}
+    members={sampleMembers.map((member) => ({ id: member.id, name: member.displayName, role: member.role, groupName: member.groupName }))}
+    requests={[]} counts={roles.map((role) => ({ role, count: sampleMembers.filter((member) => member.role === role).length }))}
+    unavailable={state === "error"} inspector={null} accounts={null} /></main>;
   if (view === "sermons") return <main className="main-content"><SermonManager today={seattleDate()} initial={[]} /></main>;
   if (view === "unregistered") return <main className="main-content"><UnregisteredAccounts accounts={[
     { auth_user_id: "06400000-0000-4000-8000-000000000001", name: "미승인 테스트 계정", email: "pending@example.test", created_at: "2026-11-30T00:00:00Z", legacy_member_id: null },
