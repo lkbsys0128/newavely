@@ -1,10 +1,13 @@
 .muted { color: var(--muted); font-size: .83rem; margin: 0; }
 .pageHeading {
-  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
-  gap: 4px 12px; margin-bottom: 12px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 4px 12px; margin-bottom: 4px;
 }
-.pageHeading h1 { font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.25; font-weight: var(--font-weight-ui); margin: 0; }
-.pageHeading span { color: var(--muted); font-size: .83rem; overflow-wrap: anywhere; }
+.pageHeading h1 { font-size: var(--page-title-size); line-height: 1.25; font-weight: var(--font-weight-ui); margin: 0; }
+.pageHeadingTitle { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; min-width: 0; }
+.pageHeadingTitle:only-child { flex: 1; justify-content: space-between; }
+.pageHeadingTitle > span { color: var(--secondary-ink); font-size: .8125rem; overflow-wrap: anywhere; }
+.pageHeading > a { display: inline-flex; gap: 6px; align-items: center; white-space: normal; }
 .sectionHeading, .dialogHeader, .extraActions {
   display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
 }
@@ -97,30 +100,51 @@
 .reasonExcerpt > span:first-child { color: var(--muted); }
 .reasonExcerpt > span:last-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 
-.extraSection { border-block: 1px solid var(--line); padding-block: 7px; margin-block: 8px 16px; min-width: 0; }
+.extraSection { border-block-start: 1px solid var(--line); margin-block: 8px 0; min-width: 0; }
+.extraSection h2 { margin: 16px 0 8px; font-size: var(--section-title-size); font-weight: var(--font-weight-ui); }
 .extraSection summary { cursor: pointer; font-weight: var(--font-weight-ui); min-height: 44px; padding-block: 10px; }
-.extraSection summary > span { margin-inline-start: 8px; }
 .extraSection summary > small { color: var(--muted); margin-inline-start: 8px; font-weight: 400; }
-.extraInner { padding-block: 6px 14px; display: grid; gap: 10px; min-width: 0; }
+.extraInner { padding-block: 0; display: grid; gap: 20px; min-width: 0; max-width: 40rem; }
 .extraInner details { border-block-start: 1px solid var(--line); }
-.extraInner details summary { min-height: 40px; font-size: .92rem; }
-.extraInner .extraForm { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; max-width: 640px; }
-.extraForm .extraNote, .extraTotal, .extraActions, .extraForm > :global(.action-message) { grid-column: 1 / -1; }
-.extraInner .extraForm .extraNote textarea { min-height: 56px; }
-.counter { min-width: 0; }
-.counter > div { display: grid; grid-template-columns: 44px minmax(0,1fr) 44px; gap: 2px; margin-top: 5px; }
-.extraForm .counter button {
-  min-height: 44px; display: grid; place-items: center; border: 1px solid var(--control-border);
-  color: var(--ink); background: var(--surface); border-radius: var(--radius-control); grid-column: auto; width: 100%;
+.extraInner details summary { font-size: .92rem; }
+.extraInner .extraForm { grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start; }
+:global(:root[data-theme] .editorial-shell) .extraInner .extraForm .extraNote textarea {
+  min-height: 72px; max-height: 12rem; padding: 10px 14px; field-sizing: content; font-size: 1rem;
+  border-color: transparent;
+  border-block-end-color: var(--control-border);
+  background: var(--surface);
 }
-.counter button:hover:not(:disabled) { background: var(--interaction-hover); }
-.counter button:disabled { opacity: .55; }
-.extraForm .counter input { min-height: 44px; text-align: center; padding: 0 1px; appearance: textfield; }
+.counter { display: grid; grid-template-columns: minmax(0, 1fr) min(68%, max(136px, 8.5rem)); align-items: center; gap: 8px; min-width: 0; }
+.extraForm .counter > label { color: var(--ink); font-size: .9375rem; font-weight: 500; overflow-wrap: anywhere; }
+.stepper {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px;
+  background: var(--surface-strong); border-radius: var(--radius-control); min-width: 0;
+}
+.extraForm .counter button {
+  min-height: 44px; display: grid; place-items: center; border: 0;
+  color: var(--ink); background: transparent; border-radius: var(--radius-control); grid-column: auto; width: 100%;
+}
+.extraForm .counter button:hover:not(:disabled), .dateNavigator button:hover:not(:disabled) { background: var(--interaction-hover); }
+.counter button:disabled, .dateNavigator button:disabled { opacity: .5; }
+:global(.editorial-shell) .extraForm .counter input {
+  min-height: 44px; padding: 0 2px; text-align: center; appearance: textfield;
+  border: 0; background: transparent; font-size: clamp(1rem, 4vw, 1.125rem); font-variant-numeric: tabular-nums; min-width: 0;
+}
 .counter input::-webkit-inner-spin-button, .counter input::-webkit-outer-spin-button { appearance: none; }
 .extraTotal, .extraActions p { margin: 0; color: var(--muted); font-size: .84rem; }
-.extraTotal strong { color: var(--ink); }
+.extraTotal { display: flex; justify-content: space-between; gap: 8px; align-items: center; border-top: 1px solid var(--line); padding-block: 10px 4px; }
+.extraTotal strong { color: var(--ink); font-size: .9375rem; font-variant-numeric: tabular-nums; }
+.extraActions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .extraActions p:empty { display: none; }
-.extraActions > button { white-space: normal; }
+.extraActions > button { min-height: var(--action-height); white-space: normal; }
+.leaderDetails summary {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px;
+  list-style: none; min-height: 48px; padding-inline: 2px;
+}
+.leaderDetails summary::-webkit-details-marker { display: none; }
+.leaderDetails summary svg { color: var(--secondary-ink); flex: 0 0 auto; }
+.leaderDetails[open] summary svg { transform: rotate(90deg); }
+.leaderDetails summary > small { margin-inline-start: auto; }
 .leaderList { display: grid; gap: 4px; }
 .leaderRow {
   min-height: 44px; width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px;
@@ -138,10 +162,30 @@
 .reasonScope { grid-column: 1 / -1; color: var(--muted); margin: 0; font-size: .8rem; }
 .checkToolbar:global(.attendance-check-toolbar) { grid-template-columns: repeat(auto-fit, minmax(min(118px, 100%), 1fr)); }
 .checkToolbar :is(select,input) { min-width: 0; min-height: 44px; }
+.dateField { min-width: 0; }
+.dateNavigator { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; min-width: 0; }
+.checkToolbar .dateNavigator .dateSelect {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  color: var(--secondary-ink);
+  border-radius: var(--radius-control);
+}
+.dateSelect svg { flex-shrink: 0; }
+.dateSelect:hover { background: var(--interaction-hover); }
+.dateNavigator > button {
+  display: grid; place-items: center; min-height: 44px; padding: 0;
+  border: 0; border-radius: var(--radius-control); background: transparent; color: var(--ink);
+}
+:global(:root[data-theme] .editorial-shell) .checkToolbar .dateNavigator select {
+  flex: 1; appearance: none; border: 0; color: var(--ink); padding: 0 4px;
+  background: transparent; background-image: none; font-weight: var(--font-weight-ui);
+  font-variant-numeric: tabular-nums; min-width: 0;
+}
+.dateNavigator select option { background: var(--surface); color: var(--ink); }
+.dateNavigator > button:focus-visible, .stepper > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 .rosterSearch:global(.attendance-check-toolbar) { grid-template-columns: minmax(0, 1fr); margin-bottom: 0; }
 .rosterSearch > input { min-height: 44px; }
 .dateSearch { color: var(--muted); margin-block: 6px; font-size: .82rem; }
-.dateSearch summary { cursor: pointer; min-height: 36px; padding-block: 8px; }
+.dateSearch summary { cursor: pointer; min-height: 44px; align-content: center; }
 
 @media (max-width: 460px) {
   .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -150,5 +194,8 @@
   }
   .roster :global(.snapshot-status) { font-size: .71rem; white-space: normal; line-height: 1.15; }
   .roster .statusButton { flex-direction: column; gap: 3px; overflow-wrap: anywhere; }
-  .extraActions > button { flex: 1 1 100%; }
+  .checkToolbar:global(.attendance-check-toolbar):has(.dateField) { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 461px) {
+  .checkToolbar:global(.attendance-check-toolbar) { align-items: end; }
 }

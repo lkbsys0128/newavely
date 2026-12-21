@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { LanguageProvider, NavigationRegion, BrandLink } from "@/components/language-provider";
 import { MobileMenuButton, NavigationAccount, NavigationTools } from "@/components/navigation-tools";
@@ -24,6 +24,7 @@ import "./editor-design.css";
 import "./quiet-wave.css";
 import "./profile-ui.css";
 import "./member-space.css";
+import "./mobile-first.css";
 import { SeasonalTheme } from "@/components/seasonal-theme";
 import { seasonalBootstrapScript } from "@/lib/seasonal-theme";
 import { getSeasonalSetting } from "@/lib/supabase/seasonal-setting";
@@ -34,6 +35,8 @@ export const metadata: Metadata = {
   title: "Newavely · 뉴웨이브 공동체",
   description: "시애틀 형제교회 뉴웨이브 공동체의 주보와 소식, 함께하는 신앙생활",
 };
+
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 async function getCurrentNavState(): Promise<{ role: Role | null; signedIn: boolean }> {
   const signedOut = { role: null, signedIn: false };
@@ -98,8 +101,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
 
             <div className="sidebar-menu" id="navigation-panel">
               <input className="mobile-menu-control" id="mobile-menu-control" type="checkbox" tabIndex={-1} aria-hidden="true" />
-              <NavigationTools canManageSeasonal={navRole === "owner"} />
               <MobileAwareNav items={visibleNavItems} />
+              <NavigationTools canManageSeasonal={navRole === "owner"} />
             </div>
           </NavigationRegion>
 

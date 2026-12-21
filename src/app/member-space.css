@@ -6,7 +6,7 @@
   display: block;
 }
 .mx {
-  --mx-secondary: color-mix(in srgb, var(--muted) 83%, var(--ink));
+  --mx-secondary: var(--secondary-ink);
   color: var(--ink);
   overflow-wrap: anywhere;
   text-align: left;
@@ -309,7 +309,7 @@
 body:has(.mobile-menu-control:checked) .mx-note-trigger { visibility: hidden; }
 @media (max-width: 760px) and (min-height: 501px) {
   body:has(.mx-bottom) .mx-note-trigger {
-    bottom: calc(77px + var(--landscape-height, 0px) + env(safe-area-inset-bottom));
+    bottom: calc(var(--mobile-dock-height) + 16px + var(--landscape-height, 0px) + env(safe-area-inset-bottom));
   }
 }
 html:has(.mx-notes[open]) { overflow: hidden; }
@@ -489,12 +489,9 @@ html:has(.mx-notes[open]) { overflow: hidden; }
 }
 .mx-guest-access {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.16fr);
+  grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr);
   align-items: center;
   margin-top: 12px;
-}
-.mx-cover-guest[lang="ko"] .mx-guest-access {
-  grid-template-columns: minmax(0, 0.83fr) minmax(0, 1.17fr);
 }
 .mx-cover-guest .mx-login {
   display: grid;
@@ -505,11 +502,11 @@ html:has(.mx-notes[open]) { overflow: hidden; }
   gap: 10px;
   max-width: 360px;
   margin-inline: auto;
-  padding: 0 0 0 16px;
+  padding: 0 16px 0 0;
   border: 0;
 }
 .mx-cover-guest .mx-login .google-button {
-  white-space: nowrap;
+  white-space: normal;
 }
 .mx-cover-guest .mx-login p {
   margin: 0;
@@ -561,8 +558,8 @@ html:has(.mx-notes[open]) { overflow: hidden; }
   line-height: 1.4;
 }
 .mx-guest-shortcuts {
-  border-right: 1px solid var(--line);
-  padding-right: 12px;
+  border-inline-start: 1px solid var(--line);
+  padding-inline-start: 12px;
 }
 .mx .mx-guest-shortcuts a {
   display: flex;
@@ -638,23 +635,26 @@ html:has(.mx-notes[open]) { overflow: hidden; }
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     border-top: 1px solid var(--line);
-    background: var(--surface);
-    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--bg);
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
   .mx-bottom a {
-    min-height: 60px;
+    min-height: var(--mobile-dock-height);
     display: flex;
+    flex-direction: column;
+    gap: 4px;
     justify-content: center;
     align-items: center;
-    color: color-mix(in srgb, var(--muted) 80%, var(--ink));
+    color: var(--secondary-ink);
     text-decoration: none;
+    padding: 5px 2px;
+    font-size: .6875rem;
+    line-height: 1.15;
+    text-align: center;
+    overflow-wrap: anywhere;
   }
   .mx-bottom [aria-current] {
     color: var(--accent);
-  }
-  body:has(.mx-bottom):not(:has([data-editor-active="true"], input:focus, textarea:focus, select:focus))
-    .app-shell {
-    padding-bottom: calc(61px + env(safe-area-inset-bottom));
   }
   body:has(
       [data-editor-active="true"],
@@ -667,46 +667,6 @@ html:has(.mx-notes[open]) { overflow: hidden; }
     )
     .mx-bottom {
     display: none;
-  }
-  :root[data-season="christmas"] body:has(.mx-bottom) .christmas-scene {
-    bottom: 61px;
-  }
-  :root[data-season="christmas"] body:has(.mx-bottom) .christmas-foreground {
-    background: var(--bg);
-  }
-  :root[data-season="christmas"] body:has(.mx-bottom) .page-transition {
-    padding-bottom: var(--winter-reserve);
-  }
-  html:has(.mx-bottom) {
-    scroll-padding-bottom: 124px;
-  }
-}
-@media (max-width: 460px) {
-  .mx-cover-guest .mx-login { padding-left: 12px; }
-  .mx-guest-shortcuts { padding-right: 8px; }
-  :root .editorial-shell .mx-cover-guest .mx-login .google-button {
-    padding-inline: 8px;
-    gap: 7px;
-    font-size: 14px;
-  }
-}
-@media (max-width: 385px) {
-  .mx-cover-guest[lang="en"] .mx-guest-access {
-    grid-template-columns: minmax(0, 1fr) minmax(164px, 1.25fr);
-  }
-  .mx .mx-guest-shortcuts a {
-    gap: 5px;
-    font-size: 13px;
-    min-height: 46px;
-    padding-inline: 0;
-  }
-  .mx-guest-shortcuts svg { width: 16px; }
-  .mx-guest-shortcuts { padding-right: 6px; }
-  .mx-cover-guest .mx-login { padding-left: 9px; }
-  :root .editorial-shell .mx-cover-guest .mx-login .google-button {
-    font-size: 13px;
-    gap: 5px;
-    padding-inline: 4px;
   }
 }
 @media (max-width: 360px) {
@@ -731,9 +691,6 @@ html:has(.mx-notes[open]) { overflow: hidden; }
 @media (max-height: 500px) {
   .mx-bottom {
     display: none;
-  }
-  :root[data-season="christmas"] body:has(.mx-bottom) .christmas-scene {
-    bottom: 0;
   }
 }
 @media print {

@@ -1,33 +1,37 @@
 :root {
   color-scheme: light;
-  --bg: #f7f6f2;
-  --surface: #ffffff;
-  --surface-strong: #f0f2ed;
-  --ink: #222927;
+  --bg: #faf9f6;
+  --surface: #f1efeb;
+  --surface-strong: #eae7e1;
+  --ink: #252525;
   --text: var(--ink);
-  --muted: #69736f;
-  --line: #d8dad3;
-  --line-strong: #7c8881;
-  --accent: #245b50;
-  --accent-dark: #1b4940;
+  --secondary-ink: #64615d;
+  --muted: #6d6963;
+  --line: #dcd8d0;
+  --line-strong: #827c73;
+  --accent: #866332;
+  --accent-dark: #6e4e24;
+  --highlight-ink: var(--accent);
+  --logo-ink: var(--highlight-ink);
   --accent-strong: #63c7db;
   --accent-2: #c85b55;
-  --danger: #c85b55;
-  --accent-3: #17866f;
+  --danger: #a43232;
+  --accent-3: #286a47;
+  --positive-surface: #e4efe7;
   --season-accent: #b35e36;
   --season-soft: #f7ebe3;
   --season-berry: #824653;
   --season-evergreen: #386348;
-  --soft: #e7eee9;
-  --soft-strong: #e0e9e3;
-  --control-border: #7c8881;
+  --soft: #efebe3;
+  --soft-strong: #e8e0d1;
+  --control-border: var(--line-strong);
   --content-width: 1200px;
-  --reading-width: 760px;
-  --radius-control: 6px;
-  --radius-surface: 8px;
+  --reading-width: 720px;
+  --radius-control: 10px;
+  --radius-surface: 12px;
   --space-page: 32px;
-  --shadow: 0 12px 26px rgba(19, 76, 88, 0.07);
-  --shadow-soft: 0 6px 16px rgba(47, 154, 187, 0.12);
+  --shadow: 0 12px 26px rgb(37 37 37 / 10%);
+  --shadow-soft: 0 6px 16px rgb(37 37 37 / 8%);
   --motion-fast: 140ms;
   --motion-medium: 220ms;
   --motion-slow: 320ms;
@@ -36,29 +40,28 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #171c1a;
-  --surface: #202724;
-  --surface-strong: #252e29;
-  --ink: #edefea;
+  --bg: #14161a;
+  --surface: #1c1f24;
+  --surface-strong: #25282e;
+  --ink: #eae8e3;
   --text: var(--ink);
-  --muted: #a5b0aa;
-  --line: #343e39;
-  --line-strong: #74867b;
-  --control-border: #74867b;
-  --accent: #8dc2ae;
-  --accent-dark: #a4d4c2;
-  --highlight-ink: #e8ce96;
-  --logo-ink: var(--highlight-ink);
+  --secondary-ink: #a5a4a5;
+  --muted: #929397;
+  --line: #33363d;
+  --line-strong: #72757c;
+  --accent: #d9bb83;
+  --accent-dark: #ebcea1;
   --accent-strong: #a7edf4;
   --accent-2: #ee857b;
-  --danger: #ee857b;
-  --accent-3: #72d8bd;
+  --danger: #f2a6a6;
+  --accent-3: #9ac7aa;
+  --positive-surface: #24372e;
   --season-accent: #e3ab7e;
   --season-soft: #352c26;
   --season-berry: #d9a2af;
   --season-evergreen: #a8c8a4;
-  --soft: #283c34;
-  --soft-strong: #30463b;
+  --soft: #292721;
+  --soft-strong: #393226;
   --shadow: 0 14px 34px rgba(0, 0, 0, 0.32);
   --shadow-soft: 0 8px 20px rgba(0, 0, 0, 0.24);
 }
@@ -4210,8 +4213,8 @@ tbody tr:hover {
 }
 .attendance-stats-toolbar input:focus-visible,
 .attendance-line-detail select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-:root[data-theme="dark"] .attendance-stats-toolbar input { background: #102d34; color: var(--ink); border-color: var(--line); color-scheme: dark; }
-:root[data-theme="dark"] .attendance-line-detail select { color-scheme: dark; background: #102d34; }
+:root[data-theme="dark"] .attendance-stats-toolbar input { background: var(--surface); color: var(--ink); border-color: var(--control-border); }
+:root[data-theme="dark"] .attendance-line-detail select { background-color: var(--surface); }
 
 .attendance-total-panel {
   display: grid;
@@ -7862,7 +7865,7 @@ button.prayer-source-link::after { display: none; }
 :root[data-theme="dark"] .statistics-table-row,
 :root[data-theme="dark"] .snapshot-member-row > .snapshot-member-name,
 :root[data-theme="dark"] .snapshot-member-row > .snapshot-status {
-  background: #14262c;
+  background: var(--surface);
   color: var(--ink);
 }
 
@@ -7988,7 +7991,7 @@ button.prayer-source-link::after { display: none; }
 
 :root[data-theme="dark"] .attendance-card.excused,
 :root[data-theme="dark"] .snapshot-member-row.all-present > .snapshot-member-name {
-  background: linear-gradient(90deg, rgba(88, 190, 169, 0.14), rgba(16, 29, 34, 0.96) 42%);
+  background: var(--surface);
 }
 
 :root[data-theme="dark"] .attendance-type-action,
@@ -7997,7 +8000,7 @@ button.prayer-source-link::after { display: none; }
 :root[data-theme="dark"] .snapshot-member-row > .snapshot-status,
 :root[data-theme="dark"] .reason-details,
 :root[data-theme="dark"] .snapshot-empty-row {
-  background: rgba(18, 42, 49, 0.9);
+  background: var(--surface);
 }
 
 :root[data-theme="dark"] .link-icon.youtube,

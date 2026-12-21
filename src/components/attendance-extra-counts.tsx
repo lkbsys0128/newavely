@@ -25,22 +25,23 @@ export function AttendanceExtraCounts({ date, values, action, pending, hasSavedC
     { name: "visitorCount", label: t("atVisitors"), value: visitors, set: setVisitors },
     { name: "newFamilyCount", label: t("atNewFamily"), value: newFamily, set: setNewFamily },
   ] as const;
-  return <form className={`attendance-extra-form ${css.extraForm}`} action={action}>
+  return <form className={`attendance-extra-form ${css.extraForm}`} action={action} aria-busy={pending}>
     <input type="hidden" name="eventDate" value={date} />
     {fields.map(({ name, label, value, set }) => <div key={name} className={css.counter}>
       <label htmlFor={`attendance-extra-${name}`}>{label}</label>
-      <div>
+      <div className={css.stepper}>
         <button type="button" aria-label={label + " · " + t("atDecrease")} disabled={pending || Number(value) <= 0}
-          onClick={() => set(String(Math.max(0, Number(value) - 1)))}><Minus aria-hidden size={17} /></button>
+          onClick={() => set(String(Math.min(9999, Math.max(0, Number(value) - 1))))}><Minus aria-hidden size={17} /></button>
         <input id={`attendance-extra-${name}`} name={name} type="number" min={0} max={9999} step={1} inputMode="numeric" value={value}
           readOnly={pending} onChange={(event) => set(event.target.value)} />
         <button type="button" aria-label={label + " · " + t("atIncrease")} disabled={pending || Number(value) >= 9999}
-          onClick={() => set(String(Math.min(9999, Number(value) + 1)))}><Plus aria-hidden size={17} /></button>
+          onClick={() => set(String(Math.max(0, Math.min(9999, Number(value) + 1))))}><Plus aria-hidden size={17} /></button>
       </div>
     </div>)}
-    <p className={css.extraTotal}>{t("atExtraTotal")} <strong>{Number(visitors) + Number(newFamily)} {t("atMemberCount")}</strong></p>
+    <p className={css.extraTotal}><span>{t("atExtraTotal")}</span><strong>{Number(visitors) + Number(newFamily)} {t("atMemberCount")}</strong></p>
     <label className={css.extraNote}>{t("atExtraNote")}
-      <textarea name="note" rows={2} maxLength={500} value={note} readOnly={pending} onChange={(event) => setNote(event.target.value)} />
+      <textarea name="note" rows={2} maxLength={500} value={note} readOnly={pending}
+        placeholder={t("atExtraNoteHint")} onChange={(event) => setNote(event.target.value)} />
     </label>
     <div className={css.extraActions}>
       <p role="status">{status}</p>

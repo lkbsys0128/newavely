@@ -146,7 +146,7 @@ export function MemberDetailPageContent({
 
   return (
     <div className="editor-workspace" data-editor-active={canEditProfile ? "true" : undefined}>
-      <header className="topbar">
+      <header className="topbar workspace-heading">
         <div className="topbar-title-group">
           {member.authUserId === user.id ? <ProfileAvatarEditor value={member.customFields.profile_avatar} /> : <MemberAvatar value={member.customFields.profile_avatar} size="large" />}
           <div>

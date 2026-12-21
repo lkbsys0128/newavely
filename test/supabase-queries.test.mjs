@@ -625,7 +625,7 @@ test("attendance checklist uses roster members and exposes search filters", () =
   assert.doesNotMatch(dashboardSource, /출석 종류/);
   assert.doesNotMatch(dashboardSource, /attendance-mode-switcher/);
   assert.doesNotMatch(globalCssSource, /attendance-mode-switcher/);
-  assert.match(dashboardSource, /<option value="">\{t\("atMissingEvent"\)\}/);
+  assert.match(dashboardSource, /<option value="">\{t\("atChooseDate"\)\}/);
   assert.match(dashboardSource, /id="attendance-stats"[\s\S]*id="attendance-create"[\s\S]*id="attendance-checklist"/);
   assert.match(dashboardSource, /주일 예배[\s\S]*순모임/);
   assert.match(dashboardSource, /event-create-note/);

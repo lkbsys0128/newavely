@@ -70,7 +70,7 @@ test("navigation and filter selections expose accessible state", () => {
   assert.match(ui, /<label>\{t\("atGroupFilter"\)\}\s*<select value=\{attendanceGroupId\}/);
 });
 
-test("design uses the Quiet Wave accent on the original Newave silhouette", () => {
+test("design uses the shared warm accent on the original Newave silhouette", () => {
   const css = readFileSync(new URL("../src/app/autumn-theme.css", import.meta.url), "utf8");
   assert.doesNotMatch(css, /--palette-|--(?:bg|surface|ink|accent|season-accent):/);
   assert.match(css, /--interaction-selected: var\(--soft-strong\)/);
@@ -78,6 +78,6 @@ test("design uses the Quiet Wave accent on the original Newave silhouette", () =
   const globals = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
   assert.match(globals, /\.newave-logo\s*\{[^}]*--logo-image: url\("\/newave-icon\.png"\)/);
   assert.match(globals, /\.newave-logo\s*\{[^}]*background: var\(--logo-ink, var\(--accent\)\);[^}]*mask: var\(--logo-image\) center \/ contain no-repeat/);
-  assert.match(globals, /--bg: #f7f6f2/);
-  assert.match(globals, /--bg: #171c1a/);
+  assert.match(globals, /--bg: #faf9f6/);
+  assert.match(globals, /--bg: #14161a/);
 });

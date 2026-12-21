@@ -46,12 +46,12 @@ test("prayer page has no duplicate sign-in action", () => {
   assert.match(read("../src/components/navigation-tools.tsx"), /t\("signIn"\)/);
 });
 
-test("guest home places the public bulletin above navigation and Google sign-in", () => {
+test("guest home places Google sign-in between the public bulletin and shortcuts", () => {
   const cover = read("../src/components/member-space/navigation.tsx").split("export function GuestCover")[1];
   assert.match(cover, /<Login viewer="guest" path="\/" \/>/);
-  assert.match(cover, /\{edition\}\s*<div className="mx-guest-access">\s*<nav className="mx-guest-shortcuts"[\s\S]*?<\/nav>\s*<Login viewer="guest"/);
-  const styles = read("../src/app/member-space.css");
-  assert.match(styles, /\.mx-guest-access \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1\.16fr\)/);
+  assert.match(cover, /\{edition\}\s*<div className="mx-guest-access">\s*<Login viewer="guest"[^>]*\/>\s*<nav className="mx-guest-shortcuts"/);
+  const styles = read("../src/app/mobile-first.css");
+  assert.match(styles, /\.mx-cover-guest \.mx-guest-access \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
   assert.doesNotMatch(cover, /<footer>|THE WEEKLY WAVE|mxGroup/);
 });
 

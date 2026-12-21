@@ -168,38 +168,29 @@ test("pixel assets are small local transparent SVGs without external references 
   assert.ok(bytes < 25000, `SVG budget: ${bytes} bytes`);
 });
 
-test("Quiet Wave palette foregrounds maintain WCAG AA contrast across seasons", () => {
+test("warm theme text and interactive boundaries retain accessible contrast across seasons", () => {
   const luminance = hex => {
     const rgb = hex.match(/\w\w/g).map(v => parseInt(v, 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
     return rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722;
   };
   const palette = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
   const blocks = palette.slice(0, palette.indexOf("\n* {")).split(':root[data-theme="dark"]');
-  const winter = [...css.matchAll(/:root(?:\[data-theme="dark"\])?\[data-season="christmas"\]\s*\{([^}]*--logo-ink:[^}]*)\}/g)];
+  const winter = [...css.split(".christmas-scene")[0].matchAll(/:root(?:\[data-theme="dark"\])?\[data-season="christmas"\]\s*\{([^}]*)\}/g)];
   assert.equal(winter.length, 2);
-  // Seasonal overrides inherit shared colors from the corresponding base theme.
-  blocks.push(...winter.map((match, index) => blocks[index].split("}")[0] + match[1]));
+  for (const [, block] of winter) assert.doesNotMatch(block, /--(?:bg|surface|ink|accent|control-border):/);
   for (const [index, block] of blocks.entries()) {
     const tokens = Object.fromEntries([...block.split("}")[0].matchAll(/--([\w-]+):\s*#([0-9a-f]{6})/g)].map(m => [m[1], m[2]]));
-    if (index === 3) {
-      assert.deepEqual([tokens.bg, tokens["surface-strong"], tokens.ink, tokens.accent, tokens["highlight-ink"]],
-        ["171b24", "222834", "f5f3ee", "b5cdda", "f2d3a0"]);
-      assert.match(block, /--control-border: var\(--line-strong\)/);
-      tokens["control-border"] = tokens["line-strong"];
-    }
-    const pairs = [["ink", "surface"], ["muted", "surface"], ["ink", "bg"], ["muted", "bg"], ["accent-dark", "soft-strong"]];
-    if (block.includes("--logo-ink: var(--highlight-ink)")) {
-      if (index === 1) assert.equal(tokens["highlight-ink"], "e8ce96");
-      tokens["logo-ink"] = tokens["highlight-ink"];
-      pairs.push(["highlight-ink", "surface"], ["highlight-ink", "soft-strong"], ["accent", "bg"], ["accent", "surface"]);
-    }
-    if (tokens["logo-ink"]) pairs.push(["logo-ink", "surface-strong"], ["logo-ink", "bg"], ["accent", "surface-strong"]);
+    assert.equal(tokens.accent, index === 0 ? "866332" : "d9bb83");
+    tokens["action-ink"] = index === 0 ? "ffffff" : tokens.bg;
+    const pairs = [["ink", "surface"], ["muted", "surface"], ["ink", "bg"], ["muted", "bg"],
+      ["accent-dark", "soft-strong"], ["accent", "bg"], ["accent", "surface"],
+      ["accent-3", "positive-surface"], ["action-ink", "accent"]];
     for (const [fg, bg] of pairs) {
       const values = [luminance(tokens[fg]), luminance(tokens[bg])].sort((a, b) => b - a);
       assert.ok((values[0] + .05) / (values[1] + .05) >= 4.5, `${fg} on ${bg}`);
     }
     for (const bg of ["bg", "surface"]) {
-      const values = [luminance(tokens["control-border"]), luminance(tokens[bg])].sort((a, b) => b - a);
+      const values = [luminance(tokens["line-strong"]), luminance(tokens[bg])].sort((a, b) => b - a);
       assert.ok((values[0] + .05) / (values[1] + .05) >= 3, `control border on ${bg}`);
     }
   }

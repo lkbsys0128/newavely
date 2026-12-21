@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import type { MessageKey } from "@/lib/i18n";
 import { useLanguage } from "./language-provider";
 import { TabTransition } from "./tab-transition";
@@ -29,6 +29,17 @@ export function PageViews({ views, defaultView, children }: {
   const hash = useSyncExternalStore(subscribe, readHash, readServerHash);
   const active = views.find(({ id, aliases }) => id === hash || aliases?.includes(hash))?.id ?? defaultView;
   const navigationViews = views.filter((view) => view.navigation !== false);
+  const navigation = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const list = navigation.current;
+    const selected = list?.querySelector('[aria-pressed="true"]');
+    if (!list || !selected || list.clientWidth >= list.scrollWidth) return;
+    const viewport = list.getBoundingClientRect();
+    const tab = selected.getBoundingClientRect();
+    if (tab.right > viewport.right) list.scrollLeft += tab.right - viewport.right;
+    if (tab.left < viewport.left) list.scrollLeft += tab.left - viewport.left;
+  }, [active, locale]);
 
   function select(id: string) {
     if (active !== id) {
@@ -39,7 +50,7 @@ export function PageViews({ views, defaultView, children }: {
 
   return (
     <ActivePageView.Provider value={active}>
-      {navigationViews.length > 1 ? <div className="web-bulletin-reader-nav page-view-tabs" role="group" aria-label={t("editorPageSections")} lang={locale}>
+      {navigationViews.length > 1 ? <div ref={navigation} className="web-bulletin-reader-nav page-view-tabs" role="group" aria-label={t("editorPageSections")} lang={locale}>
         {navigationViews.map(({ id, label }) => (
           <button aria-pressed={active === id} key={id} onClick={() => select(id)} type="button">
             {t(label)}

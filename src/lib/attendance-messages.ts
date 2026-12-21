@@ -15,6 +15,8 @@ export const attendanceKo = {
   atShowMore: "더 보기", atMissedCount: "미확인", atReasonCount: "사유", atMemberCount: "명", atCount: "회",
   atExtra: "예배 추가 출석", atVisitors: "방문자", atNewFamily: "새가족",
   atExtraNote: "인원 메모 (선택)", atExtraSave: "추가 인원 저장", atExtraTotal: "방문자·새가족 합계",
+  atExtraNoteHint: "메모를 입력하세요",
+  atGroupTotals: "순별 주일 예배 출석",
   atSaving: "저장 중…", atSaved: "저장됨", atUnsaved: "저장 전",
   atDecrease: "1명 줄이기", atIncrease: "1명 늘리기",
   atLeaders: "교역자·리더 출석", atClergy: "교역자", atTeamLeaders: "팀장 이상", atNeedRole: "구분 필요",
@@ -23,6 +25,8 @@ export const attendanceKo = {
   atName: "이름", atBoth: "둘 다", atMarkBoth: "동시 체크", atUnmarkBoth: "동시 해제",
   atRosterEmpty: "조건에 맞는 멤버가 없습니다.", atOpenOverview: "출석 요약 열기",
   atWorshipShort: "예배", atDate: "날짜", atMemberSearch: "멤버 검색", atMemberSearchHint: "이름 또는 순 검색",
+  atChooseDate: "출석 날짜 선택", atPreviousDate: "이전 출석 날짜", atNextDate: "다음 출석 날짜",
+  atRefreshRoster: "명단 새로고침", atRefreshingRoster: "명단 불러오는 중",
   atDateSearch: "지난 날짜 검색", atDeleteEvent: "회차 삭제", atSearchOptions: "회차 관리", atAllGroups: "전체 순",
 };
 export const attendanceEn: Record<keyof typeof attendanceKo, string> = {
@@ -42,6 +46,8 @@ export const attendanceEn: Record<keyof typeof attendanceKo, string> = {
   atShowMore: "Show more", atMissedCount: "Unconfirmed", atReasonCount: "Excused", atMemberCount: "members", atCount: "events",
   atExtra: "Additional worship attendance", atVisitors: "Visitors", atNewFamily: "Newcomers",
   atExtraNote: "Count note (optional)", atExtraSave: "Save additional counts", atExtraTotal: "Visitors and newcomers",
+  atExtraNoteHint: "Enter a note",
+  atGroupTotals: "Sunday worship by group",
   atSaving: "Saving…", atSaved: "Saved", atUnsaved: "Unsaved",
   atDecrease: "Decrease by one", atIncrease: "Increase by one",
   atLeaders: "Clergy and leader attendance", atClergy: "Clergy", atTeamLeaders: "Team leaders and above", atNeedRole: "Role required",
@@ -50,5 +56,7 @@ export const attendanceEn: Record<keyof typeof attendanceKo, string> = {
   atName: "Name", atBoth: "Both", atMarkBoth: "Mark both", atUnmarkBoth: "Clear both",
   atRosterEmpty: "No matching members.", atOpenOverview: "Open attendance overview",
   atWorshipShort: "Worship", atDate: "Date", atMemberSearch: "Find members", atMemberSearchHint: "Search by name or group",
+  atChooseDate: "Select attendance date", atPreviousDate: "Previous attendance date", atNextDate: "Next attendance date",
+  atRefreshRoster: "Refresh roster", atRefreshingRoster: "Refreshing roster",
   atDateSearch: "Find a past date", atDeleteEvent: "Delete event", atSearchOptions: "Event options", atAllGroups: "All groups",
 };

@@ -8,7 +8,7 @@ const read = file => readFileSync(new URL(`../${file}`, import.meta.url), "utf8"
 
 test("dark highlights follow the current menu and active tabs, not all links or controls", () => {
   const globals = read("src/app/globals.css");
-  assert.doesNotMatch(globals.split(':root[data-theme="dark"]')[0], /--highlight-ink:/);
+  assert.match(globals, /--highlight-ink: var\(--accent\)/);
   const css = read("src/app/quiet-wave.css");
   assert.match(css, /:root\[data-theme="dark"\] \.nav-list a\[aria-current="page"\] \{[^}]*--interaction-ink: var\(--highlight-ink\)/);
   const tabs = css.match(/:root\[data-theme="dark"\] :is\(([^{}]+)\) \{[^}]*--interaction-ink: var\(--highlight-ink\)/)[1];
