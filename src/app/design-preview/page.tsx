@@ -22,12 +22,15 @@ import { UnregisteredAccounts } from "@/components/unregistered-accounts";
 import { decemberBulletin } from "./december-bulletin";
 import { SermonManager } from "@/components/sermon-manager";
 import { RoleViewInspector } from "@/components/role-view-inspector";
+import { PermissionCenter } from "@/components/permission-center";
+import { roles } from "@/lib/rbac";
 import { AiSkillGuide } from "@/components/ai-skill-guide";
 import { publicBulletinCalendarSource } from "@/lib/community-calendar";
+import { makeAttendanceDesignFixture } from "./attendance-fixture";
 
-export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string; session?: string; prayer?: string }> }) {
+export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string; session?: string; prayer?: string; eventId?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
-  const { view, edit, state, image, image2, session, prayer } = await searchParams;
+  const { view, edit, state, image, image2, session, prayer, eventId } = await searchParams;
   if (view === "audit") return <main className="main-content management-content">
     <AuditLogPageContent role={state === "denied" ? "member" : "admin"} initial={{ total: 126, page: 1, items: [
       { id: "1", action: "member.role.update", actorName: "김예시", targetTable: "members", targetId: null,
@@ -67,6 +70,11 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
       status: "open", adminNote: "", createdAt: "2026-12-10T00:00:00Z", updatedAt: "2026-12-10T00:00:00Z", resolvedAt: null,
     }]} /></main>;
   if (view === "role-views") return <main className="main-content"><RoleViewInspector /></main>;
+  if (view === "permissions") return <main className="main-content management-content"><PermissionCenter
+    me={{ id: "fixture-admin", name: "미리보기", role: state === "member" ? "member" : "admin" }}
+    members={sampleMembers.map((member) => ({ id: member.id, name: member.displayName, role: member.role, groupName: member.groupName }))}
+    requests={[]} counts={roles.map((role) => ({ role, count: sampleMembers.filter((member) => member.role === role).length }))}
+    unavailable={state === "error"} inspector={null} accounts={null} /></main>;
   if (view === "sermons") return <main className="main-content"><SermonManager today={seattleDate()} initial={[]} /></main>;
   if (view === "unregistered") return <main className="main-content"><UnregisteredAccounts accounts={[
     { auth_user_id: "06400000-0000-4000-8000-000000000001", name: "미승인 테스트 계정", email: "pending@example.test", created_at: "2026-11-30T00:00:00Z", legacy_member_id: null },
@@ -181,7 +189,9 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
       { id: "youtube", title: "뉴웨이브 유튜브", description: "말씀과 찬양 영상", url: "https://youtube.com/@ccsnewave", iconKey: "youtube" },
       { id: "instagram", title: "뉴웨이브 인스타그램", description: "함께하는 일상의 순간들", url: "https://instagram.com/ccsnewave", iconKey: "instagram" },
     ]} /></main>;
-  const views = { attendance: AttendanceManager, calendar: CalendarPageContent, groups: GroupsPageContent, members: MembersManager, "new-family": NewFamilyPageContent };
+  if (view === "attendance") return <main className="main-content management-content"><AttendanceManager
+    {...makeAttendanceDesignFixture(state === "welcome", eventId)} /></main>;
+  const views = { calendar: CalendarPageContent, groups: GroupsPageContent, members: MembersManager, "new-family": NewFamilyPageContent };
   const Preview = view && Object.hasOwn(views, view) ? views[view as keyof typeof views] : DashboardOverview;
 
   return (
@@ -190,8 +200,6 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
         user={{ id: "design-preview", name: "미리보기", email: "preview@example.com", role: "admin" }}
         members={sampleMembers}
         groups={sampleGroups}
-        attendanceDate="2026-09-13"
-        attendanceTitle="주일 예배"
         attendanceEvents={[]}
         memberStatusMessages={state === "timestamp-hydration" ? [{
           memberId: "timestamp-preview", memberName: "테스트 멤버", groupName: "테스트 순",

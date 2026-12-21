@@ -71,9 +71,9 @@ h1, h2, h3, h4, h5, h6, strong, b, th { font-weight: var(--font-weight-ui); lett
   color: var(--accent-dark);
 }
 :root .editorial-shell :is(.leader-extra-toggle.present, .attendance-toggle.present, .attendance-cell.present) {
-  background: var(--soft);
-  color: var(--accent-dark);
-  border-color: var(--line-strong);
+  background: var(--positive-surface);
+  color: var(--accent-3);
+  border-color: var(--accent-3);
 }
 :root .editorial-shell :is(.calendar-day-card, .calendar-list-row, .calendar-summary-grid div) {
   background: var(--surface);

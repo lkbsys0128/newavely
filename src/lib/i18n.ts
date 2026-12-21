@@ -7,11 +7,13 @@ import { profileKo, profileEn } from "./profile-messages";
 import { roleLabKo, roleLabEn } from "./role-lab-messages";
 import { permissionKo, permissionEn } from "./permission-messages";
 import { aiProgressKo, aiProgressEn } from "./ai-progress-messages";
+import { attendanceKo, attendanceEn } from "./attendance-messages";
 export type Locale = "ko" | "en";
 export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
 
 const ko = {
+  ...attendanceKo,
   ...aiProgressKo,
   memberNotesTitle: "오늘의 한마디",
   memberNotesEmpty: "아직 올라온 한마디가 없습니다",
@@ -201,6 +203,7 @@ const ko = {
   linksName: "이름", linksNamePlaceholder: "뉴웨이브 공식 홈페이지", linksDescription: "설명", linksDescriptionPlaceholder: "링크에 대한 짧은 설명",
   homeWelcome: "시애틀 형제교회 뉴웨이브 공동체에 오신 것을 환영합니다.",
   homeResources: "공동체 소식", homeBulletin: "이번 주 주보", homeBulletinDetail: "예배 순서와 공동체 소식",
+  navPreferences: "환경 설정",
   homeLinks: "공동체 링크", homeLinksDetail: "홈페이지 · 영상 · 소셜 채널",
   homeAccount: "나의 공동체", homeAccountDetail: "함께 예배하고, 서로를 알아가는 뉴웨이브",
   homeGoogleSignIn: "Google로 로그인", homeSigningIn: "로그인 연결 중…", homeSignInError: "로그인을 시작하지 못했습니다. 다시 시도해주세요.",
@@ -229,6 +232,7 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  ...attendanceEn,
   ...aiProgressEn,
   memberNotesTitle: "Community notes",
   memberNotesEmpty: "No notes have been posted yet",
@@ -418,6 +422,7 @@ const en: Record<MessageKey, string> = {
   linksName: "Name", linksNamePlaceholder: "Newave website", linksDescription: "Description", linksDescriptionPlaceholder: "A short description of this link",
   homeWelcome: "Welcome to Newave at Community Church of Seattle.",
   homeResources: "Community resources", homeBulletin: "This week's bulletin", homeBulletinDetail: "Worship order and community news",
+  navPreferences: "Preferences",
   homeLinks: "Community links", homeLinksDetail: "Website · Videos · Social channels",
   homeAccount: "My community", homeAccountDetail: "Worship together. Get to know one another.",
   homeGoogleSignIn: "Sign in with Google", homeSigningIn: "Connecting…", homeSignInError: "Could not start sign-in. Please try again.",

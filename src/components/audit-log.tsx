@@ -71,7 +71,7 @@ export function AuditLogPageContent({ role, initial }: { role: Role; initial?: A
   const format = new Intl.DateTimeFormat(locale, { timeZone: "America/Los_Angeles", year: "numeric",
     month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short" });
   return <div lang={locale} className="audit-view">
-    <header className="topbar"><div><p className="eyebrow">{t("auditOps")}</p><h1>{t("audit")}</h1></div></header>
+    <header className="topbar workspace-heading"><div><p className="eyebrow">{t("auditOps")}</p><h1>{t("audit")}</h1></div></header>
     {!hasPermission(role, "roles:manage") ? <p>{t("auditOwnerOnly")}</p> :
       <section className="panel" id="audit-list">
         <form onSubmit={event => { event.preventDefault(); void search(filters); }}>

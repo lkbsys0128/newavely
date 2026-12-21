@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   BookOpenText, CalendarDays, CircleUserRound, ClipboardCheck, HandHeart, ListChecks,
   LayoutDashboard, Link2, MessageSquareText, Network, Newspaper, ScrollText,
-  ShieldCheck, UserRoundPlus, UsersRound, type LucideIcon,
+  ChevronRight, ShieldCheck, UserRoundPlus, UsersRound, type LucideIcon,
 } from "lucide-react";
 import type { NavItem } from "@/lib/navigation";
 import { useLanguage } from "@/components/language-provider";
@@ -45,6 +45,7 @@ export function MobileAwareNav({ items }: { items: NavItem[] }) {
 
   return (
     <nav className="nav-list" id="primary-navigation" lang={locale} aria-label={t("sections")}>
+      <p className="nav-menu-title">{t("menu")}</p>
       {items.map(({ href, label }) => {
         const Icon = navIcons[href] ?? Link2;
         return (
@@ -56,6 +57,7 @@ export function MobileAwareNav({ items }: { items: NavItem[] }) {
           >
             <Icon className="nav-icon" size={22} aria-hidden="true" />
             <span>{navMessageKeys[href] ? t(navMessageKeys[href]) : label}</span>
+            <ChevronRight className="nav-menu-chevron" size={17} aria-hidden />
           </Link>
         );
       })}

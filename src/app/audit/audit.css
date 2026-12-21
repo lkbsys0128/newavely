@@ -83,6 +83,10 @@
   .audit-actions .primary-button { flex: 1; }
 }
 @media (max-width: 600px) {
+  .audit-view .audit-filters { padding-bottom: 12px; }
+  .audit-results { margin-block: 8px; }
+  .audit-view .audit-list .audit-row { padding-block: 12px; }
+  .audit-view .audit-details summary { min-height: 44px; align-content: center; padding-block: 4px; }
   .audit-view .audit-list .audit-row, .audit-change { grid-template-columns: minmax(0, 1fr); }
   .audit-results .compact-page-pagination { gap: 4px; font-size: .87rem; }
   .audit-results button { padding: 0; }

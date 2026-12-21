@@ -2,7 +2,7 @@
 
 import { useLanguage } from "../language-provider";
 import type { Actor, Viewer } from "@/lib/member-space";
-import { CalendarCheck, Heart, NotebookText, Users } from "lucide-react";
+import { CalendarCheck, Heart, NotebookText, Settings, Users } from "lucide-react";
 import { Gate, Heading, Row } from "./common";
 import { Archive } from "./notes";
 import { PrayerAttendance } from "./prayer-attendance";
@@ -56,15 +56,14 @@ export function SpacePage({
           ) : (
             <Archive actor={actor} recent>
               <Heading eyebrow="MY SPACE" title={t("mxStart")} subtitle={t("mxIntro")} />
-              <Row href="/space/notes" icon={NotebookText} title={t("mxAllNotes")} sub={t("mxNotesSub")} />
-              <Row href="/space/prayers" icon={Heart} title={t("mxPrayers")} sub={t("mxPrayersSub")} />
-              <Row
-                href="/space/attendance"
-                icon={CalendarCheck}
-                title={t("mxVisits")}
-                sub={t("mxVisitsSub")}
-              />
-              <Row href="/community?kind=group" icon={Users} title={t("mxMyGroup")} sub={t("mxMyGroupSub")} />
+              <section className="mx-record-links" aria-label={t("mxRecords")}>
+                <h2>{t("mxRecords")}</h2>
+                <Row href="/space/notes" icon={NotebookText} title={t("mxAllNotes")} sub={t("mxNotesSub")} />
+                <Row href="/space/prayers" icon={Heart} title={t("mxPrayers")} sub={t("mxPrayersSub")} />
+                <Row href="/space/attendance" icon={CalendarCheck} title={t("mxVisits")} sub={t("mxVisitsSub")} />
+                <Row href="/community?kind=group" icon={Users} title={t("mxMyGroup")} sub={t("mxMyGroupSub")} />
+                <Row href="/profile" icon={Settings} title={t("profile")} />
+              </section>
             </Archive>
           )
         }
