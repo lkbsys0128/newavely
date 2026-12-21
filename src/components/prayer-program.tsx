@@ -54,7 +54,7 @@ function EntryDetail({ entry, leaders }: { entry: PrayerEntry; leaders: PrayerLe
       if (!leader?.avatar && !(key && (!name || /\s+-\s+/.test(line)))) {
         return <span className="prayer-line" key={i}>{line}</span>;
       }
-      return <span className="prayer-line" key={i}>
+      return <span className={label && name ? "prayer-line prayer-line-pair" : "prayer-line"} key={i}>
         {label && <span>{locale === "en" && key ? t(key) : label}</span>}
         {name && <span className="prayer-leader">
           {leader?.avatar && <MemberAvatar value={leader.avatar} />}
