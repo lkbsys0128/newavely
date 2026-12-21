@@ -20,6 +20,7 @@ import {
   normalizeMinistryValue,
 } from "@/lib/member-field-options";
 import { splitCompositeMemberName } from "@/lib/member-names";
+import { attendanceReasonCategories, formatAttendanceNote } from "@/lib/attendance-followup";
 
 const nullableUuid = z.preprocess((value) => {
   const normalized = String(value ?? "").trim();
@@ -201,14 +202,19 @@ const deleteAttendanceEventSchema = z.object({
   id: z.string().uuid(),
 });
 
+const optionalAttendanceDate = nullableText.pipe(z.iso.date().nullable());
+
 const attendanceReasonSchema = z
   .object({
     memberId: z.string().uuid(),
     eventId: z.string().uuid(),
     note: nullableText,
-    excuseStartDate: nullableText,
-    excuseEndDate: nullableText,
+    reasonCategory: z.enum(attendanceReasonCategories).optional(),
+    excuseStartDate: optionalAttendanceDate,
+    excuseEndDate: optionalAttendanceDate,
   })
+  .refine((value) => Boolean(value.excuseStartDate) === Boolean(value.excuseEndDate),
+    { message: "사유 기간은 시작일과 종료일을 함께 입력해주세요." })
   .refine(
     (value) => {
       if (!value.excuseStartDate || !value.excuseEndDate) return true;
@@ -2709,32 +2715,42 @@ export async function updateAttendanceReason(_previousState: ActionState, formDa
       memberId: formData.get("memberId"),
       eventId: formData.get("eventId"),
       note: formData.get("note"),
+      reasonCategory: formData.get("reasonCategory") || undefined,
       excuseStartDate: formData.get("excuseStartDate"),
       excuseEndDate: formData.get("excuseEndDate"),
     });
     if (!delegated) await assertCanManageAttendanceForMember({ supabase, currentMember, targetMemberId: parsed.memberId });
+    const note = formatAttendanceNote(parsed.note, parsed.reasonCategory);
 
     let targetEventIds = [parsed.eventId];
 
     if (parsed.excuseStartDate && parsed.excuseEndDate) {
-      const { data: eventsInRange, error: eventsError } = await supabase
+      const { data: selectedEvent, error: selectedEventError } = await supabase
         .from("attendance_events")
-        .select("id")
-        .gte("event_date", parsed.excuseStartDate)
-        .lte("event_date", parsed.excuseEndDate);
+        .select("title, event_date")
+        .eq("id", parsed.eventId)
+        .single();
 
-      if (eventsError) throw eventsError;
-      targetEventIds = (eventsInRange as Array<{ id: string }>).map((event) => event.id);
-    }
+      if (selectedEventError) throw selectedEventError;
+      if (!selectedEvent) throw new Error("선택한 출석 회차를 찾을 수 없습니다.");
+      if (parsed.excuseStartDate !== selectedEvent.event_date || parsed.excuseEndDate !== selectedEvent.event_date) {
+        const { data: eventsInRange, error: eventsError } = await supabase
+          .from("attendance_events")
+          .select("id")
+          .eq("title", selectedEvent.title)
+          .gte("event_date", parsed.excuseStartDate)
+          .lte("event_date", parsed.excuseEndDate);
 
-    if (targetEventIds.length === 0) {
-      targetEventIds = [parsed.eventId];
+        if (eventsError) throw eventsError;
+        targetEventIds = (eventsInRange ?? []).map((event) => event.id);
+        if (!targetEventIds.length) throw new Error("선택한 기간에 해당하는 출석 회차가 없습니다.");
+      }
     }
 
     if (delegated) {
       const { error } = await supabase.rpc("set_delegated_attendance", {
         p_present:null,
-        p_member_id:parsed.memberId, p_event_ids:targetEventIds, p_note:parsed.note || null,
+        p_member_id:parsed.memberId, p_event_ids:targetEventIds, p_note:note,
         p_start:parsed.excuseStartDate || null, p_end:parsed.excuseEndDate || null,
       });
       if (error) throw error;
@@ -2757,7 +2773,7 @@ export async function updateAttendanceReason(_previousState: ActionState, formDa
           event_id: eventId,
           member_id: parsed.memberId,
           status: "excused",
-          note: parsed.note,
+          note,
           excuse_start_date: parsed.excuseStartDate,
           excuse_end_date: parsed.excuseEndDate,
           checked_by_member_id: currentMember.id,

@@ -19,3 +19,22 @@ test("empty attendance data still renders without an index or invented attendanc
   assert.match(html,/아직 출석 이벤트가 없습니다/);
   assert.doesNotMatch(html,/NaN|Infinity/);
 });
+
+test("the selected-date member checklist and the welcome count form remain role scoped", () => {
+  const renderSelected = attendanceRenderer(undefined, { query: "eventId=e0-0" });
+  const admin = attendanceFixture({ role:"admin" });
+  admin.members[0].attendanceHistory[0].note = "Visible attendance note";
+  const adminHtml = renderSelected(admin);
+  assert.match(adminHtml, /Synthetic 0 · atOpenOverview · atNote/);
+  assert.match(adminHtml, /Synthetic 0 atWorship atPresent/);
+  const reasonButton = adminHtml.match(/<button[^>]*aria-label="Synthetic 0 atGroup atExcused"[^>]*>/)?.[0];
+  assert.match(reasonButton ?? "", /aria-haspopup="dialog"/);
+  assert.doesNotMatch(reasonButton ?? "", /aria-pressed=/);
+  assert.match(adminHtml, /type="search" aria-label="atMemberSearch"/);
+  assert.match(adminHtml, /atFollowup/);
+
+  const welcome = renderSelected(attendanceFixture({ role:"welcome" }));
+  assert.match(welcome, /name="visitorCount"/);
+  assert.match(welcome, /name="newFamilyCount"/);
+  assert.doesNotMatch(welcome, /atOpenOverview|atFollowup/);
+});

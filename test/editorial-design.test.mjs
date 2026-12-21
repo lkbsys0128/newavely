@@ -64,9 +64,10 @@ test("navigation and filter selections expose accessible state", () => {
   assert.match(nav, /addEventListener\("hashchange", updateHash\)/);
   assert.match(nav, /removeEventListener\("hashchange", updateHash\)/);
   const ui = readFileSync(new URL("../src/components/dashboard.tsx", import.meta.url), "utf8");
-  for (const condition of ['statusFilter === "all"', "statusFilter === status", "attendanceFilter === filter", "attendanceGroupId === group.id"]) {
+  for (const condition of ['statusFilter === "all"', "statusFilter === status", "attendanceFilter === filter"]) {
     assert.ok(ui.includes(`aria-pressed={${condition}}`));
   }
+  assert.match(ui, /<label>\{t\("atGroupFilter"\)\}\s*<select value=\{attendanceGroupId\}/);
 });
 
 test("design uses the Quiet Wave accent on the original Newave silhouette", () => {
