@@ -168,7 +168,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
         { title: "기도", detail: "릴레이 기도\n마무리 기도 - 이소망" },
         { title: "묵상/나눔", detail: "시편 23:1–6\n생명의삶 — 나의 목자 되신 주님", sourceUrl: "https://example.org/passage", sourceLabels: { "https://example.org/passage": "성경 말씀" } },
         song("주의 아름다움은 말로 다"), { title: "찬양", detail: "감사함으로" },
-        { title: "기도", detail: "통성기도\n마무리 기도" },
+        { title: "기도", detail: "통성기도\n마무리 기도 - 김예시" },
       ] }}
       leaders={edit === "1" ? [
         { name: "김하늘", avatar: { kind: "preset", preset: "star" } },

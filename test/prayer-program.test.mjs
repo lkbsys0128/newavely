@@ -193,7 +193,10 @@ test("reader preserves historical rows, leader names, custom links and score mod
   const $ = load(renderToStaticMarkup(createElement(PrayerProgram, { meeting })));
   assert.deepEqual($(".web-bulletin-sequence").toArray().map(el => $(el).text()), ["01","02","03","04","05"]);
   assert.equal($(".prayer-line").first().text(), "prayerRelay");
-  assert.equal($(".prayer-leader").text(), "김 - 예시");
+  const closingLine = $(".prayer-line-pair");
+  assert.equal(closingLine.children().first().text(), "prayerClosing");
+  assert.equal(closingLine.children(".prayer-leader").text(), "김 - 예시");
+  assert.equal($(".prayer-line").first().find(".prayer-leader").length, 0);
   assert.equal($(".prayer-worship-row").eq(1).find("p").text(), "A - B");
   assert.equal($("a.prayer-source-link").text(), "직접 입력");
   assert.equal($("a.prayer-source-link").attr("href"), url);
