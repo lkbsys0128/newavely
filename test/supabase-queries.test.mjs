@@ -721,8 +721,8 @@ test("group management uses active member choices and supports audited delete", 
 });
 
 test("group picker defaults to the viewer's visible group and keeps shared counts and details available", () => {
-  assert.match(dashboardSource, /visibleGroups\.find\(\(group\) => group.id === selectedGroupId\)\s*\?\? visibleGroups\.find\(\(group\) => group.id === currentMember\?\.groupId\)\s*\?\? visibleGroups\[0\]/);
-  assert.match(dashboardSource, /groupLeaderOptions\.filter\(\(member\) => member.groupId === selectedGroup.id\)/);
+  assert.match(dashboardSource, /visibleGroups\.find\(\(group\) => group.id === selectedGroupId\)\s*\?\? \(user.role === "staff" && currentMember .*group.leaderMemberId === currentMember.id.*\s*\?\? visibleGroups\.find\(\(group\) => group.id === currentMember\?\.groupId\)\s*\?\? visibleGroups\[0\]/);
+  assert.match(dashboardSource, /<GroupWorkspace\s+groups=\{visibleGroups\}\s+members=\{groupLeaderOptions\}/);
   assert.match(dashboardSource, /groupStats\?\.groups \?\? \[\][\s\S]*memberCounts\.set\(group.id, group.memberCount\)/);
   assert.match(dashboardSource, /groupDialog === "create" && canManageGroups/);
   assert.match(dashboardSource, /groupDialog === "unassigned" && !isMemberView/);

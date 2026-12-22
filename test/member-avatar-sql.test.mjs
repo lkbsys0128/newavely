@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
+import { loadTsModule } from "./load-ts-module.mjs";
+
+const { bibleAvatars } = loadTsModule("../src/lib/member-avatar.ts");
 
 test("preset avatars enforce self writes, registration, version checks and atomic audit", { timeout: 120000 }, async () => {
   const db = new PGlite();
@@ -27,6 +30,13 @@ test("preset avatars enforce self writes, registration, version checks and atomi
     await db.exec(`select set_config('test.uid','${b}',false);`);
     for(const invalid of [null,{kind:"photo",path:"a.jpg"},{kind:"preset",preset:"sun"},{kind:"preset",preset:"cross",url:"https://example.com"}]) await assert.rejects(db.query("select save_my_member_avatar($1::jsonb,null)",[JSON.stringify(invalid)]),/avatar_invalid/);
     await db.query("select save_my_member_avatar($1::jsonb,null)",[value("bible")]);
+    const extension = readFileSync(new URL("../db/088_bible_avatar_presets.sql", import.meta.url), "utf8");
+    assert.ok(readFileSync(new URL("../db/schema.sql", import.meta.url), "utf8").includes(extension.trimEnd()));
+    await db.exec("reset role");
+    await db.exec(extension);
+    await db.exec("set role authenticated");
+    await assert.rejects(db.query("select app_private.is_member_avatar_preset('bible-noah')"), /permission denied/);
+    await assert.rejects(db.query("select save_my_member_avatar($1::jsonb,$2::jsonb)", [value("bible-unknown"), value("bible")]), /avatar_invalid/);
     const directory = (await db.query("select * from get_member_profile_directory()" )).rows;
     assert.equal(directory.length,2);
     assert.deepEqual(Object.keys(directory[0]).sort(),["group_id","group_name","id","name","profile_avatar"]);
@@ -34,7 +44,7 @@ test("preset avatars enforce self writes, registration, version checks and atomi
     assert.equal(directory.find(row=>row.id===b).profile_avatar.preset,"bible");
     for(const status of ["new","inactive",null]){
       await db.exec("reset role");await db.query("update members set status=$1 where id=$2",[status,b]);await db.exec("set role authenticated");
-      await assert.rejects(db.query("select save_my_member_avatar($1::jsonb,$2::jsonb)",[value("star"),value("bible")]),/avatar_forbidden/);
+      await assert.rejects(db.query("select save_my_member_avatar($1::jsonb,$2::jsonb)",[value("bible-noah"),value("bible")]),/avatar_forbidden/);
       await assert.rejects(db.query("select * from get_member_profile_directory()"),/directory_forbidden/);
     }
     await db.exec(`reset role; update members set status='active' where id='${b}'; insert into deleted_auth_users values('${b}'); set role authenticated;`);
@@ -48,10 +58,22 @@ test("preset avatars enforce self writes, registration, version checks and atomi
       await db.query("select save_my_member_avatar($1::jsonb,null)",[value("sprout")]);await db.exec("reset role");
     }
     assert.equal((await db.query("select count(*)::int as n from audit")).rows[0].n,9);
-    await db.exec(`create or replace function record_audit_log(text,text,uuid,jsonb,jsonb) returns void language plpgsql as $$ begin raise exception 'audit_unavailable'; end $$; set role authenticated;`);
-    await assert.rejects(db.query("select save_my_member_avatar($1::jsonb,$2::jsonb)",[value("star"),value("sprout")]),/audit_unavailable/);
+    await db.exec("set role authenticated");
+    let previous = "sprout";
+    for (const { preset } of bibleAvatars) {
+      await db.query("select save_my_member_avatar($1::jsonb,$2::jsonb)", [value(preset), value(previous)]);
+      const { rows } = await db.query("select profile_avatar from get_member_profile_directory() where id=$1", [a]);
+      assert.deepEqual(rows[0].profile_avatar, { kind: "preset", preset });
+      previous = preset;
+    }
+    await assert.rejects(db.query("select save_my_member_avatar($1::jsonb,$2::jsonb)", [value("bible-noah"), value("sprout")]), /avatar_conflict/);
+    await assert.rejects(db.query("update members set custom_fields='{}' where id=$1", [b]), /Use save_my_member_avatar/);
     await db.exec("reset role");
-    assert.equal((await db.query("select custom_fields->'profile_avatar'->>'preset' as preset from members where id=$1",[a])).rows[0].preset,"sprout");
+    assert.equal((await db.query("select count(*)::int as n from audit")).rows[0].n, 29);
+    await db.exec(`create or replace function record_audit_log(text,text,uuid,jsonb,jsonb) returns void language plpgsql as $$ begin raise exception 'audit_unavailable'; end $$; set role authenticated;`);
+    await assert.rejects(db.query("select save_my_member_avatar($1::jsonb,$2::jsonb)",[value("bible-noah"),value(previous)]),/audit_unavailable/);
+    await db.exec("reset role");
+    assert.equal((await db.query("select custom_fields->'profile_avatar'->>'preset' as preset from members where id=$1",[a])).rows[0].preset,previous);
     assert.equal((await db.query("select custom_fields->'profile_avatar'->>'preset' as preset from members where id=$1",[b])).rows[0].preset,"bible");
   } finally { await db.close(); }
 });
