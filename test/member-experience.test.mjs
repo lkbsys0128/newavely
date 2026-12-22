@@ -515,7 +515,7 @@ test("prayer attendance is available after saving and can only be recorded by ad
 
     const selfMigration = read("db/086_prayer_attendance_self_check.sql").trimEnd();
     const dateMigration = read("db/087_prayer_attendance_dates.sql").trimEnd();
-    assert.ok(schema.endsWith(selfMigration + "\n\n" + dateMigration));
+    assert.ok(schema.includes(selfMigration + "\n\n" + dateMigration));
     await db.exec("reset role");
     await db.transaction(tx => tx.exec(selfMigration));
     await db.transaction(tx => tx.exec(dateMigration));

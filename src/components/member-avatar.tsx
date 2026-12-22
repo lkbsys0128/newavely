@@ -1,16 +1,17 @@
 "use client";
 
 import { useId, useRef, useState, useTransition } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { UserRound, Cross, Church, BookOpen, Fish, Wheat, Grape, Heart, HandHeart, Flame, Sunrise, Rainbow, Anchor, Crown, Star, Gift, Music, ShieldCheck, Footprints, Lamp, Sprout, Pencil, X, type LucideIcon } from "lucide-react";
+import { UserRound, Cross, Church, BookOpen, Fish, Wheat, Grape, Heart, HandHeart, Flame, Sunrise, Rainbow, Anchor, Crown, Star, Gift, Music, ShieldCheck, Footprints, Lamp, Sprout, Check, Pencil, X, type LucideIcon } from "lucide-react";
 import { useLanguage } from "./language-provider";
 import { IconAction } from "./action-tools";
-import { avatarPresets, parseMemberAvatar, type MemberAvatar as Avatar, type AvatarPreset } from "@/lib/member-avatar";
+import { bibleAvatars, getBibleAvatar, parseMemberAvatar, type MemberAvatar as Avatar, type AvatarPreset, type LegacyAvatarPreset } from "@/lib/member-avatar";
 import { saveMyAvatar } from "@/app/profile/avatar-actions";
 import type { Member } from "@/lib/types";
 import type { MessageKey } from "@/lib/i18n";
 
-const presets: Record<AvatarPreset, { icon: LucideIcon; label: MessageKey; tone: string }> = {
+const legacyPresets: Record<LegacyAvatarPreset, { icon: LucideIcon; label: MessageKey; tone: string }> = {
   default: { icon: UserRound, label: "profileAvatarDefault", tone: "neutral" },
   cross: { icon: Cross, label: "avatarCross", tone: "rose" }, church: { icon: Church, label: "avatarChurch", tone: "sky" },
   bible: { icon: BookOpen, label: "avatarBible", tone: "mint" }, fish: { icon: Fish, label: "avatarFish", tone: "sky" },
@@ -24,10 +25,23 @@ const presets: Record<AvatarPreset, { icon: LucideIcon; label: MessageKey; tone:
   lamp: { icon: Lamp, label: "avatarLamp", tone: "gold" }, sprout: { icon: Sprout, label: "avatarSprout", tone: "mint" },
 };
 
+const avatarGroups = [
+  { category: "person", label: "profileAvatarBiblePeople" },
+  { category: "symbol", label: "profileAvatarBibleSymbols" },
+] as const;
+
 export function MemberAvatar({ value, size = "small" }: { value?: unknown; size?: "small" | "large" }) {
   const { preset } = parseMemberAvatar(value);
-  const { icon: Icon, tone } = presets[preset];
-  return <span className={`member-avatar faith-avatar ${size} avatar-${tone}`} aria-hidden="true"><Icon strokeWidth={1.7} />{preset !== "default" ? <span className="avatar-sparkle">+</span> : null}</span>;
+  const illustration = getBibleAvatar(preset);
+  const [failedSrc, setFailedSrc] = useState<string>();
+  if (illustration && failedSrc !== illustration.src) {
+    return <span className={`member-avatar member-avatar-art ${size}`} aria-hidden="true">
+      <Image src={illustration.src} width={256} height={256} alt="" unoptimized onError={() => setFailedSrc(illustration.src)} />
+    </span>;
+  }
+
+  const { icon: Icon, tone } = legacyPresets[preset as LegacyAvatarPreset] ?? legacyPresets.default;
+  return <span className={`member-avatar faith-avatar ${size} avatar-${tone}`} aria-hidden="true"><Icon strokeWidth={1.7} />{!illustration && preset !== "default" ? <span className="avatar-sparkle">+</span> : null}</span>;
 }
 
 export function MemberProfilePeek({ member, onOpen }: { member: Member; onOpen: () => void }) {
@@ -39,15 +53,17 @@ export function MemberProfilePeek({ member, onOpen }: { member: Member; onOpen: 
 }
 
 export function ProfileAvatarEditor({ value }: { value: unknown }) {
-  const { t } = useLanguage(); const router = useRouter(); const dialog = useRef<HTMLDialogElement>(null);
+  const { t, locale } = useLanguage(); const router = useRouter(); const dialog = useRef<HTMLDialogElement>(null);
   const [saved, setSaved] = useState<Avatar | null>(null); const current = saved ?? parseMemberAvatar(value);
   const [preset, setPreset] = useState<AvatarPreset>(current.preset);
   const [message, setMessage] = useState<MessageKey | null>(null);
   const [pending, startTransition] = useTransition(); const titleId = useId();
+  const selection = getBibleAvatar(preset);
+  const selectionName = selection?.label[locale] ?? t((legacyPresets[preset as LegacyAvatarPreset] ?? legacyPresets.default).label);
   function close() { if (!pending) dialog.current?.close(); }
   return <div className="profile-avatar-editor">
     <button type="button" className="member-avatar-trigger" aria-label={t("profileAvatarEdit")} title={t("profileAvatarEdit")} onClick={() => { setMessage(null); setPreset(current.preset); dialog.current?.showModal(); }}><MemberAvatar value={current} size="large" /><Pencil size={14} className="avatar-edit-badge" aria-hidden="true" /></button>
-    <dialog ref={dialog} className="avatar-dialog" aria-labelledby={titleId} onCancel={(event) => { if (pending) event.preventDefault(); }} onClick={(event) => { if (event.target === event.currentTarget) { const box = event.currentTarget.getBoundingClientRect(); if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) close(); } }}>
+    <dialog ref={dialog} className="avatar-dialog" lang={locale} aria-labelledby={titleId} onCancel={(event) => { if (pending) event.preventDefault(); }} onClick={(event) => { if (event.target === event.currentTarget) { const box = event.currentTarget.getBoundingClientRect(); if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) close(); } }}>
       <div className="avatar-dialog-heading"><h2 id={titleId}>{t("profileAvatar")}</h2><IconAction label={t("profileAvatarCancel")} onClick={close} disabled={pending}><X size={20} /></IconAction></div>
       <form onSubmit={(event) => { event.preventDefault(); if (pending || preset === current.preset) return; startTransition(async () => {
         try {
@@ -56,8 +72,24 @@ export function ProfileAvatarEditor({ value }: { value: unknown }) {
           if (result.ok && result.avatar) { setSaved(result.avatar); dialog.current?.close(); router.refresh(); }
         } catch { setMessage("profileAvatarFailed"); }
       }); }}>
-        <div className="avatar-editor-preview"><MemberAvatar value={{ kind: "preset", preset }} size="large" /><span>{t(presets[preset].label)}</span></div>
-        <div className="avatar-presets" role="group" aria-label={t("profileAvatar")}>{avatarPresets.filter(item => item !== "default").map((item) => <button type="button" key={item} aria-label={t(presets[item].label)} title={t(presets[item].label)} aria-pressed={preset === item} disabled={pending} onClick={() => setPreset(item)}><MemberAvatar value={{ kind: "preset", preset: item }} /></button>)}</div>
+        <div className="avatar-editor-preview">
+          <MemberAvatar value={{ kind: "preset", preset }} size="large" />
+          <div><strong>{selectionName}</strong>{selection && <small>{selection.scripture[locale]}</small>}</div>
+        </div>
+        {avatarGroups.map(({ category, label }) => (
+          <section className="avatar-picker-group" aria-labelledby={`${titleId}-${category}`} key={category}>
+            <h3 id={`${titleId}-${category}`}>{t(label)}</h3>
+            <div className="avatar-presets">
+              {bibleAvatars.filter(avatar => avatar.category === category).map(avatar => (
+                <button type="button" key={avatar.preset} aria-label={avatar.label[locale]} title={avatar.label[locale]}
+                  aria-pressed={preset === avatar.preset} disabled={pending} onClick={() => setPreset(avatar.preset)}>
+                  <MemberAvatar value={{ kind: "preset", preset: avatar.preset }} />
+                  {preset === avatar.preset && <Check className="avatar-selection-check" size={12} aria-hidden="true" />}
+                </button>
+              ))}
+            </div>
+          </section>
+        ))}
         <button type="button" className="avatar-reset" disabled={pending} aria-pressed={preset === "default"} onClick={() => setPreset("default")}><UserRound size={16} aria-hidden="true" />{t("profileAvatarDefault")}</button>
         <p className="meta">{t("profileAvatarPrivacy")}</p>
         {message ? <p role="status">{t(message)}</p> : null}
