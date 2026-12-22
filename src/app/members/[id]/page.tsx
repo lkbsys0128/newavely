@@ -1,6 +1,9 @@
+import Link from "next/link";
 import { AppPageGate } from "@/components/app-page-gate";
 import { MemberDetailPageContent } from "@/components/member-detail";
 import { getAppPageData } from "@/lib/app-page-data";
+import { spaceEnabled } from "@/lib/supabase/member-space";
+import { MemberPrayerHistory } from "@/components/member-space/prayer-attendance-history";
 
 export const dynamic = "force-dynamic";
 
@@ -21,9 +24,9 @@ export default async function MemberDetailPage({ params }: { params: Promise<{ i
                   <p className="eyebrow">멤버 상세</p>
                   <h1>멤버를 찾을 수 없습니다</h1>
                 </div>
-                <a className="secondary-button" href="/members">
+                <Link className="secondary-button" href="/members">
                   목록
-                </a>
+                </Link>
               </div>
             </section>
           );
@@ -31,6 +34,10 @@ export default async function MemberDetailPage({ params }: { params: Promise<{ i
 
         return (
           <MemberDetailPageContent
+            prayerHistory={spaceEnabled && !member.attendanceHistoryHidden &&
+              (member.id === readyData.currentMemberId || ["owner", "admin"].includes(readyData.user.role)) ? (
+              <MemberPrayerHistory actor={{ account: readyData.user.id, member: readyData.currentMemberId }} target={member.id} />
+            ) : null}
             user={readyData.user}
             member={member}
             attendanceEvents={readyData.attendanceEvents}
