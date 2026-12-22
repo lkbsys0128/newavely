@@ -20,7 +20,7 @@ export async function saveMyAvatar(form: FormData): Promise<AvatarResult> {
     const avatar: MemberAvatar = { kind: "preset", preset };
     const { error: saveError } = await supabase.rpc("save_my_member_avatar", { p_avatar: avatar, p_expected: expected });
     if (saveError) return { ok: false, message: saveError.code === "40001" ? "profileAvatarConflict" : "profileAvatarFailed" };
-    for (const path of ["/", "/members", "/groups", "/audit", "/profile", `/members/${member.id}`]) revalidatePath(path);
+    for (const path of ["/", "/members", "/groups", "/audit", "/profile", `/members/${member.id}`, "/prayer", "/community"]) revalidatePath(path);
     return { ok: true, message: "profileAvatarSaved", avatar };
   } catch {
     return { ok: false, message: "profileAvatarFailed" };
