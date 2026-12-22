@@ -4,7 +4,8 @@
 :root .compact-page-toolbar .topbar-actions { flex-direction: row; width: auto; gap: 8px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
 :root .compact-page-toolbar .topbar-actions > * { width: auto; }
 :root .roster-heading { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 12px; }
-:root .roster-heading h2, :root .roster-heading > span { margin: 0; }
+:root .roster-heading h2 { display: inline-flex; align-items: baseline; gap: 8px; margin: 0; white-space: nowrap; }
+.roster-heading h2 span { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .roster-inactive-filter { margin-inline-start: auto; font-size: 13px; color: var(--muted); }
 .roster-inactive-filter input { accent-color: var(--accent); width: 16px; height: 16px; }
 .profile-spin { animation: profile-spin 1s linear infinite; }
