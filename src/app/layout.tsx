@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { LanguageProvider, NavigationRegion, BrandLink } from "@/components/language-provider";
 import { MobileMenuButton, NavigationAccount, NavigationTools } from "@/components/navigation-tools";
 import { localeCookie, parseLocale } from "@/lib/i18n";
+import { parseTextSize, textSizeCookie } from "@/lib/text-size";
 import { isRegisteredMember } from "@/lib/registration-access";
 import { Suspense } from "react";
 import { MobileAwareNav } from "@/components/mobile-aware-nav";
@@ -61,6 +62,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     cookies(), getCurrentNavState(), getSeasonalSetting(),
   ]);
   const locale = parseLocale(cookieStore.get(localeCookie)?.value);
+  const textSize = parseTextSize(cookieStore.get(textSizeCookie)?.value);
   const access = navRole && navRole !== "admin" && navRole !== "owner" ? await renderAccess() : [];
   const visibleNavItems = getVisibleNavItems(navRole, access);
   if (spaceEnabled) visibleNavItems.push({href:"/community",label:"공동체"},{href:"/space",label:"나의 공간"});
@@ -81,7 +83,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   `;
 
   return (
-    <html lang="ko" suppressHydrationWarning>
+    <html lang="ko" data-text-size={textSize} suppressHydrationWarning>
       <body data-role-lab={process.env.ROLE_LAB_ENABLED === "true" ? "true" : undefined}>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <script dangerouslySetInnerHTML={{ __html: seasonalBootstrapScript(seasonalSetting.preference) }} />
@@ -101,8 +103,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
 
             <div className="sidebar-menu" id="navigation-panel">
               <input className="mobile-menu-control" id="mobile-menu-control" type="checkbox" tabIndex={-1} aria-hidden="true" />
+              <NavigationTools initialTextSize={textSize} canManageSeasonal={navRole === "owner"} />
               <MobileAwareNav items={visibleNavItems} />
-              <NavigationTools canManageSeasonal={navRole === "owner"} />
             </div>
           </NavigationRegion>
 

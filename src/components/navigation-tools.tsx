@@ -7,16 +7,55 @@ import { LanguageToggle, useLanguage } from "@/components/language-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { PersonalSeasonalControl, SeasonalThemeControl } from "@/components/seasonal-theme";
 import { SignOutButton } from "@/components/sign-out-button";
+import { textSizeCookie, type TextSize } from "@/lib/text-size";
 
-export function NavigationTools({ canManageSeasonal = false }: { canManageSeasonal?: boolean }) {
+const textSizeOptions = [
+  ["small", "textSizeSmall"],
+  ["default", "textSizeDefault"],
+  ["large", "textSizeLarge"],
+] as const;
+
+function applyTextSize(size: TextSize) {
+  document.documentElement.dataset.textSize = size;
+  const secure = location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `${textSizeCookie}=${size}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+}
+
+export function NavigationTools({ initialTextSize, canManageSeasonal = false }: {
+  initialTextSize: TextSize;
+  canManageSeasonal?: boolean;
+}) {
   const { t, locale } = useLanguage();
-  return <div className="navigation-tools" role="group" aria-label={t("account")} lang={locale}>
-    <p className="nav-preferences-title">{t("navPreferences")}</p>
-    <LanguageToggle compact />
-    <ThemeToggle compact />
-    <PersonalSeasonalControl compact />
-    {canManageSeasonal && <SeasonalThemeControl compact />}
-  </div>;
+  const [textSize, setTextSize] = useState(initialTextSize);
+
+  function changeTextSize(size: TextSize) {
+    setTextSize(size);
+    applyTextSize(size);
+  }
+
+  return (
+    <section className="nav-preferences" aria-labelledby="nav-preferences-title" lang={locale}>
+      <div className="nav-preferences-heading">
+        <h2 id="nav-preferences-title">{t("navPreferences")}</h2>
+        <div className="navigation-tools">
+          <LanguageToggle compact />
+          <ThemeToggle compact />
+          <PersonalSeasonalControl compact />
+          {canManageSeasonal && <SeasonalThemeControl compact />}
+        </div>
+      </div>
+      <div className="nav-text-size" role="group" aria-labelledby="nav-text-size-label">
+        <span id="nav-text-size-label">{t("textSize")}</span>
+        <div className="nav-text-size-options">
+          {textSizeOptions.map(([size, label]) => (
+            <button key={size} type="button" aria-pressed={textSize === size} onClick={() => changeTextSize(size)}>
+              {t(label)}
+            </button>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
 }
 
 export function NavigationAccount({ signedIn, authEnabled, loginPath = "/" }: { signedIn: boolean; authEnabled: boolean; loginPath?: string }) {
@@ -62,6 +101,7 @@ export function MobileMenuButton() {
     const control = document.getElementById("mobile-menu-control");
     if (!(control instanceof HTMLInputElement)) return;
     control.checked = !control.checked;
+    if (control.checked) control.parentElement?.scrollTo({ top: 0 });
     control.dispatchEvent(new Event("change"));
   }
   return <div className="navigation-tools header-menu-tools" lang={locale}>

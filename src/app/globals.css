@@ -114,6 +114,9 @@ html {
   scroll-behavior: smooth;
 }
 
+html[data-text-size="small"] { font-size: 93.75%; }
+html[data-text-size="large"] { font-size: 112.5%; }
+
 body {
   margin: 0;
   background: var(--bg);
@@ -8334,8 +8337,8 @@ button.prayer-source-link::after { display: none; }
 @media print { .web-bulletin-language { display: none; } }
 .web-bulletin-title { padding: 20px 0; border-top: 3px solid var(--accent); }
 .web-bulletin-title :is(h1, h2) { font-size: 24px; margin: 8px 0 12px; font-weight: var(--font-weight-ui); line-height: 1.35; }
-.web-bulletin-title p { margin: 0; font-size: 13px; color: var(--muted); }
-.web-bulletin-title .web-bulletin-date { display: flex; flex-wrap: wrap; gap: 8px 16px; color: var(--ink); font-size: 14px; font-variant-numeric: tabular-nums; }
+.web-bulletin-title p { margin: 0; font-size: .8125rem; color: var(--muted); }
+.web-bulletin-title .web-bulletin-date { display: flex; flex-wrap: wrap; gap: 8px 16px; color: var(--ink); font-size: .875rem; font-variant-numeric: tabular-nums; }
 .web-bulletin-date span { color: var(--muted); }
 .web-bulletin-worship-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 20px; }
 .web-bulletin-worship-links > :only-child { grid-column: 1 / -1; }
@@ -8367,20 +8370,20 @@ button.prayer-source-link::after { display: none; }
 .web-bulletin-section h3 span { font-size: 12px; color: var(--accent); font-variant-numeric: tabular-nums; }
 .web-bulletin-row { padding: 16px 0; border-bottom: 1px solid var(--line); }
 .web-bulletin-row:last-child { border-bottom: 0; }
-.web-bulletin-row h4 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; margin: 0; font-size: 16px; line-height: 1.5; font-weight: var(--font-weight-ui); }
+.web-bulletin-row h4 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; margin: 0; font-size: 1rem; line-height: 1.5; font-weight: var(--font-weight-ui); }
 .web-bulletin-row-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
-.web-bulletin-row-content { margin-top: 8px; font-size: 15px; }
+.web-bulletin-row-content { margin-top: 8px; font-size: .9375rem; }
 .web-bulletin-row p { margin: 0; white-space: pre-wrap; line-height: 1.75; }
 .web-bulletin-row a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; font-weight: var(--font-weight-ui); }
 .web-bulletin-row img { display: block; max-width: 100%; max-height: 640px; object-fit: contain; margin-top: 16px; }
 .web-bulletin-order { display: block; padding: 12px 0; }
-.web-bulletin-person { text-align: right; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.web-bulletin-person { text-align: right; font-size: .875rem; line-height: 1.5; color: var(--muted); }
 .web-bulletin-staff .web-bulletin-row-heading { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); align-items: start; }
 .web-bulletin-staff .web-bulletin-person { justify-self: stretch; white-space: pre-line; overflow-wrap: anywhere; }
 .web-bulletin-next-prayer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 16px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; line-height: 1.5; }
 .web-bulletin-next-prayer span:last-child { text-align: right; }
 .page-transition:has([data-sermon-reader]), [data-sermon-reader], [data-sermon-reader] * { animation: none !important; transition: none !important; }
-.web-bulletin-sequence { min-width: 22px; color: var(--accent); font-size: 12px; font-variant-numeric: tabular-nums; }
+.web-bulletin-sequence { min-width: 22px; color: var(--accent); font-size: .75rem; font-variant-numeric: tabular-nums; }
 .web-bulletin-standing { font-size: 15px; color: var(--muted); font-weight: var(--font-weight-ui); }
 .web-bulletin-worship .web-bulletin-row-content { margin-left: 28px; }
 .prayer-reader { max-width: var(--reading-width); margin-inline: auto; }
@@ -8395,7 +8398,7 @@ button.prayer-source-link::after { display: none; }
 .prayer-masthead .web-bulletin-date span + span::before { content: "·"; margin-right: 8px; }
 .prayer-reader .prayer-history { margin-top: 0; border: 0; padding-top: 12px; }
 .prayer-reader .prayer-history-heading { margin: 0; padding: 4px 0 12px; border-bottom: 1px solid var(--line); }
-.prayer-reader .prayer-history .meta { font-size: 13px; }
+.prayer-reader .prayer-history .meta { font-size: .8125rem; }
 .prayer-reader .prayer-history li a { padding: 14px 10px; font-weight: var(--font-weight-ui); }
 .prayer-reader .prayer-history li .meta { font-weight: 400; }
 .prayer-worship-program { margin-block: 0; }
@@ -8411,10 +8414,10 @@ button.prayer-source-link::after { display: none; }
   color: var(--muted); font-size: 14px; font-weight: var(--font-weight-ui); line-height: 1.6;
 }
 .prayer-worship-row:not([data-kind]) { grid-template-columns: minmax(0, 1fr); }
-.prayer-worship-row:not([data-kind]) h2 { color: var(--ink); font-size: 16px; }
+.prayer-worship-row:not([data-kind]) h2 { color: var(--ink); font-size: 1rem; }
 .prayer-worship-row:not([data-kind]) .prayer-worship-content { padding-left: 28px; }
 .prayer-worship-content { min-width: 0; }
-.prayer-worship-content > p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 16px; line-height: 1.65; }
+.prayer-worship-content > p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 1rem; line-height: 1.65; }
 .prayer-worship-row[data-kind="prayerSong"] p, .prayer-worship-content strong { font-weight: var(--font-weight-ui); }
 .prayer-line { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; min-height: 1.65em; }
 .prayer-line-pair {
@@ -8426,11 +8429,11 @@ button.prayer-source-link::after { display: none; }
 .prayer-line-pair .prayer-leader { align-items: baseline; justify-self: end; text-align: end; }
 .prayer-line-pair .prayer-leader .member-avatar { align-self: center; flex-shrink: 0; }
 .prayer-line-pair .prayer-leader > span:last-child { min-width: 0; }
-.prayer-leader, .prayer-reading { color: var(--muted); font-size: 14px; }
+.prayer-leader, .prayer-reading { color: var(--muted); font-size: .875rem; }
 .prayer-line:has(.member-avatar) + .prayer-line,
 .prayer-line + .prayer-line:has(.member-avatar) { margin-top: 6px; }
 .prayer-leader, .prayer-person-options button { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
-.prayer-line .prayer-leader:has(.member-avatar) { color: inherit; font-size: 15px; font-weight: var(--font-weight-ui); }
+.prayer-line .prayer-leader:has(.member-avatar) { color: inherit; font-size: .9375rem; font-weight: var(--font-weight-ui); }
 .prayer-leader .member-avatar, .prayer-person-options .member-avatar { width: 30px; height: 30px; }
 .prayer-person-field { min-width: 0; }
 .prayer-person-options, .prayer-person-matches:not(:empty) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 6px; }
@@ -8443,7 +8446,7 @@ button.prayer-source-link::after { display: none; }
 .prayer-reading { display: block; margin-top: 3px; }
 .prayer-worship-content .prayer-entry-links { gap: 0 18px; }
 .prayer-worship-content .prayer-source-link {
-  margin: 0; min-height: 44px; min-width: 44px; max-width: 100%; font-size: 14px;
+  margin: 0; min-height: 44px; min-width: 44px; max-width: 100%; font-size: .875rem;
   color: var(--accent); font-weight: 500; text-decoration: none;
 }
 .prayer-worship-content .prayer-source-link:hover { text-decoration: underline; text-underline-offset: 4px; }
@@ -8533,10 +8536,10 @@ button.prayer-source-link::after { display: none; }
   .web-bulletin-title { padding: 16px 0; }
   .web-bulletin-title h2 { font-size: 21px; }
   .web-bulletin-reader-nav button { flex-direction: column; gap: 5px; font-size: 12px; padding: 9px 2px; }
-  .web-bulletin-person { font-size: 13px; }
+  .web-bulletin-person { font-size: .8125rem; }
   .web-bulletin-section { padding: 16px 0; }
-  .web-bulletin-row h4 { font-size: 15px; }
-  .web-bulletin-row-content { font-size: 14px; }
+  .web-bulletin-row h4 { font-size: .9375rem; }
+  .web-bulletin-row-content { font-size: .875rem; }
 }
 .bulletin-english-editor { display: grid; gap: 20px; min-width: 0; }
 .bulletin-english-row { display: grid; gap: 16px; padding: 20px 0; border-top: 1px solid var(--line); min-width: 0; }

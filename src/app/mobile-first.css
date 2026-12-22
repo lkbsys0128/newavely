@@ -9,7 +9,7 @@
   --list-row-height: 56px;
 }
 
-.nav-menu-title, .nav-menu-chevron, .nav-preferences-title, .member-directory-group-inline { display: none; }
+.nav-menu-title, .nav-menu-chevron, .member-directory-group-inline { display: none; }
 :root .editorial-shell .sidebar,
 :root[data-theme="dark"] .editorial-shell .sidebar { background: var(--bg); }
 :root .editorial-shell :is(.primary-button, .mx-primary):not(.google-button) { min-height: var(--action-height); }
@@ -97,11 +97,8 @@
     border-inline: 0;
     border-radius: 0;
   }
-  .nav-menu-title, .nav-preferences-title { display: block; width: 100%; margin: 0 0 4px; color: var(--ink); font-weight: var(--font-weight-ui); }
-  .nav-menu-title { font-size: var(--page-title-size); }
-  .nav-preferences-title { font-size: var(--section-title-size); }
+  .nav-menu-title { display: block; margin: 0 0 4px; color: var(--ink); font-size: 1rem; font-weight: var(--font-weight-ui); }
   .nav-menu-chevron { display: block; color: var(--muted); }
-  :root .editorial-shell .sidebar-menu > .navigation-tools { flex-wrap: wrap; padding-block-end: 0; border: 0; }
   :root .editorial-shell .sidebar-menu .nav-list { gap: 0; }
   :root .editorial-shell .sidebar-menu .nav-list a {
     grid-template-columns: 22px minmax(0, 1fr) 17px;

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { loadTsModule } from "./load-ts-module.mjs";
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 
 test("header centers the logo between menu and account while settings remain in the dropdown", () => {
@@ -8,7 +9,7 @@ test("header centers the logo between menu and account while settings remain in 
   assert.ok(layout.indexOf('className="brand-header"') < layout.indexOf("<NavigationTools"));
   assert.ok(layout.indexOf("<MobileMenuButton") < layout.indexOf('className="sidebar-menu"'));
   assert.ok(layout.indexOf("<NavigationTools") > layout.indexOf('className="sidebar-menu"'));
-  assert.ok(layout.indexOf("<MobileAwareNav") < layout.indexOf("<NavigationTools"));
+  assert.ok(layout.indexOf("<NavigationTools") < layout.indexOf("<MobileAwareNav"));
   assert.doesNotMatch(layout, /className="auth-card"/);
   const tools = read("../src/components/navigation-tools.tsx");
   for (const tag of ["LanguageToggle", "ThemeToggle", "SeasonalThemeControl"]) assert.match(tools, new RegExp(`<${tag} compact`));
@@ -45,8 +46,7 @@ test("compact tools keep accessible labels and stable touch dimensions", () => {
   const css = read("../src/app/editorial.css");
   assert.match(css, /flex: 0 0 44px; width: 44px; height: 44px/);
   assert.match(css, /nav-tool:focus-visible/);
-  assert.match(css, /sidebar-menu > \.navigation-tools \{ width: 100%; justify-content: flex-start;/);
-  assert.doesNotMatch(css, /sidebar-menu > \.navigation-tools \{[^}]*justify-content: flex-end/);
+  assert.match(css, /\.nav-preferences-heading \.navigation-tools \{[^}]*flex-wrap: wrap/);
   assert.match(css, /\.brand-header \{ display: grid; grid-template-columns: 44px minmax\(0, 1fr\) 44px;/);
   assert.match(css, /sidebar-menu \{[^}]*position: absolute;[^}]*max-height: calc\(100dvh/);
   assert.match(css, /content: attr\(data-tooltip\)/);
@@ -57,6 +57,20 @@ test("compact tools keep accessible labels and stable touch dimensions", () => {
   assert.match(read("../src/components/navigation-tools.tsx"), /canManageSeasonal && <SeasonalThemeControl/);
   for (const value of ["on", "off"]) assert.ok(seasonal.includes(`option value="${value}"`));
   assert.doesNotMatch(seasonal, /option value="(?:auto|default)"/);
+});
+
+test("text size has three choices and restores its cookie on the initial render", () => {
+  const { parseTextSize } = loadTsModule("../src/lib/text-size.ts");
+  assert.equal(parseTextSize("small"), "small");
+  assert.equal(parseTextSize("large"), "large");
+  for (const value of [undefined, "default", "2rem", "Large"]) assert.equal(parseTextSize(value), "default");
+  const layout = read("../src/app/layout.tsx");
+  assert.match(layout, /parseTextSize\(cookieStore.get\(textSizeCookie\)\?\.value\)/);
+  assert.match(layout, /data-text-size=\{textSize\}/);
+  assert.match(layout, /<NavigationTools initialTextSize=\{textSize\}/);
+  const tools = read("../src/components/navigation-tools.tsx");
+  assert.match(tools, /aria-pressed=\{textSize === size\}/);
+  assert.match(tools, /document\.documentElement\.dataset\.textSize = size/);
 });
 
 test("a long menu scrolls independently above the winter foreground", () => {
