@@ -485,7 +485,7 @@ function Prayers({ actor, item, title }: { actor: Actor; item: Session; title?: 
   const session = item.session;
   const result = usePrivate<Topic[]>(actor, item.board ? "board" : "prayers", { session }, 15000);
   const { busy, error, run } = useMutation(actor);
-  const [edit, setEdit] = useState<{ body: string; revision: string | null; member?: string }>();
+  const [draft, setDraft] = useState<{ body: string; revision: string | null; member?: string }>();
   const [consent, agree] = useState(false);
   const [expired, expire] = useState(false);
   const deadline = new Date(item.until!);
@@ -494,8 +494,10 @@ function Prayers({ actor, item, title }: { actor: Actor; item: Session; title?: 
     return () => clearTimeout(timer);
   }, [item.until]);
   const mine = result.data?.find((p) => p.mine);
+  const inlineEntry = item.board && mine && !mine.body && !draft?.member;
+  const edit = draft ?? (inlineEntry ? { body: "", revision: null, member: undefined } : undefined);
   function done() {
-    setEdit(undefined);
+    setDraft(undefined);
     agree(false);
     result.reload();
   }
@@ -503,34 +505,37 @@ function Prayers({ actor, item, title }: { actor: Actor; item: Session; title?: 
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            if (!consent || !edit.body.trim()) return;
             void run(edit.member ? "share_for" : "share", { ...edit, session, consent }, done);
           }}
         >
           <label>
-            {t("mxToday")}
+            {t(inlineEntry ? "mxMyPrayer" : "mxToday")}
             <textarea
               required
               maxLength={1500}
-              rows={5}
+              rows={inlineEntry ? 3 : 5}
               autoComplete="off"
               spellCheck={false}
               value={edit.body}
               disabled={busy}
-              onChange={(e) => setEdit({ ...edit, body: e.target.value })}
+              onChange={(e) => setDraft({ ...edit, body: e.target.value })}
             />
           </label>
           <small>{t("mxPrivacy")}</small>
-          <label className="mx-consent">
-            <input type="checkbox" checked={consent} required onChange={(e) => agree(e.target.checked)} />
-            {t(edit.member ? "mxDelegateConsent" : item.board ? "mxBoardConsent" : "mxConsent")}
-          </label>
-          <button className="mx-primary" disabled={busy || !consent || !edit.body.trim()}>
-            {t("mxShare")}
-          </button>
-          <button type="button" disabled={busy} onClick={done}>
-            {t("mxCancel")}
-          </button>
-          {error && <p role="alert">{t(error)}</p>}
+          {draft && <>
+            <label className="mx-consent">
+              <input type="checkbox" checked={consent} required onChange={(e) => agree(e.target.checked)} />
+              {t(edit.member ? "mxDelegateConsent" : item.board ? "mxBoardConsent" : "mxConsent")}
+            </label>
+            <button className="mx-primary" disabled={busy || !consent || !edit.body.trim()}>
+              {t("mxShare")}
+            </button>
+            <button type="button" disabled={busy} onClick={done}>
+              {t("mxCancel")}
+            </button>
+            {error && <p role="alert">{t(error)}</p>}
+          </>}
         </form>
   );
   if (expired) return <p>{t("mxUnavailable")}</p>;
@@ -562,9 +567,9 @@ function Prayers({ actor, item, title }: { actor: Actor; item: Session; title?: 
                 {p.name}
               </h2>
               {!editing && (p.mine || delegate) && (
-                <button type="button" disabled={busy || !!edit} onClick={() => {
+                <button type="button" disabled={busy || !!draft} onClick={() => {
                   agree(false);
-                  setEdit({ body: p.body || "", revision: p.revision, member: delegate || undefined });
+                  setDraft({ body: p.body || "", revision: p.revision, member: delegate || undefined });
                 }}>
                   {t(p.body ? "mxEdit" : delegate ? "mxAddFor" : "mxAdd")}
                 </button>
@@ -585,12 +590,12 @@ function Prayers({ actor, item, title }: { actor: Actor; item: Session; title?: 
         );
       })}
       {!item.board && !mine && (editor || (
-        <button className="mx-primary" type="button" onClick={() => setEdit({ body: "", revision: null })}>
+        <button className="mx-primary" type="button" onClick={() => setDraft({ body: "", revision: null })}>
           <Plus aria-hidden />
           {t("mxAdd")}
         </button>
       ))}
-      {!edit && error && <p role="alert">{t(error)}</p>}
+      {!draft && error && <p role="alert">{t(error)}</p>}
     </>
   );
 }

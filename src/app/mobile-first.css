@@ -109,6 +109,14 @@
     font-size: .9375rem;
     white-space: nowrap;
   }
+  :root .main-content .web-bulletin > .web-bulletin-reader-nav { gap: 0; }
+  :root .main-content .web-bulletin > .web-bulletin-reader-nav button {
+    flex: 1 0 0;
+    min-width: max-content;
+  }
+  :root .main-content .web-bulletin:lang(en) > .web-bulletin-reader-nav button {
+    font-size: .875rem;
+  }
   .web-bulletin > .web-bulletin-reader-nav button svg { display: none; }
 
   :root .main-content .workspace-heading {
@@ -263,6 +271,13 @@
   .onboarding-hero-copy h1 { font-size: 1.5rem; }
   .onboarding-request-admin > p { margin: 0; }
   .onboarding-request-admin > label { margin-block-end: -6px; }
+}
+
+@media (max-width: 370px) {
+  :root .main-content .web-bulletin:lang(en) > .web-bulletin-reader-nav button {
+    font-size: .75rem;
+    padding-inline: 0;
+  }
 }
 
 @media (max-width: 760px) and (min-height: 501px) {
