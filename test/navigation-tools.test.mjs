@@ -106,3 +106,13 @@ test("menu keeps the current account and preference controls", () => {
   assert.match(layout, /data-text-size=\{textSize\}/);
   assert.match(layout, /initialTextSize=\{textSize\}/);
 });
+
+test("mobile preferences reopen collapsed and expand above the fixed disclosure button", () => {
+  assert.match(tools, /\[preferencesOpen, setPreferencesOpen\] = useState\(false\)/);
+  assert.match(tools, /openedPath.current = pathname;\s*setPreferencesOpen\(false\)/);
+  assert.match(tools, /className="nav-preferences-toggle"[^>]*aria-expanded=\{expanded\}[^>]*aria-controls="nav-preferences-controls"/);
+  assert.match(tools, /id="nav-preferences-controls" hidden=\{mobile && !expanded\}/);
+  assert.match(menu, /grid-template: "controls" auto "toggle" auto/);
+  assert.match(menu, /\.nav-preferences-toggle \{[^}]*grid-area: toggle;[^}]*min-block-size: 56px/);
+  assert.match(menu, /\.nav-preferences-controls\[hidden\] \{ display: none; \}/);
+});
