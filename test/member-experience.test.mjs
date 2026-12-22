@@ -514,9 +514,27 @@ test("prayer attendance is available after saving and can only be recorded by ad
     assert.equal((await scoped("actor", "Person 2")).total, 0);
 
     const selfMigration = read("db/086_prayer_attendance_self_check.sql").trimEnd();
-    assert.ok(schema.endsWith(selfMigration));
+    const dateMigration = read("db/087_prayer_attendance_dates.sql").trimEnd();
+    assert.ok(schema.endsWith(selfMigration + "\n\n" + dateMigration));
     await db.exec("reset role");
     await db.transaction(tx => tx.exec(selfMigration));
+    await db.transaction(tx => tx.exec(dateMigration));
+    const dates = async (n, target = null) => {
+      await signedIn(n);
+      return query("select public.prayer_attendance_dates($1,$2,$3) v",
+        [id(n), id(100 + n), target === null ? null : id(100 + target)]);
+    };
+    const day = await query(`select (${today})::text v`);
+    assert.deepEqual((await dates(1)).map(row => row.prayer), [future, legacy]);
+    assert.deepEqual(await dates(3, 3), [{ date: day, selfReported: false }]);
+    assert.deepEqual(await dates(1, 5), [{ date: day, selfReported: false }]);
+    assert.deepEqual(await dates(9, 3), await dates(3, 3));
+    assert.equal(await dates(3, 9), null);
+    assert.equal(await dates(4), null);
+    await assert.rejects(dates(6, 6), /unavailable/);
+    assert.equal((await run(1, "remove", member(3))).ok, true);
+    assert.deepEqual(await dates(3, 3), []);
+    assert.equal(await gathering(3, "board", { session }), null);
 
     assert.equal((await run(9, "view")).canShare, true);
     assert.equal((await run(9, "self")).ok, true);
@@ -532,6 +550,7 @@ test("prayer attendance is available after saving and can only be recorded by ad
     assert.equal(selfRecorded.selfReported, true);
     assert.equal(selfRecorded.roster.find(p => p.id === id(101)).selfReported, true);
     assert.equal(selfRecorded.canShare, false);
+    assert.deepEqual(await dates(1, 1), [{ date: day, selfReported: true }]);
     assert.equal(await gathering(1, "board", { session }), null);
     assert.ok((await gathering(1, "history")).some(entry => entry.date === selfRecorded.date && entry.status === "present"));
     assert.equal((await run(9, "mark", member(1))).ok, true);
@@ -549,17 +568,21 @@ test("prayer attendance is available after saving and can only be recorded by ad
     assert.equal(await run(7, "self", {}, next), null);
     assert.equal((await run(4, "view", {}, next)).canSelfRecord, true);
     assert.equal((await run(4, "self", {}, next)).ok, true);
+    assert.equal(await dates(4, 1), null);
+    assert.deepEqual(await dates(1, 1), []);
     assert.equal((await run(4, "view", {}, next)).selfReported, true);
     assert.equal(await run(4, "remove", member(4), next), null);
     assert.equal((await run(1, "revoke", member(4), next)).ok, true);
     assert.equal(await run(4, "self", {}, next), null);
     await setup(`update app_private.gatherings set cancelled=true where prayer_id='${next}';`);
     assert.equal(await run(9, "self", {}, next), null);
+    assert.deepEqual(await dates(4, 4), []);
     await setup("select 1");
     assert.equal(await query(`select count(*)::int v from public.audit_logs where action='checkin.add'
       and metadata->'self_reported'='true'::jsonb`), 2);
     await db.exec("set role anon");
     await assert.rejects(query("select public.my_prayer_attendance(null,null,'prayer_attendance_self','{}') v"), /permission denied/);
+    await assert.rejects(query("select public.prayer_attendance_dates(null,null,null) v"), /permission denied/);
   } finally {
     await db.close();
   }

@@ -62,7 +62,8 @@ export function PageViews({ views, defaultView, children }: {
   );
 }
 
-export function PageView({ view, children }: { view: string; children: ReactNode }) {
+export function PageView({ view, children, activeOnly = false }: { view: string; children: ReactNode; activeOnly?: boolean }) {
   const active = useContext(ActivePageView);
+  if (activeOnly && active !== view) return null;
   return <div className="page-view" hidden={active !== view}>{children}</div>;
 }

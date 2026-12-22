@@ -69,6 +69,7 @@ export function MemberDetailPageContent({
   backHref = "/members",
   backLabel = "목록",
   showLinkRequest = false,
+  prayerHistory,
   attendanceEvents = [],
 }: {
   user: AppUser;
@@ -82,6 +83,7 @@ export function MemberDetailPageContent({
   backHref?: string | null;
   backLabel?: string;
   showLinkRequest?: boolean;
+  prayerHistory?: React.ReactNode;
   attendanceEvents?: AttendanceEvent[];
 }) {
   const { t } = useLanguage();
@@ -404,6 +406,7 @@ export function MemberDetailPageContent({
       </PageView>
 
       <PageView view="attendance-history">
+      {prayerHistory}
       <PersonalAttendance member={member} events={attendanceEvents} />
       </PageView>
 

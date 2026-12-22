@@ -232,9 +232,63 @@
   gap: 6px;
   margin-block: 12px;
 }
-.mx-prayer-attendance-search input {
+.mx-prayer-attendance-search :is(input, select) {
   width: 100%;
   min-width: 0;
+  min-height: 44px;
+  font-size: 16px;
+}
+.mx .mx-prayer-attendance {
+  padding-block: 16px 4px;
+}
+.mx .mx-prayer-attendance .mx-tools {
+  gap: 4px 8px;
+  margin: 0;
+  padding-block: 4px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--line);
+}
+.mx .mx-prayer-attendance .mx-tools > span {
+  flex: 1 1 100px;
+  min-width: 0;
+}
+.mx .mx-prayer-attendance button {
+  min-width: 44px;
+  max-width: 100%;
+  white-space: normal;
+}
+.mx-prayer-records {
+  width: 100%;
+  max-width: var(--reading-width);
+  margin: 0 auto 16px;
+}
+.mx-prayer-records > [role="status"] {
+  margin-top: 12px;
+}
+details.mx-prayer-records {
+  border-block: 1px solid var(--line);
+}
+.mx-prayer-records summary {
+  padding-block: 12px;
+  font-weight: var(--font-weight-ui);
+}
+.mx-prayer-records ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: 8px 16px;
+  list-style: none;
+  margin: 0;
+  padding: 0 0 16px;
+}
+.mx-prayer-records li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+.mx-prayer-records li svg {
+  color: var(--accent);
 }
 .prayer-worship-content .prayer-sharing-toggle {
   display: flex;

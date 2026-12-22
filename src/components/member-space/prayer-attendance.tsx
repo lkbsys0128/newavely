@@ -59,7 +59,7 @@ export function PrayerAttendanceDialog({ actor, prayer }: AttendanceProps) {
   </>;
 }
 
-export function PrayerAttendance({ actor, prayer, inline = false }: AttendanceProps & { inline?: boolean }) {
+export function PrayerAttendance({ actor, prayer, inline = false, dateSelected = false }: AttendanceProps & { inline?: boolean; dateSelected?: boolean }) {
   const { t, locale } = useLanguage();
   const view = usePrivate<Attendance>(actor, "prayer_attendance_view", { prayer }, 20000);
   const mutation = useMutation(actor);
@@ -71,24 +71,25 @@ export function PrayerAttendance({ actor, prayer, inline = false }: AttendancePr
     dateStyle: "full", timeZone: "UTC",
   });
 
-  function change(op: string, person: Person, message: string) {
+  function change(op: string, person: Person, message: string, onSuccess?: () => void) {
     announce("");
     void mutation.run(op, { prayer, member: person.id }, () => {
       announce(`${person.name} · ${message}`);
+      onSuccess?.();
       view.reload();
     });
   }
 
-  function confirmAttendee(person: Person) {
+  function confirmAttendee(person: Person, onSuccess?: () => void) {
     if (confirm(`${personLabel(person)}\n${t("mxConfirmAttendee")}`)) {
-      change("prayer_attendance_mark", person, t("mxConfirmed"));
+      change("prayer_attendance_mark", person, t("mxConfirmed"), onSuccess);
     }
   }
 
   return (
     <>
-      {inline ? <p>{date}</p> : <Heading eyebrow={date} title={t("mxPrayerAttendance")} wave={false} />}
-      {item.cancelled ? <p>{t("mxCancelled")}</p> : item.confirmed ? (
+      {!dateSelected && (inline ? <p>{date}</p> : <Heading eyebrow={date} title={t("mxPrayerAttendance")} wave={false} />)}
+      {item.cancelled ? <p>{t("mxCancelled")}</p> : dateSelected && !item.canRecord ? null : item.confirmed ? (
         <>
           <p className="mx-confirmed" role="status"><Check aria-hidden />
             {t(item.selfReported ? "mxPrayerSelfRecorded" : "mxConfirmed")}
@@ -104,6 +105,35 @@ export function PrayerAttendance({ actor, prayer, inline = false }: AttendancePr
         item.upcoming ? "mxPrayerAttendanceUpcoming" : "mxPrayerAttendancePending")}</p>}
       {announcement && <small role="status">{announcement}</small>}
       {mutation.error && <p role="alert">{t(mutation.error)}</p>}
+      {item.roster && (
+        <section className="mx-block mx-prayer-attendance" aria-label={t("mxRoster")}>
+          <h2>{t("mxRoster")} · {item.roster.length}</h2>
+          {item.canRecord && (
+            <PersonSearch actor={actor} prayer={prayer} purpose="attendance" busy={mutation.busy}
+              selected={item.roster} choose={confirmAttendee} />
+          )}
+          {!item.roster.length && <p>{t("mxNoRecords")}</p>}
+          {item.roster.map((person) => (
+            <div className="mx-tools" key={person.id}>
+              <span>{personLabel(person)}{person.selfReported && <small>{t("mxPrayerSelfRecorded")}</small>}</span>
+              {item.canRecord && person.id !== actor.member && person.selfReported && (
+                <button type="button" disabled={mutation.busy}
+                  aria-label={`${personLabel(person)} · ${t("mxAddAttendee")}`} onClick={() => confirmAttendee(person)}>
+                  {t("mxAddAttendee")}
+                </button>
+              )}
+              {item.canRecord && person.id !== actor.member && (
+                <button type="button" disabled={mutation.busy} title={t("mxPrayerAttendanceRemove")}
+                  aria-label={`${personLabel(person)} · ${t("mxPrayerAttendanceRemove")}`} onClick={() => {
+                  if (confirm(`${personLabel(person)}\n${t("mxPrayerAttendanceRemoveAsk")}`)) {
+                    change("prayer_attendance_remove", person, t("mxPrayerAttendanceRemoved"));
+                  }
+                }}><X size={18} aria-hidden /></button>
+              )}
+            </div>
+          ))}
+        </section>
+      )}
       {item.canAssign && (
         <details className="mx-block mx-prayer-attendance">
           <summary>{t("mxPrayerAttendanceDelegates")}</summary>
@@ -123,34 +153,6 @@ export function PrayerAttendance({ actor, prayer, inline = false }: AttendancePr
           ))}
         </details>
       )}
-      {item.roster && (
-        <section className="mx-block mx-prayer-attendance" aria-label={t("mxRoster")}>
-          <h2>{t("mxRoster")} · {item.roster.length}</h2>
-          {item.canRecord && (
-            <PersonSearch actor={actor} prayer={prayer} purpose="attendance" busy={mutation.busy}
-              selected={item.roster} choose={confirmAttendee} />
-          )}
-          {!item.roster.length && <p>{t("mxNoRecords")}</p>}
-          {item.roster.map((person) => (
-            <div className="mx-tools" key={person.id}>
-              <span>{personLabel(person)}{person.selfReported && <small>{t("mxPrayerSelfRecorded")}</small>}</span>
-              {item.canRecord && person.id !== actor.member && person.selfReported && (
-                <button type="button" disabled={mutation.busy}
-                  aria-label={`${personLabel(person)} · ${t("mxAddAttendee")}`} onClick={() => confirmAttendee(person)}>
-                  {t("mxAddAttendee")}
-                </button>
-              )}
-              {item.canRecord && person.id !== actor.member && (
-                <button type="button" disabled={mutation.busy} onClick={() => {
-                  if (confirm(`${personLabel(person)}\n${t("mxPrayerAttendanceRemoveAsk")}`)) {
-                    change("prayer_attendance_remove", person, t("mxPrayerAttendanceRemoved"));
-                  }
-                }}>{t("mxPrayerAttendanceRemove")}</button>
-              )}
-            </div>
-          ))}
-        </section>
-      )}
       {!inline && item.canShare && <Row icon={Heart} title={t("mxPrayerSharing")} href={"/community?prayer=" + prayer} />}
       {!inline && <Row icon={CalendarCheck} title={t("viewPrayerOrder")} href={"/prayer?id=" + prayer} />}
     </>
@@ -163,19 +165,23 @@ type PersonSearchProps = {
   purpose: "attendance" | "delegate";
   busy: boolean;
   selected?: Person[];
-  choose: (person: Person) => void;
+  choose: (person: Person, onSuccess?: () => void) => void;
 };
 
 function PersonSearch(props: PersonSearchProps) {
   const { t } = useLanguage();
   const [input, setInput] = useState("");
+  const field = useRef<HTMLInputElement>(null);
   return (
     <>
       <label className="mx-prayer-attendance-search">
         {t(props.purpose === "attendance" ? "mxFindAttendee" : "mxPrayerAttendanceDelegateSearch")}
-        <input type="search" value={input} autoComplete="off" maxLength={100} onChange={(event) => setInput(event.target.value)} />
+        <input ref={field} type="search" value={input} readOnly={props.busy} autoComplete="off" maxLength={100} onChange={(event) => setInput(event.target.value)} />
       </label>
-      {input.trim() && <PersonMatches {...props} query={input.trim()} />}
+      {input.trim() && <PersonMatches {...props} query={input.trim()} choose={person => props.choose(person, () => {
+        setInput("");
+        field.current?.focus();
+      })} />}
     </>
   );
 }
@@ -186,12 +192,13 @@ function PersonMatches({ actor, prayer, purpose, busy, selected, choose, query }
   if (!matches.data) return <Status {...matches} />;
   if (!matches.data.length) return <p>{t("mxNoRecords")}</p>;
   return matches.data.map((person) => {
-    const marked = selected?.some((entry) => entry.id === person.id);
+    const marked = selected?.some((entry) => entry.id === person.id && !entry.selfReported);
     return (
       <div className="mx-tools" key={person.id}>
         <span>{personLabel(person)}</span>
         {marked ? <small>{t("mxConfirmed")}</small> : (
           <button type="button" disabled={busy} aria-label={`${personLabel(person)} · ${t(purpose === "attendance" ? "mxAddAttendee" : "mxPrayerAttendanceGrant")}`} onClick={() => choose(person)}>
+            {purpose === "attendance" && <Check size={16} aria-hidden />}
             {t(purpose === "attendance" ? "mxAddAttendee" : "mxPrayerAttendanceGrant")}
           </button>
         )}

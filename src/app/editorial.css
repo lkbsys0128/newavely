@@ -170,7 +170,7 @@ body:has(.editorial-dashboard) { background: var(--bg); }
 .nav-tool-status { position: absolute; right: 9px; bottom: 8px; width: 4px; height: 4px; border-radius: 50%; background: var(--line-strong); }
 .nav-tool-status[data-enabled="true"] { background: var(--accent); }
 .navigation-tools [data-tooltip]::after { content: attr(data-tooltip); position: absolute; top: calc(100% + 7px); right: 0; z-index: 80; width: max-content; max-width: 190px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); font-size: 11px; line-height: 1.4; white-space: normal; pointer-events: none; opacity: 0; visibility: hidden; }
-.navigation-tools [data-tooltip]:first-child::after { right: auto; left: 0; }
+.navigation-tools:not(.header-account-tool) [data-tooltip]:first-child::after { right: auto; left: 0; }
 .navigation-tools [data-tooltip]:hover::after, .navigation-tools [data-tooltip]:focus-visible::after, .navigation-tools .nav-tool-seasonal:has(select:focus-visible)::after { opacity: 1; visibility: visible; }
 @media (max-width: 1100px) { .navigation-tools { padding-bottom: 0; border-bottom: 0; } }
 .editorial-shell .nav-list a {
