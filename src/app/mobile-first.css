@@ -9,7 +9,7 @@
   --list-row-height: 56px;
 }
 
-.nav-menu-title, .nav-menu-chevron, .nav-preferences-title, .member-directory-group-inline { display: none; }
+.member-directory-group-inline { display: none; }
 :root .editorial-shell .sidebar,
 :root[data-theme="dark"] .editorial-shell .sidebar { background: var(--bg); }
 :root .editorial-shell :is(.primary-button, .mx-primary):not(.google-button) { min-height: var(--action-height); }
@@ -85,36 +85,6 @@
     padding-block: calc(6px + env(safe-area-inset-top)) 6px;
     padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
   }
-  :root .editorial-shell .sidebar-menu {
-    --menu-height: calc(100dvh - var(--mobile-app-bar-height) - env(safe-area-inset-top));
-    height: var(--menu-height);
-    max-height: var(--menu-height);
-    inset-inline: 0;
-    width: auto;
-    padding: 16px max(var(--mobile-gutter), env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(var(--mobile-gutter), env(safe-area-inset-left));
-    gap: 16px;
-    background: var(--bg);
-    border-inline: 0;
-    border-radius: 0;
-  }
-  .nav-menu-title, .nav-preferences-title { display: block; width: 100%; margin: 0 0 4px; color: var(--ink); font-weight: var(--font-weight-ui); }
-  .nav-menu-title { font-size: var(--page-title-size); }
-  .nav-preferences-title { font-size: var(--section-title-size); }
-  .nav-menu-chevron { display: block; color: var(--muted); }
-  :root .editorial-shell .sidebar-menu > .navigation-tools { flex-wrap: wrap; padding-block-end: 0; border: 0; }
-  :root .editorial-shell .sidebar-menu .nav-list { gap: 0; }
-  :root .editorial-shell .sidebar-menu .nav-list a {
-    grid-template-columns: 22px minmax(0, 1fr) 17px;
-    min-height: 48px;
-    padding: 6px 0;
-    border: 0;
-    border-bottom: 1px solid var(--line);
-    border-radius: 0;
-    color: var(--ink);
-    font-size: .9375rem;
-    font-weight: 500;
-  }
-  :root .editorial-shell .sidebar-menu .nav-list a[aria-current="page"] { background: transparent; color: var(--accent); }
   .editorial-shell .navigation-tools .nav-tool-menu[aria-expanded="true"] { background: transparent; border-color: transparent; color: var(--accent); }
   :root .editorial-shell .main-content {
     padding-inline: max(var(--mobile-gutter), env(safe-area-inset-left)) max(var(--mobile-gutter), env(safe-area-inset-right));
@@ -294,7 +264,7 @@
 
 @media (max-width: 760px) and (min-height: 501px) {
   /* Use the same visibility conditions for the dock, its reserve, and the scene. */
-  body:has(.mx-bottom):not(:has([data-editor-active="true"], input:focus, textarea:focus, select:focus, dialog[open], [aria-modal="true"], .mobile-menu-control:checked)) {
+  body:has(.mx-bottom):not(:has([data-editor-active="true"], input:focus, textarea:focus, select:focus, dialog[open], [aria-modal="true"])) {
     --mobile-dock-reserve: calc(var(--mobile-dock-height) + 1px + env(safe-area-inset-bottom));
   }
   body:has(.mx-bottom) .app-shell { padding-bottom: var(--mobile-dock-reserve, 0px); }
@@ -304,5 +274,5 @@
     bottom: var(--mobile-dock-reserve, 0px);
   }
   :root[data-season="christmas"] .christmas-foreground { background: var(--bg); }
-  :root[data-season="christmas"] body:has(.mobile-menu-control:checked, dialog[open], [aria-modal="true"]) .christmas-foreground { display: none; }
+  :root[data-season="christmas"] body:has(dialog[open], [aria-modal="true"]) .christmas-foreground { display: none; }
 }

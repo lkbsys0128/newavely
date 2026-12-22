@@ -488,30 +488,18 @@ test("attendance extra counts load through page data and save through a separate
   assert.match(dashboardSource, /canManageAttendanceExtraCounts && \(/);
 });
 
-test("mobile navigation collapses into an expandable dropdown", () => {
-  assert.match(layoutSource, /<div className="sidebar-menu" id="navigation-panel">/);
-  assert.match(layoutSource, /className="mobile-menu-control"[\s\S]*type="checkbox"/);
-  assert.doesNotMatch(layoutSource, /<label className="mobile-menu-toggle"/);
-  assert.match(layoutSource, /<MobileAwareNav items=\{visibleNavItems\} \/>/);
-  assert.match(mobileAwareNavSource, /"use client"/);
-  assert.match(mobileAwareNavSource, /function closeMobileMenu/);
-  assert.match(mobileAwareNavSource, /control\.checked = false/);
-  assert.match(mobileAwareNavSource, /onClick=\{closeMobileMenu\}/);
-  assert.match(globalCssSource, /@media \(max-width: 760px\)[\s\S]*\.mobile-menu-control:not\(:checked\) ~ \.nav-list/);
-  assert.match(globalCssSource, /\.mobile-menu-control:checked ~ \.nav-list[\s\S]*mobileMenuReveal/);
-});
-
 test("primary navigation hides pages without the current role permission", () => {
   assert.match(layoutSource, /role: navRole, signedIn[\s\S]*?await Promise\.all\(\[\s*cookies\(\), getCurrentNavState\(\), getSeasonalSetting\(\)/);
   assert.match(layoutSource, /if \(!isRegisteredMember\(data\)\) return \{ role: null, signedIn: true \}/);
-  assert.match(layoutSource, /const visibleNavItems = getVisibleNavItems\(navRole, access\)/);
-  assert.match(navigationSource, /\{ href: "\/calendar", label: "캘린더" \}/);
+  assert.match(layoutSource, /const visibleNavItems = getVisibleNavItems\(navRole, access, spaceEnabled\)/);
+  assert.match(layoutSource, /<NavigationMenu items=\{visibleNavItems\}/);
+  assert.match(navigationSource, /\{ href: "\/calendar", label: "캘린더", section: "community" \}/);
   assert.match(navigationSource, /requiredPermission: "new-family:read"/);
   assert.match(navigationSource, /requiredPermission: "attendance:read"/);
   assert.match(navigationSource, /requiredPermission: "roles:manage"/);
   assert.match(navigationSource, /href: "\/members"[\s\S]*hiddenForRoles: \["assistant", "welcome", "member"\]/);
   assert.match(navigationSource, /href: "\/groups"[\s\S]*hiddenForRoles: \["assistant", "welcome", "member"\]/);
-  assert.match(navigationSource, /return navItems\.filter/);
+  assert.match(navigationSource, /return availableItems\.filter/);
   assert.match(navigationSource, /item\.hiddenForRoles\?\.includes\(role\)/);
   assert.match(navigationSource, /hasPermission\(role, item\.requiredPermission\)/);
   assert.doesNotMatch(mobileAwareNavSource, /const navItems = \[/);
