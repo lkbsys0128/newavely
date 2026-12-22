@@ -50,6 +50,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
   if (view === "member-bulletin") {
     const content = emptyBulletinContent();
     for (const section of content.sections) for (const row of section.rows) row.person = "";
+    content.sections[1].rows = [{ id:"demo-news", title:"공동체 소식", body:"예배 후 순모임이 있습니다.", person:"", url:"", image:"", standing:false }];
     content.sections[2].rows = [{ id:"demo", title:"적용하기", body:"이번 주에 감사한 순간을 기억하고, 그 마음을 누구에게 전할 수 있을지 나눠 봅시다.", person:"", url:"", image:"", standing:false }];
     return <main className="main-content bulletin-page"><WebBulletinDocument viewer={viewer} title="주일 주보" date="2026-12-13" content={content}/></main>;
   }
