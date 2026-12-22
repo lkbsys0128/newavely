@@ -5,9 +5,9 @@ import { usePathname } from "next/navigation";
 import {
   BookOpenText, CalendarDays, CircleUserRound, ClipboardCheck, HandHeart, ListChecks,
   LayoutDashboard, Link2, MessageSquareText, Network, Newspaper, ScrollText,
-  ChevronRight, ShieldCheck, UserRoundPlus, UsersRound, type LucideIcon,
+  ShieldCheck, UserRoundPlus, UsersRound, type LucideIcon,
 } from "lucide-react";
-import type { NavItem } from "@/lib/navigation";
+import { getActiveNavHref, groupNavItems, type NavItem } from "@/lib/navigation";
 import { useLanguage } from "@/components/language-provider";
 import { navMessageKeys } from "@/lib/i18n";
 
@@ -31,36 +31,33 @@ const navIcons: Record<string, LucideIcon> = {
   "/audit": ScrollText,
 };
 
-export function MobileAwareNav({ items }: { items: NavItem[] }) {
+export function MobileAwareNav({ items, mobile, onNavigate }: {
+  items: readonly NavItem[];
+  mobile: boolean;
+  onNavigate: () => void;
+}) {
   const pathname = usePathname();
   const { t, locale } = useLanguage();
+  const activeHref = getActiveNavHref(pathname, items);
 
-  function closeMobileMenu() {
-    const control = document.getElementById("mobile-menu-control");
-    if (control instanceof HTMLInputElement) {
-      control.checked = false;
-      control.dispatchEvent(new Event("change"));
-    }
+  function renderItem({ href, label }: NavItem) {
+    const Icon = navIcons[href] ?? Link2;
+    return (
+      <Link aria-current={activeHref === href ? "page" : undefined} href={href} key={href} onNavigate={onNavigate}>
+        <Icon className="nav-icon" size={mobile ? 21 : 22} strokeWidth={mobile ? 1.75 : undefined} aria-hidden="true" />
+        <span>{navMessageKeys[href] ? t(navMessageKeys[href]) : label}</span>
+      </Link>
+    );
   }
 
   return (
-    <nav className="nav-list" id="primary-navigation" lang={locale} aria-label={t("sections")}>
-      <p className="nav-menu-title">{t("menu")}</p>
-      {items.map(({ href, label }) => {
-        const Icon = navIcons[href] ?? Link2;
-        return (
-          <Link
-            aria-current={pathname === href ? "page" : undefined}
-            href={href}
-            key={href}
-            onClick={closeMobileMenu}
-          >
-            <Icon className="nav-icon" size={22} aria-hidden="true" />
-            <span>{navMessageKeys[href] ? t(navMessageKeys[href]) : label}</span>
-            <ChevronRight className="nav-menu-chevron" size={17} aria-hidden />
-          </Link>
-        );
-      })}
+    <nav className="nav-list" id="primary-navigation" lang={locale} aria-label={t("sections")} tabIndex={mobile ? 0 : undefined}>
+      {mobile ? groupNavItems(items).map(section => (
+        <section className="nav-purpose" aria-labelledby={`nav-heading-${section.id}`} key={section.id}>
+          <h2 id={`nav-heading-${section.id}`}>{t(section.label)}</h2>
+          <div className="nav-purpose-items">{section.items.map(renderItem)}</div>
+        </section>
+      )) : items.map(renderItem)}
     </nav>
   );
 }

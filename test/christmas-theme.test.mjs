@@ -71,8 +71,9 @@ test("theme is opt-in scoped and preserves logo, typography and semantic status 
   assert.doesNotMatch(css, /--danger\s*:|--accent-2\s*:|font-family\s*:/);
   const nonArtworkCss = css.replace(/\.christmas-foreground \.christmas-mountains \{[^}]*\}/g, "");
   assert.doesNotMatch(nonArtworkCss, /filter\s*:/);
-  assert.match(layout, /className="newave-logo"/);
-  assert.doesNotMatch(layout, /christmas-mark|Snowflake/);
+  const nav = readFileSync(new URL("../src/components/navigation-tools.tsx", import.meta.url), "utf8");
+  assert.match(nav, /className="newave-logo"/);
+  assert.doesNotMatch(nav, /christmas-mark|Snowflake/);
   assert.match(layout, /<SeasonalTheme signedIn=\{signedIn\}/);
   assert.match(css, /:root\[data-season="christmas"\]/);
   assert.match(css, /\.christmas-scene \{ display: none; \}/);

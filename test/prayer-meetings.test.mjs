@@ -30,9 +30,6 @@ test("anonymous prayer query is parameterless and history remains authenticated"
 });
 
 test("prayer and links are available in unauthenticated navigation", () => {
-  const nav = read("../src/lib/navigation.ts");
-  assert.match(nav, /href: "\/calendar", label: "캘린더" \},\s*\{ href: "\/prayer", label: "오늘의 기도회", public: true/);
-  assert.match(nav, /if \(!role\) return navItems.filter\(\(item\) => item.public\)/);
-  assert.match(nav, /href: "\/links", label: "링크", requiredPermission: "links:read", public: true/);
-  assert.equal((nav.match(/public: true/g) ?? []).length, 3);
+  const { getVisibleNavItems } = loadTsModule("../src/lib/navigation.ts");
+  assert.deepEqual(Array.from(getVisibleNavItems(null), item => item.href), ["/prayer", "/bulletin", "/links"]);
 });

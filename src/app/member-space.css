@@ -306,7 +306,7 @@
 }
 .mx-note-trigger:active { transform: scale(.96); }
 .mx-note-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-body:has(.mobile-menu-control:checked) .mx-note-trigger { visibility: hidden; }
+body:has(#navigation-panel[open]) .mx-note-trigger { visibility: hidden; }
 @media (max-width: 760px) and (min-height: 501px) {
   body:has(.mx-bottom) .mx-note-trigger {
     bottom: calc(var(--mobile-dock-height) + 16px + var(--landscape-height, 0px) + env(safe-area-inset-bottom));
@@ -662,8 +662,7 @@ html:has(.mx-notes[open]) { overflow: hidden; }
       textarea:focus,
       select:focus,
       dialog[open],
-      [aria-modal="true"],
-      .mobile-menu-control:checked
+      [aria-modal="true"]
     )
     .mx-bottom {
     display: none;
