@@ -27,6 +27,7 @@ import { roles } from "@/lib/rbac";
 import { AiSkillGuide } from "@/components/ai-skill-guide";
 import { publicBulletinCalendarSource } from "@/lib/community-calendar";
 import { makeAttendanceDesignFixture } from "./attendance-fixture";
+import { makeGroupFixture } from "./group-fixture";
 
 export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string; session?: string; prayer?: string; eventId?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
@@ -192,7 +193,10 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     ]} /></main>;
   if (view === "attendance") return <main className="main-content management-content"><AttendanceManager
     {...makeAttendanceDesignFixture(state === "welcome", eventId)} /></main>;
-  const views = { calendar: CalendarPageContent, groups: GroupsPageContent, members: MembersManager, "new-family": NewFamilyPageContent };
+  if (view === "groups") return <main className="main-content management-content"><GroupsPageContent
+    user={{ id: "design-preview", name: "미리보기", email: "preview@example.com", role: state === "staff" ? "staff" : "admin" }}
+    {...makeGroupFixture(state === "staff")} /></main>;
+  const views = { calendar: CalendarPageContent, members: MembersManager, "new-family": NewFamilyPageContent };
   const Preview = view && Object.hasOwn(views, view) ? views[view as keyof typeof views] : DashboardOverview;
 
   return (
