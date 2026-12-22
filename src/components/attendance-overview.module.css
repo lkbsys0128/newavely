@@ -161,6 +161,7 @@
 .reasonFields :global(.reason-note-field) { grid-column: 1 / -1; }
 .reasonScope { grid-column: 1 / -1; color: var(--muted); margin: 0; font-size: .8rem; }
 .checkToolbar:global(.attendance-check-toolbar) { grid-template-columns: repeat(auto-fit, minmax(min(118px, 100%), 1fr)); }
+.checkToolbar:global(.attendance-check-toolbar):has(> .extraSection) { grid-template-columns: minmax(0, 1fr); }
 .checkToolbar :is(select,input) { min-width: 0; min-height: 44px; }
 .dateField { min-width: 0; }
 .dateNavigator { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; min-width: 0; }

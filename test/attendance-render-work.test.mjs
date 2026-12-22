@@ -31,10 +31,14 @@ test("the selected-date member checklist and the welcome count form remain role 
   assert.match(reasonButton ?? "", /aria-haspopup="dialog"/);
   assert.doesNotMatch(reasonButton ?? "", /aria-pressed=/);
   assert.match(adminHtml, /type="search" aria-label="atMemberSearch"/);
+  assert.match(adminHtml, /id="attendance-event-date".*?<summary>atExtra<\/summary>.*?atGroupFilter.*?aria-label="atMemberSearch"/s);
+  assert.equal(adminHtml.match(/name="visitorCount"/g)?.length, 1);
   assert.match(adminHtml, /atFollowup/);
 
   const welcome = renderSelected(attendanceFixture({ role:"welcome" }));
   assert.match(welcome, /<h2>atExtra<\/h2>/);
+  assert.match(welcome, /id="attendance-event-date".*?<h2>atExtra<\/h2>/s);
+  assert.doesNotMatch(welcome, /atGroupFilter|atMemberSearch/);
   assert.match(welcome, /name="visitorCount"/);
   assert.match(welcome, /name="newFamilyCount"/);
   assert.doesNotMatch(welcome, /atOpenOverview|atFollowup|href="#attendance-create"/);

@@ -1618,9 +1618,8 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
 
       <section className="content-grid member-list-layout">
         <section className="panel wide" id="member-list">
-          <div className="panel-heading roster-heading">
-            <h2>멤버 목록</h2>
-          <span>{filteredMembers.length}명</span>
+        <div className="panel-heading roster-heading" lang={locale}>
+          <h2>{t("viewRoster")} <span>{filteredMembers.length}{locale === "ko" ? "명" : ""}</span></h2>
           <label className="toggle-field roster-inactive-filter"><input type="checkbox" checked={showInactive} onChange={(event) => setShowInactive(event.target.checked)} />{t("memberIncludeInactive")}</label>
         </div>
         <div className="table-wrap">
@@ -3970,6 +3969,7 @@ export function AttendanceManager({
               </button>
             </div>
           </div>
+          {extraCountsSection}
           {!isWelcomeAttendanceOnly && attendanceGroupOptions.length > 1 && (
             <label>{t("atGroupFilter")}
               <select value={attendanceGroupId} onChange={(event) => setAttendanceGroupId(event.target.value)}>
@@ -3998,7 +3998,6 @@ export function AttendanceManager({
             )}
           </div>
         </details>}
-        {isWelcomeAttendanceOnly && extraCountsSection}
         {!isWelcomeAttendanceOnly && hasExplicitAttendanceSelection ? (
           <div className="attendance-check-controls">
             <div className="segmented">
@@ -4119,7 +4118,6 @@ export function AttendanceManager({
           ) : null}
         </div>
         ) : null}
-        {!isWelcomeAttendanceOnly && extraCountsSection}
       </section>
       </PageView>
       </div>
