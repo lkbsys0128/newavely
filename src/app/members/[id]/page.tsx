@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AppPageGate } from "@/components/app-page-gate";
 import { MemberDetailPageContent } from "@/components/member-detail";
 import { getAppPageData } from "@/lib/app-page-data";
@@ -23,9 +24,9 @@ export default async function MemberDetailPage({ params }: { params: Promise<{ i
                   <p className="eyebrow">멤버 상세</p>
                   <h1>멤버를 찾을 수 없습니다</h1>
                 </div>
-                <a className="secondary-button" href="/members">
+                <Link className="secondary-button" href="/members">
                   목록
-                </a>
+                </Link>
               </div>
             </section>
           );
