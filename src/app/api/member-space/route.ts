@@ -28,7 +28,9 @@ export async function POST(request: Request) {
     const worship = worshipActions.includes(op);
     const reopen = op === "reopen_group";
     const prayerAttendance = prayerAttendanceActions.includes(op);
-    if (!notes && !worship && !reopen && !prayerAttendance && !meetingActions.includes(op)) return denied();
+    const dates = op === "prayer_attendance_dates";
+    if (!notes && !worship && !reopen && !prayerAttendance && !dates && !meetingActions.includes(op)) return denied();
+    if (dates && args?.target !== null && (typeof args?.target !== "string" || !spaceUuid.test(args.target))) return denied();
     if (reopen && (typeof args?.session !== "string" || !spaceUuid.test(args.session))) return denied();
     if (prayerAttendance) {
       if (typeof args?.prayer !== "string" || !spaceUuid.test(args.prayer)) return denied();
@@ -45,7 +47,9 @@ export async function POST(request: Request) {
     if (typeof viewer !== "object" || account !== viewer.account || member !== viewer.member) return denied();
     const { supabase } = auth;
     const identity = { expected_account: viewer.account, expected_member: viewer.member };
-    const { data, error } = reopen
+    const { data, error } = dates
+      ? await supabase.rpc("prayer_attendance_dates", { ...identity, target_member: args.target })
+      : reopen
       ? await supabase.rpc("reopen_group_checkin", { ...identity, session_id: args.session })
       : worship
         ? await supabase.rpc("my_sunday_worship", { ...identity, op })

@@ -101,4 +101,12 @@ test("member API validates the current viewer, rejects stale tabs and never forw
   assert.equal((await send("prayer_attendance_self", "same-origin", { prayer, member: prayer })).status, 403);
   assert.equal((await send("prayer_attendance_self", "same-origin", { prayer })).status, 200);
   assert.deepEqual(calls.at(-1), ["my_prayer_attendance", "prayer_attendance_self", "a", "m"]);
+  assert.equal((await send("prayer_attendance_dates")).status, 403);
+  assert.equal((await send("prayer_attendance_dates", "same-origin", { target: "bad" })).status, 403);
+  for (const target of [null, prayer]) {
+    const result = await send("prayer_attendance_dates", "same-origin", { target });
+    assert.equal(result.status, 200);
+    assert.equal(result.headers.get("cache-control"), "private, no-store");
+    assert.deepEqual(calls.at(-1), ["prayer_attendance_dates", undefined, "a", "m"]);
+  }
 });

@@ -3173,6 +3173,7 @@ export function FeedbackPageContent({ user, adminFeedbackMessages = [] }: AppDat
 
 export function AttendanceManager({
   user,
+  prayerAttendance,
   attendanceDate,
   attendanceTitle,
   attendanceEventId,
@@ -3182,6 +3183,7 @@ export function AttendanceManager({
   groups,
   globalStats,
 }: AppDataProps & {
+  prayerAttendance?: ReactNode;
   attendanceDate: string;
   attendanceTitle: string;
   attendanceEventId?: string;
@@ -3654,6 +3656,7 @@ export function AttendanceManager({
       {attendanceActionError ? <p role="alert" className="attendance-action-error">{attendanceActionError}</p> : null}
       <PageViews defaultView="attendance-checklist" views={[
         { id: "attendance-checklist", label: "viewAttendance" },
+        ...(prayerAttendance ? [{ id: "attendance-prayer", label: "mxPrayerTab" as const }] : []),
         { id: "attendance-stats", label: "viewStatistics" },
         ...(canCreateEvents ? [{ id: "attendance-create", label: "viewAddEvent" as const, navigation: false }] : []),
       ]}>
@@ -3729,6 +3732,7 @@ export function AttendanceManager({
         />
       ) : null}
 
+      {prayerAttendance && <PageView view="attendance-prayer" activeOnly>{prayerAttendance}</PageView>}
       <PageView view="attendance-stats">
       {canReadAttendanceTotals ? (
         <section className="attendance-total-panel pinned-attendance-total" aria-label="예배 총 출석 집계">
