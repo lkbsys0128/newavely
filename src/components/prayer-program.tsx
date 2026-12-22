@@ -105,9 +105,10 @@ export function PrayerProgram({ meeting, leaders = [], viewer }: { meeting: Pray
       const sharing = index === slot && viewer;
       const kind = sharing || entry.title === "묵상/나눔" ? "prayerReflection"
         : entry.title === "찬양" ? "prayerSong" : entry.title === "기도" ? "prayerKind" : null;
+      const labeledPrayer = kind === "prayerKind" && entry.detail.split("\n").some(line => prayerLine(line).label);
       return <li className="prayer-worship-row" data-kind={kind} key={sharing ? meeting.id : index}>
         <span className="web-bulletin-sequence" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
-        {kind && (entry.detail || sharing) && <h2 className="prayer-worship-kind">{t(kind)}</h2>}
+        {kind && !labeledPrayer && (entry.detail || sharing) && <h2 className="prayer-worship-kind">{t(kind)}</h2>}
         {sharing ? <SharingStep meeting={meeting} viewer={sharing} entry={entry} leaders={leaders} /> :
         <div className="prayer-worship-content">
           {!kind && entry.detail && <h2>{entry.title}</h2>}

@@ -69,9 +69,12 @@
   font-size: .8125rem; max-width: 6rem; overflow-wrap: anywhere;
 }
 .prayer-worship-row .prayer-worship-content { grid-area: 1 / 2; }
-.prayer-worship-row[data-kind="prayerKind"] > :is(.web-bulletin-sequence, .prayer-worship-kind) {
-  align-self: start;
-  line-height: 1.65;
+:root .prayer-worship-list .prayer-worship-row[data-kind="prayerKind"] {
+  align-content: center;
+  align-items: first baseline;
+}
+.prayer-worship-row[data-kind="prayerKind"]:not(:has(> .prayer-worship-kind)) > .prayer-worship-content {
+  grid-column: 2 / -1;
 }
 .prayer-worship-row .prayer-sharing-panel { grid-column: 1 / -1; }
 .prayer-worship-content .prayer-entry-links { margin-block: 0; }
