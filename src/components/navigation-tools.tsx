@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { LogIn, Menu, X } from "lucide-react";
+import { ChevronDown, LogIn, Menu, Settings2, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { BrandLink, LanguageToggle, NavigationRegion, useLanguage } from "@/components/language-provider";
 import { MobileAwareNav } from "@/components/mobile-aware-nav";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { ThemeToggle, useThemeSetting } from "@/components/theme-toggle";
 import { PersonalSeasonalControl, SeasonalThemeControl } from "@/components/seasonal-theme";
 import { SignOutButton } from "@/components/sign-out-button";
 import { createClient } from "@/lib/supabase/browser";
@@ -15,11 +15,8 @@ import { textSizeCookie, type TextSize } from "@/lib/text-size";
 
 const mobileMenuQuery = "(max-width: 760px), (max-width: 950px) and (max-height: 480px) and (orientation: landscape)";
 
-const textSizeOptions = [
-  ["small", "textSizeSmall"],
-  ["default", "textSizeDefault"],
-  ["large", "textSizeLarge"],
-] as const;
+const textSizeLabels = { small: "textSizeSmall", default: "textSizeDefault", large: "textSizeLarge" } as const;
+const textSizeOptions = ["small", "default", "large"] as const;
 
 function applyTextSize(size: TextSize) {
   document.documentElement.dataset.textSize = size;
@@ -27,12 +24,16 @@ function applyTextSize(size: TextSize) {
   document.cookie = `${textSizeCookie}=${size}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
 }
 
-function NavigationTools({ initialTextSize, canManageSeasonal }: {
+function NavigationTools({ initialTextSize, canManageSeasonal, mobile, expanded, onToggle }: {
   initialTextSize: TextSize;
   canManageSeasonal: boolean;
+  mobile: boolean;
+  expanded: boolean;
+  onToggle: () => void;
 }) {
   const { t, locale } = useLanguage();
   const [textSize, setTextSize] = useState(initialTextSize);
+  const { theme, toggleTheme } = useThemeSetting();
 
   function changeTextSize(size: TextSize) {
     setTextSize(size);
@@ -41,10 +42,20 @@ function NavigationTools({ initialTextSize, canManageSeasonal }: {
 
   return (
     <section className="nav-preferences" aria-labelledby="nav-preferences-title" lang={locale}>
-      <div className="nav-preferences-heading">
-        <h2 id="nav-preferences-title">{t("navPreferences")}</h2>
-      </div>
-      <div className="nav-preferences-controls">
+      {mobile ? (
+        <button className="nav-preferences-toggle" type="button" onClick={onToggle} aria-expanded={expanded}
+          aria-controls="nav-preferences-controls" aria-labelledby="nav-preferences-title" aria-describedby="nav-preferences-summary">
+          <Settings2 size={18} aria-hidden="true" />
+          <span id="nav-preferences-title">{t("navPreferences")}</span>
+          <span id="nav-preferences-summary" className="nav-preferences-summary">
+            {locale === "ko" ? "KOR" : "ENG"} · {t(theme === "dark" ? "navThemeDark" : "navThemeLight")} · {t(textSizeLabels[textSize])}
+          </span>
+          <ChevronDown className="nav-preferences-chevron" size={17} aria-hidden="true" />
+        </button>
+      ) : (
+        <div className="nav-preferences-heading"><h2 id="nav-preferences-title">{t("navPreferences")}</h2></div>
+      )}
+      <div className="nav-preferences-controls" id="nav-preferences-controls" hidden={mobile && !expanded}>
         <div className="navigation-tools nav-preferences-appearance">
           <div className="nav-preference" role="group" aria-labelledby="nav-language-label">
             <span className="nav-preference-label" id="nav-language-label">{t("navLanguage")}</span>
@@ -53,7 +64,7 @@ function NavigationTools({ initialTextSize, canManageSeasonal }: {
           <div className="nav-preference" role="group" aria-labelledby="nav-theme-label">
             <span className="nav-preference-label" id="nav-theme-label">{t("navTheme")}</span>
             <div className="nav-preference-track">
-              <ThemeToggle compact />
+              <ThemeToggle compact theme={theme} onToggle={toggleTheme} />
               <PersonalSeasonalControl compact />
               {canManageSeasonal && <SeasonalThemeControl compact />}
             </div>
@@ -62,9 +73,9 @@ function NavigationTools({ initialTextSize, canManageSeasonal }: {
         <div className="nav-preference nav-text-size" role="group" aria-labelledby="nav-text-size-label">
           <span id="nav-text-size-label">{t("textSize")}</span>
           <div className="nav-text-size-options">
-            {textSizeOptions.map(([size, label]) => (
-              <button key={size} type="button" data-size={size} aria-label={t(label)} aria-pressed={textSize === size} onClick={() => changeTextSize(size)}>
-                <span className="nav-size-text">{t(label)}</span>
+            {textSizeOptions.map(size => (
+              <button key={size} type="button" data-size={size} aria-label={t(textSizeLabels[size])} aria-pressed={textSize === size} onClick={() => changeTextSize(size)}>
+                <span className="nav-size-text">{t(textSizeLabels[size])}</span>
                 <span className="nav-size-sample" aria-hidden="true">{locale === "ko" ? "가" : "A"}</span>
               </button>
             ))}
@@ -107,6 +118,7 @@ export function NavigationMenu({ items, signedIn, authEnabled, initialTextSize, 
   const closeButton = useRef<HTMLButtonElement>(null);
   const openedPath = useRef("");
   const [mode, setMode] = useState<"closed" | "desktop" | "mobile">("closed");
+  const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [sessionEnded, setSessionEnded] = useState(false);
   const [checkingAccess, refreshAccess] = useTransition();
   const accountSignedIn = signedIn && !sessionEnded;
@@ -124,6 +136,7 @@ export function NavigationMenu({ items, signedIn, authEnabled, initialTextSize, 
       return;
     }
     openedPath.current = pathname;
+    setPreferencesOpen(false);
     if (window.matchMedia(mobileMenuQuery).matches) {
       panel.showModal();
       setMode("mobile");
@@ -190,7 +203,9 @@ export function NavigationMenu({ items, signedIn, authEnabled, initialTextSize, 
 
   const account = <NavigationAccount signedIn={accountSignedIn} authEnabled={authEnabled} onNavigate={closeMenu} />;
   const navigation = <MobileAwareNav key="nav" items={visibleItems} mobile={mode === "mobile"} onNavigate={closeMenu} />;
-  const preferences = <NavigationTools key="preferences" initialTextSize={initialTextSize} canManageSeasonal={canManageSeasonal && accountSignedIn && !checkingAccess} />;
+  const preferences = <NavigationTools key="preferences" initialTextSize={initialTextSize}
+    canManageSeasonal={canManageSeasonal && accountSignedIn && !checkingAccess}
+    mobile={mode === "mobile"} expanded={preferencesOpen} onToggle={() => setPreferencesOpen(value => !value)} />;
   return (
     <NavigationRegion as="aside" className="sidebar" label="mainMenu">
       <div className="brand-header">
