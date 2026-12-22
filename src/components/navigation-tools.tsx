@@ -2,12 +2,18 @@
 
 import Link from "next/link";
 import { LogIn, Menu, X } from "lucide-react";
-import { useEffect, useState } from "react";
-import { LanguageToggle, useLanguage } from "@/components/language-provider";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { BrandLink, LanguageToggle, NavigationRegion, useLanguage } from "@/components/language-provider";
+import { MobileAwareNav } from "@/components/mobile-aware-nav";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { PersonalSeasonalControl, SeasonalThemeControl } from "@/components/seasonal-theme";
 import { SignOutButton } from "@/components/sign-out-button";
+import { createClient } from "@/lib/supabase/browser";
+import type { NavItem } from "@/lib/navigation";
 import { textSizeCookie, type TextSize } from "@/lib/text-size";
+
+const mobileMenuQuery = "(max-width: 760px), (max-width: 950px) and (max-height: 480px) and (orientation: landscape)";
 
 const textSizeOptions = [
   ["small", "textSizeSmall"],
@@ -21,9 +27,9 @@ function applyTextSize(size: TextSize) {
   document.cookie = `${textSizeCookie}=${size}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
 }
 
-export function NavigationTools({ initialTextSize, canManageSeasonal = false }: {
+function NavigationTools({ initialTextSize, canManageSeasonal }: {
   initialTextSize: TextSize;
-  canManageSeasonal?: boolean;
+  canManageSeasonal: boolean;
 }) {
   const { t, locale } = useLanguage();
   const [textSize, setTextSize] = useState(initialTextSize);
@@ -37,78 +43,179 @@ export function NavigationTools({ initialTextSize, canManageSeasonal = false }: 
     <section className="nav-preferences" aria-labelledby="nav-preferences-title" lang={locale}>
       <div className="nav-preferences-heading">
         <h2 id="nav-preferences-title">{t("navPreferences")}</h2>
-        <div className="navigation-tools">
-          <LanguageToggle compact />
-          <ThemeToggle compact />
-          <PersonalSeasonalControl compact />
-          {canManageSeasonal && <SeasonalThemeControl compact />}
-        </div>
       </div>
-      <div className="nav-text-size" role="group" aria-labelledby="nav-text-size-label">
-        <span id="nav-text-size-label">{t("textSize")}</span>
-        <div className="nav-text-size-options">
-          {textSizeOptions.map(([size, label]) => (
-            <button key={size} type="button" aria-pressed={textSize === size} onClick={() => changeTextSize(size)}>
-              {t(label)}
-            </button>
-          ))}
+      <div className="nav-preferences-controls">
+        <div className="navigation-tools nav-preferences-appearance">
+          <div className="nav-preference" role="group" aria-labelledby="nav-language-label">
+            <span className="nav-preference-label" id="nav-language-label">{t("navLanguage")}</span>
+            <div className="nav-preference-track"><LanguageToggle compact /></div>
+          </div>
+          <div className="nav-preference" role="group" aria-labelledby="nav-theme-label">
+            <span className="nav-preference-label" id="nav-theme-label">{t("navTheme")}</span>
+            <div className="nav-preference-track">
+              <ThemeToggle compact />
+              <PersonalSeasonalControl compact />
+              {canManageSeasonal && <SeasonalThemeControl compact />}
+            </div>
+          </div>
+        </div>
+        <div className="nav-preference nav-text-size" role="group" aria-labelledby="nav-text-size-label">
+          <span id="nav-text-size-label">{t("textSize")}</span>
+          <div className="nav-text-size-options">
+            {textSizeOptions.map(([size, label]) => (
+              <button key={size} type="button" data-size={size} aria-label={t(label)} aria-pressed={textSize === size} onClick={() => changeTextSize(size)}>
+                <span className="nav-size-text">{t(label)}</span>
+                <span className="nav-size-sample" aria-hidden="true">{locale === "ko" ? "가" : "A"}</span>
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </section>
   );
 }
 
-export function NavigationAccount({ signedIn, authEnabled, loginPath = "/" }: { signedIn: boolean; authEnabled: boolean; loginPath?: string }) {
+function NavigationAccount({ signedIn, authEnabled, onNavigate }: {
+  signedIn: boolean;
+  authEnabled: boolean;
+  onNavigate: () => void;
+}) {
   const { t, locale } = useLanguage();
   return <div className="navigation-tools header-account-tool" lang={locale}>
     {signedIn ? <SignOutButton enabled={authEnabled} compact /> :
-      <Link className="nav-tool nav-tool-account" href={loginPath} aria-label={t("signIn")} title={t("signIn")} data-tooltip={t("signIn")}>
+      <Link className="nav-tool nav-tool-account" href="/#sign-in" onNavigate={onNavigate} aria-label={t("signIn")} title={t("signIn")} data-tooltip={t("signIn")}>
         <LogIn size={18} aria-hidden="true" />
       </Link>}
   </div>;
 }
 
-export function MobileMenuButton() {
-  const { t, locale } = useLanguage();
-  const [menuOpen, setMenuOpen] = useState(false);
+function NavigationBrand({ onNavigate }: { onNavigate: () => void }) {
+  return <BrandLink onNavigate={onNavigate}><span className="newave-logo" aria-hidden="true" /></BrandLink>;
+}
+
+export function NavigationMenu({ items, signedIn, authEnabled, initialTextSize, canManageSeasonal }: {
+  items: readonly NavItem[];
+  signedIn: boolean;
+  authEnabled: boolean;
+  initialTextSize: TextSize;
+  canManageSeasonal: boolean;
+}) {
+  const { t } = useLanguage();
+  const pathname = usePathname();
+  const router = useRouter();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const openedPath = useRef("");
+  const [mode, setMode] = useState<"closed" | "desktop" | "mobile">("closed");
+  const [sessionEnded, setSessionEnded] = useState(false);
+  const [checkingAccess, refreshAccess] = useTransition();
+  const accountSignedIn = signedIn && !sessionEnded;
+  const visibleItems = sessionEnded || checkingAccess ? items.filter(item => item.public) : items;
+
+  function closeMenu() {
+    dialog.current?.close();
+  }
+
+  function toggleMenu() {
+    const panel = dialog.current;
+    if (!panel) return;
+    if (panel.open) {
+      panel.close();
+      return;
+    }
+    openedPath.current = pathname;
+    if (window.matchMedia(mobileMenuQuery).matches) {
+      panel.showModal();
+      setMode("mobile");
+      closeButton.current?.focus({ preventScroll: true });
+    } else {
+      panel.show();
+      setMode("desktop");
+    }
+    panel.querySelector("nav")?.scrollTo({ top: 0 });
+    panel.scrollTop = 0;
+  }
 
   useEffect(() => {
-    const control = document.getElementById("mobile-menu-control");
-    if (!(control instanceof HTMLInputElement)) return;
-    const sync = () => setMenuOpen(control.checked);
+    const media = window.matchMedia(mobileMenuQuery);
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || !control.checked) return;
-      control.checked = false;
-      sync();
-      document.getElementById("header-menu-button")?.focus();
+      if (event.key === "Escape" && dialog.current?.open && !dialog.current.matches(":modal")) closeMenu();
     };
     const closeOutside = (event: PointerEvent) => {
-      if (!control.checked || !(event.target instanceof Element) || event.target.closest(".sidebar")) return;
-      control.checked = false;
-      sync();
+      if (dialog.current?.open && !dialog.current.matches(":modal") && event.target instanceof Element && !event.target.closest(".sidebar")) closeMenu();
     };
-    control.addEventListener("change", sync);
+    media.addEventListener("change", closeMenu);
     document.addEventListener("keydown", closeOnEscape);
     document.addEventListener("pointerdown", closeOutside);
     return () => {
-      control.removeEventListener("change", sync);
+      media.removeEventListener("change", closeMenu);
       document.removeEventListener("keydown", closeOnEscape);
       document.removeEventListener("pointerdown", closeOutside);
     };
   }, []);
 
-  function toggleMenu() {
-    const control = document.getElementById("mobile-menu-control");
-    if (!(control instanceof HTMLInputElement)) return;
-    control.checked = !control.checked;
-    if (control.checked) control.parentElement?.scrollTo({ top: 0 });
-    control.dispatchEvent(new Event("change"));
-  }
-  return <div className="navigation-tools header-menu-tools" lang={locale}>
-    <button className="nav-tool nav-tool-menu" id="header-menu-button" type="button"
-      aria-label={t("menu")} title={t("menu")} aria-expanded={menuOpen}
-      aria-controls="navigation-panel" onClick={toggleMenu}>
-      {menuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
-    </button>
-  </div>;
+  useEffect(() => {
+    if (openedPath.current !== pathname) closeMenu();
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!signedIn || !authEnabled) return;
+    let wasAway = false;
+    const markAway = () => { wasAway = true; };
+    const refreshOnReturn = () => {
+      if (!wasAway || document.visibilityState !== "visible") return;
+      wasAway = false;
+      if (dialog.current?.open) refreshAccess(() => router.refresh());
+    };
+    const visibilityChanged = () => {
+      if (document.visibilityState === "hidden") markAway();
+      else refreshOnReturn();
+    };
+    window.addEventListener("blur", markAway);
+    window.addEventListener("focus", refreshOnReturn);
+    document.addEventListener("visibilitychange", visibilityChanged);
+    const { data: { subscription } } = createClient().auth.onAuthStateChange(event => {
+      if (event !== "SIGNED_OUT") return;
+      setSessionEnded(true);
+      closeMenu();
+      router.refresh();
+    });
+    return () => {
+      window.removeEventListener("blur", markAway);
+      window.removeEventListener("focus", refreshOnReturn);
+      document.removeEventListener("visibilitychange", visibilityChanged);
+      subscription.unsubscribe();
+    };
+  }, [signedIn, authEnabled, router]);
+
+  const account = <NavigationAccount signedIn={accountSignedIn} authEnabled={authEnabled} onNavigate={closeMenu} />;
+  const navigation = <MobileAwareNav key="nav" items={visibleItems} mobile={mode === "mobile"} onNavigate={closeMenu} />;
+  const preferences = <NavigationTools key="preferences" initialTextSize={initialTextSize} canManageSeasonal={canManageSeasonal && accountSignedIn && !checkingAccess} />;
+  return (
+    <NavigationRegion as="aside" className="sidebar" label="mainMenu">
+      <div className="brand-header">
+        <div className="navigation-tools header-menu-tools">
+          <button className="nav-tool nav-tool-menu" id="header-menu-button" type="button"
+            aria-label={t("menu")} title={t("menu")} aria-expanded={mode !== "closed"}
+            aria-controls="navigation-panel" aria-haspopup="dialog" onClick={toggleMenu}>
+            {mode === "desktop" ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+          </button>
+        </div>
+        <NavigationBrand onNavigate={closeMenu} />
+        {mode !== "mobile" && account}
+      </div>
+      <dialog ref={dialog} className="sidebar-menu" id="navigation-panel" aria-label={t("mainMenu")} onClose={() => setMode("closed")}>
+        <header className="nav-overlay-header">
+          <NavigationBrand onNavigate={closeMenu} />
+          {mode === "mobile" && account}
+          <div className="navigation-tools header-menu-tools">
+            <button ref={closeButton} className="nav-tool" type="button" aria-label={t("navClose")} onClick={closeMenu}>
+              <X size={22} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          </div>
+        </header>
+        {mode === "mobile" ? [navigation, preferences] : [preferences, navigation]}
+      </dialog>
+    </NavigationRegion>
+  );
 }

@@ -15,7 +15,7 @@ test("editorial styling is scoped and constrains mobile grid width", () => {
   assert.match(css, /:root\[data-theme="dark"\] \.editorial-dashboard/);
   assert.match(css, /@media \(max-width: 700px\)/);
   const layout = readFileSync(new URL("../src/app/layout.tsx", import.meta.url), "utf8");
-  assert.match(layout, /getVisibleNavItems\(navRole, access\)/);
+  assert.match(layout, /getVisibleNavItems\(navRole, access, spaceEnabled\)/);
 });
 
 test("all pages share typography weights and autumn color tokens", () => {
@@ -34,9 +34,9 @@ test("all pages share typography weights and autumn color tokens", () => {
 });
 
 test("landing and prayer pages use only the shared navigation logo", () => {
-  for (const file of ["app/layout.tsx", "components/auth-panel.tsx", "components/prayer-meeting-page.tsx", "components/prayer-program.tsx"]) {
+  for (const file of ["components/navigation-tools.tsx", "components/auth-panel.tsx", "components/prayer-meeting-page.tsx", "components/prayer-program.tsx"]) {
     const source = readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
-    if (file === "app/layout.tsx") assert.match(source, /<BrandLink>\s*<span className="newave-logo" aria-hidden="true" \/>\s*<\/BrandLink>/);
+    if (file === "components/navigation-tools.tsx") assert.match(source, /<BrandLink[^>]*>\s*<span className="newave-logo" aria-hidden="true" \/>\s*<\/BrandLink>/);
     else assert.doesNotMatch(source, /newave-logo|newave-icon\.png/, `${file} should not duplicate the shared navigation logo`);
     if (file === "components/auth-panel.tsx") assert.match(source, /<h1>Newave<\/h1>/);
   }

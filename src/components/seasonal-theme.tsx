@@ -115,7 +115,8 @@ export function PersonalSeasonalControl({ compact = false }: { compact?: boolean
   const controlValue = useSeasonalControlValue(preference);
   const excluded = isSeasonalThemeExcluded(usePathname());
   const description = t(excluded ? "seasonalReaderDisabled" : "seasonalPersonal");
-  return <label className={compact ? "nav-tool nav-tool-seasonal" : "seasonal-theme-control"} lang={locale} title={description} data-tooltip={description}>
+  return <label className={compact ? "nav-tool nav-tool-seasonal" : "seasonal-theme-control"} lang={locale} title={description} data-tooltip={description}
+    data-enabled={!excluded && controlValue === "on"}>
     <Sparkles size={18} aria-hidden="true" />
     <select aria-label={t("seasonalPersonal")} disabled={excluded} value={excluded ? "off" : controlValue} onChange={event => updatePersonal(parsePersonalSeasonalPreference(event.target.value))}>
       <option value="on">{t("seasonalOn")}</option>
