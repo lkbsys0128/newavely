@@ -8423,11 +8423,11 @@ button.prayer-source-link::after { display: none; }
 .prayer-line-pair {
   display: grid;
   grid-template-columns: minmax(0, 1fr) fit-content(46%);
-  align-items: baseline;
+  align-items: center;
 }
 .prayer-line-pair > span { min-width: 0; overflow-wrap: anywhere; }
-.prayer-line-pair .prayer-leader { align-items: baseline; justify-self: end; text-align: end; }
-.prayer-line-pair .prayer-leader .member-avatar { align-self: center; flex-shrink: 0; }
+.prayer-line-pair .prayer-leader { justify-self: end; text-align: end; }
+.prayer-line-pair .prayer-leader .member-avatar { flex-shrink: 0; }
 .prayer-line-pair .prayer-leader > span:last-child { min-width: 0; }
 .prayer-leader, .prayer-reading { color: var(--muted); font-size: .875rem; }
 .prayer-line:has(.member-avatar) + .prayer-line,

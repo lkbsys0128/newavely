@@ -51,6 +51,25 @@ test("only unambiguous exact names in prayer lines get member avatars, never in 
   assert.match(guest(".prayer-line").first().text(), /김하늘 형제/);
 });
 
+test("prayer labels leave the right edge to the leader, while free text keeps the kind", () => {
+  const language = { useLanguage: () => ({ locale: "ko", t: key => key }) };
+  const { PrayerProgram } = appModuleLoader({ mocks: {
+    "@/components/language-provider": language, "./language-provider": language,
+  } })("src/components/prayer-program.tsx");
+  const meeting = { entries: [
+    { title: "기도", detail: "시작기도 - 김예시" },
+    { title: "기도", detail: "릴레이 기도\n마무리 기도 - 이소망" },
+    { title: "기도", detail: "공동체를 위한 기도" },
+  ] };
+  const $ = load(renderToStaticMarkup(createElement(PrayerProgram, { meeting })));
+  const rows = $(".prayer-worship-row");
+  assert.equal(rows.eq(0).find(".prayer-worship-kind").length, 0);
+  assert.equal(rows.eq(0).find(".prayer-leader").text(), "김예시");
+  assert.equal(rows.eq(1).find(".prayer-worship-kind").length, 0);
+  assert.equal(rows.eq(1).find(".prayer-line").eq(1).find(".prayer-leader").text(), "이소망");
+  assert.equal(rows.eq(2).find(".prayer-worship-kind").text(), "prayerKind");
+});
+
 test("prayer reader uses the bulletin's document header and compact numbered rows", () => {
   const source = read("../src/components/prayer-program.tsx");
   assert.match(source, /web-bulletin-title/);
@@ -193,6 +212,7 @@ test("reader preserves historical rows, leader names, custom links and score mod
   const $ = load(renderToStaticMarkup(createElement(PrayerProgram, { meeting })));
   assert.deepEqual($(".web-bulletin-sequence").toArray().map(el => $(el).text()), ["01","02","03","04","05"]);
   assert.equal($(".prayer-line").first().text(), "prayerRelay");
+  assert.equal($(".prayer-worship-row").first().find(".prayer-worship-kind").length, 0);
   const closingLine = $(".prayer-line-pair");
   assert.equal(closingLine.children().first().text(), "prayerClosing");
   assert.equal(closingLine.children(".prayer-leader").text(), "김 - 예시");
