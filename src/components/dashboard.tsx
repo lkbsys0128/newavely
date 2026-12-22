@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2, Pencil, Ellipsis, UserPlus, Settings2, Download, RefreshCw } from "lucide-react";
+import { ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2, Pencil, UserPlus, Settings2, Download, RefreshCw } from "lucide-react";
+import { GroupWorkspace } from "./group-workspace";
 import { EditOptions } from "@/components/action-tools";
 import { EditableForm } from "@/components/editable-form";
 import { useLanguage } from "@/components/language-provider";
@@ -2020,7 +2021,7 @@ function MemberMinistryLabels({
 
 export function GroupsPageContent({ user, members, groups, globalStats, attendanceEvents = [] }: AppDataProps) {
   const { t, locale } = useLanguage();
-  const [groupDialog, setGroupDialog] = useState<"create" | "summary" | "unassigned" | null>(null);
+  const [groupDialog, setGroupDialog] = useState<"create" | "unassigned" | null>(null);
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const canManageGroups = hasPermission(user.role, "groups:write");
   const canDeleteGroups = canUseDeleteActions(user.role);
@@ -2047,10 +2048,10 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
     .filter((member) => !isMemberView || (currentMember?.groupId ? member.groupId === currentMember.groupId : member.id === currentMember?.id));
   const unassignedMembers = activeMembers.filter((member) => !member.groupId);
   const assignedMembers = activeMembers.filter((member) => member.groupId);
-  const assignedLeaderCount = visibleGroups.filter((group) => group.leaderMemberId).length;
   const groupStats = isMemberView ? undefined : globalStats?.groupPage;
   const groupLeaderOptions = [...activeMembers].sort((a, b) => a.name.localeCompare(b.name));
   const selectedGroup = visibleGroups.find((group) => group.id === selectedGroupId)
+    ?? (user.role === "staff" && currentMember ? visibleGroups.find(group => group.leaderMemberId === currentMember.id) : undefined)
     ?? visibleGroups.find((group) => group.id === currentMember?.groupId)
     ?? visibleGroups[0];
   const memberCounts = new Map<string, number>();
@@ -2060,9 +2061,12 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
   for (const group of groupStats?.groups ?? []) {
     memberCounts.set(group.id, group.memberCount);
   }
-  const selectedMembers = selectedGroup
-    ? groupLeaderOptions.filter((member) => member.groupId === selectedGroup.id)
-    : [];
+  const canCheck = Boolean(user.individualAccess?.includes("attendanceCheck")) ||
+    (hasPermission(user.role, "attendance:write") && (
+      (user.role !== "staff" && user.role !== "assistant") ||
+      selectedGroup?.id === currentMember?.groupId ||
+      (user.role === "staff" && !!currentMember && selectedGroup?.leaderMemberId === currentMember.id)
+    ));
   function formatMemberCount(count: number) {
     return locale === "ko" ? `${count}명` : `${count} ${t(count === 1 ? "groupTabsMember" : "groupTabsMembers")}`;
   }
@@ -2071,23 +2075,25 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
     <>
       <header className="topbar group-roster-header" lang={locale}>
         <h1>{t("groupSectionTitle")}</h1>
-        <div className="group-roster-actions">
-          {canManageGroups ? (
-            <button aria-haspopup="dialog" className="secondary-button" onClick={() => setGroupDialog("create")} type="button">
-              <Plus size={17} aria-hidden="true" />{t("groupSectionAdd")}
-            </button>
-          ) : null}
-          <ActionOptions label={t("groupSectionMore")} icon={<Ellipsis size={20} aria-hidden="true" />}>
-            <button aria-haspopup="dialog" onClick={() => setGroupDialog("summary")} type="button">{t("groupSectionSummary")}</button>
-            {!isMemberView ? (
-              <button aria-haspopup="dialog" onClick={() => setGroupDialog("unassigned")} type="button">{t("groupTabsUnassigned")}</button>
-            ) : null}
-          </ActionOptions>
-        </div>
+        {canManageGroups && (
+          <IconAction label={t("groupSectionAdd")} aria-haspopup="dialog" onClick={() => setGroupDialog("create")}>
+            <Plus size={20} aria-hidden />
+          </IconAction>
+        )}
       </header>
-      <section className="panel group-roster-panel" id="group-network" aria-label={t("groupTabsRoster")} lang={locale}>
-        {selectedGroup ? (
-          <>
+      {selectedGroup ? (
+        <GroupWorkspace
+          groups={visibleGroups}
+          members={groupLeaderOptions}
+          events={attendanceEvents}
+          totals={groupStats}
+          counts={memberCounts}
+          selected={selectedGroup}
+          select={setSelectedGroupId}
+          unassigned={isMemberView ? undefined : () => setGroupDialog("unassigned")}
+          startInGroup={user.role === "staff" || user.role === "assistant"}
+          canCheck={canCheck}
+          picker={
             <div className="group-roster-controls">
               <select aria-label={t("groupSectionSelect")} onChange={(event) => setSelectedGroupId(event.target.value)} value={selectedGroup.id}>
                 {visibleGroups.map((group) => (
@@ -2096,26 +2102,15 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
                   </option>
                 ))}
               </select>
-              <button aria-haspopup="dialog" className="secondary-button" onClick={() => setGroupMembersModal(selectedGroup)} type="button">
-                {t("groupTabsDetails")}
-              </button>
+              {(canManageGroups || canDeleteGroups) && (
+                <IconAction label={t("groupManage")} aria-haspopup="dialog" onClick={() => setGroupMembersModal(selectedGroup)}>
+                  <Pencil size={18} aria-hidden />
+                </IconAction>
+              )}
             </div>
-            <p className="meta">
-              {t("groupTabsLeader")} {selectedGroup.leaderMemberId ? selectedGroup.leaderName : t("groupTabsUnassigned")}
-            </p>
-            {selectedMembers.length ? (
-              <div className="group-member-list">
-                {selectedMembers.map((member) => (
-                  <Link className="member-chip" href={`/members/${member.id}`} key={member.id}>
-                    {member.displayName}
-                    <ChevronRight size={17} aria-hidden />
-                  </Link>
-                ))}
-              </div>
-            ) : <p className="meta">{t("groupTabsEmptyRoster")}</p>}
-          </>
-        ) : <p className="meta">{t("groupTabsEmpty")}</p>}
-      </section>
+          }
+        />
+      ) : <p className="meta">{t("groupTabsEmpty")}</p>}
       {createGroupState.ok ? <ActionMessage state={createGroupState} /> : null}
       <ActionMessage state={deleteGroupState} />
 
@@ -2146,36 +2141,10 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
           </form>
         </PageActionDialog>
       ) : null}
-      {groupDialog === "summary" ? (
-        <PageActionDialog title={t("groupSectionSummary")} onClose={() => setGroupDialog(null)}>
-          <div id="group-metrics">
-            <div className="metric-grid">
-              <article className="metric-card">
-                <span>{t("groupSectionActive")}</span>
-                <strong>{groupStats?.activeMembers ?? activeMembers.length}</strong>
-              </article>
-              <article className="metric-card">
-                <span>{t("groupSectionTitle")}</span>
-                <strong>{visibleGroups.length}</strong>
-              </article>
-              <article className="metric-card">
-                <span>{t("groupTabsUnassigned")}</span>
-                <strong>{groupStats?.unassignedMembers ?? unassignedMembers.length}</strong>
-              </article>
-              <article className="metric-card">
-                <span>{t("groupSectionAssigned")}</span>
-                <strong>{groupStats?.assignedMembers ?? assignedMembers.length}</strong>
-                <small>{t("groupTabsLeader")} {groupStats?.assignedLeaderCount ?? assignedLeaderCount}/{visibleGroups.length}</small>
-              </article>
-            </div>
-          </div>
-        </PageActionDialog>
-      ) : null}
 
       {groupMembersModal ? (
         <GroupMembersModal
           key={groupMembersModal.id}
-          attendanceEvents={attendanceEvents}
           groups={groups}
           bulkMembers={members.filter((member) => !isMergedPlaceholderMember(member) && (member.groupId === groupMembersModal.id || member.id === groups.find((item) => item.id === groupMembersModal.id)?.leaderMemberId))}
           canDeleteGroups={canDeleteGroups}
@@ -4193,7 +4162,6 @@ function AttendanceReasonModal({
 }
 
 function GroupMembersModal({
-  attendanceEvents,
   groups,
   bulkMembers,
   canDeleteGroups,
@@ -4217,7 +4185,6 @@ function GroupMembersModal({
   updateGroupAction,
   updateGroupState,
 }: {
-  attendanceEvents: AttendanceEvent[];
   groups: Group[];
   bulkMembers: Member[];
   canDeleteGroups: boolean;
@@ -4260,8 +4227,7 @@ function GroupMembersModal({
           </div>
           <EditorCloseButton onClick={onClose} />
         </div>
-        <MemberAttendanceRates members={sortedMembers} events={attendanceEvents} groupView />
-        <details className="group-modal-disclosure" open={sortedMembers.every((member) => member.attendanceHistoryHidden) || sortedMembers.length === 0}>
+        <details className="group-modal-disclosure" open={!canManageGroups}>
           <summary>멤버 명단 <span>{sortedMembers.length}명</span></summary>
         <div className="group-modal-member-list">
           {sortedMembers.map((member) => (
@@ -4286,8 +4252,6 @@ function GroupMembersModal({
         </div>
         </details>
         {canManageGroups ? (
-          <details className="group-modal-disclosure">
-            <summary>순 관리</summary>
           <div className="group-modal-admin-tools">
             <GroupBulkAssignment group={group} groups={groups} members={bulkMembers} />
             <EditableForm busy={isRenamingGroup || isDeletingGroup}
@@ -4332,7 +4296,6 @@ function GroupMembersModal({
               </button>
             </EditableForm>
           </div>
-          </details>
         ) : null}
         {canDeleteGroups ? (
           <div className="group-modal-delete-row">
