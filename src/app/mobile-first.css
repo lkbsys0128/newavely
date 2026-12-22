@@ -261,6 +261,15 @@
 
   :root .main-content .web-bulletin-row { padding-block: 12px; }
   :root .main-content .prayer-program-date { padding-block: 12px; }
+  :root .prayer-masthead .web-bulletin-title .reader-title-bar > h1 { font-size: 1.5rem; }
+  :root .prayer-masthead .web-bulletin-title .web-bulletin-date { font-size: .8125rem; }
+  .prayer-worship-list .prayer-worship-content > :is(h2, p, .prayer-sharing-toggle) {
+    font-size: .9375rem;
+    line-height: 1.6;
+  }
+  :root .prayer-worship-list .prayer-worship-content :is(.prayer-leader, .prayer-reading, .prayer-source-link) {
+    font-size: .8125rem;
+  }
   :root .main-content .web-bulletin-title > .wave-line { margin-block-start: 10px; max-height: 15px; }
   .web-bulletin .web-bulletin-worship-links { margin-bottom: 14px; }
   :root .web-bulletin .web-bulletin-worship-links .web-bulletin-quick-link {
