@@ -8417,6 +8417,15 @@ button.prayer-source-link::after { display: none; }
 .prayer-worship-content > p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 16px; line-height: 1.65; }
 .prayer-worship-row[data-kind="prayerSong"] p, .prayer-worship-content strong { font-weight: var(--font-weight-ui); }
 .prayer-line { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; min-height: 1.65em; }
+.prayer-line-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(46%);
+  align-items: baseline;
+}
+.prayer-line-pair > span { min-width: 0; overflow-wrap: anywhere; }
+.prayer-line-pair .prayer-leader { align-items: baseline; justify-self: end; text-align: end; }
+.prayer-line-pair .prayer-leader .member-avatar { align-self: center; flex-shrink: 0; }
+.prayer-line-pair .prayer-leader > span:last-child { min-width: 0; }
 .prayer-leader, .prayer-reading { color: var(--muted); font-size: 14px; }
 .prayer-line:has(.member-avatar) + .prayer-line,
 .prayer-line + .prayer-line:has(.member-avatar) { margin-top: 6px; }
