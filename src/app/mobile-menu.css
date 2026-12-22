@@ -25,7 +25,7 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
 
 #navigation-panel::backdrop { background: var(--bg); }
 
-#navigation-panel:modal :is(.nav-overlay-header, .nav-list, .nav-preferences) {
+#navigation-panel:modal :is(.nav-overlay-header, .nav-list, .nav-preferences-toggle, .nav-preferences-controls) {
   padding-inline: max(var(--menu-gutter), env(safe-area-inset-left)) max(var(--menu-gutter), env(safe-area-inset-right));
 }
 
@@ -110,25 +110,57 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
 }
 
 #navigation-panel:modal .nav-preferences {
-  display: block;
-  padding-block: 10px max(16px, env(safe-area-inset-bottom));
+  display: grid;
+  grid-template: "controls" auto "toggle" auto / minmax(0, 1fr);
+  gap: 0;
+  padding-block: 0 env(safe-area-inset-bottom);
   border: 0;
-  border-block-start: 1px solid var(--line);
   background: var(--surface);
 }
 
-#navigation-panel:modal .nav-preferences-heading h2 {
-  margin-block-end: 8px;
-  font-size: .8125rem;
+#navigation-panel:modal .nav-preferences-toggle {
+  grid-area: toggle;
+  display: grid;
+  grid-template-columns: 18px auto minmax(0, 1fr) 17px;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 56px;
+  padding-block: 8px;
+  border: 0;
+  border-block-start: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: .875rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+#navigation-panel:modal .nav-preferences-toggle:is(:hover, :active) { background: var(--interaction-hover); }
+#navigation-panel:modal .nav-preferences-toggle:focus-visible { outline-offset: -3px; }
+#navigation-panel:modal .nav-preferences-toggle svg { color: var(--secondary-ink); }
+#navigation-panel:modal .nav-preferences-toggle[aria-expanded="false"] .nav-preferences-chevron { rotate: 180deg; }
+
+.nav-preferences-summary {
   color: var(--secondary-ink);
+  font-size: .75rem;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: end;
+  overflow-wrap: anywhere;
 }
 
 #navigation-panel:modal .nav-preferences-controls {
+  grid-area: controls;
   display: flex;
   align-items: end;
   flex-wrap: wrap;
   gap: 6px;
+  padding-block: 10px;
+  border-block-start: 1px solid var(--line);
 }
+
+#navigation-panel:modal .nav-preferences-controls[hidden] { display: none; }
 
 #navigation-panel:modal .nav-preferences-appearance { display: contents; }
 #navigation-panel:modal .nav-preference { display: grid; gap: 4px; min-width: 0; }
@@ -193,8 +225,7 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
 @media (max-height: 480px) {
   #navigation-panel:modal { --menu-header-height: 64px; }
   #navigation-panel:modal .nav-list { padding-block-start: 10px; }
-  #navigation-panel:modal .nav-preferences { padding-block: 6px max(8px, env(safe-area-inset-bottom)); }
-  #navigation-panel:modal .nav-preferences-heading h2 { margin-block-end: 5px; }
+  #navigation-panel:modal .nav-preferences-controls { padding-block: 6px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
