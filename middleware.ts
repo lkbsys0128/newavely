@@ -4,6 +4,9 @@ import { updateSession } from "@/lib/supabase/middleware";
 export async function middleware(request: NextRequest) {
   // This callback uses a scoped request capability, not a browser cookie session.
   if (request.nextUrl.pathname === "/api/prayer-agent/mcp") return NextResponse.next();
+  // Sign-out handles its own session cookies and deadline. Don't refresh the
+  // session here first or return a competing refresh cookie on this response.
+  if (request.method === "POST" && request.nextUrl.pathname === "/auth/sign-out") return NextResponse.next();
   return updateSession(request);
 }
 
