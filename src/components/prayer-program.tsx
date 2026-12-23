@@ -10,7 +10,7 @@ import { useLanguage } from "@/components/language-provider";
 import { EditionDate } from "@/components/weekly-edition";
 import { WaveLine } from "@/components/wave-line";
 import { MemberAvatar } from "./member-avatar";
-import { findPrayerLeader, prayerLine, type PrayerLeader } from "@/lib/prayer-leaders";
+import { resolvePrayerLine, type PrayerLeader } from "@/lib/prayer-leaders";
 import type { PrayerEntry, PrayerMeeting } from "@/lib/prayer-meetings";
 
 // The sharing step belongs to the reader, never to public meeting data or AI prompts.
@@ -49,13 +49,12 @@ function EntryDetail({ entry, leaders }: { entry: PrayerEntry; leaders: PrayerLe
   if (!entry.detail) return null;
   if (entry.title === "기도") {
     return <p>{entry.detail.split("\n").map((line, i) => {
-      const { label, name, key } = prayerLine(line);
-      const leader = findPrayerLeader(name, leaders);
-      if (!leader?.avatar && !(key && (!name || /\s+-\s+/.test(line)))) {
+      const { label, name, key, leader, assigned } = resolvePrayerLine(line, leaders);
+      if (!leader?.avatar && !assigned && !(label && !name)) {
         return <span className="prayer-line" key={i}>{line}</span>;
       }
-      return <span className={label && name ? "prayer-line prayer-line-pair" : "prayer-line"} key={i}>
-        {label && <span>{locale === "en" && key ? t(key) : label}</span>}
+      return <span className={name ? "prayer-line prayer-line-pair" : "prayer-line"} key={i}>
+        <span>{locale === "en" && key ? t(key) : label || t("prayerKind")}</span>
         {name && <span className="prayer-leader">
           {leader?.avatar && <MemberAvatar value={leader.avatar} />}
           <span>{name}</span>
@@ -121,7 +120,10 @@ export function PrayerProgram({ meeting, leaders = [], viewer, sharingRef }: {
       const sharing = index === slot && viewer;
       const kind = sharing || entry.title === "묵상/나눔" ? "prayerReflection"
         : entry.title === "찬양" ? "prayerSong" : entry.title === "기도" ? "prayerKind" : null;
-      const labeledPrayer = kind === "prayerKind" && entry.detail.split("\n").some(line => prayerLine(line).label);
+      const labeledPrayer = kind === "prayerKind" && entry.detail.split("\n").some(line => {
+        const { label, leader } = resolvePrayerLine(line, leaders);
+        return label || leader?.avatar;
+      });
       return <li className="prayer-worship-row" data-kind={kind} key={sharing ? meeting.id : index}>
         <span className="web-bulletin-sequence" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
         {kind && !labeledPrayer && (entry.detail || sharing) && <h2 className="prayer-worship-kind">{t(kind)}</h2>}
