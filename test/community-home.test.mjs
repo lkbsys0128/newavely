@@ -20,7 +20,7 @@ test("public home prioritizes bulletin and links without a prayer shortcut", () 
 test("desktop navigation keeps icon columns and utility alignment stable", () => {
   const css = read("../src/app/editorial.css");
   assert.match(css, /grid-template-columns: 24px minmax\(0, 1fr\)/);
-  assert.match(css, /\.brand-header \{ display: grid; grid-template-columns: 44px minmax\(0, 1fr\) 44px/);
+  assert.match(css, /\.brand-header \{ display: grid; grid-template-columns: minmax\(0, 1fr\) 44px minmax\(0, 1fr\)/);
   assert.match(css, /\.nav-preferences \{[^}]*grid-template-columns: minmax\(0, 1fr\) auto; align-items: center/);
 });
 

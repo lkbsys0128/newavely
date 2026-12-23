@@ -94,6 +94,7 @@ test("menu keeps the current account and preference controls", () => {
   assert.match(tools, /canManageSeasonal && <SeasonalThemeControl/);
   assert.match(tools, /signedIn \? <SignOutButton enabled=\{authEnabled\} compact/);
   assert.match(tools, /href="\/#sign-in"/);
+  assert.match(tools, /<Link className="nav-tool nav-tool-guide" href="\/guide"[\s\S]*?aria-label=\{t\("firstVisitGuide"\)\}[\s\S]*?<CircleHelp[\s\S]*?<\/Link>\s*\{signedIn \?/);
   assert.match(tools, /aria-pressed=\{textSize === size\}/);
   assert.match(tools, /document\.documentElement\.dataset\.textSize = size/);
   assert.match(menu, /min-width: 44px;\s*min-height: 44px;/);

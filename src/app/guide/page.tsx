@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { spaceEnabled } from "@/lib/supabase/member-space";
 import { FirstVisitGuide } from "./first-visit-guide";
 
 export const metadata: Metadata = {
@@ -6,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function GuidePage() {
-  return <FirstVisitGuide />;
+  return <FirstVisitGuide memberExperience={spaceEnabled} />;
 }

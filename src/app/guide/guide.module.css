@@ -11,46 +11,59 @@
   line-height: 1.25;
 }
 
-.steps {
-  margin: 0;
-  padding-inline-start: 1.75rem;
-  border-block: 1px solid var(--line);
-}
-
-.steps li {
-  padding-block: .625rem;
-  padding-inline-start: .25rem;
-}
-
-.steps li + li {
+.section {
+  padding-block-start: .625rem;
   border-block-start: 1px solid var(--line);
 }
 
-.steps li::marker {
-  color: var(--interaction-ink);
-  font-weight: var(--font-weight-ui);
-  font-variant-numeric: tabular-nums;
+.section + .section {
+  margin-block-start: 1rem;
 }
 
 .guide h2 {
-  margin: 0;
+  margin: 0 0 .25rem;
   color: var(--ink);
   font-size: 1rem;
   font-weight: var(--font-weight-ui);
   line-height: 1.45;
 }
 
-.steps p {
-  margin: .25rem 0 0;
+.link {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 17px;
+  align-items: center;
+  gap: .625rem;
+  min-block-size: 44px;
+  padding: .375rem .25rem;
+  border-radius: var(--radius-control);
+  color: var(--interaction-ink);
+  text-decoration: none;
+}
+
+.link:is(:hover, :active) {
+  background: var(--interaction-hover);
+}
+
+.link strong, .link > span > span {
+  display: block;
+}
+
+.link strong {
+  color: var(--ink);
+  font-weight: var(--font-weight-ui);
+}
+
+.guide p, .link > span > span {
+  margin: 0;
   color: var(--secondary-ink);
-  font-size: .9375rem;
+  font-size: .875rem;
   line-height: 1.5;
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
 
-.steps .examples {
-  font-size: .875rem;
+.guide .examples {
+  margin-block-start: .25rem;
 }
 
 .guide .start {
@@ -59,30 +72,5 @@
   justify-content: center;
   gap: .5rem;
   min-block-size: 44px;
-  margin-block-start: 1rem;
-}
-
-.resources {
-  margin-block-start: 1rem;
-}
-
-.resources > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 1rem;
-}
-
-.resources a {
-  display: inline-flex;
-  align-items: center;
-  gap: .5rem;
-  min-block-size: 44px;
-  color: var(--interaction-ink);
-  font-size: .9375rem;
-  text-decoration: underline;
-  text-underline-offset: .2em;
-}
-
-.resources a:is(:hover, :active) {
-  background: var(--interaction-hover);
+  margin-block-start: .625rem;
 }
