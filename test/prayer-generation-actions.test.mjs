@@ -158,6 +158,7 @@ test("Responses reserves once and never repeats a POST after an uncertain accept
   let posts = 0;
   let reservations = 0;
   const actions = actionLoader(memberClient(async (name) => {
+    if (name === "get_prayer_resource_research") return { error: { code: "PGRST202" } };
     if (name === "reserve_prayer_response_dispatch") {
       reservations += 1;
       row = { ...row, dispatched: true };
@@ -189,6 +190,7 @@ test("Responses worker registration failure can recover without another model di
   let workers = 0;
   const client = memberClient(async (name) => {
     if (name === "reserve_prayer_response_dispatch") return { data: true };
+    if (name === "get_prayer_resource_research") return { error: { code: "PGRST202" } };
     if (name === "mark_prayer_response_dispatched") row = { ...row, dispatched: true };
     return { data: row };
   });

@@ -21,6 +21,7 @@ import { PrayerEditRow } from "@/components/prayer-edit-row";
 import { toPrayerEditEntry } from "@/lib/prayer-editor";
 import type { PrayerLeader } from "@/lib/prayer-leaders";
 import { createPrayerGenerationDraft } from "@/lib/prayer-generation-draft";
+import { prayerDraftIssueText } from "@/lib/prayer-resource-issues";
 import { savePrayerMeeting } from "@/app/prayer/actions";
 import { formatPrayerDate, serializePrayerEntry, type PrayerMeeting, type PrayerSummary } from "@/lib/prayer-meetings";
 
@@ -99,7 +100,9 @@ export function PrayerMeetingPage({ meeting, viewer, isAdmin = false, leaders = 
       setMessage("아직 저장되지 않은 초안입니다. 가사·악보 링크와 말씀을 확인해 보완한 뒤 저장해주세요. 같은 날짜의 기존 기도회는 덮어쓰지 않습니다.");
     }} /> : null}
     {editing && (!creating || creationMode === "manual") ? <form className="management-form prayer-editor" onSubmit={(event) => {
-      event.preventDefault(); setMessage("");
+      event.preventDefault();
+      if (generationDraft && draftIssues.length && !window.confirm(t("prayerPublishIncomplete"))) return;
+      setMessage("");
       startTransition(async () => {
         const result = await savePrayerMeeting({ id: generationDraft ? null : meeting?.id ?? null, version: generationDraft ? 0 : meeting?.version ?? 0, eventDate: date, entries: entries.map(serializePrayerEntry) });
         if (!result.ok) { setMessage(result.message); return; }
@@ -109,7 +112,7 @@ export function PrayerMeetingPage({ meeting, viewer, isAdmin = false, leaders = 
       <p className="editor-notice" lang={locale}>{t("prayerEditorNotice")} {viewer && t("mxAutoSharing")}</p>
       <div className="prayer-editor-top"><label>기도회 날짜<input type="date" required value={date} disabled={pending} onChange={(event) => { setDate(event.target.value); setDirty(true); }} /></label>
       </div>
-      {generationDraft && draftIssues.length ? <div role="status"><strong>초안에서 보완이 필요한 항목</strong><ul>{draftIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul></div> : null}
+      {generationDraft && draftIssues.length ? <div role="status" lang={locale}><strong>{t("prayerResearchDraftIssues")}</strong><ul>{draftIssues.map((issue) => <li key={issue}>{prayerDraftIssueText(issue, t)}</li>)}</ul></div> : null}
       <PrayerTemplateControls entries={entries} disabled={pending} dirty={dirty} onLoad={(loaded) => {
         setEntries(loaded.map((entry) => toPrayerEditEntry(entry, `template-${crypto.randomUUID()}`))); setDirty(true);
       }} />
