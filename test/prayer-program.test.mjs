@@ -85,7 +85,7 @@ test("saved short assignments use the complete directory, never guesses or publi
   assert.equal(entries[0].detail, "시작기도 - 하늘");
 });
 
-test("only unambiguous exact names in prayer lines get member avatars, never in public", () => {
+test("only unambiguous exact names get registered-directory avatars", () => {
   const language = { useLanguage: () => ({ locale: "ko", t: key => key }) };
   const loadApp = appModuleLoader({ mocks: {
     "@/components/language-provider": language, "./language-provider": language,
@@ -110,6 +110,27 @@ test("only unambiguous exact names in prayer lines get member avatars, never in 
   const guest = load(renderToStaticMarkup(createElement(PrayerProgram, { meeting })));
   assert.equal(guest(".member-avatar").length, 0);
   assert.match(guest(".prayer-line").first().text(), /김하늘 형제/);
+});
+
+test("the guest uses public presets by original row and line, keeping the published name unchanged", () => {
+  const language = { useLanguage: () => ({ locale: "ko", t: key => key }) };
+  const { PrayerProgram } = appModuleLoader({ mocks: {
+    "@/components/language-provider": language, "./language-provider": language,
+  } })("src/components/prayer-program.tsx");
+  const meeting = { id: "fixture", entries: [
+    { title: "묵상/나눔", detail: "본문" },
+    { title: "기도", detail: "릴레이 기도\n마무리 기도 - 하늘\n기도 - 소망" },
+    { title: "찬양", detail: "찬양 제목" },
+  ], leader_avatars: { "1:1": "bible-noah", "2:0": "bible-ruth" } };
+  const markup = renderToStaticMarkup(createElement(PrayerProgram, { meeting, viewer: "guest" }));
+  const $ = load(markup);
+  const rows = $(".prayer-worship-row");
+  assert.equal(rows.length, 4);
+  assert.equal(rows.eq(1).find(".prayer-sharing-toggle").length, 1);
+  assert.equal(rows.eq(2).find(".prayer-leader").first().text(), "하늘");
+  assert.equal(rows.eq(2).find("img").attr("src"), "/avatars/bible/01-noah.webp");
+  assert.equal(rows.eq(3).find(".member-avatar").length, 0);
+  assert.equal($(".member-avatar").length, 1);
 });
 
 test("prayer labels leave the right edge to the leader, while free text keeps the kind", () => {
