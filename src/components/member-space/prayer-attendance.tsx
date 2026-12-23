@@ -15,6 +15,9 @@ type Attendance = {
   canShare: boolean;
   canRecord: boolean;
   canSelfRecord?: boolean;
+  canConfirmSelf?: boolean;
+  canRemoveSelf?: boolean;
+  past?: boolean;
   canAssign: boolean;
   selfReported?: boolean;
   roster: Person[] | null;
@@ -25,9 +28,9 @@ function personLabel(person: Person) {
   return [person.name, person.group].filter(Boolean).join(" · ");
 }
 
-type AttendanceProps = { actor: Actor; prayer: string };
+type AttendanceProps = { actor: Actor; prayer: string; onShare?: () => void; onSelfChange?: () => void };
 
-export function PrayerAttendanceDialog({ actor, prayer }: AttendanceProps) {
+export function PrayerAttendanceDialog({ actor, prayer, onShare, onSelfChange }: AttendanceProps) {
   const { t } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
@@ -52,14 +55,15 @@ export function PrayerAttendanceDialog({ actor, prayer }: AttendanceProps) {
           </button>
         </header>
         {opened && <PrivateBoundary actor={actor}>
-          <PrayerAttendance actor={actor} prayer={prayer} inline />
+          <PrayerAttendance actor={actor} prayer={prayer} inline onSelfChange={onSelfChange}
+            onShare={onShare && (() => { dialog.current?.close(); onShare(); })} />
         </PrivateBoundary>}
       </div>
     </dialog>
   </>;
 }
 
-export function PrayerAttendance({ actor, prayer, inline = false, dateSelected = false }: AttendanceProps & { inline?: boolean; dateSelected?: boolean }) {
+export function PrayerAttendance({ actor, prayer, inline = false, dateSelected = false, onShare, onSelfChange }: AttendanceProps & { inline?: boolean; dateSelected?: boolean }) {
   const { t, locale } = useLanguage();
   const view = usePrivate<Attendance>(actor, "prayer_attendance_view", { prayer }, 20000);
   const mutation = useMutation(actor);
@@ -75,6 +79,7 @@ export function PrayerAttendance({ actor, prayer, inline = false, dateSelected =
     announce("");
     void mutation.run(op, { prayer, member: person.id }, () => {
       announce(`${person.name} · ${message}`);
+      if (person.id === actor.member) onSelfChange?.();
       onSuccess?.();
       view.reload();
     });
@@ -86,25 +91,35 @@ export function PrayerAttendance({ actor, prayer, inline = false, dateSelected =
     }
   }
 
+  function checkSelf() {
+    announce("");
+    void mutation.run("prayer_attendance_self", { prayer }, () => {
+      view.reload();
+      onSelfChange?.();
+    });
+  }
+
   return (
     <>
       {!dateSelected && (inline ? <p>{date}</p> : <Heading eyebrow={date} title={t("mxPrayerAttendance")} wave={false} />)}
-      {item.cancelled ? <p>{t("mxCancelled")}</p> : dateSelected && !item.canRecord ? null : item.confirmed ? (
+      {item.past && item.canRecord && <small>{t("mxPastAttendance")}</small>}
+      {item.cancelled ? <p>{t("mxCancelled")}</p> : dateSelected && !item.canRecord ? null :
+        item.canSelfRecord && (!item.confirmed || (item.selfReported && item.canConfirmSelf)) ? (
+        <button className="mx-primary" type="button" disabled={mutation.busy} onClick={checkSelf}>
+          <Check size={18} aria-hidden />{t(item.canConfirmSelf ? "mxPrayerSelfConfirm" : "mxPrayerSelfCheck")}
+        </button>
+      ) : item.confirmed ? (
         <>
           <p className="mx-confirmed" role="status"><Check aria-hidden />
             {t(item.selfReported ? "mxPrayerSelfRecorded" : "mxConfirmed")}
           </p>
           {item.selfReported && <p>{t("mxPrayerSharingNeedsConfirmation")}</p>}
         </>
-      ) : item.canSelfRecord ? (
-        <button className="mx-primary" type="button" disabled={mutation.busy}
-          onClick={() => void mutation.run("prayer_attendance_self", { prayer }, view.reload)}>
-          <Check size={18} aria-hidden />{t("mxPrayerSelfCheck")}
-        </button>
       ) : <p>{t(item.canRecord ? "mxPrayerAttendanceAskAnother" :
         item.upcoming ? "mxPrayerAttendanceUpcoming" : "mxPrayerAttendancePending")}</p>}
       {announcement && <small role="status">{announcement}</small>}
       {mutation.error && <p role="alert">{t(mutation.error)}</p>}
+      {inline && item.canShare && onShare && <Row icon={Heart} title={t("mxPrayerSharing")} onClick={onShare} />}
       {item.roster && (
         <section className="mx-block mx-prayer-attendance" aria-label={t("mxRoster")}>
           <h2>{t("mxRoster")} · {item.roster.length}</h2>
@@ -122,7 +137,7 @@ export function PrayerAttendance({ actor, prayer, inline = false, dateSelected =
                   {t("mxAddAttendee")}
                 </button>
               )}
-              {item.canRecord && person.id !== actor.member && (
+              {item.canRecord && (person.id !== actor.member || item.canRemoveSelf) && (
                 <button type="button" disabled={mutation.busy} title={t("mxPrayerAttendanceRemove")}
                   aria-label={`${personLabel(person)} · ${t("mxPrayerAttendanceRemove")}`} onClick={() => {
                   if (confirm(`${personLabel(person)}\n${t("mxPrayerAttendanceRemoveAsk")}`)) {

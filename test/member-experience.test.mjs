@@ -580,6 +580,72 @@ test("prayer attendance is available after saving and can only be recorded by ad
     await setup("select 1");
     assert.equal(await query(`select count(*)::int v from public.audit_logs where action='checkin.add'
       and metadata->'self_reported'='true'::jsonb`), 2);
+
+    const adminMigration = read("db/089_prayer_admin_attendance.sql").trimEnd();
+    assert.ok(schema.includes(adminMigration));
+    await signedIn(1);
+    const recent = (await save(`${today}-2`)).id;
+    const expired = (await save(`${today}-30`)).id;
+    const tomorrow = (await save(`${today}+1`)).id;
+    await setup(`update public.prayer_meetings set event_date=${today}-3 where id='${next}';`);
+    await signedIn(1);
+    const current = (await save(today)).id;
+    assert.equal((await run(1, "self", {}, current)).ok, true);
+    await setup(adminMigration);
+    // Do not silently approve pending records when installing the new policy.
+    const pending = await run(1, "view", {}, current);
+    assert.equal(pending.canShare, false);
+    assert.equal(pending.canConfirmSelf, true);
+    assert.equal((await run(1, "self", {}, current)).ok, true);
+    assert.equal((await run(1, "view", {}, current)).canShare, true);
+    assert.equal((await run(9, "self", {}, current)).ok, true);
+    assert.equal((await run(9, "view", {}, current)).canShare, true);
+    assert.equal(await run(7, "self", {}, current), null);
+    assert.equal(await run(1, "self", member(3), current), null);
+    assert.equal(await run(1, "self", {}, tomorrow), null);
+    assert.equal(await run(1, "mark", member(3), tomorrow), null);
+    assert.equal((await run(1, "grant", member(4), current)).ok, true);
+    assert.equal((await run(4, "self", {}, current)).ok, true);
+    assert.equal((await run(4, "view", {}, current)).canShare, false);
+    assert.equal((await run(4, "view", {}, current)).canConfirmSelf, false);
+    assert.equal(await run(4, "remove", member(4), current), null);
+    const currentSession = (await gathering(1, "sessions")).items.find(p => p.source === current).session;
+    assert.equal(await gathering(4, "board", { session: currentSession }), null);
+    assert.equal((await gathering(1, "share", { session: currentSession, consent: true, body: "Today" })).ok, true);
+    assert.ok((await gathering(9, "board", { session: currentSession })).some(p => p.body === "Today"));
+    await setup(`update app_private.gatherings set prayer_sharing_closed=true where prayer_id='${current}';`);
+    assert.equal((await run(1, "view", {}, current)).canShare, false);
+    assert.equal(await gathering(1, "board", { session: currentSession }), null);
+
+    const past = await run(1, "view", {}, recent);
+    assert.equal(past.past, true);
+    assert.equal(past.canAssign, false);
+    assert.equal(past.canRecord, true);
+    assert.equal(past.canShare, false);
+    assert.equal(await run(1, "grant", member(4), recent), null);
+    assert.equal(await run(4, "self", {}, recent), null);
+    assert.equal(await run(3, "mark", member(4), recent), null);
+    assert.equal((await run(1, "self", {}, recent)).ok, true);
+    assert.equal((await run(1, "mark", member(3), recent)).ok, true);
+    const prior = (await gathering(1, "sessions")).items.find(p => p.source === recent);
+    assert.equal(prior.confirmed, true);
+    assert.equal(prior.state, "closed");
+    assert.equal((await gathering(1, "share", {session: prior.session, consent: true, body: "Recent"})).ok, true);
+    assert.ok((await gathering(3, "board", {session: prior.session})).some(p => p.body === "Recent"));
+    assert.equal((await run(9, "remove", member(3), recent)).ok, true);
+    assert.equal(await gathering(3, "board", {session: prior.session}), null);
+    assert.equal((await run(1, "remove", member(1), recent)).ok, true);
+    assert.equal(await gathering(1, "board", {session: prior.session}), null);
+    assert.equal((await run(9, "self", {}, expired)).ok, true);
+    assert.equal((await run(9, "view", {}, expired)).canShare, false);
+    assert.equal((await run(9, "view", {}, expired)).confirmed, true);
+    await setup("select 1");
+    assert.equal(await query(`select count(*)::int v from public.audit_logs where action='checkin.add'
+      and metadata->>'retroactive'='true' and metadata->>'self_check'='true'`), 2);
+    assert.equal(await query(`select bool_and((closes_at at time zone 'America/Los_Angeles')::date=event_date+1) v
+      from app_private.gatherings where prayer_id in ('${recent}', '${expired}')`), true);
+    await setup(`update app_private.gatherings set cancelled=true where prayer_id='${recent}';`);
+    assert.equal(await run(1, "self", {}, recent), null);
     await db.exec("set role anon");
     await assert.rejects(query("select public.my_prayer_attendance(null,null,'prayer_attendance_self','{}') v"), /permission denied/);
     await assert.rejects(query("select public.prayer_attendance_dates(null,null,null) v"), /permission denied/);
