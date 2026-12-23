@@ -16,7 +16,10 @@ export const prayerGenerationInputSchema = z.object({
   afterSongs: songList,
 }).strict().refine((input) => input.beforeSongs.length + input.afterSongs.length >= 1
   && input.beforeSongs.length + input.afterSongs.length <= maxPrayerSongs, "찬양은 총 1~8곡을 입력해주세요.");
-export const startPrayerGenerationSchema = prayerGenerationInputSchema.safeExtend({ requestId: z.string().uuid() });
+const prayerReplacementSchema = z.object({ id: z.string().uuid(), version: z.number().int().min(1).max(2147483647) }).strict();
+export type PrayerReplacement = z.infer<typeof prayerReplacementSchema>;
+export const prayerGenerationRequestInputSchema = prayerGenerationInputSchema.safeExtend({ replacement: prayerReplacementSchema.optional() });
+export const startPrayerGenerationSchema = prayerGenerationRequestInputSchema.safeExtend({ requestId: z.string().uuid() });
 export type PrayerGenerationInput = z.infer<typeof prayerGenerationInputSchema>;
 export const partialPrayerDraftSchema = z.object({
   eventDate: prayerMeetingSchema.shape.eventDate,
@@ -36,6 +39,7 @@ export type GenerationJob = {
   message: string;
   progressStage?: PrayerProgressStage;
   meetingId?: string;
+  replacement?: PrayerReplacement;
   createdAt: string;
   updatedAt: string;
   draft?: PartialPrayerDraft;
@@ -164,7 +168,7 @@ export function prepareGeneratedPrayer(
 }
 
 const publicJobSchema = z.object({
-  id: z.string().uuid(), event_date: z.string(), input: prayerGenerationInputSchema,
+  id: z.string().uuid(), event_date: z.string(), input: prayerGenerationRequestInputSchema,
   status: z.enum(generationStatuses), message: z.string().nullable().optional(),
   meeting_id: z.string().uuid().nullable().optional(), created_at: z.string(), updated_at: z.string(),
   draft: partialPrayerDraftSchema.nullable().optional(),
@@ -183,6 +187,7 @@ export function toGenerationJob(value: unknown): GenerationJob {
     status: row.status, message: row.message ?? "", ...(row.meeting_id ? { meetingId: row.meeting_id } : {}),
     createdAt: row.created_at, updatedAt: row.updated_at,
     ...(progressStage ? { progressStage } : {}),
+    ...(row.input.replacement ? { replacement: row.input.replacement } : {}),
     ...(row.draft ? { draft: row.draft } : {}),
     ...(row.result_summary ? { resultSummary: row.result_summary } : {}) };
 }

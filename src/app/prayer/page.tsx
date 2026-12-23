@@ -27,6 +27,7 @@ export default async function PrayerPage({ searchParams }: { searchParams: Promi
   let error = "";
   const page = Math.max(1, Math.min(10000, Number.parseInt(String(params.page ?? "1"), 10) || 1));
   let creating = false;
+  const generationEnabled = Boolean(getPrayerAgentConfig());
   let leaders: PrayerLeader[] = [];
   try {
     if (!hasSupabaseEnv()) throw new Error("setup");
@@ -64,7 +65,7 @@ export default async function PrayerPage({ searchParams }: { searchParams: Promi
       }
       if (!error && directory && !directory.error && Array.isArray(directory.data) && directory.count === directory.data.length) {
         const profiles = prayerLeaderDirectory(directory.data);
-        leaders = creating || params.edit === "1" ? profiles : visiblePrayerLeaders(meeting?.entries ?? [], profiles);
+        leaders = creating || params.edit === "1" || params.regenerate === "1" ? profiles : visiblePrayerLeaders(meeting?.entries ?? [], profiles);
       }
     } else {
       // Ignore all event/history query parameters for public viewers.
@@ -76,10 +77,11 @@ export default async function PrayerPage({ searchParams }: { searchParams: Promi
     error = "기도회 순서를 불러오지 못했습니다. 잠시 후 다시 확인해주세요.";
   }
   const editingRequested = canEdit && params.edit === "1";
+  const regenerating = canEdit && generationEnabled && !error && !creating && !editingRequested && Boolean(meeting) && params.regenerate === "1";
   return <main className="main-content prayer-page">
-    <PrayerMeetingPage key={`${meeting?.id ?? (creating ? "new" : "empty")}:${meeting?.version ?? 0}:${editingRequested}:${params.mode}`}
-    initialCreationMode={params.mode === "manual" ? "manual" : params.mode === "ai" && getPrayerAgentConfig() ? "ai" : undefined}
+    <PrayerMeetingPage key={`${meeting?.id ?? (creating ? "new" : "empty")}:${meeting?.version ?? 0}:${editingRequested}:${regenerating}:${params.mode}`}
+    initialCreationMode={params.mode === "manual" ? "manual" : params.mode === "ai" && generationEnabled ? "ai" : undefined}
     meeting={meeting} viewer={spaceEnabled && !error ? viewer : undefined} isAdmin={isAdmin} leaders={leaders} history={history} canEdit={canEdit && !error} creating={creating} today={today}
-    page={page} count={count} error={error} generationEnabled={Boolean(getPrayerAgentConfig())} editingRequested={editingRequested} />
-    {isAdmin && !creating && !editingRequested ? <PrayerApiUsage /> : null}</main>;
+    page={page} count={count} error={error} generationEnabled={generationEnabled} editingRequested={editingRequested} regenerating={regenerating} />
+    {isAdmin && !creating && !editingRequested && !regenerating ? <PrayerApiUsage /> : null}</main>;
 }

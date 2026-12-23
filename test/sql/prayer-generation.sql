@@ -668,5 +668,49 @@ do $$ declare history jsonb; begin
   perform test_assert(not (history::text like '%scoreImageUrl%' or history::text like '%devotional%'),'Cache hint exposes private data');
 end $$;
 reset role;
+\ir ../../db/092_prayer_regeneration.sql
+insert into members values ('98765432-6765-4abc-8def-012345678901','98765432-6765-4abc-8def-012345678901','active','member');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','98765432-6765-4abc-8def-012345678901',true);
+do $$
+declare day text:='2032-01-01'; meeting jsonb; request_input jsonb; request_id uuid:='abcdef12-0000-4000-8000-000000000001';
+begin
+  meeting:=save_prayer_meeting(null,0,day::date,'[{"title":"기도","detail":"기존 공개 순서"}]');
+  request_input:=test_generation_input(day)||jsonb_build_object('replacement',jsonb_build_object('id',meeting->'id','version',meeting->'version'));
+  perform test_expect_error(format('select create_prayer_generation_request(gen_random_uuid(),%L::jsonb,%L)',test_generation_input(day),test_token_hash(repeat('n',43))));
+  perform test_expect_error(format('select create_prayer_generation_request(gen_random_uuid(),%L::jsonb,%L)',jsonb_set(request_input,'{replacement,version}','999'),test_token_hash(repeat('n',43))));
+  perform test_expect_error(format('select create_prayer_generation_request(gen_random_uuid(),%L::jsonb,%L)',jsonb_set(request_input,'{eventDate}','"2032-01-02"'),test_token_hash(repeat('n',43))));
+  perform test_assert(create_prayer_generation_request(request_id,request_input,test_token_hash(repeat('n',43)))->>'status'='queued','Published program could not be regenerated');
+  perform test_assert(create_prayer_generation_request(request_id,request_input,test_token_hash(repeat('n',43)))->>'id'=request_id::text,'Replacement admission was not idempotent');
+  perform test_expect_error(format('select create_prayer_generation_request(gen_random_uuid(),%L::jsonb,%L)',request_input,test_token_hash(repeat('n',43))));
+end $$;
+set local role anon;
+do $$
+declare day text:='2032-01-01'; entries jsonb:=test_generation_entries(day); result jsonb:=test_generation_result(day);
+  request_id uuid:='abcdef12-0000-4000-8000-000000000001'; callback_result jsonb;
+begin
+  callback_result:=complete_prayer_generation_request(request_id,repeat('n',43),entries,result);
+  perform test_assert(callback_result->>'status'='needs_input' and callback_result->'draft'->'entries'=entries
+    and callback_result->'draft'->'issues'='[]' and callback_result->>'meeting_id' is null,'Verified replacement did not remain private');
+  perform test_assert(get_latest_prayer_meeting()->'entries'->0->>'detail'='기존 공개 순서','Callback replaced the published meeting');
+  perform test_assert(complete_prayer_generation_request(request_id,repeat('n',43),entries,result)=callback_result,'Replacement completion was not idempotent');
+  perform test_expect_error(format('select get_prayer_generation_request(%L)',request_id),array['42501']);
+end $$;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
+select test_assert(get_prayer_generation_request('abcdef12-0000-4000-8000-000000000001') is null,'Another member could read the replacement draft');
+select set_config('request.jwt.claim.sub','98765432-6765-4abc-8def-012345678901',true);
+do $$
+declare request jsonb:=get_prayer_generation_request('abcdef12-0000-4000-8000-000000000001');
+  target uuid:=(request#>>'{input,replacement,id}')::uuid; version integer:=(request#>>'{input,replacement,version}')::integer;
+  day date:=(request->>'event_date')::date; published jsonb;
+begin
+  published:=save_prayer_meeting(target,version,day,request->'draft'->'entries');
+  perform test_assert(published->>'id'=target::text and (published->>'version')::integer=version+1
+    and get_latest_prayer_meeting()->'entries'=request->'draft'->'entries','Explicit publish did not update the original meeting');
+  perform test_expect_error(format('select save_prayer_meeting(%L,%s,%L,%L)',target,version,day,request->'draft'->'entries'));
+  perform test_expect_error(format('select create_prayer_generation_request(gen_random_uuid(),%L::jsonb,%L)',request->'input',test_token_hash(repeat('x',43))));
+end $$;
+reset role;
 rollback;
 \echo 'Prayer generation capability, permissions, state and save integration tests passed'

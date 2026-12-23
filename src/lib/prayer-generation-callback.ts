@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { getSupabaseEnv } from "@/lib/supabase/env";
-import { prayerGenerationInputSchema, prepareGeneratedPrayer, toGenerationJob } from "./prayer-generation";
+import { prayerGenerationRequestInputSchema, prepareGeneratedPrayer, toGenerationJob } from "./prayer-generation";
 import type { GenerationToolHandlers, GenerationToolResponse } from "./prayer-generation-mcp";
 import { getPrayerAgentConfig } from "./prayer-agent-server";
 import { verifyPrayerScoreImages } from "./prayer-responses-client";
@@ -58,7 +58,7 @@ export function createPrayerGenerationHandlers(invalidate = true): GenerationToo
         return true;
       }
       if (!await progress(prayerProgressMessages.validation)) return failure();
-      const original = prayerGenerationInputSchema.parse(task.data.input);
+      const original = prayerGenerationRequestInputSchema.parse(task.data.input);
       const config = getPrayerAgentConfig();
       const requiresVision = task.data.api_trigger_id === "responses_v1" || process.env.PRAYER_GENERATION_PROVIDER === "responses";
       // Candidate flags are not proof. Responses candidates must pass the server image check below.
