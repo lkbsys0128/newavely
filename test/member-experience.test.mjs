@@ -591,7 +591,11 @@ test("prayer attendance is available after saving and can only be recorded by ad
     await signedIn(1);
     const current = (await save(today)).id;
     assert.equal((await run(1, "self", {}, current)).ok, true);
+    await setup(read("db/088_bible_avatar_presets.sql"));
     await setup(adminMigration);
+    const avatars = read("db/090_prayer_topic_avatars.sql").trimEnd();
+    assert.ok(schema.includes(avatars));
+    await setup(avatars);
     // Do not silently approve pending records when installing the new policy.
     const pending = await run(1, "view", {}, current);
     assert.equal(pending.canShare, false);
@@ -613,6 +617,20 @@ test("prayer attendance is available after saving and can only be recorded by ad
     assert.equal(await gathering(4, "board", { session: currentSession }), null);
     assert.equal((await gathering(1, "share", { session: currentSession, consent: true, body: "Today" })).ok, true);
     assert.ok((await gathering(9, "board", { session: currentSession })).some(p => p.body === "Today"));
+    // Match by roster identity, not the display name. Never expose the original profile JSON.
+    await setup(`update public.members set name='Person 1',
+      custom_fields='{"profile_avatar":{"kind":"preset","preset":"bible-noah","extra":"private"}}'
+      where id='${id(101)}';
+      update public.members set name='Person 1' where id='${id(103)}';`);
+    assert.equal((await run(1, "mark", member(3), current)).ok, true);
+    const topics = await gathering(3, "board", { session: currentSession });
+    assert.ok(topics.every(p => !p.member && !p.account));
+    assert.deepEqual(topics.filter(p => p.name === "Person 1").map(p => p.avatar), [
+      { kind: "preset", preset: "default" }, { kind: "preset", preset: "bible-noah" },
+    ]);
+    const [shared] = await gathering(3, "prayers", { session: currentSession });
+    assert.deepEqual(shared.avatar, { kind: "preset", preset: "bible-noah" });
+    assert.equal(await gathering(4, "prayers", { session: currentSession }), null);
     await setup(`update app_private.gatherings set prayer_sharing_closed=true where prayer_id='${current}';`);
     assert.equal((await run(1, "view", {}, current)).canShare, false);
     assert.equal(await gathering(1, "board", { session: currentSession }), null);

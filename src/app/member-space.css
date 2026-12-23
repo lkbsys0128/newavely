@@ -224,6 +224,10 @@
   gap: 8px;
 }
 .mx .mx-topic-line h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
   margin: 0;
   overflow-wrap: anywhere;
 }
@@ -405,17 +409,6 @@ html:has(.mx-notes[open]) { overflow: hidden; }
   white-space: pre-wrap;
   font-size: 16px;
   color: var(--ink);
-}
-.mx .mx-initial {
-  display: inline-grid;
-  place-items: center;
-  margin-right: 12px;
-  width: 36px;
-  height: 36px;
-  font-size: 15px;
-  border-radius: 50%;
-  background: var(--soft);
-  color: var(--accent);
 }
 .mx .mx-tools,
 .mx .mx-note-status {

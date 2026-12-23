@@ -137,7 +137,10 @@ test("inline sharing only loads requests for the matching confirmed session", ()
       useMutation: () => ({}),
       usePrivate: (_actor, op, args) => {
         calls.push([op, args.session]);
-        return { data: op === "sessions" ? { items: [item] } : [{ name: "Person", body: "private topic" }] };
+        return { data: op === "sessions" ? { items: [item] } : [
+          { name: "Person", body: "private topic", avatar: { kind: "preset", preset: "bible-noah" } },
+          { name: "Person", body: null },
+        ] };
       },
     },
   } })("src/components/member-space/gatherings.tsx");
@@ -151,7 +154,12 @@ test("inline sharing only loads requests for the matching confirmed session", ()
     assert.doesNotMatch(render(change), /private topic/);
     assert.deepEqual(calls, [["sessions", undefined]]);
   }
-  assert.match(render({}), /private topic/);
+  const $ = load(render({}));
+  assert.match($(".mx-body").text(), /private topic/);
+  const names = $(".mx-topic-line h2");
+  assert.equal(names.first().find(".member-avatar img").attr("src"), "/avatars/bible/01-noah.webp");
+  assert.equal(names.last().find(".member-avatar.avatar-neutral").length, 1);
+  assert.equal(names.first().text(), "Person");
   assert.deepEqual(calls, [["sessions", undefined], ["board", "session"]]);
 });
 
