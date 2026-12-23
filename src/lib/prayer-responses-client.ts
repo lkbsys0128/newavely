@@ -258,10 +258,10 @@ export async function getPrayerResponse(config: Config, runId: string, requestId
   return { status: "failed", reason };
 }
 
+type ScoreCandidate = PrayerGenerationResult["songs"][number] & { composer?: string; version?: string };
+
 /** Images go directly to OpenAI vision, never to an unrestricted server-side URL fetcher. */
-export async function verifyPrayerScoreBatches(config: Config, result: {
-  songs: (PrayerGenerationResult["songs"][number] & { composer?: string; version?: string })[];
-}, request: typeof fetch = fetch, observeUsage?: UsageObserver) {
+async function verifyPrayerScoreBatch(config: Config, result: { songs: ScoreCandidate[] }, request: typeof fetch, observeUsage?: UsageObserver) {
   const pages = result.songs.flatMap((song, slot) => [song.scoreImageUrl, ...(song.additionalScoreImageUrls ?? [])].map((url, page) => ({ song, slot, url, page })));
   if (!pages.length) return [];
   const response = await request(apiRoot, {
@@ -292,7 +292,17 @@ export async function verifyPrayerScoreBatches(config: Config, result: {
   return flags;
 }
 
+export async function verifyPrayerScoreBatches(config: Config, { songs }: { songs: ScoreCandidate[] },
+  request: typeof fetch = fetch, observeUsage?: UsageObserver) {
+  const size = Math.max(1, Math.ceil(songs.length / 3));
+  const batches: ScoreCandidate[][] = [];
+  for (let index = 0; index < songs.length; index += size) batches.push(songs.slice(index, index + size));
+  const checked = await Promise.allSettled(batches.map((batch) => verifyPrayerScoreBatch(config, { songs: batch }, request, observeUsage)));
+  return checked.flatMap((result, index) => result.status === "fulfilled"
+    ? result.value : batches[index].map(() => false));
+}
+
 export async function verifyPrayerScoreImages(config: Config, result: Pick<PrayerGenerationResult, "songs">, request: typeof fetch = fetch, observeUsage?: UsageObserver) {
-  const flags = await verifyPrayerScoreBatches(config, result, request, observeUsage);
+  const flags = await verifyPrayerScoreBatch(config, result, request, observeUsage);
   return flags.length > 0 && flags.every(Boolean);
 }

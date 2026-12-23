@@ -4,7 +4,7 @@ import { createPrayerModuleLoader } from "./helpers/load-prayer-module.mjs";
 import { configuredEnv, input, requestId, verifiedResult } from "./helpers/prayer-generation-fixture.mjs";
 const load = createPrayerModuleLoader();
 const { readPrayerAgentConfig, buildPrayerAgentInput } = load("src/lib/prayer-agent-server.ts");
-const { triggerPrayerResponse, getPrayerResponse, verifyPrayerScoreImages, continuePrayerResponse } = load("src/lib/prayer-responses-client.ts");
+const { triggerPrayerResponse, getPrayerResponse, verifyPrayerScoreImages, verifyPrayerScoreBatches, continuePrayerResponse } = load("src/lib/prayer-responses-client.ts");
 const env = { ...configuredEnv, PRAYER_GENERATION_PROVIDER: "responses", OPENAI_API_KEY: "fixture-openai-secret" };
 const config = readPrayerAgentConfig(env);
 const run = (status = "in_progress", id = requestId) => ({ id: "resp_test", status, metadata: { prayer_request_id: id } });
@@ -73,6 +73,20 @@ test("optimized Responses use bounded independent research and retrieve search e
   assert.equal(state.status, "resource_research");
   assert.deepEqual(JSON.parse(JSON.stringify(state.observedUrls)), [track]);
   assert.equal(state.proposal.songs.length, 1);
+});
+
+test("a rejected score image request does not erase the other verified batches", async () => {
+  const { songs } = verifiedResult();
+  let attempted = 0;
+  const flags = await verifyPrayerScoreBatches(config, { songs: songs.slice(0, 3) }, async (_url, options) => {
+    const number = ++attempted;
+    const images = JSON.parse(options.body).input[0].content.filter((item) => item.type === "input_image");
+    assert.equal(images.length, 1);
+    if (number === 2) return new Response("", { status: 400 });
+    return Response.json({ status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: '{"matches":[true]}' }] }] });
+  });
+  assert.equal(attempted, 3);
+  assert.deepEqual(JSON.parse(JSON.stringify(flags)), [true, false, true]);
 });
 
 test("source tool calls resume the same response context instead of being mistaken for empty final output", async () => {
