@@ -80,7 +80,7 @@ test("native mobile dialog places navigation between fixed header and preference
   assert.match(menu, /#navigation-panel:modal \.nav-list \{[^}]*flex: 1 1 auto;[^}]*min-height: 0;[^}]*overflow-y: auto;[^}]*overscroll-behavior-y: contain;/);
   assert.match(menu, /safe-area-inset-top/);
   assert.match(menu, /safe-area-inset-bottom/);
-  assert.match(read("../src/app/christmas-theme.css"), /#navigation-panel\[open\][^\n]*\n\s*:is\(\.christmas-foreground, \.christmas-snow\) \{ display: none; \}/);
+  assert.match(read("../src/app/christmas-theme.css"), /body:has\(:modal, :popover-open\) :is\(\.christmas-scene, \.christmas-snow\) \{ display: none; \}/);
   const nav = read("../src/components/mobile-aware-nav.tsx");
   assert.match(nav, /onNavigate=\{onNavigate\}/);
   assert.match(nav, /tabIndex=\{mobile \? 0 : undefined\}/);

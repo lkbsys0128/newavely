@@ -61,8 +61,11 @@
 }
 /* Native dialogs and popovers paint in the top layer. Clear the scene while they are open. */
 :root[data-season="christmas"] body:has(:modal, :popover-open) :is(.christmas-scene, .christmas-snow) { display: none; }
-/* Keep expanded navigation and application dialogs legible through the bottom edge. */
-:root[data-season="christmas"] body:has(#navigation-panel[open], [role="dialog"][aria-modal="true"]:not(.page-view[hidden] *))
+/* Let the desktop menu rise over the scene while page content stays behind it. */
+:root[data-season="christmas"] .app-shell:has(#navigation-panel[open]:not(:modal)) { isolation: auto; }
+:root[data-season="christmas"] .app-shell:has(#navigation-panel[open]:not(:modal)) > .page-transition { isolation: isolate; }
+/* Application dialogs need a clear bottom edge. */
+:root[data-season="christmas"] body:has([role="dialog"][aria-modal="true"]:not(.page-view[hidden] *))
   :is(.christmas-foreground, .christmas-snow) { display: none; }
 :root[data-season="christmas"] .main-content { background: transparent; }
 :root[data-season="christmas"] .editorial-shell .sidebar { border-top: 0; background: var(--surface-strong); }
@@ -103,8 +106,8 @@
   .christmas-snow i:nth-child(n + 7) { display: none !important; }
 }
 /* Editing and the mobile keyboard should never retain a decorative bottom gap. */
-:root[data-season="christmas"] body:has([data-editor-active="true"], input:focus, textarea:focus, select:focus) .page-transition { padding-bottom: 24px; }
-:root[data-season="christmas"] body:has(input:focus, textarea:focus, select:focus) :is(.christmas-scene, .christmas-snow) { display: none; }
+:root[data-season="christmas"] body:has([data-editor-active="true"], input:focus, textarea:focus, select:focus:not(#navigation-panel *)) .page-transition { padding-bottom: 24px; }
+:root[data-season="christmas"] body:has(input:focus, textarea:focus, select:focus:not(#navigation-panel *)) :is(.christmas-scene, .christmas-snow) { display: none; }
 .christmas-scene[data-paused="true"] *, .christmas-scene[data-paused="true"] *::before, .christmas-scene[data-paused="true"] *::after { animation-play-state: paused !important; }
 .christmas-snow[data-paused="true"] * { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) {
