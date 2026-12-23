@@ -32,6 +32,20 @@ export function findPrayerLeader(name: string, leaders: PrayerLeader[]) {
     (bare !== exact ? leaders.find(person => person.name === bare) : undefined);
 }
 
+// Partial names are for suggestions only, never for resolving a saved assignment.
+export function searchPrayerLeaders(query: string, leaders: PrayerLeader[]) {
+  const term = query.normalize().trim().toLowerCase();
+  if (!term) return leaders;
+  const prefix: PrayerLeader[] = [];
+  const other: PrayerLeader[] = [];
+  for (const person of leaders) {
+    const name = person.name.toLowerCase();
+    if (name.startsWith(term)) prefix.push(person);
+    else if (name.includes(term)) other.push(person);
+  }
+  return prefix.concat(other);
+}
+
 export function visiblePrayerLeaders(entries: PrayerEntry[], leaders: PrayerLeader[]) {
   const matches = new Set<PrayerLeader>();
   for (const entry of entries) {
@@ -46,7 +60,7 @@ export function visiblePrayerLeaders(entries: PrayerEntry[], leaders: PrayerLead
 
 export function assignPrayerLeader(detail: string, index: number, name: string) {
   const lines = detail.split("\n");
-  const { label } = prayerLine(lines[index]);
-  lines[index] = label ? label + " - " + name : name;
+  const { label } = prayerLine(lines[index] ?? "");
+  lines[index] = label && name ? label + " - " + name : label || name;
   return lines.join("\n");
 }
