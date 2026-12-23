@@ -16,7 +16,7 @@ export function appModuleLoader({ mocks = {}, read = (file) => readFileSync(file
       fileName: file,
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
     }).outputText;
-    vm.runInNewContext(compiled, { module: loadedModule, exports: loadedModule.exports, Date, Intl, URL, URLSearchParams, console, performance, process,
+    vm.runInNewContext(compiled, { module: loadedModule, exports: loadedModule.exports, Date, Intl, URL, URLSearchParams, Response, AbortSignal, console, performance, process,
       require: (name) => {
         if (Object.hasOwn(mocks, name)) return mocks[name];
         if (name.endsWith(".module.css")) return { default: new Proxy({}, { get: (_, key) => String(key) }) };

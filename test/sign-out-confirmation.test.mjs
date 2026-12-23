@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import { appModuleLoader } from "./helpers/load-app-module.mjs";
 
 const source = readFileSync(new URL("../src/components/sign-out-button.tsx", import.meta.url), "utf8");
 const handler = source.match(/async function signOut\(\) \{([\s\S]*?)\n  \}/)[1];
@@ -10,37 +11,91 @@ function fixture(result) {
   const calls = [];
   const dialog = { current: { open: false } };
   const locked = { current: false };
+  let deadline;
   const run = vm.runInNewContext(`(async () => {${handler}})`, {
     dialog, locked, enabled: true,
-    window: { location: { replace: path => calls.push(path) } },
+    AbortController,
+    window: {
+      location: { replace: path => calls.push(path) },
+      setTimeout: (fn, ms) => { assert.equal(ms, 9000); deadline = fn; },
+      clearTimeout: () => { deadline = undefined; },
+    },
     setStatus: state => calls.push(state),
-    createClient: () => ({ auth: { signOut: async ({scope}) => { calls.push(scope); return result(); } } }),
+    fetch: async (url, options) => {
+      assert.equal(options.method, "POST");
+      assert.equal(options.credentials, "same-origin");
+      assert.equal(options.headers["x-newavely"], "sign-out");
+      calls.push(url);
+      return result(options.signal);
+    },
   });
-  return { calls, dialog, run };
+  return { calls, dialog, run, expire: () => deadline() };
 }
 
 test("sign out requires the in-app dialog and ignores repeated confirmations", async () => {
   assert.match(source, /showModal\(\)/);
   assert.doesNotMatch(source, /window\.confirm/);
-  const {calls, dialog, run} = fixture(() => ({error:null}));
+  const {calls, dialog, run} = fixture(() => ({status:204}));
   await run();
   assert.deepEqual(calls, []);
   dialog.current.open = true;
   await Promise.all([run(),run()]);
-  assert.deepEqual(calls, ["pending","global","/"]);
+  assert.deepEqual(calls, ["pending","/auth/sign-out","done","/"]);
 });
 
 test("returned and thrown sign-out errors preserve the page and allow retry", async () => {
-  for (const fail of [() => ({error: new Error("offline")}), () => {throw new Error("timeout");}]) {
+  for (const fail of [() => ({status:503}), () => ({status:200}), () => {throw new Error("offline");}]) {
     let first = true;
-    const {calls, dialog, run} = fixture(() => first ? fail() : {error:null});
+    const {calls, dialog, run} = fixture(() => first ? fail() : {status:204});
     dialog.current.open = true;
     await run();
-    assert.deepEqual(calls, ["pending","global","failed"]);
+    assert.deepEqual(calls, ["pending","/auth/sign-out","failed"]);
     first = false;
     await run();
-    assert.deepEqual(calls.slice(3), ["pending","global","/"]);
+    assert.deepEqual(calls.slice(3), ["pending","/auth/sign-out","done","/"]);
   }
+});
+
+test("a stalled sign-out aborts and releases the confirmation lock", async () => {
+  let stall = true;
+  const { calls, dialog, run, expire } = fixture(signal => stall ?
+    new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason))) : {status: 204});
+  dialog.current.open = true;
+  const pending = run();
+  expire();
+  await pending;
+  assert.deepEqual(calls, ["pending", "/auth/sign-out", "failed"]);
+  stall = false;
+  await run();
+  assert.deepEqual(calls.slice(3), ["pending", "/auth/sign-out", "done", "/"]);
+});
+
+test("only same-origin requests can end the cookie session; server errors are not success", async () => {
+  const calls = [];
+  let error = null;
+  const { POST } = appModuleLoader({ mocks: {
+    "@/lib/supabase/server": { createClient: async ({ signal, requireCookieWrites }) => {
+      assert.ok(signal instanceof AbortSignal);
+      assert.equal(requireCookieWrites, true);
+      return { auth: { signOut: async ({scope}) => { calls.push(scope); return { error }; } } };
+    } },
+  } })("src/app/auth/sign-out/route.ts");
+  const send = headers => POST(new Request("https://internal.test/auth/sign-out", {
+    method: "POST", headers: { host: "app.example.test", origin: "https://app.example.test", "x-newavely": "sign-out", ...headers },
+  }));
+  for (const headers of [{ origin: "https://other.example.test" }, { origin: "https://internal.test" },
+    { origin: "http://app.example.test" }, { "sec-fetch-site": "cross-site" }, { "x-newavely": "" }]) {
+    assert.equal((await send(headers)).status, 403);
+  }
+  assert.deepEqual(calls, []);
+  const ok = await send();
+  assert.equal(ok.status, 204);
+  assert.match(ok.headers.get("cache-control"), /no-store/);
+  error = new Error("private provider detail");
+  const failed = await send();
+  assert.equal(failed.status, 503);
+  assert.equal(await failed.text(), "");
+  assert.deepEqual(calls, ["global","global"]);
 });
 
 test("confirmation includes Korean and English translations", () => {
