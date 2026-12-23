@@ -5,11 +5,11 @@ import { PageViews, PageView } from "./page-views";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Plus, Pencil, Sparkles, Save, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { PrayerShare } from "@/components/prayer-share";
 import { ActionOptions, EditOptions } from "@/components/action-tools";
-import { PrayerMasthead, PrayerProgram } from "@/components/prayer-program";
+import { PrayerMasthead, PrayerProgram, type SharingHandle } from "@/components/prayer-program";
 import type { Viewer } from "@/lib/member-space";
 import { BulletinNotes } from "./member-space/notes";
 import { PrayerAttendanceDialog } from "./member-space/prayer-attendance";
@@ -31,6 +31,7 @@ type Props = { meeting: PrayerMeeting | null; history: PrayerSummary[]; canEdit:
 export function PrayerMeetingPage({ meeting, viewer, isAdmin = false, leaders = [], history, canEdit, creating, today, page, count, error, generationEnabled = false, editingRequested = false, initialCreationMode }: Props & { leaders?: PrayerLeader[]; viewer?: Viewer; isAdmin?: boolean }) {
   const { t, locale } = useLanguage();
   const router = useRouter();
+  const sharing = useRef<SharingHandle>(null);
   const [editing, setEditing] = useState(canEdit && (creating || (editingRequested && Boolean(meeting))));
   const [generationDraft, setGenerationDraft] = useState(false);
   const [draftIssues, setDraftIssues] = useState<string[]>([]);
@@ -139,9 +140,10 @@ export function PrayerMeetingPage({ meeting, viewer, isAdmin = false, leaders = 
         ...(canEdit ? [{ id: "prayer-history", label: "viewPrayerHistory" as const }] : []),
       ]}>
         <PageView view="prayer-program">
-          <div id="prayer-program">{meeting ? <PrayerProgram meeting={meeting} viewer={viewer} leaders={canEdit ? leaders : []} /> : !error ? <div className="prayer-empty"><h2>{t("prayerEmpty")}</h2>{canEdit ? <Link className="primary-button" href="/prayer?new=1"><Plus size={16} />{t("prayerFirst")}</Link> : null}</div> : null}</div>
+          <div id="prayer-program">{meeting ? <PrayerProgram meeting={meeting} sharingRef={sharing} viewer={viewer} leaders={canEdit ? leaders : []} /> : !error ? <div className="prayer-empty"><h2>{t("prayerEmpty")}</h2>{canEdit ? <Link className="primary-button" href="/prayer?new=1"><Plus size={16} />{t("prayerFirst")}</Link> : null}</div> : null}</div>
           {meeting && isAdmin && canEdit && typeof viewer === "object" &&
-            <PrayerAttendanceDialog actor={viewer} prayer={meeting.id} />}
+            <PrayerAttendanceDialog key={meeting.id} actor={viewer} prayer={meeting.id}
+              onSelfChange={() => sharing.current?.refresh()} onShare={() => sharing.current?.open()} />}
           {meeting && viewer &&
             <BulletinNotes viewer={viewer} date={meeting.event_date} prayerId={meeting.id} active />}
         </PageView>

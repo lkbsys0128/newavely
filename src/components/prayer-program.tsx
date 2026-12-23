@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { ChevronDown } from "lucide-react";
 import type { Viewer } from "@/lib/member-space";
 import { PrivateBoundary } from "./member-space/common";
@@ -70,15 +70,29 @@ function EntryDetail({ entry, leaders }: { entry: PrayerEntry; leaders: PrayerLe
   return <p>{entry.detail}</p>;
 }
 
-function SharingStep({ meeting, viewer, entry, leaders }: {
+export type SharingHandle = { open: () => void; refresh: () => void };
+
+function SharingStep({ meeting, viewer, entry, leaders, sharingRef }: {
+  sharingRef?: Ref<SharingHandle>;
   meeting: PrayerMeeting; viewer: Viewer; entry: PrayerEntry; leaders: PrayerLeader[];
 }) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
+  const [version, setVersion] = useState(0);
+  const toggle = useRef<HTMLButtonElement>(null);
+  useImperativeHandle(sharingRef, () => ({
+    open() {
+      setOpen(true);
+      toggle.current?.focus({ preventScroll: true });
+      toggle.current?.scrollIntoView({ block: "center" });
+    },
+    // Recheck the private session immediately after the viewer's attendance changes.
+    refresh() { setVersion(value => value + 1); },
+  }), []);
   const panel = useId();
   return <>
     <div className="prayer-worship-content">
-      <button type="button" className="prayer-sharing-toggle" aria-expanded={open} aria-controls={panel} onClick={() => setOpen(!open)}>
+      <button ref={toggle} type="button" className="prayer-sharing-toggle" aria-expanded={open} aria-controls={panel} onClick={() => setOpen(!open)}>
         <strong>{t("mxPrayerSharing")}</strong>
         <ChevronDown size={19} aria-hidden />
       </button>
@@ -90,14 +104,16 @@ function SharingStep({ meeting, viewer, entry, leaders }: {
         <p>{t(viewer === "guest" ? "mxPrayerSignIn" : "mxPending")}</p>
       ) : (
         <PrivateBoundary actor={viewer}>
-          <MeetingPrayers actor={viewer} prayer={meeting.id} date={meeting.event_date} />
+          <MeetingPrayers key={version} actor={viewer} prayer={meeting.id} date={meeting.event_date} />
         </PrivateBoundary>
       ))}
     </div>
   </>;
 }
 
-export function PrayerProgram({ meeting, leaders = [], viewer }: { meeting: PrayerMeeting; leaders?: PrayerLeader[]; viewer?: Viewer }) {
+export function PrayerProgram({ meeting, leaders = [], viewer, sharingRef }: {
+  meeting: PrayerMeeting; leaders?: PrayerLeader[]; viewer?: Viewer; sharingRef?: Ref<SharingHandle>;
+}) {
   const { t, locale } = useLanguage();
   const { entries, slot } = program(meeting.entries, !!viewer);
   return <article className="web-bulletin prayer-worship-program" aria-label={t("prayerOrder")} lang={locale}>
@@ -109,7 +125,7 @@ export function PrayerProgram({ meeting, leaders = [], viewer }: { meeting: Pray
       return <li className="prayer-worship-row" data-kind={kind} key={sharing ? meeting.id : index}>
         <span className="web-bulletin-sequence" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
         {kind && !labeledPrayer && (entry.detail || sharing) && <h2 className="prayer-worship-kind">{t(kind)}</h2>}
-        {sharing ? <SharingStep meeting={meeting} viewer={sharing} entry={entry} leaders={leaders} /> :
+        {sharing ? <SharingStep meeting={meeting} viewer={sharing} entry={entry} leaders={leaders} sharingRef={sharingRef} /> :
         <div className="prayer-worship-content">
           {!kind && entry.detail && <h2>{entry.title}</h2>}
           {entry.detail ? <EntryDetail entry={entry} leaders={leaders} /> : <p>{entry.title}</p>}
