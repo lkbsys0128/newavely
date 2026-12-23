@@ -143,7 +143,7 @@ test("prayer reader uses the bulletin's document header and compact numbered row
   assert.doesNotMatch(source, /dangerouslySetInnerHTML|prayer-order-heading/);
   const page = read("../src/components/prayer-meeting-page.tsx");
   assert.match(page, /<PageView view="prayer-program">[\s\S]*meeting \? <PrayerProgram meeting=\{meeting\}/);
-  assert.match(page, /canEdit && !editing/);
+  assert.match(page, /canEdit && !editorActive/);
   assert.match(page, /savePrayerMeeting/);
 });
 

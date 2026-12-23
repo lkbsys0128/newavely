@@ -62,6 +62,28 @@ test("unknown dispatch retries the same event and capability, then stops dispatc
   assert.equal(JSON.stringify(second).includes(configuredEnv.PRAYER_AGENT_ACCESS_TOKEN), false);
 });
 
+test("regeneration stores its target version without sending it to the AI provider", async () => {
+  const replacement = { id: "50000000-0000-4000-8000-000000000001", version: 3 };
+  const client = memberClient(async (name, params) => {
+    if (name === "create_prayer_generation_request") {
+      assert.equal(JSON.stringify(params.p_input.replacement), JSON.stringify(replacement));
+    } else {
+      assert.equal(name, "mark_prayer_generation_dispatched");
+    }
+    return { data: jobRow({ input: { ...input, replacement } }), error: null };
+  });
+  const actions = actionLoader(client, async (_url, options) => {
+    const prompt = JSON.parse(options.body).input;
+    const envelope = JSON.parse(prompt.split("\n").at(-1));
+    assert.deepEqual(envelope.input, input);
+    assert.ok(!prompt.includes(replacement.id));
+    return Response.json({ conversation_url: "https://chatgpt.com/c/test", agent_trigger_run_id: "apirun_fixture" }, { status: 202 });
+  });
+  const result = await actions.startPrayerGeneration({ ...input, requestId, replacement });
+  assert.equal(result.ok, true);
+  assert.equal(JSON.stringify(result.job.replacement), JSON.stringify(replacement));
+});
+
 test("a lost enqueue response is explicitly uncertain so the browser preserves the nonce", async () => {
   const actions = actionLoader(memberClient(async () => { throw new Error("commit response lost"); }), async () => { throw new Error("must not dispatch yet"); });
   const result = await actions.startPrayerGeneration({ requestId, ...input });

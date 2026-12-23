@@ -34,7 +34,7 @@ export async function startPrayerGeneration(value: unknown): Promise<ActionResul
   if (!parsed.success) return { ok: false, message: "날짜와 찬양 제목을 확인해주세요. 찬양은 총 1~8곡을 입력할 수 있습니다." };
   const config = getPrayerAgentConfig();
   if (!config) return { ok: false, message: "자동 생성 연결을 준비 중입니다. 현재는 직접 기도회를 작성할 수 있습니다." };
-  const { requestId, ...input } = parsed.data;
+  const { requestId, replacement, ...input } = parsed.data;
   let job: GenerationJob | undefined;
   let creating = false;
   try {
@@ -42,7 +42,7 @@ export async function startPrayerGeneration(value: unknown): Promise<ActionResul
     const token = createPrayerRequestToken(config.signingSecret, requestId, input);
     creating = true;
     const created = await client.rpc("create_prayer_generation_request", {
-      p_id: requestId, p_input: input, p_token_hash: hashPrayerRequestToken(token),
+      p_id: requestId, p_input: replacement ? { ...input, replacement } : input, p_token_hash: hashPrayerRequestToken(token),
     });
     if (created.error) {
       const knownRejection = ["P0001", "23505", "42501", "PGRST202", "22P02"].includes(created.error.code);

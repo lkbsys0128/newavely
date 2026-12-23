@@ -31,7 +31,8 @@ test("prayer sharing always targets the canonical latest page, even from history
 test("copy control handles success and denied clipboard access without changing public permissions", () => {
   const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
   const ui = read("../src/components/prayer-meeting-page.tsx");
-  assert.match(ui, /meeting && !editing && !error/);
+  assert.match(ui, /meeting && !editorActive && !error/);
+  assert.match(ui, /editorActive = editing \|\| creating \|\| regenerating/);
   const share = read("../src/components/prayer-share.tsx");
   assert.match(share, /await navigator.clipboard.writeText\(url\)/);
   assert.match(share, /setCopyState\("failed"\)/);

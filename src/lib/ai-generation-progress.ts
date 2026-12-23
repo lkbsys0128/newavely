@@ -13,6 +13,8 @@ export const prayerProgressSteps = [
   "aiProgressRequest", "aiProgressQueue", "aiProgressResearch", "aiProgressPrayerValidation", "aiProgressPrayerSave",
 ] as const satisfies readonly MessageKey[];
 
+export const prayerRegenerationProgressSteps = [...prayerProgressSteps.slice(0, -1), "aiProgressPrayerDraft"] as const;
+
 export const prayerProgressMessages = {
   validation: "악보와 말씀 자료를 검증하고 있습니다.",
   save: "검증한 기도회 순서지를 저장하고 있습니다.",
