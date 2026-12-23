@@ -9,10 +9,10 @@ const { individualKeys } = loadTsModule("../src/lib/permission-center.ts");
 const tools = read("../src/components/navigation-tools.tsx");
 const menu = read("../src/app/mobile-menu.css");
 
-const publicPages = ["/prayer", "/bulletin", "/links"];
-const memberPages = ["/", "/profile", "/calendar", "/prayer", "/bulletin", "/links", "/feedback", "/permissions"];
-const staffPages = ["/", "/profile", "/members", "/groups", "/attendance", "/calendar", "/prayer", "/bulletin", "/links", "/feedback", "/permissions"];
-const allPages = ["/", "/profile", "/members", "/new-family", "/groups", "/attendance", "/calendar", "/prayer", "/bulletin", "/worship", "/sermons", "/links", "/feedback", "/permissions", "/audit"];
+const publicPages = ["/prayer", "/bulletin", "/links", "/guide"];
+const memberPages = ["/", "/profile", "/calendar", ...publicPages, "/feedback", "/permissions"];
+const staffPages = ["/", "/profile", "/members", "/groups", "/attendance", "/calendar", ...publicPages, "/feedback", "/permissions"];
+const allPages = ["/", "/profile", "/members", "/new-family", "/groups", "/attendance", "/calendar", "/prayer", "/bulletin", "/worship", "/sermons", "/links", "/guide", "/feedback", "/permissions", "/audit"];
 const ministry = ["ministryLead", "sermons", "calendar"];
 const sectionOrder = ["worship", "community", "personal", "operations", "resources"];
 const routes = items => Array.from(items, item => item.href);
@@ -94,6 +94,7 @@ test("menu keeps the current account and preference controls", () => {
   assert.match(tools, /canManageSeasonal && <SeasonalThemeControl/);
   assert.match(tools, /signedIn \? <SignOutButton enabled=\{authEnabled\} compact/);
   assert.match(tools, /href="\/#sign-in"/);
+  assert.match(tools, /<Link className="nav-tool nav-tool-guide" href="\/guide"[\s\S]*?aria-label=\{t\("firstVisitGuide"\)\}[\s\S]*?<CircleHelp[\s\S]*?<\/Link>\s*\{signedIn \?/);
   assert.match(tools, /aria-pressed=\{textSize === size\}/);
   assert.match(tools, /document\.documentElement\.dataset\.textSize = size/);
   assert.match(menu, /min-width: 44px;\s*min-height: 44px;/);

@@ -33,6 +33,7 @@ const registry: NavItem[] = [
   { href: "/worship", label: "이번 주 예배", section: "worship", requiredPermission: "roles:manage" },
   { href: "/sermons", label: "설교 자료", section: "resources", requiredPermission: "roles:manage" },
   { href: "/links", label: "링크", section: "resources", requiredPermission: "links:read", public: true },
+  { href: "/guide", label: "처음 이용 안내", section: "resources", public: true },
   { href: "/feedback", label: "피드백", section: "operations" },
   { href: "/permissions", label: "권한", section: "operations" },
   { href: "/audit", label: "감사 로그", section: "operations", requiredPermission: "roles:manage" },

@@ -566,6 +566,22 @@ html:has(.mx-notes[open]) { overflow: hidden; }
 .mx-cover-guest .mx-login [role="alert"] {
   color: var(--danger);
 }
+.mx-guest-sign-in {
+  display: grid;
+  justify-items: center;
+}
+.mx-guest-sign-in .mx-guest-guide {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--interaction-ink);
+  font-size: .875rem;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.mx-guest-sign-in .mx-guest-guide:is(:hover, :active) {
+  background: var(--interaction-hover);
+}
 
 .mx-cover .weekly-edition {
   margin: 0;

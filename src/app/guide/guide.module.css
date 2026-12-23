@@ -1,0 +1,76 @@
+.guide {
+  max-inline-size: 34rem;
+  margin-inline: auto;
+}
+
+.guide h1 {
+  margin: 0 0 1rem;
+  color: var(--ink);
+  font-size: 1.75rem;
+  font-weight: var(--font-weight-ui);
+  line-height: 1.25;
+}
+
+.section {
+  padding-block-start: .625rem;
+  border-block-start: 1px solid var(--line);
+}
+
+.section + .section {
+  margin-block-start: 1rem;
+}
+
+.guide h2 {
+  margin: 0 0 .25rem;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: var(--font-weight-ui);
+  line-height: 1.45;
+}
+
+.link {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 17px;
+  align-items: center;
+  gap: .625rem;
+  min-block-size: 44px;
+  padding: .375rem .25rem;
+  border-radius: var(--radius-control);
+  color: var(--interaction-ink);
+  text-decoration: none;
+}
+
+.link:is(:hover, :active) {
+  background: var(--interaction-hover);
+}
+
+.link strong, .link > span > span {
+  display: block;
+}
+
+.link strong {
+  color: var(--ink);
+  font-weight: var(--font-weight-ui);
+}
+
+.guide p, .link > span > span {
+  margin: 0;
+  color: var(--secondary-ink);
+  font-size: .875rem;
+  line-height: 1.5;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.guide .examples {
+  margin-block-start: .25rem;
+}
+
+.guide .start {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-block-size: 44px;
+  margin-block-start: .625rem;
+}
