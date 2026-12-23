@@ -8420,18 +8420,12 @@ button.prayer-source-link::after { display: none; }
 .prayer-worship-content > p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 1rem; line-height: 1.65; }
 .prayer-worship-row[data-kind="prayerSong"] p, .prayer-worship-content strong { font-weight: var(--font-weight-ui); }
 .prayer-line { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; min-height: 1.65em; }
-.prayer-line-pair {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) fit-content(46%);
-  align-items: center;
-}
 .prayer-line-pair > span { min-width: 0; overflow-wrap: anywhere; }
-.prayer-line-pair .prayer-leader { justify-self: end; text-align: end; }
+.prayer-line-pair .prayer-leader { margin-inline-start: auto; text-align: end; white-space: normal; word-break: keep-all; }
 .prayer-line-pair .prayer-leader .member-avatar { flex-shrink: 0; }
 .prayer-line-pair .prayer-leader > span:last-child { min-width: 0; }
 .prayer-leader, .prayer-reading { color: var(--muted); font-size: .875rem; }
-.prayer-line:has(.member-avatar) + .prayer-line,
-.prayer-line + .prayer-line:has(.member-avatar) { margin-top: 6px; }
+.prayer-line + .prayer-line { margin-top: 6px; }
 .prayer-leader, .prayer-person-options button { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .prayer-line .prayer-leader:has(.member-avatar) { color: inherit; font-size: .9375rem; font-weight: var(--font-weight-ui); }
 .prayer-leader .member-avatar, .prayer-person-options .member-avatar { width: 30px; height: 30px; }
@@ -8479,6 +8473,7 @@ button.prayer-source-link::after { display: none; }
 .prayer-worship-content .prayer-source-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 @media (min-width: 701px) {
   .prayer-worship-row:has(.prayer-entry-links) { align-items: center; padding-block: 10px; }
+  .prayer-worship-row[data-kind="prayerKind"] .prayer-worship-content > p { width: 100%; }
   .prayer-worship-content:has(.prayer-entry-links) {
     display: flex; align-items: center; justify-content: space-between; gap: 0 20px; flex-wrap: wrap;
   }

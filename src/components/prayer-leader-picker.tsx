@@ -2,7 +2,7 @@
 
 import { Check, ChevronDown, UserRoundPlus, X } from "lucide-react";
 import { useId, useRef, useState } from "react";
-import { assignPrayerLeader, findPrayerLeader, prayerLine, searchPrayerLeaders, type PrayerLeader } from "@/lib/prayer-leaders";
+import { assignPrayerLeader, resolvePrayerLine, searchPrayerLeaders, type PrayerLeader } from "@/lib/prayer-leaders";
 import { useLanguage } from "./language-provider";
 import { MemberAvatar } from "./member-avatar";
 
@@ -22,12 +22,11 @@ export function PrayerLeaderPicker({ leaders, detail, pending, onChange }: Props
   const [query, setQuery] = useState("");
   const lines = detail.split("\n");
   const slots = lines.map((line, index) => {
-    const { label, name, key } = prayerLine(line);
-    const person = findPrayerLeader(name, leaders);
-    return { index, label: locale === "en" && key ? t(key) : label, name, person };
-  }).filter(slot => slot.person || !slot.name || (slot.label && /기도\s*[-:：]/u.test(lines[slot.index])));
+    const { label, name, key, assigned, leader: person } = resolvePrayerLine(line, leaders);
+    return { index, label: locale === "en" && key ? t(key) : label, name, person, assigned };
+  }).filter(slot => slot.person || !slot.name || slot.assigned);
   // Keep unstructured prayer text intact when adding the first leader.
-  if (!slots.length) slots.push({ index: lines.length, label: "", name: "", person: undefined });
+  if (!slots.length) slots.push({ index: lines.length, label: "", name: "", person: undefined, assigned: false });
   const selected = slots.find(slot => slot.index === target);
   const results = selected ? searchPrayerLeaders(query, leaders) : [];
   // Measure the formatted line once, including any separator or new line.

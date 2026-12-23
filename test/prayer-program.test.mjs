@@ -58,6 +58,33 @@ test("the editor shows a separate avatar picker for each prayer line", () => {
   assert.equal(freeText(".prayer-leader-slots button").text(), "prayerLeaderAdd");
 });
 
+test("saved short assignments use the complete directory, never guesses or public profile data", () => {
+  const language = { useLanguage: () => ({ locale: "ko", t: key => key }) };
+  const app = appModuleLoader({ mocks: {
+    "@/components/language-provider": language, "./language-provider": language,
+  } });
+  const { prayerLeaderDirectory, visiblePrayerLeaders } = app("src/lib/prayer-leaders.ts");
+  const { PrayerProgram } = app("src/components/prayer-program.tsx");
+  const directory = prayerLeaderDirectory(["김하늘", "장소망", "임소망", "김다솜", "김다솜", "한사랑", "사랑"].map(name =>
+    ({ name, profile_avatar: { kind: "preset", preset: "bible-noah" } })));
+  const entries = ["시작기도 - 하늘", "릴레이 기도\n마무리 기도 : 소망", "장소망", "통성기도\n마무리 기도 - 다솜",
+    "마무리 기도 - 사랑", "하늘", "기도 하늘", "마무리 기도 - 하"].map(detail => ({ title: "기도", detail }));
+  const leaders = visiblePrayerLeaders(entries, directory);
+  assert.deepEqual(Array.from(leaders, x => x.name), ["김하늘", "장소망", "사랑"]);
+  const render = leaders => load(renderToStaticMarkup(createElement(PrayerProgram, { meeting: { entries }, leaders })));
+  const $ = render(leaders);
+  const rows = $(".prayer-worship-row");
+  assert.equal(rows.first().find(".prayer-leader").text(), "김하늘");
+  assert.equal(rows.first().find("img").attr("src"), "/avatars/bible/01-noah.webp");
+  assert.equal(rows.eq(2).find(".prayer-worship-kind").length, 0);
+  assert.equal(rows.eq(2).find(".prayer-line-pair .prayer-leader").text(), "장소망");
+  for (const i of [1, 3, 5, 6, 7]) assert.equal(rows.eq(i).find(".member-avatar").length, 0);
+  const guest = render([]);
+  assert.equal(guest(".member-avatar").length, 0);
+  assert.equal(guest(".prayer-leader").first().text(), "하늘");
+  assert.equal(entries[0].detail, "시작기도 - 하늘");
+});
+
 test("only unambiguous exact names in prayer lines get member avatars, never in public", () => {
   const language = { useLanguage: () => ({ locale: "ko", t: key => key }) };
   const loadApp = appModuleLoader({ mocks: {
