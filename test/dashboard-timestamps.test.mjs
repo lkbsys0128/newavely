@@ -37,6 +37,11 @@ test("dashboard timestamps hydrate identically across server and browser timezon
           assert.equal(text, expected, `${name}: ${zone}, ${value}`);
           html.push(renderToString(createElement("time", { dateTime: value }, text)));
         }
+        const abbreviation = expected.endsWith("GMT-8") ? "PST" : "PDT";
+        assert.equal(formatters.formatStatusUpdatedAt(value, "ko"), expected.replace(/GMT-[78]$/, abbreviation));
+        const english = formatters.formatStatusUpdatedAt(value, "en");
+        assert.ok(english.endsWith(` ${abbreviation}`));
+        assert.doesNotMatch(english, /GMT|UTC/);
       }
       assert.equal(new Set(html).size, 1);
     }
@@ -48,8 +53,9 @@ test("dashboard timestamps hydrate identically across server and browser timezon
 
 test("invalid timestamp fallbacks and timestamp strings remain unchanged", () => {
   assert.equal(formatters.formatStatusUpdatedAt("invalid"), "방금");
+  assert.equal(formatters.formatStatusUpdatedAt("invalid", "en"), "Just now");
   assert.equal(formatters.formatShortDateTime("invalid"), "invalid");
-  assert.match(source, /<time dateTime=\{message\.updatedAt\}>\{formatStatusUpdatedAt\(message\.updatedAt\)\}<\/time>/);
+  assert.match(source, /<time dateTime=\{message\.updatedAt\}>\{formatStatusUpdatedAt\(message\.updatedAt, locale\)\}<\/time>/);
 });
 
 test("mobile status cards keep the full timestamp visible below the content", () => {
