@@ -25,6 +25,7 @@ function setup({ status = "running", denied = false, claim = "claimed", matches 
   const client = { rpc: async (name, params) => {
     if (revoked) return { error: { code: "P0001" } };
     if (name === "get_prayer_generation_task") return { data: { input, status: rowStatus, created_at: now, api_trigger_id: "responses_v1" } };
+    if (name === "get_prayer_resource_research") return { error: { code: "PGRST202" } };
     if (name === "claim_prayer_response_result") {
       if (claimed || claim !== "claimed") return { data: { state: claimed ? "busy" : claim } };
       claimed = true;
@@ -180,4 +181,124 @@ test("durable worker resumes after pending results and transient failures", asyn
   assert.equal(sleeps, 2);
   const route = readFileSync(new URL("../src/app/api/prayer-agent/mcp/route.ts", import.meta.url), "utf8");
   assert.match(route, /config.provider === "responses".*status: 404/);
+});
+
+function setupResourceWorker({ searchCalls = 5, failRetry = false, loseCommit = false, resumeOnly = false } = {}) {
+  const songInput = { eventDate: "2026-12-23", beforeSongs: ["Known Song / Known Band"], afterSongs: [] };
+  const now = new Date().toISOString();
+  const [track, source, image, devotionalUrl] = [
+    "https://music.bugs.co.kr/track/212", "https://example.com/score", "https://example.com/score.png",
+    "https://www.duranno.com/qt/view/bible.asp?qtDate=2026-12-23",
+  ];
+  const identity = { title: "Known Song", artist: "Known Band", album: "", version: "", composer: "", lyricist: "" };
+  const proposal = { songs: [{ index: 0, identity, ambiguous: false, lyricsUrls: [track],
+    scores: resumeOnly ? [{ sourceUrl: source, imageUrls: [image] }] : [] }],
+    devotional: { date: songInput.eventDate, title: "Today's reading", book: 30, chapter: 6, passage: "아모스 6:8-14", sourceUrl: devotionalUrl } };
+  const next = { songs: [{ ...proposal.songs[0], lyricsUrls: [], scores: [{ sourceUrl: source, imageUrls: [image] }] }], devotional: null };
+  let order = [];
+  let status = "running";
+  let runId = "resp_initial";
+  let review = resumeOnly ? { response: "resp_initial" } : null;
+  let reserved = null;
+  let savedDraft = null;
+  let savedResult = null;
+  let postCount = 0;
+  let visionCount = 0;
+  let commits = 0;
+  const client = { rpc: async (name, params) => {
+    order.push(name);
+    if (name === "get_prayer_generation_task") return { data: { input: songInput, status, api_trigger_id: "responses_v1", created_at: now } };
+    if (name === "claim_prayer_response_result") return { data: { state: "claimed", run_id: runId } };
+    if (name === "get_prayer_resource_research") return { data: { history: [], usage: { searches: searchCalls, outputTokens: 600, researchResponses: 1 },
+      checkpoint: reserved, reviewCheckpoint: review?.response === runId ? review.checkpoint : null } };
+    if (name === "report_prayer_generation_status") return { data: jobRow({ input: songInput, status }) };
+    if (name === "checkpoint_prayer_resource_review") {
+      if (params.p_checkpoint) {
+        review = { response: runId, checkpoint: params.p_checkpoint };
+        return { data: { claimed: false, checkpoint: review.checkpoint } };
+      }
+      if (review?.response === runId) return { data: { claimed: false, checkpoint: review.checkpoint ?? null } };
+      review = { response: runId };
+      return { data: { claimed: true, checkpoint: null } };
+    }
+    if (name === "reserve_prayer_resource_retry") {
+      if (reserved) return { data: false };
+      reserved = params.p_checkpoint;
+      return { data: true };
+    }
+    if (name === "commit_prayer_research_step") {
+      if (++commits === 1 && loseCommit) return { error: { code: "08006" } };
+      runId = params.p_response_id;
+      return { data: true };
+    }
+    if (name === "save_prayer_generation_draft") {
+      status = "needs_input"; savedDraft = params.p_draft;
+      return { data: { status } };
+    }
+    if (name === "complete_prayer_generation_request") {
+      savedResult = params.p_result; status = "completed";
+      return { data: { status } };
+    }
+    throw new Error(name);
+  } };
+  const load = createPrayerModuleLoader({ env, fetch: async (url) => {
+    const html = url === track
+      ? '<meta property="sc:track_title" content="Known Song"><meta property="sc:artist_nm" content="Known Band"><div class="lyricsContainer"><xmp>fixture lyrics</xmp></div>'
+      : '<div class="date">2026.12.23</div><h1><em>Today\'s reading</em><span>아모스 6:8-14</span></h1>';
+    return new Response(html, { headers: { "content-type": "text/html" } });
+  }, mocks: {
+    "@supabase/supabase-js": { createClient: () => client }, "next/cache": { revalidatePath() {} },
+    "./prayer-responses-client": {
+      getPrayerResponse: async () => ({ status: "resource_research", proposal: runId === "resp_initial" ? proposal : next,
+        observedUrls: [track, source, image, devotionalUrl], failed: false }),
+      triggerPrayerResponse: async (_config, data) => {
+        postCount += 1;
+        assert.equal(data.resources, "retry");
+        const retry = JSON.parse(data.input);
+        assert.equal(retry.devotional, false);
+        assert.deepEqual(retry.songs[0].resources, ["score"]);
+        if (failRetry) throw new Error("unknown provider acknowledgement");
+        return { runId: "resp_retry" };
+      },
+      verifyPrayerScoreBatches: async () => { visionCount += 1; return [true]; },
+    },
+  } });
+  const run = load("src/lib/prayer-response-completion.ts").completePrayerResponse;
+  return { tick: () => run(requestId, songInput), state: () => ({ order, savedDraft, savedResult, postCount, visionCount, commits }) };
+}
+
+test("durable sparse retry resumes verified siblings, handles a lost commit, and saves only once", async () => {
+  const app = setupResourceWorker({ loseCommit: true });
+  assert.equal(await app.tick(), false);
+  assert.equal(app.state().postCount, 1);
+  assert.equal(app.state().commits, 2);
+  assert.equal(await app.tick(), true);
+  assert.equal(await app.tick(), true);
+  const state = app.state();
+  assert.equal(state.savedResult.songs[0].lyricsUrl, "https://music.bugs.co.kr/track/212");
+  assert.equal(state.visionCount, 1);
+  assert.equal(state.savedDraft, null);
+  assert.equal(state.order.filter((name) => name === "complete_prayer_generation_request").length, 1);
+});
+
+test("budget exhaustion and uncertain retry preserve the private draft without redispatch", async () => {
+  for (const options of [{searchCalls: 18}, {failRetry: true}]) {
+    const app = setupResourceWorker(options);
+    await app.tick();
+    await app.tick();
+    const state = app.state();
+    assert.equal(state.postCount, options.failRetry ? 1 : 0);
+    assert.equal(state.visionCount, 0);
+    assert.equal(state.savedDraft.entries[1].sourceUrl, "https://music.bugs.co.kr/track/212");
+    assert.equal(state.savedResult, null);
+  }
+});
+
+test("resuming an interrupted image inspection retains source data without a second paid vision call", async () => {
+  const app = setupResourceWorker({ searchCalls: 18, resumeOnly: true });
+  assert.equal(await app.tick(), true);
+  assert.equal(app.state().visionCount, 0);
+  assert.equal(app.state().postCount, 0);
+  assert.equal(app.state().savedDraft.entries[1].sourceUrl, "https://music.bugs.co.kr/track/212");
+  assert.deepEqual(JSON.parse(JSON.stringify(app.state().savedDraft.entries[1].additionalSourceUrls)), ["https://example.com/score"]);
 });

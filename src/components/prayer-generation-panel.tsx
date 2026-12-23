@@ -11,6 +11,7 @@ import { startVisiblePolling } from "@/lib/visible-polling";
 import { AiSkillGuide } from "./ai-skill-guide";
 import { AiGenerationProgress } from "./ai-generation-progress";
 import { prayerProgressStageIndex, prayerProgressSteps, type AiProgressState } from "@/lib/ai-generation-progress";
+import { prayerDraftIssueText } from "@/lib/prayer-resource-issues";
 
 type Draft = { eventDate: string; beforeSongs: string[]; afterSongs: string[]; savedDraft?: GenerationJob["draft"] };
 type Submission = Draft & { requestId: string };
@@ -236,7 +237,7 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
     {!job ? <form className="management-form prayer-generation-form" onSubmit={(event) => {
       event.preventDefault(); if (!job && !uncertain) void generate();
     }}>
-      <p className="meta prayer-generation-hint">특정 버전을 원하면 곡명 뒤에 가수도 적어주세요. 생성이 끝나면 저장되며, 가장 최신 날짜의 기도회는 공개됩니다.</p>
+      <p className="meta prayer-generation-hint">{t("prayerResearchVersionHint")}</p>
       <div className="prayer-generation-date"><label>기도회 날짜<input type="date" required value={shown.eventDate} disabled={fieldsDisabled} onChange={(event) => {
         draftTouched.current = true; submission.current = null; setDraft((current) => ({ ...current, eventDate: event.target.value }));
       }} /></label></div>
@@ -275,7 +276,7 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
       {job.draft ? <div className="prayer-generation-summary"><ul>{job.draft.entries.map((entry, index) => {
         if (!["찬양", "묵상/나눔"].includes(entry.title)) return null;
         const missing = job.draft!.issues.filter((issue) => issue.entryIndex === index);
-        return <li key={index}><span>{entry.detail || entry.title}</span><span className="meta">{missing.length ? missing.map((issue) => issue.message).join(" · ") : "자료 확인 완료"}</span></li>;
+        return <li key={index}><span>{entry.detail || entry.title}</span><span className="meta">{missing.length ? missing.map((issue) => prayerDraftIssueText(issue.message, t)).join(" · ") : t("prayerResearchVerified")}</span></li>;
       })}</ul></div> : null}
       {saved && job.meetingId ? <div className="prayer-generation-actions"><EditOptions label={t("editOrder")}><Link href={`/prayer?id=${encodeURIComponent(job.meetingId)}&edit=1`}><Pencil size={17} />{t("editContent")}</Link></EditOptions><Link className="secondary-button prayer-generation-open" href={`/prayer?id=${encodeURIComponent(job.meetingId)}`}>기도회 보기<ChevronRight size={16} /></Link></div> : null}
       {saved && job.resultSummary ? <div className="prayer-generation-summary">

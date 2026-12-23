@@ -47,6 +47,34 @@ test("Responses dispatch exposes research only, no MCP, callback URL or write ca
   assert.equal(result.conversationUrl, null);
 });
 
+test("optimized Responses use bounded independent research and retrieve search evidence", async () => {
+  for (const phase of ["initial", "retry"]) {
+    await triggerPrayerResponse(config, { requestId, input: "test slots", resources: phase }, async (_url, options) => {
+      const body = JSON.parse(options.body);
+      assert.equal(body.max_tool_calls, phase === "initial" ? 12 : 6);
+      assert.equal(body.max_output_tokens, phase === "initial" ? 4000 : 2600);
+      assert.deepEqual(body.tools, [{ type: "web_search" }]);
+      assert.deepEqual(body.include, ["web_search_call.action.sources"]);
+      assert.equal(body.previous_response_id, undefined);
+      return Response.json({ ...run(), metadata: { prayer_request_id: requestId, prayer_pipeline: "resource_v2" } });
+    });
+  }
+  const track = "https://music.bugs.co.kr/track/10";
+  const state = await getPrayerResponse(config, "resp_test", requestId, async (url) => {
+    assert.equal(new URL(url).searchParams.get("include[]"), "web_search_call.action.sources");
+    return Response.json({ ...run("completed"), metadata: { prayer_request_id: requestId, prayer_pipeline: "resource_v2" }, output: [
+      { type: "web_search_call", action: { sources: [{ type: "url", url: track }] } },
+      { type: "message", content: [{ type: "output_text", text: JSON.stringify({ songs: [
+        { index: 0, identity: { title: "Title", artist: "Band", album: "", composer: "", lyricist: "", version: "" }, lyricsUrls: [track], scores: [], ambiguous: false },
+        { index: 1, identity: "INVALID" },
+      ], devotional: null }) }] },
+    ] });
+  });
+  assert.equal(state.status, "resource_research");
+  assert.deepEqual(JSON.parse(JSON.stringify(state.observedUrls)), [track]);
+  assert.equal(state.proposal.songs.length, 1);
+});
+
 test("source tool calls resume the same response context instead of being mistaken for empty final output", async () => {
   const call = { type: "function_call", name: "read_prayer_sources", call_id: "call_fixture", arguments: JSON.stringify({ urls: ["https://music.bugs.co.kr/track/474529"] }) };
   const state = await getPrayerResponse(config, "resp_test", requestId, async () => Response.json({ ...run("completed"), output: [call] }));

@@ -30,6 +30,8 @@ export function PrayerEntryLinks({ entry }: { entry: PrayerEntry }) {
       const Icon = lyrics ? FileText : bible || label === "성경 말씀" ? BookOpen : ExternalLink;
       const text = lyrics ? t("prayerLyrics") : label === "성경 말씀" ? t("prayerScripture")
         : label === "악보" ? t("prayerScore") : label === "악보 원문 (네이버 블로그)" ? t("prayerBlogScore")
+        : label === "악보 원문" ? t("prayerScoreSource") : label === "악보 PDF (원문)" ? t("prayerPdfScore")
+        : label === "악보 구매·이용 안내" ? t("prayerScorePurchase")
         : label || (bible ? `${bible.label} · ${t("prayerScripture")}` : `${t("prayerLink")}${links.length > 1 ? ` ${index + 1}` : ""}`);
       return <a key={url} className="prayer-source-link" href={url} target="_blank" rel="noopener noreferrer">
         <Icon size={16} aria-hidden /><span>{text}</span>

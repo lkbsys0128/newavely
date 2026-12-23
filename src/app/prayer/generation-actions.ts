@@ -11,6 +11,7 @@ import { AgentDispatchError, getWorkspaceAgentRun, triggerWorkspaceAgent } from 
 import { triggerPrayerResponse } from "@/lib/prayer-responses-client";
 import { completePrayerResponse } from "@/lib/prayer-response-completion";
 import { schedulePrayerCompletion } from "@/lib/prayer-workflow-server";
+import { prayerResearchContextSchema, prayerResourceSearchInput } from "@/lib/prayer-resource-research";
 
 type ActionResult = { ok: boolean; message: string; job?: GenerationJob; jobs?: GenerationJob[]; uncertain?: boolean };
 class GenerationAccessError extends Error {}
@@ -61,7 +62,19 @@ export async function startPrayerGeneration(value: unknown): Promise<ActionResul
         if (reserved.error) throw new AgentDispatchError(false);
         if (reserved.data !== true) return { ok: true, message: "이미 접수된 요청의 진행 상태를 확인하고 있습니다.", job };
       }
-      const event = { requestId, input: buildPrayerAgentInput(config, requestId, token, input) };
+      const event: { requestId: string; input: string; resources?: "initial" } = {
+        requestId, input: buildPrayerAgentInput(config, requestId, token, input),
+      };
+      if (config.provider === "responses") {
+        const context = await client.rpc("get_prayer_resource_research", { p_id: requestId, p_token: token });
+        if (context.error?.code === "P0001") return { ok: false, message: "이 생성 요청의 자료 확인 권한이 종료됐습니다.", job };
+        if (context.error && context.error.code !== "PGRST202") throw new AgentDispatchError(false);
+        if (!context.error) {
+          const parsedContext = prayerResearchContextSchema.parse(context.data);
+          event.input = prayerResourceSearchInput(input, parsedContext.history);
+          event.resources = "initial";
+        }
+      }
       const dispatched = config.provider === "responses" ? await triggerPrayerResponse(config, event) : await triggerWorkspaceAgent(config, event);
       const marked = config.provider === "responses" ? await client.rpc("mark_prayer_response_dispatched", {
         p_id: requestId, p_token: token, p_response_id: dispatched.runId,

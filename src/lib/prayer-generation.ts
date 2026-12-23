@@ -2,6 +2,7 @@ import { z } from "zod";
 import { bibleBooks, buildBibleLink } from "./bible-links";
 import { prayerMeetingSchema, type PrayerEntry } from "./prayer-meetings";
 import { safeSourceUrl } from "./prayer-source-search";
+import { isPrayerLyricsUrl } from "./prayer-resource-links";
 import { prayerProgressMessages, type PrayerProgressStage } from "./ai-generation-progress";
 
 const singleLine = (max: number) => z.string().trim().min(1).max(max).refine((value) => !/[\r\n\u0000-\u001f]/.test(value), "한 줄로 입력해주세요.");
@@ -73,7 +74,7 @@ const verifiedSongSchema = z.object({
   requestedTitle: singleLine(120),
   title: singleLine(120),
   artist: singleLine(120),
-  lyricsUrl: sourceUrl.refine(isBugsLyricsUrl, "벅스 곡 페이지 주소가 필요합니다."),
+  lyricsUrl: sourceUrl.refine(isPrayerLyricsUrl, "지원되는 가사 제공처의 곡 페이지 주소가 필요합니다."),
   scoreImageUrl: sourceUrl.refine((value) => !isDevotionalHost(value), "생명의삶 출처는 악보 링크로 넣을 수 없습니다."),
   additionalScoreImageUrls: z.array(sourceUrl.refine((value) => !isDevotionalHost(value))).max(8).optional(),
   scoreSourceUrl: sourceUrl,
