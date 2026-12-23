@@ -10,7 +10,7 @@ import type { AttendanceEvent } from "@/lib/types";
 import { DisclosurePanel } from "@/components/disclosure-panel";
 import { EditableForm } from "@/components/editable-form";
 import { useLanguage } from "@/components/language-provider";
-import { Trash2 } from "lucide-react";
+import { ClipboardCheck, HandHeart, IdCard, Link2, ListPlus, MessageSquareText, Settings2, Trash2 } from "lucide-react";
 import { MemberStatusComposer } from "@/components/member-status-composer";
 import { DeputyRoleControl } from "@/components/permission-center";
 import {
@@ -66,6 +66,7 @@ export function MemberDetailPageContent({
   memberLinkRequests = [],
   memberStatusMessages = [],
   eyebrow = "멤버 상세",
+  personalProfile = false,
   backHref = "/members",
   backLabel = "목록",
   showLinkRequest = false,
@@ -80,6 +81,7 @@ export function MemberDetailPageContent({
   memberLinkRequests?: MemberLinkRequest[];
   memberStatusMessages?: MemberStatusMessage[];
   eyebrow?: string;
+  personalProfile?: boolean;
   backHref?: string | null;
   backLabel?: string;
   showLinkRequest?: boolean;
@@ -147,12 +149,12 @@ export function MemberDetailPageContent({
   const linkableMembers = assignableMembers.filter((item) => item.id !== member.id && !item.authUserId);
 
   return (
-    <div className="editor-workspace" data-editor-active={canEditProfile ? "true" : undefined}>
+    <div className={personalProfile ? "editor-workspace profile-workspace" : "editor-workspace"} data-editor-active={canEditProfile ? "true" : undefined}>
       <header className="topbar workspace-heading">
         <div className="topbar-title-group">
           {member.authUserId === user.id ? <ProfileAvatarEditor value={member.customFields.profile_avatar} /> : <MemberAvatar value={member.customFields.profile_avatar} size="large" />}
           <div>
-            <p className="eyebrow">{eyebrow}</p>
+            <p className="eyebrow">{personalProfile ? t("profile") : eyebrow}</p>
             <h1>{member.displayName}</h1>
             <p className="meta">
               {member.groupName} · {statusLabels[member.status]}
@@ -171,13 +173,13 @@ export function MemberDetailPageContent({
         </div> : null}
       </header>
       <PageViews defaultView={showLinkRequest ? "account-link" : "basic-info"} views={[
-        { id: "basic-info", label: "viewBasicInfo" },
-        ...(isOwnProfile ? [{ id: "today-message", label: "viewUpdates" as const }] : []),
-        ...(showLinkRequest ? [{ id: "account-link", label: "viewLinkAccount" as const }] : []),
-        { id: "custom-fields", label: "viewAdditionalInfo" },
-        { id: "attendance-history", label: "viewAttendanceHistory" },
-        { id: "care-followups", label: "viewCare" },
-        ...(canManageDefinitions ? [{ id: "custom-field-definitions", label: "viewFields" as const }] : []),
+        { id: "basic-info", label: "viewBasicInfo", icon: personalProfile && <IdCard className="profile-view-icon" aria-hidden="true" /> },
+        ...(isOwnProfile ? [{ id: "today-message", label: "viewUpdates" as const, icon: personalProfile && <MessageSquareText className="profile-view-icon" aria-hidden="true" /> }] : []),
+        ...(showLinkRequest ? [{ id: "account-link", label: "viewLinkAccount" as const, icon: personalProfile && <Link2 className="profile-view-icon" aria-hidden="true" /> }] : []),
+        { id: "custom-fields", label: "viewAdditionalInfo", icon: personalProfile && <ListPlus className="profile-view-icon" aria-hidden="true" /> },
+        { id: "attendance-history", label: "viewAttendanceHistory", icon: personalProfile && <ClipboardCheck className="profile-view-icon" aria-hidden="true" /> },
+        { id: "care-followups", label: "viewCare", icon: personalProfile && <HandHeart className="profile-view-icon" aria-hidden="true" /> },
+        ...(canManageDefinitions ? [{ id: "custom-field-definitions", label: "viewFields" as const, icon: personalProfile && <Settings2 className="profile-view-icon" aria-hidden="true" /> }] : []),
       ]}>
 
       <PageView view="today-message">

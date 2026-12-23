@@ -5,7 +5,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { useLanguage } from "./language-provider";
 import { TabTransition } from "./tab-transition";
 
-type View = { id: string; label: MessageKey; aliases?: string[]; navigation?: boolean };
+type View = { id: string; label: MessageKey; aliases?: string[]; navigation?: boolean; icon?: ReactNode };
 const ActivePageView = createContext<string | undefined>(undefined);
 
 function subscribe(sync: () => void) {
@@ -51,8 +51,9 @@ export function PageViews({ views, defaultView, children }: {
   return (
     <ActivePageView.Provider value={active}>
       {navigationViews.length > 1 ? <div ref={navigation} className="web-bulletin-reader-nav page-view-tabs" role="group" aria-label={t("editorPageSections")} lang={locale}>
-        {navigationViews.map(({ id, label }) => (
+        {navigationViews.map(({ id, label, icon }) => (
           <button aria-pressed={active === id} key={id} onClick={() => select(id)} type="button">
+            {icon}
             {t(label)}
           </button>
         ))}
