@@ -66,6 +66,7 @@ export function MemberDetailPageContent({
   memberLinkRequests = [],
   memberStatusMessages = [],
   eyebrow = "멤버 상세",
+  personalProfile = false,
   backHref = "/members",
   backLabel = "목록",
   showLinkRequest = false,
@@ -80,6 +81,7 @@ export function MemberDetailPageContent({
   memberLinkRequests?: MemberLinkRequest[];
   memberStatusMessages?: MemberStatusMessage[];
   eyebrow?: string;
+  personalProfile?: boolean;
   backHref?: string | null;
   backLabel?: string;
   showLinkRequest?: boolean;
@@ -147,12 +149,12 @@ export function MemberDetailPageContent({
   const linkableMembers = assignableMembers.filter((item) => item.id !== member.id && !item.authUserId);
 
   return (
-    <div className="editor-workspace" data-editor-active={canEditProfile ? "true" : undefined}>
+    <div className={personalProfile ? "editor-workspace profile-workspace" : "editor-workspace"} data-editor-active={canEditProfile ? "true" : undefined}>
       <header className="topbar workspace-heading">
         <div className="topbar-title-group">
           {member.authUserId === user.id ? <ProfileAvatarEditor value={member.customFields.profile_avatar} /> : <MemberAvatar value={member.customFields.profile_avatar} size="large" />}
           <div>
-            <p className="eyebrow">{eyebrow}</p>
+            <p className="eyebrow">{personalProfile ? t("profile") : eyebrow}</p>
             <h1>{member.displayName}</h1>
             <p className="meta">
               {member.groupName} · {statusLabels[member.status]}

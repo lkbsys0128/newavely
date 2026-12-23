@@ -47,6 +47,41 @@
 .attendance-record-detail { padding: 16px 0; border-block: 1px solid var(--line); margin-bottom: 16px; font-size: 14px; overflow-wrap: anywhere; }
 .attendance-record-detail p { margin-block: 6px 0; }
 .member-identity { display: flex; align-items: center; gap: 10px; }
+@media (max-width: 760px) {
+  :root .main-content .profile-workspace > .workspace-heading {
+    margin-block-end: 0;
+    padding-block: 2px 16px;
+  }
+
+  :root .main-content .profile-workspace .topbar-title-group {
+    align-items: flex-start;
+    gap: 12px;
+    width: 100%;
+  }
+
+  .profile-workspace .topbar-title-group > div { min-width: 0; }
+  .profile-workspace .workspace-heading .member-avatar.large { width: 64px; height: 64px; }
+  .profile-workspace .workspace-heading .member-avatar-trigger { flex: none; padding: 0; }
+  .profile-workspace .workspace-heading .avatar-edit-badge { bottom: 0; }
+
+  :root .main-content .profile-workspace .workspace-heading h1 {
+    font-size: var(--page-title-size);
+    font-weight: var(--font-weight-ui);
+    line-height: 1.2;
+    letter-spacing: var(--heading-tracking);
+    overflow-wrap: anywhere;
+  }
+
+  :root .main-content .profile-workspace .workspace-heading .meta {
+    margin-block-start: 4px;
+    color: var(--secondary-ink);
+    font-size: .875rem;
+    line-height: 1.45;
+  }
+
+  .profile-workspace .workspace-heading .member-last-attendance { margin-block-end: 0; }
+}
+
 .member-avatar { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--soft); color: var(--muted); overflow: hidden; }
 .member-avatar.large { width: 72px; height: 72px; }
 .member-avatar svg { width: 65%; height: 65%; }

@@ -44,7 +44,7 @@ export function MobileAwareNav({ items, mobile, onNavigate }: {
     const Icon = navIcons[href] ?? Link2;
     return (
       <Link aria-current={activeHref === href ? "page" : undefined} href={href} key={href} onNavigate={onNavigate}>
-        <Icon className="nav-icon" size={mobile ? 21 : 22} strokeWidth={mobile ? 1.75 : undefined} aria-hidden="true" />
+        <Icon className="nav-icon" size={22} strokeWidth={mobile ? 1.75 : undefined} aria-hidden="true" />
         <span>{navMessageKeys[href] ? t(navMessageKeys[href]) : label}</span>
       </Link>
     );
@@ -55,7 +55,9 @@ export function MobileAwareNav({ items, mobile, onNavigate }: {
       {mobile ? groupNavItems(items).map(section => (
         <section className="nav-purpose" aria-labelledby={`nav-heading-${section.id}`} key={section.id}>
           <h2 id={`nav-heading-${section.id}`}>{t(section.label)}</h2>
-          <div className="nav-purpose-items">{section.items.map(renderItem)}</div>
+          <div className={section.id === "worship" ? "nav-purpose-items nav-worship-shortcuts" : "nav-purpose-items"}>
+            {section.items.map(renderItem)}
+          </div>
         </section>
       )) : items.map(renderItem)}
     </nav>

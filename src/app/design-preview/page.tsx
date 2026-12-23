@@ -63,7 +63,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     user={{ id: "design-preview", name: "미리보기", email: "preview@example.test", role: "admin" }}
     member={{ ...sampleMembers[0], authUserId: "design-preview", email: "preview@example.test", attendanceHistory: ["2026-11-08", "2026-11-15", "2026-11-22", "2026-11-29", "2026-12-06"].flatMap((date, index) => ["주일 예배", "순모임"].map((title, kind) => ({ eventId: `${date}-${kind}`, eventDate: date, title, status: index === 2 ? "excused" as const : index === 3 && kind === 1 ? "absent" as const : "present" as const, note: index === 2 ? "개인 일정" : "", excuseStartDate: "", excuseEndDate: "" }))) }}
     attendanceEvents={["2026-11-08", "2026-11-15", "2026-11-22", "2026-11-29", "2026-12-06"].flatMap((date) => ["주일 예배", "순모임"].map((title, kind) => ({ id: `${date}-${kind}`, eventDate: date, title })))}
-    backHref={null} members={sampleMembers} groups={sampleGroups} customFieldDefinitions={[]} /></main>;
+    personalProfile backHref={null} members={sampleMembers} groups={sampleGroups} customFieldDefinitions={[]} /></main>;
   if (view === "feedback") return <main className="main-content"><FeedbackPageContent
     user={{ id: "design-preview", name: "미리보기", email: "preview@example.test", role: "admin" }}
     members={sampleMembers} groups={sampleGroups} adminFeedbackMessages={[{

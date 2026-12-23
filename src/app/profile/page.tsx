@@ -46,7 +46,7 @@ export default async function ProfilePage() {
             customFieldDefinitions={readyData.customFieldDefinitions}
             memberLinkRequests={readyData.memberLinkRequests}
             memberStatusMessages={readyData.memberStatusMessages}
-            eyebrow="내 프로필"
+            personalProfile
             backHref={null}
             showLinkRequest={member.status === "new"}
           />
