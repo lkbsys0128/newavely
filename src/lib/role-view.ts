@@ -17,6 +17,7 @@ export function roleViewSnapshot(role: ViewRole) {
       : item.href === "/profile" ? "scopeSelf"
       : item.href === "/" ? "scopeShared"
       : item.href === "/calendar" ? admin ? "scopeCalendarManage" : "scopeCalendarRead"
+      : item.href === "/guide" ? "scopePublic"
       : item.href === "/links" ? hasPermission(role, "links:write") ? "scopeLinksManage" : "scopeLinksRead"
       : item.href === "/feedback" ? admin ? "scopeFeedbackManage" : "scopeFeedback"
       : item.href === "/members" || item.href === "/groups" ? role === "welcome" ? "scopeSelf" : scope

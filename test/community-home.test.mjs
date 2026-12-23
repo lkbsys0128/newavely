@@ -46,10 +46,10 @@ test("prayer page has no duplicate sign-in action", () => {
   assert.match(read("../src/components/navigation-tools.tsx"), /t\("signIn"\)/);
 });
 
-test("guest home places Google sign-in between the public bulletin and shortcuts", () => {
+test("guest home places Google sign-in and the first-use guide between the public bulletin and shortcuts", () => {
   const cover = read("../src/components/member-space/navigation.tsx").split("export function GuestCover")[1];
   assert.match(cover, /<Login viewer="guest" path="\/" \/>/);
-  assert.match(cover, /\{edition\}\s*<div className="mx-guest-access">\s*<Login viewer="guest"[^>]*\/>\s*<nav className="mx-guest-shortcuts"/);
+  assert.match(cover, /\{edition\}\s*<div className="mx-guest-access">\s*<div className="mx-guest-sign-in">\s*<Login viewer="guest"[^>]*\/>\s*<Link href="\/guide"[^>]*>\{t\("firstVisitGuide"\)\}<\/Link>\s*<\/div>\s*<nav className="mx-guest-shortcuts"/);
   const styles = read("../src/app/mobile-first.css");
   assert.match(styles, /\.mx-cover-guest \.mx-guest-access \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
   assert.doesNotMatch(cover, /<footer>|THE WEEKLY WAVE|mxGroup/);

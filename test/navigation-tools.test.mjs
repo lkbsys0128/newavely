@@ -9,10 +9,10 @@ const { individualKeys } = loadTsModule("../src/lib/permission-center.ts");
 const tools = read("../src/components/navigation-tools.tsx");
 const menu = read("../src/app/mobile-menu.css");
 
-const publicPages = ["/prayer", "/bulletin", "/links"];
-const memberPages = ["/", "/profile", "/calendar", "/prayer", "/bulletin", "/links", "/feedback", "/permissions"];
-const staffPages = ["/", "/profile", "/members", "/groups", "/attendance", "/calendar", "/prayer", "/bulletin", "/links", "/feedback", "/permissions"];
-const allPages = ["/", "/profile", "/members", "/new-family", "/groups", "/attendance", "/calendar", "/prayer", "/bulletin", "/worship", "/sermons", "/links", "/feedback", "/permissions", "/audit"];
+const publicPages = ["/prayer", "/bulletin", "/links", "/guide"];
+const memberPages = ["/", "/profile", "/calendar", ...publicPages, "/feedback", "/permissions"];
+const staffPages = ["/", "/profile", "/members", "/groups", "/attendance", "/calendar", ...publicPages, "/feedback", "/permissions"];
+const allPages = ["/", "/profile", "/members", "/new-family", "/groups", "/attendance", "/calendar", "/prayer", "/bulletin", "/worship", "/sermons", "/links", "/guide", "/feedback", "/permissions", "/audit"];
 const ministry = ["ministryLead", "sermons", "calendar"];
 const sectionOrder = ["worship", "community", "personal", "operations", "resources"];
 const routes = items => Array.from(items, item => item.href);
