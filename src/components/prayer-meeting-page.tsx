@@ -124,7 +124,7 @@ export function PrayerMeetingPage({ meeting, viewer, isAdmin = false, leaders = 
         setDirty(false); setEditing(false); router.push(`/prayer?id=${result.id}`); router.refresh();
       });
     }}>
-      <p className="editor-notice" lang={locale}>{t(replacement ? "prayerRegenerateDraftNotice" : "prayerEditorNotice")} {viewer && t("mxAutoSharing")}</p>
+      <p className="editor-notice" lang={locale}>{t(replacement ? "prayerRegenerateDraftNotice" : "prayerEditorNotice")} {replacement && t("prayerRegeneratePrivacy")} {viewer && t("mxAutoSharing")}</p>
       <div className="prayer-editor-top"><label>{replacement ? t("prayerRegenerateDate") : "기도회 날짜"}<input type="date" required value={date} readOnly={Boolean(replacement)} disabled={pending} onChange={(event) => { setDate(event.target.value); setDirty(true); }} /></label>
       </div>
       {generationDraft && draftIssues.length ? <div role="status" lang={locale}><strong>{t("prayerResearchDraftIssues")}</strong><ul>{draftIssues.map((issue) => <li key={issue}>{prayerDraftIssueText(issue, t)}</li>)}</ul></div> : null}
