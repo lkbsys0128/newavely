@@ -1,11 +1,52 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import {
+  BookOpen, CalendarDays, CalendarPlus, ChartNoAxesColumn, ClipboardCheck, Files, HandHeart,
+  History, IdCard, Inbox, LayoutList, Link2, ListChecks, ListPlus, MessageSquareText, Network,
+  PencilLine, Send, Settings2, ShieldCheck, UserRoundCheck, UserRoundPlus, UsersRound, type LucideIcon,
+} from "lucide-react";
 import type { MessageKey } from "@/lib/i18n";
 import { useLanguage } from "./language-provider";
 import { TabTransition } from "./tab-transition";
 
 type View = { id: string; label: MessageKey; aliases?: string[]; navigation?: boolean };
+const sectionIcons: Partial<Record<MessageKey, LucideIcon>> = {
+  viewBasicInfo: IdCard,
+  viewUpdates: MessageSquareText,
+  viewLinkAccount: Link2,
+  viewAdditionalInfo: ListPlus,
+  viewAttendanceHistory: ClipboardCheck,
+  viewCare: HandHeart,
+  viewFields: Settings2,
+  groupOverview: LayoutList,
+  groupByGroup: Network,
+  viewPrayerOrder: ListChecks,
+  viewPrayerHistory: History,
+  viewOverview: LayoutList,
+  viewStatistics: ChartNoAxesColumn,
+  viewBirthdays: CalendarDays,
+  viewGroupRoster: UsersRound,
+  viewMinistries: HandHeart,
+  viewMonth: CalendarDays,
+  viewSchedule: LayoutList,
+  viewCalendarEdit: CalendarPlus,
+  viewRoster: UsersRound,
+  viewDuplicates: Files,
+  viewApplications: UserRoundPlus,
+  viewFeedbackInbox: Inbox,
+  viewFeedbackSent: Send,
+  viewCompose: PencilLine,
+  viewAttendance: ClipboardCheck,
+  mxPrayerTab: HandHeart,
+  viewSermonEditor: PencilLine,
+  sermonRecent: BookOpen,
+  pcMine: ShieldCheck,
+  pcManageTab: UsersRound,
+  viewLinkRequests: Link2,
+  viewAccountRestore: UserRoundCheck,
+  roleViews: IdCard,
+};
 const ActivePageView = createContext<string | undefined>(undefined);
 
 function subscribe(sync: () => void) {
@@ -50,12 +91,14 @@ export function PageViews({ views, defaultView, children }: {
 
   return (
     <ActivePageView.Provider value={active}>
-      {navigationViews.length > 1 ? <div ref={navigation} className="web-bulletin-reader-nav page-view-tabs" role="group" aria-label={t("editorPageSections")} lang={locale}>
-        {navigationViews.map(({ id, label }) => (
-          <button aria-pressed={active === id} key={id} onClick={() => select(id)} type="button">
-            {t(label)}
-          </button>
-        ))}
+      {navigationViews.length > 1 ? <div ref={navigation} className="web-bulletin-reader-nav page-view-tabs" data-section-tabs="" role="group" aria-label={t("editorPageSections")} lang={locale}>
+        {navigationViews.map(({ id, label }) => {
+          const Icon = sectionIcons[label] ?? LayoutList;
+          return <button aria-pressed={active === id} key={id} onClick={() => select(id)} type="button">
+            <Icon className="section-tab-icon" aria-hidden="true" />
+            <span>{t(label)}</span>
+          </button>;
+        })}
       </div> : null}
       <TabTransition active={active} ids={navigationViews.map(view => view.id)} onChange={select}>{children}</TabTransition>
     </ActivePageView.Provider>

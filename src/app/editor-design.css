@@ -231,7 +231,7 @@
 
 :root .management-content .topbar h1 {
   margin-block: 0;
-  font-size: clamp(24px, 3vw, 32px);
+  font-size: var(--page-title-size);
 }
 
 :root .management-content .topbar .meta {

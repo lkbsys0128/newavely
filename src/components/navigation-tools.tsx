@@ -111,7 +111,7 @@ export function NavigationMenu({ items, signedIn, authEnabled, initialTextSize, 
   initialTextSize: TextSize;
   canManageSeasonal: boolean;
 }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const pathname = usePathname();
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -222,6 +222,7 @@ export function NavigationMenu({ items, signedIn, authEnabled, initialTextSize, 
       <dialog ref={dialog} className="sidebar-menu" id="navigation-panel" aria-label={t("mainMenu")} onClose={() => setMode("closed")}>
         <header className="nav-overlay-header">
           <NavigationBrand onNavigate={closeMenu} />
+          {mode === "mobile" && <span className="nav-overlay-title" lang={locale}>{t("menu")}</span>}
           {mode === "mobile" && account}
           <div className="navigation-tools header-menu-tools">
             <button ref={closeButton} className="nav-tool" type="button" aria-label={t("navClose")} onClick={closeMenu}>

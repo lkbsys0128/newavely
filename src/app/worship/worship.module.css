@@ -27,7 +27,7 @@
 }
 .board .icon { width: 44px; display: grid; place-items: center; flex-shrink: 0; color: var(--muted); }
 .top, .date, .summary, .summary > div, .actions { display: flex; align-items: center; gap: 10px; }
-.top h1 { margin: 0 auto 0 0; font-size: 1.55rem; line-height: 1.25; font-weight: var(--font-weight-ui); }
+.top h1 { margin: 0 auto 0 0; font-size: var(--page-title-size); line-height: 1.25; font-weight: var(--font-weight-ui); }
 .top .icon { margin-right: -8px; }
 .board small { font-size: .8125rem; color: var(--muted); line-height: 1.5; }
 .date { justify-content: space-between; margin: 12px -8px 14px; }
@@ -180,7 +180,6 @@
 }
 @media (max-width: 370px) {
   .top { gap: 6px; }
-  .top h1 { font-size: 1.3rem; }
   .board .row { gap: 6px; }
   .date time { font-size: 1rem; }
   .board .options button { font-size: .8125rem; }

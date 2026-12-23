@@ -26,7 +26,7 @@
   justify-items: center;
   gap: 7px;
   color: var(--secondary-ink);
-  font-size: 13px;
+  font-size: var(--ui-meta-size);
   background: none;
   border: 0;
   padding: 0;
@@ -47,7 +47,7 @@
   padding-block: 12px;
 }
 .period, .columns, .legend, .leaders, .name small, .care a > span {
-  font-size: 13px;
+  font-size: var(--ui-meta-size);
   color: var(--secondary-ink);
   font-weight: 400;
 }
@@ -92,7 +92,7 @@
 .columns { padding-block: 12px; }
 .columns > :not(:first-child) { text-align: center; }
 .person { padding-block: 10px; min-height: 54px; }
-.personName { gap: 9px; font-size: 15px; }
+.personName { gap: 9px; font-size: var(--ui-text-size); }
 .personName :global(.member-avatar) { flex: 0 0 32px; width: 32px; height: 32px; }
 .history { justify-content: center; gap: clamp(1px, 1cqi, 10px); }
 .history svg { display: block; }

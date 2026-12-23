@@ -5,7 +5,7 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
 
 #navigation-panel:modal {
   --menu-gutter: 22px;
-  --menu-header-height: 70px;
+  --menu-header-height: 60px;
   position: fixed;
   inset: 0;
   width: 100%;
@@ -32,7 +32,7 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
 #navigation-panel:modal .nav-overlay-header {
   display: grid;
   flex: 0 0 auto;
-  grid-template-columns: minmax(0, 1fr) 44px 44px;
+  grid-template-columns: 40px minmax(0, 1fr) 44px 44px;
   align-items: center;
   gap: 4px;
   min-height: calc(var(--menu-header-height) + env(safe-area-inset-top));
@@ -40,8 +40,16 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
   border-block-end: 1px solid var(--line);
 }
 
-.nav-overlay-header .brand { width: 44px; height: 44px; justify-content: center; }
-.nav-overlay-header .header-menu-tools { grid-column: 3; }
+.nav-overlay-header .brand { width: 40px; min-height: 44px; justify-content: flex-start; }
+.nav-overlay-header .header-menu-tools { grid-column: 4; }
+.nav-overlay-title {
+  min-width: 0;
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: var(--font-weight-ui);
+  letter-spacing: -.02em;
+  overflow-wrap: anywhere;
+}
 
 #navigation-panel:modal .nav-list {
   display: block;
@@ -52,48 +60,50 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
   overscroll-behavior-y: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
-  padding-block: 17px 14px;
+  padding-block: 14px 12px;
   scroll-padding-block: 8px;
 }
 
 #navigation-panel:modal .nav-list:focus-visible { outline: 2px solid var(--interaction-border); outline-offset: -2px; }
 
 .nav-purpose + .nav-purpose {
-  margin-block-start: 16px;
-  padding-block-start: 16px;
+  margin-block-start: 10px;
+  padding-block-start: 14px;
   border-block-start: 1px solid var(--line);
 }
 
 .nav-purpose h2 {
-  margin: 0 12px 8px;
+  margin: 0 0 5px;
   color: var(--secondary-ink);
   font-size: .78125rem;
   font-weight: var(--font-weight-ui);
   overflow-wrap: anywhere;
 }
 
-.nav-purpose-items { display: grid; gap: 3px; }
+.nav-purpose-items { display: grid; }
 
 #navigation-panel:modal .nav-list a {
   display: grid;
-  grid-template-columns: 21px minmax(0, 1fr) 7px;
+  grid-template-columns: 22px minmax(0, 1fr) 6px;
   align-items: center;
-  gap: 13px;
-  min-height: 50px;
-  padding: 8px 13px;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 8px;
   border: 0;
-  border-radius: var(--radius-surface);
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--ink);
   font-size: 1rem;
   font-weight: 500;
   line-height: 1.4;
+  letter-spacing: -.012em;
   box-shadow: none;
   transform: none;
 }
 
-#navigation-panel:modal .nav-list .nav-icon { color: var(--secondary-ink); }
-#navigation-panel:modal .nav-list a:hover { background: var(--interaction-hover); }
+#navigation-panel:modal .nav-list .nav-icon { color: currentColor; }
+#navigation-panel:modal .nav-list a:is(:hover, :active) { background: var(--interaction-hover); }
+#navigation-panel:modal .nav-list a:focus-visible { outline: 2px solid var(--interaction-border); outline-offset: -2px; }
 #navigation-panel:modal .nav-list a[aria-current="page"] {
   background: var(--interaction-selected);
   color: var(--interaction-ink);
@@ -103,11 +113,42 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
 #navigation-panel:modal .nav-list a[aria-current="page"] .nav-icon { color: inherit; }
 #navigation-panel:modal .nav-list a[aria-current="page"]::after {
   content: "";
-  inline-size: 7px;
-  block-size: 7px;
+  inline-size: 6px;
+  block-size: 6px;
   border-radius: 50%;
   background: currentColor;
 }
+
+#navigation-panel:modal .nav-worship-shortcuts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.75rem), 1fr));
+  gap: 4px;
+}
+
+#navigation-panel:modal .nav-worship-shortcuts a {
+  align-content: start;
+  justify-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-height: 76px;
+  padding: 6px 2px;
+  text-align: center;
+  font-size: .8125rem;
+}
+
+#navigation-panel:modal .nav-worship-shortcuts .nav-icon {
+  box-sizing: border-box;
+  inline-size: 42px;
+  block-size: 42px;
+  padding: 10px;
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+#navigation-panel:modal .nav-worship-shortcuts a[aria-current="page"] .nav-icon {
+  background: var(--interaction-selected);
+}
+
+#navigation-panel:modal .nav-worship-shortcuts a[aria-current="page"]::after { content: none; }
 
 #navigation-panel:modal .nav-preferences {
   display: grid;
@@ -223,7 +264,7 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
 }
 
 @media (max-height: 480px) {
-  #navigation-panel:modal { --menu-header-height: 64px; }
+  #navigation-panel:modal { --menu-header-height: 54px; }
   #navigation-panel:modal .nav-list { padding-block-start: 10px; }
   #navigation-panel:modal .nav-preferences-controls { padding-block: 6px; }
 }

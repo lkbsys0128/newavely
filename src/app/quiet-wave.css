@@ -1,11 +1,28 @@
 /* Official presentation layer. Semantic colors live in globals.css; see DESIGN.md. */
+:root {
+  --page-title-size: 2rem;
+  --section-title-size: 1.1875rem;
+  --heading-tracking: -.02em;
+  --ui-text-size: .9375rem;
+  --ui-meta-size: .8125rem;
+}
+
 body { font-weight: 400; line-height: 1.65; }
 :root .editorial-shell .main-content { max-width: var(--content-width); padding: 32px; }
 :root .editorial-shell .sidebar { background: var(--bg); }
 :root .editorial-shell .brand-header { max-width: var(--content-width); margin-inline: auto; }
 :root .editorial-shell :is(.topbar, .prayer-heading) { gap: 16px; }
-:root .editorial-shell :is(.topbar h1, .community-home h1) { font-size: 32px; line-height: 1.25; font-weight: 600; }
-:root .editorial-shell :is(.panel-heading h2, .section-heading h2) { font-size: 20px; line-height: 1.4; font-weight: 600; }
+:root .editorial-shell :is(.topbar h1, .community-home h1, .prayer-heading h1) {
+  font-size: var(--page-title-size);
+  line-height: 1.25;
+  font-weight: var(--font-weight-ui);
+  overflow-wrap: anywhere;
+}
+:root .editorial-shell :is(.panel-heading h2, .section-heading h2) {
+  font-size: var(--section-title-size);
+  line-height: 1.35;
+  font-weight: var(--font-weight-ui);
+}
 :root .editorial-shell .page-title-emoji { width: 32px; height: 32px; min-width: 32px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-size: 22px; }
 :root .editorial-shell :is(.eyebrow, .meta) { color: var(--muted); }
 
@@ -25,7 +42,22 @@ body { font-weight: 400; line-height: 1.65; }
 :root .editorial-shell :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), textarea, select):not(.nav-tool-seasonal select) { border-color: var(--control-border); border-radius: var(--radius-control); }
 :root .editorial-shell :is(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
 :root .editorial-shell :is(input, textarea, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-:root .editorial-shell :is(h1, h2, h3, p, a, button) { letter-spacing: 0; }
+:root .editorial-shell :is(p, a, button) { letter-spacing: 0; }
+:root .editorial-shell :is(h1, h2, h3) { letter-spacing: var(--heading-tracking); }
+:root .editorial-shell .topbar .meta { font-size: var(--ui-meta-size); line-height: 1.5; }
+.section-tab-icon { display: none; }
+
+/* Repeated records use the page surface and a shared divider. */
+:root .main-content :is(.feedback-list, .member-status-list) { gap: 0; }
+:root .main-content :is(.feedback-list .feedback-item, .member-status-list .member-status-card) {
+  border: 0;
+  border-block-end: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding-inline: 0;
+}
+:root .main-content .member-status-list .member-status-card:hover { transform: none; }
 
 .wave-line { display: block; width: 100%; height: auto; color: var(--accent); max-height: 92px; pointer-events: none; }
 .edition-label { margin: 0 0 16px; color: var(--muted); font-size: 11px; font-weight: 500; line-height: 1.5; }
@@ -210,7 +242,6 @@ body { font-weight: 400; line-height: 1.65; }
   :root .newave-landing-content .edition-date { gap: 0; font-size: 10px; line-height: 1.2; }
   :root .newave-landing-content .edition-date strong { font-size: 24px; }
   :root .newave-landing .community-home-links small { line-height: 1.35; }
-  :root .editorial-shell :is(.topbar h1, .community-home h1) { font-size: 28px; }
   :root .web-bulletin-title :is(h1, h2), :root .prayer-program-date h2 { font-size: 22px; }
   .weekly-edition-link, .bulletin-edition-heading { gap: 16px; }
   .edition-date { min-width: 76px; font-size: 11px; }

@@ -508,13 +508,14 @@ Sections 1-16 preserve the adopted source guide. This section records how it map
 |---|---|
 | Semantic palette, dimensions | `src/app/globals.css`: `--bg`, `--surface`, `--ink`, `--muted`, `--accent`, `--line`, `--control-border`, `--content-width`, `--reading-width`, radius tokens |
 | Shared interaction states | `src/app/autumn-theme.css`: existing `--interaction-*` aliases; filename retained for compatibility |
-| Quiet Wave page presentation | `src/app/quiet-wave.css`, imported last by `layout.tsx` |
+| Quiet Wave page presentation | `src/app/quiet-wave.css` defines shared title, section, and metadata sizes. `src/app/mobile-first.css` adapts the layout for smaller screens. |
+| Mobile section navigation | `PageViews` and `WebBulletinDocument` share the icon strip defined by `data-section-tabs`. Visible labels and underlines show the active section. Larger type and longer collections may scroll within the strip. |
 | Editors | `src/app/editor-design.css`, `EditorSectionNav`, `EditorCloseButton`, existing save bars |
 | Tab motion | `TabTransition`: 180ms directional entrance, frame-synchronized touch dragging, short-drag snapback and boundary resistance; mounted panels and reduced-motion opt-out; shared by `PageViews`, bulletin reader and section editors |
 | Wave Line | `src/components/wave-line.tsx`: six static, decorative SVG paths using currentColor |
 | Edition typography | `src/components/weekly-edition.tsx`, `src/lib/weekly-edition.ts` |
 | Public edition data | `src/components/public-weekly-edition.tsx`: existing `get_public_bulletin` RPC; only valid `event_date` passed to the client |
-| Public home | `AuthPanel` with the server-rendered edition slot; official motto, logo and OAuth behavior preserved |
+| Public home | `GuestCover` shows the server-rendered edition, Google sign-in and four shortcuts. Other sign-in surfaces use `AuthPanel`. |
 | Signed-in home | Existing dashboard and role-scoped data retained, public edition entry placed above it |
 | Publication | `WebBulletinDocument`: existing title, date, time, language controls and five tabs retained |
 | Seasonal signature | Existing `SeasonalTheme`, `seasonal-theme.ts`, `christmas-theme.css`, all nine original local SVG assets |
@@ -524,7 +525,7 @@ Sections 1-16 preserve the adopted source guide. This section records how it map
 - Reading width remains 760px; general content is capped at 1200px. Editors keep the wider work area. Mobile gutters are 16px, desktop 32px.
 - UI uses the existing Pretendard/system fallback stack. No additional font downloads, libraries, generated imagery or dependency changes. Display/editorial serif fonts remain optional, not loaded globally.
 - The existing Christmas selector in `christmas-theme.css` scopes the seasonal token values. Dark artwork follows the embedding element's color scheme. State colors for attendance, warnings and errors are unchanged.
-- `--line` is decorative. Form boundaries use the higher-contrast `--control-border`; focus uses Wave. Existing UI controls retain 650 weight, page headings use 600, display numerals 500, body 400.
+- Use `--line` between content groups and `--control-border` for form boundaries. Page titles and section labels use the shared 650 weight, with 400 for body text.
 - Landscape heights: <=760px wide: 40px; 761-1024px: 56px; >1024px: 68px; landscape <=500px high: 32px. Reserve bottom navigation and safe area once. Preserve sprite aspect ratios and hide decorations during keyboard entry.
 - Member experience: `src/app/member-space.css` and `src/components/member-space/` extend the Weekly Edition, existing six-line Wave Line and seasonal art. Use date-led lists, one reading column and a four-link mobile bar, not administrative metrics or public participation counters. See [member experience](docs/member-experience.md).
 - The scene remains fixed and inert. Existing top-layer dialogs, open navigation and edit exclusions are preserved. Input focus hides decoration. Below 500px viewport height, save bars return to normal document flow to avoid covering keyboard-focused fields.
