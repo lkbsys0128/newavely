@@ -3,8 +3,6 @@
   --touch-target: 44px;
   --mobile-app-bar-height: 57px;
   --mobile-dock-height: 63px;
-  --page-title-size: 1.75rem;
-  --section-title-size: 1.1875rem;
   --action-height: 48px;
   --list-row-height: 56px;
 }
@@ -82,7 +80,10 @@
 @media (max-width: 340px) { :root { --mobile-gutter: 16px; } }
 
 @media (max-width: 760px) {
-  :root { scroll-padding-top: calc(var(--mobile-app-bar-height) + env(safe-area-inset-top) + 8px); }
+  :root {
+    --page-title-size: 1.625rem;
+    scroll-padding-top: calc(var(--mobile-app-bar-height) + env(safe-area-inset-top) + 8px);
+  }
   :root .editorial-shell .sidebar {
     padding-block: calc(6px + env(safe-area-inset-top)) 6px;
     padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
@@ -108,15 +109,47 @@
     font-size: .9375rem;
     white-space: nowrap;
   }
-  :root .main-content .web-bulletin > .web-bulletin-reader-nav { gap: 0; }
-  :root .main-content .web-bulletin > .web-bulletin-reader-nav button {
-    flex: 1 0 0;
-    min-width: max-content;
+  :root .main-content .web-bulletin-reader-nav[data-section-tabs] {
+    gap: 4px;
+    margin-block-end: 12px;
+    padding-block-start: 4px;
+    border-block: 1px solid var(--line);
   }
-  :root .main-content .web-bulletin:lang(en) > .web-bulletin-reader-nav button {
-    font-size: .875rem;
+  :root .main-content .web-bulletin-reader-nav[data-section-tabs] > button {
+    flex: 1 0 max(3.125rem, calc((100% - 16px) / 5));
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 4px;
+    min-height: 64px;
+    padding: 5px 3px 6px;
+    color: var(--ink);
+    font-size: .75rem;
+    font-weight: 500;
+    line-height: 1.3;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
-  .web-bulletin > .web-bulletin-reader-nav button svg { display: none; }
+  :root .main-content .web-bulletin-reader-nav[data-section-tabs] > button[aria-pressed="true"] {
+    color: var(--interaction-ink);
+    font-weight: var(--font-weight-ui);
+  }
+  :root .main-content .web-bulletin > .web-bulletin-reader-nav[data-section-tabs] > button {
+    flex-basis: calc((100% - 16px) / 5);
+  }
+  .web-bulletin-reader-nav[data-section-tabs] > button > svg {
+    display: block;
+    flex: none;
+    inline-size: 34px;
+    block-size: 34px;
+    padding: 8px;
+    border-radius: 50%;
+    background: var(--surface);
+    stroke-width: 1.75;
+  }
+  .web-bulletin-reader-nav[data-section-tabs] > button[aria-pressed="true"] > svg {
+    background: var(--interaction-selected);
+  }
+  .web-bulletin > .web-bulletin-reader-nav:not([data-section-tabs]) button svg { display: none; }
 
   :root .main-content .workspace-heading {
     gap: 8px 12px;
@@ -138,16 +171,36 @@
   .mx-cover-guest .mx-login p { padding: 0; text-wrap: wrap; }
   .mx-cover-guest .mx-guest-shortcuts {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 8px 0;
     border: 0;
-    padding: 0;
+    border-block: 1px solid var(--line);
   }
   .mx .mx-guest-shortcuts a {
-    display: grid; grid-template-columns: 20px minmax(0, 1fr) 17px;
-    min-height: 48px; padding: 4px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
-    font-size: .9375rem; font-weight: 500; overflow-wrap: anywhere;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 5px;
+    min-height: 60px;
+    padding: 5px 2px;
+    border-radius: var(--radius-control);
+    font-size: var(--ui-meta-size);
+    font-weight: 500;
+    text-align: center;
+    overflow-wrap: anywhere;
   }
-  .mx-guest-shortcuts a svg { color: var(--secondary-ink); }
+  .mx-guest-shortcuts a svg:first-child {
+    inline-size: 38px;
+    block-size: 38px;
+    padding: 9px;
+    border-radius: 50%;
+    background: var(--surface);
+    color: currentColor;
+    stroke-width: 1.75;
+  }
+  .mx-guest-shortcuts a svg:last-child { display: none; }
+  .mx .mx-guest-shortcuts a:is(:hover, :active) { background: var(--interaction-hover); }
 
   :root .main-content #overview-metrics { grid-template-columns: minmax(0, 1fr); border: 0; }
   :root .main-content #overview-metrics .metric-card {
@@ -238,6 +291,7 @@
   }
   :root .main-content .resource-heading-icon, :root .main-content .resource-page .eyebrow { display: none; }
   :root .main-content .resource-page .community-home-heading { text-align: start; justify-content: flex-start; }
+  :root .main-content .resource-list a:is(:hover, :active) { background: var(--interaction-hover); }
 
   :root .main-content .web-bulletin-row { padding-block: 12px; }
   :root .main-content .prayer-program-date { padding-block: 12px; }
@@ -270,13 +324,6 @@
   .onboarding-hero-copy h1 { font-size: 1.5rem; }
   .onboarding-request-admin > p { margin: 0; }
   .onboarding-request-admin > label { margin-block-end: -6px; }
-}
-
-@media (max-width: 370px) {
-  :root .main-content .web-bulletin:lang(en) > .web-bulletin-reader-nav button {
-    font-size: .75rem;
-    padding-inline: 0;
-  }
 }
 
 @media (max-width: 760px) and (min-height: 501px) {

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { load as loadMarkup } from "cheerio";
 import { appModuleLoader } from "./helpers/load-app-module.mjs";
 const read = file => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 
@@ -85,8 +86,11 @@ test("page views show the configured first task and preserve inactive form field
     createElement(PageView, { key: "roster", view: "roster" }, "Roster content"),
     createElement(PageView, { key: "create", view: "create" }, createElement("input", { name: "draft" })),
   ]));
-  assert.match(html, /aria-pressed="true"[^>]*>viewRoster/);
-  assert.match(html, /aria-pressed="false"[^>]*>viewAddMember/);
+  const $ = loadMarkup(html);
+  const tabs = $("[data-section-tabs] button");
+  assert.equal(tabs.filter('[aria-pressed="true"]').text(), "viewRoster");
+  assert.equal(tabs.filter('[aria-pressed="false"]').text(), "viewAddMember");
+  assert.equal(tabs.find('svg[aria-hidden="true"]').length, tabs.length);
   assert.match(html, /class="page-view">Roster content/);
   assert.match(html, /class="page-view" hidden=""><input name="draft"/);
 });

@@ -9,8 +9,8 @@
   font-weight: var(--font-weight-ui);
   line-height: 1.4;
 }
-.center h1 { font-size: 1.45rem; }
-.sheet h2, .dialog h2 { font-size: 1.12rem; }
+.center h1 { font-size: var(--page-title-size); line-height: 1.25; }
+.sheet h2, .dialog h2 { font-size: var(--section-title-size); }
 .sheet h3, .dialog h3 {
   font-size: .9rem;
   color: var(--accent-dark);

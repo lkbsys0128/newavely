@@ -75,7 +75,7 @@ export function WebBulletinDocument({ viewer, today, mainTitle = false, shareAct
       </div>
     </header>
     }
-    <nav className="web-bulletin-reader-nav" aria-label={t("bulletinTabs")}>{navigation.filter(item => item.title === "섬기는 사람들" || sections.some(section => section.title === item.title)).map(({ title: sectionTitle, label, icon: Icon }) => <button type="button" key={sectionTitle} aria-label={label} aria-pressed={current === sectionTitle} onClick={() => setSelected(sectionTitle)}><Icon size={18} aria-hidden="true" /><span>{label}</span></button>)}</nav>
+    <nav className="web-bulletin-reader-nav" data-section-tabs={editorialPreview ? undefined : ""} aria-label={t("bulletinTabs")}>{navigation.filter(item => item.title === "섬기는 사람들" || sections.some(section => section.title === item.title)).map(({ title: sectionTitle, label, icon: Icon }) => <button type="button" key={sectionTitle} aria-label={label} aria-pressed={current === sectionTitle} onClick={() => setSelected(sectionTitle)}><Icon size={18} aria-hidden="true" /><span>{label}</span></button>)}</nav>
     <TabTransition active={current} ids={navigation.filter(item => item.title === "섬기는 사람들" || sections.some(section => section.title === item.title)).map(item => item.title)} onChange={setSelected}>
     <section className="web-bulletin-section" hidden={current !== "섬기는 사람들"} aria-label={t("bulletinCommunityLinks")}>
       <h3>{t("bulletinCommunityLinks")}</h3>

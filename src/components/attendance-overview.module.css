@@ -6,12 +6,12 @@
 .pageHeading h1 { font-size: var(--page-title-size); line-height: 1.25; font-weight: var(--font-weight-ui); margin: 0; }
 .pageHeadingTitle { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; min-width: 0; }
 .pageHeadingTitle:only-child { flex: 1; justify-content: space-between; }
-.pageHeadingTitle > span { color: var(--secondary-ink); font-size: .8125rem; overflow-wrap: anywhere; }
+.pageHeadingTitle > span { color: var(--secondary-ink); font-size: var(--ui-meta-size); overflow-wrap: anywhere; }
 .pageHeading > a { display: inline-flex; gap: 6px; align-items: center; white-space: normal; }
 .sectionHeading, .dialogHeader, .extraActions {
   display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
 }
-.sectionHeading h2, .dialogHeader h2 { margin: 0; font-size: 1.18rem; font-weight: var(--font-weight-ui); }
+.sectionHeading h2, .dialogHeader h2 { margin: 0; font-size: var(--section-title-size); font-weight: var(--font-weight-ui); }
 .sectionHeading > span, .followupFacts { color: var(--muted); font-size: .82rem; }
 
 .memberName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
