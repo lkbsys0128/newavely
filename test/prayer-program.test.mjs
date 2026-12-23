@@ -24,6 +24,40 @@ test("leader suggestions change only one line and expose no directory identifier
   assert.deepEqual(Array.from(visible, p => p.name), ["김하늘"]);
 });
 
+test("leader search finds a given name but only an explicit choice assigns the full name", () => {
+  const { searchPrayerLeaders, findPrayerLeader, assignPrayerLeader } = appModuleLoader()("src/lib/prayer-leaders.ts");
+  const leaders = ["김하늘", "하늘빛", "Alex Kim"].map(name => ({ name, avatar: {kind: "preset", preset: "default"} }));
+  assert.deepEqual(Array.from(searchPrayerLeaders(" 하늘 ", leaders), p => p.name), ["하늘빛", "김하늘"]);
+  assert.equal(searchPrayerLeaders("kim", leaders)[0].name, "Alex Kim");
+  assert.equal(findPrayerLeader("하늘", leaders), undefined);
+  const detail = "릴레이 기도\n마무리 기도";
+  const assigned = assignPrayerLeader(detail, 1, "김하늘");
+  assert.equal(assigned, detail + " - 김하늘");
+  assert.equal(assignPrayerLeader(assigned, 1, ""), detail);
+  assert.equal(assignPrayerLeader("기도문을 함께 읽습니다", 1, "김하늘"), "기도문을 함께 읽습니다\n김하늘");
+});
+
+test("the editor shows a separate avatar picker for each prayer line", () => {
+  const { PrayerLeaderPicker } = appModuleLoader({ mocks: {
+    "./language-provider": { useLanguage: () => ({ locale: "ko", t: key => key }) },
+  } })("src/components/prayer-leader-picker.tsx");
+  const leaders = [{ name: "김하늘", avatar: { kind: "preset", preset: "bible-noah" } }, { name: "이예시", avatar: null }];
+  const $ = load(renderToStaticMarkup(createElement(PrayerLeaderPicker, {
+    leaders, detail: "시작기도 - 김하늘\n릴레이 기도\n마무리 기도 - 이예시", pending: false,
+  })));
+  const rows = $(".prayer-leader-slots button");
+  assert.equal(rows.length, 3);
+  assert.equal(rows.eq(0).find("img").attr("src"), "/avatars/bible/01-noah.webp");
+  assert.match(rows.eq(0).text(), /김하늘/);
+  assert.match(rows.eq(1).text(), /prayerLeaderAdd/);
+  assert.match(rows.eq(2).text(), /prayerLeaderAmbiguous/);
+  assert.equal(rows.eq(2).find(".member-avatar").length, 0);
+  const freeText = load(renderToStaticMarkup(createElement(PrayerLeaderPicker, {
+    leaders, detail: "기도 제목을 함께 읽습니다", pending: false,
+  })));
+  assert.equal(freeText(".prayer-leader-slots button").text(), "prayerLeaderAdd");
+});
+
 test("only unambiguous exact names in prayer lines get member avatars, never in public", () => {
   const language = { useLanguage: () => ({ locale: "ko", t: key => key }) };
   const loadApp = appModuleLoader({ mocks: {

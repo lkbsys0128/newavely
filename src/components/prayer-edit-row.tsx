@@ -9,7 +9,8 @@ import { parseBibleLink } from "@/lib/bible-links";
 import { useRef, useState } from "react";
 import { useLanguage } from "./language-provider";
 import { MemberAvatar } from "./member-avatar";
-import { assignPrayerLeader, findPrayerLeader, prayerLine, type PrayerLeader } from "@/lib/prayer-leaders";
+import { assignPrayerLeader, findPrayerLeader, prayerLine, searchPrayerLeaders, type PrayerLeader } from "@/lib/prayer-leaders";
+import { PrayerLeaderPicker } from "./prayer-leader-picker";
 
 type Props = { entry: PrayerEditEntry; index: number; pending: boolean; onlyRow: boolean; leaders: PrayerLeader[];
   onChange: (entry: PrayerEditEntry) => void; onDelete: () => void };
@@ -24,7 +25,7 @@ function PrayerDetail({ entry, index, pending, leaders, onChange }: Omit<Props, 
   const { name } = prayerLine(lines[current]);
   const match = findPrayerLeader(name, leaders);
   const choices = active && !match && name
-    ? leaders.filter(person => person.avatar && person.name.toLowerCase().startsWith(name.normalize().toLowerCase())).slice(0, 5)
+    ? searchPrayerLeaders(name, leaders).filter(person => person.avatar).slice(0, 5)
     : [];
   function track(target: HTMLTextAreaElement) {
     setLine(target.value.slice(0, target.selectionStart).split("\n").length - 1);
@@ -51,17 +52,8 @@ function PrayerDetail({ entry, index, pending, leaders, onChange }: Omit<Props, 
           }}><MemberAvatar value={person.avatar} />{person.name}</button>;
       })}
     </div>}
-    <div className="prayer-person-matches" role="status">
-      {lines.map((text, i) => {
-        const parsed = prayerLine(text);
-        const person = findPrayerLeader(parsed.name, leaders);
-        if (!person) return null;
-        return <span className="prayer-leader" key={i}>
-          {person.avatar && <MemberAvatar value={person.avatar} />}
-          <span>{parsed.label && parsed.label + " · "}{parsed.name}{!person.avatar && " · " + t("prayerLeaderAmbiguous")}</span>
-        </span>;
-      })}
-    </div>
+    {leaders.length > 0 && <PrayerLeaderPicker leaders={leaders} detail={entry.detail} pending={pending}
+      onChange={detail => onChange({ ...entry, detail })} />}
   </div>;
 }
 
