@@ -12,48 +12,94 @@
 }
 
 .section {
-  padding-block-start: .625rem;
   border-block-start: 1px solid var(--line);
 }
 
-.section + .section {
-  margin-block-start: 1rem;
+.section:last-child {
+  border-block-end: 1px solid var(--line);
 }
 
-.guide h2 {
-  margin: 0 0 .25rem;
-  color: var(--ink);
-  font-size: 1rem;
-  font-weight: var(--font-weight-ui);
-  line-height: 1.45;
-}
-
-.link {
+.section > summary {
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) 17px;
+  grid-template-columns: 20px minmax(0, 1fr) 19px;
   align-items: center;
+  gap: .75rem;
+  min-block-size: 52px;
+  padding: .5rem .25rem;
+  color: var(--ink);
+  font-weight: var(--font-weight-ui);
+  list-style: none;
+  cursor: pointer;
+}
+
+.section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.section > summary svg {
+  color: var(--interaction-ink);
+}
+
+.section > summary:is(:hover, :active),
+a.feature:is(:hover, :active),
+.destination:is(:hover, :active) {
+  background: var(--interaction-hover);
+}
+
+.section > summary:focus-visible,
+a.feature:focus-visible,
+.destination:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.section[open] .indicator {
+  transform: rotate(180deg);
+}
+
+.body {
+  display: grid;
+  gap: .5rem;
+  padding: 0 .25rem .875rem;
+}
+
+.features {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feature {
+  display: grid;
+  grid-template-columns: 19px minmax(0, 1fr);
+  align-items: start;
   gap: .625rem;
-  min-block-size: 44px;
-  padding: .375rem .25rem;
+  padding-block: .4375rem;
   border-radius: var(--radius-control);
   color: var(--interaction-ink);
   text-decoration: none;
 }
 
-.link:is(:hover, :active) {
-  background: var(--interaction-hover);
+a.feature {
+  grid-template-columns: 19px minmax(0, 1fr) 17px;
+  min-block-size: 44px;
 }
 
-.link strong, .link > span > span {
+.feature svg {
+  margin-block-start: .125rem;
+}
+
+.feature strong, .feature > span > span {
   display: block;
 }
 
-.link strong {
+.feature strong {
   color: var(--ink);
+  font-size: .9375rem;
   font-weight: var(--font-weight-ui);
 }
 
-.guide p, .link > span > span {
+.guide p, .feature > span > span, .example figcaption {
   margin: 0;
   color: var(--secondary-ink);
   font-size: .875rem;
@@ -62,15 +108,39 @@
   overflow-wrap: anywhere;
 }
 
-.guide .examples {
-  margin-block-start: .25rem;
-}
-
 .guide .start {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: .5rem;
   min-block-size: 44px;
-  margin-block-start: .625rem;
+}
+
+.example {
+  margin: .25rem 0;
+  max-inline-size: 22rem;
+}
+
+.example img {
+  display: block;
+  max-inline-size: 100%;
+  block-size: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+}
+
+.example figcaption {
+  margin-block-start: .25rem;
+}
+
+.destination {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: .5rem;
+  min-block-size: 44px;
+  color: var(--interaction-ink);
+  font-weight: var(--font-weight-ui);
+  text-decoration: underline;
+  text-underline-offset: .2em;
 }
