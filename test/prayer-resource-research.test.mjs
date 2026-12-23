@@ -7,6 +7,7 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
 const load = createPrayerModuleLoader();
 const { reviewPrayerResources, assemblePrayerResearch, prayerResourceSearchInput, prayerResearchHints } = load("src/lib/prayer-resource-research.ts");
 const { createPrayerSourceReader } = load("src/lib/prayer-source-reader.ts");
+const { publicScoreReference } = load("src/lib/prayer-resource-links.ts");
 const input = { eventDate: "2026-12-23", beforeSongs: ["정직한 예배"], afterSongs: ["주님을 바라봅니다", "더 원합니다"] };
 const songs = [
   { title: "정직한 예배", artist: "제이어스", lyrics: "https://music.bugs.co.kr/track/32985502", score: "https://www.jstore.kr/MUSIC-SCORE/view/3601057" },
@@ -22,31 +23,61 @@ const row = (song, index) => ({ index, identity: identity(song), ambiguous: fals
 const devotional = { date: input.eventDate, title: "검증용 말씀", book: 30, chapter: 6, passage: "아모스 6:8-14", sourceUrl: dateSource };
 const devotionalPage = { status: "read", kind: "devotional", date: "2026.12.23", title: devotional.title, passage: devotional.passage };
 
-test("12/23 source references survive independently as purchase, blog and PDF in private draft", async () => {
-  const alternate = { ...songs[2], artist: "예람워십", lyrics: "https://music.bugs.co.kr/track/33195893" };
-  const provided = [...songs.map(row)];
-  provided[2].lyricsUrls.push(alternate.lyrics);
-  provided[2].identity.artist = "";
+test("12/23 keeps a browser source, publisher page and inline PDF in the private draft", async () => {
+  const download = "https://ujch.org/File/Download?paramFileU=157113#page=2";
+  const church = "https://ujch.org/Board/Detail/76/157110";
+  const publisher = "https://v2.akbotong.com/score/MS26B27A001";
+  const specified = { ...input, beforeSongs: ["정직한 예배 / 제이어스"], afterSongs: ["주님을 바라봅니다 / 위클레시아", "더 원합니다 / Jworship"] };
+  const proposals = songs.map(row);
+  proposals[0].scores.unshift({ sourceUrl: download, imageUrls: [] });
+  proposals[1].scores = [{ sourceUrl: publisher, imageUrls: [] }];
   const responses = new Map(songs.map((song) => [song.lyrics, songPage(song)]));
   responses.set(songs[0].lyrics, songPage({ ...songs[0], title: "정직한 예배 (Live)", artist: "제이어스(J-Us)" }));
-  responses.set(songs[2].lyrics, { status: "source_unavailable", httpStatus: 403 });
-  responses.set(alternate.lyrics, songPage(alternate));
-  const state = await reviewPrayerResources(input, { songs: provided, devotional }, {
-    history: [], observedUrls: [...songs.flatMap(({ lyrics, score }) => [lyrics, score]), alternate.lyrics],
+  responses.set(songs[2].lyrics, songPage({ ...songs[2], title: "더 원합니다 (feat. 김소중)" }));
+  const state = await reviewPrayerResources(specified, { songs: proposals, devotional }, {
+    history: [], observedUrls: [download, publisher, church, ...songs.flatMap(({ lyrics, score }) => [lyrics, score])],
     read: async (url) => url === dateSource ? devotionalPage : responses.get(url) ?? { status: "unsupported_source" },
-    verifyScores: async () => assert.fail("Unverified score references must not be sent as images"),
+    verifyScores: async () => assert.fail("A source page or PDF must not be sent to the image viewer"),
   });
-  assert.deepEqual(plain(state.songs.map(({ lyrics, reference }) => [lyrics, reference.type])), [
-    [songs[0].lyrics, "purchase_page"], [songs[1].lyrics, "source_page"], [alternate.lyrics, "pdf"],
+  assert.deepEqual(plain(state.songs.map(({ lyrics, reference }) => [lyrics, reference.url, reference.type])), [
+    [songs[0].lyrics, church, "source_page"], [songs[1].lyrics, publisher, "purchase_page"], [songs[2].lyrics, songs[2].score, "pdf"],
   ]);
-  const { draft, result } = assemblePrayerResearch(input, state);
+  const { draft, result } = assemblePrayerResearch(specified, state);
   assert.equal(result, null);
-  assert.equal(draft.entries.length, 7);
   assert.equal(draft.issues.length, 3);
+  assert.ok(!JSON.stringify(draft).includes("File/Download"));
   assert.equal(draft.entries[5].additionalSourceUrls[0], songs[2].score);
   assert.equal(JSON.stringify(draft).includes("duranno.com"), false);
-  assert.deepEqual(plain(JSON.parse(prayerResourceSearchInput(input, [], state)).songs.map(({ index, resources }) => [index, resources])),
+  assert.deepEqual(plain(JSON.parse(prayerResourceSearchInput(specified, [], state)).songs.map(({ index, resources }) => [index, resources])),
     [[0, ["score"]], [1, ["score"]], [2, ["score"]]]);
+});
+
+test("ignores download routes, forced attachments and stale checkpoint links", async () => {
+  for (const download of [
+    "https://ujch.org/File/Download?paramFileU=157113#page=2",
+    "https://example.org/File/Web%44ownload?file=sheet.pdf",
+    "https://example.org/download.aspx?id=123",
+    "https://example.org/score.pdf?download=1",
+    "https://example.org/score.pdf?response-content-disposition=attachment%3Bfilename%3Dscore.pdf",
+  ]) assert.equal(publicScoreReference(download), null, download);
+  assert.equal(publicScoreReference("https://example.org/score.pdf#page=5").type, "pdf");
+
+  const song = { title: "Fixture score", artist: "Example", lyrics: "https://music.bugs.co.kr/track/100", score: "https://example.org/score.pdf#page=5" };
+  const requested = { ...input, beforeSongs: [song.title], afterSongs: [] };
+  const download = "https://example.org/File/Download?id=32";
+  const purchase = "https://example.org/store/fixture";
+  const proposal = row(song, 0);
+  proposal.scores.unshift({ sourceUrl: download, imageUrls: [] }, { sourceUrl: purchase, imageUrls: [] });
+  const options = { history: [], observedUrls: [song.lyrics, song.score, download, purchase],
+    read: async (url) => url === song.lyrics ? songPage(song) : { status: "unsupported_source" },
+    verifyScores: async () => assert.fail("Reference links are not images"),
+  };
+  const state = await reviewPrayerResources(requested, { songs: [proposal], devotional: null }, options);
+  assert.equal(state.songs[0].reference.url, song.score);
+  state.songs[0].reference = { url: download, type: "source_page", label: "악보 원문" };
+  assert.ok(!JSON.stringify(assemblePrayerResearch(requested, state).draft).includes(download));
+  const resumed = await reviewPrayerResources(requested, { songs: [proposal], devotional: null }, { ...options, previous: state });
+  assert.equal(resumed.songs[0].reference.url, song.score);
 });
 
 test("a resolved version is retained across a targeted retry; missing lyrics can use a verified alternate provider", async () => {
@@ -100,11 +131,11 @@ test("unverified tracks do not become lyrics, and true homonyms require an artis
 test("known aliases load matching cached identities; unobserved or signed score images are excluded", async () => {
   const typo = { ...input, beforeSongs: ["주의 이름다움은 말로 다"], afterSongs: [] };
   assert.equal(prayerResearchHints(typo, [])[0].hints[0].title, "주의 아름다움은 말로 다");
-  const fixture = { ...songs[0], score: "https://example.com/song" };
+  const fixture = { title: "Fixture hymn", artist: "Example singers", lyrics: "https://music.bugs.co.kr/track/99", score: "https://example.com/song" };
   const signed = "https://example.com/score.png?expires=123&signature=signed";
   const candidate = row(fixture, 0);
   candidate.scores[0].imageUrls = [signed];
-  const result = await reviewPrayerResources({ ...input, afterSongs: [] }, { songs: [candidate], devotional: null }, {
+  const result = await reviewPrayerResources({ ...input, beforeSongs: [fixture.title], afterSongs: [] }, { songs: [candidate], devotional: null }, {
     history: [], observedUrls: [fixture.lyrics, fixture.score, signed], read: async (url) => url === fixture.lyrics
       ? songPage(fixture) : { status: "unsupported_source" }, verifyScores: async () => assert.fail("Signed image must not be forwarded"),
   });
