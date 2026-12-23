@@ -34,6 +34,7 @@ export type Note = {
 export type Summary = Pick<Note, "edition" | "date" | "title" | "prayer"> & { excerpt?: string };
 export type Topic = {
   name: string;
+  avatar?: unknown;
   body: string | null;
   mine: boolean;
   revision: string | null;

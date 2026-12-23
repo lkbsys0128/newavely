@@ -563,8 +563,8 @@ function Prayers({ actor, item, title }: { actor: Actor; item: Session; title?: 
           <article key={p.mine ? "mine" : p.member || p.revision || index} className="mx-block">
             <div className="mx-topic-line">
               <h2>
-                <span className="mx-initial" aria-hidden>{Array.from(p.name)[0]}</span>
-                {p.name}
+                <MemberAvatar value={p.avatar} />
+                <span>{p.name}</span>
               </h2>
               {!editing && (p.mine || delegate) && (
                 <button type="button" disabled={busy || !!draft} onClick={() => {
