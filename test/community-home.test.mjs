@@ -55,6 +55,28 @@ test("guest home places Google sign-in and the first-use guide between the publi
   assert.doesNotMatch(cover, /<footer>|THE WEEKLY WAVE|mxGroup/);
 });
 
+test("first-use guide starts collapsed and shows only examples for enabled features", () => {
+  const topics = ["registrationLinkTitle", "bulletin", "mxPrayer", "guideAfterApproval", "navPreferences"];
+  for (const [locale, memberExperience, examples] of [
+    ["ko", true, ["bulletin", "prayer", "settings"]],
+    ["en", true, ["bulletin", "prayer", "settings"]],
+    ["en", false, ["settings"]],
+  ]) {
+    const getModule = appModuleLoader({ mocks: {
+      "@/components/language-provider": { useLanguage: () => ({ locale, t: key => key }) },
+    } });
+    const { FirstVisitGuide } = getModule("src/app/guide/first-visit-guide.tsx");
+    const $ = load(renderToStaticMarkup(createElement(FirstVisitGuide, { memberExperience })));
+    assert.deepEqual($("details summary > span").toArray().map(element => $(element).text()), topics);
+    assert.equal($("details[open]").length, 0);
+    const imagePaths = $("details img").toArray().map(element => $(element).attr("src"));
+    assert.deepEqual(imagePaths, examples.map(topic => `/guide/${topic}-${locale}.webp`));
+    for (const path of imagePaths) assert.ok(readFileSync(new URL(`../public${path}`, import.meta.url)).length > 0);
+    assert.equal($('details a[href="/space"]').length, Number(memberExperience));
+    assert.equal($('details a[href="/profile"]').length, Number(!memberExperience));
+  }
+});
+
 test("guest login uses the same Google button and first-login help in every account surface", () => {
   const language = { useLanguage: () => ({ locale: "ko", t: key => key }) };
   const getModule = appModuleLoader({ mocks: {
