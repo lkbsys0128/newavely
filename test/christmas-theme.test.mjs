@@ -128,6 +128,13 @@ test("winter artwork covers the app as a single layer and clears native overlays
   assert.match(css, /:is\(\.christmas-snowman, \.christmas-nativity, \.christmas-lantern\) \{ opacity: 1; \}/);
 });
 
+test("desktop navigation leaves the animated scene visible and keeps it behind the menu", () => {
+  assert.match(css, /\.app-shell:has\(#navigation-panel\[open\]:not\(:modal\)\) \{ isolation: auto; \}/);
+  assert.match(css, /\.app-shell:has\(#navigation-panel\[open\]:not\(:modal\)\) > \.page-transition \{ isolation: isolate; \}/);
+  assert.doesNotMatch(css, /#navigation-panel\[open\][^{}]*\{[^}]*display:\s*none/);
+  assert.match(css, /select:focus:not\(#navigation-panel \*\)\) :is\(\.christmas-scene, \.christmas-snow\) \{ display: none; \}/);
+});
+
 test("mobile art uses a stable bottom layer without per-scroll JavaScript", () => {
   assert.match(css, /top: auto; bottom: 0; height: calc\(var\(--landscape-height\) \+ env\(safe-area-inset-bottom\)\);/);
   assert.match(css, /transform: translateZ\(0\);/);
