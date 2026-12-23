@@ -148,7 +148,7 @@ export async function reviewPrayerResources(input: PrayerGenerationInput, propos
   async function inspect(index: number) {
     const started = Date.now();
     const prior = options.previous?.songs[index] ?? blankSlot;
-    const slot = { ...prior };
+    const slot = { ...prior, reference: prior.reference ? publicScoreReference(prior.reference.url) : null };
     const row = candidates.get(index);
     const target = songRequest(requested[index]);
     const references = hints[index].hints;
@@ -216,7 +216,9 @@ export async function reviewPrayerResources(input: PrayerGenerationInput, propos
         if (!evidenceKeys(candidate.sourceUrl).some((key) => observed.has(key))) { slot.scoreFailure = "invalid_url"; continue; }
         const reference = publicScoreReference(candidate.sourceUrl);
         if (!reference) { slot.scoreFailure = "invalid_url"; continue; }
-        slot.reference ??= reference;
+        if (!slot.reference || (slot.reference.type === "purchase_page" && reference.type !== "purchase_page")) {
+          slot.reference = reference;
+        }
         slot.scoreFailure = reference.type === "source_page" ? "image_extraction_failed" : "unsupported_resource_type";
         if (reference.type !== "source_page") continue;
         const source = await read(candidate.sourceUrl);
@@ -315,7 +317,8 @@ export function assemblePrayerResearch(input: PrayerGenerationInput, state: Pray
     else issues.push({ entryIndex, message: prayerResourceIssue(index, "lyrics", song.lyricsFailure ?? "no_search_results") });
     if (song.images.length) song.images.forEach((page, i) => links.push([page, song.images.length === 1 ? "악보" : `악보 ${i + 1}`]));
     else {
-      if (song.reference) links.push([song.reference.url, song.reference.label]);
+      const reference = song.reference ? publicScoreReference(song.reference.url) : null;
+      if (reference) links.push([reference.url, reference.label]);
       issues.push({ entryIndex, message: prayerResourceIssue(index, "score", song.scoreFailure ?? "no_search_results") });
     }
     if (links.length) {

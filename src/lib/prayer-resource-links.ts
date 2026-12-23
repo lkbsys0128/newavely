@@ -31,11 +31,21 @@ export function isPrayerLyricsUrl(value: string) {
   return Boolean(track && (track.href === value || (track.hostname === "music.bugs.co.kr" && track.href + "/" === value)));
 }
 
+function isDownloadReference(url: URL) {
+  const path = decodeURIComponent(url.pathname);
+  if (/(?:^|\/)(?:(?:file|web)?download(?:file)?|attachment)(?:[/.]|$)/i.test(path)) return true;
+  return [...url.searchParams].some(([key, value]) =>
+    (/^(?:response-content-disposition|content-disposition|disposition)$/i.test(key) && /^attachment(?:\b|;)/i.test(value.trim()))
+    || (/^(?:download|dl|attachment)$/i.test(key) && /^(?:1|true|yes|attachment)$/i.test(value.trim())));
+}
+
 export function publicScoreReference(value: string) {
   if (!safeSourceUrl(value)) return null;
   const url = new URL(value);
   if (url.port || url.hostname.endsWith(".local") || lyricTrackUrl(value) || [...url.searchParams.keys()].some((key) => temporaryQuery.test(key))
     || /(^|\.)(duranno\.com|fondant\.kr|cgntv\.net)$/.test(url.hostname)) return null;
+  try { if (isDownloadReference(url)) return null; }
+  catch { return null; }
   const naver = naverScorePageUrl(value);
   if (naver) return { url: naver, type: "source_page" as const, label: "악보 원문 (네이버 블로그)" };
   if (/\.(?:png|jpe?g|webp|gif|avif|zip|exe|svg)$/i.test(url.pathname)) return null;
@@ -44,7 +54,8 @@ export function publicScoreReference(value: string) {
     if (url.hash && !/^#page=[1-9][0-9]{0,4}$/.test(url.hash)) url.hash = "";
     return { url: url.href, type: "pdf" as const, label: "악보 PDF (원문)" };
   }
-  const purchase = /(?:^|\/)(?:music-score|store|shop|purchase|product)(?:\/|$)/i.test(url.pathname);
+  const purchase = /(?:^|\/)(?:music-score|store|shop|purchase|product)(?:\/|$)/i.test(url.pathname)
+    || ((url.hostname === "v2.akbotong.com" || url.hostname === "www.mapianist.com") && /^\/(?:score|sheet)\//i.test(url.pathname));
   return { url: url.href, type: purchase ? "purchase_page" as const : "source_page" as const,
     label: purchase ? "악보 구매·이용 안내" : "악보 원문" };
 }
