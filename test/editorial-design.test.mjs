@@ -33,11 +33,16 @@ test("all pages share typography weights and autumn color tokens", () => {
   assert.match(chart, /var\(--chart-youth\)/);
 });
 
-test("landing and prayer pages use only the shared navigation logo", () => {
+test("landing and prayer readers reserve the page logo for navigation and the opened name badge", () => {
   for (const file of ["components/navigation-tools.tsx", "components/auth-panel.tsx", "components/prayer-meeting-page.tsx", "components/prayer-program.tsx"]) {
     const source = readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
     if (file === "components/navigation-tools.tsx") assert.match(source, /<BrandLink[^>]*>\s*<span className="newave-logo" aria-hidden="true" \/>\s*<\/BrandLink>/);
-    else assert.doesNotMatch(source, /newave-logo|newave-icon\.png/, `${file} should not duplicate the shared navigation logo`);
+    else {
+      const reader = file === "components/prayer-program.tsx"
+        ? source.replace(/<dialog\b[^>]*className="prayer-profile-card"[\s\S]*?<\/dialog>/, "")
+        : source;
+      assert.doesNotMatch(reader, /newave-logo|newave-icon\.png/, `${file} should not duplicate the shared navigation logo`);
+    }
     if (file === "components/auth-panel.tsx") assert.match(source, /<h1>Newave<\/h1>/);
   }
 });
