@@ -112,8 +112,9 @@ test("home reserves the landing for guests and keeps check-in and role dashboard
   assert.match(entry, /<PublicWeeklyEdition \/>/);
   assert.match(entry, /typeof viewer === "object" \? <OpenCheckIns actor=\{viewer\} \/> : null/);
   assert.doesNotMatch(ready, /edition|WeeklyEdition|GuestLanding|GuestCover|AuthPanel/);
-  assert.match(ready, /spaceEnabled && .*<DashboardAttendance/);
-  assert.match(ready, /readyData.user.role === "member"[\s\S]*<MemberDashboardNotes[\s\S]*: \([\s\S]*<DashboardOverview/);
+  assert.match(entry, /spaceEnabled && .*<DashboardAttendance/);
+  assert.match(entry, /data.status === "member-home"[\s\S]*\{attendance\}[\s\S]*<MemberDashboardNotes/);
+  assert.match(ready, /\{attendance\}[\s\S]*<DashboardOverview/);
   const nav = read("../src/components/member-space/navigation.tsx");
   assert.match(nav, /\["\/", "mxHome", House\]/);
   assert.match(nav, /s.eligible && s.state === "open" && !s.confirmed/);
