@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { AvatarPreset } from "./member-avatar";
+import type { MemberAvatar } from "./member-avatar";
 import { safePrayerSourceUrl } from "./prayer-source-search";
 
 const prayerLinkSchema = z.string().max(2000).refine((value) => value === "" || safePrayerSourceUrl(value), "원문 링크를 확인해주세요.");
@@ -43,7 +43,7 @@ export type PrayerMeeting = {
   id: string;
   event_date: string;
   entries: PrayerEntry[];
-  leader_avatars?: Partial<Record<string, AvatarPreset>>;
+  leader_avatars?: Partial<Record<string, MemberAvatar["preset"]>>;
   version: number;
   created_at: string;
   updated_at: string;
