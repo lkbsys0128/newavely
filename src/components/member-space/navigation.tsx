@@ -39,9 +39,13 @@ export function BottomNav() {
   );
 }
 
+function checkInInterval({ items }: Sessions) {
+  return items.some(s => s.kind === "group" && (s.today || s.state === "open")) ? 60_000 : 120_000;
+}
+
 export function OpenCheckIns({ actor }: { actor: Actor }) {
   const { t, locale } = useLanguage();
-  const { data } = usePrivate<Sessions>(actor, "sessions", {}, 60000);
+  const { data } = usePrivate<Sessions>(actor, "sessions", {}, checkInInterval);
   const open = data?.items.filter((s) => s.kind === "group" && s.eligible && s.state === "open" && !s.confirmed);
   if (!open?.length) return null;
   return <div className="mx" lang={locale}>

@@ -895,6 +895,7 @@ async function loadAppPageData(options: AppPageDataOptions, compactHome = false)
     const shouldLoadDeletedAuthUsers = page === "permissions";
     const shouldLoadImportantLinks = page === "links";
     const shouldLoadAdminFeedback = canManageRoles || page === "feedback";
+    const shouldLoadLinkRequests = canManageRoles || page === "profile" || page === "permissions";
     const shouldLoadNewFamilyApplicants = page === "new-family";
     const shouldLoadCalendarEvents = page === "calendar";
     const shouldLoadAttendanceExtraCounts = page === "attendance" && (hasPermission(currentMember.role, "attendance:read") || manageEvents);
@@ -919,7 +920,7 @@ async function loadAppPageData(options: AppPageDataOptions, compactHome = false)
       page === "dashboard" ? getMemberStatusMessages(supabase)
         : page === "profile" ? getMyMemberStatusMessage(supabase, currentMember.id) : Promise.resolve([]),
       shouldLoadAdminFeedback ? getAdminFeedbackMessages(supabase, currentMember.id, canManageRoles) : Promise.resolve([]),
-      getMemberLinkRequests(supabase, currentMember.id, canManageRoles),
+      shouldLoadLinkRequests ? getMemberLinkRequests(supabase, currentMember.id, canManageRoles) : Promise.resolve([]),
       shouldLoadNewFamilyApplicants && canReadNewFamily ? getNewFamilyApplicants(supabase) : Promise.resolve([]),
       shouldLoadCalendarEvents ? getCalendarEvents(supabase) : Promise.resolve([]),
       shouldLoadAttendanceExtraCounts

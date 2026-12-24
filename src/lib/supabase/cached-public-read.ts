@@ -6,6 +6,7 @@ import { getSupabaseEnv } from "./env";
 
 export const seasonalSettingTag = "public-seasonal-setting";
 export const bulletinEditionTag = "public-bulletin-edition";
+export const publicLinksTag = "public-important-links";
 
 export function cachedPublicRead<T>(tag: string, read: (supabase: SupabaseClient) => Promise<T>) {
   return () => {
