@@ -11,6 +11,7 @@ export const profileKo = {
   profileAvatarBiblePeople: "성경 인물", profileAvatarBibleSymbols: "성경 상징",
   profileAvatarCollection: "아바타 모음", profileAvatarBible: "성경", profileAvatarNewave: "뉴웨이브",
   profileAvatarWorship: "예배와 찬양", profileAvatarCommunity: "공동체와 섬김",
+  profileAvatarFrame: "테두리", profileAvatarFrameNone: "없음", profileAvatarFrameThin: "얇게", profileAvatarFrameBold: "굵게", profileAvatarFrameDouble: "이중",
 profileAvatarSave: "저장", profileAvatarSaving: "저장 중…", profileAvatarCancel: "취소", profileAvatarPrivacy: "등록 멤버에게 아바타·이름·순이 보입니다. 최신 기도회 담당자의 아바타는 공개 순서지에도 표시됩니다.", profileAvatarInvalid: "목록에서 아바타를 선택해주세요.", profileAvatarFailed: "아바타를 저장하지 못했습니다. 잠시 후 다시 시도해주세요.", profileAvatarSaved: "아바타를 저장했습니다.", profileAvatarConflict: "다른 화면에서 아바타가 변경됐습니다. 새로고침 후 다시 시도해주세요.", profileView: "프로필 보기",
 };
 
@@ -27,5 +28,6 @@ export const profileEn: Record<keyof typeof profileKo, string> = {
   profileAvatarBiblePeople: "Bible people", profileAvatarBibleSymbols: "Bible symbols",
   profileAvatarCollection: "Avatar collection", profileAvatarBible: "Bible", profileAvatarNewave: "Newave",
   profileAvatarWorship: "Worship & praise", profileAvatarCommunity: "Community & service",
+  profileAvatarFrame: "Frame", profileAvatarFrameNone: "None", profileAvatarFrameThin: "Thin", profileAvatarFrameBold: "Bold", profileAvatarFrameDouble: "Double",
   profileAvatarSave: "Save", profileAvatarSaving: "Saving…", profileAvatarCancel: "Cancel", profileAvatarPrivacy: "Members can see your avatar, name and group. Prayer leaders’ avatars also appear on the latest public prayer program.", profileAvatarInvalid: "Choose an avatar from the list.", profileAvatarFailed: "Could not save your avatar. Please try again shortly.", profileAvatarSaved: "Profile avatar saved.", profileAvatarConflict: "Your avatar changed in another window. Refresh and try again.", profileView: "View profile",
 };

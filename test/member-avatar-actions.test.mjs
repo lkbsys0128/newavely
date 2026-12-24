@@ -66,6 +66,32 @@ test("avatar rejects pending, inactive, anonymous, unknown and photo requests",a
  const data=form();data.set("photo","file");assert.equal((await f.saveMyAvatar(data)).ok,false);assert.equal(f.calls.length,0);
  assert.equal(existsSync(new URL("../src/app/api/member-avatar/route.ts",import.meta.url)),false);
 });
+test("the frame is allowlisted and omitted when the user clears it", async () => {
+ for (const frame of avatar.avatarFrames) {
+  const request = form("newave-prayer");
+  request.set("frame", frame);
+  const f = fixture();
+  assert.equal((await f.saveMyAvatar(request)).avatar.preset, `newave-prayer:${frame}`);
+  assert.equal(f.calls[0].args.p_avatar.preset, `newave-prayer:${frame}`);
+  assert.equal(avatar.getAvatarAppearance(f.calls[0].args.p_avatar).frame, frame);
+ }
+ const current = { kind: "preset", preset: "cross:thin" };
+ const clear = form();
+ clear.set("expected", JSON.stringify(current));
+ const f = fixture();
+ assert.equal((await f.saveMyAvatar(clear)).ok, true);
+ assert.equal(f.calls[0].args.p_expected.preset, "cross:thin");
+ assert.equal(f.calls[0].args.p_avatar.preset, "cross");
+
+ const invalid = form();
+ invalid.set("frame", "url(https://example.com)");
+ const rejected = fixture();
+ assert.equal((await rejected.saveMyAvatar(invalid)).message, "profileAvatarInvalid");
+ assert.equal(rejected.calls.length, 0);
+ for (const preset of ["cross:unknown", "cross:", "cross:thin:", "unknown:thin"]) {
+  assert.equal(avatar.parseMemberAvatar({ kind: "preset", preset }).preset, "default");
+ }
+});
 test("avatar conflict preserves the current value and does not refresh",async()=>{
  const f=fixture({rpcError:{code:"40001"}});assert.equal((await f.saveMyAvatar(form())).message,"profileAvatarConflict");assert.equal(f.calls.some(c=>c.kind==="refresh"),false);
  const bad=form();bad.set("expected","{");assert.equal((await fixture().saveMyAvatar(bad)).ok,false);

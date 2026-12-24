@@ -3,7 +3,7 @@
 import { useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { ChevronDown } from "lucide-react";
 import type { Viewer } from "@/lib/member-space";
-import type { AvatarPreset, MemberAvatar as Avatar } from "@/lib/member-avatar";
+import type { MemberAvatar as Avatar } from "@/lib/member-avatar";
 import { PrivateBoundary } from "./member-space/common";
 import { MeetingPrayers } from "./member-space/gatherings";
 import { PrayerEntryLinks } from "@/components/prayer-entry-links";
@@ -46,7 +46,7 @@ export function PrayerMasthead({ meeting, children, sharing = false }: { meeting
 }
 
 function EntryDetail({ entry, leaders, publicPresets }: {
-  entry: PrayerEntry; leaders: PrayerLeader[]; publicPresets?: (AvatarPreset | undefined)[];
+  entry: PrayerEntry; leaders: PrayerLeader[]; publicPresets?: (Avatar["preset"] | undefined)[];
 }) {
   const { t, locale } = useLanguage();
   if (!entry.detail) return null;

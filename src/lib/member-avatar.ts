@@ -95,11 +95,33 @@ export function getAvatarIllustration(preset: AvatarPreset) {
   return illustratedAvatars.find(avatar => avatar.preset === preset);
 }
 
-export type MemberAvatar = { kind: "preset"; preset: AvatarPreset };
-export function parseMemberAvatar(value: unknown): MemberAvatar {
+export const avatarFrames = ["thin", "bold", "double"] as const;
+export type AvatarFrame = typeof avatarFrames[number];
+export function isAvatarFrame(value: unknown): value is AvatarFrame {
+  return avatarFrames.includes(value as AvatarFrame);
+}
+
+export type MemberAvatar = { kind: "preset"; preset: AvatarPreset | `${AvatarPreset}:${AvatarFrame}` };
+
+export function createMemberAvatar(preset: AvatarPreset, frame?: AvatarFrame): MemberAvatar {
+  return { kind: "preset", preset: frame ? `${preset}:${frame}` : preset };
+}
+
+export function getAvatarAppearance(value: unknown): { preset: AvatarPreset; frame?: AvatarFrame } {
   if (value && typeof value === "object") {
     const avatar = value as Record<string, unknown>;
-    if (avatar.kind === "preset" && avatarPresets.includes(avatar.preset as AvatarPreset)) return { kind: "preset", preset: avatar.preset as AvatarPreset };
+    if (avatar.kind === "preset" && typeof avatar.preset === "string") {
+      const [preset, frame, extra] = avatar.preset.split(":");
+      if (avatarPresets.includes(preset as AvatarPreset) && extra === undefined &&
+          (frame === undefined || isAvatarFrame(frame))) {
+        return { preset: preset as AvatarPreset, frame };
+      }
+    }
   }
-  return { kind: "preset", preset: "default" };
+  return { preset: "default" };
+}
+
+export function parseMemberAvatar(value: unknown): MemberAvatar {
+  const { preset, frame } = getAvatarAppearance(value);
+  return createMemberAvatar(preset, frame);
 }
