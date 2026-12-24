@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { UserRound, Cross, Church, BookOpen, Fish, Wheat, Grape, Heart, HandHeart, Flame, Sunrise, Rainbow, Anchor, Crown, Star, Gift, Music, ShieldCheck, Footprints, Lamp, Sprout, Check, Pencil, X, type LucideIcon } from "lucide-react";
 import { useLanguage } from "./language-provider";
 import { IconAction } from "./action-tools";
-import { avatarFrames, createMemberAvatar, getAvatarAppearance, getAvatarIllustration, illustratedAvatars, type AvatarFrame, type MemberAvatar as Avatar, type AvatarPreset, type LegacyAvatarPreset } from "@/lib/member-avatar";
+import { avatarFrames, avatarTones, createMemberAvatar, getAvatarAppearance, getAvatarIllustration, illustratedAvatars, type AvatarFrame, type AvatarTone, type MemberAvatar as Avatar, type AvatarPreset, type LegacyAvatarPreset } from "@/lib/member-avatar";
 import { saveMyAvatar } from "@/app/profile/avatar-actions";
 import type { Member } from "@/lib/types";
 import type { MessageKey } from "@/lib/i18n";
@@ -41,23 +41,31 @@ function collectionFor(preset: AvatarPreset) {
 }
 
 export function MemberAvatar({ value, size = "small" }: { value?: unknown; size?: "small" | "large" }) {
-  const { preset, frame } = getAvatarAppearance(value);
+  const { preset, frame, tone } = getAvatarAppearance(value);
   const illustration = getAvatarIllustration(preset);
   const [failedSrc, setFailedSrc] = useState<string>();
   if (illustration && failedSrc !== illustration.src) {
-    return <span className={`member-avatar member-avatar-art ${size}`} data-avatar-frame={frame} aria-hidden="true">
+    return <span className={`member-avatar member-avatar-art ${size}`} data-avatar-frame={frame} data-avatar-tone={tone} aria-hidden="true">
       <Image src={illustration.src} width={256} height={256} alt="" unoptimized onError={() => setFailedSrc(illustration.src)} />
     </span>;
   }
 
-  const { icon: Icon, tone } = legacyPresets[preset as LegacyAvatarPreset] ?? legacyPresets.default;
-  return <span className={`member-avatar faith-avatar ${size} avatar-${tone}`} data-avatar-frame={frame} aria-hidden="true"><Icon strokeWidth={1.7} />{!illustration && preset !== "default" ? <span className="avatar-sparkle">+</span> : null}</span>;
+  const { icon: Icon, tone: palette } = legacyPresets[preset as LegacyAvatarPreset] ?? legacyPresets.default;
+  return <span className={`member-avatar faith-avatar ${size} avatar-${palette}`} data-avatar-frame={frame} data-avatar-tone={tone} aria-hidden="true">
+    <span className="faith-avatar-art"><Icon strokeWidth={1.7} />{!illustration && preset !== "default" ? <span className="avatar-sparkle">+</span> : null}</span>
+  </span>;
 }
 
 const frameLabels: Record<AvatarFrame, MessageKey> = {
   thin: "profileAvatarFrameThin",
   bold: "profileAvatarFrameBold",
   double: "profileAvatarFrameDouble",
+};
+
+const toneLabels: Record<AvatarTone, MessageKey> = {
+  warm: "profileAvatarToneWarm",
+  cool: "profileAvatarToneCool",
+  mono: "profileAvatarToneMono",
 };
 
 export function MemberProfilePeek({ member, onOpen }: { member: Member; onOpen: () => void }) {
@@ -74,6 +82,7 @@ export function ProfileAvatarEditor({ value }: { value: unknown }) {
   const current = getAvatarAppearance(saved ?? value);
   const [preset, setPreset] = useState<AvatarPreset>(current.preset);
   const [frame, setFrame] = useState(current.frame);
+  const [tone, setTone] = useState(current.tone);
   const [message, setMessage] = useState<MessageKey | null>(null);
   const [pending, startTransition] = useTransition(); const titleId = useId();
   const [collection, setCollection] = useState(() => collectionFor(current.preset));
@@ -81,13 +90,14 @@ export function ProfileAvatarEditor({ value }: { value: unknown }) {
   const subtitle = selection && ("scripture" in selection ? selection.scripture[locale] :
     t(selection.category === "worship" ? "profileAvatarWorship" : "profileAvatarCommunity"));
   const selectionName = selection?.label[locale] ?? t((legacyPresets[preset as LegacyAvatarPreset] ?? legacyPresets.default).label);
-  const changed = preset !== current.preset || frame !== current.frame;
+  const changed = preset !== current.preset || frame !== current.frame || tone !== current.tone;
   function close() { if (!pending) dialog.current?.close(); }
   return <div className="profile-avatar-editor">
     <button type="button" className="member-avatar-trigger" aria-label={t("profileAvatarEdit")} title={t("profileAvatarEdit")} onClick={() => {
       setMessage(null);
       setPreset(current.preset);
       setFrame(current.frame);
+      setTone(current.tone);
       setCollection(collectionFor(current.preset));
       dialog.current?.showModal();
       dialog.current?.scrollTo(0, 0);
@@ -98,17 +108,30 @@ export function ProfileAvatarEditor({ value }: { value: unknown }) {
         try {
           const form = new FormData(); form.set("expected", JSON.stringify(saved ?? value ?? null)); form.set("preset", preset);
           if (frame) form.set("frame", frame);
+          if (tone) form.set("tone", tone);
           const result = await saveMyAvatar(form); setMessage(result.message);
           if (result.ok && result.avatar) { setSaved(result.avatar); dialog.current?.close(); router.refresh(); }
         } catch { setMessage("profileAvatarFailed"); }
       }); }}>
         <div className="avatar-editor-preview" aria-live="polite">
-          <MemberAvatar value={createMemberAvatar(preset, frame)} size="large" />
+          <MemberAvatar value={createMemberAvatar({ preset, frame, tone })} size="large" />
           <div><strong>{selectionName}</strong>{subtitle && <small>{subtitle}</small>}</div>
         </div>
+        <section className="avatar-picker-group" aria-labelledby={`${titleId}-tones`}>
+          <h3 id={`${titleId}-tones`}>{t("profileAvatarTone")}</h3>
+          <div className="avatar-style-options avatar-tone-options" role="group" aria-labelledby={`${titleId}-tones`}>
+            {[undefined, ...avatarTones].map(option => (
+              <button key={option ?? "original"} type="button" aria-pressed={option === tone} disabled={pending}
+                onClick={() => setTone(option)}>
+                <MemberAvatar value={createMemberAvatar({ preset, tone: option })} />
+                {t(option ? toneLabels[option] : "profileAvatarToneOriginal")}
+              </button>
+            ))}
+          </div>
+        </section>
         <section className="avatar-picker-group" aria-labelledby={`${titleId}-frames`}>
           <h3 id={`${titleId}-frames`}>{t("profileAvatarFrame")}</h3>
-          <div className="avatar-frame-options" role="group" aria-labelledby={`${titleId}-frames`}>
+          <div className="avatar-style-options" role="group" aria-labelledby={`${titleId}-frames`}>
             {[undefined, ...avatarFrames].map(option => (
               <button key={option ?? "none"} type="button" aria-pressed={option === frame} disabled={pending}
                 onClick={() => setFrame(option)}>

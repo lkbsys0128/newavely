@@ -101,20 +101,37 @@ export function isAvatarFrame(value: unknown): value is AvatarFrame {
   return avatarFrames.includes(value as AvatarFrame);
 }
 
-export type MemberAvatar = { kind: "preset"; preset: AvatarPreset | `${AvatarPreset}:${AvatarFrame}` };
-
-export function createMemberAvatar(preset: AvatarPreset, frame?: AvatarFrame): MemberAvatar {
-  return { kind: "preset", preset: frame ? `${preset}:${frame}` : preset };
+export const avatarTones = ["warm", "cool", "mono"] as const;
+export type AvatarTone = typeof avatarTones[number];
+export function isAvatarTone(value: unknown): value is AvatarTone {
+  return avatarTones.includes(value as AvatarTone);
 }
 
-export function getAvatarAppearance(value: unknown): { preset: AvatarPreset; frame?: AvatarFrame } {
+type AvatarAppearance = { preset: AvatarPreset; frame?: AvatarFrame; tone?: AvatarTone };
+export type MemberAvatar = {
+  kind: "preset";
+  preset: AvatarPreset | `${AvatarPreset}:${AvatarFrame | AvatarTone}` | `${AvatarPreset}:${AvatarFrame}:${AvatarTone}`;
+};
+
+export function createMemberAvatar({ preset, frame, tone }: AvatarAppearance): MemberAvatar {
+  const variant: MemberAvatar["preset"] = frame && tone ? `${preset}:${frame}:${tone}`
+    : frame ? `${preset}:${frame}` : tone ? `${preset}:${tone}` : preset;
+  return { kind: "preset", preset: variant };
+}
+
+export function getAvatarAppearance(value: unknown): AvatarAppearance {
   if (value && typeof value === "object") {
     const avatar = value as Record<string, unknown>;
     if (avatar.kind === "preset" && typeof avatar.preset === "string") {
-      const [preset, frame, extra] = avatar.preset.split(":");
-      if (avatarPresets.includes(preset as AvatarPreset) && extra === undefined &&
-          (frame === undefined || isAvatarFrame(frame))) {
-        return { preset: preset as AvatarPreset, frame };
+      const [base, first, second, extra] = avatar.preset.split(":");
+      const preset = base as AvatarPreset;
+      if (avatarPresets.includes(preset) && extra === undefined) {
+        if (isAvatarFrame(first) && (second === undefined || isAvatarTone(second))) {
+          return { preset, frame: first, tone: second };
+        }
+        if (second === undefined && (first === undefined || isAvatarTone(first))) {
+          return { preset, tone: first };
+        }
       }
     }
   }
@@ -122,6 +139,5 @@ export function getAvatarAppearance(value: unknown): { preset: AvatarPreset; fra
 }
 
 export function parseMemberAvatar(value: unknown): MemberAvatar {
-  const { preset, frame } = getAvatarAppearance(value);
-  return createMemberAvatar(preset, frame);
+  return createMemberAvatar(getAvatarAppearance(value));
 }

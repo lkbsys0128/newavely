@@ -92,6 +92,32 @@ test("the frame is allowlisted and omitted when the user clears it", async () =>
   assert.equal(avatar.parseMemberAvatar({ kind: "preset", preset }).preset, "default");
  }
 });
+test("color tones can be saved with a frame and reset independently", async () => {
+ for (const tone of avatar.avatarTones) {
+  const request = form("newave-prayer");
+  request.set("frame", "thin");
+  request.set("tone", tone);
+  const result = await fixture().saveMyAvatar(request);
+  assert.equal(result.avatar.preset, `newave-prayer:thin:${tone}`);
+  assert.equal(avatar.getAvatarAppearance(result.avatar).frame, "thin");
+  assert.equal(avatar.getAvatarAppearance(result.avatar).tone, tone);
+ }
+ const clear = form("newave-prayer");
+ clear.set("frame", "thin");
+ clear.set("expected", JSON.stringify({ kind: "preset", preset: "newave-prayer:thin:cool" }));
+ const f = fixture();
+ assert.equal((await f.saveMyAvatar(clear)).avatar.preset, "newave-prayer:thin");
+ assert.equal(f.calls[0].args.p_expected.preset, "newave-prayer:thin:cool");
+
+ const invalid = form();
+ invalid.set("tone", "hue-rotate(180deg)");
+ const rejected = fixture();
+ assert.equal((await rejected.saveMyAvatar(invalid)).message, "profileAvatarInvalid");
+ assert.equal(rejected.calls.length, 0);
+ for (const preset of ["cross:warm:thin", "cross:warm:mono", "cross:thin:cool:"]) {
+  assert.equal(avatar.parseMemberAvatar({ kind: "preset", preset }).preset, "default");
+ }
+});
 test("avatar conflict preserves the current value and does not refresh",async()=>{
  const f=fixture({rpcError:{code:"40001"}});assert.equal((await f.saveMyAvatar(form())).message,"profileAvatarConflict");assert.equal(f.calls.some(c=>c.kind==="refresh"),false);
  const bad=form();bad.set("expected","{");assert.equal((await fixture().saveMyAvatar(bad)).ok,false);
