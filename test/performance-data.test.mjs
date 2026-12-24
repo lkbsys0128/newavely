@@ -59,7 +59,7 @@ test("loader keeps common attendance totals for every role and scopes raw member
         getDashboardData:async(_client,_event,options)=>{calls.push(options);return data;},
         getPublicDashboardData:async()=>{calls.push("common");return data;},
         getMemberStatusMessages:async()=>[{message:"Shared"}],
-        getAdminFeedbackMessages:async()=>[],getMemberLinkRequests:async()=>[],getAttendanceExtraCounts:async()=>[],
+        getAdminFeedbackMessages:async()=>[],getMemberLinkRequests:async()=>{calls.push("requests");return [];},getAttendanceExtraCounts:async()=>[],
         getCustomFieldDefinitions:async()=>[],getMyMemberStatusMessage:async()=>[],formatSupabaseError:String,
       },
     };
@@ -73,6 +73,7 @@ test("loader keeps common attendance totals for every role and scopes raw member
     const result=await getAppPageData({page:"attendance"});
     assert.equal(result.status,"ready",result.message);
     assert.equal(result.globalStats.attendance.currentPresentCount,1);
+    assert.equal(calls.includes("requests"), ["owner","admin"].includes(role), role);
     assert.equal(calls.includes("ensure"), ["owner","admin","leader","staff"].includes(role));
     assert.ok(calls.includes("common"));
     if(["staff","assistant","member"].includes(role)) assert.equal(result.members.find(m=>m.id==="c").attendanceHistory.length,0);
@@ -80,6 +81,7 @@ test("loader keeps common attendance totals for every role and scopes raw member
     const profile=await getAppPageData({page:"profile"});
     assert.equal(profile.status,"ready",profile.message);
     assert.equal(calls[0].historyMemberId,"a");
+    assert.ok(calls.includes("requests"),role);
     assert.ok(!calls.includes("ensure"));
     assert.ok(!calls.includes("common"));
     assert.equal(profile.globalStats.attendance.eventTrend.length,0);

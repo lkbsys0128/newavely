@@ -480,19 +480,28 @@ export function MeetingPrayers({ actor, prayer, date }: { actor: Actor; prayer: 
   return <Prayers key={item.session} actor={actor} item={item} />;
 }
 
-function Prayers({ actor, item, title }: { actor: Actor; item: Session; title?: string }) {
+type PrayerProps = { actor: Actor; item: Session; title?: string };
+
+function Prayers(props: PrayerProps) {
+  const { t } = useLanguage();
+  const until = props.item.until;
+  const [expired, expire] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => expire(true), Math.max(0, Date.parse(until!) - Date.now()));
+    return () => clearTimeout(timer);
+  }, [until]);
+  if (expired) return <p>{t("mxUnavailable")}</p>;
+  return <ActivePrayers {...props} />;
+}
+
+function ActivePrayers({ actor, item, title }: PrayerProps) {
   const { locale, t } = useLanguage();
   const session = item.session;
   const result = usePrivate<Topic[]>(actor, item.board ? "board" : "prayers", { session }, 15000);
   const { busy, error, run } = useMutation(actor);
   const [draft, setDraft] = useState<{ body: string; revision: string | null; member?: string }>();
   const [consent, agree] = useState(false);
-  const [expired, expire] = useState(false);
   const deadline = new Date(item.until!);
-  useEffect(() => {
-    const timer = setTimeout(() => expire(true), Math.max(0, Date.parse(item.until!) - Date.now()));
-    return () => clearTimeout(timer);
-  }, [item.until]);
   const mine = result.data?.find((p) => p.mine);
   const inlineEntry = item.board && mine && !mine.body && !draft?.member;
   const edit = draft ?? (inlineEntry ? { body: "", revision: null, member: undefined } : undefined);
@@ -538,7 +547,6 @@ function Prayers({ actor, item, title }: { actor: Actor; item: Session; title?: 
           </>}
         </form>
   );
-  if (expired) return <p>{t("mxUnavailable")}</p>;
   if (!result.data) return <Status {...result} />;
   return (
     <>

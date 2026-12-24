@@ -34,7 +34,7 @@ test("personal preference readiness follows storage read, including unavailable 
       useEffect(effect) { effects.push(effect); },
     };
     const { SeasonalSettingProvider } = load("../src/components/seasonal-setting-provider.tsx", {
-      react, "@/lib/seasonal-setting": settings, "@/lib/seasonal-theme": theme,
+      react, "@/lib/seasonal-setting": settings, "@/lib/seasonal-theme": theme, "@/lib/visible-read": {},
     }, { window: { localStorage: { getItem() { if (saved === "blocked") throw new Error("blocked"); return saved; } },
       addEventListener: (name, callback) => listeners.set(name, callback), removeEventListener: name => listeners.delete(name) } });
     const initial = { preference: "on", version: 1, ready: true };

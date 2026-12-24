@@ -3,6 +3,7 @@ import { LinksPageContent } from "@/components/dashboard";
 import { isRegisteredMember } from "@/lib/registration-access";
 import type { AppUser } from "@/lib/app-page-data";
 import { getPublicLinks, type PublicLink } from "@/lib/public-links";
+import { getAnonymousLinks } from "@/lib/anonymous-links";
 import { roles, type Role } from "@/lib/rbac";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
@@ -17,7 +18,7 @@ export default async function LinksPage() {
   try {
     if (!hasSupabaseEnv()) throw new Error("setup");
     const { supabase, user: authUser } = await getRequestAuth();
-    importantLinks = await getPublicLinks(supabase);
+    importantLinks = await (authUser ? getPublicLinks(supabase) : getAnonymousLinks());
     if (authUser) {
       const { data: member } = await getRenderMemberRow(supabase, authUser.id);
       if (member && isRegisteredMember(member) && roles.includes(member.role as Role)) {

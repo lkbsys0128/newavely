@@ -5,7 +5,7 @@ import vm from "node:vm";
 import ts from "typescript";
 
 const require = createRequire(import.meta.url);
-export function appModuleLoader({ mocks = {}, read = (file) => readFileSync(file, "utf8") } = {}) {
+export function appModuleLoader({ mocks = {}, globals = {}, read = (file) => readFileSync(file, "utf8") } = {}) {
   const modules = new Map();
   function load(file) {
     file = resolve(file);
@@ -17,6 +17,7 @@ export function appModuleLoader({ mocks = {}, read = (file) => readFileSync(file
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
     }).outputText;
     vm.runInNewContext(compiled, { module: loadedModule, exports: loadedModule.exports, Date, Intl, URL, URLSearchParams, Response, AbortSignal, console, performance, process,
+      ...globals,
       require: (name) => {
         if (Object.hasOwn(mocks, name)) return mocks[name];
         if (name.endsWith(".module.css")) return { default: new Proxy({}, { get: (_, key) => String(key) }) };
