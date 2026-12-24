@@ -168,7 +168,7 @@ export function PrayerMeetingPage({ meeting, viewer, isAdmin = false, leaders = 
         {canEdit ? (
           <PageView view="prayer-history">
             <section id="prayer-history" className="prayer-history" lang={locale} aria-label={t("viewPrayerHistory")}><div className="prayer-history-heading"><span className="meta">{t("prayerHistoryCount").replace("{count}", String(count))}</span></div>
-      {history.length ? <ul>{history.map((item) => <li key={item.id}><Link href={`/prayer?id=${item.id}&page=${page}`} aria-current={meeting?.id === item.id ? "page" : undefined}>
+      {history.length ? <ul>{history.map((item) => <li key={item.id}><Link prefetch={false} href={`/prayer?id=${item.id}&page=${page}`} aria-current={meeting?.id === item.id ? "page" : undefined}>
         <span>{formatPrayerDate(item.event_date, locale)}</span><span className="meta">{t("prayerCreated")} {new Intl.DateTimeFormat(locale, { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(item.created_at))}</span><ChevronRight size={17} /></Link></li>)}</ul> : <p className="meta">{t("prayerNoHistory")}</p>}
       {(page > 1 || count > 20) && <nav className="prayer-pagination" aria-label={t("prayerPagination")}>{page > 1 ? <Link className="secondary-button" href={`/prayer?page=${page - 1}#prayer-history`}><ChevronLeft size={16} />{t("prayerPrev")}</Link> : null}<span>{page} / {Math.max(1, Math.ceil(count / 20))}</span>{page * 20 < count ? <Link className="secondary-button" href={`/prayer?page=${page + 1}#prayer-history`}>{t("prayerNext")}<ChevronRight size={16} /></Link> : null}</nav>}
     </section>

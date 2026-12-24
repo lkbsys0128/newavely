@@ -80,6 +80,49 @@ test("all app provisioning entry points share the atomic path without creator sp
   assert.doesNotMatch(manual, /\.insert\(|writeAuditLog\(/);
 });
 
+test("attendance reuses the list and only provisions missing Sunday events, including a concurrent cron win", async () => {
+  const {getDashboardData,getLosAngelesMostRecentSunday} = appModuleLoader()("src/lib/supabase/data.ts");
+  const sunday = getLosAngelesMostRecentSunday();
+  const pair = ["주일 예배","순모임"].map((title,i)=>({title,id:"e"+i,event_date:sunday}));
+  const older = {...pair[1],id:"past",event_date:"2001-01-07"};
+  let reads, ensures, rows, readError, rpcError;
+  const db = {
+    from(table) {
+      return {select(){return this;},order(){return this;},then(resolve,reject){
+        if (table !== "attendance_events") return Promise.resolve({data:[]}).then(resolve,reject);
+        reads++;
+        return Promise.resolve({data:rows,error:readError}).then(resolve,reject);
+      }};
+    },
+    async rpc(name,args) {
+      assert.equal(name,"ensure_attendance_events");
+      assert.equal(args.p_event_date,sunday);
+      ensures++;
+      rows = [...pair,older];
+      return {data:[],error:rpcError};
+    },
+  };
+  for (const [initial,enabled,expected] of [
+    [[...pair,older],true,0],[[pair[0],older],true,1],[[],true,1],[[older],false,0],
+  ]) {
+    reads=ensures=0;
+    rows=initial;
+    const result=await getDashboardData(db,"past",{ensureSunday:enabled});
+    assert.equal(ensures,expected);
+    assert.equal(reads,1+expected);
+    assert.equal(result.attendanceEventId,"past");
+    assert.equal(result.attendanceEvents.length,enabled ? 3 : 1);
+  }
+  rows=[];
+  readError=new Error("unavailable");
+  await assert.rejects(getDashboardData(db,null,{ensureSunday:true}),/unavailable/);
+  assert.equal(ensures,0);
+  readError=null;
+  rpcError=new Error("denied");
+  await assert.rejects(getDashboardData(db,null,{ensureSunday:true}),/denied/);
+  assert.equal(ensures,1);
+});
+
 test("automatic provisioning uses one RPC and propagates failures without an unsafe fallback", async () => {
   const { ensureAttendanceEvent, createAttendanceEvents, getLosAngelesMostRecentSunday } = appModuleLoader()("src/lib/supabase/data.ts");
   const calls = [];

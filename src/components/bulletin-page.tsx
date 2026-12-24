@@ -10,7 +10,7 @@ import { useLanguage } from "@/components/language-provider";
 import type { IndividualKey } from "@/lib/permission-center";
 import { BulletinAnnouncementSync } from "./bulletin-announcement-sync";
 import { saveWebBulletin, publishBulletin } from "@/app/bulletin/actions";
-import { bulletinMaxBytes, type Bulletin } from "@/lib/bulletin";
+import { bulletinMaxBytes, type Bulletin, type BulletinSummary } from "@/lib/bulletin";
 import { formatPrayerDate } from "@/lib/prayer-meetings";
 import { BulletinShare } from "@/components/prayer-share";
 import { WebBulletinDocument } from "./web-bulletin";
@@ -31,7 +31,7 @@ const WebBulletinEditor = dynamic(
 export function BulletinPage({ viewer, bulletin, imageUrl, canEdit: manager, access = [], error, today, history = [], latestDate = bulletin?.event_date ?? "", links = [], linksError = "" }: {
   bulletin: Bulletin | null; imageUrl: string; canEdit: boolean; error: string; today: string;
   viewer?: import("@/lib/member-space").Viewer;
-  access?: IndividualKey[]; history?: Bulletin[]; latestDate?: string;
+  access?: IndividualKey[]; history?: BulletinSummary[]; latestDate?: string;
   links?: PublicLink[]; linksError?: string;
 }) {
   const canEdit = manager || access.includes("bulletin");
@@ -72,8 +72,8 @@ export function BulletinPage({ viewer, bulletin, imageUrl, canEdit: manager, acc
       onClose={() => setDeleting(false)} onDeleted={() => { setDeleting(false); setMessage(t("bulletinDeleted")); router.replace("/bulletin"); router.refresh(); }} /> : null}
     {(canEdit || publishable) && !webEdit && history.length > 0 ? <details className="bulletin-history" open>
       <summary><span>{t("bulletinHistory")} <span className="bulletin-count">{history.length}</span></span><ChevronDown size={18} /></summary>
-      <ul>{history.map((item) => <li key={item.event_date}><Link href={`/bulletin?date=${item.event_date}`} aria-current={item.event_date === bulletin?.event_date ? "page" : undefined}>
-        <time dateTime={item.event_date}>{item.event_date}</time><span className="bulletin-history-title">{translatedText(item.draft_title || item.title, (item.draft_content || item.content)?.titleEn, locale)}</span>{item.published === false ? <span className="bulletin-status">{t("bulletinDraft")}</span> : item.event_date === latestDate ? <span className="bulletin-status">{t("bulletinLatestPublic")}</span> : null}
+      <ul>{history.map((item) => <li key={item.event_date}><Link prefetch={false} href={`/bulletin?date=${item.event_date}`} aria-current={item.event_date === bulletin?.event_date ? "page" : undefined}>
+        <time dateTime={item.event_date}>{item.event_date}</time><span className="bulletin-history-title">{translatedText(item.title, item.titleEn, locale)}</span>{item.published === false ? <span className="bulletin-status">{t("bulletinDraft")}</span> : item.event_date === latestDate ? <span className="bulletin-status">{t("bulletinLatestPublic")}</span> : null}
       </Link></li>)}</ul>
     </details> : null}
     {error || message ? <p className="prayer-message" role="status">{error || message}</p> : null}

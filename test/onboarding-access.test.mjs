@@ -20,8 +20,8 @@ test("onboarding returns before any roster, event initialization, or public stat
   const loader = source.slice(source.indexOf("export async function getAppPageData"));
   const gate = loader.indexOf("if (currentMember.needsOnboarding)");
   assert.ok(gate > 0);
-  for (const call of ["await ensureAttendanceEvent", "getDashboardData(supabase", "getPublicDashboardData(supabase"]) assert.ok(gate < loader.indexOf(call));
-  assert.match(loader.slice(gate, loader.indexOf("await ensureAttendanceEvent")), /members: \[\]/);
+  for (const call of ["const ensureSunday", "getDashboardData(supabase", "getPublicDashboardData(supabase"]) assert.ok(gate < loader.indexOf(call));
+  assert.match(loader.slice(gate, loader.indexOf("const ensureSunday")), /members: \[\]/);
 });
 
 test("only link requests opt into pending access; standalone writes also check registration", () => {
