@@ -93,6 +93,15 @@ body { font-weight: 400; line-height: 1.65; }
 :root .newave-landing .community-home-links strong { font-size: 17px; font-weight: 600; }
 :root .newave-landing-account { padding-block: 0 12px; }
 .google-sign-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.google-sign-in .google-identity-slot { max-width: 100%; min-width: 0; }
+.google-sign-in .google-identity-slot:empty { margin-block-end: -8px; }
+.google-sign-in .google-identity-slot[hidden] { display: none; }
+.google-sign-in .google-identity-fallback {
+  justify-self: start; min-height: 44px; padding: 6px 0; border: 0; background: transparent;
+  color: var(--secondary-ink); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer;
+}
+.google-sign-in .google-identity-fallback:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.google-sign-in .google-identity-fallback:disabled { cursor: wait; opacity: 0.6; }
 .google-sign-in .google-sign-in-note { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
 .google-sign-in .google-sign-in-error { margin: 0; color: var(--danger); font-size: 13px; }
 /* Match the Google Identity light button in each sign-in surface. */
