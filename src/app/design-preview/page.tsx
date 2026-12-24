@@ -66,7 +66,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     personalProfile backHref={null} members={sampleMembers} groups={sampleGroups} customFieldDefinitions={[]} /></main>;
   if (view === "feedback") return <main className="main-content"><FeedbackPageContent
     user={{ id: "design-preview", name: "미리보기", email: "preview@example.test", role: "admin" }}
-    members={sampleMembers} groups={sampleGroups} adminFeedbackMessages={[{
+    adminFeedbackMessages={[{
       id: "preview-feedback", reporterMemberId: "preview-member", reporterName: "테스트 멤버", reporterGroupName: "테스트 순",
       category: "feature", title: "모바일 편집 화면 확인", message: "실제 저장 없이 화면 배치만 확인하는 테스트 항목입니다.",
       status: "open", adminNote: "", createdAt: "2026-12-10T00:00:00Z", updatedAt: "2026-12-10T00:00:00Z", resolvedAt: null,
@@ -151,7 +151,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
   if (view === "prayer-generation") return <main className="main-content prayer-page"><PrayerGenerationPreview today={seattleDate()} state={state} /></main>;
   if (view === "bulletin") return <main className="main-content bulletin-page"><BulletinPage
     bulletin={{ title: "뉴웨이브 주일 주보", event_date: "2026-10-18", image_path: "preview", version: 1 }}
-    history={["2026-10-18", "2026-10-11", "2026-10-04"].map((date) => ({ title: "뉴웨이브 주일 주보", event_date: date, image_path: "preview", version: 1 }))}
+    history={["2026-10-18", "2026-10-11", "2026-10-04"].map((date) => ({ title: "뉴웨이브 주일 주보", event_date: date, published: true, titleEn: undefined }))}
     imageUrl="/bulletin-preview.jpeg" canEdit={edit === "1"} today="2026-10-23" error="" /></main>;
   if (view === "prayer-reader") {
     const song = (detail: string) => ({

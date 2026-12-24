@@ -2517,7 +2517,7 @@ function NewFamilyApplicantDetails({ applicant, expectedGroup }: { applicant: Ne
   );
 }
 
-export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }: AppDataProps) {
+export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }: Pick<AppDataProps, "user" | "newFamilyApplicants"> & { groups: Pick<Group, "id" | "name">[] }) {
   const { t, locale } = useLanguage();
   const canReadNewFamily = hasPermission(user.role, "new-family:read") || Boolean(user.individualAccess?.includes("newFamily"));
   const canManageNewFamily = hasPermission(user.role, "new-family:write") || Boolean(user.individualAccess?.includes("newFamily"));
@@ -3014,7 +3014,7 @@ const feedbackStatusLabels: Record<AdminFeedbackMessage["status"], string> = {
   closed: "보류",
 };
 
-export function FeedbackPageContent({ user, adminFeedbackMessages = [] }: AppDataProps) {
+export function FeedbackPageContent({ user, adminFeedbackMessages = [] }: Pick<AppDataProps, "user" | "adminFeedbackMessages">) {
   const canManageFeedback = hasPermission(user.role, "roles:manage");
   const [createFeedbackState, createFeedbackAction, isCreatingFeedback] = useActionState(
     createAdminFeedbackMessage,

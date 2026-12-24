@@ -4,17 +4,17 @@ import { AuthPanel } from "@/components/auth-panel";
 import { ErrorPanel } from "@/components/error-panel";
 import { OnboardingPanel } from "@/components/onboarding-panel";
 import { SetupPanel } from "@/components/setup-panel";
-import type { AppPageData, ReadyAppPageData } from "@/lib/app-page-data";
+import type { AppPageData, PageHeaderData } from "@/lib/app-page-data";
 import { isActionableLinkRequest } from "@/lib/member-link-requests";
 import { hasPermission } from "@/lib/rbac";
 
-export function AppPageGate({
+export function AppPageGate<T extends PageHeaderData>({
   data,
   children,
   authPanel,
 }: {
-  data: AppPageData;
-  children: (data: ReadyAppPageData) => ReactNode;
+  data: AppPageData<T>;
+  children: (data: T) => ReactNode;
   authPanel?: ReactNode;
 }) {
   if (data.status === "setup") {
@@ -50,7 +50,7 @@ export function AppPageGate({
   );
 }
 
-function AdminNotificationBar({ data }: { data: ReadyAppPageData }) {
+function AdminNotificationBar({ data }: { data: PageHeaderData }) {
   if (!hasPermission(data.user.role, "roles:manage")) return null;
 
   const pendingLinkRequests = data.memberLinkRequests.filter(isActionableLinkRequest);
