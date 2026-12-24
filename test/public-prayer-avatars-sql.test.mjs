@@ -27,8 +27,8 @@ test("the public prayer RPC returns only preset keys for matching lines in the l
     assert.equal(await readOrder(), null);
     await db.exec("reset role");
     const roster = [
-      ["김하늘", "active", "newave-guitar:bold:warm"],
-      ["나예은", "care", "bible-ruth"],
+      ["김하늘", "active", "newave-guitar:bold"],
+      ["나예은", "care", "creation-cat"],
       ["임소망", "active", "bible-mary"],
       ["장소망", "active", "bible-esther"],
       ["이도현", "active", "star"],
@@ -60,7 +60,7 @@ test("the public prayer RPC returns only preset keys for matching lines in the l
     assert.equal(order.event_date, "2026-12-23");
     assert.deepEqual(order.entries, entries);
     assert.deepEqual(order.leader_avatars, {
-      "0:0": "newave-guitar:bold:warm", "0:2": "bible-ruth", "3:2": "default", "5:0": "bible-ruth",
+      "0:0": "newave-guitar:bold", "0:2": "creation-cat", "3:2": "default", "5:0": "creation-cat",
     });
     assert.doesNotMatch(JSON.stringify(order), /김하늘|박이전|private|secret|bible-moses|bible-dove|@merged/);
     await assert.rejects(db.query("select * from members"), /permission denied/);
