@@ -7,6 +7,54 @@ const { unstable_doesMiddlewareMatch } = createRequire(import.meta.url)("next/ex
 const { config } = appModuleLoader()("middleware.ts");
 const matches = (url, cookies = {}) => unstable_doesMiddlewareMatch({config, url, cookies, headers:{rsc:"1"}});
 
+test("session refresh propagates cookies once; sign-out and capability routes do not compete", async () => {
+  const { NextRequest } = createRequire(import.meta.url)("next/server");
+  let checks = 0;
+  const session = appModuleLoader({mocks:{
+    "@/lib/supabase/env": {hasSupabaseEnv:()=>true, getSupabaseEnv:()=>({})},
+    "@supabase/ssr": {createServerClient:(_, __, {cookies})=>({auth:{getUser:async()=>{
+      checks++;
+      assert.equal(cookies.getAll().find(c=>c.name==="session").value,"old");
+      cookies.setAll([{name:"session",value:"new",options:{path:"/",httpOnly:true}}]);
+    }}})},
+  }})("src/lib/supabase/middleware.ts");
+  const {middleware} = appModuleLoader({mocks:{"@/lib/supabase/middleware":session}})("middleware.ts");
+  for (const [path, method, refresh] of [
+    ["/members","GET",true], ["/bulletin","GET",true], ["/auth/callback","GET",true],
+    ["/auth/sign-out","POST",false], ["/api/prayer-agent/mcp","POST",false],
+  ]) {
+    const request = new NextRequest("https://fixture.test"+path,{method,headers:{cookie:"session=old",rsc:"1"}});
+    const prior = checks;
+    const response = await middleware(request);
+    assert.equal(checks-prior,Number(refresh));
+    assert.equal(request.cookies.get("session").value,refresh?"new":"old");
+    assert.equal(response.cookies.get("session")?.value,refresh?"new":undefined);
+    if (refresh) assert.equal(response.cookies.get("session").httpOnly,true);
+  }
+});
+
+test("prayer workflow retries result checks only, stopping on success or one final timeout", async () => {
+  for (const completeAt of [2, Infinity]) {
+    const checks = [];
+    let waits = 0;
+    const input = {date:"2026-12-16"};
+    const {finishPrayerGeneration} = appModuleLoader({globals:{console:{info(){}}},mocks:{
+      workflow:{sleep:async interval=>{assert.equal(interval,"20s");waits++;}},
+      "@/lib/prayer-response-completion":{completePrayerResponse:async(id,value,timeout)=>{
+        checks.push({id,value,timeout});
+        if (checks.length===1) throw new Error("transport");
+        return checks.length===completeAt;
+      }},
+    }})("src/workflows/prayer-generation.ts");
+    await finishPrayerGeneration("fixture",input);
+    assert.equal(checks.length,Math.min(completeAt,91));
+    assert.equal(waits,checks.length-1);
+    for (const [index,check] of checks.entries()) {
+      assert.deepEqual(check,{id:"fixture",value:input,timeout:index===90});
+    }
+  }
+});
+
 test("home checks registration before notes and never reuses viewer results", async () => {
   let id;
   let notes = 0;

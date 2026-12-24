@@ -33,6 +33,7 @@ import {
   getAuditLogs,
   getCalendarEvents,
   getAdminFeedbackMessages,
+  getFeedbackAlerts,
   getAttendanceExtraCounts,
   getCustomFieldDefinitions,
   getDashboardData,
@@ -61,10 +62,11 @@ export type PageHeaderData = {
   currentMemberId: string;
   user: AppUser;
   memberLinkRequests: MemberLinkRequest[];
-  adminFeedbackMessages: AdminFeedbackMessage[];
+  adminFeedbackMessages: Awaited<ReturnType<typeof getFeedbackAlerts>>;
 };
 
 type SupportData = PageHeaderData & {
+  feedbackInbox: AdminFeedbackMessage[];
   groups: Pick<Group, "id" | "name">[];
   auditLogs?: Awaited<ReturnType<typeof getAuditLogs>>;
   newFamilyApplicants: NewFamilyApplicant[];
@@ -867,19 +869,21 @@ async function loadAppPageData(options: AppPageDataOptions, compactHome = false)
       const individualAccess = page === "new-family" ? await renderAccess() : [];
       const canReadNewFamily = hasPermission(currentMember.role, "new-family:read") || individualAccess.includes("newFamily");
       const showApplicants = page === "new-family" && canReadNewFamily;
-      const [name, groups, newFamilyApplicants, auditLogs, adminFeedbackMessages, memberLinkRequests] = await Promise.all([
+      const [name, groups, newFamilyApplicants, auditLogs, feedbackInbox, alerts, memberLinkRequests] = await Promise.all([
         page !== "audit" ? getViewerDisplayName(supabase, currentMember.id) : undefined,
         showApplicants ? getGroupChoices(supabase) : [],
         showApplicants ? getNewFamilyApplicants(supabase) : [],
         page === "audit" && canManageRoles ? getAuditLogs(supabase) : undefined,
-        canManageRoles || page === "feedback" ? getAdminFeedbackMessages(supabase, currentMember.id, canManageRoles) : [],
+        page === "feedback" ? getAdminFeedbackMessages(supabase, currentMember.id, canManageRoles) : [],
+        canManageRoles && page !== "feedback" ? getFeedbackAlerts(supabase) : [],
         canManageRoles ? getMemberLinkRequests(supabase, currentMember.id, true) : [],
       ]);
       return {
         status: "ready", currentMemberId: currentMember.id,
         user: { id: user.id, name: name ?? user.user_metadata?.full_name ?? user.email ?? "새 로그인 사용자",
           email: user.email ?? "", role: currentMember.role, individualAccess },
-        groups, newFamilyApplicants, auditLogs, adminFeedbackMessages, memberLinkRequests,
+        groups, newFamilyApplicants, auditLogs, feedbackInbox, memberLinkRequests,
+        adminFeedbackMessages: page === "feedback" ? feedbackInbox : alerts,
       };
     }
     const ensureSunday = page === "attendance" && hasPermission(currentMember.role, "attendance:write") && currentMember.role !== "assistant";
@@ -940,7 +944,7 @@ async function loadAppPageData(options: AppPageDataOptions, compactHome = false)
       shouldLoadImportantLinks && hasPermission(currentMember.role, "links:read") ? getImportantLinks(supabase) : Promise.resolve([]),
       page === "dashboard" ? getMemberStatusMessages(supabase)
         : page === "profile" ? getMyMemberStatusMessage(supabase, currentMember.id) : Promise.resolve([]),
-      canManageRoles ? getAdminFeedbackMessages(supabase, currentMember.id, true) : Promise.resolve([]),
+      canManageRoles ? getFeedbackAlerts(supabase) : Promise.resolve([]),
       shouldLoadLinkRequests ? getMemberLinkRequests(supabase, currentMember.id, canManageRoles) : Promise.resolve([]),
       shouldLoadCalendarEvents ? getCalendarEvents(supabase) : Promise.resolve([]),
       shouldLoadAttendanceExtraCounts

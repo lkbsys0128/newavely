@@ -9,6 +9,26 @@ const events = [{id:"w",title:"주일 예배",eventDate:"2026-11-29"},{id:"m",ti
 const members = ["a","b","c"].map((id,i)=>({id,name:id,displayName:id,email:"",role:"member",status:"active",groupId:"g",customFields:{},careFollowups:[],
   attendanceHistory:events.map((event)=>({eventId:event.id,status:i===0?"present":i===1?"excused":"absent"})),present:i===0}));
 const plain = (value) => JSON.parse(JSON.stringify(value));
+test("admin alerts keep the latest 100 window and omit message bodies, notes and group details", async () => {
+  const {getFeedbackAlerts} = appModuleLoader()("src/lib/supabase/data.ts");
+  const query = {
+    from(table){assert.equal(table,"admin_feedback_messages");return this;},
+    select(fields){
+      assert.equal(fields,"id,title,status,reporter:members!admin_feedback_messages_reporter_member_id_fkey(name,english_name:custom_fields->english_name)");
+      return this;
+    },
+    order(field,options){assert.equal(field,"created_at");assert.equal(options.ascending,false);return this;},
+    limit(count){
+      assert.equal(count,100);
+      return {data:[{id:"a",status:"open",title:"A",reporter:[{name:"가",english_name:"A"}],message:"private"},
+        {id:"b",status:"resolved",title:"B",reporter:null}]};
+    },
+  };
+  assert.deepEqual(plain(await getFeedbackAlerts(query)),[
+    {id:"a",status:"open",title:"A",reporterName:"가 (A)"},
+    {id:"b",status:"resolved",title:"B",reporterName:"알 수 없음"},
+  ]);
+});
 test("support pages bypass the roster without bypassing approval, role checks or admin alerts", async () => {
   const calls = [];
   let role = "member", pending = false, delegated = false;
@@ -20,6 +40,7 @@ test("support pages bypass the roster without bypassing approval, role checks or
     "@/lib/supabase/data":{
       getOrCreateCurrentMember:async()=>({id:"a",role,needsOnboarding:pending}),
       getAdminFeedbackMessages:async(_, id, manager)=>{assert.equal(id,"a");calls.push(manager?"inbox":"mine");return [];},
+      getFeedbackAlerts:mark("alerts"),
       getViewerDisplayName:async(_,id)=>{assert.equal(id,"a");return "Viewer";},
       getMemberLinkRequests:mark("links"),getGroupChoices:mark("choices"),
       getNewFamilyApplicants:mark("applicants"),getAuditLogs:mark("audit"),
@@ -32,7 +53,7 @@ test("support pages bypass the roster without bypassing approval, role checks or
       const data = await getAppPageData({page});
       assert.equal(data.status,"ready");
       assert.ok(!("members" in data) && !("globalStats" in data));
-      const expected = admin ? ["links","inbox"] : [];
+      const expected = admin ? ["links",page === "feedback" ? "inbox" : "alerts"] : [];
       if (admin && page === "audit") expected.push("audit");
       if ((admin || role === "welcome") && page === "new-family") expected.push("choices","applicants");
       if (!admin && page === "feedback") expected.push("mine");
@@ -97,7 +118,7 @@ test("loader keeps common attendance totals for every role and scopes raw member
         getDashboardData:async(_client,_event,options)=>{calls.push(options);return data;},
         getPublicDashboardData:async()=>{calls.push("common");return data;},
         getMemberStatusMessages:async()=>[{message:"Shared"}],
-        getAdminFeedbackMessages:async()=>[],getMemberLinkRequests:async()=>{calls.push("requests");return [];},getAttendanceExtraCounts:async()=>[],
+        getFeedbackAlerts:async()=>[],getMemberLinkRequests:async()=>{calls.push("requests");return [];},getAttendanceExtraCounts:async()=>[],
         getCustomFieldDefinitions:async()=>[],getMyMemberStatusMessage:async()=>[],formatSupabaseError:String,
       },
     };

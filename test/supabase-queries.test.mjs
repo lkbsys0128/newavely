@@ -657,7 +657,8 @@ test("attendance event setup supports batch creation and Sunday auto-create in P
   assert.match(dataSource, /const DEFAULT_ATTENDANCE_TITLES = \["주일 예배", "순모임"\] as const/);
   assert.match(dataSource, /supabase.rpc\("ensure_attendance_events"/);
   assert.match(appPageDataSource, /hasPermission\(currentMember\.role, "attendance:write"\)/);
-  assert.match(appPageDataSource, /createdByMemberId: currentMember\.id/);
+  assert.match(appPageDataSource, /const ensureSunday = page === "attendance" && hasPermission\(currentMember\.role, "attendance:write"\) && currentMember\.role !== "assistant";/);
+  assert.match(dataSource, /readDashboardEvents\(supabase, options\.ensureSunday\)/);
   assert.match(actionsSource, /titlesToCreate/);
   assert.match(actionsSource, /createAttendanceEvents\(supabase, parsed.eventDate, parsed.titles\)/);
   assert.match(actionsSource, /이미 있던 \$\{skippedCount\}개는 건너뛰었습니다/);

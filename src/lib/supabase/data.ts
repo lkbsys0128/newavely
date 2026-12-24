@@ -796,6 +796,30 @@ export async function getMyMemberStatusMessage(supabase: SupabaseClient, memberI
   return data ? [{ memberId, memberName: "", groupName: "", message: data.message, updatedAt: data.updated_at }] : [];
 }
 
+export async function getFeedbackAlerts(
+  supabase: SupabaseClient,
+): Promise<Pick<AdminFeedbackMessage, "id" | "title" | "status" | "reporterName">[]> {
+  // Match the inbox window before filtering active messages in the notification bar.
+  const { data, error } = await supabase.from("admin_feedback_messages")
+    .select("id,title,status,reporter:members!admin_feedback_messages_reporter_member_id_fkey(name,english_name:custom_fields->english_name)")
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (error) {
+    if (error.code === "42P01") return [];
+    throw error;
+  }
+  return (data ?? []).map(({ id, title, status, reporter }) => {
+    const member = Array.isArray(reporter) ? reporter[0] : reporter;
+    return {
+      id, title, status,
+      reporterName: formatMemberDisplayName({
+        name: member?.name ?? "알 수 없음",
+        customFields: { english_name: member?.english_name },
+      }),
+    };
+  });
+}
+
 export async function getAdminFeedbackMessages(
   supabase: SupabaseClient,
   currentMemberId: string,

@@ -12,7 +12,7 @@ export default async function FeedbackPage() {
       {(readyData) => (
         <FeedbackPageContent
           user={readyData.user}
-          adminFeedbackMessages={readyData.adminFeedbackMessages}
+          adminFeedbackMessages={readyData.feedbackInbox}
         />
       )}
     </AppPageGate>
