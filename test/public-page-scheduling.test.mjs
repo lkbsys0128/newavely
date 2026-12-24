@@ -154,7 +154,7 @@ test("prayer readers receive only matches and directory errors never block the o
   }
 });
 
-test("prayer history and body overlap only after membership; creation skips the body read", async () => {
+test("prayer history and body overlap only after membership; creation skips both reads", async () => {
   const member = deferred(), history = deferred(), selected = deferred();
   const fixture = publicPageFixture({ overrides: {
     member: () => member.promise, history: () => history.promise, selected: () => selected.promise,
@@ -175,7 +175,24 @@ test("prayer history and body overlap only after membership; creation skips the 
   const created = await creating.render("prayer", { new: "1", id: "older" });
   assert.equal(created.creating, true);
   assert.equal(created.meeting, null);
-  assert.ok(!creating.calls.some(call => call.name === "selected"));
+  assert.ok(!creating.calls.some(call => call.name === "selected" || call.name === "history"));
+  assert.ok(creating.calls.some(call => call.name === "get_member_profile_directory"));
+});
+
+test("bulletin history exposes bilingual labels, never the other draft bodies or paths", async () => {
+  const titleEn = {source:"Draft",value:"English"};
+  const older = {...olderBulletin, published:false, draft_title:"Draft", image_path:"private/path",
+    draft_content:{titleEn,sections:[{title:"Only when selected"}]}};
+  const fixture = publicPageFixture({role:"admin", overrides:{
+    get_bulletin_history:async()=>({data:[publishedBulletin,older],error:null}),
+  }});
+  const current = await fixture.render("bulletin");
+  assert.deepEqual(structuredClone(current.history[1]),{
+    event_date:older.event_date,title:"Draft",titleEn,published:false,
+  });
+  assert.doesNotMatch(JSON.stringify(current),/Only when selected|private\/path/);
+  const selected = await fixture.render("bulletin",{date:older.event_date});
+  assert.equal(selected.bulletin,older);
 });
 
 test("failed auth or membership never exposes private history; selected failures remain read-only", async () => {

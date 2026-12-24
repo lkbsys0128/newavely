@@ -332,7 +332,39 @@ export function formatSupabaseError(error: unknown) {
   return translate("ko", dataLoadMessageKey(classifyDataLoadError(error)));
 }
 
+export async function getViewerDisplayName(supabase: SupabaseClient, memberId: string) {
+  const { data, error } = await supabase.from("members").select("name,english_name:custom_fields->english_name")
+    .eq("id", memberId).maybeSingle();
+  if (error) throw error;
+  return data ? formatMemberDisplayName({name: data.name, customFields: {english_name: data.english_name}}) : undefined;
+}
+
+export async function getGroupChoices(supabase: SupabaseClient): Promise<Pick<Group, "id" | "name">[]> {
+  const { data, error } = await supabase.from("groups").select("id, name").order("name");
+  if (error) throw error;
+  return data ?? [];
+}
+
+async function readDashboardEvents(supabase: SupabaseClient, ensureSunday = false) {
+  const read = () => measureServerWork("query.attendance-events", () => supabase
+    .from("attendance_events")
+    .select("id, event_date, title")
+    .order("event_date", { ascending: false })
+    .order("title", { ascending: true }));
+  const sunday = ensureSunday ? getLosAngelesMostRecentSunday() : null;
+  const result = await read();
+  if (!sunday || result.error) return result;
+  // Reuse the list the page needs anyway. Only the locked RPC may fill a missing event.
+  const complete = DEFAULT_ATTENDANCE_TITLES.every(title =>
+    result.data?.some(event => event.event_date === sunday && event.title === title));
+  if (complete) return result;
+  await ensureAttendanceEvent(supabase, { autoCreateSundayWorship: true, targetDate: sunday });
+  // Even a no-op can mean the cron or another leader created the pair after our read.
+  return read();
+}
+
 export async function getDashboardData(supabase: SupabaseClient, selectedEventId?: string, options: {
+  ensureSunday?: boolean;
   attendanceHistory?: boolean;
   careFollowups?: boolean;
   attendanceEvents?: boolean;
@@ -353,11 +385,7 @@ export async function getDashboardData(supabase: SupabaseClient, selectedEventId
     { data: groupsData, error: groupsError },
     { data: membersData, error: membersError },
   ] = await Promise.all([
-    options.attendanceEvents === false ? Promise.resolve({ data: [], error: null }) : measureServerWork("query.attendance-events", () => supabase
-      .from("attendance_events")
-      .select("id, event_date, title")
-      .order("event_date", { ascending: false })
-      .order("title", { ascending: true })),
+    options.attendanceEvents === false ? Promise.resolve({ data: [], error: null }) : readDashboardEvents(supabase, options.ensureSunday),
     measureServerWork("query.groups", () => supabase
       .from("groups")
       .select("id, name, leader_member_id, leader:members!groups_leader_member_id_fkey(name)")
@@ -766,6 +794,30 @@ export async function getMyMemberStatusMessage(supabase: SupabaseClient, memberI
     throw error;
   }
   return data ? [{ memberId, memberName: "", groupName: "", message: data.message, updatedAt: data.updated_at }] : [];
+}
+
+export async function getFeedbackAlerts(
+  supabase: SupabaseClient,
+): Promise<Pick<AdminFeedbackMessage, "id" | "title" | "status" | "reporterName">[]> {
+  // Match the inbox window before filtering active messages in the notification bar.
+  const { data, error } = await supabase.from("admin_feedback_messages")
+    .select("id,title,status,reporter:members!admin_feedback_messages_reporter_member_id_fkey(name,english_name:custom_fields->english_name)")
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (error) {
+    if (error.code === "42P01") return [];
+    throw error;
+  }
+  return (data ?? []).map(({ id, title, status, reporter }) => {
+    const member = Array.isArray(reporter) ? reporter[0] : reporter;
+    return {
+      id, title, status,
+      reporterName: formatMemberDisplayName({
+        name: member?.name ?? "알 수 없음",
+        customFields: { english_name: member?.english_name },
+      }),
+    };
+  });
 }
 
 export async function getAdminFeedbackMessages(

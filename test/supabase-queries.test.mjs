@@ -388,11 +388,10 @@ test("app page data avoids avoidable serial fetches", () => {
   assert.match(appPageDataSource, /type AppPageKind =/);
   assert.match(appPageDataSource, /const page = options\.page \?\? "dashboard"/);
   assert.match(appPageDataSource, /const shouldLoadCustomFields = page === "profile" \|\| page === "member-detail"/);
-  assert.match(appPageDataSource, /const shouldLoadAuditLogs = page === "audit"/);
   assert.match(appPageDataSource, /const shouldLoadImportantLinks = page === "links"/);
   assert.match(appPageDataSource, /page === "dashboard" \? getMemberStatusMessages\(supabase\)/);
-  assert.match(appPageDataSource, /const \[\s*allCustomFieldDefinitions,\s*auditLogs,\s*deletedAuthUsers,\s*importantLinks,\s*memberStatusMessages,\s*adminFeedbackMessages,\s*memberLinkRequests,\s*newFamilyApplicants,\s*calendarEvents,\s*attendanceExtraCounts,\s*\] = await Promise\.all/);
-  assert.match(appPageDataSource, /shouldLoadAuditLogs && canManageRoles \? getAuditLogs\(supabase\) : Promise\.resolve\(undefined\)/);
+  assert.match(appPageDataSource, /const \[\s*allCustomFieldDefinitions,\s*deletedAuthUsers,\s*importantLinks,\s*memberStatusMessages,\s*adminFeedbackMessages,\s*memberLinkRequests,\s*calendarEvents,\s*attendanceExtraCounts,\s*\] = await Promise\.all/);
+  assert.match(appPageDataSource, /page === "audit" && canManageRoles \? getAuditLogs\(supabase\) : undefined/);
   assert.match(homePageSource, /await getHomePageData\(\)/);
   assert.match(profilePageSource, /getAppPageData\(\{ page: "profile" \}\)/);
   assert.match(feedbackPageSource, /getAppPageData\(\{ page: "feedback" \}\)/);
@@ -658,7 +657,8 @@ test("attendance event setup supports batch creation and Sunday auto-create in P
   assert.match(dataSource, /const DEFAULT_ATTENDANCE_TITLES = \["주일 예배", "순모임"\] as const/);
   assert.match(dataSource, /supabase.rpc\("ensure_attendance_events"/);
   assert.match(appPageDataSource, /hasPermission\(currentMember\.role, "attendance:write"\)/);
-  assert.match(appPageDataSource, /createdByMemberId: currentMember\.id/);
+  assert.match(appPageDataSource, /const ensureSunday = page === "attendance" && hasPermission\(currentMember\.role, "attendance:write"\) && currentMember\.role !== "assistant";/);
+  assert.match(dataSource, /readDashboardEvents\(supabase, options\.ensureSunday\)/);
   assert.match(actionsSource, /titlesToCreate/);
   assert.match(actionsSource, /createAttendanceEvents\(supabase, parsed.eventDate, parsed.titles\)/);
   assert.match(actionsSource, /이미 있던 \$\{skippedCount\}개는 건너뛰었습니다/);
@@ -987,7 +987,7 @@ test("new family applicants sync from Google Sheets into a role-gated roster", (
   assert.match(dataSource, /export async function getNewFamilyApplicants/);
   assert.match(appPageDataSource, /"new-family"/);
   assert.match(appPageDataSource, /canReadNewFamily = hasPermission\(currentMember\.role, "new-family:read"\)/);
-  assert.match(appPageDataSource, /shouldLoadNewFamilyApplicants && canReadNewFamily/);
+  assert.match(appPageDataSource, /showApplicants = page === "new-family" && canReadNewFamily/);
   assert.match(googleSheetsSource, /export async function readGoogleSheetValues/);
   assert.match(googleSheetsSource, /scannedSheetNames/);
   assert.match(googleSheetsSource, /values\.length > 1/);

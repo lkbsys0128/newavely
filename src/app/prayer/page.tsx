@@ -41,7 +41,8 @@ export default async function PrayerPage({ searchParams }: { searchParams: Promi
     }
     if (canEdit) {
       creating = params.new === "1";
-      const historyQuery = supabase.from("prayer_meetings").select("id, event_date, created_at", { count: "exact" })
+      const historyQuery = creating ? Promise.resolve({ data: [], count: 0, error: null }) :
+        supabase.from("prayer_meetings").select("id, event_date, created_at", { count: "exact" })
         .order("created_at", { ascending: false }).order("id", { ascending: false }).range((page - 1) * 20, page * 20 - 1);
       const meetingQuery = creating ? null : supabase.from("prayer_meetings").select("id, event_date, entries, version, created_at, updated_at");
       const [result, selected, directory] = await Promise.all([
