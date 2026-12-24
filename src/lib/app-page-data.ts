@@ -29,7 +29,6 @@ import { calculateKoreanAge, getMemberMinistryValues, ministryOptions, normalize
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import {
-  ensureAttendanceEvent,
   formatSupabaseError,
   getAuditLogs,
   getCalendarEvents,
@@ -883,16 +882,12 @@ async function loadAppPageData(options: AppPageDataOptions, compactHome = false)
         groups, newFamilyApplicants, auditLogs, adminFeedbackMessages, memberLinkRequests,
       };
     }
-    if (page === "attendance" && hasPermission(currentMember.role, "attendance:write") && currentMember.role !== "assistant") {
-      await ensureAttendanceEvent(supabase, {
-        autoCreateSundayWorship: true,
-        createdByMemberId: currentMember.id,
-      });
-    }
+    const ensureSunday = page === "attendance" && hasPermission(currentMember.role, "attendance:write") && currentMember.role !== "assistant";
     const needsPublicDashboard = page === "attendance" ||
       (["dashboard", "groups", "calendar", "permissions"].includes(page) && !hasPermission(currentMember.role, "members:write"));
     const needsHistory = ["dashboard", "attendance", "members", "groups", "profile", "member-detail"].includes(page);
     const dashboardPromise = getDashboardData(supabase, options.attendanceEventId, {
+      ensureSunday,
       attendanceHistory: needsHistory,
       attendanceEvents: needsHistory || page === "calendar",
       careFollowups: ["dashboard", "members", "groups", "profile", "member-detail"].includes(page),

@@ -94,7 +94,6 @@ test("loader keeps common attendance totals for every role and scopes raw member
       "@/lib/supabase/request-auth":{getRequestAuth:async()=>({supabase:{},user:{id:"auth",email:"",user_metadata:{}}})},
       "@/lib/supabase/data":{
         getOrCreateCurrentMember:async()=>({id:"a",groupId:"g",role,status:"active",needsOnboarding:false}),
-        ensureAttendanceEvent:async()=>calls.push("ensure"),
         getDashboardData:async(_client,_event,options)=>{calls.push(options);return data;},
         getPublicDashboardData:async()=>{calls.push("common");return data;},
         getMemberStatusMessages:async()=>[{message:"Shared"}],
@@ -113,7 +112,7 @@ test("loader keeps common attendance totals for every role and scopes raw member
     assert.equal(result.status,"ready",result.message);
     assert.equal(result.globalStats.attendance.currentPresentCount,1);
     assert.equal(calls.includes("requests"), ["owner","admin"].includes(role), role);
-    assert.equal(calls.includes("ensure"), ["owner","admin","leader","staff"].includes(role));
+    assert.equal(calls[0].ensureSunday, ["owner","admin","leader","staff"].includes(role));
     assert.ok(calls.includes("common"));
     if(["staff","assistant","member"].includes(role)) assert.equal(result.members.find(m=>m.id==="c").attendanceHistory.length,0);
     calls.length=0;
@@ -121,7 +120,7 @@ test("loader keeps common attendance totals for every role and scopes raw member
     assert.equal(profile.status,"ready",profile.message);
     assert.equal(calls[0].historyMemberId,"a");
     assert.ok(calls.includes("requests"),role);
-    assert.ok(!calls.includes("ensure"));
+    assert.equal(calls[0].ensureSunday,false);
     assert.ok(!calls.includes("common"));
     assert.equal(profile.globalStats.attendance.eventTrend.length,0);
   }

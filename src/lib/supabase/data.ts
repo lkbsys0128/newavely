@@ -345,7 +345,26 @@ export async function getGroupChoices(supabase: SupabaseClient): Promise<Pick<Gr
   return data ?? [];
 }
 
+async function readDashboardEvents(supabase: SupabaseClient, ensureSunday = false) {
+  const read = () => measureServerWork("query.attendance-events", () => supabase
+    .from("attendance_events")
+    .select("id, event_date, title")
+    .order("event_date", { ascending: false })
+    .order("title", { ascending: true }));
+  const sunday = ensureSunday ? getLosAngelesMostRecentSunday() : null;
+  const result = await read();
+  if (!sunday || result.error) return result;
+  // Reuse the list the page needs anyway. Only the locked RPC may fill a missing event.
+  const complete = DEFAULT_ATTENDANCE_TITLES.every(title =>
+    result.data?.some(event => event.event_date === sunday && event.title === title));
+  if (complete) return result;
+  await ensureAttendanceEvent(supabase, { autoCreateSundayWorship: true, targetDate: sunday });
+  // Even a no-op can mean the cron or another leader created the pair after our read.
+  return read();
+}
+
 export async function getDashboardData(supabase: SupabaseClient, selectedEventId?: string, options: {
+  ensureSunday?: boolean;
   attendanceHistory?: boolean;
   careFollowups?: boolean;
   attendanceEvents?: boolean;
@@ -366,11 +385,7 @@ export async function getDashboardData(supabase: SupabaseClient, selectedEventId
     { data: groupsData, error: groupsError },
     { data: membersData, error: membersError },
   ] = await Promise.all([
-    options.attendanceEvents === false ? Promise.resolve({ data: [], error: null }) : measureServerWork("query.attendance-events", () => supabase
-      .from("attendance_events")
-      .select("id, event_date, title")
-      .order("event_date", { ascending: false })
-      .order("title", { ascending: true })),
+    options.attendanceEvents === false ? Promise.resolve({ data: [], error: null }) : readDashboardEvents(supabase, options.ensureSunday),
     measureServerWork("query.groups", () => supabase
       .from("groups")
       .select("id, name, leader_member_id, leader:members!groups_leader_member_id_fkey(name)")
