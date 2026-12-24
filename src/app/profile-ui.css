@@ -103,13 +103,22 @@
 .member-profile-peek-label { position: absolute; top: 100%; left: 0; z-index: 20; min-width: 140px; width: max-content; max-width: 220px; padding: 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); box-shadow: 0 4px 16px #0002; visibility: hidden; opacity: 0; pointer-events: none; display: grid; gap: 4px; font-size: 13px; }
 .member-profile-peek:hover .member-profile-peek-label, .member-profile-peek:focus-within .member-profile-peek-label { visibility: visible; opacity: 1; }
 .member-profile-peek-label > span:last-child { color: var(--muted); }
-.avatar-dialog { width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; box-sizing: border-box; padding: 24px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
+.avatar-dialog { width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; box-sizing: border-box; padding: 24px 24px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); scroll-padding-bottom: 84px; overscroll-behavior: contain; }
 .avatar-dialog::backdrop { background: #0008; }
 .avatar-dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .avatar-dialog-heading h2 { font-size: 1.25rem; margin: 0; }
 .avatar-dialog form { display: grid; gap: 12px; margin-top: 12px; }
 .avatar-editor-preview { display: flex; gap: 12px; align-items: center; font-size: .875rem; }
 .avatar-editor-preview small { display: block; margin-top: 2px; color: var(--muted); font-size: .75rem; }
+.avatar-collections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+.avatar-collections button {
+  min-height: 44px; padding: 8px; border: 0; border-bottom: 2px solid transparent;
+  color: var(--muted); background: transparent; font: inherit; font-size: .875rem;
+  font-weight: var(--font-weight-ui); cursor: pointer;
+}
+.avatar-collections button[aria-pressed="true"] { color: var(--interaction-ink); border-bottom-color: var(--accent); }
+.avatar-collections button:hover { background: var(--interaction-hover); }
+.avatar-collections button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .avatar-picker-group { display: grid; gap: 6px; }
 .avatar-picker-group h3 { margin: 0; color: var(--muted); font-size: .8125rem; }
 .avatar-presets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px 8px; }
@@ -123,8 +132,12 @@
 .calendar-bulletin-link { display: inline-flex; margin: 8px 12px 0 0; color: var(--accent); text-underline-offset: 4px; }
 .avatar-presets button[aria-pressed="true"] .member-avatar { outline: 2px solid var(--interaction-border); outline-offset: 2px; }
 .avatar-dialog .meta { margin: 0; font-size: 13px; }
-.avatar-dialog-actions { display: flex; justify-content: flex-end; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
-@media (max-width: 480px) { .roster-inactive-filter { font-size: 12px; } .avatar-dialog { padding: 16px; } .personal-attendance-summary { gap: 16px; } .compact-page-toolbar .new-family-header-pill { display: none; } }
-@media (max-width: 350px) { .avatar-presets { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.avatar-dialog-actions { position: sticky; bottom: 0; z-index: 1; display: flex; justify-content: flex-end; gap: 12px; padding: 12px 0 16px; border-top: 1px solid var(--line); background: var(--surface); }
+@media (max-width: 480px) { .roster-inactive-filter { font-size: 12px; } .avatar-dialog { padding: 16px 16px 0; } .personal-attendance-summary { gap: 16px; } .compact-page-toolbar .new-family-header-pill { display: none; } }
+@media (max-height: 640px) {
+  .avatar-dialog form { gap: 8px; margin-top: 6px; }
+  .avatar-editor-preview .member-avatar.large { width: 48px; height: 48px; }
+}
+@media (max-width: 350px) { .avatar-presets { column-gap: 4px; } }
 @media (prefers-reduced-motion: reduce) { .profile-spin { animation: none; } }
 @media (forced-colors: active) { :root select:not([multiple]):not([size]):not(.nav-tool-seasonal select) { appearance: auto; background-image: none; } }
