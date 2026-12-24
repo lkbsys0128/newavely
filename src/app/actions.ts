@@ -2,7 +2,8 @@
 import { readIndividualAccess } from "@/lib/supabase/individual-access";
 import { assertRegisteredMember } from "@/lib/registration-access";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { publicLinksTag } from "@/lib/supabase/cached-public-read";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
@@ -2199,7 +2200,9 @@ export async function createImportantLink(_previousState: ActionState, formData:
       targetId: inserted.id as string,
       afterData: inserted as Record<string, unknown>,
     });
+    updateTag(publicLinksTag);
     revalidateAppData();
+    revalidatePath("/bulletin");
     return "링크를 추가했습니다.";
   });
 }
@@ -2223,7 +2226,9 @@ export async function deleteImportantLink(_previousState: ActionState, formData:
       targetId: parsed.id,
       beforeData: beforeData as Record<string, unknown>,
     });
+    updateTag(publicLinksTag);
     revalidateAppData();
+    revalidatePath("/bulletin");
     return "링크를 삭제했습니다.";
   });
 }

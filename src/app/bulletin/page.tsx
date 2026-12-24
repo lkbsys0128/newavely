@@ -8,6 +8,7 @@ import { bulletinBucket, canManageBulletin, validBulletinDate, type Bulletin } f
 import { BulletinPage } from "@/components/bulletin-page";
 import { seattleDate } from "@/lib/prayer-meetings";
 import { getPublicLinks, type PublicLink } from "@/lib/public-links";
+import { getAnonymousLinks } from "@/lib/anonymous-links";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 180;
@@ -28,7 +29,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
     if (!hasSupabaseEnv()) throw new Error("setup");
     const { supabase, user } = await getRequestAuth();
     const [publicLinks, member, result] = await Promise.all([
-      getPublicLinks(supabase).then(
+      (user ? getPublicLinks(supabase) : getAnonymousLinks()).then(
         (data) => ({ data, error: "" }),
         () => ({ data: [], error: "링크를 불러오지 못했습니다. 잠시 후 다시 확인해주세요." }),
       ),
