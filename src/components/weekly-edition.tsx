@@ -21,7 +21,7 @@ export function EditionDate({ date, inline = false }: { date: string; inline?: b
 export function WeeklyEditionLink({ date = "", state = "ready" }: { date?: string; state?: "ready" | "empty" | "unavailable" | "loading" }) {
   const { t, locale } = useLanguage();
   return <div className="weekly-edition weekly-edition-feature" lang={locale}>
-    <Link className="weekly-edition-link" href="/bulletin">
+    <Link className="weekly-edition-link" href="/bulletin" prefetch={false}>
       <span className="edition-feature-label" lang="en">THE WEEKLY WAVE</span>
       <span className="weekly-edition-copy"><strong>{t("editionLatest")}</strong><span>{t(state === "empty" ? "editionEmpty" : state === "unavailable" ? "editionUnavailable" : state === "loading" ? "editionLoading" : "homeBulletinDetail")}</span></span>
       {state === "ready" && <EditionDate date={date} inline />}

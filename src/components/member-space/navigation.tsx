@@ -25,6 +25,7 @@ export function BottomNav() {
         <Link
           key={href}
           href={href}
+          prefetch={false}
           aria-label={t(label)}
           aria-current={
             path === href || (href !== "/" && path.startsWith(href + "/")) ? "page" : undefined
@@ -72,11 +73,11 @@ export function GuestCover({ edition }: { edition: ReactNode }) {
       <div className="mx-guest-access">
         <div className="mx-guest-sign-in">
           <Login viewer="guest" path="/" />
-          <Link href="/guide" className="mx-guest-guide">{t("firstVisitGuide")}</Link>
+          <Link href="/guide" prefetch={false} className="mx-guest-guide">{t("firstVisitGuide")}</Link>
         </div>
         <nav className="mx-guest-shortcuts" aria-label={t("homeResources")}>
           {guestShortcuts.map(([href, label, Icon]) => (
-            <Link href={href} key={href}>
+            <Link href={href} key={href} prefetch={false}>
               <Icon size={20} aria-hidden />
               <span>{t(label)}</span>
               <ChevronRight size={17} aria-hidden />

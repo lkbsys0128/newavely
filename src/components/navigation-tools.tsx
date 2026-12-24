@@ -94,13 +94,13 @@ function NavigationAccount({ signedIn, authEnabled, onNavigate }: {
   const { t, locale } = useLanguage();
   const pathname = usePathname();
   return <div className="navigation-tools header-account-tool" lang={locale}>
-    <Link className="nav-tool nav-tool-guide" href="/guide" onNavigate={onNavigate}
+    <Link className="nav-tool nav-tool-guide" href="/guide" prefetch={false} onNavigate={onNavigate}
       aria-label={t("firstVisitGuide")} data-tooltip={t("firstVisitGuide")}
       aria-current={pathname === "/guide" ? "page" : undefined}>
       <CircleHelp size={20} aria-hidden="true" />
     </Link>
     {signedIn ? <SignOutButton enabled={authEnabled} compact /> :
-      <Link className="nav-tool nav-tool-account" href="/#sign-in" onNavigate={onNavigate} aria-label={t("signIn")} title={t("signIn")} data-tooltip={t("signIn")}>
+      <Link className="nav-tool nav-tool-account" href="/#sign-in" prefetch={false} onNavigate={onNavigate} aria-label={t("signIn")} title={t("signIn")} data-tooltip={t("signIn")}>
         <LogIn size={18} aria-hidden="true" />
       </Link>}
   </div>;

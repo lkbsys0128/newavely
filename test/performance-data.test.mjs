@@ -58,11 +58,18 @@ test("loader keeps common attendance totals for every role and scopes raw member
         ensureAttendanceEvent:async()=>calls.push("ensure"),
         getDashboardData:async(_client,_event,options)=>{calls.push(options);return data;},
         getPublicDashboardData:async()=>{calls.push("common");return data;},
+        getMemberStatusMessages:async()=>[{message:"Shared"}],
         getAdminFeedbackMessages:async()=>[],getMemberLinkRequests:async()=>[],getAttendanceExtraCounts:async()=>[],
         getCustomFieldDefinitions:async()=>[],getMyMemberStatusMessage:async()=>[],formatSupabaseError:String,
       },
     };
-    const {getAppPageData}=appModuleLoader({mocks})("src/lib/app-page-data.ts");
+    const {getAppPageData,getHomePageData}=appModuleLoader({mocks})("src/lib/app-page-data.ts");
+    const home=await getHomePageData();
+    assert.equal(home.status,role==="member" ? "member-home" : "ready",role);
+    assert.equal(home.memberStatusMessages[0].message,"Shared");
+    if(role==="member") assert.deepEqual(calls,[]);
+    else assert.equal(home.globalStats.dashboardMetrics.totalMembers,3);
+    calls.length=0;
     const result=await getAppPageData({page:"attendance"});
     assert.equal(result.status,"ready",result.message);
     assert.equal(result.globalStats.attendance.currentPresentCount,1);

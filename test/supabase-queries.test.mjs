@@ -393,7 +393,7 @@ test("app page data avoids avoidable serial fetches", () => {
   assert.match(appPageDataSource, /page === "dashboard" \? getMemberStatusMessages\(supabase\)/);
   assert.match(appPageDataSource, /const \[\s*allCustomFieldDefinitions,\s*auditLogs,\s*deletedAuthUsers,\s*importantLinks,\s*memberStatusMessages,\s*adminFeedbackMessages,\s*memberLinkRequests,\s*newFamilyApplicants,\s*calendarEvents,\s*attendanceExtraCounts,\s*\] = await Promise\.all/);
   assert.match(appPageDataSource, /shouldLoadAuditLogs && canManageRoles \? getAuditLogs\(supabase\) : Promise\.resolve\(undefined\)/);
-  assert.match(homePageSource, /getAppPageData\(\{ page: "dashboard" \}\)/);
+  assert.match(homePageSource, /await getHomePageData\(\)/);
   assert.match(profilePageSource, /getAppPageData\(\{ page: "profile" \}\)/);
   assert.match(feedbackPageSource, /getAppPageData\(\{ page: "feedback" \}\)/);
   assert.doesNotMatch(globalCssSource, /cdn\.jsdelivr\.net/);
@@ -896,7 +896,7 @@ test("member status messages are short self-managed dashboard updates", () => {
   assert.match(actionsSource, /max\(80/);
   assert.match(homePageSource, /memberStatusMessages=\{readyData\.memberStatusMessages\}/);
   assert.match(dashboardSource, /MemberStatusBoard/);
-  assert.match(homePageSource, /readyData\.user\.role === "member"[\s\S]*?<MemberDashboardNotes messages=\{readyData\.memberStatusMessages\}/);
+  assert.match(homePageSource, /data\.status === "member-home"[\s\S]*?<MemberDashboardNotes messages=\{data\.memberStatusMessages\}/);
   const memberHome = dashboardSource.split("function MemberDashboardNotes")[1].split("function MemberStatusBoard")[0];
   assert.match(memberHome, /title=\{t\("dashboard"\)\}[\s\S]*?<MemberStatusBoard messages=\{messages\}/);
   assert.doesNotMatch(memberHome, /messages\.length|DashboardOverview|dashboardMetrics/);
