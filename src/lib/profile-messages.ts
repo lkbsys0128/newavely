@@ -9,7 +9,9 @@ export const profileKo = {
   profilePresent: "출석", profileAbsent: "결석", profileExcused: "사유 있음", profileUnknown: "미확인", profileNoEvents: "이 기간의 기록이 없습니다.", profileRateNote: "출석 / 전체 행사 · 사유와 미확인 포함", profileRecordHint: "날짜를 누르면 기록을 확인할 수 있습니다.", profileMore: "더 보기", profileLess: "접기",
   profileAvatar: "프로필 아바타", profileAvatarEdit: "아바타 변경", profileAvatarDefault: "기본 실루엣",
   profileAvatarBiblePeople: "성경 인물", profileAvatarBibleSymbols: "성경 상징",
-  profileAvatarSave: "저장", profileAvatarSaving: "저장 중…", profileAvatarCancel: "취소", profileAvatarPrivacy: "등록 멤버에게 아바타·이름·순이 표시됩니다. 연락처와 출석 공개 범위는 바뀌지 않습니다.", profileAvatarInvalid: "목록에서 아바타를 선택해주세요.", profileAvatarFailed: "아바타를 저장하지 못했습니다. 잠시 후 다시 시도해주세요.", profileAvatarSaved: "아바타를 저장했습니다.", profileAvatarConflict: "다른 화면에서 아바타가 변경됐습니다. 새로고침 후 다시 시도해주세요.", profileView: "프로필 보기",
+  profileAvatarCollection: "아바타 모음", profileAvatarBible: "성경", profileAvatarNewave: "뉴웨이브",
+  profileAvatarWorship: "예배와 찬양", profileAvatarCommunity: "공동체와 섬김",
+profileAvatarSave: "저장", profileAvatarSaving: "저장 중…", profileAvatarCancel: "취소", profileAvatarPrivacy: "등록 멤버에게 아바타·이름·순이 보입니다. 최신 기도회 담당자의 아바타는 공개 순서지에도 표시됩니다.", profileAvatarInvalid: "목록에서 아바타를 선택해주세요.", profileAvatarFailed: "아바타를 저장하지 못했습니다. 잠시 후 다시 시도해주세요.", profileAvatarSaved: "아바타를 저장했습니다.", profileAvatarConflict: "다른 화면에서 아바타가 변경됐습니다. 새로고침 후 다시 시도해주세요.", profileView: "프로필 보기",
 };
 
 export const profileEn: Record<keyof typeof profileKo, string> = {
@@ -23,5 +25,7 @@ export const profileEn: Record<keyof typeof profileKo, string> = {
   profilePresent: "Present", profileAbsent: "Absent", profileExcused: "Excused", profileUnknown: "Unconfirmed", profileNoEvents: "No records in this period.", profileRateNote: "Present / all events, including excused and unconfirmed", profileRecordHint: "Select a date to see its record.", profileMore: "Show more", profileLess: "Show less",
   profileAvatar: "Profile avatar", profileAvatarEdit: "Change avatar", profileAvatarDefault: "Default silhouette",
   profileAvatarBiblePeople: "Bible people", profileAvatarBibleSymbols: "Bible symbols",
-  profileAvatarSave: "Save", profileAvatarSaving: "Saving…", profileAvatarCancel: "Cancel", profileAvatarPrivacy: "Registered members can see your avatar, name and group. Contact and attendance permissions stay unchanged.", profileAvatarInvalid: "Choose an avatar from the list.", profileAvatarFailed: "Could not save your avatar. Please try again shortly.", profileAvatarSaved: "Profile avatar saved.", profileAvatarConflict: "Your avatar changed in another window. Refresh and try again.", profileView: "View profile",
+  profileAvatarCollection: "Avatar collection", profileAvatarBible: "Bible", profileAvatarNewave: "Newave",
+  profileAvatarWorship: "Worship & praise", profileAvatarCommunity: "Community & service",
+  profileAvatarSave: "Save", profileAvatarSaving: "Saving…", profileAvatarCancel: "Cancel", profileAvatarPrivacy: "Members can see your avatar, name and group. Prayer leaders’ avatars also appear on the latest public prayer program.", profileAvatarInvalid: "Choose an avatar from the list.", profileAvatarFailed: "Could not save your avatar. Please try again shortly.", profileAvatarSaved: "Profile avatar saved.", profileAvatarConflict: "Your avatar changed in another window. Refresh and try again.", profileView: "View profile",
 };
