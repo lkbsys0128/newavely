@@ -8,7 +8,8 @@ const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8"
 test("self-service writes record audit events with existing role boundaries and no message content", { timeout: 90000 }, async () => {
   const migration = read("db/097_member_activity_audit.sql");
   const schema = read("db/schema.sql");
-  assert.ok(schema.endsWith(migration));
+  const migrationStart = schema.indexOf(migration);
+  assert.ok(migrationStart > 0);
 
   const database = new PGlite();
   const admin = "00000000-0000-4000-8000-000000000001";
@@ -34,7 +35,7 @@ test("self-service writes record audit events with existing role boundaries and 
       grant usage on schema auth to anon, authenticated;
     `);
     await database.exec(read("test/sql/storage-fixture.sql"));
-    await database.exec(schema.slice(0, -migration.length));
+    await database.exec(schema.slice(0, migrationStart));
     const auditSetup = read("db/003_audit_logs.sql");
     await database.exec(auditSetup.split("create or replace function record_audit_log")[0]);
     await database.exec(auditSetup.slice(auditSetup.indexOf('drop policy if exists "admins can read audit logs"')));
