@@ -1,7 +1,8 @@
 "use client";
 
 import { useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
-import { ChevronDown } from "lucide-react";
+import { flushSync } from "react-dom";
+import { ChevronDown, X } from "lucide-react";
 import type { Viewer } from "@/lib/member-space";
 import type { AvatarPreset, MemberAvatar as Avatar } from "@/lib/member-avatar";
 import { PrivateBoundary } from "./member-space/common";
@@ -13,6 +14,8 @@ import { WaveLine } from "@/components/wave-line";
 import { MemberAvatar } from "./member-avatar";
 import { resolvePrayerLine, type PrayerLeader } from "@/lib/prayer-leaders";
 import type { PrayerEntry, PrayerMeeting } from "@/lib/prayer-meetings";
+
+type LeaderProfile = { name: string; duty: string; avatar?: Avatar };
 
 // The sharing step belongs to the reader, never to public meeting data or AI prompts.
 function program(entries: PrayerEntry[], sharing: boolean) {
@@ -45,8 +48,9 @@ export function PrayerMasthead({ meeting, children, sharing = false }: { meeting
   </header>;
 }
 
-function EntryDetail({ entry, leaders, publicPresets }: {
+function EntryDetail({ entry, leaders, publicPresets, profileDialogId, onViewProfile }: {
   entry: PrayerEntry; leaders: PrayerLeader[]; publicPresets?: (AvatarPreset | undefined)[];
+  profileDialogId: string; onViewProfile: (profile: LeaderProfile) => void;
 }) {
   const { t, locale } = useLanguage();
   if (!entry.detail) return null;
@@ -58,12 +62,13 @@ function EntryDetail({ entry, leaders, publicPresets }: {
       if (!avatar && !assigned && !(label && !name)) {
         return <span className="prayer-line" key={i}>{line}</span>;
       }
+      const duty = locale === "en" && key ? t(key) : label || t("prayerKind");
       return <span className={name ? "prayer-line prayer-line-pair" : "prayer-line"} key={i}>
-        <span>{locale === "en" && key ? t(key) : label || t("prayerKind")}</span>
-        {name && <span className="prayer-leader">
-          {avatar && <MemberAvatar value={avatar} />}
-          <span>{name}</span>
-        </span>}
+        <span>{duty}</span>
+        {name && <button type="button" className="prayer-leader" aria-haspopup="dialog" aria-controls={profileDialogId}
+          aria-label={`${name} · ${t("profileView")}`} onClick={() => onViewProfile({ name, duty, avatar })}>
+          {name}
+        </button>}
       </span>;
     })}</p>;
   }
@@ -76,9 +81,9 @@ function EntryDetail({ entry, leaders, publicPresets }: {
 
 export type SharingHandle = { open: () => void; refresh: () => void };
 
-function SharingStep({ meeting, viewer, entry, leaders, sharingRef }: {
+function SharingStep({ meeting, viewer, entry, detail, sharingRef }: {
   sharingRef?: Ref<SharingHandle>;
-  meeting: PrayerMeeting; viewer: Viewer; entry: PrayerEntry; leaders: PrayerLeader[];
+  meeting: PrayerMeeting; viewer: Viewer; entry: PrayerEntry; detail: ReactNode;
 }) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
@@ -100,7 +105,7 @@ function SharingStep({ meeting, viewer, entry, leaders, sharingRef }: {
         <strong>{t("mxPrayerSharing")}</strong>
         <ChevronDown size={19} aria-hidden />
       </button>
-      <EntryDetail entry={entry} leaders={leaders} />
+      {detail}
       <PrayerEntryLinks entry={entry} />
     </div>
     <div className="mx prayer-sharing-panel" id={panel} hidden={!open}>
@@ -120,6 +125,18 @@ export function PrayerProgram({ meeting, leaders = [], viewer, sharingRef }: {
 }) {
   const { t, locale } = useLanguage();
   const { entries, slot } = program(meeting.entries, !!viewer);
+  const profileDialog = useRef<HTMLDialogElement>(null);
+  const profileDialogId = useId();
+  const [profile, setProfile] = useState<LeaderProfile | null>(null);
+
+  function viewProfile(nextProfile: LeaderProfile) {
+    const dialog = profileDialog.current;
+    if (!dialog) return;
+    // Apply the name and close button before the native dialog moves focus.
+    flushSync(() => setProfile(nextProfile));
+    dialog.showModal();
+  }
+
   return <article className="web-bulletin prayer-worship-program" aria-label={t("prayerOrder")} lang={locale}>
     <ol className="prayer-worship-list">{entries.map((entry, index) => {
       const sharing = index === slot && viewer;
@@ -134,16 +151,30 @@ export function PrayerProgram({ meeting, leaders = [], viewer, sharingRef }: {
         const { label, leader } = resolvePrayerLine(line, leaders);
         return label || leader?.avatar || publicPresets?.[lineIndex];
       });
+      const detail = entry.detail ? <EntryDetail entry={entry} leaders={leaders} publicPresets={publicPresets}
+        profileDialogId={profileDialogId} onViewProfile={viewProfile} /> : null;
       return <li className="prayer-worship-row" data-kind={kind} key={sharing ? meeting.id : index}>
         <span className="web-bulletin-sequence" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
         {kind && !labeledPrayer && (entry.detail || sharing) && <h2 className="prayer-worship-kind">{t(kind)}</h2>}
-        {sharing ? <SharingStep meeting={meeting} viewer={sharing} entry={entry} leaders={leaders} sharingRef={sharingRef} /> :
+        {sharing ? <SharingStep meeting={meeting} viewer={sharing} entry={entry} detail={detail} sharingRef={sharingRef} /> :
         <div className="prayer-worship-content">
           {!kind && entry.detail && <h2>{entry.title}</h2>}
-          {entry.detail ? <EntryDetail entry={entry} leaders={leaders} publicPresets={publicPresets} /> : <p>{entry.title}</p>}
+          {detail ?? <p>{entry.title}</p>}
           <PrayerEntryLinks entry={entry} />
         </div>}
       </li>;
     })}</ol>
+    <dialog ref={profileDialog} id={profileDialogId} className="prayer-profile-card"
+      aria-labelledby={profileDialogId + "-name"} aria-describedby={profileDialogId + "-duty"}
+      onClose={(event) => { if (!event.currentTarget.open) setProfile(null); }}
+      onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
+      {profile && <div className="prayer-profile-card-content">
+        <button type="button" className="prayer-profile-card-close" aria-label={t("close")}
+          onClick={() => profileDialog.current?.close()}><X size={20} aria-hidden="true" /></button>
+        <MemberAvatar value={profile.avatar} size="large" />
+        <h2 id={profileDialogId + "-name"}>{profile.name}</h2>
+        <p id={profileDialogId + "-duty"}>{profile.duty}</p>
+      </div>}
+    </dialog>
   </article>;
 }
