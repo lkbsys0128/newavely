@@ -50,6 +50,11 @@ for (const [route, identity] of [["bulletin", "anonymous"], ["bulletin", "admin"
       const elapsed = performance.now() - start;
       assert.equal(result.error, "");
       const plain = structuredClone(result);
+      // Compare rendered archive labels across both the full and compact formats.
+      if (route === "bulletin") plain.history = plain.history.map(item => ({
+        event_date:item.event_date, published:item.published, title:item.draft_title || item.title,
+        titleEn:item.titleEn ?? (item.draft_content || item.content)?.titleEn,
+      }));
       if (reference) assert.deepEqual(plain, reference); else reference = plain;
       if (i >= warmups) measured[version].push(Math.round(elapsed * 100) / 100);
       calls[version] = fixture.calls.map(call => call.name).sort();
