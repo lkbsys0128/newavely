@@ -8434,27 +8434,15 @@ button.prayer-source-link::after { display: none; }
 .prayer-line-pair .prayer-leader:is(:hover, :active), .prayer-profile-card-close:is(:hover, :active) { background: var(--interaction-hover); }
 .prayer-line-pair .prayer-leader:focus-visible, .prayer-profile-card-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .prayer-profile-card {
-  width: min(23rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 0; overflow: auto;
-  border: 1px solid var(--line); border-block-start: 3px solid var(--accent); border-radius: 10px; background: var(--surface); color: var(--ink);
+  width: min(20rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 0; overflow: auto;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink);
 }
 .prayer-profile-card::backdrop { background: rgb(0 0 0 / 55%); }
-.prayer-profile-card-header {
-  display: grid; grid-template-columns: 24px minmax(0, 1fr) 44px; align-items: center; gap: .625rem;
-  padding: .5rem .625rem .5rem 1rem; border-block-end: 1px solid var(--line); background: var(--surface-strong);
-}
-.prayer-profile-card-header strong, .prayer-profile-card-header span { display: block; line-height: 1.3; }
-.prayer-profile-card-header strong { font-size: .9375rem; font-weight: var(--font-weight-ui); }
-.prayer-profile-card-header span, .prayer-profile-card-body dt { font-size: .8125rem; color: var(--muted); }
-.prayer-profile-card-body {
-  display: grid; grid-template-columns: clamp(68px, 24vw, 88px) minmax(0, 1fr); align-items: center;
-  gap: clamp(12px, 4vw, 20px); padding: 1rem;
-}
-.prayer-profile-card-body .member-avatar.large { width: 100%; height: auto; aspect-ratio: 4 / 5; border-radius: var(--radius-control); }
-.prayer-profile-card-body h2 { margin: 0 0 .625rem; font-size: 1.375rem; line-height: 1.3; font-weight: var(--font-weight-ui); overflow-wrap: anywhere; }
-.prayer-profile-card-body dl, .prayer-profile-card-body dd { margin: 0; }
-.prayer-profile-card-body dd { color: var(--ink); font-weight: var(--font-weight-ui); overflow-wrap: anywhere; }
+.prayer-profile-card-content { position: relative; display: grid; justify-items: center; gap: .375rem; padding: 1.5rem 1rem; text-align: center; }
+.prayer-profile-card-content h2 { margin: .25rem 0 0; font-size: 1.25rem; font-weight: var(--font-weight-ui); overflow-wrap: anywhere; }
+.prayer-profile-card-content p { margin: 0; color: var(--muted); }
 .prayer-profile-card-close {
-  display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
+  position: absolute; inset: .5rem .5rem auto auto; display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
   border: 0; border-radius: var(--radius-control); background: transparent; color: var(--ink); cursor: pointer;
 }
 .prayer-person-field { min-width: 0; }

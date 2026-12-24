@@ -2,7 +2,6 @@
 
 import { useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { flushSync } from "react-dom";
-import Image from "next/image";
 import { ChevronDown, X } from "lucide-react";
 import type { Viewer } from "@/lib/member-space";
 import type { AvatarPreset, MemberAvatar as Avatar } from "@/lib/member-avatar";
@@ -169,26 +168,12 @@ export function PrayerProgram({ meeting, leaders = [], viewer, sharingRef }: {
       aria-labelledby={profileDialogId + "-name"} aria-describedby={profileDialogId + "-duty"}
       onClose={(event) => { if (!event.currentTarget.open) setProfile(null); }}
       onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
-      {profile && <div>
-        <header className="prayer-profile-card-header">
-          <Image src="/newave-icon.png" width={24} height={31} alt="" unoptimized />
-          <div>
-            <strong lang="en">Newave</strong>
-            <span>{t("prayerProfileTitle")}</span>
-          </div>
-          <button type="button" className="prayer-profile-card-close" aria-label={t("close")}
-            onClick={() => profileDialog.current?.close()}><X size={20} aria-hidden="true" /></button>
-        </header>
-        <div className="prayer-profile-card-body">
-          <MemberAvatar value={profile.avatar} size="large" />
-          <div>
-            <h2 id={profileDialogId + "-name"}>{profile.name}</h2>
-            <dl>
-              <dt>{t("prayerProfileDuty")}</dt>
-              <dd id={profileDialogId + "-duty"}>{profile.duty}</dd>
-            </dl>
-          </div>
-        </div>
+      {profile && <div className="prayer-profile-card-content">
+        <button type="button" className="prayer-profile-card-close" aria-label={t("close")}
+          onClick={() => profileDialog.current?.close()}><X size={20} aria-hidden="true" /></button>
+        <MemberAvatar value={profile.avatar} size="large" />
+        <h2 id={profileDialogId + "-name"}>{profile.name}</h2>
+        <p id={profileDialogId + "-duty"}>{profile.duty}</p>
       </div>}
     </dialog>
   </article>;
