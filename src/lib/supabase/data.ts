@@ -332,6 +332,19 @@ export function formatSupabaseError(error: unknown) {
   return translate("ko", dataLoadMessageKey(classifyDataLoadError(error)));
 }
 
+export async function getViewerDisplayName(supabase: SupabaseClient, memberId: string) {
+  const { data, error } = await supabase.from("members").select("name,english_name:custom_fields->english_name")
+    .eq("id", memberId).maybeSingle();
+  if (error) throw error;
+  return data ? formatMemberDisplayName({name: data.name, customFields: {english_name: data.english_name}}) : undefined;
+}
+
+export async function getGroupChoices(supabase: SupabaseClient): Promise<Pick<Group, "id" | "name">[]> {
+  const { data, error } = await supabase.from("groups").select("id, name").order("name");
+  if (error) throw error;
+  return data ?? [];
+}
+
 export async function getDashboardData(supabase: SupabaseClient, selectedEventId?: string, options: {
   attendanceHistory?: boolean;
   careFollowups?: boolean;

@@ -388,11 +388,10 @@ test("app page data avoids avoidable serial fetches", () => {
   assert.match(appPageDataSource, /type AppPageKind =/);
   assert.match(appPageDataSource, /const page = options\.page \?\? "dashboard"/);
   assert.match(appPageDataSource, /const shouldLoadCustomFields = page === "profile" \|\| page === "member-detail"/);
-  assert.match(appPageDataSource, /const shouldLoadAuditLogs = page === "audit"/);
   assert.match(appPageDataSource, /const shouldLoadImportantLinks = page === "links"/);
   assert.match(appPageDataSource, /page === "dashboard" \? getMemberStatusMessages\(supabase\)/);
-  assert.match(appPageDataSource, /const \[\s*allCustomFieldDefinitions,\s*auditLogs,\s*deletedAuthUsers,\s*importantLinks,\s*memberStatusMessages,\s*adminFeedbackMessages,\s*memberLinkRequests,\s*newFamilyApplicants,\s*calendarEvents,\s*attendanceExtraCounts,\s*\] = await Promise\.all/);
-  assert.match(appPageDataSource, /shouldLoadAuditLogs && canManageRoles \? getAuditLogs\(supabase\) : Promise\.resolve\(undefined\)/);
+  assert.match(appPageDataSource, /const \[\s*allCustomFieldDefinitions,\s*deletedAuthUsers,\s*importantLinks,\s*memberStatusMessages,\s*adminFeedbackMessages,\s*memberLinkRequests,\s*calendarEvents,\s*attendanceExtraCounts,\s*\] = await Promise\.all/);
+  assert.match(appPageDataSource, /page === "audit" && canManageRoles \? getAuditLogs\(supabase\) : undefined/);
   assert.match(homePageSource, /await getHomePageData\(\)/);
   assert.match(profilePageSource, /getAppPageData\(\{ page: "profile" \}\)/);
   assert.match(feedbackPageSource, /getAppPageData\(\{ page: "feedback" \}\)/);
@@ -987,7 +986,7 @@ test("new family applicants sync from Google Sheets into a role-gated roster", (
   assert.match(dataSource, /export async function getNewFamilyApplicants/);
   assert.match(appPageDataSource, /"new-family"/);
   assert.match(appPageDataSource, /canReadNewFamily = hasPermission\(currentMember\.role, "new-family:read"\)/);
-  assert.match(appPageDataSource, /shouldLoadNewFamilyApplicants && canReadNewFamily/);
+  assert.match(appPageDataSource, /showApplicants = page === "new-family" && canReadNewFamily/);
   assert.match(googleSheetsSource, /export async function readGoogleSheetValues/);
   assert.match(googleSheetsSource, /scannedSheetNames/);
   assert.match(googleSheetsSource, /values\.length > 1/);

@@ -66,7 +66,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     personalProfile backHref={null} members={sampleMembers} groups={sampleGroups} customFieldDefinitions={[]} /></main>;
   if (view === "feedback") return <main className="main-content"><FeedbackPageContent
     user={{ id: "design-preview", name: "미리보기", email: "preview@example.test", role: "admin" }}
-    members={sampleMembers} groups={sampleGroups} adminFeedbackMessages={[{
+    adminFeedbackMessages={[{
       id: "preview-feedback", reporterMemberId: "preview-member", reporterName: "테스트 멤버", reporterGroupName: "테스트 순",
       category: "feature", title: "모바일 편집 화면 확인", message: "실제 저장 없이 화면 배치만 확인하는 테스트 항목입니다.",
       status: "open", adminNote: "", createdAt: "2026-12-10T00:00:00Z", updatedAt: "2026-12-10T00:00:00Z", resolvedAt: null,

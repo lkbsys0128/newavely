@@ -9,6 +9,45 @@ const events = [{id:"w",title:"주일 예배",eventDate:"2026-11-29"},{id:"m",ti
 const members = ["a","b","c"].map((id,i)=>({id,name:id,displayName:id,email:"",role:"member",status:"active",groupId:"g",customFields:{},careFollowups:[],
   attendanceHistory:events.map((event)=>({eventId:event.id,status:i===0?"present":i===1?"excused":"absent"})),present:i===0}));
 const plain = (value) => JSON.parse(JSON.stringify(value));
+test("support pages bypass the roster without bypassing approval, role checks or admin alerts", async () => {
+  const calls = [];
+  let role = "member", pending = false, delegated = false;
+  const mark = name => async () => { calls.push(name); return []; };
+  const {getAppPageData} = appModuleLoader({mocks:{
+    "@/lib/supabase/env":{hasSupabaseEnv:()=>true},
+    "@/lib/supabase/request-auth":{getRequestAuth:async()=>({supabase:{},user:{id:"auth"}})},
+    "@/lib/supabase/individual-access":{renderAccess:async()=>delegated ? ["newFamily"] : []},
+    "@/lib/supabase/data":{
+      getOrCreateCurrentMember:async()=>({id:"a",role,needsOnboarding:pending}),
+      getAdminFeedbackMessages:async(_, id, manager)=>{assert.equal(id,"a");calls.push(manager?"inbox":"mine");return [];},
+      getViewerDisplayName:async(_,id)=>{assert.equal(id,"a");return "Viewer";},
+      getMemberLinkRequests:mark("links"),getGroupChoices:mark("choices"),
+      getNewFamilyApplicants:mark("applicants"),getAuditLogs:mark("audit"),
+    },
+  }})("src/lib/app-page-data.ts");
+  for (role of ["owner","admin","leader","staff","assistant","welcome","member"]) {
+    const admin = role === "admin" || role === "owner";
+    for (const page of ["audit","new-family","feedback"]) {
+      calls.length = 0;
+      const data = await getAppPageData({page});
+      assert.equal(data.status,"ready");
+      assert.ok(!("members" in data) && !("globalStats" in data));
+      const expected = admin ? ["links","inbox"] : [];
+      if (admin && page === "audit") expected.push("audit");
+      if ((admin || role === "welcome") && page === "new-family") expected.push("choices","applicants");
+      if (!admin && page === "feedback") expected.push("mine");
+      assert.deepEqual(calls.sort(),expected.sort(),role+"/"+page);
+    }
+  }
+  delegated = true;
+  calls.length = 0;
+  await getAppPageData({page:"new-family"});
+  assert.deepEqual(calls.sort(),["applicants","choices"]);
+  pending = true;
+  calls.length = 0;
+  assert.equal((await getAppPageData({page:"new-family"})).status,"onboarding");
+  assert.deepEqual(calls,["links"]);
+});
 test("page-scoped statistics preserve required results and omit unrelated trends", () => {
   const all = buildGlobalAppStats(members,groups,events,"w");
   for (const page of ["dashboard","attendance","groups","calendar","permissions","profile","member-detail","members","audit","feedback","new-family","links"]) {
