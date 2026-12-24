@@ -27,15 +27,8 @@ export function connectionEnv(raw) {
   throw new Error("Expected ROLE_LAB_DB_URL for the dedicated test session pooler (5432)");
 }
 
-// Deliberately narrow grammar. Functions, policy/privilege changes, DML and
-// everything else need a separate approval bound to the exact file and bytes.
-const addColumn = /^alter table public\.[a-z_]\w* add column (?:if not exists )?[a-z_]\w* (?:text|uuid|boolean|integer|bigint|date|timestamptz|jsonb)(?: default (?:true|false|null|\d+))?(?: not null)?$/i;
-const addIndex = /^create index (?:if not exists )?[a-z_]\w* on public\.[a-z_]\w* *\( *[a-z_]\w*(?: *, *[a-z_]\w*)* *\)$/i;
-export function automatic(sql) {
-  const statements = sql.replace(/^[ \t]*--[^\r\n]*/gm, "").split(";")
-    .map(s => s.trim().replace(/\s+/g, " ")).filter(Boolean);
-  return statements.length > 0 && statements.every(s => addColumn.test(s) || addIndex.test(s));
-}
+// Both approval sources refer to exact bytes. The DB job never loads the SQL parser.
+export const approvalKey = item => item.filename + ":" + item.sha256;
 
 export function migrationPlan(entries, approvals = "") {
   const approved = new Set(approvals.split(/\s+/));
@@ -53,8 +46,7 @@ export function migrationPlan(entries, approvals = "") {
     if (version !== 75 + pending.length) throw new Error("Duplicate or missing role lab migration: " + filename);
     const sql = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     if (!sql.trim() || sql.includes("\0")) throw new Error("Invalid SQL: " + filename);
-    pending.push({ version, filename, sha256, sql,
-      approved: automatic(sql) || approved.has(filename + ":" + sha256) });
+    pending.push({ version, filename, sha256, sql, approved: approved.has(approvalKey({filename, sha256})) });
   }
   const sha256 = digest(baseline.join("\n"));
   if (sha256 !== "c57a80e05ed500693286bac0e836027b034d942f5af303c7d0f7828b6d293ae6")
@@ -75,7 +67,7 @@ export function migrationsFromDisk() {
 }
 
 export function migrateLab(entries = migrationsFromDisk(), env = process.env, run = spawnSync) {
-  const plan = migrationPlan(entries, env.ROLE_LAB_SQL_APPROVALS);
+  const plan = migrationPlan(entries, [env.ROLE_LAB_AUTO_APPROVALS, env.ROLE_LAB_SQL_APPROVALS].join(" "));
   const url = env.ROLE_LAB_DB_URL;
   if (!url && plan.length === 1) {
     console.log("::warning::No migrations after 074; configure ROLE_LAB_DB_URL before the next migration.");

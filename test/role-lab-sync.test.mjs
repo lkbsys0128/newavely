@@ -56,7 +56,18 @@ test("sync only follows validated main and uses just the isolated database secre
   assert.match(yaml, /persist-credentials: false/);
   assert.match(yaml, /ref: \$\{\{ github.event.workflow_run.head_sha \}\}/);
   assert.deepEqual(yaml.match(/secrets\.\w+/g), ["secrets.ROLE_LAB_DB_URL"]);
-  assert.doesNotMatch(yaml, /SUPABASE_DB_URL|pull_request|download-artifact|npm |write-all/);
+  assert.doesNotMatch(yaml, /SUPABASE_DB_URL|pull_request|download-artifact|write-all/);
+  const [review, sync] = yaml.split("\n  sync:\n");
+  assert.doesNotMatch(review, /secrets\.|GH_TOKEN|contents: write/);
+  assert.match(review, /npm ci --ignore-scripts --no-audit/);
+  assert.match(review, /run: node scripts\/role-lab-review.mjs/);
+  assert.match(sync, /needs: review/);
+  assert.match(sync, /ROLE_LAB_AUTO_APPROVALS: \$\{\{ needs.review.outputs.approved \}\}/);
+  assert.doesNotMatch(sync, /npm |role-lab-review\.mjs/);
+  for (const job of [review, sync]) assert.ok(job.includes("ref: ${{ github.event.workflow_run.head_sha }}"));
+  const validate = readFileSync(new URL("../.github/workflows/validate.yml", import.meta.url), "utf8");
+  assert.match(validate, /LAB_PR_BASE: \$\{\{ github.event.pull_request.base.sha \}\}/);
+  assert.match(validate, /run: node scripts\/role-lab-review.mjs/);
 });
 
 test("migrations gate the Preview push, not stale builds or retries of deployed code", async () => {
