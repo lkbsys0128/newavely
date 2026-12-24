@@ -44,7 +44,7 @@ export function MobileAwareNav({ items, mobile, onNavigate }: {
   function renderItem({ href, label }: NavItem) {
     const Icon = navIcons[href] ?? Link2;
     return (
-      <Link aria-current={activeHref === href ? "page" : undefined} href={href} key={href} onNavigate={onNavigate}>
+      <Link aria-current={activeHref === href ? "page" : undefined} href={href} prefetch={false} key={href} onNavigate={onNavigate}>
         <Icon className="nav-icon" size={22} strokeWidth={mobile ? 1.75 : undefined} aria-hidden="true" />
         <span>{navMessageKeys[href] ? t(navMessageKeys[href]) : label}</span>
       </Link>

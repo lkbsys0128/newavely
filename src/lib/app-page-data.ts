@@ -808,7 +808,15 @@ export async function getAppPageData(options: AppPageDataOptions = {}): Promise<
   return measureServerWork(`page.${options.page ?? "dashboard"}`, () => loadAppPageData(options));
 }
 
-async function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData> {
+type MemberHome = { status: "member-home"; memberStatusMessages: MemberStatusMessage[] };
+
+export function getHomePageData() {
+  return measureServerWork("page.dashboard", () => loadAppPageData({ page: "dashboard" }, true));
+}
+
+function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData>;
+function loadAppPageData(options: { page: "dashboard" }, compactHome: true): Promise<AppPageData | MemberHome>;
+async function loadAppPageData(options: AppPageDataOptions, compactHome = false): Promise<AppPageData | MemberHome> {
   const page = options.page ?? "dashboard";
   if (!hasSupabaseEnv()) {
     return { status: "setup" };
@@ -836,6 +844,10 @@ async function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData
         members: [],
         memberLinkRequests,
       };
+    }
+    // The member home renders only shared notes. Open check-ins use their own scoped read.
+    if (compactHome && currentMember.role === "member") {
+      return { status: "member-home", memberStatusMessages: await getMemberStatusMessages(supabase) };
     }
     if (page === "attendance" && hasPermission(currentMember.role, "attendance:write") && currentMember.role !== "assistant") {
       await ensureAttendanceEvent(supabase, {
