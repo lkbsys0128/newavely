@@ -45,7 +45,7 @@ test("idle global setting and home badge slow down without slowing live reads", 
   const hour = { sessions: 31, board: 241, roster: 181, worship_status: 121, theme: 12 };
   assert.deepEqual(counts(), hour);
   m.hide(true);
-  await m.advance(600000);
+  await m.advance(3600000);
   assert.deepEqual(counts(), hour);
   m.hide(false);
   await m.advance(200);
@@ -57,6 +57,22 @@ test("idle global setting and home badge slow down without slowing live reads", 
   await m.advance(200);
   assert.deepEqual(counts(), { sessions: 33, board: 243, roster: 183, worship_status: 123, theme: 13 });
   stops.forEach(stop => stop());
+});
+
+test("concurrent accounts never share a read, and manual remount does not wait for a poll", async t => {
+  const m = simulateReads(t, async ({body}) => ({ owner: JSON.parse(body).account }));
+  const other = { account: "second", member: "second-member" };
+  const first = m.privateRead("prayer_attendance_view", 20000);
+  const second = m.privateRead("prayer_attendance_view", 20000, 0, other);
+  await m.advance(1000);
+  first();
+  const reload = m.privateRead("prayer_attendance_view", 20000, 0, other);
+  await m.advance(0);
+  assert.equal(m.calls.length, 3);
+  assert.deepEqual(m.updates.map(r => r.data.owner), ["account", "second", "second"]);
+  for (const result of m.updates) assert.equal(JSON.parse(result.key)[0].account, result.data.owner);
+  second();
+  reload();
 });
 
 test("today's group keeps minute checks, even while waiting, then backs off when idle", async t => {

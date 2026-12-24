@@ -39,8 +39,8 @@ export function simulateReads(t, respond = async () => ({ preference: "on", vers
       initial: { preference: "on", version: 2, ready: true },
     })),
     badge: () => mount(() => load("src/components/member-space/navigation.tsx").OpenCheckIns({ actor })),
-    privateRead: (op, poll, delay = 0) => mount(() =>
-      load("src/components/member-space/common.tsx").usePrivate(actor, op, {}, poll, delay)),
+    privateRead: (op, poll, delay = 0, who = actor) => mount(() =>
+      load("src/components/member-space/common.tsx").usePrivate(who, op, {}, poll, delay)),
     hide(hidden) {
       Object.assign(document, { hidden, visibilityState: hidden ? "hidden" : "visible" });
       document.dispatchEvent(new Event("visibilitychange"));
