@@ -37,7 +37,7 @@ export function NavigationRegion({ as: Tag = "div", label, className, children }
 }
 export function BrandLink({ children, onNavigate }: { children: React.ReactNode; onNavigate?: () => void }) {
   const { t } = useLanguage();
-  return <Link className="brand" href="/" aria-label={t("home")} onNavigate={onNavigate}>{children}</Link>;
+  return <Link className="brand" href="/" prefetch={false} aria-label={t("home")} onNavigate={onNavigate}>{children}</Link>;
 }
 export function LanguageToggle({ compact = false }: { compact?: boolean }) {
   const { locale, setLocale, t } = useLanguage();
