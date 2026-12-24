@@ -21,8 +21,8 @@ function fixture(options={}) {
  return {calls,...load("../src/app/profile/avatar-actions.ts",mocks)};
 }
 function form(preset="cross") {const data=new FormData();data.set("expected","null");data.set("preset",preset);return data;}
-test("Bible avatars, legacy avatars and silhouette save through the self-service RPC",async()=>{
- assert.equal(avatar.avatarPresets.length,41);
+test("Newave and Bible avatars, legacy avatars and silhouette save through the self-service RPC",async()=>{
+ assert.equal(avatar.avatarPresets.length,61);
  for(const preset of avatar.avatarPresets){const f=fixture();assert.equal((await f.saveMyAvatar(form(preset))).ok,true);const rpc=f.calls[0];assert.equal(rpc.name,"save_my_member_avatar");assert.equal(rpc.args.p_avatar.preset,preset);assert.equal(rpc.args.p_expected,null);}
 });
 test("Bible catalog has twenty unique local WebP assets with Korean and English names", () => {
@@ -35,13 +35,29 @@ test("Bible catalog has twenty unique local WebP assets with Korean and English 
   assert.equal(new Set(entries.map(entry => entry.label[locale])).size, 20);
   assert.ok(entries.every(entry => entry.label[locale] && entry.scripture[locale]));
  }
- assert.equal(new Set(avatar.avatarPresets).size, 41);
+ assert.equal(new Set(avatar.avatarPresets).size, 61);
  for (const entry of entries) {
   assert.match(entry.src, /^\/avatars\/bible\/\d{2}-[a-z]+\.webp$/);
   const bytes = readFileSync(new URL(`../public${entry.src}`, import.meta.url));
   assert.equal(bytes.toString("ascii", 0, 4), "RIFF");
   assert.equal(bytes.toString("ascii", 8, 12), "WEBP");
   assert.equal(avatar.parseMemberAvatar({ kind: "preset", preset: entry.preset }).preset, entry.preset);
+ }
+});
+test("Newave adds two groups without replacing any of the 20 original illustrations", () => {
+ const entries = avatar.newaveAvatars;
+ assert.equal(entries.length, 20);
+ for (const category of ["worship", "community"]) assert.equal(entries.filter(a => a.category === category).length, 10);
+ for (const locale of ["ko", "en"]) assert.equal(new Set(entries.map(a => a.label[locale])).size, 20);
+ assert.equal(new Set(avatar.illustratedAvatars.map(a => a.src)).size, 40);
+ for (const entry of avatar.illustratedAvatars) {
+  assert.equal(avatar.getAvatarIllustration(entry.preset), entry);
+  assert.equal(avatar.parseMemberAvatar({kind:"preset",preset:entry.preset}).preset, entry.preset);
+ }
+ for (const entry of entries) {
+  assert.match(entry.src, /^\/avatars\/newave\/\d{2}-[a-z]+\.webp$/);
+  const bytes = readFileSync(new URL(`../public${entry.src}`, import.meta.url));
+  assert.equal(bytes.toString("ascii", 8, 12), "WEBP");
  }
 });
 test("avatar rejects pending, inactive, anonymous, unknown and photo requests",async()=>{

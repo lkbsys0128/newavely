@@ -21,7 +21,6 @@ import type {
 } from "@/lib/types";
 import type { createClient } from "@/lib/supabase/server";
 import { formatMemberDisplayName } from "@/lib/member-names";
-import type { ProfileDirectoryRow } from "@/lib/member-profile-directory";
 import { measureServerWork } from "@/lib/server-performance";
 
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
@@ -168,8 +167,10 @@ type DbImportantLink = {
   creator?: { name: string | null } | Array<{ name: string | null }> | null;
 };
 
-type DbMemberStatusMessage = {
+type DbCommunityNote = {
   member_id: string;
+  member_name: string;
+  group_name: string | null;
   message: string;
   updated_at: string;
 };
@@ -739,33 +740,18 @@ export async function getCalendarEvents(supabase: SupabaseClient): Promise<Calen
 }
 
 export async function getMemberStatusMessages(supabase: SupabaseClient): Promise<MemberStatusMessage[]> {
-  const { data, error } = await supabase
-    .from("member_status_messages")
-    .select("member_id, message, updated_at")
-    .order("updated_at", { ascending: false })
-    .limit(24);
-
+  const { data, error } = await supabase.rpc("get_community_notes");
   if (error) {
-    if (error.code === "42P01") return [];
+    if (["42P01", "42883", "PGRST202"].includes(error.code)) return [];
     throw error;
   }
-  const messages = (data ?? []) as DbMemberStatusMessage[];
-  if (!messages.length) return [];
-
-  // Author labels come from the registered-member directory rather than a viewer-scoped roster.
-  const { data: directory, error: directoryError } = await supabase.rpc("get_member_profile_directory");
-  if (directoryError) throw directoryError;
-  const authors = new Map(((directory ?? []) as ProfileDirectoryRow[]).map((row) => [row.id, row]));
-  return messages.flatMap((status) => {
-    const author = authors.get(status.member_id);
-    return author ? [{
-      memberId: status.member_id,
-      memberName: author.name,
-      groupName: author.group_name ?? "",
-      message: status.message,
-      updatedAt: status.updated_at,
-    }] : [];
-  });
+  return ((data ?? []) as DbCommunityNote[]).map((row) => ({
+    memberId: row.member_id,
+    memberName: row.member_name,
+    groupName: row.group_name ?? "",
+    message: row.message,
+    updatedAt: row.updated_at,
+  }));
 }
 
 export async function getMyMemberStatusMessage(supabase: SupabaseClient, memberId: string): Promise<MemberStatusMessage[]> {

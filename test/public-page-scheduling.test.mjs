@@ -116,6 +116,22 @@ test("prayer role/status matrix gates concurrent private reads on active/care me
   }
 });
 
+test("guest and pending prayer routes pass only the latest public avatar projection", async () => {
+  const meeting = { ...latestMeeting, entries: [{ title: "기도", detail: "시작기도 - 하늘" }],
+    leader_avatars: { "0:0": "bible-noah" } };
+  for (const identity of [{ user: false }, { status: "new" }]) {
+    const fixture = publicPageFixture({ ...identity, overrides: {
+      get_latest_prayer_meeting: async () => ({ data: meeting, error: null }),
+    } });
+    const view = await fixture.render("prayer", { id: "older", edit: "1" });
+    assert.equal(view.meeting, meeting);
+    assert.equal(view.meeting.leader_avatars["0:0"], "bible-noah");
+    assert.equal(view.leaders.length, 0);
+    assert.equal(view.history.length, 0);
+    assert.ok(!fixture.calls.some(call => call.name === "get_member_profile_directory"));
+  }
+});
+
 test("prayer readers receive only matches and directory errors never block the order", async () => {
   const meeting = { ...latestMeeting, entries: [{ title: "기도", detail: "시작기도 - 김하늘" }] };
   const data = ["김하늘", "이소망"].map(name => ({ name, id: "private", profile_avatar: {kind: "preset", preset: "star"} }));

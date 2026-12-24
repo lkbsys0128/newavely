@@ -6,7 +6,7 @@ import { GroupWorkspace } from "./group-workspace";
 import { EditOptions } from "@/components/action-tools";
 import { EditableForm } from "@/components/editable-form";
 import { useLanguage } from "@/components/language-provider";
-import type { MessageKey } from "@/lib/i18n";
+import type { Locale, MessageKey } from "@/lib/i18n";
 import { ActionOptions, IconAction } from "@/components/action-tools";
 import { MemberProfilePeek } from "@/components/member-avatar";
 import { mergeCommunityCalendarEvents, type BulletinCalendarSource } from "@/lib/community-calendar";
@@ -325,7 +325,7 @@ function MemberStatusBoard({ messages }: { messages: MemberStatusMessage[] }) {
               {message.groupName ? <span>{message.groupName}</span> : null}
             </div>
             <p>{message.message}</p>
-            <time dateTime={message.updatedAt}>{formatStatusUpdatedAt(message.updatedAt)}</time>
+            <time dateTime={message.updatedAt}>{formatStatusUpdatedAt(message.updatedAt, locale)}</time>
           </article>
         ))}
       </div>
@@ -367,18 +367,24 @@ function getAttendanceOverviewEvents(events: AttendanceEvent[], selectedEventId?
   });
 }
 
-function formatStatusUpdatedAt(value: string) {
+function formatStatusUpdatedAt(value: string, noteLocale?: Locale) {
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "방금";
-  return new Intl.DateTimeFormat("ko-KR", {
-    timeZone: "America/Los_Angeles",
+  if (Number.isNaN(date.getTime())) return noteLocale === "en" ? "Just now" : "방금";
+  const timeZone = "America/Los_Angeles";
+  const formatted = new Intl.DateTimeFormat(noteLocale === "en" ? "en-US" : "ko-KR", {
+    timeZone,
     year: "numeric",
-    timeZoneName: "short",
+    timeZoneName: noteLocale ? undefined : "short",
     month: "numeric",
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
   }).format(date);
+  if (!noteLocale) return formatted;
+  // Resolve the abbreviation independently from the display language.
+  const zone = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "short" })
+    .formatToParts(date).find((part) => part.type === "timeZoneName")?.value;
+  return zone ? `${formatted} ${zone}` : formatted;
 }
 
 function formatShortDateTime(value: string) {

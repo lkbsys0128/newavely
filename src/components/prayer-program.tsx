@@ -3,6 +3,7 @@
 import { useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { ChevronDown } from "lucide-react";
 import type { Viewer } from "@/lib/member-space";
+import type { AvatarPreset, MemberAvatar as Avatar } from "@/lib/member-avatar";
 import { PrivateBoundary } from "./member-space/common";
 import { MeetingPrayers } from "./member-space/gatherings";
 import { PrayerEntryLinks } from "@/components/prayer-entry-links";
@@ -44,19 +45,23 @@ export function PrayerMasthead({ meeting, children, sharing = false }: { meeting
   </header>;
 }
 
-function EntryDetail({ entry, leaders }: { entry: PrayerEntry; leaders: PrayerLeader[] }) {
+function EntryDetail({ entry, leaders, publicPresets }: {
+  entry: PrayerEntry; leaders: PrayerLeader[]; publicPresets?: (AvatarPreset | undefined)[];
+}) {
   const { t, locale } = useLanguage();
   if (!entry.detail) return null;
   if (entry.title === "기도") {
     return <p>{entry.detail.split("\n").map((line, i) => {
       const { label, name, key, leader, assigned } = resolvePrayerLine(line, leaders);
-      if (!leader?.avatar && !assigned && !(label && !name)) {
+      const preset = publicPresets?.[i];
+      const avatar: Avatar | undefined = leader?.avatar ?? (preset ? { kind: "preset", preset } : undefined);
+      if (!avatar && !assigned && !(label && !name)) {
         return <span className="prayer-line" key={i}>{line}</span>;
       }
       return <span className={name ? "prayer-line prayer-line-pair" : "prayer-line"} key={i}>
         <span>{locale === "en" && key ? t(key) : label || t("prayerKind")}</span>
         {name && <span className="prayer-leader">
-          {leader?.avatar && <MemberAvatar value={leader.avatar} />}
+          {avatar && <MemberAvatar value={avatar} />}
           <span>{name}</span>
         </span>}
       </span>;
@@ -120,9 +125,14 @@ export function PrayerProgram({ meeting, leaders = [], viewer, sharingRef }: {
       const sharing = index === slot && viewer;
       const kind = sharing || entry.title === "묵상/나눔" ? "prayerReflection"
         : entry.title === "찬양" ? "prayerSong" : entry.title === "기도" ? "prayerKind" : null;
-      const labeledPrayer = kind === "prayerKind" && entry.detail.split("\n").some(line => {
+      const publicAvatars = meeting.leader_avatars;
+      const sourceIndex = publicAvatars ? meeting.entries.indexOf(entry) : -1;
+      const publicPresets = publicAvatars && kind === "prayerKind"
+        ? entry.detail.split("\n").map((_, line) => publicAvatars[sourceIndex + ":" + line])
+        : undefined;
+      const labeledPrayer = kind === "prayerKind" && entry.detail.split("\n").some((line, lineIndex) => {
         const { label, leader } = resolvePrayerLine(line, leaders);
-        return label || leader?.avatar;
+        return label || leader?.avatar || publicPresets?.[lineIndex];
       });
       return <li className="prayer-worship-row" data-kind={kind} key={sharing ? meeting.id : index}>
         <span className="web-bulletin-sequence" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
@@ -130,7 +140,7 @@ export function PrayerProgram({ meeting, leaders = [], viewer, sharingRef }: {
         {sharing ? <SharingStep meeting={meeting} viewer={sharing} entry={entry} leaders={leaders} sharingRef={sharingRef} /> :
         <div className="prayer-worship-content">
           {!kind && entry.detail && <h2>{entry.title}</h2>}
-          {entry.detail ? <EntryDetail entry={entry} leaders={leaders} /> : <p>{entry.title}</p>}
+          {entry.detail ? <EntryDetail entry={entry} leaders={leaders} publicPresets={publicPresets} /> : <p>{entry.title}</p>}
           <PrayerEntryLinks entry={entry} />
         </div>}
       </li>;

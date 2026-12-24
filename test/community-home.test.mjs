@@ -20,7 +20,7 @@ test("public home prioritizes bulletin and links without a prayer shortcut", () 
 test("desktop navigation keeps icon columns and utility alignment stable", () => {
   const css = read("../src/app/editorial.css");
   assert.match(css, /grid-template-columns: 24px minmax\(0, 1fr\)/);
-  assert.match(css, /\.brand-header \{ display: grid; grid-template-columns: 44px minmax\(0, 1fr\) 44px/);
+  assert.match(css, /\.brand-header \{ display: grid; grid-template-columns: minmax\(0, 1fr\) 44px minmax\(0, 1fr\)/);
   assert.match(css, /\.nav-preferences \{[^}]*grid-template-columns: minmax\(0, 1fr\) auto; align-items: center/);
 });
 
@@ -46,13 +46,35 @@ test("prayer page has no duplicate sign-in action", () => {
   assert.match(read("../src/components/navigation-tools.tsx"), /t\("signIn"\)/);
 });
 
-test("guest home places Google sign-in between the public bulletin and shortcuts", () => {
+test("guest home places Google sign-in and the first-use guide between the public bulletin and shortcuts", () => {
   const cover = read("../src/components/member-space/navigation.tsx").split("export function GuestCover")[1];
   assert.match(cover, /<Login viewer="guest" path="\/" \/>/);
-  assert.match(cover, /\{edition\}\s*<div className="mx-guest-access">\s*<Login viewer="guest"[^>]*\/>\s*<nav className="mx-guest-shortcuts"/);
+  assert.match(cover, /\{edition\}\s*<div className="mx-guest-access">\s*<div className="mx-guest-sign-in">\s*<Login viewer="guest"[^>]*\/>\s*<Link href="\/guide"[^>]*>\{t\("firstVisitGuide"\)\}<\/Link>\s*<\/div>\s*<nav className="mx-guest-shortcuts"/);
   const styles = read("../src/app/mobile-first.css");
   assert.match(styles, /\.mx-cover-guest \.mx-guest-access \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
   assert.doesNotMatch(cover, /<footer>|THE WEEKLY WAVE|mxGroup/);
+});
+
+test("first-use guide starts collapsed and shows only examples for enabled features", () => {
+  const topics = ["registrationLinkTitle", "bulletin", "mxPrayer", "guideAfterApproval", "navPreferences"];
+  for (const [locale, memberExperience, examples] of [
+    ["ko", true, ["bulletin", "prayer", "settings"]],
+    ["en", true, ["bulletin", "prayer", "settings"]],
+    ["en", false, ["settings"]],
+  ]) {
+    const getModule = appModuleLoader({ mocks: {
+      "@/components/language-provider": { useLanguage: () => ({ locale, t: key => key }) },
+    } });
+    const { FirstVisitGuide } = getModule("src/app/guide/first-visit-guide.tsx");
+    const $ = load(renderToStaticMarkup(createElement(FirstVisitGuide, { memberExperience })));
+    assert.deepEqual($("details summary > span").toArray().map(element => $(element).text()), topics);
+    assert.equal($("details[open]").length, 0);
+    const imagePaths = $("details img").toArray().map(element => $(element).attr("src"));
+    assert.deepEqual(imagePaths, examples.map(topic => `/guide/${topic}-${locale}.webp`));
+    for (const path of imagePaths) assert.ok(readFileSync(new URL(`../public${path}`, import.meta.url)).length > 0);
+    assert.equal($('details a[href="/space"]').length, Number(memberExperience));
+    assert.equal($('details a[href="/profile"]').length, Number(!memberExperience));
+  }
 });
 
 test("guest login uses the same Google button and first-login help in every account surface", () => {

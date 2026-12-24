@@ -5,7 +5,7 @@ import test from "node:test";
 
 const panel = readFileSync(new URL("../src/components/prayer-generation-panel.tsx", import.meta.url), "utf8");
 const start = panel.indexOf("  const refreshJobs = useCallback(async () => {");
-const end = panel.indexOf("  }, [acceptJob, request, actions]);", start);
+const end = panel.indexOf("  }, [acceptJob, request, actions, targetId, targetVersion]);", start);
 assert.ok(start > 0 && end > start);
 const body = panel.slice(start + "  const refreshJobs = useCallback(async () => {".length, end);
 
@@ -14,7 +14,7 @@ function fixture(work) {
   const mounted = { current: true }, listPending = { current: false };
   const refresh = new vm.Script(`(async () => {${body}})`).runInNewContext({
     mounted, listPending, mutationPending: { current: false }, submission: { current: null },
-    selectedId: { current: null }, draftTouched: { current: false },
+    targetId: undefined, targetVersion: undefined, selectedId: { current: null }, draftTouched: { current: false },
     setLoading: value => loading.push(value), setNotice: value => notices.push(value),
     setJobs: value => lists.push(value), activeJob: () => false,
     request: callback => Promise.resolve().then(callback),

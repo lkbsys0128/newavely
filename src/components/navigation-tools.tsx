@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown, LogIn, Menu, Settings2, X } from "lucide-react";
+import { ChevronDown, CircleHelp, LogIn, Menu, Settings2, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { BrandLink, LanguageToggle, NavigationRegion, useLanguage } from "@/components/language-provider";
@@ -92,7 +92,13 @@ function NavigationAccount({ signedIn, authEnabled, onNavigate }: {
   onNavigate: () => void;
 }) {
   const { t, locale } = useLanguage();
+  const pathname = usePathname();
   return <div className="navigation-tools header-account-tool" lang={locale}>
+    <Link className="nav-tool nav-tool-guide" href="/guide" onNavigate={onNavigate}
+      aria-label={t("firstVisitGuide")} data-tooltip={t("firstVisitGuide")}
+      aria-current={pathname === "/guide" ? "page" : undefined}>
+      <CircleHelp size={20} aria-hidden="true" />
+    </Link>
     {signedIn ? <SignOutButton enabled={authEnabled} compact /> :
       <Link className="nav-tool nav-tool-account" href="/#sign-in" onNavigate={onNavigate} aria-label={t("signIn")} title={t("signIn")} data-tooltip={t("signIn")}>
         <LogIn size={18} aria-hidden="true" />

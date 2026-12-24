@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { UserRound, Cross, Church, BookOpen, Fish, Wheat, Grape, Heart, HandHeart, Flame, Sunrise, Rainbow, Anchor, Crown, Star, Gift, Music, ShieldCheck, Footprints, Lamp, Sprout, Check, Pencil, X, type LucideIcon } from "lucide-react";
 import { useLanguage } from "./language-provider";
 import { IconAction } from "./action-tools";
-import { bibleAvatars, getBibleAvatar, parseMemberAvatar, type MemberAvatar as Avatar, type AvatarPreset, type LegacyAvatarPreset } from "@/lib/member-avatar";
+import { illustratedAvatars, getAvatarIllustration, parseMemberAvatar, type MemberAvatar as Avatar, type AvatarPreset, type LegacyAvatarPreset } from "@/lib/member-avatar";
 import { saveMyAvatar } from "@/app/profile/avatar-actions";
 import type { Member } from "@/lib/types";
 import type { MessageKey } from "@/lib/i18n";
@@ -25,14 +25,24 @@ const legacyPresets: Record<LegacyAvatarPreset, { icon: LucideIcon; label: Messa
   lamp: { icon: Lamp, label: "avatarLamp", tone: "gold" }, sprout: { icon: Sprout, label: "avatarSprout", tone: "mint" },
 };
 
-const avatarGroups = [
-  { category: "person", label: "profileAvatarBiblePeople" },
-  { category: "symbol", label: "profileAvatarBibleSymbols" },
-] as const;
+const collections = {
+  bible: { label: "profileAvatarBible", groups: [
+    { category: "person", label: "profileAvatarBiblePeople" },
+    { category: "symbol", label: "profileAvatarBibleSymbols" },
+  ] },
+  newave: { label: "profileAvatarNewave", groups: [
+    { category: "worship", label: "profileAvatarWorship" },
+    { category: "community", label: "profileAvatarCommunity" },
+  ] },
+} as const;
+
+function collectionFor(preset: AvatarPreset) {
+  return preset.startsWith("newave-") ? collections.newave : collections.bible;
+}
 
 export function MemberAvatar({ value, size = "small" }: { value?: unknown; size?: "small" | "large" }) {
   const { preset } = parseMemberAvatar(value);
-  const illustration = getBibleAvatar(preset);
+  const illustration = getAvatarIllustration(preset);
   const [failedSrc, setFailedSrc] = useState<string>();
   if (illustration && failedSrc !== illustration.src) {
     return <span className={`member-avatar member-avatar-art ${size}`} aria-hidden="true">
@@ -58,11 +68,20 @@ export function ProfileAvatarEditor({ value }: { value: unknown }) {
   const [preset, setPreset] = useState<AvatarPreset>(current.preset);
   const [message, setMessage] = useState<MessageKey | null>(null);
   const [pending, startTransition] = useTransition(); const titleId = useId();
-  const selection = getBibleAvatar(preset);
+  const [collection, setCollection] = useState(() => collectionFor(current.preset));
+  const selection = getAvatarIllustration(preset);
+  const subtitle = selection && ("scripture" in selection ? selection.scripture[locale] :
+    t(selection.category === "worship" ? "profileAvatarWorship" : "profileAvatarCommunity"));
   const selectionName = selection?.label[locale] ?? t((legacyPresets[preset as LegacyAvatarPreset] ?? legacyPresets.default).label);
   function close() { if (!pending) dialog.current?.close(); }
   return <div className="profile-avatar-editor">
-    <button type="button" className="member-avatar-trigger" aria-label={t("profileAvatarEdit")} title={t("profileAvatarEdit")} onClick={() => { setMessage(null); setPreset(current.preset); dialog.current?.showModal(); }}><MemberAvatar value={current} size="large" /><Pencil size={14} className="avatar-edit-badge" aria-hidden="true" /></button>
+    <button type="button" className="member-avatar-trigger" aria-label={t("profileAvatarEdit")} title={t("profileAvatarEdit")} onClick={() => {
+      setMessage(null);
+      setPreset(current.preset);
+      setCollection(collectionFor(current.preset));
+      dialog.current?.showModal();
+      dialog.current?.scrollTo(0, 0);
+    }}><MemberAvatar value={current} size="large" /><Pencil size={14} className="avatar-edit-badge" aria-hidden="true" /></button>
     <dialog ref={dialog} className="avatar-dialog" lang={locale} aria-labelledby={titleId} onCancel={(event) => { if (pending) event.preventDefault(); }} onClick={(event) => { if (event.target === event.currentTarget) { const box = event.currentTarget.getBoundingClientRect(); if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) close(); } }}>
       <div className="avatar-dialog-heading"><h2 id={titleId}>{t("profileAvatar")}</h2><IconAction label={t("profileAvatarCancel")} onClick={close} disabled={pending}><X size={20} /></IconAction></div>
       <form onSubmit={(event) => { event.preventDefault(); if (pending || preset === current.preset) return; startTransition(async () => {
@@ -72,15 +91,19 @@ export function ProfileAvatarEditor({ value }: { value: unknown }) {
           if (result.ok && result.avatar) { setSaved(result.avatar); dialog.current?.close(); router.refresh(); }
         } catch { setMessage("profileAvatarFailed"); }
       }); }}>
-        <div className="avatar-editor-preview">
+        <div className="avatar-editor-preview" aria-live="polite">
           <MemberAvatar value={{ kind: "preset", preset }} size="large" />
-          <div><strong>{selectionName}</strong>{selection && <small>{selection.scripture[locale]}</small>}</div>
+          <div><strong>{selectionName}</strong>{subtitle && <small>{subtitle}</small>}</div>
         </div>
-        {avatarGroups.map(({ category, label }) => (
+        <div className="avatar-collections" role="group" aria-label={t("profileAvatarCollection")}>
+          {Object.values(collections).map(option => <button type="button" key={option.label} aria-pressed={option === collection}
+            disabled={pending} onClick={() => setCollection(option)}>{t(option.label)}</button>)}
+        </div>
+        {collection.groups.map(({ category, label }) => (
           <section className="avatar-picker-group" aria-labelledby={`${titleId}-${category}`} key={category}>
             <h3 id={`${titleId}-${category}`}>{t(label)}</h3>
             <div className="avatar-presets">
-              {bibleAvatars.filter(avatar => avatar.category === category).map(avatar => (
+              {illustratedAvatars.filter(avatar => avatar.category === category).map(avatar => (
                 <button type="button" key={avatar.preset} aria-label={avatar.label[locale]} title={avatar.label[locale]}
                   aria-pressed={preset === avatar.preset} disabled={pending} onClick={() => setPreset(avatar.preset)}>
                   <MemberAvatar value={{ kind: "preset", preset: avatar.preset }} />

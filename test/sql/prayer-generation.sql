@@ -614,5 +614,103 @@ begin
   perform test_assert(not valid_prayer_additional_links('{"sourceUrl":"https://example.com/a.png","sourceModes":{"https://example.com/a.png":"invalid"}}'), 'Invalid display mode accepted');
   perform test_assert(not valid_prayer_additional_links('{"sourceModes":{"https://example.com/absent":"image"}}'), 'Orphan mode accepted');
 end $$;
+\ir ../../db/091_prayer_resource_research.sql
+
+-- The optimized path preserves the existing capability boundary and publishes only validated links.
+insert into members values ('66666666-6666-4666-8666-666666666666','66666666-6666-4666-8666-666666666666','active','member');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','66666666-6666-4666-8666-666666666666',true);
+select create_prayer_generation_request('eeeeeeee-0000-4000-8000-000000000009',test_generation_input('2031-01-06'),test_token_hash(repeat('h',43)));
+select reserve_prayer_response_dispatch('eeeeeeee-0000-4000-8000-000000000009',repeat('h',43));
+select mark_prayer_response_dispatched('eeeeeeee-0000-4000-8000-000000000009',repeat('h',43),'resp_resource_initial');
+select test_assert(not (get_prayer_generation_request('eeeeeeee-0000-4000-8000-000000000009') ? 'resource_retry_checkpoint'),'Browser sees research checkpoint');
+set local role anon;
+select test_expect_error($cmd$select get_prayer_resource_research('eeeeeeee-0000-4000-8000-000000000009',repeat('x',43))$cmd$);
+select test_expect_error($cmd$select reserve_prayer_resource_retry('eeeeeeee-0000-4000-8000-000000000009',repeat('x',43),'resp_resource_initial','{}')$cmd$);
+select test_expect_error($cmd$select checkpoint_prayer_resource_review('eeeeeeee-0000-4000-8000-000000000009',repeat('x',43),'resp_resource_initial',null)$cmd$);
+select test_expect_error($cmd$select resource_retry_checkpoint from prayer_generation_requests$cmd$,array['42501']);
+select test_assert((get_prayer_resource_research('eeeeeeee-0000-4000-8000-000000000009',repeat('h',43))->'usage'->>'searches')::int=0,'Usage projection missing');
+do $$ declare checkpoint jsonb:='{"songs":[{},{},{},{}],"devotional":null,"verifiedAt":"2026-12-28T00:00:00Z"}'; begin
+  perform test_assert((checkpoint_prayer_resource_review('eeeeeeee-0000-4000-8000-000000000009',repeat('h',43),'resp_resource_initial',null)->>'claimed')::boolean,'Image review reservation denied');
+  perform test_assert((checkpoint_prayer_resource_review('eeeeeeee-0000-4000-8000-000000000009',repeat('h',43),'resp_resource_initial',null)->>'pending')::boolean,'Concurrent worker allowed to repeat image review');
+  perform test_assert(checkpoint_prayer_resource_review('eeeeeeee-0000-4000-8000-000000000009',repeat('h',43),'resp_resource_initial',checkpoint)->'checkpoint'=checkpoint,'Review checkpoint was not stored');
+  perform test_assert(checkpoint_prayer_resource_review('eeeeeeee-0000-4000-8000-000000000009',repeat('h',43),'resp_resource_initial',null)->'checkpoint'=checkpoint,'Resume cannot read verified review');
+  perform test_assert(reserve_prayer_resource_retry('eeeeeeee-0000-4000-8000-000000000009',repeat('h',43),'resp_resource_initial',checkpoint),'V2 retry not reserved');
+  perform test_assert(get_prayer_resource_research('eeeeeeee-0000-4000-8000-000000000009',repeat('h',43))->'checkpoint'=checkpoint,'Checkpoint lost across requests');
+  perform test_assert(not reserve_prayer_resource_retry('eeeeeeee-0000-4000-8000-000000000009',repeat('h',43),'resp_resource_initial',checkpoint),'Duplicate retry reserved');
+  perform test_assert(commit_prayer_research_step('eeeeeeee-0000-4000-8000-000000000009',repeat('h',43),'resp_resource_initial','resp_resource_retry'),'Retry was not committed');
+  perform test_assert(not reserve_prayer_resource_retry('eeeeeeee-0000-4000-8000-000000000009',repeat('h',43),'resp_resource_retry',checkpoint),'Second retry reserved');
+end $$;
+do $$
+declare day text:='2031-01-06'; result jsonb:=test_generation_result(day); entries jsonb:=test_generation_entries(day);
+  original text:='https://music.bugs.co.kr/track/1'; alternate text:='https://www.melon.com/song/detail.htm?songId=123';
+  score text:='https://example.com/score-1.png'; saved jsonb;
+begin
+  result:=jsonb_set(result,'{songs,0,lyricsUrl}',to_jsonb(alternate));
+  entries:=jsonb_set(jsonb_set(entries,'{1,sourceUrl}',to_jsonb(alternate)), '{1,sourceLabels}',
+    jsonb_build_object(alternate,'가사',score,'악보'));
+  perform test_expect_error(format('select complete_prayer_generation_request(%L,%L,%L,%L)',
+    'eeeeeeee-0000-4000-8000-000000000009',repeat('h',43),replace(entries::text,alternate,alternate||'&redirect=123'),
+    replace(result::text,alternate,alternate||'&redirect=123')));
+  saved:=complete_prayer_generation_request('eeeeeeee-0000-4000-8000-000000000009',repeat('h',43),entries,result);
+  perform test_assert(saved->>'status'='completed','Verified canonical alternate was rejected');
+  perform test_assert(get_latest_prayer_meeting()->'entries'->1->>'sourceUrl'=alternate,'Public re-read missing saved alternate');
+  perform test_assert(not (saved ?| array['resource_retry_checkpoint','resource_review']) and saved::text not like '%'||original||'%','Internal research data leaked');
+end $$;
+reset role;
+set local role authenticated;
+select create_prayer_generation_request('eeeeeeee-0000-4000-8000-000000000010',test_generation_input('2031-02-01'),test_token_hash(repeat('j',43)));
+select reserve_prayer_response_dispatch('eeeeeeee-0000-4000-8000-000000000010',repeat('j',43));
+set local role anon;
+do $$ declare history jsonb; begin
+  history:=get_prayer_resource_research('eeeeeeee-0000-4000-8000-000000000010',repeat('j',43))->'history';
+  perform test_assert(history @> '[{"lyricsUrl":"https://www.melon.com/song/detail.htm?songId=123"}]','Verified cache hint missing');
+  perform test_assert(not (history::text like '%scoreImageUrl%' or history::text like '%devotional%'),'Cache hint exposes private data');
+end $$;
+reset role;
+\ir ../../db/092_prayer_regeneration.sql
+insert into members values ('98765432-6765-4abc-8def-012345678901','98765432-6765-4abc-8def-012345678901','active','member');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','98765432-6765-4abc-8def-012345678901',true);
+do $$
+declare day text:='2032-01-01'; meeting jsonb; request_input jsonb; request_id uuid:='abcdef12-0000-4000-8000-000000000001';
+begin
+  meeting:=save_prayer_meeting(null,0,day::date,'[{"title":"기도","detail":"기존 공개 순서"}]');
+  request_input:=test_generation_input(day)||jsonb_build_object('replacement',jsonb_build_object('id',meeting->'id','version',meeting->'version'));
+  perform test_expect_error(format('select create_prayer_generation_request(gen_random_uuid(),%L::jsonb,%L)',test_generation_input(day),test_token_hash(repeat('n',43))));
+  perform test_expect_error(format('select create_prayer_generation_request(gen_random_uuid(),%L::jsonb,%L)',jsonb_set(request_input,'{replacement,version}','999'),test_token_hash(repeat('n',43))));
+  perform test_expect_error(format('select create_prayer_generation_request(gen_random_uuid(),%L::jsonb,%L)',jsonb_set(request_input,'{eventDate}','"2032-01-02"'),test_token_hash(repeat('n',43))));
+  perform test_assert(create_prayer_generation_request(request_id,request_input,test_token_hash(repeat('n',43)))->>'status'='queued','Published program could not be regenerated');
+  perform test_assert(create_prayer_generation_request(request_id,request_input,test_token_hash(repeat('n',43)))->>'id'=request_id::text,'Replacement admission was not idempotent');
+  perform test_expect_error(format('select create_prayer_generation_request(gen_random_uuid(),%L::jsonb,%L)',request_input,test_token_hash(repeat('n',43))));
+end $$;
+set local role anon;
+do $$
+declare day text:='2032-01-01'; entries jsonb:=test_generation_entries(day); result jsonb:=test_generation_result(day);
+  request_id uuid:='abcdef12-0000-4000-8000-000000000001'; callback_result jsonb;
+begin
+  callback_result:=complete_prayer_generation_request(request_id,repeat('n',43),entries,result);
+  perform test_assert(callback_result->>'status'='needs_input' and callback_result->'draft'->'entries'=entries
+    and callback_result->'draft'->'issues'='[]' and callback_result->>'meeting_id' is null,'Verified replacement did not remain private');
+  perform test_assert(get_latest_prayer_meeting()->'entries'->0->>'detail'='기존 공개 순서','Callback replaced the published meeting');
+  perform test_assert(complete_prayer_generation_request(request_id,repeat('n',43),entries,result)=callback_result,'Replacement completion was not idempotent');
+  perform test_expect_error(format('select get_prayer_generation_request(%L)',request_id),array['42501']);
+end $$;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
+select test_assert(get_prayer_generation_request('abcdef12-0000-4000-8000-000000000001') is null,'Another member could read the replacement draft');
+select set_config('request.jwt.claim.sub','98765432-6765-4abc-8def-012345678901',true);
+do $$
+declare request jsonb:=get_prayer_generation_request('abcdef12-0000-4000-8000-000000000001');
+  target uuid:=(request#>>'{input,replacement,id}')::uuid; version integer:=(request#>>'{input,replacement,version}')::integer;
+  day date:=(request->>'event_date')::date; published jsonb;
+begin
+  published:=save_prayer_meeting(target,version,day,request->'draft'->'entries');
+  perform test_assert(published->>'id'=target::text and (published->>'version')::integer=version+1
+    and get_latest_prayer_meeting()->'entries'=request->'draft'->'entries','Explicit publish did not update the original meeting');
+  perform test_expect_error(format('select save_prayer_meeting(%L,%s,%L,%L)',target,version,day,request->'draft'->'entries'));
+  perform test_expect_error(format('select create_prayer_generation_request(gen_random_uuid(),%L::jsonb,%L)',request->'input',test_token_hash(repeat('x',43))));
+end $$;
+reset role;
 rollback;
 \echo 'Prayer generation capability, permissions, state and save integration tests passed'

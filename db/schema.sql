@@ -6732,3 +6732,485 @@ begin
   return null;
 end; $$;
 revoke all on function app_private.my_gatherings(uuid,uuid,text,jsonb) from public,anon,authenticated,service_role;
+
+-- Capability-scoped research memory. No public result includes this checkpoint.
+alter table public.prayer_generation_requests
+  add column if not exists resource_retry_checkpoint jsonb,
+  add column if not exists resource_review jsonb;
+
+create or replace function public.get_prayer_resource_research(p_id uuid, p_token text)
+returns jsonb language plpgsql security definer set search_path = pg_catalog, public
+as $$
+declare request public.prayer_generation_requests%rowtype;
+        history jsonb; usage jsonb;
+begin
+  request := public.lock_prayer_generation_callback(p_id, p_token);
+  if request.status not in ('queued','running') or request.api_trigger_id is distinct from 'responses_v1' then
+    raise exception 'Research request is no longer active.';
+  end if;
+  -- Only previously published material from the last 90 days, with four public link/identity fields.
+  -- No account IDs, private drafts, dates, old asset URLs, or devotional metadata leave this RPC.
+  with wanted as (
+    select distinct nullif(lower(regexp_replace(split_part(regexp_replace(value, ' +[-–—/] +', ' / '), ' / ', 1), '[[:space:][:punct:]]+', '', 'g')), '') as title
+    from jsonb_array_elements_text((request.input->'beforeSongs') || (request.input->'afterSongs'))
+  ), recent as (
+    select r.result
+    from public.prayer_generation_requests r join public.prayer_meetings m on m.id=r.meeting_id
+    where r.status='completed' and r.event_date >= request.event_date - 90
+      and r.event_date < request.event_date and jsonb_typeof(r.result->'songs')='array'
+    order by r.event_date desc, r.created_at desc limit 40
+  ), links as (
+    select distinct song.value->>'title' as title, song.value->>'artist' as artist,
+      song.value->>'lyricsUrl' as "lyricsUrl", song.value->>'scoreSourceUrl' as "scoreSourceUrl"
+    from recent r cross join lateral jsonb_array_elements(r.result->'songs') as song
+    join wanted w on w.title = lower(regexp_replace(song.value->>'title', '[[:space:][:punct:]]+', '', 'g'))
+      or w.title = lower(regexp_replace(split_part(regexp_replace(song.value->>'requestedTitle', ' +[-–—/] +', ' / '), ' / ', 1), '[[:space:][:punct:]]+', '', 'g'))
+    where song.value->'lyricsVerified'='true' and song.value->'scoreImageVerified'='true'
+  )
+  select coalesce(jsonb_agg(to_jsonb(bounded)), '[]') into history
+    from (select * from links order by title, artist, "lyricsUrl", "scoreSourceUrl" limit 24) bounded;
+  select jsonb_build_object(
+    'searches', coalesce(sum(u.search_calls),0),
+    'researchResponses', count(*) filter(where u.stage='research'),
+    'outputTokens', coalesce(sum(u.output_tokens) filter(where u.stage='research'),0)
+  ) into usage from public.prayer_api_usage u where u.request_id=p_id;
+  return jsonb_build_object('history',history,'usage',usage,'checkpoint',request.resource_retry_checkpoint,
+    'reviewCheckpoint',case when request.resource_review->>'responseId'=request.run_id then request.resource_review->'checkpoint' end);
+end;
+$$;
+revoke all on function public.get_prayer_resource_research(uuid,text) from public;
+grant execute on function public.get_prayer_resource_research(uuid,text) to anon, authenticated;
+
+-- A charged image inspection can run once per provider response. A resumed worker
+-- can read a completed checkpoint or continue with source-only validation.
+create or replace function public.checkpoint_prayer_resource_review(p_id uuid, p_token text, p_response_id text, p_checkpoint jsonb)
+returns jsonb language plpgsql security definer set search_path = pg_catalog, public
+as $$
+declare request public.prayer_generation_requests%rowtype;
+begin
+  request := public.lock_prayer_generation_callback(p_id, p_token);
+  if request.status not in ('queued','running') or request.api_trigger_id is distinct from 'responses_v1'
+    or p_response_id is null or request.run_id is distinct from p_response_id then raise exception 'Research response is no longer active.'; end if;
+  if p_checkpoint is null then
+    if request.resource_review->>'responseId' = p_response_id then
+      return jsonb_build_object('claimed',false,'checkpoint',request.resource_review->'checkpoint',
+        'pending',not (request.resource_review ? 'checkpoint') and
+          (request.resource_review->>'reservedAt')::timestamptz > clock_timestamp()-interval '75 seconds');
+    end if;
+    update public.prayer_generation_requests set resource_review=jsonb_build_object('responseId',p_response_id,'reservedAt',clock_timestamp()) where id=p_id;
+    return jsonb_build_object('claimed',true,'checkpoint',null);
+  end if;
+  if request.resource_review->>'responseId' is distinct from p_response_id or jsonb_typeof(p_checkpoint) <> 'object'
+    or (p_checkpoint - array['songs','devotional','verifiedAt']) <> '{}'
+    or octet_length(p_checkpoint::text) > 180000 or strpos(p_checkpoint::text,p_token) > 0
+    or jsonb_typeof(p_checkpoint->'songs') is distinct from 'array' then raise exception 'Invalid research review.'; end if;
+  if jsonb_array_length(p_checkpoint->'songs') <> jsonb_array_length(request.input->'beforeSongs') + jsonb_array_length(request.input->'afterSongs') then
+    raise exception 'Invalid research review.';
+  end if;
+  if not (request.resource_review ? 'checkpoint') then
+    update public.prayer_generation_requests set resource_review=request.resource_review||jsonb_build_object('checkpoint',p_checkpoint)
+      where id=p_id returning * into request;
+  end if;
+  return jsonb_build_object('claimed',false,'checkpoint',request.resource_review->'checkpoint');
+end;
+$$;
+revoke all on function public.checkpoint_prayer_resource_review(uuid,text,text,jsonb) from public;
+grant execute on function public.checkpoint_prayer_resource_review(uuid,text,text,jsonb) to anon, authenticated;
+
+-- Persist verified sibling results in the same transaction that reserves the one retry.
+-- Missing acknowledgements may replay only the existing idempotent commit, never the paid POST.
+create or replace function public.reserve_prayer_resource_retry(p_id uuid, p_token text, p_previous_response_id text, p_checkpoint jsonb)
+returns boolean language plpgsql security definer set search_path = pg_catalog, public
+as $$
+declare request public.prayer_generation_requests%rowtype;
+begin
+  request := public.lock_prayer_generation_callback(p_id, p_token);
+  if request.status not in ('queued','running') or request.api_trigger_id is distinct from 'responses_v1'
+    or request.resource_retry_checkpoint is not null or request.run_id is distinct from p_previous_response_id then return false; end if;
+  if p_checkpoint is null or jsonb_typeof(p_checkpoint) <> 'object'
+    or (p_checkpoint - array['songs','devotional','verifiedAt']) <> '{}'
+    or octet_length(p_checkpoint::text) > 180000 or strpos(p_checkpoint::text, p_token) > 0
+    or jsonb_typeof(p_checkpoint->'songs') is distinct from 'array' then raise exception 'Invalid research checkpoint.'; end if;
+  if jsonb_array_length(p_checkpoint->'songs') <> jsonb_array_length(request.input->'beforeSongs') + jsonb_array_length(request.input->'afterSongs') then
+    raise exception 'Invalid research checkpoint.';
+  end if;
+  if not public.reserve_prayer_research_step(p_id, p_token, p_previous_response_id) then return false; end if;
+  update public.prayer_generation_requests set resource_retry_checkpoint=p_checkpoint where id=p_id;
+  return true;
+end;
+$$;
+revoke all on function public.reserve_prayer_resource_retry(uuid,text,text,jsonb) from public;
+grant execute on function public.reserve_prayer_resource_retry(uuid,text,text,jsonb) to anon, authenticated;
+
+-- Preserve all checks from 059 and allow only canonical, server-verified alternate track pages.
+create or replace function public.valid_prayer_generation_result(p_input jsonb, p_entries jsonb, p_result jsonb)
+returns boolean language plpgsql immutable set search_path = pg_catalog, public
+as $$
+declare song jsonb; entry jsonb; devotional jsonb; note jsonb; position integer; row_index integer;
+  before_count integer; song_count integer; requested_title text; url_key text; bible_url text; verse_match text[]; end_chapter integer;
+  score_pages jsonb; score_labels jsonb; score_page jsonb; page_index integer;
+  book_names text[] := array['창세기','출애굽기','레위기','민수기','신명기','여호수아','사사기','룻기','사무엘상','사무엘하','열왕기상','열왕기하','역대상','역대하','에스라','느헤미야','에스더','욥기','시편','잠언','전도서','아가','이사야','예레미야','예레미야애가','에스겔','다니엘','호세아','요엘','아모스','오바댜','요나','미가','나훔','하박국','스바냐','학개','스가랴','말라기','마태복음','마가복음','누가복음','요한복음','사도행전','로마서','고린도전서','고린도후서','갈라디아서','에베소서','빌립보서','골로새서','데살로니가전서','데살로니가후서','디모데전서','디모데후서','디도서','빌레몬서','히브리서','야고보서','베드로전서','베드로후서','요한일서','요한이서','요한삼서','유다서','요한계시록'];
+begin
+  if jsonb_typeof(p_input->'beforeSongs') is distinct from 'array' or jsonb_typeof(p_input->'afterSongs') is distinct from 'array' then return false; end if;
+  before_count := jsonb_array_length(p_input->'beforeSongs');
+  song_count := before_count + jsonb_array_length(p_input->'afterSongs');
+  if song_count not between 1 and 8 then return false; end if;
+  if jsonb_typeof(p_entries) is distinct from 'array' or jsonb_typeof(p_result) is distinct from 'object' then return false; end if;
+  if jsonb_array_length(p_entries) <> song_count + 4 or octet_length(p_entries::text) > 60000
+    or octet_length(p_result::text) > 65000
+    or (p_result - array['songs','devotional','notes']) <> '{}'::jsonb
+    or jsonb_typeof(p_result->'songs') is distinct from 'array'
+    or jsonb_typeof(p_result->'devotional') is distinct from 'object'
+    or jsonb_typeof(p_result->'notes') is distinct from 'array' then return false; end if;
+  if jsonb_array_length(p_result->'songs') <> song_count or jsonb_array_length(p_result->'notes') > 8 then return false; end if;
+  if p_entries->0 <> jsonb_build_object('title','기도','detail','시작기도')
+    or p_entries->(before_count + 1) <> jsonb_build_object('title','기도','detail',E'릴레이 기도\n마무리 기도')
+    or p_entries->(song_count + 3) <> jsonb_build_object('title','기도','detail',E'통성기도\n마무리 기도') then return false; end if;
+  for position in 0..(song_count - 1) loop
+    song := p_result->'songs'->position;
+    row_index := case when position < before_count then position + 1 else position + 3 end;
+    entry := p_entries->row_index;
+    requested_title := case when position < before_count then p_input->'beforeSongs'->>position else p_input->'afterSongs'->>(position - before_count) end;
+    if jsonb_typeof(song) is distinct from 'object' or jsonb_typeof(entry) is distinct from 'object' then return false; end if;
+    if (song - array['requestedTitle','title','artist','lyricsUrl','scoreImageUrl','additionalScoreImageUrls','scoreSourceUrl','scoreKey','lyricsVerified','scoreImageVerified','verifiedAt']) <> '{}'::jsonb
+      or song->>'requestedTitle' is distinct from requested_title
+      or jsonb_typeof(song->'requestedTitle') is distinct from 'string'
+      or jsonb_typeof(song->'title') is distinct from 'string'
+      or char_length(btrim(song->>'title')) not between 1 and 120 or (song->>'title') ~ '[[:cntrl:]]'
+      or jsonb_typeof(song->'artist') is distinct from 'string'
+      or char_length(btrim(song->>'artist')) not between 1 and 120 or (song->>'artist') ~ '[[:cntrl:]]'
+      or song->'lyricsVerified' is distinct from 'true'::jsonb
+      or song->'scoreImageVerified' is distinct from 'true'::jsonb
+      or jsonb_typeof(song->'verifiedAt') is distinct from 'string'
+      or char_length(song->>'verifiedAt') > 64
+      or (song->>'verifiedAt') !~ '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?Z$'
+      or (song ? 'scoreKey' and (jsonb_typeof(song->'scoreKey') is distinct from 'string' or char_length(btrim(song->>'scoreKey')) not between 1 and 40 or (song->>'scoreKey') ~ '[[:cntrl:]]'))
+      then return false; end if;
+    foreach url_key in array array['lyricsUrl','scoreImageUrl','scoreSourceUrl'] loop
+      if jsonb_typeof(song->url_key) is distinct from 'string' or char_length(song->>url_key) > 2000
+        or (song->>url_key) !~ '^https://[A-Za-z0-9][A-Za-z0-9.-]*[.][A-Za-z]{2,}(:[0-9]+)?([/?#][^[:space:]]*)?$' then return false; end if;
+    end loop;
+    if song ? 'additionalScoreImageUrls' then
+      if jsonb_typeof(song->'additionalScoreImageUrls') is distinct from 'array' then return false; end if;
+      if jsonb_array_length(song->'additionalScoreImageUrls') > 8 then return false; end if;
+    end if;
+    score_pages := jsonb_build_array(song->>'scoreImageUrl') || coalesce(song->'additionalScoreImageUrls','[]'::jsonb);
+    if (select count(distinct value) from jsonb_array_elements(score_pages)) <> jsonb_array_length(score_pages) then return false; end if;
+    score_labels := jsonb_build_object(song->>'lyricsUrl','가사');
+    page_index := 0;
+    for score_page in select value from jsonb_array_elements(score_pages) loop
+      page_index := page_index + 1;
+      if jsonb_typeof(score_page) is distinct from 'string'
+        or char_length(score_page #>> '{}') > 2000
+        or (score_page #>> '{}') !~ '^https://[A-Za-z0-9][A-Za-z0-9.-]*[.][A-Za-z]{2,}(:[0-9]+)?([/?#][^[:space:]]*)?$'
+        or (score_page #>> '{}') in (song->>'lyricsUrl',song->>'scoreSourceUrl',p_result#>>'{devotional,sourceUrl}')
+        or (score_page #>> '{}') ~* '^https://([A-Za-z0-9-]+[.])*(duranno[.]com|fondant[.]kr|cgntv[.]net)([:/?#]|$)'
+        then return false; end if;
+      score_labels := score_labels || jsonb_build_object(score_page #>> '{}',case when jsonb_array_length(score_pages)=1 then '악보' else '악보 '||page_index end);
+    end loop;
+    if ((song->>'lyricsUrl') !~ '^https://music[.]bugs[.]co[.]kr/track/[0-9]+/?$'
+      and (song->>'lyricsUrl') !~ '^https://www[.]melon[.]com/song/detail[.]htm[?]songId=[0-9]{1,18}$'
+      and (song->>'lyricsUrl') !~ '^https://www[.]genie[.]co[.]kr/detail/songInfo[?]xgnm=[0-9]{1,18}$')
+      or entry->>'title' is distinct from '찬양' or entry->>'detail' is distinct from song->>'title'
+      or song->>'scoreImageUrl' = song->>'lyricsUrl' or song->>'scoreImageUrl' = song->>'scoreSourceUrl'
+      or (song->>'scoreImageUrl') ~* '^https://([A-Za-z0-9-]+[.])*(duranno[.]com|fondant[.]kr|cgntv[.]net)([:/?#]|$)'
+      or song->>'scoreImageUrl' = p_result#>>'{devotional,sourceUrl}'
+      or (entry - array['title','detail','sourceUrl','additionalSourceUrls','sourceLabels']) <> '{}'::jsonb
+      or entry->>'sourceUrl' is distinct from song->>'lyricsUrl'
+      or entry->'additionalSourceUrls' is distinct from score_pages
+      or entry->'sourceLabels' is distinct from score_labels
+      then return false; end if;
+  end loop;
+  devotional := p_result->'devotional';
+  if (devotional - array['date','title','book','chapter','passage','sourceUrl','verifiedAt']) <> '{}'::jsonb
+    or devotional->>'date' is distinct from p_input->>'eventDate'
+    or jsonb_typeof(devotional->'date') is distinct from 'string'
+    or jsonb_typeof(devotional->'title') is distinct from 'string'
+    or char_length(btrim(devotional->>'title')) not between 1 and 120 or (devotional->>'title') ~ '[[:cntrl:]]'
+    or jsonb_typeof(devotional->'passage') is distinct from 'string'
+    or char_length(btrim(devotional->>'passage')) not between 1 and 120 or (devotional->>'passage') ~ '[[:cntrl:]]'
+    or jsonb_typeof(devotional->'book') is distinct from 'number' or (devotional->>'book') !~ '^[1-9][0-9]?$'
+    or jsonb_typeof(devotional->'chapter') is distinct from 'number' or (devotional->>'chapter') !~ '^[1-9][0-9]{0,2}$'
+    or jsonb_typeof(devotional->'sourceUrl') is distinct from 'string' or char_length(devotional->>'sourceUrl') > 2000
+    or (devotional->>'sourceUrl') !~ '^https://(www[.])?(duranno[.]com|fondant[.]kr)([/?#][^[:space:]]*)?$'
+    or jsonb_typeof(devotional->'verifiedAt') is distinct from 'string' or char_length(devotional->>'verifiedAt') > 64
+    or (devotional->>'verifiedAt') !~ '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?Z$' then return false; end if;
+  bible_url := 'http://www.holybible.or.kr/mobile/B_GAE/cgi-m/bibleftxt.php?VR=GAE&VL='
+    || (devotional->>'book') || '&CN=' || (devotional->>'chapter') || '&CV=99';
+  if not public.is_prayer_bible_link(bible_url) then return false; end if;
+  verse_match := regexp_match(devotional->>'passage', '^' || book_names[(devotional->>'book')::integer]
+    || ' ' || (devotional->>'chapter') || ':([1-9][0-9]{0,2})(?:[-–](?:([1-9][0-9]{0,2}):)?([1-9][0-9]{0,2}))?$');
+  if verse_match is null then return false; end if;
+  end_chapter := coalesce(verse_match[2]::integer,(devotional->>'chapter')::integer);
+  if end_chapter < (devotional->>'chapter')::integer
+    or not public.is_prayer_bible_link('http://www.holybible.or.kr/mobile/B_GAE/cgi-m/bibleftxt.php?VR=GAE&VL='
+      ||(devotional->>'book')||'&CN='||end_chapter||'&CV=99')
+    or (end_chapter = (devotional->>'chapter')::integer and coalesce(verse_match[3]::integer,verse_match[1]::integer) < verse_match[1]::integer)
+    then return false; end if;
+  entry := p_entries->(before_count + 2);
+  if not public.is_prayer_bible_link(bible_url) or jsonb_typeof(entry) is distinct from 'object'
+    or (entry - array['title','detail','sourceUrl','additionalSourceUrls','sourceLabels']) <> '{}'::jsonb
+    or entry->>'title' is distinct from '묵상/나눔'
+    or entry->>'detail' is distinct from (devotional->>'passage') || E'\n생명의삶 — ' || (devotional->>'title')
+    or entry->>'sourceUrl' is distinct from bible_url
+    or (entry ? 'additionalSourceUrls' and entry->'additionalSourceUrls' <> '[]'::jsonb) then return false; end if;
+  for note in select * from jsonb_array_elements(p_result->'notes') loop
+    if jsonb_typeof(note) is distinct from 'string' or char_length(btrim(note #>> '{}')) not between 1 and 300 then return false; end if;
+  end loop;
+  return true;
+end;
+$$;
+revoke all on function public.valid_prayer_generation_result(jsonb, jsonb, jsonb) from public, anon, authenticated;
+
+-- Published prayer regeneration always ends in a private, version-bound draft.
+create or replace function public.create_prayer_generation_request(p_id uuid, p_input jsonb, p_token_hash text)
+returns jsonb language plpgsql security definer set search_path = pg_catalog, public
+as $$
+declare v_member_id uuid; request public.prayer_generation_requests%rowtype; v_event_date date; song jsonb; replacement jsonb;
+begin
+  v_member_id := public.require_prayer_generation_member();
+  if p_id is null or p_token_hash is null or p_token_hash !~ '^[a-f0-9]{64}$'
+    or jsonb_typeof(p_input) is distinct from 'object' then raise exception '생성 요청을 확인해주세요.'; end if;
+  if (p_input - array['eventDate','beforeSongs','afterSongs','replacement']) <> '{}'::jsonb
+    or jsonb_typeof(p_input->'eventDate') is distinct from 'string' or (p_input->>'eventDate') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+    or jsonb_typeof(p_input->'beforeSongs') is distinct from 'array'
+    or jsonb_typeof(p_input->'afterSongs') is distinct from 'array' then raise exception '날짜와 찬양을 확인해주세요.'; end if;
+  if jsonb_array_length(p_input->'beforeSongs') + jsonb_array_length(p_input->'afterSongs') not between 1 and 8 then
+    raise exception '찬양은 총 1~8곡을 입력해주세요.';
+  end if;
+  begin v_event_date := (p_input->>'eventDate')::date;
+  exception when invalid_datetime_format or datetime_field_overflow then raise exception '올바른 날짜를 선택해주세요.'; end;
+  for song in select * from jsonb_array_elements((p_input->'beforeSongs') || (p_input->'afterSongs')) loop
+    if jsonb_typeof(song) is distinct from 'string' or char_length(btrim(song #>> '{}')) not between 1 and 120
+      or (song #>> '{}') <> btrim(song #>> '{}') or (song #>> '{}') ~ '[[:cntrl:]]' then
+      raise exception '찬양 제목을 120자 이내로 입력해주세요.';
+    end if;
+  end loop;
+  -- Serialize a member's admissions so simultaneous requests cannot evade limits.
+  perform pg_advisory_xact_lock(hashtext('newavely.prayer_generation'), hashtext(v_member_id::text));
+  perform public.expire_prayer_generation_requests(v_member_id);
+  select * into request from public.prayer_generation_requests where id = p_id;
+  if found then
+    if request.member_id is distinct from v_member_id or request.requester_auth_user_id is distinct from auth.uid()
+      or request.input is distinct from p_input or request.token_hash is distinct from p_token_hash then
+      raise exception '같은 요청 번호의 입력이 다릅니다. 새로 요청해주세요.';
+    end if;
+    return public.prayer_generation_public(request);
+  end if;
+  if p_input ? 'replacement' then
+    replacement := p_input->'replacement';
+    if jsonb_typeof(replacement) is distinct from 'object' or (replacement - 'id' - 'version') <> '{}'
+      or jsonb_typeof(replacement->'id') is distinct from 'string'
+      or replacement->>'id' !~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+      or jsonb_typeof(replacement->'version') is distinct from 'number'
+      or replacement->>'version' !~ '^[1-9][0-9]{0,9}$' then
+      raise exception '다시 생성할 기도회와 버전을 확인해주세요.';
+    end if;
+    if not exists (select 1 from public.prayer_meetings as meeting
+      where meeting.id=(replacement->>'id')::uuid and meeting.event_date=v_event_date
+        and meeting.version::text=replacement->>'version') then
+      raise exception '공개된 기도회가 변경됐습니다. 최신 순서에서 다시 생성해주세요.';
+    end if;
+  elsif exists (select 1 from public.prayer_meetings as meeting where meeting.event_date = v_event_date) then
+    raise exception '해당 날짜의 기도회가 이미 있습니다. 기존 기도회를 확인해주세요.';
+  end if;
+  update public.prayer_generation_requests as expired
+    set status = 'failed', message = '요청 시간이 만료되었습니다. 새로 생성해주세요.', updated_at = clock_timestamp()
+    where expired.event_date = v_event_date and expired.status in ('queued','running')
+      and expired.expires_at <= clock_timestamp();
+  if (select count(*) from public.prayer_generation_requests as recent
+    where recent.member_id = v_member_id and recent.created_at >= clock_timestamp() - interval '1 hour') >= 5 then
+    raise exception '기도회 자동 생성은 한 시간에 다섯 번까지 요청할 수 있습니다.';
+  end if;
+  if (select count(*) from public.prayer_generation_requests as pending
+    where pending.member_id = v_member_id and pending.status in ('queued','running')) >= 2 then
+    raise exception '진행 중인 생성 요청을 마치거나 취소한 뒤 다시 요청해주세요.';
+  end if;
+  insert into public.prayer_generation_requests(id, member_id, requester_auth_user_id, event_date, input, token_hash)
+    values(p_id, v_member_id, auth.uid(), v_event_date, p_input, p_token_hash) returning * into request;
+  perform public.record_audit_log('prayer_generation.create', 'prayer_generation_requests', request.id, null,
+    jsonb_build_object('event_date',request.event_date,'input',request.input,'status',request.status), '{}'::jsonb);
+  return public.prayer_generation_public(request);
+exception when unique_violation then
+  raise exception '해당 날짜의 생성 요청이 이미 진행 중입니다. 잠시 후 기도회를 확인해주세요.';
+end;
+$$;
+revoke all on function public.create_prayer_generation_request(uuid, jsonb, text) from public, anon;
+grant execute on function public.create_prayer_generation_request(uuid, jsonb, text) to authenticated;
+
+create or replace function public.complete_prayer_generation_request(p_id uuid, p_token text, p_entries jsonb, p_result jsonb)
+returns jsonb language plpgsql security definer set search_path = pg_catalog, public
+as $$
+declare request public.prayer_generation_requests%rowtype; saved jsonb;
+  prior_sub text; prior_claims text; date_conflict boolean := false; checked jsonb; verified_at timestamptz;
+begin
+  request := public.lock_prayer_generation_callback(p_id, p_token);
+  if request.status = 'completed'
+    or (request.input ? 'replacement' and request.status = 'needs_input' and request.draft is not null) then return public.prayer_generation_public(request); end if;
+  if request.status not in ('queued','running') then raise exception '종료된 생성 요청입니다. 새로 요청해주세요.'; end if;
+  if strpos(p_entries::text,p_token) > 0 or strpos(p_result::text,p_token) > 0
+    or not public.valid_prayer_generation_result(request.input, p_entries, p_result) then
+    raise exception '찬양, 악보, 말씀의 확인 결과를 다시 확인해주세요.';
+  end if;
+  for checked in select * from jsonb_array_elements((p_result->'songs') || jsonb_build_array(p_result->'devotional')) loop
+    begin verified_at := (checked->>'verifiedAt')::timestamptz;
+    exception when invalid_datetime_format or datetime_field_overflow then
+      raise exception '자료를 이번 요청에서 다시 확인해주세요.';
+    end;
+    if verified_at > clock_timestamp() + interval '5 minutes'
+      or verified_at < greatest(request.created_at - interval '5 minutes', clock_timestamp() - interval '24 hours') then
+      raise exception '자료를 이번 요청에서 다시 확인해주세요.';
+    end if;
+  end loop;
+  -- A delegated AI run can only prepare a private replacement. Publishing
+  -- still requires the registered editor and its original version check.
+  if request.input ? 'replacement' then
+    update public.prayer_generation_requests set status='needs_input',
+      draft=jsonb_build_object('eventDate',request.event_date,'entries',p_entries,'issues','[]'::jsonb),
+      message='새 순서지 초안이 준비됐습니다. 검토 후 게시하면 공개본에 반영됩니다.',
+      updated_at=clock_timestamp()
+      where id=request.id returning * into request;
+    return public.prayer_generation_public(request);
+  end if;
+  if exists (select 1 from public.prayer_meetings where event_date = request.event_date) then
+    date_conflict := true;
+  else
+    -- The capability has already been checked and its original member is locked.
+    -- Delegate only this new, fixed-date save to the existing validation/audit RPC.
+    -- No caller-supplied identity, meeting ID, version or event date is accepted.
+    prior_sub := current_setting('request.jwt.claim.sub', true);
+    prior_claims := current_setting('request.jwt.claims', true);
+    begin
+      perform set_config('request.jwt.claim.sub', request.requester_auth_user_id::text, true);
+      perform set_config('request.jwt.claims', jsonb_build_object('sub',request.requester_auth_user_id,'role','authenticated')::text, true);
+      saved := public.save_prayer_meeting(null, 0, request.event_date, p_entries);
+      perform public.record_audit_log('prayer_generation.complete','prayer_generation_requests',request.id,
+        null,jsonb_build_object('meeting_id',saved->'id','status','completed'),jsonb_build_object('source','workspace_agent'));
+      perform set_config('request.jwt.claim.sub', coalesce(prior_sub,''), true);
+      perform set_config('request.jwt.claims', coalesce(prior_claims,''), true);
+    exception when others then
+      perform set_config('request.jwt.claim.sub', coalesce(prior_sub,''), true);
+      perform set_config('request.jwt.claims', coalesce(prior_claims,''), true);
+      -- A manual save may win the date uniqueness race after the first check.
+      -- Preserve that meeting and expose a conflict; all other save errors escape.
+      if sqlstate = 'P0001' and exists (select 1 from public.prayer_meetings where event_date = request.event_date) then
+        date_conflict := true;
+      else raise; end if;
+    end;
+  end if;
+  if date_conflict then
+    update public.prayer_generation_requests set status = 'needs_input',
+      message = '해당 날짜의 기도회가 이미 만들어졌습니다. 기존 기도회를 확인해주세요.', updated_at = clock_timestamp()
+      where id = request.id returning * into request;
+  else
+    update public.prayer_generation_requests set status = 'completed', message = '기도회를 생성하고 저장했습니다.',
+      meeting_id = (saved->>'id')::uuid, result = p_result, updated_at = clock_timestamp()
+      where id = request.id returning * into request;
+  end if;
+  return public.prayer_generation_public(request);
+end;
+$$;
+revoke all on function public.complete_prayer_generation_request(uuid, text, jsonb, jsonb) from public;
+grant execute on function public.complete_prayer_generation_request(uuid, text, jsonb, jsonb) to anon, authenticated;
+
+-- Filter the shared board before applying its row limit, across all member roles.
+create or replace function public.get_community_notes()
+returns table(member_id uuid, member_name text, group_name text, message text, updated_at timestamptz)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if auth.uid() is null or public.is_registered_member() is not true
+    or exists (select 1 from public.deleted_auth_users d where d.auth_user_id = auth.uid()) then
+    raise exception 'community_notes_forbidden' using errcode = '42501';
+  end if;
+  return query
+    select n.member_id, m.name, g.name, n.message, n.updated_at
+    from public.member_status_messages n
+    join public.members m on m.id = n.member_id
+    left join public.groups g on g.id = m.group_id
+    where m.status in ('active','care')
+      and coalesce(m.email, '') not ilike '%@merged.local'
+      and not (coalesce(m.custom_fields, '{}'::jsonb) @> '{"test_account":true}')
+    order by n.updated_at desc, n.member_id
+    limit 24;
+end;
+$$;
+revoke all on function public.get_community_notes() from public, anon;
+grant execute on function public.get_community_notes() to authenticated;
+
+-- Project only locally hosted preset keys for lines in the current public order.
+-- No caller-supplied meeting or name can be used to look up a profile.
+create or replace function public.get_latest_prayer_meeting()
+returns jsonb language sql stable security definer set search_path = ''
+as $$
+  with latest as (
+    select id, event_date, entries, version, created_at, updated_at
+    from public.prayer_meetings
+    order by event_date desc limit 1
+  ), lines as (
+    select (entry.position - 1)::text || ':' || (line.position - 1)::text as slot,
+      regexp_replace(line.text, '^[[:space:]]+|[[:space:]]+$', '', 'g') as text
+    from latest
+    cross join lateral jsonb_array_elements(latest.entries) with ordinality as entry(value, position)
+    cross join lateral regexp_split_to_table(entry.value->>'detail', E'\n') with ordinality as line(text, position)
+    where entry.value->>'title' = '기도'
+  ), names as (
+    select slot, parsed[3] is not null as assigned,
+      normalize(regexp_replace(case when parsed is null then text else coalesce(parsed[4], '') end,
+        '^[[:space:]]+|[[:space:]]+$', '', 'g')) as name
+    from (
+      select slot, text, regexp_match(text,
+        '^((시작|릴레이|통성|마무리|대표|오프닝) ?기도|기도)(?:(?:[[:space:]]*([-:：])[[:space:]]*|[[:space:]]+)(.*))?$') as parsed
+      from lines
+    ) parsed_lines
+  ), assignments as (
+    select slot, assigned, name,
+      regexp_replace(name, '[[:space:]]+(형제|자매|목사|장로|집사|간사|순장|팀장)님?$', '') as bare_name
+    from names where name <> ''
+  ), roster as (
+    select normalize(regexp_replace(m.name, '^[[:space:]]+|[[:space:]]+$', '', 'g')) as name,
+      case
+        when m.custom_fields->'profile_avatar'->>'kind' = 'preset'
+          and app_private.is_member_avatar_preset(m.custom_fields->'profile_avatar'->>'preset')
+        then m.custom_fields->'profile_avatar'->>'preset'
+        else 'default'
+      end as preset
+    from public.members m
+    where m.status in ('active','care') and coalesce(m.email, '') not ilike '%@merged.local'
+  ), candidates as (
+    select a.slot, r.preset,
+      rank() over (partition by a.slot order by
+        case when r.name = a.name then 1 when r.name = a.bare_name then 2 else 3 end) as preference
+    from assignments a
+    join roster r on r.name in (a.name, a.bare_name)
+      or (a.assigned and a.name ~ '^[가-힣]{2}$' and r.name ~ '^[가-힣]{3}$' and right(r.name, 2) = a.name)
+  ), unique_matches as (
+    select slot, min(preset) as preset
+    from candidates where preference = 1
+    group by slot having count(*) = 1
+  )
+  select jsonb_build_object('id', id, 'event_date', event_date, 'entries', entries,
+    'version', version, 'created_at', created_at, 'updated_at', updated_at,
+    'leader_avatars', coalesce((select jsonb_object_agg(slot, preset) from unique_matches), '{}'::jsonb))
+  from latest;
+$$;
+revoke all on function public.get_latest_prayer_meeting() from public;
+grant execute on function public.get_latest_prayer_meeting() to anon, authenticated;
+
+-- Only extend the preset allowlist. Existing selections and visibility rules stay unchanged.
+create or replace function app_private.is_member_avatar_preset(p_preset text)
+returns boolean language sql immutable set search_path = '' as $$
+  select p_preset in (
+    'default', 'cross', 'church', 'bible', 'fish', 'wheat', 'grapes',
+    'heart', 'prayer', 'flame', 'sunrise', 'rainbow', 'anchor', 'crown',
+    'star', 'gift', 'praise', 'shield', 'footsteps', 'lamp', 'sprout',
+    'bible-noah', 'bible-moses', 'bible-david', 'bible-daniel', 'bible-esther',
+    'bible-ruth', 'bible-jonah', 'bible-peter', 'bible-mary', 'bible-joseph',
+    'bible-lamb', 'bible-dove', 'bible-lion', 'bible-fish', 'bible-ark',
+    'bible-bible', 'bible-lamp', 'bible-crown', 'bible-cross', 'bible-anchor',
+    'newave-vocal', 'newave-guitar', 'newave-keys', 'newave-drums', 'newave-violin',
+    'newave-prayer', 'newave-scripture', 'newave-message', 'newave-worship', 'newave-sound',
+    'newave-welcome', 'newave-camera', 'newave-journal', 'newave-coffee', 'newave-bread',
+    'newave-seedling', 'newave-heart', 'newave-cross', 'newave-flowers', 'newave-lantern'
+  );
+$$;
+revoke all on function app_private.is_member_avatar_preset(text) from public, anon, authenticated;
