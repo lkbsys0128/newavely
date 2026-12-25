@@ -353,25 +353,51 @@ details.mx-prayer-records {
   font-size: 16px;
   line-height: 1.65;
 }
-.prayer-sharing-bar[data-open="true"] .prayer-sharing-toggle { justify-content: flex-start; gap: 8px; }
+.prayer-sharing-bar[data-open="true"] .prayer-sharing-toggle {
+  justify-content: flex-start;
+  gap: 8px;
+  font-size: 1rem;
+}
 .prayer-sharing-toggle > svg { flex-shrink: 0; color: var(--accent); }
 .prayer-worship-content .prayer-sharing-toggle:is(:hover, :active) { background: var(--interaction-hover); }
 .prayer-sharing-toggle:focus-visible { outline: 2px solid var(--accent); }
 .prayer-sharing-toggle[aria-expanded="true"] > svg { transform: rotate(180deg); }
 .prayer-sharing-panel:not([hidden]) { grid-column: 1 / -1; padding: 14px 0 4px; }
-.mx .mx-topic-access { margin-block-end: 14px; }
-.mx .mx-topic-access small { font-size: .8125rem; }
+.mx .mx-topic-access { margin-block-end: 16px; }
+.mx .mx-topic-access small { font-size: .8125rem; line-height: 1.6; text-wrap: pretty; }
 .mx .mx-topic-access small + small { margin-inline-start: 22px; }
 .mx .mx-topic {
-  padding: 14px 0 10px;
-  border-top: 1px solid var(--line);
+  padding-block: 18px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
 }
-.mx .mx-topic-line h2 { font-size: 1rem; gap: 10px; }
-.mx .mx-topic-line h2 .member-avatar { flex-shrink: 0; width: 34px; height: 34px; }
+.mx .mx-topic-line h2 {
+  gap: 10px;
+  font-size: 1.0625rem;
+  font-weight: var(--font-weight-ui);
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.mx .mx-topic-line h2 .member-avatar { flex-shrink: 0; width: 32px; height: 32px; }
 .mx .mx-topic-line button, .mx .mx-topic > button { font-size: .875rem; }
 .mx .mx-topic .mx-body {
-  white-space: pre-wrap; overflow-wrap: anywhere; word-break: keep-all;
-  color: var(--ink); font-size: 1rem; line-height: 1.8; margin: 8px 0 0;
+  margin: 10px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+  text-wrap: pretty;
+  color: color-mix(in srgb, var(--ink) 80%, var(--secondary-ink));
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.75;
+}
+.mx .mx-topic form { margin-block-start: 12px; }
+.mx .mx-topic form > label:first-child { margin: 0; gap: 6px; font-size: .875rem; }
+@media (min-width: 600px) {
+  .mx .mx-topic .mx-body {
+    margin-block-start: 6px;
+    margin-inline-start: 42px;
+    max-width: 64ch;
+  }
 }
 .mx .mx-topic-pending { border-top: 1px solid var(--line); }
 .mx-topic-pending > summary {
