@@ -2,6 +2,7 @@ import { GuestCover } from "@/components/member-space/navigation";
 import { AuditLogPageContent } from "@/components/audit-log";
 import { OnboardingPanel } from "@/components/onboarding-panel";
 import { SpacePage } from "@/components/member-space/pages";
+import { VisitHistory } from "@/components/member-space/visits";
 import { notFound } from "next/navigation";
 import { AuthPanel } from "@/components/auth-panel";
 import { WeeklyEditionLink } from "@/components/weekly-edition";
@@ -55,6 +56,19 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     content.sections[2].rows = [{ id:"demo", title:"적용하기", body:"이번 주에 감사한 순간을 기억하고, 그 마음을 누구에게 전할 수 있을지 나눠 봅시다.", person:"", url:"", image:"", standing:false }];
     return <main className="main-content bulletin-page"><WebBulletinDocument viewer={viewer} title="주일 주보" date="2026-12-13" content={content}/></main>;
   }
+  if (view === "visits") return <main className="main-content mx">
+    <VisitHistory records={state === "empty" ? [] : [
+      { date: "2027-01-03", title: "주일 예배", status: "present" },
+      { date: "2027-01-03", title: "순모임", status: "excused" },
+      { date: "2026-12-30", title: null, status: "present" },
+      { date: "2026-12-27", title: "주일 예배", status: "present" },
+      { date: "2026-12-27", title: "순모임", status: "absent" },
+      { date: "2026-12-23", title: null, status: "present" },
+      { date: "2026-12-20", title: "주일 예배", status: "present" },
+      { date: "2026-12-20", title: "순모임", status: "present" },
+      { date: "2026-12-20", title: "특별 모임", status: "present" },
+    ]} />
+  </main>;
   if(view==="member-space")return <SpacePage viewer={viewer} view={edit} session={session} prayer={prayer}/>;
   if (view === "ai-skills") return <main className="main-content">
     {(["prayer", "sermon", "sharing", "announcements"] as const).map(kind => <AiSkillGuide key={kind} kind={kind} />)}

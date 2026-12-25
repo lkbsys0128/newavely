@@ -1,14 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { CalendarCheck, Check, ChevronDown, CircleCheck, Heart, LockKeyhole, Plus, RefreshCw, Users } from "lucide-react";
-import { visitTitle, type Actor, type GroupMember, type Session, type Sessions, type Topic, type Visit } from "@/lib/member-space";
+import type { Actor, GroupMember, Session, Sessions, Topic } from "@/lib/member-space";
 import { MemberAvatar } from "../member-avatar";
 import { useLanguage } from "../language-provider";
 import { HealthInputHint } from "../health-input-hint";
-import { Heading, Pager, Row, Status, useMutation, usePrivate } from "./common";
+import { Heading, Row, Status, useMutation, usePrivate } from "./common";
 
 const states = {
   waiting: "mxWaiting",
@@ -641,40 +640,6 @@ function ActivePrayers({ actor, item, title, tools, onMyPrayerChanged }: PrayerP
         </button>
       ))}
       {!draft && error && <p role="alert">{t(error)}</p>}
-    </>
-  );
-}
-
-export function Visits({ actor }: { actor: Actor }) {
-  const { t } = useLanguage();
-  const [offset, setOffset] = useState(0);
-  const history = usePrivate<Visit[]>(actor, "history", { offset });
-  return (
-    <>
-      <Heading
-        eyebrow="MY SPACE / ATTENDANCE"
-        title={t("mxVisits")}
-        subtitle={t("mxVisitsSub")}
-        wave={false}
-      />
-      {!history.data ? (
-        <Status {...history} />
-      ) : (
-        <>
-          {!history.data.length && <p>{t("mxEmptyVisits")}</p>}
-          {history.data.map((v, i) => (
-            <div key={i} className="mx-row">
-              <time>{v.date}</time>
-              <span>{visitTitle(v.title, t)}</span>
-              <small>
-                {t(v.status === "present" ? "mxPresent" : v.status === "excused" ? "mxExcused" : "mxAbsent")}
-              </small>
-            </div>
-          ))}
-          <Pager page={offset} size={24} more={history.data.length === 24} change={setOffset} />
-        </>
-      )}
-      <Link href="/profile">{t("mxVisitsSub")}</Link>
     </>
   );
 }

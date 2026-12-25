@@ -7,7 +7,8 @@ import { Gate, Heading, Row } from "./common";
 import { Archive } from "./notes";
 import { PrayerAttendance } from "./prayer-attendance";
 import { SharedPrayerPage } from "./prayer-history";
-import { Gatherings, SundayWorship, Visits } from "./gatherings";
+import { Gatherings, SundayWorship } from "./gatherings";
+import { Visits } from "./visits";
 
 export function SpacePage({
   viewer,
