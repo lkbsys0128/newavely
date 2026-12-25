@@ -792,15 +792,15 @@ html:has(.mx-notes[open]) { overflow: hidden; }
     padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
   .mx-bottom a {
-    min-height: var(--mobile-dock-height);
+    min-height: calc(var(--mobile-dock-height) - 1px);
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 3px;
     justify-content: center;
     align-items: center;
     color: var(--secondary-ink);
     text-decoration: none;
-    padding: 5px 2px;
+    padding: 4px 2px;
     font-size: .6875rem;
     line-height: 1.15;
     text-align: center;

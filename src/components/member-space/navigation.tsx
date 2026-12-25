@@ -78,7 +78,7 @@ export function BottomNav() {
             path === href || (href !== "/" && path.startsWith(href + "/")) ? "page" : undefined
           }
         >
-          <Icon size={21} aria-hidden />
+          <Icon size={20} aria-hidden />
           <span>{t(label)}</span>
         </Link>
       ))}
