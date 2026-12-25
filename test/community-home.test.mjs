@@ -58,9 +58,9 @@ test("guest home places sign-in, the guide and privacy link between the public b
 });
 
 test("the public privacy policy renders the operational retention and AI notice in both languages", () => {
-  for (const [locale, sharing, automaticDeletion, backup] of [
-    ["ko", "7일", "자동 삭제 기한", "30일"],
-    ["en", "seven days", "no automatic deletion deadline", "30 days"],
+  for (const [locale, sharing, archive, automaticDeletion, backup] of [
+    ["ko", "기본 7일이 지나면 참석자 공유가 끝납니다", "나의 공간 → 함께 나눈 기도제목에 남습니다", "자동 삭제 기한", "30일"],
+    ["en", "sharing with attendees ends seven days", "stay in My Space → Shared prayers after sharing ends", "no automatic deletion deadline", "30 days"],
   ]) {
     const getModule = appModuleLoader({ mocks: {
       "@/components/language-provider": { useLanguage: () => ({ locale, t: key => messages[key] }) },
@@ -72,6 +72,7 @@ test("the public privacy policy renders the operational retention and AI notice 
     const content = $("main").text();
     assert.equal($("main").attr("lang"), locale);
     assert.ok(content.includes(sharing));
+    assert.ok(content.includes(archive));
     assert.ok(content.includes(automaticDeletion));
     assert.ok(content.includes(backup));
     assert.match(content, /OpenAI/);
