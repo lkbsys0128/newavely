@@ -195,6 +195,7 @@ test("the reader adds one sharing step after reflection without changing the pub
   assert.equal(sharing.attr("data-kind"), "prayerReflection");
   assert.equal(sharing.find(".web-bulletin-sequence").text(), "02");
   assert.equal(sharing.find(".prayer-worship-kind").text(), "prayerReflection");
+  assert.equal(sharing.find(".prayer-sharing-bar .prayer-sharing-tools").length, 1);
   const toggle = sharing.find(".prayer-worship-content button");
   assert.equal(toggle.attr("aria-expanded"), "false");
   assert.equal(toggle.find("strong").text(), "mxPrayerSharing");
@@ -222,8 +223,8 @@ test("inline sharing only loads requests for the matching confirmed session", ()
       usePrivate: (_actor, op, args) => {
         calls.push([op, args.session]);
         return { data: op === "sessions" ? { items: [item] } : [
-          { name: "Person", body: "private topic", avatar: { kind: "preset", preset: "bible-noah" } },
-          { name: "Person", body: null },
+          { name: "Person", body: "private topic", mine: false, revision: "rev-1", avatar: { kind: "preset", preset: "bible-noah" } },
+          { name: "Person", body: null, mine: false, revision: null },
         ] };
       },
     },
@@ -240,6 +241,9 @@ test("inline sharing only loads requests for the matching confirmed session", ()
   }
   const $ = load(render({}));
   assert.match($(".mx-body").text(), /private topic/);
+  assert.equal($(".mx-topic-list .mx-body").length, 1);
+  assert.equal($("details.mx-topic-pending:not([open]) .mx-topic").length, 1);
+  assert.equal($(".mx-topic-list button").length, 0);
   const names = $(".mx-topic-line h2");
   assert.equal(names.first().find(".member-avatar img").attr("src"), "/avatars/bible/01-noah.webp");
   assert.equal(names.last().find(".member-avatar.avatar-neutral").length, 1);

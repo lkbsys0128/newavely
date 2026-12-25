@@ -81,12 +81,14 @@ function EntryDetail({ entry, leaders, publicPresets, profileDialogId, onViewPro
 
 export type SharingHandle = { open: () => void; refresh: () => void };
 
-function SharingStep({ meeting, viewer, entry, detail, sharingRef }: {
+function SharingStep({ meeting, viewer, entry, detail, sharingRef, sequence }: {
   sharingRef?: Ref<SharingHandle>;
+  sequence: ReactNode;
   meeting: PrayerMeeting; viewer: Viewer; entry: PrayerEntry; detail: ReactNode;
 }) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
+  const [tools, setTools] = useState<HTMLDivElement | null>(null);
   const [version, setVersion] = useState(0);
   const toggle = useRef<HTMLButtonElement>(null);
   useImperativeHandle(sharingRef, () => ({
@@ -99,21 +101,32 @@ function SharingStep({ meeting, viewer, entry, detail, sharingRef }: {
     refresh() { setVersion(value => value + 1); },
   }), []);
   const panel = useId();
+  function togglePanel() {
+    const row = toggle.current?.closest("li");
+    if (open && row && row.getBoundingClientRect().top < 0) {
+      requestAnimationFrame(() => row.scrollIntoView({ block: "start", behavior: "instant" }));
+    }
+    setOpen(!open);
+  }
   return <>
-    <div className="prayer-worship-content">
-      <button ref={toggle} type="button" className="prayer-sharing-toggle" aria-expanded={open} aria-controls={panel} onClick={() => setOpen(!open)}>
-        <strong>{t("mxPrayerSharing")}</strong>
-        <ChevronDown size={19} aria-hidden />
-      </button>
-      {detail}
-      <PrayerEntryLinks entry={entry} />
+    <div className="prayer-sharing-bar" data-open={open}>
+      {sequence}
+      <div className="prayer-worship-content">
+        <button ref={toggle} type="button" className="prayer-sharing-toggle" aria-expanded={open} aria-controls={panel} onClick={togglePanel}>
+          <strong>{t("mxPrayerSharing")}</strong>
+          <ChevronDown size={19} aria-hidden />
+        </button>
+      </div>
+      {!open && <h2 className="prayer-worship-kind">{t("prayerReflection")}</h2>}
+      <div ref={setTools} className="prayer-sharing-tools" />
     </div>
+    <div className="prayer-sharing-intro">{detail}<PrayerEntryLinks entry={entry} /></div>
     <div className="mx prayer-sharing-panel" id={panel} hidden={!open}>
       {open && (typeof viewer === "string" ? (
         <p>{t(viewer === "guest" ? "mxPrayerSignIn" : "mxPending")}</p>
       ) : (
-        <PrivateBoundary actor={viewer}>
-          <MeetingPrayers key={version} actor={viewer} prayer={meeting.id} date={meeting.event_date} />
+        <PrivateBoundary key={viewer.account + viewer.member} actor={viewer}>
+          <MeetingPrayers key={version} actor={viewer} prayer={meeting.id} date={meeting.event_date} tools={tools} />
         </PrivateBoundary>
       ))}
     </div>
@@ -153,15 +166,16 @@ export function PrayerProgram({ meeting, leaders = [], viewer, sharingRef }: {
       });
       const detail = entry.detail ? <EntryDetail entry={entry} leaders={leaders} publicPresets={publicPresets}
         profileDialogId={profileDialogId} onViewProfile={viewProfile} /> : null;
+      const sequence = <span className="web-bulletin-sequence" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>;
       return <li className="prayer-worship-row" data-kind={kind} key={sharing ? meeting.id : index}>
-        <span className="web-bulletin-sequence" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
-        {kind && !labeledPrayer && (entry.detail || sharing) && <h2 className="prayer-worship-kind">{t(kind)}</h2>}
-        {sharing ? <SharingStep meeting={meeting} viewer={sharing} entry={entry} detail={detail} sharingRef={sharingRef} /> :
+        {sharing ? <SharingStep meeting={meeting} viewer={sharing} entry={entry} sequence={sequence} detail={detail} sharingRef={sharingRef} /> : <>
+        {sequence}
+        {kind && !labeledPrayer && entry.detail && <h2 className="prayer-worship-kind">{t(kind)}</h2>}
         <div className="prayer-worship-content">
           {!kind && entry.detail && <h2>{entry.title}</h2>}
           {detail ?? <p>{entry.title}</p>}
           <PrayerEntryLinks entry={entry} />
-        </div>}
+        </div></>}
       </li>;
     })}</ol>
     <dialog ref={profileDialog} id={profileDialogId} className="prayer-profile-card"
