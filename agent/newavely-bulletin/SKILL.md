@@ -37,6 +37,16 @@ endpoints actually available in the runtime.
 - Derive a short introduction, numbered reflection points, per-point explanations,
   and application questions from the supplied leader material. Preserve the
   teaching rather than inventing additional theology. Keep the original separately.
+- When a small-group leader guide is supplied, use its numbered statements,
+  answers (including final 것), order and application questions over inferred
+  manuscript points. Preserve the exact Korean text and answer in structured
+  fields. Only the intended phrase in the heading is a blank, not quotations
+  inside its explanation. Condense each explanation separately and align the
+  English answer to its own sentence. Never turn private leader instructions
+  into public notes. Flag missing or conflicting dates, titles and passages.
+- For a reflection-only update, change only 묵상하기 and its matching notes and
+  translations. Preserve introduction, applications, all worship rows, sermon,
+  attachments, announcements and manually edited sections. Review before saving.
 - Put intended reflection answers in paired single quotes, as supported by
   `reflectionParts`; do not quote unrelated phrases that would become blanks.
   Match each `reflectionNotes[].text` exactly to its current reflection paragraph.
