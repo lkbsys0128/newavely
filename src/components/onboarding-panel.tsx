@@ -2,6 +2,7 @@
 
 import { HealthInputHint } from "@/components/health-input-hint";
 
+import Link from "next/link";
 import { useActionState, useId, useState } from "react";
 import { CircleAlert, Clock, Send } from "lucide-react";
 import { createMemberLinkRequest, type ActionState } from "@/app/actions";
@@ -74,6 +75,7 @@ export function OnboardingPanel({ user, memberLinkRequests }: {
             />
             <p id={`${noteId}-examples`} className="meta">{t("registrationNoteExamples")}</p>
             <HealthInputHint id={`${noteId}-privacy`} />
+            <Link href="/privacy" prefetch={false} className="home-privacy-link">{t("privacyLink")}</Link>
             {state.message ? <p className="action-message error" role="alert">
               {locale === "ko" ? state.message : t("registrationRequestError")}
             </p> : null}
