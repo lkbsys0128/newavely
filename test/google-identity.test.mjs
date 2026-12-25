@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { createGoogleNonce, createGoogleIdentitySession, isGoogleWebClientId } from "../src/lib/google-identity.ts";
+
+test("Google sign-in is opt-in with a Web OAuth client ID", () => {
+  for (const invalid of [undefined, "", "secret", "https://google.com", "abc.apps.googleusercontent.com.evil.test"]) {
+    assert.equal(isGoogleWebClientId(invalid), false);
+  }
+  assert.equal(isGoogleWebClientId("123-abc.apps.googleusercontent.com"), true);
+});
+
+test("Google gets a SHA-256 nonce and Supabase gets its unique raw value", async () => {
+  const a = await createGoogleNonce();
+  const b = await createGoogleNonce();
+  assert.match(a.raw, /^[a-f0-9]{64}$/);
+  assert.equal(a.hashed, createHash("sha256").update(a.raw).digest("hex"));
+  assert.notEqual(a.raw, b.raw);
+  assert.notEqual(a.hashed, b.hashed);
+});
+
+test("single credential delivery targets the initiating surface and retires duplicate attempts", () => {
+  const session = createGoogleIdentitySession("raw");
+  const calls = [];
+  const handler = name => ({
+    credential: (token, nonce) => calls.push([name, token, nonce]),
+    unavailable: () => calls.push([name, "unavailable"]),
+  });
+  session.register("home", handler("home"));
+  session.register("notes", handler("notes"));
+  session.receive({ state: "notes", credential: "signed-google-token" });
+  session.receive({ state: "home", credential: "repeat" });
+  assert.deepEqual(calls, [["home", "unavailable"], ["notes", "signed-google-token", "raw"]]);
+  assert.equal(session.register("later", handler("later")), null);
+  assert.deepEqual(calls.at(-1), ["later", "unavailable"]);
+});
+
+test("unknown or missing state, empty credential, or unmounted button never exchanges a token", () => {
+  for (const response of [{ state: "unknown", credential: "token" }, { credential: "token" },
+    { state: "active" }, { state: "old", credential: "token" }]) {
+    const calls = [];
+    const session = createGoogleIdentitySession("raw");
+    const old = session.register("old", { credential: () => calls.push("old"), unavailable: () => {} });
+    old();
+    session.register("active", { credential: () => calls.push("active"), unavailable: () => calls.push("fallback") });
+    session.receive(response);
+    assert.deepEqual(calls, ["fallback"]);
+  }
+});
+
+test("uses the same Supabase cookie client and safe destination, OAuth remains available", () => {
+  const panel = readFileSync(new URL("../src/components/google-sign-in.tsx", import.meta.url), "utf8");
+  const gis = readFileSync(new URL("../src/lib/google-identity.ts", import.meta.url), "utf8");
+  assert.match(panel, /createClient\(\)\.auth\.signInWithIdToken\(/);
+  assert.match(panel, /provider: "google", token, nonce/);
+  assert.match(panel, /!data\.session/);
+  assert.match(panel, /window\.location\.assign\(spaceReturnPath\(returnTo\)\)/);
+  assert.match(panel, /createClient\(\)\.auth\.signInWithOAuth\(/);
+  assert.match(panel, /NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID/);
+  assert.match(gis, /https:\/\/accounts\.google\.com\/gsi\/client/);
+  assert.match(gis, /auto_select: false/);
+  assert.match(gis, /button_auto_select: false/);
+  assert.doesNotMatch(gis, /\.prompt\(|localStorage|console\./);
+});
