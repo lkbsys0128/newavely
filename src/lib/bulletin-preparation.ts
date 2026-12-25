@@ -62,7 +62,7 @@ export async function prepareBulletinCandidate(input: unknown, report?: (stage: 
     usage = generated.usage;
     stage = "validation";
     report?.("validation");
-    const candidate = parseBulletinGeneration(value.kind, generated.raw, rows);
+    const candidate = parseBulletinGeneration(value.kind, generated.raw, rows, sermon?.data);
     candidate.context = { sermonId: value.sermonId, version: value.version, date: value.date };
     candidate.preparedAt = new Date().toISOString();
     if (sheet?.data) candidate.warnings.push(...sheet.data.warnings);

@@ -5,7 +5,8 @@ export const generationErrorMessages = {
   invalid_output: "bulletinAiInvalid", incomplete_output: "bulletinAiIncomplete",
   invalid_source: "bulletinAiInvalid", incomplete_sources: "bulletinAiInvalid",
   distinct_source_links: "bulletinAiInvalid", invalid_event: "bulletinAiInvalid",
-  invalid_answer: "bulletinAiInvalid", source_changed: "sermonConflict",
+  invalid_answer: "bulletinAiBlankInvalid", invalid_sharing: "bulletinAiSharingInvalid",
+  source_changed: "sermonConflict",
   finish_failed: "bulletinAiSaveFailed", forbidden: "bulletinAiForbidden",
   unknown: "sermonGenerateFailed",
 } as const;

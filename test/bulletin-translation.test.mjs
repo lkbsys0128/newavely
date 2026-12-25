@@ -26,6 +26,14 @@ test("English reflection explanations require the matching source notes snapshot
   const source = row(); source.reflectionNotes = [{ text: "공동체", note: "해설" }];
   source.en.reflectionNotes = { source: JSON.stringify(source.reflectionNotes), value: [{ text: "Community", note: "Explanation" }] };
   assert.equal(translatedBulletinRow(source, "en").reflectionNotes[0].note, "Explanation");
+  source.reflectionNotes = [{ note: "해설", text: "공동체" }];
+  assert.equal(translatedBulletinRow(source, "en").reflectionNotes[0].note, "Explanation");
+  const saved = source.en.reflectionNotes.source;
+  for (const malformed of ["not JSON", "null", "[]", "[{}]"]) {
+    source.en.reflectionNotes.source = malformed;
+    assert.equal(translatedBulletinRow(source, "en").reflectionNotes.length, 0);
+  }
+  source.en.reflectionNotes.source = saved;
   source.reflectionNotes[0].note = "변경";
   assert.equal(translatedBulletinRow(source, "en").reflectionNotes.length, 0);
   assert.equal(translatedBulletinRow(source, "ko").reflectionNotes[0].note, "변경");
