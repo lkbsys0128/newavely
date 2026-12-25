@@ -40,6 +40,15 @@ test("ready material validates sources and never fabricates an absent answer", (
   assert.equal(sermonReady({ ...data, reflections: [{ text: "문장", answer: "없는 답", note: "해설" }] }), false);
   assert.equal(sermonInputSchema.safeParse({ ...data, bibleUrl: "http://attacker.example" }).success, false);
 });
+test("sermon import updates legacy congregation defaults but keeps a named participant", () => {
+  const original = emptyBulletinContent();
+  original.sections[0].rows[5].person = "다같이";
+  original.sections[0].rows[7].person = "특별 찬양팀";
+  const rows = applySermon(original, sermon()).sections[0].rows;
+  assert.equal(rows[5].person, "다 함께");
+  assert.deepEqual(plain(rows[5].en.person), { source: "다 함께", value: "All Together" });
+  assert.equal(rows[7].person, "특별 찬양팀");
+});
 test("import pins a source revision and preserves unrelated sections and original objects", () => {
   const original = emptyBulletinContent(); original.sections[1].rows.push({ ...original.sections[0].rows[0], title: "수동 광고" });
   original.englishSermon = { title: "Old", text: "Old translation" };

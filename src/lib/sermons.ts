@@ -2,7 +2,7 @@ import { z } from "zod";
 import { parseBibleLink } from "./bible-links";
 import { discussionRows } from "./sermon-pdf";
 import { validAnnouncementDate } from "./bulletin-announcement-priority";
-import { type BulletinContent, type BulletinRow, isPrayerRow, newBulletinRow, withWorshipLabels } from "./bulletin-content";
+import { type BulletinContent, type BulletinRow, congregationLabel, isPrayerRow, newBulletinRow, withCongregationLabel, withWorshipLabels } from "./bulletin-content";
 
 export const sermonInputSchema = z.object({
   date: z.string().refine(validAnnouncementDate), title: z.string().trim().min(1).max(120),
@@ -32,7 +32,7 @@ export function sermonWorshipRows(sermon: Sermon): BulletinRow[] {
   return [
     ["환영 및 광고", "", ""], ["경배와찬양", "뉴웨이브 찬양팀", ""], ["기도", "", ""],
     ["성경봉독", "인도자", sermon.data.passage], ["말씀", sermon.data.preacher, sermon.data.title],
-    ["결단찬양", "다같이", ""], ["축도", "이사야 목사", ""], ["파송 찬양", "다같이", ""], ["예배 후 광고", "", ""],
+    ["결단찬양", congregationLabel, ""], ["축도", "이사야 목사", ""], ["파송 찬양", congregationLabel, ""], ["예배 후 광고", "", ""],
   ].map(([title, person, body]) => withWorshipLabels({ ...newBulletinRow(title), person, body, standing: ["경배와찬양", "결단찬양", "축도"].includes(title), url: title === "성경봉독" ? sermon.data.bibleUrl : "" }));
 }
 export function applySermon(content: BulletinContent, sermon: Sermon): BulletinContent {
@@ -41,7 +41,7 @@ export function applySermon(content: BulletinContent, sermon: Sermon): BulletinC
   const prior = next.sections[0].rows;
   next.sections[0].rows = sermonWorshipRows(sermon).map(row => {
     const match = isPrayerRow(row) ? prior.find(isPrayerRow) : prior.find(item => item.title === row.title);
-    return match && !["말씀", "성경봉독"].includes(row.title) ? { ...row, person: match.person } : row;
+    return match && !["말씀", "성경봉독"].includes(row.title) ? withCongregationLabel({ ...row, person: match.person }) : row;
   });
   next.sections[0].rows.push(...prior.filter(row => row.title.replace(/\s/g, "") === "다음주기도"));
   next.sections[2].rows = discussionRows(sermon.data);

@@ -6,7 +6,7 @@ import { BulletinSortableRow } from "@/components/bulletin-sortable-row";
 import { useRouter } from "next/navigation";
 import { ArrowUp, ArrowDown, Plus, Trash2, X, Eye, Pencil, Save, Send } from "lucide-react";
 import type { PublicLink } from "@/lib/public-links";
-import { emptyBulletinContent, newBulletinRow, type BulletinContent } from "@/lib/bulletin-content";
+import { emptyBulletinContent, newBulletinRow, withCongregationLabel, type BulletinContent } from "@/lib/bulletin-content";
 import type { Bulletin } from "@/lib/bulletin";
 import { PrayerBiblePicker } from "./prayer-bible-picker";
 import { BulletinAnnouncementSync } from "./bulletin-announcement-sync";
@@ -34,6 +34,7 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
   const [date, setDate] = useState(copy ? upcomingSunday(today) : bulletin?.event_date || upcomingSunday(today));
   const [content, setContent] = useState<BulletinContent>(() => {
     const next = structuredClone(bulletin?.draft_content || bulletin?.content || emptyBulletinContent());
+    next.sections[0].rows = next.sections[0].rows.map(withCongregationLabel);
     if (copy) resetCopiedSheetLinks(next);
     return next;
   });
