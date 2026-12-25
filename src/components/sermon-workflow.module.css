@@ -1,3 +1,10 @@
+.pdf, .pdfReview { display: grid; min-width: 0; gap: 12px; overflow-wrap: anywhere; }
+.pdfReview { padding-block: 14px; border-block: 1px solid var(--line); line-height: 1.65; }
+.pdfReview summary { cursor: pointer; padding-block: 8px; color: var(--accent); }
+.pdfReview .pdfOption { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: var(--font-weight-ui); }
+.pdfReview .pdfOption input[type="checkbox"] { width: 18px; min-height: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.pdfText { white-space: pre-wrap; }
+.pdfReview small { color: var(--muted); }
 .workspace { display: grid; gap: 20px; min-width: 0; width: 100%; max-width: 1040px; margin-inline: auto; }
 .workspace :global(.management-form) { display: block; width: 100%; }
 .workspace > header h1 { margin: 0; font-size: var(--page-title-size); line-height: 1.25; }
