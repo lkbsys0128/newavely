@@ -2,7 +2,7 @@
   --mobile-gutter: 20px;
   --touch-target: 44px;
   --mobile-app-bar-height: 57px;
-  --mobile-dock-height: 63px;
+  --mobile-dock-height: 52px; /* Includes the top rule, excludes the device safe area. */
   --action-height: 48px;
   --list-row-height: 56px;
 }
@@ -329,7 +329,7 @@
 @media (max-width: 760px) and (min-height: 501px) {
   /* Use the same visibility conditions for the dock, its reserve, and the scene. */
   body:has(.mx-bottom):not(:has([data-editor-active="true"], input:focus, textarea:focus, select:focus, dialog[open], [aria-modal="true"])) {
-    --mobile-dock-reserve: calc(var(--mobile-dock-height) + 1px + env(safe-area-inset-bottom));
+    --mobile-dock-reserve: calc(var(--mobile-dock-height) + env(safe-area-inset-bottom));
   }
   body:has(.mx-bottom) .app-shell { padding-bottom: var(--mobile-dock-reserve, 0px); }
   /* Slide only the fixed layers. Changing the document height here feeds back into scrolling. */
