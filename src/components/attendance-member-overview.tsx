@@ -216,6 +216,7 @@ export function AttendanceReasonFields({ member, attendanceDate, events, focusEv
   focusEventId?: string;
 }) {
   const { t } = useLanguage();
+  const noteGuidanceId = useId();
   const [eventId, setEventId] = useState(() => (
     events.find((event) => event.id === focusEventId) ??
     events.find((event) => !member.attendanceHistory.some((record) => record.eventId === event.id && record.status === "present")) ??
@@ -244,7 +245,8 @@ export function AttendanceReasonFields({ member, attendanceDate, events, focusEv
       <input name="excuseEndDate" type="date" defaultValue={record?.excuseEndDate || attendanceDate} />
     </label>
     <label key={eventId + "-note"} className="reason-note-field">{t("atNote")}
-      <textarea name="note" defaultValue={text} />
+      <textarea name="note" defaultValue={text} aria-describedby={noteGuidanceId} />
     </label>
+    <p id={noteGuidanceId} className={css.reasonScope}>{t("healthDetailsGuidance")}</p>
   </>;
 }

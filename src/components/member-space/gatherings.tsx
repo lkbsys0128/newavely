@@ -525,6 +525,7 @@ function ActivePrayers({ actor, item, title, tools, onMyPrayerChanged }: PrayerP
   const { busy, error, run } = useMutation(actor);
   const [draft, setDraft] = useState<{ body: string; revision: string | null; member?: string }>();
   const [consent, agree] = useState(false);
+  const privacyHintId = useId();
   const deadline = new Date(item.until!);
   const mine = result.data?.find((p) => p.mine);
   const inlineEntry = item.board && mine && !mine.body && !draft?.member;
@@ -555,11 +556,12 @@ function ActivePrayers({ actor, item, title, tools, onMyPrayerChanged }: PrayerP
               autoComplete="off"
               spellCheck={false}
               value={edit.body}
+              aria-describedby={privacyHintId}
               disabled={busy}
               onChange={(e) => setDraft({ ...edit, body: e.target.value })}
             />
           </label>
-          <small>{t("mxPrivacy")}</small>
+          <small id={privacyHintId}>{t("healthDetailsGuidance")} {t("mxPrivacy")}</small>
           {draft && <>
             <label className="mx-consent">
               <input type="checkbox" checked={consent} required onChange={(e) => agree(e.target.checked)} />

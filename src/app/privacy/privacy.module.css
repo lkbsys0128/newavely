@@ -70,6 +70,10 @@
   font-weight: var(--font-weight-ui);
 }
 
+.healthReview p + p {
+  margin-block-start: .35rem;
+}
+
 .retention h2 {
   margin-block-end: .25rem;
   font-size: 1.125rem;
