@@ -1,5 +1,7 @@
 "use client";
 
+import { HealthInputHint } from "@/components/health-input-hint";
+
 import { useActionState, useId, useState } from "react";
 import { CircleAlert, Clock, Send } from "lucide-react";
 import { createMemberLinkRequest, type ActionState } from "@/app/actions";
@@ -68,9 +70,10 @@ export function OnboardingPanel({ user, memberLinkRequests }: {
               required
               value={note}
               onChange={(event) => setNote(event.target.value)}
-              aria-describedby={`${noteId}-instructions ${noteId}-examples`}
+              aria-describedby={`${noteId}-instructions ${noteId}-examples ${noteId}-privacy`}
             />
             <p id={`${noteId}-examples`} className="meta">{t("registrationNoteExamples")}</p>
+            <HealthInputHint id={`${noteId}-privacy`} />
             {state.message ? <p className="action-message error" role="alert">
               {locale === "ko" ? state.message : t("registrationRequestError")}
             </p> : null}

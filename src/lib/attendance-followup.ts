@@ -1,7 +1,8 @@
 import { attendancePeriodStart } from "./member-attendance-rates";
 import type { AttendanceEvent, AttendanceRecordSummary, Member } from "./types";
 
-export const attendanceReasonCategories = ["health", "work", "family", "travel", "other"] as const;
+export const attendanceReasonInputCategories = ["work", "family", "travel", "other"] as const;
+export const attendanceReasonCategories = ["health", ...attendanceReasonInputCategories] as const;
 export type AttendanceReasonCategory = typeof attendanceReasonCategories[number];
 export type AttendanceReasonFilter = AttendanceReasonCategory | "unclassified";
 type AttendanceFollowupReason = { date: string; title: string; category: AttendanceReasonFilter; text: string };

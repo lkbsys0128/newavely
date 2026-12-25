@@ -7,6 +7,7 @@ import { CalendarCheck, Check, ChevronDown, CircleCheck, Heart, LockKeyhole, Plu
 import { visitTitle, type Actor, type GroupMember, type Session, type Sessions, type Topic, type Visit } from "@/lib/member-space";
 import { MemberAvatar } from "../member-avatar";
 import { useLanguage } from "../language-provider";
+import { HealthInputHint } from "../health-input-hint";
 import { Heading, Pager, Row, Status, useMutation, usePrivate } from "./common";
 
 const states = {
@@ -525,6 +526,7 @@ function ActivePrayers({ actor, item, title, tools, onMyPrayerChanged }: PrayerP
   const { busy, error, run } = useMutation(actor);
   const [draft, setDraft] = useState<{ body: string; revision: string | null; member?: string }>();
   const [consent, agree] = useState(false);
+  const privacyHintId = useId();
   const deadline = new Date(item.until!);
   const mine = result.data?.find((p) => p.mine);
   const inlineEntry = item.board && mine && !mine.body && !draft?.member;
@@ -555,11 +557,12 @@ function ActivePrayers({ actor, item, title, tools, onMyPrayerChanged }: PrayerP
               autoComplete="off"
               spellCheck={false}
               value={edit.body}
+              aria-describedby={privacyHintId}
               disabled={busy}
               onChange={(e) => setDraft({ ...edit, body: e.target.value })}
             />
           </label>
-          <small>{t("mxPrivacy")}</small>
+          <HealthInputHint id={privacyHintId} message="mxPrivacy" />
           {draft && <>
             <label className="mx-consent">
               <input type="checkbox" checked={consent} required onChange={(e) => agree(e.target.checked)} />

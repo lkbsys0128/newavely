@@ -8,11 +8,14 @@ import { roleLabKo, roleLabEn } from "./role-lab-messages";
 import { permissionKo, permissionEn } from "./permission-messages";
 import { aiProgressKo, aiProgressEn } from "./ai-progress-messages";
 import { attendanceKo, attendanceEn } from "./attendance-messages";
+import { privacyKo, privacyEn } from "./privacy-messages";
 export type Locale = "ko" | "en";
 export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
 
 const ko = {
+  ...privacyKo,
+  healthDetailsGuidance: "진단명 등 건강정보는 적지 말아 주세요.",
   ...attendanceKo,
   ...aiProgressKo,
   memberNotesTitle: "오늘의 한마디",
@@ -339,6 +342,8 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  ...privacyEn,
+  healthDetailsGuidance: "Please leave out health details such as diagnoses.",
   ...attendanceEn,
   ...aiProgressEn,
   memberNotesTitle: "Community notes",

@@ -6,7 +6,7 @@ import ts from "typescript";
 import { z } from "zod";
 import { loadTsModule } from "./load-ts-module.mjs";
 
-const { attendanceReasonCategories, formatAttendanceNote } = loadTsModule("../src/lib/attendance-followup.ts");
+const { attendanceReasonInputCategories, formatAttendanceNote } = loadTsModule("../src/lib/attendance-followup.ts");
 const actions = readFileSync(new URL("../src/app/actions.ts", import.meta.url), "utf8");
 const between = (start, end) => actions.slice(actions.indexOf(start), actions.indexOf(end));
 const source = [
@@ -53,13 +53,13 @@ function setup({ delegated = false, denied = false } = {}) {
     },
     async rpc(name, args) {
       assert.equal(name, "set_delegated_attendance");
-      assert.match(args.p_note, /\[출석 사유: 건강\]/);
+      assert.match(args.p_note, /\[출석 사유: 직장·학업\]/);
       writes.push(...args.p_event_ids);
       return { error: null };
     },
   };
   const context = vm.createContext({
-    exports: {}, z, attendanceReasonCategories, formatAttendanceNote,
+    exports: {}, z, attendanceReasonInputCategories, formatAttendanceNote,
     runAction: (fn) => fn(),
     getAuthorizedCurrentMember: async (permission) => {
       assert.equal(permission, "attendance:write");
@@ -74,9 +74,9 @@ function setup({ delegated = false, denied = false } = {}) {
     revalidateAppData() {},
   });
   vm.runInContext(code, context);
-  const run = (start = date, end = date) => {
+  const run = (start = date, end = date, reasonCategory = "work") => {
     const form = new FormData();
-    for (const [key, value] of Object.entries({ memberId, eventId: id(2), reasonCategory: "health",
+    for (const [key, value] of Object.entries({ memberId, eventId: id(2), reasonCategory,
       note: "예시", excuseStartDate: start, excuseEndDate: end })) form.set(key, value);
     return context.exports.updateAttendanceReason({}, form);
   };
@@ -114,4 +114,15 @@ test("an empty, incomplete, invalid, reversed or unauthorized range does not wri
   const denied = setup({ denied: true });
   await assert.rejects(denied.run(), /out of scope/);
   assert.deepEqual(denied.writes, []);
+});
+
+test("a new health category is rejected and a reason without a category still works", async () => {
+  for (const delegated of [false, true]) {
+    const app = setup({ delegated });
+    await assert.rejects(app.run(date, date, "health"));
+    assert.deepEqual(app.writes, []);
+  }
+  const app = setup();
+  await app.run(date, date, "none");
+  assert.deepEqual(app.writes, [id(2)]);
 });

@@ -1,5 +1,7 @@
 "use client";
 
+import { HealthInputHint } from "@/components/health-input-hint";
+
 import { useState, useTransition } from "react";
 import { Plus, Save, Check, Trash2 } from "lucide-react";
 import { useLanguage } from "./language-provider";
@@ -59,6 +61,7 @@ export function SermonManager({ initial, today, loadError = false }: { initial: 
       if (targetSection) { setSection(targetSection); requestAnimationFrame(() => field.focus()); }
     }} onSubmit={event => { event.preventDefault(); save("draft"); }}>
       <fieldset className={styles.fields} disabled={pending}>
+        <HealthInputHint className="full-width" />
         <SermonPdfImport key={importSession + ":" + selected?.version} date={data.date} title={data.title} passage={data.passage}
           disabled={pending} onApply={(source, chosen) => {
             if (source.mode === "manuscript") {

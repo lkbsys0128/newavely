@@ -1,7 +1,9 @@
 "use client";
 
+import { HealthInputHint } from "@/components/health-input-hint";
+
 import { X } from "lucide-react";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { submitIndividualChange } from "@/app/permissions/actions";
 import type { MessageKey } from "@/lib/i18n";
 import { allowed, taskDescriptions, individualKeys, permissionName, type IndividualAccess, type IndividualKey, type RoleTarget } from "@/lib/permission-center";
@@ -61,6 +63,7 @@ export function AccessDialog({ choice, close }: {choice:AccessChoice; close:(mes
   const { target, key, action, item } = choice;
   const hint = key in taskDescriptions ? taskDescriptions[key as keyof typeof taskDescriptions] : null;
   const dialog = useRef<HTMLDialogElement>(null);
+  const noteHintId = useId();
   const [reason,setReason] = useState("");
   const [until,setUntil] = useState("");
   const [error,setError] = useState<MessageKey>();
@@ -101,9 +104,13 @@ export function AccessDialog({ choice, close }: {choice:AccessChoice; close:(mes
       {(action === "review" || action === "grant") && <label>{t("pcUntil")}
         <input type="date" value={until} onChange={e => setUntil(e.target.value)} disabled={busy}/>
       </label>}
-      {action !== "cancel" && <label>{t(action === "request" ? "pcReason" : "pcDecision")}
-        <textarea rows={3} maxLength={400} value={reason} disabled={busy} onChange={e => setReason(e.target.value)}/>
-      </label>}
+      {action !== "cancel" && <>
+        <label>{t(action === "request" ? "pcReason" : "pcDecision")}
+          <textarea rows={3} maxLength={400} value={reason} disabled={busy} aria-describedby={noteHintId}
+            onChange={e => setReason(e.target.value)} />
+        </label>
+        <HealthInputHint id={noteHintId} />
+      </>}
       {error && <p role="alert">{t(error)}</p>}
       <footer>
         {action === "review" && <button className="secondary-button" disabled={busy} onClick={() => submit(true)}>{t("pcReject")}</button>}
