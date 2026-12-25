@@ -57,6 +57,28 @@ test("guest home places sign-in, the guide and privacy link between the public b
   assert.doesNotMatch(cover, /<footer>|THE WEEKLY WAVE|mxGroup/);
 });
 
+test("the public privacy policy renders the operational retention and AI notice in both languages", () => {
+  for (const [locale, sharing, automaticDeletion, backup] of [
+    ["ko", "7일", "자동 삭제 기한", "30일"],
+    ["en", "seven days", "no automatic deletion deadline", "30 days"],
+  ]) {
+    const getModule = appModuleLoader({ mocks: {
+      "@/components/language-provider": { useLanguage: () => ({ locale, t: key => messages[key] }) },
+    } });
+    const { privacyKo, privacyEn } = getModule("src/lib/privacy-messages.ts");
+    const messages = locale === "ko" ? privacyKo : privacyEn;
+    const { PrivacyPolicy } = getModule("src/app/privacy/privacy-policy.tsx");
+    const $ = load(renderToStaticMarkup(createElement(PrivacyPolicy)));
+    const content = $("main").text();
+    assert.equal($("main").attr("lang"), locale);
+    assert.ok(content.includes(sharing));
+    assert.ok(content.includes(automaticDeletion));
+    assert.ok(content.includes(backup));
+    assert.match(content, /OpenAI/);
+    assert.doesNotMatch(content, /SerpApi|90일|90 days|6개월|6 months|10년|10 years|12개월|12 months/i);
+  }
+});
+
 test("first-use guide starts collapsed and shows only examples for enabled features", () => {
   const topics = ["registrationLinkTitle", "bulletin", "mxPrayer", "guideAfterApproval", "navPreferences"];
   for (const [locale, memberExperience, examples] of [

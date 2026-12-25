@@ -11,13 +11,13 @@ const effectiveDate = "2026-12-25";
 const retentionRows = [
   ["privacyAccount", "privacyAccountPeriod", "privacyAccountDetail"],
   ["privacyNewFamily", "privacyNewFamilyPeriod", "privacyNewFamilyDetail"],
-  ["privacyAttendance", "privacyAttendancePeriod", "privacyAttendanceDetail"],
+  ["privacyAttendance", "privacyAttendancePeriod"],
   ["privacyAbsence", "privacyAbsencePeriod"],
   ["privacyAttendanceTotals", "privacyAttendanceTotalsPeriod", "privacyAttendanceTotalsDetail"],
   ["privacyCare", "privacyCarePeriod"],
   ["privacyPrayer", "privacyPrayerPeriod", "privacyPrayerDetail"],
   ["privacyPersonal", "privacyPersonalPeriod", "privacyPersonalDetail"],
-  ["privacyAudit", "privacyAuditPeriod", "privacyAuditDetail"],
+  ["privacyAudit", "privacyAuditPeriod"],
   ["privacyBackup", "privacyBackupPeriod", "privacyBackupDetail"],
 ] as const satisfies readonly (readonly [MessageKey, MessageKey, MessageKey?])[];
 
@@ -80,6 +80,7 @@ export function PrivacyPolicy() {
         <Disclosure title={t("privacyServicesTitle")}>
           <p>{t("privacyServicesHosting")}</p>
           <p>{t("privacyServicesInputs")}</p>
+          <p>{t("privacyServicesExternal")}</p>
           <a href={`https://policies.google.com/privacy?hl=${locale}`}>{t("privacyGooglePolicy")}</a>
         </Disclosure>
         <Disclosure title={t("privacyRequestsTitle")}>

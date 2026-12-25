@@ -22,7 +22,8 @@ test("all skill guides provide input, process and review instructions in both la
 
 test("skill help is read-only, collapsed by default, keyboard accessible and preserves the editor", () => {
   const component = read("src/components/ai-skill-guide.tsx");
-  assert.match(component, /<details[^>]*lang=\{locale\}/);
+  assert.match(component, /lang=\{locale\}/);
+  assert.match(component, /<p[^>]*>\{t\("aiSkillPrivacy"\)\}<\/p>\s*<details\b/);
   assert.match(component, /<summary/);
   assert.doesNotMatch(component, /<details[^>]*\bopen[=>\s]/);
   assert.match(component, /href="\/feedback#feedback-create" target="_blank" rel="noopener noreferrer"/);

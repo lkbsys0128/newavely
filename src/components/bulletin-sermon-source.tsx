@@ -116,8 +116,8 @@ export function BulletinSermonSource({ content, date, onChange, onBusy, ai = tru
         {date === selected.data.date && <button type="button" className="secondary-button" disabled={Boolean(busy)} onClick={() => void applySelected(true)}>{t("sermonReflectionOnly")}</button>}
       </div>
       {ai && <div className={styles.generationActions}>{kinds.map(({ kind, label }) => <div key={kind}>
-        <button type="button" className="secondary-button" disabled={Boolean(busy)} onClick={() => void generate(kind)}><Sparkles size={16} />{t(busy === kind ? "sermonGenerating" : label)}</button>
         <AiSkillGuide kind={kind} />
+        <button type="button" className="secondary-button" disabled={Boolean(busy)} onClick={() => void generate(kind)}><Sparkles size={16} />{t(busy === kind ? "sermonGenerating" : label)}</button>
       </div>)}</div>}
       {progress ? <AiGenerationProgress key={progress.attempt} task={progress.kind === "sermon" ? "sermonEnglish" : "sermonSharing"}
         steps={bulletinProgressSteps(progress.kind)} step={progress.step} state={progress.state}

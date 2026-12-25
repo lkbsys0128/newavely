@@ -79,12 +79,12 @@ export function BulletinAnnouncementSync({ disabled, date, onBusy, draft, onAppl
     {ai && <ol className="bulletin-sync-steps" aria-label={t("bulletinAiSteps")}>
       {["bulletinAiStepSource", "bulletinAiStepPrepare", "bulletinAiStepReview"].map((key, index) => <li key={key} aria-current={index === (!source ? 0 : generated ? 2 : 1) ? "step" : undefined}><span>{index + 1}</span>{t(key as MessageKey)}</li>)}
     </ol>}
+    {ai && <AiSkillGuide kind="announcements" />}
     <div className="bulletin-actions">
       <button type="button" className="secondary-button" disabled={disabled || Boolean(busy)} onClick={() => void load()}><RefreshCw size={16} className={busy === "sheet" ? "spin" : undefined} />{t(busy === "sheet" ? "bulletinSyncLoading" : "bulletinSync")}</button>
       {ai && source ? <button type="button" className="primary-button" disabled={disabled || Boolean(busy) || !rows.length} onClick={() => void generate()}><Sparkles size={16} />{t(busy === "ai" ? "sermonGenerating" : message ? "bulletinAiRetry" : "bulletinAiPrepare")}</button> : null}
       <a href={announcementSourceUrl} target="_blank" rel="noopener noreferrer" className="secondary-button"><ExternalLink size={16} />{t("bulletinSyncSource")}</a>
     </div>
-    {ai && <AiSkillGuide kind="announcements" />}
     {progress ? <AiGenerationProgress key={progress.attempt} task="aiProgressAnnouncements" steps={bulletinProgressSteps("announcements")}
       step={progress.step} state={progress.state} message={progress.message ? t(progress.message) : undefined}
       cancel={progress.state === "active" ? () => void cancelGeneration() : undefined} /> : null}
