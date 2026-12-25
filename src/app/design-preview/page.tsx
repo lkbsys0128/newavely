@@ -112,8 +112,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
       content.titleEn = { source: "뉴웨이브 주일 주보", value: "Newave Sunday Bulletin" };
       const titles: Record<string, string> = { "인도": "Worship Leader", "경배와 찬양": "Praise & Worship", "기도": "Prayer", "성경봉독": "Scripture Reading", "말씀": "Message", "결단찬양": "Song of Response", "축도": "Benediction", "교회소식": "Announcements", "도입": "Introduction", "묵상하기": "Reflection", "적용하기": "Application", "담당교역자": "Pastor", "부장": "Ministry Elders", "팀장": "Ministry Team Leader" };
       for (const section of content.sections) for (const row of section.rows) {
-        row.en = { title: { source: row.title, value: titles[row.title] ?? row.title } };
-        if (row.person === "다같이") row.en.person = { source: row.person, value: "All Together" };
+        row.en = { ...row.en, title: { source: row.title, value: titles[row.title] ?? row.en?.title?.value ?? row.title } };
         if (row.title === "말씀") row.en.body = { source: row.body, value: "The Light That Begins in Darkness" };
         if (row.title === "성경봉독") row.en.body = { source: row.body, value: "Isaiah 9:1–7" };
         if (row.title === "묵상하기") {
