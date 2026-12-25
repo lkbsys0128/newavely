@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
+import { createPortal } from "react-dom";
 import { CalendarCheck, Check, ChevronDown, CircleCheck, Heart, LockKeyhole, Plus, RefreshCw, Users } from "lucide-react";
 import { visitTitle, type Actor, type GroupMember, type Session, type Sessions, type Topic, type Visit } from "@/lib/member-space";
 import { MemberAvatar } from "../member-avatar";
@@ -467,20 +468,37 @@ function Roster({
   );
 }
 
-export function MeetingPrayers({ actor, prayer, date }: { actor: Actor; prayer: string; date: string }) {
+type PrayerTools = { tools?: HTMLDivElement | null };
+
+// Render the current private reader's controls in the sticky row, without another subscription.
+function ReadingTools({ tools, read }: PrayerTools & {
+  read: { reload: () => void; refreshing: boolean };
+}) {
+  const { t } = useLanguage();
+  if (!tools) return null;
+  return createPortal(
+    <button type="button" title={t("mxRefresh")} aria-label={t("mxRefresh")}
+      aria-busy={read.refreshing} disabled={read.refreshing} onClick={read.reload}>
+      <RefreshCw size={18} aria-hidden />
+    </button>, tools
+  );
+}
+
+export function MeetingPrayers({ actor, prayer, date, tools }: PrayerTools & { actor: Actor; prayer: string; date: string }) {
   const { t } = useLanguage();
   const listing = usePrivate<Sessions>(actor, "sessions", { includeUpcomingPrayers: true }, 30000);
   if (!listing.data) return <Status {...listing} />;
   const item = listing.data.items.find(s => s.kind === "prayer" && s.source === prayer && s.date === date);
-  if (!item || item.sharingClosed) return <p>{t("mxPrayerUnavailable")}</p>;
-  if (item.state === "cancelled" || item.state === "revoked") return <p>{t(states[item.state])}</p>;
-  if (!item.session || !canReadPrayers(item)) {
-    return <p>{t(item.state === "waiting" && !item.today ? "mxPrayerAttendanceUpcoming" : "mxPrayerUnconfirmed")}</p>;
+  if (!item || !item.session || !canReadPrayers(item) || item.sharingClosed || item.state === "cancelled" || item.state === "revoked") {
+    const message = !item || item.sharingClosed ? "mxPrayerUnavailable"
+      : item.state === "cancelled" || item.state === "revoked" ? states[item.state]
+      : item.state === "waiting" && !item.today ? "mxPrayerAttendanceUpcoming" : "mxPrayerUnconfirmed";
+    return <><ReadingTools tools={tools} read={listing} /><p>{t(message)}</p></>;
   }
-  return <Prayers key={item.session} actor={actor} item={item} />;
+  return <Prayers key={item.session} actor={actor} item={item} tools={tools} />;
 }
 
-type PrayerProps = { actor: Actor; item: Session; title?: string };
+type PrayerProps = PrayerTools & { actor: Actor; item: Session; title?: string };
 
 function Prayers(props: PrayerProps) {
   const { t } = useLanguage();
@@ -494,7 +512,7 @@ function Prayers(props: PrayerProps) {
   return <ActivePrayers {...props} />;
 }
 
-function ActivePrayers({ actor, item, title }: PrayerProps) {
+function ActivePrayers({ actor, item, title, tools }: PrayerProps) {
   const { locale, t } = useLanguage();
   const session = item.session;
   const result = usePrivate<Topic[]>(actor, item.board ? "board" : "prayers", { session }, 15000);
@@ -548,55 +566,61 @@ function ActivePrayers({ actor, item, title }: PrayerProps) {
         </form>
   );
   if (!result.data) return <Status {...result} />;
+  const shared = result.data.filter(p => p.body);
+  const pending = result.data.filter(p => !p.body && !p.mine);
+  function topic(p: Topic, index: number) {
+    const delegate = item.board && item.manager && !p.mine && p.member;
+    const editing = edit && (edit.member ? edit.member === p.member : p.mine);
+    return (
+      <article key={p.mine ? "mine" : p.member || p.revision || index} className="mx-topic">
+        <div className="mx-topic-line">
+          <h2><MemberAvatar value={p.avatar} /><span>{p.name}</span></h2>
+          {!editing && (p.mine || delegate) && (
+            <button type="button" disabled={busy || !!draft} onClick={() => {
+              agree(false);
+              setDraft({ body: p.body || "", revision: p.revision, member: delegate || undefined });
+            }}>
+              {t(p.body ? "mxEdit" : delegate ? "mxAddFor" : "mxAdd")}
+            </button>
+          )}
+        </div>
+        {editing ? editor : <>
+          {p.body && <p className="mx-body">{p.body}</p>}
+          {p.managed && <small>{t("mxManaged")}</small>}
+          {p.body && p.mine && (
+            <button type="button" disabled={busy || !!edit} onClick={() => {
+              if (confirm(t("mxWithdrawAsk"))) void run("withdraw", { session, revision: p.revision }, done);
+            }}>{t("mxWithdraw")}</button>
+          )}
+        </>}
+      </article>
+    );
+  }
   return (
     <>
       {title && <Heading eyebrow={item.date + " · " + title} title={t("mxMutual")} wave={false} />}
-      <small>
-        <Users aria-hidden size={16} />
-        {t("mxOnly")}
-      </small>
-      <small>
-        {t("mxUntil")} ·{" "}
-        {deadline.toLocaleString(locale, {
-          timeZone: "America/Los_Angeles",
-          dateStyle: "medium",
-          timeStyle: "short",
-        })}
-      </small>
-      {!result.data.length && <p>{t("mxNoPrayer")}</p>}
-      {result.data.map((p, index) => {
-        const delegate = item.board && item.manager && !p.mine && p.member;
-        const editing = edit && (edit.member ? edit.member === p.member : p.mine);
-        return (
-          <article key={p.mine ? "mine" : p.member || p.revision || index} className="mx-block">
-            <div className="mx-topic-line">
-              <h2>
-                <MemberAvatar value={p.avatar} />
-                <span>{p.name}</span>
-              </h2>
-              {!editing && (p.mine || delegate) && (
-                <button type="button" disabled={busy || !!draft} onClick={() => {
-                  agree(false);
-                  setDraft({ body: p.body || "", revision: p.revision, member: delegate || undefined });
-                }}>
-                  {t(p.body ? "mxEdit" : delegate ? "mxAddFor" : "mxAdd")}
-                </button>
-              )}
-            </div>
-            {editing ? editor : (
-              <>
-                {p.body ? <p className="mx-body">{p.body}</p> : <small>{t("mxNotShared")}</small>}
-                {p.managed && <small>{t("mxManaged")}</small>}
-                {p.body && (p.mine ? (
-                  <button type="button" disabled={busy || !!edit} onClick={() => {
-                    if (confirm(t("mxWithdrawAsk"))) void run("withdraw", { session, revision: p.revision }, done);
-                  }}>{t("mxWithdraw")}</button>
-                ) : <Pray />)}
-              </>
-            )}
-          </article>
-        );
-      })}
+      <ReadingTools tools={tools} read={result} />
+      <div className="mx-topic-access">
+        <small>
+          <Users aria-hidden size={16} />
+          {t("mxOnly")}
+        </small>
+        <small>
+          {t("mxUntil")} ·{" "}
+          {deadline.toLocaleString(locale, {
+            timeZone: "America/Los_Angeles",
+            dateStyle: "medium",
+            timeStyle: "short",
+          })}
+        </small>
+      </div>
+      {mine && !mine.body && topic(mine, 0)}
+      {!shared.length && <p>{t("mxNoPrayer")}</p>}
+      <div className="mx-topic-list">{shared.map(topic)}</div>
+      {pending.length > 0 && <details className="mx-topic-pending">
+        <summary>{t("mxAwaitingPrayer")} ({pending.length})<ChevronDown size={17} aria-hidden /></summary>
+        {pending.map(topic)}
+      </details>}
       {!item.board && !mine && (editor || (
         <button className="mx-primary" type="button" onClick={() => setDraft({ body: "", revision: null })}>
           <Plus aria-hidden />
@@ -605,18 +629,6 @@ function ActivePrayers({ actor, item, title }: PrayerProps) {
       ))}
       {!draft && error && <p role="alert">{t(error)}</p>}
     </>
-  );
-}
-
-// A personal, ephemeral mark only. No counter, notification or network write.
-function Pray() {
-  const { t } = useLanguage();
-  const [marked, mark] = useState(false);
-  return (
-    <button type="button" aria-pressed={marked} onClick={() => mark(!marked)}>
-      <Heart size={18} aria-hidden />
-      {t(marked ? "mxPrayed" : "mxTogether")}
-    </button>
   );
 }
 

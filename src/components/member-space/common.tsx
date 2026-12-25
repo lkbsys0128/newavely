@@ -45,18 +45,19 @@ export function errorKey(error: unknown): MessageKey {
 export function usePrivate<T>(actor: Actor, op: string, args: object = {}, poll: number | ((data: T) => number) = 0, delay = 0) {
   const key = JSON.stringify([actor, op, args]);
   const [version, refresh] = useState(0);
-  const [result, set] = useState<{ key: string; data?: T; error?: MessageKey }>();
+  const [result, set] = useState<{ key: string; version: number; data?: T; error?: MessageKey }>();
   useEffect(() => {
     const [who, action, input] = JSON.parse(key);
     return startVisibleRead<T>({
       delay, interval: poll, timeout: 15_000,
       read: signal => invoke<T>(who, action, input, false, signal),
-      receive: data => set({ key, data }),
-      onError: error => set({ key, error: errorKey(error) }),
+      receive: data => set({ key, version, data }),
+      onError: error => set({ key, version, error: errorKey(error) }),
       clearPrivate: () => set(undefined),
     });
   }, [key, version, poll, delay]);
-  return { ...(result?.key === key ? result : {}), reload: () => refresh((v) => v + 1) };
+  const current = result?.key === key ? result : undefined;
+  return { ...current, refreshing: !!current && current.version !== version, reload: () => refresh((v) => v + 1) };
 }
 
 export function PrivateBoundary({ actor, children }: { actor: Actor; children: ReactNode }) {

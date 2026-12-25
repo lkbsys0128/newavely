@@ -620,6 +620,12 @@ test("prayer attendance is available after saving and can only be recorded by ad
     assert.equal(await gathering(4, "board", { session: currentSession }), null);
     assert.equal((await gathering(1, "share", { session: currentSession, consent: true, body: "Today" })).ok, true);
     assert.ok((await gathering(9, "board", { session: currentSession })).some(p => p.body === "Today"));
+    // Upgrade a meeting with an existing share. The order must survive later edits.
+    const ordering = read("db/099_prayer_board_order.sql").trimEnd();
+    assert.ok(schema.includes(ordering));
+    await setup(ordering);
+    await setup(`update app_private.shared_prayers set consent_at=now()-interval '1 hour'
+      where session_id='${currentSession}' and member='${id(101)}'`);
     // Match by roster identity, not the display name. Never expose the original profile JSON.
     await setup(`update public.members set name='Person 1',
       custom_fields='{"profile_avatar":{"kind":"preset","preset":"bible-noah","extra":"private"}}'
@@ -629,7 +635,7 @@ test("prayer attendance is available after saving and can only be recorded by ad
     const topics = await gathering(3, "board", { session: currentSession });
     assert.ok(topics.every(p => !p.member && !p.account));
     assert.deepEqual(topics.filter(p => p.name === "Person 1").map(p => p.avatar), [
-      { kind: "preset", preset: "default" }, { kind: "preset", preset: "bible-noah" },
+      { kind: "preset", preset: "bible-noah" }, { kind: "preset", preset: "default" },
     ]);
     const [shared] = await gathering(3, "prayers", { session: currentSession });
     assert.deepEqual(shared.avatar, { kind: "preset", preset: "bible-noah" });
@@ -650,8 +656,17 @@ test("prayer attendance is available after saving and can only be recorded by ad
       ...delegateShare, revision: beforeProxyEdit.revision, body: "Synthetic proxy revision",
     }), { ok: true });
     const ownTopic = (await gathering(3, "board", { session: currentSession })).find(person => person.mine);
+    const ordered = async n => (await gathering(n, "board", { session: currentSession })).map(p => p.body);
+    const sequence = ["Synthetic revised topic", "Synthetic proxy revision", null];
+    for (const viewer of [1, 3, 9]) assert.deepEqual(await ordered(viewer), sequence);
+    await setup(`update app_private.shared_prayers set consent_at=now()+interval '1 hour'
+      where session_id='${currentSession}' and member='${id(101)}'`);
+    assert.deepEqual(await ordered(3), sequence);
+    assert.ok((await gathering(3, "board", { session: currentSession })).every(p =>
+      !("first_shared_at" in p) && !("consent_at" in p)));
     assert.deepEqual(await gathering(3, "withdraw", { session: currentSession, revision: beforeProxyEdit.revision }), { error: "changed" });
     assert.deepEqual(await gathering(3, "withdraw", { session: currentSession, revision: ownTopic.revision }), { ok: true });
+    assert.deepEqual(await ordered(3), [sequence[0], null, null]);
     await setup(`update app_private.gatherings set prayer_sharing_closed=true where prayer_id='${current}';`);
     assert.equal((await run(1, "view", {}, current)).canShare, false);
     assert.equal(await gathering(1, "board", { session: currentSession }), null);
