@@ -8,7 +8,7 @@ function mountDock() {
   const root = { scrollHeight: 1500, clientHeight: 800 };
   const attrs = new Set();
   const dock = Object.assign(new EventTarget(), {
-    offsetHeight: 64,
+    offsetHeight: 52,
     setAttribute: name => attrs.add(name),
     removeAttribute: name => attrs.delete(name),
     matches: () => false,
@@ -55,7 +55,7 @@ test("dock returns for keyboard focus and stops tracking outside its mobile layo
   assert.equal(scroll(75), false);
   dock.offsetHeight = 0;
   assert.equal(scroll(130), false);
-  dock.offsetHeight = 64;
+  dock.offsetHeight = 52;
   assert.equal(scroll(180), true);
   media.matches = false;
   media.dispatchEvent(new Event("change"));
