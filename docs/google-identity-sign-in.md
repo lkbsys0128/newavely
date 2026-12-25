@@ -2,7 +2,8 @@
 
 Newavely keeps the existing Supabase project, Google provider/identity, browser SSR cookie
 adapter, account registration gate, roles, and membership data. GIS replaces only the
-user-facing OAuth entry flow when explicitly enabled. Existing OAuth remains the fallback.
+user-facing OAuth entry flow when explicitly enabled. Environments without a GIS
+client ID continue to use the Google OAuth redirect.
 
 ## Configure before enabling
 
@@ -37,15 +38,14 @@ credential delivery consumes the nonce and retires the buttons. There is no
 One Tap prompt, auto-select, server-side credential endpoint, new storage,
 or custom token validation. The existing browser Supabase client writes its
 existing SSR session cookies, then navigates to the allowlisted return path.
-A cancellation before delivery permits a retry with the still-unused nonce; after
-delivery, a fresh page load is necessary for a new GIS attempt. The existing OAuth
-button is always available (secondary when GIS is ready).
+A cancellation before delivery permits a retry with the still-unused nonce. On
+a load or exchange error, the retry button reloads the page to get a fresh nonce.
 No identity linking, member creation, schema, RLS, role changes, or token logging is added.
 
 Google controls consent/chooser UI; depending on branding, browser, account, and
 FedCM support the visible name/domain and number of steps may differ. Test the
-actual screen, not just the rendered button. Where browser policy, script
-blocking, a popup failure, or an exchange error prevents GIS, use existing OAuth.
+actual screen, not just the rendered button. Where browser policy or script
+blocking prevents GIS, check the browser's Google sign-in settings.
 For an isolated Preview browser test, set `NEXT_PUBLIC_GOOGLE_FEDCM_BUTTON=false`
 on the specific Preview branch and rebuild to use Google's popup without FedCM.
 Clear that variable and rebuild to restore the default FedCM flow.
@@ -55,8 +55,9 @@ guidance; do not weaken global policies unnecessarily.
 ## Preview acceptance (do not use real congregation accounts without permission)
 
 - With the env unset, all guest surfaces retain the existing Google OAuth button.
-- Register the Preview origin; with the env set, check official Google button
-  and fallback, Korean/English, narrow mobile, dark/light, Chrome/FedCM and Safari.
+- Register the Preview origin; with the env set, check that the official Google
+  button is the only sign-in option in Korean/English, narrow mobile, dark/light,
+  Chrome/FedCM and Safari.
 - Using approved test identities, compare the same Supabase user UUID and Google
   provider ID before/after old and new sign-in. Verify no duplicate user or member.
 - Check existing member, pending unlinked member, and first-login account:

@@ -104,23 +104,32 @@ test("first-use guide starts collapsed and shows only examples for enabled featu
 
 test("guest login uses the same Google button and first-login help in every account surface", () => {
   const language = { useLanguage: () => ({ locale: "ko", t: key => key }) };
-  const getModule = appModuleLoader({ mocks: {
-    "@/components/language-provider": language, "../language-provider": language,
-  } });
-  const { Login } = getModule("src/components/member-space/common.tsx");
-  for (const props of [{ path: "/" }, { path: "/space" }, { path: "/prayer#notes", note: "prayer" }]) {
-    const $ = load(renderToStaticMarkup(createElement(Login, { viewer: "guest", ...props })));
-    const button = $(".google-button");
-    assert.equal(button.text(), "homeGoogleSignIn");
-    assert.equal(button.attr("aria-busy"), "false");
-    const notice = $(".google-sign-in-note");
-    assert.equal(notice.text(), "homeRegistrationNote");
-    assert.equal(button.attr("aria-describedby"), notice.attr("id"));
-    assert.equal($(".mx-login > p").text(), props.note === "prayer" ? "mxReflectionGuest" : props.path === "/" ? "" : "mxGuest");
+  for (const clientId of [undefined, "123-abc.apps.googleusercontent.com"]) {
+    const getModule = appModuleLoader({
+      mocks: { "@/components/language-provider": language, "../language-provider": language },
+      globals: { process: { env: { NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID: clientId } } },
+    });
+    const { Login } = getModule("src/components/member-space/common.tsx");
+    for (const props of [{ path: "/" }, { path: "/space" }, { path: "/prayer#notes", note: "prayer" }]) {
+      const $ = load(renderToStaticMarkup(createElement(Login, { viewer: "guest", ...props })));
+      const notice = $(".google-sign-in-note");
+      assert.equal(notice.text(), "homeRegistrationNote");
+      assert.equal($(".mx-login > p").text(), props.note === "prayer" ? "mxReflectionGuest" : props.path === "/" ? "" : "mxGuest");
+      if (clientId) {
+        assert.equal($(".google-identity-slot:not([hidden])").length, 1);
+        assert.equal($(".google-sign-in button").length, 0);
+      } else {
+        const button = $(".google-button");
+        assert.equal($(".google-identity-slot").length, 0);
+        assert.equal(button.text(), "homeGoogleSignIn");
+        assert.equal(button.attr("aria-busy"), "false");
+        assert.equal(button.attr("aria-describedby"), notice.attr("id"));
+      }
+    }
+    const pending = load(renderToStaticMarkup(createElement(Login, { viewer: "pending", path: "/prayer#notes", note: "prayer" })));
+    assert.equal(pending(".google-sign-in").length, 0);
+    assert.equal(pending(".mx-primary").text(), "mxConnect");
   }
-  const pending = load(renderToStaticMarkup(createElement(Login, { viewer: "pending", path: "/prayer#notes", note: "prayer" })));
-  assert.equal(pending(".google-button").length, 0);
-  assert.equal(pending(".mx-primary").text(), "mxConnect");
   const signIn = read("../src/components/google-sign-in.tsx");
   assert.match(signIn, /disabled=\{pending\}/);
   assert.match(signIn, /role="alert"/);
