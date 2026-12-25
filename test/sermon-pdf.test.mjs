@@ -63,9 +63,12 @@ test("a reflection-only patch preserves IDs, attachments, order, English sermon 
   assert.equal(content.englishSermon.text, "Existing English");
   assert.throws(() => mergeDiscussion([...rows, newBulletinRow("묵상 하기")], [candidate]));
   const pair = { ko: "순종", en: "obedience" };
-  const bilingual = parseBulletinGeneration("sharing", { introduction: pair, points: [{ text: pair, answer: pair, note: pair }], applications: pair, warnings: [] });
+  const bilingual = parseBulletinGeneration("sharing", { introduction: pair, points: [
+    { number: 1, before: "Faith begins with", answer: "small acts of obedience", after: ".", note: pair },
+    { number: 2, before: "Love means", answer: "walking together", after: ".", note: pair },
+  ], applications: "When? What will you do?", warnings: [] }, [], parseSermonPdf(guide, "group").discussion);
   const translated = mergeDiscussion(updated, [bilingual.rows[1]]);
-  assert.equal(translated[2].en.reflectionNotes.value[0].text, translated[2].en.body.value);
+  assert.equal(translated[2].en.reflectionNotes.value.map(item => item.text).join("\n\n"), translated[2].en.body.value);
   assert.equal(translated[2].en.reflectionNotes.source, JSON.stringify(translated[2].reflectionNotes));
   assert.equal(translated[0], rows[0]);
 });
