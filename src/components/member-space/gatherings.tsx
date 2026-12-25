@@ -101,12 +101,14 @@ export function Gatherings({
   session,
   prayer,
   shared = false,
+  onMyPrayerChanged,
 }: {
   actor: Actor;
   kind?: string;
   session?: string;
   prayer?: string;
   shared?: boolean;
+  onMyPrayerChanged?: () => void;
 }) {
   const { t, locale } = useLanguage();
   const myGroup = kind === "group" && !shared;
@@ -164,13 +166,13 @@ export function Gatherings({
           {t(!shared && reading && current && canReadPrayers(current) ? "mxCheckinDetails" : "mxBack")}
         </button>
       )}
-      {!selected && !current && (
+      {!shared && !selected && !current && (
         <Heading
-          eyebrow={shared ? "MY SPACE / OUR PRAYERS" : myGroup ? "MY SPACE / MY GROUP" : "COMMUNITY"}
+          eyebrow={myGroup ? "MY SPACE / MY GROUP" : "COMMUNITY"}
           title={myGroup ? listing.data?.groupName || t("mxMyGroup") : t(
-            shared ? "mxPrayers" : kind === "prayer" ? "mxPrayer" : kind === "worship" ? "mxWorship" : "mxGather",
+            kind === "prayer" ? "mxPrayer" : kind === "worship" ? "mxWorship" : "mxGather",
           )}
-          subtitle={myGroup || kind === "worship" ? undefined : t(shared ? "mxPrayersSub" : "mxGatherSub")}
+          subtitle={myGroup || kind === "worship" ? undefined : t("mxGatherSub")}
         />
       )}
       {!listing.data ? (
@@ -181,7 +183,8 @@ export function Gatherings({
         ) : current.kind === "worship" && kind !== "worship" ? (
           <SundayWorship actor={actor} />
         ) : reading && canReadPrayers(current) ? (
-          <Prayers key={current.session} actor={actor} item={current} title={title(current)} />
+          <Prayers key={current.session} actor={actor} item={current} title={title(current)}
+            onMyPrayerChanged={onMyPrayerChanged} />
         ) : current.kind === "prayer" ? (
           <Row icon={CalendarCheck} title={t("mxPrayerAttendance")} href={"/community?attendance=" + current.source} />
         ) : (
@@ -208,7 +211,7 @@ export function Gatherings({
             <RefreshCw size={16} aria-hidden />
             {t("mxRefresh")}
           </button>
-          {shared && <EraseClosed actor={actor} />}
+          {shared && <EraseClosed actor={actor} onErase={onMyPrayerChanged} />}
           {!shared && kind !== "worship" && <Row href="/prayer" icon={Heart} title={t("mxPrayer")} />}
         </>
       )}
@@ -238,7 +241,7 @@ function GroupMembers({ members }: { members: GroupMember[] }) {
   );
 }
 
-function EraseClosed({ actor }: { actor: Actor }) {
+function EraseClosed({ actor, onErase }: { actor: Actor; onErase?: () => void }) {
   const { t } = useLanguage();
   const { busy, error, run } = useMutation(actor);
   const [done, setDone] = useState(false);
@@ -250,7 +253,10 @@ function EraseClosed({ actor }: { actor: Actor }) {
         onClick={() => {
           if (!confirm(t("mxEraseAsk"))) return;
           setDone(false);
-          void run("erase_closed", {}, () => setDone(true));
+          void run("erase_closed", {}, () => {
+            setDone(true);
+            onErase?.();
+          });
         }}
       >
         {t("mxErase")}
@@ -498,7 +504,7 @@ export function MeetingPrayers({ actor, prayer, date, tools }: PrayerTools & { a
   return <Prayers key={item.session} actor={actor} item={item} tools={tools} />;
 }
 
-type PrayerProps = PrayerTools & { actor: Actor; item: Session; title?: string };
+type PrayerProps = PrayerTools & { actor: Actor; item: Session; title?: string; onMyPrayerChanged?: () => void };
 
 function Prayers(props: PrayerProps) {
   const { t } = useLanguage();
@@ -512,7 +518,7 @@ function Prayers(props: PrayerProps) {
   return <ActivePrayers {...props} />;
 }
 
-function ActivePrayers({ actor, item, title, tools }: PrayerProps) {
+function ActivePrayers({ actor, item, title, tools, onMyPrayerChanged }: PrayerProps) {
   const { locale, t } = useLanguage();
   const session = item.session;
   const result = usePrivate<Topic[]>(actor, item.board ? "board" : "prayers", { session }, 15000);
@@ -528,12 +534,16 @@ function ActivePrayers({ actor, item, title, tools }: PrayerProps) {
     agree(false);
     result.reload();
   }
+  function savedMyPrayer() {
+    done();
+    onMyPrayerChanged?.();
+  }
   const editor = edit && (
         <form
           onSubmit={(e) => {
             e.preventDefault();
             if (!consent || !edit.body.trim()) return;
-            void run(edit.member ? "share_for" : "share", { ...edit, session, consent }, done);
+            void run(edit.member ? "share_for" : "share", { ...edit, session, consent }, edit.member ? done : savedMyPrayer);
           }}
         >
           <label>
@@ -589,7 +599,7 @@ function ActivePrayers({ actor, item, title, tools }: PrayerProps) {
           {p.managed && <small>{t("mxManaged")}</small>}
           {p.body && p.mine && (
             <button type="button" disabled={busy || !!edit} onClick={() => {
-              if (confirm(t("mxWithdrawAsk"))) void run("withdraw", { session, revision: p.revision }, done);
+              if (confirm(t("mxWithdrawAsk"))) void run("withdraw", { session, revision: p.revision }, savedMyPrayer);
             }}>{t("mxWithdraw")}</button>
           )}
         </>}

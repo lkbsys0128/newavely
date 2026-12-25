@@ -41,6 +41,16 @@ export type Topic = {
   member?: string | null;
   managed?: boolean;
 };
+export const prayerHistoryKinds = ["prayer", "group"] as const;
+export const noteHistoryKinds = ["all", "reflection", "sermon"] as const;
+export type PrayerHistoryKind = (typeof prayerHistoryKinds)[number];
+export type NoteHistoryKind = (typeof noteHistoryKinds)[number];
+export const prayerHistoryPageSize = 8;
+export type PrayerHistory = {
+  counts: Record<PrayerHistoryKind, number>;
+  items: { session: string; date: string; groupName: string | null; body: string }[];
+  more: boolean;
+};
 export type Visit = { date: string; title: string | null; status: "present" | "absent" | "excused" };
 
 export function visitTitle(title: Visit["title"], t: (key: "mxPrayer" | "mxWorship" | "mxGroupEvent") => string) {
@@ -49,7 +59,10 @@ export function visitTitle(title: Visit["title"], t: (key: "mxPrayer" | "mxWorsh
   if (title === "주일 예배") return t("mxWorship");
   return title;
 }
-export const noteActions = ["current", "reflection", "note", "archive", "recent", "save", "delete"];
+export const noteActions = ["current", "reflection", "note", "archive", "filtered_archive", "recent", "save", "delete"];
+export function isHistoryMonth(value: unknown) {
+  return value == null || (typeof value === "string" && value.length === 7 && /^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$/.test(value));
+}
 export const worshipActions = ["worship_status", "worship_check"];
 export const prayerAttendanceActions = [
   "prayer_attendance_view",
@@ -81,7 +94,7 @@ export const meetingActions = [
 
 // OAuth uses the existing callback URL. Only local, fixed contexts are accepted.
 export function spaceReturnPath(value?: string) {
-  if (value === "/prayer#notes") return value;
+  if (value === "/prayer#notes" || value === "/space/notes?kind=reflection") return value;
   return value &&
     /^\/(?:space(?:\/(?:notes|attendance|prayers))?|community(?:\?(?:kind=(?:group|prayer|worship)|(?:session|prayer|attendance)=[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}))?|bulletin\?date=\d{4}-\d{2}-\d{2}#notes)$/.test(
       value,
