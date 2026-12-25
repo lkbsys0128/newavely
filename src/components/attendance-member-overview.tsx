@@ -5,6 +5,7 @@ import { Check, Circle, MessageSquare } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { useLanguage } from "@/components/language-provider";
+import { HealthInputHint } from "@/components/health-input-hint";
 import type { MessageKey } from "@/lib/i18n";
 import type { AttendanceEvent, Member } from "@/lib/types";
 import { attendanceNote, attendanceReasonInputCategories, type AttendanceFollowupDetails, type AttendanceReasonFilter } from "@/lib/attendance-followup";
@@ -248,6 +249,6 @@ export function AttendanceReasonFields({ member, attendanceDate, events, focusEv
     <label key={eventId + "-note"} className="reason-note-field">{t("atNote")}
       <textarea name="note" defaultValue={text} aria-describedby={noteGuidanceId} />
     </label>
-    <p id={noteGuidanceId} className={css.reasonScope}>{t("healthDetailsGuidance")}</p>
+    <HealthInputHint id={noteGuidanceId} className={css.reasonScope} />
   </>;
 }

@@ -1524,7 +1524,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
             <span id={`${noteGuidanceId}-label`}>메모</span>
             <input name="notes" placeholder="돌봄 메모" disabled={!canManageMembers}
               aria-labelledby={`${noteGuidanceId}-label`} aria-describedby={`${noteGuidanceId}-new`} />
-            <small className="meta" id={`${noteGuidanceId}-new`} lang={locale}>{t("healthDetailsGuidance")}</small>
+            <HealthInputHint id={`${noteGuidanceId}-new`} />
           </label>
           <label>
             역할
@@ -1842,7 +1842,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
                 커스텀 메모
                 <textarea name="notes" defaultValue={selectedMember.notes} disabled={!canManageSelectedMember} aria-describedby={`${noteGuidanceId}-edit`} />
               </label>
-              <small className="meta full-width" id={`${noteGuidanceId}-edit`} lang={locale}>{t("healthDetailsGuidance")}</small>
+              <HealthInputHint id={`${noteGuidanceId}-edit`} className="full-width" />
               <MemberMinistryEditor member={selectedMember} disabled={!canManageSelectedMember} />
               <div className="form-actions member-detail-actions full-width">
                 {memberDetailMessageMemberId === selectedMember.id ? <ActionMessage state={updateMemberState} /> : null}

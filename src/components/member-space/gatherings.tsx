@@ -7,6 +7,7 @@ import { CalendarCheck, Check, ChevronDown, CircleCheck, Heart, LockKeyhole, Plu
 import { visitTitle, type Actor, type GroupMember, type Session, type Sessions, type Topic, type Visit } from "@/lib/member-space";
 import { MemberAvatar } from "../member-avatar";
 import { useLanguage } from "../language-provider";
+import { HealthInputHint } from "../health-input-hint";
 import { Heading, Pager, Row, Status, useMutation, usePrivate } from "./common";
 
 const states = {
@@ -561,7 +562,7 @@ function ActivePrayers({ actor, item, title, tools, onMyPrayerChanged }: PrayerP
               onChange={(e) => setDraft({ ...edit, body: e.target.value })}
             />
           </label>
-          <small id={privacyHintId}>{t("mxPrivacy")}</small>
+          <HealthInputHint id={privacyHintId} message="mxPrivacy" />
           {draft && <>
             <label className="mx-consent">
               <input type="checkbox" checked={consent} required onChange={(e) => agree(e.target.checked)} />

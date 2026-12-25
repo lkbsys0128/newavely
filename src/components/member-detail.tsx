@@ -90,7 +90,7 @@ export function MemberDetailPageContent({
   prayerHistory?: React.ReactNode;
   attendanceEvents?: AttendanceEvent[];
 }) {
-  const { t, locale } = useLanguage();
+  const { t } = useLanguage();
   const noteGuidanceId = useId();
   const currentMember = members.find((item) => item.authUserId === user.id);
   const canManageMembers = canManageMemberDetail({
@@ -335,7 +335,7 @@ export function MemberDetailPageContent({
               메모
               <textarea name="notes" defaultValue={member.notes} disabled={!canEditProfile} aria-describedby={`${noteGuidanceId}-profile`} />
             </label>
-            <small className="meta full-width" id={`${noteGuidanceId}-profile`} lang={locale}>{t("healthDetailsGuidance")}</small>
+            <HealthInputHint id={`${noteGuidanceId}-profile`} className="full-width" />
             <div className="form-actions full-width">
               <ActionMessage state={profileState} />
               <button className="primary-button" type="submit" disabled={!canEditProfile || isSavingProfile}>
@@ -458,7 +458,7 @@ export function MemberDetailPageContent({
                   메모
                   <textarea name="note" required defaultValue={followup.note} disabled={!canManageMembers} aria-describedby={`${noteGuidanceId}-${followup.id}`} />
                 </label>
-                <small className="meta full-width" id={`${noteGuidanceId}-${followup.id}`} lang={locale}>{t("healthDetailsGuidance")}</small>
+                <HealthInputHint id={`${noteGuidanceId}-${followup.id}`} className="full-width" />
                 <div className="person-block">
                   <strong>{careFollowupStatusLabels[followup.status]}</strong>
                   <span>
@@ -514,7 +514,7 @@ export function MemberDetailPageContent({
             메모
             <textarea name="note" required disabled={!canManageMembers} aria-describedby={`${noteGuidanceId}-new`} />
           </label>
-          <small className="meta full-width" id={`${noteGuidanceId}-new`} lang={locale}>{t("healthDetailsGuidance")}</small>
+          <HealthInputHint id={`${noteGuidanceId}-new`} className="full-width" />
           <div className="form-actions full-width">
             <ActionMessage state={createFollowupState} />
             <button className="primary-button" type="submit" disabled={!canManageMembers || isCreatingFollowup}>

@@ -2,9 +2,13 @@
 
 import { useLanguage } from "./language-provider";
 
-export function HealthInputHint({ id, className }: { id?: string; className?: string }) {
+export function HealthInputHint({ id, className, message = "healthDetailsGuidance" }: {
+  id?: string;
+  className?: string;
+  message?: "healthDetailsGuidance" | "mxPrivacy";
+}) {
   const { locale, t } = useLanguage();
-  return <small id={id} className={className ? "meta " + className : "meta"} lang={locale}>
-    {t("healthDetailsGuidance")}
-  </small>;
+  const classes = className ? "meta health-input-hint " + className : "meta health-input-hint";
+
+  return <small id={id} className={classes} lang={locale}>{t(message)}</small>;
 }
