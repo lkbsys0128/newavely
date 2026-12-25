@@ -1,6 +1,6 @@
 import { AppPageGate } from "@/components/app-page-gate";
 import { DashboardOverview, MemberDashboardNotes } from "@/components/dashboard";
-import { getAppPageData } from "@/lib/app-page-data";
+import { getHomePageData } from "@/lib/app-page-data";
 import { Suspense } from "react";
 import { GuestCover, OpenCheckIns } from "@/components/member-space/navigation";
 import { spaceEnabled, spaceViewer } from "@/lib/supabase/member-space";
@@ -15,27 +15,32 @@ async function DashboardAttendance() {
 }
 
 export default async function HomePage() {
-  const data = await getAppPageData({ page: "dashboard" });
+  const data = await getHomePageData();
+  const attendance = spaceEnabled && <Suspense fallback={null}><DashboardAttendance /></Suspense>;
+  if (data.status === "member-home") {
+    return (
+      <main className="main-content management-content">
+        {attendance}
+        <MemberDashboardNotes messages={data.memberStatusMessages} />
+      </main>
+    );
+  }
   const edition = <Suspense fallback={<WeeklyEditionLink state="loading" />}><PublicWeeklyEdition /></Suspense>;
 
   return (
     <AppPageGate data={data} authPanel={<GuestCover edition={edition} />}>
       {(readyData) => (
         <>
-          {spaceEnabled && <Suspense fallback={null}><DashboardAttendance /></Suspense>}
-          {readyData.user.role === "member" ? (
-            <MemberDashboardNotes messages={readyData.memberStatusMessages} />
-          ) : (
-            <DashboardOverview
-              user={readyData.user}
-              members={readyData.members}
-              groups={readyData.groups}
-              attendanceEvents={readyData.attendanceEvents}
-              memberStatusMessages={readyData.memberStatusMessages}
-              dashboardMetrics={readyData.dashboardMetrics}
-              globalStats={readyData.globalStats}
-            />
-          )}
+          {attendance}
+          <DashboardOverview
+            user={readyData.user}
+            members={readyData.members}
+            groups={readyData.groups}
+            attendanceEvents={readyData.attendanceEvents}
+            memberStatusMessages={readyData.memberStatusMessages}
+            dashboardMetrics={readyData.dashboardMetrics}
+            globalStats={readyData.globalStats}
+          />
         </>
       )}
     </AppPageGate>

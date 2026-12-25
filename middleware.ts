@@ -11,5 +11,12 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|\\.well-known/workflow/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  // Only these exact public routes can skip refresh, and only with no cookies.
+  // Match any Cookie header so chunked sessions and custom cookie names still work.
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|\\.well-known/workflow/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$|(?:bulletin|guide|prayer|links|api/seasonal-setting)?$).*)",
+    { source: "/", has: [{ type: "header", key: "cookie" }] },
+    { source: "/:page(bulletin|guide|prayer|links)", has: [{ type: "header", key: "cookie" }] },
+    { source: "/api/seasonal-setting", has: [{ type: "header", key: "cookie" }] },
+  ],
 };

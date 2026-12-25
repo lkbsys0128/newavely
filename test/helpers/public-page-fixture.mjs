@@ -46,6 +46,9 @@ export function publicPageFixture({ role = "member", status = "active", user = t
     storage: { from: bucket => ({ createSignedUrl: (path, ttl) => invoke("signed", { bucket, path, ttl }) }) },
   };
   const load = appModuleLoader({ read, mocks: {
+    "@/lib/supabase/cached-public-read": {
+      cachedPublicRead: (_, project) => () => project({ rpc: supabase.rpc }),
+    },
     "@/lib/supabase/individual-access": { renderAccess: async () => access },
     "@/lib/supabase/env": { hasSupabaseEnv: () => true },
     "@/lib/supabase/request-auth": { getRequestAuth: async () => ({ ...await invoke("auth"), supabase }) },

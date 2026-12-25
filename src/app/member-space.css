@@ -102,7 +102,7 @@
   justify-content: center;
   background: none;
   border: 0;
-  padding: 8px 4px;
+  padding: 8px 10px;
   text-decoration: none;
   font: inherit;
   color: var(--accent);
@@ -129,7 +129,7 @@
   gap: 16px;
   text-align: left;
   align-items: center;
-  padding: 17px 0;
+  padding: 17px var(--row-inset);
   border: 0;
   border-radius: 0;
   border-bottom: 1px solid var(--line);
@@ -152,6 +152,150 @@
   font-size: clamp(1.5rem, 5vw, 2rem);
   line-height: 1.3;
   font-weight: var(--font-weight-ui);
+}
+.mx .mx-history-header {
+  margin-bottom: 16px;
+}
+.mx .mx-history-header h1 {
+  margin-bottom: 4px;
+}
+.mx .mx-history-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  column-gap: 12px;
+  margin-bottom: 8px;
+}
+.mx .mx-history-toolbar h2 {
+  margin: 0;
+}
+.mx .mx-note-history-toolbar {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.mx .mx-history-toolbar .mx-history-month-trigger {
+  padding-inline: 10px;
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.mx .mx-history-month-trigger svg {
+  flex: none;
+  color: var(--accent);
+}
+.mx .mx-history-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.mx .mx-note-history-filters {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.mx .mx-history-filters button,
+.mx .mx-history-month-dialog :is(.mx-history-month-grid button, .mx-history-month-all) {
+  color: var(--ink);
+  border: 1px solid transparent;
+}
+.mx .mx-history-filters button[aria-pressed="true"],
+.mx .mx-history-month-dialog button[aria-pressed="true"] {
+  background: var(--interaction-selected);
+  color: var(--interaction-selected-ink);
+  border-color: var(--interaction-selected-border);
+  font-weight: var(--font-weight-ui);
+}
+.mx .mx-history-filters button span {
+  font-size: var(--meta-text-size, 14px);
+  font-variant-numeric: tabular-nums;
+}
+.mx.mx-history-month-dialog {
+  width: min(360px, 100% - 32px);
+}
+.mx .mx-history-year {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  text-align: center;
+  margin-block: 8px 4px;
+}
+.mx .mx-history-month-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.mx .mx-history-month-all {
+  width: 100%;
+  margin-block: 8px;
+}
+.mx .mx-note-history-search {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  margin: 0;
+}
+.mx .mx-note-history-list h2.mx-meta {
+  margin-block: 14px 3px;
+}
+.mx .mx-prayer-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.mx .mx-prayer-history-list li {
+  border-bottom: 1px solid var(--line);
+}
+.mx .mx-prayer-history-list summary,
+.mx .mx-prayer-history-gatherings > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--ink);
+  min-height: 48px;
+  padding-block: 10px;
+  cursor: pointer;
+  font-weight: var(--font-weight-ui);
+}
+.mx .mx-prayer-history-list summary::-webkit-details-marker,
+.mx .mx-prayer-history-gatherings > summary::-webkit-details-marker {
+  display: none;
+}
+.mx .mx-prayer-history-list summary svg,
+.mx .mx-prayer-history-gatherings > summary svg {
+  flex: none;
+  color: var(--mx-secondary);
+}
+.mx .mx-prayer-history-list details[open] > summary svg,
+.mx .mx-prayer-history-gatherings[open] > summary svg {
+  transform: rotate(180deg);
+}
+.mx .mx-prayer-history-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+}
+.mx .mx-prayer-history-excerpt {
+  flex-basis: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--mx-secondary);
+  font-weight: normal;
+}
+.mx .mx-prayer-history-list details[open] .mx-prayer-history-excerpt {
+  display: none;
+}
+.mx .mx-prayer-history-list details > p {
+  margin: 0 0 14px;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+.mx .mx-prayer-history-gatherings {
+  margin-bottom: 20px;
+  border-block: 1px solid var(--line);
 }
 .mx .mx-worship-toggle .mx-worship-check {
   color: var(--accent-3);
@@ -294,16 +438,58 @@ details.mx-prayer-records {
 .mx-prayer-records li svg {
   color: var(--accent);
 }
+:root .prayer-worship-list .prayer-worship-row:has(> .prayer-sharing-bar) {
+  display: block;
+  --sharing-offset: 61px;
+  scroll-margin-block-start: var(--sharing-offset);
+}
+@media (max-width: 760px) {
+  :root .prayer-worship-list .prayer-worship-row:has(> .prayer-sharing-bar) {
+    --sharing-offset: calc(var(--mobile-app-bar-height) + env(safe-area-inset-top));
+    scroll-margin-block-start: 0;
+  }
+}
+.prayer-sharing-bar {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+}
+.prayer-sharing-bar[data-open="true"] {
+  position: sticky;
+  top: var(--sharing-offset);
+  z-index: 5;
+  padding-block: 4px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.prayer-sharing-bar .prayer-sharing-tools { display: flex; grid-area: 1 / 3; }
+.prayer-sharing-tools:empty, .prayer-sharing-intro:empty { display: none; }
+.prayer-sharing-intro { padding-inline-start: 34px; }
+.prayer-sharing-tools button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  min-width: 44px; min-height: 44px; padding: 4px 6px;
+  color: var(--accent); background: transparent; border: 0; cursor: pointer;
+  font: inherit; font-size: .875rem; font-variant-numeric: tabular-nums;
+}
+.prayer-sharing-tools button:disabled { cursor: default; }
+.prayer-sharing-tools button:enabled:hover { background: var(--interaction-hover); }
+.prayer-sharing-tools button:focus-visible { outline: 2px solid var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .prayer-sharing-tools [aria-busy="true"] svg { animation: prayer-refresh .9s linear infinite; }
+}
+@keyframes prayer-refresh { to { transform: rotate(1turn); } }
 .prayer-worship-content .prayer-sharing-toggle {
   display: flex;
   justify-content: space-between;
-  width: 100%;
+  /* Extend into the column gap so the title still lines up with the program. */
+  width: calc(100% + 16px);
   text-align: start;
   align-items: center;
   min-height: 44px;
-  margin-block: -9px;
+  margin: 0 -8px;
   gap: 6px;
-  padding: 0;
+  padding: 0 8px;
   background: transparent;
   border: 0;
   cursor: pointer;
@@ -312,13 +498,60 @@ details.mx-prayer-records {
   font-size: 16px;
   line-height: 1.65;
 }
+.prayer-sharing-bar[data-open="true"] .prayer-sharing-toggle {
+  justify-content: flex-start;
+  gap: 8px;
+  font-size: 1rem;
+}
 .prayer-sharing-toggle > svg { flex-shrink: 0; color: var(--accent); }
 .prayer-worship-content .prayer-sharing-toggle:is(:hover, :active) { background: var(--interaction-hover); }
 .prayer-sharing-toggle:focus-visible { outline: 2px solid var(--accent); }
 .prayer-sharing-toggle[aria-expanded="true"] > svg { transform: rotate(180deg); }
 .prayer-sharing-panel:not([hidden]) { grid-column: 1 / -1; padding: 14px 0 4px; }
-.prayer-sharing-panel .mx-block { padding-block: 12px 0; }
-.prayer-sharing-panel .mx-topic-line h2 { font-size: 16px; }
+.mx .mx-topic-access { margin-block-end: 16px; }
+.mx .mx-topic-access small { font-size: .8125rem; line-height: 1.6; text-wrap: pretty; }
+.mx .mx-topic-access small + small { margin-inline-start: 22px; }
+.mx .mx-topic {
+  padding-block: 18px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
+}
+.mx .mx-topic-line h2 {
+  gap: 10px;
+  font-size: 1.0625rem;
+  font-weight: var(--font-weight-ui);
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.mx .mx-topic-line h2 .member-avatar { flex-shrink: 0; width: 32px; height: 32px; }
+.mx .mx-topic-line button, .mx .mx-topic > button { font-size: .875rem; }
+.mx .mx-topic .mx-body {
+  margin: 10px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+  text-wrap: pretty;
+  color: color-mix(in srgb, var(--ink) 80%, var(--secondary-ink));
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.75;
+}
+.mx .mx-topic form { margin-block-start: 12px; }
+.mx .mx-topic form > label:first-child { margin: 0; gap: 6px; font-size: .875rem; }
+@media (min-width: 600px) {
+  .mx .mx-topic .mx-body {
+    margin-block-start: 6px;
+    margin-inline-start: 42px;
+    max-width: 64ch;
+  }
+}
+.mx .mx-topic-pending { border-top: 1px solid var(--line); }
+.mx-topic-pending > summary {
+  display: flex; align-items: center; justify-content: space-between; min-height: 48px;
+  color: var(--secondary-ink); font-size: .875rem; cursor: pointer;
+}
+.mx-topic-pending > summary::-webkit-details-marker { display: none; }
+.mx-topic-pending[open] > summary svg { transform: rotate(180deg); }
+.mx .mx-topic-pending .mx-topic { padding: 6px 0; }
 .prayer-sharing-panel .mx-topic-line, .mx-prayer-attendance .mx-tools { scroll-margin-bottom: 150px; }
 .page-view:has(> .mx-note-trigger),
 .web-bulletin:has(.mx-note-trigger) {
@@ -343,7 +576,8 @@ details.mx-prayer-records {
 }
 .page-view:has(> .mx-attendance-trigger) { padding-bottom: 132px; }
 .mx-note-trigger.mx-attendance-trigger {
-  translate: 0 -62px;
+  --trigger-offset: -62px;
+  translate: 0 var(--trigger-offset);
   background: var(--surface);
   border: 1px solid var(--line);
   color: var(--accent);
@@ -595,7 +829,7 @@ html:has(.mx-notes[open]) { overflow: hidden; }
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) 20px;
   gap: 14px;
-  padding: 12px 4px;
+  padding: 12px var(--row-inset);
   color: var(--ink);
   border-radius: 0;
   border-bottom: 1px solid var(--line);
@@ -628,7 +862,7 @@ html:has(.mx-notes[open]) { overflow: hidden; }
   display: flex;
   justify-content: flex-start;
   gap: 9px;
-  padding: 8px 4px;
+  padding: 8px var(--row-inset);
   color: var(--ink);
   min-height: 50px;
   font-size: 15px;
@@ -702,15 +936,15 @@ html:has(.mx-notes[open]) { overflow: hidden; }
     padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
   .mx-bottom a {
-    min-height: var(--mobile-dock-height);
+    min-height: calc(var(--mobile-dock-height) - 1px);
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 3px;
     justify-content: center;
     align-items: center;
     color: var(--secondary-ink);
     text-decoration: none;
-    padding: 5px 2px;
+    padding: 4px 2px;
     font-size: .6875rem;
     line-height: 1.15;
     text-align: center;

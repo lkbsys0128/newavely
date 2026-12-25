@@ -7,6 +7,7 @@ import { useLanguage } from "./language-provider";
 import { AiSkillGuide } from "./ai-skill-guide";
 import { getSermon, listSermons, getPreparedBulletinParts, type SermonSummary } from "@/app/sermons/actions";
 import { applySermon, type Sermon } from "@/lib/sermons";
+import { discussionRows, mergeDiscussion } from "@/lib/sermon-pdf";
 import type { BulletinContent } from "@/lib/bulletin-content";
 import type { GenerationCandidate, GenerationKind } from "@/lib/bulletin-generation";
 import type { MessageKey } from "@/lib/i18n";
@@ -50,6 +51,27 @@ export function BulletinSermonSource({ content, date, onChange, onBusy, ai = tru
     catch { setMessage("sermonLoadFailed"); }
     finally { setBusy(null); onBusy(false); }
   }
+  async function applySelected(reflectionOnly: boolean, generated?: GenerationCandidate) {
+    if (!selected || busy) return;
+    if (selected.data.date !== date && (reflectionOnly || !confirm(t("sermonDateMismatch")))) return;
+    if (!confirm(t(reflectionOnly ? "sermonReflectionConfirm" : "sermonApplyConfirm"))) return;
+    setBusy("load"); onBusy(true);
+    try {
+      const current = await getSermon(selected.id);
+      if (!current.sermon || current.sermon.version !== selected.version || current.sermon.state !== "ready") { setMessage("sermonConflict"); return; }
+      if (reflectionOnly) {
+        const next = structuredClone(currentContent.current);
+        const candidates = generated?.rows ?? discussionRows(current.sermon.data);
+        const reflection = candidates.find(row => row.title === "묵상하기");
+        if (!reflection) { setMessage("pdfConflict"); return; }
+        try { next.sections[2].rows = mergeDiscussion(next.sections[2].rows, [reflection]); }
+        catch { setMessage("pdfConflict"); return; }
+        onChange(next);
+      } else onChange(applySermon(currentContent.current, current.sermon));
+      setMessage("pdfApplied");
+    } catch { setMessage("sermonLoadFailed"); }
+    finally { setBusy(null); onBusy(false); }
+  }
   async function generate(kind: GenerationKind) {
     if (!selected || busy || run.current) return;
     if (selected.data.date !== date && !confirm(t("sermonDateMismatch"))) return;
@@ -89,17 +111,10 @@ export function BulletinSermonSource({ content, date, onChange, onBusy, ai = tru
     {!ready.length ? <p>{t("sermonNone")}</p> : null}
     {selected ? <>
       <p>{selected.data.passage} · {selected.data.preacher}</p>
-      <button type="button" className="secondary-button" disabled={Boolean(busy)} onClick={async () => {
-        if (selected.data.date !== date && !confirm(t("sermonDateMismatch"))) return;
-        if (!confirm(t("sermonApplyConfirm"))) return;
-        setBusy("load"); onBusy(true);
-        try {
-          const current = await getSermon(selected.id);
-          if (!current.sermon || current.sermon.version !== selected.version || current.sermon.state !== "ready") { setMessage("sermonConflict"); return; }
-          onChange(applySermon(currentContent.current, selected));
-        } catch { setMessage("sermonLoadFailed"); }
-        finally { setBusy(null); onBusy(false); }
-      }}>{t("sermonApply")}</button>
+      <div className={styles.actions}>
+        <button type="button" className="secondary-button" disabled={Boolean(busy)} onClick={() => void applySelected(false)}>{t("sermonApply")}</button>
+        {date === selected.data.date && <button type="button" className="secondary-button" disabled={Boolean(busy)} onClick={() => void applySelected(true)}>{t("sermonReflectionOnly")}</button>}
+      </div>
       {ai && <div className={styles.generationActions}>{kinds.map(({ kind, label }) => <div key={kind}>
         <button type="button" className="secondary-button" disabled={Boolean(busy)} onClick={() => void generate(kind)}><Sparkles size={16} />{t(busy === kind ? "sermonGenerating" : label)}</button>
         <AiSkillGuide kind={kind} />
@@ -119,6 +134,7 @@ export function BulletinSermonSource({ content, date, onChange, onBusy, ai = tru
           {result.events?.map(row => <p key={row.id}>{row.schedule?.date} · {row.schedule?.time || t(row.schedule?.allDay ? "sermonAllDay" : "sermonUnknownTime")} · {row.title}</p>)}
           {result.warnings.length ? <><h3>{t("sermonWarnings")}</h3><ul>{result.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></> : null}
         </div>
+        {kind === "sharing" && date === selected?.data.date && <button type="button" className="secondary-button" disabled={Boolean(busy)} onClick={() => void applySelected(true, result)}>{t("sermonReflectionOnly")}</button>}
         <button className="primary-button" type="button" disabled={Boolean(busy)} onClick={() => {
           if (!confirm(t("sermonReplaceConfirm"))) return;
           const next = structuredClone(content);

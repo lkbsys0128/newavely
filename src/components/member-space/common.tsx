@@ -5,6 +5,7 @@ import { useEffect, useState, useRef, type ReactNode } from "react";
 import { ArrowUpRight, type LucideIcon } from "lucide-react";
 import type { Actor, Viewer } from "@/lib/member-space";
 import type { MessageKey } from "@/lib/i18n";
+import { startVisibleRead } from "@/lib/visible-read";
 import { createClient } from "@/lib/supabase/browser";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { GoogleSignIn } from "../google-sign-in";
@@ -20,7 +21,7 @@ const messages: Record<string, MessageKey> = {
   unavailable: "mxUnavailable",
 };
 
-export async function invoke<T>(actor: Actor, op: string, args: object = {}, keepalive = false): Promise<T> {
+export async function invoke<T>(actor: Actor, op: string, args: object = {}, keepalive = false, signal = AbortSignal.timeout(15000)): Promise<T> {
   const response = await fetch("/api/member-space", {
     method: "POST",
     cache: "no-store",
@@ -28,7 +29,7 @@ export async function invoke<T>(actor: Actor, op: string, args: object = {}, kee
     credentials: "same-origin",
     headers: { "content-type": "application/json", "x-newavely": "member" },
     body: JSON.stringify({ ...actor, op, args }),
-    signal: AbortSignal.timeout(15000),
+    signal,
   });
   const data = await response.json();
   if (!response.ok || data.error) throw new Error(data.error || "retry");
@@ -41,40 +42,22 @@ export function errorKey(error: unknown): MessageKey {
     : "mxError";
 }
 
-export function usePrivate<T>(actor: Actor, op: string, args: object = {}, poll = 0, delay = 0) {
+export function usePrivate<T>(actor: Actor, op: string, args: object = {}, poll: number | ((data: T) => number) = 0, delay = 0) {
   const key = JSON.stringify([actor, op, args]);
   const [version, refresh] = useState(0);
-  const [result, set] = useState<{ key: string; data?: T; error?: MessageKey }>();
+  const [result, set] = useState<{ key: string; version: number; data?: T; error?: MessageKey }>();
   useEffect(() => {
-    let current = true,
-      sequence = 0;
-    const load = () => {
-      const token = ++sequence;
-      if (document.hidden) {
-        set(undefined);
-        return;
-      }
-      const [who, action, input] = JSON.parse(key);
-      invoke<T>(who, action, input).then(
-        (data) => {
-          if (current && token === sequence) set({ key, data });
-        },
-        (error) => {
-          if (current && token === sequence) set({ key, error: errorKey(error) });
-        },
-      );
-    };
-    const timer = window.setTimeout(load, delay);
-    const interval = poll ? window.setInterval(load, poll) : undefined;
-    document.addEventListener("visibilitychange", load);
-    return () => {
-      current = false;
-      window.clearTimeout(timer);
-      window.clearInterval(interval);
-      document.removeEventListener("visibilitychange", load);
-    };
+    const [who, action, input] = JSON.parse(key);
+    return startVisibleRead<T>({
+      delay, interval: poll, timeout: 15_000,
+      read: signal => invoke<T>(who, action, input, false, signal),
+      receive: data => set({ key, version, data }),
+      onError: error => set({ key, version, error: errorKey(error) }),
+      clearPrivate: () => set(undefined),
+    });
   }, [key, version, poll, delay]);
-  return { ...(result?.key === key ? result : {}), reload: () => refresh((v) => v + 1) };
+  const current = result?.key === key ? result : undefined;
+  return { ...current, refreshing: !!current && current.version !== version, reload: () => refresh((v) => v + 1) };
 }
 
 export function PrivateBoundary({ actor, children }: { actor: Actor; children: ReactNode }) {

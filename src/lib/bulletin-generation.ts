@@ -1,15 +1,24 @@
 import { z } from "zod";
 import type { Sermon } from "./sermons";
+import { reflectionDraft, type Discussion } from "./sermon-pdf";
+import { reflectionParts } from "./bulletin-reflection";
 import { newBulletinRow, type BulletinRow } from "./bulletin-content";
 import { validAnnouncementDate } from "./bulletin-announcement-priority";
 import { deduplicateCalendarRows } from "./bulletin-calendar";
 
 const pair = z.object({ ko: z.string().max(6000), en: z.string().max(8000) }).strict();
+const summary = z.object({ ko: z.string().trim().min(1).max(6000), en: z.string().trim().min(1).max(8000) }).strict();
+const sharingPoint = z.object({
+  number: z.number().int().min(1).max(12),
+  before: z.string().max(2000), answer: z.string().max(500), after: z.string().max(2000),
+  note: summary,
+}).strict();
 export const generationKind = z.enum(["sermon", "sharing", "announcements"]);
 export type GenerationKind = z.infer<typeof generationKind>;
 export const generationSchemas = {
   sermon: z.object({ title: z.string().min(1).max(120), passage: z.string().min(1).max(200), text: z.string().min(1).max(100000), warnings: z.array(z.string().max(500)).max(20) }).strict(),
-  sharing: z.object({ introduction: pair, points: z.array(z.object({ text: pair, answer: pair, note: pair }).strict()).min(1).max(12), applications: pair, warnings: z.array(z.string().max(500)).max(20) }).strict(),
+  sharing: z.object({ introduction: summary, points: z.array(sharingPoint).min(1).max(12),
+    applications: z.string().trim().min(1).max(8000), warnings: z.array(z.string().max(500)).max(20) }).strict(),
   announcements: z.object({ items: z.array(z.object({ sourceIds: z.array(z.string()).min(1).max(50), title: z.object({ ko: z.string().max(120), en: z.string().max(120) }).strict(), body: pair,
     events: z.array(z.object({ date: z.string(), time: z.string(), allDay: z.boolean() }).strict()).max(20),
   }).strict()).max(50), excludedSourceIds: z.array(z.string()).max(50), warnings: z.array(z.string().max(500)).max(20) }).strict(),
@@ -30,24 +39,45 @@ export function hasExplicitAnnouncementTime(source: string, time: string) {
 function bilingualRow(title: string, titleEn: string, body: { ko: string; en: string }): BulletinRow {
   return { ...newBulletinRow(title), body: body.ko, en: { title: { source: title, value: titleEn }, body: { source: body.ko, value: body.en } } };
 }
-export function parseBulletinGeneration(kind: GenerationKind, raw: unknown, sourceRows: BulletinRow[] = []): GenerationCandidate {
+function englishReflection(point: z.infer<typeof sharingPoint>, hasBlank: boolean) {
+  // Keep apostrophes inside the blank distinct from its closing quote.
+  const answer = point.answer.trim().replace(/^(?:‘(.*)’|'(.*)'|“(.*)”|"(.*)")$/, "$1$2$3$4").trim().replace(/’/g, "'");
+  const before = point.before.trim().replace(/'/g, "’");
+  const after = point.after.trim().replace(/'/g, "’");
+  if (Boolean(answer) !== hasBlank || (!hasBlank && (!before || after)) || answer.includes("‘")) throw new Error("invalid_answer");
+  const sentence = before + (before && answer ? " " : "") + (answer ? `‘${answer}’` : "")
+    + (after && !/^[.,!?;:’]/.test(after) ? " " : "") + after;
+  const blanks = reflectionParts(sentence).filter(part => part.answer);
+  if (/[\r\n]/.test(sentence) || blanks.length !== Number(hasBlank) || (hasBlank && blanks[0].text !== answer)) {
+    throw new Error("invalid_answer");
+  }
+  return `${point.number}. ${sentence}`;
+}
+
+export function parseBulletinGeneration(kind: GenerationKind, raw: unknown, sourceRows: BulletinRow[] = [], source?: Discussion): GenerationCandidate {
   if (kind === "sermon") {
     const data = generationSchemas.sermon.parse(raw);
     return { kind, warnings: data.warnings, englishSermon: { title: data.title, text: data.text }, scriptureEnglish: data.passage };
   }
   if (kind === "sharing") {
-    const data = generationSchemas.sharing.parse(raw);
-    const paragraphs = (language: "ko" | "en") => data.points.map((point, index) => {
-      const answer = point.answer[language]; const text = point.text[language];
+    const parsed = generationSchemas.sharing.safeParse(raw);
+    if (!parsed.success) throw new Error("invalid_sharing");
+    const data = parsed.data;
+    if (!source || data.points.length !== source.reflections.length) throw new Error("invalid_sharing");
+    const en = data.points.map((point, i) => {
+      if (point.number !== i + 1) throw new Error("invalid_sharing");
+      const { text, answer } = source.reflections[i];
       if (answer && !text.includes(answer)) throw new Error("invalid_answer");
-      return `${index + 1}. ${answer ? text.replace(answer, `‘${answer}’`) : text}`;
+      return englishReflection(point, Boolean(answer));
     });
-    const ko = paragraphs("ko"), en = paragraphs("en");
-    if (ko.join("\n\n").length > 10000 || en.join("\n\n").length > 10000) throw new Error("too_large");
-    const row = bilingualRow("묵상하기", "Reflection", { ko: ko.join("\n\n"), en: en.join("\n\n") });
-    row.reflectionNotes = ko.map((text, i) => ({ text, note: data.points[i].note.ko }));
+    const ko = reflectionDraft(source.reflections);
+    const body = en.join("\n\n");
+    if (ko.body.length > 10000 || body.length > 10000) throw new Error("invalid_sharing");
+    const row = bilingualRow("묵상하기", "Reflection", { ko: ko.body, en: body });
+    row.reflectionNotes = ko.reflectionNotes.map(({ text }, i) => ({ text, note: data.points[i].note.ko }));
     row.en!.reflectionNotes = { source: JSON.stringify(row.reflectionNotes), value: en.map((text, i) => ({ text, note: data.points[i].note.en })) };
-    return { kind, warnings: data.warnings, rows: [bilingualRow("도입", "Introduction", data.introduction), row, bilingualRow("적용하기", "Application", data.applications)] };
+    return { kind, warnings: data.warnings, rows: [bilingualRow("도입", "Introduction", data.introduction), row,
+      bilingualRow("적용하기", "Application", { ko: source.applications, en: data.applications })] };
   }
   const data = generationSchemas.announcements.parse(raw);
   const sources = new Map(sourceRows.map(row => [row.id, row]));
@@ -95,5 +125,6 @@ export function parseBulletinGeneration(kind: GenerationKind, raw: unknown, sour
 export function bulletinGenerationInput(kind: GenerationKind, sermon: Sermon, date: string, rows: BulletinRow[]) {
   if (kind === "announcements") return { date, announcements: rows.map(({ id, title, body, url }) => ({ id, title, body, url })) };
   if (kind === "sermon") return { title: sermon.data.title, passage: sermon.data.passage, manuscript: sermon.data.manuscript };
-  return { title: sermon.data.title, passage: sermon.data.passage, introduction: sermon.data.introduction, reflections: sermon.data.reflections, applications: sermon.data.applications };
+  return { title: sermon.data.title, passage: sermon.data.passage, introduction: sermon.data.introduction,
+    reflections: sermon.data.reflections.map((point, i) => ({ ...point, number: i + 1 })), applications: sermon.data.applications };
 }

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
+import { createPortal } from "react-dom";
 import { CalendarCheck, Check, ChevronDown, CircleCheck, Heart, LockKeyhole, Plus, RefreshCw, Users } from "lucide-react";
 import { visitTitle, type Actor, type GroupMember, type Session, type Sessions, type Topic, type Visit } from "@/lib/member-space";
 import { MemberAvatar } from "../member-avatar";
@@ -100,12 +101,14 @@ export function Gatherings({
   session,
   prayer,
   shared = false,
+  onMyPrayerChanged,
 }: {
   actor: Actor;
   kind?: string;
   session?: string;
   prayer?: string;
   shared?: boolean;
+  onMyPrayerChanged?: () => void;
 }) {
   const { t, locale } = useLanguage();
   const myGroup = kind === "group" && !shared;
@@ -163,13 +166,13 @@ export function Gatherings({
           {t(!shared && reading && current && canReadPrayers(current) ? "mxCheckinDetails" : "mxBack")}
         </button>
       )}
-      {!selected && !current && (
+      {!shared && !selected && !current && (
         <Heading
-          eyebrow={shared ? "MY SPACE / OUR PRAYERS" : myGroup ? "MY SPACE / MY GROUP" : "COMMUNITY"}
+          eyebrow={myGroup ? "MY SPACE / MY GROUP" : "COMMUNITY"}
           title={myGroup ? listing.data?.groupName || t("mxMyGroup") : t(
-            shared ? "mxPrayers" : kind === "prayer" ? "mxPrayer" : kind === "worship" ? "mxWorship" : "mxGather",
+            kind === "prayer" ? "mxPrayer" : kind === "worship" ? "mxWorship" : "mxGather",
           )}
-          subtitle={myGroup || kind === "worship" ? undefined : t(shared ? "mxPrayersSub" : "mxGatherSub")}
+          subtitle={myGroup || kind === "worship" ? undefined : t("mxGatherSub")}
         />
       )}
       {!listing.data ? (
@@ -180,7 +183,8 @@ export function Gatherings({
         ) : current.kind === "worship" && kind !== "worship" ? (
           <SundayWorship actor={actor} />
         ) : reading && canReadPrayers(current) ? (
-          <Prayers key={current.session} actor={actor} item={current} title={title(current)} />
+          <Prayers key={current.session} actor={actor} item={current} title={title(current)}
+            onMyPrayerChanged={onMyPrayerChanged} />
         ) : current.kind === "prayer" ? (
           <Row icon={CalendarCheck} title={t("mxPrayerAttendance")} href={"/community?attendance=" + current.source} />
         ) : (
@@ -207,7 +211,7 @@ export function Gatherings({
             <RefreshCw size={16} aria-hidden />
             {t("mxRefresh")}
           </button>
-          {shared && <EraseClosed actor={actor} />}
+          {shared && <EraseClosed actor={actor} onErase={onMyPrayerChanged} />}
           {!shared && kind !== "worship" && <Row href="/prayer" icon={Heart} title={t("mxPrayer")} />}
         </>
       )}
@@ -237,7 +241,7 @@ function GroupMembers({ members }: { members: GroupMember[] }) {
   );
 }
 
-function EraseClosed({ actor }: { actor: Actor }) {
+function EraseClosed({ actor, onErase }: { actor: Actor; onErase?: () => void }) {
   const { t } = useLanguage();
   const { busy, error, run } = useMutation(actor);
   const [done, setDone] = useState(false);
@@ -249,7 +253,10 @@ function EraseClosed({ actor }: { actor: Actor }) {
         onClick={() => {
           if (!confirm(t("mxEraseAsk"))) return;
           setDone(false);
-          void run("erase_closed", {}, () => setDone(true));
+          void run("erase_closed", {}, () => {
+            setDone(true);
+            onErase?.();
+          });
         }}
       >
         {t("mxErase")}
@@ -467,32 +474,58 @@ function Roster({
   );
 }
 
-export function MeetingPrayers({ actor, prayer, date }: { actor: Actor; prayer: string; date: string }) {
+type PrayerTools = { tools?: HTMLDivElement | null };
+
+// Render the current private reader's controls in the sticky row, without another subscription.
+function ReadingTools({ tools, read }: PrayerTools & {
+  read: { reload: () => void; refreshing: boolean };
+}) {
+  const { t } = useLanguage();
+  if (!tools) return null;
+  return createPortal(
+    <button type="button" title={t("mxRefresh")} aria-label={t("mxRefresh")}
+      aria-busy={read.refreshing} disabled={read.refreshing} onClick={read.reload}>
+      <RefreshCw size={18} aria-hidden />
+    </button>, tools
+  );
+}
+
+export function MeetingPrayers({ actor, prayer, date, tools }: PrayerTools & { actor: Actor; prayer: string; date: string }) {
   const { t } = useLanguage();
   const listing = usePrivate<Sessions>(actor, "sessions", { includeUpcomingPrayers: true }, 30000);
   if (!listing.data) return <Status {...listing} />;
   const item = listing.data.items.find(s => s.kind === "prayer" && s.source === prayer && s.date === date);
-  if (!item || item.sharingClosed) return <p>{t("mxPrayerUnavailable")}</p>;
-  if (item.state === "cancelled" || item.state === "revoked") return <p>{t(states[item.state])}</p>;
-  if (!item.session || !canReadPrayers(item)) {
-    return <p>{t(item.state === "waiting" && !item.today ? "mxPrayerAttendanceUpcoming" : "mxPrayerUnconfirmed")}</p>;
+  if (!item || !item.session || !canReadPrayers(item) || item.sharingClosed || item.state === "cancelled" || item.state === "revoked") {
+    const message = !item || item.sharingClosed ? "mxPrayerUnavailable"
+      : item.state === "cancelled" || item.state === "revoked" ? states[item.state]
+      : item.state === "waiting" && !item.today ? "mxPrayerAttendanceUpcoming" : "mxPrayerUnconfirmed";
+    return <><ReadingTools tools={tools} read={listing} /><p>{t(message)}</p></>;
   }
-  return <Prayers key={item.session} actor={actor} item={item} />;
+  return <Prayers key={item.session} actor={actor} item={item} tools={tools} />;
 }
 
-function Prayers({ actor, item, title }: { actor: Actor; item: Session; title?: string }) {
+type PrayerProps = PrayerTools & { actor: Actor; item: Session; title?: string; onMyPrayerChanged?: () => void };
+
+function Prayers(props: PrayerProps) {
+  const { t } = useLanguage();
+  const until = props.item.until;
+  const [expired, expire] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => expire(true), Math.max(0, Date.parse(until!) - Date.now()));
+    return () => clearTimeout(timer);
+  }, [until]);
+  if (expired) return <p>{t("mxUnavailable")}</p>;
+  return <ActivePrayers {...props} />;
+}
+
+function ActivePrayers({ actor, item, title, tools, onMyPrayerChanged }: PrayerProps) {
   const { locale, t } = useLanguage();
   const session = item.session;
   const result = usePrivate<Topic[]>(actor, item.board ? "board" : "prayers", { session }, 15000);
   const { busy, error, run } = useMutation(actor);
   const [draft, setDraft] = useState<{ body: string; revision: string | null; member?: string }>();
   const [consent, agree] = useState(false);
-  const [expired, expire] = useState(false);
   const deadline = new Date(item.until!);
-  useEffect(() => {
-    const timer = setTimeout(() => expire(true), Math.max(0, Date.parse(item.until!) - Date.now()));
-    return () => clearTimeout(timer);
-  }, [item.until]);
   const mine = result.data?.find((p) => p.mine);
   const inlineEntry = item.board && mine && !mine.body && !draft?.member;
   const edit = draft ?? (inlineEntry ? { body: "", revision: null, member: undefined } : undefined);
@@ -501,12 +534,16 @@ function Prayers({ actor, item, title }: { actor: Actor; item: Session; title?: 
     agree(false);
     result.reload();
   }
+  function savedMyPrayer() {
+    done();
+    onMyPrayerChanged?.();
+  }
   const editor = edit && (
         <form
           onSubmit={(e) => {
             e.preventDefault();
             if (!consent || !edit.body.trim()) return;
-            void run(edit.member ? "share_for" : "share", { ...edit, session, consent }, done);
+            void run(edit.member ? "share_for" : "share", { ...edit, session, consent }, edit.member ? done : savedMyPrayer);
           }}
         >
           <label>
@@ -538,57 +575,62 @@ function Prayers({ actor, item, title }: { actor: Actor; item: Session; title?: 
           </>}
         </form>
   );
-  if (expired) return <p>{t("mxUnavailable")}</p>;
   if (!result.data) return <Status {...result} />;
+  const shared = result.data.filter(p => p.body);
+  const pending = result.data.filter(p => !p.body && !p.mine);
+  function topic(p: Topic, index: number) {
+    const delegate = item.board && item.manager && !p.mine && p.member;
+    const editing = edit && (edit.member ? edit.member === p.member : p.mine);
+    return (
+      <article key={p.mine ? "mine" : p.member || p.revision || index} className="mx-topic">
+        <div className="mx-topic-line">
+          <h2><MemberAvatar value={p.avatar} /><span>{p.name}</span></h2>
+          {!editing && (p.mine || delegate) && (
+            <button type="button" disabled={busy || !!draft} onClick={() => {
+              agree(false);
+              setDraft({ body: p.body || "", revision: p.revision, member: delegate || undefined });
+            }}>
+              {t(p.body ? "mxEdit" : delegate ? "mxAddFor" : "mxAdd")}
+            </button>
+          )}
+        </div>
+        {editing ? editor : <>
+          {p.body && <p className="mx-body">{p.body}</p>}
+          {p.managed && <small>{t("mxManaged")}</small>}
+          {p.body && p.mine && (
+            <button type="button" disabled={busy || !!edit} onClick={() => {
+              if (confirm(t("mxWithdrawAsk"))) void run("withdraw", { session, revision: p.revision }, savedMyPrayer);
+            }}>{t("mxWithdraw")}</button>
+          )}
+        </>}
+      </article>
+    );
+  }
   return (
     <>
       {title && <Heading eyebrow={item.date + " · " + title} title={t("mxMutual")} wave={false} />}
-      <small>
-        <Users aria-hidden size={16} />
-        {t("mxOnly")}
-      </small>
-      <small>
-        {t("mxUntil")} ·{" "}
-        {deadline.toLocaleString(locale, {
-          timeZone: "America/Los_Angeles",
-          dateStyle: "medium",
-          timeStyle: "short",
-        })}
-      </small>
-      {!result.data.length && <p>{t("mxNoPrayer")}</p>}
-      {result.data.map((p, index) => {
-        const delegate = item.board && item.manager && !p.mine && p.member;
-        const editing = edit && (edit.member ? edit.member === p.member : p.mine);
-        return (
-          <article key={p.mine ? "mine" : p.member || p.revision || index} className="mx-block">
-            <div className="mx-topic-line">
-              <h2>
-                <MemberAvatar value={p.avatar} />
-                <span>{p.name}</span>
-              </h2>
-              {!editing && (p.mine || delegate) && (
-                <button type="button" disabled={busy || !!draft} onClick={() => {
-                  agree(false);
-                  setDraft({ body: p.body || "", revision: p.revision, member: delegate || undefined });
-                }}>
-                  {t(p.body ? "mxEdit" : delegate ? "mxAddFor" : "mxAdd")}
-                </button>
-              )}
-            </div>
-            {editing ? editor : (
-              <>
-                {p.body ? <p className="mx-body">{p.body}</p> : <small>{t("mxNotShared")}</small>}
-                {p.managed && <small>{t("mxManaged")}</small>}
-                {p.body && (p.mine ? (
-                  <button type="button" disabled={busy || !!edit} onClick={() => {
-                    if (confirm(t("mxWithdrawAsk"))) void run("withdraw", { session, revision: p.revision }, done);
-                  }}>{t("mxWithdraw")}</button>
-                ) : <Pray />)}
-              </>
-            )}
-          </article>
-        );
-      })}
+      <ReadingTools tools={tools} read={result} />
+      <div className="mx-topic-access">
+        <small>
+          <Users aria-hidden size={16} />
+          {t("mxOnly")}
+        </small>
+        <small>
+          {t("mxUntil")} ·{" "}
+          {deadline.toLocaleString(locale, {
+            timeZone: "America/Los_Angeles",
+            dateStyle: "medium",
+            timeStyle: "short",
+          })}
+        </small>
+      </div>
+      {mine && !mine.body && topic(mine, 0)}
+      {!shared.length && <p>{t("mxNoPrayer")}</p>}
+      <div className="mx-topic-list">{shared.map(topic)}</div>
+      {pending.length > 0 && <details className="mx-topic-pending">
+        <summary>{t("mxAwaitingPrayer")} ({pending.length})<ChevronDown size={17} aria-hidden /></summary>
+        {pending.map(topic)}
+      </details>}
       {!item.board && !mine && (editor || (
         <button className="mx-primary" type="button" onClick={() => setDraft({ body: "", revision: null })}>
           <Plus aria-hidden />
@@ -597,18 +639,6 @@ function Prayers({ actor, item, title }: { actor: Actor; item: Session; title?: 
       ))}
       {!draft && error && <p role="alert">{t(error)}</p>}
     </>
-  );
-}
-
-// A personal, ephemeral mark only. No counter, notification or network write.
-function Pray() {
-  const { t } = useLanguage();
-  const [marked, mark] = useState(false);
-  return (
-    <button type="button" aria-pressed={marked} onClick={() => mark(!marked)}>
-      <Heart size={18} aria-hidden />
-      {t(marked ? "mxPrayed" : "mxTogether")}
-    </button>
   );
 }
 

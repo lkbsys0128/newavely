@@ -218,6 +218,12 @@ async function linksPageFixture(role, status, { signedIn = true, missing = false
     "@/lib/supabase/request-auth": auth,
     "@/lib/supabase/env": { hasSupabaseEnv: () => true },
     "@/components/dashboard": { LinksPageContent: "links-view" },
+    "@/lib/supabase/cached-public-read": {
+      cachedPublicRead: (_, project) => () => {
+        assert.equal(signedIn, false);
+        return project({});
+      },
+    },
     "@/lib/public-links": { getPublicLinks: async () => {
       publicReads++;
       if (publicError) throw new Error("synthetic private detail");

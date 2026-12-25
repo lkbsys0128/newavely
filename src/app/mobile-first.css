@@ -2,7 +2,7 @@
   --mobile-gutter: 20px;
   --touch-target: 44px;
   --mobile-app-bar-height: 57px;
-  --mobile-dock-height: 63px;
+  --mobile-dock-height: 52px; /* Includes the top rule, excludes the device safe area. */
   --action-height: 48px;
   --list-row-height: 56px;
 }
@@ -51,7 +51,7 @@
 .web-bulletin-scripture { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 2px 12px; color: var(--secondary-ink); }
 .web-bulletin-scripture a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--accent); }
 :root .web-bulletin :is(.web-bulletin-quick-link, .web-bulletin-links a) {
-  border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 6px 0;
+  border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 6px var(--row-inset);
 }
 :root .prayer-worship-list .prayer-worship-row {
   display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(0, max-content);
@@ -77,7 +77,7 @@
   .prayer-worship-row > .prayer-worship-kind { min-width: 5rem; }
 }
 
-@media (max-width: 340px) { :root { --mobile-gutter: 16px; } }
+@media (max-width: 340px) { :root { --mobile-gutter: 16px; --row-inset: 10px; } }
 
 @media (max-width: 760px) {
   :root {
@@ -285,7 +285,7 @@
     display: grid; grid-template-columns: minmax(0, 1fr); gap: 0;
   }
   :root .main-content .group-roster-panel .member-chip, :root .main-content .resource-list a {
-    justify-content: space-between; min-height: var(--list-row-height); padding: 8px 0;
+    justify-content: space-between; min-height: var(--list-row-height); padding: 8px var(--row-inset);
     border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
     background: transparent; box-shadow: none;
   }
@@ -329,9 +329,25 @@
 @media (max-width: 760px) and (min-height: 501px) {
   /* Use the same visibility conditions for the dock, its reserve, and the scene. */
   body:has(.mx-bottom):not(:has([data-editor-active="true"], input:focus, textarea:focus, select:focus, dialog[open], [aria-modal="true"])) {
-    --mobile-dock-reserve: calc(var(--mobile-dock-height) + 1px + env(safe-area-inset-bottom));
+    --mobile-dock-reserve: calc(var(--mobile-dock-height) + env(safe-area-inset-bottom));
   }
   body:has(.mx-bottom) .app-shell { padding-bottom: var(--mobile-dock-reserve, 0px); }
+  /* Slide only the fixed layers. Changing the document height here feeds back into scrolling. */
+  .mx-bottom[data-scroll-hidden] {
+    translate: 0 100%;
+    pointer-events: none;
+  }
+  body:has(.mx-bottom[data-scroll-hidden]) .christmas-scene {
+    translate: 0 var(--mobile-dock-reserve, 0px);
+  }
+  body:has(.mx-bottom[data-scroll-hidden]) .mx-note-trigger {
+    translate: 0 calc(var(--mobile-dock-height) + var(--trigger-offset, 0px));
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .mx-bottom, body:has(.mx-bottom) :is(.christmas-scene, .mx-note-trigger) {
+      transition: translate 200ms ease-out;
+    }
+  }
   :root[data-season="christmas"] { --landscape-height: 30px; }
   :root[data-season="christmas"] .christmas-scene { --pixel-scale: .32; }
   :root[data-season="christmas"] body:has(.mx-bottom) .christmas-scene {

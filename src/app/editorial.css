@@ -70,7 +70,7 @@
 .newave-landing .community-keyphrase p { max-width: 420px; margin: 18px auto 0; font-size: 15px; line-height: 1.7; word-break: keep-all; overflow-wrap: anywhere; color: var(--muted); }
 .newave-landing-content { width: min(100%, 920px); margin: auto; padding: 0 48px 40px; }
 .newave-landing .community-home-links { grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 0; gap: 28px; }
-.newave-landing .community-home-links a { padding: 28px 0; gap: 16px; }
+.newave-landing .community-home-links a { padding: 28px var(--row-inset); gap: 16px; }
 .newave-landing .community-home-links strong { font-size: 19px; }
 .newave-landing-account { padding-top: 28px; scroll-margin-top: 80px; }
 @media (max-width: 900px) {
@@ -88,12 +88,12 @@
   .newave-landing .community-keyphrase p { font-size: 14px; max-width: 265px; margin-top: 14px; }
   .newave-landing-content { padding: 0 16px 32px; }
   .newave-landing .community-home-links { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .newave-landing .community-home-links a { padding: 20px 0; }
+  .newave-landing .community-home-links a { padding-block: 20px; }
   .newave-landing-account { padding-top: 24px; }
 }
 @media (max-width: 360px) { .newave-landing .community-keyphrase h2 { font-size: 24px; } }
 .community-home-links { display: grid; border-top: 1px solid var(--line); }
-.community-home-links a { display: grid; grid-template-columns: 28px minmax(0, 1fr) 20px; align-items: center; gap: 20px; padding: 26px 12px; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink); transition: background 140ms ease; }
+.community-home-links a { display: grid; grid-template-columns: 28px minmax(0, 1fr) 20px; align-items: center; gap: 20px; padding: 26px var(--row-inset); border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink); transition: background 140ms ease; }
 .community-home-links a:hover { background: var(--interaction-hover); }
 .community-home-links a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .community-home-links a > svg:first-child { color: var(--accent); }
@@ -109,7 +109,7 @@
   .community-home h1 { font-size: 32px; }
   .community-home .eyebrow { font-size: 10px; line-height: 1.6; }
   .community-home-subtitle { font-size: 14px; }
-  .community-home-links a { gap: 14px; padding: 20px 4px; }
+  .community-home-links a { gap: 14px; padding-block: 20px; }
   .community-home-links strong { font-size: 18px; }
   .community-home-links small { font-size: 13px; }
   .community-home-account { grid-template-columns: minmax(0, 1fr); gap: 16px; }
