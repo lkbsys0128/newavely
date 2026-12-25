@@ -657,6 +657,7 @@ export async function getAuditLogs(supabase: SupabaseClient, filters = defaultAu
 
   const items = logs.map<AuditLog>((log) => {
     const actor = Array.isArray(log.actor) ? log.actor[0] : log.actor;
+    const requester = log.action === "member.restore_deleted_auth_user.request" ? log.after_data?.name : undefined;
     const logEventIds = getAuditLogEventIds(log);
     const logMemberIds = getAuditLogMemberIds(log);
     return {
@@ -664,7 +665,7 @@ export async function getAuditLogs(supabase: SupabaseClient, filters = defaultAu
       action: log.action,
       targetTable: log.target_table,
       targetId: log.target_id,
-      actorName: actor?.name ?? "",
+      actorName: actor?.name ?? (typeof requester === "string" ? requester : ""),
       beforeData: log.before_data,
       afterData: log.after_data,
       metadata: log.metadata ?? {},
