@@ -5,13 +5,17 @@ import { PGlite } from "@electric-sql/pglite";
 
 const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");
 
-test("personal prayer history shows an author's retained entries after expiry without reopening the group board", { timeout: 90000 }, async () => {
+test("personal histories filter by calendar month and ownership while the shared board expires", { timeout: 90000 }, async () => {
   const db = new PGlite();
   const id = n => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
   const asUser = n => db.exec(`reset role; set role authenticated; set request.jwt.claim.sub='${id(n)}';`);
   const rpc = async (sql, params) => (await db.query(sql, params)).rows[0].value;
-  const history = (n, kind = "prayer", offset = 0) => rpc(
-    "select public.my_shared_prayer_history($1,$2,$3,$4) as value", [id(n), id(50 + n), kind, offset],
+  const history = (n, kind = "prayer", offset = 0, month = null) => rpc(
+    "select public.my_shared_prayer_history($1,$2,$3,$4,$5) as value", [id(n), id(50 + n), kind, offset, month],
+  );
+  const notes = (n, kind = "all", month = null, query = "") => rpc(
+    "select public.my_sermon_notes($1,$2,'filtered_archive',$3) as value",
+    [id(n), id(50 + n), JSON.stringify({ kind, month, query, offset: 0 })],
   );
   const gathering = (n, op, args) => rpc(
     "select public.my_gatherings($1,$2,$3,$4) as value", [id(n), id(50 + n), op, JSON.stringify(args)],
@@ -54,6 +58,8 @@ test("personal prayer history shows an author's retained entries after expiry wi
         select fixture_uuid(300+n),fixture_uuid(1),fixture_uuid(51),'My topic '||n,n=11,n=12
         from generate_series(1,17) n;
       update public.prayer_meetings set event_date=date '2020-02-01' where id=fixture_uuid(217);
+      update public.prayer_meetings set event_date=date '2019-12-31' where id=fixture_uuid(201);
+      update app_private.gatherings set event_date=date '2019-12-31' where id=fixture_uuid(301);
       insert into app_private.self_checkins(session_id,account,member,confirmed_at)
         values(fixture_uuid(310),fixture_uuid(2),fixture_uuid(52),now()-interval '10 days');
       insert into app_private.shared_prayers(session_id,account,member,body)
@@ -71,6 +77,12 @@ test("personal prayer history shows an author's retained entries after expiry wi
       insert into app_private.shared_prayers(session_id,account,member,body,revision)
         select fixture_uuid(410+n),fixture_uuid(1),fixture_uuid(51),'Group topic '||n,fixture_uuid(420+n)
         from generate_series(1,2) n;
+      insert into app_private.sermon_notes(account,member,edition,event_date,title,body,prayer)
+        values (fixture_uuid(1),fixture_uuid(51),fixture_uuid(501),date '2019-12-31','December reflection','Private December',true),
+          (fixture_uuid(1),fixture_uuid(51),fixture_uuid(502),date '2020-01-01','January reflection','Private January',true),
+          (fixture_uuid(1),fixture_uuid(51),fixture_uuid(503),date '2020-01-31','January sermon','Private sermon',false),
+          (fixture_uuid(1),fixture_uuid(51),fixture_uuid(504),date '2020-02-01','February sermon','Private February',false),
+          (fixture_uuid(2),fixture_uuid(52),fixture_uuid(505),date '2020-01-01','Other member’s note','Private to them',true);
     `);
 
     await db.exec("set role anon");
@@ -79,11 +91,16 @@ test("personal prayer history shows an author's retained entries after expiry wi
     await assert.rejects(history(3), /unavailable/);
     await asUser(4);
     await assert.rejects(history(1), /unavailable/);
+    await assert.rejects(notes(1, "reflection", "2020-01"), /unavailable/);
     assert.deepEqual(await history(4), { counts: { prayer: 0, group: 0 }, items: [], more: false });
+    assert.deepEqual(await notes(4, "reflection", "2020-01"), []);
     await asUser(2);
     assert.deepEqual((await history(2)).items.map(item => item.body), ["Someone else’s topic"]);
     await asUser(1);
     await assert.rejects(history(1, "worship"), /invalid prayer history filter/);
+    await assert.rejects(history(1, "prayer", 0, "2020-00"), /invalid history month/);
+    await assert.rejects(notes(1, "worship", "2020-01"), /invalid note history filter/);
+    await assert.rejects(notes(1, "sermon", "0000-01"), /invalid history month/);
     await assert.rejects(db.query("select * from app_private.shared_prayers"), /permission denied/);
 
     const first = await history(1);
@@ -94,7 +111,7 @@ test("personal prayer history shows an author's retained entries after expiry wi
       counts: first.counts, more: false,
       items: [
         { session: id(302), date: "2020-01-03", groupName: null, body: "My topic 2" },
-        { session: id(301), date: "2020-01-02", groupName: null, body: "My topic 1" },
+        { session: id(301), date: "2019-12-31", groupName: null, body: "My topic 1" },
       ],
     });
     assert.equal(await gathering(1, "prayers", { session: id(310) }), null);
@@ -102,6 +119,26 @@ test("personal prayer history shows an author's retained entries after expiry wi
     assert.deepEqual((await history(1, "group")).items, [
       { session: id(411), date: "2020-01-05", groupName: "Fixture group", body: "Group topic 1" },
     ]);
+    assert.deepEqual(await history(1, "prayer", 0, "2019-12"), {
+      counts: { prayer: 1, group: 0 }, more: false,
+      items: [{ session: id(301), date: "2019-12-31", groupName: null, body: "My topic 1" }],
+    });
+    assert.deepEqual((await history(1, "group", 0, "2020-01")).counts, { prayer: 9, group: 1 });
+    assert.deepEqual(await history(1, "prayer", 0, "2020-02"), { counts: { prayer: 0, group: 0 }, items: [], more: false });
+    assert.deepEqual((await notes(1, "all", "2020-01")).map(note => note.title), ["January sermon", "January reflection"]);
+    assert.deepEqual((await notes(1, "reflection", "2020-01", "private january")).map(note => note.title), ["January reflection"]);
+    assert.deepEqual((await notes(1, "reflection", "2019-12")).map(note => note.title), ["December reflection"]);
+    assert.deepEqual((await notes(1, "sermon", "2020-01")).map(note => note.title), ["January sermon"]);
+    assert.deepEqual(await notes(1, "reflection", "2020-02"), []);
+    const noteOperation = (op, args) => rpc(
+      "select public.my_sermon_notes($1,$2,$3,$4) as value", [id(1), id(51), op, JSON.stringify(args)],
+    );
+    assert.equal(await noteOperation("note", { edition: id(505) }), null);
+    const january = await noteOperation("note", { edition: id(502) });
+    assert.equal(january.body, "Private January");
+    const saved = await noteOperation("save", { edition: id(502), prayer: true, revision: january.revision, body: "Updated reflection" });
+    assert.notEqual(saved.revision, january.revision);
+    assert.equal((await notes(1, "reflection", "2020-01"))[0].excerpt, "Updated reflection");
     assert.deepEqual(await gathering(1, "withdraw", { session: id(411), revision: id(421) }), { ok: true });
     assert.equal((await history(1, "group")).counts.group, 0);
     assert.deepEqual(await gathering(1, "erase_closed", {}), { ok: true });

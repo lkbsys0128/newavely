@@ -6,6 +6,7 @@ import { prayerHistoryKinds, prayerHistoryPageSize, type Actor, type PrayerHisto
 import { useLanguage } from "../language-provider";
 import { Pager, Status, usePrivate } from "./common";
 import { Gatherings } from "./gatherings";
+import { HistoryMonthPicker } from "./history-month-picker";
 
 const labels = { prayer: "mxPrayerTab", group: "mxGroupEvent" } as const;
 
@@ -13,10 +14,11 @@ export function SharedPrayerPage({ actor }: { actor: Actor }) {
   const { locale, t } = useLanguage();
   const [kind, setKind] = useState<PrayerHistoryKind>("prayer");
   const [offset, setOffset] = useState(0);
+  const [month, setMonth] = useState<string | null>(null);
   const [gatheringsOpen, setGatheringsOpen] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const id = useId();
-  const listing = usePrivate<PrayerHistory | { state: "legacy" }>(actor, "my_shared_prayer_history", { kind, offset });
+  const listing = usePrivate<PrayerHistory | { state: "legacy" }>(actor, "my_shared_prayer_history", { kind, month, offset });
   const data = listing.refreshing ? undefined : listing.data;
   const legacy = data && "state" in data;
   const history = data && "items" in data ? data : undefined;
@@ -30,7 +32,7 @@ export function SharedPrayerPage({ actor }: { actor: Actor }) {
 
   return (
     <>
-      <header className="mx-prayer-history-header">
+      <header className="mx-history-header">
         <h1 className="mx-community-title">{t("mxPrayers")}</h1>
         <p>{t("mxPrayerHistoryIntro")}</p>
       </header>
@@ -45,8 +47,13 @@ export function SharedPrayerPage({ actor }: { actor: Actor }) {
       )}
       {!legacy && (
         <section className="mx-prayer-history" aria-labelledby={id + "-heading"}>
-          <h2 id={id + "-heading"} ref={heading} tabIndex={-1}>{t("mxPrayerHistory")}</h2>
-          <div className="mx-prayer-history-filters" role="group" aria-label={t("mxPrayerHistoryKind")}>
+          <div className="mx-history-toolbar">
+            <h2 id={id + "-heading"} ref={heading} tabIndex={-1}>{t("mxPrayerHistory")}</h2>
+            <HistoryMonthPicker value={month} change={(next) => {
+              if (month !== next) { setMonth(next); setOffset(0); }
+            }} />
+          </div>
+          <div className="mx-history-filters" role="group" aria-label={t("mxPrayerHistoryKind")}>
             {prayerHistoryKinds.map((option) => (
               <button key={option} type="button" aria-pressed={kind === option} aria-controls={id + "-records"}
                 onClick={() => { if (kind !== option) { setKind(option); setOffset(0); } }}>
@@ -76,7 +83,8 @@ export function SharedPrayerPage({ actor }: { actor: Actor }) {
                       </li>
                     ))}
                   </ul>
-                ) : <p>{t(offset ? "mxPrayerHistoryPageEmpty" : kind === "prayer" ? "mxPrayerHistoryEmptyPrayer" : "mxPrayerHistoryEmptyGroup")}</p>}
+                ) : <p>{t(offset ? "mxPrayerHistoryPageEmpty" : month ? "mxPrayerHistoryMonthEmpty"
+                  : kind === "prayer" ? "mxPrayerHistoryEmptyPrayer" : "mxPrayerHistoryEmptyGroup")}</p>}
                 <Pager page={offset} size={prayerHistoryPageSize} more={history.more} change={(next) => {
                   heading.current?.focus();
                   setOffset(next);

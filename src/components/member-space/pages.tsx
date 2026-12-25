@@ -1,7 +1,7 @@
 "use client";
 
 import { useLanguage } from "../language-provider";
-import type { Actor, Viewer } from "@/lib/member-space";
+import type { Actor, NoteHistoryKind, Viewer } from "@/lib/member-space";
 import { CalendarCheck, Heart, NotebookText, Settings, Users } from "lucide-react";
 import { Gate, Heading, Row } from "./common";
 import { Archive } from "./notes";
@@ -16,6 +16,7 @@ export function SpacePage({
   session,
   prayer,
   attendance,
+  noteKind,
 }: {
   viewer: Viewer;
   view?: string;
@@ -23,13 +24,14 @@ export function SpacePage({
   session?: string;
   prayer?: string;
   attendance?: string;
+  noteKind?: NoteHistoryKind;
 }) {
   const { locale, t } = useLanguage();
   const communityHub = view === "community" && !session && !prayer && !attendance && (!kind || kind === "worship");
   const path =
     view === "community"
       ? "/community" + (attendance ? "?attendance=" + attendance : session ? "?session=" + session : prayer ? "?prayer=" + prayer : kind ? "?kind=" + kind : "")
-      : "/space" + (view ? "/" + view : "");
+      : "/space" + (view ? "/" + view : "") + (view === "notes" && noteKind === "reflection" ? "?kind=reflection" : "");
   return (
     <main className="main-content mx" lang={locale}>
       {typeof viewer === "string" && (communityHub ? (
@@ -46,7 +48,7 @@ export function SpacePage({
           attendance ? (
             <PrayerAttendance key={attendance} actor={actor} prayer={attendance} />
           ) : view === "notes" ? (
-            <Archive actor={actor} />
+            <Archive actor={actor} initialKind={noteKind} />
           ) : view === "attendance" ? (
             <Visits actor={actor} />
           ) : communityHub ? (
