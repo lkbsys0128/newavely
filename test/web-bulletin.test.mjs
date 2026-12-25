@@ -48,12 +48,12 @@ test("new bulletins have editable worship and staff defaults without sharing mut
   assert.equal(validBulletinContent(value), true);
   const worship = Object.fromEntries(value.sections[0].rows.map(row => [row.title, row.person]));
   for (const title of ["말씀", "축도"]) assert.equal(worship[title], "이사야 목사");
-  for (const title of ["결단찬양", "파송 찬양"]) {
+  for (const title of ["결단 찬양", "파송 찬양"]) {
     assert.equal(worship[title], "다 함께");
     assert.equal(translatedBulletinRow(value.sections[0].rows.find(row => row.title === title), "en").person, "All Together");
   }
-  assert.equal(worship["경배와찬양"], "뉴웨이브 찬양팀");
-  assert.deepEqual(Array.from(value.sections[0].rows, row => row.title), ["환영 및 광고", "경배와찬양", "기도", "성경봉독", "말씀", "결단찬양", "축도", "파송 찬양", "예배 후 광고"]);
+  assert.equal(worship["경배와 찬양"], "뉴웨이브 찬양팀");
+  assert.deepEqual(Array.from(value.sections[0].rows, row => row.title), ["환영 및 광고", "경배와 찬양", "기도", "성경 봉독", "말씀", "결단 찬양", "축도", "파송 찬양", "예배 후 광고"]);
   assert.equal(worship["기도"], "");
   assert.equal(value.sections[4].rows[0].person, "이사야 목사");
   value.sections[0].rows[0].person = "변경";

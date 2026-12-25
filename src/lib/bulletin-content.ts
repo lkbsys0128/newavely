@@ -33,6 +33,9 @@ export function bulletinReaderSections(content: BulletinContent) {
 export function isPrayerRow(row: BulletinRow) {
   return /^(대표)?기도$/.test(row.title.replace(/\s/g, ""));
 }
+export function isScriptureRow(row: BulletinRow) {
+  return row.title.replace(/\s/g, "") === "성경봉독";
+}
 export function isNextPrayerRow(row: BulletinRow) {
   return row.title.replace(/\s/g, "") === "다음주기도";
 }
@@ -59,27 +62,34 @@ export function withCongregationLabel(row: BulletinRow): BulletinRow {
   if (!["다같이", "다 같이", congregationLabel].includes(row.person.trim())) return row;
   return { ...row, person: congregationLabel, en: { ...row.en, person: { source: congregationLabel, value: "All Together" } } };
 }
+export function englishWorshipPerson(person: string) {
+  const titles: Record<string, string> = { "목사": "Pastor", "장로": "Elder", "집사": "Deacon" };
+  const match = /^([가-힣]+) (목사|장로|집사)$/.exec(person);
+  return match ? `${titles[match[2]]} ${match[1]}` : undefined;
+}
 export function withWorshipLabels(row: BulletinRow): BulletinRow {
   const labels: Record<string, string> = {
     "환영 및 광고": "Welcome & Announcements", "경배와찬양": "Praise & Worship", "기도": "Prayer",
-    "성경봉독": "Scripture Reading", "말씀": "Message", "결단찬양": "Response Song", "축도": "Benediction",
+    "성경봉독": "Scripture Reading", "말씀": "Message", "결단찬양": "Song of Response", "축도": "Benediction",
     "파송 찬양": "Sending Song", "예배 후 광고": "Closing Announcements",
-    "경배와 찬양": "Praise & Worship", "성경 봉독": "Scripture Reading", "결단 찬양": "Response Song",
+    "경배와 찬양": "Praise & Worship", "성경 봉독": "Scripture Reading", "결단 찬양": "Song of Response",
+    "다음 주 기도": "Next Week’s Prayer", "담당 교역자": "Pastor", "부장": "Ministry Directors", "팀장": "Team Leader",
   };
   const people: Record<string, string> = { "인도자": "Worship Leader", "뉴웨이브 찬양팀": "Newave Worship Team" };
+  const person = people[row.person] ?? englishWorshipPerson(row.person);
   return withCongregationLabel({ ...row, en: { ...row.en,
     ...(labels[row.title] ? { title: { source: row.title, value: labels[row.title] } } : {}),
-    ...(people[row.person] ? { person: { source: row.person, value: people[row.person] } } : {}),
+    ...(person ? { person: { source: row.person, value: person } } : {}),
   } });
 }
 export function emptyBulletinContent(): BulletinContent {
   const people: Record<string, string> = {
     "인도": "이사야 목사", "말씀": "이사야 목사", "축도": "이사야 목사", "교회소식": "이사야 목사",
-    "결단찬양": congregationLabel, "파송 찬양": congregationLabel, "경배와찬양": "뉴웨이브 찬양팀", "성경봉독": "인도자",
-    "담당교역자": "이사야 목사", "부장": "박덕우 장로, 이봉준 장로", "팀장": "김승환 집사",
+    "결단 찬양": congregationLabel, "파송 찬양": congregationLabel, "경배와 찬양": "뉴웨이브 찬양팀", "성경 봉독": "인도자",
+    "담당 교역자": "이사야 목사", "부장": "박덕우 장로, 이봉준 장로", "팀장": "김승환 집사",
   };
   return { time: "14:00", sections: bulletinSections.map((title, i) => ({ title, visible: true, rows:
-    (i === 0 ? ["환영 및 광고", "경배와찬양", "기도", "성경봉독", "말씀", "결단찬양", "축도", "파송 찬양", "예배 후 광고"] : i === 4 ? ["담당교역자", "부장", "팀장"] : []).map(name => withWorshipLabels({ ...newBulletinRow(name), person: people[name] ?? "", standing: ["경배와찬양", "결단찬양", "축도"].includes(name) })) })) };
+    (i === 0 ? ["환영 및 광고", "경배와 찬양", "기도", "성경 봉독", "말씀", "결단 찬양", "축도", "파송 찬양", "예배 후 광고"] : i === 4 ? ["담당 교역자", "부장", "팀장"] : []).map(name => withWorshipLabels({ ...newBulletinRow(name), person: people[name] ?? "", standing: ["경배와 찬양", "결단 찬양", "축도"].includes(name) })) })) };
 }
 export function safeBulletinUrl(value: string, image = false) {
   if (!value) return "";

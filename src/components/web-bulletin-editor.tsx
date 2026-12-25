@@ -1,4 +1,6 @@
 "use client";
+
+import { HealthInputHint } from "@/components/health-input-hint";
 import { useState, useTransition } from "react";
 import { DndContext, closestCenter, PointerSensor, KeyboardSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
@@ -6,7 +8,7 @@ import { BulletinSortableRow } from "@/components/bulletin-sortable-row";
 import { useRouter } from "next/navigation";
 import { ArrowUp, ArrowDown, Plus, Trash2, X, Eye, Pencil, Save, Send } from "lucide-react";
 import type { PublicLink } from "@/lib/public-links";
-import { emptyBulletinContent, newBulletinRow, withCongregationLabel, type BulletinContent } from "@/lib/bulletin-content";
+import { isScriptureRow, emptyBulletinContent, newBulletinRow, withCongregationLabel, type BulletinContent } from "@/lib/bulletin-content";
 import type { Bulletin } from "@/lib/bulletin";
 import { PrayerBiblePicker } from "./prayer-bible-picker";
 import { BulletinAnnouncementSync } from "./bulletin-announcement-sync";
@@ -71,6 +73,7 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
     {!preview ? <p className={editorStyles.notice} lang={locale}>{t("bulletinEditorDraftNotice")}</p> : null}
     {message ? <p role="status">{message}</p> : null}
     {preview ? <WebBulletinDocument title={title} date={date} content={content} links={links} linksError={linksError} /> : <fieldset className={`management-form web-bulletin-fields ${editorStyles.fields}`} disabled={pending}>
+      <HealthInputHint className="full-width" />
       <EditorSectionNav label={t("bulletinEditorSections")} value={String(activeSection)} onChange={value => setActiveSection(Number(value))} disabled={pending}
         sections={sectionLabels.map((label, index) => ({ id: String(index - 1), label, count: index > 0 ? content.sections[index - 1].rows.length : undefined }))} />
       <TabTransition active={String(activeSection)} ids={sectionLabels.map((_, index) => String(index - 1))} onChange={value => setActiveSection(Number(value))} disabled={pending || generating} spaced>
@@ -93,7 +96,7 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
       {content.sections.map((section, si) => <section className="web-bulletin-edit-section" key={section.title} hidden={activeSection !== si}>
         {si === 2 && <SermonPdfImport bulletin date={date} disabled={pending || generating}
           title={content.sections[0].rows.find(row => row.title === "말씀")?.body ?? ""}
-          passage={content.sections[0].rows.find(row => row.title.replace(/\s/g, "") === "성경봉독")?.body ?? ""}
+          passage={content.sections[0].rows.find(isScriptureRow)?.body ?? ""}
           onApply={(source, selected) => {
             if (source.mode !== "group") return false;
             const changes = discussionRows(source.discussion).filter((_, i) => selected.includes(parts[i]));

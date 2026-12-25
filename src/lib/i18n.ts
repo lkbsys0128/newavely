@@ -8,11 +8,14 @@ import { roleLabKo, roleLabEn } from "./role-lab-messages";
 import { permissionKo, permissionEn } from "./permission-messages";
 import { aiProgressKo, aiProgressEn } from "./ai-progress-messages";
 import { attendanceKo, attendanceEn } from "./attendance-messages";
+import { privacyKo, privacyEn } from "./privacy-messages";
 export type Locale = "ko" | "en";
 export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
 
 const ko = {
+  ...privacyKo,
+  healthDetailsGuidance: "진단명 등 건강정보는 적지 말아 주세요.",
   ...attendanceKo,
   ...aiProgressKo,
   memberNotesTitle: "오늘의 한마디",
@@ -339,6 +342,8 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  ...privacyEn,
+  healthDetailsGuidance: "Please leave out health details such as diagnoses.",
   ...attendanceEn,
   ...aiProgressEn,
   memberNotesTitle: "Community notes",
@@ -539,7 +544,7 @@ const en: Record<MessageKey, string> = {
   bulletinCommunity: "Newave Community", bulletinWorshipTab: "Worship", bulletinNewsTab: "News", bulletinInfoTab: "Info", bulletinTabs: "Bulletin sections", bulletinCommunityLinks: "Community Links", bulletinNoLinks: "No links available.", bulletinWorshipOrder: "Order of Worship", bulletinPeople: "Our Leaders", bulletinReadBible: "Read Scripture (Korean)",
   bulletinEditLanguage: "Editing language", bulletinTranslationHelp: "Items without English text, or whose Korean source has changed, are shown in Korean.", bulletinTranslationStale: "The source has changed. Review and update the English text.", bulletinEnglishTitle: "Title (English)", bulletinEnglishBody: "Content (English)", bulletinEnglishPerson: "Leader (English)", bulletinEnglishLinkTitle: "Link label (English)", bulletinEnglishLinkDescription: "Link description (English)", bulletinEnglishNote: "Notes (English)",
   bulletinHistory: "Saved Bulletins", bulletinDraft: "Draft", bulletinLatestPublic: "Latest · Published", bulletinEmpty: "No bulletin has been published yet",
-  bulletinNextPrayer: "Next week's prayer",
+  bulletinNextPrayer: "Next Week’s Prayer",
   bulletinPrayerCurrent: "This week's prayer",
   bulletinRosterTitle: "Prayer rotation",
   bulletinRosterStart: "First person's Sunday",

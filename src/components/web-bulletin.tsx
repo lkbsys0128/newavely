@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { ListOrdered, Megaphone, BookOpen, CalendarCheck, CalendarDays, Users, ExternalLink, Globe, SquarePlay, Camera, Network, HandHeart } from "lucide-react";
 import type { PublicLink } from "@/lib/public-links";
 import { bulletinLinks, bulletinLinkKind } from "@/lib/bulletin-links";
-import { bulletinEnglishSermonUrl, bulletinNextPrayerPerson, bulletinReaderSections, formatBulletinTime, safeBulletinUrl, type BulletinContent } from "@/lib/bulletin-content";
+import { isScriptureRow, bulletinEnglishSermonUrl, bulletinNextPrayerPerson, bulletinReaderSections, formatBulletinTime, safeBulletinUrl, type BulletinContent } from "@/lib/bulletin-content";
 import { parseBibleLink } from "@/lib/bible-links";
 import { LanguageToggle, useLanguage } from "./language-provider";
 import { BulletinCalendar } from "./bulletin-calendar";
@@ -30,7 +30,7 @@ export function WebBulletinDocument({ viewer, today, mainTitle = false, shareAct
   const calendarRows = bulletinCalendarRows(content);
   const worship = sections.find(section => section.title === "예배 순서");
   const sermon = worship?.rows.map(row => ({ source: row, text: translatedBulletinRow(row, locale) })).find(row => row.source.title === "말씀")?.text;
-  const scripture = worship?.rows.map(row => ({ source: row, text: translatedBulletinRow(row, locale) })).find(row => row.source.title === "성경봉독")?.text;
+  const scripture = worship?.rows.map(row => ({ source: row, text: translatedBulletinRow(row, locale) })).find(row => isScriptureRow(row.source))?.text;
   const scriptureUrl = safeBulletinUrl(scripture?.url ?? "");
   const displayTitle = translatedText(title, content.titleEn, locale);
   const englishSermonUrl = content.englishSermon?.text ? `/bulletin/sermon/${date}` : bulletinEnglishSermonUrl(content);
@@ -125,7 +125,7 @@ export function WebBulletinDocument({ viewer, today, mainTitle = false, shareAct
         const promotedMessage = !editorialPreview && section.title === "예배 순서" && Boolean(sermon?.body) && sermon?.id === row.id;
         const body = promotedMessage || promotedScripture ? "" : row.body;
         const url = promotedScripture ? undefined : safeBulletinUrl(row.url);
-        return <div data-emphasis={editorialPreview && section.title === "예배 순서" && ["말씀", "성경봉독"].includes(source.title) ? "scripture" : undefined} className={`web-bulletin-row ${section.title === "예배 순서" || section.title === "섬기는 사람들" ? "web-bulletin-order" : ""}`} key={row.id}>
+        return <div data-emphasis={editorialPreview && section.title === "예배 순서" && (isScriptureRow(source) || source.title === "말씀") ? "scripture" : undefined} className={`web-bulletin-row ${section.title === "예배 순서" || section.title === "섬기는 사람들" ? "web-bulletin-order" : ""}`} key={row.id}>
         <div className="web-bulletin-row-heading"><h4>{section.title === "예배 순서" ? <span className="web-bulletin-sequence">{String(rowIndex + 1).padStart(2, "0")}</span> : null}{row.title}{row.standing ? <span className="web-bulletin-standing" aria-label={t("bulletinStand")} title={t("bulletinStand")}>*</span> : null}</h4>{row.person ? <span className="web-bulletin-person">{row.person}</span> : null}</div>
         {body || url || safeBulletinUrl(row.image, true) ? <div className="web-bulletin-row-content">{body ? section.title === "말씀노트" && source.title === "묵상하기" ? <BulletinReflection key={body} text={body} notes={row.reflectionNotes} /> : <p>{body}</p> : null}
           {url ? <a href={url} target="_blank" rel="noopener noreferrer">{row.linkLabel || (parseBibleLink(row.url) ? locale === "en" ? t("bulletinReadBible") : parseBibleLink(row.url)?.label : source.title === "English Sermon" ? t("bulletinEnglish") : t("bulletinAnnouncementDetails"))}<ExternalLink size={14} aria-hidden="true" /></a> : null}

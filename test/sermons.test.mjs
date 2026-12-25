@@ -40,6 +40,19 @@ test("ready material validates sources and never fabricates an absent answer", (
   assert.equal(sermonReady({ ...data, reflections: [{ text: "문장", answer: "없는 답", note: "해설" }] }), false);
   assert.equal(sermonInputSchema.safeParse({ ...data, bibleUrl: "http://attacker.example" }).success, false);
 });
+test("spaced worship headings retain legacy assignments and bind the new passage", () => {
+  const original = emptyBulletinContent();
+  Object.assign(original.sections[0].rows[1], { title: "경배와찬양", person: "게스트팀" });
+  Object.assign(original.sections[0].rows[5], { title: "결단찬양", person: "특송팀" });
+  const source = sermon();
+  const rows = applySermon(original, source).sections[0].rows;
+  assert.equal(rows[1].person, "게스트팀");
+  assert.equal(rows[3].title, "성경 봉독");
+  assert.equal(rows[3].body, source.data.passage);
+  assert.equal(rows[3].url, source.data.bibleUrl);
+  assert.equal(rows[5].person, "특송팀");
+  assert.equal(rows[5].en.title.value, "Song of Response");
+});
 test("sermon import updates legacy congregation defaults but keeps a named participant", () => {
   const original = emptyBulletinContent();
   original.sections[0].rows[5].person = "다같이";

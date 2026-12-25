@@ -21,7 +21,7 @@ import {
   normalizeMinistryValue,
 } from "@/lib/member-field-options";
 import { splitCompositeMemberName } from "@/lib/member-names";
-import { attendanceReasonCategories, formatAttendanceNote } from "@/lib/attendance-followup";
+import { attendanceReasonInputCategories, formatAttendanceNote } from "@/lib/attendance-followup";
 
 const nullableUuid = z.preprocess((value) => {
   const normalized = String(value ?? "").trim();
@@ -210,7 +210,7 @@ const attendanceReasonSchema = z
     memberId: z.string().uuid(),
     eventId: z.string().uuid(),
     note: nullableText,
-    reasonCategory: z.enum(attendanceReasonCategories).optional(),
+    reasonCategory: z.enum(attendanceReasonInputCategories).optional(),
     excuseStartDate: optionalAttendanceDate,
     excuseEndDate: optionalAttendanceDate,
   })
@@ -2716,11 +2716,12 @@ export async function toggleAttendance(memberId: string, eventId: string, nextPr
 export async function updateAttendanceReason(_previousState: ActionState, formData: FormData) {
   return runAction(async () => {
     const { supabase, currentMember, delegated } = await getAuthorizedCurrentMember("attendance:write");
+    const category = formData.get("reasonCategory");
     const parsed = attendanceReasonSchema.parse({
       memberId: formData.get("memberId"),
       eventId: formData.get("eventId"),
       note: formData.get("note"),
-      reasonCategory: formData.get("reasonCategory") || undefined,
+      reasonCategory: category === "none" ? undefined : category || undefined,
       excuseStartDate: formData.get("excuseStartDate"),
       excuseEndDate: formData.get("excuseEndDate"),
     });

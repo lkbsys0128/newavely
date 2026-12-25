@@ -1,6 +1,8 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { HealthInputHint } from "@/components/health-input-hint";
+
+import { useActionState, useId, useMemo, useState } from "react";
 import { updateMyStatusMessage, type ActionState } from "@/app/actions";
 import { useLanguage } from "./language-provider";
 import { EditableForm } from "./editable-form";
@@ -11,6 +13,7 @@ const quickStatusMessages = ["기도 부탁이 있어요", "오늘 감사한 하
 
 export function MemberStatusComposer({ initialMessage = "" }: { initialMessage?: string }) {
   const { t, locale } = useLanguage();
+  const noteHintId = useId();
   const [state, action, isPending] = useActionState(updateMyStatusMessage, initialActionState);
   const [message, setMessage] = useState(initialMessage);
   const remaining = statusMessageLimit - message.length;
@@ -35,11 +38,13 @@ export function MemberStatusComposer({ initialMessage = "" }: { initialMessage?:
             aria-label="오늘의 한마디"
             maxLength={statusMessageLimit}
             name="message"
+            aria-describedby={noteHintId}
             onChange={(event) => setMessage(event.target.value)}
             placeholder="예: 오늘은 기도 부탁이 있어요."
             rows={3}
             value={message}
           />
+          <HealthInputHint id={noteHintId} />
           <div className="status-quick-list" aria-label="빠른 한마디">
             {quickStatusMessages.map((quickMessage) => (
               <button key={quickMessage} type="button" onClick={() => setMessage(quickMessage)}>

@@ -42,7 +42,14 @@ endpoints actually available in the runtime.
 ## Compose the Draft
 
 - Populate worship date, scripture, title, preacher, and confirmed participants.
-- For congregational participation (default for 결단찬양 and 파송 찬양), use
+- Use 경배와 찬양 / Praise & Worship, 성경 봉독 / Scripture Reading, 결단 찬양 /
+  Song of Response, 다음 주 기도 / Next Week’s Prayer. Translate the next
+  participant too. Preserve names and 형제/자매; move explicit 목사, 장로 or
+  집사 before the name as Pastor, Elder or Deacon. Never infer a title.
+- Use 담당 교역자, 청년 리더, Small Group Leaders for 순장 and Team Leader
+  for 팀장. Use natural English event names and the same facts in News and
+  Calendar. Flag missing RSVP instructions; never invent a link.
+- For congregational participation (default for 결단 찬양 and 파송 찬양), use
   `다 함께` and `en.person = { source: "다 함께", value: "All Together" }`.
   Normalize legacy 다같이 / 다 같이 / Everyone in these participant fields only.
   Preserve explicitly assigned names and teams.
@@ -97,6 +104,10 @@ endpoints actually available in the runtime.
   merely to clear a warning.
 - Use the existing five-section `BulletinContent` schema and safe URL validation.
   Do not add raw HTML, unsupported fields, scraped Bible text, or external trackers.
+- The reader already prints the English sermon title. Do not repeat it in the
+  body. Keep the passage, quotations, sequence, and conclusion. Use natural
+  spoken English (e.g. "Dear Newave family"). Check that condensed notes
+  preserve the original contrast, motives, and negation in both languages.
 
 ## Review and Save
 

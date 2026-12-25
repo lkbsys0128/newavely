@@ -1,6 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
+import { HealthInputHint } from "@/components/health-input-hint";
+
+import { useActionState, useId } from "react";
 import { requestDeletedAuthUserRestore, type ActionState } from "@/app/actions";
 import { useLanguage } from "@/components/language-provider";
 import { dataLoadMessageKey, type DataLoadErrorCode } from "@/lib/data-load-errors";
@@ -9,6 +11,7 @@ const initialActionState: ActionState = { ok: false, message: "" };
 
 export function ErrorPanel({ code, reference }: { code: DataLoadErrorCode; reference?: string }) {
   const { t, locale } = useLanguage();
+  const noteHintId = useId();
   const allowRestoreRequest = code === "account_deleted";
   const isAccountAccessError = allowRestoreRequest || code === "account_inactive";
   const [restoreRequestState, restoreRequestAction, isRequestingRestore] = useActionState(
@@ -37,10 +40,12 @@ export function ErrorPanel({ code, reference }: { code: DataLoadErrorCode; refer
               {t("restoreNote")}
               <textarea
                 name="note"
+                aria-describedby={noteHintId}
                 placeholder={t("restorePlaceholder")}
                 rows={3}
               />
             </label>
+            <HealthInputHint id={noteHintId} className="full-width" />
             <div className="form-actions full-width">
               {restoreRequestState.message ? (
                 <p className={`action-message ${restoreRequestState.ok ? "success" : "error"}`} role="status">
