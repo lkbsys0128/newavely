@@ -1,6 +1,9 @@
 import { AppPageGate } from "@/components/app-page-gate";
+import { AccountWithdrawalPanel } from "@/components/account-withdrawal";
 import { MemberDetailPageContent } from "@/components/member-detail";
 import { getAppPageData } from "@/lib/app-page-data";
+import { withdrawalRequestSchema } from "@/lib/account-withdrawal";
+import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { spaceEnabled } from "@/lib/supabase/member-space";
 import { MemberPrayerHistory } from "@/components/member-space/prayer-attendance-history";
 
@@ -8,6 +11,13 @@ export const dynamic = "force-dynamic";
 
 export default async function ProfilePage() {
   const data = await getAppPageData({ page: "profile" });
+  let withdrawalPanel = null;
+  if (data.status === "ready") {
+    const { supabase } = await getRequestAuth();
+    const { data: request, error } = await supabase.rpc("account_withdrawal", { p_operation: "mine" });
+    const parsed = withdrawalRequestSchema.nullable().safeParse(request);
+    withdrawalPanel = <AccountWithdrawalPanel request={parsed.success ? parsed.data : null} unavailable={!!error || !parsed.success} />;
+  }
 
   return (
     <AppPageGate data={data}>
@@ -46,6 +56,7 @@ export default async function ProfilePage() {
             customFieldDefinitions={readyData.customFieldDefinitions}
             memberLinkRequests={readyData.memberLinkRequests}
             memberStatusMessages={readyData.memberStatusMessages}
+            withdrawalPanel={member.authUserId === readyData.user.id ? withdrawalPanel : null}
             personalProfile
             backHref={null}
             showLinkRequest={member.status === "new"}
