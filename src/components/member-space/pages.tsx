@@ -6,6 +6,7 @@ import { CalendarCheck, Heart, NotebookText, Settings, Users } from "lucide-reac
 import { Gate, Heading, Row } from "./common";
 import { Archive } from "./notes";
 import { PrayerAttendance } from "./prayer-attendance";
+import { SharedPrayerPage } from "./prayer-history";
 import { Gatherings, SundayWorship, Visits } from "./gatherings";
 
 export function SpacePage({
@@ -50,9 +51,11 @@ export function SpacePage({
             <Visits actor={actor} />
           ) : communityHub ? (
             <CommunityHub key={kind || "overview"} actor={actor} initialWorshipOpen={kind === "worship"} />
-          ) : view === "community" || view === "prayers" ? (
+          ) : view === "prayers" ? (
+            <SharedPrayerPage actor={actor} />
+          ) : view === "community" ? (
             <Gatherings key={path} actor={actor} kind={prayer ? "prayer" : kind} prayer={prayer}
-              session={session} shared={view === "prayers"} />
+              session={session} />
           ) : (
             <Archive actor={actor} recent>
               <Heading eyebrow="MY SPACE" title={t("mxStart")} subtitle={t("mxIntro")} />

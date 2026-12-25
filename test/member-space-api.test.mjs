@@ -45,11 +45,17 @@ test("attendance history translates built-in events only", () => {
 
 test("member API validates the current viewer, rejects stale tabs and never forwards diagnostics", async () => {
   let viewer = "guest";
+  let historyInstalled = true;
+  let historyInput;
   const calls = [];
   const supabase = {
     rpc: async (name, args) => {
       calls.push([name, args.op, args.expected_account, args.expected_member]);
       if (args.op === "save") throw new Error("private database detail");
+      if (name === "my_shared_prayer_history") {
+        historyInput = args;
+        if (!historyInstalled) return { data: null, error: { code: "PGRST202" } };
+      }
       return { data: [], error: null };
     },
   };
@@ -74,8 +80,8 @@ test("member API validates the current viewer, rejects stale tabs and never forw
     { account: "other", member: "m" },
     { account: "a", member: "relinked" },
   ]) {
-    for (const op of ["archive", "board", "share_for", "reflection", "prayer_attendance_view", "prayer_attendance_self"])
-      assert.equal((await send(op, "same-origin", { prayer: "00000000-0000-4000-8000-000000000001" })).status, 403);
+    for (const op of ["archive", "board", "share_for", "reflection", "prayer_attendance_view", "prayer_attendance_self", "my_shared_prayer_history"])
+      assert.equal((await send(op, "same-origin", { kind: "prayer", offset: 0, prayer: "00000000-0000-4000-8000-000000000001" })).status, 403);
   }
   viewer = { account: "a", member: "m" };
   assert.equal((await send("archive", "cross-site")).status, 403);
@@ -109,4 +115,16 @@ test("member API validates the current viewer, rejects stale tabs and never forw
     assert.equal(result.headers.get("cache-control"), "private, no-store");
     assert.deepEqual(calls.at(-1), ["prayer_attendance_dates", undefined, "a", "m"]);
   }
+  for (const args of [{}, { kind: "worship", offset: 0 }, { kind: "group", offset: -1 }, { kind: "prayer", offset: 2147483648 }]) {
+    const before = calls.length;
+    assert.equal((await send("my_shared_prayer_history", "same-origin", args)).status, 403);
+    assert.equal(calls.length, before);
+  }
+  const history = await send("my_shared_prayer_history", "same-origin", { kind: "group", offset: 0, target: "someone-else" });
+  assert.equal(history.status, 200);
+  assert.equal(history.headers.get("cache-control"), "private, no-store");
+  assert.deepEqual(calls.at(-1), ["my_shared_prayer_history", undefined, "a", "m"]);
+  assert.deepEqual({ ...historyInput }, { expected_account: "a", expected_member: "m", p_kind: "group", p_offset: 0 });
+  historyInstalled = false;
+  assert.deepEqual(await (await send("my_shared_prayer_history", "same-origin", { kind: "prayer", offset: 0 })).json(), { state: "legacy" });
 });

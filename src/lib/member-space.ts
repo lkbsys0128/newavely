@@ -41,6 +41,14 @@ export type Topic = {
   member?: string | null;
   managed?: boolean;
 };
+export const prayerHistoryKinds = ["prayer", "group"] as const;
+export type PrayerHistoryKind = (typeof prayerHistoryKinds)[number];
+export const prayerHistoryPageSize = 8;
+export type PrayerHistory = {
+  counts: Record<PrayerHistoryKind, number>;
+  items: { session: string; date: string; groupName: string | null; body: string }[];
+  more: boolean;
+};
 export type Visit = { date: string; title: string | null; status: "present" | "absent" | "excused" };
 
 export function visitTitle(title: Visit["title"], t: (key: "mxPrayer" | "mxWorship" | "mxGroupEvent") => string) {
