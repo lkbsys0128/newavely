@@ -5,6 +5,10 @@ description: Prepare and review bilingual Newavely weekly bulletin drafts from s
 
 # Newavely Weekly Bulletin
 
+Keep this and next Sunday's prayer leaders from Basic Info when importing a
+sermon. Use explicit weekly corrections only for that edition. Never request
+the whole editor-only rotation, include it in a prompt, or publish it.
+
 Preserve the approved reader design while replacing weekly content. Read
 [the December 6 reference](references/december-06-reference.md) before authoring.
 For the sermon-selection integration, read

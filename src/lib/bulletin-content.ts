@@ -28,7 +28,10 @@ export function bulletinReaderSections(content: BulletinContent) {
       : section.rows,
   })).filter(section => section.rows.length > 0);
 }
-function isNextPrayerRow(row: BulletinRow) {
+export function isPrayerRow(row: BulletinRow) {
+  return /^(대표)?기도$/.test(row.title.replace(/\s/g, ""));
+}
+export function isNextPrayerRow(row: BulletinRow) {
   return row.title.replace(/\s/g, "") === "다음주기도";
 }
 export function bulletinNextPrayerPerson(content: BulletinContent, locale: "ko" | "en" = "ko") {

@@ -17,6 +17,7 @@ import { reflectionParagraphs } from "@/lib/bulletin-reflection";
 import { validAnnouncementDate } from "@/lib/bulletin-announcement-priority";
 import { BulletinEnglishEditor } from "./bulletin-english-editor";
 import { BulletinSermonSource } from "./bulletin-sermon-source";
+import { BulletinPrayerFields, useBulletinPrayerRoster } from "./bulletin-prayer-fields";
 import { SermonPdfImport } from "./sermon-pdf-import";
 import { discussionRows, mergeDiscussion, parts } from "@/lib/sermon-pdf";
 import { upcomingSunday } from "@/lib/sermons";
@@ -43,12 +44,20 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
   const [message, setMessage] = useState(copy && (bulletin?.draft_content || bulletin?.content)?.sections[1].rows
     .some(row => row.id.startsWith("sheet-") && row.url) ? t("bulletinCopyLinks") : "");
   const [generating, setGenerating] = useState(false);
-  const [pending, startTransition] = useTransition();
+  const [saving, startTransition] = useTransition();
+  const roster = useBulletinPrayerRoster(date, copy || !bulletin, setContent);
+  const pending = saving || roster.busy;
   const sectionLabels = [t("bulletinEditorBasics"), t("bulletinWorshipTab"), t("bulletinNewsTab"), t("bulletinDiscussionTab"), t("bulletinCalendarTab"), t("bulletinInfoTab")];
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const update = (fn: (next: BulletinContent) => void) => setContent(old => { const next = structuredClone(old); fn(next); return next; });
   const save = (publish: boolean) => startTransition(async () => {
     if (generating) return;
+    if (roster.dirty) {
+      setPreview(false);
+      setEditingEnglish(false);
+      setActiveSection(-1);
+      return;
+    }
     if (content.sections[1].rows.some(row => row.announcementPriority === "deadline" && !validAnnouncementDate(row.deadlineDate))) { setMessage(t("bulletinDeadlineRequired")); return; }
     const result = await saveWebBulletin({ title, date, content, version: copy ? 0 : bulletin?.version ?? 0, publish });
     setMessage(result.message);
@@ -71,8 +80,9 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
       {editingEnglish ? <BulletinEnglishEditor content={content} title={title} section={activeSection} links={links} update={update} /> : <>
       <section className="web-bulletin-edit-section" hidden={activeSection !== -1}>
       <div className="bulletin-upload-fields"><label>주보 제목<input value={title} maxLength={120} onChange={e => setTitle(e.target.value)} /></label>
-        <label>날짜<input type="date" value={date} disabled={generating} readOnly={Boolean(bulletin) && !copy} onChange={e => setDate(e.target.value)} /></label>
+        <label>날짜<input type="date" value={date} disabled={generating} readOnly={Boolean(bulletin) && !copy} onChange={e => { roster.changeDate(e.target.value); setDate(e.target.value); }} /></label>
         <label>예배 시간<input type="time" value={content.time} onChange={e => update(next => { next.time = e.target.value; })} /></label></div>
+      <BulletinPrayerFields roster={roster} date={date} content={content} update={update} generating={generating} />
       {sermons && <BulletinSermonSource ai={manager} content={content} date={date} onChange={setContent} onBusy={setGenerating} />}
       {content.englishSermon ? <details className="web-bulletin-attachments"><summary>{t("sermonEnglish")}</summary><div className="web-bulletin-extra">
         <label>{t("sermonEnglishTitle")}<input maxLength={200} value={content.englishSermon.title} onChange={e => update(next => { next.englishSermon!.title = e.target.value; })} /></label>
@@ -172,7 +182,16 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
     </>}
       </TabTransition>
     </fieldset>}
-    <div className={editorStyles.saveBar} lang={locale}><button type="button" className={editorStyles.saveDraft} disabled={pending || generating} onClick={() => save(false)}><Save size={17} />{t("sermonSaveDraft")}</button>
-      {publishable && <button type="button" className="primary-button" disabled={pending || generating} onClick={() => { if (confirm(t("bulletinEditorPublishConfirm"))) save(true); }}><Send size={17} />{t(pending ? "bulletinEditorSaving" : "bulletinEditorPublish")}</button>}</div>
+    <div className={editorStyles.saveBar} lang={locale}>
+      {roster.dirty ? <button type="button" className={editorStyles.saveDraft} disabled={pending || generating} onClick={() => {
+        setPreview(false);
+        setEditingEnglish(false);
+        setActiveSection(-1);
+        requestAnimationFrame(() => document.getElementById("bulletin-roster-names")?.focus());
+      }}>{t("bulletinRosterDirty")}</button> : <>
+        <button type="button" className={editorStyles.saveDraft} disabled={pending || generating} onClick={() => save(false)}><Save size={17} />{t("sermonSaveDraft")}</button>
+        {publishable && <button type="button" className="primary-button" disabled={pending || generating} onClick={() => { if (confirm(t("bulletinEditorPublishConfirm"))) save(true); }}><Send size={17} />{t(saving ? "bulletinEditorSaving" : "bulletinEditorPublish")}</button>}
+      </>}
+    </div>
   </section>;
 }
