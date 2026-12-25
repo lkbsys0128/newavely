@@ -2,7 +2,7 @@ import { z } from "zod";
 import { parseBibleLink } from "./bible-links";
 import { discussionRows } from "./sermon-pdf";
 import { validAnnouncementDate } from "./bulletin-announcement-priority";
-import { type BulletinContent, type BulletinRow, newBulletinRow, withWorshipLabels } from "./bulletin-content";
+import { type BulletinContent, type BulletinRow, isPrayerRow, newBulletinRow, withWorshipLabels } from "./bulletin-content";
 
 export const sermonInputSchema = z.object({
   date: z.string().refine(validAnnouncementDate), title: z.string().trim().min(1).max(120),
@@ -40,7 +40,7 @@ export function applySermon(content: BulletinContent, sermon: Sermon): BulletinC
   // Import source content without replacing participants already entered in this draft.
   const prior = next.sections[0].rows;
   next.sections[0].rows = sermonWorshipRows(sermon).map(row => {
-    const match = prior.find(item => item.title === row.title);
+    const match = isPrayerRow(row) ? prior.find(isPrayerRow) : prior.find(item => item.title === row.title);
     return match && !["말씀", "성경봉독"].includes(row.title) ? { ...row, person: match.person } : row;
   });
   next.sections[0].rows.push(...prior.filter(row => row.title.replace(/\s/g, "") === "다음주기도"));
