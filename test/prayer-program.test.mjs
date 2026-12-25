@@ -75,19 +75,17 @@ test("saved short assignments use the complete directory, never guesses or publi
   const $ = render(leaders);
   const rows = $(".prayer-worship-row");
   assert.equal(rows.first().find(".prayer-leader").text(), "김하늘");
-  assert.equal(rows.first().find("button.prayer-leader").attr("aria-controls"), $(".prayer-profile-card").attr("id"));
-  assert.equal($(".member-avatar").length, 0);
+  assert.equal(rows.first().find(".prayer-leader img").attr("src"), "/avatars/bible/01-noah.webp");
   assert.equal(rows.eq(2).find(".prayer-worship-kind").length, 0);
   assert.equal(rows.eq(2).find(".prayer-line-pair .prayer-leader").text(), "장소망");
-  assert.equal(rows.eq(5).find("button.prayer-leader").length, 0);
-  assert.equal(rows.eq(6).find("button.prayer-leader").length, 0);
+  for (const i of [1, 3, 5, 6, 7]) assert.equal(rows.eq(i).find(".member-avatar").length, 0);
   const guest = render([]);
   assert.equal(guest(".member-avatar").length, 0);
   assert.equal(guest(".prayer-leader").first().text(), "하늘");
   assert.equal(entries[0].detail, "시작기도 - 하늘");
 });
 
-test("the reader exposes only names on profile buttons and keeps free text as text", () => {
+test("the reader displays resolved avatars beside names and keeps free text as text", () => {
   const language = { useLanguage: () => ({ locale: "ko", t: key => key }) };
   const loadApp = appModuleLoader({ mocks: {
     "@/components/language-provider": language, "./language-provider": language,
@@ -103,18 +101,19 @@ test("the reader exposes only names on profile buttons and keeps free text as te
     {name:"박예시", avatar:null},
   ];
   const $ = load(renderToStaticMarkup(createElement(PrayerProgram, { meeting, leaders })));
-  assert.equal($(".member-avatar, img").length, 0);
-  const buttons = $("button.prayer-leader");
-  assert.deepEqual(buttons.toArray().map((button) => $(button).text()), ["김하늘 형제", "이소망", "박예시"]);
-  assert.equal(buttons.first().attr("aria-label"), "김하늘 형제 · profileView");
-  assert.equal(buttons.first().attr("aria-haspopup"), "dialog");
+  const names = $("span.prayer-leader");
+  assert.deepEqual(names.toArray().map((name) => $(name).children("span").last().text()), ["김하늘 형제", "이소망", "박예시"]);
+  assert.equal(names.eq(0).find(".avatar-rose").length, 1);
+  assert.equal(names.eq(1).find(".avatar-neutral").length, 1);
+  assert.equal(names.eq(2).find(".member-avatar").length, 0);
+  assert.equal($("button.prayer-leader, .prayer-worship-program dialog").length, 0);
   assert.equal($(".prayer-line").eq(3).text(), "김하늘을 위한 기도");
   const guest = load(renderToStaticMarkup(createElement(PrayerProgram, { meeting })));
   assert.equal(guest(".member-avatar").length, 0);
   assert.match(guest(".prayer-line").first().text(), /김하늘 형제/);
 });
 
-test("a public preset provides a card trigger without showing an avatar or changing the published name", () => {
+test("guests see public avatars in their original prayer rows with the published names", () => {
   const language = { useLanguage: () => ({ locale: "ko", t: key => key }) };
   const { PrayerProgram } = appModuleLoader({ mocks: {
     "@/components/language-provider": language, "./language-provider": language,
@@ -129,10 +128,11 @@ test("a public preset provides a card trigger without showing an avatar or chang
   const rows = $(".prayer-worship-row");
   assert.equal(rows.length, 4);
   assert.equal(rows.eq(1).find(".prayer-sharing-toggle").length, 1);
-  assert.equal(rows.eq(2).find(".prayer-leader").first().text(), "하늘");
-  assert.equal(rows.eq(2).find("button.prayer-leader").first().attr("aria-controls"), $(".prayer-profile-card").attr("id"));
-  assert.equal(rows.eq(3).find("button.prayer-leader").length, 0);
-  assert.equal($(".member-avatar, img").length, 0);
+  const leader = rows.eq(2).find(".prayer-line").eq(1).find(".prayer-leader");
+  assert.equal(leader.text(), "하늘");
+  assert.equal(leader.find("img").attr("src"), "/avatars/bible/01-noah.webp");
+  assert.equal(rows.eq(3).find(".member-avatar").length, 0);
+  assert.equal($(".member-avatar").length, 1);
 });
 
 test("prayer labels leave the right edge to the leader, while free text keeps the kind", () => {
