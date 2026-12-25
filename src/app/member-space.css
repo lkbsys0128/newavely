@@ -804,7 +804,14 @@ html:has(.mx-notes[open]) { overflow: hidden; }
   display: grid;
   justify-items: center;
 }
-.mx-guest-sign-in .mx-guest-guide {
+.mx-guest-assistance {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: .75rem;
+}
+.mx-guest-sign-in :is(.mx-guest-guide, .home-privacy-link),
+.home-privacy-link {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -813,8 +820,13 @@ html:has(.mx-notes[open]) { overflow: hidden; }
   text-decoration: underline;
   text-underline-offset: .2em;
 }
-.mx-guest-sign-in .mx-guest-guide:is(:hover, :active) {
+:is(.mx-guest-sign-in .mx-guest-guide, .home-privacy-link):is(:hover, :active) {
   background: var(--interaction-hover);
+}
+
+.home-privacy-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .mx-cover .weekly-edition {

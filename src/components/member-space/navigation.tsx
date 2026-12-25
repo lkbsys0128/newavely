@@ -111,6 +111,11 @@ const guestShortcuts = [
   ["/links", "mxLinks", Link2],
 ] as const;
 
+export function HomePrivacyLink() {
+  const { locale, t } = useLanguage();
+  return <Link href="/privacy" prefetch={false} className="home-privacy-link" lang={locale}>{t("privacyLink")}</Link>;
+}
+
 export function GuestCover({ edition }: { edition: ReactNode }) {
   const { t, locale } = useLanguage();
   return (
@@ -124,7 +129,10 @@ export function GuestCover({ edition }: { edition: ReactNode }) {
       <div className="mx-guest-access">
         <div className="mx-guest-sign-in">
           <Login viewer="guest" path="/" />
-          <Link href="/guide" prefetch={false} className="mx-guest-guide">{t("firstVisitGuide")}</Link>
+          <div className="mx-guest-assistance">
+            <Link href="/guide" prefetch={false} className="mx-guest-guide">{t("firstVisitGuide")}</Link>
+            <HomePrivacyLink />
+          </div>
         </div>
         <nav className="mx-guest-shortcuts" aria-label={t("homeResources")}>
           {guestShortcuts.map(([href, label, Icon]) => (
