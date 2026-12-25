@@ -2,7 +2,7 @@ import { AppPageGate } from "@/components/app-page-gate";
 import { DashboardOverview, MemberDashboardNotes } from "@/components/dashboard";
 import { getHomePageData } from "@/lib/app-page-data";
 import { Suspense } from "react";
-import { GuestCover, OpenCheckIns } from "@/components/member-space/navigation";
+import { GuestCover, HomePrivacyLink, OpenCheckIns } from "@/components/member-space/navigation";
 import { spaceEnabled, spaceViewer } from "@/lib/supabase/member-space";
 import { PublicWeeklyEdition } from "@/components/public-weekly-edition";
 import { WeeklyEditionLink } from "@/components/weekly-edition";
@@ -22,6 +22,7 @@ export default async function HomePage() {
       <main className="main-content management-content">
         {attendance}
         <MemberDashboardNotes messages={data.memberStatusMessages} />
+        <HomePrivacyLink />
       </main>
     );
   }
@@ -41,6 +42,7 @@ export default async function HomePage() {
             dashboardMetrics={readyData.dashboardMetrics}
             globalStats={readyData.globalStats}
           />
+          <HomePrivacyLink />
         </>
       )}
     </AppPageGate>

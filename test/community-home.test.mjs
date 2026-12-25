@@ -46,10 +46,12 @@ test("prayer page has no duplicate sign-in action", () => {
   assert.match(read("../src/components/navigation-tools.tsx"), /t\("signIn"\)/);
 });
 
-test("guest home places Google sign-in and the first-use guide between the public bulletin and shortcuts", () => {
-  const cover = read("../src/components/member-space/navigation.tsx").split("export function GuestCover")[1];
+test("guest home places sign-in, the guide and privacy link between the public bulletin and shortcuts", () => {
+  const nav = read("../src/components/member-space/navigation.tsx");
+  const cover = nav.split("export function GuestCover")[1];
   assert.match(cover, /<Login viewer="guest" path="\/" \/>/);
-  assert.match(cover, /\{edition\}\s*<div className="mx-guest-access">\s*<div className="mx-guest-sign-in">\s*<Login viewer="guest"[^>]*\/>\s*<Link href="\/guide"[^>]*>\{t\("firstVisitGuide"\)\}<\/Link>\s*<\/div>\s*<nav className="mx-guest-shortcuts"/);
+  assert.match(cover, /\{edition\}\s*<div className="mx-guest-access">\s*<div className="mx-guest-sign-in">\s*<Login viewer="guest"[^>]*\/>\s*<div className="mx-guest-assistance">\s*<Link href="\/guide"[^>]*>\{t\("firstVisitGuide"\)\}<\/Link>\s*<HomePrivacyLink \/>\s*<\/div>\s*<\/div>\s*<nav className="mx-guest-shortcuts"/);
+  assert.match(nav, /<Link href="\/privacy"[^>]*>\{t\("privacyLink"\)\}<\/Link>/);
   const styles = read("../src/app/mobile-first.css");
   assert.match(styles, /\.mx-cover-guest \.mx-guest-access \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
   assert.doesNotMatch(cover, /<footer>|THE WEEKLY WAVE|mxGroup/);
@@ -115,6 +117,8 @@ test("home reserves the landing for guests and keeps check-in and role dashboard
   assert.match(entry, /spaceEnabled && .*<DashboardAttendance/);
   assert.match(entry, /data.status === "member-home"[\s\S]*\{attendance\}[\s\S]*<MemberDashboardNotes/);
   assert.match(ready, /\{attendance\}[\s\S]*<DashboardOverview/);
+  assert.match(entry, /<MemberDashboardNotes[^>]*\/>\s*<HomePrivacyLink \/>/);
+  assert.match(ready, /<DashboardOverview[\s\S]*<HomePrivacyLink \/>/);
   const nav = read("../src/components/member-space/navigation.tsx");
   assert.match(nav, /\["\/", "mxHome", House\]/);
   assert.match(nav, /s.eligible && s.state === "open" && !s.confirmed/);

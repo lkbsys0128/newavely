@@ -7,6 +7,7 @@ import type { MessageKey } from "@/lib/i18n";
 import styles from "./privacy.module.css";
 
 const contactEmail = "newave@hyungjae.org";
+const effectiveDate = "2026-12-25";
 const retentionRows = [
   ["privacyAccount", "privacyAccountPeriod", "privacyAccountDetail"],
   ["privacyNewFamily", "privacyNewFamilyPeriod", "privacyNewFamilyDetail"],
@@ -34,17 +35,20 @@ function Disclosure({ title, children }: { title: string; children: ReactNode })
 
 export function PrivacyPolicy() {
   const { locale, t } = useLanguage();
+  const effectiveDateLabel = new Intl.DateTimeFormat(locale === "ko" ? "ko-KR" : "en-US", {
+    dateStyle: "long",
+    timeZone: "UTC",
+  }).format(new Date(effectiveDate));
 
   return (
     <main className="main-content" lang={locale}>
       <article className={styles.policy} aria-labelledby="privacy-title">
         <header className={styles.header}>
-          <p className={styles.review}>{t("privacyReview")}</p>
           <h1 id="privacy-title">{t("privacyTitle")}</h1>
           <dl className={styles.metadata}>
             <div><dt>{t("privacyOperator")}</dt><dd>{t("privacyOperatorName")}</dd></div>
             <div><dt>{t("privacyContact")}</dt><dd><a href={`mailto:${contactEmail}`}>{contactEmail}</a></dd></div>
-            <div><dt>{t("privacyEffectiveDate")}</dt><dd>{t("privacyFirstPublication")}</dd></div>
+            <div><dt>{t("privacyEffectiveDate")}</dt><dd><time dateTime={effectiveDate}>{effectiveDateLabel}</time></dd></div>
           </dl>
         </header>
 
@@ -83,15 +87,6 @@ export function PrivacyPolicy() {
           <p>{t("privacyRequestsSelf")}</p>
           <p>{t("privacyHealthReport")}</p>
           <a href="https://myaccount.google.com/connections">{t("privacyGoogleConnections")}</a>
-        </Disclosure>
-        <Disclosure title={t("privacyHealthProcessTitle")}>
-          <ol>
-            <li>{t("privacyHealthProcessReceive")}</li>
-            <li>{t("privacyHealthProcessRestrict")}</li>
-            <li>{t("privacyHealthProcessRemove")}</li>
-            <li>{t("privacyHealthProcessClose")}</li>
-          </ol>
-          <a href="https://app.leg.wa.gov/RCW/default.aspx?cite=19.373.040">{t("privacyHealthProcessLaw")}</a>
         </Disclosure>
       </article>
     </main>
