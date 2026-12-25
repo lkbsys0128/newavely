@@ -177,7 +177,8 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     return <main className="main-content prayer-page"><PrayerMeetingPage
       viewer={edit === "1" ? viewer : "guest"}
       isAdmin={edit === "1" && state === "admin"}
-      meeting={{ ...history[0], updated_at: history[0].created_at, version: 1, entries: [
+      meeting={{ ...history[0], updated_at: history[0].created_at, version: 1,
+        leader_avatars: edit === "1" ? undefined : { "0:0": "bible-noah", "3:1": "bible-ruth" }, entries: [
         { title: "기도", detail: "시작기도 - 김하늘 형제" },
         song("주님의 사랑"), song("나의 안에 거하라"),
         { title: "기도", detail: "릴레이 기도\n마무리 기도 - 이소망" },

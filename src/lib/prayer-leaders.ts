@@ -27,6 +27,11 @@ export function prayerLeaderDirectory(rows: Pick<ProfileDirectoryRow, "name" | "
   return [...byName.values()];
 }
 
+// Generated orders use fixed strings in the DB validator. Format only for display.
+export function displayPrayerLabel(label: string) {
+  return label.replace(/^(\s*)(시작|통성)기도(?=\s|$)/u, "$1$2 기도");
+}
+
 export function prayerLine(line: string) {
   const match = /^((시작|릴레이|통성|마무리|대표|오프닝) ?기도|기도)(?:(?:\s*([-:：])\s*|\s+)(.*))?$/u.exec(line.trim());
   const label = match?.[1] ?? "";
@@ -45,7 +50,8 @@ export function findPrayerLeader(name: string, leaders: PrayerLeader[]) {
 }
 
 export function resolvePrayerLine(line: string, leaders: PrayerLeader[]) {
-  const parsed = prayerLine(line);
+  const raw = prayerLine(line);
+  const parsed = { ...raw, label: displayPrayerLabel(raw.label) };
   const exact = findPrayerLeader(parsed.name, leaders);
   // Only a labeled assignment can use a two-syllable given name, never free text.
   if (!exact && parsed.assigned && parsed.name) {
