@@ -35,12 +35,6 @@
   font-weight: var(--font-weight-ui);
 }
 
-.header .review {
-  color: var(--interaction-ink);
-  font-size: .8125rem;
-  font-weight: var(--font-weight-ui);
-}
-
 .metadata {
   display: grid;
   gap: .3rem;
@@ -136,13 +130,4 @@
 
 .detailsBody > a {
   justify-self: start;
-}
-
-.detailsBody ol {
-  display: grid;
-  gap: .375rem;
-  margin: 0;
-  padding-inline-start: 1.25rem;
-  font-size: .875rem;
-  line-height: 1.55;
 }
