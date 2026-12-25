@@ -11,7 +11,7 @@ import { useLanguage } from "@/components/language-provider";
 import { EditionDate } from "@/components/weekly-edition";
 import { WaveLine } from "@/components/wave-line";
 import { MemberAvatar } from "./member-avatar";
-import { resolvePrayerLine, type PrayerLeader } from "@/lib/prayer-leaders";
+import { displayPrayerLabel, resolvePrayerLine, type PrayerLeader } from "@/lib/prayer-leaders";
 import type { PrayerEntry, PrayerMeeting } from "@/lib/prayer-meetings";
 
 // The sharing step belongs to the reader, never to public meeting data or AI prompts.
@@ -91,7 +91,7 @@ function EntryDetail({ entry, leaders, publicPresets }: {
       const preset = publicPresets?.[i];
       const avatar: Avatar | undefined = leader?.avatar ?? (preset ? { kind: "preset", preset } : undefined);
       if (!avatar && !assigned && !(label && !name)) {
-        return <span className="prayer-line" key={i}>{line}</span>;
+        return <span className="prayer-line" key={i}>{displayPrayerLabel(line)}</span>;
       }
       const heading = locale === "en" && key ? t(key) : label || t("prayerKind");
       return <span className={name ? "prayer-line prayer-line-pair" : "prayer-line"} key={i}>
@@ -189,8 +189,8 @@ export function PrayerProgram({ meeting, leaders = [], viewer, sharingRef }: {
         {sequence}
         {kind && !labeledPrayer && entry.detail && <h2 className="prayer-worship-kind">{t(kind)}</h2>}
         <div className="prayer-worship-content">
-          {!kind && entry.detail && <h2>{entry.title}</h2>}
-          {detail ?? <p>{entry.title}</p>}
+          {!kind && entry.detail && <h2>{displayPrayerLabel(entry.title)}</h2>}
+          {detail ?? <p>{displayPrayerLabel(entry.title)}</p>}
           <PrayerEntryLinks entry={entry} />
         </div></>}
       </li>;

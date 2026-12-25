@@ -47,6 +47,7 @@ test("the editor shows a separate avatar picker for each prayer line", () => {
   })));
   const rows = $(".prayer-leader-slots button");
   assert.equal(rows.length, 3);
+  assert.equal(rows.first().children().first().text(), "시작 기도");
   assert.equal(rows.eq(0).find("img").attr("src"), "/avatars/bible/01-noah.webp");
   assert.match(rows.eq(0).text(), /김하늘/);
   assert.match(rows.eq(1).text(), /prayerLeaderAdd/);
@@ -74,6 +75,9 @@ test("saved short assignments use the complete directory, never guesses or publi
   const render = leaders => load(renderToStaticMarkup(createElement(PrayerProgram, { meeting: { entries }, leaders })));
   const $ = render(leaders);
   const rows = $(".prayer-worship-row");
+  assert.equal(rows.first().find(".prayer-line").children().first().text(), "시작 기도");
+  assert.equal(rows.first().find(".prayer-leader-card small").text(), "시작 기도");
+  assert.equal(rows.eq(3).find(".prayer-line").first().text(), "통성 기도");
   assert.equal(rows.first().find(".prayer-leader-name").text(), "김하늘");
   assert.equal(rows.first().find(".prayer-leader-card img").attr("src"), "/avatars/bible/01-noah.webp");
   assert.equal(rows.eq(2).find(".prayer-worship-kind").length, 0);
@@ -154,6 +158,9 @@ test("prayer labels leave the right edge to the leader, while free text keeps th
     { title: "기도", detail: "시작기도 - 김예시" },
     { title: "기도", detail: "릴레이 기도\n마무리 기도 - 이소망" },
     { title: "기도", detail: "공동체를 위한 기도" },
+    { title: "기도", detail: "시작기도 김하늘\n통성 기도" },
+    { title: "시작기도", detail: "김하늘" },
+    { title: "통성기도", detail: "" },
   ] };
   const $ = load(renderToStaticMarkup(createElement(PrayerProgram, { meeting })));
   const rows = $(".prayer-worship-row");
@@ -162,6 +169,9 @@ test("prayer labels leave the right edge to the leader, while free text keeps th
   assert.equal(rows.eq(1).find(".prayer-worship-kind").length, 0);
   assert.equal(rows.eq(1).find(".prayer-line").eq(1).find(".prayer-leader").text(), "이소망");
   assert.equal(rows.eq(2).find(".prayer-worship-kind").text(), "prayerKind");
+  assert.deepEqual(rows.eq(3).find(".prayer-line").toArray().map(el => $(el).text()), ["시작 기도 김하늘", "통성 기도"]);
+  assert.equal(rows.eq(4).find("h2").text(), "시작 기도");
+  assert.equal(rows.eq(5).find("p").text(), "통성 기도");
 });
 
 test("prayer reader uses the bulletin's document header and compact numbered rows", () => {
@@ -170,7 +180,7 @@ test("prayer reader uses the bulletin's document header and compact numbered row
   assert.match(source, /prayer-worship-kind/);
   assert.match(source, /web-bulletin-sequence/);
   assert.match(source, /<ol className="prayer-worship-list"/);
-  assert.match(source, /\{entry.title\}/);
+  assert.match(source, /displayPrayerLabel\(entry.title\)/);
   assert.match(source, /\{entry.detail\}/);
   assert.match(source, /<PrayerEntryLinks entry=\{entry\}/);
   assert.doesNotMatch(source, /dangerouslySetInnerHTML|prayer-order-heading/);
