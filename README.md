@@ -525,6 +525,8 @@ CSV import 후 출석 사유에 `Imported from 2026 annual attendance CSV`가 �
 
 로그인은 Supabase Auth의 Google OAuth를 사용합니다. 선택적으로 [Google Identity Services 팝업 로그인](docs/google-identity-sign-in.md)을 활성화할 수 있습니다. 기존 Web OAuth Client ID를 `NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID`에 설정한 환경에서만 표시되며, 기존 OAuth 및 교적 승인 흐름도 계속 지원합니다.
 
+인앱 브라우저 호환성을 검증할 때는 격리 Preview 브랜치에만 `NEXT_PUBLIC_GOOGLE_FEDCM_BUTTON=false`를 설정할 수 있습니다. 기본값은 FedCM 사용입니다.
+
 앱 역할은 `src/lib/rbac.ts`에 정의되어 있습니다.
 
 - `owner`: 최고 관리자. 관리자 지정/회수, 영구 삭제 같은 최상위 작업 권한
