@@ -4,7 +4,7 @@
 
 `main` 검사와 운영 배포 성공 후 `Sync role lab`이 해당 버전의 공개 기능 상태와 테스트 DB 마이그레이션·정책을 확인하고 동일한 코드를 역할 체험 Preview로 배포합니다. 현재 `MEMBER_EXPERIENCE_ENABLED`의 켜짐·꺼짐만 자동 반영합니다. 운영 DB·인증 정보·외부 API 설정은 복사하지 않습니다. [동기화와 새 환경변수 분류](docs/role-lab.md#automatic-sync-after-merge)
 
-GitHub Actions 전용 Secret `ROLE_LAB_DB_URL`에는 테스트 프로젝트 Session pooler(5432) 주소만 등록합니다. Vercel이나 클라이언트에는 설정하지 않습니다. 미등록 시 기존 074 기준 코드만 동기화되고 새 SQL부터 중단됩니다. 단순 열·인덱스 추가 외 변경은 파일별 검토 후 Actions 변수 `ROLE_LAB_SQL_APPROVALS`로 승인합니다. [초기 설정 및 재실행](docs/role-lab.md#test-database-migrations)
+GitHub Actions 전용 Secret `ROLE_LAB_DB_URL`에는 테스트 프로젝트 Session pooler(5432) 주소만 등록합니다. Vercel이나 클라이언트에는 설정하지 않습니다. PR에서 SQL을 먼저 검사하며 열·인덱스 추가, RLS를 켜는 새 테이블, 제한된 호출자 권한 함수는 머지 후 테스트 DB에 자동 적용합니다. 삭제·권한 변경 등은 머지 전에 검토한 파일만 Actions 변수 `ROLE_LAB_SQL_APPROVALS`로 승인합니다. 운영 DB는 자동 적용 대상이 아닙니다. [적용 범위 및 재실행](docs/role-lab.md#test-database-migrations)
 
 최고관리자의 실제 역할별 화면/동작 확인은 별도 테스트 Supabase와 Preview에서 수행합니다. 운영 계정의 역할을 수정하지 않으며, 실제 테스트 계정 세션과 기존 서버 권한/RLS를 사용합니다. 설정과 검증 절차, `ROLE_LAB_*` 환경 변수는 [역할 체험 가이드](docs/role-lab.md)를 참고하세요. 기본 비활성이며 운영 DB migration은 없습니다.
 
@@ -59,7 +59,7 @@ No additional environment variables are required.
 
 `get_member_profile_directory()`는 등록 멤버에게 이름·순·아바타만 반환합니다. 기존 members RLS를 넓히지 않으며 멤버/순 화면에서만 부족한 공개 프로필을 보완합니다. 공통 통계에는 이 목록을 사용하지 않습니다.
 
-`npm test`의 `member-avatar-sql.test.mjs`는 격리된 PGlite에서 기존 선택, 새 이미지 20종의 저장·조회, 권한·충돌·감사와 디렉터리 반환 필드를 검사합니다. 운영 DB에는 마이그레이션을 자동 적용하지 않습니다.
+`npm test`의 `member-avatar-sql.test.mjs`는 격리된 PGlite에서 기존 선택, 아바타 일러스트 80종의 저장·조회, 권한·충돌·감사와 디렉터리 반환 필드를 검사합니다. 운영 DB에는 마이그레이션을 자동 적용하지 않습니다.
 
 캘린더는 `get_public_bulletin()`의 최신 게시본 일정과 기존 앱 일정을 합쳐 표시합니다. 주보 초안·숨긴 섹션은 제외하며 날짜·정규화한 제목·시간 기준으로 중복을 제거합니다. 같은 제목이라도 시간이 다른 일정은 유지합니다. DB에 복사하지 않으며, 게시/삭제 후 다음 조회에 반영됩니다. 주보 조회 실패 시 기존 일정은 유지합니다.
 
@@ -102,6 +102,14 @@ No additional environment variables are required.
 `db/093_community_notes_visibility.sql`은 092 이후 앱 배포 전에 적용합니다. 대시보드의 한마디 조회에서 테스트 계정과 비공개 대상 작성자를 제외하고 최신 순서로 반환합니다. 기존 글과 프로필에서 내 글을 수정하는 흐름은 유지합니다.
 
 `db/094_public_prayer_leader_avatars.sql`은 093 이후 적용합니다. 최신 공개 기도회 응답에 기도 행·줄 번호와 허용된 아바타 프리셋만 추가합니다. 담당자 이름 원문과 기존 로그인·과거 회차 권한을 유지합니다.
+
+`db/095_newave_avatar_presets.sql`은 094 이후 앱 배포 전에 적용합니다. 기존 아바타 선택과 공개 범위는 유지하고 뉴웨이브 아바타 20종(예배와 찬양, 공동체와 섬김)을 저장할 수 있도록 허용 목록만 확장합니다. 별도 환경 변수나 이미지 업로드는 필요하지 않습니다.
+
+`db/096_member_avatar_appearance.sql`은 095 이후 앱 배포 전에 적용합니다. 기존 성경·뉴웨이브 40종에 자연과 일상 일러스트 40종을 추가하고, 세 가지 테두리를 허용합니다. 기존 JSON 저장 형식과 본인 저장 RPC의 버전 검사, 감사 기록, 아바타 공개 범위를 유지합니다.
+
+`db/097_member_activity_audit.sql`은 096 이후 적용합니다. 삭제된 계정의 복구 요청과 오늘의 한마디 등록·수정·삭제를 감사 로그의 멤버 항목에 기록합니다. 복구 사유와 한마디 본문은 감사 로그에 복제하지 않습니다.
+
+`db/098_shared_prayer_audit.sql`은 097 이후 적용합니다. 기도회와 순모임에서 기도제목을 공유·수정·철회한 이력을 감사 로그의 기도회 항목에 기록합니다. 대리 작성·수정은 작업자와 대상 멤버를 함께 기록합니다. 기도제목 본문은 감사 로그에 복제하지 않습니다.
 
 ### 이번 주 예배
 

@@ -4,10 +4,11 @@ import type { IndividualKey } from "@/lib/permission-center";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { getRenderMemberRow } from "@/lib/supabase/current-member-row";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
-import { bulletinBucket, canManageBulletin, validBulletinDate, type Bulletin } from "@/lib/bulletin";
+import { bulletinBucket, bulletinSummary, canManageBulletin, validBulletinDate, type Bulletin } from "@/lib/bulletin";
 import { BulletinPage } from "@/components/bulletin-page";
 import { seattleDate } from "@/lib/prayer-meetings";
 import { getPublicLinks, type PublicLink } from "@/lib/public-links";
+import { getAnonymousLinks } from "@/lib/anonymous-links";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 180;
@@ -28,7 +29,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
     if (!hasSupabaseEnv()) throw new Error("setup");
     const { supabase, user } = await getRequestAuth();
     const [publicLinks, member, result] = await Promise.all([
-      getPublicLinks(supabase).then(
+      (user ? getPublicLinks(supabase) : getAnonymousLinks()).then(
         (data) => ({ data, error: "" }),
         () => ({ data: [], error: "링크를 불러오지 못했습니다. 잠시 후 다시 확인해주세요." }),
       ),
@@ -62,5 +63,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   } catch {
     error = "주보를 불러오지 못했습니다. 잠시 후 새로고침해주세요.";
   }
-  return <main className="main-content bulletin-page"><BulletinPage viewer={spaceEnabled && !error ? await spaceViewer() : undefined} key={bulletin?.event_date ?? "empty"} bulletin={bulletin} history={history} latestDate={latestDate} imageUrl={imageUrl} access={error ? [] : access} canEdit={canEdit && !error} error={error} today={seattleDate()} links={links} linksError={linksError} /></main>;
+  return <main className="main-content bulletin-page"><BulletinPage viewer={spaceEnabled && !error ? await spaceViewer() : undefined} key={bulletin?.event_date ?? "empty"} bulletin={bulletin} history={error ? [] : history.map(bulletinSummary)} latestDate={latestDate} imageUrl={imageUrl} access={error ? [] : access} canEdit={canEdit && !error} error={error} today={seattleDate()} links={links} linksError={linksError} /></main>;
 }

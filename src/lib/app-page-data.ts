@@ -29,14 +29,16 @@ import { calculateKoreanAge, getMemberMinistryValues, ministryOptions, normalize
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import {
-  ensureAttendanceEvent,
   formatSupabaseError,
   getAuditLogs,
   getCalendarEvents,
   getAdminFeedbackMessages,
+  getFeedbackAlerts,
   getAttendanceExtraCounts,
   getCustomFieldDefinitions,
   getDashboardData,
+  getGroupChoices,
+  getViewerDisplayName,
   getDeletedAuthUsers,
   getImportantLinks,
   getMemberLinkRequests,
@@ -55,10 +57,22 @@ export type AppUser = {
   role: Role;
 };
 
-export type ReadyAppPageData = {
+export type PageHeaderData = {
   status: "ready";
   currentMemberId: string;
   user: AppUser;
+  memberLinkRequests: MemberLinkRequest[];
+  adminFeedbackMessages: Awaited<ReturnType<typeof getFeedbackAlerts>>;
+};
+
+type SupportData = PageHeaderData & {
+  feedbackInbox: AdminFeedbackMessage[];
+  groups: Pick<Group, "id" | "name">[];
+  auditLogs?: Awaited<ReturnType<typeof getAuditLogs>>;
+  newFamilyApplicants: NewFamilyApplicant[];
+};
+
+export type ReadyAppPageData = PageHeaderData & {
   attendanceDate: string;
   attendanceTitle: string;
   attendanceEventId?: string;
@@ -67,13 +81,9 @@ export type ReadyAppPageData = {
   calendarEvents: CalendarEvent[];
   members: Member[];
   groups: Group[];
-  memberLinkRequests: MemberLinkRequest[];
-  auditLogs?: Awaited<ReturnType<typeof getAuditLogs>>;
   deletedAuthUsers: DeletedAuthUser[];
   importantLinks: ImportantLink[];
   memberStatusMessages: MemberStatusMessage[];
-  adminFeedbackMessages: AdminFeedbackMessage[];
-  newFamilyApplicants: NewFamilyApplicant[];
   customFieldDefinitions: CustomFieldDefinition[];
   dashboardMetrics: DashboardMetrics;
   globalStats: GlobalAppStats;
@@ -233,12 +243,12 @@ export type OnboardingAppPageData = {
   memberLinkRequests: MemberLinkRequest[];
 };
 
-export type AppPageData =
+export type AppPageData<T extends PageHeaderData = ReadyAppPageData> =
   | { status: "setup" }
   | { status: "auth" }
   | { status: "error"; message: string; errorCode?: DataLoadErrorCode; reference?: string }
   | OnboardingAppPageData
-  | ReadyAppPageData;
+  | T;
 
 type AppPageKind =
   | "dashboard"
@@ -804,11 +814,23 @@ function getCustomFieldString(member: Member, key: string) {
   return typeof value === "string" || typeof value === "number" ? String(value).trim() : "";
 }
 
-export async function getAppPageData(options: AppPageDataOptions = {}): Promise<AppPageData> {
+type SupportPage = "audit" | "feedback" | "new-family";
+type DashboardOptions = Omit<AppPageDataOptions, "page"> & { page?: Exclude<AppPageKind, SupportPage> };
+export function getAppPageData(options: {page: SupportPage}): Promise<AppPageData<SupportData>>;
+export function getAppPageData(options?: DashboardOptions): Promise<AppPageData>;
+export async function getAppPageData(options: AppPageDataOptions = {}): Promise<AppPageData<ReadyAppPageData | SupportData>> {
   return measureServerWork(`page.${options.page ?? "dashboard"}`, () => loadAppPageData(options));
 }
 
-async function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData> {
+type MemberHome = { status: "member-home"; memberStatusMessages: MemberStatusMessage[] };
+
+export function getHomePageData() {
+  return measureServerWork("page.dashboard", () => loadAppPageData({ page: "dashboard" }, true));
+}
+
+function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData<ReadyAppPageData | SupportData>>;
+function loadAppPageData(options: { page: "dashboard" }, compactHome: true): Promise<AppPageData | MemberHome>;
+async function loadAppPageData(options: AppPageDataOptions, compactHome = false): Promise<AppPageData<ReadyAppPageData | SupportData> | MemberHome> {
   const page = options.page ?? "dashboard";
   if (!hasSupabaseEnv()) {
     return { status: "setup" };
@@ -837,16 +859,39 @@ async function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData
         memberLinkRequests,
       };
     }
-    if (page === "attendance" && hasPermission(currentMember.role, "attendance:write") && currentMember.role !== "assistant") {
-      await ensureAttendanceEvent(supabase, {
-        autoCreateSundayWorship: true,
-        createdByMemberId: currentMember.id,
-      });
+    // The member home renders only shared notes. Open check-ins use their own scoped read.
+    if (compactHome && currentMember.role === "member") {
+      return { status: "member-home", memberStatusMessages: await getMemberStatusMessages(supabase) };
     }
+    const canManageRoles = hasPermission(currentMember.role, "roles:manage");
+    // These routes never render roster statistics. Keep the same onboarding and notification gates.
+    if (page === "feedback" || page === "new-family" || page === "audit") {
+      const individualAccess = page === "new-family" ? await renderAccess() : [];
+      const canReadNewFamily = hasPermission(currentMember.role, "new-family:read") || individualAccess.includes("newFamily");
+      const showApplicants = page === "new-family" && canReadNewFamily;
+      const [name, groups, newFamilyApplicants, auditLogs, feedbackInbox, alerts, memberLinkRequests] = await Promise.all([
+        page !== "audit" ? getViewerDisplayName(supabase, currentMember.id) : undefined,
+        showApplicants ? getGroupChoices(supabase) : [],
+        showApplicants ? getNewFamilyApplicants(supabase) : [],
+        page === "audit" && canManageRoles ? getAuditLogs(supabase) : undefined,
+        page === "feedback" ? getAdminFeedbackMessages(supabase, currentMember.id, canManageRoles) : [],
+        canManageRoles && page !== "feedback" ? getFeedbackAlerts(supabase) : [],
+        canManageRoles ? getMemberLinkRequests(supabase, currentMember.id, true) : [],
+      ]);
+      return {
+        status: "ready", currentMemberId: currentMember.id,
+        user: { id: user.id, name: name ?? user.user_metadata?.full_name ?? user.email ?? "새 로그인 사용자",
+          email: user.email ?? "", role: currentMember.role, individualAccess },
+        groups, newFamilyApplicants, auditLogs, feedbackInbox, memberLinkRequests,
+        adminFeedbackMessages: page === "feedback" ? feedbackInbox : alerts,
+      };
+    }
+    const ensureSunday = page === "attendance" && hasPermission(currentMember.role, "attendance:write") && currentMember.role !== "assistant";
     const needsPublicDashboard = page === "attendance" ||
       (["dashboard", "groups", "calendar", "permissions"].includes(page) && !hasPermission(currentMember.role, "members:write"));
     const needsHistory = ["dashboard", "attendance", "members", "groups", "profile", "member-detail"].includes(page);
     const dashboardPromise = getDashboardData(supabase, options.attendanceEventId, {
+      ensureSunday,
       attendanceHistory: needsHistory,
       attendanceEvents: needsHistory || page === "calendar",
       careFollowups: ["dashboard", "members", "groups", "profile", "member-detail"].includes(page),
@@ -862,7 +907,7 @@ async function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData
         : Promise.resolve(null),
     ]);
     const currentRosterMember = dashboardData.members.find((member) => member.id === currentMember.id);
-    const individualAccess = page === "attendance" || page === "new-family" ? await renderAccess() : [];
+    const individualAccess = page === "attendance" ? await renderAccess() : [];
     const fullCheck = page === "attendance" && individualAccess.includes("attendanceCheck");
     // Delegated check-in requires the shared roster, never a fallback to private member rows.
     if (fullCheck && !sharedDashboardData) throw new Error("Attendance roster unavailable");
@@ -876,39 +921,31 @@ async function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData
     };
 
     const publicDashboardData = sharedDashboardData ?? dashboardData;
-    const canManageRoles = hasPermission(currentMember.role, "roles:manage");
-    const canReadNewFamily = hasPermission(currentMember.role, "new-family:read") || individualAccess.includes("newFamily");
     const shouldLoadCustomFields = page === "profile" || page === "member-detail";
-    const shouldLoadAuditLogs = page === "audit";
     const shouldLoadDeletedAuthUsers = page === "permissions";
     const shouldLoadImportantLinks = page === "links";
-    const shouldLoadAdminFeedback = canManageRoles || page === "feedback";
-    const shouldLoadNewFamilyApplicants = page === "new-family";
+    const shouldLoadLinkRequests = canManageRoles || page === "profile" || page === "permissions";
     const shouldLoadCalendarEvents = page === "calendar";
     const shouldLoadAttendanceExtraCounts = page === "attendance" && (hasPermission(currentMember.role, "attendance:read") || manageEvents);
     const [
       allCustomFieldDefinitions,
-      auditLogs,
       deletedAuthUsers,
       importantLinks,
       memberStatusMessages,
       adminFeedbackMessages,
       memberLinkRequests,
-      newFamilyApplicants,
       calendarEvents,
       attendanceExtraCounts,
     ] = await Promise.all([
       shouldLoadCustomFields && hasPermission(currentMember.role, "members:read")
         ? getCustomFieldDefinitions(supabase)
         : Promise.resolve([]),
-      shouldLoadAuditLogs && canManageRoles ? getAuditLogs(supabase) : Promise.resolve(undefined),
       shouldLoadDeletedAuthUsers && canManageRoles ? getDeletedAuthUsers(supabase) : Promise.resolve([]),
       shouldLoadImportantLinks && hasPermission(currentMember.role, "links:read") ? getImportantLinks(supabase) : Promise.resolve([]),
       page === "dashboard" ? getMemberStatusMessages(supabase)
         : page === "profile" ? getMyMemberStatusMessage(supabase, currentMember.id) : Promise.resolve([]),
-      shouldLoadAdminFeedback ? getAdminFeedbackMessages(supabase, currentMember.id, canManageRoles) : Promise.resolve([]),
-      getMemberLinkRequests(supabase, currentMember.id, canManageRoles),
-      shouldLoadNewFamilyApplicants && canReadNewFamily ? getNewFamilyApplicants(supabase) : Promise.resolve([]),
+      canManageRoles ? getFeedbackAlerts(supabase) : Promise.resolve([]),
+      shouldLoadLinkRequests ? getMemberLinkRequests(supabase, currentMember.id, canManageRoles) : Promise.resolve([]),
       shouldLoadCalendarEvents ? getCalendarEvents(supabase) : Promise.resolve([]),
       shouldLoadAttendanceExtraCounts
         ? getServiceRoleAttendanceExtraCounts().then((counts) => counts ?? getAttendanceExtraCounts(supabase).catch(() => []))
@@ -975,12 +1012,10 @@ async function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData
       members: scopedMembers,
       groups: publicDashboardData.groups,
       memberLinkRequests,
-      auditLogs,
       deletedAuthUsers,
       importantLinks,
       memberStatusMessages,
       adminFeedbackMessages,
-      newFamilyApplicants,
       customFieldDefinitions,
       dashboardMetrics: globalStats.dashboardMetrics,
       globalStats,

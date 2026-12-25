@@ -4,7 +4,7 @@ import { useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref 
 import { flushSync } from "react-dom";
 import { ChevronDown, X } from "lucide-react";
 import type { Viewer } from "@/lib/member-space";
-import type { AvatarPreset, MemberAvatar as Avatar } from "@/lib/member-avatar";
+import type { MemberAvatar as Avatar } from "@/lib/member-avatar";
 import { PrivateBoundary } from "./member-space/common";
 import { MeetingPrayers } from "./member-space/gatherings";
 import { PrayerEntryLinks } from "@/components/prayer-entry-links";
@@ -49,7 +49,7 @@ export function PrayerMasthead({ meeting, children, sharing = false }: { meeting
 }
 
 function EntryDetail({ entry, leaders, publicPresets, profileDialogId, onViewProfile }: {
-  entry: PrayerEntry; leaders: PrayerLeader[]; publicPresets?: (AvatarPreset | undefined)[];
+  entry: PrayerEntry; leaders: PrayerLeader[]; publicPresets?: (Avatar["preset"] | undefined)[];
   profileDialogId: string; onViewProfile: (profile: LeaderProfile) => void;
 }) {
   const { t, locale } = useLanguage();

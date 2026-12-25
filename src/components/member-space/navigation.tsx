@@ -25,6 +25,7 @@ export function BottomNav() {
         <Link
           key={href}
           href={href}
+          prefetch={false}
           aria-label={t(label)}
           aria-current={
             path === href || (href !== "/" && path.startsWith(href + "/")) ? "page" : undefined
@@ -38,9 +39,13 @@ export function BottomNav() {
   );
 }
 
+function checkInInterval({ items }: Sessions) {
+  return items.some(s => s.kind === "group" && (s.today || s.state === "open")) ? 60_000 : 120_000;
+}
+
 export function OpenCheckIns({ actor }: { actor: Actor }) {
   const { t, locale } = useLanguage();
-  const { data } = usePrivate<Sessions>(actor, "sessions", {}, 60000);
+  const { data } = usePrivate<Sessions>(actor, "sessions", {}, checkInInterval);
   const open = data?.items.filter((s) => s.kind === "group" && s.eligible && s.state === "open" && !s.confirmed);
   if (!open?.length) return null;
   return <div className="mx" lang={locale}>
@@ -72,11 +77,11 @@ export function GuestCover({ edition }: { edition: ReactNode }) {
       <div className="mx-guest-access">
         <div className="mx-guest-sign-in">
           <Login viewer="guest" path="/" />
-          <Link href="/guide" className="mx-guest-guide">{t("firstVisitGuide")}</Link>
+          <Link href="/guide" prefetch={false} className="mx-guest-guide">{t("firstVisitGuide")}</Link>
         </div>
         <nav className="mx-guest-shortcuts" aria-label={t("homeResources")}>
           {guestShortcuts.map(([href, label, Icon]) => (
-            <Link href={href} key={href}>
+            <Link href={href} key={href} prefetch={false}>
               <Icon size={20} aria-hidden />
               <span>{t(label)}</span>
               <ChevronRight size={17} aria-hidden />

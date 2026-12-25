@@ -79,8 +79,7 @@ test("global theme ignores personal storage and gates settings UI to owner", () 
   assert.doesNotMatch(theme, /localStorage|seasonal-theme-change/);
   const provider=read("../src/components/seasonal-setting-provider.tsx");
   assert.match(provider, /next.version >= current.version/);
-  assert.match(provider, /60_000/);
-  assert.match(provider, /controller\?\.abort/);
+  assert.match(provider, /credentials: "omit"/);
   const action=read("../src/app/seasonal-actions.ts");
   assert.match(action, /!isRegisteredMember\(member\) \|\| member\?\.role !== "owner"/);
   assert.doesNotMatch(action, /service.role/i);
