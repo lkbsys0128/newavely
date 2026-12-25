@@ -45,6 +45,41 @@ export function PrayerMasthead({ meeting, children, sharing = false }: { meeting
   </header>;
 }
 
+function PrayerLeaderName({ name, label, avatar }: { name: string; label: string; avatar: Avatar }) {
+  const { t } = useLanguage();
+  const id = useId();
+  const card = useRef<HTMLSpanElement>(null);
+  const preview = useRef(false);
+
+  function peek(button: HTMLButtonElement) {
+    if (!card.current?.showPopover || card.current.matches(":popover-open")) return;
+    preview.current = true;
+    card.current.showPopover({ source: button });
+  }
+
+  return <span className="prayer-leader" onPointerLeave={event => {
+    if (event.pointerType === "mouse" && preview.current && !event.currentTarget.matches(":focus-within")) {
+      card.current?.hidePopover();
+    }
+  }}>
+    <button type="button" className="prayer-leader-name" popoverTarget={id}
+      aria-label={`${name} · ${t("profileView")}`}
+      onPointerEnter={event => { if (event.pointerType === "mouse") peek(event.currentTarget); }}
+      onFocus={event => { if (event.currentTarget.matches(":focus-visible")) peek(event.currentTarget); }}
+      onBlur={() => card.current?.hidePopover?.()}
+      onClick={event => {
+        // A first click keeps the hover/focus preview open; the next toggles it closed.
+        if (preview.current && card.current?.matches(":popover-open")) event.preventDefault();
+        preview.current = false;
+      }}>{name}</button>
+    <span ref={card} id={id} popover="auto" role="group" aria-label={name} className="prayer-leader-card"
+      onBeforeToggle={event => { if (event.newState === "closed") preview.current = false; }}>
+      <MemberAvatar value={avatar} size="large" />
+      <span><strong>{name}</strong><small>{label}</small></span>
+    </span>
+  </span>;
+}
+
 function EntryDetail({ entry, leaders, publicPresets }: {
   entry: PrayerEntry; leaders: PrayerLeader[]; publicPresets?: (Avatar["preset"] | undefined)[];
 }) {
@@ -58,12 +93,11 @@ function EntryDetail({ entry, leaders, publicPresets }: {
       if (!avatar && !assigned && !(label && !name)) {
         return <span className="prayer-line" key={i}>{line}</span>;
       }
+      const heading = locale === "en" && key ? t(key) : label || t("prayerKind");
       return <span className={name ? "prayer-line prayer-line-pair" : "prayer-line"} key={i}>
-        <span>{locale === "en" && key ? t(key) : label || t("prayerKind")}</span>
-        {name && <span className="prayer-leader">
-          {avatar && <MemberAvatar value={avatar} />}
-          <span>{name}</span>
-        </span>}
+        <span>{heading}</span>
+        {name && (avatar ? <PrayerLeaderName name={name} label={heading} avatar={avatar} />
+          : <span className="prayer-leader">{name}</span>)}
       </span>;
     })}</p>;
   }

@@ -74,10 +74,10 @@ test("saved short assignments use the complete directory, never guesses or publi
   const render = leaders => load(renderToStaticMarkup(createElement(PrayerProgram, { meeting: { entries }, leaders })));
   const $ = render(leaders);
   const rows = $(".prayer-worship-row");
-  assert.equal(rows.first().find(".prayer-leader").text(), "김하늘");
-  assert.equal(rows.first().find(".prayer-leader img").attr("src"), "/avatars/bible/01-noah.webp");
+  assert.equal(rows.first().find(".prayer-leader-name").text(), "김하늘");
+  assert.equal(rows.first().find(".prayer-leader-card img").attr("src"), "/avatars/bible/01-noah.webp");
   assert.equal(rows.eq(2).find(".prayer-worship-kind").length, 0);
-  assert.equal(rows.eq(2).find(".prayer-line-pair .prayer-leader").text(), "장소망");
+  assert.equal(rows.eq(2).find(".prayer-line-pair .prayer-leader-name").text(), "장소망");
   for (const i of [1, 3, 5, 6, 7]) assert.equal(rows.eq(i).find(".member-avatar").length, 0);
   const guest = render([]);
   assert.equal(guest(".member-avatar").length, 0);
@@ -85,7 +85,7 @@ test("saved short assignments use the complete directory, never guesses or publi
   assert.equal(entries[0].detail, "시작기도 - 하늘");
 });
 
-test("the reader displays resolved avatars beside names and keeps free text as text", () => {
+test("the reader puts resolved avatars only in name popovers and keeps free text as text", () => {
   const language = { useLanguage: () => ({ locale: "ko", t: key => key }) };
   const loadApp = appModuleLoader({ mocks: {
     "@/components/language-provider": language, "./language-provider": language,
@@ -102,11 +102,20 @@ test("the reader displays resolved avatars beside names and keeps free text as t
   ];
   const $ = load(renderToStaticMarkup(createElement(PrayerProgram, { meeting, leaders })));
   const names = $("span.prayer-leader");
-  assert.deepEqual(names.toArray().map((name) => $(name).children("span").last().text()), ["김하늘 형제", "이소망", "박예시"]);
-  assert.equal(names.eq(0).find(".avatar-rose").length, 1);
-  assert.equal(names.eq(1).find(".avatar-neutral").length, 1);
-  assert.equal(names.eq(2).find(".member-avatar").length, 0);
-  assert.equal($("button.prayer-leader, .prayer-worship-program dialog").length, 0);
+  assert.deepEqual(names.find("button").toArray().map(name => $(name).text()), ["김하늘 형제", "이소망"]);
+  assert.equal(names.find("a, button .member-avatar").length, 0);
+  assert.equal(names.children(".member-avatar").length, 0);
+  assert.equal(names.eq(0).find(".prayer-leader-card .avatar-rose").length, 1);
+  assert.equal(names.eq(1).find(".prayer-leader-card .avatar-neutral").length, 1);
+  assert.equal(names.eq(2).text(), "박예시");
+  assert.equal(names.eq(2).children().length, 0);
+  for (const button of names.find("button").toArray()) {
+    const card = $(button).siblings('[popover="auto"]');
+    assert.ok(card.attr("id"));
+    assert.equal($(button).attr("popovertarget"), card.attr("id"));
+    assert.equal(card.find("strong").text(), $(button).text());
+    assert.equal(card.find("small").text(), $(button).closest(".prayer-line").children().first().text());
+  }
   assert.equal($(".prayer-line").eq(3).text(), "김하늘을 위한 기도");
   const guest = load(renderToStaticMarkup(createElement(PrayerProgram, { meeting })));
   assert.equal(guest(".member-avatar").length, 0);
@@ -129,8 +138,9 @@ test("guests see public avatars in their original prayer rows with the published
   assert.equal(rows.length, 4);
   assert.equal(rows.eq(1).find(".prayer-sharing-toggle").length, 1);
   const leader = rows.eq(2).find(".prayer-line").eq(1).find(".prayer-leader");
-  assert.equal(leader.text(), "하늘");
-  assert.equal(leader.find("img").attr("src"), "/avatars/bible/01-noah.webp");
+  assert.equal(leader.find("button").text(), "하늘");
+  assert.equal(leader.find("[popover] strong").text(), "하늘");
+  assert.equal(leader.find("[popover] img").attr("src"), "/avatars/bible/01-noah.webp");
   assert.equal(rows.eq(3).find(".member-avatar").length, 0);
   assert.equal($(".member-avatar").length, 1);
 });
