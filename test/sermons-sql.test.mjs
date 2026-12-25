@@ -2,6 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
+import { loadTsModule } from "./load-ts-module.mjs";
+const { translatedBulletinRow } = loadTsModule("../src/lib/bulletin-translation.ts");
+const { parseBulletinGeneration } = loadTsModule("../src/lib/bulletin-generation.ts");
+const { reflectionParts } = loadTsModule("../src/lib/bulletin-reflection.ts");
 const sql = readFileSync(new URL("../db/068_sermon_materials.sql", import.meta.url), "utf8");
 test("sermon RPCs preserve role boundaries, versions, private revisions, audit and generation claims", { timeout: 120000 }, async () => {
   const db = new PGlite();
@@ -13,6 +17,31 @@ test("sermon RPCs preserve role boundaries, versions, private revisions, audit a
       create table audits(action text);
       create function record_audit_log(text,text,uuid,jsonb,jsonb) returns void language plpgsql as $$begin if current_setting('test.fail_audit',true)='yes' then raise exception 'audit failed'; end if; insert into audits values($1); end;$$;`);
     await db.exec(sql);
+    // Reuse the isolated PostgreSQL instance to exercise real JSONB key ordering.
+    const source = { applications: "첫 질문\n\n둘째 질문", reflections: [
+      { text: "삶은 왕을 찾는 데서 시작됩니다.", answer: "왕을 찾는 데서" },
+      { text: "왕좌를 내어드리는 것입니다.", answer: "왕좌를 내어드리는 것" },
+      { text: "다른 길을 걷는 것입니다.", answer: "다른 길을 걷는 것" },
+    ] };
+    const candidate = parseBulletinGeneration("sharing", {
+      introduction: { ko: "도입", en: "Introduction" }, applications: "First question\n\nSecond question", warnings: [],
+      points: ["seeking the King", "yielding the throne", "walking a different road"].map((answer, i) => ({
+        number: i + 1, before: "A new life means", answer, after: ".", note: { ko: "해설 " + i, en: "Notes " + i },
+      })),
+    }, [], source);
+    const stored = (await db.query("select $1::jsonb as draft", [JSON.stringify(candidate)])).rows[0].draft;
+    assert.equal(stored.rows[2].body, source.applications);
+    const reflection = stored.rows[1];
+    const translated = translatedBulletinRow(reflection, "en");
+    assert.equal(translated.reflectionNotes.length, 3);
+    for (const [i, { text, note }] of translated.reflectionNotes.entries()) {
+      assert.equal(text, translated.body.split("\n\n")[i]);
+      assert.equal(note, "Notes " + i);
+      assert.equal(reflectionParts(text).filter(p => p.answer).length, 1);
+      assert.equal(reflectionParts(reflection.reflectionNotes[i].text).find(p => p.answer).text, source.reflections[i].answer);
+    }
+    reflection.reflectionNotes.reverse();
+    assert.equal(translatedBulletinRow(reflection, "en").reflectionNotes.length, 0);
     await db.exec(`insert into bulletin values('Public','2026-12-06','',1,true,'{"sermonSource":{"id":"private"},"englishSermon":{"title":"T","text":"Translation"},"sections":[{"title":"예배 순서","visible":false,"rows":[]}]}');`);
     const data = { date: "2026-12-06", title: "Title", preacher: "이사야 목사", passage: "이사야 9:1-7", bibleUrl: "https://example.test", manuscript: "Private manuscript", introduction: "Intro", reflections: [{ text: "빛은", answer: "빛", note: "Notes" }], applications: "Question" };
     const save = (id, version, state = "ready", value = data) => db.query("select save_sermon_material($1,$2,$3,$4) as result", [id, version, state, JSON.stringify(value)]);

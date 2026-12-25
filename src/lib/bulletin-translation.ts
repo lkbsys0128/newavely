@@ -39,6 +39,14 @@ export function translatedBulletinTitle(source: string, english: TranslatedText 
   return translatedText(source, current, locale);
 }
 
+function matchesReflectionSource(snapshot: string, current: ReflectionNote[]) {
+  // JSONB may reorder object keys. Paragraph order and the exact text still matter.
+  let original: unknown;
+  try { original = JSON.parse(snapshot); } catch { return false; }
+  return validReflectionNotes(original) && original.length === current.length
+    && original.every(({ text, note }, i) => text === current[i].text && note === current[i].note);
+}
+
 export function translatedBulletinRow(row: BulletinRow, locale: "ko" | "en"): BulletinRow {
   if (locale === "ko" || !validBulletinEnglish(row.en)) return row;
   const en = row.en;
@@ -48,7 +56,7 @@ export function translatedBulletinRow(row: BulletinRow, locale: "ko" | "en"): Bu
     person: translatedText(row.person, en.person, locale),
     linkLabel: translatedText(row.linkLabel ?? "", en.linkLabel, locale),
     reflectionNotes: body !== row.body
-      ? en.reflectionNotes?.source === JSON.stringify(row.reflectionNotes ?? []) ? en.reflectionNotes.value : []
+      ? en.reflectionNotes && matchesReflectionSource(en.reflectionNotes.source, row.reflectionNotes ?? []) ? en.reflectionNotes.value : []
       : row.reflectionNotes,
   };
 }

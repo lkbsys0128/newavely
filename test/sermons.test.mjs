@@ -60,13 +60,35 @@ test("sermon import retains next prayer and bilingual fixed worship labels", () 
 });
 test("generation preserves bilingual reflection mappings and rejects invalid output", () => {
   const pair = { ko: "빛", en: "Light" };
-  const result = parseBulletinGeneration("sharing", { introduction: pair, points: [{ text: pair, answer: pair, note: pair }], applications: pair, warnings: [] });
-  const row = result.rows[1]; assert.equal(row.body, "1. ‘빛’");
+  const raw = { introduction: pair, points: [{ number: 1, before: "", answer: "Light", after: "comes to us.", note: pair }], applications: "Discuss.", warnings: [] };
+  const result = parseBulletinGeneration("sharing", raw, [], sermon().data);
+  const row = result.rows[1]; assert.equal(row.body, "1. ‘빛’은 우리를 찾아옵니다.");
   assert.equal(row.en.reflectionNotes.source, JSON.stringify(row.reflectionNotes));
-  assert.equal(row.en.reflectionNotes.value[0].text, "1. ‘Light’");
-  assert.throws(() => parseBulletinGeneration("sharing", { introduction: pair, points: [{ text: pair, answer: { ko: "없는", en: "Missing" }, note: pair }], applications: pair, warnings: [] }));
+  assert.equal(row.en.reflectionNotes.value[0].text, "1. ‘Light’ comes to us.");
+  const invalid = sermon().data;
+  invalid.reflections[0].answer = "없는";
+  assert.throws(() => parseBulletinGeneration("sharing", raw, [], invalid), /invalid_answer/);
   assert.throws(() => parseBulletinGeneration("sermon", { title: "T", text: "", warnings: [] }));
   assert.equal(bulletinGenerationInput("sharing", sermon(), "2026-12-06", []).manuscript, undefined);
+});
+test("sharing anchors each translation to the supplied reflection and never guesses a missing blank", () => {
+  const source = sermon().data;
+  const pair = { ko: "빛", en: "Light" };
+  const point = { number: 1, before: "We seek", answer: "God’s light", after: ".", note: pair };
+  const parse = points => parseBulletinGeneration("sharing", { introduction: pair, points, applications: "Discuss.", warnings: [] }, [], source);
+  const row = parse([point]).rows[1];
+  assert.equal(row.en.body.value, "1. We seek ‘God's light’.");
+  assert.equal(bulletinGenerationInput("sharing", sermon(), source.date, []).reflections[0].number, 1);
+  for (const points of [[], [point, point], [{ ...point, number: 2 }], [{ ...point, note: { ko: "빛", en: " " } }]]) {
+    assert.throws(() => parse(points), /invalid_sharing/);
+  }
+  assert.equal(parse([{ ...point, answer: "‘God’s light’" }]).rows[1].en.body.value, row.en.body.value);
+  for (const answer of ["", " ", "bad\nanswer", "‘one’ or ‘two’"]) {
+    assert.throws(() => parse([{ ...point, answer }]), /invalid_answer/);
+  }
+  source.reflections[0].answer = "";
+  assert.throws(() => parse([point]), /invalid_answer/);
+  assert.equal(parse([{ ...point, before: "Light comes to us.", answer: "", after: "" }]).rows[1].en.body.value, "1. Light comes to us.");
 });
 test("announcement generation requires complete source coverage and keeps trusted source links", () => {
   const source = { ...emptyBulletinContent().sections[0].rows[0], id: "sheet-0-row-1", url: "https://example.com" };

@@ -47,7 +47,17 @@ endpoints actually available in the runtime.
 - For a reflection-only update, change only 묵상하기 and its matching notes and
   translations. Preserve introduction, applications, all worship rows, sermon,
   attachments, announcements and manually edited sections. Review before saving.
-- Put intended reflection answers in paired single quotes, as supported by
+- Structured sharing contract (Task=sharing): Return a bilingual short introduction
+  and one point for each input reflection, in order, copying its number. Summarize
+  each note in Korean and English. Translate the sentence into English in three
+  parts: before, answer, after. Include the translated blank ONLY in answer.
+  Example: before="A new life begins with", answer="seeking the King", after="."
+  Do not add numbering, quotes, underscores or placeholders to these fields.
+  If the source has no answer, put the complete translation in before and return
+  empty strings for answer and after. Return applications as the English translation
+  of every question, keeping numbering. The server preserves the original Korean
+  sentences, answers and questions and adds the blank markers in both languages.
+- In the final rendered draft put intended reflection answers in paired single quotes, as supported by
   `reflectionParts`; do not quote unrelated phrases that would become blanks.
   Match each `reflectionNotes[].text` exactly to its current reflection paragraph.
 - Merge pre-service, post-service, and other advertisement sections. Condense to
