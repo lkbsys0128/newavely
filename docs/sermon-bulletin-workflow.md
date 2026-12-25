@@ -1,5 +1,14 @@
 # Sermon Materials and Bulletin Preparation
 
+## Prayer rotation
+
+In Basic Info, set the first Sunday and enter one name per line in service
+order. Saving the shared list applies it to the open editor without saving or
+publishing that bulletin. New and copied editions count calendar Sundays from
+the first date, wrapping at the end. Existing editions retain their assignments
+unless an editor applies the rotation. Change either name directly for a
+one-week exception. Do not send the roster to AI or include it in snapshots.
+
 ## PDF intake
 
 In the sermon editor, import a text manuscript (제목 / 본문) and a group guide
