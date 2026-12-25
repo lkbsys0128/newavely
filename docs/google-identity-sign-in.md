@@ -46,6 +46,9 @@ Google controls consent/chooser UI; depending on branding, browser, account, and
 FedCM support the visible name/domain and number of steps may differ. Test the
 actual screen, not just the rendered button. Where browser policy, script
 blocking, a popup failure, or an exchange error prevents GIS, use existing OAuth.
+For an isolated Preview browser test, set `NEXT_PUBLIC_GOOGLE_FEDCM_BUTTON=false`
+on the specific Preview branch and rebuild to use Google's popup without FedCM.
+Clear that variable and rebuild to restore the default FedCM flow.
 If security headers are later introduced, consult current Google GIS CSP/COOP
 guidance; do not weaken global policies unnecessarily.
 

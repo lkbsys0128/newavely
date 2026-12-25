@@ -9,7 +9,7 @@ type GoogleIdentityApi = {
     nonce: string;
     auto_select: false;
     button_auto_select: false;
-    use_fedcm_for_button: true;
+    use_fedcm_for_button: boolean;
     ux_mode: "popup";
   }): void;
   renderButton(parent: HTMLElement, config: {
@@ -116,7 +116,7 @@ function initialize(clientId: string) {
       nonce: nonce.hashed,
       auto_select: false,
       button_auto_select: false,
-      use_fedcm_for_button: true,
+      use_fedcm_for_button: process.env.NEXT_PUBLIC_GOOGLE_FEDCM_BUTTON !== "false",
       ux_mode: "popup",
     });
     return { api, session };

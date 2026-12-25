@@ -3,12 +3,42 @@ import test from "node:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createGoogleNonce, createGoogleIdentitySession, isGoogleWebClientId } from "../src/lib/google-identity.ts";
+import { appModuleLoader } from "./helpers/load-app-module.mjs";
 
 test("Google sign-in is opt-in with a Web OAuth client ID", () => {
   for (const invalid of [undefined, "", "secret", "https://google.com", "abc.apps.googleusercontent.com.evil.test"]) {
     assert.equal(isGoogleWebClientId(invalid), false);
   }
   assert.equal(isGoogleWebClientId("123-abc.apps.googleusercontent.com"), true);
+});
+
+test("Google uses FedCM by default and supports an explicit popup-only Preview", async () => {
+  for (const [setting, expected] of [[undefined, true], ["false", false]]) {
+    let buttonMode;
+    const google = { accounts: { id: {
+      initialize(config) { buttonMode = config.use_fedcm_for_button; },
+      renderButton() {},
+    } } };
+    const { renderGoogleIdentityButton } = appModuleLoader({
+      globals: {
+        crypto,
+        process: { env: { NEXT_PUBLIC_GOOGLE_FEDCM_BUTTON: setting } },
+        TextEncoder,
+        window: { google },
+      },
+    })("src/lib/google-identity.ts");
+    const controller = new AbortController();
+    await renderGoogleIdentityButton({
+      clientId: "123-abc.apps.googleusercontent.com",
+      container: { isConnected: true, clientWidth: 320, replaceChildren() {} },
+      locale: "ko",
+      signal: controller.signal,
+      onCredential() {},
+      onUnavailable() {},
+    });
+    assert.equal(buttonMode, expected);
+    controller.abort();
+  }
 });
 
 test("Google gets a SHA-256 nonce and Supabase gets its unique raw value", async () => {
