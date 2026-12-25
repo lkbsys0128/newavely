@@ -2,31 +2,54 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronRight, LoaderCircle, Music2, Pencil, Plus, Trash2, RefreshCw, X } from "lucide-react";
+import { ChevronRight, Music2, Pencil, Plus, Trash2, RefreshCw, X } from "lucide-react";
 import { cancelPrayerGeneration, getPrayerGenerationJob, listOwnPrayerGenerationJobs, startPrayerGeneration } from "@/app/prayer/generation-actions";
-import { maxPrayerSongs, type GenerationJob } from "@/lib/prayer-generation";
+import { maxPrayerSongs, type GenerationJob, type PrayerReplacement } from "@/lib/prayer-generation";
+import { EditOptions } from "./action-tools";
+import { useLanguage } from "./language-provider";
+import { startVisiblePolling } from "@/lib/visible-polling";
+import { AiSkillGuide } from "./ai-skill-guide";
+import { AiGenerationProgress } from "./ai-generation-progress";
+import { prayerProgressStageIndex, prayerProgressSteps, prayerRegenerationProgressSteps, type AiProgressState } from "@/lib/ai-generation-progress";
+import { prayerDraftIssueText } from "@/lib/prayer-resource-issues";
 
-type Draft = { eventDate: string; beforeSongs: string[]; afterSongs: string[]; savedDraft?: GenerationJob["draft"] };
+type Draft = { eventDate: string; beforeSongs: string[]; afterSongs: string[]; replacement?: PrayerReplacement; savedDraft?: GenerationJob["draft"] };
 type Submission = Draft & { requestId: string };
 type Notice = { message: string; error?: boolean };
 const serverActions = { cancelPrayerGeneration, getPrayerGenerationJob, listOwnPrayerGenerationJobs, startPrayerGeneration };
-type Props = { today: string; generationEnabled: boolean; open: boolean; onClose?: () => void; onEditDraft?: (draft: Draft) => void; actions?: typeof serverActions };
+type Regeneration = { target: PrayerReplacement; beforeSongs: string[]; afterSongs: string[] };
+type Props = { today: string; generationEnabled: boolean; open: boolean; onClose?: () => void; onEditDraft?: (draft: Draft) => void;
+  regeneration?: Regeneration; actions?: typeof serverActions };
 
 const statusLabels: Record<GenerationJob["status"], string> = {
   queued: "접수됨", running: "자료 확인 중", needs_input: "확인 필요", completed: "저장 완료", failed: "생성 실패", cancelled: "취소됨",
 };
 const activeJob = (job: GenerationJob | null) => job?.status === "queued" || job?.status === "running";
-const emptyDraft = (today: string): Draft => ({ eventDate: today, beforeSongs: ["", ""], afterSongs: ["", ""] });
+const emptyDraft = (today: string, regeneration?: Regeneration): Draft => ({
+  eventDate: today, beforeSongs: regeneration?.beforeSongs ?? ["", ""], afterSongs: regeneration?.afterSongs ?? ["", ""],
+});
 const jobDraft = (job: GenerationJob): Draft => ({ eventDate: job.eventDate,
-  beforeSongs: [...job.beforeSongs], afterSongs: [...job.afterSongs] });
+  beforeSongs: [...job.beforeSongs], afterSongs: [...job.afterSongs], ...(job.replacement ? { replacement: job.replacement } : {}) });
+
+function jobProgressStage(job: GenerationJob | null | undefined) {
+  return job?.progressStage ?? (job?.status === "running" ? "research" : job?.status === "queued" ? "queue" : undefined);
+}
 
 function newestJob(previous: GenerationJob | undefined, next: GenerationJob) {
   if (previous && (Date.parse(previous.updatedAt) > Date.parse(next.updatedAt) || (!activeJob(previous) && activeJob(next)))) return previous;
+  const reached = jobProgressStage(previous);
+  const incoming = jobProgressStage(next);
+  if (reached && (!incoming || prayerProgressStageIndex[reached] > prayerProgressStageIndex[incoming])) {
+    return { ...next, progressStage: reached };
+  }
   return next;
 }
 
-export function PrayerGenerationPanel({ today, generationEnabled, open, onClose, onEditDraft, actions = serverActions }: Props) {
-  const [draft, setDraft] = useState<Draft>(() => emptyDraft(today));
+export function PrayerGenerationPanel({ today, generationEnabled, open, onClose, onEditDraft, regeneration, actions = serverActions }: Props) {
+  const { t, locale } = useLanguage();
+  const targetId = regeneration?.target.id;
+  const targetVersion = regeneration?.target.version;
+  const [draft, setDraft] = useState<Draft>(() => emptyDraft(today, regeneration));
   const [jobs, setJobs] = useState<GenerationJob[]>([]);
   const [job, setJob] = useState<GenerationJob | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -35,17 +58,33 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
   const [pending, setPending] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const [pollEpoch, setPollEpoch] = useState(0);
+  const [progressRequest, setProgressRequest] = useState<string | null>(null);
   const selectedId = useRef<string | null>(null);
   const submission = useRef<Submission | null>(null);
   const mutationPending = useRef(false);
+  const listPending = useRef(false);
   const draftTouched = useRef(false);
   const mounted = useRef(true);
   const heading = useRef<HTMLHeadingElement>(null);
   const requestTail = useRef<Promise<unknown>>(Promise.resolve());
   const busy = pending || loading;
   const saved = job?.status === "completed" && Boolean(job.meetingId);
+  const readyToReview = Boolean(job?.replacement && job.draft && !job.draft.issues.length);
+  function statusText(item: GenerationJob) {
+    if (!item.replacement) return statusLabels[item.status];
+    if (item.draft && !item.draft.issues.length) return t("prayerRegenerateReady");
+    return t(item.status === "failed" ? "prayerGenerationStatusFailed" : item.status === "cancelled" ? "prayerGenerationStatusCancelled"
+      : item.status === "queued" ? "aiProgressQueue" : item.status === "running" ? "aiProgressResearch" : "aiProgressNeedsInput");
+  }
   const fieldsDisabled = busy || !generationEnabled || Boolean(job) || uncertain;
   const shown = job ? jobDraft(job) : draft;
+  const selectedJobId = job?.id;
+  const selectedJobStatus = job?.status;
+  const progressState: AiProgressState = saved || readyToReview ? "complete" : job?.status === "completed" ? "uncertain"
+    : job?.status === "needs_input" ? "needsInput" : job?.status === "failed" ? "failed" : job?.status === "cancelled" ? "cancelled"
+    : uncertain && !pending ? "uncertain" : !job && notice?.error && !pending ? "failed" : "active";
+  const progressStage = jobProgressStage(job);
+  const progressStep = progressStage ? prayerProgressStageIndex[progressStage] : !job ? 0 : undefined;
 
   // All action calls are serialized, including polling and manual refreshes.
   const request = useCallback(function runRequest<T>(work: () => Promise<T>): Promise<T> {
@@ -66,24 +105,30 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
   }, []);
 
   const refreshJobs = useCallback(async () => {
-    if (mutationPending.current) return;
-    setLoading(true);
+    if (mutationPending.current || listPending.current) return;
+    listPending.current = true;
     try {
-      const result = await request(actions.listOwnPrayerGenerationJobs);
-      if (!mounted.current) return;
+      const result = await request(async () => {
+        if (!mounted.current) return undefined;
+        setLoading(true);
+        return actions.listOwnPrayerGenerationJobs();
+      });
+      if (!mounted.current || !result) return;
       if (!result.ok) { setNotice({ message: result.message, error: true }); return; }
-      const fetched = result.jobs ?? [];
+      const fetched = (result.jobs ?? []).filter((item) => item.replacement?.id === targetId);
       setJobs(fetched);
       const selected = fetched.find((item) => item.id === (submission.current?.requestId ?? selectedId.current));
-      const resume = selected ?? (!selectedId.current && !draftTouched.current ? fetched.find(activeJob) : undefined);
+      const latestDraft = targetVersion === undefined ? undefined
+        : fetched.find((item) => item.replacement?.version === targetVersion && item.draft);
+      const resume = selected ?? (!selectedId.current && !draftTouched.current ? fetched.find(activeJob) ?? latestDraft : undefined);
       if (resume) {
         acceptJob(resume, true);
         if (submission.current?.requestId === resume.id) { submission.current = null; setUncertain(false); }
       }
     } catch {
       if (mounted.current) setNotice({ message: "생성 요청을 불러오지 못했습니다. 입력한 내용은 유지됩니다.", error: true });
-    } finally { if (mounted.current) setLoading(false); }
-  }, [acceptJob, request, actions]);
+    } finally { listPending.current = false; if (mounted.current) setLoading(false); }
+  }, [acceptJob, request, actions, targetId, targetVersion]);
 
   useEffect(() => {
     mounted.current = true;
@@ -97,24 +142,24 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
   }, [open, generationEnabled, refreshJobs]);
 
   useEffect(() => {
-    if (!open || !generationEnabled || !job || !activeJob(job)) return;
-    const id = job.id;
+    if (!open || !generationEnabled || !selectedJobId || !["queued", "running"].includes(selectedJobStatus ?? "")) return;
+    const id = selectedJobId;
     let cancelled = false;
     let failures = 0;
-    let timer: ReturnType<typeof setTimeout>;
     const deadline = Date.now() + 20 * 60_000;
-    setPollNotice("");
-    async function poll() {
-      if (cancelled) return;
+    async function poll(): Promise<number | null> {
+      if (cancelled) return null;
       if (Date.now() >= deadline || failures >= 5) {
         setPollNotice("자동 상태 확인을 잠시 멈췄습니다. ‘다시 확인’을 눌러주세요.");
-        return;
+        return null;
       }
-      if (document.visibilityState === "hidden" || mutationPending.current) { timer = setTimeout(poll, 15_000); return; }
+      if (mutationPending.current) return 15_000;
       let stillRunning = true;
       try {
-        const result = await request(async () => cancelled ? undefined : actions.getPrayerGenerationJob(id));
-        if (cancelled || !result || selectedId.current !== id) return;
+        const result = await request(async () => cancelled || document.visibilityState === "hidden" || mutationPending.current
+          ? undefined : actions.getPrayerGenerationJob(id));
+        if (cancelled || selectedId.current !== id) return null;
+        if (!result) return 8_000;
         if (result.ok && result.job) {
           failures = 0;
           acceptJob(result.job);
@@ -125,15 +170,15 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
           setPollNotice(result.message || "진행 상태를 확인하지 못했습니다. 잠시 후 다시 확인합니다.");
         }
       } catch {
-        if (cancelled) return;
+        if (cancelled) return null;
         failures += 1;
         setPollNotice("연결을 확인하지 못했습니다. 생성 요청을 새로 보내지 않고 진행 상태를 다시 확인합니다.");
       }
-      if (!cancelled && stillRunning) timer = setTimeout(poll, failures ? Math.min(30_000, 5_000 * 2 ** failures) : 8_000);
+      return !cancelled && stillRunning ? (failures ? Math.min(30_000, 5_000 * 2 ** failures) : 8_000) : null;
     }
-    timer = setTimeout(poll, pollEpoch ? 0 : 5_000);
-    return () => { cancelled = true; clearTimeout(timer); };
-  }, [open, generationEnabled, job?.id, job?.status, pollEpoch, acceptJob, request, actions]);
+    const stopPolling = startVisiblePolling(poll, pollEpoch ? 0 : 5_000);
+    return () => { cancelled = true; stopPolling(); };
+  }, [open, generationEnabled, selectedJobId, selectedJobStatus, pollEpoch, acceptJob, request, actions]);
 
   async function generate(retryJob?: GenerationJob) {
     if (!generationEnabled || mutationPending.current || loading) return;
@@ -141,14 +186,17 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
       requestId: crypto.randomUUID(), eventDate: draft.eventDate,
       beforeSongs: draft.beforeSongs.map((song) => song.trim()),
       afterSongs: draft.afterSongs.map((song) => song.trim()),
+      ...(regeneration ? { replacement: regeneration.target } : {}),
     };
     submission.current = attempt;
     mutationPending.current = true;
+    setProgressRequest(attempt.requestId);
     setPending(true); setNotice(null);
     try {
       const result = await request(() => actions.startPrayerGeneration(attempt));
       if (!mounted.current) return;
       if (result.job) {
+        setProgressRequest(result.job.id);
         acceptJob(result.job, true); submission.current = null; setUncertain(false);
       } else if (result.uncertain || result.ok) {
         setUncertain(true);
@@ -179,64 +227,74 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
 
   function newRequest(copy?: GenerationJob) {
     selectedId.current = null; submission.current = null;
-    setJob(null); setDraft(copy ? jobDraft(copy) : emptyDraft(today));
-    draftTouched.current = Boolean(copy);
+    setJob(null); setDraft(copy ? jobDraft(copy) : emptyDraft(today, regeneration));
+    setProgressRequest(null);
+    draftTouched.current = Boolean(copy || regeneration);
     setUncertain(false); setNotice(null); setPollNotice("");
   }
 
-  return <section className="prayer-generation-panel" id="prayer-generation-panel" hidden={!open} aria-labelledby="prayer-generation-title">
+  return <section lang={regeneration ? locale : undefined} className="prayer-generation-panel" id="prayer-generation-panel" hidden={!open} aria-labelledby="prayer-generation-title">
     <div className="prayer-generation-heading">
-      <div><h2 id="prayer-generation-title" ref={heading} tabIndex={-1}>{job ? <time dateTime={job.eventDate}>{job.eventDate}</time> : "찬양 선택"}</h2>
+      <div><h2 id="prayer-generation-title" ref={heading} tabIndex={-1}>{job ? <time dateTime={job.eventDate}>{job.eventDate}</time> : regeneration ? t("prayerRegenerateSongs") : "찬양 선택"}</h2>
         </div>
       {onClose ? <button type="button" className="prayer-icon-button" aria-label="자동 생성 닫기" onClick={onClose}><X size={18} /></button> : null}
     </div>
+    <AiSkillGuide kind="prayer" />
+    {open && (job || progressRequest) ? (
+      <AiGenerationProgress key={job?.id ?? progressRequest} autoOpen={Boolean(progressRequest && (!job || job.id === progressRequest))}
+        task="aiProgressPrayerTask" steps={regeneration ? prayerRegenerationProgressSteps : prayerProgressSteps} step={progressStep} state={progressState}
+        message={pollNotice || notice?.message || (readyToReview ? t("prayerRegenerateDraftNotice") : !activeJob(job) ? job?.message : undefined)}
+        cancel={activeJob(job) ? () => void cancelJob() : undefined} cancelLabel="aiProgressCancelPrayer" cancelDisabled={busy}
+        retry={busy || !generationEnabled ? undefined : activeJob(job) && job && (pollNotice || notice?.error) ? () => {
+          setPollEpoch((current) => current + 1); void generate(job);
+        } : !job && uncertain ? () => void generate() : undefined} />
+    ) : null}
     {!generationEnabled ? <p className="prayer-generation-notice" role="status">AI 생성 연결을 준비 중입니다. 직접 작성은 사용할 수 있습니다.</p> : null}
     {!job ? <form className="management-form prayer-generation-form" onSubmit={(event) => {
       event.preventDefault(); if (!job && !uncertain) void generate();
     }}>
-      <p className="meta prayer-generation-hint">특정 버전을 원하면 곡명 뒤에 가수도 적어주세요. 생성이 끝나면 저장되며, 가장 최신 날짜의 기도회는 공개됩니다.</p>
-      <div className="prayer-generation-date"><label>기도회 날짜<input type="date" required value={shown.eventDate} disabled={fieldsDisabled} onChange={(event) => {
+      <p className="meta prayer-generation-hint">{t(regeneration ? "prayerRegenerateHint" : "prayerResearchVersionHint")}</p>
+      <div className="prayer-generation-date"><label>{regeneration ? t("prayerRegenerateDate") : "기도회 날짜"}<input type="date" required value={shown.eventDate} readOnly={Boolean(regeneration)} disabled={fieldsDisabled} onChange={(event) => {
         draftTouched.current = true; submission.current = null; setDraft((current) => ({ ...current, eventDate: event.target.value }));
       }} /></label></div>
       <div className="prayer-generation-song-groups">{(["beforeSongs", "afterSongs"] as const).map((group) => <fieldset key={group} disabled={fieldsDisabled}>
-        <legend>{group === "beforeSongs" ? "말씀 전 찬양" : "말씀 후 찬양"}</legend>
-        {shown[group].map((_, index) => <div className="prayer-generation-song-row" key={index}><label>{group === "beforeSongs" ? "앞" : "뒤"} 찬양 {index + 1}<input required maxLength={120} value={shown[group][index]}
+        <legend>{t(group === "beforeSongs" ? "prayerGenerationBefore" : "prayerGenerationAfter")}</legend>
+        {shown[group].map((_, index) => <div className="prayer-generation-song-row" key={index}><label>{t("prayerGenerationSong").replace("{count}", String(index + 1))}<input required maxLength={120} value={shown[group][index]}
           placeholder={group === "beforeSongs" ? (index === 0 ? "예: 목마른 사슴" : "예: 그 사랑 얼마나") : (index === 0 ? "예: 내 이름 아시죠" : "예: 주의 아름다움은 말로 다")}
           onChange={(event) => {
             draftTouched.current = true; submission.current = null;
             const value = event.target.value;
             setDraft((current) => ({ ...current, [group]: current[group].map((song, i) => i === index ? value : song) }));
-          }} /></label><button type="button" className="prayer-icon-button" title="찬양 삭제" aria-label={`${group === "beforeSongs" ? "앞" : "뒤"} 찬양 ${index + 1} 삭제`} disabled={fieldsDisabled || shown.beforeSongs.length + shown.afterSongs.length <= 1} onClick={() => {
+          }} /></label><button type="button" className="prayer-icon-button" title={t("prayerGenerationRemoveSong").replace("{count}", String(index + 1))} aria-label={t("prayerGenerationRemoveSong").replace("{count}", String(index + 1))} disabled={fieldsDisabled || shown.beforeSongs.length + shown.afterSongs.length <= 1} onClick={() => {
             draftTouched.current = true; submission.current = null;
             setDraft((current) => ({ ...current, [group]: current[group].filter((_, i) => i !== index) }));
           }}><Trash2 size={16} /></button></div>)}
         <button type="button" className="secondary-button" disabled={fieldsDisabled || shown.beforeSongs.length + shown.afterSongs.length >= maxPrayerSongs} onClick={() => {
           draftTouched.current = true; submission.current = null;
           setDraft((current) => ({ ...current, [group]: [...current[group], ""] }));
-        }}><Plus size={16} />찬양 추가</button>
+        }}><Plus size={16} />{t("prayerGenerationAddSong")}</button>
       </fieldset>)}</div>
       {!job ? <div className="prayer-generation-actions">
         {uncertain ? <button className="primary-button" type="button" disabled={busy || !generationEnabled} onClick={() => void generate()}><RefreshCw size={16} />{pending ? "확인 중" : "같은 요청 다시 확인"}</button>
-          : <button className="primary-button" type="submit" disabled={busy || !generationEnabled}><Music2 size={16} />{pending ? "요청 접수 중" : "기도회 생성 · 공개"}</button>}
-        {loading ? <span className="meta" role="status">이전 요청 확인 중...</span> : null}
+          : <button className="primary-button" type="submit" disabled={busy || !generationEnabled}><Music2 size={16} />{regeneration ? t(pending ? "prayerRegeneratePending" : "prayerRegenerateSubmit") : pending ? "요청 접수 중" : "기도회 생성 · 공개"}</button>}
+        {loading ? <span className="meta" role="status">{t("prayerGenerationLoading")}</span> : null}
       </div> : null}
     </form> : null}
     {notice?.message && (notice.error || !job || activeJob(job)) ? <p className={`prayer-generation-notice${notice.error ? " is-error" : ""}`} role={notice.error ? "alert" : "status"}>{notice.message}</p> : null}
     {job ? <div className="prayer-generation-result">
-      <div className="prayer-generation-status" role="status" aria-live="polite" aria-atomic="true">
+      {!activeJob(job) && <div className="prayer-generation-status" role="status" aria-live="polite" aria-atomic="true">
         <span className={`prayer-generation-badge${job.status === "failed" || job.status === "needs_input" ? " needs-attention" : ""}`}>
-          {activeJob(job) ? <span className="prayer-generation-spinner" aria-hidden="true"><LoaderCircle size={15} /></span> : null}
-          {job.status === "completed" && !saved ? "저장 결과 확인 필요" : statusLabels[job.status]}</span>
-        <p>{job.message}</p>
-        {["failed", "needs_input"].includes(job.status) ? <p style={{ overflowWrap: "anywhere" }}>요청 ID: {job.id}</p> : null}
-      </div>
+          {job.status === "completed" && !saved ? "저장 결과 확인 필요" : statusText(job)}</span>
+        <p>{readyToReview ? t("prayerRegenerateDraftNotice") : job.message}</p>
+        {["failed", "needs_input"].includes(job.status) ? <p style={{ overflowWrap: "anywhere" }}>{t("prayerGenerationRequestId")} {job.id}</p> : null}
+      </div>}
       {pollNotice ? <p className="meta" role="status">{pollNotice}</p> : null}
       {job.draft ? <div className="prayer-generation-summary"><ul>{job.draft.entries.map((entry, index) => {
         if (!["찬양", "묵상/나눔"].includes(entry.title)) return null;
         const missing = job.draft!.issues.filter((issue) => issue.entryIndex === index);
-        return <li key={index}><span>{entry.detail || entry.title}</span><span className="meta">{missing.length ? missing.map((issue) => issue.message).join(" · ") : "자료 확인 완료"}</span></li>;
+        return <li key={index}><span>{entry.detail || entry.title}</span><span className="meta">{missing.length ? missing.map((issue) => prayerDraftIssueText(issue.message, t)).join(" · ") : t("prayerResearchVerified")}</span></li>;
       })}</ul></div> : null}
-      {saved && job.meetingId ? <div className="prayer-generation-actions"><Link className="primary-button prayer-generation-open" href={`/prayer?id=${encodeURIComponent(job.meetingId)}&edit=1`}><Pencil size={16} />순서 수정</Link><Link className="secondary-button prayer-generation-open" href={`/prayer?id=${encodeURIComponent(job.meetingId)}`}>기도회 보기<ChevronRight size={16} /></Link></div> : null}
+      {saved && job.meetingId ? <div className="prayer-generation-actions"><EditOptions label={t("editOrder")}><Link href={`/prayer?id=${encodeURIComponent(job.meetingId)}&edit=1`}><Pencil size={17} />{t("editContent")}</Link>{generationEnabled ? <Link href={`/prayer?id=${encodeURIComponent(job.meetingId)}&regenerate=1`}><RefreshCw size={17} />{t("prayerRegenerate")}</Link> : null}</EditOptions><Link className="secondary-button prayer-generation-open" href={`/prayer?id=${encodeURIComponent(job.meetingId)}`}>기도회 보기<ChevronRight size={16} /></Link></div> : null}
       {saved && job.resultSummary ? <div className="prayer-generation-summary">
         {job.resultSummary.songs?.length ? <ul>{job.resultSummary.songs.map((song, index) => <li key={index}><span>{song.title}</span><span className="meta">{song.artist}</span></li>)}</ul> : null}
         {job.resultSummary.passage ? <p>{job.resultSummary.passage}{job.resultSummary.devotionalTitle ? ` · ${job.resultSummary.devotionalTitle}` : ""}</p> : null}
@@ -247,18 +305,18 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
           {pollNotice || notice?.error ? <button className="secondary-button" type="button" disabled={busy || !generationEnabled} onClick={() => { setPollEpoch((current) => current + 1); void generate(job); }}><RefreshCw size={16} />다시 확인</button> : null}
           <button className="secondary-button" type="button" disabled={busy} onClick={() => void cancelJob()}><X size={16} />생성 취소</button>
         </> : <>
-          {onEditDraft && ["needs_input", "failed"].includes(job.status) ? <button className="primary-button" type="button" disabled={busy} onClick={() => onEditDraft({ ...jobDraft(job), savedDraft: job.draft })}><Pencil size={16} />직접 보완하기</button> : null}
-          {!saved ? <button className="secondary-button" type="button" disabled={busy || !generationEnabled} onClick={() => newRequest(job)}>내용 수정해 다시 요청</button> : null}
-          <button className="secondary-button" type="button" disabled={busy || !generationEnabled} onClick={() => newRequest()}>새 요청 작성</button>
+          {onEditDraft && ["needs_input", "failed"].includes(job.status) ? <button className="primary-button" type="button" disabled={busy} onClick={() => onEditDraft({ ...jobDraft(job), savedDraft: job.draft })}><Pencil size={16} />{job.replacement ? t("prayerRegenerateReview") : "직접 보완하기"}</button> : null}
+          {!saved ? <button className="secondary-button" type="button" disabled={busy || !generationEnabled} onClick={() => newRequest(job)}>{t("prayerGenerationRetryInput")}</button> : null}
+          <button className="secondary-button" type="button" disabled={busy || !generationEnabled} onClick={() => newRequest()}>{t("prayerGenerationNewRequest")}</button>
         </>}
       </div>
     </div> : null}
-    {generationEnabled && !activeJob(job) ? <details className="prayer-generation-history" onToggle={(event) => { if (event.currentTarget.open && !busy) void refreshJobs(); }}><summary>이전 생성 요청 {jobs.length ? `(${jobs.length})` : ""}</summary>
+    {generationEnabled && !activeJob(job) ? <details className="prayer-generation-history" onToggle={(event) => { if (event.currentTarget.open && !busy) void refreshJobs(); }}><summary>{t("prayerGenerationPrevious")} {jobs.length ? `(${jobs.length})` : ""}</summary>
       {jobs.length ? <ul>{jobs.map((item) => <li key={item.id}><button type="button" aria-pressed={job?.id === item.id} disabled={busy || uncertain} onClick={() => {
         acceptJob(item, true); setNotice(null); setPollNotice("");
       }}><span><time dateTime={item.eventDate}>{item.eventDate}</time><span className="meta">{[...item.beforeSongs, ...item.afterSongs][0]} · {item.beforeSongs.length + item.afterSongs.length}곡</span></span>
-        <span>{item.status === "completed" && !item.meetingId ? "결과 확인 필요" : statusLabels[item.status]}</span></button></li>)}</ul>
-        : <p className="meta">{loading ? "이전 요청을 확인하고 있습니다." : "아직 생성 요청이 없습니다."}</p>}
+        <span>{item.status === "completed" && !item.meetingId ? "결과 확인 필요" : statusText(item)}</span></button></li>)}</ul>
+        : <p className="meta">{t(loading ? "prayerGenerationLoading" : "prayerGenerationEmpty")}</p>}
     </details> : null}
   </section>;
 }

@@ -3088,3 +3088,4943 @@ returns jsonb language sql stable security definer set search_path=public as $$
    '{sections}',coalesce((select jsonb_agg(s) from jsonb_array_elements(content->'sections') s where s->>'visible'='true'),'[]'::jsonb)) end)
  from public.bulletin where published order by event_date desc limit 1;
 $$;
+
+-- Preset-only community avatars. Apply after 068. No Storage bucket or uploads.
+create schema if not exists app_private;
+revoke all on schema app_private from public;
+
+create or replace function public.save_my_member_avatar(p_avatar jsonb, p_expected jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare actor public.members%rowtype; previous jsonb;
+begin
+  if auth.uid() is null or exists (select 1 from public.deleted_auth_users where auth_user_id=auth.uid()) then
+    raise exception 'avatar_forbidden' using errcode='42501';
+  end if;
+  select * into actor from public.members where auth_user_id=auth.uid() for update;
+  if not found or not coalesce(actor.status in ('active','care'),false) then raise exception 'avatar_forbidden' using errcode='42501'; end if;
+  previous := nullif(actor.custom_fields->'profile_avatar','null'::jsonb);
+  if previous is distinct from nullif(p_expected,'null'::jsonb) then raise exception 'avatar_conflict' using errcode='40001'; end if;
+  if not coalesce(p_avatar->>'kind' = 'preset' and p_avatar->>'preset' in
+    ('default','cross','church','bible','fish','wheat','grapes','heart','prayer','flame','sunrise','rainbow','anchor','crown','star','gift','praise','shield','footsteps','lamp','sprout')
+    and p_avatar = jsonb_build_object('kind','preset','preset',p_avatar->>'preset'),false) then
+    raise exception 'avatar_invalid' using errcode='22023';
+  end if;
+  update public.members set custom_fields=jsonb_set(coalesce(custom_fields,'{}'::jsonb),'{profile_avatar}',p_avatar),updated_at=now() where id=actor.id;
+  perform public.record_audit_log('member.avatar.update','members',actor.id,
+    jsonb_build_object('profile_avatar',previous),jsonb_build_object('profile_avatar',p_avatar));
+  return p_avatar;
+end;
+$$;
+revoke all on function public.save_my_member_avatar(jsonb,jsonb) from public,anon;
+grant execute on function public.save_my_member_avatar(jsonb,jsonb) to authenticated;
+
+-- Generic member edits must not bypass the self-service RPC or overwrite a newer picture.
+create or replace function app_private.guard_member_avatar_update()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if current_user in ('authenticated','anon') and
+    nullif(new.custom_fields->'profile_avatar','null'::jsonb) is distinct from nullif(old.custom_fields->'profile_avatar','null'::jsonb) then
+    raise exception 'Use save_my_member_avatar' using errcode='42501';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function app_private.guard_member_avatar_update() from public;
+create trigger guard_member_avatar_update before update of custom_fields on public.members
+for each row execute function app_private.guard_member_avatar_update();
+
+-- Registered directory shares only display fields; raw member RLS is unchanged.
+create or replace function public.get_member_profile_directory()
+returns table(id uuid, name text, group_id uuid, group_name text, profile_avatar jsonb)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if auth.uid() is null
+    or exists(select 1 from public.deleted_auth_users d where d.auth_user_id=auth.uid())
+    or not exists(select 1 from public.members a where a.auth_user_id=auth.uid() and a.status in ('active','care')) then
+    raise exception 'directory_forbidden' using errcode='42501';
+  end if;
+  return query select m.id, m.name, m.group_id, g.name,
+    jsonb_build_object('kind','preset','preset',
+      case when m.custom_fields->'profile_avatar'->>'kind'='preset'
+        and m.custom_fields->'profile_avatar'->>'preset' in
+          ('default','cross','church','bible','fish','wheat','grapes','heart','prayer','flame','sunrise','rainbow','anchor','crown','star','gift','praise','shield','footsteps','lamp','sprout')
+      then m.custom_fields->'profile_avatar'->>'preset' else 'default' end)
+    from public.members m left join public.groups g on g.id=m.group_id
+    where m.status in ('active','care') and coalesce(m.email,'') not ilike '%@merged.local'
+    order by m.name,m.id;
+end;
+$$;
+revoke all on function public.get_member_profile_directory() from public,anon;
+grant execute on function public.get_member_profile_directory() to authenticated;
+
+-- Apply before the app switches automatic and manual event creation to this RPC.
+-- 069/070 are reserved by separate, not-yet-deployed audit branches.
+create or replace function public.ensure_attendance_events(
+  p_event_date date,
+  p_titles text[] default array['주일 예배', '순모임'],
+  p_only_if_empty boolean default false
+) returns text[]
+language plpgsql security invoker set search_path = ''
+as $$
+declare
+  actor public.members%rowtype;
+  inserted public.attendance_events%rowtype;
+  event_title text;
+  created_titles text[] := '{}';
+  cron_actor boolean := current_user = 'service_role';
+begin
+  if not cron_actor then
+    select * into actor from public.members where auth_user_id = auth.uid();
+    if actor.id is null or actor.status not in ('active', 'care')
+      or actor.role not in ('owner', 'admin', 'leader', 'staff')
+      or exists(select 1 from public.deleted_auth_users where auth_user_id = auth.uid()) then
+      raise exception 'Attendance event creation is not permitted' using errcode = '42501';
+    end if;
+  end if;
+  if p_event_date is null or not isfinite(p_event_date) or p_only_if_empty is null
+    or p_titles is null or cardinality(p_titles) not between 1 and 2
+    or array_position(p_titles, null) is not null
+    or not p_titles <@ array['주일 예배', '순모임']::text[]
+    or (select count(distinct t) from unnest(p_titles) t) <> cardinality(p_titles) then
+    raise exception 'Invalid attendance event input' using errcode = '22023';
+  end if;
+
+  -- The shared creation lock also covers the legacy empty-database bootstrap.
+  -- Attendance recording itself is not serialized by this lock.
+  perform pg_advisory_xact_lock(hashtextextended('newavely:attendance-event-provisioning', 0));
+  if p_only_if_empty and exists(select 1 from public.attendance_events) then
+    return created_titles;
+  end if;
+  foreach event_title in array p_titles loop
+    if exists(select 1 from public.attendance_events e
+      where e.event_date = p_event_date and e.title = event_title) then continue; end if;
+    insert into public.attendance_events(event_date, title, created_by_member_id)
+      values(p_event_date, event_title, actor.id) returning * into inserted;
+    if cron_actor then
+      insert into public.audit_logs(action, target_table, target_id, after_data, metadata)
+        values('attendance_event.create', 'attendance_events', inserted.id, to_jsonb(inserted),
+          jsonb_build_object('source', 'scheduled_attendance'));
+    else
+      perform public.record_audit_log('attendance_event.create', 'attendance_events', inserted.id,
+        null, to_jsonb(inserted), jsonb_build_object('source', 'attendance_provisioning'));
+    end if;
+    created_titles := array_append(created_titles, event_title);
+  end loop;
+  return created_titles;
+end;
+$$;
+revoke all on function public.ensure_attendance_events(date,text[],boolean) from public, anon;
+grant execute on function public.ensure_attendance_events(date,text[],boolean) to authenticated, service_role;
+
+-- Requests describe a role transition, never an independent permission override.
+create table public.permission_requests (
+  id uuid primary key default gen_random_uuid(),
+  member_id uuid not null references public.members(id) on delete cascade,
+  requester_id uuid not null references auth.users(id) on delete cascade,
+  previous_role public.member_role not null,
+  requested_role public.member_role not null check (requested_role <> previous_role),
+  capability text not null,
+  reason text not null check (char_length(btrim(reason)) between 1 and 400),
+  status text not null default 'pending' check (status in ('pending','approved','rejected','cancelled')),
+  created_at timestamptz not null default now(),
+  resolved_at timestamptz,
+  reviewer_id uuid references public.members(id) on delete set null
+);
+create unique index permission_request_pending on public.permission_requests(member_id) where status = 'pending';
+create index permission_request_history on public.permission_requests(requester_id, created_at desc);
+alter table public.permission_requests enable row level security;
+revoke all on public.permission_requests from public, anon, authenticated;
+grant select on public.permission_requests to authenticated;
+create policy "own history and authorized review queue" on public.permission_requests
+for select to authenticated using (
+  public.is_registered_member() and (
+    (requester_id = auth.uid() and member_id = public.current_member_id())
+    or (status = 'pending' and (
+      public.current_member_role() = 'owner' or
+      (public.current_member_role() = 'admin' and previous_role <> 'owner' and requested_role <> 'owner')
+    ))
+  )
+);
+
+-- Check both the old and new row, including writes made through the member editor.
+create policy "protect owner edits" on public.members as restrictive for update to authenticated
+using (role <> 'owner' or public.current_member_role() = 'owner')
+with check (role <> 'owner' or public.current_member_role() = 'owner');
+
+-- A pending request must never follow a relinked account or survive an intervening role change.
+create or replace function app_private.cancel_outdated_permission_request()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  update public.permission_requests set status = 'cancelled', resolved_at = now()
+  where member_id = new.id and status = 'pending';
+  return new;
+end $$;
+revoke all on function app_private.cancel_outdated_permission_request() from public, anon, authenticated;
+create trigger cancel_outdated_permission_request after update of role, auth_user_id, status on public.members
+for each row when (old.role <> new.role or old.auth_user_id is distinct from new.auth_user_id or new.status not in ('active','care'))
+execute function app_private.cancel_outdated_permission_request();
+
+create or replace function public.manage_permission_request(
+  p_operation text, p_member_id uuid, p_expected_role public.member_role, p_next_role public.member_role,
+  p_request_id uuid default null, p_capability text default null, p_reason text default null
+) returns void language plpgsql security definer set search_path = '' as $$
+declare
+  actor public.members%rowtype;
+  target public.members%rowtype;
+  ticket public.permission_requests%rowtype;
+  eligible public.member_role[];
+  outcome text;
+begin
+  if p_operation is null or p_operation not in ('request','cancel','approve','reject','change')
+    or p_expected_role is null or p_next_role is null or p_expected_role = p_next_role then
+    raise exception 'invalid_transition';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('newavely:permissions', 0));
+  select * into actor from public.members where auth_user_id = auth.uid() and status in ('active','care') for update;
+  if not found or exists (select 1 from public.deleted_auth_users where auth_user_id = auth.uid()) then
+    raise exception 'access_denied';
+  end if;
+  select * into target from public.members where id = p_member_id and status <> 'inactive' for update;
+  if not found or target.role <> p_expected_role then raise exception 'stale_request'; end if;
+
+  if p_operation in ('request','cancel') then
+    if actor.id <> target.id then raise exception 'access_denied'; end if;
+  elsif actor.role not in ('admin','owner') then
+    if p_operation <> 'change' or actor.role not in ('leader','staff')
+      or target.role not in ('member','assistant') or p_next_role not in ('member','assistant') then
+      raise exception 'access_denied';
+    end if;
+    if actor.role = 'staff' then
+      perform 1 from public.groups where id = target.group_id and leader_member_id = actor.id for share;
+      if not found then raise exception 'access_denied'; end if;
+    end if;
+  elsif (target.role = 'owner' or p_next_role = 'owner') and actor.role <> 'owner' then
+    raise exception 'access_denied';
+  end if;
+
+  if p_operation = 'request' then
+    eligible := case
+      when p_capability in ('members:write','links:write','roster','deputies','events') then array['staff','leader','admin']::public.member_role[]
+      when p_capability = 'attendance:read' then array['assistant','welcome','staff','leader','admin']::public.member_role[]
+      when p_capability = 'attendance:write' then array['assistant','staff','leader','admin']::public.member_role[]
+      when p_capability in ('attendance:extras:read','attendance:extras:write','new-family:read','new-family:write')
+        then array['welcome','admin']::public.member_role[]
+      when p_capability in ('groups:write','roles:manage','sensitive:read','bulletin','calendar','feedback','audit','accounts','removeLinks')
+        then array['admin']::public.member_role[]
+      when p_capability = 'owner:manage' then array['owner']::public.member_role[]
+    end;
+    if eligible is null or not (p_next_role = any(eligible)) or actor.role = any(eligible) or actor.role = 'owner' then
+      raise exception 'invalid_transition';
+    end if;
+    insert into public.permission_requests (member_id,requester_id,previous_role,requested_role,capability,reason)
+    values (actor.id,auth.uid(),actor.role,p_next_role,p_capability,btrim(p_reason)) returning * into ticket;
+  elsif p_operation <> 'change' then
+    select * into ticket from public.permission_requests
+    where id = p_request_id and member_id = target.id and requester_id = target.auth_user_id
+      and previous_role = target.role and requested_role = p_next_role and status = 'pending' for update;
+    if not found or target.status not in ('active','care') then raise exception 'stale_request'; end if;
+    if p_operation <> 'cancel' and actor.id = target.id then raise exception 'access_denied'; end if;
+    if p_operation = 'approve' and exists (select 1 from public.deleted_auth_users where auth_user_id = ticket.requester_id)
+      then raise exception 'stale_request'; end if;
+    outcome := case p_operation when 'approve' then 'approved' when 'reject' then 'rejected' else 'cancelled' end;
+    update public.permission_requests set status = outcome, resolved_at = now(),
+      reviewer_id = case when p_operation <> 'cancel' then actor.id end where id = ticket.id;
+  end if;
+
+  if p_operation in ('approve','change') then
+    if target.role in ('admin','owner') and p_next_role <> 'owner' and not exists (
+      select 1 from public.members where id <> target.id and role = target.role and status in ('active','care')
+    ) then raise exception 'last_manager'; end if;
+    update public.members set role = p_next_role, updated_at = now() where id = target.id;
+    perform public.record_audit_log('member.role.update','members',target.id,
+      jsonb_build_object('role',target.role),jsonb_build_object('role',p_next_role),
+      jsonb_build_object('request_id',ticket.id));
+  end if;
+  if ticket.id is not null then
+    perform public.record_audit_log('permission.' || p_operation,'permission_requests',ticket.id,
+      null,jsonb_build_object('status',coalesce(outcome,'pending')),
+      jsonb_build_object('member_id',target.id,'role',p_next_role,'capability',ticket.capability));
+  end if;
+end $$;
+revoke all on function public.manage_permission_request(text,uuid,public.member_role,public.member_role,uuid,text,text) from public, anon, authenticated;
+grant execute on function public.manage_permission_request(text,uuid,public.member_role,public.member_role,uuid,text,text) to authenticated;
+
+-- Additive ministry access. No member role or existing request is converted.
+create table public.individual_permissions (
+  id uuid primary key default gen_random_uuid(),
+  member_id uuid not null references public.members(id) on delete cascade,
+  account_id uuid not null references auth.users(id) on delete cascade,
+  capability text not null check (capability in ('bulletin','publish','sheetSync','sermons','calendar')),
+  status text not null check (status in ('pending','granted','cancelled','rejected','revoked','expired')),
+  reason text check (char_length(reason) between 1 and 400),
+  decision text check (char_length(decision) between 1 and 400),
+  expires_on date,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create unique index one_open_permission on public.individual_permissions(member_id,capability)
+  where status in ('pending','granted');
+create index individual_permission_history on public.individual_permissions(member_id,updated_at desc);
+alter table public.individual_permissions enable row level security;
+revoke all on public.individual_permissions from public,anon,authenticated;
+
+-- An inclusive Seattle calendar date works across both DST changes without a cron.
+create function public.my_individual_permissions() returns text[]
+language sql stable security definer set search_path = '' as $$
+  select array(
+    select p.capability from public.individual_permissions p
+    join public.members m on m.id=p.member_id and m.auth_user_id=p.account_id
+    where p.account_id=auth.uid() and m.status in ('active','care') and p.status='granted'
+      and (p.expires_on is null or p.expires_on >= (now() at time zone 'America/Los_Angeles')::date)
+      and not exists (select from public.deleted_auth_users where auth_user_id=auth.uid())
+  )
+$$;
+
+-- No account IDs in the response. All current records, plus recent history per member.
+create function public.individual_permission_overview() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  with actor as (
+    select id,role from public.members where auth_user_id=auth.uid() and status in ('active','care')
+      and not exists (select from public.deleted_auth_users where auth_user_id=auth.uid())
+  ), visible as (
+    select p.id,p.member_id,p.capability,p.reason,p.decision,p.expires_on,p.updated_at,
+      case when p.status='granted' and p.expires_on < (now() at time zone 'America/Los_Angeles')::date
+        then 'expired' else p.status end as status,
+      row_number() over (partition by p.member_id order by p.updated_at desc) as position
+    from public.individual_permissions p join public.members m on m.id=p.member_id and m.auth_user_id=p.account_id
+    cross join actor a
+    where a.id=m.id or a.role='owner' or (a.role='admin' and m.role <> 'owner')
+  )
+  select coalesce(jsonb_agg(to_jsonb(v)-'position' order by updated_at desc),'[]'::jsonb)
+  from visible v where position<=15 or status in ('pending','granted')
+$$;
+
+create function public.manage_individual_permission(
+  p_operation text,p_member_id uuid,p_capability text,p_expected_role public.member_role,
+  p_id uuid default null,p_reason text default null,p_expires_on date default null
+) returns void language plpgsql security definer set search_path = '' as $$
+declare
+  actor public.members%rowtype;
+  target public.members%rowtype;
+  ticket public.individual_permissions%rowtype;
+  today date := (now() at time zone 'America/Los_Angeles')::date;
+  note text := nullif(btrim(p_reason),'');
+  outcome text;
+begin
+  if p_capability is null or p_capability not in ('bulletin','publish','sheetSync','sermons','calendar')
+    or p_operation is null or p_operation not in ('request','cancel','approve','reject','grant','revoke')
+    or (p_operation='request' and note is null) or length(note)>400
+    or (p_expires_on is not null and (p_operation not in ('grant','approve') or not isfinite(p_expires_on) or p_expires_on<today))
+    then raise exception 'invalid_transition'; end if;
+
+  perform pg_advisory_xact_lock(hashtextextended('newavely:permissions',0));
+  select * into actor from public.members where auth_user_id=auth.uid() and status in ('active','care') for update;
+  if not found or exists(select from public.deleted_auth_users where auth_user_id=auth.uid())
+    then raise exception 'access_denied'; end if;
+  if p_operation in ('request','cancel') then
+    if actor.id is distinct from p_member_id then raise exception 'access_denied'; end if;
+  elsif actor.id=p_member_id or actor.role not in ('admin','owner') then
+    raise exception 'access_denied';
+  end if;
+  select * into target from public.members where id=p_member_id and status in ('active','care') for update;
+  if not found or target.role is distinct from p_expected_role or target.auth_user_id is null
+    or exists(select from public.deleted_auth_users where auth_user_id=target.auth_user_id)
+    then raise exception 'stale_request'; end if;
+  -- Both roles have every delegable permission by default.
+  if target.role in ('owner','admin') then raise exception 'access_denied'; end if;
+  update public.individual_permissions set status='expired',updated_at=now()
+    where member_id=target.id and capability=p_capability and status='granted' and expires_on<today;
+
+  if p_operation in ('request','grant') then
+    if p_id is not null then raise exception 'invalid_transition'; end if;
+    insert into public.individual_permissions(member_id,account_id,capability,status,reason,decision,expires_on)
+    values(target.id,target.auth_user_id,p_capability,case when p_operation='request' then 'pending' else 'granted' end,
+      case when p_operation='request' then note end,case when p_operation='grant' then note end,p_expires_on)
+    returning * into ticket;
+  else
+    outcome := case p_operation when 'cancel' then 'cancelled' when 'approve' then 'granted'
+      when 'reject' then 'rejected' when 'revoke' then 'revoked' end;
+    update public.individual_permissions set status=outcome,updated_at=now(),decision=note,
+      expires_on=case when p_operation='approve' then p_expires_on else expires_on end
+    where id=p_id and member_id=target.id and account_id=target.auth_user_id and capability=p_capability
+      and status=case when p_operation='revoke' then 'granted' else 'pending' end
+    returning * into ticket;
+    if not found then raise exception 'stale_request'; end if;
+  end if;
+  perform public.record_audit_log('permission.individual.'||p_operation,'individual_permissions',ticket.id,null,
+    jsonb_build_object('member_id',target.id,'capability',ticket.capability,'status',ticket.status,'expires_on',ticket.expires_on),
+    jsonb_build_object('actor_id',actor.id));
+end $$;
+
+revoke all on function public.my_individual_permissions(), public.individual_permission_overview(),
+  public.manage_individual_permission(text,uuid,text,public.member_role,uuid,text,date) from public,anon;
+grant execute on function public.my_individual_permissions(), public.individual_permission_overview(),
+  public.manage_individual_permission(text,uuid,text,public.member_role,uuid,text,date) to authenticated;
+
+create function app_private.close_individual_permissions()
+returns trigger language plpgsql security definer set search_path='' as $$
+declare item record;
+begin
+  for item in
+    update public.individual_permissions set updated_at=now(),
+      status=case status when 'pending' then 'cancelled' else 'revoked' end
+    where member_id=new.id and (status='pending' or (status='granted' and (
+      new.auth_user_id is distinct from old.auth_user_id or new.status not in ('active','care') or new.role in ('owner','admin')
+    ))) returning id,capability,status
+  loop
+    perform public.record_audit_log('permission.individual.close','individual_permissions',item.id,null,
+      jsonb_build_object('member_id',new.id,'capability',item.capability,'status',item.status),'{}'::jsonb);
+  end loop;
+  return new;
+end $$;
+revoke all on function app_private.close_individual_permissions() from public,anon,authenticated;
+create trigger close_individual_permissions after update of auth_user_id,status,role on public.members
+for each row when (old.role<>new.role or old.auth_user_id is distinct from new.auth_user_id or new.status not in ('active','care'))
+execute function app_private.close_individual_permissions();
+
+-- Keep the 072 role-change checks and historical decisions, but retire new bundled requests.
+create function app_private.retire_role_requests() returns trigger language plpgsql set search_path='' as $$
+begin raise exception 'role_requests_retired'; end $$;
+revoke all on function app_private.retire_role_requests() from public,anon,authenticated;
+create trigger retire_role_requests before insert on public.permission_requests
+for each statement execute function app_private.retire_role_requests();
+
+-- Some installations do not give authenticated clients any calendar writes.
+-- The existing registration boundary and role policies remain in force.
+grant insert(event_date,title,description,event_type,created_by_member_id),
+  update(event_date,title,description,event_type,updated_at),delete on public.calendar_events to authenticated;
+create policy "delegated calendar insert" on public.calendar_events for insert to authenticated
+with check ('calendar'=any(public.my_individual_permissions()) and created_by_member_id=public.current_member_id());
+create policy "delegated calendar update" on public.calendar_events for update to authenticated
+using ('calendar'=any(public.my_individual_permissions())) with check ('calendar'=any(public.my_individual_permissions()));
+create policy "delegated calendar delete" on public.calendar_events for delete to authenticated
+using ('calendar'=any(public.my_individual_permissions()));
+create policy "delegated sermon materials" on public.sermon_materials for select to authenticated
+using ('sermons'=any(public.my_individual_permissions()));
+
+create or replace function public.get_bulletin_history()
+returns jsonb language plpgsql stable security definer set search_path = ''
+as $$ begin
+  if not coalesce(public.can_manage_bulletin(),false) and not (public.my_individual_permissions() && array['bulletin','publish'])
+    then raise exception 'access_denied'; end if;
+  return coalesce((select jsonb_agg(to_jsonb(b) order by event_date desc) from public.bulletin b
+    where public.can_manage_bulletin() or b.draft_content is not null or b.content is not null),'[]'::jsonb);
+end; $$;
+
+create or replace function public.save_web_bulletin(p_title text,p_date date,p_content jsonb,p_version integer,p_publish boolean)
+returns jsonb language plpgsql security definer set search_path = ''
+as $$ declare prior public.bulletin%rowtype; saved public.bulletin%rowtype; section jsonb; item jsonb; field text; section_index integer := 0;
+begin
+  if not coalesce(public.can_manage_bulletin(),false) and not (
+    (case when p_publish then 'publish' else 'bulletin' end)=any(public.my_individual_permissions())
+  ) then raise exception 'access_denied'; end if;
+  if p_title is null or char_length(btrim(p_title)) not between 1 and 120 or p_date is null
+    or p_version is null or p_version < 0 or p_publish is null or p_content is null
+    or jsonb_typeof(p_content) <> 'object' or octet_length(p_content::text)>500000
+    or coalesce(p_content->>'time','') !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+    or jsonb_typeof(p_content->'sections') is distinct from 'array' then raise exception '주보 입력값을 확인해주세요.'; end if;
+  if jsonb_array_length(p_content->'sections') <> 5 then raise exception '주보 영역을 확인해주세요.'; end if;
+  for section in select value from jsonb_array_elements(p_content->'sections') loop
+    section_index := section_index + 1;
+    if section->>'title' is distinct from (array['예배 순서','광고','말씀노트','캘린더','섬기는 사람들'])[section_index] then raise exception '주보 영역을 확인해주세요.'; end if;
+    if jsonb_typeof(section->'title') is distinct from 'string' or jsonb_typeof(section->'visible') is distinct from 'boolean'
+      or jsonb_typeof(section->'rows') is distinct from 'array' then raise exception '주보 영역을 확인해주세요.'; end if;
+    if jsonb_array_length(section->'rows')>50 then raise exception '항목은 영역당 50개까지 가능합니다.'; end if;
+    for item in select value from jsonb_array_elements(section->'rows') loop
+      if jsonb_typeof(item) <> 'object' or jsonb_typeof(item->'title') is distinct from 'string'
+        or jsonb_typeof(item->'body') is distinct from 'string' or length(item->>'title')>120 or length(item->>'body')>10000 then
+        raise exception '항목을 확인해주세요.'; end if;
+      foreach field in array array['id','person','url','image'] loop
+        if jsonb_typeof(item->field) is distinct from 'string' then raise exception '항목을 확인해주세요.'; end if;
+      end loop;
+      if length(item->>'id') not between 1 and 100 or length(item->>'person')>120
+        or jsonb_typeof(item->'standing') is distinct from 'boolean' or length(item->>'url')>2000 or length(item->>'image')>2000 then raise exception '항목을 확인해주세요.'; end if;
+    end loop;
+    if (select count(*) <> count(distinct r->>'id') from jsonb_array_elements(section->'rows') r) then raise exception '중복 항목입니다.'; end if;
+  end loop;
+  perform pg_advisory_xact_lock(50050);
+  select * into prior from public.bulletin where event_date=p_date;
+  if coalesce(prior.version,0) <> p_version then raise exception '주보가 변경되었습니다. 다시 열어주세요.'; end if;
+  if not coalesce(public.can_manage_bulletin(),false) then
+    if prior.image_path<>'' and prior.content is null then raise exception 'access_denied'; end if;
+    if p_publish and not ('bulletin'=any(public.my_individual_permissions())) and
+      (prior.draft_content is distinct from p_content or prior.draft_title is distinct from p_title)
+      then raise exception 'saved_draft_only'; end if;
+  end if;
+  insert into public.bulletin(title,event_date,image_path,version,content,draft_content,draft_title,published)
+  values(btrim(p_title),p_date,'',p_version+1,case when p_publish then p_content end,p_content,btrim(p_title),p_publish)
+  on conflict(event_date) do update set
+    title=case when p_publish then excluded.title else bulletin.title end,
+    content=case when p_publish then p_content else bulletin.content end,
+    image_path=case when p_publish then '' else bulletin.image_path end,
+    draft_content=p_content,draft_title=btrim(p_title),version=p_version+1,
+    published=bulletin.published or p_publish,updated_at=now() returning * into saved;
+  perform public.record_audit_log(case when p_publish then 'bulletin.publish' else 'bulletin.draft' end,'bulletin',null,
+    case when prior.version is null then null else to_jsonb(prior) end,to_jsonb(saved));
+  return to_jsonb(saved);
+end; $$;
+revoke all on function public.save_web_bulletin(text,date,jsonb,integer,boolean) from public,anon;
+grant execute on function public.save_web_bulletin(text,date,jsonb,integer,boolean) to authenticated;
+
+create or replace function public.save_sermon_material(p_id uuid,p_version integer,p_state text,p_data jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare prior public.sermon_materials%rowtype; saved public.sermon_materials%rowtype; item jsonb; field text;
+begin
+  if not coalesce(public.can_manage_bulletin(),false) and not ('sermons'=any(public.my_individual_permissions())) then raise exception 'forbidden' using errcode='42501'; end if;
+  if p_version is null or p_version<0 or p_state is null or p_state not in ('draft','ready')
+    or jsonb_typeof(p_data) is distinct from 'object' or octet_length(p_data::text)>200000 then raise exception 'invalid_input'; end if;
+  foreach field in array array['date','title','preacher','passage','bibleUrl','manuscript','introduction','applications'] loop
+    if jsonb_typeof(p_data->field) is distinct from 'string' then raise exception 'invalid_input'; end if;
+  end loop;
+  if p_data->>'date' !~ '^\d{4}-\d{2}-\d{2}$' or (p_data->>'date')::date::text<>p_data->>'date'
+    or length(btrim(p_data->>'title')) not between 1 and 120 or length(btrim(p_data->>'preacher')) not between 1 and 120
+    or length(p_data->>'manuscript')>60000 or length(p_data->>'passage')>200 or length(p_data->>'bibleUrl')>2000
+    or length(p_data->>'introduction')>6000 or length(p_data->>'applications')>6000
+    or jsonb_typeof(p_data->'reflections') is distinct from 'array' then raise exception 'invalid_input'; end if;
+  if jsonb_array_length(p_data->'reflections')>12 then raise exception 'invalid_input'; end if;
+  for item in select value from jsonb_array_elements(p_data->'reflections') loop
+    if jsonb_typeof(item->'text') is distinct from 'string' or jsonb_typeof(item->'answer') is distinct from 'string'
+      or jsonb_typeof(item->'note') is distinct from 'string' or length(item->>'text')>1500
+      or length(item->>'answer')>200 or length(item->>'note')>6000 then raise exception 'invalid_input'; end if;
+    if p_state='ready' and (btrim(item->>'text')='' or btrim(item->>'note')='' or
+      (item->>'answer'<>'' and position(item->>'answer' in item->>'text')=0)) then raise exception 'incomplete'; end if;
+  end loop;
+  if p_state='ready' and (btrim(p_data->>'passage')='' or btrim(p_data->>'bibleUrl')='' or btrim(p_data->>'manuscript')=''
+    or btrim(p_data->>'introduction')='' or btrim(p_data->>'applications')='' or jsonb_array_length(p_data->'reflections')=0) then raise exception 'incomplete'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(coalesce(p_id::text,'sermon-new'),0));
+  if p_id is not null then select * into prior from public.sermon_materials where id=p_id for update; end if;
+  if (p_id is not null and prior.id is null) or coalesce(prior.version,0)<>p_version then raise exception 'conflict' using errcode='40001'; end if;
+  insert into public.sermon_materials(id,version,state,data) values(coalesce(p_id,gen_random_uuid()),p_version+1,p_state,p_data)
+    on conflict(id) do update set version=p_version+1,state=p_state,data=p_data,updated_at=now() returning * into saved;
+  insert into public.sermon_material_revisions(sermon_id,version,data,state) values(saved.id,saved.version,saved.data,saved.state);
+  -- Audit metadata, not an additional copy of the private manuscript.
+  perform public.record_audit_log('sermon.save','sermon_materials',saved.id,
+    case when prior.id is null then null else jsonb_build_object('version',prior.version,'state',prior.state) end,
+    jsonb_build_object('version',saved.version,'state',saved.state,'date',p_data->>'date'));
+  return to_jsonb(saved);
+end; $$;
+revoke all on function public.save_sermon_material(uuid,integer,text,jsonb) from public,anon;
+grant execute on function public.save_sermon_material(uuid,integer,text,jsonb) to authenticated;
+
+-- Extend the existing request/decision lifecycle; never assign a role or backfill grants.
+alter table public.individual_permissions drop constraint individual_permissions_capability_check;
+alter table public.individual_permissions add constraint individual_permissions_capability_check
+  check (capability in ('bulletin','publish','sheetSync','sermons','calendar','attendanceCheck','attendanceManage','newFamily','linkManage'));
+
+create or replace function public.manage_individual_permission(
+  p_operation text,p_member_id uuid,p_capability text,p_expected_role public.member_role,
+  p_id uuid default null,p_reason text default null,p_expires_on date default null
+) returns void language plpgsql security definer set search_path = '' as $$
+declare
+  actor public.members%rowtype;
+  target public.members%rowtype;
+  ticket public.individual_permissions%rowtype;
+  today date := (now() at time zone 'America/Los_Angeles')::date;
+  note text := nullif(btrim(p_reason),'');
+  outcome text;
+begin
+  if p_capability is null or p_capability not in ('bulletin','publish','sheetSync','sermons','calendar','attendanceCheck','attendanceManage','newFamily','linkManage')
+    or p_operation is null or p_operation not in ('request','cancel','approve','reject','grant','revoke')
+    or (p_operation='request' and note is null) or length(note)>400
+    or (p_expires_on is not null and (p_operation not in ('grant','approve') or not isfinite(p_expires_on) or p_expires_on<today))
+    then raise exception 'invalid_transition'; end if;
+
+  perform pg_advisory_xact_lock(hashtextextended('newavely:permissions',0));
+  select * into actor from public.members where auth_user_id=auth.uid() and status in ('active','care') for update;
+  if not found or exists(select from public.deleted_auth_users where auth_user_id=auth.uid())
+    then raise exception 'access_denied'; end if;
+  if p_operation in ('request','cancel') then
+    if actor.id is distinct from p_member_id then raise exception 'access_denied'; end if;
+  elsif actor.id=p_member_id or actor.role not in ('admin','owner') then
+    raise exception 'access_denied';
+  end if;
+  select * into target from public.members where id=p_member_id and status in ('active','care') for update;
+  if not found or target.role is distinct from p_expected_role or target.auth_user_id is null
+    or exists(select from public.deleted_auth_users where auth_user_id=target.auth_user_id)
+    then raise exception 'stale_request'; end if;
+  if target.role in ('owner','admin') or (target.role='leader' and p_capability='attendanceCheck')
+    or (target.role='welcome' and p_capability='newFamily') then raise exception 'access_denied'; end if;
+  update public.individual_permissions set status='expired',updated_at=now()
+    where member_id=target.id and capability=p_capability and status='granted' and expires_on<today;
+
+  if p_operation in ('request','grant') then
+    if p_id is not null then raise exception 'invalid_transition'; end if;
+    insert into public.individual_permissions(member_id,account_id,capability,status,reason,decision,expires_on)
+    values(target.id,target.auth_user_id,p_capability,case when p_operation='request' then 'pending' else 'granted' end,
+      case when p_operation='request' then note end,case when p_operation='grant' then note end,p_expires_on)
+    returning * into ticket;
+  else
+    outcome := case p_operation when 'cancel' then 'cancelled' when 'approve' then 'granted'
+      when 'reject' then 'rejected' when 'revoke' then 'revoked' end;
+    update public.individual_permissions set status=outcome,updated_at=now(),decision=note,
+      expires_on=case when p_operation='approve' then p_expires_on else expires_on end
+    where id=p_id and member_id=target.id and account_id=target.auth_user_id and capability=p_capability
+      and status=case when p_operation='revoke' then 'granted' else 'pending' end
+    returning * into ticket;
+    if not found then raise exception 'stale_request'; end if;
+  end if;
+  perform public.record_audit_log('permission.individual.'||p_operation,'individual_permissions',ticket.id,null,
+    jsonb_build_object('member_id',target.id,'capability',ticket.capability,'status',ticket.status,'expires_on',ticket.expires_on),
+    jsonb_build_object('actor_id',actor.id));
+end $$;
+create or replace function app_private.close_individual_permissions()
+returns trigger language plpgsql security definer set search_path='' as $$
+declare item record;
+begin
+  for item in
+    update public.individual_permissions set updated_at=now(),
+      status=case status when 'pending' then 'cancelled' else 'revoked' end
+    where member_id=new.id and (status='pending' or (status='granted' and (
+      new.auth_user_id is distinct from old.auth_user_id or new.status not in ('active','care') or new.role in ('owner','admin')
+      or (new.role='leader' and capability='attendanceCheck') or (new.role='welcome' and capability='newFamily')
+    ))) returning id,capability,status
+  loop
+    perform public.record_audit_log('permission.individual.close','individual_permissions',item.id,null,
+      jsonb_build_object('member_id',new.id,'capability',item.capability,'status',item.status),'{}'::jsonb);
+  end loop;
+  return new;
+end $$;
+
+-- Managers can provision events and record visitor/newcomer counts, not remove events or check members.
+grant select, insert, update on public.attendance_extra_counts to authenticated;
+create policy "individual event creation" on public.attendance_events for insert to authenticated
+  with check ('attendanceManage'=any(public.my_individual_permissions()) and created_by_member_id=public.current_member_id()
+    and title in ('주일 예배','순모임'));
+create policy "individual extra read" on public.attendance_extra_counts for select to authenticated
+  using ('attendanceManage'=any(public.my_individual_permissions()));
+create policy "individual extra insert" on public.attendance_extra_counts for insert to authenticated
+  with check ('attendanceManage'=any(public.my_individual_permissions()) and updated_by_member_id=public.current_member_id()
+    and clergy_count=0 and team_leader_count=0);
+create policy "individual extra update" on public.attendance_extra_counts for update to authenticated
+  using ('attendanceManage'=any(public.my_individual_permissions()))
+  with check ('attendanceManage'=any(public.my_individual_permissions()) and updated_by_member_id=public.current_member_id()
+    and clergy_count=0 and team_leader_count=0);
+
+create or replace function public.ensure_attendance_events(
+  p_event_date date,
+  p_titles text[] default array['주일 예배', '순모임'],
+  p_only_if_empty boolean default false
+) returns text[]
+language plpgsql security invoker set search_path = ''
+as $$
+declare
+  actor public.members%rowtype;
+  inserted public.attendance_events%rowtype;
+  event_title text;
+  created_titles text[] := '{}';
+  cron_actor boolean := current_user = 'service_role';
+begin
+  if not cron_actor then
+    select * into actor from public.members where auth_user_id = auth.uid();
+    if actor.id is null or actor.status not in ('active', 'care')
+      or (actor.role not in ('owner', 'admin', 'leader', 'staff') and not ('attendanceManage'=any(public.my_individual_permissions())))
+      or exists(select 1 from public.deleted_auth_users where auth_user_id = auth.uid()) then
+      raise exception 'Attendance event creation is not permitted' using errcode = '42501';
+    end if;
+  end if;
+  if p_event_date is null or not isfinite(p_event_date) or p_only_if_empty is null
+    or p_titles is null or cardinality(p_titles) not between 1 and 2
+    or array_position(p_titles, null) is not null
+    or not p_titles <@ array['주일 예배', '순모임']::text[]
+    or (select count(distinct t) from unnest(p_titles) t) <> cardinality(p_titles) then
+    raise exception 'Invalid attendance event input' using errcode = '22023';
+  end if;
+
+  -- The shared creation lock also covers the legacy empty-database bootstrap.
+  -- Attendance recording itself is not serialized by this lock.
+  perform pg_advisory_xact_lock(hashtextextended('newavely:attendance-event-provisioning', 0));
+  if p_only_if_empty and exists(select 1 from public.attendance_events) then
+    return created_titles;
+  end if;
+  foreach event_title in array p_titles loop
+    if exists(select 1 from public.attendance_events e
+      where e.event_date = p_event_date and e.title = event_title) then continue; end if;
+    insert into public.attendance_events(event_date, title, created_by_member_id)
+      values(p_event_date, event_title, actor.id) returning * into inserted;
+    if cron_actor then
+      insert into public.audit_logs(action, target_table, target_id, after_data, metadata)
+        values('attendance_event.create', 'attendance_events', inserted.id, to_jsonb(inserted),
+          jsonb_build_object('source', 'scheduled_attendance'));
+    else
+      perform public.record_audit_log('attendance_event.create', 'attendance_events', inserted.id,
+        null, to_jsonb(inserted), jsonb_build_object('source', 'attendance_provisioning'));
+    end if;
+    created_titles := array_append(created_titles, event_title);
+  end loop;
+  return created_titles;
+end;
+$$;
+revoke all on function public.ensure_attendance_events(date,text[],boolean) from public, anon;
+grant execute on function public.ensure_attendance_events(date,text[],boolean) to authenticated, service_role;
+
+grant select,insert,delete on public.important_links to authenticated;
+create policy "individual link insert" on public.important_links for insert to authenticated
+  with check ('linkManage'=any(public.my_individual_permissions()) and created_by_member_id=public.current_member_id()
+    and url ~* '^https?://');
+create policy "individual link delete" on public.important_links for delete to authenticated
+  using ('linkManage'=any(public.my_individual_permissions()));
+
+grant select,insert,update on public.new_family_applicants to authenticated;
+create policy "individual newcomer read" on public.new_family_applicants for select to authenticated
+  using ('newFamily'=any(public.my_individual_permissions()));
+create policy "individual newcomer sync" on public.new_family_applicants for insert to authenticated
+  with check ('newFamily'=any(public.my_individual_permissions()) and converted_member_id is null and converted_at is null);
+create policy "individual newcomer update" on public.new_family_applicants for update to authenticated
+  using ('newFamily'=any(public.my_individual_permissions()))
+  with check ('newFamily'=any(public.my_individual_permissions()));
+
+-- An ordinary sheet upsert or edit cannot relink a conversion.
+create function app_private.protect_newcomer_conversion()
+returns trigger language plpgsql set search_path='' as $$
+begin
+  if current_user='authenticated' and (new.converted_member_id is distinct from old.converted_member_id
+    or new.converted_at is distinct from old.converted_at)
+    and 'newFamily'=any(public.my_individual_permissions()) then raise exception 'use_conversion_rpc'; end if;
+  return new;
+end $$;
+revoke all on function app_private.protect_newcomer_conversion() from public,anon,authenticated;
+create trigger protect_newcomer_conversion before update of converted_member_id,converted_at on public.new_family_applicants
+  for each row execute function app_private.protect_newcomer_conversion();
+
+-- One locked conversion, with no general INSERT/SELECT permission on members.
+create function public.convert_new_family_applicant(
+  p_applicant_id uuid, p_group_id uuid, p_updated_at timestamptz, p_address text, p_baptism text, p_fields jsonb
+) returns uuid language plpgsql security definer set search_path='' as $$
+declare
+  prior public.new_family_applicants%rowtype;
+  saved public.new_family_applicants%rowtype;
+  member uuid;
+  fields jsonb;
+begin
+  if not coalesce(public.is_registered_member(),false)
+    or exists(select from public.deleted_auth_users where auth_user_id=auth.uid())
+    or not (coalesce(public.current_member_role() in ('owner','admin','welcome'),false)
+      or 'newFamily'=any(public.my_individual_permissions())) then raise exception 'access_denied'; end if;
+  select * into prior from public.new_family_applicants where id=p_applicant_id for update;
+  if not found or prior.converted_member_id is not null or prior.updated_at is distinct from p_updated_at
+    then raise exception 'stale_application'; end if;
+  select coalesce(jsonb_object_agg(key,value),'{}') into fields from jsonb_each(p_fields)
+  where key in ('source','expected_group','gender','birthdate','age','new_family_assignee',
+    'new_family_week_2_attendance_date','new_family_week_3_attendance_date','new_family_completion_due_date',
+    'new_family_first_visit_date','new_family_visit_purpose','new_family_visit_path','new_family_referrer_name',
+    'new_family_preferred_language','new_family_privacy_consent','new_family_ride_needed')
+    and jsonb_typeof(value) in ('string','number','null');
+  insert into public.members(name,email,phone,group_id,role,status,address,baptism_status,care_notes,custom_fields)
+    values(prior.name,coalesce(nullif(prior.email,''),'new-family-'||prior.id||'@placeholder.local'),
+      coalesce(nullif(prior.phone,''),'미입력'),p_group_id,'member','new',p_address,p_baptism,
+      coalesce(nullif(prior.memo,''),'새가족 신청에서 멤버로 등록됨'),
+      fields || jsonb_build_object('new_family_applicant_id',prior.id,'group_interest',prior.group_interest))
+    returning id into member;
+  update public.new_family_applicants set status='completed',converted_member_id=member,converted_at=now(),updated_at=now()
+    where id=prior.id returning * into saved;
+  perform public.record_audit_log('new_family.convert_to_member','new_family_applicants',prior.id,
+    to_jsonb(prior),to_jsonb(saved),jsonb_build_object('memberId',member));
+  return member;
+end $$;
+revoke all on function public.convert_new_family_applicant(uuid,uuid,timestamptz,text,text,jsonb) from public,anon;
+grant execute on function public.convert_new_family_applicant(uuid,uuid,timestamptz,text,text,jsonb) to authenticated;
+
+-- Mirror the checklist roster. No grants on members or attendance_records.
+create function app_private.checklist_member(p_id uuid) returns boolean
+language sql stable set search_path='' as $$
+  select exists(select from public.members m left join public.groups g on g.id=m.group_id
+    where m.id=p_id and (m.status in ('active','care') or (m.status='new' and m.group_id is not null))
+      and (m.custom_fields->'test_account') is distinct from 'true'::jsonb
+      and coalesce(trim(m.email),'') not ilike '%@merged.local'
+      and coalesce(g.name,'') not like '%공동체 리더%')
+$$;
+revoke all on function app_private.checklist_member(uuid) from public,anon,authenticated;
+
+create function public.delegated_attendance_notes(p_event_id uuid)
+returns table(member_id uuid,event_id uuid,note text,excuse_start_date date,excuse_end_date date)
+language sql stable security definer set search_path='' as $$
+  select r.member_id,r.event_id,r.note,r.excuse_start_date,r.excuse_end_date
+  from public.attendance_events e join public.attendance_records r on e.id=r.event_id
+  where 'attendanceCheck'=any(public.my_individual_permissions())
+    and e.event_date=(select event_date from public.attendance_events where id=p_event_id)
+    and (r.note is not null or r.excuse_start_date is not null or r.excuse_end_date is not null)
+    and app_private.checklist_member(r.member_id)
+$$;
+
+-- The native group-scoped path remains invoker-only. Delegation uses the same lock order
+-- and preserves notes on toggles. A null present flag denotes a reason update.
+create function public.set_delegated_attendance(
+  p_member_id uuid,p_event_ids uuid[],p_present boolean,p_note text default null,
+  p_start date default null,p_end date default null
+) returns void language plpgsql security definer set search_path='' as $$
+declare
+  actor uuid := public.current_member_id();
+  event uuid;
+  prior public.attendance_records%rowtype;
+  saved public.attendance_records%rowtype;
+  n integer := cardinality(p_event_ids);
+begin
+  if actor is null or not ('attendanceCheck'=any(public.my_individual_permissions()))
+    or not app_private.checklist_member(p_member_id) then raise exception 'access_denied'; end if;
+  if n is null or n=0 or (select count(*) from public.attendance_events where id=any(p_event_ids))<>n
+    or (p_start is not null and p_end is not null and p_start>p_end)
+    then raise exception 'invalid_attendance'; end if;
+  if p_present is not null and (n>2 or (n=2 and not (
+    select count(distinct event_date)=1 and count(distinct title)=2 and bool_and(title in ('주일 예배','순모임'))
+    from public.attendance_events where id=any(p_event_ids)
+  ))) then raise exception 'invalid_pair'; end if;
+
+  for event in select id from unnest(p_event_ids) id order by id loop
+    perform pg_advisory_xact_lock(hashtextextended(p_member_id::text || ':' || event::text,0));
+    select * into prior from public.attendance_records where member_id=p_member_id and event_id=event for update;
+    insert into public.attendance_records as r(event_id,member_id,status,note,excuse_start_date,excuse_end_date,checked_by_member_id,checked_at)
+    values(event,p_member_id,case when p_present is null then 'excused'::public.attendance_status
+        when p_present then 'present'::public.attendance_status else 'absent'::public.attendance_status end,
+      case when p_present is null then p_note end,case when p_present is null then p_start end,
+      case when p_present is null then p_end end,actor,clock_timestamp())
+    on conflict(event_id,member_id) do update set
+      status=case when p_present=false and (coalesce(r.note,'')<>'' or r.excuse_start_date is not null or r.excuse_end_date is not null)
+        then 'excused'::public.attendance_status else excluded.status end,
+      note=case when p_present is null then excluded.note else r.note end,
+      excuse_start_date=case when p_present is null then excluded.excuse_start_date else r.excuse_start_date end,
+      excuse_end_date=case when p_present is null then excluded.excuse_end_date else r.excuse_end_date end,
+      checked_by_member_id=actor,checked_at=excluded.checked_at returning * into saved;
+    perform public.record_audit_log(case when p_present is null then 'attendance.reason.update' else 'attendance.toggle' end,
+      'attendance_records',saved.id,case when prior.id is not null then to_jsonb(prior) end,to_jsonb(saved),
+      jsonb_build_object('memberId',p_member_id,'eventId',event,'nextPresent',p_present,'combined',n=2,'delegated',true));
+  end loop;
+end $$;
+revoke all on function public.delegated_attendance_notes(uuid),public.set_delegated_attendance(uuid,uuid[],boolean,text,date,date)
+  from public,anon;
+grant execute on function public.delegated_attendance_notes(uuid),public.set_delegated_attendance(uuid,uuid[],boolean,text,date,date)
+  to authenticated;
+
+-- Opt in separately after reviewing retention and check-in policy. No attendance backfill.
+alter table public.bulletin add column edition_id uuid not null default gen_random_uuid() unique;
+create table app_private.space_policy (
+  singleton boolean primary key default true check (singleton),
+  enabled boolean not null default false,
+  access_days integer not null default 7 check (access_days between 1 and 14)
+);
+insert into app_private.space_policy default values;
+
+-- An edition snapshot deliberately survives deletion/replacement of the publication.
+create table app_private.sermon_notes (
+  account uuid not null references auth.users on delete cascade,
+  member uuid not null references public.members on delete cascade,
+  edition uuid not null,
+  event_date date not null,
+  title text not null,
+  body text not null check (length(body) between 1 and 10000),
+  revision uuid not null default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key(account,member,edition)
+);
+create index notes_by_date on app_private.sermon_notes(account,member,event_date desc,edition);
+
+create table app_private.gatherings (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid references public.attendance_events on delete cascade,
+  group_id uuid references public.groups on delete cascade,
+  prayer_id uuid unique references public.prayer_meetings on delete cascade,
+  event_date date not null,
+  opened_by uuid references public.members on delete set null,
+  opened_at timestamptz not null default now(),
+  closes_at timestamptz not null,
+  expires_at timestamptz not null,
+  code_hash bytea not null,
+  cancelled boolean not null default false,
+  check ((prayer_id is null and event_id is not null and group_id is not null)
+    or (prayer_id is not null and event_id is null and group_id is null)),
+  unique(event_id,group_id)
+);
+create index gatherings_date on app_private.gatherings(event_date desc);
+create table app_private.self_checkins (
+  session_id uuid references app_private.gatherings on delete cascade,
+  account uuid references auth.users on delete cascade,
+  member uuid not null references public.members on delete cascade,
+  attempts integer not null default 0,
+  confirmed_at timestamptz,
+  revoked_at timestamptz,
+  primary key(session_id,account,member)
+);
+create index checkins_by_member on app_private.self_checkins(member,account);
+create table app_private.shared_prayers (
+  session_id uuid,
+  account uuid,
+  member uuid,
+  body text not null check(length(body) between 1 and 1500),
+  consent_at timestamptz not null default now(),
+  revision uuid not null default gen_random_uuid(),
+  primary key(session_id,account,member),
+  foreign key(session_id,account,member) references app_private.self_checkins on delete cascade
+);
+
+alter table app_private.space_policy enable row level security;
+alter table app_private.sermon_notes enable row level security;
+alter table app_private.gatherings enable row level security;
+alter table app_private.self_checkins enable row level security;
+alter table app_private.shared_prayers enable row level security;
+revoke all on app_private.space_policy,app_private.sermon_notes,app_private.gatherings,
+  app_private.self_checkins,app_private.shared_prayers from public,anon,authenticated,service_role;
+
+create function app_private.space_actor(expected_account uuid, expected_member uuid)
+returns public.members language plpgsql stable set search_path='' as $$
+declare me public.members;
+begin
+  select m.* into me from public.members m where m.auth_user_id=auth.uid()
+    and m.auth_user_id=expected_account and m.id=expected_member and m.status in ('active','care')
+    and coalesce(lower(trim(m.email)),'') not like '%@merged.local'
+    and not exists(select from public.deleted_auth_users where auth_user_id=auth.uid())
+    and exists(select from app_private.space_policy where enabled);
+  if not found then raise exception 'unavailable' using errcode='42501'; end if;
+  return me;
+end; $$;
+
+create function public.my_sermon_notes(expected_account uuid, expected_member uuid, op text, args jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  me public.members := app_private.space_actor(expected_account,expected_member);
+  latest public.bulletin;
+  n app_private.sermon_notes;
+  eid uuid := (args->>'edition')::uuid;
+  rev uuid := (args->>'revision')::uuid;
+  term text := left(trim(coalesce(args->>'query','')),150);
+  note_title text;
+begin
+  select * into latest from public.bulletin where published order by event_date desc limit 1;
+  if not exists(select from jsonb_array_elements(latest.content->'sections') s
+    where s->>'title'='말씀노트' and s->>'visible'='true') then latest.edition_id := null; end if;
+  if op in ('recent','archive') then
+    return coalesce((select jsonb_agg(r) from (
+      select edition,event_date as date,title,
+        case when op='archive' then left(body,95) end as excerpt
+      from app_private.sermon_notes where member=me.id and account=auth.uid()
+        and (op='recent' or term='' or strpos(lower(title),lower(term))>0 or strpos(lower(body),lower(term))>0)
+      order by event_date desc,edition limit case when op='recent' then 3 else 12 end
+      offset case when op='archive' then greatest(0,(args->>'offset')::integer) else 0 end
+    ) r),'[]');
+  end if;
+  if op='current' then
+    if latest.event_date is distinct from (args->>'date')::date or latest.edition_id is null then return null; end if;
+    eid := latest.edition_id;
+  end if;
+  if op in ('save','delete') then
+    -- Serialize create as well as update. A deleted note's revision can never match a new one.
+    perform pg_advisory_xact_lock(hashtextextended(me.id::text||eid::text,0));
+  end if;
+  select * into n from app_private.sermon_notes where account=auth.uid() and member=me.id and edition=eid;
+  if op in ('delete','save') and rev is distinct from n.revision then return '{"error":"conflict"}'; end if;
+  if op='delete' and n.revision is not null then
+    delete from app_private.sermon_notes where account=auth.uid() and member=me.id and edition=eid;
+    return '{"ok":true}';
+  elsif op='save' and length(trim(args->>'body')) between 1 and 10000 then
+    if n.revision is null then
+      if eid is null or eid is distinct from latest.edition_id then return null; end if;
+      select nullif(trim(r->>'body'),'') into note_title
+        from jsonb_array_elements(latest.content->'sections') s,
+          lateral jsonb_array_elements(s->'rows') r
+        where s->>'title'='예배 순서' and s->>'visible'='true' and r->>'title'='말씀' limit 1;
+      insert into app_private.sermon_notes(account,member,edition,event_date,title,body)
+        values(auth.uid(),me.id,eid,latest.event_date,coalesce(note_title,latest.title),args->>'body') returning * into n;
+    else
+      update app_private.sermon_notes set body=args->>'body',revision=gen_random_uuid(),updated_at=now()
+        where account=auth.uid() and member=me.id and edition=eid returning * into n;
+    end if;
+    return jsonb_build_object('revision',n.revision);
+  elsif op='current' or (op='note' and n.revision is not null) then
+    return jsonb_build_object('edition',eid,'date',coalesce(n.event_date,latest.event_date),
+      'title',n.title,'body',coalesce(n.body,''),'revision',n.revision,
+      'current',coalesce(latest.edition_id=eid,false));
+  end if;
+  return null;
+end; $$;
+
+-- Invalidate old proof permanently, even if an administrative correction is later undone.
+create function app_private.correct_checkin() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  if tg_table_name='attendance_records' then
+    update app_private.self_checkins c set revoked_at=now() from app_private.gatherings g
+      where g.event_id=old.event_id and c.session_id=g.id and c.member=old.member_id
+      and c.confirmed_at is not null and c.revoked_at is null;
+  elsif tg_table_name='members' then
+    update app_private.self_checkins c set revoked_at=now() from app_private.gatherings g
+      where c.member=old.id and c.session_id=g.id and c.revoked_at is null
+        and (new.auth_user_id is distinct from old.auth_user_id or new.status not in ('active','care')
+          or (g.group_id is not null and new.group_id is distinct from old.group_id));
+  end if;
+  return null;
+end; $$;
+create trigger correct_group_checkin after update of status,member_id,event_id on public.attendance_records
+  for each row when (old.status='present' and (new.status<>'present' or old.member_id<>new.member_id or old.event_id<>new.event_id))
+  execute function app_private.correct_checkin();
+create trigger remove_group_checkin after delete on public.attendance_records
+  for each row when (old.status='present') execute function app_private.correct_checkin();
+create trigger correct_member_checkin after update of auth_user_id,status,group_id on public.members
+  for each row execute function app_private.correct_checkin();
+
+-- This predicate applies independently to the reader AND to each consenting author.
+create function app_private.attended(g app_private.gatherings, person uuid, identity_id uuid)
+returns boolean language sql stable set search_path='' as $$
+  select not g.cancelled and g.expires_at>statement_timestamp() and exists (
+    select from app_private.self_checkins c join public.members m on m.id=c.member and m.auth_user_id=c.account
+    where c.session_id=g.id and c.member=person and c.account=identity_id
+      and c.confirmed_at is not null and c.revoked_at is null and m.status in ('active','care')
+      and coalesce(lower(trim(m.email)),'') not like '%@merged.local'
+      and not exists(select from public.deleted_auth_users where auth_user_id=c.account)
+      and (exists(select from public.prayer_meetings p where p.id=g.prayer_id and p.event_date=g.event_date)
+        or (m.group_id=g.group_id and exists(select from public.attendance_events e
+          join public.attendance_records r on r.event_id=e.id
+          where e.id=g.event_id and e.event_date=g.event_date and e.title='순모임'
+            and r.member_id=person and r.status='present')))
+  );
+$$;
+
+-- Only today's eligible sources, current management windows and personally verified sessions.
+create function app_private.space_sessions(me public.members)
+returns table(source uuid,kind text,scope uuid,label text,meeting_day date,manager boolean)
+language sql stable set search_path='' as $$
+  with events as (
+    select e.id source, 'group' kind, t.id scope,t.name label,e.event_date meeting_day,
+      coalesce(t.leader_member_id=me.id and me.role in ('owner','admin','leader','staff'),false) manager
+    from public.attendance_events e cross join public.groups t
+    where e.title='순모임' and t.name not like '%공동체 리더%'
+      and not (me.custom_fields @> '{"test_account":true}')
+      and (t.id=me.group_id or (t.leader_member_id=me.id and me.role in ('owner','admin','leader','staff')))
+    union all
+    select p.id,'prayer',null::uuid,null::text,p.event_date,me.role in ('owner','admin')
+    from public.prayer_meetings p
+  )
+  select e.* from events e left join app_private.gatherings g on
+    coalesce(g.event_id,g.prayer_id)=e.source and g.group_id is not distinct from e.scope and g.event_date=e.meeting_day
+  where e.meeting_day=(statement_timestamp() at time zone 'America/Los_Angeles')::date
+    or (g.expires_at>statement_timestamp() and (app_private.attended(g,me.id,auth.uid())
+      or (e.manager and (e.kind='group' or g.opened_by=me.id))));
+$$;
+
+create function public.my_gatherings(expected_account uuid,expected_member uuid,op text,args jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  me public.members := app_private.space_actor(expected_account,expected_member);
+  g app_private.gatherings;
+  c app_private.self_checkins;
+  ev record;
+  token text;
+  sid uuid := (args->>'session')::uuid;
+  deadline timestamptz;
+  target uuid;
+  present_id uuid;
+  sharing boolean;
+  at_time timestamptz := statement_timestamp();
+  today date := (at_time at time zone 'America/Los_Angeles')::date;
+begin
+  if op='history' then
+    return coalesce((select jsonb_agg(h) from (
+      select e.event_date as date,e.title,r.status::text status from public.attendance_records r
+        join public.attendance_events e on e.id=r.event_id where r.member_id=me.id
+      union all
+      select s.event_date,null,'present' from app_private.self_checkins a join app_private.gatherings s on s.id=a.session_id
+        join public.prayer_meetings p on p.id=s.prayer_id and p.event_date=s.event_date
+        where a.member=me.id and a.account=auth.uid() and a.confirmed_at is not null and a.revoked_at is null and not s.cancelled
+      order by date desc,title limit 24 offset greatest(0,(args->>'offset')::integer)
+    ) h),'[]');
+  end if;
+  if op='sessions' then
+    return jsonb_build_object('groupName',(select name from public.groups where id=me.group_id),
+      'items',coalesce((select jsonb_agg(jsonb_build_object('source',e.source,'kind',e.kind,'scope',e.scope,
+        'label',e.label,'date',e.meeting_day,'session',s.id,'today',e.meeting_day=today,'until',s.expires_at,
+        'manager',e.manager and (s.id is null or e.kind='group' or s.opened_by=me.id),
+        'eligible',e.kind='prayer' or e.scope=me.group_id,
+        'confirmed',coalesce(app_private.attended(s,me.id,auth.uid()),false),
+        'state',case when s.id is null then 'waiting' when s.cancelled then 'cancelled'
+          when a.revoked_at is not null then 'revoked' when s.closes_at<=at_time then 'closed'
+          when a.attempts>=5 and a.confirmed_at is null then 'limited' else 'open' end)
+        order by e.meeting_day desc,e.kind,e.source,e.scope)
+        from app_private.space_sessions(me) e left join app_private.gatherings s
+          on coalesce(s.event_id,s.prayer_id)=e.source and s.group_id is not distinct from e.scope and s.event_date=e.meeting_day
+        left join app_private.self_checkins a on a.session_id=s.id and a.member=me.id and a.account=auth.uid()),'[]'));
+  end if;
+  if op='open' then
+    select * into ev from app_private.space_sessions(me) e where e.source=(args->>'source')::uuid
+      and e.scope is not distinct from (args->>'scope')::uuid and e.manager and e.meeting_day=today;
+    if not found then return null; end if;
+    sid := gen_random_uuid();
+    token := upper(left(gen_random_uuid()::text,6));
+    deadline := least(at_time+interval '90 minutes',(today+1)::timestamp at time zone 'America/Los_Angeles');
+    insert into app_private.gatherings(id,event_id,group_id,prayer_id,event_date,opened_by,closes_at,expires_at,code_hash)
+      values(sid,case when ev.kind='group' then ev.source end,ev.scope,case when ev.kind='prayer' then ev.source end,
+        today,me.id,deadline,deadline+(select access_days from app_private.space_policy)*interval '24 hours',
+        sha256(convert_to(sid::text||token,'UTF8'))) on conflict do nothing;
+    if not found then return '{"error":"changed"}'; end if;
+    perform public.record_audit_log('checkin.open','gatherings',sid);
+    return jsonb_build_object('code',token,'session',sid);
+  end if;
+
+  -- No expired session list, content, or count is returned.
+  if op='erase_closed' then
+    delete from app_private.shared_prayers p using app_private.gatherings s
+      where s.id=p.session_id and p.member=me.id and p.account=auth.uid()
+        and not app_private.attended(s,me.id,auth.uid());
+    return '{"ok":true}';
+  end if;
+  -- Withdrawal is deletion. The owner can erase even after the sharing deadline.
+  if op='withdraw' then
+    delete from app_private.shared_prayers where session_id=sid and account=auth.uid() and member=me.id
+      and revision=(args->>'revision')::uuid;
+    if not found then return '{"error":"changed"}'; end if;
+    return '{"ok":true}';
+  end if;
+  if op in ('prayers','roster') then
+    select * into g from app_private.gatherings where id=sid;
+  else
+    select * into g from app_private.gatherings where id=sid for update;
+  end if;
+  if not found or g.cancelled or g.expires_at<=at_time then return null; end if;
+  select * into ev from app_private.space_sessions(me) e where e.source=coalesce(g.event_id,g.prayer_id)
+    and e.scope is not distinct from g.group_id and e.meeting_day=g.event_date;
+  if not found then return null; end if;
+  if op in ('cancel','rotate','roster','revoke') then
+    if not ev.manager or (g.prayer_id is not null and g.opened_by is distinct from me.id) then return null; end if;
+    if op='roster' then
+      return coalesce((select jsonb_agg(jsonb_build_object('member',m.id,'name',m.name) order by m.name)
+        from app_private.self_checkins a join public.members m on m.id=a.member
+        where a.session_id=sid and app_private.attended(g,m.id,a.account)),'[]');
+    elsif op='rotate' and g.closes_at>at_time and today=g.event_date then
+      token := upper(left(gen_random_uuid()::text,6));
+      update app_private.gatherings set code_hash=sha256(convert_to(sid::text||token,'UTF8')) where id=sid;
+    elsif op='cancel' then
+      update app_private.gatherings set cancelled=true where id=sid;
+    elsif op='revoke' then
+      target := (args->>'member')::uuid;
+      update app_private.self_checkins set revoked_at=now() where session_id=sid and member=target
+        and confirmed_at is not null and revoked_at is null;
+      if not found then return null; end if;
+    else return null;
+    end if;
+    perform public.record_audit_log('checkin.'||op,'gatherings',sid,null,null,jsonb_build_object('member',target));
+    return jsonb_build_object('ok',true,'code',token);
+  end if;
+
+  sharing := app_private.attended(g,me.id,auth.uid());
+  if op='check' then
+    if sharing then return '{"ok":true}'; end if;
+    if g.event_date<>today or at_time<g.opened_at or at_time>=g.closes_at
+      or (g.group_id is not null and me.group_id is distinct from g.group_id) then return null; end if;
+    insert into app_private.self_checkins(session_id,account,member) values(sid,auth.uid(),me.id) on conflict do nothing;
+    select * into c from app_private.self_checkins where session_id=sid and account=auth.uid() and member=me.id for update;
+    if c.revoked_at is not null or c.confirmed_at is not null then return null; end if;
+    if c.attempts>=5 then return '{"error":"limited"}'; end if;
+    if g.code_hash is distinct from sha256(convert_to(sid::text||upper(trim(args->>'code')),'UTF8')) then
+      update app_private.self_checkins set attempts=attempts+1 where session_id=sid and account=auth.uid() and member=me.id;
+      return jsonb_build_object('error',case when c.attempts>=4 then 'limited' else 'invalid' end);
+    end if;
+    if g.event_id is not null then
+      -- Never overwrite administrative decisions, notes, or checker identity.
+      insert into public.attendance_records(event_id,member_id,status,checked_by_member_id,checked_at)
+        values(g.event_id,me.id,'present',me.id,now()) on conflict(event_id,member_id) do nothing returning id into present_id;
+      if present_id is null then
+        perform 1 from public.attendance_records where event_id=g.event_id and member_id=me.id and status='present' for update;
+        if not found then return '{"error":"correction"}'; end if;
+      end if;
+    end if;
+    update app_private.self_checkins set confirmed_at=now() where session_id=sid and account=auth.uid() and member=me.id;
+    perform public.record_audit_log('checkin.confirm','gatherings',sid,null,null,jsonb_build_object('attendance',present_id));
+    return '{"ok":true}';
+  end if;
+  if not sharing then return null; end if;
+  if op='prayers' then
+    return coalesce((select jsonb_agg(jsonb_build_object('name',m.name,'body',p.body,'mine',p.account=auth.uid(),
+        'revision',p.revision) order by p.consent_at)
+      from app_private.shared_prayers p join public.members m on m.id=p.member
+      where p.session_id=sid and app_private.attended(g,p.member,p.account)),'[]');
+  elsif op='share' and args->'consent'='true'::jsonb and length(trim(args->>'body')) between 1 and 1500 then
+    if (args->>'revision')::uuid is distinct from (select revision from app_private.shared_prayers
+      where session_id=sid and account=auth.uid() and member=me.id) then return '{"error":"changed"}'; end if;
+    insert into app_private.shared_prayers(session_id,account,member,body) values(sid,auth.uid(),me.id,trim(args->>'body'))
+      on conflict(session_id,account,member) do update set body=excluded.body,consent_at=now(),revision=gen_random_uuid();
+    return '{"ok":true}';
+  end if;
+  return null;
+end; $$;
+
+revoke all on function app_private.space_actor(uuid,uuid),app_private.space_sessions(public.members),
+  app_private.attended(app_private.gatherings,uuid,uuid),app_private.correct_checkin(),
+  public.my_sermon_notes(uuid,uuid,text,jsonb),public.my_gatherings(uuid,uuid,text,jsonb)
+  from public,anon,authenticated,service_role;
+grant execute on function public.my_sermon_notes(uuid,uuid,text,jsonb),public.my_gatherings(uuid,uuid,text,jsonb)
+  to authenticated;
+
+-- Worship is an attendance event without a group. Only one code window per Seattle date.
+alter table app_private.gatherings drop constraint gatherings_check,
+  add constraint gatherings_source_check check (
+    (event_id is not null and prayer_id is null)
+    or (prayer_id is not null and event_id is null and group_id is null)
+  );
+create unique index gatherings_worship_day on app_private.gatherings(event_date)
+  where event_id is not null and group_id is null;
+
+-- This predicate applies independently to the reader AND to each consenting author.
+create or replace function app_private.attended(g app_private.gatherings, person uuid, identity_id uuid)
+returns boolean language sql stable set search_path='' as $$
+  select not g.cancelled and g.expires_at>statement_timestamp() and exists (
+    select from app_private.self_checkins c join public.members m on m.id=c.member and m.auth_user_id=c.account
+    where c.session_id=g.id and c.member=person and c.account=identity_id
+      and c.confirmed_at is not null and c.revoked_at is null and m.status in ('active','care')
+      and coalesce(lower(trim(m.email)),'') not like '%@merged.local'
+      and not exists(select from public.deleted_auth_users where auth_user_id=c.account)
+      and (exists(select from public.prayer_meetings p where p.id=g.prayer_id and p.event_date=g.event_date)
+        or exists(select from public.attendance_events e
+          join public.attendance_records r on r.event_id=e.id
+          where e.id=g.event_id and e.event_date=g.event_date and (
+              (g.group_id is not null and m.group_id=g.group_id and e.title='순모임')
+              or (g.group_id is null and e.title='주일 예배'))
+            and r.member_id=person and r.status='present'))
+  );
+$$;
+
+-- Only today's eligible sources, current management windows and personally verified sessions.
+create or replace function app_private.space_sessions(me public.members)
+returns table(source uuid,kind text,scope uuid,label text,meeting_day date,manager boolean)
+language sql stable set search_path='' as $$
+  with worship as (
+    -- Prefer an already opened event if a legacy import duplicated today's service.
+    select e.id,e.event_date
+    from public.attendance_events e
+    left join app_private.gatherings w on w.event_id=e.id and w.group_id is null
+    where e.title='주일 예배' and e.event_date=(statement_timestamp() at time zone 'America/Los_Angeles')::date
+      and not (me.custom_fields @> '{"test_account":true}')
+    order by (w.id is not null) desc,e.created_at,e.id limit 1
+  ), events as (
+    select e.id source, 'group' kind, t.id scope,t.name label,e.event_date meeting_day,
+      coalesce(t.leader_member_id=me.id and me.role in ('owner','admin','leader','staff'),false) manager
+    from public.attendance_events e cross join public.groups t
+    where e.title='순모임' and t.name not like '%공동체 리더%'
+      and not (me.custom_fields @> '{"test_account":true}')
+      and (t.id=me.group_id or (t.leader_member_id=me.id and me.role in ('owner','admin','leader','staff')))
+    union all
+    select w.id,'worship',null::uuid,null::text,w.event_date,me.role in ('owner','admin')
+    from worship w
+    union all
+    select p.id,'prayer',null::uuid,null::text,p.event_date,me.role in ('owner','admin')
+    from public.prayer_meetings p
+  )
+  select e.* from events e left join app_private.gatherings g on
+    coalesce(g.event_id,g.prayer_id)=e.source and g.group_id is not distinct from e.scope and g.event_date=e.meeting_day
+  where e.meeting_day=(statement_timestamp() at time zone 'America/Los_Angeles')::date
+    or (g.expires_at>statement_timestamp() and (app_private.attended(g,me.id,auth.uid())
+      or (e.manager and (e.kind='group' or g.opened_by=me.id))));
+$$;
+
+create or replace function public.my_gatherings(expected_account uuid,expected_member uuid,op text,args jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  me public.members := app_private.space_actor(expected_account,expected_member);
+  g app_private.gatherings;
+  c app_private.self_checkins;
+  ev record;
+  token text;
+  sid uuid := (args->>'session')::uuid;
+  deadline timestamptz;
+  target uuid;
+  present_id uuid;
+  confirmed boolean;
+  at_time timestamptz := statement_timestamp();
+  today date := (at_time at time zone 'America/Los_Angeles')::date;
+begin
+  if op='history' then
+    return coalesce((select jsonb_agg(h) from (
+      select e.event_date as date,e.title,r.status::text status from public.attendance_records r
+        join public.attendance_events e on e.id=r.event_id where r.member_id=me.id
+      union all
+      select s.event_date,null,'present' from app_private.self_checkins a join app_private.gatherings s on s.id=a.session_id
+        join public.prayer_meetings p on p.id=s.prayer_id and p.event_date=s.event_date
+        where a.member=me.id and a.account=auth.uid() and a.confirmed_at is not null and a.revoked_at is null and not s.cancelled
+      order by date desc,title limit 24 offset greatest(0,(args->>'offset')::integer)
+    ) h),'[]');
+  end if;
+  if op='sessions' then
+    -- Membership is independent of check-in. Never take a group id from the client.
+    return (case when args->'includeGroup'='true'::jsonb and me.group_id is not null then
+      jsonb_build_object('groupMembers',coalesce((
+        select jsonb_agg(jsonb_build_object(
+          'name',d.name,'avatar',d.profile_avatar,'self',d.id=me.id,
+          'leader',coalesce(d.id=t.leader_member_id,false)
+        ) order by (d.id=t.leader_member_id) desc,d.name,d.id)
+        from public.get_member_profile_directory() d
+        join public.groups t on t.id=d.group_id
+        join public.members m on m.id=d.id
+        where d.group_id=me.group_id and not (m.custom_fields @> '{"test_account":true}')
+      ),'[]'::jsonb))
+    else '{}'::jsonb end) || jsonb_build_object('groupName',(select name from public.groups where id=me.group_id),
+      'items',coalesce((select jsonb_agg(jsonb_build_object('source',e.source,'kind',e.kind,'scope',e.scope,
+        'label',e.label,'date',e.meeting_day,'session',s.id,'today',e.meeting_day=today,'until',s.expires_at,
+        'manager',e.manager and (s.id is null or e.kind='group' or s.opened_by=me.id),
+        'eligible',e.kind in ('prayer','worship') or e.scope=me.group_id,
+        'confirmed',coalesce(app_private.attended(s,me.id,auth.uid()),false),
+        'state',case when s.id is null then 'waiting' when s.cancelled then 'cancelled'
+          when a.revoked_at is not null then 'revoked' when s.closes_at<=at_time then 'closed'
+          when a.attempts>=5 and a.confirmed_at is null then 'limited' else 'open' end)
+        order by e.meeting_day desc,(e.kind='worship') desc,e.kind,e.source,e.scope)
+        from app_private.space_sessions(me) e left join app_private.gatherings s
+          on coalesce(s.event_id,s.prayer_id)=e.source and s.group_id is not distinct from e.scope and s.event_date=e.meeting_day
+        left join app_private.self_checkins a on a.session_id=s.id and a.member=me.id and a.account=auth.uid()),'[]'));
+  end if;
+  if op='open' then
+    select * into ev from app_private.space_sessions(me) e where e.source=(args->>'source')::uuid
+      and e.scope is not distinct from (args->>'scope')::uuid and e.manager and e.meeting_day=today;
+    if not found then return null; end if;
+    sid := gen_random_uuid();
+    token := upper(left(gen_random_uuid()::text,6));
+    deadline := least(at_time+interval '90 minutes',(today+1)::timestamp at time zone 'America/Los_Angeles');
+    insert into app_private.gatherings(id,event_id,group_id,prayer_id,event_date,opened_by,closes_at,expires_at,code_hash)
+      values(sid,case when ev.kind in ('group','worship') then ev.source end,ev.scope,case when ev.kind='prayer' then ev.source end,
+        today,me.id,deadline,case when ev.kind='worship' then (today+1)::timestamp at time zone 'America/Los_Angeles'
+          else deadline+(select access_days from app_private.space_policy)*interval '24 hours' end,
+        sha256(convert_to(sid::text||token,'UTF8'))) on conflict do nothing;
+    if not found then return '{"error":"changed"}'; end if;
+    perform public.record_audit_log('checkin.open','gatherings',sid);
+    return jsonb_build_object('code',token,'session',sid);
+  end if;
+
+  -- No expired session list, content, or count is returned.
+  if op='erase_closed' then
+    delete from app_private.shared_prayers p using app_private.gatherings s
+      where s.id=p.session_id and p.member=me.id and p.account=auth.uid()
+        and not app_private.attended(s,me.id,auth.uid());
+    return '{"ok":true}';
+  end if;
+  -- Withdrawal is deletion. The owner can erase even after the sharing deadline.
+  if op='withdraw' then
+    delete from app_private.shared_prayers where session_id=sid and account=auth.uid() and member=me.id
+      and revision=(args->>'revision')::uuid;
+    if not found then return '{"error":"changed"}'; end if;
+    return '{"ok":true}';
+  end if;
+  if op in ('prayers','roster') then
+    select * into g from app_private.gatherings where id=sid;
+  else
+    select * into g from app_private.gatherings where id=sid for update;
+  end if;
+  if not found or g.cancelled or g.expires_at<=at_time then return null; end if;
+  select * into ev from app_private.space_sessions(me) e where e.source=coalesce(g.event_id,g.prayer_id)
+    and e.scope is not distinct from g.group_id and e.meeting_day=g.event_date;
+  if not found then return null; end if;
+  -- A worship check-in cannot create or unlock a prayer circle. Correct official
+  -- attendance through the existing audited attendance tools, not a sharing revoke.
+  if ev.kind='worship' and op not in ('check','cancel','rotate','roster') then return null; end if;
+  if op in ('cancel','rotate','roster','revoke') then
+    if not ev.manager or (g.group_id is null and g.opened_by is distinct from me.id) then return null; end if;
+    if op='roster' then
+      return coalesce((select jsonb_agg(jsonb_build_object('member',m.id,'name',m.name) order by m.name)
+        from app_private.self_checkins a join public.members m on m.id=a.member
+        where a.session_id=sid and app_private.attended(g,m.id,a.account)),'[]');
+    elsif op='rotate' and g.closes_at>at_time and today=g.event_date then
+      loop
+        token := upper(left(gen_random_uuid()::text,6));
+        exit when g.code_hash is distinct from sha256(convert_to(sid::text||token,'UTF8'));
+      end loop;
+      update app_private.gatherings set code_hash=sha256(convert_to(sid::text||token,'UTF8')) where id=sid;
+    elsif op='cancel' then
+      update app_private.gatherings set cancelled=true where id=sid;
+    elsif op='revoke' then
+      target := (args->>'member')::uuid;
+      update app_private.self_checkins set revoked_at=now() where session_id=sid and member=target
+        and confirmed_at is not null and revoked_at is null;
+      if not found then return null; end if;
+    else return null;
+    end if;
+    perform public.record_audit_log('checkin.'||op,'gatherings',sid,null,null,jsonb_build_object('member',target));
+    return jsonb_build_object('ok',true,'code',token);
+  end if;
+
+  confirmed := app_private.attended(g,me.id,auth.uid());
+  if op='check' then
+    if confirmed then return '{"ok":true}'; end if;
+    if g.event_date<>today or at_time<g.opened_at or at_time>=g.closes_at
+      or (g.group_id is not null and me.group_id is distinct from g.group_id) then return null; end if;
+    insert into app_private.self_checkins(session_id,account,member) values(sid,auth.uid(),me.id) on conflict do nothing;
+    select * into c from app_private.self_checkins where session_id=sid and account=auth.uid() and member=me.id for update;
+    if c.revoked_at is not null or c.confirmed_at is not null then return null; end if;
+    if c.attempts>=5 then return '{"error":"limited"}'; end if;
+    if g.code_hash is distinct from sha256(convert_to(sid::text||upper(trim(args->>'code')),'UTF8')) then
+      update app_private.self_checkins set attempts=attempts+1 where session_id=sid and account=auth.uid() and member=me.id;
+      return jsonb_build_object('error',case when c.attempts>=4 then 'limited' else 'invalid' end);
+    end if;
+    if g.event_id is not null then
+      -- Never overwrite administrative decisions, notes, or checker identity.
+      insert into public.attendance_records(event_id,member_id,status,checked_by_member_id,checked_at)
+        values(g.event_id,me.id,'present',me.id,now()) on conflict(event_id,member_id) do nothing returning id into present_id;
+      if present_id is null then
+        perform 1 from public.attendance_records where event_id=g.event_id and member_id=me.id and status='present' for update;
+        if not found then return '{"error":"correction"}'; end if;
+      end if;
+    end if;
+    update app_private.self_checkins set confirmed_at=now() where session_id=sid and account=auth.uid() and member=me.id;
+    perform public.record_audit_log('checkin.confirm','gatherings',sid,null,null,jsonb_build_object('attendance',present_id));
+    return '{"ok":true}';
+  end if;
+  if not confirmed then return null; end if;
+  if op='prayers' then
+    return coalesce((select jsonb_agg(jsonb_build_object('name',m.name,'body',p.body,'mine',p.account=auth.uid(),
+        'revision',p.revision) order by p.consent_at)
+      from app_private.shared_prayers p join public.members m on m.id=p.member
+      where p.session_id=sid and app_private.attended(g,p.member,p.account)),'[]');
+  elsif op='share' and args->'consent'='true'::jsonb and length(trim(args->>'body')) between 1 and 1500 then
+    if (args->>'revision')::uuid is distinct from (select revision from app_private.shared_prayers
+      where session_id=sid and account=auth.uid() and member=me.id) then return '{"error":"changed"}'; end if;
+    insert into app_private.shared_prayers(session_id,account,member,body) values(sid,auth.uid(),me.id,trim(args->>'body'))
+      on conflict(session_id,account,member) do update set body=excluded.body,consent_at=now(),revision=gen_random_uuid();
+    return '{"ok":true}';
+  end if;
+  return null;
+end; $$;
+-- The server picks the Seattle date. Clients cannot choose an event or another member.
+create or replace function app_private.worship_seattle_date()
+returns date language sql stable set search_path = '' as $$
+  select (statement_timestamp() at time zone 'America/Los_Angeles')::date;
+$$;
+revoke all on function app_private.worship_seattle_date() from public, anon, authenticated, service_role;
+
+create or replace function public.my_sunday_worship(expected_account uuid, expected_member uuid, op text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  me public.members := app_private.space_actor(expected_account, expected_member);
+  today date := app_private.worship_seattle_date();
+  event public.attendance_events;
+  existing_status public.attendance_records.status%type;
+  inserted_id uuid;
+begin
+  if op is null or op not in ('worship_status', 'worship_check') then return null; end if;
+  if coalesce(me.custom_fields @> '{"test_account":true}', false) then return '{"state":"unavailable"}'; end if;
+  if extract(isodow from today) <> 7 then return '{"state":"closed"}'; end if;
+
+  if op = 'worship_check' then
+    -- Coordinate lazy event creation with the existing cron and manager RPC.
+    perform pg_advisory_xact_lock(hashtextextended('newavely:attendance-event-provisioning', 0));
+  end if;
+
+  -- A legacy duplicate event must not allow a second check-in or bypass a correction.
+  select r.status into existing_status
+  from public.attendance_records r join public.attendance_events e on e.id = r.event_id
+  where r.member_id = me.id and e.event_date = today and e.title = '주일 예배'
+  order by (r.status <> 'present') desc limit 1;
+  if found then
+    return jsonb_build_object('state', case when existing_status = 'present' then 'confirmed' else 'correction' end);
+  end if;
+  if op = 'worship_status' then return '{"state":"open"}'; end if;
+
+  select e.* into event from public.attendance_events e
+  where e.event_date = today and e.title = '주일 예배'
+  order by exists (
+    select 1 from app_private.gatherings g where g.event_id = e.id and g.group_id is null
+  ) desc, e.created_at, e.id limit 1 for key share;
+  if not found then
+    insert into public.attendance_events(event_date, title, created_by_member_id)
+    values(today, '주일 예배', me.id) returning * into event;
+    perform public.record_audit_log('attendance_event.create', 'attendance_events', event.id,
+      null, to_jsonb(event), '{"source":"sunday_self_checkin"}');
+  end if;
+
+  insert into public.attendance_records(event_id, member_id, status, checked_by_member_id, checked_at)
+  values(event.id, me.id, 'present', me.id, now())
+  on conflict(event_id, member_id) do nothing returning id into inserted_id;
+  if inserted_id is null then
+    -- A concurrent administrator write wins and remains untouched.
+    select r.status into existing_status from public.attendance_records r
+    where r.event_id = event.id and r.member_id = me.id;
+    return jsonb_build_object('state', case when existing_status = 'present' then 'confirmed' else 'correction' end);
+  end if;
+
+  perform public.record_audit_log('checkin.confirm', 'attendance_records', inserted_id,
+    null, null, jsonb_build_object('source', 'sunday_self_checkin', 'event', event.id));
+  return '{"state":"confirmed"}';
+end;
+$$;
+revoke all on function public.my_sunday_worship(uuid, uuid, text) from public, anon, authenticated, service_role;
+grant execute on function public.my_sunday_worship(uuid, uuid, text) to authenticated;
+
+-- Renew only the attendance window. Preserve confirmations and the original sharing deadline.
+create or replace function public.reopen_group_checkin(expected_account uuid, expected_member uuid, session_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  me public.members := app_private.space_actor(expected_account, expected_member);
+  gathering app_private.gatherings;
+  at_time timestamptz := statement_timestamp();
+  today date := app_private.worship_seattle_date();
+  deadline timestamptz;
+  token text;
+  token_hash bytea;
+begin
+  select g.* into gathering from app_private.gatherings g
+  where g.id = session_id and g.event_date = today and g.group_id is not null
+    and g.prayer_id is null and not g.cancelled and g.expires_at > at_time
+    and g.closes_at <= at_time
+    and exists (
+      select 1 from app_private.space_sessions(me) e
+      where e.kind = 'group' and e.manager and e.source = g.event_id
+        and e.scope = g.group_id and e.meeting_day = g.event_date
+    )
+  for update of g;
+  if not found then return null; end if;
+
+  deadline := least(at_time + interval '90 minutes', gathering.expires_at,
+    (today + 1)::timestamp at time zone 'America/Los_Angeles');
+  loop
+    token := upper(left(gen_random_uuid()::text, 6));
+    token_hash := sha256(convert_to(gathering.id::text || token, 'UTF8'));
+    exit when token_hash is distinct from gathering.code_hash;
+  end loop;
+  update app_private.gatherings set closes_at = deadline, code_hash = token_hash
+  where id = gathering.id;
+  perform public.record_audit_log('checkin.reopen', 'gatherings', gathering.id,
+    null, null, jsonb_build_object('group_id', gathering.group_id, 'closes_at', deadline));
+  return jsonb_build_object('code', token, 'session', gathering.id);
+end;
+$$;
+revoke all on function public.reopen_group_checkin(uuid, uuid, uuid) from public, anon, authenticated, service_role;
+grant execute on function public.reopen_group_checkin(uuid, uuid, uuid) to authenticated;
+
+-- Restore attendance on the same session. Cancellation of prayer sharing remains in effect.
+alter table app_private.gatherings add column if not exists prayer_sharing_closed boolean not null default false;
+
+create or replace function public.my_gatherings(expected_account uuid,expected_member uuid,op text,args jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  me public.members := app_private.space_actor(expected_account,expected_member);
+  g app_private.gatherings;
+  c app_private.self_checkins;
+  ev record;
+  token text;
+  sid uuid := (args->>'session')::uuid;
+  deadline timestamptz;
+  target uuid;
+  present_id uuid;
+  confirmed boolean;
+  at_time timestamptz := statement_timestamp();
+  today date := (at_time at time zone 'America/Los_Angeles')::date;
+begin
+  if op='history' then
+    return coalesce((select jsonb_agg(h) from (
+      select e.event_date as date,e.title,r.status::text status from public.attendance_records r
+        join public.attendance_events e on e.id=r.event_id where r.member_id=me.id
+      union all
+      select s.event_date,null,'present' from app_private.self_checkins a join app_private.gatherings s on s.id=a.session_id
+        join public.prayer_meetings p on p.id=s.prayer_id and p.event_date=s.event_date
+        where a.member=me.id and a.account=auth.uid() and a.confirmed_at is not null and a.revoked_at is null and not s.cancelled
+      order by date desc,title limit 24 offset greatest(0,(args->>'offset')::integer)
+    ) h),'[]');
+  end if;
+  if op='sessions' then
+    -- Membership is independent of check-in. Never take a group id from the client.
+    return (case when args->'includeGroup'='true'::jsonb and me.group_id is not null then
+      jsonb_build_object('groupMembers',coalesce((
+        select jsonb_agg(jsonb_build_object(
+          'name',d.name,'avatar',d.profile_avatar,'self',d.id=me.id,
+          'leader',coalesce(d.id=t.leader_member_id,false)
+        ) order by (d.id=t.leader_member_id) desc,d.name,d.id)
+        from public.get_member_profile_directory() d
+        join public.groups t on t.id=d.group_id
+        join public.members m on m.id=d.id
+        where d.group_id=me.group_id and not (m.custom_fields @> '{"test_account":true}')
+      ),'[]'::jsonb))
+    else '{}'::jsonb end) || jsonb_build_object('groupName',(select name from public.groups where id=me.group_id),
+      'items',coalesce((select jsonb_agg(jsonb_build_object('source',e.source,'kind',e.kind,'scope',e.scope,
+        'label',e.label,'date',e.meeting_day,'session',s.id,'today',e.meeting_day=today,'until',s.expires_at,
+        'manager',e.manager and (s.id is null or e.kind='group' or s.opened_by=me.id),
+        'eligible',e.kind in ('prayer','worship') or e.scope=me.group_id,
+        'restoreAvailable',coalesce(e.kind='group' and e.manager and e.meeting_day=today
+          and s.cancelled and s.expires_at>at_time,false),
+        'attendanceClosed',coalesce(s.closes_at<=at_time,false),
+        'sharingClosed',coalesce(s.prayer_sharing_closed,false),
+        'confirmed',coalesce(app_private.attended(s,me.id,auth.uid()),false),
+        'state',case when s.id is null then 'waiting' when s.cancelled then 'cancelled'
+          when a.revoked_at is not null then 'revoked' when s.closes_at<=at_time then 'closed'
+          when a.attempts>=5 and a.confirmed_at is null then 'limited' else 'open' end)
+        order by e.meeting_day desc,(e.kind='worship') desc,e.kind,e.source,e.scope)
+        from app_private.space_sessions(me) e left join app_private.gatherings s
+          on coalesce(s.event_id,s.prayer_id)=e.source and s.group_id is not distinct from e.scope and s.event_date=e.meeting_day
+        left join app_private.self_checkins a on a.session_id=s.id and a.member=me.id and a.account=auth.uid()),'[]'));
+  end if;
+  if op='open' then
+    select * into ev from app_private.space_sessions(me) e where e.source=(args->>'source')::uuid
+      and e.scope is not distinct from (args->>'scope')::uuid and e.manager and e.meeting_day=today;
+    if not found then return null; end if;
+    sid := gen_random_uuid();
+    token := upper(left(gen_random_uuid()::text,6));
+    deadline := least(at_time+interval '90 minutes',(today+1)::timestamp at time zone 'America/Los_Angeles');
+    insert into app_private.gatherings(id,event_id,group_id,prayer_id,event_date,opened_by,closes_at,expires_at,code_hash)
+      values(sid,case when ev.kind in ('group','worship') then ev.source end,ev.scope,case when ev.kind='prayer' then ev.source end,
+        today,me.id,deadline,case when ev.kind='worship' then (today+1)::timestamp at time zone 'America/Los_Angeles'
+          else deadline+(select access_days from app_private.space_policy)*interval '24 hours' end,
+        sha256(convert_to(sid::text||token,'UTF8'))) on conflict do nothing;
+    if not found then return '{"error":"changed"}'; end if;
+    perform public.record_audit_log('checkin.open','gatherings',sid);
+    return jsonb_build_object('code',token,'session',sid);
+  end if;
+
+  -- No expired session list, content, or count is returned.
+  if op='erase_closed' then
+    delete from app_private.shared_prayers p using app_private.gatherings s
+      where s.id=p.session_id and p.member=me.id and p.account=auth.uid()
+        and (s.prayer_sharing_closed or not app_private.attended(s,me.id,auth.uid()));
+    return '{"ok":true}';
+  end if;
+  -- Withdrawal is deletion. The owner can erase even after the sharing deadline.
+  if op='withdraw' then
+    delete from app_private.shared_prayers where session_id=sid and account=auth.uid() and member=me.id
+      and revision=(args->>'revision')::uuid;
+    if not found then return '{"error":"changed"}'; end if;
+    return '{"ok":true}';
+  end if;
+  if op in ('prayers','roster') then
+    select * into g from app_private.gatherings where id=sid;
+  else
+    select * into g from app_private.gatherings where id=sid for update;
+  end if;
+  if not found or g.expires_at<=at_time or (g.cancelled and op is distinct from 'restore_group') then
+    return null;
+  end if;
+  select * into ev from app_private.space_sessions(me) e where e.source=coalesce(g.event_id,g.prayer_id)
+    and e.scope is not distinct from g.group_id and e.meeting_day=g.event_date;
+  if not found then return null; end if;
+  if op='restore_group' then
+    if ev.kind<>'group' or not ev.manager or not g.cancelled or g.event_date<>today then return null; end if;
+    update app_private.gatherings
+    set cancelled=false, closes_at=least(g.closes_at,at_time), prayer_sharing_closed=true
+    where id=sid;
+    perform public.record_audit_log('checkin.cancel_corrected','gatherings',sid,
+      jsonb_build_object('cancelled',true,'closes_at',g.closes_at),
+      jsonb_build_object('cancelled',false,'closes_at',least(g.closes_at,at_time),'prayer_sharing_closed',true),
+      jsonb_build_object('group_id',g.group_id));
+    return '{"ok":true}';
+  end if;
+  -- A worship check-in cannot create or unlock a prayer circle. Correct official
+  -- attendance through the existing audited attendance tools, not a sharing revoke.
+  if ev.kind='worship' and op not in ('check','cancel','rotate','roster') then return null; end if;
+  if op in ('cancel','rotate','roster','revoke') then
+    if not ev.manager or (g.group_id is null and g.opened_by is distinct from me.id) then return null; end if;
+    if op='roster' then
+      return coalesce((select jsonb_agg(jsonb_build_object('member',m.id,'name',m.name) order by m.name)
+        from app_private.self_checkins a join public.members m on m.id=a.member
+        where a.session_id=sid and app_private.attended(g,m.id,a.account)),'[]');
+    elsif op='rotate' and g.closes_at>at_time and today=g.event_date then
+      loop
+        token := upper(left(gen_random_uuid()::text,6));
+        exit when g.code_hash is distinct from sha256(convert_to(sid::text||token,'UTF8'));
+      end loop;
+      update app_private.gatherings set code_hash=sha256(convert_to(sid::text||token,'UTF8')) where id=sid;
+    elsif op='cancel' then
+      update app_private.gatherings set cancelled=true where id=sid;
+    elsif op='revoke' then
+      target := (args->>'member')::uuid;
+      update app_private.self_checkins set revoked_at=now() where session_id=sid and member=target
+        and confirmed_at is not null and revoked_at is null;
+      if not found then return null; end if;
+    else return null;
+    end if;
+    perform public.record_audit_log('checkin.'||op,'gatherings',sid,null,null,jsonb_build_object('member',target));
+    return jsonb_build_object('ok',true,'code',token);
+  end if;
+
+  confirmed := app_private.attended(g,me.id,auth.uid());
+  if op='check' then
+    if confirmed then return '{"ok":true}'; end if;
+    if g.event_date<>today or at_time<g.opened_at or at_time>=g.closes_at
+      or (g.group_id is not null and me.group_id is distinct from g.group_id) then return null; end if;
+    insert into app_private.self_checkins(session_id,account,member) values(sid,auth.uid(),me.id) on conflict do nothing;
+    select * into c from app_private.self_checkins where session_id=sid and account=auth.uid() and member=me.id for update;
+    if c.revoked_at is not null or c.confirmed_at is not null then return null; end if;
+    if c.attempts>=5 then return '{"error":"limited"}'; end if;
+    if g.code_hash is distinct from sha256(convert_to(sid::text||upper(trim(args->>'code')),'UTF8')) then
+      update app_private.self_checkins set attempts=attempts+1 where session_id=sid and account=auth.uid() and member=me.id;
+      return jsonb_build_object('error',case when c.attempts>=4 then 'limited' else 'invalid' end);
+    end if;
+    if g.event_id is not null then
+      -- Never overwrite administrative decisions, notes, or checker identity.
+      insert into public.attendance_records(event_id,member_id,status,checked_by_member_id,checked_at)
+        values(g.event_id,me.id,'present',me.id,now()) on conflict(event_id,member_id) do nothing returning id into present_id;
+      if present_id is null then
+        perform 1 from public.attendance_records where event_id=g.event_id and member_id=me.id and status='present' for update;
+        if not found then return '{"error":"correction"}'; end if;
+      end if;
+    end if;
+    update app_private.self_checkins set confirmed_at=now() where session_id=sid and account=auth.uid() and member=me.id;
+    perform public.record_audit_log('checkin.confirm','gatherings',sid,null,null,jsonb_build_object('attendance',present_id));
+    return '{"ok":true}';
+  end if;
+  if not confirmed or g.prayer_sharing_closed then return null; end if;
+  if op='prayers' then
+    return coalesce((select jsonb_agg(jsonb_build_object('name',m.name,'body',p.body,'mine',p.account=auth.uid(),
+        'revision',p.revision) order by p.consent_at)
+      from app_private.shared_prayers p join public.members m on m.id=p.member
+      where p.session_id=sid and app_private.attended(g,p.member,p.account)),'[]');
+  elsif op='share' and args->'consent'='true'::jsonb and length(trim(args->>'body')) between 1 and 1500 then
+    if (args->>'revision')::uuid is distinct from (select revision from app_private.shared_prayers
+      where session_id=sid and account=auth.uid() and member=me.id) then return '{"error":"changed"}'; end if;
+    insert into app_private.shared_prayers(session_id,account,member,body) values(sid,auth.uid(),me.id,trim(args->>'body'))
+      on conflict(session_id,account,member) do update set body=excluded.body,consent_at=now(),revision=gen_random_uuid();
+    return '{"ok":true}';
+  end if;
+  return null;
+end; $$;
+
+revoke all on function public.my_gatherings(uuid,uuid,text,jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.my_gatherings(uuid,uuid,text,jsonb) to authenticated;
+
+-- Extend private notes and same-session attendance. Do not backfill older sharing circles.
+alter table app_private.sermon_notes add column if not exists prayer boolean not null default false;
+alter table app_private.gatherings add column if not exists prayer_board boolean not null default false;
+alter table app_private.shared_prayers add column if not exists managed boolean not null default false;
+alter table app_private.shared_prayers add column if not exists hidden boolean not null default false;
+
+create or replace function public.my_sermon_notes(expected_account uuid, expected_member uuid, op text, args jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  me public.members := app_private.space_actor(expected_account,expected_member);
+  latest public.bulletin;
+  n app_private.sermon_notes;
+  eid uuid := (args->>'edition')::uuid;
+  rev uuid := (args->>'revision')::uuid;
+  term text := left(trim(coalesce(args->>'query','')),150);
+  note_title text;
+  meeting public.prayer_meetings;
+begin
+  select * into latest from public.bulletin where published order by event_date desc limit 1;
+  if not exists(select from jsonb_array_elements(latest.content->'sections') s
+    where s->>'title'='말씀노트' and s->>'visible'='true') then latest.edition_id := null; end if;
+  if op='reflection' or (op='save' and args->'prayer'='true'::jsonb) then
+    select * into meeting from public.prayer_meetings where id=eid;
+    if op='reflection' and meeting.id is null then return null; end if;
+  end if;
+  if op in ('recent','archive') then
+    return coalesce((select jsonb_agg(r) from (
+      select edition,event_date as date,title,prayer,
+        case when op='archive' then left(body,95) end as excerpt
+      from app_private.sermon_notes where member=me.id and account=auth.uid()
+        and (op='recent' or term='' or strpos(lower(title),lower(term))>0 or strpos(lower(body),lower(term))>0)
+      order by event_date desc,edition limit case when op='recent' then 3 else 12 end
+      offset case when op='archive' then greatest(0,(args->>'offset')::integer) else 0 end
+    ) r),'[]');
+  end if;
+  if op='current' then
+    if latest.event_date is distinct from (args->>'date')::date or latest.edition_id is null then return null; end if;
+    eid := latest.edition_id;
+  end if;
+  if op in ('save','delete') then
+    -- Serialize create as well as update. A deleted note's revision can never match a new one.
+    perform pg_advisory_xact_lock(hashtextextended(me.id::text||eid::text,0));
+  end if;
+  select * into n from app_private.sermon_notes where account=auth.uid() and member=me.id and edition=eid;
+  if op in ('delete','save') and rev is distinct from n.revision then return '{"error":"conflict"}'; end if;
+  if op='delete' and n.revision is not null then
+    delete from app_private.sermon_notes where account=auth.uid() and member=me.id and edition=eid;
+    return '{"ok":true}';
+  elsif op='save' and length(trim(args->>'body')) between 1 and 10000 then
+    if n.revision is null then
+      if args->'prayer'='true'::jsonb then
+        if meeting.id is null then return null; end if;
+        select nullif(trim(split_part(entry->>'detail', E'\n', 1)), '') into note_title
+          from jsonb_array_elements(meeting.entries) entry where entry->>'title'='묵상/나눔' limit 1;
+        insert into app_private.sermon_notes(account,member,edition,event_date,title,body,prayer)
+          values(auth.uid(),me.id,eid,meeting.event_date,coalesce(note_title,'묵상노트'),args->>'body',true) returning * into n;
+      else
+        if eid is null or eid is distinct from latest.edition_id then return null; end if;
+        select nullif(trim(r->>'body'),'') into note_title
+          from jsonb_array_elements(latest.content->'sections') s,
+            lateral jsonb_array_elements(s->'rows') r
+          where s->>'title'='예배 순서' and s->>'visible'='true' and r->>'title'='말씀' limit 1;
+        insert into app_private.sermon_notes(account,member,edition,event_date,title,body)
+          values(auth.uid(),me.id,eid,latest.event_date,coalesce(note_title,latest.title),args->>'body') returning * into n;
+      end if;
+    else
+      update app_private.sermon_notes set body=args->>'body',revision=gen_random_uuid(),updated_at=now()
+        where account=auth.uid() and member=me.id and edition=eid returning * into n;
+    end if;
+    return jsonb_build_object('revision',n.revision);
+  elsif op in ('current','reflection') or (op='note' and n.revision is not null) then
+    return jsonb_build_object('edition',eid,'date',coalesce(n.event_date,meeting.event_date,latest.event_date),
+      'prayer',coalesce(n.prayer,op='reflection'),
+      'title',n.title,'body',coalesce(n.body,''),'revision',n.revision,
+      'current',case when n.prayer or op='reflection' then exists(select from public.prayer_meetings where id=eid)
+        else coalesce(latest.edition_id=eid,false) end);
+  end if;
+  return null;
+end; $$;
+
+create or replace function app_private.space_sessions(me public.members)
+returns table(source uuid,kind text,scope uuid,label text,meeting_day date,manager boolean)
+language sql stable set search_path='' as $$
+  with worship as (
+    -- Prefer an already opened event if a legacy import duplicated today's service.
+    select e.id,e.event_date
+    from public.attendance_events e
+    left join app_private.gatherings w on w.event_id=e.id and w.group_id is null
+    where e.title='주일 예배' and e.event_date=(statement_timestamp() at time zone 'America/Los_Angeles')::date
+      and not (me.custom_fields @> '{"test_account":true}')
+    order by (w.id is not null) desc,e.created_at,e.id limit 1
+  ), events as (
+    select e.id source, 'group' kind, t.id scope,t.name label,e.event_date meeting_day,
+      coalesce(t.leader_member_id=me.id and me.role in ('owner','admin','leader','staff'),false) manager
+    from public.attendance_events e cross join public.groups t
+    where e.title='순모임' and t.name not like '%공동체 리더%'
+      and not (me.custom_fields @> '{"test_account":true}')
+      and (t.id=me.group_id or (t.leader_member_id=me.id and me.role in ('owner','admin','leader','staff')))
+    union all
+    select w.id,'worship',null::uuid,null::text,w.event_date,me.role in ('owner','admin')
+    from worship w
+    union all
+    select p.id,'prayer',null::uuid,null::text,p.event_date,me.role in ('owner','admin','leader','staff')
+    from public.prayer_meetings p
+  )
+  select e.source,e.kind,e.scope,e.label,e.meeting_day,
+    e.manager and (e.kind<>'prayer' or g.id is null or g.prayer_board
+      or (g.opened_by=me.id and me.role in ('owner','admin')))
+  from events e left join app_private.gatherings g on
+    coalesce(g.event_id,g.prayer_id)=e.source and g.group_id is not distinct from e.scope and g.event_date=e.meeting_day
+  where e.meeting_day=(statement_timestamp() at time zone 'America/Los_Angeles')::date
+    or (g.expires_at>statement_timestamp() and (app_private.attended(g,me.id,auth.uid())
+      or (e.manager and (e.kind='group' or (e.kind='prayer' and g.prayer_board) or g.opened_by=me.id))));
+$$;
+
+create or replace function public.my_gatherings(expected_account uuid,expected_member uuid,op text,args jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  me public.members := app_private.space_actor(expected_account,expected_member);
+  g app_private.gatherings;
+  c app_private.self_checkins;
+  ev record;
+  token text;
+  sid uuid := (args->>'session')::uuid;
+  deadline timestamptz;
+  target uuid;
+  target_account uuid;
+  prior app_private.shared_prayers;
+  present_id uuid;
+  confirmed boolean;
+  at_time timestamptz := statement_timestamp();
+  today date := (at_time at time zone 'America/Los_Angeles')::date;
+begin
+  if op='history' then
+    return coalesce((select jsonb_agg(h) from (
+      select e.event_date as date,e.title,r.status::text status from public.attendance_records r
+        join public.attendance_events e on e.id=r.event_id where r.member_id=me.id
+      union all
+      select s.event_date,null,'present' from app_private.self_checkins a join app_private.gatherings s on s.id=a.session_id
+        join public.prayer_meetings p on p.id=s.prayer_id and p.event_date=s.event_date
+        where a.member=me.id and a.account=auth.uid() and a.confirmed_at is not null and a.revoked_at is null and not s.cancelled
+      order by date desc,title limit 24 offset greatest(0,(args->>'offset')::integer)
+    ) h),'[]');
+  end if;
+  if op='sessions' then
+    -- Membership is independent of check-in. Never take a group id from the client.
+    return (case when args->'includeGroup'='true'::jsonb and me.group_id is not null then
+      jsonb_build_object('groupMembers',coalesce((
+        select jsonb_agg(jsonb_build_object(
+          'name',d.name,'avatar',d.profile_avatar,'self',d.id=me.id,
+          'leader',coalesce(d.id=t.leader_member_id,false)
+        ) order by (d.id=t.leader_member_id) desc,d.name,d.id)
+        from public.get_member_profile_directory() d
+        join public.groups t on t.id=d.group_id
+        join public.members m on m.id=d.id
+        where d.group_id=me.group_id and not (m.custom_fields @> '{"test_account":true}')
+      ),'[]'::jsonb))
+    else '{}'::jsonb end) || jsonb_build_object('groupName',(select name from public.groups where id=me.group_id),
+      'items',coalesce((select jsonb_agg(jsonb_build_object('source',e.source,'kind',e.kind,'scope',e.scope,
+        'label',e.label,'date',e.meeting_day,'session',s.id,'today',e.meeting_day=today,'until',s.expires_at,
+        'manager',e.manager and (s.id is null or e.kind in ('group','prayer') or s.opened_by=me.id),
+        'board',coalesce(s.prayer_board,false),'canCancel',e.kind<>'prayer' or s.opened_by=me.id,'closesAt',s.closes_at,
+        'eligible',e.kind in ('prayer','worship') or e.scope=me.group_id,
+        'restoreAvailable',coalesce(e.kind='group' and e.manager and e.meeting_day=today
+          and s.cancelled and s.expires_at>at_time,false),
+        'attendanceClosed',coalesce(s.closes_at<=at_time,false),
+        'sharingClosed',coalesce(s.prayer_sharing_closed,false),
+        'confirmed',coalesce(app_private.attended(s,me.id,auth.uid()),false),
+        'state',case when s.id is null then 'waiting' when s.cancelled then 'cancelled'
+          when a.revoked_at is not null then 'revoked' when s.closes_at<=at_time then 'closed'
+          when a.attempts>=5 and a.confirmed_at is null then 'limited' else 'open' end)
+        order by e.meeting_day desc,(e.kind='worship') desc,e.kind,e.source,e.scope)
+        from app_private.space_sessions(me) e left join app_private.gatherings s
+          on coalesce(s.event_id,s.prayer_id)=e.source and s.group_id is not distinct from e.scope and s.event_date=e.meeting_day
+        left join app_private.self_checkins a on a.session_id=s.id and a.member=me.id and a.account=auth.uid()),'[]'));
+  end if;
+  if op='open' then
+    select * into ev from app_private.space_sessions(me) e where e.source=(args->>'source')::uuid
+      and e.scope is not distinct from (args->>'scope')::uuid and e.manager and e.meeting_day=today;
+    if not found then return null; end if;
+    sid := gen_random_uuid();
+    token := upper(left(gen_random_uuid()::text,6));
+    deadline := least(at_time+interval '90 minutes',(today+1)::timestamp at time zone 'America/Los_Angeles');
+    insert into app_private.gatherings(id,event_id,group_id,prayer_id,event_date,opened_by,closes_at,expires_at,code_hash,prayer_board)
+      values(sid,case when ev.kind in ('group','worship') then ev.source end,ev.scope,case when ev.kind='prayer' then ev.source end,
+        today,me.id,deadline,case when ev.kind='worship' then (today+1)::timestamp at time zone 'America/Los_Angeles'
+          else deadline+(select access_days from app_private.space_policy)*interval '24 hours' end,
+        sha256(convert_to(sid::text||token,'UTF8')),ev.kind='prayer' and coalesce(args->'board'='true'::jsonb,false)) on conflict do nothing;
+    if not found then return '{"error":"changed"}'; end if;
+    perform public.record_audit_log('checkin.open','gatherings',sid);
+    return jsonb_build_object('code',token,'session',sid);
+  end if;
+
+  -- No expired session list, content, or count is returned.
+  if op='erase_closed' then
+    delete from app_private.shared_prayers p using app_private.gatherings s
+      where s.id=p.session_id and p.member=me.id and p.account=auth.uid()
+        and (p.hidden or s.prayer_sharing_closed or not app_private.attended(s,me.id,auth.uid()));
+    return '{"ok":true}';
+  end if;
+  -- Withdrawal is deletion. The owner can erase even after the sharing deadline.
+  if op='withdraw' then
+    delete from app_private.shared_prayers where session_id=sid and account=auth.uid() and member=me.id
+      and revision=(args->>'revision')::uuid;
+    if not found then return '{"error":"changed"}'; end if;
+    return '{"ok":true}';
+  end if;
+  if op in ('prayers','roster','board','candidates') then
+    select * into g from app_private.gatherings where id=sid;
+  else
+    select * into g from app_private.gatherings where id=sid for update;
+  end if;
+  if not found or g.expires_at<=at_time or (g.cancelled and op is distinct from 'restore_group') then
+    return null;
+  end if;
+  select * into ev from app_private.space_sessions(me) e where e.source=coalesce(g.event_id,g.prayer_id)
+    and e.scope is not distinct from g.group_id and e.meeting_day=g.event_date;
+  if not found then return null; end if;
+  if op='restore_group' then
+    if ev.kind<>'group' or not ev.manager or not g.cancelled or g.event_date<>today then return null; end if;
+    update app_private.gatherings
+    set cancelled=false, closes_at=least(g.closes_at,at_time), prayer_sharing_closed=true
+    where id=sid;
+    perform public.record_audit_log('checkin.cancel_corrected','gatherings',sid,
+      jsonb_build_object('cancelled',true,'closes_at',g.closes_at),
+      jsonb_build_object('cancelled',false,'closes_at',least(g.closes_at,at_time),'prayer_sharing_closed',true),
+      jsonb_build_object('group_id',g.group_id));
+    return '{"ok":true}';
+  end if;
+  -- A worship check-in cannot create or unlock a prayer circle. Correct official
+  -- attendance through the existing audited attendance tools, not a sharing revoke.
+  if ev.kind='worship' and op not in ('check','cancel','rotate','roster') then return null; end if;
+  -- Only today's prayer roster can be supplemented; never grant yourself access.
+  if op in ('candidates','confirm_prayer') then
+    if ev.kind<>'prayer' or not ev.manager or not g.prayer_board or g.event_date<>today then return null; end if;
+    if op='candidates' then
+      if nullif(trim(args->>'query'),'') is null then return '[]'; end if;
+      return coalesce((select jsonb_agg(candidate) from (
+        select m.id member,m.name,d.group_name from public.get_member_profile_directory() d
+          join public.members m on m.id=d.id
+          where m.id<>me.id and m.auth_user_id is not null
+            and not exists(select from public.deleted_auth_users where auth_user_id=m.auth_user_id)
+            and not app_private.attended(g,m.id,m.auth_user_id)
+            and strpos(lower(m.name),lower(trim(args->>'query')))=1
+          order by m.name,m.id limit 10
+      ) candidate),'[]');
+    end if;
+    target := (args->>'member')::uuid;
+    select m.auth_user_id into target_account from public.members m
+      where m.id=target and m.id<>me.id and m.status in ('active','care')
+        and coalesce(lower(trim(m.email)),'') not like '%@merged.local'
+        and not exists(select from public.deleted_auth_users where auth_user_id=m.auth_user_id)
+      for share;
+    if target_account is null then return null; end if;
+    insert into app_private.self_checkins as a(session_id,account,member,confirmed_at)
+      values(sid,target_account,target,now())
+      on conflict(session_id,account,member) do update set confirmed_at=now(),revoked_at=null
+      where a.confirmed_at is null or a.revoked_at is not null;
+    if not found then return '{"error":"changed"}'; end if;
+    perform public.record_audit_log('checkin.add','gatherings',sid,null,null,jsonb_build_object('member',target));
+    return '{"ok":true}';
+  end if;
+  if op in ('cancel','rotate','roster','revoke') then
+    if not ev.manager or (ev.kind='worship' and g.opened_by is distinct from me.id) then return null; end if;
+    if ev.kind='prayer' and op='cancel' and g.opened_by is distinct from me.id then return null; end if;
+    if op='roster' then
+      return coalesce((select jsonb_agg(jsonb_build_object('member',m.id,'name',m.name) order by m.name)
+        from app_private.self_checkins a join public.members m on m.id=a.member
+        where a.session_id=sid and app_private.attended(g,m.id,a.account)),'[]');
+    elsif op='rotate' and g.closes_at>at_time and today=g.event_date then
+      loop
+        token := upper(left(gen_random_uuid()::text,6));
+        exit when g.code_hash is distinct from sha256(convert_to(sid::text||token,'UTF8'));
+      end loop;
+      update app_private.gatherings set code_hash=sha256(convert_to(sid::text||token,'UTF8')) where id=sid;
+    elsif op='cancel' then
+      update app_private.gatherings set cancelled=true where id=sid;
+    elsif op='revoke' then
+      target := (args->>'member')::uuid;
+      update app_private.self_checkins set revoked_at=now() where session_id=sid and member=target
+        and confirmed_at is not null and revoked_at is null;
+      if not found then return null; end if;
+      if g.prayer_board then
+        -- Restoring attendance must not silently republish the person's previous words.
+        update app_private.shared_prayers set hidden=true,revision=gen_random_uuid()
+          where session_id=sid and member=target;
+      end if;
+    else return null;
+    end if;
+    perform public.record_audit_log('checkin.'||op,'gatherings',sid,null,null,jsonb_build_object('member',target));
+    return jsonb_build_object('ok',true,'code',token);
+  end if;
+
+  confirmed := app_private.attended(g,me.id,auth.uid());
+  if op='check' then
+    if confirmed then return '{"ok":true}'; end if;
+    if g.event_date<>today or at_time<g.opened_at or at_time>=g.closes_at
+      or (g.group_id is not null and me.group_id is distinct from g.group_id) then return null; end if;
+    insert into app_private.self_checkins(session_id,account,member) values(sid,auth.uid(),me.id) on conflict do nothing;
+    select * into c from app_private.self_checkins where session_id=sid and account=auth.uid() and member=me.id for update;
+    if c.revoked_at is not null or c.confirmed_at is not null then return null; end if;
+    if c.attempts>=5 then return '{"error":"limited"}'; end if;
+    if g.code_hash is distinct from sha256(convert_to(sid::text||upper(trim(args->>'code')),'UTF8')) then
+      update app_private.self_checkins set attempts=attempts+1 where session_id=sid and account=auth.uid() and member=me.id;
+      return jsonb_build_object('error',case when c.attempts>=4 then 'limited' else 'invalid' end);
+    end if;
+    if g.event_id is not null then
+      -- Never overwrite administrative decisions, notes, or checker identity.
+      insert into public.attendance_records(event_id,member_id,status,checked_by_member_id,checked_at)
+        values(g.event_id,me.id,'present',me.id,now()) on conflict(event_id,member_id) do nothing returning id into present_id;
+      if present_id is null then
+        perform 1 from public.attendance_records where event_id=g.event_id and member_id=me.id and status='present' for update;
+        if not found then return '{"error":"correction"}'; end if;
+      end if;
+    end if;
+    update app_private.self_checkins set confirmed_at=now() where session_id=sid and account=auth.uid() and member=me.id;
+    perform public.record_audit_log('checkin.confirm','gatherings',sid,null,null,jsonb_build_object('attendance',present_id));
+    return '{"ok":true}';
+  end if;
+  if not confirmed or g.prayer_sharing_closed then return null; end if;
+  if op='board' and g.prayer_board and ev.kind='prayer' then
+    return coalesce((select jsonb_agg(jsonb_build_object(
+      'name',m.name,'mine',m.id=me.id,'member',case when ev.manager then m.id end,
+      'body',p.body,'revision',p.revision,'managed',coalesce(p.managed,false))
+      order by (m.id=me.id) desc,m.name,m.id)
+      from app_private.self_checkins a join public.members m on m.id=a.member
+      left join app_private.shared_prayers p on p.session_id=a.session_id and p.member=a.member
+        and p.account=a.account and not p.hidden
+      where a.session_id=sid and app_private.attended(g,m.id,a.account)),'[]');
+  end if;
+  if op='prayers' then
+    return coalesce((select jsonb_agg(jsonb_build_object('name',m.name,'body',p.body,'mine',p.account=auth.uid(),
+        'revision',p.revision) order by p.consent_at)
+      from app_private.shared_prayers p join public.members m on m.id=p.member
+      where p.session_id=sid and not p.hidden and app_private.attended(g,p.member,p.account)),'[]');
+  elsif op in ('share','share_for') and args->'consent'='true'::jsonb and length(trim(args->>'body')) between 1 and 1500 then
+    target := me.id;
+    target_account := auth.uid();
+    if op='share_for' then
+      if ev.kind<>'prayer' or not g.prayer_board or not ev.manager then return null; end if;
+      target := (args->>'member')::uuid;
+      select account into target_account from app_private.self_checkins a
+        where a.session_id=sid and a.member=target and a.member<>me.id
+          and app_private.attended(g,a.member,a.account);
+      if not found then return null; end if;
+    end if;
+    select * into prior from app_private.shared_prayers
+      where session_id=sid and account=target_account and member=target for update;
+    if (args->>'revision')::uuid is distinct from (case when not prior.hidden then prior.revision end)
+      then return '{"error":"changed"}'; end if;
+    insert into app_private.shared_prayers(session_id,account,member,body,managed)
+      values(sid,target_account,target,trim(args->>'body'),op='share_for')
+      on conflict(session_id,account,member) do update set body=excluded.body,managed=excluded.managed,
+        consent_at=now(),revision=gen_random_uuid(),hidden=false;
+    if op='share_for' then
+      perform public.record_audit_log('prayer.edit_for','gatherings',sid,null,null,jsonb_build_object('member',target));
+    end if;
+    return '{"ok":true}';
+  end if;
+  return null;
+end; $$;
+
+revoke all on function public.my_gatherings(uuid,uuid,text,jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.my_gatherings(uuid,uuid,text,jsonb) to authenticated;
+
+-- Apply after 080 and the audit table bootstrap (003). No purge or archive job.
+do $policy$
+begin
+  if to_regclass('public.audit_logs') is not null then
+    comment on table public.audit_logs is
+      'Append-only application audit log. Keep at least 3 years searchable. No automatic deletion; older records remain searchable until a separate retention review.';
+  end if;
+end $policy$;
+
+create or replace function public.search_audit_logs(
+  p_name text default '', p_category text default 'all', p_period text default 'all',
+  p_start date default null, p_end date default null, p_page integer default 1
+) returns jsonb language plpgsql stable security invoker set search_path = '' as $$
+declare
+  today date := (statement_timestamp() at time zone 'America/Los_Angeles')::date;
+  first_day date;
+  last_day date;
+  term text := lower(btrim(coalesce(p_name,'')));
+  people text[];
+  result jsonb;
+begin
+  if not coalesce(public.current_member_role() in ('owner','admin') and public.is_registered_member(),false) then
+    raise exception 'unavailable' using errcode='42501';
+  end if;
+  if length(term)>80 or p_page is null or p_page<1 or p_period is null
+    or p_period not in ('all','today','week','month','custom') then
+    raise exception 'invalid filter' using errcode='22023';
+  end if;
+  if p_period='custom' then
+    if p_start is null or p_end is null or p_start>p_end then
+      raise exception 'invalid dates' using errcode='22023';
+    end if;
+    first_day := p_start;
+    last_day := p_end;
+  elsif p_period<>'all' then
+    first_day := today - case p_period when 'week' then 6 when 'month' then 29 else 0 end;
+    last_day := today;
+  end if;
+
+  -- Match literal names, not wildcard patterns or arbitrary private JSON text.
+  if term<>'' then
+    people := array(select m.id::text from public.members m where strpos(lower(m.name),term)>0);
+  end if;
+  with matches as materialized (
+    select a.id, a.created_at from public.audit_logs a
+    where (first_day is null or a.created_at >= (first_day::timestamp at time zone 'America/Los_Angeles'))
+      and (last_day is null or a.created_at < ((last_day+1)::timestamp at time zone 'America/Los_Angeles'))
+      and (p_category='all' or p_category=case
+        when a.action like 'member.role.%' or split_part(a.action,'.',1) in
+          ('permission','role','role_lab','member_link_request','ministry_permission') then 'permissions'
+        when split_part(a.action,'.',1) in ('attendance','attendance_event','attendance_extra_counts','checkin') then 'attendance'
+        when a.target_table='members' then 'members'
+        when a.target_table='groups' then 'groups'
+        when a.target_table='new_family_applicants' then 'newcomers'
+        when split_part(a.action,'.',1) in ('prayer','prayer_generation','prayer_template') then 'prayer'
+        when a.target_table in ('bulletin','bulletin_generation_runs') then 'bulletin'
+        when a.target_table='sermon_materials' then 'sermons'
+        else 'other' end)
+      and (term='' or a.actor_member_id::text=any(people)
+        or (a.target_table='members' and (a.target_id::text=any(people)
+          or strpos(lower(a.before_data->>'name'),term)>0 or strpos(lower(a.after_data->>'name'),term)>0))
+        or (a.metadata->'memberIds') ?| people
+        or array[a.metadata->>'memberId',a.metadata->>'member',a.metadata->>'targetMemberId',
+          a.before_data->>'member_id',a.after_data->>'member_id',
+          a.before_data->>'target_member_id',a.after_data->>'target_member_id'] && people)
+  ), stats as (
+    select count(*) total,least(p_page,greatest(1,(count(*)+14)/15)) page from matches
+  ), selected as (
+    select id,created_at from matches order by created_at desc,id desc
+      limit 15 offset (select (page-1)*15 from stats)
+  )
+  select jsonb_build_object('total',total,'page',page,'items',coalesce((
+    select jsonb_agg(jsonb_build_object(
+      'id',a.id,'action',a.action,'target_table',a.target_table,'target_id',a.target_id,
+      'actor',jsonb_build_object('name',m.name),'created_at',a.created_at,
+      'before_data',a.before_data,'after_data',a.after_data,'metadata',a.metadata
+    ) order by a.created_at desc,a.id desc)
+    from selected s join public.audit_logs a on a.id=s.id
+      left join public.members m on m.id=a.actor_member_id
+  ),'[]'::jsonb)) into result from stats;
+  return result;
+end; $$;
+revoke all on function public.search_audit_logs(text,text,text,date,date,integer) from public,anon,service_role;
+grant execute on function public.search_audit_logs(text,text,text,date,date,integer) to authenticated;
+
+-- Keep 081 clients on the same RLS-bound implementation during rollout.
+create or replace function public.search_audit_logs_by_person(
+  p_scope text,
+  p_name text default '', p_category text default 'all', p_period text default 'all',
+  p_start date default null, p_end date default null, p_page integer default 1
+) returns jsonb language plpgsql stable security invoker set search_path = '' as $$
+declare
+  today date := (statement_timestamp() at time zone 'America/Los_Angeles')::date;
+  first_day date;
+  last_day date;
+  term text := lower(btrim(coalesce(p_name,'')));
+  people text[];
+  result jsonb;
+begin
+  if not coalesce(public.current_member_role() in ('owner','admin') and public.is_registered_member(),false) then
+    raise exception 'unavailable' using errcode='42501';
+  end if;
+  if p_scope is null or p_scope not in ('all','actor','target')
+    or length(term)>80 or p_page is null or p_page<1 or p_period is null
+    or p_period not in ('all','today','week','month','custom') then
+    raise exception 'invalid filter' using errcode='22023';
+  end if;
+  if p_period='custom' then
+    if p_start is null or p_end is null or p_start>p_end then
+      raise exception 'invalid dates' using errcode='22023';
+    end if;
+    first_day := p_start;
+    last_day := p_end;
+  elsif p_period<>'all' then
+    first_day := today - case p_period when 'week' then 6 when 'month' then 29 else 0 end;
+    last_day := today;
+  end if;
+
+  -- Match literal names, not wildcard patterns or arbitrary private JSON text.
+  if term<>'' then
+    people := array(select m.id::text from public.members m where strpos(lower(m.name),term)>0);
+  end if;
+  with matches as materialized (
+    select a.id, a.created_at from public.audit_logs a
+    where (first_day is null or a.created_at >= (first_day::timestamp at time zone 'America/Los_Angeles'))
+      and (last_day is null or a.created_at < ((last_day+1)::timestamp at time zone 'America/Los_Angeles'))
+      and (p_category='all' or p_category=case
+        when a.action like 'member.role.%' or split_part(a.action,'.',1) in
+          ('permission','role','role_lab','member_link_request','ministry_permission') then 'permissions'
+        when split_part(a.action,'.',1) in ('attendance','attendance_event','attendance_extra_counts','checkin') then 'attendance'
+        when a.target_table='members' then 'members'
+        when a.target_table='groups' then 'groups'
+        when a.target_table='new_family_applicants' then 'newcomers'
+        when split_part(a.action,'.',1) in ('prayer','prayer_generation','prayer_template') then 'prayer'
+        when a.target_table in ('bulletin','bulletin_generation_runs') then 'bulletin'
+        when a.target_table='sermon_materials' then 'sermons'
+        else 'other' end)
+      and (term=''
+        or (p_scope in ('all','actor') and a.actor_member_id::text=any(people))
+        or (p_scope in ('all','target') and (
+          (a.target_table='members' and (a.target_id::text=any(people)
+            or strpos(lower(a.before_data->>'name'),term)>0 or strpos(lower(a.after_data->>'name'),term)>0))
+          or (a.metadata->'memberIds') ?| people
+          or array[a.metadata->>'memberId',a.metadata->>'member',a.metadata->>'targetMemberId',
+            a.before_data->>'member_id',a.after_data->>'member_id',
+            a.before_data->>'target_member_id',a.after_data->>'target_member_id'] && people
+        )))
+  ), stats as (
+    select count(*) total,least(p_page,greatest(1,(count(*)+14)/15)) page from matches
+  ), selected as (
+    select id,created_at from matches order by created_at desc,id desc
+      limit 15 offset (select (page-1)*15 from stats)
+  )
+  select jsonb_build_object('total',total,'page',page,'items',coalesce((
+    select jsonb_agg(jsonb_build_object(
+      'id',a.id,'action',a.action,'target_table',a.target_table,'target_id',a.target_id,
+      'actor',jsonb_build_object('name',m.name),'created_at',a.created_at,
+      'before_data',a.before_data,'after_data',a.after_data,'metadata',a.metadata
+    ) order by a.created_at desc,a.id desc)
+    from selected s join public.audit_logs a on a.id=s.id
+      left join public.members m on m.id=a.actor_member_id
+  ),'[]'::jsonb)) into result from stats;
+  return result;
+end; $$;
+revoke all on function public.search_audit_logs_by_person(text,text,text,text,date,date,integer) from public,anon,service_role;
+grant execute on function public.search_audit_logs_by_person(text,text,text,text,date,date,integer) to authenticated;
+
+create or replace function public.search_audit_logs(
+  p_name text default '', p_category text default 'all', p_period text default 'all',
+  p_start date default null, p_end date default null, p_page integer default 1
+) returns jsonb language sql stable security invoker set search_path = '' as $$
+  select public.search_audit_logs_by_person('all', p_name, p_category, p_period, p_start, p_end, p_page);
+$$;
+
+-- Assign attendance duties per prayer meeting without changing the member's app role.
+create table app_private.prayer_attendance_delegates (
+  prayer_id uuid not null references public.prayer_meetings on delete cascade,
+  member_id uuid not null references public.members on delete cascade,
+  account_id uuid not null references auth.users on delete cascade,
+  primary key (prayer_id, member_id)
+);
+
+-- Unlinked members belong on the attendance roster without gaining account-based sharing access.
+create table app_private.prayer_attendance_unlinked (
+  session_id uuid not null references app_private.gatherings on delete cascade,
+  member_id uuid not null references public.members on delete cascade,
+  primary key (session_id, member_id)
+);
+
+alter table app_private.prayer_attendance_delegates enable row level security;
+alter table app_private.prayer_attendance_unlinked enable row level security;
+revoke all on app_private.prayer_attendance_delegates, app_private.prayer_attendance_unlinked
+  from public, anon, authenticated, service_role;
+
+-- A change of meeting date must not move past attendance or sharing into the new date.
+alter table app_private.gatherings drop constraint gatherings_prayer_id_key;
+alter table app_private.gatherings add unique (prayer_id, event_date);
+
+alter function public.my_gatherings(uuid, uuid, text, jsonb) set schema app_private;
+revoke all on function app_private.my_gatherings(uuid, uuid, text, jsonb) from public, anon, authenticated, service_role;
+
+create function public.my_gatherings(expected_account uuid, expected_member uuid, op text, args jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  payload jsonb;
+  upcoming jsonb;
+begin
+  -- Keep the published RPC for group, worship and prayer sharing. Old clients cannot use prayer codes.
+  if op in ('open', 'check', 'rotate', 'roster', 'revoke', 'cancel', 'candidates', 'confirm_prayer') then
+    perform app_private.space_actor(expected_account, expected_member);
+    if op in ('candidates', 'confirm_prayer') or (op='open' and exists (
+      select from public.prayer_meetings where id=(args->>'source')::uuid
+    )) or exists (
+      select from app_private.gatherings where id=(args->>'session')::uuid and prayer_id is not null
+    ) then return null; end if;
+  end if;
+  payload := app_private.my_gatherings(expected_account, expected_member, op, args);
+  if op='sessions' and args->'includeUpcomingPrayers'='true'::jsonb then
+    select coalesce(jsonb_agg(jsonb_build_object('source', p.id, 'kind', 'prayer', 'scope', null,
+      'date', p.event_date, 'session', null, 'today', false, 'eligible', true,
+      'manager', false, 'confirmed', false, 'state', 'waiting') order by p.event_date), '[]'::jsonb)
+    into upcoming from public.prayer_meetings p
+    where p.event_date>(statement_timestamp() at time zone 'America/Los_Angeles')::date;
+    payload := jsonb_set(payload, '{items}', (payload->'items') || upcoming);
+  end if;
+  return payload;
+end; $$;
+
+create function public.my_prayer_attendance(expected_account uuid, expected_member uuid, op text, args jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  me public.members := app_private.space_actor(expected_account, expected_member);
+  prayer public.prayer_meetings;
+  gathering app_private.gatherings;
+  target public.members;
+  now_at timestamptz := statement_timestamp();
+  today date := (now_at at time zone 'America/Los_Angeles')::date;
+  deadline timestamptz;
+  can_assign boolean := me.role in ('owner', 'admin');
+  can_record boolean;
+  marking boolean := op='prayer_attendance_mark';
+  roster jsonb;
+  delegates jsonb;
+  removed_linked integer;
+begin
+  if op in ('prayer_attendance_grant', 'prayer_attendance_revoke', 'prayer_attendance_mark', 'prayer_attendance_remove') then
+    -- Serialize grants, attendance writes and date edits for this meeting.
+    select * into prayer from public.prayer_meetings where id=(args->>'prayer')::uuid for update;
+  else
+    select * into prayer from public.prayer_meetings where id=(args->>'prayer')::uuid;
+  end if;
+  if not found then return null; end if;
+  select * into gathering from app_private.gatherings where prayer_id=prayer.id and event_date=prayer.event_date;
+
+  can_record := prayer.event_date=today and not coalesce(gathering.cancelled, false) and (can_assign or exists (
+    select from app_private.prayer_attendance_delegates d
+    where d.prayer_id=prayer.id and d.member_id=me.id and d.account_id=auth.uid()
+  ));
+  can_assign := can_assign and prayer.event_date>=today and not coalesce(gathering.cancelled, false);
+
+  if op='prayer_attendance_view' then
+    if can_record or me.role in ('owner', 'admin') then
+      select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name, 'group', t.name)
+        order by m.name, m.id), '[]'::jsonb) into roster
+      from public.members m left join public.groups t on t.id=m.group_id
+      where exists (select from app_private.prayer_attendance_unlinked a
+        where a.session_id=gathering.id and a.member_id=m.id)
+        or exists (select from app_private.self_checkins c
+          where c.session_id=gathering.id and c.member=m.id and c.confirmed_at is not null and c.revoked_at is null);
+    end if;
+    if can_assign then
+      select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name, 'group', t.name)
+        order by m.name, m.id), '[]'::jsonb) into delegates
+      from app_private.prayer_attendance_delegates d join public.members m on m.id=d.member_id
+      left join public.groups t on t.id=m.group_id where d.prayer_id=prayer.id;
+    end if;
+    return jsonb_build_object('date', prayer.event_date, 'upcoming', prayer.event_date>today,
+      'canAssign', can_assign, 'canRecord', can_record, 'cancelled', coalesce(gathering.cancelled, false),
+      'confirmed', coalesce(not gathering.cancelled and (exists (select from app_private.self_checkins c
+        where c.session_id=gathering.id and c.account=auth.uid() and c.member=me.id
+          and c.confirmed_at is not null and c.revoked_at is null) or exists (
+        select from app_private.prayer_attendance_unlinked a where a.session_id=gathering.id and a.member_id=me.id
+      )), false),
+      'canShare', coalesce(app_private.attended(gathering, me.id, auth.uid()) and not gathering.prayer_sharing_closed, false),
+      'roster', roster, 'delegates', delegates);
+  end if;
+
+  if op='prayer_attendance_revoke' and can_assign then
+    delete from app_private.prayer_attendance_delegates
+    where prayer_id=prayer.id and member_id=(args->>'member')::uuid returning member_id into target.id;
+    if found then
+      perform public.record_audit_log('permission.prayer_attendance.revoke', 'prayer_meetings', prayer.id,
+        jsonb_build_object('member_id', target.id));
+    end if;
+    return '{"ok":true}';
+  end if;
+
+  if op='prayer_attendance_find' then
+    if (args->>'purpose'='delegate' and not can_assign)
+      or (args->>'purpose'='attendance' and not can_record)
+      or coalesce(args->>'purpose','') not in ('delegate', 'attendance') then return null; end if;
+    if nullif(trim(args->>'query'), '') is null then return '[]'; end if;
+    return coalesce((select jsonb_agg(row) from (
+      select m.id, m.name, t.name as "group" from public.members m left join public.groups t on t.id=m.group_id
+      where m.id<>me.id and m.status in ('active','care')
+        and not (coalesce(m.custom_fields, '{}'::jsonb) @> '{"test_account":true}')
+        and coalesce(lower(trim(m.email)),'') not like '%@merged.local'
+        and not exists (select from public.deleted_auth_users u where u.auth_user_id=m.auth_user_id)
+        and strpos(lower(m.name), lower(trim(args->>'query')))>0
+        and (args->>'purpose'<>'delegate' or (m.auth_user_id is not null and m.role not in ('owner', 'admin')
+          and not exists (select from app_private.prayer_attendance_delegates d
+            where d.prayer_id=prayer.id and d.member_id=m.id and d.account_id=m.auth_user_id)))
+      order by m.name, m.id limit 12
+    ) row), '[]'::jsonb);
+  end if;
+
+  if ((op='prayer_attendance_grant' and can_assign)
+    or (op in ('prayer_attendance_mark', 'prayer_attendance_remove') and can_record)) is not true then return null; end if;
+
+  select * into target from public.members m where m.id=(args->>'member')::uuid and m.id<>me.id for share;
+  if not found then return null; end if;
+  if op<>'prayer_attendance_remove' and (target.status not in ('active','care')
+    or coalesce(target.custom_fields, '{}'::jsonb) @> '{"test_account":true}'
+    or coalesce(lower(trim(target.email)),'') like '%@merged.local'
+    or exists (select from public.deleted_auth_users u where u.auth_user_id=target.auth_user_id)) then return null; end if;
+
+  if op='prayer_attendance_grant' then
+    if target.auth_user_id is null or target.role in ('owner', 'admin') then return null; end if;
+    insert into app_private.prayer_attendance_delegates as d(prayer_id, member_id, account_id)
+    values (prayer.id, target.id, target.auth_user_id)
+    on conflict (prayer_id, member_id) do update set account_id=excluded.account_id
+    where d.account_id<>excluded.account_id;
+    if found then
+      perform public.record_audit_log('permission.prayer_attendance.grant', 'prayer_meetings', prayer.id,
+        null, jsonb_build_object('member_id', target.id));
+    end if;
+    return '{"ok":true}';
+  end if;
+
+  if marking and gathering.id is null then
+    deadline := (today+1)::timestamp at time zone 'America/Los_Angeles';
+    insert into app_private.gatherings(prayer_id, event_date, opened_by, closes_at, expires_at, code_hash, prayer_board)
+    values (prayer.id, today, me.id, deadline, deadline+(select access_days from app_private.space_policy)*interval '24 hours',
+      sha256(convert_to(gen_random_uuid()::text, 'UTF8')), true) returning * into gathering;
+  end if;
+  if gathering.id is null then return '{"ok":true}'; end if;
+
+  if marking then
+    if target.auth_user_id is null then
+      insert into app_private.prayer_attendance_unlinked(session_id, member_id) values (gathering.id, target.id)
+      on conflict do nothing;
+    else
+      delete from app_private.prayer_attendance_unlinked where session_id=gathering.id and member_id=target.id;
+      insert into app_private.self_checkins as c(session_id, account, member, confirmed_at)
+      values(gathering.id, target.auth_user_id, target.id, now_at)
+      on conflict(session_id, account, member) do update set confirmed_at=excluded.confirmed_at, revoked_at=null
+      where c.confirmed_at is null or c.revoked_at is not null;
+    end if;
+    if not found then return '{"ok":true}'; end if;
+  else
+    update app_private.self_checkins set revoked_at=now_at where session_id=gathering.id and member=target.id
+      and confirmed_at is not null and revoked_at is null;
+    get diagnostics removed_linked = row_count;
+    delete from app_private.prayer_attendance_unlinked where session_id=gathering.id and member_id=target.id;
+    if removed_linked>0 then
+      update app_private.shared_prayers set hidden=true, revision=gen_random_uuid()
+      where session_id=gathering.id and member=target.id;
+    elsif not found then return '{"ok":true}'; end if;
+  end if;
+  perform public.record_audit_log(case when marking then 'checkin.add' else 'checkin.revoke' end,
+    'gatherings', gathering.id, null, null, jsonb_build_object('member', target.id));
+  return '{"ok":true}';
+end; $$;
+
+revoke all on function public.my_gatherings(uuid, uuid, text, jsonb), public.my_prayer_attendance(uuid, uuid, text, jsonb)
+  from public, anon, authenticated, service_role;
+grant execute on function public.my_gatherings(uuid, uuid, text, jsonb), public.my_prayer_attendance(uuid, uuid, text, jsonb)
+  to authenticated;
+
+-- Extend the existing request/decision lifecycle; never assign a role or backfill grants.
+alter table public.individual_permissions drop constraint individual_permissions_capability_check;
+alter table public.individual_permissions add constraint individual_permissions_capability_check
+  check (capability in ('bulletin','publish','sheetSync','sermons','calendar','attendanceCheck','attendanceManage','newFamily','linkManage','ministryLead'));
+
+create or replace function public.manage_individual_permission(
+  p_operation text,p_member_id uuid,p_capability text,p_expected_role public.member_role,
+  p_id uuid default null,p_reason text default null,p_expires_on date default null
+) returns void language plpgsql security definer set search_path = '' as $$
+declare
+  actor public.members%rowtype;
+  target public.members%rowtype;
+  ticket public.individual_permissions%rowtype;
+  today date := (now() at time zone 'America/Los_Angeles')::date;
+  note text := nullif(btrim(p_reason),'');
+  outcome text;
+begin
+  if p_capability is null or p_capability not in ('bulletin','publish','sheetSync','sermons','calendar','attendanceCheck','attendanceManage','newFamily','linkManage','ministryLead')
+    or p_operation is null or p_operation not in ('request','cancel','approve','reject','grant','revoke')
+    or (p_operation='request' and note is null) or length(note)>400
+    or (p_expires_on is not null and (p_operation not in ('grant','approve') or not isfinite(p_expires_on) or p_expires_on<today))
+    then raise exception 'invalid_transition'; end if;
+
+  perform pg_advisory_xact_lock(hashtextextended('newavely:permissions',0));
+  select * into actor from public.members where auth_user_id=auth.uid() and status in ('active','care') for update;
+  if not found or exists(select from public.deleted_auth_users where auth_user_id=auth.uid())
+    then raise exception 'access_denied'; end if;
+  if p_operation in ('request','cancel') then
+    if actor.id is distinct from p_member_id then raise exception 'access_denied'; end if;
+  elsif actor.id=p_member_id or actor.role not in ('admin','owner') then
+    raise exception 'access_denied';
+  end if;
+  select * into target from public.members where id=p_member_id and status in ('active','care') for update;
+  if not found or target.role is distinct from p_expected_role or target.auth_user_id is null
+    or exists(select from public.deleted_auth_users where auth_user_id=target.auth_user_id)
+    then raise exception 'stale_request'; end if;
+  if target.role in ('owner','admin') or (target.role='leader' and p_capability='attendanceCheck')
+    or (target.role='welcome' and p_capability='newFamily') then raise exception 'access_denied'; end if;
+  update public.individual_permissions set status='expired',updated_at=now()
+    where member_id=target.id and capability=p_capability and status='granted' and expires_on<today;
+
+  if p_operation in ('request','grant') then
+    if p_id is not null then raise exception 'invalid_transition'; end if;
+    insert into public.individual_permissions(member_id,account_id,capability,status,reason,decision,expires_on)
+    values(target.id,target.auth_user_id,p_capability,case when p_operation='request' then 'pending' else 'granted' end,
+      case when p_operation='request' then note end,case when p_operation='grant' then note end,p_expires_on)
+    returning * into ticket;
+  else
+    outcome := case p_operation when 'cancel' then 'cancelled' when 'approve' then 'granted'
+      when 'reject' then 'rejected' when 'revoke' then 'revoked' end;
+    update public.individual_permissions set status=outcome,updated_at=now(),decision=note,
+      expires_on=case when p_operation='approve' then p_expires_on else expires_on end
+    where id=p_id and member_id=target.id and account_id=target.auth_user_id and capability=p_capability
+      and status=case when p_operation='revoke' then 'granted' else 'pending' end
+    returning * into ticket;
+    if not found then raise exception 'stale_request'; end if;
+  end if;
+  perform public.record_audit_log('permission.individual.'||p_operation,'individual_permissions',ticket.id,null,
+    jsonb_build_object('member_id',target.id,'capability',ticket.capability,'status',ticket.status,'expires_on',ticket.expires_on),
+    jsonb_build_object('actor_id',actor.id));
+end $$;
+
+-- Keep one revision per step, so independent teams can save concurrently.
+create table app_private.worship_tasks (
+  sunday date not null check (isfinite(sunday) and extract(isodow from sunday)=7),
+  step text not null check (step in ('sermon','music','ads','sermonSlides','adSlides','bulletin','script')),
+  state text not null check (state in ('todo','working','review','done')),
+  assignee text not null check (length(assignee)<=60),
+  note text not null check (length(note)<=500),
+  script text check (script is null or (step='script' and length(script)<=30000)),
+  host jsonb,
+  published text,
+  published_basis text,
+  review_id uuid,
+  reviewer uuid,
+  reviewed_at timestamptz,
+  basis text,
+  revision integer not null default 1,
+  updated_by uuid references public.members(id) on delete set null,
+  updated_at timestamptz not null default now(),
+  primary key (sunday,step)
+);
+alter table app_private.worship_tasks enable row level security;
+revoke all on app_private.worship_tasks from public,anon,authenticated,service_role;
+
+-- Only metadata. Source documents, raw announcements and credentials never live here.
+create table app_private.worship_materials (
+  sunday date primary key,
+  revision integer not null,
+  snapshot jsonb not null,
+  checked_at timestamptz not null default now()
+);
+alter table app_private.worship_materials enable row level security;
+revoke all on app_private.worship_materials from public,anon,authenticated,service_role;
+
+create table app_private.worship_script_versions (
+  sunday date not null, revision integer not null, state text not null,
+  script text, host jsonb, edited_at timestamptz not null,
+  edited_by uuid references public.members(id) on delete set null,
+  primary key(sunday,revision)
+);
+alter table app_private.worship_script_versions enable row level security;
+revoke all on app_private.worship_script_versions from public,anon,authenticated,service_role;
+
+-- A server check can attest to an existing revision, never write content or publish.
+create function public.review_worship_script(p_day date,p_revision integer,p_user uuid)
+returns uuid language plpgsql security definer set search_path='' as $$
+declare token uuid;
+begin
+  update app_private.worship_tasks set review_id=gen_random_uuid(),reviewer=p_user,reviewed_at=now()
+    where sunday=p_day and step='script' and revision=p_revision and state='review'
+    returning review_id into token;
+  return token;
+end $$;
+revoke all on function public.review_worship_script(date,integer,uuid) from public,anon,authenticated;
+grant execute on function public.review_worship_script(date,integer,uuid) to service_role;
+
+create function public.worship_week(p_day date, p_step text default null,
+  p_revision integer default null, p_state text default null,
+  p_assignee text default '', p_note text default '', p_script text default null,
+  p_materials jsonb default null, p_basis text default null, p_host jsonb default null,
+  p_review uuid default null, p_history boolean default false, p_before integer default null)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  actor public.members;
+  permissions text[] := coalesce(public.my_individual_permissions(),'{}');
+  editor boolean;
+  saved app_private.worship_tasks;
+  src app_private.worship_materials;
+  snapshot jsonb;
+  local_day date := (now() at time zone 'America/Los_Angeles')::date;
+  sermon text;
+  sermon_ref text;
+  sermon_info jsonb;
+  import_allowed boolean;
+  issue text;
+  issue_ref text;
+  refs jsonb;
+  k text;
+begin
+  select * into actor from public.members where auth_user_id=auth.uid() and status in ('active','care')
+    and not exists(select from public.deleted_auth_users where auth_user_id=auth.uid());
+  if not found then raise exception 'forbidden' using errcode='42501'; end if;
+  editor := actor.role in ('owner','admin') or 'ministryLead'=any(permissions);
+  import_allowed := editor and (actor.role in ('owner','admin') or 'sheetSync'=any(permissions));
+  if not editor and actor.role<>'leader' and not (permissions && array['sermons','bulletin','publish','sheetSync'])
+    then raise exception 'forbidden' using errcode='42501'; end if;
+  if p_day is null or p_day not between date '2000-01-01' and date '2099-12-31'
+    or extract(isodow from p_day)<>7 then raise exception 'invalid_day'; end if;
+
+  if (p_step is not null or p_materials is not null or p_history) and not editor then
+    raise exception 'forbidden' using errcode='42501';
+  end if;
+  if p_step is not null or p_materials is not null then
+    perform pg_advisory_xact_lock(84001,p_day-date '2000-01-01');
+  end if;
+  select * into src from app_private.worship_materials where sunday=p_day;
+  if p_materials is not null then
+    if p_step is not null or p_day not between local_day and local_day+6 or
+       jsonb_typeof(p_materials)<>'object' or octet_length(p_materials::text)>1024 then raise exception 'invalid'; end if;
+    if p_revision is distinct from coalesce(src.revision,0) then raise exception 'changed'; end if;
+    for k in select jsonb_object_keys(p_materials) loop
+      if not (case
+        when k in ('docsError','driveError','sheetError') then p_materials->k='true'::jsonb
+        when k='sheetId' then jsonb_typeof(p_materials->k)='number' and p_materials->>k ~ '^(0|[1-9][0-9]{0,9})$'
+        when k='sheetIssue' then p_materials ? 'sheetError' and p_materials->>k in ('wrong_week','ambiguous_link','no_opening','layout')
+        when k in ('tab','folder') then jsonb_typeof(p_materials->k)='string' and p_materials->>k ~ '^[a-zA-Z0-9_.-]{1,160}$'
+        when k in ('sermonZip','adsZip','digest') then jsonb_typeof(p_materials->k)='string' and p_materials->>k ~ '^[a-f0-9]{64}$'
+        when k='count' then jsonb_typeof(p_materials->k)='number' and p_materials->>k ~ '^([1-9]|[1-4][0-9]|50)$'
+        else false end) then raise exception 'invalid'; end if;
+    end loop;
+    if not (p_materials ? 'sheetError' or p_materials ?& array['digest','count']) then raise exception 'invalid'; end if;
+    snapshot:=p_materials;
+    -- Failed checks retain prior evidence, visibly flagged as unverified.
+    if snapshot ? 'sheetError' then
+      snapshot:=snapshot || jsonb_build_object('digest',src.snapshot->'digest','count',src.snapshot->'count',
+        'sheetId',coalesce(snapshot->'sheetId',src.snapshot->'sheetId'));
+    end if;
+    if snapshot ? 'docsError' then snapshot:=snapshot || jsonb_build_object('tab',src.snapshot->'tab'); end if;
+    if snapshot ? 'driveError' then
+      snapshot:=snapshot || jsonb_build_object('folder',src.snapshot->'folder',
+        'sermonZip',src.snapshot->'sermonZip','adsZip',src.snapshot->'adsZip');
+    end if;
+    insert into app_private.worship_materials(sunday,revision,snapshot)
+      values(p_day,p_revision+1,jsonb_strip_nulls(snapshot))
+      on conflict(sunday) do update set revision=excluded.revision,snapshot=excluded.snapshot,checked_at=now()
+      returning * into src;
+    perform public.record_audit_log('worship.sync','worship_materials',null,null,null,
+      jsonb_build_object('sunday',p_day,'revision',src.revision));
+  end if;
+  snapshot:=src.snapshot;
+  select state,id::text||':'||version,
+    case when editor and (actor.role in ('owner','admin') or 'sermons'=any(permissions))
+      then jsonb_build_object('title',data->>'title','passage',data->>'passage') end
+    into sermon,sermon_ref,sermon_info
+    from public.sermon_materials where data->>'date'=to_char(p_day,'YYYY-MM-DD')
+    order by (state='ready') desc,updated_at desc,id limit 1;
+  select case when published and (draft_content is null or
+    (draft_content=content and draft_title is not distinct from title)) then 'published' else 'draft' end,
+    version::text into issue,issue_ref from public.bulletin where event_date=p_day;
+  refs:=jsonb_strip_nulls(jsonb_build_object(
+    'sermon',md5(sermon_ref),'music',snapshot->>'tab','ads',snapshot->>'digest',
+    'script',md5(jsonb_build_array(p_day,sermon_ref,snapshot->>'digest')::text),
+    'sermonSlides',md5(jsonb_build_array(sermon_ref,snapshot->>'sermonZip')::text),
+    'adSlides',md5(jsonb_build_array(snapshot->>'digest',snapshot->>'adsZip')::text),
+    'bulletin',md5(jsonb_build_array(sermon_ref,issue_ref,snapshot->>'tab',snapshot->>'digest')::text)));
+  if p_step is not null then
+    if p_state='done' and p_basis is distinct from refs->>p_step then raise exception 'changed'; end if;
+    if p_step='ads' and p_state='done' and p_day between local_day and local_day+6
+      and snapshot->>'digest' is null then raise exception 'check_ads'; end if;
+    if p_host is not null and (p_step<>'script' or jsonb_typeof(p_host)<>'object'
+      or octet_length(p_host::text)>20000) then raise exception 'invalid'; end if;
+    if p_state='done' and p_step in ('ads','adSlides','script','bulletin') and snapshot is not null and
+      (snapshot ? 'sheetError' or (p_step<>'ads' and not exists (
+        select from app_private.worship_tasks where sunday=p_day and step='ads' and state='done' and basis=snapshot->>'digest'
+      ))) then raise exception 'check_ads'; end if;
+    if p_step='script' and p_state='done' then
+      if not import_allowed or p_day not between local_day and local_day+6 or snapshot->>'digest' is null
+        or not exists (select from app_private.worship_tasks t where t.sunday=p_day and t.step='script'
+          and t.revision=p_revision and t.state='review' and t.review_id=p_review and t.reviewer=auth.uid()
+          and t.reviewed_at>now()-interval '60 seconds' and t.host=p_host and t.script=p_script
+          and t.host->>'source'=refs->>'script' and t.script like '할렐루야!%')
+        then raise exception 'review_required'; end if;
+    end if;
+    if p_revision=0 then
+      insert into app_private.worship_tasks(sunday,step,state,assignee,note,updated_by,script,basis)
+      values(p_day,p_step,p_state,trim(p_assignee),trim(p_note),actor.id,p_script,refs->>p_step)
+      on conflict do nothing returning * into saved;
+    else
+      update app_private.worship_tasks set state=p_state,assignee=trim(p_assignee),note=trim(p_note),
+        revision=revision+1,updated_at=now(),updated_by=actor.id,script=p_script,basis=refs->>p_step
+      where sunday=p_day and step=p_step and revision=p_revision returning * into saved;
+    end if;
+    if not found then raise exception 'changed'; end if;
+    if p_step='script' then
+      update app_private.worship_tasks set host=p_host,review_id=null,reviewer=null,reviewed_at=null,
+        published=case when p_state='done' then p_script else published end,
+        published_basis=case when p_state='done' then refs->>'script' else published_basis end
+        where sunday=p_day and step='script';
+      insert into app_private.worship_script_versions(sunday,revision,state,script,host,edited_by,edited_at)
+        values(p_day,saved.revision,p_state,p_script,p_host,actor.id,saved.updated_at);
+    end if;
+    perform public.record_audit_log('worship.update','worship_tasks',null,null,null,
+      jsonb_build_object('sunday',p_day,'step',p_step,'state',saved.state,'revision',saved.revision));
+  end if;
+  return jsonb_build_object('day',p_day,'editor',editor,
+    'canSermon',actor.role in ('owner','admin') or 'sermons'=any(permissions),
+    'canBulletin',actor.role in ('owner','admin') or permissions && array['bulletin','publish'],
+    'canImport',import_allowed,'sermonInfo',sermon_info,
+    'versions',case when p_history and editor then (select coalesce(jsonb_agg(jsonb_build_object(
+      'revision',v.revision,'script',coalesce(v.script,''),'host',v.host,'state',v.state,
+      'who',m.name,'at',v.edited_at) order by v.revision desc),'[]'::jsonb)
+      from (select * from app_private.worship_script_versions where sunday=p_day
+        and (p_before is null or revision<p_before) order by revision desc limit 10) v
+      left join public.members m on m.id=v.edited_by) else '[]'::jsonb end,
+    'sermon',sermon,'bulletin',issue,'basis',refs,'materials',snapshot,
+    'checked',src.checked_at,'sourceRevision',coalesce(src.revision,0),'tasks',coalesce((
+    select jsonb_object_agg(t.step,jsonb_strip_nulls(jsonb_build_object('state',t.state,'assignee',t.assignee,'note',t.note,
+      'revision',t.revision,'at',t.updated_at,'who',m.name,'basis',t.basis,
+      'script',case when editor then t.script end,'host',case when editor then t.host end,
+      'published',case when t.published_basis=refs->>'script' and not (snapshot ? 'sheetError')
+        and exists(select from app_private.worship_tasks a where a.sunday=p_day and a.step='ads'
+          and a.state='done' and a.basis=snapshot->>'digest') then t.published end)))
+    from app_private.worship_tasks t left join public.members m on m.id=t.updated_by where t.sunday=p_day
+  ),'{}'::jsonb));
+end $$;
+revoke all on function public.worship_week(date,text,integer,text,text,text,text,jsonb,text,jsonb,uuid,boolean,integer) from public,anon,authenticated,service_role;
+grant execute on function public.worship_week(date,text,integer,text,text,text,text,jsonb,text,jsonb,uuid,boolean,integer) to authenticated;
+
+create function public.claim_worship_edit(p_day date,p_basis text)
+returns void language plpgsql security definer set search_path='' as $$
+declare board jsonb; today date := (now() at time zone 'America/Los_Angeles')::date;
+begin
+  perform pg_advisory_xact_lock(hashtextextended('worship-edit:'||auth.uid()::text,0));
+  board:=public.worship_week(p_day);
+  if p_day not between today and today+6 or not (board->>'canImport')::boolean
+    or board#>>'{basis,script}' is distinct from p_basis
+    or board#>>'{tasks,ads,state}' is distinct from 'done'
+    or board#>>'{tasks,ads,basis}' is distinct from board#>>'{materials,digest}'
+    or board#>>'{materials,digest}' is null or board#>>'{materials,sheetError}'='true'
+    then raise exception 'forbidden' using errcode='42501'; end if;
+  if (select count(*) from public.audit_logs where action='worship.ai.request'
+    and actor_auth_user_id=auth.uid() and created_at>now()-interval '1 hour')>=12
+    then raise exception 'rate_limit'; end if;
+  perform public.record_audit_log('worship.ai.request','worship_tasks',null,null,null,jsonb_build_object('sunday',p_day));
+end $$;
+revoke all on function public.claim_worship_edit(date,text) from public,anon,authenticated,service_role;
+grant execute on function public.claim_worship_edit(date,text) to authenticated;
+
+-- A grant applies to one Sunday, never to the week that follows it.
+create table app_private.worship_early_openings (
+  sunday date primary key check (extract(isodow from sunday)=7),
+  opened_at timestamptz not null default now()
+);
+alter table app_private.worship_early_openings enable row level security;
+revoke all on app_private.worship_early_openings from public,anon,authenticated,service_role;
+
+create function public.set_worship_week_open(p_day date,p_open boolean)
+returns void language plpgsql security definer set search_path='' as $$
+declare today date := (now() at time zone 'America/Los_Angeles')::date;
+begin
+  if not exists (
+    select from public.members m where m.auth_user_id=auth.uid()
+      and m.status in ('active','care') and m.role in ('owner','admin')
+      and not exists(select from public.deleted_auth_users where auth_user_id=auth.uid())
+  ) then raise exception 'forbidden' using errcode='42501'; end if;
+  if p_open is null or p_day is distinct from today+(14-extract(isodow from today)::integer)
+    then raise exception 'invalid_day'; end if;
+  perform pg_advisory_xact_lock(84001,p_day-date '2000-01-01');
+  if p_open then
+    insert into app_private.worship_early_openings(sunday) values(p_day) on conflict do nothing;
+  else
+    delete from app_private.worship_early_openings where sunday=p_day;
+  end if;
+  if found then
+    perform public.record_audit_log('worship.opening','worship_early_openings',null,null,null,
+      jsonb_build_object('sunday',p_day,'open',p_open));
+  end if;
+end $$;
+revoke all on function public.set_worship_week_open(date,boolean) from public,anon,authenticated,service_role;
+grant execute on function public.set_worship_week_open(date,boolean) to authenticated;
+
+create or replace function public.review_worship_script(p_day date,p_revision integer,p_user uuid)
+returns uuid language plpgsql security definer set search_path='' as $$
+declare token uuid; today date := (now() at time zone 'America/Los_Angeles')::date;
+begin
+  if p_day not between today and today+6 then raise exception 'week_locked'; end if;
+  update app_private.worship_tasks set review_id=gen_random_uuid(),reviewer=p_user,reviewed_at=now()
+    where sunday=p_day and step='script' and revision=p_revision and state='review'
+    returning review_id into token;
+  return token;
+end $$;
+revoke all on function public.review_worship_script(date,integer,uuid) from public,anon,authenticated;
+grant execute on function public.review_worship_script(date,integer,uuid) to service_role;
+
+create or replace function public.worship_week(p_day date, p_step text default null,
+  p_revision integer default null, p_state text default null,
+  p_assignee text default '', p_note text default '', p_script text default null,
+  p_materials jsonb default null, p_basis text default null, p_host jsonb default null,
+  p_review uuid default null, p_history boolean default false, p_before integer default null)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  actor public.members;
+  permissions text[] := coalesce(public.my_individual_permissions(),'{}');
+  editor boolean;
+  saved app_private.worship_tasks;
+  src app_private.worship_materials;
+  snapshot jsonb;
+  local_day date := (now() at time zone 'America/Los_Angeles')::date;
+  current_sunday date := local_day + (7-extract(isodow from local_day)::integer);
+  next_open boolean;
+  sermon text;
+  sermon_ref text;
+  sermon_info jsonb;
+  import_allowed boolean;
+  issue text;
+  issue_ref text;
+  refs jsonb;
+  k text;
+begin
+  select * into actor from public.members where auth_user_id=auth.uid() and status in ('active','care')
+    and not exists(select from public.deleted_auth_users where auth_user_id=auth.uid());
+  if not found then raise exception 'forbidden' using errcode='42501'; end if;
+  editor := actor.role in ('owner','admin') or 'ministryLead'=any(permissions);
+  import_allowed := editor and (actor.role in ('owner','admin') or 'sheetSync'=any(permissions));
+  if not editor and actor.role<>'leader' and not (permissions && array['sermons','bulletin','publish','sheetSync'])
+    then raise exception 'forbidden' using errcode='42501'; end if;
+  if p_day is null or p_day not between date '2000-01-01' and date '2099-12-31'
+    or extract(isodow from p_day)<>7 then raise exception 'invalid_day'; end if;
+
+  if (p_step is not null or p_materials is not null or p_history) and not editor then
+    raise exception 'forbidden' using errcode='42501';
+  end if;
+  if p_step is not null or p_materials is not null then
+    perform pg_advisory_xact_lock(84001,p_day-date '2000-01-01');
+  end if;
+  -- Serialize the access decision with a simultaneous close or re-open.
+  next_open := exists(select from app_private.worship_early_openings where sunday=current_sunday+7);
+  if p_day>current_sunday and (p_day<>current_sunday+7 or not next_open) then
+    raise exception 'week_locked';
+  end if;
+  if p_day<current_sunday and (p_step is not null or p_materials is not null) then
+    raise exception 'week_read_only';
+  end if;
+  select * into src from app_private.worship_materials where sunday=p_day;
+  if p_materials is not null then
+    if p_step is not null or
+       jsonb_typeof(p_materials)<>'object' or octet_length(p_materials::text)>1024 then raise exception 'invalid'; end if;
+    if p_revision is distinct from coalesce(src.revision,0) then raise exception 'changed'; end if;
+    for k in select jsonb_object_keys(p_materials) loop
+      if not (case
+        when k in ('docsError','driveError','sheetError') then p_materials->k='true'::jsonb
+        when k='sheetId' then jsonb_typeof(p_materials->k)='number' and p_materials->>k ~ '^(0|[1-9][0-9]{0,9})$'
+        when k='sheetIssue' then p_materials ? 'sheetError' and p_materials->>k in ('wrong_week','ambiguous_link','no_opening','layout')
+        when k in ('tab','folder') then jsonb_typeof(p_materials->k)='string' and p_materials->>k ~ '^[a-zA-Z0-9_.-]{1,160}$'
+        when k in ('sermonZip','adsZip','digest') then jsonb_typeof(p_materials->k)='string' and p_materials->>k ~ '^[a-f0-9]{64}$'
+        when k='count' then jsonb_typeof(p_materials->k)='number' and p_materials->>k ~ '^([1-9]|[1-4][0-9]|50)$'
+        else false end) then raise exception 'invalid'; end if;
+    end loop;
+    if p_day>current_sunday then
+      -- The live announcement sheet cannot be attributed to another week.
+      if p_materials ?| array['sheetError','sheetId','sheetIssue','digest','count'] then raise exception 'invalid'; end if;
+      snapshot:=p_materials || '{"sheetPending":true}'::jsonb;
+    else
+      if not (p_materials ? 'sheetError' or p_materials ?& array['digest','count']) then raise exception 'invalid'; end if;
+      snapshot:=p_materials;
+    end if;
+    -- Failed checks retain prior evidence, visibly flagged as unverified.
+    if snapshot ? 'sheetError' then
+      snapshot:=snapshot || jsonb_build_object('digest',src.snapshot->'digest','count',src.snapshot->'count',
+        'sheetId',coalesce(snapshot->'sheetId',src.snapshot->'sheetId'));
+    end if;
+    if snapshot ? 'docsError' then snapshot:=snapshot || jsonb_build_object('tab',src.snapshot->'tab'); end if;
+    if snapshot ? 'driveError' then
+      snapshot:=snapshot || jsonb_build_object('folder',src.snapshot->'folder',
+        'sermonZip',src.snapshot->'sermonZip','adsZip',src.snapshot->'adsZip');
+    end if;
+    insert into app_private.worship_materials(sunday,revision,snapshot)
+      values(p_day,p_revision+1,jsonb_strip_nulls(snapshot))
+      on conflict(sunday) do update set revision=excluded.revision,snapshot=excluded.snapshot,checked_at=now()
+      returning * into src;
+    perform public.record_audit_log('worship.sync','worship_materials',null,null,null,
+      jsonb_build_object('sunday',p_day,'revision',src.revision));
+  end if;
+  snapshot:=src.snapshot;
+  select state,id::text||':'||version,
+    case when editor and (actor.role in ('owner','admin') or 'sermons'=any(permissions))
+      then jsonb_build_object('title',data->>'title','passage',data->>'passage') end
+    into sermon,sermon_ref,sermon_info
+    from public.sermon_materials where data->>'date'=to_char(p_day,'YYYY-MM-DD')
+    order by (state='ready') desc,updated_at desc,id limit 1;
+  select case when published and (draft_content is null or
+    (draft_content=content and draft_title is not distinct from title)) then 'published' else 'draft' end,
+    version::text into issue,issue_ref from public.bulletin where event_date=p_day;
+  refs:=jsonb_strip_nulls(jsonb_build_object(
+    'sermon',md5(sermon_ref),'music',snapshot->>'tab','ads',snapshot->>'digest',
+    'script',md5(jsonb_build_array(p_day,sermon_ref,snapshot->>'digest')::text),
+    'sermonSlides',md5(jsonb_build_array(sermon_ref,snapshot->>'sermonZip')::text),
+    'adSlides',md5(jsonb_build_array(snapshot->>'digest',snapshot->>'adsZip')::text),
+    'bulletin',md5(jsonb_build_array(sermon_ref,issue_ref,snapshot->>'tab',snapshot->>'digest')::text)));
+  if p_step is not null then
+    if p_state='done' and p_basis is distinct from refs->>p_step then raise exception 'changed'; end if;
+    if p_state='done' and ((p_step='ads' and snapshot->>'digest' is null)
+      or (p_day>current_sunday and p_step in ('ads','adSlides','script','bulletin'))) then
+      raise exception 'check_ads';
+    end if;
+    if p_host is not null and (p_step<>'script' or jsonb_typeof(p_host)<>'object'
+      or octet_length(p_host::text)>20000) then raise exception 'invalid'; end if;
+    if p_state='done' and p_step in ('ads','adSlides','script','bulletin') and snapshot is not null and
+      (snapshot ? 'sheetError' or (p_step<>'ads' and not exists (
+        select from app_private.worship_tasks where sunday=p_day and step='ads' and state='done' and basis=snapshot->>'digest'
+      ))) then raise exception 'check_ads'; end if;
+    if p_step='script' and p_state='done' then
+      if not import_allowed or p_day not between local_day and local_day+6 or snapshot->>'digest' is null
+        or not exists (select from app_private.worship_tasks t where t.sunday=p_day and t.step='script'
+          and t.revision=p_revision and t.state='review' and t.review_id=p_review and t.reviewer=auth.uid()
+          and t.reviewed_at>now()-interval '60 seconds' and t.host=p_host and t.script=p_script
+          and t.host->>'source'=refs->>'script' and t.script like '할렐루야!%')
+        then raise exception 'review_required'; end if;
+    end if;
+    if p_revision=0 then
+      insert into app_private.worship_tasks(sunday,step,state,assignee,note,updated_by,script,basis)
+      values(p_day,p_step,p_state,trim(p_assignee),trim(p_note),actor.id,p_script,refs->>p_step)
+      on conflict do nothing returning * into saved;
+    else
+      update app_private.worship_tasks set state=p_state,assignee=trim(p_assignee),note=trim(p_note),
+        revision=revision+1,updated_at=now(),updated_by=actor.id,script=p_script,basis=refs->>p_step
+      where sunday=p_day and step=p_step and revision=p_revision returning * into saved;
+    end if;
+    if not found then raise exception 'changed'; end if;
+    if p_step='script' then
+      update app_private.worship_tasks set host=p_host,review_id=null,reviewer=null,reviewed_at=null,
+        published=case when p_state='done' then p_script else published end,
+        published_basis=case when p_state='done' then refs->>'script' else published_basis end
+        where sunday=p_day and step='script';
+      insert into app_private.worship_script_versions(sunday,revision,state,script,host,edited_by,edited_at)
+        values(p_day,saved.revision,p_state,p_script,p_host,actor.id,saved.updated_at);
+    end if;
+    perform public.record_audit_log('worship.update','worship_tasks',null,null,null,
+      jsonb_build_object('sunday',p_day,'step',p_step,'state',saved.state,'revision',saved.revision));
+  end if;
+  return jsonb_build_object('day',p_day,'editor',editor and p_day>=current_sunday,
+    'canManageOpening',actor.role in ('owner','admin'),'nextOpen',next_open,
+    'canSermon',actor.role in ('owner','admin') or 'sermons'=any(permissions),
+    'canBulletin',actor.role in ('owner','admin') or permissions && array['bulletin','publish'],
+    'canImport',import_allowed and p_day=current_sunday,'sermonInfo',sermon_info,
+    'versions',case when p_history and editor then (select coalesce(jsonb_agg(jsonb_build_object(
+      'revision',v.revision,'script',coalesce(v.script,''),'host',v.host,'state',v.state,
+      'who',m.name,'at',v.edited_at) order by v.revision desc),'[]'::jsonb)
+      from (select * from app_private.worship_script_versions where sunday=p_day
+        and (p_before is null or revision<p_before) order by revision desc limit 10) v
+      left join public.members m on m.id=v.edited_by) else '[]'::jsonb end,
+    'sermon',sermon,'bulletin',issue,'basis',refs,'materials',snapshot,
+    'checked',src.checked_at,'sourceRevision',coalesce(src.revision,0),'tasks',coalesce((
+    select jsonb_object_agg(t.step,jsonb_strip_nulls(jsonb_build_object('state',t.state,'assignee',t.assignee,'note',t.note,
+      'revision',t.revision,'at',t.updated_at,'who',m.name,'basis',t.basis,
+      'script',case when editor then t.script end,'host',case when editor then t.host end,
+      'published',case when t.published_basis=refs->>'script' and not (snapshot ? 'sheetError')
+        and exists(select from app_private.worship_tasks a where a.sunday=p_day and a.step='ads'
+          and a.state='done' and a.basis=snapshot->>'digest') then t.published end)))
+    from app_private.worship_tasks t left join public.members m on m.id=t.updated_by where t.sunday=p_day
+  ),'{}'::jsonb));
+end $$;
+revoke all on function public.worship_week(date,text,integer,text,text,text,text,jsonb,text,jsonb,uuid,boolean,integer) from public,anon,authenticated,service_role;
+grant execute on function public.worship_week(date,text,integer,text,text,text,text,jsonb,text,jsonb,uuid,boolean,integer) to authenticated;
+
+-- A coordinator can record their own attendance. Another coordinator confirms it for prayer sharing.
+alter table app_private.self_checkins add column self_reported boolean not null default false;
+
+-- A self report counts in attendance and history before it qualifies for prayer sharing.
+create or replace function app_private.attended(g app_private.gatherings, person uuid, identity_id uuid)
+returns boolean language sql stable set search_path='' as $$
+  select not g.cancelled and g.expires_at>statement_timestamp() and exists (
+    select from app_private.self_checkins c join public.members m on m.id=c.member and m.auth_user_id=c.account
+    where c.session_id=g.id and c.member=person and c.account=identity_id
+      and c.confirmed_at is not null and c.revoked_at is null and not c.self_reported
+      and m.status in ('active','care')
+      and coalesce(lower(trim(m.email)),'') not like '%@merged.local'
+      and not exists(select from public.deleted_auth_users where auth_user_id=c.account)
+      and (exists(select from public.prayer_meetings p where p.id=g.prayer_id and p.event_date=g.event_date)
+        or exists(select from public.attendance_events e
+          join public.attendance_records r on r.event_id=e.id
+          where e.id=g.event_id and e.event_date=g.event_date and (
+              (g.group_id is not null and m.group_id=g.group_id and e.title='순모임')
+              or (g.group_id is null and e.title='주일 예배'))
+            and r.member_id=person and r.status='present'))
+  );
+$$;
+
+create or replace function public.my_prayer_attendance(expected_account uuid, expected_member uuid, op text, args jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  me public.members := app_private.space_actor(expected_account, expected_member);
+  prayer public.prayer_meetings;
+  gathering app_private.gatherings;
+  target public.members;
+  now_at timestamptz := statement_timestamp();
+  today date := (now_at at time zone 'America/Los_Angeles')::date;
+  deadline timestamptz;
+  can_assign boolean := me.role in ('owner', 'admin');
+  can_record boolean;
+  can_self_record boolean;
+  self_reporting boolean := op='prayer_attendance_self';
+  marking boolean := op in ('prayer_attendance_mark', 'prayer_attendance_self');
+  roster jsonb;
+  delegates jsonb;
+  removed_linked integer;
+begin
+  if op in ('prayer_attendance_grant', 'prayer_attendance_revoke', 'prayer_attendance_remove') or marking then
+    -- Serialize grants, attendance writes and date edits for this meeting.
+    select * into prayer from public.prayer_meetings where id=(args->>'prayer')::uuid for update;
+  else
+    select * into prayer from public.prayer_meetings where id=(args->>'prayer')::uuid;
+  end if;
+  if not found then return null; end if;
+  select * into gathering from app_private.gatherings where prayer_id=prayer.id and event_date=prayer.event_date;
+
+  can_record := prayer.event_date=today and not coalesce(gathering.cancelled, false) and (can_assign or exists (
+    select from app_private.prayer_attendance_delegates d
+    where d.prayer_id=prayer.id and d.member_id=me.id and d.account_id=auth.uid()
+  ));
+  can_assign := can_assign and prayer.event_date>=today and not coalesce(gathering.cancelled, false);
+  can_self_record := can_record and not (coalesce(me.custom_fields, '{}'::jsonb) @> '{"test_account":true}');
+
+  if op='prayer_attendance_view' then
+    if can_record or me.role in ('owner', 'admin') then
+      select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name, 'group', t.name,
+        'selfReported', exists (
+          select from app_private.self_checkins c
+          where c.session_id=gathering.id and c.member=m.id and c.account=m.auth_user_id
+            and c.confirmed_at is not null and c.revoked_at is null and c.self_reported
+        )) order by m.name, m.id), '[]'::jsonb) into roster
+      from public.members m left join public.groups t on t.id=m.group_id
+      where exists (select from app_private.prayer_attendance_unlinked a
+        where a.session_id=gathering.id and a.member_id=m.id)
+        or exists (select from app_private.self_checkins c
+          where c.session_id=gathering.id and c.member=m.id and c.confirmed_at is not null and c.revoked_at is null);
+    end if;
+    if can_assign then
+      select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name, 'group', t.name)
+        order by m.name, m.id), '[]'::jsonb) into delegates
+      from app_private.prayer_attendance_delegates d join public.members m on m.id=d.member_id
+      left join public.groups t on t.id=m.group_id where d.prayer_id=prayer.id;
+    end if;
+    return jsonb_build_object('date', prayer.event_date, 'upcoming', prayer.event_date>today,
+      'canAssign', can_assign, 'canRecord', can_record, 'canSelfRecord', can_self_record,
+      'cancelled', coalesce(gathering.cancelled, false),
+      'selfReported', coalesce(not gathering.cancelled and exists (
+        select from app_private.self_checkins c
+        where c.session_id=gathering.id and c.member=me.id and c.account=auth.uid()
+          and c.confirmed_at is not null and c.revoked_at is null and c.self_reported
+      ), false),
+      'confirmed', coalesce(not gathering.cancelled and (exists (select from app_private.self_checkins c
+        where c.session_id=gathering.id and c.account=auth.uid() and c.member=me.id
+          and c.confirmed_at is not null and c.revoked_at is null) or exists (
+        select from app_private.prayer_attendance_unlinked a where a.session_id=gathering.id and a.member_id=me.id
+      )), false),
+      'canShare', coalesce(app_private.attended(gathering, me.id, auth.uid()) and not gathering.prayer_sharing_closed, false),
+      'roster', roster, 'delegates', delegates);
+  end if;
+
+  if op='prayer_attendance_revoke' and can_assign then
+    delete from app_private.prayer_attendance_delegates
+    where prayer_id=prayer.id and member_id=(args->>'member')::uuid returning member_id into target.id;
+    if found then
+      perform public.record_audit_log('permission.prayer_attendance.revoke', 'prayer_meetings', prayer.id,
+        jsonb_build_object('member_id', target.id));
+    end if;
+    return '{"ok":true}';
+  end if;
+
+  if op='prayer_attendance_find' then
+    if (args->>'purpose'='delegate' and not can_assign)
+      or (args->>'purpose'='attendance' and not can_record)
+      or coalesce(args->>'purpose','') not in ('delegate', 'attendance') then return null; end if;
+    if nullif(trim(args->>'query'), '') is null then return '[]'; end if;
+    return coalesce((select jsonb_agg(row) from (
+      select m.id, m.name, t.name as "group" from public.members m left join public.groups t on t.id=m.group_id
+      where m.id<>me.id and m.status in ('active','care')
+        and not (coalesce(m.custom_fields, '{}'::jsonb) @> '{"test_account":true}')
+        and coalesce(lower(trim(m.email)),'') not like '%@merged.local'
+        and not exists (select from public.deleted_auth_users u where u.auth_user_id=m.auth_user_id)
+        and strpos(lower(m.name), lower(trim(args->>'query')))>0
+        and (args->>'purpose'<>'delegate' or (m.auth_user_id is not null and m.role not in ('owner', 'admin')
+          and not exists (select from app_private.prayer_attendance_delegates d
+            where d.prayer_id=prayer.id and d.member_id=m.id and d.account_id=m.auth_user_id)))
+      order by m.name, m.id limit 12
+    ) row), '[]'::jsonb);
+  end if;
+
+  if ((op='prayer_attendance_grant' and can_assign)
+    or (op in ('prayer_attendance_mark', 'prayer_attendance_remove') and can_record)
+    or (self_reporting and can_self_record and not (args ? 'member'))) is not true then return null; end if;
+
+  -- A self check targets only the caller's current linked roster entry.
+  select * into target from public.members m
+  where m.id=case when self_reporting then me.id else (args->>'member')::uuid end
+    and (self_reporting or m.id<>me.id) for share;
+  if not found or (self_reporting and target.auth_user_id is distinct from auth.uid()) then return null; end if;
+  if op<>'prayer_attendance_remove' and (target.status not in ('active','care')
+    or coalesce(target.custom_fields, '{}'::jsonb) @> '{"test_account":true}'
+    or coalesce(lower(trim(target.email)),'') like '%@merged.local'
+    or exists (select from public.deleted_auth_users u where u.auth_user_id=target.auth_user_id)) then return null; end if;
+
+  if op='prayer_attendance_grant' then
+    if target.auth_user_id is null or target.role in ('owner', 'admin') then return null; end if;
+    insert into app_private.prayer_attendance_delegates as d(prayer_id, member_id, account_id)
+    values (prayer.id, target.id, target.auth_user_id)
+    on conflict (prayer_id, member_id) do update set account_id=excluded.account_id
+    where d.account_id<>excluded.account_id;
+    if found then
+      perform public.record_audit_log('permission.prayer_attendance.grant', 'prayer_meetings', prayer.id,
+        null, jsonb_build_object('member_id', target.id));
+    end if;
+    return '{"ok":true}';
+  end if;
+
+  if marking and gathering.id is null then
+    deadline := (today+1)::timestamp at time zone 'America/Los_Angeles';
+    insert into app_private.gatherings(prayer_id, event_date, opened_by, closes_at, expires_at, code_hash, prayer_board)
+    values (prayer.id, today, me.id, deadline, deadline+(select access_days from app_private.space_policy)*interval '24 hours',
+      sha256(convert_to(gen_random_uuid()::text, 'UTF8')), true) returning * into gathering;
+  end if;
+  if gathering.id is null then return '{"ok":true}'; end if;
+
+  if marking then
+    if target.auth_user_id is null then
+      insert into app_private.prayer_attendance_unlinked(session_id, member_id) values (gathering.id, target.id)
+      on conflict do nothing;
+    else
+      delete from app_private.prayer_attendance_unlinked where session_id=gathering.id and member_id=target.id;
+      insert into app_private.self_checkins as c(session_id, account, member, confirmed_at, self_reported)
+      values(gathering.id, target.auth_user_id, target.id, now_at, self_reporting)
+      on conflict(session_id, account, member) do update set
+        confirmed_at=case when c.revoked_at is null then coalesce(c.confirmed_at, excluded.confirmed_at)
+          else excluded.confirmed_at end,
+        revoked_at=null, self_reported=excluded.self_reported
+      where c.confirmed_at is null or c.revoked_at is not null or (c.self_reported and not excluded.self_reported);
+    end if;
+    if not found then return '{"ok":true}'; end if;
+  else
+    update app_private.self_checkins set revoked_at=now_at where session_id=gathering.id and member=target.id
+      and confirmed_at is not null and revoked_at is null;
+    get diagnostics removed_linked = row_count;
+    delete from app_private.prayer_attendance_unlinked where session_id=gathering.id and member_id=target.id;
+    if removed_linked>0 then
+      update app_private.shared_prayers set hidden=true, revision=gen_random_uuid()
+      where session_id=gathering.id and member=target.id;
+    elsif not found then return '{"ok":true}'; end if;
+  end if;
+  perform public.record_audit_log(case when marking then 'checkin.add' else 'checkin.revoke' end,
+    'gatherings', gathering.id, null, null, jsonb_build_object('member', target.id) ||
+      case when marking then jsonb_build_object('self_reported', self_reporting) else '{}'::jsonb end);
+  return '{"ok":true}';
+end; $$;
+
+-- A date index only. Attendance management and sharing still use their own access checks.
+create function public.prayer_attendance_dates(expected_account uuid, expected_member uuid, target_member uuid)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare
+  me public.members := app_private.space_actor(expected_account, expected_member);
+  manager boolean := me.role in ('owner','admin');
+begin
+  if target_member is null then
+    if manager is not true then return null; end if;
+    return coalesce((select jsonb_agg(jsonb_build_object('date',p.event_date,'prayer',p.id) order by p.event_date desc)
+      from public.prayer_meetings p
+      where p.event_date <= (statement_timestamp() at time zone 'America/Los_Angeles')::date), '[]'::jsonb);
+  end if;
+
+  if manager is not true and target_member <> me.id then return null; end if;
+  -- A recorded visit outlives the sharing window. It never grants access to the board.
+  return coalesce((select jsonb_agg(jsonb_build_object('date',g.event_date,'selfReported',v.pending) order by g.event_date desc)
+    from app_private.gatherings g
+    join public.prayer_meetings p on p.id=g.prayer_id and p.event_date=g.event_date
+    join (
+      select session_id, bool_and(self_reported) as pending from (
+        select session_id, self_reported from app_private.self_checkins
+          where member=target_member and confirmed_at is not null and revoked_at is null
+            and (manager or account=auth.uid())
+        union all
+        select session_id, false from app_private.prayer_attendance_unlinked
+          where member_id=target_member and manager
+      ) visits group by session_id
+    ) v on v.session_id=g.id
+    where not g.cancelled), '[]'::jsonb);
+end; $$;
+
+revoke all on function public.prayer_attendance_dates(uuid, uuid, uuid) from public, anon, authenticated, service_role;
+grant execute on function public.prayer_attendance_dates(uuid, uuid, uuid) to authenticated;
+
+-- Extend the existing preset allowlist. Saved values, grants, and row policies are preserved.
+create or replace function app_private.is_member_avatar_preset(p_preset text)
+returns boolean language sql immutable set search_path = '' as $$
+  select p_preset in (
+    'default', 'cross', 'church', 'bible', 'fish', 'wheat', 'grapes',
+    'heart', 'prayer', 'flame', 'sunrise', 'rainbow', 'anchor', 'crown',
+    'star', 'gift', 'praise', 'shield', 'footsteps', 'lamp', 'sprout',
+    'bible-noah', 'bible-moses', 'bible-david', 'bible-daniel', 'bible-esther',
+    'bible-ruth', 'bible-jonah', 'bible-peter', 'bible-mary', 'bible-joseph',
+    'bible-lamb', 'bible-dove', 'bible-lion', 'bible-fish', 'bible-ark',
+    'bible-bible', 'bible-lamp', 'bible-crown', 'bible-cross', 'bible-anchor'
+  );
+$$;
+revoke all on function app_private.is_member_avatar_preset(text) from public, anon, authenticated;
+
+create or replace function public.save_my_member_avatar(p_avatar jsonb, p_expected jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare actor public.members%rowtype; previous jsonb;
+begin
+  if auth.uid() is null or exists (select 1 from public.deleted_auth_users where auth_user_id=auth.uid()) then
+    raise exception 'avatar_forbidden' using errcode='42501';
+  end if;
+  select * into actor from public.members where auth_user_id=auth.uid() for update;
+  if not found or not coalesce(actor.status in ('active','care'),false) then raise exception 'avatar_forbidden' using errcode='42501'; end if;
+  previous := nullif(actor.custom_fields->'profile_avatar','null'::jsonb);
+  if previous is distinct from nullif(p_expected,'null'::jsonb) then raise exception 'avatar_conflict' using errcode='40001'; end if;
+  if not coalesce(p_avatar->>'kind' = 'preset' and app_private.is_member_avatar_preset(p_avatar->>'preset')
+    and p_avatar = jsonb_build_object('kind','preset','preset',p_avatar->>'preset'),false) then
+    raise exception 'avatar_invalid' using errcode='22023';
+  end if;
+  update public.members set custom_fields=jsonb_set(coalesce(custom_fields,'{}'::jsonb),'{profile_avatar}',p_avatar),updated_at=now() where id=actor.id;
+  perform public.record_audit_log('member.avatar.update','members',actor.id,
+    jsonb_build_object('profile_avatar',previous),jsonb_build_object('profile_avatar',p_avatar));
+  return p_avatar;
+end;
+$$;
+
+create or replace function public.get_member_profile_directory()
+returns table(id uuid, name text, group_id uuid, group_name text, profile_avatar jsonb)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if auth.uid() is null
+    or exists(select 1 from public.deleted_auth_users d where d.auth_user_id=auth.uid())
+    or not exists(select 1 from public.members a where a.auth_user_id=auth.uid() and a.status in ('active','care')) then
+    raise exception 'directory_forbidden' using errcode='42501';
+  end if;
+  return query select m.id, m.name, m.group_id, g.name,
+    jsonb_build_object('kind','preset','preset',
+      case when m.custom_fields->'profile_avatar'->>'kind'='preset'
+        and app_private.is_member_avatar_preset(m.custom_fields->'profile_avatar'->>'preset')
+      then m.custom_fields->'profile_avatar'->>'preset' else 'default' end)
+    from public.members m left join public.groups g on g.id=m.group_id
+    where m.status in ('active','care') and coalesce(m.email,'') not ilike '%@merged.local'
+    order by m.name,m.id;
+end;
+$$;
+
+-- Admin self-checks count as confirmed. Delegates still need independent confirmation.
+-- Reuse the original meeting date and expiry for late corrections.
+create or replace function public.my_prayer_attendance(expected_account uuid, expected_member uuid, op text, args jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  me public.members := app_private.space_actor(expected_account, expected_member);
+  prayer public.prayer_meetings;
+  gathering app_private.gatherings;
+  target public.members;
+  now_at timestamptz := statement_timestamp();
+  today date := (now_at at time zone 'America/Los_Angeles')::date;
+  deadline timestamptz;
+  is_admin boolean := coalesce(me.role in ('owner', 'admin'), false);
+  can_assign boolean;
+  can_record boolean;
+  can_self_record boolean;
+  self_reporting boolean := op='prayer_attendance_self';
+  marking boolean := op in ('prayer_attendance_mark', 'prayer_attendance_self');
+  roster jsonb;
+  delegates jsonb;
+  removed_linked integer;
+begin
+  if op in ('prayer_attendance_grant', 'prayer_attendance_revoke', 'prayer_attendance_remove') or marking then
+    -- Serialize grants, attendance writes and date edits for this meeting.
+    select * into prayer from public.prayer_meetings where id=(args->>'prayer')::uuid for update;
+  else
+    select * into prayer from public.prayer_meetings where id=(args->>'prayer')::uuid;
+  end if;
+  if not found then return null; end if;
+  select * into gathering from app_private.gatherings where prayer_id=prayer.id and event_date=prayer.event_date;
+
+  can_record := prayer.event_date<=today and not coalesce(gathering.cancelled, false)
+    and (is_admin or (prayer.event_date=today and exists (
+    select from app_private.prayer_attendance_delegates d
+    where d.prayer_id=prayer.id and d.member_id=me.id and d.account_id=auth.uid()
+  )));
+  can_assign := is_admin and prayer.event_date>=today and not coalesce(gathering.cancelled, false);
+  can_self_record := can_record and not (coalesce(me.custom_fields, '{}'::jsonb) @> '{"test_account":true}');
+
+  if op='prayer_attendance_view' then
+    if can_record or is_admin then
+      select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name, 'group', t.name,
+        'selfReported', exists (
+          select from app_private.self_checkins c
+          where c.session_id=gathering.id and c.member=m.id and c.account=m.auth_user_id
+            and c.confirmed_at is not null and c.revoked_at is null and c.self_reported
+        )) order by m.name, m.id), '[]'::jsonb) into roster
+      from public.members m left join public.groups t on t.id=m.group_id
+      where exists (select from app_private.prayer_attendance_unlinked a
+        where a.session_id=gathering.id and a.member_id=m.id)
+        or exists (select from app_private.self_checkins c
+          where c.session_id=gathering.id and c.member=m.id and c.confirmed_at is not null and c.revoked_at is null);
+    end if;
+    if can_assign then
+      select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name, 'group', t.name)
+        order by m.name, m.id), '[]'::jsonb) into delegates
+      from app_private.prayer_attendance_delegates d join public.members m on m.id=d.member_id
+      left join public.groups t on t.id=m.group_id where d.prayer_id=prayer.id;
+    end if;
+    return jsonb_build_object('date', prayer.event_date, 'upcoming', prayer.event_date>today,
+      'canAssign', can_assign, 'canRecord', can_record, 'canSelfRecord', can_self_record,
+      'canConfirmSelf', is_admin and can_self_record,
+      'canRemoveSelf', is_admin and can_record,
+      'past', prayer.event_date<today,
+      'cancelled', coalesce(gathering.cancelled, false),
+      'selfReported', coalesce(not gathering.cancelled and exists (
+        select from app_private.self_checkins c
+        where c.session_id=gathering.id and c.member=me.id and c.account=auth.uid()
+          and c.confirmed_at is not null and c.revoked_at is null and c.self_reported
+      ), false),
+      'confirmed', coalesce(not gathering.cancelled and (exists (select from app_private.self_checkins c
+        where c.session_id=gathering.id and c.account=auth.uid() and c.member=me.id
+          and c.confirmed_at is not null and c.revoked_at is null) or exists (
+        select from app_private.prayer_attendance_unlinked a where a.session_id=gathering.id and a.member_id=me.id
+      )), false),
+      'canShare', coalesce(app_private.attended(gathering, me.id, auth.uid()) and not gathering.prayer_sharing_closed, false),
+      'roster', roster, 'delegates', delegates);
+  end if;
+
+  if op='prayer_attendance_revoke' and can_assign then
+    delete from app_private.prayer_attendance_delegates
+    where prayer_id=prayer.id and member_id=(args->>'member')::uuid returning member_id into target.id;
+    if found then
+      perform public.record_audit_log('permission.prayer_attendance.revoke', 'prayer_meetings', prayer.id,
+        jsonb_build_object('member_id', target.id));
+    end if;
+    return '{"ok":true}';
+  end if;
+
+  if op='prayer_attendance_find' then
+    if (args->>'purpose'='delegate' and not can_assign)
+      or (args->>'purpose'='attendance' and not can_record)
+      or coalesce(args->>'purpose','') not in ('delegate', 'attendance') then return null; end if;
+    if nullif(trim(args->>'query'), '') is null then return '[]'; end if;
+    return coalesce((select jsonb_agg(row) from (
+      select m.id, m.name, t.name as "group" from public.members m left join public.groups t on t.id=m.group_id
+      where m.id<>me.id and m.status in ('active','care')
+        and not (coalesce(m.custom_fields, '{}'::jsonb) @> '{"test_account":true}')
+        and coalesce(lower(trim(m.email)),'') not like '%@merged.local'
+        and not exists (select from public.deleted_auth_users u where u.auth_user_id=m.auth_user_id)
+        and strpos(lower(m.name), lower(trim(args->>'query')))>0
+        and (args->>'purpose'<>'delegate' or (m.auth_user_id is not null and m.role not in ('owner', 'admin')
+          and not exists (select from app_private.prayer_attendance_delegates d
+            where d.prayer_id=prayer.id and d.member_id=m.id and d.account_id=m.auth_user_id)))
+      order by m.name, m.id limit 12
+    ) row), '[]'::jsonb);
+  end if;
+
+  if ((op='prayer_attendance_grant' and can_assign)
+    or (op in ('prayer_attendance_mark', 'prayer_attendance_remove') and can_record)
+    or (self_reporting and can_self_record and not (args ? 'member'))) is not true then return null; end if;
+
+  -- A self check targets only the caller's current linked roster entry.
+  select * into target from public.members m
+  where m.id=case when self_reporting then me.id else (args->>'member')::uuid end
+    and (self_reporting or m.id<>me.id or (is_admin and op='prayer_attendance_remove')) for share;
+  if not found or (self_reporting and target.auth_user_id is distinct from auth.uid()) then return null; end if;
+  if op<>'prayer_attendance_remove' and (target.status not in ('active','care')
+    or coalesce(target.custom_fields, '{}'::jsonb) @> '{"test_account":true}'
+    or coalesce(lower(trim(target.email)),'') like '%@merged.local'
+    or exists (select from public.deleted_auth_users u where u.auth_user_id=target.auth_user_id)) then return null; end if;
+
+  if op='prayer_attendance_grant' then
+    if target.auth_user_id is null or target.role in ('owner', 'admin') then return null; end if;
+    insert into app_private.prayer_attendance_delegates as d(prayer_id, member_id, account_id)
+    values (prayer.id, target.id, target.auth_user_id)
+    on conflict (prayer_id, member_id) do update set account_id=excluded.account_id
+    where d.account_id<>excluded.account_id;
+    if found then
+      perform public.record_audit_log('permission.prayer_attendance.grant', 'prayer_meetings', prayer.id,
+        null, jsonb_build_object('member_id', target.id));
+    end if;
+    return '{"ok":true}';
+  end if;
+
+  if marking and gathering.id is null then
+    deadline := (prayer.event_date+1)::timestamp at time zone 'America/Los_Angeles';
+    insert into app_private.gatherings(prayer_id, event_date, opened_by, closes_at, expires_at, code_hash, prayer_board)
+    values (prayer.id, prayer.event_date, me.id, deadline, deadline+(select access_days from app_private.space_policy)*interval '24 hours',
+      sha256(convert_to(gen_random_uuid()::text, 'UTF8')), true) returning * into gathering;
+  end if;
+  if gathering.id is null then return '{"ok":true}'; end if;
+
+  if marking then
+    if target.auth_user_id is null then
+      insert into app_private.prayer_attendance_unlinked(session_id, member_id) values (gathering.id, target.id)
+      on conflict do nothing;
+    else
+      delete from app_private.prayer_attendance_unlinked where session_id=gathering.id and member_id=target.id;
+      insert into app_private.self_checkins as c(session_id, account, member, confirmed_at, self_reported)
+      values(gathering.id, target.auth_user_id, target.id, now_at, self_reporting and not is_admin)
+      on conflict(session_id, account, member) do update set
+        confirmed_at=case when c.revoked_at is null then coalesce(c.confirmed_at, excluded.confirmed_at)
+          else excluded.confirmed_at end,
+        revoked_at=null, self_reported=excluded.self_reported
+      where c.confirmed_at is null or c.revoked_at is not null or (c.self_reported and not excluded.self_reported);
+    end if;
+    if not found then return '{"ok":true}'; end if;
+  else
+    update app_private.self_checkins set revoked_at=now_at where session_id=gathering.id and member=target.id
+      and confirmed_at is not null and revoked_at is null;
+    get diagnostics removed_linked = row_count;
+    delete from app_private.prayer_attendance_unlinked where session_id=gathering.id and member_id=target.id;
+    if removed_linked>0 then
+      update app_private.shared_prayers set hidden=true, revision=gen_random_uuid()
+      where session_id=gathering.id and member=target.id;
+    elsif not found then return '{"ok":true}'; end if;
+  end if;
+  perform public.record_audit_log(case when marking then 'checkin.add' else 'checkin.revoke' end,
+    'gatherings', gathering.id, null, null, jsonb_build_object('member', target.id, 'event_date', prayer.event_date,
+      'retroactive', prayer.event_date<today, 'self_check', self_reporting) ||
+      case when marking then jsonb_build_object('self_reported', self_reporting and not is_admin) else '{}'::jsonb end);
+  return '{"ok":true}';
+end; $$;
+
+-- 083 moved the 080 implementation behind the public attendance guard.
+-- Only add a sanitized avatar to the two already-authorized topic projections.
+create or replace function app_private.my_gatherings(expected_account uuid,expected_member uuid,op text,args jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  me public.members := app_private.space_actor(expected_account,expected_member);
+  g app_private.gatherings;
+  c app_private.self_checkins;
+  ev record;
+  token text;
+  sid uuid := (args->>'session')::uuid;
+  deadline timestamptz;
+  target uuid;
+  target_account uuid;
+  prior app_private.shared_prayers;
+  present_id uuid;
+  confirmed boolean;
+  at_time timestamptz := statement_timestamp();
+  today date := (at_time at time zone 'America/Los_Angeles')::date;
+begin
+  if op='history' then
+    return coalesce((select jsonb_agg(h) from (
+      select e.event_date as date,e.title,r.status::text status from public.attendance_records r
+        join public.attendance_events e on e.id=r.event_id where r.member_id=me.id
+      union all
+      select s.event_date,null,'present' from app_private.self_checkins a join app_private.gatherings s on s.id=a.session_id
+        join public.prayer_meetings p on p.id=s.prayer_id and p.event_date=s.event_date
+        where a.member=me.id and a.account=auth.uid() and a.confirmed_at is not null and a.revoked_at is null and not s.cancelled
+      order by date desc,title limit 24 offset greatest(0,(args->>'offset')::integer)
+    ) h),'[]');
+  end if;
+  if op='sessions' then
+    -- Membership is independent of check-in. Never take a group id from the client.
+    return (case when args->'includeGroup'='true'::jsonb and me.group_id is not null then
+      jsonb_build_object('groupMembers',coalesce((
+        select jsonb_agg(jsonb_build_object(
+          'name',d.name,'avatar',d.profile_avatar,'self',d.id=me.id,
+          'leader',coalesce(d.id=t.leader_member_id,false)
+        ) order by (d.id=t.leader_member_id) desc,d.name,d.id)
+        from public.get_member_profile_directory() d
+        join public.groups t on t.id=d.group_id
+        join public.members m on m.id=d.id
+        where d.group_id=me.group_id and not (m.custom_fields @> '{"test_account":true}')
+      ),'[]'::jsonb))
+    else '{}'::jsonb end) || jsonb_build_object('groupName',(select name from public.groups where id=me.group_id),
+      'items',coalesce((select jsonb_agg(jsonb_build_object('source',e.source,'kind',e.kind,'scope',e.scope,
+        'label',e.label,'date',e.meeting_day,'session',s.id,'today',e.meeting_day=today,'until',s.expires_at,
+        'manager',e.manager and (s.id is null or e.kind in ('group','prayer') or s.opened_by=me.id),
+        'board',coalesce(s.prayer_board,false),'canCancel',e.kind<>'prayer' or s.opened_by=me.id,'closesAt',s.closes_at,
+        'eligible',e.kind in ('prayer','worship') or e.scope=me.group_id,
+        'restoreAvailable',coalesce(e.kind='group' and e.manager and e.meeting_day=today
+          and s.cancelled and s.expires_at>at_time,false),
+        'attendanceClosed',coalesce(s.closes_at<=at_time,false),
+        'sharingClosed',coalesce(s.prayer_sharing_closed,false),
+        'confirmed',coalesce(app_private.attended(s,me.id,auth.uid()),false),
+        'state',case when s.id is null then 'waiting' when s.cancelled then 'cancelled'
+          when a.revoked_at is not null then 'revoked' when s.closes_at<=at_time then 'closed'
+          when a.attempts>=5 and a.confirmed_at is null then 'limited' else 'open' end)
+        order by e.meeting_day desc,(e.kind='worship') desc,e.kind,e.source,e.scope)
+        from app_private.space_sessions(me) e left join app_private.gatherings s
+          on coalesce(s.event_id,s.prayer_id)=e.source and s.group_id is not distinct from e.scope and s.event_date=e.meeting_day
+        left join app_private.self_checkins a on a.session_id=s.id and a.member=me.id and a.account=auth.uid()),'[]'));
+  end if;
+  if op='open' then
+    select * into ev from app_private.space_sessions(me) e where e.source=(args->>'source')::uuid
+      and e.scope is not distinct from (args->>'scope')::uuid and e.manager and e.meeting_day=today;
+    if not found then return null; end if;
+    sid := gen_random_uuid();
+    token := upper(left(gen_random_uuid()::text,6));
+    deadline := least(at_time+interval '90 minutes',(today+1)::timestamp at time zone 'America/Los_Angeles');
+    insert into app_private.gatherings(id,event_id,group_id,prayer_id,event_date,opened_by,closes_at,expires_at,code_hash,prayer_board)
+      values(sid,case when ev.kind in ('group','worship') then ev.source end,ev.scope,case when ev.kind='prayer' then ev.source end,
+        today,me.id,deadline,case when ev.kind='worship' then (today+1)::timestamp at time zone 'America/Los_Angeles'
+          else deadline+(select access_days from app_private.space_policy)*interval '24 hours' end,
+        sha256(convert_to(sid::text||token,'UTF8')),ev.kind='prayer' and coalesce(args->'board'='true'::jsonb,false)) on conflict do nothing;
+    if not found then return '{"error":"changed"}'; end if;
+    perform public.record_audit_log('checkin.open','gatherings',sid);
+    return jsonb_build_object('code',token,'session',sid);
+  end if;
+
+  -- No expired session list, content, or count is returned.
+  if op='erase_closed' then
+    delete from app_private.shared_prayers p using app_private.gatherings s
+      where s.id=p.session_id and p.member=me.id and p.account=auth.uid()
+        and (p.hidden or s.prayer_sharing_closed or not app_private.attended(s,me.id,auth.uid()));
+    return '{"ok":true}';
+  end if;
+  -- Withdrawal is deletion. The owner can erase even after the sharing deadline.
+  if op='withdraw' then
+    delete from app_private.shared_prayers where session_id=sid and account=auth.uid() and member=me.id
+      and revision=(args->>'revision')::uuid;
+    if not found then return '{"error":"changed"}'; end if;
+    return '{"ok":true}';
+  end if;
+  if op in ('prayers','roster','board','candidates') then
+    select * into g from app_private.gatherings where id=sid;
+  else
+    select * into g from app_private.gatherings where id=sid for update;
+  end if;
+  if not found or g.expires_at<=at_time or (g.cancelled and op is distinct from 'restore_group') then
+    return null;
+  end if;
+  select * into ev from app_private.space_sessions(me) e where e.source=coalesce(g.event_id,g.prayer_id)
+    and e.scope is not distinct from g.group_id and e.meeting_day=g.event_date;
+  if not found then return null; end if;
+  if op='restore_group' then
+    if ev.kind<>'group' or not ev.manager or not g.cancelled or g.event_date<>today then return null; end if;
+    update app_private.gatherings
+    set cancelled=false, closes_at=least(g.closes_at,at_time), prayer_sharing_closed=true
+    where id=sid;
+    perform public.record_audit_log('checkin.cancel_corrected','gatherings',sid,
+      jsonb_build_object('cancelled',true,'closes_at',g.closes_at),
+      jsonb_build_object('cancelled',false,'closes_at',least(g.closes_at,at_time),'prayer_sharing_closed',true),
+      jsonb_build_object('group_id',g.group_id));
+    return '{"ok":true}';
+  end if;
+  -- A worship check-in cannot create or unlock a prayer circle. Correct official
+  -- attendance through the existing audited attendance tools, not a sharing revoke.
+  if ev.kind='worship' and op not in ('check','cancel','rotate','roster') then return null; end if;
+  -- Only today's prayer roster can be supplemented; never grant yourself access.
+  if op in ('candidates','confirm_prayer') then
+    if ev.kind<>'prayer' or not ev.manager or not g.prayer_board or g.event_date<>today then return null; end if;
+    if op='candidates' then
+      if nullif(trim(args->>'query'),'') is null then return '[]'; end if;
+      return coalesce((select jsonb_agg(candidate) from (
+        select m.id member,m.name,d.group_name from public.get_member_profile_directory() d
+          join public.members m on m.id=d.id
+          where m.id<>me.id and m.auth_user_id is not null
+            and not exists(select from public.deleted_auth_users where auth_user_id=m.auth_user_id)
+            and not app_private.attended(g,m.id,m.auth_user_id)
+            and strpos(lower(m.name),lower(trim(args->>'query')))=1
+          order by m.name,m.id limit 10
+      ) candidate),'[]');
+    end if;
+    target := (args->>'member')::uuid;
+    select m.auth_user_id into target_account from public.members m
+      where m.id=target and m.id<>me.id and m.status in ('active','care')
+        and coalesce(lower(trim(m.email)),'') not like '%@merged.local'
+        and not exists(select from public.deleted_auth_users where auth_user_id=m.auth_user_id)
+      for share;
+    if target_account is null then return null; end if;
+    insert into app_private.self_checkins as a(session_id,account,member,confirmed_at)
+      values(sid,target_account,target,now())
+      on conflict(session_id,account,member) do update set confirmed_at=now(),revoked_at=null
+      where a.confirmed_at is null or a.revoked_at is not null;
+    if not found then return '{"error":"changed"}'; end if;
+    perform public.record_audit_log('checkin.add','gatherings',sid,null,null,jsonb_build_object('member',target));
+    return '{"ok":true}';
+  end if;
+  if op in ('cancel','rotate','roster','revoke') then
+    if not ev.manager or (ev.kind='worship' and g.opened_by is distinct from me.id) then return null; end if;
+    if ev.kind='prayer' and op='cancel' and g.opened_by is distinct from me.id then return null; end if;
+    if op='roster' then
+      return coalesce((select jsonb_agg(jsonb_build_object('member',m.id,'name',m.name) order by m.name)
+        from app_private.self_checkins a join public.members m on m.id=a.member
+        where a.session_id=sid and app_private.attended(g,m.id,a.account)),'[]');
+    elsif op='rotate' and g.closes_at>at_time and today=g.event_date then
+      loop
+        token := upper(left(gen_random_uuid()::text,6));
+        exit when g.code_hash is distinct from sha256(convert_to(sid::text||token,'UTF8'));
+      end loop;
+      update app_private.gatherings set code_hash=sha256(convert_to(sid::text||token,'UTF8')) where id=sid;
+    elsif op='cancel' then
+      update app_private.gatherings set cancelled=true where id=sid;
+    elsif op='revoke' then
+      target := (args->>'member')::uuid;
+      update app_private.self_checkins set revoked_at=now() where session_id=sid and member=target
+        and confirmed_at is not null and revoked_at is null;
+      if not found then return null; end if;
+      if g.prayer_board then
+        -- Restoring attendance must not silently republish the person's previous words.
+        update app_private.shared_prayers set hidden=true,revision=gen_random_uuid()
+          where session_id=sid and member=target;
+      end if;
+    else return null;
+    end if;
+    perform public.record_audit_log('checkin.'||op,'gatherings',sid,null,null,jsonb_build_object('member',target));
+    return jsonb_build_object('ok',true,'code',token);
+  end if;
+
+  confirmed := app_private.attended(g,me.id,auth.uid());
+  if op='check' then
+    if confirmed then return '{"ok":true}'; end if;
+    if g.event_date<>today or at_time<g.opened_at or at_time>=g.closes_at
+      or (g.group_id is not null and me.group_id is distinct from g.group_id) then return null; end if;
+    insert into app_private.self_checkins(session_id,account,member) values(sid,auth.uid(),me.id) on conflict do nothing;
+    select * into c from app_private.self_checkins where session_id=sid and account=auth.uid() and member=me.id for update;
+    if c.revoked_at is not null or c.confirmed_at is not null then return null; end if;
+    if c.attempts>=5 then return '{"error":"limited"}'; end if;
+    if g.code_hash is distinct from sha256(convert_to(sid::text||upper(trim(args->>'code')),'UTF8')) then
+      update app_private.self_checkins set attempts=attempts+1 where session_id=sid and account=auth.uid() and member=me.id;
+      return jsonb_build_object('error',case when c.attempts>=4 then 'limited' else 'invalid' end);
+    end if;
+    if g.event_id is not null then
+      -- Never overwrite administrative decisions, notes, or checker identity.
+      insert into public.attendance_records(event_id,member_id,status,checked_by_member_id,checked_at)
+        values(g.event_id,me.id,'present',me.id,now()) on conflict(event_id,member_id) do nothing returning id into present_id;
+      if present_id is null then
+        perform 1 from public.attendance_records where event_id=g.event_id and member_id=me.id and status='present' for update;
+        if not found then return '{"error":"correction"}'; end if;
+      end if;
+    end if;
+    update app_private.self_checkins set confirmed_at=now() where session_id=sid and account=auth.uid() and member=me.id;
+    perform public.record_audit_log('checkin.confirm','gatherings',sid,null,null,jsonb_build_object('attendance',present_id));
+    return '{"ok":true}';
+  end if;
+  if not confirmed or g.prayer_sharing_closed then return null; end if;
+  if op='board' and g.prayer_board and ev.kind='prayer' then
+    return coalesce((select jsonb_agg(jsonb_build_object(
+      'avatar',jsonb_build_object('kind','preset','preset',
+        case when m.custom_fields->'profile_avatar'->>'kind'='preset'
+          and app_private.is_member_avatar_preset(m.custom_fields->'profile_avatar'->>'preset')
+        then m.custom_fields->'profile_avatar'->>'preset' else 'default' end),
+      'name',m.name,'mine',m.id=me.id,'member',case when ev.manager then m.id end,
+      'body',p.body,'revision',p.revision,'managed',coalesce(p.managed,false))
+      order by (m.id=me.id) desc,m.name,m.id)
+      from app_private.self_checkins a join public.members m on m.id=a.member
+      left join app_private.shared_prayers p on p.session_id=a.session_id and p.member=a.member
+        and p.account=a.account and not p.hidden
+      where a.session_id=sid and app_private.attended(g,m.id,a.account)),'[]');
+  end if;
+  if op='prayers' then
+    return coalesce((select jsonb_agg(jsonb_build_object(
+      'avatar',jsonb_build_object('kind','preset','preset',
+        case when m.custom_fields->'profile_avatar'->>'kind'='preset'
+          and app_private.is_member_avatar_preset(m.custom_fields->'profile_avatar'->>'preset')
+        then m.custom_fields->'profile_avatar'->>'preset' else 'default' end),
+      'name',m.name,'body',p.body,'mine',p.account=auth.uid(),
+        'revision',p.revision) order by p.consent_at)
+      from app_private.shared_prayers p join public.members m on m.id=p.member
+      where p.session_id=sid and not p.hidden and app_private.attended(g,p.member,p.account)),'[]');
+  elsif op in ('share','share_for') and args->'consent'='true'::jsonb and length(trim(args->>'body')) between 1 and 1500 then
+    target := me.id;
+    target_account := auth.uid();
+    if op='share_for' then
+      if ev.kind<>'prayer' or not g.prayer_board or not ev.manager then return null; end if;
+      target := (args->>'member')::uuid;
+      select account into target_account from app_private.self_checkins a
+        where a.session_id=sid and a.member=target and a.member<>me.id
+          and app_private.attended(g,a.member,a.account);
+      if not found then return null; end if;
+    end if;
+    select * into prior from app_private.shared_prayers
+      where session_id=sid and account=target_account and member=target for update;
+    if (args->>'revision')::uuid is distinct from (case when not prior.hidden then prior.revision end)
+      then return '{"error":"changed"}'; end if;
+    insert into app_private.shared_prayers(session_id,account,member,body,managed)
+      values(sid,target_account,target,trim(args->>'body'),op='share_for')
+      on conflict(session_id,account,member) do update set body=excluded.body,managed=excluded.managed,
+        consent_at=now(),revision=gen_random_uuid(),hidden=false;
+    if op='share_for' then
+      perform public.record_audit_log('prayer.edit_for','gatherings',sid,null,null,jsonb_build_object('member',target));
+    end if;
+    return '{"ok":true}';
+  end if;
+  return null;
+end; $$;
+revoke all on function app_private.my_gatherings(uuid,uuid,text,jsonb) from public,anon,authenticated,service_role;
+
+-- Capability-scoped research memory. No public result includes this checkpoint.
+alter table public.prayer_generation_requests
+  add column if not exists resource_retry_checkpoint jsonb,
+  add column if not exists resource_review jsonb;
+
+create or replace function public.get_prayer_resource_research(p_id uuid, p_token text)
+returns jsonb language plpgsql security definer set search_path = pg_catalog, public
+as $$
+declare request public.prayer_generation_requests%rowtype;
+        history jsonb; usage jsonb;
+begin
+  request := public.lock_prayer_generation_callback(p_id, p_token);
+  if request.status not in ('queued','running') or request.api_trigger_id is distinct from 'responses_v1' then
+    raise exception 'Research request is no longer active.';
+  end if;
+  -- Only previously published material from the last 90 days, with four public link/identity fields.
+  -- No account IDs, private drafts, dates, old asset URLs, or devotional metadata leave this RPC.
+  with wanted as (
+    select distinct nullif(lower(regexp_replace(split_part(regexp_replace(value, ' +[-–—/] +', ' / '), ' / ', 1), '[[:space:][:punct:]]+', '', 'g')), '') as title
+    from jsonb_array_elements_text((request.input->'beforeSongs') || (request.input->'afterSongs'))
+  ), recent as (
+    select r.result
+    from public.prayer_generation_requests r join public.prayer_meetings m on m.id=r.meeting_id
+    where r.status='completed' and r.event_date >= request.event_date - 90
+      and r.event_date < request.event_date and jsonb_typeof(r.result->'songs')='array'
+    order by r.event_date desc, r.created_at desc limit 40
+  ), links as (
+    select distinct song.value->>'title' as title, song.value->>'artist' as artist,
+      song.value->>'lyricsUrl' as "lyricsUrl", song.value->>'scoreSourceUrl' as "scoreSourceUrl"
+    from recent r cross join lateral jsonb_array_elements(r.result->'songs') as song
+    join wanted w on w.title = lower(regexp_replace(song.value->>'title', '[[:space:][:punct:]]+', '', 'g'))
+      or w.title = lower(regexp_replace(split_part(regexp_replace(song.value->>'requestedTitle', ' +[-–—/] +', ' / '), ' / ', 1), '[[:space:][:punct:]]+', '', 'g'))
+    where song.value->'lyricsVerified'='true' and song.value->'scoreImageVerified'='true'
+  )
+  select coalesce(jsonb_agg(to_jsonb(bounded)), '[]') into history
+    from (select * from links order by title, artist, "lyricsUrl", "scoreSourceUrl" limit 24) bounded;
+  select jsonb_build_object(
+    'searches', coalesce(sum(u.search_calls),0),
+    'researchResponses', count(*) filter(where u.stage='research'),
+    'outputTokens', coalesce(sum(u.output_tokens) filter(where u.stage='research'),0)
+  ) into usage from public.prayer_api_usage u where u.request_id=p_id;
+  return jsonb_build_object('history',history,'usage',usage,'checkpoint',request.resource_retry_checkpoint,
+    'reviewCheckpoint',case when request.resource_review->>'responseId'=request.run_id then request.resource_review->'checkpoint' end);
+end;
+$$;
+revoke all on function public.get_prayer_resource_research(uuid,text) from public;
+grant execute on function public.get_prayer_resource_research(uuid,text) to anon, authenticated;
+
+-- A charged image inspection can run once per provider response. A resumed worker
+-- can read a completed checkpoint or continue with source-only validation.
+create or replace function public.checkpoint_prayer_resource_review(p_id uuid, p_token text, p_response_id text, p_checkpoint jsonb)
+returns jsonb language plpgsql security definer set search_path = pg_catalog, public
+as $$
+declare request public.prayer_generation_requests%rowtype;
+begin
+  request := public.lock_prayer_generation_callback(p_id, p_token);
+  if request.status not in ('queued','running') or request.api_trigger_id is distinct from 'responses_v1'
+    or p_response_id is null or request.run_id is distinct from p_response_id then raise exception 'Research response is no longer active.'; end if;
+  if p_checkpoint is null then
+    if request.resource_review->>'responseId' = p_response_id then
+      return jsonb_build_object('claimed',false,'checkpoint',request.resource_review->'checkpoint',
+        'pending',not (request.resource_review ? 'checkpoint') and
+          (request.resource_review->>'reservedAt')::timestamptz > clock_timestamp()-interval '75 seconds');
+    end if;
+    update public.prayer_generation_requests set resource_review=jsonb_build_object('responseId',p_response_id,'reservedAt',clock_timestamp()) where id=p_id;
+    return jsonb_build_object('claimed',true,'checkpoint',null);
+  end if;
+  if request.resource_review->>'responseId' is distinct from p_response_id or jsonb_typeof(p_checkpoint) <> 'object'
+    or (p_checkpoint - array['songs','devotional','verifiedAt']) <> '{}'
+    or octet_length(p_checkpoint::text) > 180000 or strpos(p_checkpoint::text,p_token) > 0
+    or jsonb_typeof(p_checkpoint->'songs') is distinct from 'array' then raise exception 'Invalid research review.'; end if;
+  if jsonb_array_length(p_checkpoint->'songs') <> jsonb_array_length(request.input->'beforeSongs') + jsonb_array_length(request.input->'afterSongs') then
+    raise exception 'Invalid research review.';
+  end if;
+  if not (request.resource_review ? 'checkpoint') then
+    update public.prayer_generation_requests set resource_review=request.resource_review||jsonb_build_object('checkpoint',p_checkpoint)
+      where id=p_id returning * into request;
+  end if;
+  return jsonb_build_object('claimed',false,'checkpoint',request.resource_review->'checkpoint');
+end;
+$$;
+revoke all on function public.checkpoint_prayer_resource_review(uuid,text,text,jsonb) from public;
+grant execute on function public.checkpoint_prayer_resource_review(uuid,text,text,jsonb) to anon, authenticated;
+
+-- Persist verified sibling results in the same transaction that reserves the one retry.
+-- Missing acknowledgements may replay only the existing idempotent commit, never the paid POST.
+create or replace function public.reserve_prayer_resource_retry(p_id uuid, p_token text, p_previous_response_id text, p_checkpoint jsonb)
+returns boolean language plpgsql security definer set search_path = pg_catalog, public
+as $$
+declare request public.prayer_generation_requests%rowtype;
+begin
+  request := public.lock_prayer_generation_callback(p_id, p_token);
+  if request.status not in ('queued','running') or request.api_trigger_id is distinct from 'responses_v1'
+    or request.resource_retry_checkpoint is not null or request.run_id is distinct from p_previous_response_id then return false; end if;
+  if p_checkpoint is null or jsonb_typeof(p_checkpoint) <> 'object'
+    or (p_checkpoint - array['songs','devotional','verifiedAt']) <> '{}'
+    or octet_length(p_checkpoint::text) > 180000 or strpos(p_checkpoint::text, p_token) > 0
+    or jsonb_typeof(p_checkpoint->'songs') is distinct from 'array' then raise exception 'Invalid research checkpoint.'; end if;
+  if jsonb_array_length(p_checkpoint->'songs') <> jsonb_array_length(request.input->'beforeSongs') + jsonb_array_length(request.input->'afterSongs') then
+    raise exception 'Invalid research checkpoint.';
+  end if;
+  if not public.reserve_prayer_research_step(p_id, p_token, p_previous_response_id) then return false; end if;
+  update public.prayer_generation_requests set resource_retry_checkpoint=p_checkpoint where id=p_id;
+  return true;
+end;
+$$;
+revoke all on function public.reserve_prayer_resource_retry(uuid,text,text,jsonb) from public;
+grant execute on function public.reserve_prayer_resource_retry(uuid,text,text,jsonb) to anon, authenticated;
+
+-- Preserve all checks from 059 and allow only canonical, server-verified alternate track pages.
+create or replace function public.valid_prayer_generation_result(p_input jsonb, p_entries jsonb, p_result jsonb)
+returns boolean language plpgsql immutable set search_path = pg_catalog, public
+as $$
+declare song jsonb; entry jsonb; devotional jsonb; note jsonb; position integer; row_index integer;
+  before_count integer; song_count integer; requested_title text; url_key text; bible_url text; verse_match text[]; end_chapter integer;
+  score_pages jsonb; score_labels jsonb; score_page jsonb; page_index integer;
+  book_names text[] := array['창세기','출애굽기','레위기','민수기','신명기','여호수아','사사기','룻기','사무엘상','사무엘하','열왕기상','열왕기하','역대상','역대하','에스라','느헤미야','에스더','욥기','시편','잠언','전도서','아가','이사야','예레미야','예레미야애가','에스겔','다니엘','호세아','요엘','아모스','오바댜','요나','미가','나훔','하박국','스바냐','학개','스가랴','말라기','마태복음','마가복음','누가복음','요한복음','사도행전','로마서','고린도전서','고린도후서','갈라디아서','에베소서','빌립보서','골로새서','데살로니가전서','데살로니가후서','디모데전서','디모데후서','디도서','빌레몬서','히브리서','야고보서','베드로전서','베드로후서','요한일서','요한이서','요한삼서','유다서','요한계시록'];
+begin
+  if jsonb_typeof(p_input->'beforeSongs') is distinct from 'array' or jsonb_typeof(p_input->'afterSongs') is distinct from 'array' then return false; end if;
+  before_count := jsonb_array_length(p_input->'beforeSongs');
+  song_count := before_count + jsonb_array_length(p_input->'afterSongs');
+  if song_count not between 1 and 8 then return false; end if;
+  if jsonb_typeof(p_entries) is distinct from 'array' or jsonb_typeof(p_result) is distinct from 'object' then return false; end if;
+  if jsonb_array_length(p_entries) <> song_count + 4 or octet_length(p_entries::text) > 60000
+    or octet_length(p_result::text) > 65000
+    or (p_result - array['songs','devotional','notes']) <> '{}'::jsonb
+    or jsonb_typeof(p_result->'songs') is distinct from 'array'
+    or jsonb_typeof(p_result->'devotional') is distinct from 'object'
+    or jsonb_typeof(p_result->'notes') is distinct from 'array' then return false; end if;
+  if jsonb_array_length(p_result->'songs') <> song_count or jsonb_array_length(p_result->'notes') > 8 then return false; end if;
+  if p_entries->0 <> jsonb_build_object('title','기도','detail','시작기도')
+    or p_entries->(before_count + 1) <> jsonb_build_object('title','기도','detail',E'릴레이 기도\n마무리 기도')
+    or p_entries->(song_count + 3) <> jsonb_build_object('title','기도','detail',E'통성기도\n마무리 기도') then return false; end if;
+  for position in 0..(song_count - 1) loop
+    song := p_result->'songs'->position;
+    row_index := case when position < before_count then position + 1 else position + 3 end;
+    entry := p_entries->row_index;
+    requested_title := case when position < before_count then p_input->'beforeSongs'->>position else p_input->'afterSongs'->>(position - before_count) end;
+    if jsonb_typeof(song) is distinct from 'object' or jsonb_typeof(entry) is distinct from 'object' then return false; end if;
+    if (song - array['requestedTitle','title','artist','lyricsUrl','scoreImageUrl','additionalScoreImageUrls','scoreSourceUrl','scoreKey','lyricsVerified','scoreImageVerified','verifiedAt']) <> '{}'::jsonb
+      or song->>'requestedTitle' is distinct from requested_title
+      or jsonb_typeof(song->'requestedTitle') is distinct from 'string'
+      or jsonb_typeof(song->'title') is distinct from 'string'
+      or char_length(btrim(song->>'title')) not between 1 and 120 or (song->>'title') ~ '[[:cntrl:]]'
+      or jsonb_typeof(song->'artist') is distinct from 'string'
+      or char_length(btrim(song->>'artist')) not between 1 and 120 or (song->>'artist') ~ '[[:cntrl:]]'
+      or song->'lyricsVerified' is distinct from 'true'::jsonb
+      or song->'scoreImageVerified' is distinct from 'true'::jsonb
+      or jsonb_typeof(song->'verifiedAt') is distinct from 'string'
+      or char_length(song->>'verifiedAt') > 64
+      or (song->>'verifiedAt') !~ '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?Z$'
+      or (song ? 'scoreKey' and (jsonb_typeof(song->'scoreKey') is distinct from 'string' or char_length(btrim(song->>'scoreKey')) not between 1 and 40 or (song->>'scoreKey') ~ '[[:cntrl:]]'))
+      then return false; end if;
+    foreach url_key in array array['lyricsUrl','scoreImageUrl','scoreSourceUrl'] loop
+      if jsonb_typeof(song->url_key) is distinct from 'string' or char_length(song->>url_key) > 2000
+        or (song->>url_key) !~ '^https://[A-Za-z0-9][A-Za-z0-9.-]*[.][A-Za-z]{2,}(:[0-9]+)?([/?#][^[:space:]]*)?$' then return false; end if;
+    end loop;
+    if song ? 'additionalScoreImageUrls' then
+      if jsonb_typeof(song->'additionalScoreImageUrls') is distinct from 'array' then return false; end if;
+      if jsonb_array_length(song->'additionalScoreImageUrls') > 8 then return false; end if;
+    end if;
+    score_pages := jsonb_build_array(song->>'scoreImageUrl') || coalesce(song->'additionalScoreImageUrls','[]'::jsonb);
+    if (select count(distinct value) from jsonb_array_elements(score_pages)) <> jsonb_array_length(score_pages) then return false; end if;
+    score_labels := jsonb_build_object(song->>'lyricsUrl','가사');
+    page_index := 0;
+    for score_page in select value from jsonb_array_elements(score_pages) loop
+      page_index := page_index + 1;
+      if jsonb_typeof(score_page) is distinct from 'string'
+        or char_length(score_page #>> '{}') > 2000
+        or (score_page #>> '{}') !~ '^https://[A-Za-z0-9][A-Za-z0-9.-]*[.][A-Za-z]{2,}(:[0-9]+)?([/?#][^[:space:]]*)?$'
+        or (score_page #>> '{}') in (song->>'lyricsUrl',song->>'scoreSourceUrl',p_result#>>'{devotional,sourceUrl}')
+        or (score_page #>> '{}') ~* '^https://([A-Za-z0-9-]+[.])*(duranno[.]com|fondant[.]kr|cgntv[.]net)([:/?#]|$)'
+        then return false; end if;
+      score_labels := score_labels || jsonb_build_object(score_page #>> '{}',case when jsonb_array_length(score_pages)=1 then '악보' else '악보 '||page_index end);
+    end loop;
+    if ((song->>'lyricsUrl') !~ '^https://music[.]bugs[.]co[.]kr/track/[0-9]+/?$'
+      and (song->>'lyricsUrl') !~ '^https://www[.]melon[.]com/song/detail[.]htm[?]songId=[0-9]{1,18}$'
+      and (song->>'lyricsUrl') !~ '^https://www[.]genie[.]co[.]kr/detail/songInfo[?]xgnm=[0-9]{1,18}$')
+      or entry->>'title' is distinct from '찬양' or entry->>'detail' is distinct from song->>'title'
+      or song->>'scoreImageUrl' = song->>'lyricsUrl' or song->>'scoreImageUrl' = song->>'scoreSourceUrl'
+      or (song->>'scoreImageUrl') ~* '^https://([A-Za-z0-9-]+[.])*(duranno[.]com|fondant[.]kr|cgntv[.]net)([:/?#]|$)'
+      or song->>'scoreImageUrl' = p_result#>>'{devotional,sourceUrl}'
+      or (entry - array['title','detail','sourceUrl','additionalSourceUrls','sourceLabels']) <> '{}'::jsonb
+      or entry->>'sourceUrl' is distinct from song->>'lyricsUrl'
+      or entry->'additionalSourceUrls' is distinct from score_pages
+      or entry->'sourceLabels' is distinct from score_labels
+      then return false; end if;
+  end loop;
+  devotional := p_result->'devotional';
+  if (devotional - array['date','title','book','chapter','passage','sourceUrl','verifiedAt']) <> '{}'::jsonb
+    or devotional->>'date' is distinct from p_input->>'eventDate'
+    or jsonb_typeof(devotional->'date') is distinct from 'string'
+    or jsonb_typeof(devotional->'title') is distinct from 'string'
+    or char_length(btrim(devotional->>'title')) not between 1 and 120 or (devotional->>'title') ~ '[[:cntrl:]]'
+    or jsonb_typeof(devotional->'passage') is distinct from 'string'
+    or char_length(btrim(devotional->>'passage')) not between 1 and 120 or (devotional->>'passage') ~ '[[:cntrl:]]'
+    or jsonb_typeof(devotional->'book') is distinct from 'number' or (devotional->>'book') !~ '^[1-9][0-9]?$'
+    or jsonb_typeof(devotional->'chapter') is distinct from 'number' or (devotional->>'chapter') !~ '^[1-9][0-9]{0,2}$'
+    or jsonb_typeof(devotional->'sourceUrl') is distinct from 'string' or char_length(devotional->>'sourceUrl') > 2000
+    or (devotional->>'sourceUrl') !~ '^https://(www[.])?(duranno[.]com|fondant[.]kr)([/?#][^[:space:]]*)?$'
+    or jsonb_typeof(devotional->'verifiedAt') is distinct from 'string' or char_length(devotional->>'verifiedAt') > 64
+    or (devotional->>'verifiedAt') !~ '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?Z$' then return false; end if;
+  bible_url := 'http://www.holybible.or.kr/mobile/B_GAE/cgi-m/bibleftxt.php?VR=GAE&VL='
+    || (devotional->>'book') || '&CN=' || (devotional->>'chapter') || '&CV=99';
+  if not public.is_prayer_bible_link(bible_url) then return false; end if;
+  verse_match := regexp_match(devotional->>'passage', '^' || book_names[(devotional->>'book')::integer]
+    || ' ' || (devotional->>'chapter') || ':([1-9][0-9]{0,2})(?:[-–](?:([1-9][0-9]{0,2}):)?([1-9][0-9]{0,2}))?$');
+  if verse_match is null then return false; end if;
+  end_chapter := coalesce(verse_match[2]::integer,(devotional->>'chapter')::integer);
+  if end_chapter < (devotional->>'chapter')::integer
+    or not public.is_prayer_bible_link('http://www.holybible.or.kr/mobile/B_GAE/cgi-m/bibleftxt.php?VR=GAE&VL='
+      ||(devotional->>'book')||'&CN='||end_chapter||'&CV=99')
+    or (end_chapter = (devotional->>'chapter')::integer and coalesce(verse_match[3]::integer,verse_match[1]::integer) < verse_match[1]::integer)
+    then return false; end if;
+  entry := p_entries->(before_count + 2);
+  if not public.is_prayer_bible_link(bible_url) or jsonb_typeof(entry) is distinct from 'object'
+    or (entry - array['title','detail','sourceUrl','additionalSourceUrls','sourceLabels']) <> '{}'::jsonb
+    or entry->>'title' is distinct from '묵상/나눔'
+    or entry->>'detail' is distinct from (devotional->>'passage') || E'\n생명의삶 — ' || (devotional->>'title')
+    or entry->>'sourceUrl' is distinct from bible_url
+    or (entry ? 'additionalSourceUrls' and entry->'additionalSourceUrls' <> '[]'::jsonb) then return false; end if;
+  for note in select * from jsonb_array_elements(p_result->'notes') loop
+    if jsonb_typeof(note) is distinct from 'string' or char_length(btrim(note #>> '{}')) not between 1 and 300 then return false; end if;
+  end loop;
+  return true;
+end;
+$$;
+revoke all on function public.valid_prayer_generation_result(jsonb, jsonb, jsonb) from public, anon, authenticated;
+
+-- Published prayer regeneration always ends in a private, version-bound draft.
+create or replace function public.create_prayer_generation_request(p_id uuid, p_input jsonb, p_token_hash text)
+returns jsonb language plpgsql security definer set search_path = pg_catalog, public
+as $$
+declare v_member_id uuid; request public.prayer_generation_requests%rowtype; v_event_date date; song jsonb; replacement jsonb;
+begin
+  v_member_id := public.require_prayer_generation_member();
+  if p_id is null or p_token_hash is null or p_token_hash !~ '^[a-f0-9]{64}$'
+    or jsonb_typeof(p_input) is distinct from 'object' then raise exception '생성 요청을 확인해주세요.'; end if;
+  if (p_input - array['eventDate','beforeSongs','afterSongs','replacement']) <> '{}'::jsonb
+    or jsonb_typeof(p_input->'eventDate') is distinct from 'string' or (p_input->>'eventDate') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+    or jsonb_typeof(p_input->'beforeSongs') is distinct from 'array'
+    or jsonb_typeof(p_input->'afterSongs') is distinct from 'array' then raise exception '날짜와 찬양을 확인해주세요.'; end if;
+  if jsonb_array_length(p_input->'beforeSongs') + jsonb_array_length(p_input->'afterSongs') not between 1 and 8 then
+    raise exception '찬양은 총 1~8곡을 입력해주세요.';
+  end if;
+  begin v_event_date := (p_input->>'eventDate')::date;
+  exception when invalid_datetime_format or datetime_field_overflow then raise exception '올바른 날짜를 선택해주세요.'; end;
+  for song in select * from jsonb_array_elements((p_input->'beforeSongs') || (p_input->'afterSongs')) loop
+    if jsonb_typeof(song) is distinct from 'string' or char_length(btrim(song #>> '{}')) not between 1 and 120
+      or (song #>> '{}') <> btrim(song #>> '{}') or (song #>> '{}') ~ '[[:cntrl:]]' then
+      raise exception '찬양 제목을 120자 이내로 입력해주세요.';
+    end if;
+  end loop;
+  -- Serialize a member's admissions so simultaneous requests cannot evade limits.
+  perform pg_advisory_xact_lock(hashtext('newavely.prayer_generation'), hashtext(v_member_id::text));
+  perform public.expire_prayer_generation_requests(v_member_id);
+  select * into request from public.prayer_generation_requests where id = p_id;
+  if found then
+    if request.member_id is distinct from v_member_id or request.requester_auth_user_id is distinct from auth.uid()
+      or request.input is distinct from p_input or request.token_hash is distinct from p_token_hash then
+      raise exception '같은 요청 번호의 입력이 다릅니다. 새로 요청해주세요.';
+    end if;
+    return public.prayer_generation_public(request);
+  end if;
+  if p_input ? 'replacement' then
+    replacement := p_input->'replacement';
+    if jsonb_typeof(replacement) is distinct from 'object' or (replacement - 'id' - 'version') <> '{}'
+      or jsonb_typeof(replacement->'id') is distinct from 'string'
+      or replacement->>'id' !~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+      or jsonb_typeof(replacement->'version') is distinct from 'number'
+      or replacement->>'version' !~ '^[1-9][0-9]{0,9}$' then
+      raise exception '다시 생성할 기도회와 버전을 확인해주세요.';
+    end if;
+    if not exists (select 1 from public.prayer_meetings as meeting
+      where meeting.id=(replacement->>'id')::uuid and meeting.event_date=v_event_date
+        and meeting.version::text=replacement->>'version') then
+      raise exception '공개된 기도회가 변경됐습니다. 최신 순서에서 다시 생성해주세요.';
+    end if;
+  elsif exists (select 1 from public.prayer_meetings as meeting where meeting.event_date = v_event_date) then
+    raise exception '해당 날짜의 기도회가 이미 있습니다. 기존 기도회를 확인해주세요.';
+  end if;
+  update public.prayer_generation_requests as expired
+    set status = 'failed', message = '요청 시간이 만료되었습니다. 새로 생성해주세요.', updated_at = clock_timestamp()
+    where expired.event_date = v_event_date and expired.status in ('queued','running')
+      and expired.expires_at <= clock_timestamp();
+  if (select count(*) from public.prayer_generation_requests as recent
+    where recent.member_id = v_member_id and recent.created_at >= clock_timestamp() - interval '1 hour') >= 5 then
+    raise exception '기도회 자동 생성은 한 시간에 다섯 번까지 요청할 수 있습니다.';
+  end if;
+  if (select count(*) from public.prayer_generation_requests as pending
+    where pending.member_id = v_member_id and pending.status in ('queued','running')) >= 2 then
+    raise exception '진행 중인 생성 요청을 마치거나 취소한 뒤 다시 요청해주세요.';
+  end if;
+  insert into public.prayer_generation_requests(id, member_id, requester_auth_user_id, event_date, input, token_hash)
+    values(p_id, v_member_id, auth.uid(), v_event_date, p_input, p_token_hash) returning * into request;
+  perform public.record_audit_log('prayer_generation.create', 'prayer_generation_requests', request.id, null,
+    jsonb_build_object('event_date',request.event_date,'input',request.input,'status',request.status), '{}'::jsonb);
+  return public.prayer_generation_public(request);
+exception when unique_violation then
+  raise exception '해당 날짜의 생성 요청이 이미 진행 중입니다. 잠시 후 기도회를 확인해주세요.';
+end;
+$$;
+revoke all on function public.create_prayer_generation_request(uuid, jsonb, text) from public, anon;
+grant execute on function public.create_prayer_generation_request(uuid, jsonb, text) to authenticated;
+
+create or replace function public.complete_prayer_generation_request(p_id uuid, p_token text, p_entries jsonb, p_result jsonb)
+returns jsonb language plpgsql security definer set search_path = pg_catalog, public
+as $$
+declare request public.prayer_generation_requests%rowtype; saved jsonb;
+  prior_sub text; prior_claims text; date_conflict boolean := false; checked jsonb; verified_at timestamptz;
+begin
+  request := public.lock_prayer_generation_callback(p_id, p_token);
+  if request.status = 'completed'
+    or (request.input ? 'replacement' and request.status = 'needs_input' and request.draft is not null) then return public.prayer_generation_public(request); end if;
+  if request.status not in ('queued','running') then raise exception '종료된 생성 요청입니다. 새로 요청해주세요.'; end if;
+  if strpos(p_entries::text,p_token) > 0 or strpos(p_result::text,p_token) > 0
+    or not public.valid_prayer_generation_result(request.input, p_entries, p_result) then
+    raise exception '찬양, 악보, 말씀의 확인 결과를 다시 확인해주세요.';
+  end if;
+  for checked in select * from jsonb_array_elements((p_result->'songs') || jsonb_build_array(p_result->'devotional')) loop
+    begin verified_at := (checked->>'verifiedAt')::timestamptz;
+    exception when invalid_datetime_format or datetime_field_overflow then
+      raise exception '자료를 이번 요청에서 다시 확인해주세요.';
+    end;
+    if verified_at > clock_timestamp() + interval '5 minutes'
+      or verified_at < greatest(request.created_at - interval '5 minutes', clock_timestamp() - interval '24 hours') then
+      raise exception '자료를 이번 요청에서 다시 확인해주세요.';
+    end if;
+  end loop;
+  -- A delegated AI run can only prepare a private replacement. Publishing
+  -- still requires the registered editor and its original version check.
+  if request.input ? 'replacement' then
+    update public.prayer_generation_requests set status='needs_input',
+      draft=jsonb_build_object('eventDate',request.event_date,'entries',p_entries,'issues','[]'::jsonb),
+      message='새 순서지 초안이 준비됐습니다. 검토 후 게시하면 공개본에 반영됩니다.',
+      updated_at=clock_timestamp()
+      where id=request.id returning * into request;
+    return public.prayer_generation_public(request);
+  end if;
+  if exists (select 1 from public.prayer_meetings where event_date = request.event_date) then
+    date_conflict := true;
+  else
+    -- The capability has already been checked and its original member is locked.
+    -- Delegate only this new, fixed-date save to the existing validation/audit RPC.
+    -- No caller-supplied identity, meeting ID, version or event date is accepted.
+    prior_sub := current_setting('request.jwt.claim.sub', true);
+    prior_claims := current_setting('request.jwt.claims', true);
+    begin
+      perform set_config('request.jwt.claim.sub', request.requester_auth_user_id::text, true);
+      perform set_config('request.jwt.claims', jsonb_build_object('sub',request.requester_auth_user_id,'role','authenticated')::text, true);
+      saved := public.save_prayer_meeting(null, 0, request.event_date, p_entries);
+      perform public.record_audit_log('prayer_generation.complete','prayer_generation_requests',request.id,
+        null,jsonb_build_object('meeting_id',saved->'id','status','completed'),jsonb_build_object('source','workspace_agent'));
+      perform set_config('request.jwt.claim.sub', coalesce(prior_sub,''), true);
+      perform set_config('request.jwt.claims', coalesce(prior_claims,''), true);
+    exception when others then
+      perform set_config('request.jwt.claim.sub', coalesce(prior_sub,''), true);
+      perform set_config('request.jwt.claims', coalesce(prior_claims,''), true);
+      -- A manual save may win the date uniqueness race after the first check.
+      -- Preserve that meeting and expose a conflict; all other save errors escape.
+      if sqlstate = 'P0001' and exists (select 1 from public.prayer_meetings where event_date = request.event_date) then
+        date_conflict := true;
+      else raise; end if;
+    end;
+  end if;
+  if date_conflict then
+    update public.prayer_generation_requests set status = 'needs_input',
+      message = '해당 날짜의 기도회가 이미 만들어졌습니다. 기존 기도회를 확인해주세요.', updated_at = clock_timestamp()
+      where id = request.id returning * into request;
+  else
+    update public.prayer_generation_requests set status = 'completed', message = '기도회를 생성하고 저장했습니다.',
+      meeting_id = (saved->>'id')::uuid, result = p_result, updated_at = clock_timestamp()
+      where id = request.id returning * into request;
+  end if;
+  return public.prayer_generation_public(request);
+end;
+$$;
+revoke all on function public.complete_prayer_generation_request(uuid, text, jsonb, jsonb) from public;
+grant execute on function public.complete_prayer_generation_request(uuid, text, jsonb, jsonb) to anon, authenticated;
+
+-- Filter the shared board before applying its row limit, across all member roles.
+create or replace function public.get_community_notes()
+returns table(member_id uuid, member_name text, group_name text, message text, updated_at timestamptz)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if auth.uid() is null or public.is_registered_member() is not true
+    or exists (select 1 from public.deleted_auth_users d where d.auth_user_id = auth.uid()) then
+    raise exception 'community_notes_forbidden' using errcode = '42501';
+  end if;
+  return query
+    select n.member_id, m.name, g.name, n.message, n.updated_at
+    from public.member_status_messages n
+    join public.members m on m.id = n.member_id
+    left join public.groups g on g.id = m.group_id
+    where m.status in ('active','care')
+      and coalesce(m.email, '') not ilike '%@merged.local'
+      and not (coalesce(m.custom_fields, '{}'::jsonb) @> '{"test_account":true}')
+    order by n.updated_at desc, n.member_id
+    limit 24;
+end;
+$$;
+revoke all on function public.get_community_notes() from public, anon;
+grant execute on function public.get_community_notes() to authenticated;
+
+-- Project only locally hosted preset keys for lines in the current public order.
+-- No caller-supplied meeting or name can be used to look up a profile.
+create or replace function public.get_latest_prayer_meeting()
+returns jsonb language sql stable security definer set search_path = ''
+as $$
+  with latest as (
+    select id, event_date, entries, version, created_at, updated_at
+    from public.prayer_meetings
+    order by event_date desc limit 1
+  ), lines as (
+    select (entry.position - 1)::text || ':' || (line.position - 1)::text as slot,
+      regexp_replace(line.text, '^[[:space:]]+|[[:space:]]+$', '', 'g') as text
+    from latest
+    cross join lateral jsonb_array_elements(latest.entries) with ordinality as entry(value, position)
+    cross join lateral regexp_split_to_table(entry.value->>'detail', E'\n') with ordinality as line(text, position)
+    where entry.value->>'title' = '기도'
+  ), names as (
+    select slot, parsed[3] is not null as assigned,
+      normalize(regexp_replace(case when parsed is null then text else coalesce(parsed[4], '') end,
+        '^[[:space:]]+|[[:space:]]+$', '', 'g')) as name
+    from (
+      select slot, text, regexp_match(text,
+        '^((시작|릴레이|통성|마무리|대표|오프닝) ?기도|기도)(?:(?:[[:space:]]*([-:：])[[:space:]]*|[[:space:]]+)(.*))?$') as parsed
+      from lines
+    ) parsed_lines
+  ), assignments as (
+    select slot, assigned, name,
+      regexp_replace(name, '[[:space:]]+(형제|자매|목사|장로|집사|간사|순장|팀장)님?$', '') as bare_name
+    from names where name <> ''
+  ), roster as (
+    select normalize(regexp_replace(m.name, '^[[:space:]]+|[[:space:]]+$', '', 'g')) as name,
+      case
+        when m.custom_fields->'profile_avatar'->>'kind' = 'preset'
+          and app_private.is_member_avatar_preset(m.custom_fields->'profile_avatar'->>'preset')
+        then m.custom_fields->'profile_avatar'->>'preset'
+        else 'default'
+      end as preset
+    from public.members m
+    where m.status in ('active','care') and coalesce(m.email, '') not ilike '%@merged.local'
+  ), candidates as (
+    select a.slot, r.preset,
+      rank() over (partition by a.slot order by
+        case when r.name = a.name then 1 when r.name = a.bare_name then 2 else 3 end) as preference
+    from assignments a
+    join roster r on r.name in (a.name, a.bare_name)
+      or (a.assigned and a.name ~ '^[가-힣]{2}$' and r.name ~ '^[가-힣]{3}$' and right(r.name, 2) = a.name)
+  ), unique_matches as (
+    select slot, min(preset) as preset
+    from candidates where preference = 1
+    group by slot having count(*) = 1
+  )
+  select jsonb_build_object('id', id, 'event_date', event_date, 'entries', entries,
+    'version', version, 'created_at', created_at, 'updated_at', updated_at,
+    'leader_avatars', coalesce((select jsonb_object_agg(slot, preset) from unique_matches), '{}'::jsonb))
+  from latest;
+$$;
+revoke all on function public.get_latest_prayer_meeting() from public;
+grant execute on function public.get_latest_prayer_meeting() to anon, authenticated;
+
+-- Only extend the preset allowlist. Existing selections and visibility rules stay unchanged.
+create or replace function app_private.is_member_avatar_preset(p_preset text)
+returns boolean language sql immutable set search_path = '' as $$
+  select p_preset in (
+    'default', 'cross', 'church', 'bible', 'fish', 'wheat', 'grapes',
+    'heart', 'prayer', 'flame', 'sunrise', 'rainbow', 'anchor', 'crown',
+    'star', 'gift', 'praise', 'shield', 'footsteps', 'lamp', 'sprout',
+    'bible-noah', 'bible-moses', 'bible-david', 'bible-daniel', 'bible-esther',
+    'bible-ruth', 'bible-jonah', 'bible-peter', 'bible-mary', 'bible-joseph',
+    'bible-lamb', 'bible-dove', 'bible-lion', 'bible-fish', 'bible-ark',
+    'bible-bible', 'bible-lamp', 'bible-crown', 'bible-cross', 'bible-anchor',
+    'newave-vocal', 'newave-guitar', 'newave-keys', 'newave-drums', 'newave-violin',
+    'newave-prayer', 'newave-scripture', 'newave-message', 'newave-worship', 'newave-sound',
+    'newave-welcome', 'newave-camera', 'newave-journal', 'newave-coffee', 'newave-bread',
+    'newave-seedling', 'newave-heart', 'newave-cross', 'newave-flowers', 'newave-lantern'
+  );
+$$;
+revoke all on function app_private.is_member_avatar_preset(text) from public, anon, authenticated;
+
+-- Add the nature and everyday collections and allow fixed frame variants.
+create or replace function app_private.is_member_avatar_preset(p_preset text)
+returns boolean language sql immutable set search_path = '' as $$
+  select base_preset in (
+    'default', 'cross', 'church', 'bible', 'fish', 'wheat', 'grapes',
+    'heart', 'prayer', 'flame', 'sunrise', 'rainbow', 'anchor', 'crown',
+    'star', 'gift', 'praise', 'shield', 'footsteps', 'lamp', 'sprout',
+    'bible-noah', 'bible-moses', 'bible-david', 'bible-daniel', 'bible-esther',
+    'bible-ruth', 'bible-jonah', 'bible-peter', 'bible-mary', 'bible-joseph',
+    'bible-lamb', 'bible-dove', 'bible-lion', 'bible-fish', 'bible-ark',
+    'bible-bible', 'bible-lamp', 'bible-crown', 'bible-cross', 'bible-anchor',
+    'newave-vocal', 'newave-guitar', 'newave-keys', 'newave-drums', 'newave-violin',
+    'newave-prayer', 'newave-scripture', 'newave-message', 'newave-worship', 'newave-sound',
+    'newave-welcome', 'newave-camera', 'newave-journal', 'newave-coffee', 'newave-bread',
+    'newave-seedling', 'newave-heart', 'newave-cross', 'newave-flowers', 'newave-lantern',
+    'creation-corgi', 'creation-cat', 'creation-rabbit', 'creation-fox', 'creation-bear',
+    'creation-penguin', 'creation-otter', 'creation-owl', 'creation-deer', 'creation-turtle',
+    'creation-sunflower', 'creation-maple', 'creation-cactus', 'creation-mushroom', 'creation-mountain',
+    'creation-wave', 'creation-moon', 'creation-cloud', 'creation-snowflake', 'creation-blossom',
+    'everyday-paint', 'everyday-headphones', 'everyday-soccer', 'everyday-basketball', 'everyday-bicycle',
+    'everyday-backpack', 'everyday-telescope', 'everyday-film', 'everyday-chess', 'everyday-origami',
+    'everyday-teapot', 'everyday-strawberry', 'everyday-bento', 'everyday-donut', 'everyday-icecream',
+    'everyday-clock', 'everyday-umbrella', 'everyday-puzzle', 'everyday-letter', 'everyday-popcorn'
+  ) and p_preset in (base_preset, base_preset || ':thin', base_preset || ':bold', base_preset || ':double')
+  from (select split_part(p_preset, ':', 1) as base_preset) as avatar;
+$$;
+revoke all on function app_private.is_member_avatar_preset(text) from public, anon, authenticated;
+
+-- Capture these changes in the same transaction as the existing writes.
+-- A blocked account has no roster member, so record its authenticated actor directly.
+create or replace function app_private.audit_deleted_account_restore_request()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is distinct from old.auth_user_id then
+    return new;
+  end if;
+
+  insert into public.audit_logs (actor_auth_user_id, action, target_table, target_id, after_data)
+  values (auth.uid(), 'member.restore_deleted_auth_user.request', 'members', old.deleted_member_id,
+    jsonb_build_object('name', old.deleted_member_name, 'restore_requested_at', new.restore_requested_at));
+  return new;
+end;
+$$;
+
+revoke all on function app_private.audit_deleted_account_restore_request() from public, anon, authenticated, service_role;
+
+-- A requester can only edit the request fields on their own block.
+revoke update on public.deleted_auth_users from authenticated;
+grant update (restore_requested_at, restore_request_note) on public.deleted_auth_users to authenticated;
+
+drop trigger if exists audit_deleted_account_restore_request on public.deleted_auth_users;
+create trigger audit_deleted_account_restore_request
+after update of restore_requested_at, restore_request_note on public.deleted_auth_users
+for each row when (
+  new.restore_requested_at is not null and (
+    old.restore_requested_at is distinct from new.restore_requested_at or
+    old.restore_request_note is distinct from new.restore_request_note
+  )
+)
+execute function app_private.audit_deleted_account_restore_request();
+
+create or replace function app_private.audit_member_status_message()
+returns trigger language plpgsql security invoker set search_path = '' as $$
+declare
+  subject uuid := coalesce(new.member_id, old.member_id);
+begin
+  -- Cascade cleanup is part of member deletion, which has its own audit event.
+  if subject is distinct from public.current_member_id() then
+    return null;
+  end if;
+  if tg_op = 'UPDATE' and old.message is not distinct from new.message then
+    return null;
+  end if;
+
+  perform public.record_audit_log(
+    case tg_op
+      when 'INSERT' then 'member.status_message.create'
+      when 'UPDATE' then 'member.status_message.update'
+      else 'member.status_message.delete'
+    end,
+    'members', subject,
+    case when tg_op <> 'INSERT' then jsonb_build_object('updated_at', old.updated_at) end,
+    case when tg_op <> 'DELETE' then jsonb_build_object('updated_at', new.updated_at) end
+  );
+  return null;
+end;
+$$;
+
+revoke all on function app_private.audit_member_status_message() from public, anon, authenticated, service_role;
+
+drop trigger if exists audit_member_status_message on public.member_status_messages;
+create trigger audit_member_status_message
+after insert or update or delete on public.member_status_messages
+for each row execute function app_private.audit_member_status_message();
+
+-- Snapshot the gathering and subject together with each successful sharing action.
+create or replace function app_private.audit_shared_prayer(p_action text, p_session uuid, p_member uuid)
+returns void language plpgsql security invoker set search_path='' as $$
+begin
+  perform public.record_audit_log(p_action, 'gatherings', g.id, null, null, jsonb_strip_nulls(
+    jsonb_build_object('member', p_member, 'meetingDate', g.event_date,
+      'meetingKind', case when g.prayer_id is not null then 'prayer' else 'group' end,
+      'groupName', t.name)
+  ))
+  from app_private.gatherings g left join public.groups t on t.id=g.group_id
+  where g.id=p_session;
+end; $$;
+revoke all on function app_private.audit_shared_prayer(text,uuid,uuid) from public,anon,authenticated,service_role;
+
+-- Preserve the existing sharing and attendance checks while recording the writes.
+create or replace function app_private.my_gatherings(expected_account uuid,expected_member uuid,op text,args jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  me public.members := app_private.space_actor(expected_account,expected_member);
+  g app_private.gatherings;
+  c app_private.self_checkins;
+  ev record;
+  token text;
+  sid uuid := (args->>'session')::uuid;
+  deadline timestamptz;
+  target uuid;
+  target_account uuid;
+  prior app_private.shared_prayers;
+  removed_session uuid;
+  present_id uuid;
+  confirmed boolean;
+  at_time timestamptz := statement_timestamp();
+  today date := (at_time at time zone 'America/Los_Angeles')::date;
+begin
+  if op='history' then
+    return coalesce((select jsonb_agg(h) from (
+      select e.event_date as date,e.title,r.status::text status from public.attendance_records r
+        join public.attendance_events e on e.id=r.event_id where r.member_id=me.id
+      union all
+      select s.event_date,null,'present' from app_private.self_checkins a join app_private.gatherings s on s.id=a.session_id
+        join public.prayer_meetings p on p.id=s.prayer_id and p.event_date=s.event_date
+        where a.member=me.id and a.account=auth.uid() and a.confirmed_at is not null and a.revoked_at is null and not s.cancelled
+      order by date desc,title limit 24 offset greatest(0,(args->>'offset')::integer)
+    ) h),'[]');
+  end if;
+  if op='sessions' then
+    -- Membership is independent of check-in. Never take a group id from the client.
+    return (case when args->'includeGroup'='true'::jsonb and me.group_id is not null then
+      jsonb_build_object('groupMembers',coalesce((
+        select jsonb_agg(jsonb_build_object(
+          'name',d.name,'avatar',d.profile_avatar,'self',d.id=me.id,
+          'leader',coalesce(d.id=t.leader_member_id,false)
+        ) order by (d.id=t.leader_member_id) desc,d.name,d.id)
+        from public.get_member_profile_directory() d
+        join public.groups t on t.id=d.group_id
+        join public.members m on m.id=d.id
+        where d.group_id=me.group_id and not (m.custom_fields @> '{"test_account":true}')
+      ),'[]'::jsonb))
+    else '{}'::jsonb end) || jsonb_build_object('groupName',(select name from public.groups where id=me.group_id),
+      'items',coalesce((select jsonb_agg(jsonb_build_object('source',e.source,'kind',e.kind,'scope',e.scope,
+        'label',e.label,'date',e.meeting_day,'session',s.id,'today',e.meeting_day=today,'until',s.expires_at,
+        'manager',e.manager and (s.id is null or e.kind in ('group','prayer') or s.opened_by=me.id),
+        'board',coalesce(s.prayer_board,false),'canCancel',e.kind<>'prayer' or s.opened_by=me.id,'closesAt',s.closes_at,
+        'eligible',e.kind in ('prayer','worship') or e.scope=me.group_id,
+        'restoreAvailable',coalesce(e.kind='group' and e.manager and e.meeting_day=today
+          and s.cancelled and s.expires_at>at_time,false),
+        'attendanceClosed',coalesce(s.closes_at<=at_time,false),
+        'sharingClosed',coalesce(s.prayer_sharing_closed,false),
+        'confirmed',coalesce(app_private.attended(s,me.id,auth.uid()),false),
+        'state',case when s.id is null then 'waiting' when s.cancelled then 'cancelled'
+          when a.revoked_at is not null then 'revoked' when s.closes_at<=at_time then 'closed'
+          when a.attempts>=5 and a.confirmed_at is null then 'limited' else 'open' end)
+        order by e.meeting_day desc,(e.kind='worship') desc,e.kind,e.source,e.scope)
+        from app_private.space_sessions(me) e left join app_private.gatherings s
+          on coalesce(s.event_id,s.prayer_id)=e.source and s.group_id is not distinct from e.scope and s.event_date=e.meeting_day
+        left join app_private.self_checkins a on a.session_id=s.id and a.member=me.id and a.account=auth.uid()),'[]'));
+  end if;
+  if op='open' then
+    select * into ev from app_private.space_sessions(me) e where e.source=(args->>'source')::uuid
+      and e.scope is not distinct from (args->>'scope')::uuid and e.manager and e.meeting_day=today;
+    if not found then return null; end if;
+    sid := gen_random_uuid();
+    token := upper(left(gen_random_uuid()::text,6));
+    deadline := least(at_time+interval '90 minutes',(today+1)::timestamp at time zone 'America/Los_Angeles');
+    insert into app_private.gatherings(id,event_id,group_id,prayer_id,event_date,opened_by,closes_at,expires_at,code_hash,prayer_board)
+      values(sid,case when ev.kind in ('group','worship') then ev.source end,ev.scope,case when ev.kind='prayer' then ev.source end,
+        today,me.id,deadline,case when ev.kind='worship' then (today+1)::timestamp at time zone 'America/Los_Angeles'
+          else deadline+(select access_days from app_private.space_policy)*interval '24 hours' end,
+        sha256(convert_to(sid::text||token,'UTF8')),ev.kind='prayer' and coalesce(args->'board'='true'::jsonb,false)) on conflict do nothing;
+    if not found then return '{"error":"changed"}'; end if;
+    perform public.record_audit_log('checkin.open','gatherings',sid);
+    return jsonb_build_object('code',token,'session',sid);
+  end if;
+
+  -- No expired session list, content, or count is returned.
+  if op='erase_closed' then
+    for removed_session in
+      delete from app_private.shared_prayers p using app_private.gatherings s
+        where s.id=p.session_id and p.member=me.id and p.account=auth.uid()
+          and (p.hidden or s.prayer_sharing_closed or not app_private.attended(s,me.id,auth.uid()))
+      returning p.session_id
+    loop
+      perform app_private.audit_shared_prayer('prayer.share.withdraw', removed_session, me.id);
+    end loop;
+    return '{"ok":true}';
+  end if;
+  -- Withdrawal is deletion. The owner can erase even after the sharing deadline.
+  if op='withdraw' then
+    delete from app_private.shared_prayers where session_id=sid and account=auth.uid() and member=me.id
+      and revision=(args->>'revision')::uuid;
+    if not found then return '{"error":"changed"}'; end if;
+    perform app_private.audit_shared_prayer('prayer.share.withdraw', sid, me.id);
+    return '{"ok":true}';
+  end if;
+  if op in ('prayers','roster','board','candidates') then
+    select * into g from app_private.gatherings where id=sid;
+  else
+    select * into g from app_private.gatherings where id=sid for update;
+  end if;
+  if not found or g.expires_at<=at_time or (g.cancelled and op is distinct from 'restore_group') then
+    return null;
+  end if;
+  select * into ev from app_private.space_sessions(me) e where e.source=coalesce(g.event_id,g.prayer_id)
+    and e.scope is not distinct from g.group_id and e.meeting_day=g.event_date;
+  if not found then return null; end if;
+  if op='restore_group' then
+    if ev.kind<>'group' or not ev.manager or not g.cancelled or g.event_date<>today then return null; end if;
+    update app_private.gatherings
+    set cancelled=false, closes_at=least(g.closes_at,at_time), prayer_sharing_closed=true
+    where id=sid;
+    perform public.record_audit_log('checkin.cancel_corrected','gatherings',sid,
+      jsonb_build_object('cancelled',true,'closes_at',g.closes_at),
+      jsonb_build_object('cancelled',false,'closes_at',least(g.closes_at,at_time),'prayer_sharing_closed',true),
+      jsonb_build_object('group_id',g.group_id));
+    return '{"ok":true}';
+  end if;
+  -- A worship check-in cannot create or unlock a prayer circle. Correct official
+  -- attendance through the existing audited attendance tools, not a sharing revoke.
+  if ev.kind='worship' and op not in ('check','cancel','rotate','roster') then return null; end if;
+  -- Only today's prayer roster can be supplemented; never grant yourself access.
+  if op in ('candidates','confirm_prayer') then
+    if ev.kind<>'prayer' or not ev.manager or not g.prayer_board or g.event_date<>today then return null; end if;
+    if op='candidates' then
+      if nullif(trim(args->>'query'),'') is null then return '[]'; end if;
+      return coalesce((select jsonb_agg(candidate) from (
+        select m.id member,m.name,d.group_name from public.get_member_profile_directory() d
+          join public.members m on m.id=d.id
+          where m.id<>me.id and m.auth_user_id is not null
+            and not exists(select from public.deleted_auth_users where auth_user_id=m.auth_user_id)
+            and not app_private.attended(g,m.id,m.auth_user_id)
+            and strpos(lower(m.name),lower(trim(args->>'query')))=1
+          order by m.name,m.id limit 10
+      ) candidate),'[]');
+    end if;
+    target := (args->>'member')::uuid;
+    select m.auth_user_id into target_account from public.members m
+      where m.id=target and m.id<>me.id and m.status in ('active','care')
+        and coalesce(lower(trim(m.email)),'') not like '%@merged.local'
+        and not exists(select from public.deleted_auth_users where auth_user_id=m.auth_user_id)
+      for share;
+    if target_account is null then return null; end if;
+    insert into app_private.self_checkins as a(session_id,account,member,confirmed_at)
+      values(sid,target_account,target,now())
+      on conflict(session_id,account,member) do update set confirmed_at=now(),revoked_at=null
+      where a.confirmed_at is null or a.revoked_at is not null;
+    if not found then return '{"error":"changed"}'; end if;
+    perform public.record_audit_log('checkin.add','gatherings',sid,null,null,jsonb_build_object('member',target));
+    return '{"ok":true}';
+  end if;
+  if op in ('cancel','rotate','roster','revoke') then
+    if not ev.manager or (ev.kind='worship' and g.opened_by is distinct from me.id) then return null; end if;
+    if ev.kind='prayer' and op='cancel' and g.opened_by is distinct from me.id then return null; end if;
+    if op='roster' then
+      return coalesce((select jsonb_agg(jsonb_build_object('member',m.id,'name',m.name) order by m.name)
+        from app_private.self_checkins a join public.members m on m.id=a.member
+        where a.session_id=sid and app_private.attended(g,m.id,a.account)),'[]');
+    elsif op='rotate' and g.closes_at>at_time and today=g.event_date then
+      loop
+        token := upper(left(gen_random_uuid()::text,6));
+        exit when g.code_hash is distinct from sha256(convert_to(sid::text||token,'UTF8'));
+      end loop;
+      update app_private.gatherings set code_hash=sha256(convert_to(sid::text||token,'UTF8')) where id=sid;
+    elsif op='cancel' then
+      update app_private.gatherings set cancelled=true where id=sid;
+    elsif op='revoke' then
+      target := (args->>'member')::uuid;
+      update app_private.self_checkins set revoked_at=now() where session_id=sid and member=target
+        and confirmed_at is not null and revoked_at is null;
+      if not found then return null; end if;
+      if g.prayer_board then
+        -- Restoring attendance must not silently republish the person's previous words.
+        update app_private.shared_prayers set hidden=true,revision=gen_random_uuid()
+          where session_id=sid and member=target;
+      end if;
+    else return null;
+    end if;
+    perform public.record_audit_log('checkin.'||op,'gatherings',sid,null,null,jsonb_build_object('member',target));
+    return jsonb_build_object('ok',true,'code',token);
+  end if;
+
+  confirmed := app_private.attended(g,me.id,auth.uid());
+  if op='check' then
+    if confirmed then return '{"ok":true}'; end if;
+    if g.event_date<>today or at_time<g.opened_at or at_time>=g.closes_at
+      or (g.group_id is not null and me.group_id is distinct from g.group_id) then return null; end if;
+    insert into app_private.self_checkins(session_id,account,member) values(sid,auth.uid(),me.id) on conflict do nothing;
+    select * into c from app_private.self_checkins where session_id=sid and account=auth.uid() and member=me.id for update;
+    if c.revoked_at is not null or c.confirmed_at is not null then return null; end if;
+    if c.attempts>=5 then return '{"error":"limited"}'; end if;
+    if g.code_hash is distinct from sha256(convert_to(sid::text||upper(trim(args->>'code')),'UTF8')) then
+      update app_private.self_checkins set attempts=attempts+1 where session_id=sid and account=auth.uid() and member=me.id;
+      return jsonb_build_object('error',case when c.attempts>=4 then 'limited' else 'invalid' end);
+    end if;
+    if g.event_id is not null then
+      -- Never overwrite administrative decisions, notes, or checker identity.
+      insert into public.attendance_records(event_id,member_id,status,checked_by_member_id,checked_at)
+        values(g.event_id,me.id,'present',me.id,now()) on conflict(event_id,member_id) do nothing returning id into present_id;
+      if present_id is null then
+        perform 1 from public.attendance_records where event_id=g.event_id and member_id=me.id and status='present' for update;
+        if not found then return '{"error":"correction"}'; end if;
+      end if;
+    end if;
+    update app_private.self_checkins set confirmed_at=now() where session_id=sid and account=auth.uid() and member=me.id;
+    perform public.record_audit_log('checkin.confirm','gatherings',sid,null,null,jsonb_build_object('attendance',present_id));
+    return '{"ok":true}';
+  end if;
+  if not confirmed or g.prayer_sharing_closed then return null; end if;
+  if op='board' and g.prayer_board and ev.kind='prayer' then
+    return coalesce((select jsonb_agg(jsonb_build_object(
+      'avatar',jsonb_build_object('kind','preset','preset',
+        case when m.custom_fields->'profile_avatar'->>'kind'='preset'
+          and app_private.is_member_avatar_preset(m.custom_fields->'profile_avatar'->>'preset')
+        then m.custom_fields->'profile_avatar'->>'preset' else 'default' end),
+      'name',m.name,'mine',m.id=me.id,'member',case when ev.manager then m.id end,
+      'body',p.body,'revision',p.revision,'managed',coalesce(p.managed,false))
+      order by (m.id=me.id) desc,m.name,m.id)
+      from app_private.self_checkins a join public.members m on m.id=a.member
+      left join app_private.shared_prayers p on p.session_id=a.session_id and p.member=a.member
+        and p.account=a.account and not p.hidden
+      where a.session_id=sid and app_private.attended(g,m.id,a.account)),'[]');
+  end if;
+  if op='prayers' then
+    return coalesce((select jsonb_agg(jsonb_build_object(
+      'avatar',jsonb_build_object('kind','preset','preset',
+        case when m.custom_fields->'profile_avatar'->>'kind'='preset'
+          and app_private.is_member_avatar_preset(m.custom_fields->'profile_avatar'->>'preset')
+        then m.custom_fields->'profile_avatar'->>'preset' else 'default' end),
+      'name',m.name,'body',p.body,'mine',p.account=auth.uid(),
+        'revision',p.revision) order by p.consent_at)
+      from app_private.shared_prayers p join public.members m on m.id=p.member
+      where p.session_id=sid and not p.hidden and app_private.attended(g,p.member,p.account)),'[]');
+  elsif op in ('share','share_for') and args->'consent'='true'::jsonb and length(trim(args->>'body')) between 1 and 1500 then
+    target := me.id;
+    target_account := auth.uid();
+    if op='share_for' then
+      if ev.kind<>'prayer' or not g.prayer_board or not ev.manager then return null; end if;
+      target := (args->>'member')::uuid;
+      select account into target_account from app_private.self_checkins a
+        where a.session_id=sid and a.member=target and a.member<>me.id
+          and app_private.attended(g,a.member,a.account);
+      if not found then return null; end if;
+    end if;
+    select * into prior from app_private.shared_prayers
+      where session_id=sid and account=target_account and member=target for update;
+    if (args->>'revision')::uuid is distinct from (case when not prior.hidden then prior.revision end)
+      then return '{"error":"changed"}'; end if;
+    insert into app_private.shared_prayers(session_id,account,member,body,managed)
+      values(sid,target_account,target,trim(args->>'body'),op='share_for')
+      on conflict(session_id,account,member) do update set body=excluded.body,managed=excluded.managed,
+        consent_at=now(),revision=gen_random_uuid(),hidden=false;
+    perform app_private.audit_shared_prayer(
+      case when op='share_for' then
+        case when prior.revision is null or prior.hidden then 'prayer.share_for.create' else 'prayer.share_for.update' end
+      else
+        case when prior.revision is null or prior.hidden then 'prayer.share.create' else 'prayer.share.update' end
+      end,
+      sid, target
+    );
+    return '{"ok":true}';
+  end if;
+  return null;
+end; $$;
+revoke all on function app_private.my_gatherings(uuid,uuid,text,jsonb) from public,anon,authenticated,service_role;
+
+-- Preserve the initial share time on edit without changing the consent timestamp.
+-- Existing rows use the last recorded consent until their next edit. No backfill.
+alter table app_private.shared_prayers add column if not exists first_shared_at timestamptz;
+
+create or replace function app_private.my_gatherings(expected_account uuid,expected_member uuid,op text,args jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  me public.members := app_private.space_actor(expected_account,expected_member);
+  g app_private.gatherings;
+  c app_private.self_checkins;
+  ev record;
+  token text;
+  sid uuid := (args->>'session')::uuid;
+  deadline timestamptz;
+  target uuid;
+  target_account uuid;
+  prior app_private.shared_prayers;
+  removed_session uuid;
+  present_id uuid;
+  confirmed boolean;
+  at_time timestamptz := statement_timestamp();
+  today date := (at_time at time zone 'America/Los_Angeles')::date;
+begin
+  if op='history' then
+    return coalesce((select jsonb_agg(h) from (
+      select e.event_date as date,e.title,r.status::text status from public.attendance_records r
+        join public.attendance_events e on e.id=r.event_id where r.member_id=me.id
+      union all
+      select s.event_date,null,'present' from app_private.self_checkins a join app_private.gatherings s on s.id=a.session_id
+        join public.prayer_meetings p on p.id=s.prayer_id and p.event_date=s.event_date
+        where a.member=me.id and a.account=auth.uid() and a.confirmed_at is not null and a.revoked_at is null and not s.cancelled
+      order by date desc,title limit 24 offset greatest(0,(args->>'offset')::integer)
+    ) h),'[]');
+  end if;
+  if op='sessions' then
+    -- Membership is independent of check-in. Never take a group id from the client.
+    return (case when args->'includeGroup'='true'::jsonb and me.group_id is not null then
+      jsonb_build_object('groupMembers',coalesce((
+        select jsonb_agg(jsonb_build_object(
+          'name',d.name,'avatar',d.profile_avatar,'self',d.id=me.id,
+          'leader',coalesce(d.id=t.leader_member_id,false)
+        ) order by (d.id=t.leader_member_id) desc,d.name,d.id)
+        from public.get_member_profile_directory() d
+        join public.groups t on t.id=d.group_id
+        join public.members m on m.id=d.id
+        where d.group_id=me.group_id and not (m.custom_fields @> '{"test_account":true}')
+      ),'[]'::jsonb))
+    else '{}'::jsonb end) || jsonb_build_object('groupName',(select name from public.groups where id=me.group_id),
+      'items',coalesce((select jsonb_agg(jsonb_build_object('source',e.source,'kind',e.kind,'scope',e.scope,
+        'label',e.label,'date',e.meeting_day,'session',s.id,'today',e.meeting_day=today,'until',s.expires_at,
+        'manager',e.manager and (s.id is null or e.kind in ('group','prayer') or s.opened_by=me.id),
+        'board',coalesce(s.prayer_board,false),'canCancel',e.kind<>'prayer' or s.opened_by=me.id,'closesAt',s.closes_at,
+        'eligible',e.kind in ('prayer','worship') or e.scope=me.group_id,
+        'restoreAvailable',coalesce(e.kind='group' and e.manager and e.meeting_day=today
+          and s.cancelled and s.expires_at>at_time,false),
+        'attendanceClosed',coalesce(s.closes_at<=at_time,false),
+        'sharingClosed',coalesce(s.prayer_sharing_closed,false),
+        'confirmed',coalesce(app_private.attended(s,me.id,auth.uid()),false),
+        'state',case when s.id is null then 'waiting' when s.cancelled then 'cancelled'
+          when a.revoked_at is not null then 'revoked' when s.closes_at<=at_time then 'closed'
+          when a.attempts>=5 and a.confirmed_at is null then 'limited' else 'open' end)
+        order by e.meeting_day desc,(e.kind='worship') desc,e.kind,e.source,e.scope)
+        from app_private.space_sessions(me) e left join app_private.gatherings s
+          on coalesce(s.event_id,s.prayer_id)=e.source and s.group_id is not distinct from e.scope and s.event_date=e.meeting_day
+        left join app_private.self_checkins a on a.session_id=s.id and a.member=me.id and a.account=auth.uid()),'[]'));
+  end if;
+  if op='open' then
+    select * into ev from app_private.space_sessions(me) e where e.source=(args->>'source')::uuid
+      and e.scope is not distinct from (args->>'scope')::uuid and e.manager and e.meeting_day=today;
+    if not found then return null; end if;
+    sid := gen_random_uuid();
+    token := upper(left(gen_random_uuid()::text,6));
+    deadline := least(at_time+interval '90 minutes',(today+1)::timestamp at time zone 'America/Los_Angeles');
+    insert into app_private.gatherings(id,event_id,group_id,prayer_id,event_date,opened_by,closes_at,expires_at,code_hash,prayer_board)
+      values(sid,case when ev.kind in ('group','worship') then ev.source end,ev.scope,case when ev.kind='prayer' then ev.source end,
+        today,me.id,deadline,case when ev.kind='worship' then (today+1)::timestamp at time zone 'America/Los_Angeles'
+          else deadline+(select access_days from app_private.space_policy)*interval '24 hours' end,
+        sha256(convert_to(sid::text||token,'UTF8')),ev.kind='prayer' and coalesce(args->'board'='true'::jsonb,false)) on conflict do nothing;
+    if not found then return '{"error":"changed"}'; end if;
+    perform public.record_audit_log('checkin.open','gatherings',sid);
+    return jsonb_build_object('code',token,'session',sid);
+  end if;
+
+  -- No expired session list, content, or count is returned.
+  if op='erase_closed' then
+    for removed_session in
+      delete from app_private.shared_prayers p using app_private.gatherings s
+        where s.id=p.session_id and p.member=me.id and p.account=auth.uid()
+          and (p.hidden or s.prayer_sharing_closed or not app_private.attended(s,me.id,auth.uid()))
+      returning p.session_id
+    loop
+      perform app_private.audit_shared_prayer('prayer.share.withdraw', removed_session, me.id);
+    end loop;
+    return '{"ok":true}';
+  end if;
+  -- Withdrawal is deletion. The owner can erase even after the sharing deadline.
+  if op='withdraw' then
+    delete from app_private.shared_prayers where session_id=sid and account=auth.uid() and member=me.id
+      and revision=(args->>'revision')::uuid;
+    if not found then return '{"error":"changed"}'; end if;
+    perform app_private.audit_shared_prayer('prayer.share.withdraw', sid, me.id);
+    return '{"ok":true}';
+  end if;
+  if op in ('prayers','roster','board','candidates') then
+    select * into g from app_private.gatherings where id=sid;
+  else
+    select * into g from app_private.gatherings where id=sid for update;
+  end if;
+  if not found or g.expires_at<=at_time or (g.cancelled and op is distinct from 'restore_group') then
+    return null;
+  end if;
+  select * into ev from app_private.space_sessions(me) e where e.source=coalesce(g.event_id,g.prayer_id)
+    and e.scope is not distinct from g.group_id and e.meeting_day=g.event_date;
+  if not found then return null; end if;
+  if op='restore_group' then
+    if ev.kind<>'group' or not ev.manager or not g.cancelled or g.event_date<>today then return null; end if;
+    update app_private.gatherings
+    set cancelled=false, closes_at=least(g.closes_at,at_time), prayer_sharing_closed=true
+    where id=sid;
+    perform public.record_audit_log('checkin.cancel_corrected','gatherings',sid,
+      jsonb_build_object('cancelled',true,'closes_at',g.closes_at),
+      jsonb_build_object('cancelled',false,'closes_at',least(g.closes_at,at_time),'prayer_sharing_closed',true),
+      jsonb_build_object('group_id',g.group_id));
+    return '{"ok":true}';
+  end if;
+  -- A worship check-in cannot create or unlock a prayer circle. Correct official
+  -- attendance through the existing audited attendance tools, not a sharing revoke.
+  if ev.kind='worship' and op not in ('check','cancel','rotate','roster') then return null; end if;
+  -- Only today's prayer roster can be supplemented; never grant yourself access.
+  if op in ('candidates','confirm_prayer') then
+    if ev.kind<>'prayer' or not ev.manager or not g.prayer_board or g.event_date<>today then return null; end if;
+    if op='candidates' then
+      if nullif(trim(args->>'query'),'') is null then return '[]'; end if;
+      return coalesce((select jsonb_agg(candidate) from (
+        select m.id member,m.name,d.group_name from public.get_member_profile_directory() d
+          join public.members m on m.id=d.id
+          where m.id<>me.id and m.auth_user_id is not null
+            and not exists(select from public.deleted_auth_users where auth_user_id=m.auth_user_id)
+            and not app_private.attended(g,m.id,m.auth_user_id)
+            and strpos(lower(m.name),lower(trim(args->>'query')))=1
+          order by m.name,m.id limit 10
+      ) candidate),'[]');
+    end if;
+    target := (args->>'member')::uuid;
+    select m.auth_user_id into target_account from public.members m
+      where m.id=target and m.id<>me.id and m.status in ('active','care')
+        and coalesce(lower(trim(m.email)),'') not like '%@merged.local'
+        and not exists(select from public.deleted_auth_users where auth_user_id=m.auth_user_id)
+      for share;
+    if target_account is null then return null; end if;
+    insert into app_private.self_checkins as a(session_id,account,member,confirmed_at)
+      values(sid,target_account,target,now())
+      on conflict(session_id,account,member) do update set confirmed_at=now(),revoked_at=null
+      where a.confirmed_at is null or a.revoked_at is not null;
+    if not found then return '{"error":"changed"}'; end if;
+    perform public.record_audit_log('checkin.add','gatherings',sid,null,null,jsonb_build_object('member',target));
+    return '{"ok":true}';
+  end if;
+  if op in ('cancel','rotate','roster','revoke') then
+    if not ev.manager or (ev.kind='worship' and g.opened_by is distinct from me.id) then return null; end if;
+    if ev.kind='prayer' and op='cancel' and g.opened_by is distinct from me.id then return null; end if;
+    if op='roster' then
+      return coalesce((select jsonb_agg(jsonb_build_object('member',m.id,'name',m.name) order by m.name)
+        from app_private.self_checkins a join public.members m on m.id=a.member
+        where a.session_id=sid and app_private.attended(g,m.id,a.account)),'[]');
+    elsif op='rotate' and g.closes_at>at_time and today=g.event_date then
+      loop
+        token := upper(left(gen_random_uuid()::text,6));
+        exit when g.code_hash is distinct from sha256(convert_to(sid::text||token,'UTF8'));
+      end loop;
+      update app_private.gatherings set code_hash=sha256(convert_to(sid::text||token,'UTF8')) where id=sid;
+    elsif op='cancel' then
+      update app_private.gatherings set cancelled=true where id=sid;
+    elsif op='revoke' then
+      target := (args->>'member')::uuid;
+      update app_private.self_checkins set revoked_at=now() where session_id=sid and member=target
+        and confirmed_at is not null and revoked_at is null;
+      if not found then return null; end if;
+      if g.prayer_board then
+        -- Restoring attendance must not silently republish the person's previous words.
+        update app_private.shared_prayers set hidden=true,revision=gen_random_uuid()
+          where session_id=sid and member=target;
+      end if;
+    else return null;
+    end if;
+    perform public.record_audit_log('checkin.'||op,'gatherings',sid,null,null,jsonb_build_object('member',target));
+    return jsonb_build_object('ok',true,'code',token);
+  end if;
+
+  confirmed := app_private.attended(g,me.id,auth.uid());
+  if op='check' then
+    if confirmed then return '{"ok":true}'; end if;
+    if g.event_date<>today or at_time<g.opened_at or at_time>=g.closes_at
+      or (g.group_id is not null and me.group_id is distinct from g.group_id) then return null; end if;
+    insert into app_private.self_checkins(session_id,account,member) values(sid,auth.uid(),me.id) on conflict do nothing;
+    select * into c from app_private.self_checkins where session_id=sid and account=auth.uid() and member=me.id for update;
+    if c.revoked_at is not null or c.confirmed_at is not null then return null; end if;
+    if c.attempts>=5 then return '{"error":"limited"}'; end if;
+    if g.code_hash is distinct from sha256(convert_to(sid::text||upper(trim(args->>'code')),'UTF8')) then
+      update app_private.self_checkins set attempts=attempts+1 where session_id=sid and account=auth.uid() and member=me.id;
+      return jsonb_build_object('error',case when c.attempts>=4 then 'limited' else 'invalid' end);
+    end if;
+    if g.event_id is not null then
+      -- Never overwrite administrative decisions, notes, or checker identity.
+      insert into public.attendance_records(event_id,member_id,status,checked_by_member_id,checked_at)
+        values(g.event_id,me.id,'present',me.id,now()) on conflict(event_id,member_id) do nothing returning id into present_id;
+      if present_id is null then
+        perform 1 from public.attendance_records where event_id=g.event_id and member_id=me.id and status='present' for update;
+        if not found then return '{"error":"correction"}'; end if;
+      end if;
+    end if;
+    update app_private.self_checkins set confirmed_at=now() where session_id=sid and account=auth.uid() and member=me.id;
+    perform public.record_audit_log('checkin.confirm','gatherings',sid,null,null,jsonb_build_object('attendance',present_id));
+    return '{"ok":true}';
+  end if;
+  if not confirmed or g.prayer_sharing_closed then return null; end if;
+  if op='board' and g.prayer_board and ev.kind='prayer' then
+    return coalesce((select jsonb_agg(jsonb_build_object(
+      'avatar',jsonb_build_object('kind','preset','preset',
+        case when m.custom_fields->'profile_avatar'->>'kind'='preset'
+          and app_private.is_member_avatar_preset(m.custom_fields->'profile_avatar'->>'preset')
+        then m.custom_fields->'profile_avatar'->>'preset' else 'default' end),
+      'name',m.name,'mine',m.id=me.id,'member',case when ev.manager then m.id end,
+      'body',p.body,'revision',p.revision,'managed',coalesce(p.managed,false))
+      order by coalesce(p.first_shared_at,p.consent_at) asc nulls last,m.name,m.id)
+      from app_private.self_checkins a join public.members m on m.id=a.member
+      left join app_private.shared_prayers p on p.session_id=a.session_id and p.member=a.member
+        and p.account=a.account and not p.hidden
+      where a.session_id=sid and app_private.attended(g,m.id,a.account)),'[]');
+  end if;
+  if op='prayers' then
+    return coalesce((select jsonb_agg(jsonb_build_object(
+      'avatar',jsonb_build_object('kind','preset','preset',
+        case when m.custom_fields->'profile_avatar'->>'kind'='preset'
+          and app_private.is_member_avatar_preset(m.custom_fields->'profile_avatar'->>'preset')
+        then m.custom_fields->'profile_avatar'->>'preset' else 'default' end),
+      'name',m.name,'body',p.body,'mine',p.account=auth.uid(),
+        'revision',p.revision) order by p.consent_at)
+      from app_private.shared_prayers p join public.members m on m.id=p.member
+      where p.session_id=sid and not p.hidden and app_private.attended(g,p.member,p.account)),'[]');
+  elsif op in ('share','share_for') and args->'consent'='true'::jsonb and length(trim(args->>'body')) between 1 and 1500 then
+    target := me.id;
+    target_account := auth.uid();
+    if op='share_for' then
+      if ev.kind<>'prayer' or not g.prayer_board or not ev.manager then return null; end if;
+      target := (args->>'member')::uuid;
+      select account into target_account from app_private.self_checkins a
+        where a.session_id=sid and a.member=target and a.member<>me.id
+          and app_private.attended(g,a.member,a.account);
+      if not found then return null; end if;
+    end if;
+    select * into prior from app_private.shared_prayers
+      where session_id=sid and account=target_account and member=target for update;
+    if (args->>'revision')::uuid is distinct from (case when not prior.hidden then prior.revision end)
+      then return '{"error":"changed"}'; end if;
+    insert into app_private.shared_prayers as previous(session_id,account,member,body,managed)
+      values(sid,target_account,target,trim(args->>'body'),op='share_for')
+      on conflict(session_id,account,member) do update set body=excluded.body,managed=excluded.managed,
+        first_shared_at=case when previous.hidden then excluded.consent_at
+          else coalesce(previous.first_shared_at,previous.consent_at) end,
+        consent_at=now(),revision=gen_random_uuid(),hidden=false;
+    perform app_private.audit_shared_prayer(
+      case when op='share_for' then
+        case when prior.revision is null or prior.hidden then 'prayer.share_for.create' else 'prayer.share_for.update' end
+      else
+        case when prior.revision is null or prior.hidden then 'prayer.share.create' else 'prayer.share.update' end
+      end,
+      sid, target
+    );
+    return '{"ok":true}';
+  end if;
+  return null;
+end; $$;
+revoke all on function app_private.my_gatherings(uuid,uuid,text,jsonb) from public,anon,authenticated,service_role;
+
+-- Use the same calendar month representation for both private history views.
+create or replace function app_private.space_history_month(p_month text)
+returns date language plpgsql immutable set search_path='' as $$
+begin
+  if p_month is null then return null; end if;
+  if char_length(p_month)<>7 or p_month !~ '^[0-9]{4}-(0[1-9]|1[0-2])$' or left(p_month,4)='0000' then
+    raise exception 'invalid history month' using errcode='22023';
+  end if;
+  return (p_month || '-01')::date;
+end; $$;
+revoke all on function app_private.space_history_month(text) from public,anon,authenticated,service_role;
+
+-- Look up a member's retained contributions without scanning other members' posts.
+create index if not exists shared_prayers_personal_history_idx
+  on app_private.shared_prayers(account, member) where not hidden and not managed;
+
+create or replace function public.my_shared_prayer_history(
+  expected_account uuid, expected_member uuid, p_kind text, p_offset integer, p_month text default null
+) returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare
+  me public.members := app_private.space_actor(expected_account, expected_member);
+  month_start date := app_private.space_history_month(p_month);
+  result jsonb;
+begin
+  if p_kind is null or p_kind not in ('prayer','group')
+    or p_offset is null or p_offset < 0 then
+    raise exception 'invalid prayer history filter' using errcode='22023';
+  end if;
+
+  -- The board still uses attended(), including its sharing deadline. Only this
+  -- identity-bound read can retrieve the author's own retained past posts.
+  with mine as materialized (
+    select p.session_id, g.event_date, t.name as group_name,
+      case when g.prayer_id is not null then 'prayer' else 'group' end as kind
+    from app_private.shared_prayers p
+    join app_private.gatherings g on g.id=p.session_id
+    join app_private.self_checkins c on (c.session_id,c.account,c.member)=(p.session_id,p.account,p.member)
+    left join public.groups t on t.id=g.group_id
+    where p.account=auth.uid() and p.member=me.id and not p.hidden and not p.managed
+      and (month_start is null or (g.event_date >= month_start and g.event_date < month_start + interval '1 month'))
+      and not g.cancelled and not g.prayer_sharing_closed
+      and c.confirmed_at is not null and c.revoked_at is null and not c.self_reported
+      and (
+        exists (select from public.prayer_meetings m where m.id=g.prayer_id and m.event_date=g.event_date)
+        or (g.group_id=me.group_id and exists (
+          select from public.attendance_events e join public.attendance_records a on a.event_id=e.id
+          where e.id=g.event_id and e.event_date=g.event_date and e.title='순모임'
+            and a.member_id=me.id and a.status='present'
+        ))
+      )
+  ), counts as (
+    select count(*) filter (where kind='prayer') as prayer,
+      count(*) filter (where kind='group') as groups,
+      count(*) filter (where kind=p_kind) as selected
+    from mine
+  ), page as (
+    select * from mine where kind=p_kind
+    order by event_date desc, session_id desc limit 8 offset p_offset
+  )
+  select jsonb_build_object(
+    'counts', jsonb_build_object('prayer', counts.prayer, 'group', counts.groups),
+    'more', counts.selected > p_offset::bigint + 8,
+    'items', coalesce((
+      select jsonb_agg(jsonb_build_object('session', page.session_id, 'date', page.event_date,
+        'groupName', page.group_name, 'body', p.body) order by page.event_date desc, page.session_id desc)
+      from page join app_private.shared_prayers p
+        on p.session_id=page.session_id and p.account=auth.uid() and p.member=me.id
+    ), '[]'::jsonb)
+  ) into result from counts;
+  return result;
+end; $$;
+revoke all on function public.my_shared_prayer_history(uuid,uuid,text,integer,text) from public,anon,authenticated,service_role;
+grant execute on function public.my_shared_prayer_history(uuid,uuid,text,integer,text) to authenticated;
+
+-- Restrict filtering to the personal note list. The editor keeps its existing RPC contract.
+create or replace function public.my_sermon_notes(expected_account uuid, expected_member uuid, op text, args jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  me public.members := app_private.space_actor(expected_account,expected_member);
+  latest public.bulletin;
+  n app_private.sermon_notes;
+  eid uuid := (args->>'edition')::uuid;
+  rev uuid := (args->>'revision')::uuid;
+  term text := left(trim(coalesce(args->>'query','')),150);
+  note_title text;
+  meeting public.prayer_meetings;
+  history_kind text := 'all';
+  month_start date;
+begin
+  if op='filtered_archive' then
+    history_kind := coalesce(args->>'kind','all');
+    if history_kind not in ('all','reflection','sermon') then
+      raise exception 'invalid note history filter' using errcode='22023';
+    end if;
+    month_start := app_private.space_history_month(args->>'month');
+  end if;
+  if op in ('recent','archive','filtered_archive') then
+    return coalesce((select jsonb_agg(r order by r.date desc,r.edition) from (
+      select edition,event_date as date,title,prayer,
+        case when op<>'recent' then left(body,95) end as excerpt
+      from app_private.sermon_notes where member=me.id and account=auth.uid()
+        and (history_kind='all' or prayer=(history_kind='reflection'))
+        and (month_start is null or (event_date >= month_start and event_date < month_start + interval '1 month'))
+        and (op='recent' or term='' or strpos(lower(title),lower(term))>0 or strpos(lower(body),lower(term))>0)
+      order by event_date desc,edition limit case when op='recent' then 3 else 12 end
+      offset case when op<>'recent' then greatest(0,(args->>'offset')::integer) else 0 end
+    ) r),'[]');
+  end if;
+  select * into latest from public.bulletin where published order by event_date desc limit 1;
+  if not exists(select from jsonb_array_elements(latest.content->'sections') s
+    where s->>'title'='말씀노트' and s->>'visible'='true') then latest.edition_id := null; end if;
+  if op='reflection' or (op='save' and args->'prayer'='true'::jsonb) then
+    select * into meeting from public.prayer_meetings where id=eid;
+    if op='reflection' and meeting.id is null then return null; end if;
+  end if;
+  if op='current' then
+    if latest.event_date is distinct from (args->>'date')::date or latest.edition_id is null then return null; end if;
+    eid := latest.edition_id;
+  end if;
+  if op in ('save','delete') then
+    -- Serialize create as well as update. A deleted note's revision can never match a new one.
+    perform pg_advisory_xact_lock(hashtextextended(me.id::text||eid::text,0));
+  end if;
+  select * into n from app_private.sermon_notes where account=auth.uid() and member=me.id and edition=eid;
+  if op in ('delete','save') and rev is distinct from n.revision then return '{"error":"conflict"}'; end if;
+  if op='delete' and n.revision is not null then
+    delete from app_private.sermon_notes where account=auth.uid() and member=me.id and edition=eid;
+    return '{"ok":true}';
+  elsif op='save' and length(trim(args->>'body')) between 1 and 10000 then
+    if n.revision is null then
+      if args->'prayer'='true'::jsonb then
+        if meeting.id is null then return null; end if;
+        select nullif(trim(split_part(entry->>'detail', E'\n', 1)), '') into note_title
+          from jsonb_array_elements(meeting.entries) entry where entry->>'title'='묵상/나눔' limit 1;
+        insert into app_private.sermon_notes(account,member,edition,event_date,title,body,prayer)
+          values(auth.uid(),me.id,eid,meeting.event_date,coalesce(note_title,'묵상노트'),args->>'body',true) returning * into n;
+      else
+        if eid is null or eid is distinct from latest.edition_id then return null; end if;
+        select nullif(trim(r->>'body'),'') into note_title
+          from jsonb_array_elements(latest.content->'sections') s,
+            lateral jsonb_array_elements(s->'rows') r
+          where s->>'title'='예배 순서' and s->>'visible'='true' and r->>'title'='말씀' limit 1;
+        insert into app_private.sermon_notes(account,member,edition,event_date,title,body)
+          values(auth.uid(),me.id,eid,latest.event_date,coalesce(note_title,latest.title),args->>'body') returning * into n;
+      end if;
+    else
+      update app_private.sermon_notes set body=args->>'body',revision=gen_random_uuid(),updated_at=now()
+        where account=auth.uid() and member=me.id and edition=eid returning * into n;
+    end if;
+    return jsonb_build_object('revision',n.revision);
+  elsif op in ('current','reflection') or (op='note' and n.revision is not null) then
+    return jsonb_build_object('edition',eid,'date',coalesce(n.event_date,meeting.event_date,latest.event_date),
+      'prayer',coalesce(n.prayer,op='reflection'),
+      'title',n.title,'body',coalesce(n.body,''),'revision',n.revision,
+      'current',case when n.prayer or op='reflection' then exists(select from public.prayer_meetings where id=eid)
+        else coalesce(latest.edition_id=eid,false) end);
+  end if;
+  return null;
+end; $$;

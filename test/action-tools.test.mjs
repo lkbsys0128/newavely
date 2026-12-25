@@ -19,7 +19,8 @@ test("creation variants remain grouped and permission gated", () => {
   assert.match(bulletin, /canEdit \? <ActionOptions/);
   for (const key of ["createWebBulletin", "copyBulletin", "uploadBulletin", "editContent", "replaceImage"]) assert.ok(bulletin.includes(`t("${key}")`));
   const prayer = read("../src/components/prayer-meeting-page.tsx");
-  assert.match(prayer, /canEdit && !editing/);
+  assert.match(prayer, /canEdit && !editorActive/);
+  assert.match(prayer, /editorActive = editing \|\| creating \|\| regenerating/);
   assert.match(prayer, /generationEnabled \? <Link href="\/prayer\?new=1&mode=ai"/);
   assert.match(prayer, /href="\/prayer\?new=1&mode=manual"/);
   assert.match(read("../src/app/prayer/page.tsx"), /initialCreationMode=\{params.mode === "manual"/);

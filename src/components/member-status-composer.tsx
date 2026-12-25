@@ -2,12 +2,15 @@
 
 import { useActionState, useMemo, useState } from "react";
 import { updateMyStatusMessage, type ActionState } from "@/app/actions";
+import { useLanguage } from "./language-provider";
+import { EditableForm } from "./editable-form";
 
 const initialActionState: ActionState = { ok: false, message: "" };
 const statusMessageLimit = 80;
 const quickStatusMessages = ["기도 부탁이 있어요", "오늘 감사한 하루", "이번 주 조금 바빠요", "함께 나누고 싶어요"];
 
 export function MemberStatusComposer({ initialMessage = "" }: { initialMessage?: string }) {
+  const { t, locale } = useLanguage();
   const [state, action, isPending] = useActionState(updateMyStatusMessage, initialActionState);
   const [message, setMessage] = useState(initialMessage);
   const remaining = statusMessageLimit - message.length;
@@ -22,11 +25,11 @@ export function MemberStatusComposer({ initialMessage = "" }: { initialMessage?:
         <div>
           <p className="eyebrow">My note</p>
           <h2>오늘의 한마디</h2>
-          <p className="meta">지금 상태나 짧은 메시지를 80자 이내로 남겨주세요.</p>
+          <p className="meta" lang={locale}>{t("memberNoteSharing")}</p>
         </div>
         <span className={remaining < 12 ? "status-counter urgent" : "status-counter"}>{helperText}</span>
       </div>
-      <form action={action} className="status-composer-form">
+      <EditableForm action={action} initiallyEditing={!initialMessage} busy={isPending} className="status-composer-form">
         <div className="status-input-shell">
           <textarea
             aria-label="오늘의 한마디"
@@ -53,7 +56,7 @@ export function MemberStatusComposer({ initialMessage = "" }: { initialMessage?:
             {isPending ? "저장 중" : "저장"}
           </button>
         </div>
-      </form>
+      </EditableForm>
       {state.message ? (
         <p className={`action-message ${state.ok ? "success" : "error"}`} role="status">
           {state.message}

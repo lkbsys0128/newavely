@@ -37,7 +37,27 @@ endpoints actually available in the runtime.
 - Derive a short introduction, numbered reflection points, per-point explanations,
   and application questions from the supplied leader material. Preserve the
   teaching rather than inventing additional theology. Keep the original separately.
-- Put intended reflection answers in paired single quotes, as supported by
+- When a small-group leader guide is supplied, use its numbered statements,
+  answers (including final 것), order and application questions over inferred
+  manuscript points. Preserve the exact Korean text and answer in structured
+  fields. Only the intended phrase in the heading is a blank, not quotations
+  inside its explanation. Condense each explanation separately and align the
+  English answer to its own sentence. Never turn private leader instructions
+  into public notes. Flag missing or conflicting dates, titles and passages.
+- For a reflection-only update, change only 묵상하기 and its matching notes and
+  translations. Preserve introduction, applications, all worship rows, sermon,
+  attachments, announcements and manually edited sections. Review before saving.
+- Structured sharing contract (Task=sharing): Return a bilingual short introduction
+  and one point for each input reflection, in order, copying its number. Summarize
+  each note in Korean and English. Translate the sentence into English in three
+  parts: before, answer, after. Include the translated blank ONLY in answer.
+  Example: before="A new life begins with", answer="seeking the King", after="."
+  Do not add numbering, quotes, underscores or placeholders to these fields.
+  If the source has no answer, put the complete translation in before and return
+  empty strings for answer and after. Return applications as the English translation
+  of every question, keeping numbering. The server preserves the original Korean
+  sentences, answers and questions and adds the blank markers in both languages.
+- In the final rendered draft put intended reflection answers in paired single quotes, as supported by
   `reflectionParts`; do not quote unrelated phrases that would become blanks.
   Match each `reflectionNotes[].text` exactly to its current reflection paragraph.
 - Merge pre-service, post-service, and other advertisement sections. Condense to
@@ -50,6 +70,11 @@ endpoints actually available in the runtime.
 - Translate reader content into English while keeping personal names and the
   honorifics 형제/자매 unchanged. Follow `docs/bulletin-languages.md`: translations
   must carry their exact Korean `source`; stale translations need review.
+- Finalize Korean worship titles before assigning each English `source`. When
+  polishing spacing (for example 경배와찬양 → 경배와 찬양), preserve a reviewed
+  equivalent translation and update its source to the final title. Do not mark
+  a changed sermon title, passage, participant, date or announcement as reviewed
+  merely to clear a warning.
 - Use the existing five-section `BulletinContent` schema and safe URL validation.
   Do not add raw HTML, unsupported fields, scraped Bible text, or external trackers.
 
@@ -70,3 +95,8 @@ Before calling the draft ready, check Korean/English dates, participants, script
 blank answers/explanations, announcement facts, schedule duplicates, and links.
 Keep unknowns visible to the editor instead of copying old weekly information.
 Verify mobile readability and that English-sermon access appears only in Worship.
+Switch the final saved preview to ENG and inspect every worship row title, not
+just the sermon. Confirm Praise & Worship, Scripture Reading and Song of Response
+(or the existing approved equivalent) remain English after Korean copy edits.
+Personal Korean names and 형제/자매 are intentional exceptions, not translation
+failures. Recheck the published reader after an authorized publish.

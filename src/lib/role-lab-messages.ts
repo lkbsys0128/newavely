@@ -1,0 +1,26 @@
+export const roleLabKo = {
+  roleLabTitle: "역할 체험", roleLabLaunch: "역할 체험 열기", roleLabBegin: "체험 시작",
+  roleLabReturn: "최고관리자로 돌아가기", roleLabSelect: "체험 계정", roleLabSwitch: "전환",
+  roleLabNotice: "테스트 데이터 전용 · 운영 데이터는 변경되지 않습니다.",
+  roleLabSetup: "전용 테스트 환경 설정 후 사용할 수 있습니다.",
+  roleLabOwnerLogin: "테스트 환경에서 최고관리자로 로그인한 후 시작해주세요.",
+  roleLabExternal: "Google 시트와 AI 등 외부 연동은 기본적으로 차단됩니다.",
+  roleLabExpired: "역할 체험 시작 화면에서 최고관리자 인증이 필요합니다.",
+  roleLabFailed: "전환하지 못했습니다. 계정 권한과 테스트 환경 설정을 확인해주세요.",
+  roleLabChoose: "역할과 순을 선택하세요", roleLabPending: "전환 중…",
+  roleLabDiscard: "역할을 바꾸면 저장하지 않은 입력은 사라집니다. 전환할까요?",
+  roleLabCurrent: "현재 체험", roleLabSession: "최고관리자 세션",
+} as const;
+export const roleLabEn: Record<keyof typeof roleLabKo, string> = {
+  roleLabTitle: "Role experience", roleLabLaunch: "Open role experience", roleLabBegin: "Start experience",
+  roleLabReturn: "Return to owner", roleLabSelect: "Test account", roleLabSwitch: "Switch",
+  roleLabNotice: "Test data only · Production data is unchanged.",
+  roleLabSetup: "A dedicated test environment must be configured first.",
+  roleLabOwnerLogin: "Sign in as an owner in the test environment to begin.",
+  roleLabExternal: "External integrations, including Google Sheets and AI, are blocked by default.",
+  roleLabExpired: "Owner authorization is required on the role experience start page.",
+  roleLabFailed: "Could not switch. Check account permissions and test environment settings.",
+  roleLabChoose: "Choose a role and group", roleLabPending: "Switching…",
+  roleLabDiscard: "Switching roles discards unsaved input. Continue?",
+  roleLabCurrent: "Current experience", roleLabSession: "Owner session",
+};

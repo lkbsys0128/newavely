@@ -12,7 +12,7 @@ export default function SermonPage() {
     <article className={styles.article}>
       <Link className={styles.back} href="/bulletin"><ArrowLeft size={16} aria-hidden="true" />Bulletin / 주보</Link>
       <header className={styles.header}>
-        <img src="/newave-icon.png" width={28} height={34} alt="" />
+        <span className="newave-logo" aria-hidden="true" />
         <p><time dateTime="2026-12-06">December 6, 2026</time> · English Sermon</p>
         <h1>{paragraphs[0]}</h1>
         <p>{paragraphs[1]}</p><p>{paragraphs[2]}</p>

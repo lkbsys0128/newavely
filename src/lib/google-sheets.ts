@@ -1,4 +1,5 @@
 import { createSign } from "node:crypto";
+import { roleLabBlocksExternalEffects } from "./role-lab-config";
 
 const tokenUrl = "https://oauth2.googleapis.com/token";
 const sheetsScope = "https://www.googleapis.com/auth/spreadsheets";
@@ -22,12 +23,13 @@ export type SheetReadResult = {
 export type GoogleSheetCell = { text: string; links: string[] };
 
 // Read a specific tab by its stable gid, including hyperlink targets hidden by labels.
-export async function readGoogleSheetTabCells(spreadsheetId: string, sheetId: number) {
+export async function readGoogleSheetTabCells(spreadsheetId: string, sheetId: number | string) {
   const accessToken = await getGoogleAccessToken(`${sheetsScope}.readonly`);
   const metadata = await callSheetsApi(`${spreadsheetId}?fields=sheets.properties`, accessToken) as {
     sheets?: Array<{ properties: { sheetId: number; title: string; gridProperties?: { rowCount: number; columnCount: number } } }>;
   };
-  const selected = metadata.sheets?.find(sheet => sheet.properties.sheetId === sheetId)?.properties;
+  const selected = metadata.sheets?.find(({properties}) => typeof sheetId === "number"
+    ? properties.sheetId === sheetId : properties.title.trim() === sheetId)?.properties;
   if (!selected) throw new Error("광고 원본 탭을 찾을 수 없습니다.");
   const rowCount = Math.min(selected.gridProperties?.rowCount ?? 500, 500);
   const range = `'${selected.title.replace(/'/g, "''")}'!A1:E${rowCount}`;
@@ -39,7 +41,7 @@ export async function readGoogleSheetTabCells(spreadsheetId: string, sheetId: nu
     text: cell.formattedValue ?? "",
     links: [...new Set([cell.hyperlink, ...(cell.textFormatRuns ?? []).map(run => run.format?.link?.uri)].filter((link): link is string => Boolean(link)))],
   })));
-  return { sheetName: selected.title, cells };
+  return { sheetId: selected.sheetId, sheetName: selected.title, cells };
 }
 
 function base64UrlEncode(value: string | Buffer) {
@@ -56,7 +58,13 @@ function getPrivateKey() {
   return getRequiredEnv("GOOGLE_PRIVATE_KEY").replace(/^"|"$/g, "").replace(/\\n/g, "\n");
 }
 
+export function worshipMetadataToken(source: "docs" | "drive") {
+  const scope = source === "docs" ? "documents.readonly" : "drive.metadata.readonly";
+  return getGoogleAccessToken("https://www.googleapis.com/auth/" + scope);
+}
+
 async function getGoogleAccessToken(scope = sheetsScope) {
+  if (roleLabBlocksExternalEffects(process.env)) throw new Error("role_lab_external_disabled");
   const email = getRequiredEnv("GOOGLE_SERVICE_ACCOUNT_EMAIL");
   const privateKey = getPrivateKey();
   const now = Math.floor(Date.now() / 1000);

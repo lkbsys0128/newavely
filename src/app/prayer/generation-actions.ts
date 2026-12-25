@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { canManagePrayer } from "@/lib/prayer-access";
 import { createClient } from "@/lib/supabase/server";
 import { buildPrayerAgentInput, createPrayerRequestToken, getPrayerAgentConfig, hashPrayerRequestToken } from "@/lib/prayer-agent-server";
@@ -10,6 +11,7 @@ import { AgentDispatchError, getWorkspaceAgentRun, triggerWorkspaceAgent } from 
 import { triggerPrayerResponse } from "@/lib/prayer-responses-client";
 import { completePrayerResponse } from "@/lib/prayer-response-completion";
 import { schedulePrayerCompletion } from "@/lib/prayer-workflow-server";
+import { prayerResearchContextSchema, prayerResourceSearchInput } from "@/lib/prayer-resource-research";
 
 type ActionResult = { ok: boolean; message: string; job?: GenerationJob; jobs?: GenerationJob[]; uncertain?: boolean };
 class GenerationAccessError extends Error {}
@@ -32,7 +34,7 @@ export async function startPrayerGeneration(value: unknown): Promise<ActionResul
   if (!parsed.success) return { ok: false, message: "날짜와 찬양 제목을 확인해주세요. 찬양은 총 1~8곡을 입력할 수 있습니다." };
   const config = getPrayerAgentConfig();
   if (!config) return { ok: false, message: "자동 생성 연결을 준비 중입니다. 현재는 직접 기도회를 작성할 수 있습니다." };
-  const { requestId, ...input } = parsed.data;
+  const { requestId, replacement, ...input } = parsed.data;
   let job: GenerationJob | undefined;
   let creating = false;
   try {
@@ -40,7 +42,7 @@ export async function startPrayerGeneration(value: unknown): Promise<ActionResul
     const token = createPrayerRequestToken(config.signingSecret, requestId, input);
     creating = true;
     const created = await client.rpc("create_prayer_generation_request", {
-      p_id: requestId, p_input: input, p_token_hash: hashPrayerRequestToken(token),
+      p_id: requestId, p_input: replacement ? { ...input, replacement } : input, p_token_hash: hashPrayerRequestToken(token),
     });
     if (created.error) {
       const knownRejection = ["P0001", "23505", "42501", "PGRST202", "22P02"].includes(created.error.code);
@@ -60,7 +62,19 @@ export async function startPrayerGeneration(value: unknown): Promise<ActionResul
         if (reserved.error) throw new AgentDispatchError(false);
         if (reserved.data !== true) return { ok: true, message: "이미 접수된 요청의 진행 상태를 확인하고 있습니다.", job };
       }
-      const event = { requestId, input: buildPrayerAgentInput(config, requestId, token, input) };
+      const event: { requestId: string; input: string; resources?: "initial" } = {
+        requestId, input: buildPrayerAgentInput(config, requestId, token, input),
+      };
+      if (config.provider === "responses") {
+        const context = await client.rpc("get_prayer_resource_research", { p_id: requestId, p_token: token });
+        if (context.error?.code === "P0001") return { ok: false, message: "이 생성 요청의 자료 확인 권한이 종료됐습니다.", job };
+        if (context.error && context.error.code !== "PGRST202") throw new AgentDispatchError(false);
+        if (!context.error) {
+          const parsedContext = prayerResearchContextSchema.parse(context.data);
+          event.input = prayerResourceSearchInput(input, parsedContext.history);
+          event.resources = "initial";
+        }
+      }
       const dispatched = config.provider === "responses" ? await triggerPrayerResponse(config, event) : await triggerWorkspaceAgent(config, event);
       const marked = config.provider === "responses" ? await client.rpc("mark_prayer_response_dispatched", {
         p_id: requestId, p_token: token, p_response_id: dispatched.runId,
@@ -103,11 +117,10 @@ export async function getPrayerGenerationJob(id: string): Promise<ActionResult> 
       const input: PrayerGenerationInput = { eventDate: job.eventDate, beforeSongs: [...job.beforeSongs], afterSongs: [...job.afterSongs] };
       const requestToken = createPrayerRequestToken(config.signingSecret, id, input);
       if (config.provider === "responses") {
-        try { await schedulePrayerCompletion(id, input); } catch { /* The authenticated request can also finalize. */ }
-        try { await completePrayerResponse(id, input); } catch { /* Retry reads, never redispatch research. */ }
-        const latest = await client.rpc("get_prayer_generation_request", { p_id: id });
-        if (!latest.error && latest.data) job = toGenerationJob(latest.data);
-        if (job.status === "completed") revalidatePath("/prayer");
+        after(async () => {
+          try { await schedulePrayerCompletion(id, input); } catch { /* This server request can also finalize. */ }
+          try { await completePrayerResponse(id, input); } catch { /* Retry reads, never redispatch research. */ }
+        });
         return { ok: true, message: job.message, job };
       }
       const claim = await client.rpc("claim_prayer_generation_poll", { p_id: id, p_token: requestToken });

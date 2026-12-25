@@ -2,6 +2,8 @@ import { z } from "zod";
 import { bibleBooks, buildBibleLink } from "./bible-links";
 import { prayerMeetingSchema, type PrayerEntry } from "./prayer-meetings";
 import { safeSourceUrl } from "./prayer-source-search";
+import { isPrayerLyricsUrl } from "./prayer-resource-links";
+import { prayerProgressMessages, type PrayerProgressStage } from "./ai-generation-progress";
 
 const singleLine = (max: number) => z.string().trim().min(1).max(max).refine((value) => !/[\r\n\u0000-\u001f]/.test(value), "한 줄로 입력해주세요.");
 const sourceUrl = z.string().max(2000).refine(safeSourceUrl, "HTTPS 자료 링크를 확인해주세요.");
@@ -14,7 +16,10 @@ export const prayerGenerationInputSchema = z.object({
   afterSongs: songList,
 }).strict().refine((input) => input.beforeSongs.length + input.afterSongs.length >= 1
   && input.beforeSongs.length + input.afterSongs.length <= maxPrayerSongs, "찬양은 총 1~8곡을 입력해주세요.");
-export const startPrayerGenerationSchema = prayerGenerationInputSchema.safeExtend({ requestId: z.string().uuid() });
+const prayerReplacementSchema = z.object({ id: z.string().uuid(), version: z.number().int().min(1).max(2147483647) }).strict();
+export type PrayerReplacement = z.infer<typeof prayerReplacementSchema>;
+export const prayerGenerationRequestInputSchema = prayerGenerationInputSchema.safeExtend({ replacement: prayerReplacementSchema.optional() });
+export const startPrayerGenerationSchema = prayerGenerationRequestInputSchema.safeExtend({ requestId: z.string().uuid() });
 export type PrayerGenerationInput = z.infer<typeof prayerGenerationInputSchema>;
 export const partialPrayerDraftSchema = z.object({
   eventDate: prayerMeetingSchema.shape.eventDate,
@@ -32,7 +37,9 @@ export type GenerationJob = {
   afterSongs: string[];
   status: GenerationStatus;
   message: string;
+  progressStage?: PrayerProgressStage;
   meetingId?: string;
+  replacement?: PrayerReplacement;
   createdAt: string;
   updatedAt: string;
   draft?: PartialPrayerDraft;
@@ -71,7 +78,7 @@ const verifiedSongSchema = z.object({
   requestedTitle: singleLine(120),
   title: singleLine(120),
   artist: singleLine(120),
-  lyricsUrl: sourceUrl.refine(isBugsLyricsUrl, "벅스 곡 페이지 주소가 필요합니다."),
+  lyricsUrl: sourceUrl.refine(isPrayerLyricsUrl, "지원되는 가사 제공처의 곡 페이지 주소가 필요합니다."),
   scoreImageUrl: sourceUrl.refine((value) => !isDevotionalHost(value), "생명의삶 출처는 악보 링크로 넣을 수 없습니다."),
   additionalScoreImageUrls: z.array(sourceUrl.refine((value) => !isDevotionalHost(value))).max(8).optional(),
   scoreSourceUrl: sourceUrl,
@@ -161,7 +168,7 @@ export function prepareGeneratedPrayer(
 }
 
 const publicJobSchema = z.object({
-  id: z.string().uuid(), event_date: z.string(), input: prayerGenerationInputSchema,
+  id: z.string().uuid(), event_date: z.string(), input: prayerGenerationRequestInputSchema,
   status: z.enum(generationStatuses), message: z.string().nullable().optional(),
   meeting_id: z.string().uuid().nullable().optional(), created_at: z.string(), updated_at: z.string(),
   draft: partialPrayerDraftSchema.nullable().optional(),
@@ -174,9 +181,13 @@ const publicJobSchema = z.object({
 /** Explicit projection: never forward DB/provider/capability fields to a browser. */
 export function toGenerationJob(value: unknown): GenerationJob {
   const row = publicJobSchema.parse(value);
+  const progressStage = row.status === "queued" ? "queue" : row.status !== "running" ? undefined
+    : row.message === prayerProgressMessages.validation ? "validation" : row.message === prayerProgressMessages.save ? "save" : "research";
   return { id: row.id, eventDate: row.event_date, beforeSongs: row.input.beforeSongs, afterSongs: row.input.afterSongs,
     status: row.status, message: row.message ?? "", ...(row.meeting_id ? { meetingId: row.meeting_id } : {}),
     createdAt: row.created_at, updatedAt: row.updated_at,
+    ...(progressStage ? { progressStage } : {}),
+    ...(row.input.replacement ? { replacement: row.input.replacement } : {}),
     ...(row.draft ? { draft: row.draft } : {}),
     ...(row.result_summary ? { resultSummary: row.result_summary } : {}) };
 }

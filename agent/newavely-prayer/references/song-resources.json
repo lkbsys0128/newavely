@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "recordedOn": "2026-11-04",
+  "recordedOn": "2026-12-23",
   "purpose": "Historical starting points only. Reopen the Bugs page, source page, and current score image before every submission.",
-  "artistPolicy": "Previously used versions, not user-confirmed defaults or verified popularity winners.",
+  "artistPolicy": "Previously used versions and researched references only, not user-confirmed defaults or verified popularity winners.",
   "songs": [
     {
       "canonicalTitle": "목마른 사슴",
@@ -50,6 +50,44 @@
       "lyricsUrl": "https://music.bugs.co.kr/track/6300690",
       "scoreSourceUrl": "https://record3937.tistory.com/429",
       "historicalScoreKey": "A",
+      "revalidateBeforeUse": true
+    },
+    {
+      "canonicalTitle": "정직한 예배",
+      "aliases": [
+        "Honest Worship"
+      ],
+      "composer": "김지은·현지혜",
+      "artist": "제이어스",
+      "selectionStatus": "public_reference",
+      "lyricsUrl": "https://music.bugs.co.kr/track/32985502",
+      "scoreSourceUrl": "https://ujch.org/Board/Detail/76/157110",
+      "revalidateBeforeUse": true
+    },
+    {
+      "canonicalTitle": "주님을 바라봅니다",
+      "aliases": [
+        "I Turn My Gaze to the Lord"
+      ],
+      "composer": "박은총",
+      "artist": "위클레시아",
+      "selectionStatus": "public_reference",
+      "lyricsUrl": "https://music.bugs.co.kr/track/33105024",
+      "scoreSourceUrl": "https://v2.akbotong.com/score/MS26B27A001",
+      "historicalScoreKey": "F",
+      "revalidateBeforeUse": true
+    },
+    {
+      "canonicalTitle": "더 원합니다",
+      "aliases": [
+        "더 원합니다 (예수 사랑합니다)",
+        "慕い求めます"
+      ],
+      "composer": "Nagasawa Takafumi",
+      "artist": "Jworship",
+      "selectionStatus": "public_reference",
+      "lyricsUrl": "https://music.bugs.co.kr/track/4281843",
+      "scoreSourceUrl": "https://wonjufellowshipchurch.org/default/img/files/07-07-2024_WFC.pdf#page=5",
       "revalidateBeforeUse": true
     }
   ],

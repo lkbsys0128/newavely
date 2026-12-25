@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { parseBibleLink } from "./bible-links";
+import { discussionRows } from "./sermon-pdf";
 import { validAnnouncementDate } from "./bulletin-announcement-priority";
 import { type BulletinContent, type BulletinRow, newBulletinRow, withWorshipLabels } from "./bulletin-content";
 
@@ -43,12 +44,7 @@ export function applySermon(content: BulletinContent, sermon: Sermon): BulletinC
     return match && !["말씀", "성경봉독"].includes(row.title) ? { ...row, person: match.person } : row;
   });
   next.sections[0].rows.push(...prior.filter(row => row.title.replace(/\s/g, "") === "다음주기도"));
-  const paragraphs = sermon.data.reflections.map((row, i) => `${i + 1}. ${row.answer ? row.text.replace(row.answer, `‘${row.answer}’`) : row.text}`);
-  next.sections[2].rows = [
-    { ...newBulletinRow("도입"), body: sermon.data.introduction },
-    { ...newBulletinRow("묵상하기"), body: paragraphs.join("\n\n"), reflectionNotes: paragraphs.map((text, i) => ({ text, note: sermon.data.reflections[i].note })) },
-    { ...newBulletinRow("적용하기"), body: sermon.data.applications },
-  ];
+  next.sections[2].rows = discussionRows(sermon.data);
   next.sermonSource = { id: sermon.id, version: sermon.version, date: sermon.data.date, title: sermon.data.title };
   delete next.englishSermon;
   for (const section of next.sections) section.rows = section.rows.filter(row => row.title.trim().toLowerCase() !== "english sermon");

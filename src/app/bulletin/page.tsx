@@ -1,9 +1,14 @@
+import { spaceEnabled, spaceViewer } from "@/lib/supabase/member-space";
+import { renderAccess } from "@/lib/supabase/individual-access";
+import type { IndividualKey } from "@/lib/permission-center";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
+import { getRenderMemberRow } from "@/lib/supabase/current-member-row";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
-import { bulletinBucket, canManageBulletin, validBulletinDate, type Bulletin } from "@/lib/bulletin";
+import { bulletinBucket, bulletinSummary, canManageBulletin, validBulletinDate, type Bulletin } from "@/lib/bulletin";
 import { BulletinPage } from "@/components/bulletin-page";
 import { seattleDate } from "@/lib/prayer-meetings";
 import { getPublicLinks, type PublicLink } from "@/lib/public-links";
+import { getAnonymousLinks } from "@/lib/anonymous-links";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 180;
@@ -16,25 +21,32 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   let bulletin: Bulletin | null = null;
   let imageUrl = "";
   let canEdit = false;
+  let access: IndividualKey[] = [];
   let error = "";
   let links: PublicLink[] = [];
   let linksError = "";
   try {
     if (!hasSupabaseEnv()) throw new Error("setup");
     const { supabase, user } = await getRequestAuth();
-    try { links = await getPublicLinks(supabase); }
-    catch { linksError = "링크를 불러오지 못했습니다. 잠시 후 다시 확인해주세요."; }
-    if (user) {
-      const member = await supabase.from("members").select("role, status").eq("auth_user_id", user.id).maybeSingle();
-      if (member.error) throw member.error;
-      canEdit = canManageBulletin(member.data);
-    }
-    const result = await supabase.rpc("get_public_bulletin");
+    const [publicLinks, member, result] = await Promise.all([
+      (user ? getPublicLinks(supabase) : getAnonymousLinks()).then(
+        (data) => ({ data, error: "" }),
+        () => ({ data: [], error: "링크를 불러오지 못했습니다. 잠시 후 다시 확인해주세요." }),
+      ),
+      user
+        ? getRenderMemberRow(supabase, user.id)
+        : Promise.resolve({ data: null, error: null }),
+      supabase.rpc("get_public_bulletin"),
+    ]);
+    links = publicLinks.data;
+    linksError = publicLinks.error;
+    if (member.error) throw member.error;
+    canEdit = canManageBulletin(member.data);
     if (result.error) throw result.error;
     bulletin = result.data as Bulletin | null;
     latestDate = bulletin?.event_date ?? "";
-    // Anonymous and non-admin viewers always receive only the latest bulletin.
-    if (canEdit) {
+    if (user && !canEdit) access = await renderAccess();
+    if (canEdit || access.includes("bulletin") || access.includes("publish")) {
       const past = await supabase.rpc("get_bulletin_history");
       if (past.error) throw past.error;
       history = (past.data ?? []) as Bulletin[];
@@ -43,7 +55,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
         bulletin = history.find((item) => item.event_date === params.date) ?? bulletin;
       }
     }
-    if (bulletin?.image_path) {
+    if (bulletin?.image_path && (canEdit || bulletin.event_date === latestDate)) {
       const signed = await supabase.storage.from(bulletinBucket).createSignedUrl(bulletin.image_path, 3600);
       if (signed.error) throw signed.error;
       imageUrl = signed.data.signedUrl;
@@ -51,5 +63,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   } catch {
     error = "주보를 불러오지 못했습니다. 잠시 후 새로고침해주세요.";
   }
-  return <main className="main-content bulletin-page"><BulletinPage key={bulletin?.event_date ?? "empty"} bulletin={bulletin} history={history} latestDate={latestDate} imageUrl={imageUrl} canEdit={canEdit && !error} error={error} today={seattleDate()} links={links} linksError={linksError} /></main>;
+  return <main className="main-content bulletin-page"><BulletinPage viewer={spaceEnabled && !error ? await spaceViewer() : undefined} key={bulletin?.event_date ?? "empty"} bulletin={bulletin} history={error ? [] : history.map(bulletinSummary)} latestDate={latestDate} imageUrl={imageUrl} access={error ? [] : access} canEdit={canEdit && !error} error={error} today={seattleDate()} links={links} linksError={linksError} /></main>;
 }

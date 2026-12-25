@@ -1,27 +1,28 @@
+import { renderAccess } from "@/lib/supabase/individual-access";
 import { LinksPageContent } from "@/components/dashboard";
 import { isRegisteredMember } from "@/lib/registration-access";
 import type { AppUser } from "@/lib/app-page-data";
 import { getPublicLinks, type PublicLink } from "@/lib/public-links";
+import { getAnonymousLinks } from "@/lib/anonymous-links";
 import { roles, type Role } from "@/lib/rbac";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestAuth } from "@/lib/supabase/request-auth";
+import { getRenderMemberRow } from "@/lib/supabase/current-member-row";
 
 export const dynamic = "force-dynamic";
 
 export default async function LinksPage() {
-  let user: AppUser | null = null;
+  let user: Pick<AppUser, "role"> | null = null;
   let importantLinks: PublicLink[] = [];
   let error = "";
   try {
     if (!hasSupabaseEnv()) throw new Error("setup");
-    const supabase = await createClient();
-    importantLinks = await getPublicLinks(supabase);
-    const { data: auth } = await supabase.auth.getUser();
-    if (auth.user) {
-      const { data: member } = await supabase.from("members")
-        .select("id, name, role, status").eq("auth_user_id", auth.user.id).maybeSingle();
+    const { supabase, user: authUser } = await getRequestAuth();
+    importantLinks = await (authUser ? getPublicLinks(supabase) : getAnonymousLinks());
+    if (authUser) {
+      const { data: member } = await getRenderMemberRow(supabase, authUser.id);
       if (member && isRegisteredMember(member) && roles.includes(member.role as Role)) {
-        user = { id: member.id, name: member.name, role: member.role as Role, email: "" };
+        user = { role: member.role as Role };
       }
     }
   } catch {
@@ -29,6 +30,6 @@ export default async function LinksPage() {
   }
   return <main className="main-content">
     {error ? <section className="panel"><h1>링크</h1><p role="alert" className="error-message">{error}</p></section>
-      : <LinksPageContent user={user} importantLinks={importantLinks} />}
+      : <LinksPageContent delegated={Boolean(user && (await renderAccess()).includes("linkManage"))} user={user} importantLinks={importantLinks} />}
   </main>;
 }

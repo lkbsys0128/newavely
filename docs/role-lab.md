@@ -1,0 +1,101 @@
+# Role experience (isolated Preview)
+
+## What it does
+
+An authenticated, registered **owner** can open the role experience link in Permissions. A dedicated Preview uses a separate Supabase project containing fictional accounts and groups. Switching signs in as a real fixture account, so navigation, server actions, RLS, group scope, and registration gates use the existing application code. It is not a client-side role override and does not change the operator's production role.
+
+The top bar selects owner, admin, leader, staff, assistant, welcome, member, pending, or guest. Staff/assistant/member fixtures exist in two groups. Switching reloads the document to discard privileged router caches and unsaved forms. **Return to owner** signs out the local test session, clears the controller cookie, and opens production Permissions; the production session on the other hostname is unchanged.
+
+## Automatic sync after merge
+
+Production launches the stable branch URL `https://newavehub-git-feature-role-lab-and-touch-consistency-newave-hub.vercel.app/role-lab`. Keep this branch and its Preview-only environment. Do not replace the launch URL with a deployment-specific URL or point the lab at production Supabase.
+
+- After **Validate** succeeds for a push to main, **Sync role lab** waits for the production Vercel status. PRs, failed checks, forks, stale SHAs and manually dispatched validation do not publish. Only the built-in repository token and isolated test URL are used.
+- The dedicated branch is deployment-only. Its new commit has the prior preview and verified main commit as parents and the exact main file tree. The non-forced update triggers the Vercel Preview. A separate status check waits for that deployment. Do not merge this branch back into main or auto-delete it.
+- The sync reads the static public `/api/release-features` from newavely.com without credentials. It accepts only the validated commit revision and an exact set of public booleans. The mirror commit subject carries the canonical snapshot (e.g. `flags=memberExperience:1`). Keep Vercel system environment variables enabled at build and runtime, including `VERCEL_GIT_COMMIT_MESSAGE`, SHA and ref. The lab ignores stale per-branch flag values. Changing Vercel settings alone does not trigger sync: use a new main release.
+- The Preview build rejects invalid snapshots, a missing lab marker, the wrong Supabase project or enabled external effects. With member experience on, the sync checks the isolated DB policy after migrations and again after deployment; it does not grant access or turn the DB policy on. A disabled policy requires separate review. The job rechecks the branch, deployment status and production snapshot. Failures surface in Actions.
+- For a new app setting classify it in `test/role-lab-env.test.mjs` as platform, isolated or external. Only reviewed, non-sensitive boolean features belong in `sharedFlags` in `src/lib/release-features.mjs`; update the declaration, tests and `.env.example`, and use `releaseFeatures(process.env)` on the server. Never mirror credentials, accounts, endpoints, infrastructure settings or external integrations. An unclassified key fails validation.
+- Recovery: review a failed run before retrying. For transient errors, re-run **Sync role lab** for the latest successful main push. If the branch already points to that version, the job checks deployment status without duplicating the commit. If Vercel failed, fix the Preview and redeploy that commit first. If the branch diverged, preserve and review its changes before restoring the mirror; do not force-push.
+
+## Test database migrations
+
+The isolated psql process uses `verify-full` with [Supabase's public CA](https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt) in `scripts/supabase-prod-ca-2021.crt`. Before rotation or expiry (April 26, 2031), verify the replacement via **Database Settings > SSL configuration** on the test project, update the CA and its test together, and confirm a read-only connection from Actions. Do not disable hostname verification.
+
+1. **One time, already initialized on xghrctxjtjnnhnpqvzav.** On a rebuilt role lab only, verify its schema through 074 and its synthetic fixtures, identity RPC and four restrictive policies first. Run `scripts/role-lab-ledger.sql` there once. It records a digest of the existing numbered files (not a replay or a claim of full schema parity). Never run it against production or reset the ledger to resolve drift.
+2. Set the GitHub Actions repository secret `ROLE_LAB_DB_URL` to the **test** Session pooler URI: `postgresql://postgres.xghrctxjtjnnhnpqvzav:<encoded-password>@<pooler-host>:5432/postgres`, without query options. Not a Vercel variable. Only the 074 baseline can sync without this secret; the first new migration blocks until configured. No fallback to the backup URL.
+3. Append consecutive `db/075_name.sql`, `076_...`, etc. Do not edit historical migrations. Update `db/schema.sql` for clean installs, never as an incremental script. Run `LAB_PR_BASE=$(git rev-parse origin/main) node scripts/role-lab-review.mjs` on committed changes to reproduce the PR check. A schema-only edit, a history edit or unapproved SQL fails **Validate** before merge. Use backward-compatible changes: database work commits before the Preview push and is not undone by deployment failure.
+4. **Separate approval:** inspect every reported file including RLS, grants and effects on test accounts. Do not approve external actions, transaction control, privileged cross-database operations or psql commands. Set the GitHub Actions repository **variable** `ROLE_LAB_SQL_APPROVALS` to whitespace-separated `075_name.sql:<lowercase SHA-256>` entries for reviewed files only. Check each key against `shasum -a 256 db/075_name.sql`. Rerun PR **Validate** and keep the approval through **Sync role lab**. For a missed approval after merge (`LAB_REVIEW_REQUIRED`), rerun the most recent main sync. Remove manual approvals after success; changed bytes require new approval. Never put credentials here.
+5. Each run checks the entire ledger prefix under a lock and executes the pending batch in a single PostgreSQL DO statement. Failed SQL, changed protections or missing approvals roll back the batch and block the branch. For `LAB_HISTORY_MISMATCH`, compare filenames and hashes against the ledger and restore immutable history. For `LAB_GUARD_FAILED`, review test-only fixtures and policies. Fix the cause before retrying. A committed batch is skipped on retry.
+
+### Automatic SQL scope
+
+After merge a read-only job rechecks the validated main SHA with the pinned PostgreSQL parser, independently of PR output. Only filename/digest pairs pass to the separate DB job. That job checks out the same SHA, computes digests again and never installs parser dependencies. `ROLE_LAB_AUTO_APPROVALS` is a job output, not a repository setting.
+
+- Automatic only if the entire file qualifies: basic public columns with literal defaults, plain btree indexes, simple new public tables enabling RLS in the same file, and limited SQL/PLpgSQL invoker helpers with a matching REVOKE from PUBLIC (example: 095).
+- Review required: data writes/deletes, drops, policy edits, grants, SECURITY DEFINER (including 091–094), dynamic SQL, unknown syntax and mixed files. Routine checks are conservative, not proof of behavior of other functions they call. Keep reviewing SQL in PRs, and split unrelated risky changes into separate PRs.
+- No automatic production SQL. A failed DB batch rolls back as a unit; the workflow never skips ahead or rewrites the ledger.
+
+## Setup (server-only except the existing public Supabase URL/key)
+
+| Variable | Dedicated Preview | Production |
+| --- | --- | --- |
+| `ROLE_LAB_ENABLED` | `true` only after setup | unset / `false` |
+| `ROLE_LAB_PROJECT_REF` | test project reference | unset |
+| `ROLE_LAB_SIGNING_SECRET` | random secret, at least 32 characters | unset |
+| `ROLE_LAB_IDENTITIES_JSON` | provisioning output | unset |
+| `ROLE_LAB_URL` | optional | reviewed Preview origin, to show owner launch link |
+| `ROLE_LAB_ALLOW_EXTERNAL_EFFECTS` | unset / `false` | unset |
+| Supabase URL, anon key, service-role key | same isolated test project | existing production values unchanged |
+
+Do not inherit production service credentials, Google credentials, AI keys, cron secrets, or sheet IDs into the lab. The code additionally blocks Google token acquisition, prayer generation configuration, bulletin generation, and paid song search by default. This means paid AI and external write workflows are **not** covered by ordinary role-lab testing. Enabling external effects requires a separate review and test-only integrations.
+
+1. Use a non-production Supabase project with current schema/migrations and synthetic data only. No production member export is needed. Apply `scripts/role-lab-test-setup.sql` **only to that test project**. It adds a service-only identity projection, not raw roster grants: only role/state/group/IDs and the fixture marker are returned, and only for marked synthetic users or an active test owner. Anon/authenticated callers cannot execute it. Production does not need this function.
+2. A real operator must already have approved owner access and `custom_fields.test_account = true` in that project. The provisioner never changes existing users or grants the operator access. Google OAuth and the exact Preview callback must be configured separately.
+3. With the test project environment loaded securely, run:
+
+   ```sh
+   node scripts/provision-role-lab.mjs --confirm-test-project=TEST_PROJECT_REF
+   ```
+
+   Replace `TEST_PROJECT_REF` with the same value as `ROLE_LAB_PROJECT_REF`. The script rejects the known production project, a mismatched URL, missing confirmation, and production deployment context. It creates fresh synthetic users and two groups, prints only identity configuration, and records an audit entry. No email is sent and generated passwords are never printed. A failed run may leave explicitly marked partial fixtures; inspect them before retrying. Each run creates a new dataset, not an overwrite/reset.
+   If direct service-role table inserts are intentionally revoked, do not widen grants. Add `--auth-only` to create only Auth fixtures and output a structured plan (`groups`, `members`, `identities`). An authorized test DB operator must insert the groups and members, assign the provided leader IDs, and record a `role_lab.provision` audit event in one transaction. Verify each Auth ID has the synthetic app-metadata marker before applying that plan. Only the plan's `identities` array goes into the environment variable.
+4. Put the output in server-only `ROLE_LAB_IDENTITIES_JSON`, configure the signing secret, and redeploy only that Preview.
+5. Sign in as the real test owner, open `/role-lab`, and start the one-hour switching session. Confirm both allowed actions and denied actions, own/other group scope, guest and pending restrictions, then return to production.
+6. Set the production **launch URL only** after review/approval. Do not enable the lab runtime in production. The test-only setup SQL is not a production migration.
+
+## Boundaries and audit
+
+- The signed HTTP-only, SameSite Strict controller cookie is scoped to the Preview hostname. Every switch rechecks the originating owner's current active/care state and role. Revocation or expiry stops further switching.
+- The server allowlist, Auth `app_metadata` marker, member marker, role, status, group, and email must all match before issuing a fixture session. Arbitrary account IDs are not accepted. Synthetic owners cannot create controller cookies.
+- Fixture emails use `example.invalid`. Their `custom_fields.role_lab` marker is only for identification, not application authorization. In the isolated DB they intentionally participate in ordinary attendance/statistics so those views can be exercised; do not copy them to production.
+- Role switches and normal writes have audit records. The switching audit identifies the original operator; subsequent normal app actions identify the synthetic actor. No capability, OTP, signing secret, or service key is returned to the UI.
+- Controller expiry stops switching, not an already-issued Supabase session. Use Return to owner when finished. A separate browser tab may share the current Preview session; use only one role-lab tab at a time. Do not treat this as independent per-tab impersonation.
+- This lab checks the deployed app against the **test DB** policies. It is not proof that production migrations, data, credentials, or third-party integrations match.
+
+## Validation checklist
+
+- Optional non-browser Auth/RPC smoke test: with test-only env and the fixture identities loaded, run `node scripts/verify-role-lab.mjs --confirm-test-project=TEST_PROJECT_REF`. It issues sessions only for marked synthetic accounts, checks their actual DB role and server-only RPC denial, and signs out locally. It does not replace browser, cookie-controller, allowed/denied write, or mobile verification.
+
+- Config rejection, signature/expiry, real-owner checks, allowlisted fixture matching, audit failure, wrong auth identity, local sign-out, bilingual labels: `test/role-lab.test.mjs`. `test/role-lab-sql.test.mjs` verifies projection fields, owner revocation, synthetic markers, client denial, and unchanged raw roster grants in an isolated local DB.
+- On Preview: start as approved owner; switch member, staff A/B, assistant, welcome, admin, pending and guest. Check navigation and actual allowed/denied writes. Confirm return and unchanged production account.
+- Mobile 320/390/430px, desktop, both languages and color modes: bar wraps without covering header/forms, keyboard select works, return remains available.
+- Do not claim live switching or RLS verification until the authenticated Preview workflow has actually been exercised.
+
+## Preview verification notes (2026-12-12, Pacific)
+
+- The approved exact branch Preview `/auth/callback` was added to the test project's allowlist. Existing entries and Site URL were preserved. Google sign-in returned to the correct Preview and the real test owner started the controller session.
+- Browser switching to member A and staff A succeeded. Their dashboard aggregate counts matched (11 total, 11 active, 0 inactive, 2 groups). Member navigation omitted management-only sections. Staff A saw own-group details and redacted other-group details.
+- This revealed a UI mismatch: the member modal still enabled edit controls for a staff user's out-of-group directory entry. Both member editors now use target-scoped management checks, independently of read visibility. Server actions and database permissions are unchanged.
+- An allowed own-group save did **not** pass: the test database lacks the `authenticated` UPDATE privilege on `public.members`, while the current `updateMember` action uses that table directly. The visible result was `permission denied for table members`. Do not widen grants just to make the check pass; reconcile the test database's earlier audit configuration with the approved write architecture before declaring writes verified.
+- After the OS lock was cleared, the editor fix was verified live: staff A's other-group controls were disabled and the delete section was absent. Assistant A, welcome A, pending, admin A, leader A and guest switches also succeeded. Pending users saw the onboarding gate even on `/members`; guests saw public content. Registered-role dashboard totals remained equal.
+- Return to owner opened production Permissions with the original owner account intact. Revisiting the Preview required owner authentication again, confirming that the test session/controller had ended.
+- Chrome's iPhone 16 touch emulation verified content swipes, horizontal swipes starting on calendar date buttons, consecutive reverse swipes, and date taps after swiping. Selecting December 15 displayed the synthetic event and its 19:00 time. These checks do not claim physical iOS/Android-device coverage or sub-frame gesture timing.
+- Staff B switching also succeeded and its attendance group selector showed only group B. A read-only DB check confirmed the failed synthetic attendance write left no row for that member/event. Full functional verification remains blocked: `authenticated` lacks INSERT/UPDATE on `attendance_records` and SELECT on `new_family_applicants`, in addition to the missing member UPDATE grant. Assistant A's synthetic attendance save failed and rolled back its optimistic UI; welcome A's new-family page showed the permission error. No grants were widened. Successful write flows remain unverified.
+- Mobile inspection also found a missing visually-hidden label style and a wrapping switch caption in the role toolbar; scoped CSS now keeps its accessible label hidden and controls wrapping as units. The corrected toolbar was checked at 320/390/430px in Korean/dark and English/light combinations without horizontal overflow. Desktop inspection found a legacy full-viewport sidebar height; the lab now retains the current horizontal header's automatic height. No production configuration, data or deployment was changed.
+
+### Follow-up: isolated write validation
+
+- At 1440px the deployed header measured 61px and the main content began at 132px with no horizontal overflow.
+- After approval, the isolated test project received column-level privileges with four additional restrictive policies tied to the synthetic run. Member edits are limited to the two active member fixtures with their existing group, role, email and active status. Attendance writes target only fixtures, and newcomer reads are limited to a single demo entry. The real operator is excluded. These are test-only prerequisites, not a migration to apply to production.
+- Staff B saved a note on member B. Assistant B checked member B into worship, and the status persisted after reloading. The test DB showed one member edit and one attendance audit with the expected actors. Welcome A saw the demo application; member B was denied that page and saw only disabled controls for personal attendance. Synthetic owner A opened Permissions and the operator returned to the original production owner account.
+- This supersedes the blocked checks above. It does not establish parity for other DB privileges, event provisioning, external integrations or production writes.

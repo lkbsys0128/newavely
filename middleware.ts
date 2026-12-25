@@ -4,9 +4,19 @@ import { updateSession } from "@/lib/supabase/middleware";
 export async function middleware(request: NextRequest) {
   // This callback uses a scoped request capability, not a browser cookie session.
   if (request.nextUrl.pathname === "/api/prayer-agent/mcp") return NextResponse.next();
+  // Sign-out handles its own session cookies and deadline. Don't refresh the
+  // session here first or return a competing refresh cookie on this response.
+  if (request.method === "POST" && request.nextUrl.pathname === "/auth/sign-out") return NextResponse.next();
   return updateSession(request);
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|\\.well-known/workflow/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  // Only these exact public routes can skip refresh, and only with no cookies.
+  // Match any Cookie header so chunked sessions and custom cookie names still work.
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|\\.well-known/workflow/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$|(?:bulletin|guide|prayer|links|api/seasonal-setting)?$).*)",
+    { source: "/", has: [{ type: "header", key: "cookie" }] },
+    { source: "/:page(bulletin|guide|prayer|links)", has: [{ type: "header", key: "cookie" }] },
+    { source: "/api/seasonal-setting", has: [{ type: "header", key: "cookie" }] },
+  ],
 };

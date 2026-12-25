@@ -1,7 +1,8 @@
 .announcements { min-width: 0; }
 .item { padding: 18px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .item:last-child { border-bottom: 0; }
-.item[data-featured="true"] { padding-left: 16px; border-left: 3px solid var(--accent); margin-top: 14px; }
+.item[data-featured="true"] { padding-left: 16px; border-left: 3px solid var(--highlight-ink, var(--accent)); margin-top: 14px; }
+.item[data-featured="true"] .badge { color: var(--highlight-ink, var(--accent)); }
 .item h4 { margin: 0; color: var(--ink); font-size: 16px; line-height: 1.5; font-weight: var(--font-weight-ui); }
 .badge { display: inline-flex; align-items: center; gap: 5px; margin-bottom: 8px; color: var(--accent); font-size: 12px; font-weight: var(--font-weight-ui); }
 .deadline { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; color: var(--ink); font-size: 13px; }

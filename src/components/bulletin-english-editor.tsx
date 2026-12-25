@@ -3,6 +3,7 @@
 import type { BulletinContent, BulletinRow } from "@/lib/bulletin-content";
 import type { PublicLink } from "@/lib/public-links";
 import { reflectionParagraphs } from "@/lib/bulletin-reflection";
+import { bulletinTitleSourceMatches } from "@/lib/bulletin-translation";
 import { useLanguage } from "./language-provider";
 
 type Update = (fn: (next: BulletinContent) => void) => void;
@@ -38,7 +39,7 @@ function RowEnglish({ row, index, onChange }: { row: BulletinRow; index: number;
       const props = { lang: "en", value: value?.value ?? "", maxLength: field === "body" ? 10000 : field === "linkLabel" ? 80 : 120,
         onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange(target => { target.en = { ...target.en, [field]: { source, value: event.target.value } }; }) };
       return <label key={field}>{index + 1}. {t(labels[field])}<small lang="ko">{source}</small>
-        {value && value.source !== source ? <small role="status">{t("bulletinTranslationStale")}</small> : null}
+        {value && !(field === "title" ? bulletinTitleSourceMatches(source, value.source) : value.source === source) ? <small role="status">{t("bulletinTranslationStale")}</small> : null}
         {field === "body" ? <textarea {...props} rows={5} /> : <input {...props} />}
       </label>;
     })}

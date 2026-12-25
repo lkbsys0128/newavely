@@ -70,15 +70,27 @@ export function bulletinEventDates(row: BulletinRow, reference: string, month: s
   return [...dates].sort();
 }
 
-export function bulletinCalendarRowKey(row: BulletinRow) {
+function calendarIdentity(row: BulletinRow) {
   const normalize = (value: string) => value.normalize("NFKC").trim().replace(/\s+/g, " ");
+  return [row.title, row.body, row.person].map(normalize);
+}
+
+export function bulletinCalendarRowKey(row: BulletinRow) {
   // Links can change from a landing page to a direct form without changing the event.
-  return JSON.stringify([...([row.title, row.body, row.person].map(normalize)), ...(row.schedule ? [row.schedule.date, row.schedule.time, row.schedule.allDay] : [])]);
+  return JSON.stringify([...calendarIdentity(row), ...(row.schedule ? [row.schedule.date, row.schedule.time, row.schedule.allDay] : [])]);
+}
+
+function occurrenceKey(row: BulletinRow) {
+  return JSON.stringify([row.schedule?.sourceId, row.schedule?.date, ...calendarIdentity(row)]);
 }
 
 export function deduplicateCalendarRows(rows: BulletinRow[]) {
+  // A range and a separate mention of one day can yield both a timed and a time-TBD row.
+  const timed = new Set(rows.filter(row => row.schedule?.sourceId && row.schedule.time).map(occurrenceKey));
   const seen = new Set<string>();
   return rows.filter(row => {
+    const schedule = row.schedule;
+    if (schedule?.sourceId && !schedule.time && !schedule.allDay && timed.has(occurrenceKey(row))) return false;
     const key = bulletinCalendarRowKey(row);
     if (seen.has(key)) return false;
     seen.add(key);

@@ -4,6 +4,15 @@ export const bulletinBucket = "bulletins";
 export const bulletinMaxBytes = 3 * 1024 * 1024;
 export type Bulletin = { title: string; event_date: string; image_path: string; version: number; content?: import("./bulletin-content").BulletinContent | null; draft_content?: import("./bulletin-content").BulletinContent | null; draft_title?: string | null; published?: boolean };
 
+export function bulletinSummary(item: Bulletin) {
+  return {
+    event_date: item.event_date, published: item.published,
+    title: item.draft_title || item.title,
+    titleEn: (item.draft_content || item.content)?.titleEn,
+  };
+}
+export type BulletinSummary = ReturnType<typeof bulletinSummary>;
+
 export function canManageBulletin(member: { role: string; status: string } | null | undefined) {
   return isRegisteredMember(member) && (member?.role === "owner" || member?.role === "admin");
 }

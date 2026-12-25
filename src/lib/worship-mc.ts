@@ -1,0 +1,201 @@
+import { z } from "zod";
+import type { Notice } from "./worship-materials";
+
+const line = z.string().max(500).regex(/^[^\r\n]*$/);
+export const hostSchema = z.object({
+  title:line, passage:line, greeting:line, birthdays:line, guests:line, graduates:line,
+  range:line, readers:line, closing:z.boolean(), prayer:z.boolean(),
+  instructions:line, source:line,
+}).strict();
+export type Host = z.infer<typeof hostSchema>;
+export type Scope = "start" | "end" | "all";
+export const divider = "[예배 후 광고]";
+export const welcome = "할렐루야! 형제교회 청년부 뉴웨이브 예배에 오신 여러분을 주님의 이름으로 환영하고 축복합니다. 온라인으로 함께 예배드리시는 여러분도 환영합니다.";
+const finish = "이상으로 광고를 마치겠습니다.";
+const stand = "이제 다 함께 자리에서 일어나셔서 하나님을 찬양하며 나아가겠습니다.";
+
+export function hostFields(day:string, sermon?:{title:string;passage:string} | null): Host {
+  return {title:sermon?.title ?? "",passage:sermon?.passage ?? "",greeting:"",birthdays:"",guests:"",
+    graduates:"",range:"",readers:"",closing:Number(day.slice(-2))<=7,prayer:false,instructions:"",source:""};
+}
+
+function names(value:string) {
+  const list=value.split(/[,，·]/).map(name=>name.trim().replace(/(?:\s*(?:형제|자매))?님$|(?:\s+(?:형제|자매))$/,"")).filter(Boolean);
+  return list.length ? list.join(", ")+" 형제자매님들입니다." : "";
+}
+
+function closingItems(host:Host):Notice[] {
+  const result:Notice[]=[];
+  const add=(title:string,...lines:string[])=>result.push({phase:"end",title,body:lines.filter(Boolean).join("\n")});
+  const birthday=names(host.birthdays), guests=names(host.guests), graduates=names(host.graduates), readers=names(host.readers);
+  if (birthday) add("생일 축하","함께 생일을 축하하는 시간입니다.","이름을 불러드리는 분들은 앞으로 나와 주세요.",
+    birthday,"[생일자들이 앞으로 나온 후]","생일을 진심으로 축하합니다. 함께 찬양으로 축복하겠습니다.",
+    "[축복 찬양]","주님의 사랑이 늘 함께하시길 축복합니다. 이제 자리로 돌아가 주세요.");
+  if (guests || graduates) add(guests ? "새가족 환영" : "새가족 수료",
+    guests && "뉴웨이브에 새로 등록하신 분들은 "+guests,guests && "우리 공동체에 오신 것을 진심으로 환영합니다.",
+    graduates && "새가족 과정을 수료하신 분들은 "+graduates,graduates && "함께 박수로 축하해 주세요.");
+  if (host.range.trim() || readers) add("성경 통독",host.range.trim() && "이번 달 성경 통독 범위는 "+host.range.trim()+"입니다.",
+    readers && "지난달 통독을 마치신 분들은 "+readers);
+  return result;
+}
+
+function closingWords(host:Host) {
+  const targets=[names(host.birthdays) && "생일을 맞으신 형제자매님들",
+    (names(host.guests)||names(host.graduates)) && "새가족분들"].filter(Boolean).join("과 ");
+  return [finish, names(host.guests) && (host.prayer?"기도가 끝난 후, ":"")+"오늘 처음 오신 분들과 등록하신 새가족분들은 뒤쪽 웰컴팀 표시가 있는 곳으로 와주시기 바랍니다.",
+    host.prayer && "이제 목사님께서 "+(targets?targets+"을 위해 ":"")+"기도해주시겠습니다.",
+    host.prayer && "다 함께 마음을 모아 기도하겠습니다.",host.prayer && "[목사님 기도]"].filter(Boolean).join("\n");
+}
+
+export function greeting(host:Host) {
+  const theme=host.title+" "+host.passage;
+  const suggestion=/빛|마태복음\s*5:1[46]/.test(theme)?"함께 세상의 빛으로 살아요"
+    : /평안|평강/.test(theme)?"주님의 평안이 함께하시길 바라요"
+    : /사랑|요한복음\s*13:34/.test(theme)?"주님의 사랑으로 서로 사랑해요"
+    : /감사/.test(theme)?"함께 예배드릴 수 있어 감사합니다"
+    : /소망/.test(theme)?"주님 안에서 함께 소망을 품어요"
+    : "오늘 ‘"+host.title.trim()+"’의 은혜를 함께 나눠요";
+  const topic=host.greeting.trim() || (host.title.trim() && host.passage.trim() ? suggestion : "");
+  return topic ? "우리 양옆과 앞뒤에 계신 성도님들과 '"+topic+"'라고 인사 나누시겠습니다." : "";
+}
+
+function cleanBody(row:Notice) {
+  const lines=row.body.trim().split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  return lines.filter(s=>!(/일대일|1:1|선교사/.test(row.title) && /^(수료자|명단|.{1,8}순\s*[:：])/.test(s)
+    && !/\d+시|신청|마감|\d+원/.test(s))).join("\n");
+}
+
+// A sheet roster is evidence, not permission to call out everyone on it. Use only
+// confirmed fields for the reading, retaining any separate logistical lines.
+function rosterKey(title:string) {
+  const key=title.replace(/\s/g,"");
+  if (/^(?:이달의|이번달|[0-9]+월)?생일(?:자|축하|자축하)?$/.test(key)) return "birthdays";
+  if (/^새가족(?:등록|환영|수료|환영및수료|등록및수료)$/.test(key)) return "guests";
+  if (/^성경통독(?:완료자|범위|안내)?$/.test(key)) return "reading";
+}
+
+function endItems(rows:Notice[],host:Host) {
+  const remaining=closingItems(host);
+  const used=new Set<string>();
+  const result:Notice[]=[];
+  for (const row of rows) {
+    const key=rosterKey(row.title);
+    if (!key) {result.push(row);continue;}
+    const index=remaining.findIndex(item=>rosterKey(item.title)===key);
+    const ritual=index>=0 ? remaining.splice(index,1)[0] : undefined;
+    if (!ritual && !used.has(key)) {
+      result.push({...row,body:"[확인 필요: "+row.title+"]\n"+row.body});
+      continue;
+    }
+    if (ritual) result.push(ritual);
+    used.add(key);
+    const details=row.body.split("\n").filter(line=>/\d|https?:|장소|신청|마감|대상/.test(line) &&
+      !(key==="reading" && host.range && line.includes(host.range))).join("\n");
+    if (details) result.push({...row,title:row.title+" 안내",body:details});
+  }
+  const priority=(row:Notice)=>["birthdays","guests","reading"].indexOf(rosterKey(row.title) ?? "");
+  for (const item of remaining) {
+    const i=result.findIndex(row=>priority(row)<0 || priority(row)>priority(item));
+    result.splice(i<0?result.length:i,0,item);
+  }
+  return result;
+}
+
+function transition(index:number,count:number) {
+  return index===1?"먼저, ":index===count?"마지막으로, ":index%2?"이어서, ":"다음으로, ";
+}
+
+function numbered(list:Notice[]) {
+  return list.map(({title,body},i)=>{
+    return (i+1)+". "+title+"\n"+transition(i+1,list.length)+(body || "[확인 필요: "+title+"]");
+  });
+}
+
+export function splitScript(text:string) {
+  const parts=text.split("\n\n").filter(Boolean);
+  const boundary=parts.indexOf(divider);
+  return {start:boundary===-1?parts:parts.slice(0,boundary),end:boundary===-1?[]:parts.slice(boundary+1)};
+}
+export function combine(start:string[],end:string[]) {
+  return [...start,...(end.length?[divider,...end]:[])].join("\n\n");
+}
+
+export function createScript(rows:Notice[],host:Host,scope:Scope="all",previous="") {
+  const old=splitScript(previous);
+  const source=(phase:Notice["phase"])=>rows.filter(r=>r.phase===phase).map(r=>({...r,body:cleanBody(r)}));
+  const opening=source("start");
+  if (!opening.length) return "";
+  const openingNotices=opening.filter(({title})=>title.normalize().replace(/\s/g,"")!=="예배환영");
+  const start=scope==="end"?old.start:[welcome,greeting(host),...numbered(openingNotices),finish+"\n"+stand].filter(Boolean);
+  const endRows=endItems(source("end"),host);
+  const end=scope==="start"?old.end:host.closing && (endRows.length || host.prayer)
+    ? [...numbered(endRows),closingWords(host)] : [];
+  return combine(start,end);
+}
+
+// Dates, times, amounts, URLs and cues are not paraphrasable.
+function facts(text:string) {
+  return (text.match(/https?:\/\/[^\s\]]+|\[[^\]\n]*\]|(?:오전|오후|오늘|내일|모레|이번 주|다음 주)|\d+(?:[.,:/~-]\d+)*(?:월|일|시|분|원|층|호|명|까지)?/g) ?? []).join("|");
+}
+export function sameFacts(a:string,b:string) {
+  const keyLines=(s:string)=>s.split("\n").map(l=>l.replace(/^(먼저|마지막으로|다음으로|이어서), /,""))
+    .filter(l=>/^(?:장소|대상|신청|마감|일시|회비|참가비)\s*[:：]|형제자매님들입니다/.test(l)).join("\n");
+  return facts(a)===facts(b) && keyLines(a)===keyLines(b);
+}
+export const incomplete = /(?:\{\{|\}\}|___|TBD|TODO|확인 필요|미정|\[(?:입력|이름|날짜|설교|명단|미확인)|<[^>]+>)/i;
+export function isItem(block:string) { return /^\d+\. [^\n]+\n/.test(block); }
+export function numberItem(block:string,index:number,count:number) {
+  return block.replace(/^\d+\. /,index+". ")
+    .replace(/^([^\n]+\n)(먼저|마지막으로|다음으로|이어서), /,(_,heading)=>heading+transition(index,count));
+}
+export function numberItems(blocks:string[]) {
+  const count=blocks.filter(isItem).length;
+  let n=0;
+  return blocks.map(block=>isItem(block)?numberItem(block,++n,count):block);
+}
+
+export function reorder(blocks:string[],i:number,offset:number) {
+  const next=[...blocks];
+  const j=i+offset;
+  if (!isItem(next[i]) || !isItem(next[j])) return blocks;
+  [next[i],next[j]]=[next[j],next[i]];
+  return numberItems(next);
+}
+
+export function scriptIssue(host:Host,text:string,rows?:Notice[]) {
+  if (!host.title.trim() || !host.passage.trim() || !greeting(host) || incomplete.test(host.title+host.passage)) return "mcMissing";
+  if (!text.trim() || text.length>30000 || incomplete.test(text) || !text.startsWith("할렐루야!") ||
+      text.split(divider).length>2 || !text.includes(stand)) return "mcInvalid";
+  const actual=splitScript(text);
+  if (actual.start[1]!==greeting(host) || !actual.start.at(-1)?.endsWith(stand)) return "mcGreeting";
+  if (actual.start[0].includes("[목사님 기도]") || text.includes("\r")) return "mcInvalid";
+  if (!actual.start.at(-1)?.includes(finish) || (actual.end.length && !actual.end.at(-1)?.includes(finish))) return "mcInvalid";
+  if ((text.match(/\[목사님 기도\]/g)?.length ?? 0)!==Number(host.closing && host.prayer) ||
+      (text.includes("[목사님 기도]") && !text.endsWith("[목사님 기도]"))) return "mcPrayer";
+  if (!host.closing && actual.end.length) return "mcInvalid";
+  for (const ritual of host.closing?closingItems(host):[]) {
+    if (!actual.end.some(b=>b.endsWith(ritual.body))) return "mcNames";
+  }
+  if (host.closing && names(host.birthdays) && (text.split("[축복 찬양]").length!==2 ||
+      actual.end.some(b=>b.includes("[축복 찬양]") && /박수|곡명/.test(b)))) return "mcNames";
+  if (!rows) return;
+  const expected=splitScript(createScript(rows,host));
+  if (!expected.start.length || incomplete.test(combine(expected.start,expected.end))) return "wwScriptError";
+  for (const phase of ["start","end"] as const) {
+    if (expected[phase].length!==actual[phase].length) return "mcOrder";
+    const pool=expected[phase].filter(isItem);
+    for (const [i,block] of actual[phase].entries()) {
+      if (!isItem(expected[phase][i])) {
+        if (isItem(block) || !sameFacts(expected[phase][i],block)) return "mcInvalid";
+        continue;
+      }
+      const [heading,...lines]=block.split("\n");
+      const title=heading.replace(/^\d+\. /,"");
+      const index=pool.findIndex(b=>b.split("\n")[0].replace(/^\d+\. /,"")===title);
+      const number=phase==="start"?i-1:i+1;
+      if (index<0 || !heading.startsWith(number+". ")) return "mcOrder";
+      const body=pool.splice(index,1)[0].split("\n").slice(1).join("\n");
+      if (!sameFacts(body,lines.join("\n")) || !lines.join("").replace(/^(먼저|마지막으로|다음으로|이어서), /,"").trim()) return "mcFacts";
+    }
+  }
+}

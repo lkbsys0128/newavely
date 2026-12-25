@@ -4,7 +4,7 @@ import { createPrayerModuleLoader } from "./helpers/load-prayer-module.mjs";
 import { configuredEnv, input, requestId, verifiedResult } from "./helpers/prayer-generation-fixture.mjs";
 const load = createPrayerModuleLoader();
 const { readPrayerAgentConfig, buildPrayerAgentInput } = load("src/lib/prayer-agent-server.ts");
-const { triggerPrayerResponse, getPrayerResponse, verifyPrayerScoreImages, continuePrayerResponse } = load("src/lib/prayer-responses-client.ts");
+const { triggerPrayerResponse, getPrayerResponse, verifyPrayerScoreImages, verifyPrayerScoreBatches, continuePrayerResponse } = load("src/lib/prayer-responses-client.ts");
 const env = { ...configuredEnv, PRAYER_GENERATION_PROVIDER: "responses", OPENAI_API_KEY: "fixture-openai-secret" };
 const config = readPrayerAgentConfig(env);
 const run = (status = "in_progress", id = requestId) => ({ id: "resp_test", status, metadata: { prayer_request_id: id } });
@@ -45,6 +45,48 @@ test("Responses dispatch exposes research only, no MCP, callback URL or write ca
   });
   assert.equal(result.runId, "resp_test");
   assert.equal(result.conversationUrl, null);
+});
+
+test("optimized Responses use bounded independent research and retrieve search evidence", async () => {
+  for (const phase of ["initial", "retry"]) {
+    await triggerPrayerResponse(config, { requestId, input: "test slots", resources: phase }, async (_url, options) => {
+      const body = JSON.parse(options.body);
+      assert.equal(body.max_tool_calls, phase === "initial" ? 12 : 6);
+      assert.equal(body.max_output_tokens, phase === "initial" ? 4000 : 2600);
+      assert.deepEqual(body.tools, [{ type: "web_search" }]);
+      assert.deepEqual(body.include, ["web_search_call.action.sources"]);
+      assert.equal(body.previous_response_id, undefined);
+      return Response.json({ ...run(), metadata: { prayer_request_id: requestId, prayer_pipeline: "resource_v2" } });
+    });
+  }
+  const track = "https://music.bugs.co.kr/track/10";
+  const state = await getPrayerResponse(config, "resp_test", requestId, async (url) => {
+    assert.equal(new URL(url).searchParams.get("include[]"), "web_search_call.action.sources");
+    return Response.json({ ...run("completed"), metadata: { prayer_request_id: requestId, prayer_pipeline: "resource_v2" }, output: [
+      { type: "web_search_call", action: { sources: [{ type: "url", url: track }] } },
+      { type: "message", content: [{ type: "output_text", text: JSON.stringify({ songs: [
+        { index: 0, identity: { title: "Title", artist: "Band", album: "", composer: "", lyricist: "", version: "" }, lyricsUrls: [track], scores: [], ambiguous: false },
+        { index: 1, identity: "INVALID" },
+      ], devotional: null }) }] },
+    ] });
+  });
+  assert.equal(state.status, "resource_research");
+  assert.deepEqual(JSON.parse(JSON.stringify(state.observedUrls)), [track]);
+  assert.equal(state.proposal.songs.length, 1);
+});
+
+test("a rejected score image request does not erase the other verified batches", async () => {
+  const { songs } = verifiedResult();
+  let attempted = 0;
+  const flags = await verifyPrayerScoreBatches(config, { songs: songs.slice(0, 3) }, async (_url, options) => {
+    const number = ++attempted;
+    const images = JSON.parse(options.body).input[0].content.filter((item) => item.type === "input_image");
+    assert.equal(images.length, 1);
+    if (number === 2) return new Response("", { status: 400 });
+    return Response.json({ status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: '{"matches":[true]}' }] }] });
+  });
+  assert.equal(attempted, 3);
+  assert.deepEqual(JSON.parse(JSON.stringify(flags)), [true, false, true]);
 });
 
 test("source tool calls resume the same response context instead of being mistaken for empty final output", async () => {

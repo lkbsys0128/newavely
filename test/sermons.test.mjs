@@ -4,6 +4,18 @@ import { loadTsModule } from "./load-ts-module.mjs";
 const { upcomingSunday, emptySermon, sermonReady, sermonInputSchema, applySermon } = loadTsModule("../src/lib/sermons.ts");
 const { emptyBulletinContent, validBulletinContent } = loadTsModule("../src/lib/bulletin-content.ts");
 const { parseBulletinGeneration, bulletinGenerationInput } = loadTsModule("../src/lib/bulletin-generation.ts");
+
+test("generation keeps each explicit time once and only falls back to unknown on other dates", () => {
+  const source = { id: "a", title: "새벽기도", body: "새벽 5시, 새벽 6시", url: "" };
+  const event = (time, date = "2026-12-18") => ({ date, time, allDay: false });
+  const result = parseBulletinGeneration("announcements", {
+    items: [{ sourceIds: [source.id], title: { ko: source.title, en: "Prayer" }, body: { ko: source.body, en: "Morning" },
+      events: [event(""), event("05:00"), event("05:00"), event("06:00"), event("", "2026-12-19")] }],
+    warnings: [], excludedSourceIds: [],
+  }, [source]);
+  assert.deepEqual(Array.from(result.events, e => e.schedule.date + "/" + e.schedule.time),
+    ["2026-12-18/05:00", "2026-12-18/06:00", "2026-12-19/"]);
+});
 const { buildBibleLink } = loadTsModule("../src/lib/bible-links.ts");
 const { pacificCalendarToday, bulletinCalendarRows, bulletinEventDates, sortBulletinEvents } = loadTsModule("../src/lib/bulletin-calendar.ts");
 const { roles } = loadTsModule("../src/lib/rbac.ts");
@@ -48,13 +60,35 @@ test("sermon import retains next prayer and bilingual fixed worship labels", () 
 });
 test("generation preserves bilingual reflection mappings and rejects invalid output", () => {
   const pair = { ko: "빛", en: "Light" };
-  const result = parseBulletinGeneration("sharing", { introduction: pair, points: [{ text: pair, answer: pair, note: pair }], applications: pair, warnings: [] });
-  const row = result.rows[1]; assert.equal(row.body, "1. ‘빛’");
+  const raw = { introduction: pair, points: [{ number: 1, before: "", answer: "Light", after: "comes to us.", note: pair }], applications: "Discuss.", warnings: [] };
+  const result = parseBulletinGeneration("sharing", raw, [], sermon().data);
+  const row = result.rows[1]; assert.equal(row.body, "1. ‘빛’은 우리를 찾아옵니다.");
   assert.equal(row.en.reflectionNotes.source, JSON.stringify(row.reflectionNotes));
-  assert.equal(row.en.reflectionNotes.value[0].text, "1. ‘Light’");
-  assert.throws(() => parseBulletinGeneration("sharing", { introduction: pair, points: [{ text: pair, answer: { ko: "없는", en: "Missing" }, note: pair }], applications: pair, warnings: [] }));
+  assert.equal(row.en.reflectionNotes.value[0].text, "1. ‘Light’ comes to us.");
+  const invalid = sermon().data;
+  invalid.reflections[0].answer = "없는";
+  assert.throws(() => parseBulletinGeneration("sharing", raw, [], invalid), /invalid_answer/);
   assert.throws(() => parseBulletinGeneration("sermon", { title: "T", text: "", warnings: [] }));
   assert.equal(bulletinGenerationInput("sharing", sermon(), "2026-12-06", []).manuscript, undefined);
+});
+test("sharing anchors each translation to the supplied reflection and never guesses a missing blank", () => {
+  const source = sermon().data;
+  const pair = { ko: "빛", en: "Light" };
+  const point = { number: 1, before: "We seek", answer: "God’s light", after: ".", note: pair };
+  const parse = points => parseBulletinGeneration("sharing", { introduction: pair, points, applications: "Discuss.", warnings: [] }, [], source);
+  const row = parse([point]).rows[1];
+  assert.equal(row.en.body.value, "1. We seek ‘God's light’.");
+  assert.equal(bulletinGenerationInput("sharing", sermon(), source.date, []).reflections[0].number, 1);
+  for (const points of [[], [point, point], [{ ...point, number: 2 }], [{ ...point, note: { ko: "빛", en: " " } }]]) {
+    assert.throws(() => parse(points), /invalid_sharing/);
+  }
+  assert.equal(parse([{ ...point, answer: "‘God’s light’" }]).rows[1].en.body.value, row.en.body.value);
+  for (const answer of ["", " ", "bad\nanswer", "‘one’ or ‘two’"]) {
+    assert.throws(() => parse([{ ...point, answer }]), /invalid_answer/);
+  }
+  source.reflections[0].answer = "";
+  assert.throws(() => parse([point]), /invalid_answer/);
+  assert.equal(parse([{ ...point, before: "Light comes to us.", answer: "", after: "" }]).rows[1].en.body.value, "1. Light comes to us.");
 });
 test("announcement generation requires complete source coverage and keeps trusted source links", () => {
   const source = { ...emptyBulletinContent().sections[0].rows[0], id: "sheet-0-row-1", url: "https://example.com" };
@@ -96,7 +130,8 @@ test("structured calendar avoids source duplicates and sorts all-day, timed, unk
   const content = emptyBulletinContent(); const base = { ...content.sections[0].rows[0], title: "일정", body: "12/13" };
   content.sections[1].rows = [{ ...base, id: "sheet-a" }];
   const event = (id, time, allDay = false) => ({ ...base, id, schedule: { date: "2026-12-13", time, allDay, sourceId: "sheet-a" } });
-  content.sections[3].rows = [event("late", "16:00"), event("unknown", ""), event("early", "09:00"), event("all", "", true)];
+  content.sections[3].rows = [event("late", "16:00"), event("duplicate", ""), event("early", "09:00"),
+    event("all", "", true), { ...event("unknown", ""), title: "별도 모임" }];
   const rows = bulletinCalendarRows(content); assert.equal(rows.length, 4);
   assert.deepEqual(Array.from(sortBulletinEvents(rows), row => row.id), ["all", "early", "late", "unknown"]);
   assert.deepEqual(Array.from(bulletinEventDates(rows[0], "2026-12-06", "2026-12-01")), ["2026-12-13"]);
@@ -107,6 +142,6 @@ test("role inspector is owner-only and follows navigation for every role, includ
     assert.equal(canInspectRoleViews("onboarding", role), false);
     assert.deepEqual(Array.from(roleViewSnapshot(role).rows.filter(row => row.visible), row => row.href), Array.from(getVisibleNavItems(role), row => row.href));
   }
-  for (const role of ["guest", "pending"]) assert.deepEqual(Array.from(roleViewSnapshot(role).rows.filter(row => row.visible), row => row.href), ["/prayer", "/bulletin", "/links"]);
+  for (const role of ["guest", "pending"]) assert.deepEqual(Array.from(roleViewSnapshot(role).rows.filter(row => row.visible), row => row.href), ["/prayer", "/bulletin", "/links", "/guide"]);
   assert.equal(roleViewSnapshot("member").rows.find(row => row.href === "/sermons").visible, false);
 });
