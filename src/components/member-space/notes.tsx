@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronRight, LockKeyhole, NotebookPen, NotebookText, Trash2, X } from "lucide-react";
-import type { Actor, Note, Summary, Viewer } from "@/lib/member-space";
+import { noteHistoryKinds, type Actor, type Note, type NoteHistoryKind, type Summary, type Viewer } from "@/lib/member-space";
 import type { MessageKey } from "@/lib/i18n";
 import { useLanguage } from "../language-provider";
 import { Heading, Login, Pager, PrivateBoundary, Row, Status, errorKey, invoke, usePrivate } from "./common";
+import { HistoryMonthPicker } from "./history-month-picker";
 
 export function BulletinNotes({ viewer, date, active, prayerId }: { viewer: Viewer; date: string; active: boolean; prayerId?: string }) {
   const { t } = useLanguage();
@@ -74,7 +75,8 @@ export function BulletinNotes({ viewer, date, active, prayerId }: { viewer: View
             </PrivateBoundary>
           ))}
           {(!prayerId || typeof viewer === "object") && (
-            <Row icon={NotebookText} title={t("mxArchive")} sub={t("mxArchiveSub")} href="/space/notes" />
+            <Row icon={NotebookText} title={t("mxArchive")} sub={t("mxArchiveSub")}
+              href={prayerId ? "/space/notes?kind=reflection" : "/space/notes"} />
           )}
         </div>
       </dialog>
@@ -368,19 +370,33 @@ function NoteEditor({
   );
 }
 
-export function Archive({ actor, recent = false, children }: { actor: Actor; recent?: boolean; children?: ReactNode }) {
+const noteHistoryLabels = { all: "mxNoteFilterAll", reflection: "mxNoteFilterReflection", sermon: "mxNoteFilterSermon" } as const;
+
+export function Archive({ actor, recent = false, children, initialKind = "all" }: {
+  actor: Actor;
+  recent?: boolean;
+  children?: ReactNode;
+  initialKind?: NoteHistoryKind;
+}) {
   const { t, locale } = useLanguage();
   const [query, setQuery] = useState("");
   const [offset, setOffset] = useState(0);
+  const [kind, setKind] = useState(initialKind);
+  const [month, setMonth] = useState<string | null>(null);
   const [edition, select] = useState("");
   const listPosition = useRef(0);
-  const list = usePrivate<Summary[]>(
+  const listHeading = useRef<HTMLHeadingElement>(null);
+  const listId = useId();
+  const list = usePrivate<Summary[] | { state: "legacy"; items: Summary[] }>(
     actor,
-    recent ? "recent" : "archive",
-    { query, offset },
+    recent ? "recent" : "filtered_archive",
+    recent ? {} : { query, offset, kind, month },
     0,
     query ? 320 : 0,
   );
+  const legacy = !!list.data && !Array.isArray(list.data);
+  const notes = Array.isArray(list.data) ? list.data : list.data?.items;
+  const filtered = !!query || (!legacy && (kind !== "all" || month !== null));
   if (edition)
     return (
       <LoadNote
@@ -401,82 +417,96 @@ export function Archive({ actor, recent = false, children }: { actor: Actor; rec
         <h2 className="mx-meta">{t("mxRecent")}</h2>
       ) : (
         <>
-          <Heading
-            eyebrow="MY SPACE / NOTES"
-            title={t("mxAllNotes")}
-            subtitle={t("mxNoteIntro")}
-            wave={false}
-          />
-          <input
-            type="search"
-            aria-label={t("mxSearch")}
-            placeholder={t("mxSearch")}
-            autoComplete="off"
-            spellCheck={false}
-            maxLength={150}
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setOffset(0);
-            }}
-          />
-        </>
-      )}
-      {!list.data ? (
-        <Status {...list} />
-      ) : (
-        <>
-          {!list.data.length && (
-            <p>
-              {t(query || offset ? "mxNoMatch" : "mxNoNote")}{" "}
-              <Link href="/bulletin#notes">{t("mxThis")}</Link>
-            </p>
-          )}
-          {list.data.map((n, i) => {
-            const day = new Date(n.date + "T12:00:00Z");
-            const group = n.date.slice(0, 7) !== list.data?.[i - 1]?.date.slice(0, 7);
-            return (
-              <div key={n.edition}>
-                {!recent && group && (
-                  <h2 className="mx-meta">
-                    {day.toLocaleDateString(locale, { month: "long", year: "numeric", timeZone: "UTC" })}
-                  </h2>
-                )}
-                <button type="button" className="mx-row mx-entry" onClick={() => {
-                  listPosition.current = window.scrollY;
-                  select(n.edition);
-                  window.scrollTo({ top: 0, behavior: "instant" });
-                }}>
-                  <time dateTime={n.date}>
-                    {recent ? (
-                      n.date.slice(5).replace("-", ".")
-                    ) : (
-                      <>
-                        <b>{n.date.slice(8)}</b>
-                        {day.toLocaleDateString(locale, { weekday: "short", timeZone: "UTC" })}
-                      </>
-                    )}
-                  </time>
-                  <span>
-                    <small>{t(n.prayer ? "mxReflection" : "mxNotes")}</small>
-                    <strong>{n.title}</strong>
-                    {!recent && <small>{n.excerpt}</small>}
-                  </span>
-                  <ChevronRight size={20} aria-hidden />
+          <header className="mx-history-header">
+            <h1 className="mx-community-title" ref={listHeading} tabIndex={-1}>{t("mxAllNotes")}</h1>
+            <p>{t("mxArchiveSub")}</p>
+          </header>
+          <div className="mx-history-toolbar mx-note-history-toolbar">
+            <input
+              className="mx-note-history-search"
+              type="search"
+              aria-label={t("mxSearch")}
+              placeholder={t("mxSearch")}
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={150}
+              value={query}
+              onChange={(e) => { setQuery(e.target.value); setOffset(0); }}
+            />
+            {!legacy && <HistoryMonthPicker value={month} change={(next) => {
+              if (month !== next) { setMonth(next); setOffset(0); }
+            }} />}
+          </div>
+          {!legacy && (
+            <div className="mx-history-filters mx-note-history-filters" role="group" aria-label={t("mxNoteFilterKind")}>
+              {noteHistoryKinds.map(option => (
+                <button key={option} type="button" aria-pressed={kind === option} aria-controls={listId}
+                  onClick={() => { if (kind !== option) { setKind(option); setOffset(0); } }}>
+                  {t(noteHistoryLabels[option])}
                 </button>
-              </div>
-            );
-          })}
-          {!recent && (
-            <>
-              <Pager page={offset} size={12} more={list.data.length === 12} change={setOffset} />
-              <small>
-                <LockKeyhole size={16} aria-hidden /> {t("mxPrivate")}
-              </small>
-            </>
+              ))}
+            </div>
           )}
         </>
       )}
+      <div id={listId} className={recent ? undefined : "mx-note-history-list"} aria-busy={!notes && !list.error}>
+        {!notes ? <Status {...list} /> : (
+          <>
+            {!notes.length && (
+              <p>
+                {t(filtered || offset ? "mxNoMatch" : "mxNoNote")}{" "}
+                {!filtered && !offset && <Link href="/bulletin#notes">{t("mxThis")}</Link>}
+              </p>
+            )}
+            {notes.map((n, i) => {
+              const day = new Date(n.date + "T12:00:00Z");
+              const group = (legacy || !month) && n.date.slice(0, 7) !== notes[i - 1]?.date.slice(0, 7);
+              return (
+                <div key={n.edition}>
+                  {!recent && group && (
+                    <h2 className="mx-meta">
+                      {day.toLocaleDateString(locale, { month: "long", year: "numeric", timeZone: "UTC" })}
+                    </h2>
+                  )}
+                  <button type="button" className="mx-row mx-entry" onClick={() => {
+                    listPosition.current = window.scrollY;
+                    select(n.edition);
+                    window.scrollTo({ top: 0, behavior: "instant" });
+                  }}>
+                    <time dateTime={n.date}>
+                      {recent ? (
+                        n.date.slice(5).replace("-", ".")
+                      ) : (
+                        <>
+                          <b>{n.date.slice(8)}</b>
+                          {day.toLocaleDateString(locale, { weekday: "short", timeZone: "UTC" })}
+                        </>
+                      )}
+                    </time>
+                    <span>
+                      {(recent || legacy || kind === "all") && <small>{t(n.prayer ? "mxReflection" : "mxNotes")}</small>}
+                      <strong>{n.title}</strong>
+                      {!recent && <small>{n.excerpt}</small>}
+                    </span>
+                    <ChevronRight size={20} aria-hidden />
+                  </button>
+                </div>
+              );
+            })}
+            {!recent && (
+              <>
+                <Pager page={offset} size={12} more={notes.length === 12} change={(next) => {
+                  listHeading.current?.focus();
+                  setOffset(next);
+                }} />
+                <small>
+                  <LockKeyhole size={16} aria-hidden /> {t("mxPrivate")}
+                </small>
+              </>
+            )}
+          </>
+        )}
+      </div>
     </>
   );
 }

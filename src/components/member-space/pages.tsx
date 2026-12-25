@@ -1,11 +1,12 @@
 "use client";
 
 import { useLanguage } from "../language-provider";
-import type { Actor, Viewer } from "@/lib/member-space";
+import type { Actor, NoteHistoryKind, Viewer } from "@/lib/member-space";
 import { CalendarCheck, Heart, NotebookText, Settings, Users } from "lucide-react";
 import { Gate, Heading, Row } from "./common";
 import { Archive } from "./notes";
 import { PrayerAttendance } from "./prayer-attendance";
+import { SharedPrayerPage } from "./prayer-history";
 import { Gatherings, SundayWorship, Visits } from "./gatherings";
 
 export function SpacePage({
@@ -15,6 +16,7 @@ export function SpacePage({
   session,
   prayer,
   attendance,
+  noteKind,
 }: {
   viewer: Viewer;
   view?: string;
@@ -22,13 +24,14 @@ export function SpacePage({
   session?: string;
   prayer?: string;
   attendance?: string;
+  noteKind?: NoteHistoryKind;
 }) {
   const { locale, t } = useLanguage();
   const communityHub = view === "community" && !session && !prayer && !attendance && (!kind || kind === "worship");
   const path =
     view === "community"
       ? "/community" + (attendance ? "?attendance=" + attendance : session ? "?session=" + session : prayer ? "?prayer=" + prayer : kind ? "?kind=" + kind : "")
-      : "/space" + (view ? "/" + view : "");
+      : "/space" + (view ? "/" + view : "") + (view === "notes" && noteKind === "reflection" ? "?kind=reflection" : "");
   return (
     <main className="main-content mx" lang={locale}>
       {typeof viewer === "string" && (communityHub ? (
@@ -45,14 +48,16 @@ export function SpacePage({
           attendance ? (
             <PrayerAttendance key={attendance} actor={actor} prayer={attendance} />
           ) : view === "notes" ? (
-            <Archive actor={actor} />
+            <Archive actor={actor} initialKind={noteKind} />
           ) : view === "attendance" ? (
             <Visits actor={actor} />
           ) : communityHub ? (
             <CommunityHub key={kind || "overview"} actor={actor} initialWorshipOpen={kind === "worship"} />
-          ) : view === "community" || view === "prayers" ? (
+          ) : view === "prayers" ? (
+            <SharedPrayerPage actor={actor} />
+          ) : view === "community" ? (
             <Gatherings key={path} actor={actor} kind={prayer ? "prayer" : kind} prayer={prayer}
-              session={session} shared={view === "prayers"} />
+              session={session} />
           ) : (
             <Archive actor={actor} recent>
               <Heading eyebrow="MY SPACE" title={t("mxStart")} subtitle={t("mxIntro")} />
