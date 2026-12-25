@@ -73,6 +73,7 @@ export function MemberDetailPageContent({
   backLabel = "목록",
   showLinkRequest = false,
   prayerHistory,
+  withdrawalPanel,
   attendanceEvents = [],
 }: {
   user: AppUser;
@@ -88,6 +89,7 @@ export function MemberDetailPageContent({
   backLabel?: string;
   showLinkRequest?: boolean;
   prayerHistory?: React.ReactNode;
+  withdrawalPanel?: React.ReactNode;
   attendanceEvents?: AttendanceEvent[];
 }) {
   const { t } = useLanguage();
@@ -183,7 +185,10 @@ export function MemberDetailPageContent({
         { id: "attendance-history", label: "viewAttendanceHistory" },
         { id: "care-followups", label: "viewCare" },
         ...(canManageDefinitions ? [{ id: "custom-field-definitions", label: "viewFields" as const }] : []),
+        ...(withdrawalPanel ? [{ id: "account-settings", label: "withdrawalAccount" as const }] : []),
       ]}>
+
+      {withdrawalPanel && <PageView view="account-settings">{withdrawalPanel}</PageView>}
 
       <PageView view="today-message">
       {isOwnProfile ? <MemberStatusComposer initialMessage={currentStatusMessage} /> : null}

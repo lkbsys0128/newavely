@@ -21,6 +21,7 @@ type Props = {
   access?: IndividualAccess[]; me: RoleTarget; members: RoleTarget[]; requests: PermissionRequest[];
   counts: { role: Role; count: number }[]; unavailable: boolean;
   inspector: ReactNode; accounts: ReactNode;
+  withdrawals?: ReactNode; withdrawalCount?: number;
 };
 type Selection =
   | AccessChoice
@@ -53,7 +54,7 @@ export function DeputyRoleControl({ me, member, groups }: {
   </>;
 }
 
-export function PermissionCenter({ access = [], me, members, requests, counts, unavailable, inspector, accounts }: Props) {
+export function PermissionCenter({ access = [], me, members, requests, counts, unavailable, inspector, accounts, withdrawals, withdrawalCount = 0 }: Props) {
   const { locale, t } = useLanguage();
   const [selection, select] = useState<Selection | null>(null);
   const [message, notify] = useState<MessageKey>();
@@ -79,12 +80,14 @@ export function PermissionCenter({ access = [], me, members, requests, counts, u
   ];
   if (manager) views.push({id:"role-management",label:"pcManageTab"},
     {id:"link-requests",label:"viewLinkRequests"},{id:"deleted-account-restore",label:"viewAccountRestore"});
+  if (manager && withdrawals) views.push({id:"account-withdrawals",label:"withdrawalQueue"});
   if (showInspector) views.push({id:"role-views",label:"roleViews"});
 
   return <div className={styles.center} lang={locale}>
     <header className={styles.row}>
       <h1>{t("permissions")}</h1>
       {pendingCount > 0 && <a href="#role-management" className={styles.action}>{t("pcRequests")} {pendingCount} <ChevronRight size={16}/></a>}
+      {manager && withdrawalCount > 0 && <a href="#account-withdrawals" className={styles.action}>{t("withdrawalQueue")} {withdrawalCount} <ChevronRight size={16}/></a>}
     </header>
     {unavailable && <p role="alert">{t("pcUnavailable")}</p>}
     {message && <p role="status">{t(message)}</p>}
@@ -150,6 +153,7 @@ export function PermissionCenter({ access = [], me, members, requests, counts, u
         <RoleManagement {...{me,members,counts,queue,unavailable,select,access,pendingCount}} />
       </PageView>}
       {manager && accounts}
+      {manager && withdrawals && <PageView view="account-withdrawals">{withdrawals}</PageView>}
       {showInspector && <PageView view="role-views">{inspector}</PageView>}
     </PageViews>
     {selection?.mode === "individual" ? <AccessDialog choice={selection} close={result => {select(null); notify(result);}}/> : selection && <PermissionDialog {...{me,selection,access,select}} close={result => {select(null); notify(result);}}/>}

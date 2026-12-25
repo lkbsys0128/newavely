@@ -45,6 +45,8 @@ const sectionIcons: Partial<Record<MessageKey, LucideIcon>> = {
   pcManageTab: UsersRound,
   viewLinkRequests: Link2,
   viewAccountRestore: UserRoundCheck,
+  withdrawalAccount: Settings2,
+  withdrawalQueue: Inbox,
   roleViews: IdCard,
 };
 const ActivePageView = createContext<string | undefined>(undefined);
