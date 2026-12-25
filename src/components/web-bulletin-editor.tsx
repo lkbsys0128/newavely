@@ -17,6 +17,8 @@ import { reflectionParagraphs } from "@/lib/bulletin-reflection";
 import { validAnnouncementDate } from "@/lib/bulletin-announcement-priority";
 import { BulletinEnglishEditor } from "./bulletin-english-editor";
 import { BulletinSermonSource } from "./bulletin-sermon-source";
+import { SermonPdfImport } from "./sermon-pdf-import";
+import { discussionRows, mergeDiscussion, parts } from "@/lib/sermon-pdf";
 import { upcomingSunday } from "@/lib/sermons";
 import { WebBulletinDocument } from "./web-bulletin";
 
@@ -78,6 +80,19 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
       </div></details> : null}
       </section>
       {content.sections.map((section, si) => <section className="web-bulletin-edit-section" key={section.title} hidden={activeSection !== si}>
+        {si === 2 && <SermonPdfImport bulletin date={date} disabled={pending || generating}
+          title={content.sections[0].rows.find(row => row.title === "말씀")?.body ?? ""}
+          passage={content.sections[0].rows.find(row => row.title.replace(/\s/g, "") === "성경봉독")?.body ?? ""}
+          onApply={(source, selected) => {
+            if (source.mode !== "group") return false;
+            const changes = discussionRows(source.discussion).filter((_, i) => selected.includes(parts[i]));
+            try {
+              const rows = mergeDiscussion(section.rows, changes);
+              update(next => { next.sections[si].rows = rows; });
+              setExpandedRow(rows.find(row => row.title === "묵상하기")?.id ?? null);
+              return true;
+            } catch { return false; }
+          }} />}
         <div className="bulletin-heading"><h3>{section.title} <small>{section.rows.length}개 항목</small></h3><label className="web-bulletin-toggle"><input type="checkbox" checked={section.visible} onChange={e => update(next => { next.sections[si].visible = e.target.checked; })} />주보에 표시</label></div>
         {sync && section.title === "광고" ? <BulletinAnnouncementSync ai={manager} disabled={pending} date={date} onBusy={setGenerating}
           draft={{ rows: section.rows, dates: content.sections[3].rows }} onApply={({ rows, dates }) => {

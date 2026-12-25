@@ -12,6 +12,7 @@ import { EditableForm } from "./editable-form";
 import { PageViews, PageView } from "./page-views";
 import { EditorSectionNav } from "./editor-section-nav";
 import { TabTransition } from "./tab-transition";
+import { SermonPdfImport } from "./sermon-pdf-import";
 
 export function SermonManager({ initial, today, loadError = false }: { initial: SermonSummary[]; today: string; loadError?: boolean }) {
   const { t, locale } = useLanguage();
@@ -22,6 +23,7 @@ export function SermonManager({ initial, today, loadError = false }: { initial: 
   const [message, setMessage] = useState<MessageKey | null>(loadError ? "sermonLoadFailed" : null);
   const [pending, startTransition] = useTransition();
   const [section, setSection] = useState("basics");
+  const [importSession, setImportSession] = useState(0);
   function change<K extends keyof SermonInput>(key: K, value: SermonInput[K]) { setData(old => ({ ...old, [key]: value })); setDirty(true); }
   function save(state: "draft" | "ready") { startTransition(async () => {
     try {
@@ -33,7 +35,7 @@ export function SermonManager({ initial, today, loadError = false }: { initial: 
   }); }
   return <div className={`${styles.workspace} editor-workspace`} data-editor-active="true" lang={locale}>
     <header className="editor-toolbar"><h1>{t("sermons")}</h1><button type="button" className="secondary-button action-icon" aria-label={t("sermonNew")} title={t("sermonNew")} disabled={pending} onClick={() => {
-      if (dirty && !confirm(t("sermonDiscard"))) return; setSelected(null); setData(emptySermon(today)); setDirty(false); setMessage(null); setSection("basics"); window.location.hash = "sermon-editor";
+      if (dirty && !confirm(t("sermonDiscard"))) return; setImportSession(old => old + 1); setSelected(null); setData(emptySermon(today)); setDirty(false); setMessage(null); setSection("basics"); window.location.hash = "sermon-editor";
     }}><Plus size={20} /></button></header>
     {message ? <p role="status">{t(message)}</p> : null}
     <PageViews defaultView="sermon-editor" views={[
@@ -57,6 +59,19 @@ export function SermonManager({ initial, today, loadError = false }: { initial: 
       if (targetSection) { setSection(targetSection); requestAnimationFrame(() => field.focus()); }
     }} onSubmit={event => { event.preventDefault(); save("draft"); }}>
       <fieldset className={styles.fields} disabled={pending}>
+        <SermonPdfImport key={importSession + ":" + selected?.version} date={data.date} title={data.title} passage={data.passage}
+          disabled={pending} onApply={(source, chosen) => {
+            if (source.mode === "manuscript") {
+              const { title, passage, bibleUrl, manuscript } = source;
+              setData({ ...data, title, passage, bibleUrl, manuscript });
+              setSection("basics");
+            } else {
+              for (const key of chosen) change(key, source.discussion[key]);
+              setSection("sharing");
+            }
+            setDirty(true); setMessage(null);
+            return true;
+          }} />
         <EditorSectionNav label={t("editorSermonSections")} value={section} onChange={setSection} disabled={pending}
           sections={[{ id: "basics", label: t("editorBasicInfo") }, { id: "manuscript", label: t("sermonManuscript") }, { id: "sharing", label: t("bulletinDiscussionTab") }]} />
         <TabTransition active={section} ids={["basics", "manuscript", "sharing"]} onChange={setSection} disabled={pending} spaced>
