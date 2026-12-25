@@ -1,18 +1,65 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { spaceReturnPath } from "@/lib/member-space";
 import { createClient } from "@/lib/supabase/browser";
+import { isGoogleWebClientId, renderGoogleIdentityButton } from "@/lib/google-identity";
+
+const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID;
 
 export function GoogleSignIn({ returnTo = "/" }: { returnTo?: string }) {
   const { t, locale } = useLanguage();
   const noteId = useId();
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [identityReady, setIdentityReady] = useState(false);
+  const identitySlot = useRef<HTMLDivElement>(null);
+  const signingIn = useRef(false);
+
+  useEffect(() => {
+    const container = identitySlot.current;
+    if (!isGoogleWebClientId(googleClientId) || !container) return;
+    const controller = new AbortController();
+    const unavailable = () => { if (!controller.signal.aborted) setIdentityReady(false); };
+    async function exchange(token: string, nonce: string) {
+      if (controller.signal.aborted || signingIn.current) return;
+      signingIn.current = true;
+      setPending(true);
+      setFailed(false);
+      setIdentityReady(false);
+      try {
+        const { data, error } = await createClient().auth.signInWithIdToken({
+          provider: "google", token, nonce,
+        });
+        if (error || !data.session) throw new Error("google_identity_exchange_failed");
+        // createBrowserClient writes the existing Supabase SSR cookies. A full
+        // navigation makes the current server-side account gate read them.
+        const secure = window.location.protocol === "https:" ? "; Secure" : "";
+        document.cookie = `newavely-return=; Path=/; Max-Age=0; SameSite=Lax${secure}`;
+        window.location.assign(spaceReturnPath(returnTo));
+      } catch {
+        signingIn.current = false;
+        if (!controller.signal.aborted) {
+          setFailed(true);
+          setPending(false);
+        }
+      }
+    }
+    void renderGoogleIdentityButton({
+      clientId: googleClientId, container, locale, signal: controller.signal,
+      onCredential: (token, nonce) => { void exchange(token, nonce); },
+      onUnavailable: unavailable,
+    }).then(cleanup => {
+      if (controller.signal.aborted) cleanup?.();
+      else setIdentityReady(Boolean(cleanup));
+    }).catch(unavailable);
+    return () => controller.abort();
+  }, [locale, returnTo]);
 
   async function signInWithGoogle() {
-    if (pending) return;
+    if (signingIn.current || pending) return;
+    signingIn.current = true;
     setPending(true);
     setFailed(false);
     try {
@@ -25,15 +72,17 @@ export function GoogleSignIn({ returnTo = "/" }: { returnTo?: string }) {
       });
       if (error) throw error;
     } catch {
+      signingIn.current = false;
       setFailed(true);
       setPending(false);
     }
   }
 
   return <div className="google-sign-in" lang={locale}>
-    <button className="google-button" type="button" disabled={pending} aria-busy={pending}
+    {isGoogleWebClientId(googleClientId) && <div ref={identitySlot} className="google-identity-slot" hidden={pending} />}
+    <button className={identityReady ? "google-identity-fallback" : "google-button"} type="button" disabled={pending} aria-busy={pending}
       aria-describedby={noteId} onClick={signInWithGoogle}>
-      {t(pending ? "homeSigningIn" : "homeGoogleSignIn")}
+      {t(pending ? "homeSigningIn" : identityReady ? "homeGoogleFallback" : "homeGoogleSignIn")}
     </button>
     <p className="google-sign-in-note" id={noteId}>{t("homeRegistrationNote")}</p>
     {failed && <p className="google-sign-in-error" role="alert">{t("homeSignInError")}</p>}
