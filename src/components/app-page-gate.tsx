@@ -4,16 +4,18 @@ import { AuthPanel } from "@/components/auth-panel";
 import { ErrorPanel } from "@/components/error-panel";
 import { OnboardingPanel } from "@/components/onboarding-panel";
 import { SetupPanel } from "@/components/setup-panel";
-import type { AppPageData, ReadyAppPageData } from "@/lib/app-page-data";
+import type { AppPageData, PageHeaderData } from "@/lib/app-page-data";
 import { isActionableLinkRequest } from "@/lib/member-link-requests";
 import { hasPermission } from "@/lib/rbac";
 
-export function AppPageGate({
+export function AppPageGate<T extends PageHeaderData>({
   data,
   children,
+  authPanel,
 }: {
-  data: AppPageData;
-  children: (data: ReadyAppPageData) => ReactNode;
+  data: AppPageData<T>;
+  children: (data: T) => ReactNode;
+  authPanel?: ReactNode;
 }) {
   if (data.status === "setup") {
     return <SetupPanel />;
@@ -22,51 +24,33 @@ export function AppPageGate({
   if (data.status === "auth") {
     return (
       <main className="main-content">
-        <AuthPanel />
+        {authPanel ?? <AuthPanel />}
       </main>
     );
   }
 
   if (data.status === "error") {
-    const isDeletedAccountError = data.message.includes("이전에 삭제된 멤버 계정");
-    const isAccountAccessError = isDeletedAccountError || data.message.includes("현재 비활성화되어 로그인할 수 없습니다");
-
-    if (isAccountAccessError) {
-      return (
-        <ErrorPanel
-          eyebrow="계정 확인 필요"
-          title="로그인할 수 없는 계정입니다"
-          message={data.message}
-          label="안내"
-          context="계정 복구나 재활성화가 필요하면 Newavely 운영 관리자에게 연락해주세요."
-          allowRestoreRequest={isDeletedAccountError}
-        />
-      );
-    }
-
-    return <ErrorPanel title="Supabase 데이터 연결 실패" message={data.message} />;
+    return <ErrorPanel code={data.errorCode ?? "unavailable"} reference={data.reference} />;
   }
 
   if (data.status === "onboarding") {
     return (
       <OnboardingPanel
         user={data.user}
-        currentMemberId={data.currentMemberId}
-        members={data.members}
         memberLinkRequests={data.memberLinkRequests}
       />
     );
   }
 
   return (
-    <main className="main-content">
+    <main className="main-content management-content">
       <AdminNotificationBar data={data} />
       {children(data)}
     </main>
   );
 }
 
-function AdminNotificationBar({ data }: { data: ReadyAppPageData }) {
+function AdminNotificationBar({ data }: { data: PageHeaderData }) {
   if (!hasPermission(data.user.role, "roles:manage")) return null;
 
   const pendingLinkRequests = data.memberLinkRequests.filter(isActionableLinkRequest);

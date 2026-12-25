@@ -18,6 +18,34 @@ export function allAnnouncementRows(result: AnnouncementImport) {
   return result.sections.flatMap(section => section.rows);
 }
 
+function linkTargets(cell?: GoogleSheetCell) {
+  const text = cell?.text.trim() ?? "";
+  return [...new Set([...(cell?.links ?? []), ...(/^https?:\/\/\S+$/.test(text) ? [text] : [])])];
+}
+
+// Compare the actual hyperlink, not its display label (e.g. RSVP). Never send archive rows to the editor.
+export function checkAnnouncementLinks(result: AnnouncementImport, archive: GoogleSheetCell[][]) {
+  const columns = announcementColumns(archive[0]?.map(cell => cell.text) ?? []);
+  if (!columns || columns.link < 0) throw new Error("archive-columns");
+  const key = (title: string) => title.normalize("NFKC").replace(/\s/g, "").toLowerCase();
+  const history = new Map<string, Set<string>>();
+  for (const cells of archive.slice(1)) {
+    const title = cells[columns.title]?.text.trim();
+    if (!title) continue;
+    for (const url of linkTargets(cells[columns.link])) {
+      const titles = history.get(url) ?? new Set<string>();
+      titles.add(key(title));
+      history.set(url, titles);
+    }
+  }
+  for (const row of allAnnouncementRows(result)) {
+    const titles = history.get(row.url);
+    if (!titles || titles.has(key(row.title))) continue;
+    row.url = "";
+    result.warnings.push(`${row.title}: 지난 광고에서 다른 제목으로만 사용된 링크를 제외했습니다. / Link omitted: previously used only for other notices.`);
+  }
+}
+
 export function announcementCalendarRows(rows: BulletinRow[]) {
   // Preserve the sheet's wording: never invent dates from relative phrases.
   const date = /(?:\b(?:20\d{2}[-/.])?(?:0?[1-9]|1[0-2])[-/.](?:0?[1-9]|[12]\d|3[01])\b|(?:[1-9]|1[0-2])\s*월\s*(?:[1-9]|[12]\d|3[01])\s*일|매주\s*[월화수목금토일](?:요일)?)/;
@@ -61,11 +89,11 @@ export function parseAnnouncementCells(cells: GoogleSheetCell[][]): Announcement
     if (!title) throw new Error(`${index + 1}행의 광고 제목이 비어 있습니다.`);
     if (title.length > 120 || body.length > 10000) throw new Error(`${index + 1}행의 광고 내용이 너무 깁니다.`);
     const linkCell = cellsRow[columns.link];
-    const candidates = [...new Set([...(linkCell?.links ?? []), ...(linkCell?.text.trim().match(/^https?:\/\/\S+$/) ? [linkCell.text.trim()] : [])])];
+    const candidates = linkTargets(linkCell);
     const safeLinks = candidates.filter(link => safeBulletinUrl(link) && link.length <= 2000);
     if ((linkCell?.text.trim() && !safeLinks.length) || candidates.length > safeLinks.length) warnings.push(`${index + 1}행: 링크를 확인하지 못해 제외했습니다.`);
-    if (safeLinks.length > 1) warnings.push(`${index + 1}행: 링크가 여러 개여서 첫 링크만 가져왔습니다.`);
-    section.rows.push({ id: `sheet-0-row-${index + 1}`, title, body, person: "", url: safeLinks[0] ?? "", image: "", standing: false });
+    if (safeLinks.length > 1) warnings.push(`${index + 1}행: 링크가 여러 개여서 제외했습니다. / Multiple links omitted.`);
+    section.rows.push({ id: `sheet-0-row-${index + 1}`, title, body, person: "", url: candidates.length === 1 ? safeLinks[0] ?? "" : "", image: "", standing: false });
     if (section.rows.length > 50) throw new Error("광고는 구역당 50개까지 가져올 수 있습니다.");
   }
   if (!sections.length || !sections.some(item => item.rows.length)) throw new Error("가져올 광고가 없습니다. 원본 시트를 확인해주세요.");

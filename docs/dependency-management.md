@@ -71,11 +71,14 @@ This change has no SQL or environment requirements and no claimed runtime speedu
 Reverting the manifest, root lockfile declarations, `.npmrc`, and policy tests
 restores the previous dependency declaration policy without changing stored data.
 
-## December 10 refresh
+## December 10, 2026 validation
 
-Merged current main `d4f3773` and repeated clean `npm ci --ignore-scripts
---no-audit` with the committed lockfile. Installation, typecheck, all 386 tests,
-targeted lint and production build pass. All 789 non-root resolved package
-records compare exactly with current main, including integrity and dependencies.
-There is no framework upgrade or runtime speed claim in this PR. No production
-or environment changes were made.
+After syncing with `d4f3773`, PR #268 passed `npm ci --ignore-scripts --no-audit`,
+typecheck, all 386 tests, targeted lint and the production build. All 789
+non-root lockfile records matched that revision. These counts describe the
+December 10 baseline, not the current dependency tree.
+
+PR #285 subsequently incorporated exact pins alongside the
+[framework update](framework-maintenance-validation.md). The final reconciliation
+of #268 preserves the newer manifest and lockfile, including Next.js and
+eslint-config-next 16.5.1.

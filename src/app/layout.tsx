@@ -1,31 +1,43 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
-import { LanguageProvider, NavigationRegion, BrandLink } from "@/components/language-provider";
-import { MobileMenuButton, NavigationAccount, NavigationTools } from "@/components/navigation-tools";
+import { LanguageProvider } from "@/components/language-provider";
+import { NavigationMenu } from "@/components/navigation-tools";
 import { localeCookie, parseLocale } from "@/lib/i18n";
+import { parseTextSize, textSizeCookie } from "@/lib/text-size";
 import { isRegisteredMember } from "@/lib/registration-access";
-import Image from "next/image";
 import { Suspense } from "react";
-import { MobileAwareNav } from "@/components/mobile-aware-nav";
 import { PageTransition } from "@/components/page-transition";
+import { renderAccess } from "@/lib/supabase/individual-access";
 import { getVisibleNavItems } from "@/lib/navigation";
 import { roles, type Role } from "@/lib/rbac";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
+import { measureServerWork } from "@/lib/server-performance";
+import { getRenderMemberRow } from "@/lib/supabase/current-member-row";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
+import { BottomNav } from "@/components/member-space/navigation";
+import { spaceEnabled } from "@/lib/supabase/member-space";
 import "./globals.css";
 import "./editorial.css";
 import "./autumn-theme.css";
 import "./christmas-theme.css";
 import "./editor-design.css";
+import "./quiet-wave.css";
+import "./profile-ui.css";
+import "./member-space.css";
+import "./mobile-first.css";
+import "./mobile-menu.css";
 import { SeasonalTheme } from "@/components/seasonal-theme";
 import { seasonalBootstrapScript } from "@/lib/seasonal-theme";
 import { getSeasonalSetting } from "@/lib/supabase/seasonal-setting";
 import { SeasonalSettingProvider } from "@/components/seasonal-setting-provider";
+import { RoleLabBanner } from "@/components/role-lab-banner";
 
 export const metadata: Metadata = {
   title: "Newavely · 뉴웨이브 공동체",
   description: "시애틀 형제교회 뉴웨이브 공동체의 주보와 소식, 함께하는 신앙생활",
 };
+
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 async function getCurrentNavState(): Promise<{ role: Role | null; signedIn: boolean }> {
   const signedOut = { role: null, signedIn: false };
@@ -35,7 +47,7 @@ async function getCurrentNavState(): Promise<{ role: Role | null; signedIn: bool
     const { supabase, user } = await getRequestAuth();
     if (!user) return signedOut;
 
-    const { data } = await supabase.from("members").select("role, status").eq("auth_user_id", user.id).maybeSingle();
+    const { data } = await measureServerWork("query.navigation-member", () => getRenderMemberRow(supabase, user.id));
     if (!isRegisteredMember(data)) return { role: null, signedIn: true };
     const role = data?.role;
     return { role: roles.includes(role as Role) ? (role as Role) : null, signedIn: true };
@@ -46,10 +58,13 @@ async function getCurrentNavState(): Promise<{ role: Role | null; signedIn: bool
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const authEnabled = hasSupabaseEnv();
-  const locale = parseLocale((await cookies()).get(localeCookie)?.value);
-  const { role: navRole, signedIn } = await getCurrentNavState();
-  const visibleNavItems = getVisibleNavItems(navRole);
-  const seasonalSetting = await getSeasonalSetting();
+  const [cookieStore, { role: navRole, signedIn }, seasonalSetting] = await Promise.all([
+    cookies(), getCurrentNavState(), getSeasonalSetting(),
+  ]);
+  const locale = parseLocale(cookieStore.get(localeCookie)?.value);
+  const textSize = parseTextSize(cookieStore.get(textSizeCookie)?.value);
+  const access = navRole && navRole !== "admin" && navRole !== "owner" ? await renderAccess() : [];
+  const visibleNavItems = getVisibleNavItems(navRole, access, spaceEnabled);
   const themeScript = `
     (() => {
       try {
@@ -67,34 +82,23 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   `;
 
   return (
-    <html lang="ko" suppressHydrationWarning>
-      <body>
+    <html lang="ko" data-text-size={textSize} suppressHydrationWarning>
+      <body data-role-lab={process.env.ROLE_LAB_ENABLED === "true" ? "true" : undefined}>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <script dangerouslySetInnerHTML={{ __html: seasonalBootstrapScript(seasonalSetting.preference) }} />
         <LanguageProvider initialLocale={locale}>
+        <RoleLabBanner />
         <SeasonalSettingProvider initial={seasonalSetting}>
         <SeasonalTheme signedIn={signedIn} />
         <div className="app-shell editorial-shell">
-          <NavigationRegion as="aside" className="sidebar" label="mainMenu">
-            <div className="brand-header">
-            <MobileMenuButton />
-            <BrandLink>
-              <Image alt="" className="brand-mark seasonal-logo" height={44} src="/newave-icon.png" width={34} />
-            </BrandLink>
-            <NavigationAccount signedIn={signedIn} authEnabled={authEnabled} />
-            </div>
-
-            <div className="sidebar-menu" id="navigation-panel">
-              <input className="mobile-menu-control" id="mobile-menu-control" type="checkbox" tabIndex={-1} aria-hidden="true" />
-              <NavigationTools canManageSeasonal={navRole === "owner"} />
-              <MobileAwareNav items={visibleNavItems} />
-            </div>
-          </NavigationRegion>
+          <NavigationMenu items={visibleNavItems} signedIn={signedIn} authEnabled={authEnabled}
+            initialTextSize={textSize} canManageSeasonal={navRole === "owner"} />
 
           <Suspense fallback={null}>
             <PageTransition>{children}</PageTransition>
           </Suspense>
         </div>
+        {spaceEnabled && <BottomNav/>}
         </SeasonalSettingProvider>
         </LanguageProvider>
       </body>

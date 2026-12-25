@@ -1,0 +1,48 @@
+.review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  line-height: 1.55;
+}
+.review > p, .review details { color: var(--muted); }
+.summary, .review .list label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.summary { justify-content: space-between; }
+.summary button {
+  background: transparent;
+  border: 0;
+  padding: 8px 0 8px 12px;
+  color: var(--accent);
+  min-height: 44px;
+  font: inherit;
+  cursor: pointer;
+}
+.summary button:hover { text-decoration: underline; }
+.list { list-style: none; margin: 0; padding: 0; border-bottom: 1px solid var(--line); }
+.list > li { border-top: 1px solid var(--line); }
+.review .list label { cursor: pointer; color: var(--ink); font-size: 16px; }
+.review .list label span { font-size: 13px; color: var(--accent); flex-shrink: 0; }
+.review .list input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  flex: none;
+  accent-color: var(--interaction-solid);
+}
+.field { margin: 8px 0 10px 30px; }
+.review .list label.field span { flex-shrink: 1; }
+.values a { overflow-wrap: anywhere; }
+.field > strong, .values small { color: var(--muted); font-size: 12px; }
+.values { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px; }
+.values p { line-height: 1.55; margin: 4px 0; }
+.values p:first-child:not(:only-child) { color: var(--muted); }
+.values small { display: block; }
+.values p:last-child small, .values a { color: var(--accent); }
+.review summary { cursor: pointer; padding: 10px 0; }
+.review > :global(.bulletin-actions) { justify-content: flex-end; gap: 10px; }

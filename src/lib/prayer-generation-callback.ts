@@ -1,12 +1,13 @@
 import { createClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { getSupabaseEnv } from "@/lib/supabase/env";
-import { prayerGenerationInputSchema, prepareGeneratedPrayer, toGenerationJob } from "./prayer-generation";
+import { prayerGenerationRequestInputSchema, prepareGeneratedPrayer, toGenerationJob } from "./prayer-generation";
 import type { GenerationToolHandlers, GenerationToolResponse } from "./prayer-generation-mcp";
 import { getPrayerAgentConfig } from "./prayer-agent-server";
 import { verifyPrayerScoreImages } from "./prayer-responses-client";
 import { createPrayerUsageObserver } from "./prayer-usage";
 import { preparePartialPrayer } from "./prayer-partial-result";
+import { prayerProgressMessages } from "./ai-generation-progress";
 
 function callbackClient() {
   const { supabaseUrl, supabaseAnonKey } = getSupabaseEnv();
@@ -45,7 +46,19 @@ export function createPrayerGenerationHandlers(invalidate = true): GenerationToo
       const task = await client.rpc("get_prayer_generation_task", { p_id: input.requestId, p_token: input.requestToken });
       if (task.error || !task.data) return failure();
       if (task.data.status && !["queued", "running", "completed"].includes(task.data.status)) return failure();
-      const original = prayerGenerationInputSchema.parse(task.data.input);
+      async function progress(message: string) {
+        if (task.data.status === "completed") return true;
+        try {
+          const { data, error } = await client.rpc("report_prayer_generation_status", {
+            p_id: input.requestId, p_token: input.requestToken, p_status: "running", p_message: message,
+          });
+          // A confirmed cancellation must stop before starting the next stage.
+          if (error?.code === "P0001" || (data?.status && data.status !== "running")) return false;
+        } catch { /* A progress update must not block the verified save. */ }
+        return true;
+      }
+      if (!await progress(prayerProgressMessages.validation)) return failure();
+      const original = prayerGenerationRequestInputSchema.parse(task.data.input);
       const config = getPrayerAgentConfig();
       const requiresVision = task.data.api_trigger_id === "responses_v1" || process.env.PRAYER_GENERATION_PROVIDER === "responses";
       // Candidate flags are not proof. Responses candidates must pass the server image check below.
@@ -73,6 +86,7 @@ export function createPrayerGenerationHandlers(invalidate = true): GenerationToo
         }
       }
       // This RPC rechecks cancellation, expiry and registration after the external image check.
+      if (!await progress(prayerProgressMessages.save)) return failure();
       const saved = await client.rpc("complete_prayer_generation_request", {
         p_id: input.requestId, p_token: input.requestToken, p_entries: prepared.entries, p_result: prepared.result,
       });

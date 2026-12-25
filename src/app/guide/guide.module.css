@@ -1,0 +1,147 @@
+.guide {
+  max-inline-size: 34rem;
+  margin-inline: auto;
+}
+
+.guide h1 {
+  margin: 0 0 1rem;
+  color: var(--ink);
+  font-size: 1.75rem;
+  font-weight: var(--font-weight-ui);
+  line-height: 1.25;
+}
+
+.section {
+  border-block-start: 1px solid var(--line);
+}
+
+.section:last-child {
+  border-block-end: 1px solid var(--line);
+}
+
+.section > summary {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 19px;
+  align-items: center;
+  gap: .75rem;
+  min-block-size: 52px;
+  padding: .5rem var(--row-inset);
+  color: var(--ink);
+  font-weight: var(--font-weight-ui);
+  list-style: none;
+  cursor: pointer;
+}
+
+.section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.section > summary svg {
+  color: var(--interaction-ink);
+}
+
+.section > summary:is(:hover, :active),
+a.feature:is(:hover, :active),
+.destination:is(:hover, :active) {
+  background: var(--interaction-hover);
+}
+
+.section > summary:focus-visible,
+a.feature:focus-visible,
+.destination:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.section[open] .indicator {
+  transform: rotate(180deg);
+}
+
+.body {
+  display: grid;
+  gap: .5rem;
+  padding: 0 0 .875rem;
+}
+
+.features {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feature {
+  display: grid;
+  grid-template-columns: 19px minmax(0, 1fr);
+  align-items: start;
+  gap: .625rem;
+  padding: .4375rem var(--row-inset);
+  border-radius: var(--radius-control);
+  color: var(--interaction-ink);
+  text-decoration: none;
+}
+
+a.feature {
+  grid-template-columns: 19px minmax(0, 1fr) 17px;
+  min-block-size: 44px;
+}
+
+.feature svg {
+  margin-block-start: .125rem;
+}
+
+.feature strong, .feature > span > span {
+  display: block;
+}
+
+.feature strong {
+  color: var(--ink);
+  font-size: .9375rem;
+  font-weight: var(--font-weight-ui);
+}
+
+.guide p, .feature > span > span, .example figcaption {
+  margin: 0;
+  color: var(--secondary-ink);
+  font-size: .875rem;
+  line-height: 1.5;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.guide .start {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-block-size: 44px;
+}
+
+.example {
+  margin: .25rem 0;
+  max-inline-size: 22rem;
+}
+
+.example img {
+  display: block;
+  max-inline-size: 100%;
+  block-size: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+}
+
+.example figcaption {
+  margin-block-start: .25rem;
+}
+
+.destination {
+  padding-inline: var(--row-inset);
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: .5rem;
+  min-block-size: 44px;
+  color: var(--interaction-ink);
+  font-weight: var(--font-weight-ui);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}

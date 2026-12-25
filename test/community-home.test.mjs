@@ -1,25 +1,27 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { load } from "cheerio";
+import { appModuleLoader } from "./helpers/load-app-module.mjs";
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 
 test("public home prioritizes bulletin and links without a prayer shortcut", () => {
   const home = read("../src/components/auth-panel.tsx");
   assert.match(home, /href="\/bulletin"/);
   assert.match(home, /href="\/links"/);
+  assert.ok(home.indexOf('className="newave-landing-account"') < home.indexOf("{edition}"));
   assert.doesNotMatch(home, /href="\/prayer"|login-chips|공동체 관리/);
   assert.match(home, /useLanguage/);
-  assert.match(home, /disabled=\{pending\}/);
-  assert.match(home, /role="alert"/);
-  assert.match(home, /provider: "google"/);
-  assert.match(home, /window.location.origin\}\/auth\/callback/);
+  assert.match(home, /<GoogleSignIn \/>/);
 });
 
 test("desktop navigation keeps icon columns and utility alignment stable", () => {
   const css = read("../src/app/editorial.css");
   assert.match(css, /grid-template-columns: 24px minmax\(0, 1fr\)/);
-  assert.match(css, /\.brand-header \{ display: grid; grid-template-columns: 44px minmax\(0, 1fr\) 44px/);
-  assert.match(css, /sidebar-menu > \.navigation-tools \{ width: 100%; justify-content: flex-start/);
+  assert.match(css, /\.brand-header \{ display: grid; grid-template-columns: minmax\(0, 1fr\) 44px minmax\(0, 1fr\)/);
+  assert.match(css, /\.nav-preferences \{[^}]*grid-template-columns: minmax\(0, 1fr\) auto; align-items: center/);
 });
 
 test("home keyphrase is localized and keeps resources directly below it", () => {
@@ -42,4 +44,93 @@ test("home keyphrase is localized and keeps resources directly below it", () => 
 test("prayer page has no duplicate sign-in action", () => {
   assert.doesNotMatch(read("../src/components/prayer-meeting-page.tsx"), /t\("signIn"\)/);
   assert.match(read("../src/components/navigation-tools.tsx"), /t\("signIn"\)/);
+});
+
+test("guest home places Google sign-in and the first-use guide between the public bulletin and shortcuts", () => {
+  const cover = read("../src/components/member-space/navigation.tsx").split("export function GuestCover")[1];
+  assert.match(cover, /<Login viewer="guest" path="\/" \/>/);
+  assert.match(cover, /\{edition\}\s*<div className="mx-guest-access">\s*<div className="mx-guest-sign-in">\s*<Login viewer="guest"[^>]*\/>\s*<Link href="\/guide"[^>]*>\{t\("firstVisitGuide"\)\}<\/Link>\s*<\/div>\s*<nav className="mx-guest-shortcuts"/);
+  const styles = read("../src/app/mobile-first.css");
+  assert.match(styles, /\.mx-cover-guest \.mx-guest-access \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+  assert.doesNotMatch(cover, /<footer>|THE WEEKLY WAVE|mxGroup/);
+});
+
+test("first-use guide starts collapsed and shows only examples for enabled features", () => {
+  const topics = ["registrationLinkTitle", "bulletin", "mxPrayer", "guideAfterApproval", "navPreferences"];
+  for (const [locale, memberExperience, examples] of [
+    ["ko", true, ["bulletin", "prayer", "settings"]],
+    ["en", true, ["bulletin", "prayer", "settings"]],
+    ["en", false, ["settings"]],
+  ]) {
+    const getModule = appModuleLoader({ mocks: {
+      "@/components/language-provider": { useLanguage: () => ({ locale, t: key => key }) },
+    } });
+    const { FirstVisitGuide } = getModule("src/app/guide/first-visit-guide.tsx");
+    const $ = load(renderToStaticMarkup(createElement(FirstVisitGuide, { memberExperience })));
+    assert.deepEqual($("details summary > span").toArray().map(element => $(element).text()), topics);
+    assert.equal($("details[open]").length, 0);
+    const imagePaths = $("details img").toArray().map(element => $(element).attr("src"));
+    assert.deepEqual(imagePaths, examples.map(topic => `/guide/${topic}-${locale}.webp`));
+    for (const path of imagePaths) assert.ok(readFileSync(new URL(`../public${path}`, import.meta.url)).length > 0);
+    assert.equal($('details a[href="/space"]').length, Number(memberExperience));
+    assert.equal($('details a[href="/profile"]').length, Number(!memberExperience));
+  }
+});
+
+test("guest login uses the same Google button and first-login help in every account surface", () => {
+  const language = { useLanguage: () => ({ locale: "ko", t: key => key }) };
+  const getModule = appModuleLoader({ mocks: {
+    "@/components/language-provider": language, "../language-provider": language,
+  } });
+  const { Login } = getModule("src/components/member-space/common.tsx");
+  for (const props of [{ path: "/" }, { path: "/space" }, { path: "/prayer#notes", note: "prayer" }]) {
+    const $ = load(renderToStaticMarkup(createElement(Login, { viewer: "guest", ...props })));
+    const button = $(".google-button");
+    assert.equal(button.text(), "homeGoogleSignIn");
+    assert.equal(button.attr("aria-busy"), "false");
+    const notice = $(".google-sign-in-note");
+    assert.equal(notice.text(), "homeRegistrationNote");
+    assert.equal(button.attr("aria-describedby"), notice.attr("id"));
+    assert.equal($(".mx-login > p").text(), props.note === "prayer" ? "mxReflectionGuest" : props.path === "/" ? "" : "mxGuest");
+  }
+  const pending = load(renderToStaticMarkup(createElement(Login, { viewer: "pending", path: "/prayer#notes", note: "prayer" })));
+  assert.equal(pending(".google-button").length, 0);
+  assert.equal(pending(".mx-primary").text(), "mxConnect");
+  const signIn = read("../src/components/google-sign-in.tsx");
+  assert.match(signIn, /disabled=\{pending\}/);
+  assert.match(signIn, /role="alert"/);
+  assert.match(signIn, /provider: "google"/);
+  assert.match(signIn, /window.location.origin\}\/auth\/callback/);
+  assert.match(read("../src/app/quiet-wave.css"), /\.google-button::before[^}]*url\("\/google-g\.png"\)/);
+  assert.ok(readFileSync(new URL("../public/google-g.png", import.meta.url)).length > 0);
+});
+
+test("home reserves the landing for guests and keeps check-in and role dashboards for registered users", () => {
+  const page = read("../src/app/page.tsx");
+  const [entry, ready] = page.split("{(readyData) =>");
+  assert.match(entry, /authPanel=\{<GuestCover edition=\{edition\}/);
+  assert.match(entry, /<PublicWeeklyEdition \/>/);
+  assert.match(entry, /typeof viewer === "object" \? <OpenCheckIns actor=\{viewer\} \/> : null/);
+  assert.doesNotMatch(ready, /edition|WeeklyEdition|GuestLanding|GuestCover|AuthPanel/);
+  assert.match(entry, /spaceEnabled && .*<DashboardAttendance/);
+  assert.match(entry, /data.status === "member-home"[\s\S]*\{attendance\}[\s\S]*<MemberDashboardNotes/);
+  assert.match(ready, /\{attendance\}[\s\S]*<DashboardOverview/);
+  const nav = read("../src/components/member-space/navigation.tsx");
+  assert.match(nav, /\["\/", "mxHome", House\]/);
+  assert.match(nav, /s.eligible && s.state === "open" && !s.confirmed/);
+});
+
+
+test("Sunday worship opens inline in My community instead of linking from home", () => {
+  const shortcuts = read("../src/components/member-space/navigation.tsx").split("export function OpenCheckIns")[1].split("const guestShortcuts")[0];
+  assert.doesNotMatch(shortcuts, /kind=worship|mxCheckWorship/);
+  const page = read("../src/components/member-space/pages.tsx");
+  assert.match(page, /initialWorshipOpen=\{kind === "worship"\}/);
+  assert.match(page, /<SundayWorship actor=\{actor\} initiallyExpanded=\{initialWorshipOpen\} \/>/);
+  const worship = read("../src/components/member-space/gatherings.tsx").split("export function SundayWorship")[1].split("export function Gatherings")[0];
+  assert.match(worship, /<button\s+className="mx-row mx-worship-toggle"[\s\S]*?aria-controls=\{panelId\}/);
+  assert.match(worship, /id=\{panelId\}[^>]*hidden=\{!expanded\}>\s*\{expanded && content\}/);
+  assert.match(worship, /const confirmed = state === "confirmed"/);
+  assert.match(worship, /\{confirmed \? \(\s*<CircleCheck className="mx-worship-check"/);
+  assert.match(worship, /role="status">\{confirmed && t\("mxWorshipConfirmed"\)\}/);
 });

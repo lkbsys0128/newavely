@@ -11,12 +11,12 @@ const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKi
 const ids = ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"];
 const memberId = "33333333-3333-4333-8333-333333333333";
 
-function setup({ denied = false, failWrite = false } = {}) {
+function setup({ denied = false, failWrite = false, delegated = false } = {}) {
   const calls = [];
   let permission, checkedMember, refreshed = false;
   const supabase = { rpc: async (name, args) => { calls.push({ name, args }); return { error: failWrite ? new Error("write rejected") : null }; } };
   const context = vm.createContext({ exports: {}, z,
-    getAuthorizedCurrentMember: async (value) => { permission = value; return { supabase, currentMember: { id: "actor", role: "staff" } }; },
+    getAuthorizedCurrentMember: async (value) => { permission = value; return { supabase, delegated, currentMember: { id: "actor", role: "staff" } }; },
     assertCanManageAttendanceForMember: async ({ targetMemberId }) => { checkedMember = targetMemberId; if (denied) throw new Error("outside own group"); },
     revalidateAttendanceData: (id) => { assert.equal(id,memberId); refreshed = true; },
   });
@@ -34,6 +34,13 @@ test("combined attendance delegates one atomic RPC after checking member scope",
 });
 test("single attendance uses the same atomic path", async () => {
   const app=setup(); await app.single(); assert.equal(app.calls.length,1); assert.equal(app.calls[0].args.p_event_ids.length,1);
+});
+test("explicit all-group access uses the delegated RPC for single and paired checks", async () => {
+  const app = setup({ delegated: true, denied: true });
+  await app.single();
+  await app.run(false);
+  assert.deepEqual(app.calls.map(call => call.name), ["set_delegated_attendance", "set_delegated_attendance"]);
+  assert.deepEqual(app.state(), { permission: "attendance:write", checkedMember: undefined, refreshed: true });
 });
 test("out-of-group request cannot reach the RPC", async () => {
   const app=setup({denied:true}); await assert.rejects(app.run(true),/outside own group/); assert.equal(app.calls.length,0);

@@ -62,6 +62,28 @@ test("unknown dispatch retries the same event and capability, then stops dispatc
   assert.equal(JSON.stringify(second).includes(configuredEnv.PRAYER_AGENT_ACCESS_TOKEN), false);
 });
 
+test("regeneration stores its target version without sending it to the AI provider", async () => {
+  const replacement = { id: "50000000-0000-4000-8000-000000000001", version: 3 };
+  const client = memberClient(async (name, params) => {
+    if (name === "create_prayer_generation_request") {
+      assert.equal(JSON.stringify(params.p_input.replacement), JSON.stringify(replacement));
+    } else {
+      assert.equal(name, "mark_prayer_generation_dispatched");
+    }
+    return { data: jobRow({ input: { ...input, replacement } }), error: null };
+  });
+  const actions = actionLoader(client, async (_url, options) => {
+    const prompt = JSON.parse(options.body).input;
+    const envelope = JSON.parse(prompt.split("\n").at(-1));
+    assert.deepEqual(envelope.input, input);
+    assert.ok(!prompt.includes(replacement.id));
+    return Response.json({ conversation_url: "https://chatgpt.com/c/test", agent_trigger_run_id: "apirun_fixture" }, { status: 202 });
+  });
+  const result = await actions.startPrayerGeneration({ ...input, requestId, replacement });
+  assert.equal(result.ok, true);
+  assert.equal(JSON.stringify(result.job.replacement), JSON.stringify(replacement));
+});
+
 test("a lost enqueue response is explicitly uncertain so the browser preserves the nonce", async () => {
   const actions = actionLoader(memberClient(async () => { throw new Error("commit response lost"); }), async () => { throw new Error("must not dispatch yet"); });
   const result = await actions.startPrayerGeneration({ requestId, ...input });
@@ -158,6 +180,7 @@ test("Responses reserves once and never repeats a POST after an uncertain accept
   let posts = 0;
   let reservations = 0;
   const actions = actionLoader(memberClient(async (name) => {
+    if (name === "get_prayer_resource_research") return { error: { code: "PGRST202" } };
     if (name === "reserve_prayer_response_dispatch") {
       reservations += 1;
       row = { ...row, dispatched: true };
@@ -189,6 +212,7 @@ test("Responses worker registration failure can recover without another model di
   let workers = 0;
   const client = memberClient(async (name) => {
     if (name === "reserve_prayer_response_dispatch") return { data: true };
+    if (name === "get_prayer_resource_research") return { error: { code: "PGRST202" } };
     if (name === "mark_prayer_response_dispatched") row = { ...row, dispatched: true };
     return { data: row };
   });
@@ -207,9 +231,11 @@ test("Responses worker registration failure can recover without another model di
 test("Responses progress reads can finalize through the server and expose only a saved meeting ID", async () => {
   let row = jobRow();
   let invalidations = 0;
+  const background = [];
   const load = createPrayerModuleLoader({ env: { ...configuredEnv, PRAYER_GENERATION_PROVIDER: "responses", OPENAI_API_KEY: "fixture" }, mocks: {
     "@/lib/supabase/server": { createClient: async () => memberClient(async () => ({ data: row })) },
     "next/cache": { revalidatePath() { invalidations += 1; } },
+    "next/server": { after(work) { background.push(work); } },
     "@/lib/prayer-workflow-server": { schedulePrayerCompletion: async () => { throw new Error("queue down"); } },
     "@/lib/prayer-response-completion": { completePrayerResponse: async (id, original) => {
       assert.equal(id, requestId);
@@ -217,7 +243,13 @@ test("Responses progress reads can finalize through the server and expose only a
       row = jobRow({ status: "completed", meeting_id: "50000000-0000-4000-8000-000000000001", run_id: "resp_private" });
     } },
   } });
-  const result = await load("src/app/prayer/generation-actions.ts").getPrayerGenerationJob(requestId);
+  const actions = load("src/app/prayer/generation-actions.ts");
+  const waiting = await actions.getPrayerGenerationJob(requestId);
+  assert.equal(waiting.job.progressStage, "queue");
+  assert.equal(invalidations, 0);
+  assert.equal(background.length, 1);
+  await background[0]();
+  const result = await actions.getPrayerGenerationJob(requestId);
   assert.equal(result.job.status, "completed");
   assert.ok(result.job.meetingId);
   assert.equal(JSON.stringify(result).includes("resp_private"), false);

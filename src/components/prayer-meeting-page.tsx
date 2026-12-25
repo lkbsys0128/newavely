@@ -1,35 +1,42 @@
 "use client";
 
-import Image from "next/image";
+import { PageViews, PageView } from "./page-views";
+
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
-import { Plus, Pencil, Sparkles, Save, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { Plus, Pencil, Sparkles, RefreshCw, Save, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { PrayerShare } from "@/components/prayer-share";
-import { ActionOptions } from "@/components/action-tools";
-import { PrayerProgram } from "@/components/prayer-program";
+import { ActionOptions, EditOptions } from "@/components/action-tools";
+import { PrayerMasthead, PrayerProgram, type SharingHandle } from "@/components/prayer-program";
+import type { Viewer } from "@/lib/member-space";
+import { BulletinNotes } from "./member-space/notes";
+import { PrayerAttendanceDialog } from "./member-space/prayer-attendance";
 import { useLanguage } from "@/components/language-provider";
 import { PrayerTemplateControls } from "@/components/prayer-template-controls";
 import { DndContext, closestCenter, PointerSensor, KeyboardSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { PrayerEditRow } from "@/components/prayer-edit-row";
 import { toPrayerEditEntry } from "@/lib/prayer-editor";
-import { createPrayerGenerationDraft } from "@/lib/prayer-generation-draft";
+import type { PrayerLeader } from "@/lib/prayer-leaders";
+import { createPrayerGenerationDraft, mergePrayerRegenerationDraft, prayerRegenerationSongs } from "@/lib/prayer-generation-draft";
+import { prayerDraftIssueText } from "@/lib/prayer-resource-issues";
 import { savePrayerMeeting } from "@/app/prayer/actions";
 import { formatPrayerDate, serializePrayerEntry, type PrayerMeeting, type PrayerSummary } from "@/lib/prayer-meetings";
 
 const PrayerGenerationPanel = dynamic(() => import("@/components/prayer-generation-panel").then((module) => module.PrayerGenerationPanel));
 
-type Props = { meeting: PrayerMeeting | null; history: PrayerSummary[]; canEdit: boolean; creating: boolean; today: string; page: number; count: number; error: string; generationEnabled?: boolean; editingRequested?: boolean; initialCreationMode?: "ai" | "manual" };
+type Props = { meeting: PrayerMeeting | null; history: PrayerSummary[]; canEdit: boolean; creating: boolean; today: string; page: number; count: number; error: string; generationEnabled?: boolean; editingRequested?: boolean; regenerating?: boolean; initialCreationMode?: "ai" | "manual" };
 
-export function PrayerMeetingPage({ meeting, history, canEdit, creating, today, page, count, error, generationEnabled = false, editingRequested = false, initialCreationMode }: Props) {
+export function PrayerMeetingPage({ meeting, viewer, isAdmin = false, leaders = [], history, canEdit, creating, today, page, count, error, generationEnabled = false, editingRequested = false, regenerating = false, initialCreationMode }: Props & { leaders?: PrayerLeader[]; viewer?: Viewer; isAdmin?: boolean }) {
   const { t, locale } = useLanguage();
   const router = useRouter();
+  const sharing = useRef<SharingHandle>(null);
   const [editing, setEditing] = useState(canEdit && (creating || (editingRequested && Boolean(meeting))));
   const [generationDraft, setGenerationDraft] = useState(false);
   const [draftIssues, setDraftIssues] = useState<string[]>([]);
-  const [creationMode, setCreationMode] = useState<"ai" | "manual">(initialCreationMode ?? (generationEnabled ? "ai" : "manual"));
+  const [creationMode, setCreationMode] = useState<"ai" | "manual">(regenerating ? "ai" : initialCreationMode ?? (generationEnabled ? "ai" : "manual"));
   const [date, setDate] = useState(meeting?.event_date ?? today);
   const [entries, setEntries] = useState(() => (meeting?.entries ?? [{ title: "기도", detail: "" }, { title: "찬양", detail: "" }, { title: "묵상/나눔", detail: "" }])
     .map((entry, index) => toPrayerEditEntry(entry, `row-${index}`)));
@@ -38,6 +45,12 @@ export function PrayerMeetingPage({ meeting, history, canEdit, creating, today, 
   const [message, setMessage] = useState("");
   const [dirty, setDirty] = useState(false);
   const [pending, startTransition] = useTransition();
+  const regeneration = regenerating && meeting ? {
+    target: { id: meeting.id, version: meeting.version },
+    ...prayerRegenerationSongs(meeting.entries),
+  } : undefined;
+  const replacement = generationDraft ? regeneration?.target : undefined;
+  const editorActive = editing || creating || regenerating;
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => { if (editing && dirty) event.preventDefault(); };
     const warnNavigation = (event: MouseEvent) => {
@@ -55,6 +68,7 @@ export function PrayerMeetingPage({ meeting, history, canEdit, creating, today, 
     setDirty(false);
     setGenerationDraft(false);
     if (creating) router.push("/prayer");
+    else if (regeneration) router.push(`/prayer?id=${encodeURIComponent(regeneration.target.id)}`);
     else {
       setEntries((meeting?.entries ?? []).map((entry, index) => toPrayerEditEntry(entry, `row-${index}`)));
       setDate(meeting?.event_date ?? today);
@@ -62,46 +76,58 @@ export function PrayerMeetingPage({ meeting, history, canEdit, creating, today, 
       setMessage("");
     }
   }
-  return <div className={editing || creating ? "editor-workspace" : undefined} data-editor-active={editing || creating ? "true" : undefined}>
-    <header className={`prayer-heading${editing || creating ? " editor-toolbar" : ""}`} lang={locale}>
-      <div className="prayer-brand"><Image className="seasonal-logo" src="/newave-icon.png" width={36} height={46} alt="Newave" /><h1>{t(creating ? "newPrayer" : editing ? "editPrayer" : "prayer")}</h1></div>
-      <div className="prayer-commands">
-        {meeting && !editing && !error ? <PrayerShare key={meeting.id} meetingId={meeting.id} eventDate={meeting.event_date} /> : null}
-        {canEdit && !editing ? <>
+  const commands = <div className="prayer-commands">
+        {meeting && !editorActive && !error ? <PrayerShare /> : null}
+        {canEdit && !editorActive ? <>
           <ActionOptions label={t("newPrayer")} icon={<Plus size={20} aria-hidden="true" />}>
             {generationEnabled ? <Link href="/prayer?new=1&mode=ai"><Sparkles size={17} />{t("createAi")}</Link> : null}
             <Link href="/prayer?new=1&mode=manual"><Pencil size={17} />{t("createManual")}</Link>
           </ActionOptions>
-          {meeting ? <Link className="secondary-button action-icon" title={t("editOrder")} aria-label={t("editOrder")} href={`/prayer?id=${encodeURIComponent(meeting.id)}&edit=1`}><Pencil size={19} aria-hidden="true" /></Link> : null}</> : null}
-        {canEdit && (creating || editing) ? <button type="button" className="secondary-button action-icon" aria-label={t("close")} title={t("close")} onClick={cancel} disabled={pending}><X size={20} /></button> : null}
-      </div>
-    </header>
+          {meeting ? <EditOptions label={t("editOrder")}><Link href={`/prayer?id=${encodeURIComponent(meeting.id)}&edit=1`}><Pencil size={17} aria-hidden="true" />{t("editContent")}</Link>{generationEnabled ? <Link href={`/prayer?id=${encodeURIComponent(meeting.id)}&regenerate=1`}><RefreshCw size={17} aria-hidden="true" />{t("prayerRegenerate")}</Link> : null}</EditOptions> : null}</> : null}
+        {canEdit && editorActive ? <button type="button" className="secondary-button action-icon" aria-label={t("close")} title={t("close")} onClick={cancel} disabled={pending}><X size={20} /></button> : null}
+      </div>;
+  return <div className={editorActive ? "editor-workspace" : "prayer-reader"} data-editor-active={editorActive ? "true" : undefined}>
+    {meeting && !editorActive ? <PrayerMasthead meeting={meeting} sharing={!!viewer}>{commands}</PrayerMasthead> :
+      <header className={`prayer-heading${editorActive ? " editor-toolbar" : ""}`} lang={locale}>
+        <h1>{t(regeneration ? (editing ? "prayerRegenerateReview" : "prayerRegenerate") : creating ? "newPrayer" : editing ? "editPrayer" : "prayer")}</h1>
+        {commands}
+      </header>}
     {error ? <p className="prayer-message" role="alert">{error}</p> : null}
     {canEdit && creating ? <div className="editor-section-nav" role="group" aria-label={t("editorPrayerModes")}>
       <button type="button" aria-pressed={creationMode === "ai"} disabled={pending} onClick={() => setCreationMode("ai")}><Sparkles size={17} />{t("createAi")}</button>
       <button type="button" aria-pressed={creationMode === "manual"} disabled={pending} onClick={() => setCreationMode("manual")}><Pencil size={17} />{t("createManual")}</button>
     </div> : null}
-    {canEdit && creating ? <PrayerGenerationPanel today={today} generationEnabled={generationEnabled} open={creationMode === "ai"} onEditDraft={(input) => {
+    {canEdit && (creating || regeneration) ? <PrayerGenerationPanel today={regeneration && meeting ? meeting.event_date : today}
+      generationEnabled={generationEnabled} open={creationMode === "ai" && (creating || !editing)}
+      regeneration={regeneration} onEditDraft={(input) => {
+      if (regeneration && (input.replacement?.id !== regeneration.target.id || input.replacement.version !== regeneration.target.version)) {
+        setMessage(t("prayerRegenerateStale"));
+        return;
+      }
       if (dirty && !window.confirm("작성 중인 내용을 AI 초안으로 바꿀까요?")) return;
       const draft = createPrayerGenerationDraft({ eventDate: input.eventDate, beforeSongs: input.beforeSongs, afterSongs: input.afterSongs }, input.savedDraft);
-      setDraftIssues(input.savedDraft?.issues.map((issue) => issue.message) ?? []);
+      setDraftIssues(input.savedDraft?.issues.map((issue) => issue.message) ?? (regeneration ? ["research:save"] : []));
       setDate(draft.eventDate);
-      setEntries(draft.entries.map((entry, index) => toPrayerEditEntry(entry, `generated-draft-${index}`)));
+      setEntries((regeneration && meeting ? mergePrayerRegenerationDraft(meeting.entries, draft.entries) : draft.entries).map((entry, index) => toPrayerEditEntry(entry, `generated-draft-${index}`)));
       setGenerationDraft(true); setCreationMode("manual"); setEditing(true); setDirty(true);
-      setMessage("아직 저장되지 않은 초안입니다. 가사·악보 링크와 말씀을 확인해 보완한 뒤 저장해주세요. 같은 날짜의 기존 기도회는 덮어쓰지 않습니다.");
+      setMessage(regeneration ? "" : "아직 저장되지 않은 초안입니다. 가사·악보 링크와 말씀을 확인해 보완한 뒤 저장해주세요. 같은 날짜의 기존 기도회는 덮어쓰지 않습니다.");
     }} /> : null}
+    {regeneration && !editing && message ? <p className="prayer-message" role="alert" lang={locale}>{message}</p> : null}
     {editing && (!creating || creationMode === "manual") ? <form className="management-form prayer-editor" onSubmit={(event) => {
-      event.preventDefault(); setMessage("");
+      event.preventDefault();
+      if (replacement && !window.confirm(t(draftIssues.length ? "prayerRegeneratePublishIncomplete" : "prayerRegeneratePublishConfirm"))) return;
+      if (!replacement && generationDraft && draftIssues.length && !window.confirm(t("prayerPublishIncomplete"))) return;
+      setMessage("");
       startTransition(async () => {
-        const result = await savePrayerMeeting({ id: generationDraft ? null : meeting?.id ?? null, version: generationDraft ? 0 : meeting?.version ?? 0, eventDate: date, entries: entries.map(serializePrayerEntry) });
+        const result = await savePrayerMeeting({ id: replacement?.id ?? (generationDraft ? null : meeting?.id ?? null), version: replacement?.version ?? (generationDraft ? 0 : meeting?.version ?? 0), eventDate: date, entries: entries.map(serializePrayerEntry) });
         if (!result.ok) { setMessage(result.message); return; }
         setDirty(false); setEditing(false); router.push(`/prayer?id=${result.id}`); router.refresh();
       });
     }}>
-      <p className="editor-notice" lang={locale}>{t("prayerEditorNotice")}</p>
-      <div className="prayer-editor-top"><label>기도회 날짜<input type="date" required value={date} disabled={pending} onChange={(event) => { setDate(event.target.value); setDirty(true); }} /></label>
+      <p className="editor-notice" lang={locale}>{t(replacement ? "prayerRegenerateDraftNotice" : "prayerEditorNotice")} {replacement && t("prayerRegeneratePrivacy")} {viewer && t("mxAutoSharing")}</p>
+      <div className="prayer-editor-top"><label>{replacement ? t("prayerRegenerateDate") : "기도회 날짜"}<input type="date" required value={date} readOnly={Boolean(replacement)} disabled={pending} onChange={(event) => { setDate(event.target.value); setDirty(true); }} /></label>
       </div>
-      {generationDraft && draftIssues.length ? <div role="status"><strong>초안에서 보완이 필요한 항목</strong><ul>{draftIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul></div> : null}
+      {generationDraft && draftIssues.length ? <div role="status" lang={locale}><strong>{t("prayerResearchDraftIssues")}</strong><ul>{draftIssues.map((issue) => <li key={issue}>{prayerDraftIssueText(issue, t)}</li>)}</ul></div> : null}
       <PrayerTemplateControls entries={entries} disabled={pending} dirty={dirty} onLoad={(loaded) => {
         setEntries(loaded.map((entry) => toPrayerEditEntry(entry, `template-${crypto.randomUUID()}`))); setDirty(true);
       }} />
@@ -116,7 +142,7 @@ export function PrayerMeetingPage({ meeting, history, canEdit, creating, today, 
         setDirty(true);
       }} accessibility={{ screenReaderInstructions: { draggable: "스페이스 키로 순서를 잡고 위아래 방향키로 이동하세요. 스페이스 키로 놓거나 Escape 키로 취소할 수 있습니다." } }}>
         <SortableContext items={entries.map((entry) => entry.key)} strategy={verticalListSortingStrategy}>
-          <div className="prayer-edit-rows">{entries.map((entry, index) => <PrayerEditRow key={entry.key} entry={entry} index={index} pending={pending} onlyRow={entries.length === 1}
+          <div className="prayer-edit-rows">{entries.map((entry, index) => <PrayerEditRow key={entry.key} entry={entry} leaders={leaders} index={index} pending={pending} onlyRow={entries.length === 1}
             onChange={(changed) => { setEntries((current) => current.map((item) => item.key === changed.key ? changed : item)); setDirty(true); }}
             onDelete={() => { setEntries((current) => current.filter((item) => item.key !== entry.key)); setDirty(true); }} />)}</div>
         </SortableContext>
@@ -124,12 +150,31 @@ export function PrayerMeetingPage({ meeting, history, canEdit, creating, today, 
       <button className="secondary-button prayer-add-row" type="button" disabled={pending || entries.length >= 100} onClick={() => { setEntries([...entries, toPrayerEditEntry({ title: "기도", detail: "" }, `new-${crypto.randomUUID()}`)]); setDirty(true); }}><Plus size={17} />{t("editorAddRow")}</button>
       {message ? <p className="prayer-message" role="alert">{message}</p> : null}
       <div className="prayer-save-bar"><button className="secondary-button" type="button" disabled={pending} onClick={cancel}><X size={16} />{t("editorCancel")}</button>
-        <button className="primary-button" disabled={pending} type="submit"><Save size={16} />{t(pending ? "bulletinEditorSaving" : "editorSavePublic")}</button></div>
-    </form> : !creating && meeting ? <PrayerProgram meeting={meeting} /> : !creating && !error ? <div className="prayer-empty"><h2>아직 등록된 기도회가 없습니다</h2>{canEdit ? <Link className="primary-button" href="/prayer?new=1"><Plus size={16} />첫 기도회 만들기</Link> : null}</div> : null}
-    {canEdit && !editing ? <section className="prayer-history" aria-labelledby="prayer-history-title"><div className="prayer-history-heading"><h2 id="prayer-history-title">지난 기도회</h2><span className="meta">{count}건 · 생성 최신순</span></div>
-      {history.length ? <ul>{history.map((item) => <li key={item.id}><Link href={`/prayer?id=${item.id}&page=${page}`} aria-current={meeting?.id === item.id ? "page" : undefined}>
-        <span>{formatPrayerDate(item.event_date)}</span><span className="meta">등록 {new Intl.DateTimeFormat("ko-KR", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(item.created_at))}</span><ChevronRight size={17} /></Link></li>)}</ul> : <p className="meta">등록된 기록이 없습니다.</p>}
-      <nav className="prayer-pagination" aria-label="기도회 목록 페이지">{page > 1 ? <Link className="secondary-button" href={`/prayer?page=${page - 1}`}><ChevronLeft size={16} />이전</Link> : null}<span>{page} / {Math.max(1, Math.ceil(count / 20))}</span>{page * 20 < count ? <Link className="secondary-button" href={`/prayer?page=${page + 1}`}>다음<ChevronRight size={16} /></Link> : null}</nav>
-    </section> : null}
+        <button className="primary-button" disabled={pending} type="submit"><Save size={16} />{t(pending ? "bulletinEditorSaving" : replacement ? "prayerRegeneratePublish" : "editorSavePublic")}</button></div>
+    </form> : null}
+    {!editorActive ? (
+      <PageViews defaultView="prayer-program" views={[
+        { id: "prayer-program", label: "viewPrayerOrder" },
+        ...(canEdit ? [{ id: "prayer-history", label: "viewPrayerHistory" as const }] : []),
+      ]}>
+        <PageView view="prayer-program">
+          <div id="prayer-program">{meeting ? <PrayerProgram meeting={meeting} sharingRef={sharing} viewer={viewer} leaders={canEdit ? leaders : []} /> : !error ? <div className="prayer-empty"><h2>{t("prayerEmpty")}</h2>{canEdit ? <Link className="primary-button" href="/prayer?new=1"><Plus size={16} />{t("prayerFirst")}</Link> : null}</div> : null}</div>
+          {meeting && isAdmin && canEdit && typeof viewer === "object" &&
+            <PrayerAttendanceDialog key={meeting.id} actor={viewer} prayer={meeting.id}
+              onSelfChange={() => sharing.current?.refresh()} onShare={() => sharing.current?.open()} />}
+          {meeting && viewer &&
+            <BulletinNotes viewer={viewer} date={meeting.event_date} prayerId={meeting.id} active />}
+        </PageView>
+        {canEdit ? (
+          <PageView view="prayer-history">
+            <section id="prayer-history" className="prayer-history" lang={locale} aria-label={t("viewPrayerHistory")}><div className="prayer-history-heading"><span className="meta">{t("prayerHistoryCount").replace("{count}", String(count))}</span></div>
+      {history.length ? <ul>{history.map((item) => <li key={item.id}><Link prefetch={false} href={`/prayer?id=${item.id}&page=${page}`} aria-current={meeting?.id === item.id ? "page" : undefined}>
+        <span>{formatPrayerDate(item.event_date, locale)}</span><span className="meta">{t("prayerCreated")} {new Intl.DateTimeFormat(locale, { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(item.created_at))}</span><ChevronRight size={17} /></Link></li>)}</ul> : <p className="meta">{t("prayerNoHistory")}</p>}
+      {(page > 1 || count > 20) && <nav className="prayer-pagination" aria-label={t("prayerPagination")}>{page > 1 ? <Link className="secondary-button" href={`/prayer?page=${page - 1}#prayer-history`}><ChevronLeft size={16} />{t("prayerPrev")}</Link> : null}<span>{page} / {Math.max(1, Math.ceil(count / 20))}</span>{page * 20 < count ? <Link className="secondary-button" href={`/prayer?page=${page + 1}#prayer-history`}>{t("prayerNext")}<ChevronRight size={16} /></Link> : null}</nav>}
+    </section>
+          </PageView>
+        ) : null}
+      </PageViews>
+    ) : null}
   </div>;
 }

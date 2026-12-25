@@ -5,7 +5,7 @@ import test from "node:test";
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 
 test("minimal bulletin editor keeps labeled controls and selected section semantics", () => {
-  const source = read("../src/components/web-bulletin.tsx");
+  const source = read("../src/components/web-bulletin-editor.tsx");
   assert.match(source, /aria-label=\{t\(preview \? "edit" : "bulletinEditorPreview"\)\}/);
   assert.match(source, /<EditorSectionNav label=\{t\("bulletinEditorSections"\)\}/);
   assert.match(source, /aria-pressed=\{!editingEnglish\}/);
@@ -19,5 +19,5 @@ test("editor-only styling reduces decoration without changing public bulletin th
   assert.match(css, /:has\(\.editor\).*christmas-scene/);
   assert.match(read("../src/app/editor-design.css"), /overflow-x: auto/);
   assert.match(css, /safe-area-inset-bottom/);
-  assert.match(page, /canEdit && !webEdit && history.length > 0/);
+  assert.match(page, /\(canEdit \|\| publishable\) && !webEdit && history.length > 0/);
 });

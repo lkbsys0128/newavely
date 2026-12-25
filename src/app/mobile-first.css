@@ -1,0 +1,358 @@
+:root {
+  --mobile-gutter: 20px;
+  --touch-target: 44px;
+  --mobile-app-bar-height: 57px;
+  --mobile-dock-height: 52px; /* Includes the top rule, excludes the device safe area. */
+  --action-height: 48px;
+  --list-row-height: 56px;
+}
+
+.member-directory-group-inline { display: none; }
+:root .editorial-shell .sidebar,
+:root[data-theme="dark"] .editorial-shell .sidebar { background: var(--bg); }
+:root .editorial-shell :is(.primary-button, .mx-primary):not(.google-button) { min-height: var(--action-height); }
+:root .editorial-shell :is(.primary-button, .mx-primary):not(.google-button):disabled {
+  background: var(--surface-strong); color: var(--muted); border-color: transparent; opacity: 1;
+}
+:root .editorial-shell :is(.member-form, .management-form, .reason-form, .filter-grid) :is(
+  input:not([type="checkbox"], [type="radio"], [type="hidden"]), textarea, select
+) {
+  background-color: var(--surface);
+  border-color: var(--control-border);
+}
+:root .editorial-shell :is(.group-roster-panel .group-member-list, .audit-log-list, .link-grid) { min-width: 0; }
+.attendance-group-totals summary { min-height: 44px; align-content: center; cursor: pointer; }
+.attendance-stats-breakdown h2 { margin: 0 0 8px; font-size: var(--section-title-size); }
+.mx-record-links { padding-block-start: 12px; border-top: 1px solid var(--line); }
+
+:root .editorial-shell .weekly-edition-feature { border: 0; padding: 0; }
+:root .editorial-shell .weekly-edition-feature .weekly-edition-link {
+  display: grid; grid-template-columns: minmax(0, 1fr) 20px;
+  gap: 5px 12px; min-height: 0; padding: 14px 16px; align-items: center;
+  border: 0; border-radius: var(--radius-surface); background: var(--surface); color: var(--ink);
+}
+:root .editorial-shell .weekly-edition-feature .weekly-edition-link:hover { background: var(--surface-strong); }
+.edition-feature-label { grid-column: 1 / -1; color: var(--accent); font-size: .75rem; font-weight: var(--font-weight-ui); }
+.weekly-edition-feature .weekly-edition-copy { grid-column: 1; }
+.weekly-edition-feature .weekly-edition-copy strong { font-size: 1.25rem; }
+.weekly-edition-feature .weekly-edition-link > svg { grid-area: 2 / 2; }
+.weekly-edition-feature time { grid-column: 1; color: var(--secondary-ink); font-size: .8125rem; }
+
+.reader-title-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px;
+}
+.reader-title-bar > :is(h1, h2) { min-width: 0; overflow-wrap: anywhere; }
+:root .web-bulletin-title .reader-title-bar > :is(h1, h2) { font-size: var(--page-title-size); font-weight: var(--font-weight-ui); }
+:root .web-bulletin-title .web-bulletin-date { margin: 4px 0 0; color: var(--secondary-ink); gap: 4px 10px; }
+.web-bulletin-date time + span::before { content: "·"; margin-inline-end: 10px; }
+.web-bulletin-message { display: grid; gap: 6px; margin: 4px 0 12px; padding-block: 12px; border-bottom: 1px solid var(--line); }
+.web-bulletin-message > p { color: var(--accent); font-size: .8125rem; font-weight: var(--font-weight-ui); margin: 0; }
+:root .web-bulletin-section .web-bulletin-message h3 { margin: 0; font-size: clamp(1.25rem, 5vw, 1.5rem); white-space: pre-wrap; }
+.web-bulletin-scripture { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 2px 12px; color: var(--secondary-ink); }
+.web-bulletin-scripture a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--accent); }
+:root .web-bulletin :is(.web-bulletin-quick-link, .web-bulletin-links a) {
+  border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 6px var(--row-inset);
+}
+:root .prayer-worship-list .prayer-worship-row {
+  display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(0, max-content);
+  gap: 4px 10px; align-items: center; min-height: var(--list-row-height);
+  padding: 8px 0;
+}
+:root .prayer-worship-list .prayer-worship-content { padding: 0; min-width: 0; overflow-wrap: anywhere; }
+.prayer-worship-content h2 { margin: 0; font-size: 1rem; }
+.prayer-worship-content > p { margin: 0; }
+.prayer-worship-list .web-bulletin-sequence { grid-area: 1 / 1; color: var(--muted); }
+.prayer-worship-kind {
+  grid-area: 1 / 3; margin: 0; text-align: end; color: var(--secondary-ink); font-weight: 500;
+  font-size: .8125rem; max-width: 6rem; overflow-wrap: anywhere;
+}
+.prayer-worship-row .prayer-worship-content { grid-area: 1 / 2; }
+.prayer-worship-row[data-kind="prayerKind"]:not(:has(> .prayer-worship-kind)) > .prayer-worship-content {
+  grid-column: 2 / -1;
+}
+.prayer-worship-row .prayer-sharing-panel { grid-column: 1 / -1; }
+.prayer-worship-content .prayer-entry-links { margin-block: 0; }
+.prayer-worship-content .prayer-entry-links :is(a, button) { min-height: 44px; }
+@media (min-width: 701px) {
+  .prayer-worship-row > .prayer-worship-kind { min-width: 5rem; }
+}
+
+@media (max-width: 340px) { :root { --mobile-gutter: 16px; --row-inset: 10px; } }
+
+@media (max-width: 760px) {
+  :root {
+    --page-title-size: 1.625rem;
+    scroll-padding-top: calc(var(--mobile-app-bar-height) + env(safe-area-inset-top) + 8px);
+  }
+  :root .editorial-shell .sidebar {
+    padding-block: calc(6px + env(safe-area-inset-top)) 6px;
+    padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+  }
+  .editorial-shell .navigation-tools .nav-tool-menu[aria-expanded="true"] { background: transparent; border-color: transparent; color: var(--accent); }
+  :root .editorial-shell .main-content {
+    padding-inline: max(var(--mobile-gutter), env(safe-area-inset-left)) max(var(--mobile-gutter), env(safe-area-inset-right));
+    padding-block-start: 20px;
+  }
+
+  /* Views show a single selection and keep the native horizontal scroll area for long labels. */
+  :root .main-content :is(.web-bulletin-reader-nav, .page-view-tabs) {
+    gap: clamp(8px, 4vw, 20px);
+    min-width: 0;
+    overflow-x: auto;
+    margin-block-end: 8px;
+  }
+  :root .main-content :is(.web-bulletin-reader-nav, .page-view-tabs) button {
+    flex: 0 0 auto;
+    min-width: var(--touch-target);
+    padding: 8px 2px;
+    border-block-end-width: 2px;
+    font-size: .9375rem;
+    white-space: nowrap;
+  }
+  :root .main-content .web-bulletin-reader-nav[data-section-tabs] {
+    gap: 4px;
+    margin-block-end: 12px;
+    padding-block-start: 4px;
+    border-block: 1px solid var(--line);
+  }
+  :root .main-content .web-bulletin-reader-nav[data-section-tabs] > button {
+    flex: 1 0 max(3.125rem, calc((100% - 16px) / 5));
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 4px;
+    min-height: 64px;
+    padding: 5px 3px 6px;
+    color: var(--ink);
+    font-size: .75rem;
+    font-weight: 500;
+    line-height: 1.3;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  :root .main-content .web-bulletin-reader-nav[data-section-tabs] > button[aria-pressed="true"] {
+    color: var(--interaction-ink);
+    font-weight: var(--font-weight-ui);
+  }
+  :root .main-content .web-bulletin > .web-bulletin-reader-nav[data-section-tabs] > button {
+    flex-basis: calc((100% - 16px) / 5);
+  }
+  .web-bulletin-reader-nav[data-section-tabs] > button > svg {
+    display: block;
+    flex: none;
+    inline-size: 34px;
+    block-size: 34px;
+    padding: 8px;
+    border-radius: 50%;
+    background: var(--surface);
+    stroke-width: 1.75;
+  }
+  .web-bulletin-reader-nav[data-section-tabs] > button[aria-pressed="true"] > svg {
+    background: var(--interaction-selected);
+  }
+  .web-bulletin > .web-bulletin-reader-nav:not([data-section-tabs]) button svg { display: none; }
+
+  :root .main-content .workspace-heading {
+    gap: 8px 12px;
+    padding-block: 0;
+    margin-block-end: 8px;
+  }
+  :root .main-content .workspace-heading :is(.page-title-emoji, .eyebrow) { display: none; }
+  :root .main-content :is(.workspace-heading h1, .group-roster-header h1) { margin: 0; font-size: var(--page-title-size); }
+  :root .main-content .workspace-heading .meta { margin: 2px 0 0; }
+  :root .main-content .editorial-dashboard { gap: 10px; }
+
+  :root .editorial-shell .main-content:has(.mx-cover-guest) { padding-block-start: 20px; }
+  .mx-cover-guest .mx-guest-intro { text-align: start; }
+  .mx-cover-guest .mx-guest-intro p { margin-block-end: 4px; }
+  .mx-cover-guest .mx-guest-intro .wave-line { width: min(40%, 144px); margin: 6px 0 0; max-height: 13px; }
+  .mx-cover-guest .mx-guest-title { max-inline-size: 8em; font-size: clamp(1.65rem, 7vw, 2rem); text-wrap: pretty; }
+  .mx-cover-guest .mx-guest-access { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .mx-cover-guest .mx-login { max-width: none; padding: 0; gap: 5px; }
+  .mx-cover-guest .mx-login p { padding: 0; text-wrap: wrap; }
+  .mx-cover-guest .mx-guest-shortcuts {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 8px 0;
+    border: 0;
+    border-block: 1px solid var(--line);
+  }
+  .mx .mx-guest-shortcuts a {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 5px;
+    min-height: 60px;
+    padding: 5px 2px;
+    border-radius: var(--radius-control);
+    font-size: var(--ui-meta-size);
+    font-weight: 500;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .mx-guest-shortcuts a svg:first-child {
+    inline-size: 38px;
+    block-size: 38px;
+    padding: 9px;
+    border-radius: 50%;
+    background: var(--surface);
+    color: currentColor;
+    stroke-width: 1.75;
+  }
+  .mx-guest-shortcuts a svg:last-child { display: none; }
+  .mx .mx-guest-shortcuts a:is(:hover, :active) { background: var(--interaction-hover); }
+
+  :root .main-content #overview-metrics { grid-template-columns: minmax(0, 1fr); border: 0; }
+  :root .main-content #overview-metrics .metric-card {
+    display: grid;
+    grid-template: "label value" auto "detail value" auto / minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 12px;
+    min-height: 55px;
+    padding: 8px 0;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  #overview-metrics .metric-card > span { grid-area: label; color: var(--ink); font-weight: var(--font-weight-ui); }
+  #overview-metrics .metric-card > small { grid-area: detail; }
+  :root .main-content #overview-metrics .metric-card > strong {
+    grid-area: value;
+    margin: 0;
+    font-size: 1.375rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :root .main-content :is(#member-list, #member-filters, .attendance-checklist-panel) { padding-block: 8px 12px; }
+  :root .main-content #member-list > .roster-heading { margin-bottom: 6px; }
+  :root .main-content #member-list .table-wrap { margin-block-start: 0; }
+  :root .main-content #member-list .member-directory-group { display: none; }
+  .member-directory-group-inline { display: block; color: var(--secondary-ink); font-size: .8125rem; }
+  :root .main-content #member-list .member-list-table .role-pill {
+    color: var(--secondary-ink); background: transparent; border: 0; padding-inline: 0;
+  }
+  :root .main-content #member-list td { padding-block: 8px; }
+  :root .main-content :is(#member-list .member-list-table, .new-family-table) th {
+    background: var(--bg);
+    box-shadow: none;
+  }
+  :root .main-content :is(.mini-roster-card, .new-family-breakdown-card, .statistics-table-card) {
+    background: transparent;
+    border-width: 0 0 1px;
+    border-radius: 0;
+    box-shadow: none;
+    padding-inline: 0;
+  }
+  .attendance-page-flow .attendance-total-hero-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  :root .main-content .attendance-page-flow .attendance-total-hero-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 5px 12px;
+    min-height: 0;
+    padding: 10px 0;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .attendance-total-hero-card > strong { grid-column: 2; grid-row: 1; margin: 0; font-size: 1.375rem; font-variant-numeric: tabular-nums; }
+  :root .attendance-page-flow .attendance-total-hero-card.primary > strong { font-size: 1.75rem; }
+  .attendance-total-hero-card > :is(small, div) { grid-column: 1 / -1; }
+  .attendance-total-hero-card .attendance-total-substats { margin-top: 0; }
+  :root .main-content .attendance-page-flow :is(.attendance-total-panel, .attendance-kpi-strip article, .attendance-total-breakdown article, .attendance-total-chip) {
+    background: transparent; border-radius: 0; border: 0; border-bottom: 1px solid var(--line); box-shadow: none;
+  }
+  :root .main-content .attendance-page-flow .attendance-total-panel { padding-inline: 0; }
+  :root .main-content .attendance-page-flow .snapshot-member-row {
+    min-height: var(--list-row-height); column-gap: 3px; padding-block: 4px; align-items: center;
+  }
+  :root .main-content .attendance-page-flow .snapshot-status-button {
+    min-height: 44px; border-radius: var(--radius-control); border: 1px solid transparent; background: transparent;
+  }
+  :root .main-content .attendance-page-flow .snapshot-status-button.present {
+    color: var(--accent-3); background: var(--positive-surface);
+  }
+  :root .main-content .attendance-page-flow .snapshot-status-button.excused { color: var(--accent); }
+  :root .main-content .attendance-page-flow .snapshot-member-row .snapshot-member-name {
+    background: transparent; border: 0; font-size: .875rem;
+  }
+
+  :root .main-content .group-roster-panel .group-member-list {
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 0;
+  }
+  :root .main-content .group-roster-panel .member-chip, :root .main-content .resource-list a {
+    justify-content: space-between; min-height: var(--list-row-height); padding: 8px var(--row-inset);
+    border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
+    background: transparent; box-shadow: none;
+  }
+  :root .main-content .resource-heading-icon, :root .main-content .resource-page .eyebrow { display: none; }
+  :root .main-content .resource-page .community-home-heading { text-align: start; justify-content: flex-start; }
+  :root .main-content .resource-list a:is(:hover, :active) { background: var(--interaction-hover); }
+
+  :root .main-content .web-bulletin-row { padding-block: 12px; }
+  :root .main-content .prayer-program-date { padding-block: 12px; }
+  :root .prayer-masthead .web-bulletin-title .reader-title-bar > h1 { font-size: 1.5rem; }
+  :root .prayer-masthead .web-bulletin-title .web-bulletin-date { font-size: .8125rem; }
+  .prayer-worship-list .prayer-worship-content > :is(h2, p, .prayer-sharing-toggle) {
+    font-size: .9375rem;
+    line-height: 1.6;
+  }
+  :root .prayer-worship-list .prayer-worship-content :is(.prayer-reading, .prayer-source-link) {
+    font-size: .8125rem;
+  }
+  :root .main-content .web-bulletin-title > .wave-line { margin-block-start: 10px; max-height: 15px; }
+  .web-bulletin .web-bulletin-worship-links { margin-bottom: 14px; }
+  :root .web-bulletin .web-bulletin-worship-links .web-bulletin-quick-link {
+    display: flex; gap: 6px; min-height: 44px; align-items: center;
+  }
+  .web-bulletin-worship-links .web-bulletin-quick-link > svg { flex-shrink: 0; width: 15px; }
+  .web-bulletin-worship-links .web-bulletin-quick-link strong { font-size: .8125rem; overflow-wrap: anywhere; }
+  .web-bulletin-worship-links .web-bulletin-quick-link small { font-size: .6875rem; overflow-wrap: anywhere; }
+  :root .main-content .mx .mx-row {
+    min-height: var(--list-row-height); padding-block: 8px; border-radius: 0; border-bottom: 1px solid var(--line);
+  }
+  :root .main-content .mx :is(.mx-heading h1, .mx-community-title) { font-size: var(--page-title-size); }
+  :root .main-content .mx-heading { margin-block-end: 12px; }
+  :root .main-content .onboarding-panel { padding-block: 4px 16px; }
+  .onboarding-hero { margin-block-end: 14px; }
+  .onboarding-hero-copy { gap: 3px; }
+  .onboarding-hero-copy :is(h1, p) { margin: 0; }
+  .onboarding-hero-copy h1 { font-size: 1.5rem; }
+  .onboarding-request-admin > p { margin: 0; }
+  .onboarding-request-admin > label { margin-block-end: -6px; }
+}
+
+@media (max-width: 760px) and (min-height: 501px) {
+  /* Use the same visibility conditions for the dock, its reserve, and the scene. */
+  body:has(.mx-bottom):not(:has([data-editor-active="true"], input:focus, textarea:focus, select:focus, dialog[open], [aria-modal="true"])) {
+    --mobile-dock-reserve: calc(var(--mobile-dock-height) + env(safe-area-inset-bottom));
+  }
+  body:has(.mx-bottom) .app-shell { padding-bottom: var(--mobile-dock-reserve, 0px); }
+  /* Slide only the fixed layers. Changing the document height here feeds back into scrolling. */
+  .mx-bottom[data-scroll-hidden] {
+    translate: 0 100%;
+    pointer-events: none;
+  }
+  body:has(.mx-bottom[data-scroll-hidden]) .christmas-scene {
+    translate: 0 var(--mobile-dock-reserve, 0px);
+  }
+  body:has(.mx-bottom[data-scroll-hidden]) .mx-note-trigger {
+    translate: 0 calc(var(--mobile-dock-height) + var(--trigger-offset, 0px));
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .mx-bottom, body:has(.mx-bottom) :is(.christmas-scene, .mx-note-trigger) {
+      transition: translate 200ms ease-out;
+    }
+  }
+  :root[data-season="christmas"] { --landscape-height: 30px; }
+  :root[data-season="christmas"] .christmas-scene { --pixel-scale: .32; }
+  :root[data-season="christmas"] body:has(.mx-bottom) .christmas-scene {
+    bottom: var(--mobile-dock-reserve, 0px);
+  }
+  :root[data-season="christmas"] .christmas-foreground { background: var(--bg); }
+  :root[data-season="christmas"] body:has(dialog[open], [aria-modal="true"]) .christmas-foreground { display: none; }
+}

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { loadTsModule } from "./load-ts-module.mjs";
 import { appModuleLoader } from "./helpers/load-app-module.mjs";
 
-const { parseAnnouncementCells, allAnnouncementRows } = loadTsModule("../src/lib/bulletin-announcements.ts");
+const { parseAnnouncementCells, allAnnouncementRows, checkAnnouncementLinks } = loadTsModule("../src/lib/bulletin-announcements.ts");
 const cells = rows => rows.map(row => row.map(text => ({ text, links: [] })));
 const fixture = () => cells([
   ["예배 시작광고"], ["순서", "제목", "세부 내용", "종류", "링크"],
@@ -64,6 +64,24 @@ test("unsafe, missing and multiple links are reported without injecting HTML", (
   data[6][4].links = ["https://example.com/one", "https://example.com/two"];
   result = parseAnnouncementCells(data);
   assert.equal(result.warnings.length, 1);
+  assert.equal(result.sections[1].rows[0].url, "");
+});
+
+test("a historical dinner RSVP is excluded from a different event before summarization", () => {
+  const url = "https://example.org/registration";
+  const archive = cells([["제목", "세부 내용", "종류", "링크"], ["새가족 만찬", "private", "", "RSVP"]]);
+  archive[1][3].links = [url];
+  for (const title of ["성탄 연합 예배", "새가족만찬", "새가족 만찬"]) {
+    const data = fixture();
+    data[6][1].text = title;
+    data[6][4] = { text: "RSVP", links: [url] };
+    const result = parseAnnouncementCells(data);
+    checkAnnouncementLinks(result, archive);
+    const conflict = title === "성탄 연합 예배";
+    assert.equal(result.sections[1].rows[0].url, conflict ? "" : url);
+    assert.equal(result.warnings.length, conflict ? 1 : 0);
+    assert.doesNotMatch(JSON.stringify(result), /private/);
+  }
 });
 
 test("announcement action checks active administrator before calling Google and never writes", async () => {
@@ -71,12 +89,12 @@ test("announcement action checks active administrator before calling Google and 
     for (const status of ["active", "care", "new", "inactive"]) {
       let reads = 0;
       const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: { role, status }, error: null }) };
-      const module = appModuleLoader({ mocks: {
+      const actions = appModuleLoader({ mocks: {
         "next/cache": { revalidatePath() { throw new Error("unexpected write"); } },
         "@/lib/supabase/server": { createClient: async () => ({ auth: { getUser: async () => ({ data: { user: { id: "admin-test" } } }) }, from: () => q }) },
         "@/lib/google-sheets": { readGoogleSheetTabCells: async (id, gid) => { reads++; assert.equal(gid, 0); assert.equal(id, "1jxrv_b2DzmjZaXuXz5Lif8f9b226pwplnYpvhZLJgr8"); return { sheetName: "이번주 광고", cells: fixture() }; } },
       } })("src/app/bulletin/actions.ts");
-      const result = await module.loadBulletinAnnouncements();
+      const result = await actions.loadBulletinAnnouncements();
       const allowed = ["owner", "admin"].includes(role) && ["active", "care"].includes(status);
       assert.equal(reads, allowed ? 1 : 0); assert.equal(Boolean(result.data), allowed);
     }

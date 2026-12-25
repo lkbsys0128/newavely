@@ -1,60 +1,119 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { loadTsModule } from "./load-ts-module.mjs";
+
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
+const { getVisibleNavItems, groupNavItems, getActiveNavHref } = loadTsModule("../src/lib/navigation.ts");
+const { individualKeys } = loadTsModule("../src/lib/permission-center.ts");
+const tools = read("../src/components/navigation-tools.tsx");
+const menu = read("../src/app/mobile-menu.css");
 
-test("header centers the logo between menu and account while settings remain in the dropdown", () => {
-  const layout = read("../src/app/layout.tsx");
-  assert.ok(layout.indexOf('className="brand-header"') < layout.indexOf("<NavigationTools"));
-  assert.ok(layout.indexOf("<MobileMenuButton") < layout.indexOf('className="sidebar-menu"'));
-  assert.ok(layout.indexOf("<NavigationTools") > layout.indexOf('className="sidebar-menu"'));
-  assert.ok(layout.indexOf("<NavigationTools") < layout.indexOf("<MobileAwareNav"));
-  assert.doesNotMatch(layout, /className="auth-card"/);
-  const tools = read("../src/components/navigation-tools.tsx");
-  for (const tag of ["LanguageToggle", "ThemeToggle", "SeasonalThemeControl"]) assert.match(tools, new RegExp(`<${tag} compact`));
-  const [settings, rest] = tools.split("export function NavigationAccount");
-  const [account, header] = rest.split("export function MobileMenuButton");
-  assert.doesNotMatch(settings, /<SignOutButton|<LogIn/);
-  assert.match(account, /signedIn \? <SignOutButton enabled=\{authEnabled\} compact/);
-  assert.match(account, /<LogIn/);
-  assert.doesNotMatch(header, /<SignOutButton|<LogIn/);
-  assert.ok(layout.indexOf("<MobileMenuButton") < layout.indexOf("<BrandLink>"));
-  assert.ok(layout.indexOf("<BrandLink>") < layout.indexOf("<NavigationAccount"));
-  assert.match(layout, /<NavigationAccount signedIn=\{signedIn\} authEnabled=\{authEnabled\}/);
-  assert.doesNotMatch(layout, /<strong>Newavely|<LocalizedText id="community"/);
-  assert.match(layout, /src="\/newave-icon.png"/);
-  assert.match(tools, /aria-label=\{t\("signIn"\)\}/);
+const publicPages = ["/prayer", "/bulletin", "/links", "/guide"];
+const memberPages = ["/", "/profile", "/calendar", ...publicPages, "/feedback", "/permissions"];
+const staffPages = ["/", "/profile", "/members", "/groups", "/attendance", "/calendar", ...publicPages, "/feedback", "/permissions"];
+const allPages = ["/", "/profile", "/members", "/new-family", "/groups", "/attendance", "/calendar", "/prayer", "/bulletin", "/worship", "/sermons", "/links", "/guide", "/feedback", "/permissions", "/audit"];
+const ministry = ["ministryLead", "sermons", "calendar"];
+const sectionOrder = ["worship", "community", "personal", "operations", "resources"];
+const routes = items => Array.from(items, item => item.href);
+
+const sorted = values => Array.from(values).sort();
+for (const [scenario, role, grants, expected] of [
+  ["guest", null, [], publicPages],
+  ["pending even with stale grants", null, individualKeys, publicPages],
+  ["ordinary member", "member", [], memberPages],
+  ["ministry grants only", "member", ministry, [...memberPages, "/worship", "/sermons"]],
+  ["small-group leader", "staff", [], staffPages],
+  ["administrator", "admin", [], allPages],
+  ["ministry and small-group leader", "staff", ministry, [...staffPages, "/worship", "/sermons"]],
+  ["administrator with group attendance grants", "admin", ["attendanceCheck", "attendanceManage"], allPages],
+  ["all privileges", "owner", individualKeys, allPages],
+  ["ordinary member with overlapping delegations", "member", individualKeys, [...memberPages, "/worship", "/sermons", "/attendance", "/new-family"]],
+  ["welcome team", "welcome", [], [...memberPages, "/attendance", "/new-family"]],
+  ["deputy leader", "assistant", [], [...memberPages, "/attendance"]],
+  ["community leader", "leader", [], [...staffPages, "/worship"]],
+]) {
+  test(`purpose groups preserve navigation for ${scenario}`, () => {
+    const visible = getVisibleNavItems(role, grants);
+    assert.deepEqual(sorted(routes(visible)), sorted(expected));
+    const groups = groupNavItems([...visible, ...visible]);
+    const flattened = routes(groups.flatMap(group => group.items));
+    assert.deepEqual(sorted(flattened), sorted(expected));
+    assert.deepEqual(Array.from(groups, group => group.id), sectionOrder.filter(section => visible.some(item => item.section === section)));
+    for (const group of groups) {
+      assert.ok(group.items.length > 0);
+      assert.deepEqual(routes(group.items), routes(visible.filter(item => item.section === group.id)));
+    }
+  });
+}
+
+test("feature-flagged destinations retain existing guest entry and registered views", () => {
+  const enabled = ["/community", "/space"];
+  assert.deepEqual(routes(getVisibleNavItems(null, [], true)), [...publicPages, ...enabled]);
+  assert.deepEqual(routes(getVisibleNavItems("member", [], true)), [...memberPages, ...enabled]);
+  assert.deepEqual(routes(getVisibleNavItems("owner")), allPages);
+  assert.deepEqual(Array.from(groupNavItems(getVisibleNavItems(null)), group => group.id), ["worship", "resources"]);
 });
 
-test("header menu exposes expanded state and closes on navigation or Escape", () => {
-  const tools = read("../src/components/navigation-tools.tsx");
-  const nav = read("../src/components/mobile-aware-nav.tsx");
-  assert.match(tools, /aria-expanded=\{menuOpen\}/);
+test("active link uses the longest visible ancestor and matches real path boundaries", () => {
+  const visible = getVisibleNavItems("owner", [], true);
+  assert.equal(getActiveNavHref("/", visible), "/");
+  assert.equal(getActiveNavHref("/members/sample", visible), "/members");
+  assert.equal(getActiveNavHref("/worship/preview", visible), "/worship");
+  assert.equal(getActiveNavHref("/bulletin/sermon/2026-12-06", visible), "/bulletin");
+  assert.equal(getActiveNavHref("/space/notes", visible), "/space");
+  assert.equal(getActiveNavHref("/space/notes", [...visible, { href: "/space/notes", section: "personal", label: "Notes" }]), "/space/notes");
+  assert.equal(getActiveNavHref("/memberships", visible), "");
+  assert.equal(getActiveNavHref("/members/sample", getVisibleNavItems(null)), "");
+});
+
+test("native mobile dialog places navigation between fixed header and preferences", () => {
+  assert.match(tools, /panel\.showModal\(\)/);
+  assert.match(tools, /panel\.show\(\)/);
   assert.match(tools, /aria-controls="navigation-panel"/);
-  assert.match(read("../src/app/layout.tsx"), /className="sidebar-menu" id="navigation-panel"/);
-  assert.match(tools, /event.key !== "Escape"/);
-  assert.match(tools, /removeEventListener\("change", sync\)/);
-  assert.match(tools, /event.target.closest\("\.sidebar"\)/);
-  assert.match(tools, /removeEventListener\("pointerdown", closeOutside\)/);
-  assert.match(nav, /id="primary-navigation"/);
-  assert.match(nav, /control.dispatchEvent\(new Event\("change"\)\)/);
-  assert.match(read("../src/app/editorial.css"), /sidebar-menu:has\(\.mobile-menu-control:not\(:checked\)\) \{ display: none;/);
+  assert.match(tools, /aria-haspopup="dialog"/);
+  assert.match(tools, /<dialog ref=\{dialog\} className="sidebar-menu" id="navigation-panel"/);
+  assert.match(tools, /<header className="nav-overlay-header"/);
+  assert.match(tools, /mode === "mobile" \? \[navigation, preferences\] : \[preferences, navigation\]/);
+  assert.match(tools, /if \(event !== "SIGNED_OUT"\) return;[\s\S]*?setSessionEnded\(true\);[\s\S]*?closeMenu\(\)/);
+  assert.match(menu, /#navigation-panel:modal \{[^}]*position: fixed;[^}]*height: 100vh;\s*height: 100dvh;[^}]*overflow: hidden;/);
+  assert.match(menu, /#navigation-panel:modal \.nav-list \{[^}]*flex: 1 1 auto;[^}]*min-height: 0;[^}]*overflow-y: auto;[^}]*overscroll-behavior-y: contain;/);
+  assert.match(menu, /safe-area-inset-top/);
+  assert.match(menu, /safe-area-inset-bottom/);
+  assert.match(read("../src/app/christmas-theme.css"), /body:has\(:modal, :popover-open\) :is\(\.christmas-scene, \.christmas-snow\) \{ display: none; \}/);
+  const nav = read("../src/components/mobile-aware-nav.tsx");
+  assert.match(nav, /onNavigate=\{onNavigate\}/);
+  assert.match(nav, /tabIndex=\{mobile \? 0 : undefined\}/);
+  assert.match(nav, /aria-current=\{activeHref === href \? "page" : undefined\}/);
 });
 
-test("compact tools keep accessible labels and stable touch dimensions", () => {
-  const css = read("../src/app/editorial.css");
-  assert.match(css, /flex: 0 0 44px; width: 44px; height: 44px/);
-  assert.match(css, /nav-tool:focus-visible/);
-  assert.match(css, /sidebar-menu > \.navigation-tools \{ width: 100%; justify-content: flex-start;/);
-  assert.doesNotMatch(css, /sidebar-menu > \.navigation-tools \{[^}]*justify-content: flex-end/);
-  assert.match(css, /\.brand-header \{ display: grid; grid-template-columns: 44px minmax\(0, 1fr\) 44px;/);
-  assert.match(css, /sidebar-menu \{[^}]*position: absolute;[^}]*max-height: calc\(100dvh/);
-  assert.match(css, /content: attr\(data-tooltip\)/);
-  assert.doesNotMatch(css, /\.header-menu-tools \{ display: none;/);
-  assert.match(css, /\.editorial-shell \{ display: block; \}/);
-  const seasonal = read("../src/components/seasonal-theme.tsx");
-  assert.match(seasonal, /select aria-label=\{t\("seasonalGlobal"\)\}/);
-  assert.match(read("../src/components/navigation-tools.tsx"), /canManageSeasonal && <SeasonalThemeControl/);
-  for (const value of ["on", "off"]) assert.ok(seasonal.includes(`option value="${value}"`));
-  assert.doesNotMatch(seasonal, /option value="(?:auto|default)"/);
+test("menu keeps the current account and preference controls", () => {
+  for (const tag of ["LanguageToggle", "ThemeToggle", "PersonalSeasonalControl", "SeasonalThemeControl"]) {
+    assert.match(tools, new RegExp(`<${tag} compact`));
+  }
+  assert.match(tools, /canManageSeasonal && <SeasonalThemeControl/);
+  assert.match(tools, /signedIn \? <SignOutButton enabled=\{authEnabled\} compact/);
+  assert.match(tools, /href="\/#sign-in"/);
+  assert.match(tools, /<Link className="nav-tool nav-tool-guide" href="\/guide"[\s\S]*?aria-label=\{t\("firstVisitGuide"\)\}[\s\S]*?<CircleHelp[\s\S]*?<\/Link>\s*\{signedIn \?/);
+  assert.match(tools, /aria-pressed=\{textSize === size\}/);
+  assert.match(tools, /document\.documentElement\.dataset\.textSize = size/);
+  assert.match(menu, /min-width: 44px;\s*min-height: 44px;/);
+  const { parseTextSize } = loadTsModule("../src/lib/text-size.ts");
+  assert.equal(parseTextSize("small"), "small");
+  assert.equal(parseTextSize("large"), "large");
+  for (const value of [undefined, "default", "2rem", "Large"]) assert.equal(parseTextSize(value), "default");
+  const layout = read("../src/app/layout.tsx");
+  assert.match(layout, /parseTextSize\(cookieStore.get\(textSizeCookie\)\?\.value\)/);
+  assert.match(layout, /data-text-size=\{textSize\}/);
+  assert.match(layout, /initialTextSize=\{textSize\}/);
+});
+
+test("mobile preferences reopen collapsed and expand above the fixed disclosure button", () => {
+  assert.match(tools, /\[preferencesOpen, setPreferencesOpen\] = useState\(false\)/);
+  assert.match(tools, /openedPath.current = pathname;\s*setPreferencesOpen\(false\)/);
+  assert.match(tools, /className="nav-preferences-toggle"[^>]*aria-expanded=\{expanded\}[^>]*aria-controls="nav-preferences-controls"/);
+  assert.match(tools, /id="nav-preferences-controls" hidden=\{mobile && !expanded\}/);
+  assert.match(menu, /grid-template: "controls" auto "toggle" auto/);
+  assert.match(menu, /\.nav-preferences-toggle \{[^}]*grid-area: toggle;[^}]*min-block-size: 56px/);
+  assert.match(menu, /\.nav-preferences-controls\[hidden\] \{ display: none; \}/);
 });

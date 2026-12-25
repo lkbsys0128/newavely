@@ -1,0 +1,123 @@
+.workspace {
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  container-type: inline-size;
+}
+
+.workspace a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.totals, .group, .rates, .rate, .person, .columns {
+  display: grid;
+  align-items: center;
+}
+
+.totals {
+  grid-template-columns: repeat(3, 1fr);
+  padding-block: 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.totals > * {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  color: var(--secondary-ink);
+  font-size: var(--ui-meta-size);
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+.totals > * + * { border-left: 1px solid var(--line); }
+.totals strong { font-size: 23px; line-height: 1.1; color: var(--ink); position: relative; }
+.totals button strong, .tools a, .expanded summary { color: var(--accent); }
+.totals svg { position: absolute; top: 50%; transform: translateY(-50%); }
+.period, .tools, .care a, .leaders, .tools a, .name, .legend, .legend span, .care h2, .personName, .history {
+  display: flex;
+  align-items: center;
+}
+.period, .tools, .care a {
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-block: 12px;
+}
+.period, .columns, .legend, .leaders, .name small, .care a > span {
+  font-size: var(--ui-meta-size);
+  color: var(--secondary-ink);
+  font-weight: 400;
+}
+.period select {
+  width: auto;
+  min-height: 40px;
+  color: var(--ink);
+  background-color: transparent;
+  border: 0;
+  font: inherit;
+  font-weight: var(--font-weight-ui);
+  padding-inline: 6px 30px;
+}
+
+.group {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 11px;
+  border-top: 1px solid var(--line);
+  padding-block: 15px;
+}
+.identity, .care a > span { display: grid; gap: 6px; }
+.identity, .personName, .care a { overflow-wrap: anywhere; }
+.name, .care h2 { gap: 9px; font-size: 17px; font-weight: var(--font-weight-ui); }
+.name small, .tools a { flex-shrink: 0; }
+.leaders, .legend { flex-wrap: wrap; gap: 5px 16px; }
+.leaders b { color: var(--ink); font-weight: 500; }
+.arrow { color: var(--muted); grid-column: -2; justify-self: end; }
+.rates { grid-column: 1 / -1; grid-template-columns: repeat(2, 1fr); gap: 7%; }
+.rate { grid-template-columns: auto 1fr 4ch; gap: 8px; color: var(--secondary-ink); font-size: 13px; }
+.rate > :last-child { text-align: right; color: var(--ink); }
+.track, .track > span { height: 5px; border-radius: 4px; background: var(--surface-strong); display: block; }
+.track > span { background: var(--accent); }
+.rate + .rate .track > span { background: var(--accent-3); }
+.tools a { gap: 6px; min-height: 40px; font-size: 14px; font-weight: var(--font-weight-ui); }
+.workspace :global(.group-roster-controls) { margin-top: 10px; }
+.workspace :global(.group-roster-controls select) { padding-inline-end: 36px; }
+.columns, .person {
+  grid-template-columns: minmax(0, 1fr) repeat(2, clamp(68px, 24%, 180px));
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.columns { padding-block: 12px; }
+.columns > :not(:first-child) { text-align: center; }
+.person { padding-block: 10px; min-height: 54px; }
+.personName { gap: 9px; font-size: var(--ui-text-size); }
+.personName :global(.member-avatar) { flex: 0 0 32px; width: 32px; height: 32px; }
+.history { justify-content: center; gap: clamp(1px, 1cqi, 10px); }
+.history svg { display: block; }
+.present { color: var(--accent-3); }
+.absent { color: var(--danger); }
+.unknown { color: var(--muted); }
+.excused { color: var(--accent); }
+.legend { justify-content: flex-end; padding-block: 12px; font-size: 12px; }
+.legend span { gap: 3px; }
+.care { margin-block: 22px; }
+.care h2 { margin: 0 0 6px; }
+.care h2 svg, .care h2 small { color: var(--accent); }
+.care a { font-size: 14px; }
+.care a > span { text-align: right; }
+.expanded { border-top: 1px solid var(--line); }
+.expanded summary { padding-block: 18px; font-size: 15px; cursor: pointer; }
+.workspace :is(a, .totals button, summary):is(:hover, :active) { background-color: var(--interaction-hover); }
+@container (min-width: 620px) {
+  .group { grid-template-columns: minmax(0, 1fr) 52% auto; gap: 24px; }
+  .rates { grid-column: 2; grid-row: 1; }
+  .group > .arrow { grid-row: 1; }
+}
+@container (max-width: 320px) {
+  .period, .rate, .columns, .totals > * { font-size: 12px; }
+  .period, .personName, .rate { gap: 4px; }
+  .rates { gap: 5%; }
+  .legend { column-gap: 7px; }
+}

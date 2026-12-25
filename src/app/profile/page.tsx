@@ -1,6 +1,8 @@
 import { AppPageGate } from "@/components/app-page-gate";
 import { MemberDetailPageContent } from "@/components/member-detail";
 import { getAppPageData } from "@/lib/app-page-data";
+import { spaceEnabled } from "@/lib/supabase/member-space";
+import { MemberPrayerHistory } from "@/components/member-space/prayer-attendance-history";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +34,10 @@ export default async function ProfilePage() {
 
         return (
           <MemberDetailPageContent
+            prayerHistory={spaceEnabled && !member.attendanceHistoryHidden &&
+              (member.id === readyData.currentMemberId || ["owner", "admin"].includes(readyData.user.role)) ? (
+              <MemberPrayerHistory actor={{ account: readyData.user.id, member: readyData.currentMemberId }} target={member.id} />
+            ) : null}
             user={readyData.user}
             member={member}
             attendanceEvents={readyData.attendanceEvents}
@@ -40,9 +46,8 @@ export default async function ProfilePage() {
             customFieldDefinitions={readyData.customFieldDefinitions}
             memberLinkRequests={readyData.memberLinkRequests}
             memberStatusMessages={readyData.memberStatusMessages}
-            eyebrow="내 프로필"
-            backHref="/"
-            backLabel="대시보드"
+            personalProfile
+            backHref={null}
             showLinkRequest={member.status === "new"}
           />
         );

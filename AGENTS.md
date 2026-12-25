@@ -16,6 +16,13 @@ Newavely는 Community Church of Seattle · Newave 공동체 운영을 위한 내
 - 삭제/복구/권한 변경/출석 변경/새가족 전환 같은 control-plane 작업은 감사 로그 대상입니다.
 - UI는 모바일을 항상 고려합니다. 특히 modal, 메뉴, 출석 체크 화면은 모바일에서 실제 조작 가능해야 합니다.
 
+## 모든 변경의 기본 제약: Vercel Hobby
+
+- 개발 시작 전에 [Hobby 예산 기준](docs/hobby-budget.md)을 적용합니다. 팀 전체 최근 30일 Fluid Active CPU **목표 3시간, 기본 상한 4시간**, 7일 목표 42분입니다. 임시 부스트를 여유로 쓰지 않습니다. 출석·예배·로그인·데이터 정확성·권한·개인정보 보호가 절감보다 우선입니다.
+- 설계 때 새 요청이 언제, 누구에게, 얼마나 자주 발생하는지 확인합니다. 특히 전역 폴링, 숨긴 화면, 인증, RSC 미리 읽기, 전체 명단/이력 조회, 재시도, cron과 Preview를 점검합니다. 영향 있는 변경은 격리 환경에서 같은 조건으로 전후를 검증합니다. 운영 부하 테스트나 개인 데이터 공유 캐시는 금지합니다.
+- PR과 완료 보고에 **Hobby 영향**을 남깁니다. 영향이 없으면 근거 한 줄, 있으면 요청·CPU 근거, 잔여 위험, 검증/복구 방법을 적습니다. 실측과 추정, 확인 불가를 구분합니다. 급증·한도 위험은 발견 즉시 사용자에게 알립니다.
+- 안전한 무료 대안으로 정상 사용량을 감당하기 어렵다면 근거와 비용·대안을 갖춰 **Pro 검토를 권고**합니다. 사용자 승인 없이 요금제·유료 기능·운영 설정을 바꾸거나 기능을 제한하지 않습니다.
+
 ## 기술 스택
 
 - Next.js App Router
@@ -42,6 +49,8 @@ Newavely는 Community Church of Seattle · Newave 공동체 운영을 위한 내
 
 ## 주요 라우트
 
+- 성도 경험은 [docs/member-experience.md](docs/member-experience.md) 및 075 참조. `/space`, `/community`, 주보 개인노트는 앱·DB 별도 활성화가 필요합니다. 개인 본문은 공개 주보·기도회·SSR·로그·브라우저 영속 저장에 넣지 않습니다. 순장 행정 출석은 기도제목 읽기 권한이 아닙니다. `test/member-experience.test.mjs`와 `test/member-space-api.test.mjs`로 변경을 검증합니다.
+
 - `/sermons`: 등록된 owner/admin 전용 설교 자료 작성. `068_sermon_materials.sql`의 비공개 원본·버전 이력과 감사 RPC를 사용합니다. 주보 불러오기는 선택한 버전의 스냅샷이며 원본 수정으로 공개본을 자동 변경하지 않습니다. AI 초안은 `agent/newavely-bulletin/SKILL.md`와 12/6 참조를 서버에서 읽고, 영역별 검토·적용 후 기존 주보 저장/게시 RPC를 사용합니다. `BULLETIN_AI_ENABLED`는 Preview 연결 검증 전 활성화하지 않습니다. 자세한 흐름은 `docs/sermon-bulletin-workflow.md`를 따릅니다.
 
 - 웹형 주보는 `065_web_bulletins.sql`의 `content` 공개 스냅샷과 `draft_content` 관리자 초안을 분리합니다. `save_web_bulletin`만 저장하며 게시 전 초안은 공개 RPC에 포함하지 않습니다. 숨긴 영역은 공개 응답에서도 제거합니다. `bulletin-assets`는 비공개이며 `/api/bulletin-image`는 사용자 RLS로 최신 공개 이미지 또는 관리자 접근만 허용합니다. 기존 이미지형 주보는 계속 지원합니다.
@@ -64,6 +73,8 @@ Newavely는 Community Church of Seattle · Newave 공동체 운영을 위한 내
 - `/audit`: 감사 로그
 
 ## 역할 모델
+
+- 역할 체험은 `docs/role-lab.md`의 비운영 Preview 전용입니다. 운영 역할을 임시 수정하거나 client role만 덮어쓰지 않습니다. 실제 테스트 계정 세션으로 기존 액션/RLS를 검증하며, 원래 최고관리자 확인·서명된 controller·fixture allowlist·감사 기록을 유지합니다. 외부 연동은 기본 차단합니다. 테스트 프로젝트의 owner 승격과 운영 launch URL 설정은 별도 승인을 받습니다.
 
 역할은 `src/lib/rbac.ts`의 `roles`가 기준입니다.
 
@@ -217,10 +228,22 @@ npm run build
 
 ## UI/UX 기준
 
+- 프로필 아바타는 `069_member_avatars.sql`의 `save_my_member_avatar` RPC와 기독교 테마 preset 20종/기본 실루엣을 사용합니다. 사진 업로드·Storage 버킷·사진 API는 추가하지 않습니다. active/care 등록 멤버끼리 아바타·이름·순만 공유하며 연락처·출석·메모 제한은 유지합니다. 본인만 RPC로 변경하며 일반 custom-fields 저장/교적 병합은 아바타를 덮어쓰지 않습니다. preset allowlist, 충돌 확인, 감사 로그, 익명·가입 대기·비활성·삭제 계정 차단을 유지합니다.
+- 캘린더의 주보 일정은 `community-calendar.ts`에서 최신 `get_public_bulletin()` 공개 스냅샷만 합칩니다. 초안/숨김 섹션/과거 주보 조회를 추가하지 않습니다. 날짜·제목·시간 중복 제거는 표시 단계에서만 수행하고 기존 수동 일정은 삭제하지 않습니다.
+
+### 공식 디자인: Quiet Wave
+
+모든 프론트엔드 변경은 루트 `DESIGN.md`를 먼저 읽고 따릅니다. Wave Line, 실제 공개 주보 날짜 기반 Weekly Edition, 작은 고정 Seasonal Pixel Landscape를 공식 시그니처로 유지합니다. 공통 토큰은 `globals.css`, 화면 표현은 `quiet-wave.css`, 계절 아트는 `christmas-theme.css`가 담당합니다. 계절 테마에서 UI 팔레트를 덮어쓰거나 별도 테마 시스템을 추가하지 않습니다.
+
+- 콘텐츠, 타이포그래피, 여백, 얇은 구분선을 기본으로 합니다. 페이지 섹션을 카드로 감싸거나 카드 안에 카드를 만들지 않습니다.
+- 픽셀 아트 에셋·시즌 판단·사용자 설정은 보존합니다. 풍경 높이는 모바일 48px, 태블릿 64px, 데스크톱 80px 이하이며 하단 여백을 동기화합니다. 짧은 가로 화면은 32px, 입력 포커스·편집·대화상자는 장식보다 우선합니다.
+- 날짜는 실제 공개 스냅샷만 사용합니다. 공개 데이터가 없거나 실패하면 빈 상태를 보여주고 초안·과거 주보·교적 데이터로 대체하지 않습니다.
+- 한/영, 라이트/다크, 계절 on/off, 모바일·키보드·reduced-motion 검증을 포함합니다. 새 폰트·애니메이션 의존성·데이터 노출 범위는 디자인을 이유로 늘리지 않습니다.
+
 - 새 기능과 수정하는 UI의 문구는 한국어/영어를 함께 제공합니다. `src/lib/i18n.ts`의 동일한 message key에 두 언어를 정의하고 client에서는 `useLanguage().t`, server에서는 `translate(locale, key)`를 사용합니다. `LanguageProvider`의 KOR/ENG 선택은 쿠키로 유지합니다. 새로운 네비게이션 경로는 `navMessageKeys`에도 등록합니다. 사용자 작성 내용, 이름, 찬양 제목을 자동 번역하지 않습니다. 버튼, 접근성 레이블, 로딩/빈 상태/오류 문구를 포함하고 한국어/영어 모바일 레이아웃을 모두 검사합니다. 기존 페이지 본문은 아직 한국어이며, 전체 번역 완료 전에는 문서의 기본 `lang="ko"`를 유지하고 번역된 영역에 해당 `lang`을 지정합니다.
 
-- 디자인은 새 레이아웃/정렬/폰트를 유지하고 색상은 `globals.css`의 기존 라이트/다크 팔레트를 사용합니다. 바닐라/제이드/라벤더/가넷 실험 팔레트를 다시 적용하지 않습니다. `autumn-theme.css`의 선택/hover 토큰은 기존 `--accent`, `--soft` 계열을 상속합니다.
-- 폰트 굵기는 `--font-weight-ui`(650), 색상은 기존 공통 토큰을 사용합니다. 새 화면에 800~950 굵기나 색상 하드코딩을 추가하지 않습니다. 완료/경고/미출석 같은 의미 있는 상태 색상은 유지합니다. 뉴웨이브 로고는 기존 파란 `/newave-icon.png`를 색상 필터 없이 사용합니다.
+- 디자인 색상은 `DESIGN.md`의 Quiet Wave를 구현한 `globals.css` 라이트/다크 토큰을 사용합니다. 바닐라/제이드/라벤더/가넷 실험 팔레트를 다시 적용하지 않습니다. `autumn-theme.css`의 선택/hover 토큰은 `--accent`, `--soft` 계열을 상속합니다.
+- 폰트 굵기는 `--font-weight-ui`(650), 색상은 기존 공통 토큰을 사용합니다. 새 화면에 800~950 굵기나 색상 하드코딩을 추가하지 않습니다. 완료/경고/미출석 같은 의미 있는 상태 색상은 유지합니다. 뉴웨이브 로고는 파란 원본 `/newave-icon.png`를 보존하고 `.newave-logo`를 사용합니다. 다크 모드에서는 계절과 관계없이 로고, 선택된 메뉴·탭과 주요 날짜·순서 표시에 `--highlight-ink`를 사용합니다.
 - Newavely는 내부 운영 도구입니다. 예쁘지만 과장된 랜딩 페이지가 아니라 빠르고 명확한 업무 화면이어야 합니다.
 - 모바일에서 메뉴는 접히고, 페이지 선택 후 닫혀야 합니다.
 - modal은 모바일에서 내부 스크롤이 가능해야 합니다.
@@ -246,6 +269,8 @@ npm run build
 - 다크모드에서도 field background, border, placeholder, disabled 상태가 읽히는지 확인합니다.
 
 ## 성능 기준
+
+- 멤버/순 페이지의 등록 멤버 공개 프로필은 `get_member_profile_directory()`와 `mergeProfileDirectory`로 보완합니다. 이름·순·검증된 아바타만 추가하며 기존 RLS 원본 조회, 출석·연락처 권한, 공통 통계 입력은 넓히지 않습니다. 가입 대기·익명·삭제 계정은 RPC에서 차단합니다.
 
 - `getAppPageData`는 모든 페이지에서 모든 auxiliary data를 가져오면 안 됩니다.
 - 페이지별로 필요한 데이터만 fetch합니다.
@@ -283,7 +308,7 @@ npm run build
 
 - 기도회 권한은 `canManagePrayer`의 상태 allowlist(`active`, `care`)를 사용합니다. 최초 로그인 계정도 members 행이 있지만 `new`이므로 편집/생성/과거 조회/원문 검색을 허용하지 않습니다. DB RLS와 RPC도 `044_prayer_registered_members.sql`의 동일한 null-safe 조건을 유지합니다.
 
-- 기도회 공유는 `PrayerShare`의 링크 복사/QR 표시를 사용합니다. QR은 qrcode.react로 브라우저에서 생성하며 외부 QR 서비스에 URL을 보내지 않습니다. 링크와 QR은 동일한 이벤트 ID를 사용하되 익명은 계속 최신 기도회만 조회합니다. QR은 다크모드에서도 흰 배경/검은 패턴과 4모듈 여백을 유지합니다.
+- 기도회 공유는 `PrayerShare`의 링크 복사/QR 표시를 사용합니다. QR은 qrcode.react로 브라우저에서 생성하며 외부 QR 서비스에 URL을 보내지 않습니다. 지난 회차를 보더라도 공유 주소는 ID 없이 https://newavely.com/prayer 로 고정합니다. 등록 멤버의 개별 회차 탐색은 유지하고 익명은 계속 최신 기도회만 조회합니다. QR은 다크모드에서도 흰 배경/검은 패턴과 4모듈 여백을 유지합니다.
 
 - 기도회(`db/041_prayer_meetings.sql`)는 공개 데이터입니다. 익명 조회는 인자 없는 `get_latest_prayer_meeting()` RPC만 사용하고, query string의 ID/페이지로 과거 데이터를 노출하지 않습니다. 공통 멤버 데이터 로더를 공개 페이지에 사용하지 않습니다.
 - 기도회 날짜는 unique이며 저장은 버전 검사와 감사 로그를 함께 처리하는 `save_prayer_meeting` RPC만 사용합니다. 모든 활성 등록 역할이 편집 가능하지만 미연결 계정/비활성 멤버는 제외합니다. 직접 테이블 쓰기나 익명 SELECT 권한을 추가하지 않습니다.
@@ -317,6 +342,7 @@ DB migration을 추가하면:
 
 새 환경 변수를 추가하면:
 
+- 앱 환경변수는 `test/role-lab-env.test.mjs`에서 플랫폼·환경별·외부 연동으로 분류합니다. 공개 가능한 공통 기능 스위치만 `src/lib/release-features.mjs`의 `sharedFlags`, 타입 선언과 `.env.example`에 등록하고 서버에서 `releaseFeatures(process.env)`로 읽습니다. 운영 비밀값·연동 설정을 체험 환경으로 복사하지 않습니다. [체험 환경 동기화](docs/role-lab.md#automatic-sync-after-merge)
 - README에 추가
 - Vercel Production/Preview env 설정 필요 여부 명시
 - 클라이언트 노출이 필요한 값인지 `NEXT_PUBLIC_` 여부 확인

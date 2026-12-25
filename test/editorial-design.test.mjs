@@ -15,7 +15,7 @@ test("editorial styling is scoped and constrains mobile grid width", () => {
   assert.match(css, /:root\[data-theme="dark"\] \.editorial-dashboard/);
   assert.match(css, /@media \(max-width: 700px\)/);
   const layout = readFileSync(new URL("../src/app/layout.tsx", import.meta.url), "utf8");
-  assert.match(layout, /getVisibleNavItems\(navRole\)/);
+  assert.match(layout, /getVisibleNavItems\(navRole, access, spaceEnabled\)/);
 });
 
 test("all pages share typography weights and autumn color tokens", () => {
@@ -33,15 +33,12 @@ test("all pages share typography weights and autumn color tokens", () => {
   assert.match(chart, /var\(--chart-youth\)/);
 });
 
-test("all Newave logo instances use the same seasonal treatment", () => {
-  for (const file of ["app/layout.tsx", "components/auth-panel.tsx", "components/prayer-meeting-page.tsx", "components/dashboard.tsx"]) {
+test("landing and prayer pages use only the shared navigation logo", () => {
+  for (const file of ["components/navigation-tools.tsx", "components/auth-panel.tsx", "components/prayer-meeting-page.tsx", "components/prayer-program.tsx"]) {
     const source = readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
-    const logos = source.match(/<(?:Image|img)\b[^>]*src="\/newave-icon.png"[^>]*>/g) ?? [];
-    if (file === "components/auth-panel.tsx") {
-      assert.equal(logos.length, 0, "landing uses the shared navigation logo without duplicating it");
-      assert.match(source, /<h1>Newave<\/h1>/);
-    } else assert.ok(logos.length > 0);
-    for (const logo of logos) assert.match(logo, /className="[^"]*seasonal-logo/);
+    if (file === "components/navigation-tools.tsx") assert.match(source, /<BrandLink[^>]*>\s*<span className="newave-logo" aria-hidden="true" \/>\s*<\/BrandLink>/);
+    else assert.doesNotMatch(source, /newave-logo|newave-icon\.png/, `${file} should not duplicate the shared navigation logo`);
+    if (file === "components/auth-panel.tsx") assert.match(source, /<h1>Newave<\/h1>/);
   }
 });
 
@@ -52,9 +49,11 @@ test("selection controls share interaction tokens without recoloring semantic st
     assert.match(css, new RegExp(`--interaction-${token}:`));
     assert.match(interactions, new RegExp(`var\\(--interaction-${token}\\)`));
   }
-  for (const selector of [".segment.active", ".attendance-group-chip.active", ".new-family-stage-chip.is-active", '.nav-list a[aria-current="page"]', '.section-nav a[aria-current="location"]']) {
+  for (const selector of [".segment.active", ".attendance-group-chip.active", ".new-family-stage-chip.is-active", '.nav-list a[aria-current="page"]']) {
     assert.ok(interactions.includes(selector));
   }
+  const editorCss = readFileSync(new URL("../src/app/editor-design.css", import.meta.url), "utf8");
+  assert.match(editorCss, /\.section-nav a\[aria-current="location"\] \{ color: var\(--interaction-ink\); border-bottom-color: var\(--accent\); \}/);
   assert.doesNotMatch(interactions, /\.status-pill|\.snapshot-status-button|\.leader-extra-toggle/);
   assert.match(interactions, /:hover:not\(:disabled\)/);
 });
@@ -65,18 +64,20 @@ test("navigation and filter selections expose accessible state", () => {
   assert.match(nav, /addEventListener\("hashchange", updateHash\)/);
   assert.match(nav, /removeEventListener\("hashchange", updateHash\)/);
   const ui = readFileSync(new URL("../src/components/dashboard.tsx", import.meta.url), "utf8");
-  for (const condition of ['statusFilter === "all"', "statusFilter === status", "attendanceFilter === filter", "attendanceGroupId === group.id"]) {
+  for (const condition of ['statusFilter === "all"', "statusFilter === status", "attendanceFilter === filter"]) {
     assert.ok(ui.includes(`aria-pressed={${condition}}`));
   }
+  assert.match(ui, /<label>\{t\("atGroupFilter"\)\}\s*<select value=\{attendanceGroupId\}/);
 });
 
-test("design keeps the original palette and unfiltered logo", () => {
+test("design uses the shared warm accent on the original Newave silhouette", () => {
   const css = readFileSync(new URL("../src/app/autumn-theme.css", import.meta.url), "utf8");
   assert.doesNotMatch(css, /--palette-|--(?:bg|surface|ink|accent|season-accent):/);
-  assert.match(css, /--logo-filter: none/);
   assert.match(css, /--interaction-selected: var\(--soft-strong\)/);
   assert.match(css, /--interaction-ink: var\(--accent-dark\)/);
   const globals = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
-  assert.match(globals, /--bg: #f6f7f5/);
-  assert.match(globals, /--bg: #121a17/);
+  assert.match(globals, /\.newave-logo\s*\{[^}]*--logo-image: url\("\/newave-icon\.png"\)/);
+  assert.match(globals, /\.newave-logo\s*\{[^}]*background: var\(--logo-ink, var\(--accent\)\);[^}]*mask: var\(--logo-image\) center \/ contain no-repeat/);
+  assert.match(globals, /--bg: #faf9f6/);
+  assert.match(globals, /--bg: #14161a/);
 });

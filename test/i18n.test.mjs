@@ -24,7 +24,7 @@ test("every navigation route has bilingual labels without changing role filterin
 test("language selection is server initialized and accessible", () => {
   const layout = readFileSync(new URL("../src/app/layout.tsx", import.meta.url), "utf8");
   const provider = readFileSync(new URL("../src/components/language-provider.tsx", import.meta.url), "utf8");
-  assert.match(layout, /cookies\(\).*get\(localeCookie\)/);
+  assert.match(layout, /cookies\(\)[\s\S]*cookieStore\.get\(localeCookie\)/);
   assert.match(layout, /LanguageProvider initialLocale=\{locale\}/);
   assert.match(provider, /aria-pressed=\{locale === value\}/);
   assert.match(provider, /SameSite=Lax/);

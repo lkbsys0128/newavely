@@ -12,7 +12,6 @@ export default async function NewFamilyPage() {
       {(readyData) => (
         <NewFamilyPageContent
           user={readyData.user}
-          members={readyData.members}
           groups={readyData.groups}
           newFamilyApplicants={readyData.newFamilyApplicants}
         />

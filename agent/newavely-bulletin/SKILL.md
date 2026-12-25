@@ -5,6 +5,10 @@ description: Prepare and review bilingual Newavely weekly bulletin drafts from s
 
 # Newavely Weekly Bulletin
 
+Keep this and next Sunday's prayer leaders from Basic Info when importing a
+sermon. Use explicit weekly corrections only for that edition. Never request
+the whole editor-only rotation, include it in a prompt, or publish it.
+
 Preserve the approved reader design while replacing weekly content. Read
 [the December 6 reference](references/december-06-reference.md) before authoring.
 For the sermon-selection integration, read
@@ -24,8 +28,16 @@ endpoints actually available in the runtime.
 3. Fetch all announcement sections through the existing authenticated sheet-sync
    action. The sheet is authoritative for announcements; the prior bulletin is
    a layout/reference source, not proof that last week's events still apply.
-4. Retain existing confirmed links, guidance, and ministry leaders unless changes
-   were requested. Never pull private roster data to fill public content.
+4. For full editions, compare the target draft with the two most recent earlier
+   published editions available to the editor, even across skipped Sundays.
+   Follow the continuity checks in the workflow contract before and after sync.
+   Preserve intentional removals, hidden sections and current manual edits.
+   Section-only tasks must leave unrelated sections untouched. With partial
+   inputs, never infer missing history or claim to have inspected it.
+5. In Info, keep verified links (Linktree first), standing guidance and all
+   confirmed leadership roles, including small-group and ministry team leaders.
+   Three default roles alone do not constitute a complete comparison. Never
+   reuse weekly assignments or fetch private rosters for public content.
 
 ## Compose the Draft
 
@@ -37,7 +49,27 @@ endpoints actually available in the runtime.
 - Derive a short introduction, numbered reflection points, per-point explanations,
   and application questions from the supplied leader material. Preserve the
   teaching rather than inventing additional theology. Keep the original separately.
-- Put intended reflection answers in paired single quotes, as supported by
+- When a small-group leader guide is supplied, use its numbered statements,
+  answers (including final 것), order and application questions over inferred
+  manuscript points. Preserve the exact Korean text and answer in structured
+  fields. Only the intended phrase in the heading is a blank, not quotations
+  inside its explanation. Condense each explanation separately and align the
+  English answer to its own sentence. Never turn private leader instructions
+  into public notes. Flag missing or conflicting dates, titles and passages.
+- For a reflection-only update, change only 묵상하기 and its matching notes and
+  translations. Preserve introduction, applications, all worship rows, sermon,
+  attachments, announcements and manually edited sections. Review before saving.
+- Structured sharing contract (Task=sharing): Return a bilingual short introduction
+  and one point for each input reflection, in order, copying its number. Summarize
+  each note in Korean and English. Translate the sentence into English in three
+  parts: before, answer, after. Include the translated blank ONLY in answer.
+  Example: before="A new life begins with", answer="seeking the King", after="."
+  Do not add numbering, quotes, underscores or placeholders to these fields.
+  If the source has no answer, put the complete translation in before and return
+  empty strings for answer and after. Return applications as the English translation
+  of every question, keeping numbering. The server preserves the original Korean
+  sentences, answers and questions and adds the blank markers in both languages.
+- In the final rendered draft put intended reflection answers in paired single quotes, as supported by
   `reflectionParts`; do not quote unrelated phrases that would become blanks.
   Match each `reflectionNotes[].text` exactly to its current reflection paragraph.
 - Merge pre-service, post-service, and other advertisement sections. Condense to
@@ -47,9 +79,18 @@ endpoints actually available in the runtime.
 - Extract schedules from confirmed announcement facts. Separate multiple event
   occurrences and registration deadlines; do not turn a deadline into an event.
   Do not invent missing times, years, locations, people, or links.
+- Check earlier confirmed events on or after the target Sunday, including
+  next year. Absence from this week's sheet alone is not cancellation. Keep
+  only still-valid occurrences, not expired steps or unverified signup links.
+  Match by event and occurrence, never by sheet row number alone.
 - Translate reader content into English while keeping personal names and the
   honorifics 형제/자매 unchanged. Follow `docs/bulletin-languages.md`: translations
   must carry their exact Korean `source`; stale translations need review.
+- Finalize Korean worship titles before assigning each English `source`. When
+  polishing spacing (for example 경배와찬양 → 경배와 찬양), preserve a reviewed
+  equivalent translation and update its source to the final title. Do not mark
+  a changed sermon title, passage, participant, date or announcement as reviewed
+  merely to clear a warning.
 - Use the existing five-section `BulletinContent` schema and safe URL validation.
   Do not add raw HTML, unsupported fields, scraped Bible text, or external trackers.
 
@@ -68,5 +109,13 @@ draft/public view to verify success; clicking a button is not proof of publicati
 
 Before calling the draft ready, check Korean/English dates, participants, scripture,
 blank answers/explanations, announcement facts, schedule duplicates, and links.
+Reopen the saved draft in both languages. Select the event dates across months
+and compare Info links and individual roles, not just tab visibility or counts.
+Report omissions, intentional exclusions and unresolved conflicts.
 Keep unknowns visible to the editor instead of copying old weekly information.
 Verify mobile readability and that English-sermon access appears only in Worship.
+Switch the final saved preview to ENG and inspect every worship row title, not
+just the sermon. Confirm Praise & Worship, Scripture Reading and Song of Response
+(or the existing approved equivalent) remain English after Korean copy edits.
+Personal Korean names and 형제/자매 are intentional exceptions, not translation
+failures. Recheck the published reader after an authorized publish.

@@ -26,8 +26,7 @@ function applyTheme(theme: Theme) {
   document.documentElement.style.colorScheme = theme;
 }
 
-export function ThemeToggle({ compact = false }: { compact?: boolean }) {
-  const { t, locale } = useLanguage();
+export function useThemeSetting() {
   const [theme, setTheme] = useState<Theme>("dark");
 
   useEffect(() => {
@@ -45,6 +44,15 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
     applyTheme(nextTheme);
   }
 
+  return { theme, toggleTheme };
+}
+
+export function ThemeToggle({ theme, onToggle, compact = false }: {
+  theme: Theme;
+  onToggle: () => void;
+  compact?: boolean;
+}) {
+  const { t, locale } = useLanguage();
   const isDark = theme === "dark";
 
   return (
@@ -55,7 +63,7 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
       className={compact ? "nav-tool" : "theme-toggle"}
       title={compact ? t(isDark ? "switchLight" : "switchDark") : undefined}
       data-tooltip={compact ? t(isDark ? "switchLight" : "switchDark") : undefined}
-      onClick={toggleTheme}
+      onClick={onToggle}
       type="button"
     >
       {compact ? (isDark ? <Moon size={18} aria-hidden="true" /> : <Sun size={18} aria-hidden="true" />) : <><span className="theme-toggle-copy">{t(isDark ? "dark" : "light")}</span>

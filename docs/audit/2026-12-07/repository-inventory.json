@@ -1,0 +1,4001 @@
+{
+  "commit": "739af91790e0c0d02320ce9cab75a4c614cda36d",
+  "routes": [
+    {
+      "file": "src/app/api/bulletin-generation/cancel/route.ts",
+      "exports": [
+        "POST"
+      ]
+    },
+    {
+      "file": "src/app/api/bulletin-image/route.ts",
+      "exports": [
+        "GET"
+      ]
+    },
+    {
+      "file": "src/app/api/cron/ensure-sunday-attendance/route.ts",
+      "exports": [
+        "GET"
+      ]
+    },
+    {
+      "file": "src/app/api/cron/sync-new-family/route.ts",
+      "exports": [
+        "GET"
+      ]
+    },
+    {
+      "file": "src/app/api/prayer-agent/mcp/route.ts",
+      "exports": [
+        "POST",
+        "GET",
+        "DELETE"
+      ]
+    },
+    {
+      "file": "src/app/api/seasonal-setting/route.ts",
+      "exports": [
+        "GET"
+      ]
+    },
+    {
+      "file": "src/app/attendance/page.tsx",
+      "exports": [
+        "AttendancePage"
+      ]
+    },
+    {
+      "file": "src/app/audit/page.tsx",
+      "exports": [
+        "AuditPage"
+      ]
+    },
+    {
+      "file": "src/app/auth/callback/route.ts",
+      "exports": [
+        "GET"
+      ]
+    },
+    {
+      "file": "src/app/bulletin/page.tsx",
+      "exports": [
+        "Page"
+      ]
+    },
+    {
+      "file": "src/app/bulletin/sermon/2026-12-06/page.tsx",
+      "exports": [
+        "SermonPage"
+      ]
+    },
+    {
+      "file": "src/app/bulletin/sermon/[date]/page.tsx",
+      "exports": [
+        "Page"
+      ]
+    },
+    {
+      "file": "src/app/calendar/page.tsx",
+      "exports": [
+        "CalendarPage"
+      ]
+    },
+    {
+      "file": "src/app/design-preview/page.tsx",
+      "exports": [
+        "DesignPreviewPage"
+      ]
+    },
+    {
+      "file": "src/app/design-preview/seasonal/page.tsx",
+      "exports": [
+        "SeasonalPreviewPage"
+      ]
+    },
+    {
+      "file": "src/app/feedback/page.tsx",
+      "exports": [
+        "FeedbackPage"
+      ]
+    },
+    {
+      "file": "src/app/groups/page.tsx",
+      "exports": [
+        "GroupsPage"
+      ]
+    },
+    {
+      "file": "src/app/links/page.tsx",
+      "exports": [
+        "LinksPage"
+      ]
+    },
+    {
+      "file": "src/app/members/[id]/page.tsx",
+      "exports": [
+        "MemberDetailPage"
+      ]
+    },
+    {
+      "file": "src/app/members/page.tsx",
+      "exports": [
+        "MembersPage"
+      ]
+    },
+    {
+      "file": "src/app/new-family/page.tsx",
+      "exports": [
+        "NewFamilyPage"
+      ]
+    },
+    {
+      "file": "src/app/page.tsx",
+      "exports": [
+        "HomePage"
+      ]
+    },
+    {
+      "file": "src/app/permissions/page.tsx",
+      "exports": [
+        "PermissionsPage"
+      ]
+    },
+    {
+      "file": "src/app/prayer/page.tsx",
+      "exports": [
+        "PrayerPage"
+      ]
+    },
+    {
+      "file": "src/app/profile/page.tsx",
+      "exports": [
+        "ProfilePage"
+      ]
+    },
+    {
+      "file": "src/app/sermons/page.tsx",
+      "exports": [
+        "Page"
+      ]
+    }
+  ],
+  "modules": [
+    {
+      "file": "src/app/actions.ts",
+      "directives": [
+        "use server"
+      ],
+      "imports": [
+        "@/lib/registration-access",
+        "next/cache",
+        "zod",
+        "@/lib/supabase/server",
+        "@/lib/supabase/service-role",
+        "@/lib/rbac",
+        "@/lib/supabase/data",
+        "@/lib/role-policy",
+        "@/lib/google-sheets",
+        "@/lib/new-family-sync",
+        "@/lib/new-family-fields",
+        "@/lib/member-field-options",
+        "@/lib/member-names"
+      ],
+      "exportedFunctions": [
+        "createMember",
+        "updateMember",
+        "exportMembersToGoogleSheet",
+        "syncNewFamilyApplicants",
+        "updateNewFamilyApplicant",
+        "convertNewFamilyApplicantToMember",
+        "mergeMemberProfile",
+        "createMemberLinkRequest",
+        "prepareUnregisteredAccount",
+        "approveMemberLinkRequest",
+        "rejectMemberLinkRequest",
+        "reopenMemberLinkRequest",
+        "updateMemberRole",
+        "updateMemberCustomFields",
+        "createCustomFieldDefinition",
+        "updateCustomFieldDefinition",
+        "deleteCustomFieldDefinition",
+        "createAttendanceEvent",
+        "deleteAttendanceEvent",
+        "updateAttendanceExtraCounts",
+        "toggleLeaderExtraAttendance",
+        "deactivateMember",
+        "reactivateMember",
+        "deleteMemberPermanently",
+        "restoreDeletedAuthUser",
+        "requestDeletedAuthUserRestore",
+        "createImportantLink",
+        "deleteImportantLink",
+        "createCalendarEvent",
+        "updateCalendarEvent",
+        "deleteCalendarEvent",
+        "updateMyStatusMessage",
+        "createAdminFeedbackMessage",
+        "updateAdminFeedbackMessage",
+        "createGroup",
+        "bulkAssignGroupMembers",
+        "updateGroup",
+        "renameGroup",
+        "deleteGroup",
+        "toggleBothAttendance",
+        "toggleAttendance",
+        "updateAttendanceReason",
+        "createCareFollowup",
+        "updateCareFollowup"
+      ],
+      "queries": [
+        {
+          "method": "from",
+          "target": "groups"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "rpc",
+          "target": "record_audit_log"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "member_custom_field_definitions"
+        },
+        {
+          "method": "from",
+          "target": "new_family_applicants"
+        },
+        {
+          "method": "from",
+          "target": "new_family_applicants"
+        },
+        {
+          "method": "from",
+          "target": "new_family_applicants"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "new_family_applicants"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "rpc",
+          "target": "request_account_registration"
+        },
+        {
+          "method": "from",
+          "target": "member_link_requests"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "member_link_requests"
+        },
+        {
+          "method": "rpc",
+          "target": "request_account_registration"
+        },
+        {
+          "method": "from",
+          "target": "member_link_requests"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "member_link_requests"
+        },
+        {
+          "method": "from",
+          "target": "member_link_requests"
+        },
+        {
+          "method": "from",
+          "target": "member_link_requests"
+        },
+        {
+          "method": "from",
+          "target": "member_link_requests"
+        },
+        {
+          "method": "from",
+          "target": "member_link_requests"
+        },
+        {
+          "method": "from",
+          "target": "member_link_requests"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "member_custom_field_definitions"
+        },
+        {
+          "method": "from",
+          "target": "member_custom_field_definitions"
+        },
+        {
+          "method": "from",
+          "target": "member_custom_field_definitions"
+        },
+        {
+          "method": "from",
+          "target": "member_custom_field_definitions"
+        },
+        {
+          "method": "from",
+          "target": "member_custom_field_definitions"
+        },
+        {
+          "method": "from",
+          "target": "attendance_events"
+        },
+        {
+          "method": "from",
+          "target": "attendance_events"
+        },
+        {
+          "method": "from",
+          "target": "attendance_events"
+        },
+        {
+          "method": "from",
+          "target": "attendance_events"
+        },
+        {
+          "method": "from",
+          "target": "attendance_events"
+        },
+        {
+          "method": "from",
+          "target": "attendance_extra_counts"
+        },
+        {
+          "method": "from",
+          "target": "attendance_extra_counts"
+        },
+        {
+          "method": "from",
+          "target": "attendance_events"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "attendance_records"
+        },
+        {
+          "method": "from",
+          "target": "attendance_records"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "attendance_records"
+        },
+        {
+          "method": "from",
+          "target": "care_followups"
+        },
+        {
+          "method": "from",
+          "target": "member_link_requests"
+        },
+        {
+          "method": "from",
+          "target": "member_link_requests"
+        },
+        {
+          "method": "from",
+          "target": "deleted_auth_users"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "deleted_auth_users"
+        },
+        {
+          "method": "from",
+          "target": "audit_logs"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "deleted_auth_users"
+        },
+        {
+          "method": "from",
+          "target": "deleted_auth_users"
+        },
+        {
+          "method": "from",
+          "target": "important_links"
+        },
+        {
+          "method": "from",
+          "target": "important_links"
+        },
+        {
+          "method": "from",
+          "target": "important_links"
+        },
+        {
+          "method": "from",
+          "target": "calendar_events"
+        },
+        {
+          "method": "from",
+          "target": "calendar_events"
+        },
+        {
+          "method": "from",
+          "target": "calendar_events"
+        },
+        {
+          "method": "from",
+          "target": "calendar_events"
+        },
+        {
+          "method": "from",
+          "target": "calendar_events"
+        },
+        {
+          "method": "from",
+          "target": "member_status_messages"
+        },
+        {
+          "method": "from",
+          "target": "member_status_messages"
+        },
+        {
+          "method": "from",
+          "target": "admin_feedback_messages"
+        },
+        {
+          "method": "from",
+          "target": "admin_feedback_messages"
+        },
+        {
+          "method": "from",
+          "target": "admin_feedback_messages"
+        },
+        {
+          "method": "from",
+          "target": "groups"
+        },
+        {
+          "method": "rpc",
+          "target": "bulk_assign_group_members"
+        },
+        {
+          "method": "from",
+          "target": "groups"
+        },
+        {
+          "method": "from",
+          "target": "groups"
+        },
+        {
+          "method": "from",
+          "target": "groups"
+        },
+        {
+          "method": "from",
+          "target": "groups"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "groups"
+        },
+        {
+          "method": "from",
+          "target": "groups"
+        },
+        {
+          "method": "rpc",
+          "target": "set_member_attendance"
+        },
+        {
+          "method": "rpc",
+          "target": "set_member_attendance"
+        },
+        {
+          "method": "from",
+          "target": "attendance_events"
+        },
+        {
+          "method": "from",
+          "target": "attendance_records"
+        },
+        {
+          "method": "from",
+          "target": "attendance_records"
+        },
+        {
+          "method": "from",
+          "target": "care_followups"
+        },
+        {
+          "method": "from",
+          "target": "care_followups"
+        },
+        {
+          "method": "from",
+          "target": "care_followups"
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/bulletin-generation/cancel/route.ts",
+      "directives": [],
+      "imports": [
+        "next/server",
+        "@/app/sermons/actions"
+      ],
+      "exportedFunctions": [
+        "POST"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/app/api/bulletin-image/route.ts",
+      "directives": [],
+      "imports": [
+        "@/lib/supabase/server"
+      ],
+      "exportedFunctions": [
+        "GET"
+      ],
+      "queries": [
+        {
+          "method": "from",
+          "target": "bulletin-assets"
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/cron/ensure-sunday-attendance/route.ts",
+      "directives": [],
+      "imports": [
+        "@/lib/supabase/data",
+        "@/lib/supabase/service-role"
+      ],
+      "exportedFunctions": [
+        "GET"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/app/api/cron/sync-new-family/route.ts",
+      "directives": [],
+      "imports": [
+        "next/server",
+        "@/lib/new-family-sync",
+        "@/lib/supabase/admin"
+      ],
+      "exportedFunctions": [
+        "GET"
+      ],
+      "queries": [
+        {
+          "method": "from",
+          "target": "audit_logs"
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/prayer-agent/mcp/route.ts",
+      "directives": [],
+      "imports": [
+        "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js",
+        "@/lib/prayer-generation-mcp",
+        "@/lib/prayer-generation-callback",
+        "@/lib/prayer-agent-server"
+      ],
+      "exportedFunctions": [
+        "POST",
+        "GET",
+        "DELETE"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/app/api/seasonal-setting/route.ts",
+      "directives": [],
+      "imports": [
+        "@/lib/supabase/seasonal-setting"
+      ],
+      "exportedFunctions": [
+        "GET"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/app/attendance/page.tsx",
+      "directives": [],
+      "imports": [
+        "@/components/app-page-gate",
+        "@/components/dashboard",
+        "@/lib/app-page-data"
+      ],
+      "exportedFunctions": [
+        "AttendancePage"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/app/audit/page.tsx",
+      "directives": [],
+      "imports": [
+        "@/components/app-page-gate",
+        "@/components/dashboard",
+        "@/lib/app-page-data"
+      ],
+      "exportedFunctions": [
+        "AuditPage"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/app/auth/callback/route.ts",
+      "directives": [],
+      "imports": [
+        "next/server",
+        "@/lib/supabase/server"
+      ],
+      "exportedFunctions": [
+        "GET"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/app/bulletin/actions.ts",
+      "directives": [
+        "use server"
+      ],
+      "imports": [
+        "next/cache",
+        "@/lib/supabase/server",
+        "@/lib/bulletin",
+        "@/lib/bulletin-content",
+        "@/lib/bulletin-announcements",
+        "@/lib/google-sheets"
+      ],
+      "exportedFunctions": [
+        "deleteBulletin",
+        "loadBulletinAnnouncements",
+        "uploadBulletinAsset",
+        "saveWebBulletin",
+        "publishBulletin"
+      ],
+      "queries": [
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "rpc",
+          "target": "delete_bulletin"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "bulletin-assets"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "rpc",
+          "target": "save_web_bulletin"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "rpc",
+          "target": "publish_bulletin"
+        }
+      ]
+    },
+    {
+      "file": "src/app/bulletin/page.tsx",
+      "directives": [],
+      "imports": [
+        "@/lib/supabase/request-auth",
+        "@/lib/supabase/env",
+        "@/lib/bulletin",
+        "@/components/bulletin-page",
+        "@/lib/prayer-meetings",
+        "@/lib/public-links"
+      ],
+      "exportedFunctions": [
+        "Page"
+      ],
+      "queries": [
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "rpc",
+          "target": "get_public_bulletin"
+        },
+        {
+          "method": "rpc",
+          "target": "get_bulletin_history"
+        }
+      ]
+    },
+    {
+      "file": "src/app/bulletin/sermon/2026-12-06/page.tsx",
+      "directives": [],
+      "imports": [
+        "next/link",
+        "lucide-react",
+        "@/components/language-provider",
+        "@/content/sermons/2026-12-06.en.json",
+        "./sermon.module.css"
+      ],
+      "exportedFunctions": [
+        "SermonPage"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/app/bulletin/sermon/[date]/page.tsx",
+      "directives": [],
+      "imports": [
+        "next/navigation",
+        "next/link",
+        "@/lib/supabase/request-auth",
+        "@/lib/bulletin",
+        "../2026-12-06/sermon.module.css"
+      ],
+      "exportedFunctions": [
+        "Page"
+      ],
+      "queries": [
+        {
+          "method": "rpc",
+          "target": "get_public_bulletin"
+        }
+      ]
+    },
+    {
+      "file": "src/app/calendar/page.tsx",
+      "directives": [],
+      "imports": [
+        "@/components/app-page-gate",
+        "@/components/dashboard",
+        "@/lib/app-page-data"
+      ],
+      "exportedFunctions": [
+        "CalendarPage"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/app/design-preview/december-bulletin.ts",
+      "directives": [],
+      "imports": [
+        "@/lib/bulletin-content",
+        "@/lib/bible-links",
+        "./december-announcements.json",
+        "@/lib/bulletin-announcements",
+        "./december-discussion"
+      ],
+      "exportedFunctions": [
+        "decemberBulletin"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/app/design-preview/december-discussion.ts",
+      "directives": [],
+      "imports": [],
+      "exportedFunctions": [],
+      "queries": []
+    },
+    {
+      "file": "src/app/design-preview/page.tsx",
+      "directives": [],
+      "imports": [
+        "next/navigation",
+        "@/components/auth-panel",
+        "@/components/web-bulletin",
+        "@/components/bulletin-page",
+        "@/lib/bulletin-content",
+        "@/lib/bible-links",
+        "@/components/prayer-meeting-page",
+        "@/components/dashboard",
+        "@/lib/sample-data",
+        "@/lib/prayer-meetings",
+        "./prayer-generation-preview",
+        "@/components/prayer-api-usage",
+        "@/components/prayer-entry-links",
+        "@/components/member-attendance-rates",
+        "@/components/unregistered-accounts",
+        "./december-bulletin",
+        "@/components/sermon-manager",
+        "@/components/role-view-inspector"
+      ],
+      "exportedFunctions": [
+        "DesignPreviewPage"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/app/design-preview/prayer-generation-preview.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "react",
+        "@/components/prayer-generation-panel",
+        "@/lib/prayer-generation",
+        "@/lib/prayer-generation-draft",
+        "@/components/prayer-entry-links"
+      ],
+      "exportedFunctions": [
+        "PrayerGenerationPreview"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/app/design-preview/seasonal/page.tsx",
+      "directives": [],
+      "imports": [
+        "next/navigation",
+        "@/components/auth-panel"
+      ],
+      "exportedFunctions": [
+        "SeasonalPreviewPage"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/app/feedback/page.tsx",
+      "directives": [],
+      "imports": [
+        "@/components/app-page-gate",
+        "@/components/dashboard",
+        "@/lib/app-page-data"
+      ],
+      "exportedFunctions": [
+        "FeedbackPage"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/app/groups/page.tsx",
+      "directives": [],
+      "imports": [
+        "@/components/app-page-gate",
+        "@/components/dashboard",
+        "@/lib/app-page-data"
+      ],
+      "exportedFunctions": [
+        "GroupsPage"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/app/layout.tsx",
+      "directives": [],
+      "imports": [
+        "next",
+        "next/headers",
+        "@/components/language-provider",
+        "@/components/navigation-tools",
+        "@/lib/i18n",
+        "@/lib/registration-access",
+        "next/image",
+        "react",
+        "@/components/mobile-aware-nav",
+        "@/components/page-transition",
+        "@/lib/navigation",
+        "@/lib/rbac",
+        "@/lib/supabase/request-auth",
+        "@/lib/supabase/env",
+        "./globals.css",
+        "./editorial.css",
+        "./autumn-theme.css",
+        "./christmas-theme.css",
+        "@/components/seasonal-theme",
+        "@/lib/seasonal-theme",
+        "@/lib/supabase/seasonal-setting",
+        "@/components/seasonal-setting-provider"
+      ],
+      "exportedFunctions": [
+        "RootLayout"
+      ],
+      "queries": [
+        {
+          "method": "from",
+          "target": "members"
+        }
+      ]
+    },
+    {
+      "file": "src/app/links/page.tsx",
+      "directives": [],
+      "imports": [
+        "@/components/dashboard",
+        "@/lib/registration-access",
+        "@/lib/app-page-data",
+        "@/lib/public-links",
+        "@/lib/rbac",
+        "@/lib/supabase/env",
+        "@/lib/supabase/server"
+      ],
+      "exportedFunctions": [
+        "LinksPage"
+      ],
+      "queries": [
+        {
+          "method": "from",
+          "target": "members"
+        }
+      ]
+    },
+    {
+      "file": "src/app/loading.tsx",
+      "directives": [],
+      "imports": [],
+      "exportedFunctions": [
+        "Loading"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/app/members/[id]/page.tsx",
+      "directives": [],
+      "imports": [
+        "@/components/app-page-gate",
+        "@/components/member-detail",
+        "@/lib/app-page-data"
+      ],
+      "exportedFunctions": [
+        "MemberDetailPage"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/app/members/page.tsx",
+      "directives": [],
+      "imports": [
+        "@/components/app-page-gate",
+        "@/components/dashboard",
+        "@/lib/app-page-data"
+      ],
+      "exportedFunctions": [
+        "MembersPage"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/app/new-family/page.tsx",
+      "directives": [],
+      "imports": [
+        "@/components/app-page-gate",
+        "@/components/dashboard",
+        "@/lib/app-page-data"
+      ],
+      "exportedFunctions": [
+        "NewFamilyPage"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/app/page.tsx",
+      "directives": [],
+      "imports": [
+        "@/components/app-page-gate",
+        "@/components/dashboard",
+        "@/lib/app-page-data"
+      ],
+      "exportedFunctions": [
+        "HomePage"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/app/permissions/page.tsx",
+      "directives": [],
+      "imports": [
+        "@/components/app-page-gate",
+        "@/components/dashboard",
+        "@/lib/app-page-data",
+        "@/lib/supabase/request-auth",
+        "@/lib/rbac",
+        "@/components/unregistered-accounts",
+        "@/components/role-view-inspector",
+        "@/lib/role-view"
+      ],
+      "exportedFunctions": [
+        "PermissionsPage"
+      ],
+      "queries": [
+        {
+          "method": "rpc",
+          "target": "get_unregistered_accounts"
+        }
+      ]
+    },
+    {
+      "file": "src/app/prayer/actions.ts",
+      "directives": [
+        "use server"
+      ],
+      "imports": [
+        "next/cache",
+        "@/lib/prayer-access",
+        "@/lib/prayer-meetings",
+        "@/lib/supabase/server"
+      ],
+      "exportedFunctions": [
+        "savePrayerMeeting"
+      ],
+      "queries": [
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "rpc",
+          "target": "save_prayer_meeting"
+        }
+      ]
+    },
+    {
+      "file": "src/app/prayer/generation-actions.ts",
+      "directives": [
+        "use server"
+      ],
+      "imports": [
+        "zod",
+        "next/cache",
+        "@/lib/prayer-access",
+        "@/lib/supabase/server",
+        "@/lib/prayer-agent-server",
+        "@/lib/prayer-generation",
+        "@/lib/workspace-agent-client",
+        "@/lib/prayer-responses-client",
+        "@/lib/prayer-response-completion",
+        "@/lib/prayer-workflow-server"
+      ],
+      "exportedFunctions": [
+        "startPrayerGeneration",
+        "getPrayerGenerationJob",
+        "listOwnPrayerGenerationJobs",
+        "cancelPrayerGeneration"
+      ],
+      "queries": [
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "rpc",
+          "target": "create_prayer_generation_request"
+        },
+        {
+          "method": "rpc",
+          "target": "reserve_prayer_response_dispatch"
+        },
+        {
+          "method": "rpc",
+          "target": "mark_prayer_response_dispatched"
+        },
+        {
+          "method": "rpc",
+          "target": "mark_prayer_generation_dispatched"
+        },
+        {
+          "method": "rpc",
+          "target": "fail_prayer_generation_dispatch"
+        },
+        {
+          "method": "rpc",
+          "target": "get_prayer_generation_request"
+        },
+        {
+          "method": "rpc",
+          "target": "get_prayer_generation_request"
+        },
+        {
+          "method": "rpc",
+          "target": "claim_prayer_generation_poll"
+        },
+        {
+          "method": "rpc",
+          "target": "fail_prayer_generation_dispatch"
+        },
+        {
+          "method": "rpc",
+          "target": "report_prayer_generation_status"
+        },
+        {
+          "method": "rpc",
+          "target": "get_prayer_generation_request"
+        },
+        {
+          "method": "rpc",
+          "target": "list_prayer_generation_requests"
+        },
+        {
+          "method": "rpc",
+          "target": "cancel_prayer_generation_request"
+        }
+      ]
+    },
+    {
+      "file": "src/app/prayer/page.tsx",
+      "directives": [],
+      "imports": [
+        "@/components/prayer-meeting-page",
+        "@/lib/prayer-access",
+        "@/lib/supabase/env",
+        "@/lib/supabase/request-auth",
+        "@/lib/prayer-meetings",
+        "@/lib/prayer-agent-server",
+        "@/components/prayer-api-usage"
+      ],
+      "exportedFunctions": [
+        "PrayerPage"
+      ],
+      "queries": [
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "prayer_meetings"
+        },
+        {
+          "method": "from",
+          "target": "prayer_meetings"
+        },
+        {
+          "method": "rpc",
+          "target": "get_latest_prayer_meeting"
+        }
+      ]
+    },
+    {
+      "file": "src/app/prayer/search-actions.ts",
+      "directives": [
+        "use server"
+      ],
+      "imports": [
+        "@/lib/supabase/server",
+        "@/lib/prayer-access",
+        "@/lib/prayer-source-search"
+      ],
+      "exportedFunctions": [
+        "searchPrayerSources"
+      ],
+      "queries": [
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "rpc",
+          "target": "claim_prayer_source_search"
+        }
+      ]
+    },
+    {
+      "file": "src/app/prayer/template-actions.ts",
+      "directives": [
+        "use server"
+      ],
+      "imports": [
+        "zod",
+        "next/cache",
+        "@/lib/prayer-access",
+        "@/lib/prayer-templates",
+        "@/lib/supabase/server"
+      ],
+      "exportedFunctions": [
+        "listPrayerTemplates",
+        "savePrayerTemplate",
+        "deletePrayerTemplate"
+      ],
+      "queries": [
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "prayer_templates"
+        },
+        {
+          "method": "rpc",
+          "target": "save_prayer_template"
+        },
+        {
+          "method": "rpc",
+          "target": "delete_prayer_template"
+        }
+      ]
+    },
+    {
+      "file": "src/app/profile/page.tsx",
+      "directives": [],
+      "imports": [
+        "@/components/app-page-gate",
+        "@/components/member-detail",
+        "@/lib/app-page-data"
+      ],
+      "exportedFunctions": [
+        "ProfilePage"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/app/seasonal-actions.ts",
+      "directives": [
+        "use server"
+      ],
+      "imports": [
+        "next/cache",
+        "@/lib/supabase/request-auth",
+        "@/lib/registration-access",
+        "@/lib/seasonal-setting"
+      ],
+      "exportedFunctions": [
+        "saveSeasonalSetting"
+      ],
+      "queries": [
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "rpc",
+          "target": "save_seasonal_setting"
+        }
+      ]
+    },
+    {
+      "file": "src/app/sermons/actions.ts",
+      "directives": [
+        "use server"
+      ],
+      "imports": [
+        "node:crypto",
+        "next/cache",
+        "zod",
+        "@/lib/supabase/request-auth",
+        "@/lib/bulletin",
+        "@/lib/sermons",
+        "@/lib/bulletin-generation",
+        "@/lib/bulletin-generation-server",
+        "@/lib/bulletin-announcements",
+        "@/app/bulletin/actions",
+        "@/lib/bulletin-generation-errors",
+        "@/lib/bulletin-content"
+      ],
+      "exportedFunctions": [
+        "listSermons",
+        "getSermon",
+        "saveSermon",
+        "prepareBulletinPart",
+        "cancelBulletinPart",
+        "getPreparedBulletinParts"
+      ],
+      "queries": [
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "sermon_materials"
+        },
+        {
+          "method": "from",
+          "target": "sermon_materials"
+        },
+        {
+          "method": "rpc",
+          "target": "save_sermon_material"
+        },
+        {
+          "method": "from",
+          "target": "sermon_materials"
+        },
+        {
+          "method": "rpc",
+          "target": "claim_bulletin_generation"
+        },
+        {
+          "method": "from",
+          "target": "sermon_materials"
+        },
+        {
+          "method": "rpc",
+          "target": "finish_bulletin_generation"
+        },
+        {
+          "method": "rpc",
+          "target": "finish_bulletin_generation"
+        },
+        {
+          "method": "rpc",
+          "target": "finish_bulletin_generation"
+        },
+        {
+          "method": "from",
+          "target": "bulletin_generation_runs"
+        }
+      ]
+    },
+    {
+      "file": "src/app/sermons/page.tsx",
+      "directives": [],
+      "imports": [
+        "next/navigation",
+        "@/lib/supabase/request-auth",
+        "@/lib/bulletin",
+        "@/lib/prayer-meetings",
+        "@/components/sermon-manager",
+        "./actions"
+      ],
+      "exportedFunctions": [
+        "Page"
+      ],
+      "queries": [
+        {
+          "method": "from",
+          "target": "members"
+        }
+      ]
+    },
+    {
+      "file": "src/components/action-tools.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "react"
+      ],
+      "exportedFunctions": [
+        "IconAction",
+        "ActionOptions"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/app-page-gate.tsx",
+      "directives": [],
+      "imports": [
+        "react",
+        "next/link",
+        "@/components/auth-panel",
+        "@/components/error-panel",
+        "@/components/onboarding-panel",
+        "@/components/setup-panel",
+        "@/lib/app-page-data",
+        "@/lib/member-link-requests",
+        "@/lib/rbac"
+      ],
+      "exportedFunctions": [
+        "AppPageGate"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/attendance-line-chart.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "react",
+        "@/lib/attendance-trend"
+      ],
+      "exportedFunctions": [
+        "AttendanceLineChart"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/auth-panel.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "next/image",
+        "next/link",
+        "lucide-react",
+        "react",
+        "@/components/language-provider",
+        "@/lib/supabase/browser"
+      ],
+      "exportedFunctions": [
+        "AuthPanel"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/bulletin-announcement-sync.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "react",
+        "lucide-react",
+        "@/app/bulletin/actions",
+        "@/app/sermons/actions",
+        "@/lib/bulletin-announcements",
+        "@/lib/bulletin-content",
+        "@/lib/bulletin-generation",
+        "@/lib/i18n",
+        "./language-provider"
+      ],
+      "exportedFunctions": [
+        "BulletinAnnouncementSync"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/bulletin-announcements.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "react",
+        "lucide-react",
+        "./language-provider",
+        "@/lib/bulletin-content",
+        "@/lib/bulletin-announcement-priority",
+        "@/lib/bulletin-calendar",
+        "./bulletin-announcements.module.css",
+        "@/lib/bulletin-translation"
+      ],
+      "exportedFunctions": [
+        "BulletinAnnouncements"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/bulletin-calendar.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "react",
+        "lucide-react",
+        "./language-provider",
+        "@/lib/bulletin-content",
+        "@/lib/bulletin-calendar",
+        "./bulletin-calendar.module.css",
+        "@/lib/bulletin-translation"
+      ],
+      "exportedFunctions": [
+        "BulletinCalendar"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/bulletin-delete-dialog.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "react",
+        "lucide-react",
+        "@/app/bulletin/actions",
+        "@/components/language-provider",
+        "@/lib/bulletin",
+        "./bulletin-delete-dialog.module.css"
+      ],
+      "exportedFunctions": [
+        "BulletinDeleteDialog"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/bulletin-english-editor.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "@/lib/bulletin-content",
+        "@/lib/public-links",
+        "@/lib/bulletin-reflection",
+        "./language-provider"
+      ],
+      "exportedFunctions": [
+        "BulletinEnglishEditor"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/bulletin-page.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "react",
+        "next/navigation",
+        "next/link",
+        "lucide-react",
+        "@/components/action-tools",
+        "@/components/language-provider",
+        "@/app/bulletin/actions",
+        "@/lib/bulletin",
+        "@/lib/prayer-meetings",
+        "@/components/prayer-share",
+        "./web-bulletin",
+        "@/lib/public-links",
+        "./bulletin-delete-dialog",
+        "@/lib/bulletin-translation"
+      ],
+      "exportedFunctions": [
+        "BulletinPage"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/bulletin-reflection.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "react",
+        "./language-provider",
+        "@/lib/bulletin-reflection",
+        "lucide-react",
+        "./bulletin-reflection.module.css"
+      ],
+      "exportedFunctions": [
+        "BulletinReflection"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/bulletin-sermon-source.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "next/link",
+        "react",
+        "lucide-react",
+        "./language-provider",
+        "@/app/sermons/actions",
+        "@/lib/sermons",
+        "@/lib/bulletin-content",
+        "@/lib/bulletin-generation",
+        "@/lib/i18n",
+        "./sermon-workflow.module.css"
+      ],
+      "exportedFunctions": [
+        "BulletinSermonSource"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/bulletin-sortable-row.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "react",
+        "@dnd-kit/sortable",
+        "@dnd-kit/utilities",
+        "lucide-react"
+      ],
+      "exportedFunctions": [
+        "BulletinSortableRow"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/dashboard.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "next/link",
+        "lucide-react",
+        "@/components/language-provider",
+        "@/lib/attendance-optimistic",
+        "@/lib/attendance-index",
+        "@/components/attendance-line-chart",
+        "@/lib/attendance-trend",
+        "@/components/group-bulk-assignment",
+        "next/navigation",
+        "react",
+        "@/app/actions",
+        "@/lib/rbac",
+        "@/lib/role-policy",
+        "@/lib/app-page-data",
+        "@/lib/types",
+        "@/lib/member-filters",
+        "@/lib/group-filters",
+        "@/lib/member-link-requests",
+        "@/lib/member-field-options",
+        "@/lib/member-names",
+        "@/lib/ui-emojis",
+        "@/components/section-nav",
+        "@/components/disclosure-panel",
+        "@/components/member-last-attendance",
+        "@/components/member-attendance-rates",
+        "@/lib/new-family-fields",
+        "@/lib/public-links"
+      ],
+      "exportedFunctions": [
+        "DashboardOverview",
+        "CalendarPageContent",
+        "MembersManager",
+        "GroupsPageContent",
+        "LinksPageContent",
+        "NewFamilyPageContent",
+        "FeedbackPageContent",
+        "AttendanceManager",
+        "PermissionsPageContent",
+        "AuditLogPageContent"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/disclosure-panel.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "react"
+      ],
+      "exportedFunctions": [
+        "DisclosurePanel"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/error-panel.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "react",
+        "@/app/actions"
+      ],
+      "exportedFunctions": [
+        "ErrorPanel"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/group-bulk-assignment.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "react",
+        "@/app/actions",
+        "@/lib/types"
+      ],
+      "exportedFunctions": [
+        "GroupBulkAssignment"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/language-provider.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "react",
+        "next/link",
+        "@/lib/i18n"
+      ],
+      "exportedFunctions": [
+        "LanguageProvider",
+        "useLanguage",
+        "LocalizedText",
+        "NavigationRegion",
+        "BrandLink",
+        "LanguageToggle"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/member-attendance-rates.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "next/link",
+        "react",
+        "@/lib/types",
+        "@/lib/member-attendance-rates",
+        "@/lib/prayer-meetings"
+      ],
+      "exportedFunctions": [
+        "MemberAttendanceRates"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/member-detail.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "next/link",
+        "react",
+        "@/components/section-nav",
+        "@/components/member-last-attendance",
+        "@/components/member-attendance-rates",
+        "@/lib/types",
+        "@/components/disclosure-panel",
+        "@/components/member-status-composer",
+        "@/app/actions",
+        "@/lib/rbac",
+        "@/lib/rbac",
+        "@/lib/member-filters",
+        "@/lib/member-link-requests",
+        "@/lib/member-field-options",
+        "@/lib/ui-emojis",
+        "@/lib/app-page-data",
+        "@/lib/types"
+      ],
+      "exportedFunctions": [
+        "MemberDetailPageContent"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/member-last-attendance.tsx",
+      "directives": [],
+      "imports": [
+        "@/lib/member-last-attendance",
+        "@/lib/types"
+      ],
+      "exportedFunctions": [
+        "MemberLastAttendance"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/member-status-composer.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "react",
+        "@/app/actions"
+      ],
+      "exportedFunctions": [
+        "MemberStatusComposer"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/mobile-aware-nav.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "next/link",
+        "next/navigation",
+        "@/lib/navigation",
+        "@/lib/ui-emojis",
+        "@/components/language-provider",
+        "@/lib/i18n"
+      ],
+      "exportedFunctions": [
+        "MobileAwareNav"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/navigation-tools.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "next/link",
+        "lucide-react",
+        "react",
+        "@/components/language-provider",
+        "@/components/theme-toggle",
+        "@/components/seasonal-theme",
+        "@/components/sign-out-button"
+      ],
+      "exportedFunctions": [
+        "NavigationTools",
+        "NavigationAccount",
+        "MobileMenuButton"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/onboarding-panel.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "react",
+        "@/app/actions",
+        "@/lib/member-link-requests",
+        "@/lib/app-page-data",
+        "@/lib/types"
+      ],
+      "exportedFunctions": [
+        "OnboardingPanel"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/page-transition.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "next/navigation",
+        "react"
+      ],
+      "exportedFunctions": [
+        "PageTransition"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/prayer-api-usage.tsx",
+      "directives": [],
+      "imports": [
+        "@/lib/supabase/server"
+      ],
+      "exportedFunctions": [
+        "PrayerApiUsage",
+        "PrayerApiUsageView"
+      ],
+      "queries": [
+        {
+          "method": "rpc",
+          "target": "get_prayer_api_usage"
+        }
+      ]
+    },
+    {
+      "file": "src/components/prayer-bible-picker.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "lucide-react",
+        "react",
+        "@/lib/bible-links",
+        "./language-provider"
+      ],
+      "exportedFunctions": [
+        "PrayerBiblePicker"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/prayer-edit-row.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "@dnd-kit/sortable",
+        "@dnd-kit/utilities",
+        "lucide-react",
+        "@/lib/prayer-editor",
+        "@/components/prayer-link-editor",
+        "@/lib/bible-links"
+      ],
+      "exportedFunctions": [
+        "PrayerEditRow"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/prayer-entry-links.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "react",
+        "lucide-react",
+        "@/lib/prayer-meetings",
+        "@/lib/bible-links",
+        "@/lib/prayer-image-link"
+      ],
+      "exportedFunctions": [
+        "PrayerEntryLinks"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/prayer-generation-panel.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "next/link",
+        "react",
+        "lucide-react",
+        "@/app/prayer/generation-actions",
+        "@/lib/prayer-generation"
+      ],
+      "exportedFunctions": [
+        "PrayerGenerationPanel"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/prayer-link-editor.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "react",
+        "lucide-react",
+        "./prayer-source-picker",
+        "./prayer-bible-picker",
+        "@/lib/prayer-source-search",
+        "@/lib/bible-links"
+      ],
+      "exportedFunctions": [
+        "PrayerLinkEditor"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/prayer-meeting-page.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "next/image",
+        "next/link",
+        "next/dynamic",
+        "next/navigation",
+        "react",
+        "lucide-react",
+        "@/components/prayer-share",
+        "@/components/action-tools",
+        "@/components/prayer-program",
+        "@/components/language-provider",
+        "@/components/prayer-template-controls",
+        "@dnd-kit/core",
+        "@dnd-kit/sortable",
+        "@/components/prayer-edit-row",
+        "@/lib/prayer-editor",
+        "@/lib/prayer-generation-draft",
+        "@/app/prayer/actions",
+        "@/lib/prayer-meetings"
+      ],
+      "exportedFunctions": [
+        "PrayerMeetingPage"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/prayer-program.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "next/image",
+        "@/components/prayer-entry-links",
+        "@/components/language-provider",
+        "@/lib/prayer-meetings"
+      ],
+      "exportedFunctions": [
+        "PrayerProgram"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/prayer-share.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "react",
+        "lucide-react",
+        "qrcode.react",
+        "@/lib/prayer-share-link",
+        "@/lib/prayer-meetings",
+        "@/components/action-tools",
+        "@/components/language-provider"
+      ],
+      "exportedFunctions": [
+        "PrayerShare",
+        "BulletinShare"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/prayer-source-picker.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "react",
+        "lucide-react",
+        "@/app/prayer/search-actions",
+        "@/lib/prayer-source-search"
+      ],
+      "exportedFunctions": [
+        "PrayerSourcePicker"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/prayer-template-controls.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "react",
+        "lucide-react",
+        "@/app/prayer/template-actions",
+        "@/lib/prayer-meetings",
+        "@/lib/prayer-templates"
+      ],
+      "exportedFunctions": [
+        "PrayerTemplateControls"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/role-view-inspector.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "react",
+        "./language-provider",
+        "@/lib/role-view",
+        "@/lib/i18n",
+        "./sermon-workflow.module.css"
+      ],
+      "exportedFunctions": [
+        "RoleViewInspector"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/seasonal-setting-provider.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "react",
+        "@/lib/seasonal-setting",
+        "@/lib/seasonal-theme"
+      ],
+      "exportedFunctions": [
+        "SeasonalSettingProvider",
+        "useSeasonalSetting"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/seasonal-theme.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "react",
+        "next/navigation",
+        "@/components/language-provider",
+        "lucide-react",
+        "@/lib/seasonal-theme",
+        "@/components/seasonal-setting-provider",
+        "@/app/seasonal-actions",
+        "@/lib/i18n",
+        "@/lib/seasonal-theme"
+      ],
+      "exportedFunctions": [
+        "SeasonalTheme",
+        "ChristmasScene",
+        "SeasonalThemeControl",
+        "PersonalSeasonalControl"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/section-nav.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "react",
+        "@/lib/ui-emojis"
+      ],
+      "exportedFunctions": [
+        "SectionNav"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/sermon-manager.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "react",
+        "lucide-react",
+        "./language-provider",
+        "./prayer-bible-picker",
+        "@/app/sermons/actions",
+        "@/lib/sermons",
+        "@/lib/i18n",
+        "./sermon-workflow.module.css"
+      ],
+      "exportedFunctions": [
+        "SermonManager"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/setup-panel.tsx",
+      "directives": [],
+      "imports": [],
+      "exportedFunctions": [
+        "SetupPanel"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/sign-out-button.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "@/lib/supabase/browser",
+        "@/components/language-provider",
+        "lucide-react"
+      ],
+      "exportedFunctions": [
+        "SignOutButton"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/theme-toggle.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "react",
+        "@/components/language-provider",
+        "lucide-react"
+      ],
+      "exportedFunctions": [
+        "ThemeToggle"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/unregistered-accounts.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "react",
+        "lucide-react",
+        "@/app/actions",
+        "@/components/language-provider"
+      ],
+      "exportedFunctions": [
+        "UnregisteredAccounts"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/components/web-bulletin.tsx",
+      "directives": [
+        "use client"
+      ],
+      "imports": [
+        "react",
+        "@dnd-kit/core",
+        "@dnd-kit/sortable",
+        "@/components/bulletin-sortable-row",
+        "next/navigation",
+        "lucide-react",
+        "@/lib/public-links",
+        "@/lib/bulletin-links",
+        "@/lib/bulletin-content",
+        "@/lib/bulletin-announcements",
+        "@/lib/bulletin",
+        "@/lib/bible-links",
+        "./prayer-bible-picker",
+        "./bulletin-announcement-sync",
+        "@/app/bulletin/actions",
+        "./language-provider",
+        "./bulletin-calendar",
+        "./bulletin-reflection",
+        "@/lib/bulletin-reflection",
+        "@/lib/bulletin-calendar",
+        "./bulletin-announcements",
+        "@/lib/bulletin-announcement-priority",
+        "@/lib/bulletin-translation",
+        "./bulletin-english-editor",
+        "./bulletin-sermon-source",
+        "@/lib/sermons"
+      ],
+      "exportedFunctions": [
+        "WebBulletinDocument",
+        "WebBulletinEditor"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/app-page-data.ts",
+      "directives": [],
+      "imports": [
+        "@/lib/rbac",
+        "@/lib/attendance-index",
+        "@/lib/server-performance",
+        "@/lib/attendance-trend",
+        "@/lib/types",
+        "@/lib/supabase/env",
+        "@/lib/member-visibility",
+        "@/lib/member-filters",
+        "@/lib/group-filters",
+        "@/lib/member-field-options",
+        "@/lib/supabase/request-auth",
+        "@/lib/supabase/service-role",
+        "@/lib/supabase/data"
+      ],
+      "exportedFunctions": [
+        "buildDashboardMetrics",
+        "buildGlobalAppStats",
+        "enrichMemberStatusMessages",
+        "getAppPageData"
+      ],
+      "queries": [
+        {
+          "method": "from",
+          "target": "members"
+        }
+      ]
+    },
+    {
+      "file": "src/lib/attendance-index.ts",
+      "directives": [],
+      "imports": [
+        "./types"
+      ],
+      "exportedFunctions": [
+        "indexAttendance"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/attendance-optimistic.ts",
+      "directives": [],
+      "imports": [
+        "@/lib/types"
+      ],
+      "exportedFunctions": [
+        "restoreAttendanceEvents"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/attendance-trend.ts",
+      "directives": [],
+      "imports": [
+        "./types",
+        "./member-filters"
+      ],
+      "exportedFunctions": [
+        "buildDailyAttendanceTotals",
+        "inAttendanceRange",
+        "attendancePresetRange",
+        "buildDailyGroupAttendance",
+        "filterDailyAttendance"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/bible-links.ts",
+      "directives": [],
+      "imports": [],
+      "exportedFunctions": [
+        "searchBibleBooks",
+        "buildBibleLink",
+        "parseBibleLink"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/bulletin-announcement-priority.ts",
+      "directives": [],
+      "imports": [
+        "./bulletin-content"
+      ],
+      "exportedFunctions": [
+        "validAnnouncementDate",
+        "announcementStatus",
+        "groupAnnouncements",
+        "mergeAnnouncementPriorities"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/bulletin-announcements.ts",
+      "directives": [],
+      "imports": [
+        "./bulletin-content",
+        "./google-sheets",
+        "./bulletin-calendar"
+      ],
+      "exportedFunctions": [
+        "allAnnouncementRows",
+        "announcementCalendarRows",
+        "mergeAnnouncementCalendar",
+        "parseAnnouncementCells"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/bulletin-calendar.ts",
+      "directives": [],
+      "imports": [
+        "./bulletin-content"
+      ],
+      "exportedFunctions": [
+        "calendarDate",
+        "calendarMonth",
+        "calendarDays",
+        "pacificCalendarToday",
+        "bulletinEventDates",
+        "bulletinCalendarRowKey",
+        "deduplicateCalendarRows",
+        "bulletinCalendarRows",
+        "sortBulletinEvents"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/bulletin-content.ts",
+      "directives": [],
+      "imports": [
+        "./bible-links",
+        "./bulletin-announcement-priority",
+        "./bulletin-reflection",
+        "./bulletin-translation"
+      ],
+      "exportedFunctions": [
+        "bulletinEnglishSermonUrl",
+        "bulletinReaderSections",
+        "bulletinNextPrayerPerson",
+        "formatBulletinTime",
+        "newBulletinRow",
+        "withWorshipLabels",
+        "emptyBulletinContent",
+        "safeBulletinUrl",
+        "validBulletinContent"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/bulletin-generation-errors.ts",
+      "directives": [],
+      "imports": [],
+      "exportedFunctions": [
+        "generationErrorCode"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/bulletin-generation-server.ts",
+      "directives": [],
+      "imports": [
+        "server-only",
+        "node:fs/promises",
+        "node:path",
+        "zod",
+        "./bulletin-generation"
+      ],
+      "exportedFunctions": [
+        "generateBulletinPart"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/bulletin-generation.ts",
+      "directives": [],
+      "imports": [
+        "zod",
+        "./sermons",
+        "./bulletin-content",
+        "./bulletin-announcement-priority"
+      ],
+      "exportedFunctions": [
+        "hasExplicitAnnouncementTime",
+        "parseBulletinGeneration",
+        "bulletinGenerationInput"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/bulletin-links.ts",
+      "directives": [],
+      "imports": [
+        "./public-links"
+      ],
+      "exportedFunctions": [
+        "bulletinLinkKind",
+        "bulletinLinks"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/bulletin-reflection.ts",
+      "directives": [],
+      "imports": [],
+      "exportedFunctions": [
+        "reflectionParts",
+        "reflectionParagraphs",
+        "validReflectionNotes"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/bulletin-translation.ts",
+      "directives": [],
+      "imports": [
+        "./bulletin-content",
+        "./bulletin-reflection"
+      ],
+      "exportedFunctions": [
+        "validTranslatedText",
+        "validBulletinEnglish",
+        "translatedText",
+        "translatedBulletinRow"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/bulletin.ts",
+      "directives": [],
+      "imports": [
+        "./registration-access"
+      ],
+      "exportedFunctions": [
+        "canManageBulletin",
+        "bulletinImageType",
+        "validBulletinDate"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/google-sheets.ts",
+      "directives": [],
+      "imports": [
+        "node:crypto"
+      ],
+      "exportedFunctions": [
+        "readGoogleSheetTabCells",
+        "readGoogleSheetValues",
+        "replaceGoogleSheetValues"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/group-filters.ts",
+      "directives": [],
+      "imports": [
+        "@/lib/types"
+      ],
+      "exportedFunctions": [
+        "isAttendanceVisibleGroup",
+        "getAttendanceVisibleGroups"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/i18n.ts",
+      "directives": [],
+      "imports": [
+        "./sermon-messages"
+      ],
+      "exportedFunctions": [
+        "parseLocale",
+        "translate"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/member-attendance-rates.ts",
+      "directives": [],
+      "imports": [
+        "./types"
+      ],
+      "exportedFunctions": [
+        "memberAttendanceRates",
+        "attendancePeriodStart"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/member-field-options.ts",
+      "directives": [],
+      "imports": [],
+      "exportedFunctions": [
+        "calculateKoreanAge",
+        "normalizeJobValue",
+        "normalizeBaptismStatus",
+        "normalizeMinistryValue",
+        "normalizeMinistryList",
+        "getMemberMinistryValues",
+        "appendCurrentOption"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/member-filters.ts",
+      "directives": [],
+      "imports": [
+        "@/lib/rbac",
+        "@/lib/types"
+      ],
+      "exportedFunctions": [
+        "isMergedPlaceholderMember",
+        "isTestAccountMember",
+        "isStatsExcludedMember",
+        "isAttendanceRosterMember",
+        "filterMembers",
+        "findPotentialDuplicateMembers"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/member-last-attendance.ts",
+      "directives": [],
+      "imports": [
+        "./types"
+      ],
+      "exportedFunctions": [
+        "getLastAttendanceDate"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/member-link-requests.ts",
+      "directives": [],
+      "imports": [
+        "@/lib/types"
+      ],
+      "exportedFunctions": [
+        "isActionableLinkRequest"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/member-names.ts",
+      "directives": [],
+      "imports": [
+        "@/lib/types"
+      ],
+      "exportedFunctions": [
+        "getMemberEnglishName",
+        "formatMemberDisplayName",
+        "splitCompositeMemberName"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/member-visibility.ts",
+      "directives": [],
+      "imports": [
+        "@/lib/rbac",
+        "@/lib/types"
+      ],
+      "exportedFunctions": [
+        "getLedGroupIds",
+        "canViewFullMemberDetail",
+        "maskMemberToDirectoryEntry",
+        "scopeMembersForRole"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/navigation.ts",
+      "directives": [],
+      "imports": [
+        "./rbac"
+      ],
+      "exportedFunctions": [
+        "getVisibleNavItems"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/new-family-fields.ts",
+      "directives": [],
+      "imports": [],
+      "exportedFunctions": [
+        "normalizeNewFamilyGender",
+        "normalizeNewFamilyDate",
+        "readNewFamilyField",
+        "canonicalizeNewFamilyFields",
+        "getNewFamilyAge"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/new-family-sync.ts",
+      "directives": [],
+      "imports": [
+        "@/lib/google-sheets",
+        "./new-family-fields"
+      ],
+      "exportedFunctions": [
+        "syncNewFamilyApplicantsFromSheet"
+      ],
+      "queries": [
+        {
+          "method": "from",
+          "target": "new_family_applicants"
+        }
+      ]
+    },
+    {
+      "file": "src/lib/prayer-access.ts",
+      "directives": [],
+      "imports": [],
+      "exportedFunctions": [],
+      "queries": []
+    },
+    {
+      "file": "src/lib/prayer-agent-server.ts",
+      "directives": [],
+      "imports": [
+        "node:crypto",
+        "./prayer-generation"
+      ],
+      "exportedFunctions": [
+        "readPrayerAgentConfig",
+        "getPrayerAgentConfig",
+        "createPrayerRequestToken",
+        "hashPrayerRequestToken",
+        "buildPrayerAgentInput"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/prayer-editor.ts",
+      "directives": [],
+      "imports": [
+        "./prayer-meetings"
+      ],
+      "exportedFunctions": [
+        "toPrayerEditEntry",
+        "changePrayerItemType",
+        "selectPrayerSource"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/prayer-generation-callback.ts",
+      "directives": [],
+      "imports": [
+        "@supabase/supabase-js",
+        "next/cache",
+        "@/lib/supabase/env",
+        "./prayer-generation",
+        "./prayer-generation-mcp",
+        "./prayer-agent-server",
+        "./prayer-responses-client",
+        "./prayer-usage",
+        "./prayer-partial-result"
+      ],
+      "exportedFunctions": [
+        "createPrayerGenerationHandlers"
+      ],
+      "queries": [
+        {
+          "method": "rpc",
+          "target": "report_prayer_generation_status"
+        },
+        {
+          "method": "rpc",
+          "target": "get_prayer_generation_task"
+        },
+        {
+          "method": "rpc",
+          "target": "save_prayer_generation_draft"
+        },
+        {
+          "method": "rpc",
+          "target": "complete_prayer_generation_request"
+        }
+      ]
+    },
+    {
+      "file": "src/lib/prayer-generation-draft.ts",
+      "directives": [],
+      "imports": [
+        "./prayer-generation",
+        "./prayer-meetings"
+      ],
+      "exportedFunctions": [
+        "createPrayerGenerationDraft"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/prayer-generation-mcp.ts",
+      "directives": [],
+      "imports": [
+        "@modelcontextprotocol/sdk/server/mcp.js",
+        "zod",
+        "./prayer-generation"
+      ],
+      "exportedFunctions": [
+        "createPrayerGenerationMcpServer"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/prayer-generation.ts",
+      "directives": [],
+      "imports": [
+        "zod",
+        "./bible-links",
+        "./prayer-meetings",
+        "./prayer-source-search"
+      ],
+      "exportedFunctions": [
+        "isGenerationPending",
+        "isBugsLyricsUrl",
+        "isOfficialDevotionalUrl",
+        "isDevotionalHost",
+        "prepareGeneratedPrayer",
+        "toGenerationJob"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/prayer-image-link.ts",
+      "directives": [],
+      "imports": [],
+      "exportedFunctions": [
+        "isPrayerImageLink"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/prayer-meetings.ts",
+      "directives": [],
+      "imports": [
+        "zod",
+        "./prayer-source-search"
+      ],
+      "exportedFunctions": [
+        "prayerEntryLinks",
+        "serializePrayerEntry",
+        "seattleDate",
+        "formatPrayerDate"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/prayer-partial-result.ts",
+      "directives": [],
+      "imports": [
+        "zod",
+        "./bible-links",
+        "./prayer-generation",
+        "./prayer-generation-draft",
+        "./prayer-source-search",
+        "./prayer-score-page"
+      ],
+      "exportedFunctions": [
+        "preparePartialPrayer"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/prayer-response-completion.ts",
+      "directives": [],
+      "imports": [
+        "@supabase/supabase-js",
+        "./supabase/env",
+        "./prayer-agent-server",
+        "./prayer-generation-callback",
+        "./prayer-generation",
+        "./prayer-responses-client",
+        "./prayer-partial-result",
+        "./prayer-usage"
+      ],
+      "exportedFunctions": [
+        "completePrayerResponse"
+      ],
+      "queries": [
+        {
+          "method": "rpc",
+          "target": "get_prayer_generation_task"
+        },
+        {
+          "method": "rpc",
+          "target": "claim_prayer_response_result"
+        },
+        {
+          "method": "rpc",
+          "target": "reserve_prayer_research_step"
+        },
+        {
+          "method": "rpc",
+          "target": "commit_prayer_research_step"
+        },
+        {
+          "method": "rpc",
+          "target": "save_prayer_generation_draft"
+        }
+      ]
+    },
+    {
+      "file": "src/lib/prayer-responses-client.ts",
+      "directives": [],
+      "imports": [
+        "zod",
+        "./workspace-agent-client",
+        "./prayer-agent-server",
+        "./prayer-generation",
+        "./bible-links",
+        "../../agent/newavely-prayer/references/song-resources.json",
+        "./prayer-source-reader",
+        "./prayer-usage"
+      ],
+      "exportedFunctions": [
+        "prayerResearchInstructions",
+        "triggerPrayerResponse",
+        "continuePrayerResponse",
+        "getPrayerResponse",
+        "verifyPrayerScoreImages"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/prayer-score-page.ts",
+      "directives": [],
+      "imports": [],
+      "exportedFunctions": [
+        "naverScorePageUrl"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/prayer-share-link.ts",
+      "directives": [],
+      "imports": [],
+      "exportedFunctions": [
+        "buildPrayerShareLink"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/prayer-source-reader.ts",
+      "directives": [],
+      "imports": [
+        "cheerio",
+        "zod"
+      ],
+      "exportedFunctions": [
+        "prayerSourceUrl",
+        "parsePrayerSource",
+        "readPrayerSource",
+        "readPrayerSources"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/prayer-source-search.ts",
+      "directives": [],
+      "imports": [
+        "entities",
+        "./bible-links"
+      ],
+      "exportedFunctions": [
+        "safePrayerSourceUrl",
+        "safeSourceUrl",
+        "fetchPrayerSources"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/prayer-templates.ts",
+      "directives": [],
+      "imports": [
+        "zod",
+        "./prayer-meetings"
+      ],
+      "exportedFunctions": [
+        "preparePrayerTemplate"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/prayer-usage.ts",
+      "directives": [],
+      "imports": [
+        "zod"
+      ],
+      "exportedFunctions": [
+        "extractPrayerUsage",
+        "createPrayerUsageObserver"
+      ],
+      "queries": [
+        {
+          "method": "rpc",
+          "target": "record_prayer_api_usage"
+        }
+      ]
+    },
+    {
+      "file": "src/lib/prayer-workflow-server.ts",
+      "directives": [],
+      "imports": [
+        "workflow/api",
+        "workflow/errors",
+        "@/workflows/prayer-generation",
+        "./prayer-generation"
+      ],
+      "exportedFunctions": [
+        "schedulePrayerCompletion"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/public-links.ts",
+      "directives": [],
+      "imports": [
+        "@supabase/supabase-js",
+        "./types"
+      ],
+      "exportedFunctions": [
+        "getPublicLinks"
+      ],
+      "queries": [
+        {
+          "method": "rpc",
+          "target": "get_public_important_links"
+        }
+      ]
+    },
+    {
+      "file": "src/lib/rbac.ts",
+      "directives": [],
+      "imports": [],
+      "exportedFunctions": [
+        "hasPermission",
+        "getRoleForEmail"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/registration-access.ts",
+      "directives": [],
+      "imports": [],
+      "exportedFunctions": [
+        "isRegisteredMember",
+        "assertRegisteredMember"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/role-policy.ts",
+      "directives": [],
+      "imports": [
+        "@/lib/rbac"
+      ],
+      "exportedFunctions": [
+        "canUseDeleteActions",
+        "canDeleteMemberRole",
+        "canChangeMemberRole",
+        "getRoleChangeBlockReason"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/role-view.ts",
+      "directives": [],
+      "imports": [
+        "./navigation",
+        "./rbac",
+        "./i18n"
+      ],
+      "exportedFunctions": [
+        "canInspectRoleViews",
+        "roleViewSnapshot"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/sample-data.ts",
+      "directives": [],
+      "imports": [
+        "@/lib/types"
+      ],
+      "exportedFunctions": [],
+      "queries": []
+    },
+    {
+      "file": "src/lib/seasonal-setting.ts",
+      "directives": [],
+      "imports": [
+        "./seasonal-theme"
+      ],
+      "exportedFunctions": [
+        "parseSeasonalSetting"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/seasonal-theme.ts",
+      "directives": [],
+      "imports": [],
+      "exportedFunctions": [
+        "parsePersonalSeasonalPreference",
+        "isSeasonalThemeExcluded",
+        "parseSeasonalPreference",
+        "resolveSeasonalTheme",
+        "seasonalBootstrapScript"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/sermon-messages.ts",
+      "directives": [],
+      "imports": [],
+      "exportedFunctions": [],
+      "queries": []
+    },
+    {
+      "file": "src/lib/sermons.ts",
+      "directives": [],
+      "imports": [
+        "zod",
+        "./bible-links",
+        "./bulletin-announcement-priority",
+        "./bulletin-content"
+      ],
+      "exportedFunctions": [
+        "upcomingSunday",
+        "emptySermon",
+        "sermonReady",
+        "sermonWorshipRows",
+        "applySermon"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/server-performance.ts",
+      "directives": [],
+      "imports": [
+        "server-only"
+      ],
+      "exportedFunctions": [
+        "measureServerWork"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/supabase/admin.ts",
+      "directives": [],
+      "imports": [
+        "@supabase/supabase-js",
+        "@/lib/supabase/env"
+      ],
+      "exportedFunctions": [
+        "createAdminClient"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/supabase/browser.ts",
+      "directives": [],
+      "imports": [
+        "@supabase/ssr",
+        "@/lib/supabase/env"
+      ],
+      "exportedFunctions": [
+        "createClient"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/supabase/data.ts",
+      "directives": [],
+      "imports": [
+        "@/lib/rbac",
+        "@/lib/types",
+        "@/lib/supabase/server",
+        "@/lib/member-names",
+        "@/lib/server-performance"
+      ],
+      "exportedFunctions": [
+        "getOrCreateCurrentMember",
+        "getLosAngelesMostRecentSunday",
+        "ensureAttendanceEvent",
+        "formatSupabaseError",
+        "getDashboardData",
+        "getAttendanceExtraCounts",
+        "getPublicDashboardData",
+        "getCustomFieldDefinitions",
+        "getAuditLogs",
+        "getImportantLinks",
+        "getCalendarEvents",
+        "getMemberStatusMessages",
+        "getAdminFeedbackMessages",
+        "getNewFamilyApplicants",
+        "getDeletedAuthUsers",
+        "getMemberLinkRequests"
+      ],
+      "queries": [
+        {
+          "method": "from",
+          "target": "deleted_auth_users"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "attendance_events"
+        },
+        {
+          "method": "from",
+          "target": "attendance_events"
+        },
+        {
+          "method": "from",
+          "target": "attendance_events"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "attendance_events"
+        },
+        {
+          "method": "from",
+          "target": "groups"
+        },
+        {
+          "method": "from",
+          "target": "attendance_extra_counts"
+        },
+        {
+          "method": "from",
+          "target": "attendance_events"
+        },
+        {
+          "method": "rpc",
+          "target": "get_public_dashboard_groups"
+        },
+        {
+          "method": "rpc",
+          "target": "get_public_dashboard_members"
+        },
+        {
+          "method": "rpc",
+          "target": "get_public_permission_role_counts"
+        },
+        {
+          "method": "from",
+          "target": "member_custom_field_definitions"
+        },
+        {
+          "method": "from",
+          "target": "audit_logs"
+        },
+        {
+          "method": "from",
+          "target": "attendance_events"
+        },
+        {
+          "method": "from",
+          "target": "members"
+        },
+        {
+          "method": "from",
+          "target": "important_links"
+        },
+        {
+          "method": "from",
+          "target": "calendar_events"
+        },
+        {
+          "method": "from",
+          "target": "member_status_messages"
+        },
+        {
+          "method": "from",
+          "target": "admin_feedback_messages"
+        },
+        {
+          "method": "from",
+          "target": "new_family_applicants"
+        },
+        {
+          "method": "from",
+          "target": "deleted_auth_users"
+        },
+        {
+          "method": "from",
+          "target": "audit_logs"
+        },
+        {
+          "method": "from",
+          "target": "member_link_requests"
+        }
+      ]
+    },
+    {
+      "file": "src/lib/supabase/env.ts",
+      "directives": [],
+      "imports": [],
+      "exportedFunctions": [
+        "hasSupabaseEnv",
+        "getPublicSupabaseEnvStatus",
+        "getSupabaseEnv",
+        "getSupabaseServiceRoleEnv"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/supabase/middleware.ts",
+      "directives": [],
+      "imports": [
+        "@supabase/ssr",
+        "next/server",
+        "@/lib/supabase/env"
+      ],
+      "exportedFunctions": [
+        "updateSession"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/supabase/request-auth.ts",
+      "directives": [],
+      "imports": [
+        "server-only",
+        "react",
+        "./server"
+      ],
+      "exportedFunctions": [],
+      "queries": []
+    },
+    {
+      "file": "src/lib/supabase/seasonal-setting.ts",
+      "directives": [],
+      "imports": [
+        "server-only",
+        "./server",
+        "./env",
+        "@/lib/seasonal-setting"
+      ],
+      "exportedFunctions": [
+        "getSeasonalSetting"
+      ],
+      "queries": [
+        {
+          "method": "rpc",
+          "target": "get_seasonal_setting"
+        }
+      ]
+    },
+    {
+      "file": "src/lib/supabase/server.ts",
+      "directives": [],
+      "imports": [
+        "@supabase/ssr",
+        "next/headers",
+        "@/lib/supabase/env"
+      ],
+      "exportedFunctions": [
+        "createClient"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/supabase/service-role.ts",
+      "directives": [],
+      "imports": [
+        "@supabase/supabase-js",
+        "@/lib/supabase/env"
+      ],
+      "exportedFunctions": [
+        "createServiceRoleClient"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/types.ts",
+      "directives": [],
+      "imports": [
+        "@/lib/rbac"
+      ],
+      "exportedFunctions": [],
+      "queries": []
+    },
+    {
+      "file": "src/lib/ui-emojis.ts",
+      "directives": [],
+      "imports": [],
+      "exportedFunctions": [
+        "getPageEmoji",
+        "getSectionEmoji"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/lib/workspace-agent-client.ts",
+      "directives": [],
+      "imports": [
+        "zod"
+      ],
+      "exportedFunctions": [
+        "triggerWorkspaceAgent",
+        "getWorkspaceAgentRun"
+      ],
+      "queries": []
+    },
+    {
+      "file": "src/workflows/prayer-generation.ts",
+      "directives": [],
+      "imports": [
+        "workflow",
+        "@/lib/prayer-response-completion",
+        "@/lib/prayer-generation"
+      ],
+      "exportedFunctions": [
+        "finishPrayerGeneration"
+      ],
+      "queries": []
+    }
+  ],
+  "migrations": [
+    {
+      "file": "db/002_app_data_policies.sql",
+      "sha256": "67c49793cbf365e21b819e88590dbe3200323b94ed5d9e272eae7543cbd441e8"
+    },
+    {
+      "file": "db/003_audit_logs.sql",
+      "sha256": "a37a805d1d58ebb319622cd41f9143c826db92b864b6a358d1b308c9f4690725"
+    },
+    {
+      "file": "db/004_audit_log_retention.sql",
+      "sha256": "162b4a564912b5bb99baacf8c19bd2009e6be844feecaafc9d0e6719bfa15402"
+    },
+    {
+      "file": "db/005_attendance_excuse_period.sql",
+      "sha256": "8c9d42f18056bde1d57304a377c2c45eabdd95f20aa264864498d055a2aab661"
+    },
+    {
+      "file": "db/006_care_followups.sql",
+      "sha256": "4eb99c616299f8dd0a28e31c9626350ac2de40d27b04e8153f3f66de7bb2000e"
+    },
+    {
+      "file": "db/007_member_link_requests.sql",
+      "sha256": "df35c0821a32084541df566d4c09a00236ed44b104680e77eb319c4ee0b431ae"
+    },
+    {
+      "file": "db/008_secure_first_login_onboarding.sql",
+      "sha256": "5b033f41dd6ecaa13c001d0806b2d2227b6e85eb1a890693a9f40ecd7dc28910"
+    },
+    {
+      "file": "db/009_cleanup_stale_member_link_requests.sql",
+      "sha256": "f4916d33721649318b26d97eca92aa0707a01f7d7bf614ac1cd0655d6b113491"
+    },
+    {
+      "file": "db/010_admin_member_delete_policy.sql",
+      "sha256": "36a8792e9d224c8f6862a5fbf33f83a0117dff6fcc25174462a5d2117ed4e2e1"
+    },
+    {
+      "file": "db/011_member_link_request_admin_policy.sql",
+      "sha256": "1f9a762b701557e89e6ef5093d354634b913f4f62c83a7461e5ee2f1df4c63ff"
+    },
+    {
+      "file": "db/012_owner_role.sql",
+      "sha256": "bf190b32cf2aa6640bc2810599a120a008154ed6d382b94c8431c238adc0fad5"
+    },
+    {
+      "file": "db/013_owner_role_policies.sql",
+      "sha256": "59514207e892da8299157610d31f8c495e06575086328af3eca5ca9268c48253"
+    },
+    {
+      "file": "db/014_delete_role_policies.sql",
+      "sha256": "8b2fc7357f42a3de8e7e77cd9250066e636eee6357dd94409a09889df4311d99"
+    },
+    {
+      "file": "db/015_attendance_observability.sql",
+      "sha256": "c6783e2aa283755932c4c1f6b33ecae498c33139037e712b84c0a4bed9cd704d"
+    },
+    {
+      "file": "db/016_clear_attendance_import_notes.sql",
+      "sha256": "ce4663dbec1ff2f888831ee94370b142440a83b639351e94ce92636d61b219db"
+    },
+    {
+      "file": "db/017_member_english_names.sql",
+      "sha256": "c26600c36e52dce5b0bdb6019d57af6bc091167cf9ca104ea387ee6ea630dc2a"
+    },
+    {
+      "file": "db/018_deleted_auth_user_blocks.sql",
+      "sha256": "85f0ebbb7f4b19ca9571b96043c119879b377182bcdfcb0cc7b4fe43b194ca02"
+    },
+    {
+      "file": "db/019_deleted_auth_restore_requests.sql",
+      "sha256": "fc80c0ffd77dbf2e18e76ebd21ec737d941d8c07e9714e9219ac810131268e5a"
+    },
+    {
+      "file": "db/020_backfill_2026_05_31_attendance_types.sql",
+      "sha256": "662c650d7365a26607b96428e258c8a8f5543ed7b68db9c6895f99877ac3076b"
+    },
+    {
+      "file": "db/021_important_links.sql",
+      "sha256": "6041c17ff3fe04e9e088a06e45f46e055509885ebdaef19a3b3b424555feafd7"
+    },
+    {
+      "file": "db/022_member_status_messages.sql",
+      "sha256": "e740b7439bb76247af0a864e2f0f4ed4ae4567b2b53dd815cfa3e3267fe27e7a"
+    },
+    {
+      "file": "db/023_staff_leader_parity.sql",
+      "sha256": "34babbde238378b0c00279722f5e4414818bf1c8f529423f635bb74dc938f41e"
+    },
+    {
+      "file": "db/024_admin_feedback_messages.sql",
+      "sha256": "3c623caf4cf0287afc4b83e56ea3bb1d24bcaf966a0d3da683ef9656d7abecea"
+    },
+    {
+      "file": "db/025_self_service_member_profile.sql",
+      "sha256": "f4015b5bd76d6559b2ee1ae2f63c778a729debe9bbde723e8f74978db730b4ec"
+    },
+    {
+      "file": "db/026_public_dashboard_data.sql",
+      "sha256": "d70c74515f04ca6d9e9bb00b921d2234a5d92aa33af39060642d34b0a1b454c8"
+    },
+    {
+      "file": "db/027_new_family_applicants.sql",
+      "sha256": "b7f883bcfe8d416aad71afdbe705c2e94cf7dd2ec1aa2120a51f321f5462b903"
+    },
+    {
+      "file": "db/028_new_family_status_flow.sql",
+      "sha256": "d581e8d3841a9f0e8941d34ef2f7394164fdd59b9905fc67616681218a17eb33"
+    },
+    {
+      "file": "db/029_new_family_expected_group.sql",
+      "sha256": "0f149f208ad52d328d3ca70f828aaca5b6a072203316ccb1067720ae1524834d"
+    },
+    {
+      "file": "db/030_welcome_team_role.sql",
+      "sha256": "8d30b182d4f6ebb8552e2193e9e38b16625594d9c3e9285b65771f3648c6fffd"
+    },
+    {
+      "file": "db/031_welcome_team_new_family_policies.sql",
+      "sha256": "2fa8b78b3bfd9eee65febf371b341d548ab745c21236dd864cfd365fd5182ea2"
+    },
+    {
+      "file": "db/032_public_permission_role_counts.sql",
+      "sha256": "a8e60afbab8e906bc3e0f814aff907fb4b392d7de2c01170870636d348555ecf"
+    },
+    {
+      "file": "db/033_test_account_stats_exclusion.sql",
+      "sha256": "c7bf024ba654f1157d1d6a28a91a3c879db32e2c19718b32996ad82f6a57d425"
+    },
+    {
+      "file": "db/034_attendance_extra_counts.sql",
+      "sha256": "06f4a34f3ff3905404a93d0ff024182cba85540437dabdd13e669b5621f8b3bd"
+    },
+    {
+      "file": "db/035_community_leader_attendance_roles.sql",
+      "sha256": "95b695ab1443b989ba0104baa15e72a7dbd11bff01bca17467a1ad0115f34b2b"
+    },
+    {
+      "file": "db/036_public_dashboard_community_leader_role.sql",
+      "sha256": "6834ab5e0cb1fab0cbb8ed34e196f4f2982cea6901f918dc286eee277b05c53c"
+    },
+    {
+      "file": "db/037_assistant_role.sql",
+      "sha256": "335617240e90694a0acfd7e1276f68d160f86b3843e2fffb511e12250dd5fc41"
+    },
+    {
+      "file": "db/038_calendar_events.sql",
+      "sha256": "fe606b5ab302d22481b12ad6d5ee468e999c1e33345cf987295cf22471ac6c18"
+    },
+    {
+      "file": "db/039_attendance_extra_notes.sql",
+      "sha256": "c2dca3f6ba341d773e5b00caf5c1df88844e61b24608f6f826ac359abfc80722"
+    },
+    {
+      "file": "db/040_bulk_group_assignment.sql",
+      "sha256": "5431ce3ce644e07571bcadc51bad326663f937ef2c36246da922416fbcb8dbad"
+    },
+    {
+      "file": "db/041_prayer_meetings.sql",
+      "sha256": "cf73df235e7f79a0eb1d927df9242bb02c46dc31401326e31d0dc39a2a8c4f23"
+    },
+    {
+      "file": "db/042_prayer_source_links.sql",
+      "sha256": "de3bc3bd1c199022f0b05ca4bf983e53604bc3b76d356fc9d544fd2d96a4667d"
+    },
+    {
+      "file": "db/043_public_important_links.sql",
+      "sha256": "e378f720e557650791c170ab4999987b3b7e74ac0b7bf3f0d4e47a375b500ad7"
+    },
+    {
+      "file": "db/044_prayer_registered_members.sql",
+      "sha256": "7427b9623e80c18e62f68f19e58d101350e0af6c491236a9bd92c3354d1cf1f4"
+    },
+    {
+      "file": "db/045_onboarding_access_boundary.sql",
+      "sha256": "e8e365acc7816f844134a96d323cdb438c72a4ec6e39c1776f7e88b3014478b5"
+    },
+    {
+      "file": "db/046_prayer_templates.sql",
+      "sha256": "88c84bf9aafa838df33d7ad3536a3f774376c34fb9ee569eaf452f30b38882cd"
+    },
+    {
+      "file": "db/047_prayer_bible_links.sql",
+      "sha256": "d0a8fc655d66af89aa0b0c8a4c6423f188c7efea3e6993b6f972a491e10bbd5a"
+    },
+    {
+      "file": "db/048_prayer_multiple_links.sql",
+      "sha256": "abb342b8c1dd335e61d2656a7c0b7d24c28334d4203a8271b1923bcd013f3266"
+    },
+    {
+      "file": "db/049_prayer_link_labels.sql",
+      "sha256": "ce60bce9bec5fffae18857f832157d0e8bd71a644864946d7f1a82543d841e5b"
+    },
+    {
+      "file": "db/050_public_bulletin.sql",
+      "sha256": "bd31ff794ee291dd2fd082e2be870ebdc78466e4aab296115d44c735851fc10b"
+    },
+    {
+      "file": "db/051_bulletin_history.sql",
+      "sha256": "4ad94469bddda69d72d3eec32597f928f941b66d25ebf95230e9f54adda9057c"
+    },
+    {
+      "file": "db/052_prayer_generation_requests.sql",
+      "sha256": "57b3529cc911c452b3164271553a3083291dcea8be15258a51a6cd17ec071610"
+    },
+    {
+      "file": "db/053_prayer_responses_dispatch.sql",
+      "sha256": "3084f0834bc52c9f1e1e0bd46ddb6d5f3f463037028120396be68f0168503119"
+    },
+    {
+      "file": "db/054_prayer_server_completion.sql",
+      "sha256": "715092edcbb71a046fc540546ac28942c80050333ffc5fc7da8bf4918bf0df1f"
+    },
+    {
+      "file": "db/055_prayer_research_tools.sql",
+      "sha256": "5a0c4523bb198ca5be36ee3f9adf62aa6079a9e57701c960e5aaa92fd67f25e4"
+    },
+    {
+      "file": "db/056_prayer_api_usage.sql",
+      "sha256": "2d89865446a681d03e66736571703f9788b4850bea46545ac097dc181d00abde"
+    },
+    {
+      "file": "db/057_prayer_variable_songs.sql",
+      "sha256": "64c37c295ceeafe318c13faa55ddc3741e3a0898a3164b52f25c392ed097aad3"
+    },
+    {
+      "file": "db/058_prayer_generation_budget.sql",
+      "sha256": "9779ea9dc7b4d28458bdfa3ca39b41eecd55f8d6b5f54804c5ac3e73d64fa9aa"
+    },
+    {
+      "file": "db/059_prayer_score_pages.sql",
+      "sha256": "dc96a9778c8076b3242f8837567b1e3554beb191761e7f49ffef9c87206dff24"
+    },
+    {
+      "file": "db/060_remove_prayer_generation_budget.sql",
+      "sha256": "ac00c46d60fc3287665d8c93bd9de33fe750de07f0947ff5e6a92997f45723f8"
+    },
+    {
+      "file": "db/061_prayer_partial_drafts.sql",
+      "sha256": "9fde496927f5d20e9c9324da0e56aba578be779698283d4cce2b400a3d619e1d"
+    },
+    {
+      "file": "db/062_prayer_link_display_modes.sql",
+      "sha256": "89dbbc95ac46e792cc8d1a565bdb2c1ee865072bed58fa757feb6cb011632e3d"
+    },
+    {
+      "file": "db/063_atomic_attendance.sql",
+      "sha256": "d9c8b65d1bdfd0d310351535dcfa335b96fad5495f10e9f4fa485b05347175ac"
+    },
+    {
+      "file": "db/064_request_only_registration.sql",
+      "sha256": "de6a939109293e453155b4f82e1031861b59e42b0fb8c1ced62f9d0c1e99da4f"
+    },
+    {
+      "file": "db/065_web_bulletins.sql",
+      "sha256": "f6171fdf3b5dfff85a34e7e6faaacca425e8618af3f1fc9c4839dea976ce4eb7"
+    },
+    {
+      "file": "db/066_global_seasonal_setting.sql",
+      "sha256": "78e97fede5160960d62ba8fb6034f3750a4ebb8dcc88d14187d5c992f299de16"
+    },
+    {
+      "file": "db/067_delete_bulletin.sql",
+      "sha256": "43f8008a91f704401e8bbc2a1ee36edb4877f022da621edf5168f2dd2c4b8c4b"
+    },
+    {
+      "file": "db/068_sermon_materials.sql",
+      "sha256": "90fcbe194f9f3d7344dc5e1a41d255aa01eb6c8528fbcbaff95928b97cf0e700"
+    },
+    {
+      "file": "db/schema.sql",
+      "sha256": "2a67fac09eac24c30a0bbf97b6c3140cbb35b77700b53f1cc784b46839bb2345"
+    }
+  ],
+  "workflows": [
+    ".github/workflows/database-backup.yml"
+  ],
+  "tests": [
+    "test/action-tools.test.mjs",
+    "test/atomic-attendance.test.mjs",
+    "test/attendance-combined.test.mjs",
+    "test/attendance-optimistic.test.mjs",
+    "test/attendance-trend.test.mjs",
+    "test/bible-links.test.mjs",
+    "test/bulletin-announcement-priority.test.mjs",
+    "test/bulletin-announcements.test.mjs",
+    "test/bulletin-calendar.test.mjs",
+    "test/bulletin-december.test.mjs",
+    "test/bulletin-generation-actions.test.mjs",
+    "test/bulletin-generation-client.test.mjs",
+    "test/bulletin-reflection.test.mjs",
+    "test/bulletin-translation.test.mjs",
+    "test/bulletin.test.mjs",
+    "test/christmas-theme.test.mjs",
+    "test/community-home.test.mjs",
+    "test/database-backup.test.mjs",
+    "test/editorial-design.test.mjs",
+    "test/global-seasonal-setting.test.mjs",
+    "test/group-bulk-assignment.test.mjs",
+    "test/helpers/load-app-module.mjs",
+    "test/helpers/load-prayer-module.mjs",
+    "test/helpers/prayer-generation-fixture.mjs",
+    "test/i18n.test.mjs",
+    "test/load-ts-module.mjs",
+    "test/member-attendance-rates.test.mjs",
+    "test/member-field-options.test.mjs",
+    "test/member-filters.test.mjs",
+    "test/member-last-attendance.test.mjs",
+    "test/member-names.test.mjs",
+    "test/member-visibility.test.mjs",
+    "test/navigation-tools.test.mjs",
+    "test/new-family-fields.test.mjs",
+    "test/onboarding-access.test.mjs",
+    "test/performance-data.test.mjs",
+    "test/prayer-access.test.mjs",
+    "test/prayer-editor.test.mjs",
+    "test/prayer-generation-actions.test.mjs",
+    "test/prayer-generation-draft.test.mjs",
+    "test/prayer-generation-mcp.test.mjs",
+    "test/prayer-generation-sql.test.mjs",
+    "test/prayer-generation.test.mjs",
+    "test/prayer-image-link.test.mjs",
+    "test/prayer-meetings.test.mjs",
+    "test/prayer-multiple-links.test.mjs",
+    "test/prayer-partial-result.test.mjs",
+    "test/prayer-program.test.mjs",
+    "test/prayer-response-completion.test.mjs",
+    "test/prayer-responses.test.mjs",
+    "test/prayer-share-link.test.mjs",
+    "test/prayer-source-reader.test.mjs",
+    "test/prayer-source-search.test.mjs",
+    "test/prayer-templates.test.mjs",
+    "test/prayer-usage.test.mjs",
+    "test/public-links.test.mjs",
+    "test/rbac.test.mjs",
+    "test/request-only-registration-reader.test.mjs",
+    "test/request-only-registration.test.mjs",
+    "test/role-policy.test.mjs",
+    "test/sermons-sql.test.mjs",
+    "test/sermons.test.mjs",
+    "test/sign-out-confirmation.test.mjs",
+    "test/sql/bulletin.sql",
+    "test/sql/onboarding-access.sql",
+    "test/sql/prayer-generation.sql",
+    "test/sql/prayer-meetings.sql",
+    "test/sql/prayer-templates.sql",
+    "test/sql/public-links.sql",
+    "test/sql/storage-fixture.sql",
+    "test/supabase-queries.test.mjs",
+    "test/theme-default.test.mjs",
+    "test/theme.test.mjs",
+    "test/ui-emojis.test.mjs",
+    "test/web-bulletin-sql.test.mjs",
+    "test/web-bulletin.test.mjs",
+    "test/welcome-attendance-action.test.mjs",
+    "test/workspace-agent-client.test.mjs"
+  ],
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test",
+    "import:attendance:2026": "node scripts/import-attendance-2026.mjs"
+  },
+  "dependencies": [
+    {
+      "name": "@dnd-kit/core",
+      "requested": "^6.3.1",
+      "locked": "6.3.1"
+    },
+    {
+      "name": "@dnd-kit/sortable",
+      "requested": "^10.0.0",
+      "locked": "10.0.0"
+    },
+    {
+      "name": "@dnd-kit/utilities",
+      "requested": "^3.2.2",
+      "locked": "3.2.2"
+    },
+    {
+      "name": "@modelcontextprotocol/sdk",
+      "requested": "1.32.2",
+      "locked": "1.32.2"
+    },
+    {
+      "name": "@supabase/ssr",
+      "requested": "latest",
+      "locked": "0.10.3"
+    },
+    {
+      "name": "@supabase/supabase-js",
+      "requested": "latest",
+      "locked": "2.106.2"
+    },
+    {
+      "name": "cheerio",
+      "requested": "^1.1.2",
+      "locked": "1.1.2"
+    },
+    {
+      "name": "entities",
+      "requested": "^8.1.0",
+      "locked": "8.1.0"
+    },
+    {
+      "name": "lucide-react",
+      "requested": "^1.46.0",
+      "locked": "1.46.0"
+    },
+    {
+      "name": "next",
+      "requested": "latest",
+      "locked": "16.2.6"
+    },
+    {
+      "name": "qrcode.react",
+      "requested": "^4.2.0",
+      "locked": "4.2.0"
+    },
+    {
+      "name": "react",
+      "requested": "latest",
+      "locked": "19.2.6"
+    },
+    {
+      "name": "react-dom",
+      "requested": "latest",
+      "locked": "19.2.6"
+    },
+    {
+      "name": "workflow",
+      "requested": "^5.5.0",
+      "locked": "5.5.0"
+    },
+    {
+      "name": "zod",
+      "requested": "latest",
+      "locked": "4.6.7"
+    },
+    {
+      "name": "@electric-sql/pglite",
+      "requested": "0.5.15",
+      "locked": "0.5.15"
+    },
+    {
+      "name": "@types/node",
+      "requested": "latest",
+      "locked": "25.9.1"
+    },
+    {
+      "name": "@types/react",
+      "requested": "latest",
+      "locked": "19.2.15"
+    },
+    {
+      "name": "@types/react-dom",
+      "requested": "latest",
+      "locked": "19.2.3"
+    },
+    {
+      "name": "eslint",
+      "requested": "latest",
+      "locked": "9.39.4"
+    },
+    {
+      "name": "eslint-config-next",
+      "requested": "latest",
+      "locked": "16.2.6"
+    },
+    {
+      "name": "typescript",
+      "requested": "latest",
+      "locked": "6.0.3"
+    }
+  ]
+}

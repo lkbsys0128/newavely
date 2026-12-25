@@ -7,6 +7,19 @@ const row = (body, id = "manual") => ({ id, title: "모임", body, url: "", imag
 const dates = text => Array.from(bulletinEventDates(row(text), "2026-12-06", "2026-12-01"));
 const { mergeAnnouncementCalendar } = loadTsModule("../src/lib/bulletin-announcements.ts");
 
+test("calendar event markers use an accent bar distinct from seasonal snow", () => {
+  const css = readFileSync(new URL("../src/components/bulletin-calendar.module.css", import.meta.url), "utf8");
+  const marker = css.match(/\.marker i\s*\{([^}]+)\}/)?.[1] ?? "";
+  assert.match(marker, /width:\s*14px/);
+  assert.match(marker, /height:\s*4px/);
+  assert.match(marker, /background:\s*var\(--accent\)/);
+  assert.match(marker, /flex:\s*0 0 14px/);
+  assert.doesNotMatch(marker, /currentColor|50%/);
+  const component = readFileSync(new URL("../src/components/bulletin-calendar.tsx", import.meta.url), "utf8");
+  assert.match(component, /styles\.marker\} aria-hidden="true"/);
+  assert.match(component, /bulletinCalendarEvents.*\$\{count\}/);
+});
+
 test("calendar removes link-only duplicates and keeps current announcement links", () => {
   const announcements = [
     { ...row("12월 13일 2부 예배", "announcement-1"), title: "수료식", url: "https://example.com/form" },
@@ -30,6 +43,27 @@ test("calendar keeps same-title events with different times, dates or people", (
   const items = [row("12월 13일 오후 2시", "one"), row("12월 13일 오후 4시", "two"), row("12월 20일 오후 2시", "three"), { ...row("12월 13일 오후 2시", "four"), person: "다른 담당자" }];
   const content = { sections: [{ title: "캘린더", visible: true, rows: items }] };
   assert.equal(bulletinCalendarRows(content).length, 4);
+});
+
+test("a repeated date in a range does not add an unknown-time copy to the published day", () => {
+  const notice = { ...row("12월 7일~12월 19일 새벽 5:00, 12/18 특송", "sheet-0-row-11"), title: "연말 특별 새벽 기도" };
+  const event = (id, time, changes = {}) => ({ ...notice, id,
+    schedule: { sourceId: notice.id, date: "2026-12-18", time, allDay: false, ...changes } });
+  const timed = event("generated-sheet-0-row-11-10", "05:00");
+  const unknown = event("generated-sheet-0-row-11-12", "");
+  const calendar = rows => Array.from(bulletinCalendarRows({ sections: [
+    { title: "광고", visible: true, rows: [notice] },
+    { title: "캘린더", visible: true, rows },
+  ] }));
+  assert.deepEqual(calendar([timed, unknown]), [timed]);
+  assert.deepEqual(calendar([unknown, timed]), [timed]);
+  const distinct = [timed, event("late", "07:00"), event("other-day", "", { date: "2026-12-19" }),
+    event("all-day", "", { allDay: true }), { ...unknown, id: "other-person", person: "담당자" }];
+  assert.deepEqual(calendar([unknown, ...distinct]), distinct);
+  for (const sourceId of ["", "other-notice"]) {
+    const separate = event("separate", "", { sourceId });
+    assert.deepEqual(calendar([timed, separate]), [timed, separate]);
+  }
 });
 
 test("calendar sync removes stale link duplicates, remains idempotent and preserves unrelated manual events", () => {

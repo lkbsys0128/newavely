@@ -16,10 +16,10 @@ export function loadTsModule(path) {
       target: ts.ScriptTarget.ES2022,
     },
   }).outputText;
-  const module = { exports: {} };
+  const loadedModule = { exports: {} };
   const context = vm.createContext({
-    exports: module.exports,
-    module,
+    exports: loadedModule.exports,
+    module: loadedModule,
     require: (specifier) => {
       if (specifier === "entities") return entities;
       if (specifier.startsWith(".")) {
@@ -29,8 +29,9 @@ export function loadTsModule(path) {
       return require(specifier);
     },
     URL, URLSearchParams, AbortSignal, fetch, crypto: webcrypto, structuredClone,
+    process: { env: {} },
   });
 
   new vm.Script(compiled, { filename: path }).runInContext(context);
-  return module.exports;
+  return loadedModule.exports;
 }

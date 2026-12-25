@@ -1,5 +1,35 @@
 # Sermon Materials and Bulletin Preparation
 
+## Prayer rotation
+
+In Basic Info, set the first Sunday and enter one name per line in service
+order. Saving the shared list applies it to the open editor without saving or
+publishing that bulletin. New and copied editions count calendar Sundays from
+the first date, wrapping at the end. Existing editions retain their assignments
+unless an editor applies the rotation. Change either name directly for a
+one-week exception. Do not send the roster to AI or include it in snapshots.
+
+## PDF intake
+
+In the sermon editor, import a text manuscript (제목 / 본문) and a group guide
+separately. The manuscript updates title, passage, Bible link and manuscript only.
+Guides use numbered statements with one single-quoted answer each, followed by
+explanations. 도입 and 나눔 질문 are optional and unchecked initially. Review
+word wrapping, title, date, passage and private leader directions before saving.
+The date in a recognized filename must match the selected service date.
+Scans, encrypted files and unrecognized formats require manual entry.
+
+For a late guide, use the Korean discussion tab in the bulletin editor or select a
+ready sermon and apply reflections only. Direct PDF import does not translate:
+review stale English fields, or use the existing authorized sharing generator on
+the saved sermon, then apply just its bilingual reflections. Full sermon import
+is a separate replacement action. Neither action publishes a bulletin.
+
+PDF.js loads on demand and reads files in the browser (10 MiB, 60 pages,
+60,000 characters). No file storage, additional cron, DB changes or provider
+requests are required for extraction. Existing save, AI and publish permissions
+still apply. Test with synthetic guides via node --test test/sermon-pdf.test.mjs.
+
 ## Available workflow
 
 1. A registered owner/admin opens `/sermons`, writes structured sermon materials,

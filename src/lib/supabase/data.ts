@@ -1,4 +1,8 @@
 import { type Role } from "@/lib/rbac";
+import { defaultAuditFilters, type AuditPage } from "@/lib/audit-search";
+import { AccountAccessError, classifyDataLoadError, dataLoadMessageKey } from "@/lib/data-load-errors";
+import { translate } from "@/lib/i18n";
+import { getRenderMemberRow, readCurrentMemberRow } from "@/lib/supabase/current-member-row";
 import type {
   AdminFeedbackMessage,
   AttendanceExtraCount,
@@ -163,15 +167,12 @@ type DbImportantLink = {
   creator?: { name: string | null } | Array<{ name: string | null }> | null;
 };
 
-type DbMemberStatusMessage = {
+type DbCommunityNote = {
   member_id: string;
+  member_name: string;
+  group_name: string | null;
   message: string;
   updated_at: string;
-  members?: { name: string | null; custom_fields: Record<string, unknown> | null; groups?: { name: string | null } | Array<{ name: string | null }> | null } | Array<{
-    name: string | null;
-    custom_fields: Record<string, unknown> | null;
-    groups?: { name: string | null } | Array<{ name: string | null }> | null;
-  }> | null;
 };
 
 type DbAdminFeedbackMessage = {
@@ -242,24 +243,22 @@ async function getDeletedAuthUserBlock(supabase: SupabaseClient, authUserId: str
 export async function getOrCreateCurrentMember(
   supabase: SupabaseClient,
   user: { id: string; email?: string; name?: string },
+  options: { renderSnapshot?: boolean } = {},
 ) {
   const deletedAuthUser = await getDeletedAuthUserBlock(supabase, user.id);
   if (deletedAuthUser) {
-    throw new Error(
+    throw new AccountAccessError("account_deleted",
       `이 Google 계정은 이전에 삭제된 멤버 계정과 연결되어 있어 지금은 로그인할 수 없습니다. 다시 활성화가 필요하면 Newavely 운영 관리자에게 연락해주세요.`,
     );
   }
 
-  const { data: existing, error: existingError } = await supabase
-    .from("members")
-    .select("id, group_id, role, status")
-    .eq("auth_user_id", user.id)
-    .maybeSingle();
+  const readMember = options.renderSnapshot ? getRenderMemberRow : readCurrentMemberRow;
+  const { data: existing, error: existingError } = await readMember(supabase, user.id);
 
   if (existingError) throw existingError;
   if (existing) {
     if (existing.status === "inactive") {
-      throw new Error("이 계정은 현재 비활성화되어 로그인할 수 없습니다. 다시 활성화가 필요하면 Newavely 운영 관리자에게 연락해주세요.");
+      throw new AccountAccessError("account_inactive", "이 계정은 현재 비활성화되어 로그인할 수 없습니다. 다시 활성화가 필요하면 Newavely 운영 관리자에게 연락해주세요.");
     }
 
     return {
@@ -314,64 +313,58 @@ export async function ensureAttendanceEvent(
   supabase: SupabaseClient,
   options: { autoCreateSundayWorship?: boolean; createdByMemberId?: string; targetDate?: string } = {},
 ) {
-  const { count: eventCount, error: eventCountError } = await supabase
-    .from("attendance_events")
-    .select("id", { count: "exact", head: true });
+  return createAttendanceEvents(supabase,
+    options.autoCreateSundayWorship ? options.targetDate || getLosAngelesMostRecentSunday() : "2026-05-24",
+    [...DEFAULT_ATTENDANCE_TITLES], !options.autoCreateSundayWorship);
+}
 
-  if (eventCountError) throw eventCountError;
-
-  const eventsToEnsure: Array<{ event_date: string; title: string; created_by_member_id?: string }> = [];
-  if (options.autoCreateSundayWorship) {
-    const eventDate = options.targetDate || getLosAngelesMostRecentSunday();
-    for (const title of DEFAULT_ATTENDANCE_TITLES) {
-      const event = {
-        event_date: eventDate,
-        title,
-        ...(options.createdByMemberId ? { created_by_member_id: options.createdByMemberId } : {}),
-      };
-      eventsToEnsure.push(event);
-    }
-  } else if (!eventCount) {
-    for (const title of DEFAULT_ATTENDANCE_TITLES) {
-      eventsToEnsure.push({
-        event_date: "2026-05-24",
-        title,
-        ...(options.createdByMemberId ? { created_by_member_id: options.createdByMemberId } : {}),
-      });
-    }
-  }
-
-  for (const event of eventsToEnsure) {
-    const { data: existingEvent, error: existingEventError } = await supabase
-      .from("attendance_events")
-      .select("id")
-      .eq("event_date", event.event_date)
-      .eq("title", event.title)
-      .limit(1)
-      .maybeSingle();
-
-    if (existingEventError) throw existingEventError;
-    if (existingEvent) continue;
-
-    const { error } = await supabase.from("attendance_events").insert(event);
-    if (error) throw error;
-  }
+export async function createAttendanceEvents(
+  supabase: SupabaseClient, eventDate: string, titles: string[], onlyIfEmpty = false,
+) {
+  const { data, error } = await supabase.rpc("ensure_attendance_events", {
+    p_event_date: eventDate, p_titles: titles, p_only_if_empty: onlyIfEmpty,
+  });
+  if (error) throw error;
+  return (data ?? []) as string[];
 }
 
 export function formatSupabaseError(error: unknown) {
-  if (error instanceof Error) return error.message;
-  if (error && typeof error === "object") {
-    const maybeError = error as { message?: unknown; details?: unknown; hint?: unknown; code?: unknown };
-    return [maybeError.message, maybeError.details, maybeError.hint, maybeError.code]
-      .filter(Boolean)
-      .map(String)
-      .join(" · ");
-  }
+  return translate("ko", dataLoadMessageKey(classifyDataLoadError(error)));
+}
 
-  return String(error);
+export async function getViewerDisplayName(supabase: SupabaseClient, memberId: string) {
+  const { data, error } = await supabase.from("members").select("name,english_name:custom_fields->english_name")
+    .eq("id", memberId).maybeSingle();
+  if (error) throw error;
+  return data ? formatMemberDisplayName({name: data.name, customFields: {english_name: data.english_name}}) : undefined;
+}
+
+export async function getGroupChoices(supabase: SupabaseClient): Promise<Pick<Group, "id" | "name">[]> {
+  const { data, error } = await supabase.from("groups").select("id, name").order("name");
+  if (error) throw error;
+  return data ?? [];
+}
+
+async function readDashboardEvents(supabase: SupabaseClient, ensureSunday = false) {
+  const read = () => measureServerWork("query.attendance-events", () => supabase
+    .from("attendance_events")
+    .select("id, event_date, title")
+    .order("event_date", { ascending: false })
+    .order("title", { ascending: true }));
+  const sunday = ensureSunday ? getLosAngelesMostRecentSunday() : null;
+  const result = await read();
+  if (!sunday || result.error) return result;
+  // Reuse the list the page needs anyway. Only the locked RPC may fill a missing event.
+  const complete = DEFAULT_ATTENDANCE_TITLES.every(title =>
+    result.data?.some(event => event.event_date === sunday && event.title === title));
+  if (complete) return result;
+  await ensureAttendanceEvent(supabase, { autoCreateSundayWorship: true, targetDate: sunday });
+  // Even a no-op can mean the cron or another leader created the pair after our read.
+  return read();
 }
 
 export async function getDashboardData(supabase: SupabaseClient, selectedEventId?: string, options: {
+  ensureSunday?: boolean;
   attendanceHistory?: boolean;
   careFollowups?: boolean;
   attendanceEvents?: boolean;
@@ -392,15 +385,11 @@ export async function getDashboardData(supabase: SupabaseClient, selectedEventId
     { data: groupsData, error: groupsError },
     { data: membersData, error: membersError },
   ] = await Promise.all([
-    options.attendanceEvents === false ? Promise.resolve({ data: [], error: null }) : supabase
-      .from("attendance_events")
-      .select("id, event_date, title")
-      .order("event_date", { ascending: false })
-      .order("title", { ascending: true }),
-    supabase
+    options.attendanceEvents === false ? Promise.resolve({ data: [], error: null }) : readDashboardEvents(supabase, options.ensureSunday),
+    measureServerWork("query.groups", () => supabase
       .from("groups")
       .select("id, name, leader_member_id, leader:members!groups_leader_member_id_fkey(name)")
-      .order("name"),
+      .order("name")),
     measureServerWork("query.members", () => membersQuery),
   ]);
 
@@ -519,14 +508,14 @@ export async function getPublicDashboardData(supabase: SupabaseClient, selectedE
     { data: membersData, error: membersError },
     { data: roleCountsData, error: roleCountsError },
   ] = await Promise.all([
-    existingEvents ? existingEvents.then((events) => ({ data: events.map((event) => ({ id: event.id, event_date: event.eventDate, title: event.title })), error: null })) : supabase
+    existingEvents ? existingEvents.then((events) => ({ data: events.map((event) => ({ id: event.id, event_date: event.eventDate, title: event.title })), error: null })) : measureServerWork("query.attendance-events", () => supabase
       .from("attendance_events")
       .select("id, event_date, title")
       .order("event_date", { ascending: false })
-      .order("title", { ascending: true }),
-    supabase.rpc("get_public_dashboard_groups"),
-    supabase.rpc("get_public_dashboard_members"),
-    includeRoleCounts ? supabase.rpc("get_public_permission_role_counts") : Promise.resolve({ data: [], error: null }),
+      .order("title", { ascending: true })),
+    measureServerWork("query.common-groups", () => supabase.rpc("get_public_dashboard_groups")),
+    measureServerWork("query.common-members", () => supabase.rpc("get_public_dashboard_members")),
+    includeRoleCounts ? measureServerWork("query.role-counts", () => supabase.rpc("get_public_permission_role_counts")) : Promise.resolve({ data: [], error: null }),
   ]);
 
   if (eventsError) throw eventsError;
@@ -614,18 +603,17 @@ export async function getCustomFieldDefinitions(supabase: SupabaseClient) {
   }));
 }
 
-export async function getAuditLogs(supabase: SupabaseClient) {
-  const { data, error } = await supabase
-    .from("audit_logs")
-    .select(
-      "id, action, target_table, target_id, before_data, after_data, metadata, created_at, actor:members!audit_logs_actor_member_id_fkey(name)",
-    )
-    .order("created_at", { ascending: false })
-    .limit(100);
+export async function getAuditLogs(supabase: SupabaseClient, filters = defaultAuditFilters, page = 1): Promise<AuditPage> {
+  const { data, error } = await supabase.rpc("search_audit_logs_by_person", {
+    p_scope: filters.scope,
+    p_name: filters.name.trim(), p_category: filters.category, p_period: filters.period,
+    p_start: filters.period === "custom" ? filters.start : null,
+    p_end: filters.period === "custom" ? filters.end : null, p_page: page,
+  });
 
   if (error) throw error;
 
-  const logs = data as unknown as DbAuditLog[];
+  const logs = data.items as DbAuditLog[];
   const eventIds = new Set<string>();
   const memberIds = new Set<string>();
 
@@ -667,8 +655,9 @@ export async function getAuditLogs(supabase: SupabaseClient) {
     }
   }
 
-  return logs.map<AuditLog>((log) => {
+  const items = logs.map<AuditLog>((log) => {
     const actor = Array.isArray(log.actor) ? log.actor[0] : log.actor;
+    const requester = log.action === "member.restore_deleted_auth_user.request" ? log.after_data?.name : undefined;
     const logEventIds = getAuditLogEventIds(log);
     const logMemberIds = getAuditLogMemberIds(log);
     return {
@@ -676,7 +665,7 @@ export async function getAuditLogs(supabase: SupabaseClient) {
       action: log.action,
       targetTable: log.target_table,
       targetId: log.target_id,
-      actorName: actor?.name ?? "알 수 없음",
+      actorName: actor?.name ?? (typeof requester === "string" ? requester : ""),
       beforeData: log.before_data,
       afterData: log.after_data,
       metadata: log.metadata ?? {},
@@ -685,6 +674,7 @@ export async function getAuditLogs(supabase: SupabaseClient) {
       createdAt: log.created_at,
     };
   });
+  return { items, total: data.total, page: data.page };
 }
 
 function getAuditLogEventIds(log: DbAuditLog) {
@@ -707,10 +697,14 @@ function getAuditLogEventIds(log: DbAuditLog) {
 function getAuditLogMemberIds(log: DbAuditLog) {
   const ids = new Set<string>();
   const collect = (value: unknown) => {
-    if (typeof value === "string" && value.trim()) ids.add(value);
+    if (typeof value === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value)) ids.add(value);
   };
 
   collect(log.metadata?.memberId);
+  collect(log.metadata?.member);
+  collect(log.metadata?.targetMemberId);
+  collect(log.before_data?.target_member_id);
+  collect(log.after_data?.target_member_id);
   if (Array.isArray(log.metadata?.memberIds)) {
     for (const memberId of log.metadata.memberIds) collect(memberId);
   }
@@ -775,29 +769,54 @@ export async function getCalendarEvents(supabase: SupabaseClient): Promise<Calen
 }
 
 export async function getMemberStatusMessages(supabase: SupabaseClient): Promise<MemberStatusMessage[]> {
+  const { data, error } = await supabase.rpc("get_community_notes");
+  if (error) {
+    if (["42P01", "42883", "PGRST202"].includes(error.code)) return [];
+    throw error;
+  }
+  return ((data ?? []) as DbCommunityNote[]).map((row) => ({
+    memberId: row.member_id,
+    memberName: row.member_name,
+    groupName: row.group_name ?? "",
+    message: row.message,
+    updatedAt: row.updated_at,
+  }));
+}
+
+export async function getMyMemberStatusMessage(supabase: SupabaseClient, memberId: string): Promise<MemberStatusMessage[]> {
   const { data, error } = await supabase
     .from("member_status_messages")
-    .select("member_id, message, updated_at, members!member_status_messages_member_id_fkey(name, custom_fields, groups!members_group_id_fkey(name))")
-    .order("updated_at", { ascending: false })
-    .limit(24);
+    .select("message, updated_at")
+    .eq("member_id", memberId)
+    .maybeSingle();
 
   if (error) {
     if (error.code === "42P01") return [];
     throw error;
   }
+  return data ? [{ memberId, memberName: "", groupName: "", message: data.message, updatedAt: data.updated_at }] : [];
+}
 
-  return ((data ?? []) as unknown as DbMemberStatusMessage[]).map((status) => {
-    const member = Array.isArray(status.members) ? status.members[0] : status.members;
-    const group = Array.isArray(member?.groups) ? member?.groups[0] : member?.groups;
+export async function getFeedbackAlerts(
+  supabase: SupabaseClient,
+): Promise<Pick<AdminFeedbackMessage, "id" | "title" | "status" | "reporterName">[]> {
+  // Match the inbox window before filtering active messages in the notification bar.
+  const { data, error } = await supabase.from("admin_feedback_messages")
+    .select("id,title,status,reporter:members!admin_feedback_messages_reporter_member_id_fkey(name,english_name:custom_fields->english_name)")
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (error) {
+    if (error.code === "42P01") return [];
+    throw error;
+  }
+  return (data ?? []).map(({ id, title, status, reporter }) => {
+    const member = Array.isArray(reporter) ? reporter[0] : reporter;
     return {
-      memberId: status.member_id,
-      memberName: formatMemberDisplayName({
+      id, title, status,
+      reporterName: formatMemberDisplayName({
         name: member?.name ?? "알 수 없음",
-        customFields: member?.custom_fields ?? {},
+        customFields: { english_name: member?.english_name },
       }),
-      groupName: group?.name ?? "미배정",
-      message: status.message,
-      updatedAt: status.updated_at,
     };
   });
 }
