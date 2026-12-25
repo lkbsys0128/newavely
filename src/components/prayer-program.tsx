@@ -11,7 +11,7 @@ import { useLanguage } from "@/components/language-provider";
 import { EditionDate } from "@/components/weekly-edition";
 import { WaveLine } from "@/components/wave-line";
 import { MemberAvatar } from "./member-avatar";
-import { resolvePrayerLine, type PrayerLeader } from "@/lib/prayer-leaders";
+import { displayPrayerLabel, resolvePrayerLine, type PrayerLeader } from "@/lib/prayer-leaders";
 import type { PrayerEntry, PrayerMeeting } from "@/lib/prayer-meetings";
 
 // The sharing step belongs to the reader, never to public meeting data or AI prompts.
@@ -45,6 +45,41 @@ export function PrayerMasthead({ meeting, children, sharing = false }: { meeting
   </header>;
 }
 
+function PrayerLeaderName({ name, label, avatar }: { name: string; label: string; avatar: Avatar }) {
+  const { t } = useLanguage();
+  const id = useId();
+  const card = useRef<HTMLSpanElement>(null);
+  const preview = useRef(false);
+
+  function peek(button: HTMLButtonElement) {
+    if (!card.current?.showPopover || card.current.matches(":popover-open")) return;
+    preview.current = true;
+    card.current.showPopover({ source: button });
+  }
+
+  return <span className="prayer-leader" onPointerLeave={event => {
+    if (event.pointerType === "mouse" && preview.current && !event.currentTarget.matches(":focus-within")) {
+      card.current?.hidePopover();
+    }
+  }}>
+    <button type="button" className="prayer-leader-name" popoverTarget={id}
+      aria-label={`${name} · ${t("profileView")}`}
+      onPointerEnter={event => { if (event.pointerType === "mouse") peek(event.currentTarget); }}
+      onFocus={event => { if (event.currentTarget.matches(":focus-visible")) peek(event.currentTarget); }}
+      onBlur={() => card.current?.hidePopover?.()}
+      onClick={event => {
+        // A first click keeps the hover/focus preview open; the next toggles it closed.
+        if (preview.current && card.current?.matches(":popover-open")) event.preventDefault();
+        preview.current = false;
+      }}>{name}</button>
+    <span ref={card} id={id} popover="auto" role="group" aria-label={name} className="prayer-leader-card"
+      onBeforeToggle={event => { if (event.newState === "closed") preview.current = false; }}>
+      <MemberAvatar value={avatar} size="large" />
+      <span><strong>{name}</strong><small>{label}</small></span>
+    </span>
+  </span>;
+}
+
 function EntryDetail({ entry, leaders, publicPresets }: {
   entry: PrayerEntry; leaders: PrayerLeader[]; publicPresets?: (Avatar["preset"] | undefined)[];
 }) {
@@ -56,14 +91,13 @@ function EntryDetail({ entry, leaders, publicPresets }: {
       const preset = publicPresets?.[i];
       const avatar: Avatar | undefined = leader?.avatar ?? (preset ? { kind: "preset", preset } : undefined);
       if (!avatar && !assigned && !(label && !name)) {
-        return <span className="prayer-line" key={i}>{line}</span>;
+        return <span className="prayer-line" key={i}>{displayPrayerLabel(line)}</span>;
       }
+      const heading = locale === "en" && key ? t(key) : label || t("prayerKind");
       return <span className={name ? "prayer-line prayer-line-pair" : "prayer-line"} key={i}>
-        <span>{locale === "en" && key ? t(key) : label || t("prayerKind")}</span>
-        {name && <span className="prayer-leader">
-          {avatar && <MemberAvatar value={avatar} />}
-          <span>{name}</span>
-        </span>}
+        <span>{heading}</span>
+        {name && (avatar ? <PrayerLeaderName name={name} label={heading} avatar={avatar} />
+          : <span className="prayer-leader">{name}</span>)}
       </span>;
     })}</p>;
   }
@@ -155,8 +189,8 @@ export function PrayerProgram({ meeting, leaders = [], viewer, sharingRef }: {
         {sequence}
         {kind && !labeledPrayer && entry.detail && <h2 className="prayer-worship-kind">{t(kind)}</h2>}
         <div className="prayer-worship-content">
-          {!kind && entry.detail && <h2>{entry.title}</h2>}
-          {detail ?? <p>{entry.title}</p>}
+          {!kind && entry.detail && <h2>{displayPrayerLabel(entry.title)}</h2>}
+          {detail ?? <p>{displayPrayerLabel(entry.title)}</p>}
           <PrayerEntryLinks entry={entry} />
         </div></>}
       </li>;
