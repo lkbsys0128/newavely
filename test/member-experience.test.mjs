@@ -596,6 +596,9 @@ test("prayer attendance is available after saving and can only be recorded by ad
     const avatars = read("db/090_prayer_topic_avatars.sql").trimEnd();
     assert.ok(schema.includes(avatars));
     await setup(avatars);
+    const sharingAudit = read("db/098_shared_prayer_audit.sql").trimEnd();
+    assert.ok(schema.includes(sharingAudit));
+    await setup(sharingAudit);
     // Do not silently approve pending records when installing the new policy.
     const pending = await run(1, "view", {}, current);
     assert.equal(pending.canShare, false);
@@ -631,9 +634,72 @@ test("prayer attendance is available after saving and can only be recorded by ad
     const [shared] = await gathering(3, "prayers", { session: currentSession });
     assert.deepEqual(shared.avatar, { kind: "preset", preset: "bible-noah" });
     assert.equal(await gathering(4, "prayers", { session: currentSession }), null);
+    const shareEdit = { session: currentSession, consent: true, revision: shared.revision, body: "Synthetic revised topic" };
+    await setup("alter table public.audit_logs add constraint fixture_reject_topic_edit check (action <> 'prayer.share.update')");
+    await assert.rejects(gathering(1, "share", shareEdit), /fixture_reject_topic_edit/);
+    assert.equal((await gathering(1, "prayers", { session: currentSession }))[0].body, "Today");
+    await setup("alter table public.audit_logs drop constraint fixture_reject_topic_edit");
+    assert.deepEqual(await gathering(1, "share", shareEdit), { ok: true });
+    assert.deepEqual(await gathering(1, "share", shareEdit), { error: "changed" });
+
+    const delegateShare = { session: currentSession, ...member(3), consent: true, body: "Synthetic proxy topic" };
+    assert.equal(await gathering(4, "share_for", delegateShare), null);
+    assert.deepEqual(await gathering(9, "share_for", delegateShare), { ok: true });
+    const beforeProxyEdit = (await gathering(9, "board", { session: currentSession })).find(person => person.member === id(103));
+    assert.deepEqual(await gathering(9, "share_for", {
+      ...delegateShare, revision: beforeProxyEdit.revision, body: "Synthetic proxy revision",
+    }), { ok: true });
+    const ownTopic = (await gathering(3, "board", { session: currentSession })).find(person => person.mine);
+    assert.deepEqual(await gathering(3, "withdraw", { session: currentSession, revision: beforeProxyEdit.revision }), { error: "changed" });
+    assert.deepEqual(await gathering(3, "withdraw", { session: currentSession, revision: ownTopic.revision }), { ok: true });
     await setup(`update app_private.gatherings set prayer_sharing_closed=true where prayer_id='${current}';`);
     assert.equal((await run(1, "view", {}, current)).canShare, false);
     assert.equal(await gathering(1, "board", { session: currentSession }), null);
+    assert.deepEqual(await gathering(1, "erase_closed"), { ok: true });
+    assert.deepEqual(await gathering(1, "erase_closed"), { ok: true });
+
+    await setup("select 1");
+    const topicAudit = session => db.query(`
+      select action, actor_member_id, metadata, before_data, after_data
+      from public.audit_logs
+      where target_id=$1 and action like 'prayer.%'
+      order by action, actor_member_id`, [session]);
+    const prayerLogs = (await topicAudit(currentSession)).rows;
+    const seattleDate = await query(`select ${today}::text v`);
+    assert.deepEqual(prayerLogs, [
+      ["prayer.share.create", id(101), id(101)],
+      ["prayer.share.update", id(101), id(101)],
+      ["prayer.share.withdraw", id(101), id(101)],
+      ["prayer.share.withdraw", id(103), id(103)],
+      ["prayer.share_for.create", id(109), id(103)],
+      ["prayer.share_for.update", id(109), id(103)],
+    ].map(([action, actor_member_id, subject]) => ({
+      action, actor_member_id,
+      metadata: { member: subject, meetingDate: seattleDate, meetingKind: "prayer" },
+      before_data: null, after_data: null,
+    })));
+
+    await setup(`update public.groups set leader_member_id='${id(104)}' where id='${id(30)}';
+      insert into public.attendance_events(id, event_date, title)
+        values('${id(40)}', ${today}, '순모임');`);
+    const group = await gathering(4, "open", { source: id(40), scope: id(30) });
+    assert.ok(group.code);
+    assert.deepEqual(await gathering(3, "check", group), { ok: true });
+    assert.deepEqual(await gathering(3, "share", { session: group.session, consent: true, body: "Synthetic group topic" }), { ok: true });
+    const [groupTopic] = await gathering(3, "prayers", group);
+    assert.deepEqual(await gathering(3, "withdraw", { session: group.session, revision: groupTopic.revision }), { ok: true });
+    await assert.rejects(query("select public.search_audit_logs_by_person('all', '', 'prayer') v"), /unavailable/);
+    await setup(`update public.groups set name='Renamed group' where id='${id(30)}';`);
+    assert.deepEqual((await topicAudit(group.session)).rows, [
+      "prayer.share.create", "prayer.share.withdraw",
+    ].map(action => ({
+      action, actor_member_id: id(103),
+      metadata: { member: id(103), meetingDate: seattleDate, meetingKind: "group", groupName: "Fixture group" },
+      before_data: null, after_data: null,
+    })));
+    await signedIn(1);
+    const groupAuditPage = await query("select public.search_audit_logs_by_person('actor', 'Person 1', 'prayer') v");
+    assert.equal(groupAuditPage.items.filter(log => log.target_id === group.session).length, 2);
 
     const past = await run(1, "view", {}, recent);
     assert.equal(past.past, true);

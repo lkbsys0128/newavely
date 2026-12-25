@@ -17,7 +17,7 @@
 | 순장 직접 출석만 존재 | 본인만 | 별도 본인 확인 필요 | 불가 |
 | 확인된 동일 회차 일반 참석자 | 본인만 | 재시도 멱등 | 유효한 동의 글만 열람, 자기 글만 공유·수정·철회 |
 
-POST /api/member-space → 로그인 세션으로 my_sermon_notes / my_gatherings / my_prayer_attendance. RPC는 고정 빈 search_path, 역할별 실행 권한 및 독립적 주체 검사를 사용한다. app_private 테이블은 RLS 기본 거부, 직접 접근 권한 없음. 노트/기도제목을 공개 조회·SSR·요청 URL·감사 로그·외부 서비스·영속 웹스토리지에 넣지 않는다. 응답은 private, no-store. 운영 DB 관리자와 백업에 대한 종단간 암호화는 아니다. 요청 본문 기록이나 세션 재생 도구를 활성화하지 않는다.
+POST /api/member-space → 로그인 세션으로 my_sermon_notes / my_gatherings / my_prayer_attendance. RPC는 고정 빈 search_path, 역할별 실행 권한 및 독립적 주체 검사를 사용한다. app_private 테이블은 RLS 기본 거부, 직접 접근 권한 없음. 노트와 기도제목 본문은 공개 조회·SSR·요청 URL·감사 로그·외부 서비스·영속 웹스토리지에 넣지 않는다. 098 적용 후에는 공유 기도제목의 작성·수정·철회 시각과 회차, 작업자와 대상 멤버를 감사 로그에 기록한다. 응답은 private, no-store. 운영 DB 관리자와 백업에 대한 종단간 암호화는 아니다. 요청 본문 기록이나 세션 재생 도구를 활성화하지 않는다.
 
 ## 현장 절차
 

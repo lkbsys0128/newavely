@@ -130,11 +130,17 @@ export function AuditLogPageContent({ role, initial }: { role: Role; initial?: A
           {results?.total === 0 && <p>{t("auditEmpty")}</p>}
           {results?.items.map(log => {
             const key = "audit." + log.action;
+            const { meetingKind, meetingDate, groupName } = log.metadata;
+            const meeting = meetingKind === "prayer" ? t("prayer") : meetingKind === "group" ? t("auditGroupMeeting") : null;
+            const meetingSummary = log.targetTable === "gatherings" && meeting && typeof meetingDate === "string"
+              ? [meetingDate, meeting, typeof groupName === "string" ? groupName : null].filter(Boolean).join(" · ")
+              : null;
             return <article className="audit-row" key={log.id}>
               <div className="person-block">
                 <strong>{Object.hasOwn(auditKo, key) ? t(key as keyof typeof auditKo) : log.action}</strong>
                 <span>{log.actorName || t("auditUnknown")} · {log.targetTable}{log.targetId && " · " + log.targetId.slice(0, 8)}</span>
                 {!!log.memberSummaries.length && <span>{t("auditTarget")}: {log.memberSummaries.join(", ")}</span>}
+                {meetingSummary && <span>{t("auditEvent")}: {meetingSummary}</span>}
                 {!!log.eventSummaries.length && <span>{t("auditEvent")}: {log.eventSummaries.join(", ")}</span>}
               </div>
               <time className="meta" dateTime={log.createdAt}>{format.format(new Date(log.createdAt))}</time>
