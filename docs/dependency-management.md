@@ -70,3 +70,15 @@ present in the unchanged baseline worktree. No package was added to hide it.
 This change has no SQL or environment requirements and no claimed runtime speedup.
 Reverting the manifest, root lockfile declarations, `.npmrc`, and policy tests
 restores the previous dependency declaration policy without changing stored data.
+
+## December 10, 2026 validation
+
+After syncing with `d4f3773`, PR #268 passed `npm ci --ignore-scripts --no-audit`,
+typecheck, all 386 tests, targeted lint and the production build. All 789
+non-root lockfile records matched that revision. These counts describe the
+December 10 baseline, not the current dependency tree.
+
+PR #285 subsequently incorporated exact pins alongside the
+[framework update](framework-maintenance-validation.md). The final reconciliation
+of #268 preserves the newer manifest and lockfile, including Next.js and
+eslint-config-next 16.5.1.
