@@ -27,6 +27,7 @@
   --control-border: var(--line-strong);
   --content-width: 1200px;
   --reading-width: 720px;
+  --row-inset: 12px;
   --radius-control: 10px;
   --radius-surface: 12px;
   --space-page: 32px;
