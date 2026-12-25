@@ -10,7 +10,7 @@ const contactEmail = "newave@hyungjae.org";
 const retentionRows = [
   ["privacyAccount", "privacyAccountPeriod", "privacyAccountDetail"],
   ["privacyNewFamily", "privacyNewFamilyPeriod", "privacyNewFamilyDetail"],
-  ["privacyAttendance", "privacyAttendancePeriod"],
+  ["privacyAttendance", "privacyAttendancePeriod", "privacyAttendanceDetail"],
   ["privacyAbsence", "privacyAbsencePeriod"],
   ["privacyAttendanceTotals", "privacyAttendanceTotalsPeriod", "privacyAttendanceTotalsDetail"],
   ["privacyCare", "privacyCarePeriod"],
@@ -66,7 +66,6 @@ export function PrivacyPolicy() {
               </div>
             ))}
           </dl>
-          <p>{t("privacyAttendanceExtension")}</p>
         </section>
 
         <Disclosure title={t("privacyDataTitle")}>
