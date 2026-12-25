@@ -25,7 +25,7 @@
   align-items: center;
   gap: .75rem;
   min-block-size: 52px;
-  padding: .5rem .25rem;
+  padding: .5rem var(--row-inset);
   color: var(--ink);
   font-weight: var(--font-weight-ui);
   list-style: none;
@@ -60,7 +60,7 @@ a.feature:focus-visible,
 .body {
   display: grid;
   gap: .5rem;
-  padding: 0 .25rem .875rem;
+  padding: 0 0 .875rem;
 }
 
 .features {
@@ -74,7 +74,7 @@ a.feature:focus-visible,
   grid-template-columns: 19px minmax(0, 1fr);
   align-items: start;
   gap: .625rem;
-  padding-block: .4375rem;
+  padding: .4375rem var(--row-inset);
   border-radius: var(--radius-control);
   color: var(--interaction-ink);
   text-decoration: none;
@@ -134,6 +134,7 @@ a.feature {
 }
 
 .destination {
+  padding-inline: var(--row-inset);
   display: inline-flex;
   align-items: center;
   justify-self: start;

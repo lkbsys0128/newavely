@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowUpRight, Bell, BookOpen, CalendarDays, ChevronRight, House, Link2, UserRound, Users } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import type { Actor, Sessions } from "@/lib/member-space";
 import { useLanguage } from "../language-provider";
 import { WaveLine } from "../wave-line";
@@ -11,9 +11,56 @@ import { Login, usePrivate } from "./common";
 export function BottomNav() {
   const path = usePathname();
   const { t, locale } = useLanguage();
+  const dockRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const dock = dockRef.current;
+    if (!dock) return;
+    const mobile = window.matchMedia("(max-width: 760px) and (min-height: 501px)");
+    // Ignore rubber-band scrolling beyond either end of the document.
+    const position = () => {
+      const root = document.documentElement;
+      return Math.max(0, Math.min(window.scrollY, root.scrollHeight - root.clientHeight));
+    };
+    let anchor = 0;
+    let hidden = false;
+    function show() {
+      hidden = false;
+      anchor = position();
+      dock?.removeAttribute("data-scroll-hidden");
+    }
+    function scroll() {
+      const y = position();
+      // Measure cumulative travel from the last reversal, not per-event deltas.
+      if (hidden) {
+        anchor = Math.max(anchor, y);
+        if (y <= 8 || anchor - y >= 10) show();
+      } else {
+        anchor = Math.min(anchor, y);
+        if (y - anchor < 32 || !dock?.offsetHeight || dock.matches(":has(:focus-visible)")) return;
+        hidden = true;
+        anchor = y;
+        dock.setAttribute("data-scroll-hidden", "");
+      }
+    }
+    function configure() {
+      window.removeEventListener("scroll", scroll);
+      show();
+      if (mobile.matches) window.addEventListener("scroll", scroll, { passive: true });
+    }
+    configure();
+    mobile.addEventListener("change", configure);
+    window.addEventListener("pageshow", show);
+    dock.addEventListener("focusin", show);
+    return () => {
+      mobile.removeEventListener("change", configure);
+      window.removeEventListener("scroll", scroll);
+      window.removeEventListener("pageshow", show);
+      dock.removeEventListener("focusin", show);
+    };
+  }, [path]);
   if (path === "/role-lab" || path === "/worship/preview") return null;
   return (
-    <nav lang={locale} className="mx-bottom" aria-label={t("mxCommunity")}>
+    <nav ref={dockRef} lang={locale} className="mx-bottom" aria-label={t("mxCommunity")}>
       {(
         [
           ["/", "mxHome", House],
