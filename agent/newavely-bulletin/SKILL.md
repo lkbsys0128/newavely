@@ -42,6 +42,10 @@ endpoints actually available in the runtime.
 ## Compose the Draft
 
 - Populate worship date, scripture, title, preacher, and confirmed participants.
+- For congregational participation (default for 결단찬양 and 파송 찬양), use
+  `다 함께` and `en.person = { source: "다 함께", value: "All Together" }`.
+  Normalize legacy 다같이 / 다 같이 / Everyone in these participant fields only.
+  Preserve explicitly assigned names and teams.
   Default a new preacher field to 이사야 목사, but preserve explicit edits.
 - Make the English sermon a faithful, readable full translation, not a summary.
   Preserve the author's meaning, references, and uncertainty. Never fabricate a

@@ -25,9 +25,9 @@ examples, not a complete archival copy or next week's source data.
 | 3 | 기도 | Confirm weekly participant |
 | 4 | 성경봉독 | Selected sermon scripture; default 인도자 |
 | 5 | 말씀 | Selected sermon title and preacher |
-| 6 | 결단찬양 | Default 다같이 |
+| 6 | 결단찬양 | Default 다 함께 / All Together |
 | 7 | 축도 | Default 이사야 목사; independently editable |
-| 8 | 파송 찬양 | Default 다같이 |
+| 8 | 파송 찬양 | Default 다 함께 / All Together |
 | 9 | 예배 후 광고 | Confirm weekly participant |
 
 The December 6 sermon was 어둠 속에서 시작되는 빛, 이사야 9:1–7.

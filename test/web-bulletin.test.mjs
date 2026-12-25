@@ -3,7 +3,8 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { loadTsModule } from "./load-ts-module.mjs";
 
-const { validBulletinContent, safeBulletinUrl, bulletinSections, emptyBulletinContent } = loadTsModule("../src/lib/bulletin-content.ts");
+const { validBulletinContent, safeBulletinUrl, bulletinSections, emptyBulletinContent, bulletinReaderSections } = loadTsModule("../src/lib/bulletin-content.ts");
+const { translatedBulletinRow } = loadTsModule("../src/lib/bulletin-translation.ts");
 const content = () => ({ time: "14:00", sections: Array.from(bulletinSections, title => ({ title, visible: true, rows: [] })) });
 const row = () => ({ id: "one", title: "기도", body: "공동체를 위한 기도", person: "인도자", url: "", image: "", standing: false });
 const sql = readFileSync(new URL("../db/065_web_bulletins.sql", import.meta.url), "utf8");
@@ -28,12 +29,29 @@ test("bulletin editor scopes sortable rows to each section and keeps heading num
   assert.match(sortable, /event.stopPropagation\(\)/);
 });
 
+test("legacy congregation labels are bilingual only in worship, without changing saved snapshots", () => {
+  const content = emptyBulletinContent();
+  const legacy = { ...row(), title: "결단찬양", person: "다같이", en: { person: { source: "다같이", value: "Everyone" } } };
+  content.sections[0].rows = [legacy, { ...legacy, id: "two", person: "다 같이" }, { ...legacy, id: "three", person: "찬양팀" }];
+  content.sections[1].rows = [legacy];
+  const [worship, news] = bulletinReaderSections(content);
+  for (const song of worship.rows.slice(0, 2)) {
+    assert.equal(translatedBulletinRow(song, "ko").person, "다 함께");
+    assert.equal(translatedBulletinRow(song, "en").person, "All Together");
+  }
+  assert.equal(translatedBulletinRow(worship.rows[2], "en").person, "찬양팀");
+  assert.equal(news.rows[0].person, "다같이");
+  assert.equal(legacy.en.person.value, "Everyone");
+});
 test("new bulletins have editable worship and staff defaults without sharing mutable rows", () => {
   const value = emptyBulletinContent();
   assert.equal(validBulletinContent(value), true);
   const worship = Object.fromEntries(value.sections[0].rows.map(row => [row.title, row.person]));
   for (const title of ["말씀", "축도"]) assert.equal(worship[title], "이사야 목사");
-  assert.equal(worship["결단찬양"], "다같이");
+  for (const title of ["결단찬양", "파송 찬양"]) {
+    assert.equal(worship[title], "다 함께");
+    assert.equal(translatedBulletinRow(value.sections[0].rows.find(row => row.title === title), "en").person, "All Together");
+  }
   assert.equal(worship["경배와찬양"], "뉴웨이브 찬양팀");
   assert.deepEqual(Array.from(value.sections[0].rows, row => row.title), ["환영 및 광고", "경배와찬양", "기도", "성경봉독", "말씀", "결단찬양", "축도", "파송 찬양", "예배 후 광고"]);
   assert.equal(worship["기도"], "");
