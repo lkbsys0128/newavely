@@ -110,11 +110,11 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     ].map(link => ({ ...link, description: "", iconKey: "website" as const }));
     if (state === "bilingual") {
       content.titleEn = { source: "뉴웨이브 주일 주보", value: "Newave Sunday Bulletin" };
-      const titles: Record<string, string> = { "인도": "Worship Leader", "경배와 찬양": "Praise & Worship", "기도": "Prayer", "성경봉독": "Scripture Reading", "말씀": "Message", "결단찬양": "Song of Response", "축도": "Benediction", "교회소식": "Announcements", "도입": "Introduction", "묵상하기": "Reflection", "적용하기": "Application", "담당교역자": "Pastor", "부장": "Ministry Elders", "팀장": "Ministry Team Leader" };
+      const titles: Record<string, string> = { "인도": "Worship Leader", "경배와 찬양": "Praise & Worship", "기도": "Prayer", "성경 봉독": "Scripture Reading", "말씀": "Message", "결단 찬양": "Song of Response", "축도": "Benediction", "교회소식": "Announcements", "도입": "Introduction", "묵상하기": "Reflection", "적용하기": "Application", "담당 교역자": "Pastor", "부장": "Ministry Elders", "팀장": "Ministry Team Leader" };
       for (const section of content.sections) for (const row of section.rows) {
         row.en = { ...row.en, title: { source: row.title, value: titles[row.title] ?? row.en?.title?.value ?? row.title } };
         if (row.title === "말씀") row.en.body = { source: row.body, value: "The Light That Begins in Darkness" };
-        if (row.title === "성경봉독") row.en.body = { source: row.body, value: "Isaiah 9:1–7" };
+        if (row.title === "성경 봉독") row.en.body = { source: row.body, value: "Isaiah 9:1–7" };
         if (row.title === "묵상하기") {
           row.en.body = { source: row.body, value: "1. The light that begins in darkness first reaches ‘the most overlooked places’.\n\n2. The light breaks down ‘the walls where we hide alone’.\n\n3. The light is fulfilled upon ‘the small shoulders of a child’." };
           row.en.reflectionNotes = { source: JSON.stringify(row.reflectionNotes ?? []), value: row.en.body.value.split("\n\n").map(text => ({ text, note: "God meets us in our places of pain and invites us to share His light with others." })) };

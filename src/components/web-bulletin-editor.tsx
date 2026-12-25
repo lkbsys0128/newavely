@@ -6,7 +6,7 @@ import { BulletinSortableRow } from "@/components/bulletin-sortable-row";
 import { useRouter } from "next/navigation";
 import { ArrowUp, ArrowDown, Plus, Trash2, X, Eye, Pencil, Save, Send } from "lucide-react";
 import type { PublicLink } from "@/lib/public-links";
-import { emptyBulletinContent, newBulletinRow, withCongregationLabel, type BulletinContent } from "@/lib/bulletin-content";
+import { isScriptureRow, emptyBulletinContent, newBulletinRow, withCongregationLabel, type BulletinContent } from "@/lib/bulletin-content";
 import type { Bulletin } from "@/lib/bulletin";
 import { PrayerBiblePicker } from "./prayer-bible-picker";
 import { BulletinAnnouncementSync } from "./bulletin-announcement-sync";
@@ -93,7 +93,7 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
       {content.sections.map((section, si) => <section className="web-bulletin-edit-section" key={section.title} hidden={activeSection !== si}>
         {si === 2 && <SermonPdfImport bulletin date={date} disabled={pending || generating}
           title={content.sections[0].rows.find(row => row.title === "말씀")?.body ?? ""}
-          passage={content.sections[0].rows.find(row => row.title.replace(/\s/g, "") === "성경봉독")?.body ?? ""}
+          passage={content.sections[0].rows.find(isScriptureRow)?.body ?? ""}
           onApply={(source, selected) => {
             if (source.mode !== "group") return false;
             const changes = discussionRows(source.discussion).filter((_, i) => selected.includes(parts[i]));

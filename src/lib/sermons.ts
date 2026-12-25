@@ -2,7 +2,8 @@ import { z } from "zod";
 import { parseBibleLink } from "./bible-links";
 import { discussionRows } from "./sermon-pdf";
 import { validAnnouncementDate } from "./bulletin-announcement-priority";
-import { type BulletinContent, type BulletinRow, congregationLabel, isPrayerRow, newBulletinRow, withCongregationLabel, withWorshipLabels } from "./bulletin-content";
+import { type BulletinContent, type BulletinRow, congregationLabel, emptyBulletinContent, isPrayerRow, isScriptureRow, withWorshipLabels } from "./bulletin-content";
+import { bulletinTitleSourceMatches } from "./bulletin-translation";
 
 export const sermonInputSchema = z.object({
   date: z.string().refine(validAnnouncementDate), title: z.string().trim().min(1).max(120),
@@ -29,19 +30,25 @@ export function sermonReady(data: SermonInput) {
     && data.reflections.length && data.reflections.every(row => row.text.trim() && row.note.trim() && (!row.answer || row.text.includes(row.answer))));
 }
 export function sermonWorshipRows(sermon: Sermon): BulletinRow[] {
-  return [
-    ["환영 및 광고", "", ""], ["경배와찬양", "뉴웨이브 찬양팀", ""], ["기도", "", ""],
-    ["성경봉독", "인도자", sermon.data.passage], ["말씀", sermon.data.preacher, sermon.data.title],
-    ["결단찬양", congregationLabel, ""], ["축도", "이사야 목사", ""], ["파송 찬양", congregationLabel, ""], ["예배 후 광고", "", ""],
-  ].map(([title, person, body]) => withWorshipLabels({ ...newBulletinRow(title), person, body, standing: ["경배와찬양", "결단찬양", "축도"].includes(title), url: title === "성경봉독" ? sermon.data.bibleUrl : "" }));
+  return emptyBulletinContent().sections[0].rows.map(row => {
+    if (isScriptureRow(row)) return { ...row, body: sermon.data.passage, url: sermon.data.bibleUrl };
+    if (row.title === "말씀") return withWorshipLabels({ ...row, person: sermon.data.preacher, body: sermon.data.title, en: undefined });
+    return row;
+  });
 }
 export function applySermon(content: BulletinContent, sermon: Sermon): BulletinContent {
   const next = structuredClone(content);
   // Import source content without replacing participants already entered in this draft.
   const prior = next.sections[0].rows;
   next.sections[0].rows = sermonWorshipRows(sermon).map(row => {
-    const match = isPrayerRow(row) ? prior.find(isPrayerRow) : prior.find(item => item.title === row.title);
-    return match && !["말씀", "성경봉독"].includes(row.title) ? withCongregationLabel({ ...row, person: match.person }) : row;
+    if (row.title === "말씀" || isScriptureRow(row)) return row;
+    const match = isPrayerRow(row) ? prior.find(isPrayerRow) : prior.find(item => bulletinTitleSourceMatches(item.title, row.title));
+    if (!match) return row;
+    const updated = withWorshipLabels({ ...row, person: match.person, en: undefined });
+    if (match.en?.person?.source === updated.person && updated.person !== congregationLabel) {
+      updated.en = { ...updated.en, person: match.en.person };
+    }
+    return updated;
   });
   next.sections[0].rows.push(...prior.filter(row => row.title.replace(/\s/g, "") === "다음주기도"));
   next.sections[2].rows = discussionRows(sermon.data);

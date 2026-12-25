@@ -539,7 +539,7 @@ const en: Record<MessageKey, string> = {
   bulletinCommunity: "Newave Community", bulletinWorshipTab: "Worship", bulletinNewsTab: "News", bulletinInfoTab: "Info", bulletinTabs: "Bulletin sections", bulletinCommunityLinks: "Community Links", bulletinNoLinks: "No links available.", bulletinWorshipOrder: "Order of Worship", bulletinPeople: "Our Leaders", bulletinReadBible: "Read Scripture (Korean)",
   bulletinEditLanguage: "Editing language", bulletinTranslationHelp: "Items without English text, or whose Korean source has changed, are shown in Korean.", bulletinTranslationStale: "The source has changed. Review and update the English text.", bulletinEnglishTitle: "Title (English)", bulletinEnglishBody: "Content (English)", bulletinEnglishPerson: "Leader (English)", bulletinEnglishLinkTitle: "Link label (English)", bulletinEnglishLinkDescription: "Link description (English)", bulletinEnglishNote: "Notes (English)",
   bulletinHistory: "Saved Bulletins", bulletinDraft: "Draft", bulletinLatestPublic: "Latest · Published", bulletinEmpty: "No bulletin has been published yet",
-  bulletinNextPrayer: "Next week's prayer",
+  bulletinNextPrayer: "Next Week’s Prayer",
   bulletinPrayerCurrent: "This week's prayer",
   bulletinRosterTitle: "Prayer rotation",
   bulletinRosterStart: "First person's Sunday",

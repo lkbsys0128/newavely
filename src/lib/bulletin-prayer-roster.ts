@@ -1,5 +1,5 @@
 import { validBulletinDate } from "./bulletin";
-import { isNextPrayerRow, isPrayerRow, newBulletinRow, withWorshipLabels, type BulletinContent } from "./bulletin-content";
+import { englishWorshipPerson, isNextPrayerRow, isPrayerRow, isScriptureRow, newBulletinRow, withWorshipLabels, type BulletinContent } from "./bulletin-content";
 
 export type PrayerRoster = { start: string; names: string[]; version: number };
 export type PrayerSlot = "current" | "next";
@@ -55,7 +55,9 @@ export function setPrayerName(content: BulletinContent, slot: PrayerSlot, name: 
     if (row.person === name) return;
     const legacyBody = slot === "next" && (!row.person || row.body === row.person);
     row.person = name;
-    if (row.en) delete row.en.person;
+    const value = englishWorshipPerson(name);
+    if (value) row.en = { ...row.en, person: { source: name, value } };
+    else if (row.en) delete row.en.person;
     if (legacyBody && row.body) {
       row.body = "";
       if (row.en) delete row.en.body;
@@ -63,7 +65,7 @@ export function setPrayerName(content: BulletinContent, slot: PrayerSlot, name: 
   } else if (name && rows.length < 50) {
     const entry = newBulletinRow(slot === "current" ? "기도" : "다음 주 기도");
     entry.person = name;
-    const scripture = slot === "current" ? rows.findIndex(item => item.title.replace(/\s/g, "") === "성경봉독") : -1;
+    const scripture = slot === "current" ? rows.findIndex(isScriptureRow) : -1;
     rows.splice(scripture < 0 ? rows.length : scripture, 0, withWorshipLabels(entry));
   }
 }

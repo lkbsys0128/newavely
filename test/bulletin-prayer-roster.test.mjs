@@ -5,6 +5,15 @@ import { loadTsModule } from "./load-ts-module.mjs";
 const { applyPrayerRoster, parsePrayerNames, prayerDefaults, prayerName, setPrayerName, validPrayerRoster } = loadTsModule("../src/lib/bulletin-prayer-roster.ts");
 const { emptyBulletinContent, newBulletinRow, bulletinNextPrayerPerson, validBulletinContent, bulletinReaderSections } = loadTsModule("../src/lib/bulletin-content.ts");
 const { applySermon, emptySermon } = loadTsModule("../src/lib/sermons.ts");
+
+test("next prayer translates explicit titles and drops outdated titles after rotation", () => {
+  const content = emptyBulletinContent();
+  for (const [name, expected] of [["김하늘 장로", "Elder 김하늘"], ["이예림 목사", "Pastor 이예림"], ["김하늘 집사", "Deacon 김하늘"], ["이예림 자매", "이예림 자매"], ["김하늘 형제", "김하늘 형제"]]) {
+    setPrayerName(content, "next", name);
+    assert.equal(bulletinNextPrayerPerson(content, "ko"), name);
+    assert.equal(bulletinNextPrayerPerson(content, "en"), expected);
+  }
+});
 const roster = { start: "2027-01-03", names: ["첫째", "둘째", "셋째"], version: 0 };
 
 test("Sunday schedule is independent of creation order, DST, and year", () => {

@@ -8,7 +8,7 @@ import { AiSkillGuide } from "./ai-skill-guide";
 import { getSermon, listSermons, getPreparedBulletinParts, type SermonSummary } from "@/app/sermons/actions";
 import { applySermon, type Sermon } from "@/lib/sermons";
 import { discussionRows, mergeDiscussion } from "@/lib/sermon-pdf";
-import type { BulletinContent } from "@/lib/bulletin-content";
+import { isScriptureRow, type BulletinContent } from "@/lib/bulletin-content";
 import type { GenerationCandidate, GenerationKind } from "@/lib/bulletin-generation";
 import type { MessageKey } from "@/lib/i18n";
 import styles from "./sermon-workflow.module.css";
@@ -142,7 +142,7 @@ export function BulletinSermonSource({ content, date, onChange, onBusy, ai = tru
             next.englishSermon = result.englishSermon;
             for (const row of next.sections[0].rows) {
               const value = row.title === "말씀" && row.body === selected?.data.title ? result.englishSermon.title
-                : row.title === "성경봉독" && row.body === selected?.data.passage ? result.scriptureEnglish : undefined;
+                : isScriptureRow(row) && row.body === selected?.data.passage ? result.scriptureEnglish : undefined;
               if (value) row.en = { ...row.en, body: { source: row.body, value } };
             }
           }

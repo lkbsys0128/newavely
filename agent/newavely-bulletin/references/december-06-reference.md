@@ -21,11 +21,11 @@ examples, not a complete archival copy or next week's source data.
 | Order | Item | Reuse rule |
 | --- | --- | --- |
 | 1 | 환영 및 광고 | Confirm weekly participant |
-| 2 | 경배와찬양 | Default 뉴웨이브 찬양팀 |
+| 2 | 경배와 찬양 | Default 뉴웨이브 찬양팀 |
 | 3 | 기도 | Confirm weekly participant |
-| 4 | 성경봉독 | Selected sermon scripture; default 인도자 |
+| 4 | 성경 봉독 | Selected sermon scripture; default 인도자 |
 | 5 | 말씀 | Selected sermon title and preacher |
-| 6 | 결단찬양 | Default 다 함께 / All Together |
+| 6 | 결단 찬양 | Default 다 함께 / All Together |
 | 7 | 축도 | Default 이사야 목사; independently editable |
 | 8 | 파송 찬양 | Default 다 함께 / All Together |
 | 9 | 예배 후 광고 | Confirm weekly participant |
