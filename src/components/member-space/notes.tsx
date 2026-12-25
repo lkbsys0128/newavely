@@ -1,5 +1,7 @@
 "use client";
 
+import { HealthInputHint } from "@/components/health-input-hint";
+
 import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronRight, LockKeyhole, NotebookPen, NotebookText, Trash2, X } from "lucide-react";
@@ -152,6 +154,7 @@ function NoteEditor({
   back?: () => void;
 }) {
   const { t } = useLanguage();
+  const noteHintId = useId();
   const [text, setText] = useState(note.body);
   const [saved, setSaved] = useState(note.body);
   const [busy, setBusy] = useState(false);
@@ -302,6 +305,7 @@ function NoteEditor({
         <span>{t("mxHint")}</span>
         <textarea
           aria-label={t(note.prayer ? "mxReflection" : "mxNotes")}
+          aria-describedby={noteHintId}
           rows={back ? 12 : 6}
           maxLength={10000}
           autoComplete="off"
@@ -315,6 +319,7 @@ function NoteEditor({
           onBlur={() => void flush()}
         />
       </label>
+      <HealthInputHint id={noteHintId} />
       <div className="mx-note-status">
         <small>
           <LockKeyhole size={16} aria-hidden />

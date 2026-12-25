@@ -7,7 +7,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEve
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import type { AttendanceEvent, Member } from "@/lib/types";
-import { attendanceNote, attendanceReasonCategories, type AttendanceFollowupDetails, type AttendanceReasonFilter } from "@/lib/attendance-followup";
+import { attendanceNote, attendanceReasonInputCategories, type AttendanceFollowupDetails, type AttendanceReasonFilter } from "@/lib/attendance-followup";
 import { attendancePeriodStart, memberAttendanceRates } from "@/lib/member-attendance-rates";
 import css from "./attendance-overview.module.css";
 
@@ -233,9 +233,10 @@ export function AttendanceReasonFields({ member, attendanceDate, events, focusEv
     </label>
     <p className={css.reasonScope}>{t("atReasonScope")}</p>
     <label key={eventId + "-category"}>{t("atReasonType")}
-      <select name="reasonCategory" defaultValue={category ?? ""}>
-        <option value="">{t("atReasonOptional")}</option>
-        {attendanceReasonCategories.map((key) => <option key={key} value={key}>{t(reasonLabels[key])}</option>)}
+      <select name="reasonCategory" required defaultValue={category === "health" ? "" : category ?? "none"}>
+        {category === "health" && <option value="" disabled hidden>{t("atReasonChooseAgain")}</option>}
+        <option value="none">{t("atReasonOptional")}</option>
+        {attendanceReasonInputCategories.map((key) => <option key={key} value={key}>{t(reasonLabels[key])}</option>)}
       </select>
     </label>
     <label key={eventId + "-start"}>{t("atStart")}

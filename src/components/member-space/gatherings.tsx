@@ -561,7 +561,7 @@ function ActivePrayers({ actor, item, title, tools, onMyPrayerChanged }: PrayerP
               onChange={(e) => setDraft({ ...edit, body: e.target.value })}
             />
           </label>
-          <small id={privacyHintId}>{t("healthDetailsGuidance")} {t("mxPrivacy")}</small>
+          <small id={privacyHintId}>{t("mxPrivacy")}</small>
           {draft && <>
             <label className="mx-consent">
               <input type="checkbox" checked={consent} required onChange={(e) => agree(e.target.checked)} />

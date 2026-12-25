@@ -1,5 +1,7 @@
 "use client";
 
+import { HealthInputHint } from "@/components/health-input-hint";
+
 import { useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, BookOpen, Copy, Minus, Plus, Sparkles, X } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
@@ -139,6 +141,7 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
   if (proposal) return <ScriptReview current={text} proposed={proposal.text} cancel={()=>setProposal(undefined)}
     canRetain={proposal.canRetain} apply={value=>edit(value,proposal.full?{...host,source}:host)}/>;
   return <><div className={css.editor}>
+    <HealthInputHint className="full-width" />
     {canDraft && <AiSkillGuide kind="host"/>}
     {canDraft && !approved && <small>{t("mcUnconfirmed")}</small>}
     {current && week.canImport && !canDraft && <small>{t("mcCheckSources")}</small>}

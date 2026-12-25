@@ -1,5 +1,7 @@
 "use client";
 
+import { HealthInputHint } from "@/components/health-input-hint";
+
 import { PageViews, PageView } from "./page-views";
 
 import Link from "next/link";
@@ -125,6 +127,7 @@ export function PrayerMeetingPage({ meeting, viewer, isAdmin = false, leaders = 
       });
     }}>
       <p className="editor-notice" lang={locale}>{t(replacement ? "prayerRegenerateDraftNotice" : "prayerEditorNotice")} {replacement && t("prayerRegeneratePrivacy")} {viewer && t("mxAutoSharing")}</p>
+      <HealthInputHint className="full-width" />
       <div className="prayer-editor-top"><label>{replacement ? t("prayerRegenerateDate") : "기도회 날짜"}<input type="date" required value={date} readOnly={Boolean(replacement)} disabled={pending} onChange={(event) => { setDate(event.target.value); setDirty(true); }} /></label>
       </div>
       {generationDraft && draftIssues.length ? <div role="status" lang={locale}><strong>{t("prayerResearchDraftIssues")}</strong><ul>{draftIssues.map((issue) => <li key={issue}>{prayerDraftIssueText(issue, t)}</li>)}</ul></div> : null}

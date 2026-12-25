@@ -1,5 +1,7 @@
 "use client";
 
+import { HealthInputHint } from "@/components/health-input-hint";
+
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleDashed, Clock3, RefreshCw, X, ExternalLink, CloudDownload, ScanSearch } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
@@ -250,6 +252,7 @@ export function WorshipBoard({initial,current,preview,canDiagnose=false}:{initia
               onChange={event=>setDraft({...draft,assignee:event.target.value})}/></label>
             <label>{t("wwNote")}<textarea maxLength={500} value={draft.note} rows={3} placeholder={t("wwMemoPrompt")}
               onChange={event=>setDraft({...draft,note:event.target.value})}/></label>
+            <HealthInputHint className="full-width" />
             {notice==="wwSaved" && <small role="status">{t(notice)}</small>}
             {error && <p role="alert">{t(error)}</p>}
             <div className={css.actions}>

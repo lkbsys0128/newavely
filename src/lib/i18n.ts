@@ -15,7 +15,7 @@ export function parseLocale(value: unknown): Locale { return value === "en" ? "e
 
 const ko = {
   ...privacyKo,
-  healthDetailsGuidance: "본인이나 다른 사람의 진단명, 증상, 치료·복약 정보는 적지 마세요.",
+  healthDetailsGuidance: "진단명 등 건강정보는 적지 말아 주세요.",
   ...attendanceKo,
   ...aiProgressKo,
   memberNotesTitle: "오늘의 한마디",
@@ -343,7 +343,7 @@ const ko = {
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
   ...privacyEn,
-  healthDetailsGuidance: "Please omit your own and others’ diagnoses, symptoms, treatments, and medications.",
+  healthDetailsGuidance: "Please leave out health details such as diagnoses.",
   ...attendanceEn,
   ...aiProgressEn,
   memberNotesTitle: "Community notes",

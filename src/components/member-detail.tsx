@@ -1,5 +1,7 @@
 "use client";
 
+import { HealthInputHint } from "@/components/health-input-hint";
+
 import Link from "next/link";
 import { useActionState, useId, useState } from "react";
 import { PageView, PageViews } from "@/components/page-views";
@@ -227,8 +229,9 @@ export function MemberDetailPageContent({
               </label>
               <label>
                 메모
-                <input name="note" placeholder="예: 제가 이 멤버입니다" />
+                <input name="note" placeholder="예: 제가 이 멤버입니다" aria-describedby={`${noteGuidanceId}-link`} />
               </label>
+              <HealthInputHint id={`${noteGuidanceId}-link`} className="full-width" />
               <div className="form-actions">
                 <ActionMessage state={linkRequestState} />
                 <button className="primary-button" type="submit" disabled={isCreatingLinkRequest || linkableMembers.length === 0}>

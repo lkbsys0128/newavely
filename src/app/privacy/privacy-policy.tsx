@@ -48,12 +48,6 @@ export function PrivacyPolicy() {
           </dl>
         </header>
 
-        <aside className={styles.healthReview} aria-labelledby="privacy-health-review">
-          <h2 id="privacy-health-review">{t("privacyHealthReview")}</h2>
-          <p>{t("privacyHealthReviewDetail")}</p>
-          <p>{t("privacyHealthReviewExisting")}</p>
-        </aside>
-
         <section className={styles.retention} aria-labelledby="privacy-retention">
           <h2 id="privacy-retention">{t("privacyRetention")}</h2>
           <p>{t("privacyRetentionIntro")}</p>
@@ -72,6 +66,7 @@ export function PrivacyPolicy() {
           <p>{t("privacyDataGoogle")}</p>
           <p>{t("privacyDataChurch")}</p>
           <p>{t("privacyDataSite")}</p>
+          <p>{t("privacyHealthInput")}</p>
         </Disclosure>
         <Disclosure title={t("privacyAccessTitle")}>
           <p>{t("privacyAccessPublic")}</p>
@@ -86,7 +81,17 @@ export function PrivacyPolicy() {
         <Disclosure title={t("privacyRequestsTitle")}>
           <p>{t("privacyRequestsDetail")}</p>
           <p>{t("privacyRequestsSelf")}</p>
+          <p>{t("privacyHealthReport")}</p>
           <a href="https://myaccount.google.com/connections">{t("privacyGoogleConnections")}</a>
+        </Disclosure>
+        <Disclosure title={t("privacyHealthProcessTitle")}>
+          <ol>
+            <li>{t("privacyHealthProcessReceive")}</li>
+            <li>{t("privacyHealthProcessRestrict")}</li>
+            <li>{t("privacyHealthProcessRemove")}</li>
+            <li>{t("privacyHealthProcessClose")}</li>
+          </ol>
+          <a href="https://app.leg.wa.gov/RCW/default.aspx?cite=19.373.040">{t("privacyHealthProcessLaw")}</a>
         </Disclosure>
       </article>
     </main>
