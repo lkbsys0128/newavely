@@ -60,7 +60,26 @@ model provider, never member rosters or credentials. A personal ChatGPT skill is
 not automatically available to the app; explicitly load the maintained authoring
 instructions in the server integration and validate the result before saving.
 
-## 4. Calendar Details
+## 4. Calendar and Info continuity
+
+For a full edition, compare the selected draft against earlier published,
+visible sections in date order, newest first. Do not use another edition's
+unpublished edits or reinstate intentionally removed content. Treat an older
+edition as corroboration, not authority to reverse a newer decision.
+
+- Compare each standing Info role by title, not array index. Preserve reviewed
+  names, order, translations and current link destinations. Keep weekly prayer
+  assignments separate. Never infer staff from membership records.
+- Compare manual dates and previously announced occurrences against the new
+  sheet and sync diff. Keep verified events on the service date or later;
+  newer corrections and cancellations win. Check title, full Seattle date,
+  time and location; row numbers and source IDs may change between weeks.
+  Resolve ambiguous matches with the editor. Do not reattach old source IDs
+  or registration links to a different week's ads.
+- Regression example: if a class has ended but the service is this Sunday,
+  retain only the service. If January's retreat reappears on a different
+  December sheet row, show it once on its January date. Check both languages
+  by selecting each actual day, not just the initial calendar selection.
 
 Proposed structured occurrences: source announcement ID, title, event date,
 optional end date, start/end time, all-day flag, location, and timezone.

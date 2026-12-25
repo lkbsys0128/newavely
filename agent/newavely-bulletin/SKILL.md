@@ -28,8 +28,16 @@ endpoints actually available in the runtime.
 3. Fetch all announcement sections through the existing authenticated sheet-sync
    action. The sheet is authoritative for announcements; the prior bulletin is
    a layout/reference source, not proof that last week's events still apply.
-4. Retain existing confirmed links, guidance, and ministry leaders unless changes
-   were requested. Never pull private roster data to fill public content.
+4. For full editions, compare the target draft with the two most recent earlier
+   published editions available to the editor, even across skipped Sundays.
+   Follow the continuity checks in the workflow contract before and after sync.
+   Preserve intentional removals, hidden sections and current manual edits.
+   Section-only tasks must leave unrelated sections untouched. With partial
+   inputs, never infer missing history or claim to have inspected it.
+5. In Info, keep verified links (Linktree first), standing guidance and all
+   confirmed leadership roles, including small-group and ministry team leaders.
+   Three default roles alone do not constitute a complete comparison. Never
+   reuse weekly assignments or fetch private rosters for public content.
 
 ## Compose the Draft
 
@@ -71,6 +79,10 @@ endpoints actually available in the runtime.
 - Extract schedules from confirmed announcement facts. Separate multiple event
   occurrences and registration deadlines; do not turn a deadline into an event.
   Do not invent missing times, years, locations, people, or links.
+- Check earlier confirmed events on or after the target Sunday, including
+  next year. Absence from this week's sheet alone is not cancellation. Keep
+  only still-valid occurrences, not expired steps or unverified signup links.
+  Match by event and occurrence, never by sheet row number alone.
 - Translate reader content into English while keeping personal names and the
   honorifics 형제/자매 unchanged. Follow `docs/bulletin-languages.md`: translations
   must carry their exact Korean `source`; stale translations need review.
@@ -97,6 +109,9 @@ draft/public view to verify success; clicking a button is not proof of publicati
 
 Before calling the draft ready, check Korean/English dates, participants, scripture,
 blank answers/explanations, announcement facts, schedule duplicates, and links.
+Reopen the saved draft in both languages. Select the event dates across months
+and compare Info links and individual roles, not just tab visibility or counts.
+Report omissions, intentional exclusions and unresolved conflicts.
 Keep unknowns visible to the editor instead of copying old weekly information.
 Verify mobile readability and that English-sermon access appears only in Worship.
 Switch the final saved preview to ENG and inspect every worship row title, not
