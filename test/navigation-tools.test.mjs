@@ -67,23 +67,29 @@ test("active link uses the longest visible ancestor and matches real path bounda
   assert.equal(getActiveNavHref("/members/sample", getVisibleNavItems(null)), "");
 });
 
-test("native mobile dialog places navigation between fixed header and preferences", () => {
+test("both menu modes display the same purpose groups above fixed preferences", () => {
   assert.match(tools, /panel\.showModal\(\)/);
   assert.match(tools, /panel\.show\(\)/);
   assert.match(tools, /aria-controls="navigation-panel"/);
   assert.match(tools, /aria-haspopup="dialog"/);
   assert.match(tools, /<dialog ref=\{dialog\} className="sidebar-menu" id="navigation-panel"/);
   assert.match(tools, /<header className="nav-overlay-header"/);
-  assert.match(tools, /mode === "mobile" \? \[navigation, preferences\] : \[preferences, navigation\]/);
+  assert.match(tools, /<MobileAwareNav items=\{visibleItems\} onNavigate=\{closeMenu\} \/>\s*<NavigationTools/);
   assert.match(tools, /if \(event !== "SIGNED_OUT"\) return;[\s\S]*?setSessionEnded\(true\);[\s\S]*?closeMenu\(\)/);
-  assert.match(menu, /#navigation-panel:modal \{[^}]*position: fixed;[^}]*height: 100vh;\s*height: 100dvh;[^}]*overflow: hidden;/);
-  assert.match(menu, /#navigation-panel:modal \.nav-list \{[^}]*flex: 1 1 auto;[^}]*min-height: 0;[^}]*overflow-y: auto;[^}]*overscroll-behavior-y: contain;/);
+  assert.match(menu, /#navigation-panel:modal \{[^}]*position: fixed;[^}]*height: 100vh;\s*height: 100dvh;/);
+  assert.match(menu, /#navigation-panel\[open\]:not\(:modal\) \{[^}]*position: absolute;[^}]*width: min\(592px,[^}]*height: min\(var\(--menu-panel-height, 300px\), calc\(100dvh/);
+  assert.match(menu, /#navigation-panel\[open\] \{[^}]*overflow: hidden;/);
+  assert.match(menu, /#navigation-panel\[open\]:not\(:modal\) \.nav-list \{[^}]*display: grid;[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(menu, /#navigation-panel:modal \.nav-worship-shortcuts a \{[^}]*justify-items: center;/);
+  assert.match(menu, /#navigation-panel\[open\] \.nav-list \{[^}]*flex: 1 1 auto;[^}]*min-height: 0;[^}]*overflow-y: auto;[^}]*overscroll-behavior-y: contain;/);
   assert.match(menu, /safe-area-inset-top/);
   assert.match(menu, /safe-area-inset-bottom/);
   assert.match(read("../src/app/christmas-theme.css"), /body:has\(:modal, :popover-open\) :is\(\.christmas-scene, \.christmas-snow\) \{ display: none; \}/);
   const nav = read("../src/components/mobile-aware-nav.tsx");
   assert.match(nav, /onNavigate=\{onNavigate\}/);
-  assert.match(nav, /tabIndex=\{mobile \? 0 : undefined\}/);
+  assert.match(nav, /tabIndex=\{0\}/);
+  assert.match(nav, /\{groupNavItems\(items\)\.map\(section => \(/);
+  assert.doesNotMatch(nav, /\bmobile\b/);
   assert.match(nav, /aria-current=\{activeHref === href \? "page" : undefined\}/);
 });
 
@@ -108,11 +114,11 @@ test("menu keeps the current account and preference controls", () => {
   assert.match(layout, /initialTextSize=\{textSize\}/);
 });
 
-test("mobile preferences reopen collapsed and expand above the fixed disclosure button", () => {
+test("preferences reopen collapsed and expand above the fixed disclosure button", () => {
   assert.match(tools, /\[preferencesOpen, setPreferencesOpen\] = useState\(false\)/);
   assert.match(tools, /openedPath.current = pathname;\s*setPreferencesOpen\(false\)/);
   assert.match(tools, /className="nav-preferences-toggle"[^>]*aria-expanded=\{expanded\}[^>]*aria-controls="nav-preferences-controls"/);
-  assert.match(tools, /id="nav-preferences-controls" hidden=\{mobile && !expanded\}/);
+  assert.match(tools, /id="nav-preferences-controls" hidden=\{!expanded\}/);
   assert.match(menu, /grid-template: "controls" auto "toggle" auto/);
   assert.match(menu, /\.nav-preferences-toggle \{[^}]*grid-area: toggle;[^}]*min-block-size: 56px/);
   assert.match(menu, /\.nav-preferences-controls\[hidden\] \{ display: none; \}/);

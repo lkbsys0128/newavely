@@ -32,9 +32,8 @@ const navIcons: Record<string, LucideIcon> = {
   "/audit": ScrollText,
 };
 
-export function MobileAwareNav({ items, mobile, onNavigate }: {
+export function MobileAwareNav({ items, onNavigate }: {
   items: readonly NavItem[];
-  mobile: boolean;
   onNavigate: () => void;
 }) {
   const pathname = usePathname();
@@ -45,22 +44,22 @@ export function MobileAwareNav({ items, mobile, onNavigate }: {
     const Icon = navIcons[href] ?? Link2;
     return (
       <Link aria-current={activeHref === href ? "page" : undefined} href={href} prefetch={false} key={href} onNavigate={onNavigate}>
-        <Icon className="nav-icon" size={22} strokeWidth={mobile ? 1.75 : undefined} aria-hidden="true" />
+        <Icon className="nav-icon" size={22} strokeWidth={1.75} aria-hidden="true" />
         <span>{navMessageKeys[href] ? t(navMessageKeys[href]) : label}</span>
       </Link>
     );
   }
 
   return (
-    <nav className="nav-list" id="primary-navigation" lang={locale} aria-label={t("sections")} tabIndex={mobile ? 0 : undefined}>
-      {mobile ? groupNavItems(items).map(section => (
+    <nav className="nav-list" id="primary-navigation" lang={locale} aria-label={t("sections")} tabIndex={0}>
+      {groupNavItems(items).map(section => (
         <section className="nav-purpose" aria-labelledby={`nav-heading-${section.id}`} key={section.id}>
           <h2 id={`nav-heading-${section.id}`}>{t(section.label)}</h2>
           <div className={section.id === "worship" ? "nav-purpose-items nav-worship-shortcuts" : "nav-purpose-items"}>
             {section.items.map(renderItem)}
           </div>
         </section>
-      )) : items.map(renderItem)}
+      ))}
     </nav>
   );
 }

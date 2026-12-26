@@ -208,25 +208,7 @@ body:has(.editorial-dashboard) { background: var(--bg); }
 .header-menu-tools, .header-account-tool { display: flex; padding: 0; border: 0; }
 .header-account-tool { justify-self: end; }
 .navigation-tools .nav-tool-menu[aria-expanded="true"] { background: var(--interaction-selected); color: var(--interaction-ink); border-color: var(--interaction-border); }
-.editorial-shell .sidebar-menu { position: absolute; inset: 100% auto auto max(12px, env(safe-area-inset-left)); margin: 0; flex-direction: column; gap: 10px; width: min(360px, calc(100% - 24px)); max-width: none; max-height: calc(100dvh - 80px - env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior-y: contain; scroll-padding-block: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 0 0 6px 6px; background: var(--surface-strong); color: var(--ink); }
-.editorial-shell .sidebar-menu[open] { display: flex; }
 .editorial-shell .sidebar-menu:not([open]), .nav-overlay-header { display: none; }
-.editorial-shell .sidebar-menu .nav-list { display: grid; flex: 0 0 auto; grid-template-columns: minmax(0, 1fr); }
-.nav-preferences { display: grid; flex: 0 0 auto; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px; padding-block-end: 8px; border-block-end: 1px solid var(--line); }
-.nav-preferences-heading h2 { margin: 0; font-size: 1rem; font-weight: var(--font-weight-ui); }
-.nav-preferences-controls, .nav-preferences-appearance :is(.nav-preference, .nav-preference-track) { display: contents; }
-.nav-preferences-appearance { flex-wrap: wrap; padding: 0; border: 0; }
-.nav-preference-label, .nav-size-sample { display: none; }
-.nav-preferences .nav-text-size { grid-column: 1 / -1; }
-.nav-text-size { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr); align-items: center; gap: 8px; font-size: .875rem; }
-.nav-text-size-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-self: end; width: min(100%, 12rem); }
-.nav-text-size-options button { min-width: 0; min-height: 44px; padding: 4px; border: 0; background: transparent; color: var(--muted); font: inherit; overflow-wrap: anywhere; cursor: pointer; }
-.nav-text-size-options button:active { color: var(--ink); }
-.nav-text-size-options button[aria-pressed="true"] { color: var(--interaction-ink); text-decoration: underline 2px var(--interaction-border); text-underline-offset: .4em; text-decoration-skip-ink: none; }
-.nav-text-size-options button:focus-visible { outline: 2px solid var(--interaction-border); outline-offset: -2px; }
-@media (hover: hover) and (pointer: fine) {
-  .nav-text-size-options button:hover { color: var(--ink); }
-}
 @media (max-width: 760px) {
   .editorial-shell .sidebar { padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right)); }
 }
