@@ -75,6 +75,11 @@ test("the public privacy policy renders the operational retention and AI notice 
     assert.ok(content.includes(archive));
     assert.ok(content.includes(automaticDeletion));
     assert.ok(content.includes(backup));
+    const birthdayVisibility = locale === "ko"
+      ? "로그인한 등록 멤버에게만 이번 달 생일자의 이름과 생일 월·일이 보입니다."
+      : "Only signed-in registered members can see the names and birthday dates (month and day) of members with birthdays this month.";
+    const accessSection = $("details").filter((_, section) => $(section).find("summary span").text() === messages.privacyAccessTitle);
+    assert.ok(accessSection.text().includes(birthdayVisibility));
     assert.match(content, /OpenAI/);
     assert.doesNotMatch(content, /SerpApi|90일|90 days|6개월|6 months|10년|10 years|12개월|12 months/i);
   }
