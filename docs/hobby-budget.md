@@ -50,4 +50,13 @@
 
 시간 구간이 불완전하거나 CLI 요청이 실패하면 [billing usage](https://vercel.com/docs/cli/usage)의 일별 데이터를 검증한다. Hobby 일별 구간도 일치하지 않으면 30일·7일을 개별 조회해 각 `active-cpu` / `fluid_cpu_duration`의 `used`만 사용한다. 이때 급증은 미확인으로 표시하고 고위험이면 매번 알린다. 부스트가 적용된 한도 대신 기본 4시간을 사용한다. 전체 CLI 요청은 최대 4회이며 원본을 기록하지 않는다. 형식·단위·합계 오류는 0으로 처리하지 않는다.
 
-운영 중지: Actions에서 이 워크플로만 Disable workflow 하고 전용 토큰을 폐기한다. 앱·DB 복구는 필요 없다.
+### 배포 횟수 조기 경보
+
+[Hobby deployment monitor](https://github.com/lkbsys0128/newavely/actions/workflows/hobby-deployments.yml)는 매시 07·22·37·52분에 실행한다. CPU 점검과 같은 토큰·알림 설정·main 제한·`verify_only`를 쓰되 CLI 설치나 CPU 조회는 하지 않는다. 앱과 DB를 호출하지 않는다. GitHub 일정 지연이나 짧은 배포 폭증으로 경고보다 한도 도달이 먼저일 수 있다.
+
+- [Hobby 한도](https://vercel.com/docs/limits)는 소유자 기준 86,400초에 100회다. [배포 목록](https://vercel.com/docs/rest-api/reference/endpoints/deployments/list-deployments)에서 실행 시각 직전 24시간의 팀 전체 배포 ID를 중복 없이 센다. 운영·일반 Preview·역할 체험과 실패·취소도 포함한다. 목록에 없는 시도나 삭제, Vercel의 실제 집계 구간·대상 차이로 **잔여량이나 차단 여부는 확정할 수 없다**.
+- 70·85회부터 변경을 모아서 배포하고 95·100회부터 불필요한 배포·재시도를 보류한다. 첫 관측이 주의 이상이거나 단계가 올라갈 때만 가장 높은 단계로 실패 알림을 보낸다. 단계가 낮아지면 다음 진입 때 다시 알린다. 자동 배포 중지나 결제 변경은 없다.
+- 공개 Summary에는 시애틀 점검 시각과 범위만 표시한다. Actions 캐시에는 직전 단계 또는 `unknown`만 남긴다. 캐시가 소실되면 첫 관측처럼 다시 경고할 수 있다. 조회 실패는 최초 1회 실패 알림, 연속 실패는 Summary와 경고로 표시한다. 복구 후 주의 이상이면 다시 알린다. API 권한·토큰 만료를 확인하고 main에서 수동 실행한다.
+- 검증: `node --test test/hobby-usage.test.mjs test/hobby-deployments.test.mjs`. 연속 실행 시 같은 단계의 경고가 반복되지 않는지 Summary에서 확인한다.
+
+운영 중지: Actions에서 해당 워크플로만 Disable workflow 한다. **두 점검을 모두 중지할 때만** 공유 전용 토큰을 폐기한다. 앱·DB 복구는 필요 없다.

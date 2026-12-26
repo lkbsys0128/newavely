@@ -94,8 +94,17 @@ body { font-weight: 400; line-height: 1.65; }
 :root .newave-landing .community-home-links strong { font-size: 17px; font-weight: 600; }
 :root .newave-landing-account { padding-block: 0 12px; }
 .google-sign-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.google-sign-in .google-identity-slot { max-width: 100%; min-width: 0; }
-.google-sign-in .google-identity-slot:empty { margin-block-end: -8px; }
+/* Keep the light Google iframe's transparent margins transparent in dark mode. */
+.google-sign-in .google-identity-slot {
+  color-scheme: light;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  width: 100%;
+  max-width: 400px;
+  min-width: 0;
+  min-height: 40px;
+}
 .google-sign-in .google-identity-slot[hidden] { display: none; }
 .google-sign-in .google-sign-in-retry {
   justify-self: start; min-height: 44px; padding: 6px 0; border: 0; background: transparent;

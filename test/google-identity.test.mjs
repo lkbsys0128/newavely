@@ -14,10 +14,10 @@ test("Google sign-in is opt-in with a Web OAuth client ID", () => {
 
 test("Google uses FedCM by default and supports an explicit popup-only Preview", async () => {
   for (const [setting, expected] of [[undefined, true], ["false", false]]) {
-    let buttonMode;
+    let buttonMode, buttonConfig;
     const google = { accounts: { id: {
       initialize(config) { buttonMode = config.use_fedcm_for_button; },
-      renderButton() {},
+      renderButton(_, config) { buttonConfig = config; },
     } } };
     const { renderGoogleIdentityButton } = appModuleLoader({
       globals: {
@@ -30,13 +30,16 @@ test("Google uses FedCM by default and supports an explicit popup-only Preview",
     const controller = new AbortController();
     await renderGoogleIdentityButton({
       clientId: "123-abc.apps.googleusercontent.com",
-      container: { isConnected: true, clientWidth: 320, replaceChildren() {} },
+      container: { isConnected: true, clientWidth: 288, parentElement: { clientWidth: 360 }, replaceChildren() {} },
       locale: "ko",
       signal: controller.signal,
       onCredential() {},
       onUnavailable() {},
     });
     assert.equal(buttonMode, expected);
+    assert.equal(buttonConfig.shape, "pill");
+    assert.equal(buttonConfig.logo_alignment, "center");
+    assert.equal(buttonConfig.width, 288);
     controller.abort();
   }
 });
