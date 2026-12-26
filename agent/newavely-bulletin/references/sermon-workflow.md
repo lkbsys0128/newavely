@@ -53,6 +53,12 @@ bilingual announcements. Keep completed sections on partial failure and let the
 editor retry only affected sections. Protect manually edited fields from regeneration.
 Store generated output separately from the source manuscript and source notes.
 
+For the English sermon, preserve the author's prose and scripture references.
+Keep NIV verse text out of generation inputs and outputs. The reader links the
+published Scripture Reading reference to the corresponding NIV passage on Bible
+Gateway. A reference mismatch needs editor review. If licensed verbatim quotations
+are incorporated, add them separately from generation with the required acknowledgment.
+
 Jobs need idempotency, source/draft versions, cancellation, permission rechecks,
 and a distinction between model completion and actual saved draft completion.
 Send only selected sermon/announcement material to the configured server-side

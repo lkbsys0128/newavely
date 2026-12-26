@@ -5,6 +5,8 @@
 .header :global(.newave-logo) { height: 34px; margin-bottom: 16px; }
 .header h1 { font-size: var(--page-title-size); line-height: 1.25; font-weight: var(--font-weight-ui); margin: 12px 0 20px; }
 .header p { color: var(--muted); font-size: 14px; line-height: 1.6; margin: 4px 0; }
+.scripture { margin: 0 0 16px; font-size: .9375rem; }
+.scripture a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); text-underline-offset: 3px; }
 .contents { padding: 16px 0; border-bottom: 1px solid var(--line); }
 .contents summary { cursor: pointer; color: var(--accent); font-size: 14px; padding-block: 6px; }
 .contents nav { display: grid; gap: 8px; padding-top: 16px; }
