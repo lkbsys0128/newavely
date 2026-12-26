@@ -175,7 +175,8 @@ export function DashboardOverview({
   memberStatusMessages = [],
   dashboardMetrics,
   globalStats,
-}: AppDataProps) {
+  birthdays,
+}: AppDataProps & { birthdays?: ReactNode }) {
   const dashboardMembers = members.filter((member) => !isStatsExcludedMember(member));
   const activeMembers = dashboardMembers.filter((member) => member.status !== "inactive");
   const localPresentCount = activeMembers.filter((member) => member.present).length;
@@ -230,6 +231,7 @@ export function DashboardOverview({
         </section>
       ) : null}
 
+      {birthdays}
       <div className="metric-grid" id="overview-metrics">
         <article className="metric-card">
           <span>전체 멤버</span>
@@ -286,11 +288,12 @@ export function DashboardOverview({
   );
 }
 
-export function MemberDashboardNotes({ messages }: { messages: MemberStatusMessage[] }) {
+export function MemberDashboardNotes({ messages, birthdays }: { messages: MemberStatusMessage[]; birthdays?: ReactNode }) {
   const { locale, t } = useLanguage();
   return (
     <div className="editorial-dashboard" lang={locale}>
       <PageHeader eyebrow="NEWAVE COMMUNITY · SEATTLE" title={t("dashboard")} user={null} />
+      {birthdays}
       <MemberStatusBoard messages={messages} />
     </div>
   );

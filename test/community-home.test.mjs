@@ -152,10 +152,33 @@ test("home reserves the landing for guests and keeps check-in and role dashboard
   assert.match(entry, /spaceEnabled && .*<DashboardAttendance/);
   assert.match(entry, /data.status === "member-home"[\s\S]*\{attendance\}[\s\S]*<MemberDashboardNotes/);
   assert.match(ready, /\{attendance\}[\s\S]*<DashboardOverview/);
+  assert.match(entry, /<MemberDashboardNotes[^>]*birthdays=\{birthdays\}/);
+  assert.match(ready, /<DashboardOverview[^>]*birthdays=\{birthdays\}/);
+  assert.doesNotMatch(entry, /authPanel=\{<GuestCover[^>]*birthdays/);
   assert.doesNotMatch(page, /HomePrivacyLink|href="\/privacy"/);
   const nav = read("../src/components/member-space/navigation.tsx");
   assert.match(nav, /\["\/", "mxHome", House\]/);
   assert.match(nav, /s.eligible && s.state === "open" && !s.confirmed/);
+});
+
+test("the birthday section shows only names and month-day dates in both languages", () => {
+  for (const [locale, title, day, empty] of [
+    ["ko", "이번 달 생일", "2월 29일", "이번 달에 등록된 생일이 없습니다."],
+    ["en", "Birthdays this month", "February 29", "No birthdays are listed for this month."],
+  ]) {
+    const getModule = appModuleLoader({ mocks: {
+      "@/components/language-provider": { useLanguage: () => ({ locale, t: key => translate(locale, key) }) },
+    } });
+    const { translate } = getModule("src/lib/i18n.ts");
+    const { DashboardBirthdays } = getModule("src/components/dashboard-birthdays.tsx");
+    const render = members => load(renderToStaticMarkup(createElement(DashboardBirthdays, { data: { month: 2, members } })));
+    const $ = render([{ name: "Fixture", day: 29 }]);
+    assert.equal($("h2").text(), title);
+    assert.equal($("li span").text(), day);
+    assert.equal($("li strong").text(), "Fixture");
+    assert.doesNotMatch($("section").text(), /2000/);
+    assert.equal(render([])("p").text(), empty);
+  }
 });
 
 
