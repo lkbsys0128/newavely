@@ -39,7 +39,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
-async function getCurrentNavState(): Promise<{ role: Role | null; signedIn: boolean }> {
+async function getCurrentNavState(): Promise<{ role: Role | null; signedIn: boolean; inboxMember?: string }> {
   const signedOut = { role: null, signedIn: false };
   if (!hasSupabaseEnv()) return signedOut;
 
@@ -50,7 +50,7 @@ async function getCurrentNavState(): Promise<{ role: Role | null; signedIn: bool
     const { data } = await measureServerWork("query.navigation-member", () => getRenderMemberRow(supabase, user.id));
     if (!isRegisteredMember(data)) return { role: null, signedIn: true };
     const role = data?.role;
-    return { role: roles.includes(role as Role) ? (role as Role) : null, signedIn: true };
+    return { role: roles.includes(role as Role) ? (role as Role) : null, signedIn: true, inboxMember: data?.id };
   } catch {
     return signedOut;
   }
@@ -58,7 +58,7 @@ async function getCurrentNavState(): Promise<{ role: Role | null; signedIn: bool
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const authEnabled = hasSupabaseEnv();
-  const [cookieStore, { role: navRole, signedIn }, seasonalSetting] = await Promise.all([
+  const [cookieStore, { role: navRole, signedIn, inboxMember }, seasonalSetting] = await Promise.all([
     cookies(), getCurrentNavState(), getSeasonalSetting(),
   ]);
   const locale = parseLocale(cookieStore.get(localeCookie)?.value);
@@ -92,6 +92,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <SeasonalTheme signedIn={signedIn} />
         <div className="app-shell editorial-shell">
           <NavigationMenu items={visibleNavItems} signedIn={signedIn} authEnabled={authEnabled}
+            inboxMember={navRole ? inboxMember : undefined}
             initialTextSize={textSize} canManageSeasonal={navRole === "owner"} />
 
           <Suspense fallback={null}>

@@ -1,3 +1,9 @@
+.header-actions > .header-account-tool { display: contents; }
+.header-actions .nav-tool-guide { order: -1; }
+@media (max-width: 390px) {
+  .header-actions:has(dialog) .nav-tool-guide { display: none; }
+}
+
 html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
   overflow: hidden;
   overscroll-behavior: none;

@@ -1,3 +1,4 @@
+import { inboxKo, inboxEn } from "./inbox-messages";
 import { sermonKo, sermonEn } from "./sermon-messages";
 import { worshipKo, worshipEn } from "./worship-messages";
 import { spaceKo, spaceEn } from "./space-messages";
@@ -15,6 +16,7 @@ export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
 
 const ko = {
+  ...inboxKo,
   ...privacyKo,
   ...withdrawalKo,
   healthDetailsGuidance: "진단명 등 건강정보는 적지 말아 주세요.",
@@ -350,6 +352,7 @@ const ko = {
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
   ...privacyEn,
+  ...inboxEn,
   ...withdrawalEn,
   healthDetailsGuidance: "Please leave out health details such as diagnoses.",
   ...attendanceEn,

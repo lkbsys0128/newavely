@@ -25,6 +25,7 @@ import type { PrayerLeader } from "@/lib/prayer-leaders";
 import { createPrayerGenerationDraft, mergePrayerRegenerationDraft, prayerRegenerationSongs } from "@/lib/prayer-generation-draft";
 import { prayerDraftIssueText } from "@/lib/prayer-resource-issues";
 import { savePrayerMeeting } from "@/app/prayer/actions";
+import { AnnounceChange } from "./announce-change";
 import { formatPrayerDate, serializePrayerEntry, type PrayerMeeting, type PrayerSummary } from "@/lib/prayer-meetings";
 
 const PrayerGenerationPanel = dynamic(() => import("@/components/prayer-generation-panel").then((module) => module.PrayerGenerationPanel));
@@ -85,7 +86,11 @@ export function PrayerMeetingPage({ meeting, viewer, isAdmin = false, leaders = 
             {generationEnabled ? <Link href="/prayer?new=1&mode=ai"><Sparkles size={17} />{t("createAi")}</Link> : null}
             <Link href="/prayer?new=1&mode=manual"><Pencil size={17} />{t("createManual")}</Link>
           </ActionOptions>
-          {meeting ? <EditOptions label={t("editOrder")}><Link href={`/prayer?id=${encodeURIComponent(meeting.id)}&edit=1`}><Pencil size={17} aria-hidden="true" />{t("editContent")}</Link>{generationEnabled ? <Link href={`/prayer?id=${encodeURIComponent(meeting.id)}&regenerate=1`}><RefreshCw size={17} aria-hidden="true" />{t("prayerRegenerate")}</Link> : null}</EditOptions> : null}</> : null}
+          {meeting ? <EditOptions label={t("editOrder")}>
+            <Link href={`/prayer?id=${encodeURIComponent(meeting.id)}&edit=1`}><Pencil size={17} aria-hidden="true" />{t("editContent")}</Link>
+            {generationEnabled ? <Link href={`/prayer?id=${encodeURIComponent(meeting.id)}&regenerate=1`}><RefreshCw size={17} aria-hidden="true" />{t("prayerRegenerate")}</Link> : null}
+            {isAdmin && meeting.event_date >= today && <AnnounceChange kind="prayer" date={meeting.event_date} version={meeting.version} report={setMessage} />}
+          </EditOptions> : null}</> : null}
         {canEdit && editorActive ? <button type="button" className="secondary-button action-icon" aria-label={t("close")} title={t("close")} onClick={cancel} disabled={pending}><X size={20} /></button> : null}
       </div>;
   return <div className={editorActive ? "editor-workspace" : "prayer-reader"} data-editor-active={editorActive ? "true" : undefined}>
@@ -95,6 +100,7 @@ export function PrayerMeetingPage({ meeting, viewer, isAdmin = false, leaders = 
         {commands}
       </header>}
     {error ? <p className="prayer-message" role="alert">{error}</p> : null}
+    {!editorActive && message && <p className="prayer-message" role="status" lang={locale}>{message}</p>}
     {canEdit && creating ? <div className="editor-section-nav" role="group" aria-label={t("editorPrayerModes")}>
       <button type="button" aria-pressed={creationMode === "ai"} disabled={pending} onClick={() => setCreationMode("ai")}><Sparkles size={17} />{t("createAi")}</button>
       <button type="button" aria-pressed={creationMode === "manual"} disabled={pending} onClick={() => setCreationMode("manual")}><Pencil size={17} />{t("createManual")}</button>
@@ -123,6 +129,7 @@ export function PrayerMeetingPage({ meeting, viewer, isAdmin = false, leaders = 
       startTransition(async () => {
         const result = await savePrayerMeeting({ id: replacement?.id ?? (generationDraft ? null : meeting?.id ?? null), version: replacement?.version ?? (generationDraft ? 0 : meeting?.version ?? 0), eventDate: date, entries: entries.map(serializePrayerEntry) });
         if (!result.ok) { setMessage(result.message); return; }
+        window.dispatchEvent(new Event("newavely:inbox"));
         setDirty(false); setEditing(false); router.push(`/prayer?id=${result.id}`); router.refresh();
       });
     }}>
