@@ -3,7 +3,7 @@
 import { HealthInputHint } from "@/components/health-input-hint";
 
 import Link from "next/link";
-import { ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2, Pencil, UserPlus, Settings2, Download, RefreshCw } from "lucide-react";
+import { ArrowUpRight, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2, Pencil, UserPlus, Settings2, Download, RefreshCw } from "lucide-react";
 import { GroupWorkspace } from "./group-workspace";
 import { EditOptions } from "@/components/action-tools";
 import { EditableForm } from "@/components/editable-form";
@@ -261,6 +261,7 @@ export function DashboardOverview({
           <small>리더 배정 완료</small>
         </article>
       </div>
+      <MemberStatusBoard messages={memberStatusMessages} recent />
       </PageView>
 
       <PageView view="member-status-board">
@@ -294,16 +295,18 @@ export function MemberDashboardNotes({ messages, birthdays }: { messages: Member
     <div className="editorial-dashboard" lang={locale}>
       <PageHeader eyebrow="NEWAVE COMMUNITY · SEATTLE" title={t("dashboard")} user={null} />
       {birthdays}
-      <MemberStatusBoard messages={messages} />
+      <MemberStatusBoard messages={messages} recent />
     </div>
   );
 }
 
-function MemberStatusBoard({ messages }: { messages: MemberStatusMessage[] }) {
+function MemberStatusBoard({ messages, recent = false }: { messages: MemberStatusMessage[]; recent?: boolean }) {
   const { t, locale } = useLanguage();
+  const id = recent ? "dashboard-recent-notes" : "member-status-board";
+  const headingId = `${id}-title`;
   if (messages.length === 0) {
     return (
-      <section className="member-status-board empty" id="member-status-board" lang={locale}>
+      <section className="member-status-board empty" id={id} lang={locale}>
         <div>
           <h2>{t("memberNotesEmpty")}</h2>
         </div>
@@ -314,27 +317,45 @@ function MemberStatusBoard({ messages }: { messages: MemberStatusMessage[] }) {
     );
   }
 
+  const visibleCount = recent ? 3 : 8;
+  const remaining = recent ? messages.slice(visibleCount) : [];
   return (
-    <section className="member-status-board" id="member-status-board" aria-labelledby="member-status-title" lang={locale}>
+    <section className="member-status-board" id={id} aria-labelledby={headingId} lang={locale}>
       <div className="member-status-board-heading">
-        <h2 id="member-status-title">{t("memberNotesTitle")}</h2>
+        <h2 id={headingId}>{t("memberNotesTitle")}</h2>
         <Link className="secondary-button action-icon" href="/profile#today-message" aria-label={t("writeMyNote")} title={t("writeMyNote")}>
           <Pencil size={17} aria-hidden="true" />
         </Link>
       </div>
-      <div className="member-status-list">
-        {messages.slice(0, 8).map((message) => (
-          <article className="member-status-card" key={message.memberId}>
-            <div className="member-status-person">
-              <strong>{message.memberName}</strong>
-              {message.groupName ? <span>{message.groupName}</span> : null}
-            </div>
-            <p>{message.message}</p>
-            <time dateTime={message.updatedAt}>{formatStatusUpdatedAt(message.updatedAt, locale)}</time>
-          </article>
-        ))}
-      </div>
+      <MemberStatusList messages={messages.slice(0, visibleCount)} locale={locale} />
+      {remaining.length > 0 ? (
+        <details className="member-status-more">
+          <summary>
+            <span className="member-status-expand">{t("memberNotesShowMore").replace("{count}", String(remaining.length))}</span>
+            <span className="member-status-collapse">{t("memberNotesShowLess")}</span>
+            <ChevronDown size={16} aria-hidden="true" />
+          </summary>
+          <MemberStatusList messages={remaining} locale={locale} />
+        </details>
+      ) : null}
     </section>
+  );
+}
+
+function MemberStatusList({ messages, locale }: { messages: MemberStatusMessage[]; locale: Locale }) {
+  return (
+    <div className="member-status-list">
+      {messages.map((message) => (
+        <article className="member-status-card" key={message.memberId}>
+          <div className="member-status-person">
+            <strong>{message.memberName}</strong>
+            {message.groupName ? <span>{message.groupName}</span> : null}
+          </div>
+          <p>{message.message}</p>
+          <time dateTime={message.updatedAt}>{formatStatusUpdatedAt(message.updatedAt, locale)}</time>
+        </article>
+      ))}
+    </div>
   );
 }
 

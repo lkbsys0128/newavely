@@ -1528,6 +1528,53 @@ h3 {
   gap: 6px;
 }
 
+#dashboard-recent-notes .member-status-board-heading {
+  flex-direction: row;
+  align-items: center;
+}
+
+#dashboard-recent-notes .member-status-card p {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.member-status-more > summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--accent-dark);
+  font-size: 0.875rem;
+  font-weight: var(--font-weight-ui);
+  cursor: pointer;
+  list-style: none;
+}
+
+.member-status-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.member-status-more > summary:hover {
+  background: var(--soft);
+}
+
+.member-status-more:not([open]) .member-status-collapse,
+.member-status-more[open] .member-status-expand {
+  display: none;
+}
+
+.member-status-more[open] > summary svg {
+  transform: rotate(180deg);
+}
+
+.member-status-more > .member-status-list {
+  margin-top: 6px;
+}
+
 .member-status-card {
   display: grid;
   grid-template-columns: minmax(112px, 0.22fr) minmax(0, 1fr) auto;
