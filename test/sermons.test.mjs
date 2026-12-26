@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { renderToStaticMarkup } from "react-dom/server";
+import { load } from "cheerio";
+import { appModuleLoader } from "./helpers/load-app-module.mjs";
 import { loadTsModule } from "./load-ts-module.mjs";
 const { upcomingSunday, emptySermon, sermonReady, sermonInputSchema, applySermon } = loadTsModule("../src/lib/sermons.ts");
 const { emptyBulletinContent, validBulletinContent } = loadTsModule("../src/lib/bulletin-content.ts");
@@ -17,6 +20,7 @@ test("generation keeps each explicit time once and only falls back to unknown on
     ["2026-12-18/05:00", "2026-12-18/06:00", "2026-12-19/"]);
 });
 const { buildBibleLink } = loadTsModule("../src/lib/bible-links.ts");
+const { sermonNivReference } = loadTsModule("../src/lib/sermon-scripture.ts");
 const { pacificCalendarToday, bulletinCalendarRows, bulletinEventDates, sortBulletinEvents } = loadTsModule("../src/lib/bulletin-calendar.ts");
 const { roles } = loadTsModule("../src/lib/rbac.ts");
 const { getVisibleNavItems } = loadTsModule("../src/lib/navigation.ts");
@@ -26,6 +30,53 @@ const sermon = () => ({ id: "11111111-1111-4111-8111-111111111111", version: 2, 
   ...emptySermon("2026-12-06"), title: "빛", passage: "이사야 9:1-7", bibleUrl: buildBibleLink(23, 9), manuscript: "원문", introduction: "도입",
   reflections: [{ text: "빛은 우리를 찾아옵니다.", answer: "빛", note: "해설" }], applications: "나누어 봅시다.",
 } });
+
+test("the NIV link uses the exact reviewed passage and rejects conflicting chapter selections", () => {
+  const matthew = sermonNivReference("마 2:1–12", buildBibleLink(40, 2));
+  assert.equal(matthew.reference, "Matthew 2:1–12");
+  assert.equal(matthew.href, "https://www.biblegateway.com/passage/?search=Matthew+2%3A1-12&version=NIV");
+  assert.equal(sermonNivReference("1 John 4:7", buildBibleLink(62, 4)).reference, "1 John 4:7");
+  assert.equal(sermonNivReference("마태복음 2:1–12", buildBibleLink(40, 3)), null);
+  assert.equal(sermonNivReference("Matthew 2:12-1"), null);
+  assert.equal(sermonNivReference("Matthew 29:1"), null);
+});
+
+test("the English sermon uses only the published scripture reference for its NIV source link", async () => {
+  const content = emptyBulletinContent();
+  content.englishSermon = { title: "A New Life Begins", text: "Original sermon commentary." };
+  const scripture = content.sections[0].rows.find(row => row.title === "성경 봉독");
+  scripture.body = "마태복음 2:1–12";
+  scripture.url = buildBibleLink(40, 2);
+  const getModule = appModuleLoader({ mocks: {
+    "@/lib/supabase/request-auth": { getRequestAuth: async () => ({ supabase: {
+      rpc: async name => {
+        assert.equal(name, "get_public_bulletin");
+        return { data: { event_date: "2026-12-27", content } };
+      },
+    } }) },
+  } });
+  const { default: Page } = getModule("src/app/bulletin/sermon/[date]/page.tsx");
+  const render = async () => load(renderToStaticMarkup(await Page({ params: Promise.resolve({ date: "2026-12-27" }) })));
+  const $ = await render();
+  const sourceLink = 'a[href^="https://www.biblegateway.com/passage/"]';
+  const link = $(sourceLink);
+  assert.equal(link.text(), "Read Matthew 2:1–12 (NIV) on Bible Gateway");
+  assert.equal(link.attr("href"), sermonNivReference(scripture.body, scripture.url).href);
+  assert.ok($("article p").toArray().some(paragraph => $(paragraph).text() === content.englishSermon.text));
+  content.sections[0].visible = false;
+  assert.equal((await render())(sourceLink).length, 0);
+});
+
+test("generated sermon drafts prefer the reviewed reference over the model's reference", () => {
+  const output = { title: "Light", text: "Original sermon commentary.", passage: "Matthew 1:1", warnings: [] };
+  const source = sermon().data;
+  const result = parseBulletinGeneration("sermon", output, [], source);
+  assert.equal(result.scriptureEnglish, "Isaiah 9:1–7");
+  assert.equal(result.englishSermon.text, output.text);
+  const unresolved = parseBulletinGeneration("sermon", output, [], { ...source, bibleUrl: buildBibleLink(23, 10) });
+  assert.match(unresolved.warnings[0], /Review the scripture reference for the NIV link/);
+});
+
 test("Sunday defaults use Seattle today without advancing Sunday or mutating saved choices", () => {
   for (const [input, output] of [["2026-12-05","2026-12-06"],["2026-12-06","2026-12-06"],["2026-12-07","2026-12-13"],["2026-12-31","2027-01-03"]]) assert.equal(upcomingSunday(input), output);
   assert.equal(pacificCalendarToday(new Date("2026-12-07T06:00:00Z")), "2026-12-06");
