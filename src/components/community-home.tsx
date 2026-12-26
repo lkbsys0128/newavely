@@ -1,13 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Bell, BookOpen, CalendarDays, ChevronRight, HandHeart, Link2, UsersRound } from "lucide-react";
+import { BookOpen, CalendarDays, ChevronRight, HandHeart, Link2, Megaphone, UsersRound } from "lucide-react";
 import { DashboardBirthdays, type DashboardBirthdayList } from "@/components/dashboard-birthdays";
 import { MinistryWidgets, useHomeWidgets, WidgetSettings } from "@/components/home-widgets";
 import { useLanguage } from "@/components/language-provider";
 import { MemberStatusBoard } from "@/components/member-status-board";
 import { WaveLine } from "@/components/wave-line";
-import { EditionDate } from "@/components/weekly-edition";
 import type { HomeAnnouncement, HomeBulletin, HomeEvent } from "@/lib/community-home";
 import type { MemberStatusMessage } from "@/lib/types";
 import type { HomeWidgets } from "@/lib/supabase/home-widgets";
@@ -30,31 +29,51 @@ export function CommunityHome({
   const settings = useHomeWidgets(widgets);
   const { visible, activeTeams } = settings;
   const title = edition?.title[locale];
+  const todayLabel = new Date(`${today}T12:00:00Z`).toLocaleDateString(locale, {
+    weekday: locale === "ko" ? "long" : "short", month: "short", day: "numeric", timeZone: "UTC",
+  });
   const dateFormat = new Intl.DateTimeFormat(locale === "ko" ? "ko-KR" : "en-US", {
     month: "short", day: "numeric", timeZone: "UTC",
   });
   const weekdayFormat = new Intl.DateTimeFormat(locale === "ko" ? "ko-KR" : "en-US", {
     weekday: "short", timeZone: "UTC",
   });
+  const shortDate = (date: string) => dateFormat.format(new Date(`${date}T12:00:00Z`));
 
   return (
     <main className={`main-content ${styles.home}`} lang={locale}>
       <header className={styles.heading}>
-        <h1>{t("communityHomeTitle")}</h1>
-        <WidgetSettings {...settings} />
-        <EditionDate date={today} inline />
-      </header>
-      <section className={styles.edition} aria-labelledby="home-edition-title">
-        <div className={styles.editionWave}><WaveLine /></div>
-        <div className={styles.editionMeta}>
-          <span><BookOpen size={17} aria-hidden="true" />{t("editionLatest")}</span>
-          {edition ? <EditionDate date={edition.date} inline /> : null}
+        <div>
+          <span lang="en">NEWAVE · SEATTLE</span>
+          <h1><time dateTime={today}>{todayLabel}</time></h1>
         </div>
-        <h2 id="home-edition-title">{title || t(edition ? "homeBulletin" : editionState === "empty" ? "editionEmpty" : "editionUnavailable")}</h2>
-        <Link className={styles.editionLink} href="/bulletin" prefetch={false}>
-          {t("communityHomeReadBulletin")}<ArrowRight size={17} aria-hidden="true" />
+        <WidgetSettings {...settings} />
+      </header>
+      <div className={styles.spotlight}>
+        <Link className={styles.edition} href="/bulletin" prefetch={false}>
+          <WaveLine />
+          <span className={styles.editionMeta}>
+            <BookOpen size={19} aria-hidden />
+            {t("communityHomeEdition")}
+            {edition && <> · <time dateTime={edition.date}>{shortDate(edition.date)}</time></>}
+          </span>
+          <h2 id="home-edition-title">{title || t(edition ? "homeBulletin" : editionState === "empty" ? "editionEmpty" : "editionUnavailable")}</h2>
+          <small>{t(edition ? "communityHomeContents" : "communityHomeReadBulletin")}</small>
         </Link>
-      </section>
+        {announcements.length > 0 && <section className={styles.announcements} aria-label={t("communityHomeAnnouncements")}>
+          <ul role="list">
+            {announcements.map(item => <li key={item.id}>
+              <Link href="/bulletin#news" prefetch={false}>
+                <Megaphone size={18} aria-hidden />
+                <strong>{item.title[locale]}</strong>
+                {item.deadline && item.status !== "important" && <time dateTime={item.deadline}>
+                  {item.status === "today" ? t("bulletinDueToday") : t("communityHomeDue").replace("{date}", shortDate(item.deadline))}
+                </time>}
+              </Link>
+            </li>)}
+          </ul>
+        </section>}
+      </div>
 
       {visible("agenda") && <section className={styles.agenda} aria-labelledby="home-agenda-title">
         <div className={styles.sectionHeading}>
@@ -89,24 +108,8 @@ export function CommunityHome({
         <Link href="/links" prefetch={false}><Link2 size={19} aria-hidden="true" />{t("mxLinks")}<ChevronRight size={17} aria-hidden="true" /></Link>
       </nav>}
 
-      {(announcements.length > 0 || visible("notes")) && <div className={styles.community}>
-        {announcements.length ? <section className={styles.announcements} aria-labelledby="home-announcements-title">
-          <div className={styles.sectionHeading}>
-            <h2 id="home-announcements-title"><Bell size={19} aria-hidden="true" />{t("communityHomeAnnouncements")}</h2>
-            <Link href="/bulletin#news" prefetch={false}>{t("communityHomeAllAnnouncements")}<ChevronRight size={16} aria-hidden="true" /></Link>
-          </div>
-          <ul role="list">
-            {announcements.map(item => <li key={item.id}>
-              <strong>{item.title[locale]}</strong>
-              {item.deadline && item.status !== "important"
-                ? <span>{t(item.status === "today" ? "bulletinDueToday" : "bulletinDeadlineDate")} <EditionDate date={item.deadline} inline /></span>
-                : null}
-            </li>)}
-          </ul>
-        </section> : null}
-        {visible("notes") && <div className={styles.notes}>
-          <MemberStatusBoard messages={notes} recent readOnly />
-        </div>}
+      {visible("notes") && <div className={styles.notes}>
+        <MemberStatusBoard messages={notes} recent readOnly />
       </div>}
     </main>
   );
