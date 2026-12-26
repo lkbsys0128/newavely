@@ -27,7 +27,7 @@ export const groups = [
   { label: "wwHost", rows: ["script"] },
 ] as const;
 export const labels = {
-  sermon: ["wwSermon", "wwPastor"], music: ["wwMusic", "wwBand"], ads: ["wwAds", "wwTeam"],
+  sermon: ["wwSermon", "wwPastor"], music: ["wwMusic", "wwBand"], ads: ["wwAds", "wwAdsOwner"],
   sermonSlides: ["wwSermonSlides", "wwOps"], adSlides: ["wwAdSlides", "wwOps"],
   bulletin: ["wwBulletin", "wwOps"], script: ["wwScript", "wwMC"],
 } as const;

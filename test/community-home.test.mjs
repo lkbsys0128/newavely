@@ -162,6 +162,45 @@ test("the registered home uses a shared read-only view and moves role tools to o
   assert.match(nav, /s.eligible && s.state === "open" && !s.confirmed/);
 });
 
+test("home defaults to assigned teams and limits task and operational links to visible destinations", async () => {
+  const mocks = {
+    "./member-space": { spaceEnabled: true },
+    "./worship-team-access": { readWorshipTeamAssignments: async () => assigned },
+  };
+  let assigned = [];
+  const getModule = appModuleLoader({ mocks });
+  const { getVisibleNavItems } = getModule("src/lib/navigation.ts");
+  const { worshipTeamShortcutPaths } = getModule("src/lib/supabase/render-navigation.ts");
+  let navigation;
+  mocks["./render-navigation"] = { getRenderNavigation: async () => navigation, worshipTeamShortcutPaths };
+  const { getHomeWidgets } = getModule("src/lib/supabase/home-widgets.ts");
+  const { useHomeWidgets, MinistryWidgets } = getModule("src/components/home-widgets.tsx");
+  function Preview(props) {
+    const { activeTeams } = useHomeWidgets(props);
+    return createElement(MinistryWidgets, { teams: activeTeams });
+  }
+  async function render(role, teams, access = []) {
+    assigned = teams;
+    navigation = { role, items: getVisibleNavItems(role, access, true, teams), access, inboxMember: "demo" };
+    const widgets = await getHomeWidgets();
+    const $ = load(renderToStaticMarkup(createElement(Preview, widgets)));
+    return { available: widgets.teams.length, links: $("a").map((_, item) => $(item).attr("href")).get() };
+  }
+  assert.deepEqual(await render(null, ["music"]), { available: 0, links: [] });
+  assert.deepEqual(await render("member", []), { available: 0, links: [] });
+  assert.deepEqual(await render("admin", []), { available: 5, links: [] });
+  assert.deepEqual((await render("member", ["music", "welcome"])).links, [
+    "/ministry/music", "/worship/teams/music?task=music", "/ministry/welcome", "/worship/teams/welcome",
+  ]);
+  assert.deepEqual((await render("member", ["welcome"], ["newFamily"])).links, ["/ministry/welcome", "/new-family"]);
+  assert.deepEqual((await render("welcome", ["welcome"])).links, ["/ministry/welcome", "/attendance", "/new-family"]);
+  assert.deepEqual((await render("admin", ["service"])).links, [
+    "/ministry/service", "/worship/teams/service?task=ads", "/worship/teams/service?task=sermonSlides", "/worship/teams/service?task=adSlides", "/worship/teams/service?task=bulletin",
+  ]);
+  assert.deepEqual((await render("member", ["groups"])).links, ["/ministry/groups", "/calendar"]);
+  assert.deepEqual((await render("member", ["admin"])).links, ["/ministry/admin", "/calendar", "/links"]);
+});
+
 test("home uses current published content, limits priority news, and merges upcoming dates across months", () => {
   const loadModule = appModuleLoader({ globals: { crypto: globalThis.crypto } });
   const { emptyBulletinContent } = loadModule("src/lib/bulletin-content.ts");

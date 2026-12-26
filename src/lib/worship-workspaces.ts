@@ -5,10 +5,10 @@ type Team = { title: MessageKey; description: MessageKey; tasks: readonly Step[]
 
 export const worshipTeams = {
   music: { title: "wwBand", description: "wwMusicTeamInfo", tasks: ["music"] },
-  service: { title: "wwOps", description: "wwServiceTeamInfo", tasks: ["sermonSlides", "adSlides", "bulletin"] },
+  service: { title: "wwOps", description: "wwServiceTeamInfo", tasks: ["ads", "sermonSlides", "adSlides", "bulletin"] },
   welcome: { title: "wwWelcomeTeam", description: "wwWelcomeTeamInfo", tasks: [] },
   groups: { title: "wwGroupsTeam", description: "wwGroupsTeamInfo", tasks: [] },
-  admin: { title: "wwAdminTeam", description: "wwAdminTeamInfo", tasks: ["ads"] },
+  admin: { title: "wwAdminTeam", description: "wwAdminTeamInfo", tasks: [] },
 } as const satisfies Record<string, Team>;
 
 export type WorshipTeam = keyof typeof worshipTeams;
