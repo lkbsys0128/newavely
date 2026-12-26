@@ -3,10 +3,11 @@
 import { useLanguage } from "../language-provider";
 import { noteArchivePath, type Actor, type NoteHistoryKind, type Viewer } from "@/lib/member-space";
 import Link from "next/link";
-import { CalendarCheck, CircleUserRound, HandHeart, Heart, NotebookTabs, Users, UsersRound } from "lucide-react";
+import { CalendarCheck, CalendarDays, CircleUserRound, HandHeart, Link2, NotebookTabs, UsersRound } from "lucide-react";
+import type { HomeEvent } from "@/lib/community-home";
 import { CollectionHeading } from "../collection-heading";
 import { WaveLine } from "../wave-line";
-import { Gate, Heading, Row } from "./common";
+import { Gate, Heading } from "./common";
 import { Archive } from "./notes";
 import { PrayerAttendance } from "./prayer-attendance";
 import { SharedPrayerPage } from "./prayer-history";
@@ -20,6 +21,25 @@ const records = [
   ["/profile", "profile", CircleUserRound, "iris"],
 ] as const;
 
+const communityLinks = [
+  ["/community?kind=group", "mxMyGroup", UsersRound, "blue"],
+  ["/community?kind=prayer", "mxPrayer", HandHeart, "rose"],
+  ["/calendar", "mxCalendar", CalendarDays, "mint"],
+  ["/links", "homeLinks", Link2, "iris"],
+] as const;
+
+type Overview = { today: string; worshipTime?: string; events: HomeEvent[] | null };
+
+function Tiles({ items }: { items: typeof records | typeof communityLinks }) {
+  const { t } = useLanguage();
+  return items.map(([href, label, Icon, tone]) => (
+    <Link key={href} href={href} data-tone={tone} prefetch={false}>
+      <Icon size={23} aria-hidden />
+      <strong>{t(label)}</strong>
+    </Link>
+  ));
+}
+
 export function SpacePage({
   viewer,
   view = "",
@@ -28,6 +48,7 @@ export function SpacePage({
   prayer,
   attendance,
   noteKind,
+  overview,
 }: {
   viewer: Viewer;
   view?: string;
@@ -36,6 +57,7 @@ export function SpacePage({
   prayer?: string;
   attendance?: string;
   noteKind?: NoteHistoryKind;
+  overview?: Overview;
 }) {
   const { locale, t } = useLanguage();
   const communityHub = view === "community" && !session && !prayer && !attendance && (!kind || kind === "worship");
@@ -46,7 +68,7 @@ export function SpacePage({
   return (
     <main className="main-content mx" lang={locale}>
       {typeof viewer === "string" && (communityHub ? (
-        <h1 className="mx-community-title">{t("homeAccount")}</h1>
+        <CollectionHeading community title={t("homeAccount")} />
       ) : (
         <Heading
           eyebrow={view === "community" ? "COMMUNITY" : "MY SPACE"}
@@ -63,7 +85,7 @@ export function SpacePage({
           ) : view === "attendance" ? (
             <Visits actor={actor} />
           ) : communityHub ? (
-            <CommunityHub key={kind || "overview"} actor={actor} initialWorshipOpen={kind === "worship"} />
+            <CommunityHub key={kind || "overview"} actor={actor} initialWorshipOpen={kind === "worship"} overview={overview} />
           ) : view === "prayers" ? (
             <SharedPrayerPage actor={actor} />
           ) : view === "community" ? (
@@ -79,12 +101,7 @@ export function SpacePage({
                   <small>{t("mxNotesSub")}</small>
                   <WaveLine />
                 </Link>
-                {records.map(([href, label, Icon, tone]) => (
-                  <Link key={href} href={href} data-tone={tone} prefetch={false}>
-                    <Icon size={23} aria-hidden />
-                    <strong>{t(label)}</strong>
-                  </Link>
-                ))}
+                <Tiles items={records} />
               </nav>
             </Archive>
           )
@@ -94,14 +111,37 @@ export function SpacePage({
   );
 }
 
-function CommunityHub({ actor, initialWorshipOpen }: { actor: Actor; initialWorshipOpen: boolean }) {
-  const { t } = useLanguage();
+function CommunityHub({ actor, initialWorshipOpen, overview }: { actor: Actor; initialWorshipOpen: boolean; overview?: Overview }) {
+  const { t, locale } = useLanguage();
+  const { today, worshipTime, events } = overview ?? {};
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
+  const time = (hhmm: string) => new Date("2000-01-01T" + hhmm + ":00Z").toLocaleTimeString(locale, {
+    hour: "numeric", minute: hhmm.endsWith(":00") ? undefined : "2-digit", timeZone: "UTC",
+  });
+  const service = today ? [
+    new Date(today + "T12:00:00Z").toLocaleDateString(locale, { month: "short", day: "numeric", weekday: "short", timeZone: "UTC" }),
+    worshipTime && time(worshipTime),
+  ].filter(Boolean).join(" · ") : undefined;
   return (
     <>
-      <h1 className="mx-community-title">{t("homeAccount")}</h1>
-      <SundayWorship actor={actor} initiallyExpanded={initialWorshipOpen} />
-      <Row href="/community?kind=group" icon={Users} title={t("mxMyGroup")} />
-      <Row href="/community?kind=prayer" icon={Heart} title={t("mxPrayer")} />
+      <CollectionHeading community title={t("homeAccount")} />
+      <SundayWorship actor={actor} initiallyExpanded={initialWorshipOpen} service={service} />
+      <nav className="mx-record-links" aria-label={t("homeAccount")}>
+        <Tiles items={communityLinks} />
+      </nav>
+      <section className="mx-agenda" aria-labelledby="community-agenda">
+        <h2 id="community-agenda" className="mx-recent-title">{t("communityHomeUpcoming")}</h2>
+        {events?.length ? <ul role="list">{events.map(event => {
+          const [Icon, tone] = /기도회|prayer/i.test(event.title.ko) ? [HandHeart, "rose"]
+            : /순모임|small group/i.test(event.title.ko) ? [UsersRound, "blue"] : [CalendarDays, "mint"];
+          const detail = [event.allDay ? t("sermonAllDay") : event.time && time(event.time), event.location?.[locale]].filter(Boolean).join(" · ");
+          return <li key={event.id} data-tone={tone}>
+            <time dateTime={event.date}>{event.date.slice(5).replace("-", ".")} <span>{weekday.format(new Date(event.date + "T12:00:00Z"))}</span></time>
+            <div><strong>{event.title[locale]}</strong>{detail && <small>{detail}</small>}</div>
+            <Icon size={18} aria-hidden />
+          </li>;
+        })}</ul> : <p>{t(events ? "communityHomeNoEvents" : "communityHomeUnavailable")}</p>}
+      </section>
     </>
   );
 }

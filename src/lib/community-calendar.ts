@@ -6,7 +6,7 @@ import { validAnnouncementDate } from "./bulletin-announcement-priority";
 
 export type BulletinCalendarSource = { date: string; rows: BulletinRow[] };
 export type CalendarSourceEvent = Pick<CalendarEvent, "id" | "eventDate" | "title" | "description">;
-export type CommunityCalendarEvent<T extends CalendarSourceEvent = CalendarEvent> = { id: string; eventDate: string; title: string; englishTitle?: string; description: string; time: string; allDay: boolean; bulletin: boolean; manual?: T; url: string; isSundayWorship: boolean };
+export type CommunityCalendarEvent<T extends CalendarSourceEvent = CalendarEvent> = { id: string; eventDate: string; title: string; englishTitle?: string; description: string; time: string; allDay: boolean; bulletin: boolean; manual?: T; url: string; isSundayWorship: boolean; location?: { ko: string; en: string } };
 const normalize = (value: string) => value.normalize("NFKC").toLocaleLowerCase().replace(/[\s·ㆍ:：\-–—()[\]]/g, "");
 
 export function publicBulletinCalendarSource(value: unknown): BulletinCalendarSource | null {
@@ -54,11 +54,15 @@ export function mergeCommunityCalendarEvents<T extends CalendarSourceEvent>(manu
     if (!time && times?.size) continue;
     const previous = result.find(item => item.eventDate === date && item.canonical === canonical && (item.time === time || ((!item.time || !time) && (times?.size ?? 0) <= 1)));
     const translated = translatedBulletinRow(row, locale === "en" ? "en" : "ko");
+    // Only scheduled rows use the person field as a venue, not inferred announcements.
+    const location = locale === "both" && row.schedule && row.person.trim()
+      ? { ko: row.person.trim(), en: translatedBulletinRow(row, "en").person.trim() } : undefined;
     if (previous) {
+      previous.location ??= location;
       previous.bulletin = true; previous.time ||= time; previous.description ||= translated.body; previous.url ||= safeBulletinUrl(row.url);
       continue;
     }
-    result.push({ id: `bulletin-${date}-${row.id}`, eventDate: date, title: translated.title,
+    result.push({ id: `bulletin-${date}-${row.id}`, eventDate: date, title: translated.title, location,
       ...(locale === "both" ? { englishTitle: translatedBulletinRow(row, "en").title } : {}),
       canonical, description: translated.body, time, allDay: row.schedule?.allDay ?? false, bulletin: true, url: safeBulletinUrl(row.url), isSundayWorship: canonical === "주일예배" || canonical === "sundayworship" });
   }
