@@ -22,6 +22,8 @@ function fixture({ current = old, heads = [sha], drift = false, status = "ahead"
     if (path === "git/ref/heads/" + lab) return { object: { sha: branch } };
     if (path === "commits/" + sha + "/statuses") return production;
     if (path === "commits/" + branch + "/statuses") return preview;
+    if (path === "git/commits/first") return { parents: [{ sha: "earlier" }, { sha: old }] };
+    if (current === sha && path === "compare/" + old + "..." + sha + "?per_page=1") return { status, files };
     if (path === "git/commits/" + tip) return {
       parents: [{ sha: "first" }, { sha: current }], message,
       tree: { sha: drift ? "custom" : current + "-tree" },
@@ -41,11 +43,11 @@ function fixture({ current = old, heads = [sha], drift = false, status = "ahead"
     }
     assert.fail("Unexpected API call: " + path);
   };
-  return { writes, run: (migrate = () => {}, read = async () => flags, check = () => {}) =>
-    syncRoleLab(sha, api, async () => {}, migrate, read, check) };
+  return { writes, run: (migrate = () => {}, read = async () => flags, check = () => {}, verified) =>
+    syncRoleLab(sha, api, async () => {}, migrate, read, check, verified) };
 }
 
-test("sync only follows validated main and uses just the isolated database secret", () => {
+test("sync only follows validated main and isolates variable cleanup credentials", () => {
   const yaml = readFileSync(new URL("../.github/workflows/sync-role-lab.yml", import.meta.url), "utf8");
   assert.match(yaml, /workflow_run:\s+workflows: \[Validate\]\s+types: \[completed\]\s+branches: \[main\]/);
   for (const condition of ["head_repository.full_name == github.repository", "event == 'push'",
@@ -55,7 +57,13 @@ test("sync only follows validated main and uses just the isolated database secre
   assert.match(yaml, /actions\/checkout@[a-f0-9]{40}/);
   assert.match(yaml, /persist-credentials: false/);
   assert.match(yaml, /ref: \$\{\{ github.event.workflow_run.head_sha \}\}/);
-  assert.deepEqual(yaml.match(/secrets\.\w+/g), ["secrets.ROLE_LAB_DB_URL"]);
+  const [publish, cleanup] = yaml.split("- name: Retire verified temporary SQL approvals");
+  assert.deepEqual(publish.match(/secrets\.\w+/g), ["secrets.ROLE_LAB_DB_URL"]);
+  assert.match(publish, /id: publish/);
+  assert.match(cleanup, /if: success\(\) && steps\.publish\.outputs\.cleanup != ''/);
+  assert.deepEqual(cleanup.match(/secrets\.\w+/g), ["secrets.ROLE_LAB_VARIABLES_TOKEN"]);
+  assert.doesNotMatch(cleanup, /GH_TOKEN|ROLE_LAB_DB_URL|ROLE_LAB_SQL_APPROVALS/);
+  assert.match(cleanup, /run: node scripts\/cleanup-role-lab-approvals\.mjs/);
   assert.doesNotMatch(yaml, /SUPABASE_DB_URL|pull_request|download-artifact|write-all/);
   const [review, sync] = yaml.split("\n  sync:\n");
   assert.doesNotMatch(review, /secrets\.|GH_TOKEN|contents: write/);
@@ -68,6 +76,22 @@ test("sync only follows validated main and uses just the isolated database secre
   const validate = readFileSync(new URL("../.github/workflows/validate.yml", import.meta.url), "utf8");
   assert.match(validate, /LAB_PR_BASE: \$\{\{ github.event.pull_request.base.sha \}\}/);
   assert.match(validate, /run: node scripts\/role-lab-review.mjs/);
+});
+
+test("only a verified mirror exposes the matching transition, including deployment retries", async () => {
+  const files = [{ status: "added", filename: "db/106_example.sql" }];
+  const verified = [];
+  const run = (opts, migrate, check) =>
+    fixture({ files, ...opts }).run(migrate, undefined, check, changes => verified.push(changes));
+  await run({ heads: [old] });
+  await run({ heads: [sha, sha, sha, old] });
+  await assert.rejects(run({}, () => { throw new Error("rollback"); }), /rollback/);
+  await assert.rejects(run({ preview: [{ ...success, state: "failure" }] }), /Vercel/);
+  await assert.rejects(run({ current: sha }, undefined, () => { throw new Error("policy"); }), /policy/);
+  assert.deepEqual(verified, []);
+  await run({});
+  await run({ current: sha }, () => assert.fail("do not reapply"));
+  assert.deepEqual(verified, [files, files]);
 });
 
 test("migrations gate the Preview push, not stale builds or retries of deployed code", async () => {

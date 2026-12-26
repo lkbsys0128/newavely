@@ -56,6 +56,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             /scripts/sync-role-lab.mjs
+            /scripts/cleanup-role-lab-approvals.mjs
             /scripts/role-lab-migrations.mjs
             /scripts/supabase-prod-ca-2021.crt
             /scripts/role-lab-migrate.sql
@@ -64,6 +65,7 @@ jobs:
           sparse-checkout-cone-mode: false
 
       - name: Check public features, migrate isolated test database and verify Preview
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
           ROLE_LAB_DB_URL: ${{ secrets.ROLE_LAB_DB_URL }}
@@ -74,3 +76,10 @@ jobs:
       - name: Report role lab drift
         if: failure()
         run: echo "::error::Role lab sync failed. Check deployment, feature snapshot and isolated database policy before retrying."
+
+      - name: Retire verified temporary SQL approvals
+        if: success() && steps.publish.outputs.cleanup != ''
+        env:
+          VERIFIED_APPROVALS: ${{ steps.publish.outputs.cleanup }}
+          ROLE_LAB_VARIABLES_TOKEN: ${{ secrets.ROLE_LAB_VARIABLES_TOKEN }}
+        run: node scripts/cleanup-role-lab-approvals.mjs
