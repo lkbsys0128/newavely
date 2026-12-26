@@ -1,0 +1,49 @@
+name: Hobby CPU monitor
+
+on:
+  schedule:
+    # 03:17 PST / 04:17 PDT. Allow time for the previous Seattle day to settle.
+    - cron: "17 11 * * *"
+  workflow_dispatch:
+    inputs:
+      verify_only:
+        description: "Run offline checks only (no usage or credentials)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hobby-usage
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    if: github.repository == 'lkbsys0128/newavely' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /.node-version
+            /.github/workflows/hobby-usage.yml
+            /scripts/hobby-usage.mjs
+            /test/hobby-usage.test.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Verify offline budget rules
+        run: node --test test/hobby-usage.test.mjs
+      - name: Install pinned Vercel CLI without credentials
+        if: ${{ !inputs.verify_only }}
+        run: npm install --prefix "$RUNNER_TEMP/usage" --ignore-scripts --no-audit --no-fund vercel@65.11.0
+      - name: Check CPU budget and notify on alert
+        if: ${{ !inputs.verify_only }}
+        env:
+          VERCEL_USAGE_TOKEN: ${{ secrets.VERCEL_USAGE_TOKEN }}
+        run: PATH="$RUNNER_TEMP/usage/node_modules/.bin:$PATH" node scripts/hobby-usage.mjs

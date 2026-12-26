@@ -1,5 +1,9 @@
 # Newavely
 
+## Hobby CPU 점검
+
+[Hobby CPU monitor](https://github.com/lkbsys0128/newavely/actions/workflows/hobby-usage.yml)는 GitHub 호스팅 러너에서 매일 시애틀 전날까지의 팀 사용량을 확인합니다. GitHub Actions 전용 Secret `VERCEL_USAGE_TOKEN`이 필요하며 Vercel Production/Preview 환경변수나 앱 변경은 없습니다. [설정·알림·검증·중지](docs/hobby-budget.md#github-actions)
+
 ## 역할 체험 환경
 
 `main` 검사와 운영 배포 성공 후 `Sync role lab`이 해당 버전의 공개 기능 상태와 테스트 DB 마이그레이션·정책을 확인하고 동일한 코드를 역할 체험 Preview로 배포합니다. 현재 `MEMBER_EXPERIENCE_ENABLED`의 켜짐·꺼짐만 자동 반영합니다. 운영 DB·인증 정보·외부 API 설정은 복사하지 않습니다. [동기화와 새 환경변수 분류](docs/role-lab.md#automatic-sync-after-merge)
