@@ -497,7 +497,7 @@ test("primary navigation hides pages without the current role permission", () =>
   assert.match(renderNav, /if \(!isRegisteredMember\(data\)\) return \{ role: null, signedIn: true \}/);
   assert.match(renderNav, /getVisibleNavItems\(role, access, spaceEnabled, teams \?\? \[\]\)/);
   assert.match(layoutSource, /<NavigationMenu items=\{visibleNavItems\}/);
-  assert.match(navigationSource, /\{ href: "\/calendar", label: "캘린더", section: "worship" \}/);
+  assert.match(navigationSource, /\{ href: "\/calendar", label: "캘린더", section: "quick" \}/);
   assert.match(navigationSource, /requiredPermission: "new-family:read"/);
   assert.match(navigationSource, /requiredPermission: "attendance:read"/);
   assert.match(navigationSource, /requiredPermission: "roles:manage"/);

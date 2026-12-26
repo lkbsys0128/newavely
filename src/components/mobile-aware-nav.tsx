@@ -76,17 +76,16 @@ function NavigationList({ items, onNavigate, date }: NavProps & { date?: string 
   const activeHref = getActiveNavHref(pathname, items);
   const activeTeam = worshipTeamForPath(pathname);
   const worshipDay = activeHref === "/worship" ? date : undefined;
-  const homeItem = items.find(item => item.href === "/");
   const worshipItem = items.find(item => item.href === "/worship");
   const visibleTeams = visibleWorshipTeams(worshipItem);
   const inMinistryTeam = visibleTeams.some(team => pathname === ministryTeamHref(team));
-  const sections = groupNavItems(items.filter(item => item.href !== "/"));
+  const sections = groupNavItems(items);
 
   function renderItem({ href, label, messageKey = navMessageKeys[href] }: NavItem) {
     const Icon = navIcons[href] ?? Link2;
     return (
       <Link aria-current={activeHref === href ? "page" : undefined}
-        className={href === "/" ? "nav-home" : undefined} href={href} prefetch={false} key={href} onNavigate={onNavigate}>
+        href={href} prefetch={false} key={href} onNavigate={onNavigate}>
         <Icon className="nav-icon" size={22} strokeWidth={1.75} aria-hidden="true" />
         <span>{messageKey ? t(messageKey) : label}</span>
       </Link>
@@ -95,8 +94,11 @@ function NavigationList({ items, onNavigate, date }: NavProps & { date?: string 
 
   return (
     <nav className="nav-list" id="primary-navigation" lang={locale} aria-label={t("sections")} tabIndex={0}>
-      {homeItem && renderItem(homeItem)}
-      {sections.map(section => (
+      {sections.map(section => section.id === "quick" ? (
+        <div className="nav-quick-links" role="group" aria-label={t(section.label)} key={section.id}>
+          {section.items.map(renderItem)}
+        </div>
+      ) : (
         <section className="nav-purpose" aria-labelledby={`nav-heading-${section.id}`} key={section.id}>
           <h2 id={`nav-heading-${section.id}`}>{t(section.label)}</h2>
           {section.id === "ministry" && visibleTeams.length > 0 && (
@@ -129,7 +131,7 @@ function NavigationList({ items, onNavigate, date }: NavProps & { date?: string 
               </MinistryDisclosure>
             </div>
           )}
-          <div className={section.id === "worship" ? "nav-purpose-items nav-worship-shortcuts" : "nav-purpose-items"}>
+          <div className="nav-purpose-items">
             {section.items.filter(item => item.href !== "/worship").map(renderItem)}
           </div>
         </section>

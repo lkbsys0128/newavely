@@ -4,7 +4,7 @@ import { worshipTeamIds, type WorshipTeam } from "./worship-workspaces";
 import { hasPermission, type Permission, type Role } from "./rbac";
 
 const navSections = [
-  ["worship", "navWorship"],
+  ["quick", "navQuickLinks"],
   ["community", "navCommunity"],
   ["ministry", "navMinistry"],
   ["operations", "navOperations"],
@@ -25,10 +25,10 @@ export type NavItem = {
 };
 
 const registry: NavItem[] = [
-  { href: "/", label: "홈", section: "community", public: true },
-  { href: "/bulletin", label: "주보", section: "worship", public: true },
-  { href: "/prayer", label: "오늘의 기도회", section: "worship", public: true },
-  { href: "/calendar", label: "캘린더", section: "worship" },
+  { href: "/", label: "홈", section: "quick", public: true },
+  { href: "/bulletin", label: "주보", section: "quick", public: true },
+  { href: "/prayer", label: "오늘의 기도회", section: "quick", public: true },
+  { href: "/calendar", label: "캘린더", section: "quick" },
   { href: "/worship", label: "이번 주 예배 준비", section: "ministry", requiredPermission: "roles:manage" },
   { href: "/sermons", label: "설교 자료", section: "ministry", requiredPermission: "roles:manage" },
   { href: "/operations/overview", label: "운영 현황", section: "operations", hiddenForRoles: ["member"] },

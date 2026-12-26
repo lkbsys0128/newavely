@@ -20,7 +20,7 @@ const staffPages = ["/", operationsOverview, "/profile", "/members", "/groups", 
 const allPages = ["/", "/bulletin", "/prayer", "/calendar", "/worship", "/sermons", operationsOverview, "/attendance", "/groups", "/members",
   "/new-family", "/profile", "/permissions", "/audit", "/guide", "/links", "/feedback"];
 const ministry = ["ministryLead", "sermons", "calendar"];
-const sectionOrder = ["worship", "community", "ministry", "operations", "personal", "resources"];
+const sectionOrder = ["quick", "community", "ministry", "operations", "personal", "resources"];
 const routes = items => Array.from(items, item => item.href);
 
 const sorted = values => Array.from(values).sort();
@@ -58,7 +58,7 @@ test("feature-flagged destinations retain existing guest entry and registered vi
   assert.deepEqual(routes(getVisibleNavItems(null, [], true)), ["/", ...publicPages, ...enabled]);
   assert.deepEqual(routes(getVisibleNavItems("member", [], true)), [...memberPages, ...enabled]);
   assert.deepEqual(routes(getVisibleNavItems("owner")), allPages);
-  assert.deepEqual(Array.from(groupNavItems(getVisibleNavItems(null)).filter(group => group.items.some(item => item.href !== "/")), group => group.id), ["worship", "resources"]);
+  assert.deepEqual(Array.from(groupNavItems(getVisibleNavItems(null)), group => group.id), ["quick", "resources"]);
 });
 
 test("active link uses the longest visible ancestor and matches real path boundaries", () => {
@@ -88,7 +88,7 @@ test("both menu modes display the same purpose groups above fixed preferences", 
   assert.match(menu, /#navigation-panel\[open\]:not\(:modal\) \{[^}]*position: absolute;[^}]*width: min\(592px,[^}]*height: min\(var\(--menu-panel-height, 300px\), calc\(100dvh/);
   assert.match(menu, /#navigation-panel\[open\] \{[^}]*overflow: hidden;/);
   assert.match(menu, /#navigation-panel\[open\]:not\(:modal\) \.nav-list \{[^}]*display: grid;[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
-  assert.match(menu, /#navigation-panel:modal \.nav-worship-shortcuts a \{[^}]*justify-items: center;/);
+  assert.match(menu, /\.nav-quick-links \{[^}]*grid-column: 1 \/ -1;[^}]*min\(100%, 44px\)/);
   assert.match(menu, /#navigation-panel\[open\] \.nav-list \{[^}]*flex: 1 1 auto;[^}]*min-height: 0;[^}]*overflow-y: auto;[^}]*overscroll-behavior-y: contain;/);
   assert.match(menu, /safe-area-inset-top/);
   assert.match(menu, /safe-area-inset-bottom/);
@@ -96,7 +96,7 @@ test("both menu modes display the same purpose groups above fixed preferences", 
   const nav = read("../src/components/mobile-aware-nav.tsx");
   assert.match(nav, /onNavigate=\{onNavigate\}/);
   assert.match(nav, /tabIndex=\{0\}/);
-  assert.match(nav, /\{sections\.map\(section => \(/);
+  assert.match(nav, /\{sections\.map\(section => /);
   assert.doesNotMatch(nav, /\bmobile\b/);
 });
 
@@ -112,18 +112,19 @@ test("home is first and ministry links and weekly disclosure follow current acce
   const teamIds = ["music", "service", "welcome", "groups", "admin"];
   for (const role of [null, "member", "admin"]) {
     const menu = menuFor(role);
-    assert.deepEqual(hrefs(menu, "nav > :first-child"), ["/"]);
+    const quickLinks = role ? ["/", "/bulletin", "/prayer", "/calendar"] : ["/", "/bulletin", "/prayer"];
+    assert.deepEqual(hrefs(menu, "nav > .nav-quick-links:first-child a"), quickLinks);
     assert.equal(menu('nav a[href="/"]').length, 1);
+    assert.equal(menu('.nav-quick-links a[href="/"]').attr("aria-current"), "page");
     assert.equal(menu(".nav-worship-teams").length, role === "admin" ? 1 : 0);
   }
   const admin = menuFor("admin");
   const member = menuFor("member");
-  assert.deepEqual(member("nav h2").map((_, heading) => member(heading).text()).get(), ["예배·일정", "내 계정", "안내·문의"]);
-  assert.deepEqual(hrefs(member, '[aria-labelledby="nav-heading-worship"] a'), ["/bulletin", "/prayer", "/calendar"]);
+  assert.deepEqual(member("nav h2").map((_, heading) => member(heading).text()).get(), ["내 계정", "안내·문의"]);
   assert.deepEqual(hrefs(member, '[aria-labelledby="nav-heading-personal"] a'), ["/profile", "/permissions"]);
   assert.equal(member('nav a[href="/permissions"]').text(), "내 권한·요청");
   assert.deepEqual(hrefs(member, '[aria-labelledby="nav-heading-resources"] a'), ["/guide", "/links", "/feedback"]);
-  assert.deepEqual(admin("nav h2").map((_, heading) => admin(heading).text()).get(), ["예배·일정", "사역", "운영", "내 계정", "안내·문의"]);
+  assert.deepEqual(admin("nav h2").map((_, heading) => admin(heading).text()).get(), ["사역", "운영", "내 계정", "안내·문의"]);
   assert.deepEqual(hrefs(admin, '[aria-labelledby="nav-heading-operations"] a'),
     [operationsOverview, "/attendance", "/groups", "/members", "/new-family", "/permissions", "/audit"]);
   assert.equal(admin('nav a[href="/permissions"]').text(), "권한 관리");
