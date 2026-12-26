@@ -44,7 +44,7 @@ export async function WorshipWorkspace({ params, team }: { params: WorshipParams
     if (!diagnostics?.report) notFound();
     return <main className="main-content"><SourceReport day={day} report={diagnostics.report} /></main>;
   }
-  const showTeamShortcuts = team === "welcome" || team === "groups";
+  const showTeamShortcuts = team === "welcome" || team === "groups" || team === "admin";
   const checkBulletinAccess = team === "service" && day >= current && result.week.canBulletin;
   const navigation = showTeamShortcuts || checkBulletinAccess ? await getRenderNavigation() : null;
   const shortcuts = showTeamShortcuts && navigation ? worshipTeamShortcutPaths(team, navigation) : [];

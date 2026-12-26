@@ -108,7 +108,9 @@ export async function readWorshipTeamWeek(day: string, team: WorshipTeam): Promi
     if (error?.message === "week_locked") return { error: "wwLocked" };
     if (error || !data) return { error: error?.code === "42501" ? "wwForbidden" : "wwError" };
     const week = withLinks({ ...data, currentSunday: upcomingSunday(seattleDate()) });
-    const links = Object.fromEntries(tasksForWorshipView(team).map(key => [key, week.links?.[key]]));
+    // A team assignment grants the status view, not a link to the source sheet.
+    const links = Object.fromEntries(tasksForWorshipView(team).filter(key => key !== "ads")
+      .map(key => [key, week.links?.[key]]));
     return { week: { ...week, links } };
   } catch {
     return { error: "wwError" };

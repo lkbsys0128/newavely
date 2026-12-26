@@ -28,7 +28,7 @@ test("setlist permission, revisions, date locks and task state use the same tran
       "create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;" +
       "grant usage on schema auth to anon,authenticated;");
     await db.exec(read("test/sql/storage-fixture.sql"));
-    assert.ok(read("db/schema.sql").includes(read("db/111_worship_music_plans.sql").trimEnd()));
+    assert.ok(read("db/schema.sql").includes(read("db/112_worship_music_plans.sql").trimEnd()));
     await db.exec(read("db/schema.sql"));
     await db.exec(read("db/003_audit_logs.sql").split("create or replace function record_audit_log")[0]);
     const [admin, music, other, pending] = Array.from({length:4}, () => crypto.randomUUID());

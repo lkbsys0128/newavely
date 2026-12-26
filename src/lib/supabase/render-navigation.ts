@@ -45,7 +45,8 @@ export const getRenderNavigation = cache(async () => {
 export function worshipTeamShortcutPaths(team: WorshipTeam, { role, items, access }: Awaited<ReturnType<typeof getRenderNavigation>>) {
   if (!role) return [];
   const paths = team === "welcome" ? ["/new-family"]
-    : team === "groups" ? ["/calendar", "/groups", "/attendance"] : [];
+    : team === "groups" ? ["/calendar", "/groups", "/attendance"]
+    : team === "admin" ? ["/calendar", "/links"] : [];
   if (team === "welcome" && (hasPermission(role, "attendance:extras:write") || access.includes("attendanceManage"))) {
     paths.push("/attendance");
   }
