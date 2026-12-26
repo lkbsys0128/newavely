@@ -79,7 +79,7 @@ test("unknown or missing state, empty credential, or unmounted button never exch
   }
 });
 
-test("uses the same Supabase cookie client and safe destination, OAuth remains available", () => {
+test("uses the same Supabase cookie client and safe destination for both Google sign-in flows", () => {
   const panel = readFileSync(new URL("../src/components/google-sign-in.tsx", import.meta.url), "utf8");
   const gis = readFileSync(new URL("../src/lib/google-identity.ts", import.meta.url), "utf8");
   assert.match(panel, /createClient\(\)\.auth\.signInWithIdToken\(/);
