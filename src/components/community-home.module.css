@@ -79,24 +79,33 @@
 }
 .options {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
-  gap: 0 12px;
-  margin-block: 6px;
-}
-.options label {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 144px), 1fr));
   gap: 8px;
-  font-size: .875rem;
-  cursor: pointer;
+  margin-block: 10px;
 }
-.options input {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  accent-color: var(--interaction-solid);
+.options button {
+  width: 100%;
+  min-width: 0;
+  min-height: 76px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  padding: 10px 12px;
+  text-align: start;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-surface);
+}
+.options button[aria-pressed="true"] {
+  border: 1px solid var(--interaction-selected-border);
+  background: var(--interaction-selected);
+  color: var(--interaction-selected-ink);
+}
+.options button:hover { border-color: var(--highlight-ink); }
+.options button span { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.options button svg:last-child { grid-area: 1 / 2; }
+.options button[aria-pressed="false"] svg:last-child { color: var(--highlight-ink); }
+@media (max-width: 540px) {
+  .options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .settingsFooter {
   display: flex;
@@ -109,39 +118,55 @@
 }
 .ministry {
   grid-area: ministry;
-  margin-block-start: 18px;
-  border-block-end: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 248px), 1fr));
+  gap: 12px;
+  margin-block-start: 16px;
 }
 .ministry nav {
-  display: grid;
-  grid-template-columns: minmax(140px, 22%) 1fr;
-  align-items: baseline;
-  border-block-start: 1px solid var(--line);
-  gap: 0 12px;
-  padding-block: 4px;
+  min-width: 0;
+  border-radius: var(--radius-surface);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  container-type: inline-size;
 }
 .ministry h2 {
   margin: 0;
-  font-size: 1rem;
+  font-size: .9375rem;
   font-weight: var(--font-weight-ui);
 }
 .ministry nav div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 18px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   font-size: .875rem;
-  color: var(--muted);
+  color: var(--ink);
+  padding: 0 12px;
 }
 .ministry a {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   min-height: 44px;
-  gap: 4px;
+  gap: 6px;
   text-decoration: none;
   color: inherit;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
 }
-.ministry svg { color: var(--highlight-ink); }
+.ministry h2 a {
+  padding: 9px 12px;
+  min-height: 49px;
+  border-radius: var(--radius-surface) var(--radius-surface) 0 0;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--accent-3) 10%, var(--surface)), var(--surface));
+  border-bottom: 1px solid var(--line);
+}
+.ministry h2 svg { color: var(--accent-3); flex: none; }
+.ministry h2 svg:last-child { margin-inline-start: auto; color: var(--muted); }
+.ministry nav div a + a { border-top: 1px solid var(--line); }
 .ministry a:hover { color: var(--highlight-ink); text-decoration: underline; }
+@container (min-width: 245px) {
+  .ministry nav div:has(a:nth-child(2)) { grid-template-columns: repeat(2, minmax(0,1fr)); column-gap: 12px; }
+  .ministry nav div a:nth-child(2) { border-top: none; }
+}
 
 .edition {
   grid-area: edition;
@@ -425,6 +450,14 @@
 .birthdays { grid-area: birthdays; min-width: 0; }
 
 @media (min-width: 761px) {
+  .agenda {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-surface);
+    background: var(--surface);
+    padding: 6px 16px;
+    align-self: stretch;
+    align-content: start;
+  }
   .home:not(:has(.agenda)) .edition,
   .home:not(:has(.community)) .birthdays,
   .home:not(:has(.birthdays)) .community { grid-column: 1 / -1; }
@@ -447,10 +480,11 @@
   .edition { min-height: 172px; gap: 12px; margin-block-end: 16px; }
   .edition h2 { margin-block-end: 4px; }
   .shortcuts { margin-block: 15px 22px; }
-  .ministry { margin-block: 0 16px; }
-  .ministry nav { grid-template-columns: 1fr; padding: 0; }
-  .ministry nav div { gap: 0 12px; }
-  .ministry h2 a { display: flex; justify-content: space-between; }
+  .ministry { margin-block: 0 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .ministry nav:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .ministry h2 a { padding-inline: 10px; }
+  .ministry nav div { padding-inline: 10px; }
+  .ministry:has(a:nth-child(4)) { grid-template-columns: minmax(0, 1fr); }
   .home:not(:has(.agenda)) .birthdays,
   .home:not(:has(.birthdays)) .agenda { grid-column: 1 / -1; }
   .home:not(:has(.shortcuts)) .community { margin-top: 16px; }

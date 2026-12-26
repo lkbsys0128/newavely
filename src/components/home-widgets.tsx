@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRef, useState, useSyncExternalStore } from "react";
-import { ArrowUpRight, ChevronRight, LockKeyhole, RotateCcw, SlidersHorizontal, X } from "lucide-react";
+import { CalendarDays, CakeSlice, ChevronRight, ClipboardList, HandHeart, LayoutGrid, LockKeyhole,
+  MessageCircle, Minus, Music2, Plus, Presentation, RotateCcw, UsersRound, X } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { navMessageKeys } from "@/lib/i18n";
 import type { HomeWidgets } from "@/lib/supabase/home-widgets";
@@ -18,6 +19,10 @@ const optional = {
 } as const;
 type WidgetId = keyof typeof optional | WorshipTeam;
 type Preferences = Partial<Record<WidgetId, boolean>>;
+const widgetIcons = {
+  agenda: CalendarDays, birthdays: CakeSlice, shortcuts: LayoutGrid, notes: MessageCircle,
+  music: Music2, service: Presentation, welcome: HandHeart, groups: UsersRound, admin: ClipboardList,
+};
 
 function subscribe(notify: () => void) {
   window.addEventListener("storage", notify);
@@ -66,11 +71,14 @@ export function WidgetSettings({ visible, teams, choices, temporary, save }: Ret
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   function option(id: WidgetId, label: string, fallback = true) {
-    return <label key={id}>
-      <input type="checkbox" checked={visible(id, fallback)}
-        onChange={event => save({ ...choices, [id]: event.target.checked })} />
-      {label}
-    </label>;
+    const active = visible(id, fallback);
+    const Icon = widgetIcons[id];
+    const Action = active ? Minus : Plus;
+    const action = t(active ? "homeRemoveWidget" : "homeAddWidget").replace("{name}", label);
+    return <button type="button" key={id} aria-pressed={active} aria-label={action} title={action}
+      onClick={() => save({ ...choices, [id]: !active })}>
+      <Icon size={18} aria-hidden /><span>{label}</span><Action size={17} aria-hidden />
+    </button>;
   }
   return <div className={styles.settings} onKeyDown={event => {
     if (open && event.key === "Escape") {
@@ -78,10 +86,10 @@ export function WidgetSettings({ visible, teams, choices, temporary, save }: Ret
       trigger.current?.focus();
     }
   }}>
-    <button ref={trigger} type="button" title={t("homeCustomize")} aria-label={t("homeCustomize")}
+    <button ref={trigger} type="button" title={t(open ? "close" : "homeCustomize")} aria-label={t(open ? "close" : "homeCustomize")}
       aria-expanded={open} aria-controls="home-options" onClick={() => setOpen(!open)}>
-      {open ? <X size={18} aria-hidden /> : <SlidersHorizontal size={18} aria-hidden />}
-      {t("homeCustomize")}
+      {open ? <X size={18} aria-hidden /> : <LayoutGrid size={17} aria-hidden />}
+      {t(open ? "close" : "homeCustomize")}
     </button>
     <section id="home-options" hidden={!open} aria-label={t("homeCustomize")}>
       <p><LockKeyhole size={14} aria-hidden />{t("homePinned")}: {t("editionLatest")} · {t("communityHomeAnnouncements")}</p>
@@ -109,19 +117,20 @@ export function MinistryWidgets({ teams }: Pick<HomeWidgets, "teams">) {
     {teams.map(({ team, shortcuts }) => {
       const title = t(worshipTeams[team].title);
       const tasks = tasksForWorshipView(team);
+      const Icon = widgetIcons[team];
       return <nav key={team} aria-label={title}>
         <h2><Link href={ministryTeamHref(team)} prefetch={false}>
-          {title}<ChevronRight size={16} aria-hidden />
+          <Icon size={18} aria-hidden /><span>{title}</span><ChevronRight size={16} aria-hidden />
         </Link></h2>
         <div>
           {tasks.map(task => <Link key={task} href={worshipHref({ team, task })} prefetch={false}>
-            {t(labels[task][0])}<ArrowUpRight size={14} aria-hidden />
+            {t(labels[task][0])}
           </Link>)}
           {!tasks.length && !shortcuts.length && <Link href={worshipHref({ team })} prefetch={false}>
-            {t("wwWeeklyPrep")}<ArrowUpRight size={14} aria-hidden />
+            {t("wwWeeklyPrep")}
           </Link>}
           {shortcuts.map(path => <Link key={path} href={path} prefetch={false}>
-            {t(navMessageKeys[path])}<ArrowUpRight size={14} aria-hidden />
+            {t(navMessageKeys[path])}
           </Link>)}
         </div>
       </nav>;

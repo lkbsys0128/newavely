@@ -43,7 +43,7 @@ export async function WorshipWorkspace({ params, team }: { params: WorshipParams
     if (!diagnostics?.report) notFound();
     return <main className="main-content"><SourceReport day={day} report={diagnostics.report} /></main>;
   }
-  const shortcuts = team === "welcome" || team === "groups"
+  const shortcuts = team === "welcome" || team === "groups" || team === "admin"
     ? worshipTeamShortcutPaths(team, await getRenderNavigation()) : [];
   return <main className="main-content">
     <WorshipBoard key={`${day}:${team ?? ""}:${task ?? ""}`} initial={result.week} current={current}

@@ -195,10 +195,10 @@ test("home defaults to assigned teams and limits task and operational links to v
   assert.deepEqual((await render("member", ["welcome"], ["newFamily"])).links, ["/ministry/welcome", "/new-family"]);
   assert.deepEqual((await render("welcome", ["welcome"])).links, ["/ministry/welcome", "/attendance", "/new-family"]);
   assert.deepEqual((await render("admin", ["service"])).links, [
-    "/ministry/service", "/worship/teams/service?task=sermonSlides", "/worship/teams/service?task=adSlides", "/worship/teams/service?task=bulletin",
+    "/ministry/service", "/worship/teams/service?task=ads", "/worship/teams/service?task=sermonSlides", "/worship/teams/service?task=adSlides", "/worship/teams/service?task=bulletin",
   ]);
   assert.deepEqual((await render("member", ["groups"])).links, ["/ministry/groups", "/calendar"]);
-  assert.deepEqual((await render("member", ["admin"])).links, ["/ministry/admin", "/worship/teams/admin?task=ads"]);
+  assert.deepEqual((await render("member", ["admin"])).links, ["/ministry/admin", "/calendar", "/links"]);
 });
 
 test("home uses current published content, limits priority news, and merges upcoming dates across months", () => {

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ArrowRight, BookOpenText, CalendarDays, ChevronRight, ClipboardCheck, ClipboardList,
-  HandHeart, Megaphone, Mic, Music2, Presentation, UsersRound, type LucideIcon } from "lucide-react";
+  HandHeart, Link2, Megaphone, Mic, Music2, Presentation, UsersRound, type LucideIcon } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import { adsConfirmed, needsReview } from "@/lib/worship-materials";
@@ -78,6 +78,10 @@ export function WorshipOverview({ week, current, hrefFor, beforeNavigate }: Link
 }
 
 const teamShortcuts = {
+  admin: [
+    { path: "/calendar", label: "calendar", icon: CalendarDays },
+    { path: "/links", label: "navImportantLinks", icon: Link2 },
+  ],
   welcome: [
     { path: "/attendance", label: "wwWelcomeAttendance", icon: ClipboardCheck },
     { path: "/new-family", label: "newcomers", icon: HandHeart },
@@ -96,7 +100,7 @@ export function WorshipTeamShortcuts({ team, shortcuts, preview = false, beforeN
   beforeNavigate?: LinkProps["beforeNavigate"];
 }) {
   const { t } = useLanguage();
-  if (team !== "welcome" && team !== "groups") return null;
+  if (team !== "welcome" && team !== "groups" && team !== "admin") return null;
   const links = teamShortcuts[team].filter(item => preview || shortcuts.includes(item.path));
   return <section className={css.workspaceSection}>
     <h2>{t("wwTeamResources")}</h2>
