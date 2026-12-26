@@ -9,7 +9,7 @@ const roles = ["owner", "admin", "leader", "staff", "assistant", "welcome", "mem
 
 test("dashboard birthdays show a limited monthly list to every registered role", async () => {
   const database = new PGlite();
-  const sql = read("../db/104_dashboard_birthdays.sql");
+  const sql = read("../db/105_dashboard_birthdays.sql");
   assert.ok(read("../db/schema.sql").includes(sql.trimEnd()));
   try {
     await database.exec(`

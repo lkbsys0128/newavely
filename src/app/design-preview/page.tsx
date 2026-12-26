@@ -53,7 +53,9 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     const content = emptyBulletinContent();
     for (const section of content.sections) for (const row of section.rows) row.person = "";
     content.sections[1].rows = [{ id:"demo-news", title:"공동체 소식", body:"예배 후 순모임이 있습니다.", person:"", url:"", image:"", standing:false }];
-    content.sections[2].rows = [{ id:"demo", title:"적용하기", body:"이번 주에 감사한 순간을 기억하고, 그 마음을 누구에게 전할 수 있을지 나눠 봅시다.", person:"", url:"", image:"", standing:false }];
+    content.sections[2].rows = [{ id:"demo", title:"적용하기", body:"1. 이번 주에 누군가의 작은 배려를 통해 하나님의 사랑을 느낀 순간은 언제였나요?\n\n2. 이번 주에 내가 먼저 안부를 묻고 싶은 사람은 누구인가요?\n\n3. 그 사람을 위해 구체적으로 어떤 일을 할 수 있을까요?", person:"", url:"", image:"", standing:false }];
+    const demo = content.sections[2].rows[0];
+    demo.en = { body: { source: demo.body, value: "1. When did you feel God's love through a small act of kindness this week?\n2. Who would you like to reach out to this week?\n3. What could you do for them?" } };
     return <main className="main-content bulletin-page"><WebBulletinDocument viewer={viewer} title="주일 주보" date="2026-12-13" content={content}/></main>;
   }
   if (view === "visits") return <main className="main-content mx">

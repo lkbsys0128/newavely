@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { load } from "cheerio";
+import { appModuleLoader } from "./helpers/load-app-module.mjs";
 import { loadTsModule } from "./load-ts-module.mjs";
 
 const { formatBulletinTime, bulletinEnglishSermonUrl, bulletinNextPrayerPerson, bulletinReaderSections } = loadTsModule("../src/lib/bulletin-content.ts");
@@ -25,6 +29,35 @@ test("discussion omits the promoted English sermon without changing editable sou
 });
 const { announcementCalendarRows, mergeAnnouncementCalendar } = loadTsModule("../src/lib/bulletin-announcements.ts");
 const row = (id, body) => ({ id, body, title: "일정", person: "", url: "", image: "", standing: false });
+
+test("the bulletin displays the localized passage and sermon title only in their worship rows", () => {
+  for (const locale of ["ko", "en"]) {
+    const getModule = appModuleLoader({ mocks: {
+      "./language-provider": { useLanguage: () => ({ t: key => key, locale }), LanguageToggle: () => null },
+      "./member-space/notes": { BulletinNotes: () => null },
+      "./tab-transition": { TabTransition: ({ children }) => children },
+    } });
+    const { WebBulletinDocument } = getModule("src/components/web-bulletin.tsx");
+    const { buildBibleLink } = getModule("src/lib/bible-links.ts");
+    const { withWorshipLabels } = getModule("src/lib/bulletin-content.ts");
+    const passage = "마태복음 2:1–12";
+    const sermon = "시작되는 새로운 삶";
+    const scripture = withWorshipLabels({ ...row("scripture", passage), title: "성경봉독", url: buildBibleLink(40, 2),
+      en: { body: { source: passage, value: "Matthew 2:1–12" } } });
+    const message = withWorshipLabels({ ...row("sermon", sermon), title: "말씀", en: { body: { source: sermon, value: "A New Life Begins" } } });
+    const content = { time: "14:00", sections: [{ title: "예배 순서", visible: true, rows: [scripture, message] }] };
+    const $ = load(renderToStaticMarkup(createElement(WebBulletinDocument, { title: "주일 주보", date: "2026-12-27", content })));
+    const rows = $(".web-bulletin-worship .web-bulletin-order");
+    assert.equal(rows.length, 2);
+    assert.equal(rows.eq(0).find("h4").text(), locale === "ko" ? "01성경봉독" : "01Scripture Reading");
+    assert.equal(rows.eq(0).find(".web-bulletin-scripture p").text(), locale === "ko" ? passage : "Matthew 2:1–12");
+    assert.equal(rows.eq(0).find(".web-bulletin-scripture a").attr("href"), scripture.url);
+    assert.equal(rows.eq(1).find(".web-bulletin-sermon-title").text(), locale === "ko" ? sermon : "A New Life Begins");
+    assert.equal($(".web-bulletin-worship").text().includes("bulletinMessage"), false);
+    assert.equal($(".web-bulletin-sermon-title").length, 1);
+    assert.equal($(".web-bulletin-scripture").length, 1);
+  }
+});
 
 test("English sermon shortcut uses only this bulletin's visible safe link", () => {
   const url = "https://newavely.com/bulletin/sermon/2026-12-06";

@@ -45,11 +45,23 @@
 :root .web-bulletin-title .reader-title-bar > :is(h1, h2) { font-size: var(--page-title-size); font-weight: var(--font-weight-ui); }
 :root .web-bulletin-title .web-bulletin-date { margin: 4px 0 0; color: var(--secondary-ink); gap: 4px 10px; }
 .web-bulletin-date time + span::before { content: "·"; margin-inline-end: 10px; }
-.web-bulletin-message { display: grid; gap: 6px; margin: 4px 0 12px; padding-block: 12px; border-bottom: 1px solid var(--line); }
-.web-bulletin-message > p { color: var(--accent); font-size: .8125rem; font-weight: var(--font-weight-ui); margin: 0; }
-:root .web-bulletin-section .web-bulletin-message h3 { margin: 0; font-size: clamp(1.25rem, 5vw, 1.5rem); white-space: pre-wrap; }
-.web-bulletin-scripture { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 2px 12px; color: var(--secondary-ink); }
-.web-bulletin-scripture a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--accent); }
+.web-bulletin-sermon-title,
+.web-bulletin-scripture {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.web-bulletin-scripture {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+.web-bulletin-scripture a {
+  min-height: var(--touch-target);
+  font-size: .8125rem;
+}
+.web-bulletin-scripture a svg { flex: none; }
 :root .web-bulletin :is(.web-bulletin-quick-link, .web-bulletin-links a) {
   border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 6px var(--row-inset);
 }
