@@ -9,7 +9,7 @@ export type DashboardBirthdayList = {
   members: { name: string; day: number }[];
 };
 
-export function DashboardBirthdays({ data }: { data: DashboardBirthdayList | null }) {
+export function DashboardBirthdays({ data, compactOnMobile = false }: { data: DashboardBirthdayList | null; compactOnMobile?: boolean }) {
   const { locale, t } = useLanguage();
   const language = locale === "ko" ? "ko-KR" : "en-US";
   const formatBirthday = new Intl.DateTimeFormat(language, {
@@ -27,7 +27,7 @@ export function DashboardBirthdays({ data }: { data: DashboardBirthdayList | nul
   }
 
   return (
-    <section className={styles.section} aria-labelledby="dashboard-birthdays-title" lang={locale}>
+    <section className={compactOnMobile ? `${styles.section} ${styles.compact}` : styles.section} aria-labelledby="dashboard-birthdays-title" lang={locale}>
       <header className={styles.header}>
         <h2 id="dashboard-birthdays-title"><CakeSlice size={20} aria-hidden="true" />{t("dashboardBirthdaysTitle")}</h2>
         {data && data.members.length > 0 && <span className={styles.count}>
