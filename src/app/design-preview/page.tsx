@@ -12,6 +12,7 @@ import { emptyBulletinContent } from "@/lib/bulletin-content";
 import { buildBibleLink } from "@/lib/bible-links";
 import { PrayerMeetingPage } from "@/components/prayer-meeting-page";
 import { AttendanceManager, CalendarPageContent, DashboardOverview, FeedbackPageContent, GroupsPageContent, LinksPageContent, MemberDashboardNotes, MembersManager, NewFamilyPageContent } from "@/components/dashboard";
+import { DashboardBirthdays } from "@/components/dashboard-birthdays";
 import { MemberDetailPageContent } from "@/components/member-detail";
 import { sampleGroups, sampleMembers } from "@/lib/sample-data";
 import { seattleDate } from "@/lib/prayer-meetings";
@@ -47,7 +48,23 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
   if (view === "member-home") {
     if (viewer === "guest") return <main className="main-content"><GuestCover edition={<WeeklyEditionLink date="2026-12-13" />} /></main>;
     if (viewer === "pending") return <OnboardingPanel user={{ id: "preview", name: "미리보기", email: "", role: "member" }} memberLinkRequests={[]} />;
-    return <main className="main-content management-content"><MemberDashboardNotes messages={[]} /></main>;
+    return <main className="main-content management-content">
+      <MemberDashboardNotes
+        birthdays={<DashboardBirthdays data={{ month: 12, members: [
+          { name: "김하은", day: 6 },
+          { name: "박서준", day: 13 },
+          { name: "이예린", day: 13 },
+          { name: "최도윤", day: 24 },
+        ] }} />}
+        messages={[{
+          memberId: "demo-message",
+          memberName: "한지우",
+          groupName: "시애틀 순",
+          message: "이번 주도 함께 예배할 수 있어 감사해요.",
+          updatedAt: "2026-12-24T18:00:00Z",
+        }]}
+      />
+    </main>;
   }
   if (view === "member-bulletin") {
     const content = emptyBulletinContent();
