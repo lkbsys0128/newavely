@@ -1,32 +1,29 @@
 import "server-only";
 import { bulletinEditionTag, cachedPublicRead } from "@/lib/supabase/cached-public-read";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
-import { validBulletinDate } from "@/lib/bulletin";
+import { projectHomeBulletin, type HomeBulletin } from "@/lib/community-home";
 import { WeeklyEditionLink } from "./weekly-edition";
 
-const readPublishedDate = cachedPublicRead(bulletinEditionTag, async supabase => {
-  // Project only the date from the public snapshot used by /bulletin.
+const readPublishedHomeBulletin = cachedPublicRead(bulletinEditionTag, async supabase => {
   const { data, error } = await supabase.rpc("get_public_bulletin");
   if (error) throw new Error("Public bulletin unavailable");
   if (data == null) return null;
-  const date: unknown = data.event_date;
-  if (typeof date !== "string" || !validBulletinDate(date)) {
-    throw new Error("Invalid public bulletin date");
-  }
-  return date;
-});
+  const projected = projectHomeBulletin(data);
+  if (!projected) throw new Error("Invalid public bulletin");
+  return projected;
+}, "public-home-bulletin");
 
-export async function readEdition(): Promise<{ date?: string; state?: "empty" | "unavailable" }> {
+export async function readHomeBulletin(): Promise<{ bulletin: HomeBulletin | null; state: "ready" | "empty" | "unavailable" }> {
   try {
-    if (!hasSupabaseEnv()) return { state: "unavailable" };
-    const date = await readPublishedDate();
-    return date ? { date } : { state: "empty" };
+    if (!hasSupabaseEnv()) return { bulletin: null, state: "unavailable" };
+    const bulletin = await readPublishedHomeBulletin();
+    return { bulletin, state: bulletin ? "ready" : "empty" };
   } catch {
-    return { state: "unavailable" };
+    return { bulletin: null, state: "unavailable" };
   }
 }
 
 export async function PublicWeeklyEdition() {
-  const edition = await readEdition();
-  return <WeeklyEditionLink {...edition} />;
+  const { bulletin, state } = await readHomeBulletin();
+  return <WeeklyEditionLink date={bulletin?.date} state={state} />;
 }

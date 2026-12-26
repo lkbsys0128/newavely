@@ -9,7 +9,7 @@ export type DashboardBirthdayList = {
   members: { name: string; day: number }[];
 };
 
-export function DashboardBirthdays({ data }: { data: DashboardBirthdayList }) {
+export function DashboardBirthdays({ data }: { data: DashboardBirthdayList | null }) {
   const { locale, t } = useLanguage();
   const language = locale === "ko" ? "ko-KR" : "en-US";
   const formatBirthday = new Intl.DateTimeFormat(language, {
@@ -17,10 +17,10 @@ export function DashboardBirthdays({ data }: { data: DashboardBirthdayList }) {
     day: "numeric",
     timeZone: "UTC",
   });
-  const month = new Intl.DateTimeFormat(language, { month: "short", timeZone: "UTC" })
-    .format(new Date(Date.UTC(2000, data.month - 1, 1)));
+  const month = data ? new Intl.DateTimeFormat(language, { month: "short", timeZone: "UTC" })
+    .format(new Date(Date.UTC(2000, data.month - 1, 1))) : "";
   const birthdaysByDay = new Map<number, string[]>();
-  for (const { day, name } of data.members) {
+  for (const { day, name } of data?.members ?? []) {
     const names = birthdaysByDay.get(day);
     if (names) names.push(name);
     else birthdaysByDay.set(day, [name]);
@@ -30,11 +30,11 @@ export function DashboardBirthdays({ data }: { data: DashboardBirthdayList }) {
     <section className={styles.section} aria-labelledby="dashboard-birthdays-title" lang={locale}>
       <header className={styles.header}>
         <h2 id="dashboard-birthdays-title"><CakeSlice size={20} aria-hidden="true" />{t("dashboardBirthdaysTitle")}</h2>
-        {data.members.length > 0 && <span className={styles.count}>
+        {data && data.members.length > 0 && <span className={styles.count}>
           {t("dashboardBirthdaysCount").replace("{count}", new Intl.NumberFormat(language).format(data.members.length))}
         </span>}
       </header>
-      {birthdaysByDay.size ? (
+      {data && birthdaysByDay.size ? (
         <ul className={styles.list} role="list">
           {[...birthdaysByDay].map(([day, names]) => (
             <li key={day}>
@@ -50,7 +50,7 @@ export function DashboardBirthdays({ data }: { data: DashboardBirthdayList }) {
           ))}
         </ul>
       ) : (
-        <p className={styles.empty}>{t("dashboardBirthdaysEmpty")}</p>
+        <p className={styles.empty}>{t(data ? "dashboardBirthdaysEmpty" : "communityHomeUnavailable")}</p>
       )}
     </section>
   );

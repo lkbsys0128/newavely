@@ -146,23 +146,71 @@ test("guest login uses the same Google button and first-login help in every acco
   assert.ok(readFileSync(new URL("../public/google-g.png", import.meta.url)).length > 0);
 });
 
-test("home reserves the landing for guests and keeps check-in and role dashboards for registered users", () => {
+test("the registered home uses a shared read-only view and moves role tools to operations", () => {
   const page = read("../src/app/page.tsx");
-  const [entry, ready] = page.split("{(readyData) =>");
-  assert.match(entry, /authPanel=\{<GuestCover edition=\{edition\}/);
-  assert.match(entry, /<PublicWeeklyEdition \/>/);
-  assert.match(entry, /typeof viewer === "object" \? <OpenCheckIns actor=\{viewer\} \/> : null/);
-  assert.doesNotMatch(ready, /edition|WeeklyEdition|GuestLanding|GuestCover|AuthPanel/);
-  assert.match(entry, /spaceEnabled && .*<DashboardAttendance/);
-  assert.match(entry, /data.status === "member-home"[\s\S]*\{attendance\}[\s\S]*<MemberDashboardNotes/);
-  assert.match(ready, /\{attendance\}[\s\S]*<DashboardOverview/);
-  assert.match(entry, /<MemberDashboardNotes[^>]*birthdays=\{birthdays\}/);
-  assert.match(ready, /<DashboardOverview[^>]*birthdays=\{birthdays\}/);
-  assert.doesNotMatch(entry, /authPanel=\{<GuestCover[^>]*birthdays/);
-  assert.doesNotMatch(page, /HomePrivacyLink|href="\/privacy"/);
+  const operations = read("../src/app/operations/overview/page.tsx");
+  assert.match(page, /authPanel=\{<GuestCover edition=\{edition\}/);
+  assert.match(page, /<PublicWeeklyEdition \/>/);
+  assert.match(page, /data.status !== "member-home"[\s\S]*<CommunityHome/);
+  assert.match(page, /birthdays=\{data.birthdays\}/);
+  assert.doesNotMatch(page, /data\.user\.role|DashboardOverview|OpenCheckIns|getDashboardData/);
+  assert.match(operations, /data.status === "restricted"\) redirect\("\/"\)/);
+  assert.match(operations, /<OperationsCheckIns[\s\S]*<DashboardOverview/);
+  assert.match(operations, /birthdays=\{<Suspense fallback=\{null\}><OperationsBirthdays/);
   const nav = read("../src/components/member-space/navigation.tsx");
   assert.match(nav, /\["\/", "mxHome", House\]/);
   assert.match(nav, /s.eligible && s.state === "open" && !s.confirmed/);
+});
+
+test("home uses current published content, limits priority news, and merges upcoming dates across months", () => {
+  const loadModule = appModuleLoader({ globals: { crypto: globalThis.crypto } });
+  const { emptyBulletinContent } = loadModule("src/lib/bulletin-content.ts");
+  const { projectHomeBulletin, homeAnnouncements, homeUpcomingEvents } = loadModule("src/lib/community-home.ts");
+  const item = (id, title, properties = {}) => ({ id, title, body:"", person:"", url:"", image:"", standing:false, ...properties });
+  const content = emptyBulletinContent();
+  const section = name => content.sections.find(item => item.title === name);
+  section("예배 순서").rows = [item("sermon","말씀",{body:"공개 제목",en:{body:{source:"공개 제목",value:"Published sermon"}}})];
+  section("말씀노트").visible = false;
+  section("말씀노트").rows = [item("private","숨긴 노트",{ body:"Private marker" })];
+  section("광고").rows = [
+    item("expired","지난 공지",{announcementPriority:"deadline",deadlineDate:"2027-01-29"}),
+    item("now","오늘 공지",{announcementPriority:"deadline",deadlineDate:"2027-01-31"}),
+    item("important","중요 공지",{announcementPriority:"important"}),
+    item("third","세 번째",{announcementPriority:"important"}),
+  ];
+  section("캘린더").rows = [item("prayer","기도회",{
+    schedule:{date:"2027-02-03",time:"19:30",allDay:false,sourceId:""},
+  })];
+  const snapshot = { title:"주보", published:true, event_date:"2027-01-31", content, draft_content:{private:"Draft marker"} };
+  const bulletin = projectHomeBulletin(snapshot);
+  assert.equal(bulletin.title.en, "Published sermon");
+  assert.doesNotMatch(JSON.stringify(bulletin), /Private marker|Draft marker/);
+  assert.equal(projectHomeBulletin({...snapshot, published:false}), null);
+  assert.deepEqual(Array.from(homeAnnouncements(bulletin,"2027-01-31"), event=>event.id), ["now","important"]);
+  assert.deepEqual(Array.from(homeAnnouncements(bulletin,"2027-02-01"), event=>event.id), ["important","third"]);
+  const events = homeUpcomingEvents([
+    {id:"past",eventDate:"2027-01-30",title:"지난 일정",description:""},
+    {id:"same",eventDate:"2027-02-03",title:"기도회",description:"19:30"},
+    {id:"next",eventDate:"2027-03-01",title:"삼월 모임",description:""},
+    {id:"later",eventDate:"2027-03-02",title:"범위 밖",description:""},
+  ], bulletin.calendar, "2027-01-31");
+  assert.deepEqual(Array.from(events, event=>[event.id,event.date,event.time]), [
+    ["same","2027-02-03","19:30"],["next","2027-03-01",""],
+  ]);
+  section("예배 순서").rows[0].body = "수정 게시";
+  assert.equal(projectHomeBulletin(snapshot).title.ko, "수정 게시");
+  assert.equal(projectHomeBulletin(snapshot).title.en, "수정 게시");
+});
+
+test("the existing content editors invalidate the shared home after writes", () => {
+  const actions = read("../src/app/actions.ts");
+  assert.match(actions, /function revalidateAppData\(\)\s*\{\s*revalidatePath\("\/"\)/);
+  for (const action of ["createCalendarEvent", "updateCalendarEvent", "deleteCalendarEvent", "updateMyStatusMessage", "updateMemberCustomFields"]) {
+    const body = actions.split(`export async function ${action}(`)[1].split("export async function ")[0];
+    assert.match(body, /revalidateAppData\(\)/, action);
+  }
+  const bulletin = read("../src/app/bulletin/actions.ts");
+  assert.match(bulletin, /updateTag\(bulletinEditionTag\);\s*revalidatePath\("\/"\)/);
 });
 
 test("the birthday section shows only names and month-day dates in both languages", () => {

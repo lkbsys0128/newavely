@@ -74,6 +74,7 @@ const onboardingSource = readFileSync(new URL("../src/components/onboarding-pane
 const profilePageSource = readFileSync(new URL("../src/app/profile/page.tsx", import.meta.url), "utf8");
 const sectionNavSource = readFileSync(new URL("../src/components/section-nav.tsx", import.meta.url), "utf8");
 const homePageSource = readFileSync(new URL("../src/app/page.tsx", import.meta.url), "utf8");
+const operationsPageSource = readFileSync(new URL("../src/app/operations/overview/page.tsx", import.meta.url), "utf8");
 const newFamilyPageSource = readFileSync(new URL("../src/app/new-family/page.tsx", import.meta.url), "utf8");
 const calendarPageSource = readFileSync(new URL("../src/app/calendar/page.tsx", import.meta.url), "utf8");
 const newFamilySyncSource = readFileSync(new URL("../src/lib/new-family-sync.ts", import.meta.url), "utf8");
@@ -367,8 +368,8 @@ test("dashboard metric cards use role-independent server metrics", () => {
   assert.match(appPageDataSource, /isMissingPublicDashboardDataRpc/);
   assert.match(appPageDataSource, /code === "PGRST202"/);
   assert.match(appPageDataSource, /globalStats = buildGlobalAppStats\(/);
-  assert.match(homePageSource, /dashboardMetrics=\{readyData\.dashboardMetrics\}/);
-  assert.match(homePageSource, /globalStats=\{readyData\.globalStats\}/);
+  assert.match(operationsPageSource, /dashboardMetrics=\{ready\.dashboardMetrics\}/);
+  assert.match(operationsPageSource, /globalStats=\{ready\.globalStats\}/);
   assert.match(dashboardSource, /dashboardMetrics\?: DashboardMetrics/);
   assert.match(dashboardSource, /globalStats\?: GlobalAppStats/);
   assert.match(dashboardSource, /const metrics = dashboardMetrics \?\?/);
@@ -894,13 +895,11 @@ test("member status messages are short self-managed dashboard updates", () => {
   assert.match(appPageDataSource, /getMyMemberStatusMessage\(supabase, currentMember\.id\)/);
   assert.match(actionsSource, /export async function updateMyStatusMessage/);
   assert.match(actionsSource, /max\(80/);
-  assert.match(homePageSource, /memberStatusMessages=\{readyData\.memberStatusMessages\}/);
-  assert.match(dashboardSource, /MemberStatusBoard/);
-  assert.match(homePageSource, /data\.status === "member-home"[\s\S]*?<MemberDashboardNotes messages=\{data\.memberStatusMessages\}/);
-  const memberHome = dashboardSource.split("function MemberDashboardNotes")[1].split("function MemberStatusBoard")[0];
-  assert.match(memberHome, /title=\{t\("dashboard"\)\}[\s\S]*?<MemberStatusBoard messages=\{messages\}/);
-  assert.doesNotMatch(memberHome, /messages\.length|DashboardOverview|dashboardMetrics/);
-  assert.match(dashboardSource, /function MemberStatusBoard[\s\S]*?messages\.length === 0[\s\S]*?t\("memberNotesEmpty"\)/);
+  assert.match(operationsPageSource, /memberStatusMessages=\{ready\.memberStatusMessages\}/);
+  assert.match(homePageSource, /<CommunityHome[\s\S]*?notes=\{data\.memberStatusMessages\}/);
+  const memberHome = readFileSync(new URL("../src/components/community-home.tsx", import.meta.url), "utf8");
+  assert.match(memberHome, /<MemberStatusBoard messages=\{notes\} recent readOnly/);
+  assert.doesNotMatch(memberHome, /DashboardOverview|dashboardMetrics/);
   assert.match(memberDetailSource, /MemberStatusComposer/);
   assert.doesNotMatch(appGateSource, /data\.user\.role === "member"/);
   assert.match(memberStatusComposerSource, /quickStatusMessages/);

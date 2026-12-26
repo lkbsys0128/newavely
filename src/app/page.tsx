@@ -1,60 +1,33 @@
-import { AppPageGate } from "@/components/app-page-gate";
-import { DashboardOverview, MemberDashboardNotes } from "@/components/dashboard";
-import { DashboardBirthdays, type DashboardBirthdayList } from "@/components/dashboard-birthdays";
-import { getHomePageData } from "@/lib/app-page-data";
-import { measureServerWork } from "@/lib/server-performance";
-import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { Suspense } from "react";
-import { GuestCover, OpenCheckIns } from "@/components/member-space/navigation";
-import { spaceEnabled, spaceViewer } from "@/lib/supabase/member-space";
-import { PublicWeeklyEdition } from "@/components/public-weekly-edition";
+import { AppPageGate } from "@/components/app-page-gate";
+import { CommunityHome } from "@/components/community-home";
+import { GuestCover } from "@/components/member-space/navigation";
+import { PublicWeeklyEdition, readHomeBulletin } from "@/components/public-weekly-edition";
 import { WeeklyEditionLink } from "@/components/weekly-edition";
+import { getHomePageData } from "@/lib/app-page-data";
+import { homeAnnouncements, homeUpcomingEvents } from "@/lib/community-home";
+import { spaceEnabled } from "@/lib/supabase/member-space";
 
 export const dynamic = "force-dynamic";
 
-async function DashboardAttendance() {
-  const viewer = await spaceViewer();
-  return typeof viewer === "object" ? <OpenCheckIns actor={viewer} /> : null;
-}
-
-async function BirthdaySection() {
-  const { supabase, user } = await getRequestAuth();
-  if (!user) return null;
-  const { data, error } = await measureServerWork("query.dashboard-birthdays", () => supabase.rpc("get_dashboard_birthdays"));
-  return error || !data ? null : <DashboardBirthdays data={data as DashboardBirthdayList} />;
-}
-
 export default async function HomePage() {
   const data = await getHomePageData();
-  const attendance = spaceEnabled && <Suspense fallback={null}><DashboardAttendance /></Suspense>;
-  const birthdays = <Suspense fallback={null}><BirthdaySection /></Suspense>;
-  if (data.status === "member-home") {
-    return (
-      <main className="main-content management-content">
-        {attendance}
-        <MemberDashboardNotes messages={data.memberStatusMessages} birthdays={birthdays} />
-      </main>
-    );
+  if (data.status !== "member-home") {
+    const edition = <Suspense fallback={<WeeklyEditionLink state="loading" />}><PublicWeeklyEdition /></Suspense>;
+    return <AppPageGate data={data} authPanel={<GuestCover edition={edition} />}>{() => null}</AppPageGate>;
   }
-  const edition = <Suspense fallback={<WeeklyEditionLink state="loading" />}><PublicWeeklyEdition /></Suspense>;
 
-  return (
-    <AppPageGate data={data} authPanel={<GuestCover edition={edition} />}>
-      {(readyData) => (
-        <>
-          {attendance}
-          <DashboardOverview
-            user={readyData.user}
-            members={readyData.members}
-            groups={readyData.groups}
-            attendanceEvents={readyData.attendanceEvents}
-            memberStatusMessages={readyData.memberStatusMessages}
-            dashboardMetrics={readyData.dashboardMetrics}
-            globalStats={readyData.globalStats}
-            birthdays={birthdays}
-          />
-        </>
-      )}
-    </AppPageGate>
-  );
+  const { bulletin, state } = await readHomeBulletin();
+  const events = homeUpcomingEvents(data.calendarEvents ?? [], bulletin?.calendar ?? null, data.today);
+
+  return <CommunityHome
+    today={data.today}
+    edition={bulletin ? { date: bulletin.date, title: bulletin.title } : null}
+    editionState={state}
+    events={events.length > 0 || (data.calendarEvents && state !== "unavailable") ? events : null}
+    announcements={homeAnnouncements(bulletin, data.today)}
+    notes={data.memberStatusMessages}
+    birthdays={data.birthdays}
+    showCommunity={spaceEnabled}
+  />;
 }

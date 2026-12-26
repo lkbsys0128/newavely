@@ -491,6 +491,7 @@ function formatSheetValue(value: unknown) {
 
 function revalidateAppData() {
   revalidatePath("/");
+  revalidatePath("/operations/overview");
   revalidatePath("/profile");
   revalidatePath("/members");
   revalidatePath("/groups");
@@ -504,7 +505,7 @@ function revalidateAppData() {
 }
 
 function revalidateAttendanceData(memberId: string) {
-  for (const path of ["/", "/attendance", "/groups", "/members", "/profile", "/audit", `/members/${memberId}`]) {
+  for (const path of ["/operations/overview", "/attendance", "/groups", "/members", "/profile", "/audit", `/members/${memberId}`]) {
     revalidatePath(path);
   }
 }
