@@ -2,13 +2,23 @@
 
 import { useLanguage } from "../language-provider";
 import { noteArchivePath, type Actor, type NoteHistoryKind, type Viewer } from "@/lib/member-space";
-import { BookHeart, CalendarCheck, Heart, NotebookPen, Settings, Users } from "lucide-react";
+import Link from "next/link";
+import { CalendarCheck, CircleUserRound, HandHeart, Heart, NotebookTabs, Users, UsersRound } from "lucide-react";
+import { CollectionHeading } from "../collection-heading";
+import { WaveLine } from "../wave-line";
 import { Gate, Heading, Row } from "./common";
 import { Archive } from "./notes";
 import { PrayerAttendance } from "./prayer-attendance";
 import { SharedPrayerPage } from "./prayer-history";
 import { Gatherings, SundayWorship } from "./gatherings";
 import { Visits } from "./visits";
+
+const records = [
+  ["/space/prayers", "mxPrayers", HandHeart, "rose"],
+  ["/space/attendance", "mxRecordAttendance", CalendarCheck, "mint"],
+  ["/community?kind=group", "mxMyGroup", UsersRound, "blue"],
+  ["/profile", "profile", CircleUserRound, "iris"],
+] as const;
 
 export function SpacePage({
   viewer,
@@ -61,16 +71,21 @@ export function SpacePage({
               session={session} />
           ) : (
             <Archive actor={actor} recent>
-              <Heading eyebrow="MY SPACE" title={t("mxStart")} subtitle={t("mxIntro")} />
-              <section className="mx-record-links" aria-label={t("mxRecords")}>
-                <h2>{t("mxRecords")}</h2>
-                <Row href={noteArchivePath("sermon")} icon={NotebookPen} title={t("mxNotes")} sub={t("mxNotesSub")} />
-                <Row href={noteArchivePath("reflection")} icon={BookHeart} title={t("mxReflection")} sub={t("mxReflectionSub")} />
-                <Row href="/space/prayers" icon={Heart} title={t("mxPrayers")} sub={t("mxPrayersSub")} />
-                <Row href="/space/attendance" icon={CalendarCheck} title={t("mxVisits")} sub={t("mxVisitsSub")} />
-                <Row href="/community?kind=group" icon={Users} title={t("mxMyGroup")} sub={t("mxMyGroupSub")} />
-                <Row href="/profile" icon={Settings} title={t("profile")} />
-              </section>
+              <CollectionHeading title={t("mxRecords")} />
+              <nav className="mx-record-links" aria-label={t("mxRecords")}>
+                <Link className="mx-record-lead" href={noteArchivePath()} prefetch={false}>
+                  <NotebookTabs size={24} aria-hidden />
+                  <strong>{t("mxAllNotes")}</strong>
+                  <small>{t("mxNotesSub")}</small>
+                  <WaveLine />
+                </Link>
+                {records.map(([href, label, Icon, tone]) => (
+                  <Link key={href} href={href} data-tone={tone} prefetch={false}>
+                    <Icon size={23} aria-hidden />
+                    <strong>{t(label)}</strong>
+                  </Link>
+                ))}
+              </nav>
             </Archive>
           )
         }

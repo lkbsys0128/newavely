@@ -7,7 +7,9 @@ import { useLanguage } from "../language-provider";
 const months = Array.from({ length: 12 }, (_, month) => String(month + 1).padStart(2, "0"));
 const dateForMonth = (month: string) => new Date(month + "-01T00:00:00Z");
 
-export function HistoryMonthPicker({ value, change }: { value: string | null; change: (month: string | null) => void }) {
+export function HistoryMonthPicker({ value, change, compact = false }: {
+  value: string | null; change: (month: string | null) => void; compact?: boolean;
+}) {
   const { locale, t } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
@@ -36,9 +38,10 @@ export function HistoryMonthPicker({ value, change }: { value: string | null; ch
   return (
     <>
       <button type="button" className="mx-history-month-trigger" aria-haspopup="dialog" aria-expanded={open}
-        aria-controls={id} aria-label={t("mxHistoryChooseMonth") + " · " + current} onClick={show}>
-        <CalendarDays size={18} aria-hidden />
-        {current}
+        aria-controls={id} aria-label={t("mxHistoryChooseMonth") + " · " + current} title={t("mxHistoryChooseMonth")}
+        data-filtered={!!value} onClick={show}>
+        <CalendarDays size={compact ? 21 : 18} aria-hidden />
+        {!compact && current}
       </button>
       <dialog ref={dialog} id={id} lang={locale} className="mx mx-notes mx-history-month-dialog" aria-labelledby={id + "-title"}
         onClose={() => setOpen(false)}

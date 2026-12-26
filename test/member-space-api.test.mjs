@@ -38,7 +38,7 @@ test("member login returns only to local, fixed member contexts", () => {
     assert.equal(spaceReturnPath(invalid), "/");
 });
 
-test("My Space and both editors open the matching personal archive, separate from shared prayers", () => {
+test("My Space has one notes entrance while editors open their matching archive", () => {
   const language = { useLanguage: () => ({ locale: "ko", t: key => key }) };
   const load = appModuleLoader({
     mocks: { "../language-provider": language, "@/components/language-provider": language },
@@ -48,15 +48,20 @@ test("My Space and both editors open the matching personal archive, separate fro
   const viewer = { account: "a", member: "m" };
   const render = (component, props) => html(renderToStaticMarkup(createElement(component, { viewer, ...props })));
   const home = render(SpacePage, {});
+  assert.equal(home('.mx-record-links a[href^="/space/notes"]').length, 1);
+  assert.equal(home('.mx-record-links a[href="/space/notes"] strong').text(), "mxAllNotes");
+  assert.equal(home(".mx-record-links .lucide-arrow-up-right").length, 0);
   assert.equal(home('a[href="/space/prayers"] strong').text(), "mxPrayers");
+  const all = render(SpacePage, { view: "notes" });
+  assert.equal(all('.mx-note-history-filters [aria-pressed="true"]').text(), "mxNoteFilterAll");
+  assert.equal(all('.collection-heading button[aria-expanded="false"]').length, 2);
   for (const [kind, label] of [["sermon", "mxNotes"], ["reflection", "mxReflection"]]) {
     const href = "/space/notes?kind=" + kind;
-    assert.equal(home('a[href="' + href + '"] strong').text(), label);
     const editor = render(BulletinNotes, { date: "2026-12-27", active: true, prayerId: kind === "reflection" ? "p" : undefined });
     assert.equal(editor(".mx-note-trigger").attr("aria-label"), label);
     assert.equal(editor(".mx-note-panel a").attr("href"), href);
     const archive = render(SpacePage, { view: "notes", noteKind: kind });
-    assert.equal(archive("h1").text(), label);
+    assert.equal(archive("h1").text(), "mxAllNotes");
     assert.equal(archive('.mx-note-history-filters [aria-pressed="true"]').text(),
       kind === "reflection" ? "mxNoteFilterReflection" : "mxNoteFilterSermon");
   }
