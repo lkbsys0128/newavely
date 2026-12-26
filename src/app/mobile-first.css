@@ -45,11 +45,8 @@
 :root .web-bulletin-title .reader-title-bar > :is(h1, h2) { font-size: var(--page-title-size); font-weight: var(--font-weight-ui); }
 :root .web-bulletin-title .web-bulletin-date { margin: 4px 0 0; color: var(--secondary-ink); gap: 4px 10px; }
 .web-bulletin-date time + span::before { content: "·"; margin-inline-end: 10px; }
-.web-bulletin-row .web-bulletin-sermon-title {
-  font-size: 1.375rem;
-  font-weight: var(--font-weight-ui);
-  line-height: 1.25;
-  letter-spacing: -.035em;
+.web-bulletin-sermon-title,
+.web-bulletin-scripture {
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
@@ -59,10 +56,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 0 12px;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
 }
-.web-bulletin-scripture p { font-size: 1rem; font-weight: var(--font-weight-ui); }
 .web-bulletin-scripture a {
   min-height: var(--touch-target);
   font-size: .8125rem;
