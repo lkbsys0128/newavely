@@ -186,9 +186,10 @@ export async function effectiveAnnouncements(day: string) {
   return managed;
 }
 
-export async function checkWorshipSources(day: string, early=false, managedAds=false): Promise<Materials> {
+export async function checkWorshipSources(day: string, early=false, nativeMusic?: Pick<Materials, "tab">,
+  managedAds=false): Promise<Materials> {
   const [music,files,sheet]=await Promise.all([
-    songs(day).catch(()=>({docsError:true})),
+    nativeMusic ?? songs(day).catch(()=>({docsError:true})),
     slides(day).catch(()=>({driveError:true})),
     early ? {} : managedAds ? {sheetError:true} : announcements(day).then(({digest,sheetId,rows})=>({digest,sheetId,count:rows.length}))
       .catch(error=>error instanceof WorshipSheetError

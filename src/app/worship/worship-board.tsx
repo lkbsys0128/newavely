@@ -17,6 +17,8 @@ import { tasksForWorshipView, worshipHref, worshipTeamIds, worshipTeams,
 import { WorshipOverview, WorshipTeamShortcuts } from "./worship-overview";
 import { readWorshipTeamWeek, refreshWorshipWeek, setNextWorshipOpen, worshipAction } from "./actions";
 import { ScriptEditor, ScriptReader } from "./script-editor";
+import { WorshipMusicEditor } from "./worship-music-editor";
+import type { WorshipMusicPlan } from "@/lib/worship-music";
 import css from "./worship.module.css";
 
 const symbols = { done:CircleCheck, todo:Circle, working:CircleDashed, review:Clock3 };
@@ -34,6 +36,7 @@ type BoardProps = {
   previewParams?: WorshipPreviewParams;
   shortcuts?: string[];
   permittedTeams?: readonly WorshipTeam[];
+  musicPlan?: WorshipMusicPlan;
   canSyncBulletin?: boolean;
   canDiagnose?: boolean;
 };
@@ -44,24 +47,26 @@ function taskFields(week: Week, key: Step) {
   return value;
 }
 
-export function WorshipBoard({ initial, current, team, task, preview, previewParams, shortcuts = [], permittedTeams, canDiagnose = false, canSyncBulletin = false }: BoardProps) {
+export function WorshipBoard({ initial, current, team, task, musicPlan, preview, previewParams, shortcuts = [], permittedTeams, canDiagnose = false, canSyncBulletin = false }: BoardProps) {
   const { locale, t } = useLanguage();
   const router = useRouter();
   const scopedTeam = permittedTeams ? team : undefined;
   const availableTeams = permittedTeams ?? worshipTeamIds;
   const [week, setWeek] = useState(initial);
-  const [open, setOpen] = useState<Step | undefined>(task);
+  const [open, setOpen] = useState<Step | undefined>(task === "music" && musicPlan ? undefined : task);
   const [draft, setDraft] = useState<Update>(() => task ? taskFields(initial, task) : fields());
   const [verified,setVerified]=useState(false);
   const [busy,setBusy]=useState(false);
   const [checking,setChecking]=useState(false);
   const [refreshFailed,setRefreshFailed]=useState(false);
+  const [musicEditing, setMusicEditing] = useState(false);
+  const [musicDirty, setMusicDirty] = useState(false);
   const [notice,setNotice]=useState<MessageKey>();
   const [error,setError]=useState<MessageKey>();
   const { day, tasks } = week;
   const editor = week.editor && day >= current;
   const dashboard = !team && !task;
-  const shownTasks = team ? tasksForWorshipView(team) : task ? [task] : [];
+  const shownTasks = team ? tasksForWorshipView(team).filter(key => key !== "music" || !musicPlan) : task ? [task] : [];
   const done = steps.filter(key => tasks[key]?.state === "done" && !needsReview(week, key)).length;
   const { materials, checked } = week;
   const incomplete = materials?.docsError || materials?.driveError || (materials?.sheetError && !materials.sheetIssue);
@@ -102,7 +107,7 @@ export function WorshipBoard({ initial, current, team, task, preview, previewPar
   }
 
   const hrefFor = (view: WorshipView = {}, date = day) => worshipHref(view, date, previewParams);
-  const paused=!!preview || day<current || busy || !!open;
+  const paused=!!preview || day<current || busy || !!open || musicEditing;
   useEffect(()=>{
     if (paused) return;
     let stopped=false;
@@ -158,7 +163,8 @@ export function WorshipBoard({ initial, current, team, task, preview, previewPar
   }).format(new Date(task.at));
 
   function canLeave() {
-    return !open || !editor || JSON.stringify(draft) === JSON.stringify(taskFields(week, open)) || window.confirm(t("wwDiscard"));
+    const dirty = musicDirty || (!!open && editor && JSON.stringify(draft) !== JSON.stringify(taskFields(week, open)));
+    return !dirty || window.confirm(t("wwDiscard"));
   }
   function beforeNavigate(event: { preventDefault: () => void }) {
     if (busy || !canLeave()) event.preventDefault();
@@ -316,6 +322,12 @@ export function WorshipBoard({ initial, current, team, task, preview, previewPar
 
     {dashboard && <WorshipOverview week={week} current={current} hrefFor={hrefFor} beforeNavigate={beforeNavigate} />}
     {team && <WorshipTeamShortcuts team={team} shortcuts={shortcuts} preview={!!preview} beforeNavigate={beforeNavigate} />}
+    {musicPlan && <WorshipMusicEditor initial={musicPlan} previous={tasks.music} original={week.links?.music}
+      preview={!!preview} onChange={(editing, dirty) => { setMusicEditing(editing); setMusicDirty(dirty); }}
+      onSaved={music => {
+        if (preview) updateWeek({ ...week, tasks: { ...week.tasks, music } });
+        else setWeek(current => ({ ...current, tasks: { ...current.tasks, music } }));
+      }} />}
     {shownTasks.length > 0 && <section className={css.section}>
       <h2>{t(team ? "wwTeamTasks" : "wwTaskDetails")}</h2>
       {shownTasks.map(key=>{

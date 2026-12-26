@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { isNativeWorshipMusic } from "@/lib/worship-music";
 import { syncBulletinWorshipDraft } from "@/lib/bulletin-worship-sync-server";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { upcomingSunday } from "@/lib/sermons";
@@ -53,7 +54,7 @@ export async function worshipAction(input: z.input<typeof request>): Promise<
       if (publishing && (!week.canImport || !adsConfirmed(week))) return {error:"wwCheckAds"};
       if (sync!==undefined) {
         if (sync!==week.sourceRevision) return {error:"wwConflict"};
-        materials=await sharedSources(day,sync,early,week.materials?.managedAds);
+        materials=await sharedSources(day,sync,early,week);
       } else if (week.materials || update?.key==="ads") {
         if (update?.key==="ads" && week.materials?.managedAds) return {error:"wwCheckAds"};
         if (week.materials?.sheetError) return {error:sheetErrorLabel(week.materials.sheetIssue)};
@@ -142,11 +143,13 @@ export async function scriptHistory(day:string,before?:number) {
 // write must still pass through their own authenticated worship_week RPC.
 const pendingSources=new Map<string,ReturnType<typeof checkWorshipSources>>();
 
-function sharedSources(day:string,revision:number,early=false,managedAds=false) {
-  const key=day+":"+revision+":"+early+":"+managedAds;
+function sharedSources(day:string,revision:number,early=false,week?:Week) {
+  const nativeMusic=isNativeWorshipMusic(week?.tasks?.music) ? { tab:week?.materials?.tab } : undefined;
+  const managedAds=week?.materials?.managedAds === true;
+  const key=day+":"+revision+":"+early+(nativeMusic ? ":native" : "")+(managedAds ? ":managed-ads" : "");
   let request=pendingSources.get(key);
   if (!request) {
-    request=checkWorshipSources(day,early,managedAds).finally(()=>pendingSources.delete(key));
+    request=checkWorshipSources(day,early,nativeMusic,managedAds).finally(()=>pendingSources.delete(key));
     pendingSources.set(key,request);
   }
   return request;
@@ -161,7 +164,7 @@ export async function refreshWorshipWeek(): Promise<{week:Week}|{error:MessageKe
     (!current.week.materials?.sheetPending && checked && Date.now()-Date.parse(checked)<5*60_000)) return current;
   if (!process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || !process.env.GOOGLE_PRIVATE_KEY) return current;
   try {
-    const materials=await sharedSources(day,sourceRevision,false,current.week.materials?.managedAds);
+    const materials=await sharedSources(day,sourceRevision,false,current.week);
     const {supabase,user}=await getRequestAuth();
     if (!user) return {error:"wwForbidden"};
     const {data,error}=await supabase.rpc("worship_week",{
