@@ -57,6 +57,16 @@ endpoints actually available in the runtime.
 - Make the English sermon a faithful, readable full translation, not a summary.
   Preserve the author's meaning, references, and uncertainty. Never fabricate a
   published sermon URL; use a verified saved page or mark the link pending.
+- Use NIV (New International Version) as the English sermon scripture source.
+  Return the scripture reference only in `passage`. Translate the author's prose
+  in `text`, preserve references and the author's commentary, and omit separate
+  Bible readings and verse quotations. The reader links the reviewed Scripture
+  Reading reference to Bible Gateway with NIV selected. Flag an ambiguous or
+  conflicting reference for review.
+- Keep NIV verse text outside generation inputs and output. If an authorized editor
+  has a license covering in-page publication, incorporate the verified verbatim
+  quotation and required Biblica acknowledgment separately from AI generation.
+  See [Biblica permissions](https://www.biblica.com/permissions/).
 - Derive a short introduction, numbered reflection points, per-point explanations,
   and application questions from the supplied leader material. Preserve the
   teaching rather than inventing additional theology. Keep the original separately.
@@ -104,8 +114,8 @@ endpoints actually available in the runtime.
   merely to clear a warning.
 - Use the existing five-section `BulletinContent` schema and safe URL validation.
   Do not add raw HTML, unsupported fields, scraped Bible text, or external trackers.
-- The reader already prints the English sermon title. Do not repeat it in the
-  body. Keep the passage, quotations, sequence, and conclusion. Use natural
+- The reader already prints the English sermon title and NIV reference link. Do not
+  repeat them in the body. Keep the author's quotations, sequence, and conclusion. Use natural
   spoken English (e.g. "Dear Newave family"). Check that condensed notes
   preserve the original contrast, motives, and negation in both languages.
 

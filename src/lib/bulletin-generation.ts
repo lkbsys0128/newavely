@@ -5,6 +5,7 @@ import { reflectionParts } from "./bulletin-reflection";
 import { newBulletinRow, type BulletinRow } from "./bulletin-content";
 import { validAnnouncementDate } from "./bulletin-announcement-priority";
 import { deduplicateCalendarRows } from "./bulletin-calendar";
+import { sermonNivReference } from "./sermon-scripture";
 
 const pair = z.object({ ko: z.string().max(6000), en: z.string().max(8000) }).strict();
 const summary = z.object({ ko: z.string().trim().min(1).max(6000), en: z.string().trim().min(1).max(8000) }).strict();
@@ -54,10 +55,14 @@ function englishReflection(point: z.infer<typeof sharingPoint>, hasBlank: boolea
   return `${point.number}. ${sentence}`;
 }
 
-export function parseBulletinGeneration(kind: GenerationKind, raw: unknown, sourceRows: BulletinRow[] = [], source?: Discussion): GenerationCandidate {
+export function parseBulletinGeneration(kind: GenerationKind, raw: unknown, sourceRows: BulletinRow[] = [], source?: Discussion & Partial<Pick<Sermon["data"], "passage" | "bibleUrl">>): GenerationCandidate {
   if (kind === "sermon") {
     const data = generationSchemas.sermon.parse(raw);
-    return { kind, warnings: data.warnings, englishSermon: { title: data.title, text: data.text }, scriptureEnglish: data.passage };
+    const niv = source?.passage ? sermonNivReference(source.passage, source.bibleUrl) : null;
+    const warnings = source?.passage && !niv
+      ? [...data.warnings, "NIV 링크를 만들 수 있도록 성경 본문 구절을 확인해주세요. / Review the scripture reference for the NIV link."]
+      : data.warnings;
+    return { kind, warnings, englishSermon: { title: data.title, text: data.text }, scriptureEnglish: niv?.reference ?? data.passage };
   }
   if (kind === "sharing") {
     const parsed = generationSchemas.sharing.safeParse(raw);
