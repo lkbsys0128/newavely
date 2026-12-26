@@ -1,7 +1,8 @@
 import { setTimeout as delay } from "node:timers/promises";
+import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
-import { connectionEnv, migrateLab } from "./role-lab-migrations.mjs";
+import { approvalKey, connectionEnv, migrateLab, migrationPlan, migrationsFromDisk } from "./role-lab-migrations.mjs";
 import { checkedFeatures, labBranch, mirrorMessage } from "../src/lib/release-features.mjs";
 
 const repo = "lkbsys0128/newavely";
@@ -61,7 +62,7 @@ async function waitForDeployment(sha, api, sleep) {
 }
 
 export async function syncRoleLab(sha, api = github, sleep = delay, migrate = migrateLab,
-  readFeatures = productionFeatures, verifyPolicy = checkLabPolicy) {
+  readFeatures = productionFeatures, verifyPolicy = checkLabPolicy, onVerified) {
   if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error("Invalid validated SHA");
   const head = async branch => (await api(`git/ref/heads/${branch}`)).object.sha;
   if (await head("main") !== sha) return "Superseded main commit";
@@ -82,8 +83,10 @@ export async function syncRoleLab(sha, api = github, sleep = delay, migrate = mi
   const features = await readFeatures(sha);
   const message = mirrorMessage(sha, features);
   let preview = previous;
+  let changes;
   if (source !== sha) {
     const diff = await api(`compare/${source}...${sha}?per_page=1`);
+    changes = diff.files;
     if (diff.status !== "ahead") throw new Error("Main history diverged from the role lab");
     if (diff.files?.some(file => file.filename === "db/schema.sql") &&
         !diff.files.some(file => file.status === "added" && /^db\/\d{3}_\w+\.sql$/.test(file.filename))) {
@@ -110,7 +113,37 @@ export async function syncRoleLab(sha, api = github, sleep = delay, migrate = mi
     throw new Error("Deployed feature snapshot mismatch");
   }
   verifyPolicy(features);
+  if (onVerified) {
+    // A retry after a Preview failure already has the new mirror as its tip.
+    // Recover that transition, not an arbitrary set of historical approvals.
+    if (source === sha) {
+      const parent = await api("git/commits/" + tip.parents[0].sha);
+      const from = parent.parents[1]?.sha;
+      if (/^[a-f0-9]{40}$/.test(from)) {
+        const diff = await api(`compare/${from}...${sha}?per_page=1`);
+        if (diff.status === "ahead") changes = diff.files;
+      }
+    }
+    await onVerified(changes ?? []);
+  }
   return `Role lab ${preview} deployed from main ${sha}`;
+}
+
+export function verifiedApprovals(files, env = process.env, run = spawnSync) {
+  const added = new Set(files.filter(f => f.status === "added").map(f => f.filename));
+  const plan = migrationPlan(migrationsFromDisk(), env.ROLE_LAB_SQL_APPROVALS);
+  const candidates = plan.filter(m => m.approved && added.has("db/" + m.filename)).map(approvalKey);
+  if (!candidates.length) return [];
+  // Recheck the committed ledger even on retries, which skip migrateLab.
+  const result = run("psql", ["-X", "-w", "-At", "-v", "ON_ERROR_STOP=1", "-c",
+    "select filename || ':' || sha256 from role_lab_sync.applied where version > 74"], {
+    encoding: "utf8", env: connectionEnv(env.ROLE_LAB_DB_URL), timeout: 30000,
+  });
+  const applied = new Set(result.stdout?.split(/\r?\n/));
+  if (result.status !== 0 || candidates.some(key => !applied.has(key))) {
+    throw new Error("Cannot confirm applied role lab approvals; keeping temporary approvals");
+  }
+  return candidates;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -118,5 +151,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       process.env.GITHUB_REF !== "refs/heads/main" || !process.env.GH_TOKEN) {
     throw new Error("Use the trusted main validation workflow");
   }
-  console.log(await syncRoleLab(process.env.VALIDATED_SHA));
+  const publish = process.env.ROLE_LAB_SQL_APPROVALS?.trim() ? files => {
+    const keys = verifiedApprovals(files);
+    if (keys.length) appendFileSync(process.env.GITHUB_OUTPUT, "cleanup=" + keys.join(" ") + "\n");
+  } : undefined;
+  console.log(await syncRoleLab(process.env.VALIDATED_SHA, github, delay, migrateLab, productionFeatures, checkLabPolicy, publish));
 }

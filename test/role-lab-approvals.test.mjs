@@ -1,0 +1,82 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { approvalKey, migrationPlan, migrationsFromDisk } from "../scripts/role-lab-migrations.mjs";
+import { verifiedApprovals } from "../scripts/sync-role-lab.mjs";
+import { retireApprovals } from "../scripts/cleanup-role-lab-approvals.mjs";
+
+const [older, target] = migrationPlan(migrationsFromDisk()).slice(-2);
+const used = approvalKey(target);
+const stale = target.filename + ":" + "0".repeat(64);
+const pending = "999_pending.sql:" + "1".repeat(64);
+const added = [{ status: "added", filename: "db/" + target.filename }];
+
+test("only manually approved, newly added, exact file bytes in the test ledger qualify", () => {
+  const env = {
+    ROLE_LAB_DB_URL: "postgresql://postgres.xghrctxjtjnnhnpqvzav:dummy@aws-1-us-east-2.pooler.supabase.com:5432/postgres",
+    ROLE_LAB_SQL_APPROVALS: [used, stale, approvalKey(older), pending].join(" "),
+    ROLE_LAB_VARIABLES_TOKEN: "never pass to psql",
+  };
+  const unexpected = () => assert.fail("unexpected ledger call");
+  assert.deepEqual(verifiedApprovals([], env, unexpected), []);
+  assert.deepEqual(verifiedApprovals([{ ...added[0], status: "modified" }], env, unexpected), []);
+  assert.deepEqual(verifiedApprovals(added, { ROLE_LAB_SQL_APPROVALS: stale, ROLE_LAB_AUTO_APPROVALS: used }, unexpected), []);
+  assert.deepEqual(verifiedApprovals(added, env, (cmd, args, opts) => {
+    assert.equal(cmd, "psql");
+    assert.match(args.at(-1), /^select .*from role_lab_sync\.applied /);
+    assert.equal(opts.env.ROLE_LAB_VARIABLES_TOKEN, undefined);
+    return { status: 0, stdout: used + "\n" };
+  }), [used]);
+  for (const result of [{ status: 0, stdout: stale }, { status: 1, stdout: used }]) {
+    assert.throws(() => verifiedApprovals(added, env, () => result), /Cannot confirm/);
+  }
+});
+
+function variable(initial, options = {}) {
+  let value = initial, reads = 0;
+  const writes = [];
+  const request = async (url, init) => {
+    assert.equal(url, "https://api.github.com/repos/lkbsys0128/newavely/actions/variables/ROLE_LAB_SQL_APPROVALS");
+    assert.equal(init.redirect, "error");
+    assert.equal(init.headers.Authorization, "Bearer fixture");
+    if (init.method === "PATCH") {
+      const body = JSON.parse(init.body);
+      assert.equal(body.name, "ROLE_LAB_SQL_APPROVALS");
+      writes.push(body.value);
+      if (!options.ignore) value = body.value;
+      return new Response(null, { status: options.status ?? 204 });
+    }
+    assert.equal(init.method, "GET");
+    reads++;
+    if (reads === 2 && options.race) value += " " + pending;
+    return Response.json({ name: "ROLE_LAB_SQL_APPROVALS", value, updated_at: "test" });
+  };
+  return { request, writes };
+}
+
+test("retire only matching entries, preserve concurrent additions and changed hashes, retry safely", async () => {
+  const { request, writes } = variable([used, pending, stale, used].join("\n"));
+  assert.equal(await retireApprovals(used, "fixture", request), 2);
+  assert.deepEqual(writes, [pending + " " + stale]);
+  assert.equal(await retireApprovals(used, "fixture", request), 0);
+  assert.equal(writes.length, 1);
+  const last = variable(used + " " + approvalKey(older));
+  assert.equal(await retireApprovals(used + " " + approvalKey(older), "fixture", last.request), 2);
+  assert.deepEqual(last.writes, [" "]);
+});
+
+test("no writes for missing credentials, observed races, or malformed keys; no blind retries", async () => {
+  const unexpected = () => assert.fail("unexpected API call");
+  assert.equal(await retireApprovals("", "fixture", unexpected), 0);
+  const warnings = [];
+  assert.equal(await retireApprovals(used, "", unexpected, message => warnings.push(message)), 0);
+  assert.match(warnings[0], /ROLE_LAB_VARIABLES_TOKEN missing/);
+  await assert.rejects(retireApprovals("invalid", "fixture", unexpected), /Invalid/);
+  const race = variable(used, { race: true });
+  await assert.rejects(retireApprovals(used, "fixture", race.request), /changed/);
+  assert.deepEqual(race.writes, []);
+  for (const options of [{ ignore: true }, { status: 403 }]) {
+    const failed = variable(used, options);
+    await assert.rejects(retireApprovals(used, "fixture", failed.request), /verification failed|PATCH failed/);
+    assert.equal(failed.writes.length, 1);
+  }
+});
