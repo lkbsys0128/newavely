@@ -1,8 +1,9 @@
 "use client";
 import { BulletinNotes } from "./member-space/notes";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { ListOrdered, Megaphone, BookOpen, CalendarCheck, CalendarDays, Users, ExternalLink, Globe, SquarePlay, Camera, Network, HandHeart } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { applicationQuestions } from "@/lib/sermon-applications";
+import { ListOrdered, Megaphone, BookOpen, CalendarCheck, CalendarDays, Users, ExternalLink, Globe, SquarePlay, Camera, Network, HandHeart, NotebookPen } from "lucide-react";
 import type { PublicLink } from "@/lib/public-links";
 import { bulletinLinks, bulletinLinkKind } from "@/lib/bulletin-links";
 import { isScriptureRow, bulletinEnglishSermonUrl, bulletinNextPrayerPerson, bulletinReaderSections, formatBulletinTime, safeBulletinUrl, type BulletinContent } from "@/lib/bulletin-content";
@@ -28,14 +29,20 @@ export function WebBulletinDocument({ viewer, today, mainTitle = false, shareAct
   const calendar = content.sections.find(section => section.title === "캘린더" && section.visible);
   if (calendar && !sections.some(section => section.title === "캘린더")) sections.push(calendar);
   const calendarRows = bulletinCalendarRows(content);
-  const worship = sections.find(section => section.title === "예배 순서");
-  const sermon = worship?.rows.map(row => ({ source: row, text: translatedBulletinRow(row, locale) })).find(row => row.source.title === "말씀")?.text;
-  const scripture = worship?.rows.map(row => ({ source: row, text: translatedBulletinRow(row, locale) })).find(row => isScriptureRow(row.source))?.text;
-  const scriptureUrl = safeBulletinUrl(scripture?.url ?? "");
+  const coverRows = editorialPreview || viewer ? sections.find(section => section.title === "예배 순서")?.rows : undefined;
+  const sermonRow = coverRows?.find(row => row.title === "말씀");
+  const scriptureRow = coverRows?.find(isScriptureRow);
+  const sermon = sermonRow && translatedBulletinRow(sermonRow, locale);
+  const scripture = scriptureRow && translatedBulletinRow(scriptureRow, locale);
   const displayTitle = translatedText(title, content.titleEn, locale);
   const englishSermonUrl = content.englishSermon?.text ? `/bulletin/sermon/${date}` : bulletinEnglishSermonUrl(content);
   const nextPrayerPerson = bulletinNextPrayerPerson(content, locale);
   const [selected, setSelected] = useState("");
+  const openApplications = useRef<(() => void) | null>(null);
+  const applications = sections.find(section => section.title === "말씀노트")?.rows
+    .filter(row => row.title.trim() === "적용하기" && row.body.trim())
+    .map(row => ({ row, questions: applicationQuestions(row.body, translatedBulletinRow(row, "en").body) })) ?? [];
+  const prompts = applications.flatMap(item => item.questions);
   useEffect(()=>{
     function follow(){
       const tab = ["#notes", "#sharing"].includes(location.hash)?"말씀노트":location.hash==="#calendar"?"캘린더":location.hash==="#news"?"광고":"";
@@ -93,18 +100,6 @@ export function WebBulletinDocument({ viewer, today, mainTitle = false, shareAct
           <CalendarCheck size={18} aria-hidden />{t("mxCheckWorship")}
         </Link>
       )}
-      {section.title === "예배 순서" && !editorialPreview && sermon?.body ? (
-        <div className="web-bulletin-message">
-          <p>{t("bulletinMessage")}</p>
-          <h3>{sermon.body}</h3>
-          {(scripture?.body || scriptureUrl) && <div className="web-bulletin-scripture">
-            {scripture?.body && <span>{scripture.body}</span>}
-            {scriptureUrl && <a href={scriptureUrl} target="_blank" rel="noopener noreferrer">
-              {scripture?.linkLabel || t("bulletinReadBible")} <ExternalLink size={14} aria-hidden="true" />
-            </a>}
-          </div>}
-        </div>
-      ) : null}
       {section.title === "예배 순서" ? <div className="web-bulletin-worship-links">
         {englishSermonUrl ? <a className="web-bulletin-quick-link web-bulletin-english-sermon" href={englishSermonUrl} target="_blank" rel="noopener noreferrer" aria-label={`English Sermon · ${t("bulletinEnglishIntro")}`}>
           <BookOpen size={20} aria-hidden="true" />
@@ -121,23 +116,47 @@ export function WebBulletinDocument({ viewer, today, mainTitle = false, shareAct
       <h3>{section.title === "말씀노트" ? t("bulletinDiscussion") : section.title === "예배 순서" ? t("bulletinWorshipOrder") : section.title === "섬기는 사람들" ? t("bulletinPeople") : section.title}</h3>
       <div>{section.rows.map((source, rowIndex) => {
         const row = translatedBulletinRow(source, locale);
-        const promotedScripture = !editorialPreview && section.title === "예배 순서" && Boolean(sermon?.body) && scripture?.id === row.id;
-        const promotedMessage = !editorialPreview && section.title === "예배 순서" && Boolean(sermon?.body) && sermon?.id === row.id;
-        const body = promotedMessage || promotedScripture ? "" : row.body;
-        const url = promotedScripture ? undefined : safeBulletinUrl(row.url);
-        return <div data-emphasis={editorialPreview && section.title === "예배 순서" && (isScriptureRow(source) || source.title === "말씀") ? "scripture" : undefined} className={`web-bulletin-row ${section.title === "예배 순서" || section.title === "섬기는 사람들" ? "web-bulletin-order" : ""}`} key={row.id}>
-        <div className="web-bulletin-row-heading"><h4>{section.title === "예배 순서" ? <span className="web-bulletin-sequence">{String(rowIndex + 1).padStart(2, "0")}</span> : null}{row.title}{row.standing ? <span className="web-bulletin-standing" aria-label={t("bulletinStand")} title={t("bulletinStand")}>*</span> : null}</h4>{row.person ? <span className="web-bulletin-person">{row.person}</span> : null}</div>
-        {body || url || safeBulletinUrl(row.image, true) ? <div className="web-bulletin-row-content">{body ? section.title === "말씀노트" && source.title === "묵상하기" ? <BulletinReflection key={body} text={body} notes={row.reflectionNotes} /> : <p>{body}</p> : null}
-          {url ? <a href={url} target="_blank" rel="noopener noreferrer">{row.linkLabel || (parseBibleLink(row.url) ? locale === "en" ? t("bulletinReadBible") : parseBibleLink(row.url)?.label : source.title === "English Sermon" ? t("bulletinEnglish") : t("bulletinAnnouncementDetails"))}<ExternalLink size={14} aria-hidden="true" /></a> : null}
-          {safeBulletinUrl(row.image, true) ? <img src={safeBulletinUrl(row.image, true)} alt={row.title} loading="lazy" referrerPolicy="no-referrer" /> : null}</div> : null}
-      </div>; })}</div>
+        const worshipRow = section.title === "예배 순서";
+        const isScripture = worshipRow && isScriptureRow(source);
+        const isSermon = worshipRow && source.title === "말씀";
+        const inlineScripture = isScripture && !editorialPreview;
+        const url = safeBulletinUrl(row.url);
+        const image = safeBulletinUrl(row.image, true);
+        const bibleLink = url ? parseBibleLink(url) : null;
+        const linkLabel = row.linkLabel || (inlineScripture || (bibleLink && locale === "en")
+          ? t("bulletinReadBible")
+          : bibleLink?.label ?? t(source.title === "English Sermon" ? "bulletinEnglish" : "bulletinAnnouncementDetails"));
+        const questions = viewer ? applications.find(item => item.row === source)?.questions : undefined;
+        const body = !row.body ? null : section.title === "말씀노트" && source.title === "묵상하기"
+          ? <BulletinReflection key={row.body} text={row.body} notes={row.reflectionNotes} />
+          : questions?.length && (locale !== "en" || row.body === source.body || questions[0].en)
+          ? <ol className="mx-prompts">{questions.map(item => {
+              const index = prompts.indexOf(item);
+              return <li className="mx-prompt" key={index}>
+                <b>Q{index + 1}</b><span>{locale === "en" && item.en || item.question}</span>
+              </li>;
+            })}</ol>
+          : <p className={isSermon && !editorialPreview ? "web-bulletin-sermon-title" : undefined}>{row.body}</p>;
+        const link = url ? <a href={url} target="_blank" rel="noopener noreferrer">{linkLabel}<ExternalLink size={14} aria-hidden="true" /></a> : null;
+        return <div data-emphasis={editorialPreview && (isScripture || isSermon) ? "scripture" : undefined} className={`web-bulletin-row ${worshipRow || section.title === "섬기는 사람들" ? "web-bulletin-order" : ""}`} key={row.id}>
+          <div className="web-bulletin-row-heading"><h4>{worshipRow ? <span className="web-bulletin-sequence">{String(rowIndex + 1).padStart(2, "0")}</span> : null}{questions?.length ? t("mxApplyTab") : row.title}{row.standing ? <span className="web-bulletin-standing" aria-label={t("bulletinStand")} title={t("bulletinStand")}>*</span> : null}</h4>{row.person ? <span className="web-bulletin-person">{row.person}</span> : null}
+            {questions?.length ? <button type="button" className="mx-open-answers" aria-haspopup="dialog" aria-controls="sermon-notes"
+              onClick={() => openApplications.current?.()}><NotebookPen size={16} aria-hidden />{t("mxOpenNotes")}</button> : null}
+          </div>
+          {body || link || image ? <div className="web-bulletin-row-content">
+            {inlineScripture && (body || link) ? <div className="web-bulletin-scripture">{body}{link}</div> : <>{body}{link}</>}
+            {image ? <img src={image} alt={row.title} loading="lazy" referrerPolicy="no-referrer" /> : null}
+          </div> : null}
+        </div>;
+      })}</div>
       {section.rows.some(row => row.standing) ? <p className="web-bulletin-footnote">{t("bulletinStandNote")}</p> : null}
       {section.title === "예배 순서" && nextPrayerPerson ? <div className="web-bulletin-next-prayer"><span lang={locale}>{t("bulletinNextPrayer")}</span><span>{nextPrayerPerson}</span></div> : null}
       </>}
     </section>)}
     </TabTransition>
     {viewer && sections.some(section => section.title === "말씀노트") && (
-      <BulletinNotes key={date} viewer={viewer} date={date} active={current === "말씀노트"} />
+      <BulletinNotes key={date} viewer={viewer} date={date} active={current === "말씀노트"}
+        openApplications={openApplications} questions={prompts} sermon={sermon?.body} />
     )}
   </article>;
 }
