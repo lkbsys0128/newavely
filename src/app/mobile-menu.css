@@ -21,14 +21,15 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
 
 #navigation-panel[open]:not(:modal) {
   position: absolute;
-  inset: 100% auto auto max(12px, env(safe-area-inset-left));
-  width: min(400px, calc(100% - 24px));
-  height: min(var(--menu-panel-height, 408px), calc(100dvh - 80px - env(safe-area-inset-bottom)));
+  inset: calc(100% + 6px) auto auto max(20px, env(safe-area-inset-left), calc((100% - var(--content-width)) / 2));
+  width: min(592px, calc(100% - 40px));
+  height: min(var(--menu-panel-height, 300px), calc(100dvh - 80px - env(safe-area-inset-bottom)));
   border: 1px solid var(--line);
-  border-radius: 0 0 var(--radius-surface) var(--radius-surface);
+  border-radius: var(--radius-surface);
+  box-shadow: var(--shadow-soft);
 }
 
-#navigation-panel[open]:not(:modal):has(.nav-purpose:nth-child(3)) { --menu-panel-height: 560px; }
+#navigation-panel[open]:not(:modal):has(.nav-purpose:nth-child(3)) { --menu-panel-height: 510px; }
 
 #navigation-panel:modal {
   position: fixed;
@@ -136,12 +137,12 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
   background: currentColor;
 }
 
-#navigation-panel[open] .nav-worship-shortcuts {
+#navigation-panel:modal .nav-worship-shortcuts {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.75rem), 1fr));
   gap: 4px;
 }
 
-#navigation-panel[open] .nav-worship-shortcuts a {
+#navigation-panel:modal .nav-worship-shortcuts a {
   align-content: start;
   justify-items: center;
   grid-template-columns: minmax(0, 1fr);
@@ -152,7 +153,7 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
   font-size: .8125rem;
 }
 
-#navigation-panel[open] .nav-worship-shortcuts .nav-icon {
+#navigation-panel:modal .nav-worship-shortcuts .nav-icon {
   box-sizing: border-box;
   inline-size: 42px;
   block-size: 42px;
@@ -161,11 +162,39 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
   background: var(--surface);
 }
 
-#navigation-panel[open] .nav-worship-shortcuts a[aria-current="page"] .nav-icon {
+#navigation-panel:modal .nav-worship-shortcuts a[aria-current="page"] .nav-icon {
   background: var(--interaction-selected);
 }
 
-#navigation-panel[open] .nav-worship-shortcuts a[aria-current="page"]::after { content: none; }
+#navigation-panel:modal .nav-worship-shortcuts a[aria-current="page"]::after { content: none; }
+
+#navigation-panel[open]:not(:modal) .nav-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  align-items: start;
+  gap: 16px 20px;
+  padding-block: 18px;
+}
+
+#navigation-panel[open]:not(:modal) .nav-purpose + .nav-purpose {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+#navigation-panel[open]:not(:modal) .nav-purpose:nth-child(n + 3) {
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--line);
+}
+
+#navigation-panel[open]:not(:modal) .nav-list a {
+  min-height: 44px;
+  padding-block: 6px;
+  font-size: .9375rem;
+}
+
+#navigation-panel[open]:not(:modal) .nav-list .nav-icon { width: 19px; height: 19px; }
 
 #navigation-panel[open] .nav-preferences {
   display: grid;
@@ -218,6 +247,10 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
   padding-block: 10px;
   border-block-start: 1px solid var(--line);
 }
+
+#navigation-panel[open]:not(:modal) .nav-preferences-toggle { min-block-size: 48px; }
+#navigation-panel[open]:not(:modal) .nav-preferences-controls { gap: 10px; }
+#navigation-panel[open]:not(:modal) .nav-text-size { max-width: 15rem; }
 
 #navigation-panel[open] .nav-preferences-controls[hidden] { display: none; }
 

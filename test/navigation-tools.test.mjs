@@ -77,8 +77,10 @@ test("both menu modes display the same purpose groups above fixed preferences", 
   assert.match(tools, /<MobileAwareNav items=\{visibleItems\} onNavigate=\{closeMenu\} \/>\s*<NavigationTools/);
   assert.match(tools, /if \(event !== "SIGNED_OUT"\) return;[\s\S]*?setSessionEnded\(true\);[\s\S]*?closeMenu\(\)/);
   assert.match(menu, /#navigation-panel:modal \{[^}]*position: fixed;[^}]*height: 100vh;\s*height: 100dvh;/);
-  assert.match(menu, /#navigation-panel\[open\]:not\(:modal\) \{[^}]*position: absolute;[^}]*height: min\(var\(--menu-panel-height, 408px\), calc\(100dvh/);
+  assert.match(menu, /#navigation-panel\[open\]:not\(:modal\) \{[^}]*position: absolute;[^}]*width: min\(592px,[^}]*height: min\(var\(--menu-panel-height, 300px\), calc\(100dvh/);
   assert.match(menu, /#navigation-panel\[open\] \{[^}]*overflow: hidden;/);
+  assert.match(menu, /#navigation-panel\[open\]:not\(:modal\) \.nav-list \{[^}]*display: grid;[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(menu, /#navigation-panel:modal \.nav-worship-shortcuts a \{[^}]*justify-items: center;/);
   assert.match(menu, /#navigation-panel\[open\] \.nav-list \{[^}]*flex: 1 1 auto;[^}]*min-height: 0;[^}]*overflow-y: auto;[^}]*overscroll-behavior-y: contain;/);
   assert.match(menu, /safe-area-inset-top/);
   assert.match(menu, /safe-area-inset-bottom/);
