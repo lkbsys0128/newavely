@@ -2954,6 +2954,7 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
                   ))}
                 </select>
               </label>
+              <p className="meta">등록할 순을 선택하면 활동 상태로 등록됩니다. 미배정으로 등록하면 첫 순 배정 때 활동으로 전환됩니다.</p>
               <button className="primary-button" type="submit" disabled={isConverting || Boolean(selectedApplicant.convertedMemberId)}>
                 {selectedApplicant.convertedMemberId ? "등록 완료" : "멤버로 등록"}
               </button>
