@@ -1,8 +1,8 @@
 "use client";
 
 import { useLanguage } from "../language-provider";
-import type { Actor, NoteHistoryKind, Viewer } from "@/lib/member-space";
-import { CalendarCheck, Heart, NotebookText, Settings, Users } from "lucide-react";
+import { noteArchivePath, type Actor, type NoteHistoryKind, type Viewer } from "@/lib/member-space";
+import { BookHeart, CalendarCheck, Heart, NotebookPen, Settings, Users } from "lucide-react";
 import { Gate, Heading, Row } from "./common";
 import { Archive } from "./notes";
 import { PrayerAttendance } from "./prayer-attendance";
@@ -32,7 +32,7 @@ export function SpacePage({
   const path =
     view === "community"
       ? "/community" + (attendance ? "?attendance=" + attendance : session ? "?session=" + session : prayer ? "?prayer=" + prayer : kind ? "?kind=" + kind : "")
-      : "/space" + (view ? "/" + view : "") + (view === "notes" && noteKind === "reflection" ? "?kind=reflection" : "");
+      : view === "notes" ? noteArchivePath(noteKind) : "/space" + (view ? "/" + view : "");
   return (
     <main className="main-content mx" lang={locale}>
       {typeof viewer === "string" && (communityHub ? (
@@ -49,7 +49,7 @@ export function SpacePage({
           attendance ? (
             <PrayerAttendance key={attendance} actor={actor} prayer={attendance} />
           ) : view === "notes" ? (
-            <Archive actor={actor} initialKind={noteKind} />
+            <Archive key={noteKind} actor={actor} initialKind={noteKind} />
           ) : view === "attendance" ? (
             <Visits actor={actor} />
           ) : communityHub ? (
@@ -64,7 +64,8 @@ export function SpacePage({
               <Heading eyebrow="MY SPACE" title={t("mxStart")} subtitle={t("mxIntro")} />
               <section className="mx-record-links" aria-label={t("mxRecords")}>
                 <h2>{t("mxRecords")}</h2>
-                <Row href="/space/notes" icon={NotebookText} title={t("mxAllNotes")} sub={t("mxNotesSub")} />
+                <Row href={noteArchivePath("sermon")} icon={NotebookPen} title={t("mxNotes")} sub={t("mxNotesSub")} />
+                <Row href={noteArchivePath("reflection")} icon={BookHeart} title={t("mxReflection")} sub={t("mxReflectionSub")} />
                 <Row href="/space/prayers" icon={Heart} title={t("mxPrayers")} sub={t("mxPrayersSub")} />
                 <Row href="/space/attendance" icon={CalendarCheck} title={t("mxVisits")} sub={t("mxVisitsSub")} />
                 <Row href="/community?kind=group" icon={Users} title={t("mxMyGroup")} sub={t("mxMyGroupSub")} />

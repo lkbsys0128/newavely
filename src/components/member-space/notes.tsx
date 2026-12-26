@@ -5,8 +5,8 @@ import { HealthInputHint } from "@/components/health-input-hint";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { reconcileApplications, type Application } from "@/lib/sermon-applications";
-import { Check, ChevronRight, LockKeyhole, NotebookPen, NotebookText, Trash2, X } from "lucide-react";
-import { noteHistoryKinds, type Actor, type Note, type NoteHistoryKind, type Summary, type Viewer } from "@/lib/member-space";
+import { BookHeart, Check, ChevronRight, LockKeyhole, NotebookPen, Trash2, X } from "lucide-react";
+import { noteArchivePath, noteHistoryKinds, type Actor, type Note, type NoteHistoryKind, type Summary, type Viewer } from "@/lib/member-space";
 import type { MessageKey } from "@/lib/i18n";
 import { useLanguage } from "../language-provider";
 import { Heading, Login, Pager, PrivateBoundary, Row, Status, errorKey, invoke, usePrivate } from "./common";
@@ -24,6 +24,7 @@ export function BulletinNotes({ viewer, date, active, prayerId, questions, openA
 }) {
   const { t } = useLanguage();
   const label = t(prayerId ? "mxReflection" : "mxNotes");
+  const NoteIcon = prayerId ? BookHeart : NotebookPen;
   const dialog = useRef<HTMLDialogElement>(null);
   const [opened, setOpened] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -67,7 +68,7 @@ export function BulletinNotes({ viewer, date, active, prayerId, questions, openA
         <button type="button" className="mx-note-trigger" aria-label={label} title={label}
           aria-haspopup="dialog" aria-expanded={opened} aria-controls="sermon-notes" onClick={() => open()}>
           <span role="status">{t("mxUnsaved")}</span>
-          <NotebookPen size={23} aria-hidden />
+          <NoteIcon size={23} aria-hidden />
         </button>
       )}
       <dialog ref={dialog} className="mx mx-notes" id="sermon-notes" aria-labelledby="sermon-notes-title"
@@ -81,8 +82,8 @@ export function BulletinNotes({ viewer, date, active, prayerId, questions, openA
         <div className="mx-note-panel">
           <header>
             <div>
-              <h3 id="sermon-notes-title">{!prayerId && <NotebookPen size={20} aria-hidden />}{label}</h3>
-              {!prayerId && <small>{date}{sermon && " · " + sermon}</small>}
+              <h3 id="sermon-notes-title"><NoteIcon size={20} aria-hidden />{label}</h3>
+              <small>{date}{sermon && " · " + sermon}</small>
             </div>
             <button type="button" aria-label={t("close")} title={t("close")} onClick={dismiss}>
               <X size={22} aria-hidden />
@@ -98,8 +99,8 @@ export function BulletinNotes({ viewer, date, active, prayerId, questions, openA
             </PrivateBoundary>
           ))}
           {(!prayerId || typeof viewer === "object") && (
-            <Row icon={NotebookText} title={t("mxArchive")} sub={t("mxArchiveSub")}
-              href={prayerId ? "/space/notes?kind=reflection" : "/space/notes"} />
+            <Row icon={NoteIcon} title={t(prayerId ? "mxReflectionArchive" : "mxSermonArchive")}
+              href={noteArchivePath(prayerId ? "reflection" : "sermon")} />
           )}
         </div>
       </dialog>
@@ -339,7 +340,7 @@ function NoteEditor({
           <button type="button" disabled={busy} onClick={() => discard(back)}>
             <Back />
           </button>
-          <Heading eyebrow={note.date} title={note.title} wave={false} />
+          <Heading eyebrow={t(note.prayer ? "mxReflection" : "mxNotes") + " · " + note.date} title={note.title} wave={false} />
         </>
       )}
       {hasQuestions && <div className="mx-note-tabs" role="group" aria-label={t("mxNotes")}>
@@ -450,7 +451,8 @@ export function Archive({ actor, recent = false, children, initialKind = "all" }
   );
   const legacy = !!list.data && !Array.isArray(list.data);
   const notes = Array.isArray(list.data) ? list.data : list.data?.items;
-  const filtered = !!query || (!legacy && (kind !== "all" || month !== null));
+  const filtered = !!query || (!legacy && month !== null);
+  const selected = legacy ? "all" : kind;
   if (edition)
     return (
       <LoadNote
@@ -468,12 +470,14 @@ export function Archive({ actor, recent = false, children, initialKind = "all" }
     <>
       {children}
       {recent ? (
-        <h2 className="mx-meta">{t("mxRecent")}</h2>
+        (!notes || notes.length > 0) && <h2 className="mx-meta">{t("mxRecent")}</h2>
       ) : (
         <>
           <header className="mx-history-header">
-            <h1 className="mx-community-title" ref={listHeading} tabIndex={-1}>{t("mxAllNotes")}</h1>
-            <p>{t("mxArchiveSub")}</p>
+            <h1 className="mx-community-title" ref={listHeading} tabIndex={-1}>
+              {t(selected === "reflection" ? "mxReflection" : selected === "sermon" ? "mxNotes" : "mxAllNotes")}
+            </h1>
+            <p>{t(selected === "reflection" ? "mxReflectionSub" : selected === "sermon" ? "mxNotesSub" : "mxArchiveSub")}</p>
           </header>
           <div className="mx-history-toolbar mx-note-history-toolbar">
             <input
@@ -495,7 +499,14 @@ export function Archive({ actor, recent = false, children, initialKind = "all" }
             <div className="mx-history-filters mx-note-history-filters" role="group" aria-label={t("mxNoteFilterKind")}>
               {noteHistoryKinds.map(option => (
                 <button key={option} type="button" aria-pressed={kind === option} aria-controls={listId}
-                  onClick={() => { if (kind !== option) { setKind(option); setOffset(0); } }}>
+                  onClick={() => {
+                    if (kind === option) return;
+                    setKind(option);
+                    setOffset(0);
+                    if (window.location.pathname === "/space/notes") {
+                      window.history.replaceState(null, "", noteArchivePath(option));
+                    }
+                  }}>
                   {t(noteHistoryLabels[option])}
                 </button>
               ))}
@@ -506,10 +517,12 @@ export function Archive({ actor, recent = false, children, initialKind = "all" }
       <div id={listId} className={recent ? undefined : "mx-note-history-list"} aria-busy={!notes && !list.error}>
         {!notes ? <Status {...list} /> : (
           <>
-            {!notes.length && (
+            {!notes.length && !recent && (
               <p>
                 {t(filtered || offset ? "mxNoMatch" : "mxNoNote")}{" "}
-                {!filtered && !offset && <Link href="/bulletin#notes">{t("mxThis")}</Link>}
+                {!filtered && !offset && selected !== "reflection" && <Link href="/bulletin#notes" prefetch={false}>{t("mxThis")}</Link>}
+                {!filtered && !offset && selected === "all" && " · "}
+                {!filtered && !offset && selected !== "sermon" && <Link href="/prayer#notes" prefetch={false}>{t("mxPrayer")}</Link>}
               </p>
             )}
             {notes.map((n, i) => {
