@@ -2,14 +2,18 @@
 
 import { HealthInputHint } from "@/components/health-input-hint";
 
-import { useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleDashed, Clock3, RefreshCw, X, ExternalLink, CloudDownload, ScanSearch } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleDashed, Clock3, RefreshCw, X, ExternalLink, CloudDownload, ScanSearch } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
-import { WaveLine } from "@/components/wave-line";
 import type { MessageKey } from "@/lib/i18n";
-import { groups, isSunday, labels, recentSteps, shiftWeek, stateLabels, states, steps,
+import { isSunday, labels, recentSteps, shiftWeek, stateLabels, states, steps,
   type Step, type Task, type Update, type Week } from "@/lib/weekly-worship";
 import { adsConfirmed, materialLabel, needsReview, sheetErrorLabel, usesAds, type Notice } from "@/lib/worship-materials";
+import { tasksForWorshipView, worshipHref, worshipTeamIds, worshipTeams,
+  type WorshipPreviewParams, type WorshipTeam, type WorshipView } from "@/lib/worship-workspaces";
+import { WorshipOverview, WorshipTeamShortcuts } from "./worship-overview";
 import { refreshWorshipWeek, setNextWorshipOpen, worshipAction } from "./actions";
 import { ScriptEditor, ScriptReader } from "./script-editor";
 import css from "./worship.module.css";
@@ -20,28 +24,76 @@ function fields(task?:Task):Update {
   return {state:task?.state ?? "todo", assignee:task?.assignee ?? "", note:task?.note ?? "", script:task?.script, host:task?.host};
 }
 
-export function WorshipBoard({initial,current,preview,canDiagnose=false}:{initial:Week;current:string;preview?:Notice[];canDiagnose?:boolean}) {
-  const {locale,t}=useLanguage();
-  const [week,setWeek]=useState(initial);
-  const demo=useRef<Record<string,Week>>({[initial.day]:initial});
-  const [open,setOpen]=useState<Step>();
-  const [draft,setDraft]=useState<Update>(fields());
+type BoardProps = {
+  initial: Week;
+  current: string;
+  team?: WorshipTeam;
+  task?: Step;
+  preview?: Notice[];
+  previewParams?: WorshipPreviewParams;
+  shortcuts?: string[];
+  canDiagnose?: boolean;
+};
+
+function taskFields(week: Week, key: Step) {
+  const value = fields(week.tasks[key]);
+  if (key === "ads" && needsReview(week, key)) value.state = "review";
+  return value;
+}
+
+export function WorshipBoard({ initial, current, team, task, preview, previewParams, shortcuts = [], canDiagnose = false }: BoardProps) {
+  const { locale, t } = useLanguage();
+  const router = useRouter();
+  const [week, setWeek] = useState(initial);
+  const [open, setOpen] = useState<Step | undefined>(task);
+  const [draft, setDraft] = useState<Update>(() => task ? taskFields(initial, task) : fields());
   const [verified,setVerified]=useState(false);
   const [busy,setBusy]=useState(false);
   const [checking,setChecking]=useState(false);
   const [refreshFailed,setRefreshFailed]=useState(false);
   const [notice,setNotice]=useState<MessageKey>();
   const [error,setError]=useState<MessageKey>();
-  const {day,tasks}=week;
-  const editor=week.editor && day>=current;
-  const done=steps.filter(key=>tasks[key]?.state==="done" && !needsReview(week,key)).length;
-  const {materials,checked}=week;
-  const incomplete=materials?.docsError || materials?.driveError || (materials?.sheetError && !materials.sheetIssue);
-  const recent=recentSteps(tasks);
-  const isCurrent=current===day;
-  const early=day>current;
-  const nextDay=shiftWeek(day,1);
-  const canAdvance=day<current || (isCurrent && week.nextOpen);
+  const { day, tasks } = week;
+  const editor = week.editor && day >= current;
+  const dashboard = !team && !task;
+  const shownTasks = team ? tasksForWorshipView(team) : task ? [task] : [];
+  const done = steps.filter(key => tasks[key]?.state === "done" && !needsReview(week, key)).length;
+  const { materials, checked } = week;
+  const incomplete = materials?.docsError || materials?.driveError || (materials?.sheetError && !materials.sheetIssue);
+  const recent = recentSteps(tasks);
+  const isCurrent = current === day;
+  const early = day > current;
+  const previousDay = shiftWeek(day, -1);
+  const nextDay = shiftWeek(day, 1);
+  const canAdvance = day < current || (isCurrent && week.nextOpen);
+  const taskForOtherWeek = team ? undefined : task;
+  const demoKey = previewParams ? `newavely:worship-preview:${new URLSearchParams(previewParams)}:${initial.day}` : undefined;
+
+  useEffect(() => {
+    if (!demoKey) return;
+    try {
+      const snapshot = sessionStorage.getItem(demoKey);
+      if (!snapshot) return;
+      const saved = JSON.parse(snapshot) as Week;
+      if (saved.day !== initial.day || saved.editor !== initial.editor) return;
+      setWeek(saved);
+      if (task) setDraft(taskFields(saved, task));
+    } catch {
+      // Preview-only state is optional.
+    }
+  }, [demoKey, initial.day, initial.editor, task]);
+
+  function updateWeek(next: Week) {
+    setWeek(next);
+    if (!demoKey) return;
+    try {
+      sessionStorage.setItem(demoKey, JSON.stringify(next));
+    } catch {
+      // Preview-only state is optional.
+    }
+  }
+
+  const hrefFor = (view: WorshipView = {}, date = day) => worshipHref(view, date, previewParams);
   const paused=!!preview || day<current || busy || !!open;
   useEffect(()=>{
     if (paused) return;
@@ -60,12 +112,12 @@ export function WorshipBoard({initial,current,preview,canDiagnose=false}:{initia
         if (stopped || document.hidden) return;
         if ("error" in result) {
           if (result.error==="wwForbidden") window.location.replace("/");
-          if (result.error==="wwLocked") window.location.replace("/worship");
+          if (result.error==="wwLocked") window.location.replace(worshipHref({ team, task }, current));
           setRefreshFailed(true);
           return;
         }
         if (result.week.day!==day || (early && result.week.currentSunday!==current)) {
-          window.location.replace("/worship");
+          window.location.replace(worshipHref({ team, task }, current));
           return;
         }
         setWeek(result.week);
@@ -87,26 +139,25 @@ export function WorshipBoard({initial,current,preview,canDiagnose=false}:{initia
       document.removeEventListener("visibilitychange",resume);
       window.removeEventListener("online",resume);
     };
-  },[paused,day,early,current]);
+  },[paused,day,early,current,team,task]);
   const date=new Intl.DateTimeFormat(locale==="ko"?"ko-KR":"en-US",{
-    timeZone:"UTC",month:"long",day:"numeric",year:"numeric",weekday:locale==="ko"?undefined:"short",
+    timeZone:"UTC",month:"long",day:"numeric",year:day.slice(0, 4) === current.slice(0, 4) ? undefined : "numeric",
+    weekday:locale==="ko"?undefined:"short",
   }).format(new Date(day+"T12:00:00Z"))+(locale==="ko"?" 주일":"");
   const stamp=(task:Pick<Task,"at">)=>new Intl.DateTimeFormat(locale==="ko"?"ko-KR":"en-US",{
     timeZone:"America/Los_Angeles",month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit",
   }).format(new Date(task.at));
 
-  function initialFields(key:Step) {
-    const value=fields(tasks[key]);
-    if (key==="ads" && needsReview(week,key)) value.state="review";
-    return value;
-  }
   function canLeave() {
-    return !open || !editor || JSON.stringify(draft)===JSON.stringify(initialFields(open)) || window.confirm(t("wwDiscard"));
+    return !open || !editor || JSON.stringify(draft) === JSON.stringify(taskFields(week, open)) || window.confirm(t("wwDiscard"));
+  }
+  function beforeNavigate(event: { preventDefault: () => void }) {
+    if (busy || !canLeave()) event.preventDefault();
   }
   function toggle(key:Step) {
     if (!canLeave()) return;
     setOpen(open===key ? undefined : key);
-    setDraft(initialFields(key));
+    setDraft(taskFields(week, key));
     setVerified(false);
     setError(undefined);
     setNotice(undefined);
@@ -120,8 +171,7 @@ export function WorshipBoard({initial,current,preview,canDiagnose=false}:{initia
     try {
       const nextOpen=!week.nextOpen;
       if (preview) {
-        demo.current[day]={...week,nextOpen};
-        setWeek(demo.current[day]);
+        updateWeek({ ...week, nextOpen });
       } else {
         const result=await setNextWorshipOpen(nextDay,nextOpen);
         if ("error" in result) setError(result.error);
@@ -131,8 +181,8 @@ export function WorshipBoard({initial,current,preview,canDiagnose=false}:{initia
     finally { setBusy(false); }
   }
 
-  async function change(target:string, key?:Step, sync=false, publish=false) {
-    if (busy || !isSunday(target) || (!key && !canLeave())) return;
+  async function change(key?: Step, sync = false, publish = false) {
+    if (busy || (!key && !canLeave())) return;
     setBusy(true);
     setChecking(sync);
     setError(undefined);
@@ -143,39 +193,35 @@ export function WorshipBoard({initial,current,preview,canDiagnose=false}:{initia
         basis:week.basis?.[key],digest:preview?undefined:materials?.digest} : undefined;
       let next:Week;
       if (preview) {
-        next=demo.current[target] ?? {day:target, editor:initial.editor && target>=current, tasks:{}};
+        next = week;
         if (sync && editor && early) {
           next={...next,checked:new Date().toISOString(),materials:{sheetPending:true,tab:"sample",sermonZip:"sample"}};
-          demo.current[target]=next;
         } else if (sync && editor) {
           const digest="revised";
           next={...next,checked:new Date().toISOString(),materials:{...materials,digest,count:preview.length+1,
               sheetError:undefined,sheetIssue:undefined},
             basis:{...week.basis,ads:digest,bulletin:digest,adSlides:digest,script:digest}};
-          demo.current[target]=next;
         }
         if (key && update && editor) {
           const task:Task={...draft,state:update.state,published:publish?draft.script:tasks[key]?.published, note:draft.note.trim(), assignee:draft.assignee.trim(),
             revision:update.revision+1, basis:update.basis, at:new Date().toISOString(), who:t("wwDemo")};
           next={...next,tasks:{...next.tasks,[key]:task},versions:key==="script"?[task,...(next.versions ?? [])]:next.versions};
-          demo.current[target]=next;
         }
       } else {
-        const result=await worshipAction({day:target,update,sync:sync ? week.sourceRevision ?? 0 : undefined});
+        const result=await worshipAction({day,update,sync:sync ? week.sourceRevision ?? 0 : undefined});
         if ("error" in result) {
           if (result.error==="wwForbidden") window.location.replace("/");
           setError(result.error);
           return;
         }
         next=result.week;
-        if (day!==target) history.replaceState(history.state,"",target===current?"/worship":"/worship?date="+target);
       }
-      setWeek(next);
+      updateWeek(next);
       setRefreshFailed(false);
       setVerified(false);
       if (key==="script" && !publish) setDraft(fields(next.tasks.script));
       else setOpen(undefined);
-      setNotice(key?"wwSaved":day===target?"wwRefreshed":undefined);
+      setNotice(key ? "wwSaved" : "wwRefreshed");
     } catch {
       setError("wwError");
     } finally {
@@ -184,57 +230,82 @@ export function WorshipBoard({initial,current,preview,canDiagnose=false}:{initia
     }
   }
 
-  return <div className={css.board} lang={locale} aria-busy={busy} data-editor-active={editor && open ? "true" : undefined}>
+  const heading = team ? worshipTeams[team].title : task ? (task === "script" ? "wwScriptText" : labels[task][0]) : "wwTitle";
+  return <div className={`${css.board} ${dashboard ? css.dashboard : ""}`} lang={locale}
+    aria-busy={busy} data-editor-active={editor && open ? "true" : undefined}>
     <header>
-      <div className={css.top}>
-        <h1>{t(isCurrent?"wwTitle":"wwWeek")}</h1>
+      {!dashboard && <div className={css.workspaceNav}>
+        <Link href={hrefFor()} prefetch={false} onNavigate={beforeNavigate}>
+          <ArrowLeft size={16} aria-hidden />{t("wwBackToBoard")}
+        </Link>
+        {team && <label className={css.teamPicker}>
+          <span>{t("wwSwitchTeam")}</span>
+          <select value={team} disabled={busy} onChange={event => {
+            const selected = worshipTeamIds.find(id => id === event.target.value);
+            if (selected && canLeave()) router.push(hrefFor({ team: selected }));
+          }}>
+            {worshipTeamIds.map(id => <option key={id} value={id}>{t(worshipTeams[id].title)}</option>)}
+          </select>
+        </label>}
+      </div>}
+      <div className={css.workspaceHeader}>
+        <div>
+          <h1>{t(heading)}</h1>
+          {team ? <p>{t(worshipTeams[team].description)}</p> : dashboard ? <p>{t("wwDashboardInfo")}</p> : null}
+        </div>
+        <div className={css.date}>
+          {isSunday(previousDay) ? <Link className={css.icon} aria-label={t("wwPrevious")} title={t("wwPrevious")}
+            href={hrefFor({ team, task: taskForOtherWeek }, previousDay)} onNavigate={beforeNavigate} prefetch={false}>
+            <ChevronLeft size={18} aria-hidden />
+          </Link> : <span className={css.icon} />}
+          <time dateTime={day}>{date}</time>
+          {canAdvance && isSunday(nextDay) ? <Link className={css.icon} aria-label={t("wwNext")} title={t("wwNext")}
+            href={hrefFor({ team, task: taskForOtherWeek }, nextDay)} onNavigate={beforeNavigate} prefetch={false}>
+            <ChevronRight size={18} aria-hidden />
+          </Link> : <span className={css.icon} />}
+        </div>
+      </div>
+      <div className={css.workspaceMeta}>
         {preview && <small>{t("wwDemo")}</small>}
-        {!editor && <small>{t(day<current?"wwPast":"wwReadOnly")}</small>}
-        <button className={css.icon} type="button" disabled={busy} onClick={()=>change(day)}
-          title={t("wwReload")} aria-label={t("wwReload")}><RefreshCw size={18} aria-hidden /></button>
+        {!editor && <small>{t(day < current ? "wwPast" : "wwReadOnly")}</small>}
+        {!isCurrent && <Link href={hrefFor({ team, task: taskForOtherWeek }, current)} prefetch={false}
+          onNavigate={beforeNavigate}>{t("wwCurrent")}</Link>}
+        {isCurrent && dashboard && week.canManageOpening && <label className={css.opening}>
+          <input type="checkbox" role="switch" checked={!!week.nextOpen} disabled={busy || !!open} onChange={toggleOpening} />
+          {t("wwOpenNext")} <time dateTime={nextDay}>{nextDay.slice(5).replace("-", "/")}</time>
+        </label>}
       </div>
-      <div className={css.date}>
-        <button type="button" className={css.icon} aria-label={t("wwPrevious")} title={t("wwPrevious")}
-          disabled={busy||!isSunday(shiftWeek(day,-1))} onClick={()=>change(shiftWeek(day,-1))}><ChevronLeft aria-hidden /></button>
-        <time dateTime={day}>{date}</time>
-        {canAdvance && isSunday(nextDay) ? <button type="button" className={css.icon} aria-label={t("wwNext")} title={t("wwNext")}
-          disabled={busy} onClick={()=>change(nextDay)}><ChevronRight aria-hidden /></button> : <span className={css.icon} aria-hidden/>}
-      </div>
-      {isCurrent && week.canManageOpening && <label className={css.opening}>
-        <input type="checkbox" role="switch" checked={!!week.nextOpen} disabled={busy || !!open}
-          onChange={toggleOpening}/>
-        {t("wwOpenNext")} <time dateTime={nextDay}>{nextDay.slice(5).replace("-","/")}</time>
-      </label>}
-      {!isCurrent && <button className={css.jump} type="button" disabled={busy} onClick={()=>change(current)}>{t("wwCurrent")}</button>}
       {early && <small className={css.early}>{t("wwEarlyInfo")}</small>}
-      <div className={css.summary}>
-        <div><span>{t("wwProgress")}</span><strong>{done} / {steps.length}</strong></div>
-        <WaveLine/>
-        <b>{Math.round(done/steps.length*100)}%</b>
-      </div>
-      <div role="progressbar" className={css.track} aria-label={t("wwProgress")} aria-valuenow={done} aria-valuemin={0} aria-valuemax={steps.length}>
-        <div style={{width:(done/steps.length*100)+"%"}}/>
-      </div>
+      {dashboard && <div className={css.progressCard}>
+        <div className={css.summary}><span>{t("wwProgress")}</span><strong>{done} / {steps.length} {t("wwDone")}</strong></div>
+        <div role="progressbar" className={css.track} aria-label={t("wwProgress")} aria-valuenow={done} aria-valuemin={0} aria-valuemax={steps.length}>
+          <div style={{ width: (done / steps.length * 100) + "%" }} />
+        </div>
+      </div>}
       <span className={css.sr} role="status">{notice && t(notice)}</span>
-      {(checked || editor || canDiagnose) && <div className={css.sources}>
+      <div className={css.sources}>
         <small>{checked ? <>{t("wwChecked")} <time dateTime={checked}>{stamp({at:checked})} PT</time></> : t("wwUnchecked")}</small>
+        <button className={css.icon} type="button" disabled={busy} onClick={()=>change()}
+          title={t("wwReload")} aria-label={t("wwReload")}><RefreshCw size={17} aria-hidden /></button>
         {canDiagnose && <a href={"/worship?date="+day+"&diagnose=1"} target="_blank" rel="noopener noreferrer">
           <ScanSearch size={16} aria-hidden/>{t("wwDiagnose")}
         </a>}
-        {editor && <button type="button" disabled={busy} onClick={()=>change(day,undefined,true)}
+        {editor && <button type="button" disabled={busy} onClick={()=>change(undefined,true)}
           title={t(preview?"wwSampleSync":"wwSync")}>
           <CloudDownload size={16} aria-hidden/>{t(checking?"wwSyncing":"wwSync")}
         </button>}
-      </div>}
+      </div>
       {materials?.sheetIssue && <p className={css.sheetWarning} role="status">{t(sheetErrorLabel(materials.sheetIssue))}</p>}
       {incomplete && <small role="status">{t("wwPartial")}</small>}
       {refreshFailed && day>=current && <small role="status">{t("wwRefreshFailed")}</small>}
       {error && !open && <p role="alert">{t(error)}</p>}
     </header>
 
-    {groups.map(({label,rows},index)=><section key={label} className={css.section}>
-      <h2><span>0{index+1}</span>{t(label)}</h2>
-      {rows.map(key=>{
+    {dashboard && <WorshipOverview week={week} current={current} hrefFor={hrefFor} beforeNavigate={beforeNavigate} />}
+    {team && <WorshipTeamShortcuts team={team} shortcuts={shortcuts} preview={!!preview} beforeNavigate={beforeNavigate} />}
+    {shownTasks.length > 0 && <section className={css.section}>
+      <h2>{t(team ? "wwTeamTasks" : "wwTaskDetails")}</h2>
+      {shownTasks.map(key=>{
         const task=tasks[key];
         const changed=needsReview(week,key);
         const state=changed ? "review" : task?.state ?? "todo";
@@ -244,7 +315,8 @@ export function WorshipBoard({initial,current,preview,canDiagnose=false}:{initia
         const link=key==="ads" && !isCurrent ? undefined : week.links?.[key];
         const blocked=key==="ads" ? Boolean(materials?.sheetError || !materials?.digest)
           : Boolean((early || materials) && usesAds(key) && !adsConfirmed(week));
-        const Symbol=symbols[state];
+        const waitingForAds = key === "adSlides" && blocked && day >= current;
+        const Symbol = symbols[waitingForAds ? "review" : state];
         const expanded=open===key;
         const [name,team]=labels[key];
         const controls=expanded && editor && <>
@@ -266,14 +338,14 @@ export function WorshipBoard({initial,current,preview,canDiagnose=false}:{initia
           </>;
         return <div key={key} className={css.item} data-open={expanded}>
           <button type="button" className={css.row} disabled={busy} aria-expanded={expanded} aria-controls={"prep-"+key}
-            data-state={state} onClick={()=>toggle(key)}>
+            data-state={waitingForAds ? "review" : state} onClick={()=>toggle(key)}>
             <Symbol size={20} aria-hidden />
             <span className={css.detail}><strong>{t(name)}</strong>
               <small>{t(team)}{task?.assignee && " · "+task.assignee}
                 {found && state!=="done" && <> · {t(label)}{key==="ads" && materials?.count ? " "+materials.count+t("wwCount") : ""}</>}
               </small>
             </span>
-            <span className={css.status}>{t(stateLabels[state])}</span>
+            <span className={css.status}>{t(waitingForAds ? (early ? "wwAdsLater" : "wwAdsWaiting") : stateLabels[state])}</span>
             <ChevronDown className={css.arrow} size={16} aria-hidden/>
           </button>
           <div id={"prep-"+key} hidden={!expanded}>
@@ -286,12 +358,12 @@ export function WorshipBoard({initial,current,preview,canDiagnose=false}:{initia
               {editor && blocked && key!=="ads" && (early || key!=="script") && <small>{t(early?"wwAdsLater":"wwCheckAds")}</small>}
               {key==="script" && (task?.published && !changed && adsConfirmed(week)
                 ? <ScriptReader text={task.published} day={day}/> : <small>{t("mcNoScript")}</small>)}
-              {editor ? <form onSubmit={event=>{event.preventDefault();void change(day,key);}}>
+              {editor ? <form onSubmit={event=>{event.preventDefault();void change(key);}}>
                 <fieldset disabled={busy}>
                   {key==="script" ? <ScriptEditor key={task?.revision} week={week} current={isCurrent} preview={preview}
                     draft={draft} busy={busy} setBusy={setBusy} setDraft={value=>{setDraft(value);setError(undefined);}}
                     clean={JSON.stringify(draft)===JSON.stringify(fields(task))}
-                    publish={()=>change(day,key,false,true)}>{controls}</ScriptEditor> : <>
+                    publish={()=>change(key,false,true)}>{controls}</ScriptEditor> : <>
                   <legend>{t("wwStatus")}</legend>
                   <div className={css.options}>
                     {states.map(value=><button key={value} type="button" disabled={value==="done" && blocked} aria-pressed={draft.state===value}
@@ -309,14 +381,14 @@ export function WorshipBoard({initial,current,preview,canDiagnose=false}:{initia
           </div>
         </div>;
       })}
-    </section>)}
-    {recent.length>0 && <section className={css.recent}>
-      <h2>{t("wwRecent")}</h2>
+    </section>}
+    {dashboard && recent.length > 0 && <details className={css.recent}>
+      <summary>{t("wwRecent")}</summary>
       {recent.map(key=>{
         const task=tasks[key]!;
         return <div key={key}><time dateTime={task.at}>{stamp(task)} PT</time>
           <span>{task.who && task.who+" · "}{t(labels[key][0])} · {t(stateLabels[task.state])}</span></div>;
       })}
-    </section>}
+    </details>}
   </div>;
 }

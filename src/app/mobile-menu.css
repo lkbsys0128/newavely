@@ -327,3 +327,35 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
 @media (prefers-reduced-motion: reduce) {
   #navigation-panel[open] :is(a, button) { transition: none; }
 }
+
+#navigation-panel[open] .nav-worship-teams {
+  margin: 4px 0 0 var(--row-inset);
+  border-inline-start: 1px solid var(--line);
+  padding-inline-start: 8px;
+}
+
+.nav-worship-teams summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding-inline: 8px;
+  border-radius: var(--radius-control);
+  color: var(--secondary-ink);
+  font-size: .875rem;
+  font-weight: var(--font-weight-ui);
+  cursor: pointer;
+}
+
+.nav-worship-teams summary:hover { background: var(--interaction-hover); }
+.nav-worship-teams summary:focus-visible { outline: 2px solid var(--interaction-border); outline-offset: -2px; }
+.nav-worship-teams summary::-webkit-details-marker { display: none; }
+.nav-worship-teams[open] summary svg { transform: rotate(180deg); }
+
+#navigation-panel[open] .nav-worship-teams a {
+  grid-template-columns: minmax(0, 1fr) 6px;
+  min-height: 44px;
+  padding-inline: 8px;
+  font-size: .875rem;
+}

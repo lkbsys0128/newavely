@@ -1,0 +1,52 @@
+import type { MessageKey } from "./i18n";
+import { isSunday, type Step } from "./weekly-worship";
+
+type Team = { title: MessageKey; description: MessageKey; tasks: readonly Step[] };
+
+export const worshipTeams = {
+  music: { title: "wwBand", description: "wwMusicTeamInfo", tasks: ["music"] },
+  service: { title: "wwOps", description: "wwServiceTeamInfo", tasks: ["sermonSlides", "adSlides", "bulletin"] },
+  welcome: { title: "wwWelcomeTeam", description: "wwWelcomeTeamInfo", tasks: [] },
+  groups: { title: "wwGroupsTeam", description: "wwGroupsTeamInfo", tasks: [] },
+  admin: { title: "wwAdminTeam", description: "wwAdminTeamInfo", tasks: ["ads"] },
+} as const satisfies Record<string, Team>;
+
+export type WorshipTeam = keyof typeof worshipTeams;
+export const worshipTeamIds = Object.keys(worshipTeams) as WorshipTeam[];
+const teamPath = "/worship/teams/";
+export const commonWorshipTasks = ["sermon", "script"] as const;
+export type WorshipView = { team?: WorshipTeam; task?: Step };
+export type WorshipPreviewParams = Record<string, string>;
+
+export function parseWorshipTeam(value?: string): WorshipTeam | undefined {
+  return typeof value === "string" && Object.hasOwn(worshipTeams, value) ? value as WorshipTeam : undefined;
+}
+
+export function worshipTeamForPath(pathname: string): WorshipTeam | undefined {
+  return pathname.startsWith(teamPath) ? parseWorshipTeam(pathname.slice(teamPath.length)) : undefined;
+}
+
+export function tasksForWorshipView(team?: WorshipTeam): readonly Step[] {
+  return team ? worshipTeams[team].tasks : commonWorshipTasks;
+}
+
+export function parseWorshipTask(value?: string, team?: WorshipTeam): Step | undefined {
+  return tasksForWorshipView(team).find(task => task === value);
+}
+
+export function worshipTaskView(task: Step): WorshipView {
+  return { team: worshipTeamIds.find(team => tasksForWorshipView(team).includes(task)), task };
+}
+
+export function worshipHref(
+  { team, task }: WorshipView = {},
+  day?: string,
+  preview?: WorshipPreviewParams,
+) {
+  const params = new URLSearchParams(preview);
+  if (day && isSunday(day)) params.set("date", day);
+  if (preview && team) params.set("team", team);
+  if (task && parseWorshipTask(task, team)) params.set("task", task);
+  const path = preview ? "/worship/preview" : team ? `${teamPath}${team}` : "/worship";
+  return params.size ? `${path}?${params}` : path;
+}
