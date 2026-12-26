@@ -34,10 +34,11 @@ test("worship workspaces share the seven tasks, only link to valid views and pre
   assert.equal(worshipTeamForPath("/worship/teams/service"), "service");
   assert.equal(worshipTeamForPath("/worship/teams/unknown"), undefined);
   assert.equal(worshipTeamForPath("/worship/preview"), undefined);
-  assert.equal(parseWorshipTask("ads", "service"), undefined);
+  assert.equal(parseWorshipTask("ads", "service"), "ads");
+  assert.equal(parseWorshipTask("ads", "admin"), undefined);
   assert.equal(parseWorshipTask("script"), "script");
   assert.equal(worshipHref(worshipTaskView("ads"), "2026-12-20"),
-    "/worship/teams/admin?date=2026-12-20&task=ads");
+    "/worship/teams/service?date=2026-12-20&task=ads");
   assert.equal(worshipHref({ team: "service" }, "2026-12-20"),
     "/worship/teams/service?date=2026-12-20");
   assert.equal(worshipHref({}, "2026-12-20"), "/worship?date=2026-12-20");
@@ -244,7 +245,10 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
     assert.deepEqual((await existingPermissions()).rows,before);
     const assignmentMigration = read("db/109_worship_team_assignments.sql");
     assert.ok(schema.indexOf(assignmentMigration, migrationStart + migration.length) > 0);
+    const announcementMigration = read("db/111_worship_announcement_team.sql");
+    assert.ok(schema.indexOf(announcementMigration) > schema.indexOf(assignmentMigration));
     await db.transaction(async tx => { await tx.exec(assignmentMigration); });
+    await db.transaction(async tx => { await tx.exec(announcementMigration); });
     // Match the exposed members table grants omitted from this schema fixture slice.
     await db.exec("grant select, update on public.members to authenticated");
 
@@ -408,7 +412,7 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
     const rpc=async(name,params)=>{
       const entries=Object.entries(params).filter(([,v])=>v!==undefined);
       const args=entries.map(([key],i)=>key+"=>$"+(i+1)).join(",");
-      assert.ok(["worship_week","review_worship_script","claim_worship_edit"].includes(name));
+      assert.ok(["worship_week","worship_team_week","review_worship_script","claim_worship_edit"].includes(name));
       const data=(await db.query("select public."+name+"("+args+") v",entries.map(([,v])=>typeof v==="object"?JSON.stringify(v):v))).rows[0].v;
       return {data};
     };
@@ -540,17 +544,29 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
     assert.deepEqual(Object.keys(songs.tasks), ["music"]);
     assert.equal(songs.tasks.music.revision, 2);
     const production = await teamWeek("service");
-    assert.ok(!Object.hasOwn(production.tasks, "script") && !Object.hasOwn(production.tasks, "ads"));
+    assert.ok(!Object.hasOwn(production.tasks, "script") && Object.hasOwn(production.tasks, "ads"));
+    assert.equal(production.editor, false);
+    assert.equal(production.canImport, false);
     assert.equal(production.advertisementsConfirmed, true);
     assert.equal(production.materials.sheetId, undefined);
+    const scoped = await actions.readWorshipTeamWeek(sunday, "service");
+    assert.ok(scoped.week.tasks.ads);
+    assert.equal(scoped.week.links.ads, undefined);
+    assert.equal(scoped.week.links.script, undefined);
     await login(5);
     await opening(false);
     await login(4);
     await assert.rejects(teamWeek("music", next), /week_locked/);
     await login(1);
-    await setTeams(104, ["welcome"], ["music", "service"]);
+    await setTeams(104, ["welcome", "admin"], ["music", "service"]);
     await login(4);
     await assert.rejects(teamWeek("music"), /forbidden/);
+    await assert.rejects(teamWeek("service"), /forbidden/);
+    const administration = await teamWeek("admin");
+    assert.deepEqual(administration.tasks, {});
+    assert.deepEqual(administration.basis, {});
+    assert.equal(administration.materials, null);
+    assert.equal(administration.advertisementsConfirmed, null);
     const welcome = await teamWeek("welcome");
     assert.deepEqual(welcome.tasks, {});
     assert.equal(welcome.materials, null);
