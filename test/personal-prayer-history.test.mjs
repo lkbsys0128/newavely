@@ -34,7 +34,10 @@ test("personal histories filter by calendar month and ownership while the shared
     await db.exec(read("test/sql/storage-fixture.sql"));
     const schema = read("db/schema.sql");
     assert.ok(schema.includes(read("db/100_personal_prayer_history.sql").trimEnd()));
-    await db.exec(schema);
+    const migration = read("db/104_sermon_note_applications.sql").trimEnd();
+    const start = schema.indexOf(migration);
+    assert.ok(start > 0);
+    await db.exec(schema.slice(0, start));
     await db.exec(read("db/003_audit_logs.sql").split("create or replace function record_audit_log")[0]);
     await db.exec(`
       update app_private.space_policy set enabled=true;
@@ -85,6 +88,7 @@ test("personal histories filter by calendar month and ownership while the shared
           (fixture_uuid(2),fixture_uuid(52),fixture_uuid(505),date '2020-01-01','Other member’s note','Private to them',true);
     `);
 
+    await db.exec(schema.slice(start));
     await db.exec("set role anon");
     await assert.rejects(history(1), /permission denied/);
     await asUser(3);
@@ -139,6 +143,29 @@ test("personal histories filter by calendar month and ownership while the shared
     const saved = await noteOperation("save", { edition: id(502), prayer: true, revision: january.revision, body: "Updated reflection" });
     assert.notEqual(saved.revision, january.revision);
     assert.equal((await notes(1, "reflection", "2020-01"))[0].excerpt, "Updated reflection");
+    const applications = [{ question: "내가 할 일은?", en: "What will I do?", answer: "Private answer" }];
+    assert.equal(await noteOperation("save", { edition: id(502), revision: saved.revision, body: "Memo", applications }), null);
+    await db.exec(`reset role; insert into bulletin(event_date,title,published,content) values('2020-03-01','Edition',true,
+      '{"sections":[{"title":"말씀노트","visible":true,"rows":[]}]}');`);
+    await asUser(1);
+    const { edition } = await noteOperation("current", { date: "2020-03-01" });
+    const create = { edition, revision: null, body: "", applications };
+    assert.equal(await noteOperation("save", { ...create, applications: [{ question: "Q", answer: " " }] }), null);
+    assert.equal(await noteOperation("save", { ...create, applications: [{ question: "Q", answer: 1 }] }), null);
+    const created = await noteOperation("save", create);
+    assert.ok(created.revision);
+    assert.deepEqual((await noteOperation("note", { edition })).applications, applications);
+    assert.equal((await notes(1, "sermon", "2020-03", "private answer"))[0].excerpt, "Private answer");
+    assert.deepEqual(await noteOperation("save", create), { error: "conflict" });
+    const changed = await noteOperation("save", { edition, revision: created.revision, body: "Legacy client" });
+    assert.deepEqual((await noteOperation("note", { edition })).applications, applications);
+    await asUser(4);
+    assert.equal(await rpc("select public.my_sermon_notes($1,$2,'note',$3) as value",
+      [id(4),id(54),JSON.stringify({ edition })]), null);
+    assert.deepEqual(await notes(4, "sermon", "2020-03", "private answer"), []);
+    await asUser(1);
+    assert.deepEqual(await noteOperation("delete", { edition, revision: changed.revision }), { ok: true });
+    assert.equal(await noteOperation("note", { edition }), null);
     assert.deepEqual(await gathering(1, "withdraw", { session: id(411), revision: id(421) }), { ok: true });
     assert.equal((await history(1, "group")).counts.group, 0);
     assert.deepEqual(await gathering(1, "erase_closed", {}), { ok: true });

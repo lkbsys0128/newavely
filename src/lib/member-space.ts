@@ -23,6 +23,7 @@ export type Session = {
 export type GroupMember = { name: string; avatar: unknown; self: boolean; leader: boolean };
 export type Sessions = { groupName: string | null; groupMembers?: GroupMember[]; items: Session[] };
 export type Note = {
+  applications?: import("./sermon-applications").Application[];
   prayer?: boolean;
   edition: string;
   date: string;

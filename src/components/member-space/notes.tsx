@@ -3,7 +3,8 @@
 import { HealthInputHint } from "@/components/health-input-hint";
 
 import Link from "next/link";
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import { reconcileApplications, type Application } from "@/lib/sermon-applications";
 import { Check, ChevronRight, LockKeyhole, NotebookPen, NotebookText, Trash2, X } from "lucide-react";
 import { noteHistoryKinds, type Actor, type Note, type NoteHistoryKind, type Summary, type Viewer } from "@/lib/member-space";
 import type { MessageKey } from "@/lib/i18n";
@@ -11,15 +12,26 @@ import { useLanguage } from "../language-provider";
 import { Heading, Login, Pager, PrivateBoundary, Row, Status, errorKey, invoke, usePrivate } from "./common";
 import { HistoryMonthPicker } from "./history-month-picker";
 
-export function BulletinNotes({ viewer, date, active, prayerId }: { viewer: Viewer; date: string; active: boolean; prayerId?: string }) {
+type NoteTabs = { answers: boolean; select: (answers: boolean) => void };
+
+function hasContent(value: { body: string; applications: Application[] }) {
+  return !!value.body.trim() || value.applications.some(item => item.answer.trim());
+}
+
+export function BulletinNotes({ viewer, date, active, prayerId, questions, openApplications, sermon }: {
+  viewer: Viewer; date: string; active: boolean; prayerId?: string;
+  questions?: Application[]; openApplications?: Ref<() => void>; sermon?: string;
+}) {
   const { t } = useLanguage();
   const label = t(prayerId ? "mxReflection" : "mxNotes");
   const dialog = useRef<HTMLDialogElement>(null);
   const [opened, setOpened] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const open = useCallback(() => {
+  const [answers, select] = useState(false);
+  const open = useCallback((application = false) => {
     const panel = dialog.current;
     if (!panel || panel.open) return;
+    select(application);
     // Even a direct archive or sign-in link needs a Sharing entry underneath.
     if (location.hash !== "#notes" || history.state?.bulletinNote !== date) {
       history.replaceState(null, "", prayerId ? "#prayer-program" : "#sharing");
@@ -30,6 +42,7 @@ export function BulletinNotes({ viewer, date, active, prayerId }: { viewer: View
     panel.showModal();
     panel.scrollTop = 0;
   }, [date, prayerId]);
+  useImperativeHandle(openApplications, () => () => open(true), [open]);
   function dismiss() {
     if (location.hash === "#notes" && history.state?.bulletinNote === date) history.back();
     else dialog.current?.close();
@@ -52,7 +65,7 @@ export function BulletinNotes({ viewer, date, active, prayerId }: { viewer: View
     <>
       {active && (
         <button type="button" className="mx-note-trigger" aria-label={label} title={label}
-          aria-haspopup="dialog" aria-expanded={opened} aria-controls="sermon-notes" onClick={open}>
+          aria-haspopup="dialog" aria-expanded={opened} aria-controls="sermon-notes" onClick={() => open()}>
           <span role="status">{t("mxUnsaved")}</span>
           <NotebookPen size={23} aria-hidden />
         </button>
@@ -60,10 +73,17 @@ export function BulletinNotes({ viewer, date, active, prayerId }: { viewer: View
       <dialog ref={dialog} className="mx mx-notes" id="sermon-notes" aria-labelledby="sermon-notes-title"
         onCancel={(event) => { event.preventDefault(); dismiss(); }}
         onClose={() => setOpened(false)}
-        onClick={(event) => { if (event.target === event.currentTarget) dismiss(); }}>
+        onClick={(event) => {
+          if (event.target !== event.currentTarget) return;
+          const rect = event.currentTarget.getBoundingClientRect();
+          if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dismiss();
+        }}>
         <div className="mx-note-panel">
           <header>
-            <h3 id="sermon-notes-title">{label}</h3>
+            <div>
+              <h3 id="sermon-notes-title">{!prayerId && <NotebookPen size={20} aria-hidden />}{label}</h3>
+              {!prayerId && <small>{date}{sermon && " · " + sermon}</small>}
+            </div>
             <button type="button" aria-label={t("close")} title={t("close")} onClick={dismiss}>
               <X size={22} aria-hidden />
             </button>
@@ -73,7 +93,8 @@ export function BulletinNotes({ viewer, date, active, prayerId }: { viewer: View
             <Login viewer={viewer} path={path} note={prayerId ? "prayer" : "bulletin"} />
           ) : (
             <PrivateBoundary actor={viewer} key={viewer.account + viewer.member + date}>
-              <LoadNote actor={viewer} date={date} edition={prayerId} active={active && opened} />
+              <LoadNote actor={viewer} date={date} edition={prayerId} active={active && opened}
+                questions={questions} tabs={{ answers, select }} />
             </PrivateBoundary>
           ))}
           {(!prayerId || typeof viewer === "object") && (
@@ -92,7 +113,11 @@ function LoadNote({
   edition,
   active = true,
   back,
+  questions,
+  tabs,
 }: {
+  questions?: Application[];
+  tabs?: NoteTabs;
   actor: Actor;
   date?: string;
   edition?: string;
@@ -132,7 +157,7 @@ function LoadNote({
         )}
       </>
     );
-  return <NoteEditor actor={actor} note={note} active={active} reset={reset} back={back} />;
+  return <NoteEditor actor={actor} note={note} active={active} reset={reset} back={back} questions={questions} tabs={tabs} />;
 }
 
 function Back() {
@@ -146,56 +171,72 @@ function NoteEditor({
   active,
   reset,
   back,
+  questions,
+  tabs,
 }: {
+  questions?: Application[];
+  tabs?: NoteTabs;
   actor: Actor;
   note: Note;
   active: boolean;
   reset: () => void;
   back?: () => void;
 }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const noteHintId = useId();
-  const [text, setText] = useState(note.body);
-  const [saved, setSaved] = useState(note.body);
+  const [text, setText] = useState(() => ({
+    body: note.body,
+    applications: note.prayer ? [] : reconcileApplications(questions, note.applications),
+  }));
+  const [saved, setSaved] = useState(text);
+  const [archiveAnswers, selectArchive] = useState(!note.body.trim());
+  const { answers, select } = tabs ?? { answers: archiveAnswers, select: selectArchive };
+  const hasQuestions = text.applications.length > 0;
+  const total = text.applications.reduce((sum, item) => sum + item.answer.length, 0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<MessageKey>();
   const [removing, setRemoving] = useState(false);
   const [hidden, setHidden] = useState(false);
   const ref = useRef({
-    value: note.body,
-    saved: note.body,
+    value: text,
+    saved: text,
     revision: note.revision,
     saving: false,
     blocked: false,
   });
   const dirty = text !== saved;
-  const blank = !text.trim();
+  const blank = !hasContent(text);
+  function change(next: typeof text) {
+    ref.current.value = next;
+    setText(next);
+  }
   // One in-flight revision. A later keystroke queues the latest snapshot, never a stale write.
   const flush = useCallback(
     async function save(keepalive = false) {
       const state = ref.current;
-      if (state.saving || state.blocked || state.value === state.saved || !state.value.trim()) return;
+      if (state.saving || state.blocked || state.value === state.saved || !hasContent(state.value)) return;
       state.saving = true;
       setBusy(true);
       setError(undefined);
-      const body = state.value;
+      const snapshot = state.value;
       try {
         const result = await invoke<{ revision: string }>(
           actor,
           "save",
-          { edition: note.edition, revision: state.revision, body, prayer: note.prayer },
+          { edition: note.edition, revision: state.revision, body: snapshot.body, prayer: note.prayer,
+            applications: note.prayer ? undefined : snapshot.applications },
           keepalive,
         );
-        state.saved = body;
+        state.saved = snapshot;
         state.revision = result.revision;
-        setSaved(body);
+        setSaved(snapshot);
       } catch (e) {
         state.blocked = true;
         setError(errorKey(e) === "mxConflict" ? "mxConflict" : "mxFailure");
       } finally {
         state.saving = false;
         setBusy(false);
-        if (!state.blocked && state.value !== body) await save(true);
+        if (!state.blocked && state.value !== snapshot) await save(true);
       }
     },
     [actor, note.edition, note.prayer],
@@ -274,7 +315,7 @@ function NoteEditor({
     };
   }, [actor, flush, note.date, note.edition, note.prayer, reset, resume]);
   async function remove() {
-    if (ref.current.saving || !window.confirm(t("mxDeleteNote"))) return;
+    if (ref.current.saving || !window.confirm(t(hasQuestions ? "mxDeleteWithAnswers" : "mxDeleteNote"))) return;
     ref.current.blocked = true;
     setRemoving(true);
     try {
@@ -301,36 +342,21 @@ function NoteEditor({
           <Heading eyebrow={note.date} title={note.title} wave={false} />
         </>
       )}
-      <label>
-        <span>{t("mxHint")}</span>
-        <textarea
-          aria-label={t(note.prayer ? "mxReflection" : "mxNotes")}
-          aria-describedby={noteHintId}
-          rows={back ? 12 : 6}
-          maxLength={10000}
-          autoComplete="off"
-          spellCheck={false}
-          disabled={removing}
-          value={text}
-          onChange={(event) => {
-            ref.current.value = event.target.value;
-            setText(event.target.value);
-          }}
-          onBlur={() => void flush()}
-        />
-      </label>
-      <HealthInputHint id={noteHintId} />
+      {hasQuestions && <div className="mx-note-tabs" role="group" aria-label={t("mxNotes")}>
+        <button type="button" aria-pressed={!answers} onClick={() => select(false)}>{t("mxMemoTab")}</button>
+        <button type="button" aria-pressed={answers} onClick={() => select(true)}>{t("mxApplyTab")}</button>
+      </div>}
       <div className="mx-note-status">
         <small>
           <LockKeyhole size={16} aria-hidden />
-          {t("mxPrivate")}
+          {t(hasQuestions ? "mxPrivateShort" : "mxPrivate")}
         </small>
         <small role="status">
           {busy ? (
             t("mxSaving")
           ) : error ? null : dirty ? (
             t(blank ? "mxEmptyText" : "mxDirty")
-          ) : saved ? (
+          ) : hasContent(saved) ? (
             <>
               <Check size={16} aria-hidden />
               {t("mxSaved")}
@@ -356,6 +382,29 @@ function NoteEditor({
           </button>
         </div>
       )}
+      {hasQuestions && answers ? <>
+        {text.applications.map((item, index) => (
+          <label className="mx-answer" key={index}>
+            <span className="mx-prompt">
+              <b>{questions?.length && index >= questions.length ? t("mxPreviousPrompt") : "Q" + (index + 1)}</b>
+              <span>{locale === "en" && item.en || item.question}</span>
+            </span>
+            <textarea rows={3} maxLength={Math.max(item.answer.length, 10000 - total + item.answer.length)}
+              value={item.answer} aria-describedby={noteHintId} placeholder={t("mxAnswer")}
+              autoComplete="off" disabled={removing} onBlur={() => void flush()}
+              onChange={event => change({ ...text, applications: text.applications.map((row, i) =>
+                i === index ? { ...row, answer: event.target.value } : row) })} />
+          </label>
+        ))}
+        {total >= 10000 && <small role="status">{t("mxAnswerLimit")}</small>}
+      </> : <label>
+        <span>{t("mxHint")}</span>
+        <textarea aria-label={t(note.prayer ? "mxReflection" : "mxNotes")} aria-describedby={noteHintId}
+          rows={back ? 12 : 6} maxLength={10000} autoComplete="off" spellCheck={false}
+          disabled={removing} value={text.body} onChange={event => change({ ...text, body: event.target.value })}
+          onBlur={() => void flush()} />
+      </label>}
+      <HealthInputHint id={noteHintId} />
       <div className="mx-tools">
         {back &&
           (note.current ? (
@@ -364,7 +413,7 @@ function NoteEditor({
           ) : (
             <small>{t(note.prayer ? "mxUnavailable" : "mxPast")}</small>
           ))}
-        {saved && (
+        {hasContent(saved) && (
           <button type="button" disabled={busy || removing} onClick={remove}>
             <Trash2 size={16} aria-hidden />
             {t("mxDelete")}

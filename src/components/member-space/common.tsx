@@ -22,13 +22,14 @@ const messages: Record<string, MessageKey> = {
 };
 
 export async function invoke<T>(actor: Actor, op: string, args: object = {}, keepalive = false, signal = AbortSignal.timeout(15000)): Promise<T> {
+  const body = JSON.stringify({ ...actor, op, args });
   const response = await fetch("/api/member-space", {
     method: "POST",
     cache: "no-store",
-    keepalive,
+    keepalive: keepalive && new Blob([body]).size <= 64000,
     credentials: "same-origin",
     headers: { "content-type": "application/json", "x-newavely": "member" },
-    body: JSON.stringify({ ...actor, op, args }),
+    body,
     signal,
   });
   const data = await response.json();
