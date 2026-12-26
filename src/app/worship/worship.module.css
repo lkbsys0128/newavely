@@ -9,7 +9,7 @@
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
-.board button {
+.board button:where(:not(.primary-button, .secondary-button)) {
   background: none;
   border: 0;
   font: inherit;
@@ -23,7 +23,7 @@
 .board button:disabled { opacity: .6; cursor: default; }
 .board button:active { opacity: .76; }
 @media (hover:hover) {
-  .board button:hover { background: var(--interaction-hover); }
+  .board button:where(:not(.primary-button, .secondary-button)):hover { background: var(--interaction-hover); }
 }
 .board .icon { width: 44px; display: grid; place-items: center; flex-shrink: 0; color: var(--muted); }
 .top, .date, .summary, .actions { display: flex; align-items: center; gap: 10px; }

@@ -106,13 +106,13 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
         <h2 id="worship-music-heading">{t("worshipMusicTitle")}</h2>
         {plan.version > 0 && <small data-ready={plan.ready}>{t(plan.ready ? "worshipMusicReady" : "worshipMusicDraft")}</small>}
       </div>
-      {plan.editable && !editing && <button type="button" className="secondary-button" onClick={() => {
+      {plan.editable && !editing && <button type="button" className={`secondary-button ${css.textButton}`} onClick={() => {
         setEditing(true); setNotice(undefined); onChange(true, false);
       }}><Pencil size={15} aria-hidden />{t(plan.ready ? "worshipMusicReopen" : "worshipMusicEdit")}</button>}
     </header>
     {notice && <p role="status" className={css.feedback}>{t(notice)}</p>}
     {error && <div className={css.feedback} role="alert">{t(error)}
-      {error === "worshipMusicChanged" && <button type="button" className="secondary-button" disabled={pending}
+      {error === "worshipMusicChanged" && <button type="button" className={`secondary-button ${css.textButton}`} disabled={pending}
         onClick={refresh}>{t("worshipMusicReload")}</button>}
     </div>}
     {editing ? <form className={css.form} onSubmit={event => {
@@ -150,7 +150,7 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
             </details>
           </li>)}
         </ol>
-        <button type="button" className="secondary-button" disabled={rows.length >= worshipSongLimit} onClick={() => {
+        <button type="button" className={`secondary-button ${css.textButton}`} disabled={rows.length >= worshipSongLimit} onClick={() => {
           setRows(current => [...current, { id: crypto.randomUUID(), song: emptyWorshipSong() }]);
           onChange(true, true);
         }}><Plus size={15} aria-hidden />{t("worshipMusicAdd")}</button>
@@ -159,12 +159,12 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
         }} /></label>
         <HealthInputHint />
         <div className={css.actions}>
-          <button type="button" className="secondary-button" onClick={() => {
+          <button type="button" className={`secondary-button ${css.textButton}`} onClick={() => {
             if (JSON.stringify(rows.map(row => row.song)) === JSON.stringify(plan.songs) && memo === plan.memo
               || window.confirm(t("wwDiscard"))) { load(plan); setError(undefined); }
           }}>{t("worshipMusicCancel")}</button>
-          <button type="submit" value="draft" className="secondary-button"><Save size={15} aria-hidden />{t("worshipMusicSaveDraft")}</button>
-          <button type="submit" value="ready" className="primary-button" disabled={!rows.length}><Check size={15} aria-hidden />{t("worshipMusicConfirm")}</button>
+          <button type="submit" value="draft" className={`secondary-button ${css.textButton}`}><Save size={15} aria-hidden />{t("worshipMusicSaveDraft")}</button>
+          <button type="submit" value="ready" className={`primary-button ${css.textButton} ${css.confirmButton}`} disabled={!rows.length}><Check size={15} aria-hidden />{t("worshipMusicConfirm")}</button>
         </div>
       </fieldset>
     </form> : <>

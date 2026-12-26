@@ -12,6 +12,21 @@
   gap: 8px;
 }
 
+/* Keep label padding independent of the board's compact icon controls. */
+.section .textButton {
+  --font-weight-ui: 600;
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  padding: 8px 14px;
+  gap: 8px;
+  font-size: .875rem;
+  line-height: 1.35;
+  white-space: normal;
+}
+
+.section .confirmButton { min-block-size: 48px; }
+.textButton svg { flex-shrink: 0; }
+
 .header { justify-content: space-between; }
 .header h2 { margin: 0; font-size: 1rem; font-weight: var(--font-weight-ui); }
 .header small, .track small, .track > span { color: var(--muted); }
