@@ -1,0 +1,125 @@
+import { execFileSync } from "node:child_process";
+import { appendFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+
+const team = "newave-hub";
+const timeZone = "America/Los_Angeles";
+const dateKey = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
+const normalize = value => String(value ?? "").toLowerCase().replace(/[\s_-]/g, "");
+const cpuUnits = new Map([
+  ["h", 3600], ["hr", 3600], ["hrs", 3600], ["hour", 3600], ["hours", 3600],
+  ["min", 60], ["minutes", 60], ["minute", 60],
+  ["s", 1], ["sec", 1], ["second", 1], ["seconds", 1],
+  ["ms", 0.001], ["millisecond", 0.001], ["milliseconds", 0.001],
+]);
+
+// Shift calendar dates, not instants: Seattle days can be 23 or 25 hours.
+function shift(day, delta) {
+  const date = new Date(day + "T12:00:00Z");
+  date.setUTCDate(date.getUTCDate() + delta);
+  return date.toISOString().slice(0, 10);
+}
+
+function seconds(services) {
+  const cpu = services.filter(row => row.category === "usage" && [row.product, row.name]
+    .some(key => /^(?:fluid|fluidcompute|function|functions)?activecpu(?:time)?$/.test(normalize(key))));
+  if (!cpu.length || new Set(cpu.map(row => row.product)).size !== 1) throw new Error("CPU metric unavailable");
+  return cpu.reduce((total, row) => {
+    const multiplier = cpuUnits.get(normalize(row.unit).replace(/^cpu/, ""));
+    if (!multiplier || !Number.isFinite(row.quantity) || row.quantity < 0) throw new Error("Invalid CPU measurement");
+    return total + row.quantity * multiplier;
+  }, 0);
+}
+
+export function usageWindow(now) {
+  const today = dateKey.format(now);
+  return { since: shift(today, -31), until: shift(today, -1) };
+}
+
+export function dailyCPU(response, { since, until }) {
+  // A missing bucket or unknown unit must never look like a day with zero usage.
+  const { period, breakdown } = response;
+  if (dateKey.format(new Date(period.from)) !== since || dateKey.format(new Date(period.to)) !== shift(until, 1)
+      || breakdown.period !== "daily" || breakdown.data.length !== 31) throw new Error("Incomplete window");
+  const days = new Map(breakdown.data.map(day => [day.periodKey, seconds(day.services)]));
+  const values = Array.from({ length: 31 }, (_, i) => days.get(shift(since, i)));
+  const sum = values.reduce((a, b) => a + b, 0);
+  if (!Number.isFinite(sum) || Math.abs(seconds(response.services) - sum) > 0.000001) throw new Error("Inconsistent CPU totals");
+  return values;
+}
+
+export function assess(days) {
+  const sum = count => days.slice(-count).reduce((a, b) => a + b, 0);
+  const day = days.at(-1);
+  const week = sum(7);
+  const month = sum(30);
+  const previousWeek = sum(14) - week;
+  const previousDay = days.at(-8);
+  const forecast = week * 30 / 7;
+  const monthLevel = [7200, 10800, 12960, 14400].filter(limit => month >= limit).length;
+  const weekLevel = [2520, 3360].filter(limit => week >= limit).length;
+  const daySpike = day >= 720 || (day - previousDay >= 120 && day >= previousDay * 1.5);
+  const weekSpike = week - previousWeek >= 360 && week >= previousWeek * 1.25;
+  const sustained = week > 3360 && previousWeek > 3360;
+  return { day, week, month, previousDay, previousWeek, forecast, monthLevel, weekLevel, daySpike, weekSpike, sustained };
+}
+
+export function report(values, until, manual) {
+  const now = assess(values);
+  const before = assess(values.slice(0, -1));
+  const increased = now.monthLevel > before.monthLevel || now.weekLevel > before.weekLevel
+    || (now.daySpike && !before.daySpike) || (now.weekSpike && !before.weekSpike)
+    || (now.sustained && !before.sustained);
+  const risk = now.monthLevel >= 3 || now.weekLevel === 2 || now.daySpike || now.weekSpike;
+  const monday = new Date(until + "T12:00:00Z").getUTCDay() === 0;
+  const alert = increased || (risk && (manual || monday));
+  // This is a public repository. Emit only broad budget bands, never the billing response.
+  const monthly = ["목표 이내", "50% 도달", "75% 도달", "90% 도달", "기본 한도 도달"][now.monthLevel];
+  const weekly = ["목표 이내", "목표 초과 주의", "기본 한도 속도 도달"][now.weekLevel];
+  const outlook = now.sustained ? "2주 연속 기본 페이스 초과. 정상 이용에서도 지속되면 Pro 검토"
+    : now.forecast >= 14400 || now.month >= 14400 ? "기본 한도 위험. 유입·테스트 및 최적화 확인"
+    : now.forecast >= 10800 || now.month >= 10800 ? "조건부 유지. 사용 추세 점검" : "현재 추세로 유지 가능";
+  const summary = [
+    "## Newavely · Hobby CPU",
+    "시애틀 " + until + " 종료 기준 · 팀 전체 · 임시 부스트 제외",
+    "- 최근 30일: " + monthly,
+    "- 최근 7일의 30일 환산: " + weekly,
+    "- 전주 대비 또는 절대 급증: " + ([now.daySpike && "일간", now.weekSpike && "주간"].filter(Boolean).join(", ") || "없음"),
+    "- CPU 예산 판단: " + outlook,
+    "Preview 포함. 실제 운영과 테스트의 비중은 이 통계만으로 판별할 수 없습니다.",
+    "[상세 사용량](https://vercel.com/newave-hub/~/usage) · [환경별 확인](https://vercel.com/newave-hub/newavehub/observability/vercel-functions)",
+  ].join("\n\n");
+  return { alert, summary };
+}
+
+export function monitor(now, read, manual = false) {
+  const window = usageWindow(now);
+  const data = read(["billing", "usage", "--scope", team, "--since", window.since, "--until", window.until, "--breakdown", "daily", "--json"]);
+  return report(dailyCPU(JSON.parse(data), window), window.until, manual);
+}
+
+function main() {
+  if (!process.env.VERCEL_USAGE_TOKEN?.trim()) {
+    console.error("::error::VERCEL_USAGE_TOKEN missing. No usage measured.");
+    process.exitCode = 1;
+    return;
+  }
+  try {
+    const result = monitor(new Date(), args => execFileSync("vercel", args, {
+      encoding: "utf8", timeout: 60000, maxBuffer: 8 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"],
+      env: { PATH: process.env.PATH, HOME: process.env.HOME, CI: "1", VERCEL_TELEMETRY_DISABLED: "1",
+        VERCEL_TOKEN: process.env.VERCEL_USAGE_TOKEN },
+    }), process.env.GITHUB_EVENT_NAME === "workflow_dispatch");
+    if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, result.summary + "\n");
+    else console.log(result.summary);
+    if (result.alert) {
+      console.error("::error::Hobby CPU budget alert. Check the summary and Vercel Usage.");
+      process.exitCode = 2;
+    }
+  } catch {
+    console.error("::error::Usage unverified. Check token access, CLI output units and daily coverage. No usage assumed.");
+    process.exitCode = 1;
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

@@ -1,5 +1,7 @@
 # Newavely 개발 원칙: Hobby 예산
 
+자동 점검은 아래 [GitHub Actions](#github-actions) 참조.
+
 새 기능·수정·리뷰·배포 판단에 항상 적용한다. [팀 Usage](https://vercel.com/newave-hub/~/usage)와 [Hobby 공식 한도](https://vercel.com/docs/plans/hobby)를 기준으로 한다. 일시적 부스트나 특정 주간의 낮은 유입을 기본 용량으로 잡지 않는다.
 
 | Fluid Active CPU | 목표 | 기본 한도에 해당하는 속도 |
@@ -34,3 +36,16 @@
 단발성 배포·봇·행사라면 먼저 원인과 무료 대응을 제시한다. 정상 사용에서 안전한 최적화 후에도 2개 연속 비중첩 주간에 각각 56분을 넘거나, 30일 기본 한도 초과가 지속되고 회수 가능한 CPU가 부족하면 Pro를 권고한다. 예배 중단이 임박했는데 안전한 무료 대응이 없거나 Hobby 사용 조건에 맞지 않는 경우에는 기다리지 않는다.
 
 권고할 때는 최근 실측과 남은 절감 가능량, 포기해야 하는 기능·품질, 무료 유지안과 [최신 Pro 요금](https://vercel.com/pricing)의 좌석·포함 사용량·추가 과금 위험을 비교한다. 자료가 부족하면 확인할 항목을 먼저 제시한다. **권고는 결제 승인이 아니다.** 자동 전환·기능 중지·강제 로그아웃은 하지 않는다.
+
+## GitHub Actions
+
+[Hobby CPU monitor](https://github.com/lkbsys0128/newavely/actions/workflows/hobby-usage.yml)는 매일 11:17 UTC(시애틀 03:17 또는 04:17)에 실행한다. GitHub 일정은 지연될 수 있고 공개 저장소의 장기 미활동으로 비활성화될 수 있다. 앱·DB·Vercel cron을 호출하지 않는다.
+
+1. [Vercel 토큰](https://vercel.com/account/tokens)에서 `newave-hub` 팀으로 범위를 제한한 전용 토큰을 발급한다. 팀 토큰은 사용량 조회 이상의 권한을 가질 수 있다. 전체 계정 토큰·로그인 쿠키·배포 키를 쓰지 않는다. 만료 전에 교체하고 기존 토큰은 폐기한다.
+2. [Actions Secret](https://github.com/lkbsys0128/newavely/settings/secrets/actions/new) 이름은 `VERCEL_USAGE_TOKEN`. 앱, 클라이언트, 역할 체험 또는 Vercel 환경변수로 복사하지 않는다. 공개 저장소이므로 main에 머지되는 신뢰된 코드만 실행하고 토큰은 조회 단계에만 넣는다. 로그에 원본 JSON·환경변수·에러 본문을 출력하지 않는다.
+3. [GitHub 알림 설정](https://github.com/settings/notifications)의 System → Actions에서 Email과 실패 알림을 선택한다. GitHub는 알림 설정과 실행 주체에 따라 발송한다. 별도 메일 발송 서비스가 아니며 이메일 수신을 보장하지 않는다. [공식 안내](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs)
+4. Actions → Run workflow → main. `verify_only`는 인증 없이 합성 테스트만 실행하고 실제 측정은 하지 않는다. 기본 실행은 실측하며 Summary를 확인한다. 종료 코드 1은 토큰·CLI·집계 누락 등 **미확인**, 2는 **실측 위험 경고**(GitHub 실패 알림용)다. 비밀값 누락 시에도 0으로 처리하지 않는다. 정상 기록과 경고 이력은 Actions 실행 요약에 보관하며, 정확한 수치는 비공개 [팀 Usage](https://vercel.com/newave-hub/~/usage)에서 확인한다.
+
+전날까지 마감된 시애틀 달력일 기준으로 [공식 CLI](https://vercel.com/docs/cli/usage)로 31일을 읽어 어제와 그 전날 기준의 30일·7일 단계, 같은 요일 대비 일간 급증과 직전 7일 대비 주간 급증을 비교한다. DST 전환일은 23/25시간이다. 전날보다 단계 상승 또는 새 급증 시 경고하며 위험이 지속되면 월요일과 수동 실행 시 재경고한다. 전날 데이터가 정정되거나 실행이 누락되면 당시 경고를 재현하지 못할 수 있다. 사용자 신원이나 QA 비중은 추정하지 않는다. 팀 예산에는 Preview도 포함하며 CLI는 환경별 분리를 지원하지 않는다. 운영과 Preview 구분은 별도 Observability 표본에서만 확인한다.
+
+운영 중지: Actions에서 이 워크플로만 Disable workflow 하고 전용 토큰을 폐기한다. 앱·DB 복구는 필요 없다.
