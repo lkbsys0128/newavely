@@ -1,0 +1,66 @@
+.section {
+  min-width: 0;
+  margin-block: 14px;
+  padding-block: 12px;
+  border-block: 1px solid var(--line);
+}
+
+.header, .header > div, .track, .actions, .links, .controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Keep label padding independent of the board's compact icon controls. */
+.section .textButton {
+  --font-weight-ui: 600;
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  padding: 8px 14px;
+  gap: 8px;
+  font-size: .875rem;
+  line-height: 1.35;
+  white-space: normal;
+}
+
+.section .confirmButton { min-block-size: 48px; }
+.textButton svg { flex-shrink: 0; }
+
+.header { justify-content: space-between; }
+.header h2 { margin: 0; font-size: 1rem; font-weight: var(--font-weight-ui); }
+.header small, .track small, .track > span { color: var(--muted); }
+.header small[data-ready="true"] { color: var(--interaction-selected-ink); }
+.feedback, .flow, .memo p { margin: 8px 0 0; }
+.flow, .memo p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.songs { padding: 0; margin: 6px 0; list-style: none; }
+.songs li { min-width: 0; padding-block: 9px; border-bottom: 1px solid var(--line); }
+.track strong { min-width: 0; overflow-wrap: anywhere; }
+.memo { margin-block: 12px; }
+.links { margin-top: 8px; }
+.links a { display: inline-flex; align-items: center; gap: 5px; font-size: .875rem; }
+.form { margin-top: 8px; }
+.fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 10px; }
+.fieldset > button { justify-self: start; }
+.fieldset label { display: grid; gap: 4px; min-width: 0; font-size: .875rem; }
+.fieldset input, .fieldset textarea {
+  min-width: 0;
+  width: 100%;
+  color: var(--ink);
+  background: var(--soft);
+  border: 1px solid var(--line);
+  padding: 8px;
+  border-radius: 6px;
+  font: inherit;
+}
+.fieldset input:focus-visible, .fieldset textarea:focus-visible { outline: 2px solid var(--accent); }
+.songHeader { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.controls { gap: 4px; }
+.controls button { width: 34px; min-height: 38px; padding: 0; display: grid; place-items: center; }
+.detail { margin-top: 6px; }
+.detail summary { cursor: pointer; font-size: .875rem; }
+.fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; margin-top: 8px; }
+.actions { justify-content: flex-end; }
+@media (max-width: 480px) {
+  .fields { grid-template-columns: minmax(0, 1fr); }
+}
