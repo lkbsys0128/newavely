@@ -6,7 +6,7 @@ import { ArrowRight, BookOpenText, CalendarDays, ChevronRight, ClipboardCheck, C
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import { adsConfirmed, needsReview } from "@/lib/worship-materials";
-import { labels, stateLabels, steps, type Step, type Week } from "@/lib/weekly-worship";
+import { labels, steps, type Week } from "@/lib/weekly-worship";
 import { commonWorshipTasks, tasksForWorshipView, worshipTaskView, worshipTeamIds, worshipTeams,
   type WorshipTeam, type WorshipView } from "@/lib/worship-workspaces";
 import css from "./worship.module.css";

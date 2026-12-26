@@ -71,16 +71,19 @@ export function WorshipBoard({ initial, current, team, task, preview, previewPar
 
   useEffect(() => {
     if (!demoKey) return;
-    try {
-      const snapshot = sessionStorage.getItem(demoKey);
-      if (!snapshot) return;
-      const saved = JSON.parse(snapshot) as Week;
-      if (saved.day !== initial.day || saved.editor !== initial.editor) return;
-      setWeek(saved);
-      if (task) setDraft(taskFields(saved, task));
-    } catch {
-      // Preview-only state is optional.
-    }
+    const restore = window.setTimeout(() => {
+      try {
+        const snapshot = sessionStorage.getItem(demoKey);
+        if (!snapshot) return;
+        const saved = JSON.parse(snapshot) as Week;
+        if (saved.day !== initial.day || saved.editor !== initial.editor) return;
+        setWeek(saved);
+        if (task) setDraft(taskFields(saved, task));
+      } catch {
+        // Preview storage can be unavailable in a protected browser context.
+      }
+    }, 0);
+    return () => window.clearTimeout(restore);
   }, [demoKey, initial.day, initial.editor, task]);
 
   function updateWeek(next: Week) {
