@@ -1,8 +1,8 @@
 # Newavely
 
-## Hobby CPU 점검
+## Hobby CPU·배포 점검
 
-[Hobby CPU monitor](https://github.com/lkbsys0128/newavely/actions/workflows/hobby-usage.yml)는 GitHub 호스팅 러너에서 매일 시애틀 전날까지의 팀 사용량을 확인합니다. GitHub Actions 전용 Secret `VERCEL_USAGE_TOKEN`이 필요하며 Vercel Production/Preview 환경변수나 앱 변경은 없습니다. [설정·알림·검증·중지](docs/hobby-budget.md#github-actions)
+[CPU 점검](https://github.com/lkbsys0128/newavely/actions/workflows/hobby-usage.yml)은 매일 시애틀 전날까지, [배포 점검](https://github.com/lkbsys0128/newavely/actions/workflows/hobby-deployments.yml)은 15분마다 팀 전체 최근 24시간을 확인합니다. 배포 기록이 70·85·95·100회 단계에 새로 진입하면 GitHub Actions 실패 알림을 사용합니다. 두 점검은 같은 Actions 전용 Secret `VERCEL_USAGE_TOKEN`을 쓰며 앱이나 Vercel 환경변수 변경은 없습니다. [설정·알림·검증·중지](docs/hobby-budget.md#github-actions)
 
 ## 역할 체험 환경
 
