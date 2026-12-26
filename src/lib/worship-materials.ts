@@ -89,6 +89,7 @@ export function canDraftFromSheet(week: Week) {
 }
 
 export function adsConfirmed(week: Week) {
+  if (typeof week.advertisementsConfirmed === "boolean") return week.advertisementsConfirmed;
   const ads=week.tasks.ads;
   return Boolean(week.materials?.digest && !week.materials.sheetError &&
     ads?.state === "done" && ads.basis === week.materials.digest);

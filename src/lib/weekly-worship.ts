@@ -12,6 +12,7 @@ export type Week = {
   day: string; editor: boolean; tasks: Partial<Record<Step, Task>>;
   canManageOpening?: boolean; nextOpen?: boolean; currentSunday?: string;
   canSermon?: boolean; canBulletin?: boolean; canImport?: boolean;
+  advertisementsConfirmed?: boolean | null;
   sermonInfo?: {title:string;passage:string} | null;
   versions?: Revision[];
   materials?: Materials; checked?: string; sourceRevision?: number;
