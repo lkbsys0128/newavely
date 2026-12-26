@@ -6,8 +6,14 @@ import type { MessageKey } from "@/lib/i18n";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { isSunday } from "@/lib/weekly-worship";
 import { worshipMusicLink, worshipSongLimit, type WorshipMusicPlan } from "@/lib/worship-music";
+import { worshipFlowLimit, worshipPartLyricsLimit, worshipPartLyricsTextLimit } from "@/lib/worship-song-flow";
 
 const link = z.string().trim().max(2000).refine(value => !value || Boolean(worshipMusicLink(value)));
+const partLyrics = z.array(z.object({
+  label: z.string().min(1).max(worshipFlowLimit).refine(label => label === label.trim() && !/→|->|[\r\n\0]/.test(label)),
+  text: z.string().max(worshipPartLyricsTextLimit).refine(text => !text.includes("\0")),
+}).strict()).max(worshipPartLyricsLimit)
+  .refine(entries => new Set(entries.map(entry => entry.label)).size === entries.length);
 const planInput = z.object({
   day: z.string().refine(isSunday),
   version: z.number().int().nonnegative().max(2147483647),
@@ -16,9 +22,10 @@ const planInput = z.object({
   songs: z.array(z.object({
     title: z.string().trim().min(1).max(120),
     key: z.string().trim().max(12),
-    flow: z.string().trim().max(300),
+    flow: z.string().trim().max(worshipFlowLimit),
     scoreUrl: link,
     referenceUrl: link,
+    partLyrics: partLyrics.optional(),
   }).strict()).max(worshipSongLimit),
 }).strict().refine(plan => !plan.ready || plan.songs.length > 0);
 

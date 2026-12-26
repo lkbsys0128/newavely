@@ -7,7 +7,36 @@ import { loadTsModule } from "./load-ts-module.mjs";
 const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");
 const { worshipMusicLink, isNativeWorshipMusic } = loadTsModule("../src/lib/worship-music.ts");
 const { needsReview } = loadTsModule("../src/lib/worship-materials.ts");
+const { splitWorshipFlow, joinWorshipFlow, splitWorshipFlowLabel, withWorshipFlowNumber, worshipFlowLimit, worshipPartLyricsTextLimit } =
+  loadTsModule("../src/lib/worship-song-flow.ts");
 const song = {title:"Synthetic song A",key:"G",flow:"Intro → Verse → Chorus",scoreUrl:"https://example.com/score",referenceUrl:""};
+
+test("song form keeps repeated sections, numbered verses and custom arrangement notes", () => {
+  const parts = Array.from(splitWorshipFlow("Intro -> Verse 1\nChorus → Bridge (2×) → Chorus"));
+  assert.deepEqual(parts, ["Intro", "Verse 1", "Chorus", "Bridge (2×)", "Chorus"]);
+  assert.equal(joinWorshipFlow(parts), "Intro → Verse 1 → Chorus → Bridge (2×) → Chorus");
+  assert.deepEqual(Array.from(splitWorshipFlow("조용히 시작, 인도 후 함께")), ["조용히 시작, 인도 후 함께"]);
+  assert.equal(joinWorshipFlow([]), "");
+});
+
+test("song form fits the existing flow limit without truncating existing sections", () => {
+  const longSection = "A".repeat(worshipFlowLimit - 2);
+  assert.equal(joinWorshipFlow([longSection, "B"]), longSection + "→B");
+  assert.equal(joinWorshipFlow([longSection, "B", "C"]), null);
+});
+
+test("song form adjusts group numbers without changing ProPresenter label spelling", () => {
+  assert.deepEqual({ ...splitWorshipFlowLabel("Verse 12") }, { group: "Verse", separator: " ", number: "12" });
+  const labels = [
+    withWorshipFlowNumber("Verse", "1"),
+    withWorshipFlowNumber("Chorus", "01"),
+    withWorshipFlowNumber("Pre-Chorus 2", "10"),
+    withWorshipFlowNumber("Bridge 3", ""),
+  ];
+  assert.equal(joinWorshipFlow(labels), "Verse 1 → Chorus 01 → Pre-Chorus 10 → Bridge");
+  assert.equal(withWorshipFlowNumber("VERSE  08", "9"), "VERSE  9");
+  assert.equal(withWorshipFlowNumber("Ending", "1x"), null);
+});
 
 test("native completion does not become stale when the previous Google tab changes", () => {
   assert.equal(needsReview({tasks:{music:{state:"done",basis:"native-music:2"}},basis:{music:"previous-tab"}}, "music"),false);
@@ -28,8 +57,11 @@ test("setlist permission, revisions, date locks and task state use the same tran
       "create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;" +
       "grant usage on schema auth to anon,authenticated;");
     await db.exec(read("test/sql/storage-fixture.sql"));
-    assert.ok(read("db/schema.sql").includes(read("db/112_worship_music_plans.sql").trimEnd()));
-    await db.exec(read("db/schema.sql"));
+    const schema = read("db/schema.sql");
+    const lyricsMigration = read("db/114_worship_part_lyrics.sql");
+    assert.ok(schema.includes(read("db/112_worship_music_plans.sql").trimEnd()));
+    assert.ok(schema.endsWith(lyricsMigration));
+    await db.exec(schema.slice(0, -lyricsMigration.length));
     await db.exec(read("db/003_audit_logs.sql").split("create or replace function record_audit_log")[0]);
     const [admin, music, other, pending] = Array.from({length:4}, () => crypto.randomUUID());
     for (const [i,id] of [admin,music,other,pending].entries()) {
@@ -65,17 +97,36 @@ test("setlist permission, revisions, date locks and task state use the same tran
     assert.equal(draft.version,1);
     assert.equal(draft.task.state,"working");
     assert.equal(draft.task.basis,"native-music:1");
-    const second={...song,title:"Synthetic song B",scoreUrl:""};
+    await db.exec("reset role");
+    await db.exec(lyricsMigration);
+    await login(music);
+    assert.deepEqual(await plan(day),draft);
+    assert.equal(draft.songs[0].partLyrics,undefined);
+    const fixtureText="Synthetic line A\nSynthetic line B\n\nStandalone synthetic line";
+    const verse={label:"Verse 1",text:fixtureText};
+    const chorus={label:"Chorus 1",text:"Different synthetic slide text"};
+    const second={...song,title:"Synthetic song B",flow:"Intro → Verse 1 → Chorus 1 → Chorus 1",scoreUrl:"",partLyrics:[verse,chorus]};
+    for (const invalid of [
+      null, [verse,verse], [{...verse,extra:true}], [{...verse,label:"Verse 1 → Chorus 1"}],
+      [{...verse,text:"X".repeat(worshipPartLyricsTextLimit+1)}],
+    ]) {
+      await assert.rejects(save(day,1,false,[{...second,partLyrics:invalid}]),/invalid_input/);
+    }
     const ready=await save(day,1,true,[second,song]);
     assert.equal(ready.task.state,"done");
     assert.equal(ready.version,2);
     assert.deepEqual((await plan(day)).songs.map(row=>row.title),["Synthetic song B","Synthetic song A"]);
+    assert.deepEqual((await plan(day)).songs[0].partLyrics,[verse,chorus]);
     assert.equal((await save(day,2,true,[second,song])).version,2);
-    assert.equal((await get("select worship_team_week($1,'music') as value",[day])).tasks.music.state,"done");
+    const teamWeek=await get("select worship_team_week($1,'music') as value",[day]);
+    assert.equal(teamWeek.tasks.music.state,"done");
+    assert.doesNotMatch(JSON.stringify(teamWeek),/Synthetic line A|partLyrics/);
     await assert.rejects(save(day,1,false),/changed/);
     await assert.rejects(save(prior,0,true),/week_read_only/);
     await assert.rejects(plan(next),/week_locked/);
 
+    await login(other);
+    await assert.rejects(plan(day),/forbidden/);
     await login(admin);
     await assert.rejects(db.query("select worship_week($1,p_step=>'music',p_revision=>2,p_state=>'working')",[day]),/music_plan_required/);
     await db.query("select set_worship_week_open($1,true)",[next]);
@@ -89,7 +140,7 @@ test("setlist permission, revisions, date locks and task state use the same tran
     await db.exec("reset role");
     const audit=await db.query("select metadata from audit_logs where action='worship.music.save'");
     assert.equal(audit.rows.length,3);
-    assert.doesNotMatch(JSON.stringify(audit.rows),/Private rehearsal note|Synthetic song/);
+    assert.doesNotMatch(JSON.stringify(audit.rows),/Private rehearsal note|Synthetic song|Synthetic line A|partLyrics/);
   } finally {
     await db.close();
   }

@@ -18,6 +18,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   const current = first ? "2027-01-03" : "2026-12-27";
   const day = typeof params.date === "string" && isSunday(params.date) ? params.date : current;
   const team = parseWorshipTeam(params.team);
+  const assignedTeam = params.view === "team" ? team : undefined;
   const task = parseWorshipTask(params.task, team);
   if ((params.team !== undefined && !team) || (params.task !== undefined && !task) || day > shiftWeek(current, 1)) notFound();
   const previewParams: WorshipPreviewParams = {
@@ -25,6 +26,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
     ...(wrongWeek && { wrongWeek: "1" }),
     ...(params.pending === "1" && { pending: "1" }),
     ...((params.view === "read" || params.view === "editor") && { view: params.view }),
+    ...(assignedTeam && { view: "team" }),
   };
   const saturday = new Date(Date.parse(day + "T12:00:00Z") - 86_400_000).toISOString().slice(0, 10);
   const notices:Notice[]=[
@@ -38,9 +40,9 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
     state, assignee, revision:1, at:saturday+"T"+time+":00-08:00", who:assignee, note,
   });
   const week:Week = {
-    day, editor:params.view!=="read" && day >= current,
-    canManageOpening:params.view!=="read" && params.view!=="editor", nextOpen:false,
-    canImport:true, sermon:"ready", sermonInfo:{title:"세상의 빛",passage:"마태복음 5:14-16"},
+    day, editor:!assignedTeam && params.view!=="read" && day >= current,
+    canManageOpening:!assignedTeam && params.view!=="read" && params.view!=="editor", nextOpen:false,
+    canImport:!assignedTeam, sermon:"ready", sermonInfo:{title:"세상의 빛",passage:"마태복음 5:14-16"},
     bulletin:"draft", checked:saturday+"T21:00:00-08:00",
     materials:{tab:"sample",sermonZip:"sample",count:notices.length,digest:"sample",
       ...(wrongWeek && {sheetError:true,sheetIssue:"wrong_week" as const})},
@@ -57,7 +59,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
     },
   };
   const musicPlan: WorshipMusicPlan | undefined = team === "music" ? {
-    day, editable: week.editor, version: 1, ready: false, memo: "", task: null,
+    day, editable: day >= current && (week.editor || assignedTeam === "music"), version: 1, ready: false, memo: "", task: null,
     songs: [
       { ...emptyWorshipSong(), title: "예시 곡 A", key: "G", flow: "Intro → Verse → Chorus" },
       { ...emptyWorshipSong(), title: "예시 곡 B", key: "D", flow: "Verse → Chorus → Ending" },
@@ -65,6 +67,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   } : undefined;
   return <main className="main-content">
     <WorshipBoard key={`${day}:${team ?? ""}:${task ?? ""}`} initial={week} current={current}
-      team={team} task={task} musicPlan={musicPlan} preview={notices} previewParams={previewParams} />
+      team={team} task={task} musicPlan={musicPlan} preview={notices} previewParams={previewParams}
+      permittedTeams={assignedTeam ? [assignedTeam] : undefined} />
   </main>;
 }

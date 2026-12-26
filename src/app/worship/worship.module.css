@@ -195,6 +195,7 @@
   outline-offset: -2px;
 }
 .workspaceMeta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; margin-block: 2px; }
+.workspaceMeta .setlistAccess { color: var(--interaction-selected-ink); font-weight: var(--font-weight-ui); }
 .workspaceMeta a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-size: .875rem; }
 .workspaceMeta .opening { margin-inline-start: auto; }
 .progressCard {

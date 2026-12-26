@@ -1,7 +1,10 @@
 import type { Task } from "./weekly-worship";
+import type { WorshipPartLyrics } from "./worship-song-flow";
 
 export const worshipSongLimit = 20;
-export type WorshipSong = { title: string; key: string; flow: string; scoreUrl: string; referenceUrl: string };
+export type WorshipSong = {
+  title: string; key: string; flow: string; scoreUrl: string; referenceUrl: string; partLyrics?: WorshipPartLyrics[];
+};
 export type WorshipMusicPlan = {
   day: string; editable: boolean; version: number; ready: boolean;
   songs: WorshipSong[]; memo: string; task: Task | null;

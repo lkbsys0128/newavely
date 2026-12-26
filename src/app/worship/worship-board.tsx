@@ -65,6 +65,7 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, preview,
   const [error,setError]=useState<MessageKey>();
   const { day, tasks } = week;
   const editor = week.editor && day >= current;
+  const canEditSetlist = team === "music" && musicPlan?.editable === true;
   const dashboard = !team && !task;
   const shownTasks = team ? tasksForWorshipView(team).filter(key => key !== "music" || !musicPlan) : task ? [task] : [];
   const done = steps.filter(key => tasks[key]?.state === "done" && !needsReview(week, key)).length;
@@ -285,7 +286,9 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, preview,
       </div>
       <div className={css.workspaceMeta}>
         {preview && <small>{t("wwDemo")}</small>}
-        {!editor && <small>{t(day < current ? "wwPast" : "wwReadOnly")}</small>}
+        {!editor && <small className={canEditSetlist ? css.setlistAccess : undefined}>
+          {t(canEditSetlist ? "worshipMusicCanEdit" : day < current ? "wwPast" : "wwReadOnly")}
+        </small>}
         {!isCurrent && <Link href={hrefFor({ team, task: taskForOtherWeek }, current)} prefetch={false}
           onNavigate={beforeNavigate}>{t("wwCurrent")}</Link>}
         {isCurrent && dashboard && week.canManageOpening && <label className={css.opening}>
