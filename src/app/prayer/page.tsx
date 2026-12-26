@@ -1,6 +1,4 @@
 import { PrayerMeetingPage } from "@/components/prayer-meeting-page";
-import Link from "next/link";
-import { LocalizedText } from "@/components/language-provider";
 import { canManagePrayer } from "@/lib/prayer-access";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
@@ -86,8 +84,5 @@ export default async function PrayerPage({ searchParams }: { searchParams: Promi
     initialCreationMode={params.mode === "manual" ? "manual" : params.mode === "ai" && generationEnabled ? "ai" : undefined}
     meeting={meeting} viewer={spaceEnabled && !error ? viewer : undefined} isAdmin={isAdmin} leaders={leaders} history={history} canEdit={canEdit && !error} creating={creating} today={today}
     page={page} count={count} error={error} generationEnabled={generationEnabled} editingRequested={editingRequested} regenerating={regenerating} />
-    {canEdit && !creating && !editingRequested && !regenerating && <Link href="/prayer/request" className="secondary-button" prefetch={false}>
-      <LocalizedText id="pastoralPrayerRequest" />
-    </Link>}
     {isAdmin && !creating && !editingRequested && !regenerating ? <PrayerApiUsage /> : null}</main>;
 }
