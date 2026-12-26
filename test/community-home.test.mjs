@@ -177,10 +177,12 @@ test("the birthday section shows only names and month-day dates in both language
     const { translate } = getModule("src/lib/i18n.ts");
     const { DashboardBirthdays } = getModule("src/components/dashboard-birthdays.tsx");
     const render = members => load(renderToStaticMarkup(createElement(DashboardBirthdays, { data: { month: 2, members } })));
-    const $ = render([{ name: "Fixture", day: 29 }]);
+    const $ = render([{ name: "Fixture", day: 29 }, { name: "Second member", day: 29 }]);
     assert.equal($("h2").text(), title);
-    assert.equal($("li span").text(), day);
-    assert.equal($("li strong").text(), "Fixture");
+    assert.equal($("time").length, 1);
+    assert.equal($("time").attr("datetime"), "02-29");
+    assert.equal($("time span:not([aria-hidden])").text(), day);
+    assert.deepEqual($("time + ul li").toArray().map(element => $(element).text()), ["Fixture", "Second member"]);
     assert.doesNotMatch($("section").text(), /2000/);
     assert.equal(render([])("p").text(), empty);
   }
