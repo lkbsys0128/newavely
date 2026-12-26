@@ -139,7 +139,7 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
                   }}><Trash2 size={15} aria-hidden /></button>
               </div>
             </div>
-            <WorshipFlowEditor value={song.flow} onChange={flow => update(id, "flow", flow)} disabled={pending} />
+            <WorshipFlowEditor key={plan.version} value={song.flow} onChange={flow => update(id, "flow", flow)} disabled={pending} />
             <details className={css.detail}>
               <summary>{t("worshipMusicDetails")}</summary>
               <div className={css.fields}>

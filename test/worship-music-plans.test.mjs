@@ -7,7 +7,8 @@ import { loadTsModule } from "./load-ts-module.mjs";
 const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");
 const { worshipMusicLink, isNativeWorshipMusic } = loadTsModule("../src/lib/worship-music.ts");
 const { needsReview } = loadTsModule("../src/lib/worship-materials.ts");
-const { splitWorshipFlow, joinWorshipFlow, worshipFlowLimit } = loadTsModule("../src/lib/worship-song-flow.ts");
+const { splitWorshipFlow, joinWorshipFlow, splitWorshipFlowLabel, withWorshipFlowNumber, worshipFlowLimit } =
+  loadTsModule("../src/lib/worship-song-flow.ts");
 const song = {title:"Synthetic song A",key:"G",flow:"Intro → Verse → Chorus",scoreUrl:"https://example.com/score",referenceUrl:""};
 
 test("song form keeps repeated sections, numbered verses and custom arrangement notes", () => {
@@ -22,6 +23,19 @@ test("song form fits the existing flow limit without truncating existing section
   const longSection = "A".repeat(worshipFlowLimit - 2);
   assert.equal(joinWorshipFlow([longSection, "B"]), longSection + "→B");
   assert.equal(joinWorshipFlow([longSection, "B", "C"]), null);
+});
+
+test("song form adjusts group numbers without changing ProPresenter label spelling", () => {
+  assert.deepEqual({ ...splitWorshipFlowLabel("Verse 12") }, { group: "Verse", separator: " ", number: "12" });
+  const labels = [
+    withWorshipFlowNumber("Verse", "1"),
+    withWorshipFlowNumber("Chorus", "01"),
+    withWorshipFlowNumber("Pre-Chorus 2", "10"),
+    withWorshipFlowNumber("Bridge 3", ""),
+  ];
+  assert.equal(joinWorshipFlow(labels), "Verse 1 → Chorus 01 → Pre-Chorus 10 → Bridge");
+  assert.equal(withWorshipFlowNumber("VERSE  08", "9"), "VERSE  9");
+  assert.equal(withWorshipFlowNumber("Ending", "1x"), null);
 });
 
 test("native completion does not become stale when the previous Google tab changes", () => {
