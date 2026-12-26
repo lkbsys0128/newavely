@@ -287,7 +287,8 @@ test("dashboard exposes roster insight sections for operators", () => {
   assert.match(dashboardSource, /평균 예배/);
   assert.match(dashboardSource, /최근 순모임/);
   assert.match(dashboardSource, /평균 순모임/);
-  assert.match(dashboardSource, /buildDashboardGroupAttendanceRates/);
+  assert.match(appPageDataSource, /buildDashboardGroupAttendanceSummary/);
+  assert.doesNotMatch(dashboardSource, /buildDashboardGroupAttendanceRates/);
   assert.match(globalCssSource, /dashboard-insights/);
   assert.match(globalCssSource, /statistics-panel/);
   assert.match(globalCssSource, /upcoming-birthday-grid/);
@@ -368,13 +369,12 @@ test("dashboard metric cards use role-independent server metrics", () => {
   assert.match(appPageDataSource, /isMissingPublicDashboardDataRpc/);
   assert.match(appPageDataSource, /code === "PGRST202"/);
   assert.match(appPageDataSource, /globalStats = buildGlobalAppStats\(/);
-  assert.match(operationsPageSource, /dashboardMetrics=\{ready\.dashboardMetrics\}/);
-  assert.match(operationsPageSource, /globalStats=\{ready\.globalStats\}/);
-  assert.match(dashboardSource, /dashboardMetrics\?: DashboardMetrics/);
+  assert.match(operationsPageSource, /buildOperationsOverview\(ready\)/);
+  assert.doesNotMatch(operationsPageSource, /ready\.(members|attendanceEvents|globalStats)/);
+  assert.match(appPageDataSource, /metrics: globalStats\.dashboardMetrics/);
   assert.match(dashboardSource, /globalStats\?: GlobalAppStats/);
-  assert.match(dashboardSource, /const metrics = dashboardMetrics \?\?/);
-  assert.match(dashboardSource, /globalStats\?\.statisticsSummary/);
-  assert.match(dashboardSource, /globalStats\?\.groupAttendanceSummary/);
+  assert.match(dashboardSource, /statisticsSummary = dashboardInsights\.statisticsSummary/);
+  assert.match(appPageDataSource, /globalStats\.groupAttendanceSummary/);
   assert.match(readFileSync(new URL("../src/app/permissions/page.tsx", import.meta.url), "utf8"), /readyData.globalStats.permissions.roleCounts/);
   assert.match(dashboardSource, /metrics\.totalMembers/);
   assert.match(dashboardSource, /metrics\.attendanceEligibleMembers/);
@@ -429,13 +429,13 @@ test("common aggregate stats use unscoped server data while pages receive scoped
   assert.match(appPageDataSource, /isStatsExcludedMember/);
   assert.match(appPageDataSource, /permissionRoleCounts = page === "permissions"\s*\? \(await getServiceRolePermissionCounts\(\)\) \?\? publicPermissionRoleCounts/);
   assert.match(appPageDataSource, /globalStats,/);
-  assert.match(appPageDataSource, /statisticsSummary: buildStatisticsSummary\(needsDashboard \? activeMembers : \[\]\)/);
-  assert.match(appPageDataSource, /dashboardInsights: buildDashboardInsights\(needsDashboard \|\| page === "calendar" \? activeMembers/);
+  assert.match(appPageDataSource, /statisticsSummary: needsDashboard \? dashboardInsights\.statisticsSummary/);
+  assert.match(appPageDataSource, /dashboardInsights = buildDashboardInsights\(needsDashboard \|\| page === "calendar" \? activeMembers/);
   assert.match(appPageDataSource, /groupPage: buildGroupPageStats\(needsGroups \? activeMembers/);
   assert.match(appPageDataSource, /attendance: \{/);
   assert.match(dashboardSource, /globalStats\?\.groupPage/);
   assert.match(dashboardSource, /globalStats\?\.attendance/);
-  assert.match(dashboardSource, /globalStats\?\.dashboardInsights \?\? buildDashboardInsights\(activeMembers, groups\)/);
+  assert.match(appPageDataSource, /dashboardInsights: globalStats\.dashboardInsights/);
   assert.match(dashboardSource, /groupAttendanceStats = attendanceStats\?\.groupAttendanceStats \?\?/);
   assert.match(dashboardSource, /displayAggregateGroupStats/);
 });
@@ -644,7 +644,7 @@ test("attendance checklist uses roster members and exposes search filters", () =
 
 test("dashboard gives leaders a mobile shortcut to their group attendance", () => {
   assert.match(dashboardSource, /mobile-attendance-shortcut/);
-  assert.match(dashboardSource, /chooseAttendanceShortcutEvent/);
+  assert.match(appPageDataSource, /chooseAttendanceShortcutEvent/);
   assert.match(dashboardSource, /\{ownGroup\.name\} · \{attendanceShortcutEvent\.eventDate\}/);
   assert.doesNotMatch(dashboardSource, /\{ownGroup\.name\} · \{attendanceShortcutEvent\.eventDate\} · \{attendanceShortcutEvent\.title\}/);
   assert.match(dashboardSource, /groupId=\$\{ownGroup\.id\}&mode=group#attendance-checklist/);
@@ -891,7 +891,7 @@ test("member status messages are short self-managed dashboard updates", () => {
   assert.match(appPageDataSource, /getMyMemberStatusMessage\(supabase, currentMember\.id\)/);
   assert.match(actionsSource, /export async function updateMyStatusMessage/);
   assert.match(actionsSource, /max\(80/);
-  assert.match(operationsPageSource, /memberStatusMessages=\{ready\.memberStatusMessages\}/);
+  assert.match(dashboardSource, /<MemberStatusBoard messages=\{memberStatusMessages\} recent/);
   assert.match(homePageSource, /<CommunityHome[\s\S]*?notes=\{data\.memberStatusMessages\}/);
   const memberHome = readFileSync(new URL("../src/components/community-home.tsx", import.meta.url), "utf8");
   assert.match(memberHome, /<MemberStatusBoard messages=\{notes\} recent readOnly/);

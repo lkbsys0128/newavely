@@ -125,7 +125,7 @@ test("loader keeps common attendance totals for every role and scopes raw member
         getCustomFieldDefinitions:async()=>[],getMyMemberStatusMessage:async()=>[],formatSupabaseError:String,
       },
     };
-    const {getAppPageData,getHomePageData,getOperationsPageData}=appModuleLoader({mocks})("src/lib/app-page-data.ts");
+    const {getAppPageData,getHomePageData,getOperationsPageData,buildOperationsOverview}=appModuleLoader({mocks})("src/lib/app-page-data.ts");
     const home=await getHomePageData();
     assert.equal(home.status,"member-home",role);
     assert.equal(home.memberStatusMessages[0].message,"Shared");
@@ -138,10 +138,18 @@ test("loader keeps common attendance totals for every role and scopes raw member
     } else {
       assert.equal(operations.status,"ready");
       assert.equal(operations.globalStats.dashboardMetrics.totalMembers,3);
+      const props = buildOperationsOverview(operations);
+      assert.equal(calls[0].compactOverview, true);
+      assert.equal(props.metrics.totalMembers, 3);
+      assert.equal(props.summaries[0].memberCount, 2);
+      assert.equal(props.summaries[0].averageWorshipRate, 50);
+      assert.equal(props.attendanceShortcutEvent?.id, role === "welcome" ? undefined : "m");
+      assert.doesNotMatch(JSON.stringify(props), /attendanceHistory|careFollowups|email|customFields|authUserId/);
     }
     calls.length=0;
     const result=await getAppPageData({page:"attendance"});
     assert.equal(result.status,"ready",result.message);
+    assert.equal(calls[0].compactOverview,false);
     assert.equal(result.globalStats.attendance.currentPresentCount,1);
     assert.equal(calls.includes("requests"), ["owner","admin"].includes(role), role);
     assert.equal(calls[0].ensureSunday, ["owner","admin","leader","staff"].includes(role));

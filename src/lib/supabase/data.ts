@@ -364,18 +364,27 @@ async function readDashboardEvents(supabase: SupabaseClient, ensureSunday = fals
 }
 
 export async function getDashboardData(supabase: SupabaseClient, selectedEventId?: string, options: {
+  compactOverview?: boolean;
   ensureSunday?: boolean;
   attendanceHistory?: boolean;
   careFollowups?: boolean;
   attendanceEvents?: boolean;
   historyMemberId?: string;
 } = {}) {
-  const memberFields = "id, auth_user_id, name, email, phone, address, baptism_status, role, status, custom_fields, care_notes, group_id, groups!members_group_id_fkey(name)";
-  const attendanceFields = ", attendance_records!attendance_records_member_id_fkey(event_id, status, note, excuse_start_date, excuse_end_date, attendance_events(event_date, title))";
+  const memberFields = options.compactOverview
+    ? "id, name, email, role, status, custom_fields, group_id, groups!members_group_id_fkey(name)"
+    : "id, auth_user_id, name, email, phone, address, baptism_status, role, status, custom_fields, care_notes, group_id, groups!members_group_id_fkey(name)";
+  const attendanceFields = options.compactOverview
+    ? ", attendance_records!attendance_records_member_id_fkey(event_id, status)"
+    : ", attendance_records!attendance_records_member_id_fkey(event_id, status, note, excuse_start_date, excuse_end_date, attendance_events(event_date, title))";
   const careFields = ", care_followups!care_followups_member_id_fkey(id, status, note, assigned_to_member_id, created_at, completed_at, assigned_to:members!care_followups_assigned_to_member_id_fkey(name))";
   let membersQuery = supabase.from("members").select(memberFields
     + (options.attendanceHistory === false ? "" : attendanceFields)
-    + (options.careFollowups === false ? "" : careFields)).order("name");
+    + (options.compactOverview || options.careFollowups === false ? "" : careFields)).order("name");
+  // Filter only the embedded relation. Members with zero visits still count in the denominator.
+  if (options.compactOverview && options.attendanceHistory !== false) {
+    membersQuery = membersQuery.eq("attendance_records.status", "present");
+  }
   if (options.historyMemberId) {
     if (options.attendanceHistory !== false) membersQuery = membersQuery.eq("attendance_records.member_id", options.historyMemberId);
     if (options.careFollowups !== false) membersQuery = membersQuery.eq("care_followups.member_id", options.historyMemberId);
@@ -417,7 +426,10 @@ export async function getDashboardData(supabase: SupabaseClient, selectedEventId
 
   const members = (membersData as unknown as DbMember[]).map<Member>((member) => {
     const group = Array.isArray(member.groups) ? member.groups[0] : member.groups;
-    const attendanceHistory = (member.attendance_records ?? [])
+    const records = member.attendance_records ?? [];
+    const attendanceHistory = options.compactOverview
+      ? records.map(record => ({ eventId: record.event_id, status: record.status, eventDate: "", title: "", note: "", excuseStartDate: "", excuseEndDate: "" }))
+      : records
       .map((record) => {
         const event = Array.isArray(record.attendance_events) ? record.attendance_events[0] : record.attendance_events;
         return {
@@ -448,7 +460,7 @@ export async function getDashboardData(supabase: SupabaseClient, selectedEventId
     const customFields = member.custom_fields ?? {};
     const mappedMember = {
       id: member.id,
-      authUserId: member.auth_user_id,
+      authUserId: member.auth_user_id ?? null,
       name: member.name,
       displayName: member.name,
       phone: member.phone ?? "미입력",

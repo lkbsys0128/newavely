@@ -4,7 +4,7 @@ import { AppPageGate } from "@/components/app-page-gate";
 import { DashboardOverview } from "@/components/dashboard";
 import { DashboardBirthdays, type DashboardBirthdayList } from "@/components/dashboard-birthdays";
 import { OpenCheckIns } from "@/components/member-space/navigation";
-import { getOperationsPageData } from "@/lib/app-page-data";
+import { buildOperationsOverview, getOperationsPageData } from "@/lib/app-page-data";
 import { spaceEnabled, spaceViewer } from "@/lib/supabase/member-space";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 
@@ -29,13 +29,7 @@ export default async function OperationsOverviewPage() {
     {(ready) => <>
       {spaceEnabled && <Suspense fallback={null}><OperationsCheckIns /></Suspense>}
       <DashboardOverview
-        user={ready.user}
-        members={ready.members}
-        groups={ready.groups}
-        attendanceEvents={ready.attendanceEvents}
-        memberStatusMessages={ready.memberStatusMessages}
-        dashboardMetrics={ready.dashboardMetrics}
-        globalStats={ready.globalStats}
+        {...buildOperationsOverview(ready)}
         birthdays={<Suspense fallback={null}><OperationsBirthdays /></Suspense>}
       />
     </>}

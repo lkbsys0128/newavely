@@ -179,6 +179,7 @@ test("home uses current published content, limits priority news, and merges upco
     item("third","세 번째",{announcementPriority:"important"}),
   ];
   section("캘린더").rows = [item("prayer","기도회",{
+    en:{title:{source:"기도회",value:"Prayer meeting"}},
     schedule:{date:"2027-02-03",time:"19:30",allDay:false,sourceId:""},
   })];
   const snapshot = { title:"주보", published:true, event_date:"2027-01-31", content, draft_content:{private:"Draft marker"} };
@@ -197,6 +198,12 @@ test("home uses current published content, limits priority news, and merges upco
   assert.deepEqual(Array.from(events, event=>[event.id,event.date,event.time]), [
     ["same","2027-02-03","19:30"],["next","2027-03-01",""],
   ]);
+  assert.equal(events[0].title.en, "기도회", "matching manual entries keep their original title");
+  assert.equal(homeUpcomingEvents([], bulletin.calendar, "2027-01-31")[0].title.en, "Prayer meeting");
+  const firstThree = homeUpcomingEvents([3, 2, 4, 1].map(n => ({
+    id: String(n), title: String(n), eventDate: "2027-01-31", description: "1" + n + ":00",
+  })), bulletin.calendar, "2027-01-31");
+  assert.deepEqual(Array.from(firstThree, event => event.id), ["1","2","3"]);
   section("예배 순서").rows[0].body = "수정 게시";
   assert.equal(projectHomeBulletin(snapshot).title.ko, "수정 게시");
   assert.equal(projectHomeBulletin(snapshot).title.en, "수정 게시");
