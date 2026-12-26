@@ -16,6 +16,7 @@ export type NavItem = {
   href: string;
   label: string;
   messageKey?: MessageKey;
+  explicitGrant?: IndividualKey;
   section: (typeof navSections)[number][0];
   requiredPermission?: Permission;
   hiddenForRoles?: Role[];
@@ -31,6 +32,7 @@ const registry: NavItem[] = [
   { href: "/calendar", label: "캘린더", section: "quick" },
   { href: "/worship", label: "이번 주 예배 준비", section: "ministry", requiredPermission: "roles:manage" },
   { href: "/sermons", label: "설교 자료", section: "ministry", requiredPermission: "roles:manage" },
+  { href: "/pastoral", label: "목회실", section: "ministry", explicitGrant: "pastoral" },
   { href: "/operations/overview", label: "운영 현황", section: "operations", hiddenForRoles: ["member"] },
   { href: "/attendance", label: "출석", section: "operations", requiredPermission: "attendance:read" },
   { href: "/groups", label: "순 관리", section: "operations", requiredPermission: "groups:read", hiddenForRoles: ["assistant", "welcome", "member"] },
@@ -56,6 +58,7 @@ export function getVisibleNavItems(role: Role | null, access: readonly Individua
 
   return availableItems.flatMap<NavItem>((item) => {
     if (item.hiddenForRoles?.includes(role)) return [];
+    if (item.explicitGrant) return access.includes(item.explicitGrant) ? [item] : [];
     if (item.href === "/permissions" && hasPermission(role, "roles:manage")) {
       return [{ ...item, label: "권한 관리", messageKey: "navPermissionsManage", section: "operations" }];
     }

@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowRight, ListChecks, SquareCheck } from "lucide-react";
+import { ArrowRight, ListChecks, Megaphone, SquareCheck } from "lucide-react";
 import { LocalizedText } from "@/components/language-provider";
 import { visibleWorshipTeams } from "@/lib/navigation";
 import { getRenderNavigation, worshipTeamShortcutPaths } from "@/lib/supabase/render-navigation";
 import { labels } from "@/lib/weekly-worship";
+import { announcementWorkspaceHref } from "@/lib/announcements";
 import { parseWorshipTeam, tasksForWorshipView, worshipHref, worshipTeams } from "@/lib/worship-workspaces";
 import { WorshipTeamShortcuts } from "../../worship/worship-overview";
 import css from "../../worship/worship.module.css";
@@ -34,6 +35,12 @@ export default async function MinistryTeamPage({ params }: { params: Promise<{ t
           <strong><LocalizedText id="wwWeeklyPrep" /></strong>
           <ArrowRight size={18} aria-hidden="true" />
         </Link>
+        {(team === "service" || team === "admin") && <Link className={css.workspaceLink}
+          href={announcementWorkspaceHref()} prefetch={false}>
+          <Megaphone size={18} aria-hidden="true" />
+          <LocalizedText id="adsWorkspace" />
+          <ArrowRight size={16} aria-hidden="true" />
+        </Link>}
         {tasks.length > 0 && <section className={css.workspaceSection}>
           <h2><LocalizedText id="wwTeamTasks" /></h2>
           {tasks.map(task => (

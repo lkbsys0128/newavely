@@ -11,6 +11,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { isSunday, labels, recentSteps, shiftWeek, stateLabels, states, steps,
   type Step, type Task, type Update, type Week } from "@/lib/weekly-worship";
 import { adsConfirmed, materialLabel, needsReview, sheetErrorLabel, usesAds, type Notice } from "@/lib/worship-materials";
+import { announcementWorkspaceHref } from "@/lib/announcements";
 import { tasksForWorshipView, worshipHref, worshipTeamIds, worshipTeams,
   type WorshipPreviewParams, type WorshipTeam, type WorshipView } from "@/lib/worship-workspaces";
 import { WorshipOverview, WorshipTeamShortcuts } from "./worship-overview";
@@ -319,18 +320,19 @@ export function WorshipBoard({ initial, current, team, task, preview, previewPar
       <h2>{t(team ? "wwTeamTasks" : "wwTaskDetails")}</h2>
       {shownTasks.map(key=>{
         const task=tasks[key];
+        const managedAds=key==="ads" && !!materials?.managedAds;
         const changed=needsReview(week,key);
         const state=changed ? "review" : task?.state ?? "todo";
         const label=early && key==="ads" ? "wwAdsLater" : materialLabel(week,key);
         const found=label==="wwReady" || label==="wwDraft" || label==="wwPublished" ||
           label==="wwTab" || label==="wwZip" || label==="wwSheet";
-        const link=key==="ads" && !isCurrent ? undefined : week.links?.[key];
+        const link=key==="ads" && (!isCurrent || managedAds) ? undefined : week.links?.[key];
         const blocked=key==="ads" ? Boolean(materials?.sheetError || !materials?.digest)
           : Boolean((early || materials) && usesAds(key) && !adsConfirmed(week));
         const waitingForAds = key === "adSlides" && blocked && day >= current;
         const Symbol = symbols[waitingForAds ? "review" : state];
         const expanded=open===key;
-        const [name,team]=labels[key];
+        const [name,taskTeam]=labels[key];
         const controls=expanded && editor && <>
             <label>{t("wwAssignee")}<input maxLength={60} value={draft.assignee} placeholder={t("wwName")}
               onChange={event=>setDraft({...draft,assignee:event.target.value})}/></label>
@@ -353,7 +355,7 @@ export function WorshipBoard({ initial, current, team, task, preview, previewPar
             data-state={waitingForAds ? "review" : state} onClick={()=>toggle(key)}>
             <Symbol size={20} aria-hidden />
             <span className={css.detail}><strong>{t(name)}</strong>
-              <small>{t(team)}{task?.assignee && " · "+task.assignee}
+              <small>{t(taskTeam)}{task?.assignee && " · "+task.assignee}
                 {found && state!=="done" && <> · {t(label)}{key==="ads" && materials?.count ? " "+materials.count+t("wwCount") : ""}</>}
               </small>
             </span>
@@ -367,13 +369,15 @@ export function WorshipBoard({ initial, current, team, task, preview, previewPar
                 {key==="bulletin" && (canSyncBulletin || (preview && editor)) &&
                   <Link href={preview ? "/worship/preview/bulletin-sync" : `/bulletin?date=${day}&worshipSync=1#worship-bulletin-sync`}
                     prefetch={false} onNavigate={beforeNavigate}>{t("worshipSyncOpen")}<RefreshCw size={14} aria-hidden /></Link>}
+                {key==="ads" && !preview && (editor || team==="admin") &&
+                  <Link href={announcementWorkspaceHref(day)} prefetch={false} onNavigate={beforeNavigate}>{t("adsWorkspace")}</Link>}
                 {link && <a href={link} target="_blank" rel="noopener noreferrer">{t("wwSource")}<ExternalLink size={14} aria-hidden/></a>}
               </div>
               {changed && !(key==="ads" && blocked) && <p className={css.warning}>{t("wwChanged")}</p>}
               {editor && blocked && key!=="ads" && (early || key!=="script") && <small>{t(early?"wwAdsLater":"wwCheckAds")}</small>}
               {key==="script" && (task?.published && !changed && adsConfirmed(week)
                 ? <ScriptReader text={task.published} day={day}/> : <small>{t("mcNoScript")}</small>)}
-              {editor ? <form onSubmit={event=>{event.preventDefault();void change(key);}}>
+              {editor && !managedAds ? <form onSubmit={event=>{event.preventDefault();void change(key);}}>
                 <fieldset disabled={busy}>
                   {key==="script" ? <ScriptEditor key={task?.revision} week={week} current={isCurrent} preview={preview}
                     draft={draft} busy={busy} setBusy={setBusy} setDraft={value=>{setDraft(value);setError(undefined);}}

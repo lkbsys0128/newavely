@@ -8,6 +8,7 @@ import { submitIndividualChange } from "@/app/permissions/actions";
 import type { MessageKey } from "@/lib/i18n";
 import { allowed, taskDescriptions, individualKeys, permissionName, type IndividualAccess, type IndividualKey, type RoleTarget } from "@/lib/permission-center";
 import { roleViewLabels } from "@/lib/role-view";
+import type { Role } from "@/lib/rbac";
 import { useLanguage } from "./language-provider";
 import styles from "./permission-center.module.css";
 
@@ -36,13 +37,13 @@ export function AccessHistory({ items }: {items:IndividualAccess[]}) {
   </details>;
 }
 
-export function AccessControls({ target, items, select }: {
-  target:RoleTarget; items:IndividualAccess[]; select:(choice:AccessChoice)=>void;
+export function AccessControls({ target, items, select, managerRole }: {
+  target:RoleTarget; items:IndividualAccess[]; select:(choice:AccessChoice)=>void; managerRole:Role;
 }) {
   const { t } = useLanguage();
   return <section>
     <h3>{t("pcIndividual")}</h3>
-    {!target.linked ? <p>{t("pcUnlinked")}</p> : individualKeys.map(key => {
+    {!target.linked ? <p>{t("pcUnlinked")}</p> : individualKeys.filter(key => key !== "pastoral" || managerRole === "owner").map(key => {
       const item = items.find(row => row.capability === key && (row.status === "pending" || row.status === "granted"));
       const action = item?.status === "pending" ? "review" : item ? "revoke" : "grant";
       return <div key={key} className={styles.row}>

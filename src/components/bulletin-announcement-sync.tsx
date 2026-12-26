@@ -45,8 +45,8 @@ export function BulletinAnnouncementSync({ disabled, date, onBusy, draft, onAppl
     dismiss();
     setBusy("sheet"); onBusy(true);
     try {
-      const result = await loadBulletinAnnouncements();
-      if (!result.data) { setMessage("bulletinAiSheetFailed"); return; }
+      const result = await loadBulletinAnnouncements(date);
+      if (!result.data) { setMessage(result.awaitingApproval ? "adsPending" : "bulletinAiSheetFailed"); return; }
       setSource(result.data); setCandidate(null); setShowOriginal(false);
       uncertainRun.current = null;
     } catch { setMessage("bulletinSyncFailed"); }

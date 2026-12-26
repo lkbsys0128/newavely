@@ -1,0 +1,115 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { PGlite } from "@electric-sql/pglite";
+import { loadTsModule } from "./load-ts-module.mjs";
+
+const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const { announcementWorkspaceHref, prayerRequestMailto, reviewAnnouncementArchive, announcementImport } =
+  loadTsModule("../src/lib/announcements.ts");
+const row = { title: "Welcome", body: "Welcome to worship.", phase: "start", category: "Greeting", url: "" };
+
+test("prayer email links contain only a configured address and a blank draft", () => {
+  assert.equal(prayerRequestMailto(undefined, "ko"), null);
+  assert.equal(prayerRequestMailto("pastor@example.test\r\nBcc:admin@example.test", "ko"), null);
+  assert.equal(prayerRequestMailto("pastor@example.test?bcc=admin@example.test", "en"), null);
+  for (const locale of ["ko", "en"]) {
+    const url = new URL(prayerRequestMailto("pastor@example.test", locale));
+    assert.equal(url.protocol, "mailto:");
+    assert.equal(url.pathname, "pastor@example.test");
+    assert.deepEqual([...url.searchParams.keys()], ["subject", "body"]);
+    assert.match(url.searchParams.get("subject"), /Newavely|뉴웨이블리/);
+  }
+  const page = read("src/app/prayer/request/page.tsx");
+  assert.doesNotMatch(page, /<form|<textarea|<input|\.rpc\(|fetch\(/);
+  assert.match(page, /roleLabBlocksExternalEffects\(process\.env\)/);
+});
+
+test("archive retains provenance for review, omits incomplete rows and clears old links from drafts", () => {
+  const cells = [
+    ["제목", "세부 내용", "종류", "링크", "시작", "종료"],
+    ["환영", "함께 예배해요", "1. 인사", "신청", "12/1/2026", "12/6/2026"],
+    ["빈 본문", "", "기타", "", "", ""],
+  ].map(row => row.map(text => ({ text, links: text === "신청" ? ["https://example.test/expired"] : [] })));
+  const result = reviewAnnouncementArchive(cells);
+  assert.equal(result.omitted, 1);
+  const [first] = result.candidates;
+  assert.equal(first.row, 2);
+  assert.equal(first.draft.category, "인사");
+  assert.equal(first.draft.url, "");
+  assert.match(first.originalLink, /expired/);
+  assert.equal(announcementImport([{ ...row, phase: "end" }]).sections[0].name, "예배 후 광고");
+  assert.equal(announcementWorkspaceHref("2026-12-27"), "/worship/announcements?date=2026-12-27");
+});
+
+test("database gates pastoral access, reviews archive rows and pins managed approval across legacy checks", { timeout: 90000 }, async () => {
+  const db = new PGlite();
+  const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const [owner, pastor, operator, member, team] = [1, 2, 3, 4, 5].map(id);
+  try {
+    await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
+      create schema auth;
+      create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb default '{}',created_at timestamptz default now());
+      create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+      grant usage on schema auth to anon,authenticated;`);
+    await db.exec(read("test/sql/storage-fixture.sql"));
+    await db.exec(read("db/schema.sql"));
+    await db.exec(read("db/003_audit_logs.sql").split("create or replace function record_audit_log")[0]);
+    const get = async (sql, args = []) => (await db.query(sql, args)).rows[0].value;
+    const day = await get(`with d as (select (now() at time zone 'America/Los_Angeles')::date as day)
+      select (day+7-extract(isodow from day)::int)::text as value from d`);
+    const actor = account => db.exec(`reset role; set role authenticated; set request.jwt.claim.sub='${account}'`);
+    const readWeek = () => get("select public.read_weekly_announcements($1) as value", [day]);
+    const edit = (action, revision, source = null, rows = null) =>
+      get("select public.manage_weekly_announcements($1,$2,$3,$4,$5) as value",
+        [day, action, revision, source, rows === null ? null : JSON.stringify(rows)]);
+    const template = (archive, reviewed) =>
+      get("select public.save_announcement_template($1,null,0,$2,$3) as value", [row, archive, reviewed]);
+    for (const [account, role, name] of [[owner, "owner", "Owner"], [pastor, "member", "Pastor"], [operator, "admin", "Operator"],
+      [member, "member", "Member"], [team, "member", "Service team"]]) {
+      await db.query("insert into auth.users(id) values($1)", [account]);
+      await db.query("insert into public.members(id,auth_user_id,role,name,status) values($1,$1,$2,$3,'active')", [account, role, name]);
+    }
+    await db.query("insert into app_private.worship_team_assignments(member_id,team) values($1,'service')", [team]);
+    await db.query("insert into public.care_followups(member_id,assigned_to_member_id,note) values($1,$2,'private care notes')", [member, pastor]);
+    await actor(member);
+    await assert.rejects(readWeek, /forbidden/);
+    await assert.rejects(() => get("select public.pastoral_followups() as value"), /forbidden/);
+    await actor(operator);
+    const grant = () => db.query("select public.manage_individual_permission('grant',$1,'pastoral','member')", [pastor]);
+    await assert.rejects(grant, /access_denied/);
+    await assert.rejects(() => template(12, false), /invalid/);
+    assert.equal(await template(12, true), await template(12, true));
+    assert.equal((await edit("save", 0, "sheet", [row])).source, "sheet");
+    await assert.rejects(() => edit("approve", 1), /forbidden/);
+    await actor(team);
+    assert.equal((await readWeek()).editor, false);
+    await assert.rejects(() => edit("save", 1, "app", [row]), /forbidden/);
+    await actor(owner);
+    await grant();
+    await actor(pastor);
+    const care = await get("select public.pastoral_followups() as value");
+    assert.equal(care[0].name, "Member");
+    assert.doesNotMatch(JSON.stringify(care), /private care notes/);
+    assert.equal((await edit("approve", 1)).approved, true);
+    await assert.rejects(() => get("select public.read_managed_announcement_snapshot($1) as value", [day]), /permission denied/);
+    await actor(operator);
+    const week = await get("select public.worship_week($1) as value", [day]);
+    assert.equal(week.materials.managedAds, true);
+    assert.equal(week.tasks.ads.state, "done");
+    const digest = week.materials.digest;
+    const checked = await get("select public.worship_week($1,p_revision=>$2,p_materials=>$3) as value",
+      [day, week.sourceRevision, { digest: "a".repeat(64), count: 1 }]);
+    assert.equal(checked.materials.digest, digest);
+    await assert.rejects(() => get("select public.worship_week($1,p_step=>'ads',p_revision=>$2,p_state=>'done',p_basis=>$3) as value",
+      [day, week.tasks.ads.revision, digest]), /check_ads/);
+    await assert.rejects(() => edit("save", 1, "app", [row]), /changed/);
+    await edit("save", 2, "app", [{ ...row, title: "New draft" }]);
+    await db.exec("reset role; set role service_role");
+    const draft = await get("select public.read_managed_announcement_snapshot($1) as value", [day]);
+    assert.deepEqual(draft, { source: "app", digest: null, rows: null });
+    assert.equal((await get("select public.read_bulletin_worship_sync($1) as value", [day])).source.adsDigest, null);
+    await db.exec("reset role");
+    assert.equal(await get("select rows->0->>'title' as value from app_private.announcement_approvals where sunday=$1", [day]), row.title);
+  } finally { await db.close(); }
+});

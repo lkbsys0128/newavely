@@ -32,6 +32,7 @@ const navIcons: Record<string, LucideIcon> = {
   "/feedback": MessageSquareText,
   "/permissions": ShieldCheck,
   "/audit": ScrollText,
+  "/pastoral": HandHeart,
 };
 
 const teamIcons: Record<WorshipTeam, LucideIcon> = {
