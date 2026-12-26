@@ -19,7 +19,7 @@
 }
 .mx .collection-heading > button[data-filtered="true"] { background: var(--interaction-selected); color: var(--interaction-selected-ink); }
 .mx .collection-heading > button svg { color: inherit; }
-:is(.mx-record-links, .mx-recent-list, .mx-note-history-list, .resource-page) {
+:is(.mx-record-links, .mx-recent-list, .mx-note-history-list, .resource-page, .mx-agenda, .mx-service) {
   --tone: var(--highlight-ink);
   --tone-blue: var(--accent-3);
   --tone-iris: var(--season-berry);
@@ -27,17 +27,17 @@
   --tone-rose: var(--season-berry);
 }
 @supports (color: oklch(from red l c h)) {
-  :is(.mx-record-links, .mx-recent-list, .mx-note-history-list, .resource-page) {
+  :is(.mx-record-links, .mx-recent-list, .mx-note-history-list, .resource-page, .mx-agenda, .mx-service) {
     --tone-blue: oklch(from var(--accent-3) l c 247);
     --tone-iris: oklch(from var(--season-berry) l c 301);
     --tone-mint: oklch(from var(--accent-3) l c 176);
     --tone-rose: oklch(from var(--season-berry) l c 31);
   }
 }
-.resource-symbol[data-tone="blue"], .mx-record-links [data-tone="blue"] { --tone: var(--tone-blue); }
+.resource-symbol[data-tone="blue"], :is(.mx-record-links, .mx-agenda) [data-tone="blue"] { --tone: var(--tone-blue); }
 .resource-symbol[data-tone="iris"], .mx-record-links [data-tone="iris"] { --tone: var(--tone-iris); }
-.resource-symbol[data-tone="rose"], .mx-record-links [data-tone="rose"] { --tone: var(--tone-rose); }
-.mx :is(.mx-entry, .mx-record-links a)[data-tone="mint"] { --tone: var(--tone-mint); }
+.resource-symbol[data-tone="rose"], :is(.mx-record-links, .mx-agenda) [data-tone="rose"] { --tone: var(--tone-rose); }
+.mx :is(.mx-entry, .mx-record-links a, .mx-agenda li)[data-tone="mint"] { --tone: var(--tone-mint); }
 
 .mx-record-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .mx .mx-record-links a {
@@ -61,6 +61,47 @@
 .mx .mx-record-links a:is(:hover, :active) { background: var(--surface-strong); }
 .mx .mx-record-links .mx-record-lead:is(:hover, :active) { background: var(--soft-strong); }
 .mx .mx-recent-title { font-size: .875rem; margin: 26px 0 6px; color: var(--secondary-ink); }
+
+.mx-service { margin-bottom: 10px; }
+.mx-service-lead {
+  position: relative; isolation: isolate; overflow: hidden; border-radius: 8px;
+  display: flex; align-items: center; background: var(--soft);
+}
+.mx-service-lead[data-confirmed="true"] {
+  --tone: var(--tone-mint);
+  background: color-mix(in srgb, var(--tone) 9%, var(--surface));
+}
+.mx .mx-service-lead .wave-line {
+  position: absolute; z-index: -1; margin: 0; width: 65%; right: -18%; bottom: 1%;
+  color: var(--tone); mask-image: linear-gradient(to right, transparent, currentColor 55%);
+}
+.mx-service-lead .wave-line path { stroke-width: 2; }
+.mx .mx-worship-toggle {
+  flex: 1; min-width: 0; align-self: stretch; flex-direction: column; align-items: start;
+  min-height: 116px; text-align: start; padding: 16px 12px 16px 18px; gap: 3px; color: var(--ink);
+}
+.mx-worship-toggle svg { color: var(--tone); margin-bottom: 5px; }
+.mx-worship-toggle strong { font-size: 1.1875rem; line-height: 1.4; font-weight: var(--font-weight-ui); }
+.mx-worship-toggle small { font-size: .8125rem; font-weight: 400; }
+.mx .mx-service-lead .mx-primary, .mx-worship-check {
+  width: auto; max-width: 40%; margin: 0 14px 0 0; min-height: 44px;
+  font-size: .875rem; word-break: keep-all; font-weight: var(--font-weight-ui);
+}
+.mx-worship-check { display: flex; align-items: center; gap: 6px; color: var(--tone); }
+.mx-worship-check:empty { display: none; }
+.mx-service :focus-visible { outline: 2px solid var(--highlight-ink); outline-offset: -3px; }
+.mx-worship-panel:not([hidden]) { margin-top: 8px; }
+.mx-agenda ul { margin: 0; padding: 0; list-style: none; }
+.mx-agenda li {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) 22px; align-items: center;
+  gap: 12px; min-height: 67px; padding-block: 10px; font-size: .9375rem;
+}
+.mx-agenda li + li { border-top: 1px solid var(--line); }
+.mx-agenda time { min-width: 4.5rem; font-variant-numeric: tabular-nums; }
+.mx-agenda time, .mx-agenda strong { font-weight: var(--font-weight-ui); }
+.mx-agenda time span { margin-inline-start: 3px; font-size: .75rem; font-weight: 400; color: var(--secondary-ink); }
+.mx-agenda small { font-size: .8125rem; margin-top: 3px; }
+.mx-agenda svg { color: var(--tone); }
 
 .mx .mx-note-history-search { width: 100%; margin: 0 0 12px; }
 .mx-note-history-filters { display: flex; column-gap: 22px; border-bottom: 1px solid var(--line); }
@@ -121,6 +162,10 @@
 .resource-manual { order: 1; flex-basis: 100%; min-width: 0; display: grid; gap: 6px; padding-bottom: 12px; font-size: .875rem; }
 .resource-manual input { width: 100%; min-width: 0; font-size: 1rem; }
 @media (max-width: 360px) {
+  .mx .mx-worship-toggle { padding-inline: 12px 4px; }
+  .mx-worship-toggle strong { font-size: 1.0625rem; }
+  .mx .mx-service-lead .mx-primary, .mx-worship-check { margin-inline-end: 10px; font-size: .8125rem; }
+  .mx-agenda li { gap: 8px; }
   .mx .mx-record-links a { padding-inline: 12px; }
   .mx-record-links strong { font-size: .875rem; }
   .mx-note-history-filters { column-gap: 15px; }

@@ -281,30 +281,6 @@
   margin-bottom: 20px;
   border-block: 1px solid var(--line);
 }
-.mx .mx-worship-toggle .mx-worship-check {
-  color: var(--accent-3);
-}
-.mx .mx-worship-toggle:has(.mx-worship-check) .mx-worship-summary {
-  color: var(--ink);
-  font-weight: var(--font-weight-ui);
-}
-.mx .mx-worship-announcement {
-  position: absolute;
-  clip-path: inset(50%);
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-}
-.mx .mx-worship-summary:empty {
-  margin-top: 0;
-}
-.mx .mx-worship-toggle[aria-expanded="true"] {
-  color: var(--interaction-selected-ink);
-  border-color: var(--interaction-selected-border);
-}
-.mx .mx-worship-toggle[aria-expanded="true"] svg:last-child {
-  transform: rotate(180deg);
-}
 .mx .mx-worship-panel:not([hidden]) {
   padding-inline-start: 12px;
   border-inline-start: 2px solid var(--interaction-selected-border);
@@ -312,9 +288,6 @@
 .mx .mx-worship-panel .mx-block {
   border-top: 0;
   padding: 12px 0 0;
-  margin-top: 0;
-}
-.mx .mx-worship-panel .mx-primary {
   margin-top: 0;
 }
 .mx .mx-block {
