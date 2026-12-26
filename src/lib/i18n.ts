@@ -2,6 +2,7 @@ import { inboxKo, inboxEn } from "./inbox-messages";
 import { sermonKo, sermonEn } from "./sermon-messages";
 import { worshipKo, worshipEn } from "./worship-messages";
 import { worshipMusicKo, worshipMusicEn } from "./worship-music-messages";
+import { pastoralKo, pastoralEn } from "./pastoral-messages";
 import { spaceKo, spaceEn } from "./space-messages";
 import { auditKo, auditEn } from "./audit-messages";
 import { aiSkillKo, aiSkillEn } from "./ai-skill-messages";
@@ -261,6 +262,7 @@ const ko = {
   ...sermonKo,
   ...worshipKo,
   ...worshipMusicKo,
+  ...pastoralKo,
   editDeleteConfirm: "이 항목을 삭제할까요?",
   editDeleteLabel: "삭제",
   editTemplateReplace: "현재 내용으로 변경",
@@ -621,6 +623,7 @@ const en: Record<MessageKey, string> = {
   ...sermonEn,
   ...worshipEn,
   ...worshipMusicEn,
+  ...pastoralEn,
   ...aiSkillEn,
   bulletinCommunity: "Newave Community", bulletinWorshipTab: "Worship", bulletinNewsTab: "News", bulletinInfoTab: "Info", bulletinTabs: "Bulletin sections", bulletinCommunityLinks: "Community Links", bulletinNoLinks: "No links available.", bulletinWorshipOrder: "Order of Worship", bulletinPeople: "Our Leaders", bulletinReadBible: "Read Scripture (Korean)",
   bulletinEditLanguage: "Editing language", bulletinTranslationHelp: "Items without English text, or whose Korean source has changed, are shown in Korean.", bulletinTranslationStale: "The source has changed. Review and update the English text.", bulletinEnglishTitle: "Title (English)", bulletinEnglishBody: "Content (English)", bulletinEnglishPerson: "Leader (English)", bulletinEnglishLinkTitle: "Link label (English)", bulletinEnglishLinkDescription: "Link description (English)", bulletinEnglishNote: "Notes (English)",
@@ -783,6 +786,9 @@ export const navMessageKeys: Record<string, MessageKey> = {
   "/space": "mxSpace", "/community": "mxCommunity", "/space/notes": "mxNotes",
   "/space/prayers": "mxPrayers", "/space/attendance": "mxVisits",
   "/sermons": "sermons",
+  "/pastoral": "pastoralTitle", "/pastoral/care": "pastoralCare",
+  "/worship/announcements": "adsWorkspace", "/worship/announcements/templates": "adsTemplates",
+  "/prayer/request": "pastoralPrayerRequest",
   "/guide": "firstVisitGuide",
   "/worship": "wwWeeklyPrep",
   "/worship/teams/music": "wwBand", "/worship/teams/service": "wwOps",

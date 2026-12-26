@@ -15,6 +15,7 @@ export type Materials = {
   driveError?: boolean;
   sheetError?: boolean;
   sheetPending?: boolean;
+  managedAds?: boolean;
   sheetId?: number;
   sheetIssue?: "wrong_week" | "ambiguous_link" | "no_opening" | "layout";
 };
@@ -104,6 +105,7 @@ export function materialLabel(week: Week, key: Step) {
   if (key === "script") return firstSunday(week.day) ? "wwBoth" : "wwOpening";
   if (key === "music" && isNativeWorshipMusic(week.tasks.music)) return "worshipMusicTitle";
   if (!m) return "wwUnchecked";
+  if (key === "ads" && m.managedAds) return adsConfirmed(week) ? "wwApproved" : "adsPending";
   if (key === "ads" && m.sheetPending) return "wwAdsLater";
   if (key === "music") return m.docsError ? "wwUnavailable" : m.tab ? "wwTab" : "wwMissing";
   if (key === "ads") return m.sheetError ? "wwRetrySheet" : adsConfirmed(week) ? "wwApproved" : "wwSheet";
