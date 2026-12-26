@@ -14,6 +14,7 @@ export const worshipTeams = {
 export type WorshipTeam = keyof typeof worshipTeams;
 export const worshipTeamIds = Object.keys(worshipTeams) as WorshipTeam[];
 const teamPath = "/worship/teams/";
+const ministryPath = "/ministry/";
 export const commonWorshipTasks = ["sermon", "script"] as const;
 export type WorshipView = { team?: WorshipTeam; task?: Step };
 export type WorshipPreviewParams = Record<string, string>;
@@ -24,6 +25,10 @@ export function parseWorshipTeam(value?: string): WorshipTeam | undefined {
 
 export function worshipTeamForPath(pathname: string): WorshipTeam | undefined {
   return pathname.startsWith(teamPath) ? parseWorshipTeam(pathname.slice(teamPath.length)) : undefined;
+}
+
+export function ministryTeamHref(team: WorshipTeam) {
+  return `${ministryPath}${team}`;
 }
 
 export function tasksForWorshipView(team?: WorshipTeam): readonly Step[] {

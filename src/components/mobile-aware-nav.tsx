@@ -4,14 +4,14 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import {
-  BookOpenText, CalendarDays, ChevronDown, CircleHelp, CircleUserRound, ClipboardCheck, HandHeart, ListChecks,
-  House, LayoutDashboard, Link2, MessageSquareText, Network, Newspaper, ScrollText,
+  BookOpenText, CalendarDays, ChevronDown, CircleHelp, CircleUserRound, ClipboardCheck, ClipboardList, HandHeart, ListChecks,
+  House, LayoutDashboard, Link2, MessageSquareText, Music2, Network, Newspaper, Presentation, ScrollText,
   ShieldCheck, UserRoundPlus, UsersRound, type LucideIcon,
 } from "lucide-react";
-import { getActiveNavHref, groupNavItems, type NavItem } from "@/lib/navigation";
+import { getActiveNavHref, groupNavItems, visibleWorshipTeams, type NavItem } from "@/lib/navigation";
 import { useLanguage } from "@/components/language-provider";
 import { navMessageKeys } from "@/lib/i18n";
-import { worshipHref, worshipTeamForPath, worshipTeamIds, worshipTeams } from "@/lib/worship-workspaces";
+import { ministryTeamHref, worshipHref, worshipTeamForPath, worshipTeams, type WorshipTeam } from "@/lib/worship-workspaces";
 
 const navIcons: Record<string, LucideIcon> = {
   "/": House,
@@ -27,12 +27,15 @@ const navIcons: Record<string, LucideIcon> = {
   "/prayer": HandHeart,
   "/bulletin": Newspaper,
   "/sermons": BookOpenText,
-  "/worship": ListChecks,
   "/links": Link2,
   "/guide": CircleHelp,
   "/feedback": MessageSquareText,
   "/permissions": ShieldCheck,
   "/audit": ScrollText,
+};
+
+const teamIcons: Record<WorshipTeam, LucideIcon> = {
+  music: Music2, service: Presentation, welcome: HandHeart, groups: UsersRound, admin: ClipboardList,
 };
 
 type NavProps = { items: readonly NavItem[]; onNavigate: () => void };
@@ -53,17 +56,17 @@ function NavigationList({ items, onNavigate, date }: NavProps & { date?: string 
   const { t, locale } = useLanguage();
   const activeHref = getActiveNavHref(pathname, items);
   const activeTeam = worshipTeamForPath(pathname);
-  const inTeam = activeTeam !== undefined;
   const worshipDay = activeHref === "/worship" ? date : undefined;
+  const homeItem = items.find(item => item.href === "/");
   const worshipItem = items.find(item => item.href === "/worship");
-  const visibleTeams = worshipItem?.worshipTeams ?? worshipTeamIds;
+  const visibleTeams = visibleWorshipTeams(worshipItem);
+  const sections = groupNavItems(items.filter(item => item.href !== "/"));
 
-  function renderItem({ href, label, worshipTeams: scopedTeams }: NavItem) {
+  function renderItem({ href, label }: NavItem) {
     const Icon = navIcons[href] ?? Link2;
-    const destination = href === "/worship" ? worshipHref({ team: scopedTeams?.[0] }, worshipDay) : href;
     return (
-      <Link aria-current={activeHref === href && !(href === "/worship" && inTeam) ? "page" : undefined}
-        href={destination} prefetch={false} key={href} onNavigate={onNavigate}>
+      <Link aria-current={activeHref === href ? "page" : undefined}
+        className={href === "/" ? "nav-home" : undefined} href={href} prefetch={false} key={href} onNavigate={onNavigate}>
         <Icon className="nav-icon" size={22} strokeWidth={1.75} aria-hidden="true" />
         <span>{navMessageKeys[href] ? t(navMessageKeys[href]) : label}</span>
       </Link>
@@ -72,20 +75,45 @@ function NavigationList({ items, onNavigate, date }: NavProps & { date?: string 
 
   return (
     <nav className="nav-list" id="primary-navigation" lang={locale} aria-label={t("sections")} tabIndex={0}>
-      {groupNavItems(items).map(section => (
+      {homeItem && renderItem(homeItem)}
+      {sections.map(section => (
         <section className="nav-purpose" aria-labelledby={`nav-heading-${section.id}`} key={section.id}>
           <h2 id={`nav-heading-${section.id}`}>{t(section.label)}</h2>
-          <div className={section.id === "worship" ? "nav-purpose-items nav-worship-shortcuts" : "nav-purpose-items"}>
-            {section.items.map(renderItem)}
-          </div>
-          {section.id === "worship" && section.items.some(item => item.href === "/worship") && (
-            <details className="nav-worship-teams" key={pathname} open={inTeam || undefined}>
-              <summary><span>{t("wwTeamPages")}</span><ChevronDown size={16} aria-hidden="true" /></summary>
-              {visibleTeams.map(team => <Link key={team} href={worshipHref({ team }, worshipDay)}
-                aria-current={inTeam && activeTeam === team ? "page" : undefined} prefetch={false} onNavigate={onNavigate}>
-                {t(worshipTeams[team].title)}
-              </Link>)}
-            </details>
+          {section.id === "ministry" ? (
+            <>
+              <div className="nav-ministry-teams">
+                {visibleTeams.map(team => {
+                  const href = ministryTeamHref(team);
+                  const Icon = teamIcons[team];
+                  return <Link key={team} href={href} aria-current={pathname === href ? "page" : undefined}
+                    prefetch={false} onNavigate={onNavigate}>
+                    <Icon className="nav-icon" size={18} strokeWidth={1.75} aria-hidden="true" />
+                    <span>{t(worshipTeams[team].title)}</span>
+                  </Link>;
+                })}
+              </div>
+              <details className="nav-worship-teams" key={pathname} open={activeHref === "/worship" || undefined}>
+                <summary>
+                  <ListChecks className="nav-icon" size={22} strokeWidth={1.75} aria-hidden="true" />
+                  <span>{t("wwTitle")}</span>
+                  <ChevronDown className="nav-worship-chevron" size={16} aria-hidden="true" />
+                </summary>
+                <div className="nav-worship-team-links">
+                  {worshipItem && !worshipItem.worshipTeams && <Link className="nav-worship-overview"
+                    href={worshipHref({}, worshipDay)} aria-current={activeHref === "/worship" && !activeTeam ? "page" : undefined}
+                    prefetch={false} onNavigate={onNavigate}><span>{t("wwOverview")}</span></Link>}
+                  {visibleTeams.map(team => <Link key={team} href={worshipHref({ team }, worshipDay)}
+                    aria-label={`${t(worshipTeams[team].title)} · ${t("wwWeeklyPrep")}`}
+                    aria-current={activeTeam === team ? "page" : undefined} prefetch={false} onNavigate={onNavigate}>
+                    <span>{t(worshipTeams[team].title)}</span>
+                  </Link>)}
+                </div>
+              </details>
+            </>
+          ) : (
+            <div className={section.id === "worship" ? "nav-purpose-items nav-worship-shortcuts" : "nav-purpose-items"}>
+              {section.items.map(renderItem)}
+            </div>
           )}
         </section>
       ))}

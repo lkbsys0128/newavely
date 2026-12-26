@@ -1,10 +1,11 @@
 import type { IndividualKey } from "./permission-center";
 import type { MessageKey } from "./i18n";
-import type { WorshipTeam } from "./worship-workspaces";
+import { worshipTeamIds, type WorshipTeam } from "./worship-workspaces";
 import { hasPermission, type Permission, type Role } from "./rbac";
 
 const navSections = [
   ["worship", "navWorship"],
+  ["ministry", "navMinistry"],
   ["community", "navCommunity"],
   ["personal", "navPersonal"],
   ["operations", "navOperations"],
@@ -23,7 +24,7 @@ export type NavItem = {
 };
 
 const registry: NavItem[] = [
-  { href: "/", label: "홈", section: "community" },
+  { href: "/", label: "홈", section: "community", public: true },
   { href: "/operations/overview", label: "운영 현황", section: "operations", hiddenForRoles: ["member"] },
   { href: "/profile", label: "내 프로필", section: "personal" },
   { href: "/members", label: "멤버", section: "operations", requiredPermission: "members:read", hiddenForRoles: ["assistant", "welcome", "member"] },
@@ -33,7 +34,7 @@ const registry: NavItem[] = [
   { href: "/calendar", label: "캘린더", section: "community" },
   { href: "/prayer", label: "오늘의 기도회", section: "worship", public: true },
   { href: "/bulletin", label: "주보", section: "worship", public: true },
-  { href: "/worship", label: "이번 주 예배", section: "worship", requiredPermission: "roles:manage" },
+  { href: "/worship", label: "이번 주 예배", section: "ministry", requiredPermission: "roles:manage" },
   { href: "/sermons", label: "설교 자료", section: "resources", requiredPermission: "roles:manage" },
   { href: "/links", label: "링크", section: "resources", requiredPermission: "links:read", public: true },
   { href: "/guide", label: "처음 이용 안내", section: "resources", public: true },
@@ -46,20 +47,27 @@ const registry: NavItem[] = [
 
 export const navItems = registry.filter(item => !item.feature);
 
-export function getVisibleNavItems(role: Role | null, access: readonly IndividualKey[] = [], memberExperience = false) {
+export function getVisibleNavItems(role: Role | null, access: readonly IndividualKey[] = [], memberExperience = false,
+  assignedTeams: readonly WorshipTeam[] = [],
+) {
   const availableItems = memberExperience ? registry : navItems;
   if (!role) return availableItems.filter((item) => item.public);
 
-  return availableItems.filter((item) => {
-    if (item.hiddenForRoles?.includes(role)) return false;
+  return availableItems.flatMap((item) => {
+    if (item.hiddenForRoles?.includes(role)) return [];
     if (item.href === "/worship" && (role === "leader" || access.some(key =>
-      ["ministryLead","sermons","bulletin","publish","sheetSync"].includes(key)))) return true;
-    if (item.href === "/sermons" && access.includes("sermons")) return true;
-    if (item.href === "/attendance" && (access.includes("attendanceCheck") || access.includes("attendanceManage"))) return true;
-    if (item.href === "/new-family" && access.includes("newFamily")) return true;
-    if (!item.requiredPermission) return true;
-    return hasPermission(role, item.requiredPermission);
+      ["ministryLead","sermons","bulletin","publish","sheetSync"].includes(key)))) return [item];
+    if (item.href === "/sermons" && access.includes("sermons")) return [item];
+    if (item.href === "/attendance" && (access.includes("attendanceCheck") || access.includes("attendanceManage"))) return [item];
+    if (item.href === "/new-family" && access.includes("newFamily")) return [item];
+    if (!item.requiredPermission || hasPermission(role, item.requiredPermission)) return [item];
+    if (item.href === "/worship" && assignedTeams.length) return [{ ...item, worshipTeams: assignedTeams }];
+    return [];
   });
+}
+
+export function visibleWorshipTeams(item?: NavItem): readonly WorshipTeam[] {
+  return item?.href === "/worship" ? item.worshipTeams ?? worshipTeamIds : [];
 }
 
 export function groupNavItems(items: readonly NavItem[]) {

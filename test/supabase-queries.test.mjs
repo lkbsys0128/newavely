@@ -246,8 +246,10 @@ test("management pages keep operator workflow anchors while opening task-specifi
 
 test("primary navigation uses decorative line icons and keeps translated labels", () => {
   for (const [, href] of navigationSource.matchAll(/href: "(\/[^"]*)"/g)) {
+    if (href === "/worship") continue;
     assert.ok(mobileAwareNavSource.includes(`"${href}": `), `missing icon for ${href}`);
   }
+  assert.match(mobileAwareNavSource, /<summary>\s*<ListChecks className="nav-icon"[^>]*aria-hidden="true"/);
   assert.match(mobileAwareNavSource, /<Icon className="nav-icon"[^>]*aria-hidden="true"/);
   assert.match(mobileAwareNavSource, /t\(navMessageKeys\[href\]\)/);
   assert.doesNotMatch(mobileAwareNavSource, /getSectionEmoji/);
@@ -489,9 +491,10 @@ test("attendance extra counts load through page data and save through a separate
 });
 
 test("primary navigation hides pages without the current role permission", () => {
-  assert.match(layoutSource, /role: navRole, signedIn[\s\S]*?await Promise\.all\(\[\s*cookies\(\), getCurrentNavState\(\), getSeasonalSetting\(\)/);
-  assert.match(layoutSource, /if \(!isRegisteredMember\(data\)\) return \{ role: null, signedIn: true \}/);
-  assert.match(layoutSource, /getVisibleNavItems\(navRole, access, spaceEnabled\)/);
+  const renderNav = readFileSync(new URL("../src/lib/supabase/render-navigation.ts", import.meta.url), "utf8");
+  assert.match(layoutSource, /role: navRole, signedIn[\s\S]*?await Promise\.all\(\[\s*cookies\(\), getRenderNavigation\(\), getSeasonalSetting\(\)/);
+  assert.match(renderNav, /if \(!isRegisteredMember\(data\)\) return \{ role: null, signedIn: true \}/);
+  assert.match(renderNav, /getVisibleNavItems\(role, access, spaceEnabled, teams \?\? \[\]\)/);
   assert.match(layoutSource, /<NavigationMenu items=\{visibleNavItems\}/);
   assert.match(navigationSource, /\{ href: "\/calendar", label: "캘린더", section: "community" \}/);
   assert.match(navigationSource, /requiredPermission: "new-family:read"/);
