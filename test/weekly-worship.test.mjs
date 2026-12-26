@@ -244,8 +244,9 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
     await db.transaction(async(tx)=>{ await tx.exec(migration); });
     assert.deepEqual((await existingPermissions()).rows,before);
     const assignmentMigration = read("db/109_worship_team_assignments.sql");
-    const announcementMigration = read("db/110_worship_announcement_team.sql");
-    assert.ok(schema.includes(assignmentMigration) && schema.endsWith(announcementMigration));
+    assert.ok(schema.indexOf(assignmentMigration, migrationStart + migration.length) > 0);
+    const announcementMigration = read("db/111_worship_announcement_team.sql");
+    assert.ok(schema.indexOf(announcementMigration) > schema.indexOf(assignmentMigration));
     await db.transaction(async tx => { await tx.exec(assignmentMigration); });
     await db.transaction(async tx => { await tx.exec(announcementMigration); });
     // Match the exposed members table grants omitted from this schema fixture slice.

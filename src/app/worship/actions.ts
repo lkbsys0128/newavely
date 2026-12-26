@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { syncBulletinWorshipDraft } from "@/lib/bulletin-worship-sync-server";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { upcomingSunday } from "@/lib/sermons";
 import { seattleDate } from "@/lib/prayer-meetings";
@@ -27,7 +28,7 @@ const request = z.object({
 }).strict();
 
 export async function worshipAction(input: z.input<typeof request>): Promise<
-  {week: Week} | {error: MessageKey}> {
+  {week: Week; syncDeferred?: boolean} | {error: MessageKey}> {
   const parsed = request.safeParse(input);
   if (!parsed.success) return {error:"wwError"};
   const {day, update, sync} = parsed.data;
@@ -41,6 +42,7 @@ export async function worshipAction(input: z.input<typeof request>): Promise<
     if (!user) return {error:"wwForbidden"};
     const checkAds = current && update?.state==="done" && (update.key==="ads" || usesAds(update.key));
     let materials, review;
+    let confirmedAds: Awaited<ReturnType<typeof announcements>> | undefined;
     const publishing=update?.key==="script" && update.state==="done";
     if (publishing && (!current || !update.reviewed)) return {error:"mcReview"};
     if (update?.key==="script" && !publishing && update.state!=="review") return {error:"mcReview"};
@@ -59,6 +61,7 @@ export async function worshipAction(input: z.input<typeof request>): Promise<
         try { sheet=await announcements(day); }
         catch (error) {return {error:sheetErrorLabel(error instanceof WorshipSheetError?error.issue:undefined)};}
         if (sheet.digest!==week.materials.digest || sheet.digest!==update?.digest) return {error:"wwSheetChanged"};
+        if (update?.key==="ads") confirmedAds=sheet;
         if (publishing) {
           const task=week.tasks.script;
           if (!task || task.revision!==update.revision || task.state!=="review" || task.script!==update.script) return {error:"wwConflict"};
@@ -84,7 +87,14 @@ export async function worshipAction(input: z.input<typeof request>): Promise<
     if (error?.message==="review_required") return {error:"mcReview"};
     if (error?.message==="check_ads") return {error:"wwCheckAds"};
     if (error || !data) return {error: error?.code==="42501" ? "wwForbidden" : error?.message==="changed" ? "wwConflict" : "wwError"};
-    return {week:withLinks({...data,currentSunday:sunday,editor:data.editor && day>=sunday})};
+    const syncResult = confirmedAds ? await syncBulletinWorshipDraft(day, { ads: confirmedAds })
+      : update?.key === "sermon" && update.state === "done" ? await syncBulletinWorshipDraft(day, { sermonOnly: true })
+      : undefined;
+    const syncDeferred = syncResult && ("error" in syncResult
+      ? syncResult.error === "unavailable" || syncResult.error === "stale" : syncResult.view.adsUnavailable);
+    const syncedDraft = syncResult && "view" in syncResult && syncResult.view.updated > 0;
+    return {week:withLinks({...data,currentSunday:sunday,editor:data.editor && day>=sunday,
+      ...(syncedDraft && { bulletin:"draft" })}),syncDeferred};
   } catch { return {error:"wwError"}; }
 }
 
@@ -114,6 +124,7 @@ export async function setNextWorshipOpen(day:string,open:boolean):Promise<{week:
     if (!user) return {error:"wwForbidden"};
     const {error}=await supabase.rpc("set_worship_week_open",{p_day:day,p_open:open});
     if (error) return {error:error.code==="42501"?"wwForbidden":error.message==="invalid_day"?"wwLocked":"wwError"};
+    if (open) await syncBulletinWorshipDraft(day, { sermonOnly: true });
     return worshipAction({day:sunday});
   } catch { return {error:"wwError"}; }
 }

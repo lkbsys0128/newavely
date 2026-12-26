@@ -30,7 +30,7 @@ export function SermonManager({ initial, today, loadError = false }: { initial: 
   function save(state: "draft" | "ready") { startTransition(async () => {
     try {
     const result = await saveSermon({ id: selected?.id ?? null, version: selected?.version ?? 0, state, data });
-    if (result.sermon) { const sermon = result.sermon; setSelected(sermon); setData(sermon.data); setDirty(false); setMessage("sermonSaved");
+    if (result.sermon) { const sermon = result.sermon; setSelected(sermon); setData(sermon.data); setDirty(false); setMessage(result.syncDeferred ? "worshipSyncSourceSaved" : "sermonSaved");
       setList(old => [{ id: sermon.id, version: sermon.version, state: sermon.state, updated_at: sermon.updated_at, ...{ date: sermon.data.date, title: sermon.data.title, preacher: sermon.data.preacher } }, ...old.filter(item => item.id !== sermon.id)]);
     } else setMessage(result.error ?? "sermonSaveFailed");
     } catch { setMessage("sermonSaveFailed"); }

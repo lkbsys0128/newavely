@@ -268,6 +268,7 @@ test("worship host draft: live unconfirmed notices allow drafts but not AI; rech
       assert.doesNotMatch(JSON.stringify(input),/private name|Opening B/);
       return {text:input.instructions==="change time"?"오후 8시":"새로운 안내입니다.",warnings:[]};
     }}, "@/lib/supabase/service-role":{},
+    "@/lib/bulletin-worship-sync-server":{syncBulletinWorshipDraft:async()=>{throw new Error("unexpected draft sync");}},
     "@/lib/prayer-meetings":{seattleDate:()=>day},
     "@/lib/supabase/request-auth":{getRequestAuth:async()=>({user:{},supabase:{rpc:async()=>({
       data:{...week,canImport:access},

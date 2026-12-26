@@ -12,7 +12,7 @@ import { isScriptureRow, emptyBulletinContent, newBulletinRow, withCongregationL
 import type { Bulletin } from "@/lib/bulletin";
 import { PrayerBiblePicker } from "./prayer-bible-picker";
 import { BulletinAnnouncementSync } from "./bulletin-announcement-sync";
-import { editAnnouncementLink, resetCopiedSheetLinks } from "@/lib/bulletin-sync-review";
+import { editAnnouncementLink, isSheetAnnouncement, resetCopiedSheetLinks } from "@/lib/bulletin-sync-review";
 import { saveWebBulletin, uploadBulletinAsset } from "@/app/bulletin/actions";
 import { useLanguage } from "./language-provider";
 import { reflectionParagraphs } from "@/lib/bulletin-reflection";
@@ -45,7 +45,7 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
   const [activeSection, setActiveSection] = useState(-1);
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
   const [message, setMessage] = useState(copy && (bulletin?.draft_content || bulletin?.content)?.sections[1].rows
-    .some(row => row.id.startsWith("sheet-") && row.url) ? t("bulletinCopyLinks") : "");
+    .some(row => isSheetAnnouncement(row) && row.url) ? t("bulletinCopyLinks") : "");
   const [generating, setGenerating] = useState(false);
   const [saving, startTransition] = useTransition();
   const roster = useBulletinPrayerRoster(date, copy || !bulletin, setContent);

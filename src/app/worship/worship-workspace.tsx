@@ -43,10 +43,14 @@ export async function WorshipWorkspace({ params, team }: { params: WorshipParams
     if (!diagnostics?.report) notFound();
     return <main className="main-content"><SourceReport day={day} report={diagnostics.report} /></main>;
   }
-  const shortcuts = team === "welcome" || team === "groups" || team === "admin"
-    ? worshipTeamShortcutPaths(team, await getRenderNavigation()) : [];
+  const showTeamShortcuts = team === "welcome" || team === "groups" || team === "admin";
+  const checkBulletinAccess = team === "service" && day >= current && result.week.canBulletin;
+  const navigation = showTeamShortcuts || checkBulletinAccess ? await getRenderNavigation() : null;
+  const shortcuts = showTeamShortcuts && navigation ? worshipTeamShortcutPaths(team, navigation) : [];
+  const canSyncBulletin = Boolean(checkBulletinAccess && navigation &&
+    (navigation.role === "owner" || navigation.role === "admin" || navigation.access.includes("bulletin")));
   return <main className="main-content">
     <WorshipBoard key={`${day}:${team ?? ""}:${task ?? ""}`} initial={result.week} current={current}
-      team={team} task={task} shortcuts={shortcuts} permittedTeams={permittedTeams} canDiagnose={!!diagnostics} />
+      team={team} task={task} canSyncBulletin={canSyncBulletin} shortcuts={shortcuts} permittedTeams={permittedTeams} canDiagnose={!!diagnostics} />
   </main>;
 }
