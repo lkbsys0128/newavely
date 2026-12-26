@@ -5,6 +5,11 @@ export const topics = {
   access: "inboxAccess", admin: "inboxAdmin",
 } as const satisfies Record<string, MessageKey>;
 export type Topic = keyof typeof topics;
+export const ministryTopics = {
+  group: "inboxGroups", family: "inboxFamilies", worship: "inboxPreparation", system: "inboxSystem",
+} as const satisfies Record<string, MessageKey>;
+export type MinistryTopic = keyof typeof ministryTopics;
+export type InboxTopic = Topic | MinistryTopic;
 
 const destinations = {
   bulletin: ["inboxBulletin", "/bulletin"],
@@ -18,18 +23,34 @@ const destinations = {
   approved: ["inboxApproved", "/permissions#my-access"],
   rejected: ["inboxRejected", "/permissions#my-access"],
   revoked: ["inboxRevoked", "/permissions#my-access"],
+  groupArrival: ["inboxGroupArrival", "/community?kind=group"],
+  familyArrival: ["inboxFamilyArrival", "/new-family"],
+  sermonReady: ["inboxSermonReady", "/worship"],
+  musicNeeded: ["inboxMusicNeeded", "/worship"],
+  adsReady: ["inboxAdsReady", "/worship"],
+  scriptReady: ["inboxScriptReady", "/worship"],
+  sourceError: ["inboxSourceError", "/worship"],
+  prayerFailed: ["inboxPrayerFailed", "/prayer#prayer-usage"],
+  bulletinFailed: ["inboxBulletinFailed", "/bulletin"],
+  prayerUsage: ["inboxPrayerUsage", "/prayer#prayer-usage"],
 } as const satisfies Record<string, [MessageKey,string]>;
 
 export type InboxItem = {
   id: string; kind: keyof typeof destinations; important: boolean; read: boolean;
   date: string | null; at: string; prayerId: string | null;
 };
-export type Inbox = { items: InboxItem[]; muted: Topic[]; manager: boolean };
+export type Inbox = { items: InboxItem[]; muted: InboxTopic[]; manager: boolean; available: MinistryTopic[] };
+
+export function inboxOptions(box: Inbox | null) {
+  const common = (Object.keys(topics) as Topic[]).filter(key => key !== "admin" || box?.manager);
+  return [...common, ...(Object.keys(ministryTopics) as MinistryTopic[]).filter(key => box?.available?.includes(key))];
+}
 
 export function inboxDestination(item: InboxItem) {
   const [label, path] = destinations[item.kind];
   const title = !item.important ? label : item.kind === "prayer" ? "inboxPrayerChanged" : "inboxBulletinChanged";
-  const href = path === "/prayer" && item.prayerId ? path + "?id=" + encodeURIComponent(item.prayerId) : path;
+  const href = path === "/prayer" && item.prayerId ? path + "?id=" + encodeURIComponent(item.prayerId)
+    : path === "/worship" && item.date ? path + "?date=" + encodeURIComponent(item.date) : path;
   return { title, href } as const;
 }
 

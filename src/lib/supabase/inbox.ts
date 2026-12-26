@@ -1,10 +1,10 @@
-import type { Inbox, Topic } from "../inbox";
+import type { Inbox, InboxTopic } from "../inbox";
 import { createClient } from "./browser";
 
-export type InboxChange = { p_read: string[] } | { p_muted: Topic[] };
+export type InboxChange = { p_read: string[] } | { p_muted: InboxTopic[] };
 
 export async function loadInbox(change?: InboxChange): Promise<Inbox> {
-  const {data, error} = await createClient().rpc("member_inbox", change ?? {}).abortSignal(AbortSignal.timeout(12000));
+  const {data, error} = await createClient().rpc("member_inbox_v2", change ?? {}).abortSignal(AbortSignal.timeout(12000));
   if (error || !Array.isArray(data?.items) || !Array.isArray(data?.muted)) throw new Error("inbox unavailable");
   return data;
 }
