@@ -46,14 +46,21 @@ test("prayer page has no duplicate sign-in action", () => {
 });
 
 test("guest home places sign-in, the guide and privacy link between the public bulletin and shortcuts", () => {
-  const nav = read("../src/components/member-space/navigation.tsx");
-  const cover = nav.split("export function GuestCover")[1];
-  assert.match(cover, /<Login viewer="guest" path="\/" \/>/);
-  assert.match(cover, /\{edition\}\s*<div className="mx-guest-access">\s*<div className="mx-guest-sign-in">\s*<Login viewer="guest"[^>]*\/>\s*<div className="mx-guest-assistance">\s*<Link href="\/guide"[^>]*>\{t\("firstVisitGuide"\)\}<\/Link>\s*<HomePrivacyLink \/>\s*<\/div>\s*<\/div>\s*<nav className="mx-guest-shortcuts"/);
-  assert.match(nav, /<Link href="\/privacy"[^>]*>\{t\("privacyLink"\)\}<\/Link>/);
+  const language = { useLanguage: () => ({ locale: "ko", t: key => key }) };
+  const { GuestCover } = appModuleLoader({
+    mocks: { "@/components/language-provider": language, "../language-provider": language },
+  })("src/components/member-space/navigation.tsx");
+  const $ = load(renderToStaticMarkup(createElement(GuestCover, { edition: createElement("article") })));
+  assert.equal($("article + .mx-guest-access .mx-guest-sign-in #sign-in + .mx-guest-assistance").length, 1);
+  const links = $(".mx-guest-assistance a");
+  assert.deepEqual(links.map((_, el) => $(el).attr("href")).get(), ["/guide", "/privacy"]);
+  assert.deepEqual(links.map((_, el) => $(el).text()).get(), ["firstVisitGuide", "privacyLink"]);
+  assert.equal(links.find('svg[aria-hidden="true"]').length, 2);
+  assert.equal($(".mx-guest-sign-in + .mx-guest-shortcuts a .mx-shortcut-compact").length, 4);
   const styles = read("../src/app/mobile-first.css");
   assert.match(styles, /\.mx-cover-guest \.mx-guest-access \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
-  assert.doesNotMatch(cover, /<footer>|THE WEEKLY WAVE|mxGroup/);
+  assert.equal($("footer").length, 0);
+  assert.doesNotMatch($(".mx-cover-guest").text(), /THE WEEKLY WAVE|mxGroup/);
 });
 
 test("the public privacy policy renders the operational retention and AI notice in both languages", () => {

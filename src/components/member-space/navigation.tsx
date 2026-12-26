@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight, Bell, BookOpen, CalendarDays, ChevronRight, House, Link2, UserRound, Users } from "lucide-react";
+import { ArrowUpRight, Bell, BookOpen, CalendarDays, ChevronRight, Compass, House, Link2, ShieldCheck, UserRound, Users } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import type { Actor, Sessions } from "@/lib/member-space";
 import { useLanguage } from "../language-provider";
@@ -105,16 +105,11 @@ export function OpenCheckIns({ actor }: { actor: Actor }) {
 }
 
 const guestShortcuts = [
-  ["/prayer", "mxPrayer", BookOpen],
-  ["/bulletin#calendar", "mxCalendar", CalendarDays],
-  ["/bulletin#news", "mxNews", Bell],
-  ["/links", "mxLinks", Link2],
+  ["/prayer", "mxPrayer", "mxPrayerTab", BookOpen],
+  ["/bulletin#calendar", "mxCalendar", "bulletinCalendarTab", CalendarDays],
+  ["/bulletin#news", "mxNews", "homeNewsShort", Bell],
+  ["/links", "mxLinks", "links", Link2],
 ] as const;
-
-function HomePrivacyLink() {
-  const { locale, t } = useLanguage();
-  return <Link href="/privacy" prefetch={false} className="home-privacy-link" lang={locale}>{t("privacyLink")}</Link>;
-}
 
 export function GuestCover({ edition }: { edition: ReactNode }) {
   const { t, locale } = useLanguage();
@@ -130,15 +125,22 @@ export function GuestCover({ edition }: { edition: ReactNode }) {
         <div className="mx-guest-sign-in">
           <Login viewer="guest" path="/" />
           <div className="mx-guest-assistance">
-            <Link href="/guide" prefetch={false} className="mx-guest-guide">{t("firstVisitGuide")}</Link>
-            <HomePrivacyLink />
+            <Link href="/guide" prefetch={false}>
+              <Compass size={17} aria-hidden />
+              {t("firstVisitGuide")}
+            </Link>
+            <Link href="/privacy" prefetch={false}>
+              <ShieldCheck size={17} aria-hidden />
+              {t("privacyLink")}
+            </Link>
           </div>
         </div>
         <nav className="mx-guest-shortcuts" aria-label={t("homeResources")}>
-          {guestShortcuts.map(([href, label, Icon]) => (
+          {guestShortcuts.map(([href, label, shortLabel, Icon]) => (
             <Link href={href} key={href} prefetch={false}>
               <Icon size={20} aria-hidden />
-              <span>{t(label)}</span>
+              <span className="mx-shortcut-label">{t(label)}</span>
+              <span className="mx-shortcut-compact">{t(shortLabel)}</span>
               <ChevronRight size={17} aria-hidden />
             </Link>
           ))}
