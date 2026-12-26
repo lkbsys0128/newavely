@@ -5,7 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import {
   BookOpenText, CalendarDays, ChevronDown, CircleHelp, CircleUserRound, ClipboardCheck, ClipboardList, HandHeart, ListChecks,
-  House, LayoutDashboard, Link2, MessageSquareText, Music2, Network, Newspaper, Presentation, ScrollText,
+  House, LayoutDashboard, Link2, Mail, MessageSquareText, Music2, Network, Newspaper, Presentation, ScrollText,
   ShieldCheck, UserRoundPlus, UsersRound, type LucideIcon,
 } from "lucide-react";
 import { getActiveNavHref, groupNavItems, visibleWorshipTeams, type NavItem } from "@/lib/navigation";
@@ -25,6 +25,7 @@ const navIcons: Record<string, LucideIcon> = {
   "/attendance": ClipboardCheck,
   "/calendar": CalendarDays,
   "/prayer": HandHeart,
+  "/prayer-request": Mail,
   "/bulletin": Newspaper,
   "/sermons": BookOpenText,
   "/links": Link2,

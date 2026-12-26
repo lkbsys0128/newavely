@@ -11,7 +11,8 @@ import css from "../worship/announcements/announcements.module.css";
 
 export default async function PastoralPage() {
   const { items, access } = await getRenderNavigation();
-  if (!access.includes("pastoral")) redirect("/");
+  if (!items.some(item => item.href === "/pastoral")) redirect("/");
+  const hasPastoralGrant = access.includes("pastoral");
   const day = upcomingSunday(seattleDate());
   const { supabase } = await getRequestAuth();
   const { data: ads, error } = await supabase.rpc("read_weekly_announcements", { p_day: day });
@@ -26,8 +27,8 @@ export default async function PastoralPage() {
       {items.some(item => item.href === "/sermons") && <Link className={css.surface} href="/sermons" prefetch={false}>
         <LocalizedText id="pastoralSermons" />
       </Link>}
-      <Link className={css.surface} href="/pastoral/care" prefetch={false}><LocalizedText id="pastoralCare" /></Link>
-      {!roleLabBlocksExternalEffects(process.env) && <a className={css.surface} href="https://mail.google.com/" target="_blank" rel="noreferrer">
+      {hasPastoralGrant && <Link className={css.surface} href="/pastoral/care" prefetch={false}><LocalizedText id="pastoralCare" /></Link>}
+      {hasPastoralGrant && !roleLabBlocksExternalEffects(process.env) && <a className={css.surface} href="https://mail.google.com/" target="_blank" rel="noreferrer">
         <LocalizedText id="pastoralInbox" />
       </a>}
     </div>

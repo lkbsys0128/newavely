@@ -215,6 +215,7 @@ test("role inspector is owner-only and follows navigation for every role, includ
     assert.equal(canInspectRoleViews("onboarding", role), false);
     assert.deepEqual(Array.from(roleViewSnapshot(role).rows.filter(row => row.visible), row => row.href), Array.from(getVisibleNavItems(role), row => row.href));
   }
-  for (const role of ["guest", "pending"]) assert.deepEqual(Array.from(roleViewSnapshot(role).rows.filter(row => row.visible), row => row.href), ["/", "/bulletin", "/prayer", "/guide", "/links"]);
+  for (const role of ["guest", "pending"]) assert.deepEqual(Array.from(roleViewSnapshot(role).rows.filter(row => row.visible), row => row.href), ["/", "/bulletin", "/prayer", "/prayer-request", "/guide", "/links"]);
   assert.equal(roleViewSnapshot("member").rows.find(row => row.href === "/sermons").visible, false);
+  assert.equal(roleViewSnapshot("owner").rows.find(row => row.href === "/pastoral").detail, "pastoralOwnerScope");
 });

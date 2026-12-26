@@ -41,6 +41,7 @@ const registry: NavItem[] = [
   { href: "/profile", label: "내 프로필", section: "personal" },
   { href: "/permissions", label: "내 권한·요청", section: "personal" },
   { href: "/audit", label: "감사 로그", section: "operations", requiredPermission: "roles:manage" },
+  { href: "/prayer-request", label: "중보기도 요청", section: "resources", public: true },
   { href: "/guide", label: "처음 이용 안내", section: "resources", public: true },
   { href: "/links", label: "중요 링크", section: "resources", requiredPermission: "links:read", public: true },
   { href: "/feedback", label: "피드백 보내기", section: "resources" },
@@ -58,6 +59,7 @@ export function getVisibleNavItems(role: Role | null, access: readonly Individua
 
   return availableItems.flatMap<NavItem>((item) => {
     if (item.hiddenForRoles?.includes(role)) return [];
+    if (item.href === "/pastoral" && role === "owner") return [item];
     if (item.explicitGrant) return access.includes(item.explicitGrant) ? [item] : [];
     if (item.href === "/permissions" && hasPermission(role, "roles:manage")) {
       return [{ ...item, label: "권한 관리", messageKey: "navPermissionsManage", section: "operations" }];
