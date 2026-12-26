@@ -111,7 +111,7 @@ const guestShortcuts = [
   ["/links", "mxLinks", Link2],
 ] as const;
 
-export function HomePrivacyLink() {
+function HomePrivacyLink() {
   const { locale, t } = useLanguage();
   return <Link href="/privacy" prefetch={false} className="home-privacy-link" lang={locale}>{t("privacyLink")}</Link>;
 }
