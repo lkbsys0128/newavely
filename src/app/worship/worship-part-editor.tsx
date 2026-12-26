@@ -35,13 +35,12 @@ export function WorshipPartEditor({ id, label, text, lyricsLimitReached, onNumbe
       <label>
         {t("worshipMusicFlowNumber")}
         <input type="text" inputMode="numeric" maxLength={worshipFlowLimit}
-          aria-describedby={id + "-label-hint"} value={splitWorshipFlowLabel(label).number}
+          value={splitWorshipFlowLabel(label).number}
           onChange={event => onNumber(event.target.value)}
           onKeyDown={event => {
             if (event.key === "Enter") event.preventDefault();
           }} />
       </label>
-      <p className={css.hint} id={id + "-label-hint"}>{t("worshipMusicFlowLabelHint")}</p>
     </div>
     <label>
       {t("worshipMusicPartLyrics")}

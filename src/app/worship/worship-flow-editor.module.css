@@ -80,12 +80,6 @@
 .partEditor { display: grid; gap: 8px; padding-block: 4px; }
 .partEditorHeading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .partEditorHeading h4 { min-width: 0; margin: 0; font-size: .9375rem; font-weight: var(--font-weight-ui); overflow-wrap: anywhere; }
-.numberEditor {
-  display: grid;
-  grid-template-columns: minmax(0, 112px) minmax(0, 1fr);
-  align-items: end;
-  gap: 6px 12px;
-}
+.numberEditor { width: min(100%, 112px); }
 .numberEditor input { min-height: 44px; }
 .partEditor .hint { padding-inline: 0; }
-.numberEditor .hint { align-self: center; margin-top: 18px; }
