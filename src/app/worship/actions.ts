@@ -6,7 +6,7 @@ import { syncBulletinWorshipDraft } from "@/lib/bulletin-worship-sync-server";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { upcomingSunday } from "@/lib/sermons";
 import { seattleDate } from "@/lib/prayer-meetings";
-import { announcements, checkWorshipSources, withLinks, WorshipSheetError } from "@/lib/worship-sources";
+import { announcements, effectiveAnnouncements, checkWorshipSources, withLinks, WorshipSheetError } from "@/lib/worship-sources";
 import { adsConfirmed, canDraftFromSheet, sheetErrorLabel, usesAds } from "@/lib/worship-materials";
 import { isSunday, shiftWeek, states, steps, type Week } from "@/lib/weekly-worship";
 
@@ -43,7 +43,7 @@ export async function worshipAction(input: z.input<typeof request>): Promise<
     if (!user) return {error:"wwForbidden"};
     const checkAds = current && update?.state==="done" && (update.key==="ads" || usesAds(update.key));
     let materials, review;
-    let confirmedAds: Awaited<ReturnType<typeof announcements>> | undefined;
+    let confirmedAds: Awaited<ReturnType<typeof effectiveAnnouncements>> | undefined;
     const publishing=update?.key==="script" && update.state==="done";
     if (publishing && (!current || !update.reviewed)) return {error:"mcReview"};
     if (update?.key==="script" && !publishing && update.state!=="review") return {error:"mcReview"};
@@ -56,10 +56,11 @@ export async function worshipAction(input: z.input<typeof request>): Promise<
         if (sync!==week.sourceRevision) return {error:"wwConflict"};
         materials=await sharedSources(day,sync,early,week);
       } else if (week.materials || update?.key==="ads") {
+        if (update?.key==="ads" && week.materials?.managedAds) return {error:"wwCheckAds"};
         if (week.materials?.sheetError) return {error:sheetErrorLabel(week.materials.sheetIssue)};
         if (!week.materials?.digest) return {error:"wwCheckAds"};
         let sheet;
-        try { sheet=await announcements(day); }
+        try { sheet=week.materials?.managedAds ? await effectiveAnnouncements(day) : await announcements(day); }
         catch (error) {return {error:sheetErrorLabel(error instanceof WorshipSheetError?error.issue:undefined)};}
         if (sheet.digest!==week.materials.digest || sheet.digest!==update?.digest) return {error:"wwSheetChanged"};
         if (update?.key==="ads") confirmedAds=sheet;
@@ -144,10 +145,11 @@ const pendingSources=new Map<string,ReturnType<typeof checkWorshipSources>>();
 
 function sharedSources(day:string,revision:number,early=false,week?:Week) {
   const nativeMusic=isNativeWorshipMusic(week?.tasks?.music) ? { tab:week?.materials?.tab } : undefined;
-  const key=day+":"+revision+":"+early+(nativeMusic ? ":native" : "");
+  const managedAds=week?.materials?.managedAds === true;
+  const key=day+":"+revision+":"+early+(nativeMusic ? ":native" : "")+(managedAds ? ":managed-ads" : "");
   let request=pendingSources.get(key);
   if (!request) {
-    request=checkWorshipSources(day,early,nativeMusic).finally(()=>pendingSources.delete(key));
+    request=checkWorshipSources(day,early,nativeMusic,managedAds).finally(()=>pendingSources.delete(key));
     pendingSources.set(key,request);
   }
   return request;
@@ -188,13 +190,14 @@ export async function hostDraft(day:string,digest:string,input:Host,scope:Scope,
   try {
     const {supabase,user}=await getRequestAuth();
     if (!user) return {error:"wwForbidden"} as const;
-    async function allowed() {
+    async function allowed(): Promise<Week | null> {
       const {data,error}=await supabase.rpc("worship_week",{p_day:day});
       return !error && data && canDraftFromSheet(data) && data.materials.digest===digest &&
-        host.source===data.basis.script && (!item || adsConfirmed(data));
+        host.source===data.basis.script && (!item || adsConfirmed(data)) ? data : null;
     }
-    if (!await allowed()) return {error:"wwCheckAds"} as const;
-    const sheet=await announcements(day);
+    const week=await allowed();
+    if (!week) return {error:"wwCheckAds"} as const;
+    const sheet=week.materials?.managedAds ? await effectiveAnnouncements(day) : await announcements(day);
     if (sheet.digest!==digest || !await allowed()) return {error:"wwSheetChanged"} as const;
     if (item) {
       const greeting=item.kind==="greeting";

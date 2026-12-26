@@ -70,7 +70,8 @@ export async function submitIndividualChange(input: z.infer<typeof individualCha
   const personal = operation === "request" || operation === "cancel";
   if (personal ? actor.id !== memberId || expectedRole !== actor.role
     : actor.id === memberId || !hasPermission(actor.role,"roles:manage")) return {error:"pcDenied"};
-  if (expectedRole === "owner" || expectedRole === "admin") return {error:"pcDenied"};
+  if (capability === "pastoral" ? !personal && actor.role !== "owner"
+    : expectedRole === "owner" || expectedRole === "admin") return {error:"pcDenied"};
   const result = await supabase.rpc("manage_individual_permission", {
     p_operation:operation, p_member_id:memberId, p_expected_role:expectedRole, p_capability:capability,
     p_id:id ?? null, p_reason:reason || null, p_expires_on:expiresOn ?? null,

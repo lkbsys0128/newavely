@@ -35,7 +35,7 @@ export const getRenderNavigation = cache(async () => {
   const { role } = viewer;
   const baseItems = getVisibleNavItems(role, [], spaceEnabled);
   const [access, teams]: [IndividualKey[], WorshipTeam[] | null] = await Promise.all([
-    role && role !== "admin" && role !== "owner" ? renderAccess() : [],
+    role ? renderAccess() : [],
     role && !baseItems.some(item => item.href === "/worship") ? readWorshipTeamAssignments() : null,
   ]);
   const items = access.length || teams?.length ? getVisibleNavItems(role, access, spaceEnabled, teams ?? []) : baseItems;

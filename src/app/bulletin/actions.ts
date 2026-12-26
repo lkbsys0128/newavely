@@ -8,6 +8,8 @@ import { bulletinBucket, bulletinImageType, bulletinMaxBytes, canManageBulletin,
 import { validBulletinContent } from "@/lib/bulletin-content";
 import { allAnnouncementRows, announcementSpreadsheetId, checkAnnouncementLinks, parseAnnouncementCells, type AnnouncementImport } from "@/lib/bulletin-announcements";
 import { readGoogleSheetTabCells } from "@/lib/google-sheets";
+import { readManagedAnnouncementSnapshot } from "@/lib/supabase/announcement-snapshot";
+import { isSunday } from "@/lib/weekly-worship";
 
 export async function deleteBulletin(input: { date: string; version: number }): Promise<{ ok: boolean; error?: "invalid" | "forbidden" | "conflict" | "failed" }> {
   try {
@@ -27,13 +29,18 @@ export async function deleteBulletin(input: { date: string; version: number }): 
   } catch { return { ok: false, error: "failed" }; }
 }
 
-export async function loadBulletinAnnouncements(): Promise<{ data?: AnnouncementImport; sheetName?: string; fetchedAt?: string; message: string }> {
+export async function loadBulletinAnnouncements(date?: string): Promise<{ data?: AnnouncementImport; sheetName?: string; fetchedAt?: string; message: string; awaitingApproval?: boolean }> {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { message: "로그인이 필요합니다." };
     const { data: member, error } = await supabase.from("members").select("role,status").eq("auth_user_id", user.id).maybeSingle();
     if (error || (!canManageBulletin(member) && !(await readIndividualAccess(supabase)).includes("sheetSync"))) return { message: "광고 동기화 권한이 필요합니다." };
+    if (date && isSunday(date)) {
+      const managed = await readManagedAnnouncementSnapshot(date);
+      if (managed && !managed.approved) return { awaitingApproval: true, message: "이번 주 광고 확정을 기다리고 있습니다." };
+      if (managed?.approved) return { data: managed.parsed, fetchedAt: new Date().toISOString(), message: "확정 광고를 불러왔습니다." };
+    }
     // Fixed server-owned spreadsheet and gid; never accept arbitrary sheet URLs from clients.
     const sheet = await readGoogleSheetTabCells(announcementSpreadsheetId, 0);
     let data: AnnouncementImport;

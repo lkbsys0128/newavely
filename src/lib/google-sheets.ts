@@ -23,7 +23,7 @@ export type SheetReadResult = {
 export type GoogleSheetCell = { text: string; links: string[] };
 
 // Read a specific tab by its stable gid, including hyperlink targets hidden by labels.
-export async function readGoogleSheetTabCells(spreadsheetId: string, sheetId: number | string) {
+export async function readGoogleSheetTabCells(spreadsheetId: string, sheetId: number | string, lastColumn: "E" | "F" = "E") {
   const accessToken = await getGoogleAccessToken(`${sheetsScope}.readonly`);
   const metadata = await callSheetsApi(`${spreadsheetId}?fields=sheets.properties`, accessToken) as {
     sheets?: Array<{ properties: { sheetId: number; title: string; gridProperties?: { rowCount: number; columnCount: number } } }>;
@@ -32,7 +32,7 @@ export async function readGoogleSheetTabCells(spreadsheetId: string, sheetId: nu
     ? properties.sheetId === sheetId : properties.title.trim() === sheetId)?.properties;
   if (!selected) throw new Error("광고 원본 탭을 찾을 수 없습니다.");
   const rowCount = Math.min(selected.gridProperties?.rowCount ?? 500, 500);
-  const range = `'${selected.title.replace(/'/g, "''")}'!A1:E${rowCount}`;
+  const range = `'${selected.title.replace(/'/g, "''")}'!A1:${lastColumn}${rowCount}`;
   const query = new URLSearchParams({ ranges: range, includeGridData: "true", fields: "sheets(data(rowData(values(formattedValue,hyperlink,textFormatRuns))))" });
   const data = await callSheetsApi(`${spreadsheetId}?${query}`, accessToken) as {
     sheets?: Array<{ data?: Array<{ rowData?: Array<{ values?: Array<{ formattedValue?: string; hyperlink?: string; textFormatRuns?: Array<{ format?: { link?: { uri?: string } } }> }> }> }> }>;

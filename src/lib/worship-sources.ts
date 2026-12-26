@@ -4,6 +4,8 @@ import { announcementSourceUrl, announcementSpreadsheetId, parseAnnouncementCell
 import { readGoogleSheetTabCells, worshipMetadataToken } from "./google-sheets";
 import { archiveMatches, isSlideArchive, matchesSunday, matchesWorshipTitle, scriptRows, type Materials } from "./worship-materials";
 import type { Week } from "./weekly-worship";
+import { announcementWorkspaceHref } from "./announcements";
+import { readManagedAnnouncementSnapshot } from "./supabase/announcement-snapshot";
 
 const songDoc = "1XRkspYWkzw57ZzSTFKpck4GnU3K_N5mUxDgZGjjhu-0";
 const slideFolder = "1LxDRG64U6f7xnblBLQgsg_XMax37nLT0";
@@ -177,11 +179,19 @@ export async function announcements(day:string) {
   return {digest:hash([day,sheet.sheetId,parsed.sections]),sheetId:sheet.sheetId,rows,parsed};
 }
 
-export async function checkWorshipSources(day: string, early=false, nativeMusic?: Pick<Materials, "tab">): Promise<Materials> {
+export async function effectiveAnnouncements(day: string) {
+  const managed = await readManagedAnnouncementSnapshot(day);
+  if (!managed) return announcements(day);
+  if (!managed.approved) throw new Error("announcement_awaiting_approval");
+  return managed;
+}
+
+export async function checkWorshipSources(day: string, early=false, nativeMusic?: Pick<Materials, "tab">,
+  managedAds=false): Promise<Materials> {
   const [music,files,sheet]=await Promise.all([
     nativeMusic ?? songs(day).catch(()=>({docsError:true})),
     slides(day).catch(()=>({driveError:true})),
-    early ? {} : announcements(day).then(({digest,sheetId,rows})=>({digest,sheetId,count:rows.length}))
+    early ? {} : managedAds ? {sheetError:true} : announcements(day).then(({digest,sheetId,rows})=>({digest,sheetId,count:rows.length}))
       .catch(error=>error instanceof WorshipSheetError
         ? {sheetError:true,sheetIssue:error.issue,sheetId:error.sheetId} : {sheetError:true}),
   ]);
@@ -198,6 +208,6 @@ export function withLinks(week:Week):Week {
     sermon:week.canSermon ? "/sermons" : undefined,
     bulletin:week.canBulletin ? "/bulletin?date="+week.day : undefined,
     music:"https://docs.google.com/document/d/"+songDoc+"/edit"+(tab?"?tab="+encodeURIComponent(tab):""),
-    ads:ads.href,sermonSlides:drive,adSlides:drive,
+    ads:week.materials?.managedAds ? announcementWorkspaceHref(week.day) : ads.href,sermonSlides:drive,adSlides:drive,
   }};
 }

@@ -8,11 +8,11 @@ import { parseBibleLink } from "./bible-links";
 import { upcomingSunday } from "./sermons";
 import { seattleDate } from "./prayer-meetings";
 import { isSunday, shiftWeek } from "./weekly-worship";
-import { announcements } from "./worship-sources";
+import { effectiveAnnouncements } from "./worship-sources";
 import { reconcileBulletinWorship, type BulletinSyncChoice, type BulletinSyncConflict,
   type BulletinSyncHistory, type BulletinWorshipSources } from "./bulletin-worship-sync";
 
-type CheckedAds = Awaited<ReturnType<typeof announcements>>;
+type CheckedAds = Awaited<ReturnType<typeof effectiveAnnouncements>>;
 type Snapshot = {
   source: { sermon: { id: string; version: number; title: string; passage: string; url: string } | null; adsDigest: string | null };
   draft: { title: string; content: BulletinContent | null; version: number; imageOnly: boolean } | null;
@@ -26,7 +26,7 @@ type SyncOptions = { actor?: string; review?: Review; ads?: CheckedAds; sermonOn
 const fingerprint = (data: unknown) => createHash("sha256").update(JSON.stringify(data)).digest("hex");
 
 async function checkedAnnouncements(day: string, digest: string, checked?: CheckedAds) {
-  const result = checked?.digest === digest ? checked : await announcements(day);
+  const result = checked?.digest === digest ? checked : await effectiveAnnouncements(day);
   if (result.digest !== digest) throw new Error("announcement_changed");
   // The existing bulletin link review stays explicit. Only ad text is
   // eligible for unattended import from the confirmed sheet.
