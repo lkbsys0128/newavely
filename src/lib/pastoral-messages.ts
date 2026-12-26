@@ -1,5 +1,6 @@
 export const pastoralKo = {
   pastoralTitle: "목회실",
+  pastoralOwnerScope: "주간 광고 · 설교 자료",
   pastoralSermons: "설교 자료",
   pastoralCare: "연락이 필요한 성도",
   pastoralCareEmpty: "배정된 연락 건이 없습니다.",
@@ -7,8 +8,10 @@ export const pastoralKo = {
   pastoralCareContacted: "연락함",
   pastoralCarePrayer: "기도",
   pastoralInbox: "중보기도 메일함 열기",
+  pastoralPrayerNav: "중보기도 요청",
+  pastoralPrayerScope: "이메일로 기도 요청",
   pastoralPrayerRequest: "목사님께 중보기도 요청",
-  pastoralPrayerInstructions: "목사님 앞으로 주소가 채워진 빈 양식을 엽니다. 기도제목을 작성한 뒤 직접 보내 주세요.",
+  pastoralPrayerInstructions: "목사님에게 보낼 빈 메일 양식을 엽니다. 기도제목을 적어 직접 보내 주세요.",
   pastoralPrayerPrivacy: "뉴웨이블리는 기도제목이나 발송 기록을 받지 않습니다. 보내는 이메일 주소는 목사님에게 보입니다.",
   pastoralPrayerComposeGmail: "Gmail 웹에서 작성", pastoralPrayerCompose: "기본 메일 앱에서 작성",
   pastoralPrayerUnavailable: "중보기도 수신 주소를 준비 중입니다.",
@@ -71,9 +74,11 @@ export const pastoralKo = {
 } as const;
 
 export const pastoralEn: Record<keyof typeof pastoralKo, string> = {
-  pastoralTitle: "Pastoral desk", pastoralSermons: "Sermon materials", pastoralCare: "Members to contact",
+  pastoralTitle: "Pastoral desk", pastoralOwnerScope: "Weekly announcements and sermon materials",
+  pastoralSermons: "Sermon materials", pastoralCare: "Members to contact",
   pastoralCareEmpty: "No contact follow-ups assigned.", pastoralCareNeeded: "Needs contact",
   pastoralCareContacted: "Contacted", pastoralCarePrayer: "Prayer", pastoralInbox: "Open prayer email inbox",
+  pastoralPrayerNav: "Prayer request", pastoralPrayerScope: "Request prayer by email",
   pastoralPrayerRequest: "Send a prayer request to the pastor",
   pastoralPrayerInstructions: "Open a blank message addressed to the pastor, then write and send your prayer request.",
   pastoralPrayerPrivacy: "Newavely does not receive your prayer request or a delivery record. Your email address is visible to the pastor.",

@@ -2,11 +2,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
+import { renderToStaticMarkup } from "react-dom/server";
 import { loadTsModule } from "./load-ts-module.mjs";
+import { appModuleLoader } from "./helpers/load-app-module.mjs";
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const { announcementWorkspaceHref, prayerRequestLinks, reviewAnnouncementArchive, announcementImport } =
   loadTsModule("../src/lib/announcements.ts");
+const { getVisibleNavItems } = loadTsModule("../src/lib/navigation.ts");
 const row = { title: "Welcome", body: "Welcome to worship.", phase: "start", category: "Greeting", url: "" };
 
 test("prayer email links contain only a configured address and a blank draft", () => {
@@ -27,11 +30,58 @@ test("prayer email links contain only a configured address and a blank draft", (
       view: "cm", fs: "1", to: address, su: mailto.searchParams.get("subject"), body: mailto.searchParams.get("body"),
     });
   }
-  const page = read("src/app/prayer/request/page.tsx");
+  const page = read("src/app/prayer-request/page.tsx");
   assert.doesNotMatch(page, /<form|<textarea|<input|\.rpc\(|fetch\(/);
   assert.match(page, /roleLabBlocksExternalEffects\(process\.env\)/);
   assert.match(page, /className="primary-button" href=\{links\.gmail\}/);
   assert.match(page, /className="secondary-button" href=\{links\.mailto\}/);
+});
+
+test("guests can open a blank mail template from the standalone prayer request page", async () => {
+  const env = { PASTORAL_PRAYER_EMAIL: "pastor@example.test" };
+  const load = appModuleLoader({
+    globals: { process: { env } },
+    mocks: { "next/headers": { cookies: async () => ({ get: () => undefined }) } },
+  });
+  const { default: PrayerRequestPage } = load("src/app/prayer-request/page.tsx");
+  const publicPage = renderToStaticMarkup(await PrayerRequestPage());
+  assert.match(publicPage, /class="primary-button" href="https:\/\/mail\.google\.com\/mail\/\?/);
+  assert.match(publicPage, /class="secondary-button" href="mailto:pastor@example\.test\?/);
+  assert.doesNotMatch(publicPage, /href="\/prayer"/);
+  env.ROLE_LAB_ENABLED = "true";
+  const rolePreview = renderToStaticMarkup(await PrayerRequestPage());
+  assert.doesNotMatch(rolePreview, /mail\.google\.com|mailto:/);
+});
+
+test("the owner can open the pastoral landing page while personal links require a pastoral grant", async () => {
+  const navigation = { role: "owner", access: [] };
+  let reads = 0;
+  const load = appModuleLoader({
+    globals: { process: { env: {} } },
+    mocks: {
+      "next/navigation": { redirect: href => { throw new Error(`redirect:${href}`); } },
+      "@/lib/supabase/render-navigation": { getRenderNavigation: async () => ({
+        ...navigation, items: getVisibleNavItems(navigation.role, navigation.access),
+      }) },
+      "@/lib/supabase/request-auth": { getRequestAuth: async () => ({ supabase: { rpc: async name => {
+        assert.equal(name, "read_weekly_announcements");
+        reads++;
+        return { data: { approved: false } };
+      } } }) },
+    },
+  });
+  const { default: PastoralPage } = load("src/app/pastoral/page.tsx");
+  const ownerPage = renderToStaticMarkup(await PastoralPage());
+  assert.match(ownerPage, /href="\/worship\/announcements\?date=/);
+  assert.match(ownerPage, /href="\/sermons"/);
+  assert.doesNotMatch(ownerPage, /\/pastoral\/care|mail\.google\.com/);
+  navigation.role = "admin";
+  await assert.rejects(PastoralPage, /redirect:\//);
+  assert.equal(reads, 1);
+  navigation.access = ["pastoral"];
+  const pastorPage = renderToStaticMarkup(await PastoralPage());
+  assert.match(pastorPage, /href="\/pastoral\/care"/);
+  assert.match(pastorPage, /href="https:\/\/mail\.google\.com\//);
 });
 
 test("archive retains provenance for review, omits incomplete rows and clears old links from drafts", () => {
@@ -98,6 +148,9 @@ test("database gates pastoral access, reviews archive rows and pins managed appr
     assert.equal((await readWeek()).editor, false);
     await assert.rejects(() => edit("save", 1, "app", [row]), /forbidden/);
     await actor(owner);
+    assert.equal((await readWeek()).approver, false);
+    await assert.rejects(() => edit("approve", 1), /forbidden/);
+    await assert.rejects(() => get("select public.pastoral_followups() as value"), /forbidden/);
     await grant();
     await actor(pastor);
     const care = await get("select public.pastoral_followups() as value");

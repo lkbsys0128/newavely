@@ -790,7 +790,7 @@ export const navMessageKeys: Record<string, MessageKey> = {
   "/sermons": "sermons",
   "/pastoral": "pastoralTitle", "/pastoral/care": "pastoralCare",
   "/worship/announcements": "adsWorkspace", "/worship/announcements/templates": "adsTemplates",
-  "/prayer/request": "pastoralPrayerRequest",
+  "/prayer-request": "pastoralPrayerNav",
   "/guide": "firstVisitGuide",
   "/worship": "wwWeeklyPrep",
   "/worship/teams/music": "wwBand", "/worship/teams/service": "wwOps",
