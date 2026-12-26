@@ -9,13 +9,15 @@ import { BulletinPage } from "@/components/bulletin-page";
 import { seattleDate } from "@/lib/prayer-meetings";
 import { getPublicLinks, type PublicLink } from "@/lib/public-links";
 import { getAnonymousLinks } from "@/lib/anonymous-links";
+import { isSunday } from "@/lib/weekly-worship";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 180;
 export const metadata = { title: "주보 | Newavely" };
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ date?: string; worshipSync?: string }> }) {
   const params = await searchParams;
+  const syncDate = params.worshipSync === "1" && typeof params.date === "string" && isSunday(params.date) ? params.date : undefined;
   let history: Bulletin[] = [];
   let latestDate = "";
   let bulletin: Bulletin | null = null;
@@ -52,7 +54,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       history = (past.data ?? []) as Bulletin[];
       bulletin = history.find((item) => item.event_date === latestDate) ?? history[0] ?? bulletin;
       if (params.date && validBulletinDate(params.date)) {
-        bulletin = history.find((item) => item.event_date === params.date) ?? bulletin;
+        bulletin = history.find((item) => item.event_date === params.date)
+          ?? (syncDate && (canEdit || access.includes("bulletin")) ? null : bulletin);
       }
     }
     if (bulletin?.image_path && (canEdit || bulletin.event_date === latestDate)) {
@@ -63,5 +66,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   } catch {
     error = "주보를 불러오지 못했습니다. 잠시 후 새로고침해주세요.";
   }
-  return <main className="main-content bulletin-page"><BulletinPage viewer={spaceEnabled && !error ? await spaceViewer() : undefined} key={bulletin?.event_date ?? "empty"} bulletin={bulletin} history={error ? [] : history.map(bulletinSummary)} latestDate={latestDate} imageUrl={imageUrl} access={error ? [] : access} canEdit={canEdit && !error} error={error} today={seattleDate()} links={links} linksError={linksError} /></main>;
+  return <main className="main-content bulletin-page"><BulletinPage viewer={spaceEnabled && !error ? await spaceViewer() : undefined} key={(canEdit || access.includes("bulletin") ? syncDate : undefined) ?? bulletin?.event_date ?? "empty"} bulletin={bulletin} syncDate={syncDate} history={error ? [] : history.map(bulletinSummary)} latestDate={latestDate} imageUrl={imageUrl} access={error ? [] : access} canEdit={canEdit && !error} error={error} today={seattleDate()} links={links} linksError={linksError} /></main>;
 }

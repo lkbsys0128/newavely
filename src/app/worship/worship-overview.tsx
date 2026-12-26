@@ -89,11 +89,11 @@ const teamShortcuts = {
   ],
 } satisfies Record<string, { path: string; label: MessageKey; icon: LucideIcon }[]>;
 
-export function WorshipTeamShortcuts({ team, shortcuts, preview, beforeNavigate }: {
+export function WorshipTeamShortcuts({ team, shortcuts, preview = false, beforeNavigate }: {
   team: WorshipTeam;
   shortcuts: readonly string[];
-  preview: boolean;
-  beforeNavigate: LinkProps["beforeNavigate"];
+  preview?: boolean;
+  beforeNavigate?: LinkProps["beforeNavigate"];
 }) {
   const { t } = useLanguage();
   if (team !== "welcome" && team !== "groups") return null;

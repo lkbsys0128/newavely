@@ -247,6 +247,20 @@
 .workspaceLink > svg { flex: none; color: var(--gold); }
 .workspaceLink > svg:last-child:not(:first-child) { grid-column: 4; color: var(--secondary-ink); }
 a.workspaceLink:hover { background: var(--interaction-hover); }
+.ministryTeam header h1 {
+  margin: 4px 0 6px;
+  font-size: var(--page-title-size);
+  font-weight: var(--font-weight-ui);
+  line-height: 1.25;
+}
+.ministryTeam header p { margin: 0; color: var(--secondary-ink); }
+.ministryPrep {
+  margin-block: 20px 24px;
+  min-height: 56px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
 .workspaceLink .attention { color: var(--review); }
 .workspaceLink [data-team-complete="true"] { color: var(--done); }
 .empty { margin: 0; padding: 10px var(--row-inset); color: var(--secondary-ink); font-size: .875rem; }

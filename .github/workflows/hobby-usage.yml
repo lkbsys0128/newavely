@@ -41,7 +41,7 @@ jobs:
         run: node --test test/hobby-usage.test.mjs
       - name: Install pinned Vercel CLI without credentials
         if: ${{ !inputs.verify_only }}
-        run: npm install --prefix "$RUNNER_TEMP/usage" --ignore-scripts --no-audit --no-fund vercel@65.11.0
+        run: npm install --prefix "$RUNNER_TEMP/usage" --ignore-scripts --no-audit --no-fund vercel@69.10.0
       - name: Check CPU budget and notify on alert
         if: ${{ !inputs.verify_only }}
         env:

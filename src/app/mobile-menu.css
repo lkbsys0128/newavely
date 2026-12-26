@@ -35,7 +35,7 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
   box-shadow: var(--shadow-soft);
 }
 
-#navigation-panel[open]:not(:modal):has(.nav-purpose:nth-child(3)) { --menu-panel-height: 510px; }
+#navigation-panel[open]:not(:modal):has(.nav-purpose:nth-of-type(2)) { --menu-panel-height: 560px; }
 
 #navigation-panel:modal {
   position: fixed;
@@ -143,37 +143,6 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
   background: currentColor;
 }
 
-#navigation-panel:modal .nav-worship-shortcuts {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.75rem), 1fr));
-  gap: 4px;
-}
-
-#navigation-panel:modal .nav-worship-shortcuts a {
-  align-content: start;
-  justify-items: center;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
-  min-height: 76px;
-  padding: 6px 2px;
-  text-align: center;
-  font-size: .8125rem;
-}
-
-#navigation-panel:modal .nav-worship-shortcuts .nav-icon {
-  box-sizing: border-box;
-  inline-size: 42px;
-  block-size: 42px;
-  padding: 10px;
-  border-radius: 50%;
-  background: var(--surface);
-}
-
-#navigation-panel:modal .nav-worship-shortcuts a[aria-current="page"] .nav-icon {
-  background: var(--interaction-selected);
-}
-
-#navigation-panel:modal .nav-worship-shortcuts a[aria-current="page"]::after { content: none; }
-
 #navigation-panel[open]:not(:modal) .nav-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -189,7 +158,7 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
   border: 0;
 }
 
-#navigation-panel[open]:not(:modal) .nav-purpose:nth-child(n + 3) {
+#navigation-panel[open]:not(:modal) .nav-purpose:nth-of-type(n + 3) {
   padding-block-start: 12px;
   border-block-start: 1px solid var(--line);
 }
@@ -201,6 +170,40 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
 }
 
 #navigation-panel[open]:not(:modal) .nav-list .nav-icon { width: 19px; height: 19px; }
+
+.nav-quick-links {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 44px), 1fr));
+  gap: 4px;
+  padding-block-end: 10px;
+  border-block-end: 1px solid var(--line);
+}
+
+#navigation-panel:modal .nav-quick-links { margin-block-end: 14px; }
+
+#navigation-panel[open] .nav-list .nav-quick-links a {
+  align-content: start;
+  justify-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  min-height: 74px;
+  padding: 6px 2px;
+  text-align: center;
+  font-size: .8125rem;
+}
+
+#navigation-panel[open] .nav-list .nav-quick-links .nav-icon {
+  box-sizing: border-box;
+  inline-size: 42px;
+  block-size: 42px;
+  padding: 10px;
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+#navigation-panel[open] .nav-list .nav-quick-links a[aria-current="page"] .nav-icon { background: transparent; }
+#navigation-panel[open] .nav-list .nav-quick-links a[aria-current="page"]::after { content: none; }
 
 #navigation-panel[open] .nav-preferences {
   display: grid;
@@ -334,34 +337,61 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
   #navigation-panel[open] :is(a, button) { transition: none; }
 }
 
-#navigation-panel[open] .nav-worship-teams {
-  margin: 4px 0 0 var(--row-inset);
-  border-inline-start: 1px solid var(--line);
-  padding-inline-start: 8px;
+.nav-ministry-teams, .nav-worship-team-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
 }
 
-.nav-worship-teams summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+#navigation-panel[open] .nav-ministry-teams a {
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 7px;
   min-height: 44px;
-  padding-inline: 8px;
-  border-radius: var(--radius-control);
-  color: var(--secondary-ink);
+  padding-inline: 9px;
+  background: var(--surface);
   font-size: .875rem;
+}
+
+#navigation-panel[open] .nav-ministry-teams a[aria-current="page"]::after { content: none; }
+
+.nav-ministry-disclosure + .nav-ministry-disclosure { margin-block-start: 4px; }
+
+.nav-ministry-disclosure summary {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 8px var(--row-inset);
+  border-radius: var(--radius-control);
+  color: var(--ink);
+  font-size: .9375rem;
   font-weight: var(--font-weight-ui);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
-.nav-worship-teams summary:hover { background: var(--interaction-hover); }
-.nav-worship-teams summary:focus-visible { outline: 2px solid var(--interaction-border); outline-offset: -2px; }
-.nav-worship-teams summary::-webkit-details-marker { display: none; }
-.nav-worship-teams[open] summary svg { transform: rotate(180deg); }
+.nav-ministry-disclosure summary:hover,
+.nav-ministry-disclosure[open] summary { background: var(--interaction-hover); }
+.nav-ministry-disclosure summary:focus-visible { outline: 2px solid var(--interaction-border); outline-offset: -2px; }
+.nav-ministry-disclosure summary::-webkit-details-marker { display: none; }
+.nav-ministry-disclosure[open] .nav-ministry-chevron { transform: rotate(180deg); }
 
-#navigation-panel[open] .nav-worship-teams a {
+.nav-ministry-teams,
+.nav-worship-team-links {
+  margin-block: 4px 6px;
+  margin-inline-start: var(--row-inset);
+  border-inline-start: 1px solid var(--line);
+  padding-inline-start: 7px;
+}
+
+#navigation-panel[open] .nav-worship-team-links a {
   grid-template-columns: minmax(0, 1fr) 6px;
+  gap: 5px;
   min-height: 44px;
   padding-inline: 8px;
   font-size: .875rem;
 }
+
+.nav-worship-overview { grid-column: 1 / -1; }

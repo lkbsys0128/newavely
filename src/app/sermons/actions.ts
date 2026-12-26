@@ -6,6 +6,7 @@ import { validBulletinDate } from "@/lib/bulletin";
 import { sermonInputSchema, sermonReady, type Sermon } from "@/lib/sermons";
 import type { GenerationCandidate } from "@/lib/bulletin-generation";
 import { editor, prepareBulletinCandidate } from "@/lib/bulletin-preparation";
+import { syncBulletinWorshipDraft } from "@/lib/bulletin-worship-sync-server";
 
 export async function listSermons() {
   try {
@@ -32,7 +33,10 @@ export async function saveSermon(input: unknown) {
     const result = await supabase.rpc("save_sermon_material", { p_id: value.id, p_version: value.version, p_state: value.state, p_data: value.data });
     if (result.error) return { error: result.error.code === "40001" ? "sermonConflict" as const : "sermonSaveFailed" as const };
     revalidatePath("/sermons");
-    return { sermon: result.data as Sermon };
+    const sync = value.state === "ready"
+      ? await syncBulletinWorshipDraft(value.data.date, { sermonOnly: true }) : undefined;
+    return { sermon: result.data as Sermon,
+      syncDeferred: sync && "error" in sync && (sync.error === "unavailable" || sync.error === "stale") };
   } catch { return { error: "sermonSaveFailed" as const }; }
 }
 export async function prepareBulletinPart(input: unknown) {

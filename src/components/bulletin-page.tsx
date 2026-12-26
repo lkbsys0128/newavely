@@ -10,6 +10,9 @@ import { AnnounceChange } from "./announce-change";
 import { useLanguage } from "@/components/language-provider";
 import type { IndividualKey } from "@/lib/permission-center";
 import { BulletinAnnouncementSync } from "./bulletin-announcement-sync";
+import { BulletinWorshipSyncPanel } from "./bulletin-worship-sync-panel";
+import { isSunday, shiftWeek } from "@/lib/weekly-worship";
+import { upcomingSunday } from "@/lib/sermons";
 import { saveWebBulletin, publishBulletin } from "@/app/bulletin/actions";
 import { bulletinMaxBytes, type Bulletin, type BulletinSummary } from "@/lib/bulletin";
 import { formatPrayerDate } from "@/lib/prayer-meetings";
@@ -29,8 +32,8 @@ const WebBulletinEditor = dynamic(
   { loading: BulletinEditorLoading },
 );
 
-export function BulletinPage({ viewer, bulletin, imageUrl, canEdit: manager, access = [], error, today, history = [], latestDate = bulletin?.event_date ?? "", links = [], linksError = "" }: {
-  bulletin: Bulletin | null; imageUrl: string; canEdit: boolean; error: string; today: string;
+export function BulletinPage({ viewer, bulletin, imageUrl, canEdit: manager, access = [], error, today, history = [], latestDate = bulletin?.event_date ?? "", links = [], linksError = "", syncDate }: {
+  syncDate?: string; bulletin: Bulletin | null; imageUrl: string; canEdit: boolean; error: string; today: string;
   viewer?: import("@/lib/member-space").Viewer;
   access?: IndividualKey[]; history?: BulletinSummary[]; latestDate?: string;
   links?: PublicLink[]; linksError?: string;
@@ -52,6 +55,10 @@ export function BulletinPage({ viewer, bulletin, imageUrl, canEdit: manager, acc
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
   const webReader = !webEdit && !editing && !review && !!bulletin?.content;
+  const sunday = upcomingSunday(today);
+  const prepDay = syncDate ?? bulletin?.event_date ?? sunday;
+  const showWorshipSync = canEdit && !error && !webEdit && !editing && !deleting
+    && isSunday(prepDay) && prepDay >= sunday && prepDay <= shiftWeek(sunday, 1);
   const share = bulletin && (imageUrl || bulletin.content) && bulletin.event_date === latestDate ? <BulletinShare /> : null;
   return <>
     {!webEdit && (!webReader || canEdit || imageUrl) ? <header className="bulletin-heading bulletin-page-heading" lang={locale}>
@@ -80,6 +87,7 @@ export function BulletinPage({ viewer, bulletin, imageUrl, canEdit: manager, acc
       </Link></li>)}</ul>
     </details> : null}
     {error || message ? <p className="prayer-message" role="status">{error || message}</p> : null}
+    {showWorshipSync && <BulletinWorshipSyncPanel key={prepDay} date={prepDay} />}
     {sync && !canEdit && <details className="bulletin-history"><summary>{t("pcSheets")}</summary>
       <BulletinAnnouncementSync ai={false} date={today} disabled={false} onBusy={() => {}} />
     </details>}
@@ -95,7 +103,7 @@ export function BulletinPage({ viewer, bulletin, imageUrl, canEdit: manager, acc
         });
       }}>{t("pcPublish")}</button>
     </div>}
-    {canEdit && webEdit ? <WebBulletinEditor manager={manager} publishable={publishable} sync={sync} sermons={manager || access.includes("sermons")} key={`${webEdit}-${bulletin?.event_date}`} bulletin={webEdit === "new" ? null : bulletin} today={today} copy={webEdit === "copy"} onClose={() => setWebEdit(null)} links={links} linksError={linksError} /> : null}
+    {canEdit && webEdit ? <WebBulletinEditor manager={manager} publishable={publishable} sync={sync} sermons={manager || access.includes("sermons")} key={`${webEdit}-${bulletin?.event_date}`} bulletin={webEdit === "new" ? null : bulletin} today={syncDate ?? today} copy={webEdit === "copy"} onClose={() => setWebEdit(null)} links={links} linksError={linksError} /> : null}
     {manager && editing ? <form key={replacing ? bulletin?.event_date : "new"} className="management-form bulletin-upload" ref={formRef} onSubmit={(event) => {
       event.preventDefault();
       if (!file) { setMessage("주보 이미지를 선택해주세요."); return; }
