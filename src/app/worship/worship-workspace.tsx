@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { LocalizedText } from "@/components/language-provider";
+import { canManageBulletin } from "@/lib/bulletin";
 import { getVisibleNavItems } from "@/lib/navigation";
 import { seattleDate } from "@/lib/prayer-meetings";
 import { hasPermission, roles, type Role } from "@/lib/rbac";
@@ -63,8 +64,16 @@ export async function WorshipWorkspace({ params, team }: { params: WorshipParams
     return <main className="main-content"><SourceReport day={day} report={diagnostics.report} /></main>;
   }
   const shortcuts = await visibleTeamShortcuts(team);
+  let canSyncBulletin = false;
+  if (team === "service" && day >= current && result.week.canBulletin) {
+    const { user, supabase } = await getRequestAuth();
+    if (user) {
+      const member = await getRenderMemberRow(supabase, user.id);
+      canSyncBulletin = !member.error && (canManageBulletin(member.data) || (await renderAccess()).includes("bulletin"));
+    }
+  }
   return <main className="main-content">
     <WorshipBoard key={`${day}:${team ?? ""}:${task ?? ""}`} initial={result.week} current={current}
-      team={team} task={task} shortcuts={shortcuts} permittedTeams={permittedTeams} canDiagnose={!!diagnostics} />
+      team={team} task={task} canSyncBulletin={canSyncBulletin} shortcuts={shortcuts} permittedTeams={permittedTeams} canDiagnose={!!diagnostics} />
   </main>;
 }

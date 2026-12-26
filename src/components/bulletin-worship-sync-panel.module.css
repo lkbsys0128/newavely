@@ -1,0 +1,143 @@
+.panel {
+  display: grid;
+  gap: 12px;
+  margin-block: 14px;
+  padding-block: 14px;
+  border-block: 1px solid var(--line);
+  scroll-margin-top: 88px;
+  min-width: 0;
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.heading h2,
+.review h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: var(--font-weight-ui);
+}
+
+.heading time,
+.hint,
+.material h4,
+.material span {
+  color: var(--muted);
+  font-size: .8125rem;
+}
+
+.notice:empty {
+  display: none;
+}
+
+.notice p,
+p.notice,
+.hint {
+  margin: 0;
+}
+
+.review {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.review h3 span {
+  margin-inline-start: 4px;
+  color: var(--muted);
+}
+
+.review > button {
+  justify-self: end;
+}
+
+.item {
+  border-block-end: 1px solid var(--line);
+  min-width: 0;
+}
+
+.item summary {
+  cursor: pointer;
+  padding-block: 8px;
+  font-size: .9375rem;
+  font-weight: var(--font-weight-ui);
+}
+
+.item summary span {
+  margin-inline-start: 8px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.comparison {
+  display: grid;
+  gap: 6px;
+}
+
+.material {
+  min-width: 0;
+  padding: 8px 10px;
+  background: var(--soft);
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+
+.material h4,
+.material p {
+  margin: 0;
+}
+
+.material h4 {
+  font-weight: var(--font-weight-ui);
+}
+
+.material p {
+  white-space: pre-wrap;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 0;
+  margin: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.choices label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding-inline: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: .875rem;
+}
+
+.choices label:hover {
+  background: var(--interaction-hover);
+}
+
+.choices label:has(:checked) {
+  background: var(--interaction-selected);
+  color: var(--interaction-selected-ink);
+  border-color: var(--interaction-selected-border);
+}
+
+.choices input {
+  margin: 0;
+}
+
+@media (min-width: 650px) {
+  .comparison {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

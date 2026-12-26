@@ -174,7 +174,7 @@ export async function announcements(day:string) {
   if (parsed.warnings.length) throw new WorshipSheetError("ambiguous_link",sheet.sheetId);
   const rows=scriptRows(parsed.sections);
   if (!rows.some(row=>row.phase==="start")) throw new WorshipSheetError("no_opening",sheet.sheetId);
-  return {digest:hash([day,sheet.sheetId,parsed.sections]),sheetId:sheet.sheetId,rows};
+  return {digest:hash([day,sheet.sheetId,parsed.sections]),sheetId:sheet.sheetId,rows,parsed};
 }
 
 export async function checkWorshipSources(day: string, early=false): Promise<Materials> {

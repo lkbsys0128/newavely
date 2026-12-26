@@ -33,6 +33,7 @@ type BoardProps = {
   previewParams?: WorshipPreviewParams;
   shortcuts?: string[];
   permittedTeams?: readonly WorshipTeam[];
+  canSyncBulletin?: boolean;
   canDiagnose?: boolean;
 };
 
@@ -42,7 +43,7 @@ function taskFields(week: Week, key: Step) {
   return value;
 }
 
-export function WorshipBoard({ initial, current, team, task, preview, previewParams, shortcuts = [], permittedTeams, canDiagnose = false }: BoardProps) {
+export function WorshipBoard({ initial, current, team, task, preview, previewParams, shortcuts = [], permittedTeams, canDiagnose = false, canSyncBulletin = false }: BoardProps) {
   const { locale, t } = useLanguage();
   const router = useRouter();
   const scopedTeam = permittedTeams ? team : undefined;
@@ -199,6 +200,7 @@ export function WorshipBoard({ initial, current, team, task, preview, previewPar
         ...(key==="script" && {state:publish?"done" as const:"review" as const,reviewed:publish}),
         basis:week.basis?.[key],digest:preview?undefined:materials?.digest} : undefined;
       let next:Week;
+      let syncDeferred = false;
       if (preview) {
         next = week;
         if (sync && editor && early) {
@@ -223,13 +225,14 @@ export function WorshipBoard({ initial, current, team, task, preview, previewPar
           return;
         }
         next=result.week;
+        syncDeferred = "syncDeferred" in result && Boolean(result.syncDeferred);
       }
       updateWeek(next);
       setRefreshFailed(false);
       setVerified(false);
       if (key==="script" && !publish) setDraft(fields(next.tasks.script));
       else setOpen(undefined);
-      setNotice(key ? "wwSaved" : "wwRefreshed");
+      setNotice(syncDeferred ? "worshipSyncSourceSaved" : key ? "wwSaved" : "wwRefreshed");
     } catch {
       setError("wwError");
     } finally {
@@ -290,7 +293,8 @@ export function WorshipBoard({ initial, current, team, task, preview, previewPar
           <div style={{ width: (done / steps.length * 100) + "%" }} />
         </div>
       </div>}
-      <span className={css.sr} role="status">{notice && t(notice)}</span>
+      <span className={notice === "worshipSyncSourceSaved" ? css.sheetWarning : css.sr}
+        role="status">{notice && t(notice)}</span>
       <div className={css.sources}>
         <small>{checked ? <>{t("wwChecked")} <time dateTime={checked}>{stamp({at:checked})} PT</time></> : t("wwUnchecked")}</small>
         <button className={css.icon} type="button" disabled={busy} onClick={()=>change()}
@@ -360,6 +364,9 @@ export function WorshipBoard({ initial, current, team, task, preview, previewPar
             {expanded && <div className={css.panel}>
               <div className={css.source}>
                 <span>{t(label)}{key==="ads" && materials?.count && !materials.sheetError ? " · "+materials.count+t("wwCount") : ""}</span>
+                {key==="bulletin" && (canSyncBulletin || (preview && editor)) &&
+                  <Link href={preview ? "/worship/preview/bulletin-sync" : `/bulletin?date=${day}&worshipSync=1#worship-bulletin-sync`}
+                    prefetch={false} onNavigate={beforeNavigate}>{t("worshipSyncOpen")}<RefreshCw size={14} aria-hidden /></Link>}
                 {link && <a href={link} target="_blank" rel="noopener noreferrer">{t("wwSource")}<ExternalLink size={14} aria-hidden/></a>}
               </div>
               {changed && !(key==="ads" && blocked) && <p className={css.warning}>{t("wwChanged")}</p>}
