@@ -74,6 +74,7 @@ export function MemberDetailPageContent({
   showLinkRequest = false,
   prayerHistory,
   withdrawalPanel,
+  teamAssignmentPanel,
   attendanceEvents = [],
 }: {
   user: AppUser;
@@ -90,6 +91,7 @@ export function MemberDetailPageContent({
   showLinkRequest?: boolean;
   prayerHistory?: React.ReactNode;
   withdrawalPanel?: React.ReactNode;
+  teamAssignmentPanel?: React.ReactNode;
   attendanceEvents?: AttendanceEvent[];
 }) {
   const { t } = useLanguage();
@@ -111,7 +113,6 @@ export function MemberDetailPageContent({
     (field) => !["english_name", "ministries", "ministry_1", "ministry_2"].includes(field.key),
   );
   const selectedMinistries = getMemberMinistryValues(member.customFields);
-  const ministryChoices = [...new Set([...ministryOptions, ...selectedMinistries])];
   const currentMemberId =
     assignableMembers.find((item) => item.authUserId === user.id)?.id ??
     assignableMembers.find((item) => item.email === user.email)?.id ??
@@ -357,32 +358,9 @@ export function MemberDetailPageContent({
             <h2>추가 정보</h2>
             <span>사역팀 · {additionalFieldDefinitions.length}개 항목</span>
           </div>
+          {teamAssignmentPanel}
           <EditableForm key={`fields-${member.id}`} canEdit={canEditProfile} busy={isSavingCustomFields} action={customFieldsAction} className="management-form">
             <input name="id" type="hidden" value={member.id} />
-            <section className="ministry-label-editor full-width" aria-label="사역팀">
-              <div className="ministry-label-heading">
-                <div>
-                  <strong>사역팀</strong>
-                  <span>해당 멤버가 섬기는 사역을 모두 선택하세요.</span>
-                </div>
-                <span>{selectedMinistries.length}개</span>
-              </div>
-              <input name="custom_ministries" type="hidden" value="" />
-              <div className="ministry-label-list">
-                {ministryChoices.map((ministry) => (
-                  <label className="ministry-label-chip" key={ministry}>
-                    <input
-                      name="custom_ministries"
-                      type="checkbox"
-                      value={ministry}
-                      defaultChecked={selectedMinistries.includes(ministry)}
-                      disabled={!canEditProfile}
-                    />
-                    <span>{ministry}</span>
-                  </label>
-                ))}
-              </div>
-            </section>
             {additionalFieldDefinitions.map((field) => (
               <label key={field.id} className={field.fieldType === "boolean" ? "checkbox-label" : undefined}>
                 {field.label}

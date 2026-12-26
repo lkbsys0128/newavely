@@ -14,7 +14,7 @@ import { adsConfirmed, materialLabel, needsReview, sheetErrorLabel, usesAds, typ
 import { tasksForWorshipView, worshipHref, worshipTeamIds, worshipTeams,
   type WorshipPreviewParams, type WorshipTeam, type WorshipView } from "@/lib/worship-workspaces";
 import { WorshipOverview, WorshipTeamShortcuts } from "./worship-overview";
-import { refreshWorshipWeek, setNextWorshipOpen, worshipAction } from "./actions";
+import { readWorshipTeamWeek, refreshWorshipWeek, setNextWorshipOpen, worshipAction } from "./actions";
 import { ScriptEditor, ScriptReader } from "./script-editor";
 import css from "./worship.module.css";
 
@@ -32,6 +32,7 @@ type BoardProps = {
   preview?: Notice[];
   previewParams?: WorshipPreviewParams;
   shortcuts?: string[];
+  permittedTeams?: readonly WorshipTeam[];
   canDiagnose?: boolean;
 };
 
@@ -41,9 +42,11 @@ function taskFields(week: Week, key: Step) {
   return value;
 }
 
-export function WorshipBoard({ initial, current, team, task, preview, previewParams, shortcuts = [], canDiagnose = false }: BoardProps) {
+export function WorshipBoard({ initial, current, team, task, preview, previewParams, shortcuts = [], permittedTeams, canDiagnose = false }: BoardProps) {
   const { locale, t } = useLanguage();
   const router = useRouter();
+  const scopedTeam = permittedTeams ? team : undefined;
+  const availableTeams = permittedTeams ?? worshipTeamIds;
   const [week, setWeek] = useState(initial);
   const [open, setOpen] = useState<Step | undefined>(task);
   const [draft, setDraft] = useState<Update>(() => task ? taskFields(initial, task) : fields());
@@ -111,7 +114,8 @@ export function WorshipBoard({ initial, current, team, task, preview, previewPar
       if (stopped || running || document.hidden || !navigator.onLine) return;
       running=true;
       try {
-        const result=early ? await worshipAction({day}) : await refreshWorshipWeek();
+        const result = scopedTeam ? await readWorshipTeamWeek(day, scopedTeam)
+          : early ? await worshipAction({day}) : await refreshWorshipWeek();
         if (stopped || document.hidden) return;
         if ("error" in result) {
           if (result.error==="wwForbidden") window.location.replace("/");
@@ -142,7 +146,7 @@ export function WorshipBoard({ initial, current, team, task, preview, previewPar
       document.removeEventListener("visibilitychange",resume);
       window.removeEventListener("online",resume);
     };
-  },[paused,day,early,current,team,task]);
+  },[paused,day,early,current,team,task,scopedTeam]);
   const date=new Intl.DateTimeFormat(locale==="ko"?"ko-KR":"en-US",{
     timeZone:"UTC",month:"long",day:"numeric",year:day.slice(0, 4) === current.slice(0, 4) ? undefined : "numeric",
     weekday:locale==="ko"?undefined:"short",
@@ -211,7 +215,8 @@ export function WorshipBoard({ initial, current, team, task, preview, previewPar
           next={...next,tasks:{...next.tasks,[key]:task},versions:key==="script"?[task,...(next.versions ?? [])]:next.versions};
         }
       } else {
-        const result=await worshipAction({day,update,sync:sync ? week.sourceRevision ?? 0 : undefined});
+        const result = scopedTeam ? await readWorshipTeamWeek(day, scopedTeam)
+          : await worshipAction({day,update,sync:sync ? week.sourceRevision ?? 0 : undefined});
         if ("error" in result) {
           if (result.error==="wwForbidden") window.location.replace("/");
           setError(result.error);
@@ -237,17 +242,17 @@ export function WorshipBoard({ initial, current, team, task, preview, previewPar
   return <div className={`${css.board} ${dashboard ? css.dashboard : ""}`} lang={locale}
     aria-busy={busy} data-editor-active={editor && open ? "true" : undefined}>
     <header>
-      {!dashboard && <div className={css.workspaceNav}>
-        <Link href={hrefFor()} prefetch={false} onNavigate={beforeNavigate}>
+      {!dashboard && (!scopedTeam || availableTeams.length > 1) && <div className={css.workspaceNav}>
+        {!scopedTeam && <Link href={hrefFor()} prefetch={false} onNavigate={beforeNavigate}>
           <ArrowLeft size={16} aria-hidden />{t("wwBackToBoard")}
-        </Link>
-        {team && <label className={css.teamPicker}>
+        </Link>}
+        {team && availableTeams.length > 1 && <label className={css.teamPicker}>
           <span>{t("wwSwitchTeam")}</span>
           <select value={team} disabled={busy} onChange={event => {
-            const selected = worshipTeamIds.find(id => id === event.target.value);
+            const selected = availableTeams.find(id => id === event.target.value);
             if (selected && canLeave()) router.push(hrefFor({ team: selected }));
           }}>
-            {worshipTeamIds.map(id => <option key={id} value={id}>{t(worshipTeams[id].title)}</option>)}
+            {availableTeams.map(id => <option key={id} value={id}>{t(worshipTeams[id].title)}</option>)}
           </select>
         </label>}
       </div>}

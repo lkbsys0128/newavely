@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { AppPageGate } from "@/components/app-page-gate";
 import { MemberDetailPageContent } from "@/components/member-detail";
+import { WorshipTeamAssignmentPanel } from "@/components/worship-team-assignment-panel";
+import { hasPermission } from "@/lib/rbac";
 import { getAppPageData } from "@/lib/app-page-data";
 import { spaceEnabled } from "@/lib/supabase/member-space";
 import { MemberPrayerHistory } from "@/components/member-space/prayer-attendance-history";
@@ -40,6 +42,8 @@ export default async function MemberDetailPage({ params }: { params: Promise<{ i
             ) : null}
             user={readyData.user}
             member={member}
+            teamAssignmentPanel={hasPermission(readyData.user.role, "roles:manage") &&
+              (member.role !== "owner" || readyData.user.role === "owner") ? <WorshipTeamAssignmentPanel memberId={member.id} /> : undefined}
             attendanceEvents={readyData.attendanceEvents}
             groups={readyData.groups}
             members={readyData.members}

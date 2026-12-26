@@ -12,6 +12,7 @@ import { createScript, hostSchema, scriptIssue, sameFacts, incomplete, type Host
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { rewriteWorshipItem } from "@/lib/bulletin-generation-server";
 import type { MessageKey } from "@/lib/i18n";
+import { parseWorshipTeam, tasksForWorshipView, type WorshipTeam } from "@/lib/worship-workspaces";
 
 const request = z.object({
   day: z.string().refine(isSunday),
@@ -85,6 +86,22 @@ export async function worshipAction(input: z.input<typeof request>): Promise<
     if (error || !data) return {error: error?.code==="42501" ? "wwForbidden" : error?.message==="changed" ? "wwConflict" : "wwError"};
     return {week:withLinks({...data,currentSunday:sunday,editor:data.editor && day>=sunday})};
   } catch { return {error:"wwError"}; }
+}
+
+export async function readWorshipTeamWeek(day: string, team: WorshipTeam): Promise<{ week: Week } | { error: MessageKey }> {
+  if (typeof day !== "string" || !isSunday(day) || !parseWorshipTeam(team)) return { error: "wwError" };
+  try {
+    const { supabase, user } = await getRequestAuth();
+    if (!user) return { error: "wwForbidden" };
+    const { data, error } = await supabase.rpc("worship_team_week", { p_day: day, p_team: team });
+    if (error?.message === "week_locked") return { error: "wwLocked" };
+    if (error || !data) return { error: error?.code === "42501" ? "wwForbidden" : "wwError" };
+    const week = withLinks({ ...data, currentSunday: upcomingSunday(seattleDate()) });
+    const links = Object.fromEntries(tasksForWorshipView(team).map(key => [key, week.links?.[key]]));
+    return { week: { ...week, links } };
+  } catch {
+    return { error: "wwError" };
+  }
 }
 
 export async function setNextWorshipOpen(day:string,open:boolean):Promise<{week:Week}|{error:MessageKey}> {
