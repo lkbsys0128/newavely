@@ -23,7 +23,6 @@
 :root .editorial-shell :is(.group-roster-panel .group-member-list, .audit-log-list, .link-grid) { min-width: 0; }
 .attendance-group-totals summary { min-height: 44px; align-content: center; cursor: pointer; }
 .attendance-stats-breakdown h2 { margin: 0 0 8px; font-size: var(--section-title-size); }
-.mx-record-links { padding-block-start: 12px; border-top: 1px solid var(--line); }
 
 :root .editorial-shell .weekly-edition-feature { border: 0; padding: 0; }
 :root .editorial-shell .weekly-edition-feature .weekly-edition-link {
@@ -299,14 +298,11 @@
   :root .main-content .group-roster-panel .group-member-list {
     display: grid; grid-template-columns: minmax(0, 1fr); gap: 0;
   }
-  :root .main-content .group-roster-panel .member-chip, :root .main-content .resource-list a {
+  :root .main-content .group-roster-panel .member-chip {
     justify-content: space-between; min-height: var(--list-row-height); padding: 8px var(--row-inset);
     border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
     background: transparent; box-shadow: none;
   }
-  :root .main-content .resource-heading-icon, :root .main-content .resource-page .eyebrow { display: none; }
-  :root .main-content .resource-page .community-home-heading { text-align: start; justify-content: flex-start; }
-  :root .main-content .resource-list a:is(:hover, :active) { background: var(--interaction-hover); }
 
   :root .main-content .web-bulletin-row { padding-block: 12px; }
   :root .main-content .prayer-program-date { padding-block: 12px; }

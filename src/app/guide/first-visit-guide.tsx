@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import {
-  ArrowRight, BookOpen, BookOpenText, CalendarCheck, CalendarDays, ChevronDown, ChevronRight,
+  ArrowRight, BookHeart, BookOpen, BookOpenText, CalendarCheck, CalendarDays, ChevronDown, ChevronRight,
   HandHeart, Languages, ListOrdered, Megaphone, Moon, Newspaper, NotebookPen, Settings2, Share2,
   ShieldCheck, Sparkles, Type, UserRound, Users, type LucideIcon,
 } from "lucide-react";
@@ -91,7 +91,7 @@ export function FirstVisitGuide({ memberExperience }: { memberExperience: boolea
             <GuideFeature icon={ListOrdered} title={t("prayerOrder")} description={t("guidePrayerOrder")} />
             {memberExperience && <>
               <GuideFeature icon={ChevronDown} title={t("mxPrayerSharing")} description={t("guidePrayerSharing")} />
-              <GuideFeature icon={NotebookPen} title={t("mxReflection")} description={t("guidePrayerNotes")} />
+              <GuideFeature icon={BookHeart} title={t("mxReflection")} description={t("guidePrayerNotes")} />
             </>}
             <GuideFeature icon={Share2} title={t("share")} description={t("guideSharePage")} />
           </ul>

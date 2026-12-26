@@ -1,14 +1,24 @@
 "use client";
 
 import { useLanguage } from "../language-provider";
-import type { Actor, NoteHistoryKind, Viewer } from "@/lib/member-space";
-import { CalendarCheck, Heart, NotebookText, Settings, Users } from "lucide-react";
+import { noteArchivePath, type Actor, type NoteHistoryKind, type Viewer } from "@/lib/member-space";
+import Link from "next/link";
+import { CalendarCheck, CircleUserRound, HandHeart, Heart, NotebookTabs, Users, UsersRound } from "lucide-react";
+import { CollectionHeading } from "../collection-heading";
+import { WaveLine } from "../wave-line";
 import { Gate, Heading, Row } from "./common";
 import { Archive } from "./notes";
 import { PrayerAttendance } from "./prayer-attendance";
 import { SharedPrayerPage } from "./prayer-history";
 import { Gatherings, SundayWorship } from "./gatherings";
 import { Visits } from "./visits";
+
+const records = [
+  ["/space/prayers", "mxPrayers", HandHeart, "rose"],
+  ["/space/attendance", "mxRecordAttendance", CalendarCheck, "mint"],
+  ["/community?kind=group", "mxMyGroup", UsersRound, "blue"],
+  ["/profile", "profile", CircleUserRound, "iris"],
+] as const;
 
 export function SpacePage({
   viewer,
@@ -32,7 +42,7 @@ export function SpacePage({
   const path =
     view === "community"
       ? "/community" + (attendance ? "?attendance=" + attendance : session ? "?session=" + session : prayer ? "?prayer=" + prayer : kind ? "?kind=" + kind : "")
-      : "/space" + (view ? "/" + view : "") + (view === "notes" && noteKind === "reflection" ? "?kind=reflection" : "");
+      : view === "notes" ? noteArchivePath(noteKind) : "/space" + (view ? "/" + view : "");
   return (
     <main className="main-content mx" lang={locale}>
       {typeof viewer === "string" && (communityHub ? (
@@ -49,7 +59,7 @@ export function SpacePage({
           attendance ? (
             <PrayerAttendance key={attendance} actor={actor} prayer={attendance} />
           ) : view === "notes" ? (
-            <Archive actor={actor} initialKind={noteKind} />
+            <Archive key={noteKind} actor={actor} initialKind={noteKind} />
           ) : view === "attendance" ? (
             <Visits actor={actor} />
           ) : communityHub ? (
@@ -61,15 +71,21 @@ export function SpacePage({
               session={session} />
           ) : (
             <Archive actor={actor} recent>
-              <Heading eyebrow="MY SPACE" title={t("mxStart")} subtitle={t("mxIntro")} />
-              <section className="mx-record-links" aria-label={t("mxRecords")}>
-                <h2>{t("mxRecords")}</h2>
-                <Row href="/space/notes" icon={NotebookText} title={t("mxAllNotes")} sub={t("mxNotesSub")} />
-                <Row href="/space/prayers" icon={Heart} title={t("mxPrayers")} sub={t("mxPrayersSub")} />
-                <Row href="/space/attendance" icon={CalendarCheck} title={t("mxVisits")} sub={t("mxVisitsSub")} />
-                <Row href="/community?kind=group" icon={Users} title={t("mxMyGroup")} sub={t("mxMyGroupSub")} />
-                <Row href="/profile" icon={Settings} title={t("profile")} />
-              </section>
+              <CollectionHeading title={t("mxRecords")} />
+              <nav className="mx-record-links" aria-label={t("mxRecords")}>
+                <Link className="mx-record-lead" href={noteArchivePath()} prefetch={false}>
+                  <NotebookTabs size={24} aria-hidden />
+                  <strong>{t("mxAllNotes")}</strong>
+                  <small>{t("mxNotesSub")}</small>
+                  <WaveLine />
+                </Link>
+                {records.map(([href, label, Icon, tone]) => (
+                  <Link key={href} href={href} data-tone={tone} prefetch={false}>
+                    <Icon size={23} aria-hidden />
+                    <strong>{t(label)}</strong>
+                  </Link>
+                ))}
+              </nav>
             </Archive>
           )
         }

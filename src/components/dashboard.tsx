@@ -3,7 +3,9 @@
 import { HealthInputHint } from "@/components/health-input-hint";
 
 import Link from "next/link";
-import { ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2, Pencil, UserPlus, Settings2, Download, RefreshCw } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2, Pencil, UserPlus, Settings2, Download, RefreshCw } from "lucide-react";
+import { CollectionHeading } from "./collection-heading";
+import { ResourceCopy } from "./resource-copy";
 import { GroupWorkspace } from "./group-workspace";
 import { EditOptions } from "@/components/action-tools";
 import { EditableForm } from "@/components/editable-form";
@@ -2141,33 +2143,29 @@ export function LinksPageContent({ user, importantLinks = [], delegated = false 
   const [deleteLinkState, deleteLinkAction, isDeletingLink] = useActionState(deleteImportantLink, initialActionState);
 
   return (
-    <section className="community-home resource-page" lang={locale}>
-      <header className="community-home-heading">
-        <Link2 className="resource-heading-icon" size={32} aria-hidden="true" />
-        <div>
-          <p className="eyebrow">Newave</p>
-          <h1>{t("homeLinks")}</h1>
-          <p className="community-home-subtitle">{t("homeLinksDetail")}</p>
-        </div>
+    <section className="resource-page" lang={locale}>
+      <CollectionHeading links title={t("homeLinks")}>
         {canCreateLinks ? (
           <button aria-haspopup="dialog" className="secondary-button action-icon" onClick={() => setShowCreateLink(true)} type="button" aria-label={t("linksAdd")} title={t("linksAdd")}>
             <Plus size={20} aria-hidden="true" />
           </button>
         ) : null}
-      </header>
+      </CollectionHeading>
 
-      <div className="community-home-links resource-list" id="link-list" aria-label={t("homeLinks")}>
+      <div className="resource-list" id="link-list" aria-label={t("homeLinks")}>
         {importantLinks.map((link) => {
           const Icon = linkIcons[link.iconKey] || Link2;
           return <article className="resource-row" key={link.id}>
             <a href={link.url} target="_blank" rel="noopener noreferrer" aria-label={`${link.title} · ${t("linksOpen")}`}>
-              <Icon size={24} aria-hidden="true" />
+              <span className="resource-symbol" data-tone={link.iconKey === "website" ? "blue" : link.iconKey === "youtube" ? "rose" : link.iconKey === "instagram" ? "iris" : "gold"}>
+                <Icon size={21} aria-hidden="true" />
+              </span>
               <span className="resource-body">
                 <strong>{link.title}</strong>
                 <small>{link.description || getHostname(link.url)}</small>
               </span>
-              <ArrowUpRight size={20} aria-hidden="true" />
             </a>
+            <ResourceCopy key={link.url} title={link.title} url={link.url} />
             {canDeleteLinks ? (
               <form action={deleteLinkAction} className="resource-delete" onSubmit={(event) => { if (!window.confirm(t("linksDeleteConfirm"))) event.preventDefault(); }}>
                 <input name="id" type="hidden" value={link.id} />

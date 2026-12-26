@@ -20,6 +20,7 @@ import "./profile-ui.css";
 import "./member-space.css";
 import "./mobile-first.css";
 import "./mobile-menu.css";
+import "./collections.css";
 import { SeasonalTheme } from "@/components/seasonal-theme";
 import { seasonalBootstrapScript } from "@/lib/seasonal-theme";
 import { getSeasonalSetting } from "@/lib/supabase/seasonal-setting";
