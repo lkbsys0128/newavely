@@ -9,6 +9,7 @@ import { MobileAwareNav } from "@/components/mobile-aware-nav";
 import { ThemeToggle, useThemeSetting } from "@/components/theme-toggle";
 import { PersonalSeasonalControl, SeasonalThemeControl } from "@/components/seasonal-theme";
 import { SignOutButton } from "@/components/sign-out-button";
+import { NotificationCenter } from "@/components/notification-center";
 import { createClient } from "@/lib/supabase/browser";
 import type { NavItem } from "@/lib/navigation";
 import { textSizeCookie, type TextSize } from "@/lib/text-size";
@@ -104,7 +105,8 @@ function NavigationBrand({ onNavigate }: { onNavigate: () => void }) {
   return <BrandLink onNavigate={onNavigate}><span className="newave-logo" aria-hidden="true" /></BrandLink>;
 }
 
-export function NavigationMenu({ items, signedIn, authEnabled, initialTextSize, canManageSeasonal }: {
+export function NavigationMenu({ items, signedIn, authEnabled, initialTextSize, canManageSeasonal, inboxMember }: {
+  inboxMember?: string;
   items: readonly NavItem[];
   signedIn: boolean;
   authEnabled: boolean;
@@ -213,7 +215,10 @@ export function NavigationMenu({ items, signedIn, authEnabled, initialTextSize, 
           </button>
         </div>
         <NavigationBrand onNavigate={closeMenu} />
-        {mode !== "mobile" && account}
+        <div className="navigation-tools header-account-tool header-actions">
+          {accountSignedIn && inboxMember && <NotificationCenter key={inboxMember} closeMenu={closeMenu} />}
+          {mode !== "mobile" && account}
+        </div>
       </div>
       <dialog ref={dialog} className="sidebar-menu" id="navigation-panel" aria-label={t("mainMenu")} onClose={() => setMode("closed")}>
         <header className="nav-overlay-header">

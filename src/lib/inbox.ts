@@ -1,0 +1,40 @@
+import type { MessageKey } from "./i18n";
+
+export const topics = {
+  bulletin: "inboxPublications", prayer: "inboxMeetings", duty: "inboxAssignments",
+  access: "inboxAccess", admin: "inboxAdmin",
+} as const satisfies Record<string, MessageKey>;
+export type Topic = keyof typeof topics;
+
+const destinations = {
+  bulletin: ["inboxBulletin", "/bulletin"],
+  worshipDuty: ["inboxWorshipDuty", "/bulletin"],
+  prayer: ["inboxPrayer", "/prayer"],
+  prayerDuty: ["inboxPrayerDuty", "/prayer"],
+  request: ["inboxRequest", "/permissions#role-management"],
+  link: ["inboxLink", "/permissions#link-requests"],
+  feedback: ["inboxFeedback", "/feedback#feedback-list"],
+  granted: ["inboxGranted", "/permissions#my-access"],
+  approved: ["inboxApproved", "/permissions#my-access"],
+  rejected: ["inboxRejected", "/permissions#my-access"],
+  revoked: ["inboxRevoked", "/permissions#my-access"],
+} as const satisfies Record<string, [MessageKey,string]>;
+
+export type InboxItem = {
+  id: string; kind: keyof typeof destinations; important: boolean; read: boolean;
+  date: string | null; at: string; prayerId: string | null;
+};
+export type Inbox = { items: InboxItem[]; muted: Topic[]; manager: boolean };
+
+export function inboxDestination(item: InboxItem) {
+  const [label, path] = destinations[item.kind];
+  const title = !item.important ? label : item.kind === "prayer" ? "inboxPrayerChanged" : "inboxBulletinChanged";
+  const href = path === "/prayer" && item.prayerId ? path + "?id=" + encodeURIComponent(item.prayerId) : path;
+  return { title, href } as const;
+}
+
+export function inboxTime(value: string, locale: "ko" | "en") {
+  return new Intl.DateTimeFormat(locale === "ko" ? "ko-KR" : "en-US", {
+    timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+  }).format(new Date(value));
+}

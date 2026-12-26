@@ -6,6 +6,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { ExternalLink, Upload, X, Newspaper, Plus, Pencil, ChevronDown, Copy, Trash2 } from "lucide-react";
 import { ActionOptions, EditOptions } from "@/components/action-tools";
+import { AnnounceChange } from "./announce-change";
 import { useLanguage } from "@/components/language-provider";
 import type { IndividualKey } from "@/lib/permission-center";
 import { BulletinAnnouncementSync } from "./bulletin-announcement-sync";
@@ -64,6 +65,8 @@ export function BulletinPage({ viewer, bulletin, imageUrl, canEdit: manager, acc
         </ActionOptions> : null}
         {canEdit && bulletin ? <EditOptions>
           <button type="button" onClick={() => { setEditing(false); setWebEdit("edit"); }}><Pencil size={17} />{t("editContent")}</button>
+          {manager && bulletin.published && bulletin.event_date === latestDate && bulletin.event_date >= today &&
+            <AnnounceChange kind="bulletin" date={bulletin.event_date} version={bulletin.version} report={setMessage} />}
           {manager && imageUrl ? <button type="button" disabled={pending} onClick={() => { setWebEdit(null); setEditing(true); setReplacing(true); setFile(null); setMessage(""); }}><Upload size={17} />{t("replaceImage")}</button> : null}
           {manager && <button type="button" disabled={pending} onClick={() => setDeleting(true)}><Trash2 size={17} aria-hidden="true" />{t("bulletinDelete")}</button>}
         </EditOptions> : null}</div> : null}
@@ -88,7 +91,7 @@ export function BulletinPage({ viewer, bulletin, imageUrl, canEdit: manager, acc
           const result = await saveWebBulletin({title:review.draft_title || review.title,date:review.event_date,
             version:review.version,content:review.draft_content,publish:true});
           setMessage(t(result.ok ? "pcDone" : "pcPublishError"));
-          if (result.ok) router.refresh();
+          if (result.ok) { window.dispatchEvent(new Event("newavely:inbox")); router.refresh(); }
         });
       }}>{t("pcPublish")}</button>
     </div>}
@@ -101,6 +104,7 @@ export function BulletinPage({ viewer, bulletin, imageUrl, canEdit: manager, acc
       data.set("version", String(replacing ? bulletin?.version ?? 0 : 0));
       startTransition(async () => {
         const result = await publishBulletin(data);
+        if (result.ok) window.dispatchEvent(new Event("newavely:inbox"));
         setMessage(result.message);
         if (result.ok) { setEditing(false); setFile(null); formRef.current?.reset(); router.push(`/bulletin?date=${data.get("date")}`); router.refresh(); }
       });
