@@ -17,8 +17,8 @@ type GoogleIdentityApi = {
     theme: "outline";
     size: "large";
     text: "signin_with";
-    shape: "rectangular";
-    logo_alignment: "left";
+    shape: "pill";
+    logo_alignment: "center";
     width: number;
     locale: string;
     state: string;
@@ -153,9 +153,9 @@ export async function renderGoogleIdentityButton(options: {
       theme: "outline",
       size: "large",
       text: "signin_with",
-      shape: "rectangular",
-      logo_alignment: "left",
-      width: Math.min(400, Math.max(160, Math.floor(container.parentElement?.clientWidth ?? container.clientWidth))),
+      shape: "pill",
+      logo_alignment: "center",
+      width: Math.min(400, Math.max(160, container.clientWidth)),
       locale,
       state,
     });

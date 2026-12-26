@@ -176,11 +176,12 @@
   :root .editorial-shell .main-content:has(.mx-cover-guest) { padding-block-start: 20px; }
   .mx-cover-guest .mx-guest-intro { text-align: start; }
   .mx-cover-guest .mx-guest-intro p { margin-block-end: 4px; }
-  .mx-cover-guest .mx-guest-intro .wave-line { width: min(40%, 144px); margin: 6px 0 0; max-height: 13px; }
-  .mx-cover-guest .mx-guest-title { max-inline-size: 8em; font-size: clamp(1.65rem, 7vw, 2rem); text-wrap: pretty; }
-  .mx-cover-guest .mx-guest-access { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .mx-cover-guest .mx-login { max-width: none; padding: 0; gap: 5px; }
-  .mx-cover-guest .mx-login p { padding: 0; text-wrap: wrap; }
+  .mx-cover-guest .mx-guest-intro .wave-line { width: 112px; margin: 8px 0 16px; }
+  .mx-cover-guest .mx-guest-title { font-size: 1.75rem; text-wrap: balance; }
+  .mx-cover-guest .mx-guest-access { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .mx-cover-guest .mx-guest-sign-in { padding-inline-end: 0; }
+  .mx-cover-guest .mx-login p { padding: 0; }
+  .mx-cover-guest .mx-guest-assistance a { padding-inline: 6px; font-size: .8125rem; }
   .mx-cover-guest .mx-guest-shortcuts {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -211,7 +212,9 @@
     color: currentColor;
     stroke-width: 1.75;
   }
-  .mx-guest-shortcuts a svg:last-child { display: none; }
+  .mx-guest-shortcuts a svg:last-child,
+  .mx-guest-shortcuts a .mx-shortcut-label { display: none; }
+  .mx-guest-shortcuts a .mx-shortcut-compact { display: inline; }
   .mx .mx-guest-shortcuts a:is(:hover, :active) { background: var(--interaction-hover); }
 
   :root .main-content #overview-metrics { grid-template-columns: minmax(0, 1fr); border: 0; }
