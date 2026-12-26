@@ -17,8 +17,6 @@ import {
   calculateKoreanAge,
   normalizeBaptismStatus,
   normalizeJobValue,
-  normalizeMinistryList,
-  normalizeMinistryValue,
 } from "@/lib/member-field-options";
 import { splitCompositeMemberName } from "@/lib/member-names";
 import { attendanceReasonInputCategories, formatAttendanceNote } from "@/lib/attendance-followup";
@@ -462,18 +460,6 @@ function normalizeSubmittedCustomFields(customFields: Record<string, unknown>) {
   if ("job" in normalized) {
     normalized.job = normalizeJobValue(normalized.job);
   }
-  if ("ministry_1" in normalized) {
-    normalized.ministry_1 = normalizeMinistryValue(normalized.ministry_1);
-  }
-  if ("ministry_2" in normalized) {
-    normalized.ministry_2 = normalizeMinistryValue(normalized.ministry_2);
-  }
-  if ("ministries" in normalized) {
-    const ministries = normalizeMinistryList(normalized.ministries);
-    normalized.ministries = ministries;
-    normalized.ministry_1 = ministries[0] ?? null;
-    normalized.ministry_2 = ministries[1] ?? null;
-  }
   if ("birthdate" in normalized || "age" in normalized) {
     normalized.age = calculateKoreanAge(normalized.birthdate);
   }
@@ -701,9 +687,6 @@ export async function updateMember(_previousState: ActionState, formData: FormDa
         ? formData.get("isTestAccount") === "on"
           ? { test_account: true }
           : { test_account: undefined }
-        : {}),
-      ...(canManageMembers && formData.has("custom_ministries")
-        ? { ministries: formData.getAll("custom_ministries").map((value) => String(value)) }
         : {}),
     });
     const currentRole = beforeData.role as Role;
@@ -1507,7 +1490,7 @@ export async function updateMemberCustomFields(_previousState: ActionState, form
     for (const [key, value] of formData.entries()) {
       if (!key.startsWith("custom_")) continue;
       const fieldKey = key.replace(/^custom_/, "");
-      if (fieldKey === "profile_avatar") continue;
+      if (["profile_avatar", "ministries", "ministry_1", "ministry_2"].includes(fieldKey)) continue;
       const parsedValue = parseCustomFieldValue(value);
       if (fieldKey in customFields) {
         customFields[fieldKey] = [...(Array.isArray(customFields[fieldKey]) ? customFields[fieldKey] : [customFields[fieldKey]]), parsedValue];

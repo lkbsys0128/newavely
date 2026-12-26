@@ -490,7 +490,7 @@ test("attendance extra counts load through page data and save through a separate
 test("primary navigation hides pages without the current role permission", () => {
   assert.match(layoutSource, /role: navRole, signedIn[\s\S]*?await Promise\.all\(\[\s*cookies\(\), getCurrentNavState\(\), getSeasonalSetting\(\)/);
   assert.match(layoutSource, /if \(!isRegisteredMember\(data\)\) return \{ role: null, signedIn: true \}/);
-  assert.match(layoutSource, /const visibleNavItems = getVisibleNavItems\(navRole, access, spaceEnabled\)/);
+  assert.match(layoutSource, /getVisibleNavItems\(navRole, access, spaceEnabled\)/);
   assert.match(layoutSource, /<NavigationMenu items=\{visibleNavItems\}/);
   assert.match(navigationSource, /\{ href: "\/calendar", label: "캘린더", section: "community" \}/);
   assert.match(navigationSource, /requiredPermission: "new-family:read"/);
@@ -811,24 +811,20 @@ test("attendance page scopes soonjang and assistant checklist groups", () => {
   assert.match(dashboardSource, /isWelcomeAttendanceOnly \|\| shouldScopeAttendanceGroups/);
 });
 
-test("member detail manages multiple ministry labels", () => {
+test("ministry labels are displayed while administrator team assignments use a separate form", () => {
+  const teamForm = readFileSync(new URL("../src/components/worship-team-assignment-form.tsx", import.meta.url), "utf8");
+  const memberPage = readFileSync(new URL("../src/app/members/[id]/page.tsx", import.meta.url), "utf8");
+  const assignmentAction = readFileSync(new URL("../src/app/worship/team-assignment-actions.ts", import.meta.url), "utf8");
   assert.match(dashboardSource, /MemberMinistryLabels/);
-  assert.match(dashboardSource, /MemberMinistryEditor/);
-  assert.match(dashboardSource, /aria-label="사역팀 수정"/);
-  assert.match(dashboardSource, /name="custom_ministries"/);
-  assert.match(dashboardSource, /member-ministry-labels/);
   assert.match(dashboardSource, /member-detail-ministry-summary/);
   assert.match(memberDetailSource, /getMemberMinistryValues\(member\.customFields\)/);
   assert.match(memberDetailSource, /MemberMinistrySummary/);
-  assert.match(memberDetailSource, /custom_ministries/);
-  assert.match(memberDetailSource, /ministry-label-chip/);
-  assert.match(memberDetailSource, /!\["english_name", "ministries", "ministry_1", "ministry_2"\]\.includes\(field\.key\)/);
-  assert.match(actionsSource, /formData\.has\("custom_ministries"\)/);
-  assert.match(actionsSource, /formData\.getAll\("custom_ministries"\)/);
-  assert.match(actionsSource, /normalizeMinistryList\(normalized\.ministries\)/);
-  assert.match(actionsSource, /normalized\.ministry_1 = ministries\[0\] \?\? null/);
+  assert.doesNotMatch(dashboardSource + memberDetailSource + actionsSource, /custom_ministries/);
+  assert.match(actionsSource, /\["profile_avatar", "ministries", "ministry_1", "ministry_2"\]\.includes\(fieldKey\)/);
+  assert.match(memberPage, /teamAssignmentPanel=\{hasPermission\(readyData\.user\.role, "roles:manage"\)/);
+  assert.match(teamForm, /name="team" value=\{team\}/);
+  assert.match(assignmentAction, /rpc\("set_worship_team_assignments"/);
   assert.match(globalCssSource, /\.ministry-label-chip input:checked \+ span/);
-  assert.match(globalCssSource, /\.member-ministry-label/);
 });
 
 test("profile link request panel only appears for the current onboarding member", () => {

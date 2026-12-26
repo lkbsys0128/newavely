@@ -242,6 +242,11 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
     assert.deepEqual(before.map(({capability,status})=>[capability,status]),[["calendar","pending"],["sermons","granted"]]);
     await db.transaction(async(tx)=>{ await tx.exec(migration); });
     assert.deepEqual((await existingPermissions()).rows,before);
+    const assignmentMigration = read("db/109_worship_team_assignments.sql");
+    assert.ok(schema.endsWith(assignmentMigration));
+    await db.transaction(async tx => { await tx.exec(assignmentMigration); });
+    // Match the exposed members table grants omitted from this schema fixture slice.
+    await db.exec("grant select, update on public.members to authenticated");
 
     const sunday=(await db.query("select to_char(d+(7-extract(isodow from d)::int),'YYYY-MM-DD') v from (select (now() at time zone 'America/Los_Angeles')::date d) t")).rows[0].v;
     const past=shiftWeek(sunday,-1),next=shiftWeek(sunday,1),later=shiftWeek(sunday,2);
@@ -501,5 +506,62 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
     await permit(4,"revoke",ticket);
     await login(4);
     await assert.rejects(week("music",2),/forbidden/);
+
+    const setTeams = (member, teams, expected = []) => db.query(
+      "select public.set_worship_team_assignments($1,$2::text[],$3::text[])", [id(member), teams, expected]);
+    const memberTeams = async () => (await db.query("select public.worship_team_assignments() v")).rows[0].v;
+    const teamWeek = async (team, day = sunday) => (await db.query(
+      "select public.worship_team_week($1,$2) v", [day, team])).rows[0].v;
+    await login(1);
+    await db.query("update public.members set custom_fields=$1::jsonb where id=$2", [JSON.stringify({ ministries: ["찬양팀", "기존 봉사"] }), id(104)]);
+    await login(4);
+    assert.deepEqual(await memberTeams(), []);
+    await assert.rejects(teamWeek("music"), /forbidden/);
+    await assert.rejects(setTeams(104, ["music"]), /forbidden/);
+    await assert.rejects(db.query("update public.members set custom_fields=$1::jsonb where id=$2", [JSON.stringify({ ministries: ["행정팀"] }), id(104)]), /forbidden/);
+    await assert.rejects(db.query("select public.worship_team_assignments($1)", [id(105)]), /forbidden/);
+    await login(2);
+    await assert.rejects(setTeams(104, ["music"]), /forbidden/);
+    await login(1);
+    await assert.rejects(setTeams(105, ["music"]), /forbidden/);
+    await assert.rejects(setTeams(104, ["unknown"]), /invalid/);
+    await setTeams(104, ["music", "service"]);
+    await assert.rejects(setTeams(104, ["welcome"]), /changed/);
+    assert.deepEqual((await db.query("select custom_fields->'ministries' v from public.members where id=$1", [id(104)])).rows[0].v,
+      ["찬양팀", "예배운영팀", "기존 봉사"]);
+    await login(4);
+    assert.deepEqual(await memberTeams(), ["music", "service"]);
+    await assert.rejects(readWeek(), /forbidden/);
+    await assert.rejects(teamWeek("admin"), /forbidden/);
+    await assert.rejects(teamWeek(null), /forbidden/);
+    const songs = await teamWeek("music", next);
+    assert.equal(songs.editor, false);
+    assert.equal(songs.canImport, false);
+    assert.deepEqual(Object.keys(songs.tasks), ["music"]);
+    assert.equal(songs.tasks.music.revision, 2);
+    const production = await teamWeek("service");
+    assert.ok(!Object.hasOwn(production.tasks, "script") && !Object.hasOwn(production.tasks, "ads"));
+    assert.equal(production.advertisementsConfirmed, true);
+    assert.equal(production.materials.sheetId, undefined);
+    await login(5);
+    await opening(false);
+    await login(4);
+    await assert.rejects(teamWeek("music", next), /week_locked/);
+    await login(1);
+    await setTeams(104, ["welcome"], ["music", "service"]);
+    await login(4);
+    await assert.rejects(teamWeek("music"), /forbidden/);
+    const welcome = await teamWeek("welcome");
+    assert.deepEqual(welcome.tasks, {});
+    assert.equal(welcome.materials, null);
+    await db.exec("reset role");
+    assert.equal((await db.query("select count(*)::int n from public.audit_logs where action='worship.teams.assign'")).rows[0].n, 2);
+    await db.query("update public.members set status='inactive' where id=$1", [id(104)]);
+    await login(4);
+    await assert.rejects(teamWeek("welcome"), /forbidden/);
+    await assert.rejects(memberTeams(), /forbidden/);
+    await db.exec("reset role; set role anon");
+    await assert.rejects(teamWeek("welcome"), /permission denied/);
+    await assert.rejects(memberTeams(), /permission denied/);
   } finally { await db.close(); }
 });

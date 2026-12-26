@@ -9,6 +9,7 @@ import { Suspense } from "react";
 import { PageTransition } from "@/components/page-transition";
 import { renderAccess } from "@/lib/supabase/individual-access";
 import { getVisibleNavItems } from "@/lib/navigation";
+import { readWorshipTeamAssignments } from "@/lib/supabase/worship-team-access";
 import { roles, type Role } from "@/lib/rbac";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { measureServerWork } from "@/lib/server-performance";
@@ -63,8 +64,15 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   ]);
   const locale = parseLocale(cookieStore.get(localeCookie)?.value);
   const textSize = parseTextSize(cookieStore.get(textSizeCookie)?.value);
-  const access = navRole && navRole !== "admin" && navRole !== "owner" ? await renderAccess() : [];
-  const visibleNavItems = getVisibleNavItems(navRole, access, spaceEnabled);
+  const baseNavItems = getVisibleNavItems(navRole, [], spaceEnabled);
+  const [access, teams] = await Promise.all([
+    navRole && navRole !== "admin" && navRole !== "owner" ? renderAccess() : [],
+    navRole && !baseNavItems.some(item => item.href === "/worship") ? readWorshipTeamAssignments() : null,
+  ]);
+  const visibleNavItems = access.length ? getVisibleNavItems(navRole, access, spaceEnabled) : baseNavItems;
+  if (teams?.length && !visibleNavItems.some(item => item.href === "/worship")) {
+    visibleNavItems.push({ href: "/worship", label: "이번 주 예배", section: "worship", worshipTeams: teams });
+  }
   const themeScript = `
     (() => {
       try {

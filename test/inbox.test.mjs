@@ -135,7 +135,7 @@ async function verifyMinistry(db, login, [owner, helper, lead, pending]) {
   assert.ok(!(await kinds()).includes('groupArrival'));
   await login(helper);
   assert.ok((await kinds()).includes('familyArrival'));
-  await fixture(`update members set role='member',name='사회담당',custom_fields='{"ministries":["찬양팀","예배운영팀"]}' where id='${helper}';
+  await fixture(`update members set role='member',name='사회담당' where id='${helper}';
     update individual_permissions set status='revoked' where member_id='${helper}';
     insert into individual_permissions(member_id,account_id,status,capability)
       values ('${helper}','${helper}','granted','newFamily');
@@ -144,6 +144,8 @@ async function verifyMinistry(db, login, [owner, helper, lead, pending]) {
     insert into app_private.worship_tasks(sunday,step,state,assignee,note,basis)
       values(${sunday},'ads','done','','','ok'),(${sunday},'script','todo','사회담당 형제','','');
   `);
+  await login(owner);
+  await db.query("select public.set_worship_team_assignments($1,$2::text[],'{}'::text[])", [helper,["music","service"]]);
   await login(helper);
   assert.ok((await kinds()).includes('familyArrival'));
   assert.ok(!(await box()).available.includes('worship'));
