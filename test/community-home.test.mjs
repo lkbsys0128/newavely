@@ -152,8 +152,7 @@ test("home reserves the landing for guests and keeps check-in and role dashboard
   assert.match(entry, /spaceEnabled && .*<DashboardAttendance/);
   assert.match(entry, /data.status === "member-home"[\s\S]*\{attendance\}[\s\S]*<MemberDashboardNotes/);
   assert.match(ready, /\{attendance\}[\s\S]*<DashboardOverview/);
-  assert.match(entry, /<MemberDashboardNotes[^>]*\/>\s*<HomePrivacyLink \/>/);
-  assert.match(ready, /<DashboardOverview[\s\S]*<HomePrivacyLink \/>/);
+  assert.doesNotMatch(page, /HomePrivacyLink|href="\/privacy"/);
   const nav = read("../src/components/member-space/navigation.tsx");
   assert.match(nav, /\["\/", "mxHome", House\]/);
   assert.match(nav, /s.eligible && s.state === "open" && !s.confirmed/);
