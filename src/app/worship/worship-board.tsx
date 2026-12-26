@@ -369,7 +369,7 @@ export function WorshipBoard({ initial, current, team, task, preview, previewPar
                 {key==="bulletin" && (canSyncBulletin || (preview && editor)) &&
                   <Link href={preview ? "/worship/preview/bulletin-sync" : `/bulletin?date=${day}&worshipSync=1#worship-bulletin-sync`}
                     prefetch={false} onNavigate={beforeNavigate}>{t("worshipSyncOpen")}<RefreshCw size={14} aria-hidden /></Link>}
-                {key==="ads" && !preview && (editor || team==="admin") &&
+                {key==="ads" && !preview && (editor || team==="service") &&
                   <Link href={announcementWorkspaceHref(day)} prefetch={false} onNavigate={beforeNavigate}>{t("adsWorkspace")}</Link>}
                 {link && <a href={link} target="_blank" rel="noopener noreferrer">{t("wwSource")}<ExternalLink size={14} aria-hidden/></a>}
               </div>
