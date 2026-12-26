@@ -94,6 +94,9 @@ test("first-use guide starts collapsed and shows only examples for enabled featu
     const $ = load(renderToStaticMarkup(createElement(FirstVisitGuide, { memberExperience })));
     assert.deepEqual($("details summary > span").toArray().map(element => $(element).text()), topics);
     assert.equal($("details[open]").length, 0);
+    const privacy = $('article > a[href="/privacy"]');
+    assert.equal(privacy.length, 1);
+    assert.equal(privacy.text(), "privacyLink");
     const imagePaths = $("details img").toArray().map(element => $(element).attr("src"));
     assert.deepEqual(imagePaths, examples.map(topic => `/guide/${topic}-${locale}.webp`));
     for (const path of imagePaths) assert.ok(readFileSync(new URL(`../public${path}`, import.meta.url)).length > 0);

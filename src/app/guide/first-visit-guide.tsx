@@ -5,7 +5,7 @@ import Link from "next/link";
 import {
   ArrowRight, BookOpen, BookOpenText, CalendarCheck, CalendarDays, ChevronDown, ChevronRight,
   HandHeart, Languages, ListOrdered, Megaphone, Moon, Newspaper, NotebookPen, Settings2, Share2,
-  Sparkles, Type, UserRound, Users, type LucideIcon,
+  ShieldCheck, Sparkles, Type, UserRound, Users, type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useLanguage } from "@/components/language-provider";
@@ -123,6 +123,12 @@ export function FirstVisitGuide({ memberExperience }: { memberExperience: boolea
           </ul>
           <GuideExample topic="settings" alt="guideSettingsExample" />
         </GuideSection>
+
+        <Link href="/privacy" prefetch={false} className={styles.section}>
+          <ShieldCheck size={20} aria-hidden="true" />
+          <span>{t("privacyLink")}</span>
+          <ChevronRight size={19} aria-hidden="true" />
+        </Link>
       </article>
     </main>
   );
