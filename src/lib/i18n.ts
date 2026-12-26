@@ -1,6 +1,7 @@
 import { inboxKo, inboxEn } from "./inbox-messages";
 import { sermonKo, sermonEn } from "./sermon-messages";
 import { worshipKo, worshipEn } from "./worship-messages";
+import { worshipMusicKo, worshipMusicEn } from "./worship-music-messages";
 import { spaceKo, spaceEn } from "./space-messages";
 import { auditKo, auditEn } from "./audit-messages";
 import { aiSkillKo, aiSkillEn } from "./ai-skill-messages";
@@ -259,6 +260,7 @@ const ko = {
   editorPageSections: "페이지 섹션", editorSermonSections: "설교 편집 섹션", editorPrayerModes: "기도회 생성 방식", editorBasicInfo: "기본 정보", editorSavePublic: "저장 · 공개", editorAddRow: "행 추가", editorCancel: "취소",
   ...sermonKo,
   ...worshipKo,
+  ...worshipMusicKo,
   editDeleteConfirm: "이 항목을 삭제할까요?",
   editDeleteLabel: "삭제",
   editTemplateReplace: "현재 내용으로 변경",
@@ -618,6 +620,7 @@ const en: Record<MessageKey, string> = {
   sermonEditorNotice: "Sermon and discussion materials can be kept as drafts. Only ready materials are available for bulletin selection; sermon edits do not automatically update existing bulletins.",
   ...sermonEn,
   ...worshipEn,
+  ...worshipMusicEn,
   ...aiSkillEn,
   bulletinCommunity: "Newave Community", bulletinWorshipTab: "Worship", bulletinNewsTab: "News", bulletinInfoTab: "Info", bulletinTabs: "Bulletin sections", bulletinCommunityLinks: "Community Links", bulletinNoLinks: "No links available.", bulletinWorshipOrder: "Order of Worship", bulletinPeople: "Our Leaders", bulletinReadBible: "Read Scripture (Korean)",
   bulletinEditLanguage: "Editing language", bulletinTranslationHelp: "Items without English text, or whose Korean source has changed, are shown in Korean.", bulletinTranslationStale: "The source has changed. Review and update the English text.", bulletinEnglishTitle: "Title (English)", bulletinEnglishBody: "Content (English)", bulletinEnglishPerson: "Leader (English)", bulletinEnglishLinkTitle: "Link label (English)", bulletinEnglishLinkDescription: "Link description (English)", bulletinEnglishNote: "Notes (English)",
