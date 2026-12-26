@@ -22,8 +22,10 @@ export async function POST(request: Request) {
   )
     return denied();
   try {
-    if (Number(request.headers.get("content-length")) > 64000) return denied();
+    const size = Number(request.headers.get("content-length"));
+    if (size > 192000) return denied();
     const { op, account, member, args } = await request.json();
+    if (size > 64000 && !(op === "save" && Array.isArray(args?.applications))) return denied();
     const notes = noteActions.includes(op);
     const worship = worshipActions.includes(op);
     const reopen = op === "reopen_group";

@@ -629,8 +629,53 @@ html:has(.mx-notes[open]) { overflow: hidden; }
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
-.mx-note-panel > header h3 { margin: 0; }
-.mx-note-panel > header button { width: 44px; margin-right: -8px; color: var(--ink); }
+.mx-note-panel > header { z-index: 1; gap: 12px; }
+.mx-note-panel > header > div { min-width: 0; }
+.mx-note-panel > header small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mx-note-panel > header h3 { margin: 0; display: flex; align-items: center; gap: 8px; }
+.mx-note-panel > header h3 svg { color: var(--accent); }
+.mx-note-panel > header button { width: 44px; flex: none; margin-right: -8px; color: var(--ink); }
+.web-bulletin .mx-open-answers {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+  min-height: 44px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: var(--font-weight-ui);
+  background: none;
+  border: 0;
+  color: var(--accent);
+  cursor: pointer;
+}
+.web-bulletin .mx-open-answers:hover { color: var(--ink); }
+.web-bulletin .mx-open-answers:active { background: var(--interaction-hover); }
+.web-bulletin .mx-open-answers:focus-visible { outline: 2px solid var(--accent); }
+.web-bulletin .mx-prompts { padding: 0; margin: 4px 0 0; display: grid; gap: 20px; list-style: none; }
+.mx-prompts .mx-prompt, .mx-answer .mx-prompt {
+  display: flex;
+  gap: 10px;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.65;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.mx-prompt b { flex: none; font-size: 14px; line-height: 26px; color: var(--accent); font-weight: var(--font-weight-ui); }
+.mx .mx-note-tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--line); margin: 6px 0 12px; }
+.mx .mx-note-tabs button {
+  color: var(--mx-secondary);
+  border-radius: 0;
+  padding: 0;
+  font-size: 15px;
+  font-weight: var(--font-weight-ui);
+  border-bottom: 2px solid transparent;
+}
+.mx .mx-note-tabs button[aria-pressed="true"] { background: none; color: var(--accent); border-color: currentColor; }
+.mx .mx-note-tabs button:hover { background: none; color: var(--ink); }
+.mx .mx-editor label.mx-answer { margin: 20px 0; gap: 10px; }
+.mx .mx-editor .mx-answer textarea { line-height: 1.6; padding: 10px 12px; background: var(--bg); border-radius: var(--radius-control); }
 .mx-note-panel .mx-login { border: 0; padding: 24px 0; }
 .mx-note-panel .mx-editor .mx-tools:empty { display: none; }
 .mx .mx-row + small {
