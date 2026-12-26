@@ -34,7 +34,7 @@
 .feedback, .flow, .memo p { margin: 8px 0 0; }
 .flow, .memo p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .songs { padding: 0; margin: 6px 0; list-style: none; }
-.songs li { min-width: 0; padding-block: 9px; border-bottom: 1px solid var(--line); }
+.songs > li { min-width: 0; padding-block: 9px; border-bottom: 1px solid var(--line); }
 .track strong { min-width: 0; overflow-wrap: anywhere; }
 .memo { margin-block: 12px; }
 .links { margin-top: 8px; }

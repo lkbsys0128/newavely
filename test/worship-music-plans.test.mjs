@@ -7,7 +7,22 @@ import { loadTsModule } from "./load-ts-module.mjs";
 const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");
 const { worshipMusicLink, isNativeWorshipMusic } = loadTsModule("../src/lib/worship-music.ts");
 const { needsReview } = loadTsModule("../src/lib/worship-materials.ts");
+const { splitWorshipFlow, joinWorshipFlow, worshipFlowLimit } = loadTsModule("../src/lib/worship-song-flow.ts");
 const song = {title:"Synthetic song A",key:"G",flow:"Intro → Verse → Chorus",scoreUrl:"https://example.com/score",referenceUrl:""};
+
+test("song form keeps repeated sections, numbered verses and custom arrangement notes", () => {
+  const parts = Array.from(splitWorshipFlow("Intro -> Verse 1\nChorus → Bridge (2×) → Chorus"));
+  assert.deepEqual(parts, ["Intro", "Verse 1", "Chorus", "Bridge (2×)", "Chorus"]);
+  assert.equal(joinWorshipFlow(parts), "Intro → Verse 1 → Chorus → Bridge (2×) → Chorus");
+  assert.deepEqual(Array.from(splitWorshipFlow("조용히 시작, 인도 후 함께")), ["조용히 시작, 인도 후 함께"]);
+  assert.equal(joinWorshipFlow([]), "");
+});
+
+test("song form fits the existing flow limit without truncating existing sections", () => {
+  const longSection = "A".repeat(worshipFlowLimit - 2);
+  assert.equal(joinWorshipFlow([longSection, "B"]), longSection + "→B");
+  assert.equal(joinWorshipFlow([longSection, "B", "C"]), null);
+});
 
 test("native completion does not become stale when the previous Google tab changes", () => {
   assert.equal(needsReview({tasks:{music:{state:"done",basis:"native-music:2"}},basis:{music:"previous-tab"}}, "music"),false);

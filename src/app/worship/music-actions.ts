@@ -6,6 +6,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { isSunday } from "@/lib/weekly-worship";
 import { worshipMusicLink, worshipSongLimit, type WorshipMusicPlan } from "@/lib/worship-music";
+import { worshipFlowLimit } from "@/lib/worship-song-flow";
 
 const link = z.string().trim().max(2000).refine(value => !value || Boolean(worshipMusicLink(value)));
 const planInput = z.object({
@@ -16,7 +17,7 @@ const planInput = z.object({
   songs: z.array(z.object({
     title: z.string().trim().min(1).max(120),
     key: z.string().trim().max(12),
-    flow: z.string().trim().max(300),
+    flow: z.string().trim().max(worshipFlowLimit),
     scoreUrl: link,
     referenceUrl: link,
   }).strict()).max(worshipSongLimit),
