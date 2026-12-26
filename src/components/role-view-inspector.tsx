@@ -15,8 +15,8 @@ export function RoleViewInspector({ labUrl }: { labUrl?: string | null }) {
     <label className={styles.field}>{t("roleViewRole")}<select value={role} onChange={e => setRole(e.target.value as ViewRole)}>
       {(Object.keys(roleViewLabels) as ViewRole[]).map(value => <option key={value} value={value}>{t(roleViewLabels[value])}</option>)}
     </select></label>
-    <div aria-live="polite"><p>{t(snapshot.scope)}</p><h3>{t("roleViewMenu")}</h3><div className={styles.menu}>{snapshot.rows.filter(row => row.visible).map(row => <span key={row.href}>{t(navMessageKeys[row.href])}</span>)}</div>
-      {snapshot.rows.map(row => <div className={styles.accessRow} key={row.href}><strong>{t(navMessageKeys[row.href])}</strong><span>{t(row.visible ? "roleViewMenu" : "roleViewHidden")}<br />{t(row.detail)}</span></div>)}
+    <div aria-live="polite"><p>{t(snapshot.scope)}</p><h3>{t("roleViewMenu")}</h3><div className={styles.menu}>{snapshot.rows.filter(row => row.visible).map(row => <span key={row.href}>{t(row.messageKey ?? navMessageKeys[row.href])}</span>)}</div>
+      {snapshot.rows.map(row => <div className={styles.accessRow} key={row.href}><strong>{t(row.messageKey ?? navMessageKeys[row.href])}</strong><span>{t(row.visible ? "roleViewMenu" : "roleViewHidden")}<br />{t(row.detail)}</span></div>)}
     </div>
   </section>;
 }

@@ -4,16 +4,9 @@ import { LanguageProvider } from "@/components/language-provider";
 import { NavigationMenu } from "@/components/navigation-tools";
 import { localeCookie, parseLocale } from "@/lib/i18n";
 import { parseTextSize, textSizeCookie } from "@/lib/text-size";
-import { isRegisteredMember } from "@/lib/registration-access";
 import { Suspense } from "react";
 import { PageTransition } from "@/components/page-transition";
-import { renderAccess } from "@/lib/supabase/individual-access";
-import { getVisibleNavItems } from "@/lib/navigation";
-import { readWorshipTeamAssignments } from "@/lib/supabase/worship-team-access";
-import { roles, type Role } from "@/lib/rbac";
-import { getRequestAuth } from "@/lib/supabase/request-auth";
-import { measureServerWork } from "@/lib/server-performance";
-import { getRenderMemberRow } from "@/lib/supabase/current-member-row";
+import { getRenderNavigation } from "@/lib/supabase/render-navigation";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { BottomNav } from "@/components/member-space/navigation";
 import { spaceEnabled } from "@/lib/supabase/member-space";
@@ -40,39 +33,13 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
-async function getCurrentNavState(): Promise<{ role: Role | null; signedIn: boolean; inboxMember?: string }> {
-  const signedOut = { role: null, signedIn: false };
-  if (!hasSupabaseEnv()) return signedOut;
-
-  try {
-    const { supabase, user } = await getRequestAuth();
-    if (!user) return signedOut;
-
-    const { data } = await measureServerWork("query.navigation-member", () => getRenderMemberRow(supabase, user.id));
-    if (!isRegisteredMember(data)) return { role: null, signedIn: true };
-    const role = data?.role;
-    return { role: roles.includes(role as Role) ? (role as Role) : null, signedIn: true, inboxMember: data?.id };
-  } catch {
-    return signedOut;
-  }
-}
-
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const authEnabled = hasSupabaseEnv();
-  const [cookieStore, { role: navRole, signedIn, inboxMember }, seasonalSetting] = await Promise.all([
-    cookies(), getCurrentNavState(), getSeasonalSetting(),
+  const [cookieStore, { role: navRole, signedIn, inboxMember, items: visibleNavItems }, seasonalSetting] = await Promise.all([
+    cookies(), getRenderNavigation(), getSeasonalSetting(),
   ]);
   const locale = parseLocale(cookieStore.get(localeCookie)?.value);
   const textSize = parseTextSize(cookieStore.get(textSizeCookie)?.value);
-  const baseNavItems = getVisibleNavItems(navRole, [], spaceEnabled);
-  const [access, teams] = await Promise.all([
-    navRole && navRole !== "admin" && navRole !== "owner" ? renderAccess() : [],
-    navRole && !baseNavItems.some(item => item.href === "/worship") ? readWorshipTeamAssignments() : null,
-  ]);
-  const visibleNavItems = access.length ? getVisibleNavItems(navRole, access, spaceEnabled) : baseNavItems;
-  if (teams?.length && !visibleNavItems.some(item => item.href === "/worship")) {
-    visibleNavItems.push({ href: "/worship", label: "이번 주 예배", section: "worship", worshipTeams: teams });
-  }
   const themeScript = `
     (() => {
       try {

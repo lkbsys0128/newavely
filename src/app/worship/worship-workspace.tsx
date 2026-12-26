@@ -1,12 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { LocalizedText } from "@/components/language-provider";
-import { getVisibleNavItems } from "@/lib/navigation";
 import { seattleDate } from "@/lib/prayer-meetings";
-import { hasPermission, roles, type Role } from "@/lib/rbac";
 import { upcomingSunday } from "@/lib/sermons";
-import { getRenderMemberRow } from "@/lib/supabase/current-member-row";
-import { renderAccess } from "@/lib/supabase/individual-access";
-import { getRequestAuth } from "@/lib/supabase/request-auth";
+import { getRenderNavigation, worshipTeamShortcutPaths } from "@/lib/supabase/render-navigation";
 import { readWorshipTeamAssignments } from "@/lib/supabase/worship-team-access";
 import { isSunday } from "@/lib/weekly-worship";
 import { parseWorshipTask, worshipHref, type WorshipTeam } from "@/lib/worship-workspaces";
@@ -16,21 +12,6 @@ import { SourceReport } from "./source-report";
 import { WorshipBoard } from "./worship-board";
 
 export type WorshipParams = { date?: string; diagnose?: string; task?: string };
-
-async function visibleTeamShortcuts(team?: WorshipTeam) {
-  if (team !== "welcome" && team !== "groups") return [];
-  const { supabase, user } = await getRequestAuth();
-  if (!user) return [];
-  const { data } = await getRenderMemberRow(supabase, user.id);
-  const role = data?.role as Role | undefined;
-  if (!role || !roles.includes(role)) return [];
-  const access = role === "owner" || role === "admin" ? [] : await renderAccess();
-  const paths = team === "welcome" ? ["/new-family"] : ["/calendar", "/groups", "/attendance"];
-  if (team === "welcome" && (hasPermission(role, "attendance:extras:write") || access.includes("attendanceManage"))) {
-    paths.push("/attendance");
-  }
-  return getVisibleNavItems(role, access).flatMap(item => paths.includes(item.href) ? [item.href] : []);
-}
 
 export async function WorshipWorkspace({ params, team }: { params: WorshipParams; team?: WorshipTeam }) {
   const { date, diagnose } = params;
@@ -62,7 +43,8 @@ export async function WorshipWorkspace({ params, team }: { params: WorshipParams
     if (!diagnostics?.report) notFound();
     return <main className="main-content"><SourceReport day={day} report={diagnostics.report} /></main>;
   }
-  const shortcuts = await visibleTeamShortcuts(team);
+  const shortcuts = team === "welcome" || team === "groups"
+    ? worshipTeamShortcutPaths(team, await getRenderNavigation()) : [];
   return <main className="main-content">
     <WorshipBoard key={`${day}:${team ?? ""}:${task ?? ""}`} initial={result.week} current={current}
       team={team} task={task} shortcuts={shortcuts} permittedTeams={permittedTeams} canDiagnose={!!diagnostics} />

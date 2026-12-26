@@ -20,7 +20,7 @@ test("member snapshots are deduplicated only inside a real RSC request", { timeo
 });
 
 test("render consumers share a minimal reader while actions retain the default fresh path", () => {
-  for (const file of ["src/app/layout.tsx", "src/app/prayer/page.tsx", "src/app/bulletin/page.tsx", "src/app/sermons/page.tsx"]) {
+  for (const file of ["src/lib/supabase/render-navigation.ts", "src/app/prayer/page.tsx", "src/app/bulletin/page.tsx", "src/app/sermons/page.tsx"]) {
     const source = readFileSync(file, "utf8");
     assert.match(source, /getRenderMemberRow\(supabase, user.id\)/);
   }
