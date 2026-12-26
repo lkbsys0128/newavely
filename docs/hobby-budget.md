@@ -48,4 +48,6 @@
 
 전날까지 마감된 시애틀 달력일 기준으로 [공식 CLI](https://vercel.com/docs/cli/usage)로 31일을 읽어 어제와 그 전날 기준의 30일·7일 단계, 같은 요일 대비 일간 급증과 직전 7일 대비 주간 급증을 비교한다. DST 전환일은 23/25시간이다. 전날보다 단계 상승 또는 새 급증 시 경고하며 위험이 지속되면 월요일과 수동 실행 시 재경고한다. 전날 데이터가 정정되거나 실행이 누락되면 당시 경고를 재현하지 못할 수 있다. 사용자 신원이나 QA 비중은 추정하지 않는다. 팀 예산에는 Preview도 포함하며 CLI는 환경별 분리를 지원하지 않는다. 운영과 Preview 구분은 별도 Observability 표본에서만 확인한다.
 
+Hobby는 비용 내역 대신 CLI의 `allowances` 중 `active-cpu` / `fluid_cpu_duration` 항목의 `periods[].used`를 읽는다. 부스트가 반영된 `limit`이나 `percentUsed`가 아닌 실측치로 기본 4시간 예산을 판단한다. CLI 교체 시 Hobby 응답과 날짜별 합계를 다시 검증한다.
+
 운영 중지: Actions에서 이 워크플로만 Disable workflow 하고 전용 토큰을 폐기한다. 앱·DB 복구는 필요 없다.

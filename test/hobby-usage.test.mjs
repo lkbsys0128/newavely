@@ -62,6 +62,30 @@ test("counts only measured CPU, handles split rows and units, never converts mis
   assert.throws(() => monitor(now, () => { throw new Error("403"); }));
 });
 
+test("Hobby CLI allowances use raw hourly CPU and ignore the 3x increase and unrelated meters", () => {
+  const { period, breakdown } = billing();
+  const periods = breakdown.data.map(({ periodKey }) => ({ periodKey, used: 0.15 }));
+  const cpu = { product: "active-cpu", metric: "fluid_cpu_duration", used: 4.65, unit: "hours", included: 4, limit: 12, periods };
+  const data = { plan: "hobby", period, breakdown: "daily", allowances: [cpu, { product: "cdn-requests" }] };
+  assert.deepEqual(dailyCPU(data, window), days(540));
+  const result = monitor(now, () => JSON.stringify(data), true);
+  assert.equal(result.alert, true);
+  assert.match(result.summary, /기본 한도 도달/);
+  for (const corrupt of [
+    d => d.allowances.push(cpu),
+    d => d.allowances[0].periods.pop(),
+    d => d.allowances[0].periods[0].used = null,
+    d => d.allowances[0].periods[0].periodKey = periods[1].periodKey,
+    d => d.allowances[0].metric = "fluid_duration",
+    d => d.allowances[0].unit = "GB-hour",
+    d => d.allowances[0].used = 0,
+  ]) {
+    const broken = structuredClone(data);
+    corrupt(broken);
+    assert.throws(() => dailyCPU(broken, window));
+  }
+});
+
 test("rolling budget excludes day 31, distinguishes current usage and forecast, and alerts on new levels", () => {
   for (const [daily, month, week] of [[239,0,0],[240,1,0],[360,2,1],[432,3,1],[480,4,2]]) {
     const values = days(daily);
