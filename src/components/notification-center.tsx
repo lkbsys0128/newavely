@@ -69,6 +69,13 @@ export function NotificationCenter({ closeMenu }: { closeMenu: () => void }) {
     if (Date.now() - lastLoad.current > 5000 || failed) void refresh();
   }
 
+  function toggleTopic(event: React.ChangeEvent<HTMLInputElement>) {
+    if (!box) return;
+    const key = event.currentTarget.value as Topic;
+    const muted = box.muted.includes(key) ? box.muted.filter(k => k !== key) : [...box.muted, key];
+    void refresh({ p_muted: muted });
+  }
+
   async function visit(item: InboxItem) {
     if (busy || (!item.read && !await refresh({ p_read: [item.id] }))) return;
     if (!panel.current?.open) return;
@@ -108,7 +115,7 @@ export function NotificationCenter({ closeMenu }: { closeMenu: () => void }) {
               return <label key={key} className={styles.option}>
                 {t(topics[key])}
                 <input type="checkbox" role="switch" checked={!muted} disabled={busy}
-                  onChange={() => refresh({ p_muted: muted ? box.muted.filter(k => k !== key) : [...box.muted, key] })}/>
+                  value={key} onChange={toggleTopic}/>
               </label>;
             }) : box.items.length === 0 ? <p className={styles.state}>
               <Bell size={24} aria-hidden/>{t(options.every(topic => box.muted.includes(topic)) ? "inboxOff" : "inboxEmpty")}
