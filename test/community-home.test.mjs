@@ -225,7 +225,7 @@ test("home uses current published content, limits priority news, and merges upco
     item("third","세 번째",{announcementPriority:"important"}),
   ];
   section("캘린더").rows = [item("prayer","기도회",{
-    en:{title:{source:"기도회",value:"Prayer meeting"}},
+    person: "새가족실", en:{title:{source:"기도회",value:"Prayer meeting"}, person:{source:"새가족실",value:"Welcome room"}},
     schedule:{date:"2027-02-03",time:"19:30",allDay:false,sourceId:""},
   })];
   const snapshot = { title:"주보", published:true, event_date:"2027-01-31", content, draft_content:{private:"Draft marker"} };
@@ -245,6 +245,8 @@ test("home uses current published content, limits priority news, and merges upco
     ["same","2027-02-03","19:30"],["next","2027-03-01",""],
   ]);
   assert.equal(events[0].title.en, "기도회", "matching manual entries keep their original title");
+  assert.equal(events[0].location.en, "Welcome room");
+  assert.equal(bulletin.time, content.time);
   assert.equal(homeUpcomingEvents([], bulletin.calendar, "2027-01-31")[0].title.en, "Prayer meeting");
   const firstThree = homeUpcomingEvents([3, 2, 4, 1].map(n => ({
     id: String(n), title: String(n), eventDate: "2027-01-31", description: "1" + n + ":00",
@@ -294,11 +296,76 @@ test("Sunday worship opens inline in My community instead of linking from home",
   assert.doesNotMatch(shortcuts, /kind=worship|mxCheckWorship/);
   const page = read("../src/components/member-space/pages.tsx");
   assert.match(page, /initialWorshipOpen=\{kind === "worship"\}/);
-  assert.match(page, /<SundayWorship actor=\{actor\} initiallyExpanded=\{initialWorshipOpen\} \/>/);
+  assert.match(page, /<SundayWorship actor=\{actor\} initiallyExpanded=\{initialWorshipOpen\}/);
   const worship = read("../src/components/member-space/gatherings.tsx").split("export function SundayWorship")[1].split("export function Gatherings")[0];
-  assert.match(worship, /<button\s+className="mx-row mx-worship-toggle"[\s\S]*?aria-controls=\{panelId\}/);
+  assert.match(worship, /<button\s+className="mx-worship-toggle"[\s\S]*?aria-controls=\{panelId\}/);
   assert.match(worship, /id=\{panelId\}[^>]*hidden=\{!expanded\}>\s*\{expanded && content\}/);
   assert.match(worship, /const confirmed = state === "confirmed"/);
-  assert.match(worship, /\{confirmed \? \(\s*<CircleCheck className="mx-worship-check"/);
-  assert.match(worship, /role="status">\{confirmed && t\("mxWorshipConfirmed"\)\}/);
+  assert.match(worship, /"worship_check", \{\}, listing.reload/);
+  assert.match(worship, /expanded \? 30000 : 0/);
+});
+
+test("community check-in is separate from the disclosure and has no action once confirmed", () => {
+  let state = "open";
+  let locale = "ko";
+  const loadModule = appModuleLoader({ mocks: {
+    "../language-provider": { useLanguage: () => ({ locale, t: key => key }) },
+    "./common": {
+      Gate: ({ viewer, children }) => children(viewer),
+      usePrivate: () => ({ data: { state } }), useMutation: () => ({}),
+    },
+  } });
+  const { SpacePage } = loadModule("src/components/member-space/pages.tsx");
+  const render = kind => load(renderToStaticMarkup(createElement(SpacePage, {
+    viewer: { account: "test", member: "test" }, view: "community", kind,
+    overview: { today: "2026-12-27", worshipTime: "14:00", events: [
+      { id: "test", date: "2026-12-30", time: "19:30", title: { ko: "기도회", en: "Prayer" }, location: { ko: "본당", en: "Chapel" } },
+    ] },
+  })));
+  const open = render();
+  assert.equal(open('.mx-worship-toggle[aria-expanded="false"]').length, 1);
+  assert.equal(open('.mx-service-lead > button.mx-primary').length, 1);
+  assert.equal(open('.mx-worship-panel[hidden]').length, 1);
+  assert.equal(open('.lucide-arrow-up-right').length, 0);
+  assert.deepEqual(open('.mx-record-links a').map((_, a) => open(a).attr("href")).get(),
+    ["/community?kind=group", "/community?kind=prayer", "/calendar", "/links"]);
+  assert.match(open(".mx-agenda").text(), /기도회.*7:30.*본당/);
+  state = "confirmed";
+  locale = "en";
+  const done = render("worship");
+  assert.equal(done('.mx-service-lead .mx-primary').length, 0);
+  assert.equal(done('.mx-service [role="status"]').text(), "mxWorshipConfirmed");
+  assert.equal(done('.mx-worship-panel a[href="/space/attendance"]').length, 1);
+  assert.match(done(".mx-agenda").text(), /Prayer.*7:30.*Chapel/);
+  for (state of ["closed", "correction", "unavailable"]) assert.equal(render()(".mx-service-lead .mx-primary").length, 0);
+});
+
+test("only the registered community overview loads the bounded calendar and today's published time", async () => {
+  let viewer = "guest", calendarReads = 0, bulletinReads = 0;
+  const loadModule = appModuleLoader({ mocks: {
+    "@/components/member-space/pages": { SpacePage: () => null },
+    "@/lib/supabase/member-space": { spaceEnabled: true, spaceViewer: async () => viewer },
+    "@/lib/supabase/request-auth": { getRequestAuth: async () => ({ supabase: "viewer-client" }) },
+    "@/components/public-weekly-edition": { readHomeBulletin: async () => {
+      bulletinReads++;
+      return { state: "ready", bulletin: { date: "2001-01-01", time: "08:00" } };
+    } },
+    "@/lib/supabase/data": { getHomeCalendarEvents: async (client, from, through) => {
+      assert.equal(client, "viewer-client");
+      assert.equal(Date.parse(through) - Date.parse(from), 29 * 86400000);
+      calendarReads++;
+      return [];
+    } },
+  } });
+  const page = loadModule("src/app/community/page.tsx").default;
+  const readPage = async (params = {}) => (await page({ searchParams: Promise.resolve(params) })).props.overview;
+  assert.equal(await readPage(), undefined);
+  viewer = "pending";
+  assert.equal(await readPage(), undefined);
+  viewer = { account: "test", member: "test" };
+  for (const kind of ["prayer", "group"]) assert.equal(await readPage({ kind }), undefined);
+  for (const key of ["session", "prayer", "attendance"]) assert.equal(await readPage({ [key]: "00000000-0000-4000-8000-000000000001" }), undefined);
+  assert.equal((await readPage()).worshipTime, undefined);
+  assert.equal(calendarReads, 1);
+  assert.equal(bulletinReads, 1);
 });
