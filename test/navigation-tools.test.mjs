@@ -10,9 +10,10 @@ const tools = read("../src/components/navigation-tools.tsx");
 const menu = read("../src/app/mobile-menu.css");
 
 const publicPages = ["/prayer", "/bulletin", "/links", "/guide"];
+const operationsOverview = "/operations/overview";
 const memberPages = ["/", "/profile", "/calendar", ...publicPages, "/feedback", "/permissions"];
-const staffPages = ["/", "/profile", "/members", "/groups", "/attendance", "/calendar", ...publicPages, "/feedback", "/permissions"];
-const allPages = ["/", "/profile", "/members", "/new-family", "/groups", "/attendance", "/calendar", "/prayer", "/bulletin", "/worship", "/sermons", "/links", "/guide", "/feedback", "/permissions", "/audit"];
+const staffPages = ["/", operationsOverview, "/profile", "/members", "/groups", "/attendance", "/calendar", ...publicPages, "/feedback", "/permissions"];
+const allPages = ["/", operationsOverview, "/profile", "/members", "/new-family", "/groups", "/attendance", "/calendar", "/prayer", "/bulletin", "/worship", "/sermons", "/links", "/guide", "/feedback", "/permissions", "/audit"];
 const ministry = ["ministryLead", "sermons", "calendar"];
 const sectionOrder = ["worship", "community", "personal", "operations", "resources"];
 const routes = items => Array.from(items, item => item.href);
@@ -29,8 +30,8 @@ for (const [scenario, role, grants, expected] of [
   ["administrator with group attendance grants", "admin", ["attendanceCheck", "attendanceManage"], allPages],
   ["all privileges", "owner", individualKeys, allPages],
   ["ordinary member with overlapping delegations", "member", individualKeys, [...memberPages, "/worship", "/sermons", "/attendance", "/new-family"]],
-  ["welcome team", "welcome", [], [...memberPages, "/attendance", "/new-family"]],
-  ["deputy leader", "assistant", [], [...memberPages, "/attendance"]],
+  ["welcome team", "welcome", [], [...memberPages, operationsOverview, "/attendance", "/new-family"]],
+  ["deputy leader", "assistant", [], [...memberPages, operationsOverview, "/attendance"]],
   ["community leader", "leader", [], [...staffPages, "/worship"]],
 ]) {
   test(`purpose groups preserve navigation for ${scenario}`, () => {
@@ -58,6 +59,8 @@ test("feature-flagged destinations retain existing guest entry and registered vi
 test("active link uses the longest visible ancestor and matches real path boundaries", () => {
   const visible = getVisibleNavItems("owner", [], true);
   assert.equal(getActiveNavHref("/", visible), "/");
+  assert.equal(getActiveNavHref(operationsOverview, visible), operationsOverview);
+  assert.equal(getActiveNavHref(operationsOverview, getVisibleNavItems("member")), "");
   assert.equal(getActiveNavHref("/members/sample", visible), "/members");
   assert.equal(getActiveNavHref("/worship/preview", visible), "/worship");
   assert.equal(getActiveNavHref("/bulletin/sermon/2026-12-06", visible), "/bulletin");

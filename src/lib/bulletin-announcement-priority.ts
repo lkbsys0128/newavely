@@ -6,7 +6,9 @@ export function validAnnouncementDate(value: unknown): value is string {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
-export function announcementStatus(row: BulletinRow, today: string) {
+type AnnouncementPriority = Pick<BulletinRow, "announcementPriority" | "deadlineDate">;
+
+export function announcementStatus(row: AnnouncementPriority, today: string) {
   if (row.announcementPriority === "important") return "important";
   if (row.announcementPriority !== "deadline" || !validAnnouncementDate(row.deadlineDate)) return "normal";
   if (validAnnouncementDate(today) && row.deadlineDate < today) return "expired";
@@ -14,8 +16,8 @@ export function announcementStatus(row: BulletinRow, today: string) {
   return "deadline";
 }
 
-export function groupAnnouncements(rows: BulletinRow[], today: string) {
-  const rank = (row: BulletinRow) => {
+export function groupAnnouncements<T extends AnnouncementPriority>(rows: T[], today: string) {
+  const rank = (row: T) => {
     const status = announcementStatus(row, today);
     return status === "today" || status === "deadline" ? 0 : status === "important" ? 1 : 2;
   };

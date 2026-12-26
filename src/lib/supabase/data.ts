@@ -768,6 +768,24 @@ export async function getCalendarEvents(supabase: SupabaseClient): Promise<Calen
   });
 }
 
+export async function getHomeCalendarEvents(supabase: SupabaseClient, from: string, through: string) {
+  const { data, error } = await supabase
+    .from("calendar_events")
+    .select("id, event_date, title, description")
+    .gte("event_date", from)
+    .lte("event_date", through)
+    .order("event_date")
+    .order("created_at")
+    .limit(32);
+  if (error) throw error;
+  return (data ?? []).map(row => ({
+    id: row.id as string,
+    eventDate: row.event_date as string,
+    title: row.title as string,
+    description: (row.description ?? "") as string,
+  }));
+}
+
 export async function getMemberStatusMessages(supabase: SupabaseClient): Promise<MemberStatusMessage[]> {
   const { data, error } = await supabase.rpc("get_community_notes");
   if (error) {

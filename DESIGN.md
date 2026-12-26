@@ -518,7 +518,7 @@ Sections 1-16 preserve the adopted source guide. This section records how it map
 | Edition typography | `src/components/weekly-edition.tsx`, `src/lib/weekly-edition.ts` |
 | Public edition data | `src/components/public-weekly-edition.tsx`: existing `get_public_bulletin` RPC; only valid `event_date` passed to the client |
 | Public home | `GuestCover` shows the server-rendered edition, Google sign-in and four shortcuts. Other sign-in surfaces use `AuthPanel`. |
-| Signed-in home | Existing dashboard and role-scoped data retained, public edition entry placed above it |
+| Signed-in home | `CommunityHome` shows the same read-only edition, upcoming events, announcements, notes and birthdays to registered roles. Role-scoped dashboards live at `/operations/overview`. |
 | Publication | `WebBulletinDocument`: existing title, date, time, language controls and five tabs retained |
 | Seasonal signature | Existing `SeasonalTheme`, `seasonal-theme.ts`, `christmas-theme.css`, all nine original local SVG assets |
 
@@ -533,7 +533,7 @@ Sections 1-16 preserve the adopted source guide. This section records how it map
 - The scene remains fixed and inert. Existing top-layer dialogs, open navigation and edit exclusions are preserved. Input focus hides decoration. Below 500px viewport height, save bars return to normal document flow to avoid covering keyboard-focused fields.
 - Christmas is the only season currently implemented. December activation, LA timezone, global setting, personal override, visibility pause and reduced-motion behavior are unchanged. Other seasons must extend the existing configuration, not create another provider.
 - Edition dates are the persisted bulletin calendar DATE, never inferred from the current browser timezone or substituted with the upcoming Sunday. A stale published edition is honestly labeled "Latest bulletin", not claimed to be this week's. Empty and unavailable states never invent content.
-- The home performs one public RPC within a Suspense boundary. No new history reads, privileged client, database changes or data-write behavior. The existing registration gate and signed-in dashboard remain intact.
+- The guest home reads one cached public bulletin projection. The registered home reuses it alongside a bounded calendar read and the existing registered-only notes and birthday RPCs. Keep role-dependent data loads on their respective pages and invalidate the home when the source is updated.
 - General page sections are unframed. Actual record cards, tables, popovers, dialogs and semantic statuses keep useful boundaries. Legacy CSS outside the common presentation layer is not wholesale rewritten.
 - Print hides the decorative Wave Line and seasonal art. The design-preview fixtures remain development-only.
 - Mobile tab swipes require a deliberate horizontal gesture, do not wrap, and never replace the visible tab buttons. Inputs, links, drag handles, nested tab surfaces, horizontal scrollers, text selection, multi-touch and browser-edge gestures are excluded. Use `data-no-tab-swipe` for additional custom interactive surfaces. Keep save bars outside section motion and do not key-remount forms on tab changes.
