@@ -1,0 +1,60 @@
+name: Hobby deployment monitor
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+    inputs:
+      verify_only:
+        description: "Run offline checks only (no usage or credentials)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hobby-deployments
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    if: github.repository == 'lkbsys0128/newavely' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /.node-version
+            /.github/workflows/hobby-deployments.yml
+            /scripts/hobby-deployments.mjs
+            /test/hobby-deployments.test.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Verify offline deployment rules
+        run: node --test test/hobby-deployments.test.mjs
+      - name: Restore previous alert band
+        if: ${{ !inputs.verify_only }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/hobby-deployment-band
+          key: hobby-deployments-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: hobby-deployments-v1-
+      - name: Check rolling 24-hour deployment budget
+        id: check
+        if: ${{ !inputs.verify_only }}
+        env:
+          VERCEL_USAGE_TOKEN: ${{ secrets.VERCEL_USAGE_TOKEN }}
+        run: node scripts/hobby-deployments.mjs
+      # A newly crossed threshold intentionally fails the check to notify subscribers.
+      - name: Remember changed band even after a warning
+        if: ${{ !cancelled() && steps.check.outputs.changed == 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/hobby-deployment-band
+          key: hobby-deployments-v1-${{ github.run_id }}-${{ github.run_attempt }}
