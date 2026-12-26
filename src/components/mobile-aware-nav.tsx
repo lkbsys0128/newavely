@@ -5,7 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import {
   BookOpenText, CalendarDays, ChevronDown, CircleHelp, CircleUserRound, ClipboardCheck, HandHeart, ListChecks,
-  LayoutDashboard, Link2, MessageSquareText, Network, Newspaper, ScrollText,
+  House, LayoutDashboard, Link2, MessageSquareText, Network, Newspaper, ScrollText,
   ShieldCheck, UserRoundPlus, UsersRound, type LucideIcon,
 } from "lucide-react";
 import { getActiveNavHref, groupNavItems, type NavItem } from "@/lib/navigation";
@@ -14,7 +14,8 @@ import { navMessageKeys } from "@/lib/i18n";
 import { worshipHref, worshipTeamForPath, worshipTeamIds, worshipTeams } from "@/lib/worship-workspaces";
 
 const navIcons: Record<string, LucideIcon> = {
-  "/": LayoutDashboard,
+  "/": House,
+  "/operations/overview": LayoutDashboard,
   "/space": CircleUserRound,
   "/community": UsersRound,
   "/profile": CircleUserRound,

@@ -8,7 +8,7 @@ export const seasonalSettingTag = "public-seasonal-setting";
 export const bulletinEditionTag = "public-bulletin-edition";
 export const publicLinksTag = "public-important-links";
 
-export function cachedPublicRead<T>(tag: string, read: (supabase: SupabaseClient) => Promise<T>) {
+export function cachedPublicRead<T>(tag: string, read: (supabase: SupabaseClient) => Promise<T>, cacheKey = tag) {
   return () => {
     readRoleLabConfig(process.env);
     const { supabaseUrl, supabaseAnonKey } = getSupabaseEnv();
@@ -17,6 +17,6 @@ export function cachedPublicRead<T>(tag: string, read: (supabase: SupabaseClient
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
       // Cache only the validated projection returned by read, after errors have been checked.
       global: { fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }) },
-    })), [tag, supabaseUrl], { tags: [tag], revalidate: 60 })();
+    })), [cacheKey, supabaseUrl], { tags: [tag], revalidate: 60 })();
   };
 }

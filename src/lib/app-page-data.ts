@@ -5,6 +5,10 @@ import { randomUUID } from "node:crypto";
 import { classifyDataLoadError, type DataLoadErrorCode } from "@/lib/data-load-errors";
 import { indexAttendance } from "@/lib/attendance-index";
 import { measureServerWork } from "@/lib/server-performance";
+import { pacificCalendarToday } from "@/lib/bulletin-calendar";
+import { homeCalendarThrough } from "@/lib/community-home";
+import type { CalendarSourceEvent } from "@/lib/community-calendar";
+import type { DashboardBirthdayList } from "@/components/dashboard-birthdays";
 import { buildDailyAttendanceTotals, buildDailyGroupAttendance, type DailyAttendanceTotal, type DailyGroupAttendancePoint } from "@/lib/attendance-trend";
 import type {
   AdminFeedbackMessage,
@@ -32,6 +36,7 @@ import {
   formatSupabaseError,
   getAuditLogs,
   getCalendarEvents,
+  getHomeCalendarEvents,
   getAdminFeedbackMessages,
   getFeedbackAlerts,
   getAttendanceExtraCounts,
@@ -822,15 +827,32 @@ export async function getAppPageData(options: AppPageDataOptions = {}): Promise<
   return measureServerWork(`page.${options.page ?? "dashboard"}`, () => loadAppPageData(options));
 }
 
-type MemberHome = { status: "member-home"; memberStatusMessages: MemberStatusMessage[] };
+type MemberHome = {
+  status: "member-home";
+  today: string;
+  memberStatusMessages: MemberStatusMessage[] | null;
+  calendarEvents: CalendarSourceEvent[] | null;
+  birthdays: DashboardBirthdayList | null;
+};
+type OperationsPageData = AppPageData | { status: "restricted" };
 
 export function getHomePageData() {
-  return measureServerWork("page.dashboard", () => loadAppPageData({ page: "dashboard" }, true));
+  return measureServerWork("page.home", () => loadAppPageData({ page: "dashboard" }, "home"));
+}
+
+export function getOperationsPageData() {
+  return measureServerWork("page.operations-overview", () => loadAppPageData({ page: "dashboard" }, "operations"));
+}
+
+async function readHomeSection<T>(read: () => Promise<T>): Promise<T | null> {
+  try { return await read(); }
+  catch { return null; }
 }
 
 function loadAppPageData(options: AppPageDataOptions): Promise<AppPageData<ReadyAppPageData | SupportData>>;
-function loadAppPageData(options: { page: "dashboard" }, compactHome: true): Promise<AppPageData | MemberHome>;
-async function loadAppPageData(options: AppPageDataOptions, compactHome = false): Promise<AppPageData<ReadyAppPageData | SupportData> | MemberHome> {
+function loadAppPageData(options: { page: "dashboard" }, mode: "home"): Promise<Exclude<AppPageData, { status: "ready" }> | MemberHome>;
+function loadAppPageData(options: { page: "dashboard" }, mode: "operations"): Promise<OperationsPageData>;
+async function loadAppPageData(options: AppPageDataOptions, mode?: "home" | "operations"): Promise<AppPageData<ReadyAppPageData | SupportData> | MemberHome | { status: "restricted" }> {
   const page = options.page ?? "dashboard";
   if (!hasSupabaseEnv()) {
     return { status: "setup" };
@@ -859,10 +881,20 @@ async function loadAppPageData(options: AppPageDataOptions, compactHome = false)
         memberLinkRequests,
       };
     }
-    // The member home renders only shared notes. Open check-ins use their own scoped read.
-    if (compactHome && currentMember.role === "member") {
-      return { status: "member-home", memberStatusMessages: await getMemberStatusMessages(supabase) };
+    if (mode === "home") {
+      const today = pacificCalendarToday();
+      const [memberStatusMessages, calendarEvents, birthdays] = await Promise.all([
+        readHomeSection(() => getMemberStatusMessages(supabase)),
+        readHomeSection(() => getHomeCalendarEvents(supabase, today, homeCalendarThrough(today))),
+        readHomeSection(async () => {
+          const { data, error } = await measureServerWork("query.dashboard-birthdays", () => supabase.rpc("get_dashboard_birthdays"));
+          if (error) throw error;
+          return data as DashboardBirthdayList | null;
+        }),
+      ]);
+      return { status: "member-home", today, memberStatusMessages, calendarEvents, birthdays };
     }
+    if (mode === "operations" && currentMember.role === "member") return { status: "restricted" };
     const canManageRoles = hasPermission(currentMember.role, "roles:manage");
     // These routes never render roster statistics. Keep the same onboarding and notification gates.
     if (page === "feedback" || page === "new-family" || page === "audit") {

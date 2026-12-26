@@ -24,9 +24,9 @@ test("weekly home uses only the public bulletin snapshot and keeps missing data 
   assert.match(source, /import "server-only"/);
   assert.match(source, /supabase\.rpc\("get_public_bulletin"\)/);
   assert.doesNotMatch(source, /get_bulletin_history|\.from\(|import .*service-role|draft_content/);
-  assert.match(source, /state: "empty"/);
+  assert.match(source, /"empty"/);
   assert.match(source, /state: "unavailable"/);
-  assert.match(source, /<WeeklyEditionLink \{\.\.\.edition\}/);
+  assert.match(source, /<WeeklyEditionLink date=\{bulletin\?\.date\} state=\{state\}/);
   assert.doesNotMatch(source, /new Date\(/);
   const entry = read("../src/components/weekly-edition.tsx");
   assert.match(entry, /href="\/bulletin"/);
@@ -35,14 +35,14 @@ test("weekly home uses only the public bulletin snapshot and keeps missing data 
 });
 
 test("public edition projects only a valid published date and safely handles empty/error responses", async () => {
-  const { validBulletinDate } = loadTsModule("../src/lib/bulletin.ts");
+  const { projectHomeBulletin } = loadTsModule("../src/lib/community-home.ts");
   const code = ts.transpileModule(read("../src/components/public-weekly-edition.tsx"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
   for (const [response, expected] of [
-    [{ data: { event_date: "2026-12-13", draft_content: { private: true } }, error: null }, { date: "2026-12-13" }],
+    [{ data: { event_date: "2026-12-13", published: true, draft_content: { private: true } }, error: null }, { date: "2026-12-13", state: "ready" }],
     [{ data: null, error: null }, { state: "empty" }],
-    [{ data: { event_date: "2026-02-30" }, error: null }, { state: "unavailable" }],
+    [{ data: { event_date: "2026-02-30", published: true }, error: null }, { state: "unavailable" }],
     [{ data: null, error: { message: "private diagnostic" } }, { state: "unavailable" }],
     [null, { state: "unavailable" }],
   ]) {
@@ -62,14 +62,14 @@ test("public edition projects only a valid published date and safely handles emp
         },
       };
       if (name.endsWith("supabase/env")) return { hasSupabaseEnv: () => true };
-      if (name.endsWith("lib/bulletin")) return { validBulletinDate };
+      if (name.endsWith("lib/community-home")) return { projectHomeBulletin };
       if (name === "./weekly-edition") return { WeeklyEditionLink: () => null };
       throw new Error(name);
     }});
     const result = await exports.PublicWeeklyEdition();
     assert.deepEqual(JSON.parse(JSON.stringify(result)), expected);
     assert.deepEqual(calls, [["get_public_bulletin"]]);
-    assert.deepEqual(values, expected.date ? [expected.date] : expected.state === "empty" ? [null] : []);
+    assert.deepEqual(values.map(value=>value?.date ?? null), expected.date ? [expected.date] : expected.state === "empty" ? [null] : []);
   }
 });
 

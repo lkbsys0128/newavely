@@ -23,7 +23,8 @@ export type NavItem = {
 };
 
 const registry: NavItem[] = [
-  { href: "/", label: "대시보드", section: "community" },
+  { href: "/", label: "홈", section: "community" },
+  { href: "/operations/overview", label: "운영 현황", section: "operations", hiddenForRoles: ["member"] },
   { href: "/profile", label: "내 프로필", section: "personal" },
   { href: "/members", label: "멤버", section: "operations", requiredPermission: "members:read", hiddenForRoles: ["assistant", "welcome", "member"] },
   { href: "/new-family", label: "새가족", section: "operations", requiredPermission: "new-family:read" },

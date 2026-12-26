@@ -7,12 +7,13 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 
 const source = readFileSync(new URL("../src/components/dashboard.tsx", import.meta.url), "utf8");
-const parsed = ts.createSourceFile("dashboard.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+const notes = readFileSync(new URL("../src/components/member-status-board.tsx", import.meta.url), "utf8");
+const parsed = ts.createSourceFile("dashboard.tsx", source + "\n" + notes, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const names = ["formatStatusUpdatedAt", "formatShortDateTime"];
 // Run the actual component helpers without loading unrelated server actions.
 const functions = parsed.statements.filter(node => ts.isFunctionDeclaration(node) && names.includes(node.name?.text));
 assert.equal(functions.length, names.length);
-const compiled = ts.transpileModule(functions.map(node => node.getText(parsed)).join("\n"), {
+const compiled = ts.transpileModule(functions.map(node => node.getText(parsed).replace(/^export /, "")).join("\n"), {
   compilerOptions: { target: ts.ScriptTarget.ES2022 },
 }).outputText;
 const formatters = vm.runInNewContext(`${compiled}\n({ ${names.join(", ")} })`);
@@ -55,7 +56,7 @@ test("invalid timestamp fallbacks and timestamp strings remain unchanged", () =>
   assert.equal(formatters.formatStatusUpdatedAt("invalid"), "방금");
   assert.equal(formatters.formatStatusUpdatedAt("invalid", "en"), "Just now");
   assert.equal(formatters.formatShortDateTime("invalid"), "invalid");
-  assert.match(source, /<time dateTime=\{message\.updatedAt\}>\{formatStatusUpdatedAt\(message\.updatedAt, locale\)\}<\/time>/);
+  assert.match(notes, /<time dateTime=\{message\.updatedAt\}>\{formatStatusUpdatedAt\(message\.updatedAt, locale\)\}<\/time>/);
 });
 
 test("mobile status cards keep the full timestamp visible below the content", () => {
