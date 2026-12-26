@@ -1,15 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 import {
-  BookOpenText, CalendarDays, CircleHelp, CircleUserRound, ClipboardCheck, HandHeart, ListChecks,
+  BookOpenText, CalendarDays, ChevronDown, CircleHelp, CircleUserRound, ClipboardCheck, HandHeart, ListChecks,
   LayoutDashboard, Link2, MessageSquareText, Network, Newspaper, ScrollText,
   ShieldCheck, UserRoundPlus, UsersRound, type LucideIcon,
 } from "lucide-react";
 import { getActiveNavHref, groupNavItems, type NavItem } from "@/lib/navigation";
 import { useLanguage } from "@/components/language-provider";
 import { navMessageKeys } from "@/lib/i18n";
+import { worshipHref, worshipTeamForPath, worshipTeamIds, worshipTeams } from "@/lib/worship-workspaces";
 
 const navIcons: Record<string, LucideIcon> = {
   "/": LayoutDashboard,
@@ -32,18 +34,33 @@ const navIcons: Record<string, LucideIcon> = {
   "/audit": ScrollText,
 };
 
-export function MobileAwareNav({ items, onNavigate }: {
-  items: readonly NavItem[];
-  onNavigate: () => void;
-}) {
+type NavProps = { items: readonly NavItem[]; onNavigate: () => void };
+
+export function MobileAwareNav(props: NavProps) {
+  return <Suspense fallback={<NavigationList {...props} />}>
+    <DatedNavigationList {...props} />
+  </Suspense>;
+}
+
+function DatedNavigationList(props: NavProps) {
+  const searchParams = useSearchParams();
+  return <NavigationList {...props} date={searchParams.get("date") ?? undefined} />;
+}
+
+function NavigationList({ items, onNavigate, date }: NavProps & { date?: string }) {
   const pathname = usePathname();
   const { t, locale } = useLanguage();
   const activeHref = getActiveNavHref(pathname, items);
+  const activeTeam = worshipTeamForPath(pathname);
+  const inTeam = activeTeam !== undefined;
+  const worshipDay = activeHref === "/worship" ? date : undefined;
 
   function renderItem({ href, label }: NavItem) {
     const Icon = navIcons[href] ?? Link2;
+    const destination = href === "/worship" ? worshipHref({}, worshipDay) : href;
     return (
-      <Link aria-current={activeHref === href ? "page" : undefined} href={href} prefetch={false} key={href} onNavigate={onNavigate}>
+      <Link aria-current={activeHref === href && !(href === "/worship" && inTeam) ? "page" : undefined}
+        href={destination} prefetch={false} key={href} onNavigate={onNavigate}>
         <Icon className="nav-icon" size={22} strokeWidth={1.75} aria-hidden="true" />
         <span>{navMessageKeys[href] ? t(navMessageKeys[href]) : label}</span>
       </Link>
@@ -58,6 +75,15 @@ export function MobileAwareNav({ items, onNavigate }: {
           <div className={section.id === "worship" ? "nav-purpose-items nav-worship-shortcuts" : "nav-purpose-items"}>
             {section.items.map(renderItem)}
           </div>
+          {section.id === "worship" && section.items.some(item => item.href === "/worship") && (
+            <details className="nav-worship-teams" key={pathname} open={inTeam || undefined}>
+              <summary><span>{t("wwTeamPages")}</span><ChevronDown size={16} aria-hidden="true" /></summary>
+              {worshipTeamIds.map(team => <Link key={team} href={worshipHref({ team }, worshipDay)}
+                aria-current={inTeam && activeTeam === team ? "page" : undefined} prefetch={false} onNavigate={onNavigate}>
+                {t(worshipTeams[team].title)}
+              </Link>)}
+            </details>
+          )}
         </section>
       ))}
     </nav>

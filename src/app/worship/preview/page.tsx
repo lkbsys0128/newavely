@@ -1,17 +1,31 @@
 import { notFound } from "next/navigation";
-import type { Task, Week } from "@/lib/weekly-worship";
+import { isSunday, shiftWeek, type Task, type Week } from "@/lib/weekly-worship";
+import { parseWorshipTask, parseWorshipTeam, type WorshipPreviewParams } from "@/lib/worship-workspaces";
 import type { Notice } from "@/lib/worship-materials";
 import { WorshipBoard } from "../worship-board";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots:{index:false, follow:false} };
 
-export default async function Preview({ searchParams }: {searchParams:Promise<{view?:string;first?:string;wrongWeek?:string;pending?:string}>}) {
+export default async function Preview({ searchParams }: { searchParams: Promise<{
+  view?: string; first?: string; wrongWeek?: string; pending?: string; date?: string; team?: string; task?: string;
+}> }) {
   if (process.env.NODE_ENV !== "development" && process.env.VERCEL_ENV !== "preview") notFound();
   const params=await searchParams;
   const first=params.first==="1";
   const wrongWeek=params.wrongWeek==="1";
-  const saturday=first?"2027-01-02":"2026-12-19";
+  const current = first ? "2027-01-03" : "2026-12-27";
+  const day = typeof params.date === "string" && isSunday(params.date) ? params.date : current;
+  const team = parseWorshipTeam(params.team);
+  const task = parseWorshipTask(params.task, team);
+  if ((params.team !== undefined && !team) || (params.task !== undefined && !task) || day > shiftWeek(current, 1)) notFound();
+  const previewParams: WorshipPreviewParams = {
+    ...(first && { first: "1" }),
+    ...(wrongWeek && { wrongWeek: "1" }),
+    ...(params.pending === "1" && { pending: "1" }),
+    ...((params.view === "read" || params.view === "editor") && { view: params.view }),
+  };
+  const saturday = new Date(Date.parse(day + "T12:00:00Z") - 86_400_000).toISOString().slice(0, 10);
   const notices:Notice[]=[
     first ? {phase:"start",title:"새해 인사",body:"옆 사람과 새해 인사를 나눠주세요."}
       : {phase:"start",title:"성탄 예배",body:"12월 25일 오전 11시에 함께 예배드립니다."},
@@ -23,7 +37,7 @@ export default async function Preview({ searchParams }: {searchParams:Promise<{v
     state, assignee, revision:1, at:saturday+"T"+time+":00-08:00", who:assignee, note,
   });
   const week:Week = {
-    day:first?"2027-01-03":"2026-12-20", editor:params.view!=="read",
+    day, editor:params.view!=="read" && day >= current,
     canManageOpening:params.view!=="read" && params.view!=="editor", nextOpen:false,
     canImport:true, sermon:"ready", sermonInfo:{title:"세상의 빛",passage:"마태복음 5:14-16"},
     bulletin:"draft", checked:saturday+"T21:00:00-08:00",
@@ -33,13 +47,16 @@ export default async function Preview({ searchParams }: {searchParams:Promise<{v
     tasks:{
       sermon:sample("done","김하늘","14:12"),
       music:sample("done","이하람","20:32","마지막 곡은 결단찬양으로 진행합니다."),
-      ads:params.pending==="1" ? sample("todo","박지안","21:15")
+      ads:day >= current && params.pending==="1" ? sample("review","박지안","21:15")
         : {...sample("done","박지안","21:15","이번 주 광고를 확인했습니다."),basis:"sample"},
       sermonSlides:sample("done","최시온","19:10"),
-      adSlides:sample("working","최시온","18:28"),
-      bulletin:sample("review","한서준","20:10"),
-      script:sample("todo","정유진","14:05"),
+      adSlides:day < current ? {...sample("done","최시온","18:28"),basis:"sample"} : sample("working","최시온","18:28"),
+      bulletin:day < current ? {...sample("done","한서준","20:10"),basis:"sample"} : sample("working","한서준","20:10"),
+      script:day < current ? {...sample("done","정유진","14:05"),basis:"sample"} : sample("todo","정유진","14:05"),
     },
   };
-  return <main className="main-content"><WorshipBoard initial={week} current={week.day} preview={notices} /></main>;
+  return <main className="main-content">
+    <WorshipBoard key={`${day}:${team ?? ""}:${task ?? ""}`} initial={week} current={current}
+      team={team} task={task} preview={notices} previewParams={previewParams} />
+  </main>;
 }
