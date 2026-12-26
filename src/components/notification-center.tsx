@@ -1,15 +1,20 @@
 "use client";
 
 import { ArrowLeft, Bell, BellRing, CalendarCheck, CheckCheck, ChevronRight, ClipboardList,
+  BookOpen, ChartNoAxesCombined, CircleAlert, Megaphone, Mic, Music, UserPlus,
   KeyRound, MessageSquare, Newspaper, Settings2, Users, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLanguage } from "./language-provider";
-import { inboxDestination, inboxTime, topics, type Inbox, type InboxItem, type Topic } from "@/lib/inbox";
+import { inboxDestination, inboxTime, inboxOptions, topics, ministryTopics, type Inbox, type InboxItem, type InboxTopic } from "@/lib/inbox";
 import { loadInbox, type InboxChange } from "@/lib/supabase/inbox";
 import styles from "./notification-center.module.css";
 
+const labels = { ...topics, ...ministryTopics };
 const icons = { bulletin: Newspaper, prayer: ClipboardList, worshipDuty: CalendarCheck,
+  groupArrival: Users, familyArrival: UserPlus, sermonReady: BookOpen, musicNeeded: Music,
+  adsReady: Megaphone, scriptReady: Mic, sourceError: CircleAlert, prayerFailed: CircleAlert,
+  bulletinFailed: CircleAlert, prayerUsage: ChartNoAxesCombined,
   prayerDuty: CalendarCheck, request: KeyRound, link: Users, feedback: MessageSquare,
   approved: KeyRound, granted: KeyRound, revoked: KeyRound, rejected: KeyRound };
 
@@ -25,7 +30,7 @@ export function NotificationCenter({ closeMenu }: { closeMenu: () => void }) {
   const pending = useRef(false);
   const lastLoad = useRef(0);
   const unread = box?.items.filter(item => !item.read).map(item => item.id) ?? [];
-  const options = (Object.keys(topics) as Topic[]).filter(key => key !== "admin" || box?.manager);
+  const options = inboxOptions(box);
 
   const refresh = useCallback(async (change?: InboxChange) => {
     if (pending.current) return false;
@@ -71,7 +76,7 @@ export function NotificationCenter({ closeMenu }: { closeMenu: () => void }) {
 
   function toggleTopic(event: React.ChangeEvent<HTMLInputElement>) {
     if (!box) return;
-    const key = event.currentTarget.value as Topic;
+    const key = event.currentTarget.value as InboxTopic;
     const muted = box.muted.includes(key) ? box.muted.filter(k => k !== key) : [...box.muted, key];
     void refresh({ p_muted: muted });
   }
@@ -113,7 +118,7 @@ export function NotificationCenter({ closeMenu }: { closeMenu: () => void }) {
             : settings ? options.map(key => {
               const muted = box.muted.includes(key);
               return <label key={key} className={styles.option}>
-                {t(topics[key])}
+                {t(labels[key])}
                 <input type="checkbox" role="switch" checked={!muted} disabled={busy}
                   value={key} onChange={toggleTopic}/>
               </label>;

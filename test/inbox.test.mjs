@@ -15,6 +15,7 @@ test("inbox: membership, publication lifecycle, personal reads, preferences and 
     await db.exec(read("test/sql/storage-fixture.sql"));
     const schema = read("db/schema.sql");
     assert.ok(schema.includes(read("db/106_in_app_notifications.sql").trimEnd()));
+    assert.ok(schema.includes(read("db/108_ministry_inbox.sql").trimEnd()));
     await db.exec(schema);
     await db.exec(read("db/003_audit_logs.sql").split("create or replace function record_audit_log")[0]);
     const [admin, member, other, pending] = Array.from({length:4}, () => crypto.randomUUID());
@@ -93,5 +94,96 @@ test("inbox: membership, publication lifecycle, personal reads, preferences and 
     await db.exec(`reset role; update app_private.inbox_events set occurred_at=now()-interval '31 days';`);
     await login(other);
     assert.equal((await inbox()).items.length,0);
+    await verifyMinistry(db,login,[admin,member,other,pending]);
   } finally { await db.close(); }
 });
+
+async function verifyMinistry(db, login, [owner, helper, lead, pending]) {
+  const box = async (ids=[],muted=null) => (await db.query(
+    "select member_inbox_v2($1::text[], $2::text[]) as box",[ids,muted])).rows[0].box;
+  const kinds = async () => (await box()).items.map(i=>i.kind);
+  const fixture = sql => db.exec("reset role; "+sql);
+  const a = crypto.randomUUID(), b = crypto.randomUUID();
+  const sunday = "(select d+7-extract(isodow from d)::int from (select (now() at time zone 'America/Los_Angeles')::date d) x)";
+  await db.exec("reset role; set role anon");
+  await assert.rejects(box(),/permission denied/);
+  await login(pending);
+  await assert.rejects(box(),/forbidden/);
+  await fixture(`
+    update members set role='owner' where id='${owner}';
+    update members set role='staff', name='순장' where id='${lead}';
+    insert into groups(id,name,leader_member_id) values ('${a}','A','${lead}'), ('${b}','B',null);
+    update members set group_id='${a}',role='assistant' where id='${helper}';
+    insert into members(name,group_id) values('순원','${a}'),('타순','${b}');
+    insert into new_family_applicants(source_key,source_row_number,name) values('1',1,'PRIVATE');
+  `);
+  await login(helper);
+  await assert.rejects(db.exec("select * from app_private.inbox_arrivals"),/permission denied/);
+  const first = await box();
+  assert.equal(first.items.filter(i=>i.kind==='groupArrival').length,1);
+  assert.ok(!first.items.some(i=>i.kind==='familyArrival'));
+  assert.doesNotMatch(JSON.stringify(first),/PRIVATE|순원|타순/);
+  assert.ok((await box(first.items.map(i=>i.id))).items.every(i=>i.read));
+  assert.ok(!(await box([],['group'])).items.some(i=>i.kind==='groupArrival'));
+  assert.ok((await box()).muted.includes('group'));
+  await login(lead);
+  assert.equal((await kinds()).filter(k=>k==='groupArrival').length,2);
+  await fixture(`update members set group_id='${b}' where name='순원';
+    update members set role='welcome' where id='${helper}';
+    update groups set leader_member_id=null where id='${a}';`);
+  await login(lead);
+  assert.ok(!(await kinds()).includes('groupArrival'));
+  await login(helper);
+  assert.ok((await kinds()).includes('familyArrival'));
+  await fixture(`update members set role='member',name='사회담당',custom_fields='{"ministries":["찬양팀","예배운영팀"]}' where id='${helper}';
+    update individual_permissions set status='revoked' where member_id='${helper}';
+    insert into individual_permissions(member_id,account_id,status,capability)
+      values ('${helper}','${helper}','granted','newFamily');
+    insert into sermon_materials(state,data) values('ready',jsonb_build_object('date',${sunday},'title','PRIVATE'));
+    insert into app_private.worship_materials(sunday,revision,snapshot) values(${sunday},1,'{"digest":"ok"}');
+    insert into app_private.worship_tasks(sunday,step,state,assignee,note,basis)
+      values(${sunday},'ads','done','','','ok'),(${sunday},'script','todo','사회담당 형제','','');
+  `);
+  await login(helper);
+  assert.ok((await kinds()).includes('familyArrival'));
+  assert.ok(!(await box()).available.includes('worship'));
+  await fixture(`update individual_permissions set expires_on=current_date-2 where capability='newFamily';
+    insert into individual_permissions(member_id,account_id,status,capability) values
+      ('${helper}','${helper}','granted','ministryLead');`);
+  await login(helper);
+  const view = await kinds();
+  assert.ok(!view.includes('familyArrival'));
+  for (const k of ['sermonReady','adsReady','musicNeeded']) assert.ok(view.includes(k),k);
+  assert.ok(!view.includes('scriptReady'));
+  await fixture(`insert into individual_permissions(member_id,account_id,status,capability)
+      values ('${helper}','${helper}','granted','sheetSync');`);
+  await login(helper);
+  const editor = await box();
+  assert.ok(editor.items.some(i=>i.kind==='scriptReady'));
+  assert.ok(!editor.items.some(i=>i.kind==='adsReady'));
+  assert.doesNotMatch(JSON.stringify(editor),/PRIVATE|사회담당/);
+  await fixture(`update app_private.worship_materials set snapshot='{"docsError":true,"sheetError":true,"digest":"ok"}';
+    insert into prayer_generation_requests(id,requester_auth_user_id,event_date,input,token_hash,status)
+      values ('${owner}','${owner}',current_date,'{}',repeat('a',64),'failed');
+    insert into prayer_api_usage(response_id,request_id,stage,model,estimated_usd,pricing_version,search_calls)
+      values ('resp_test','${owner}','research','mock',5,'2026-11-14-standard',0);
+    insert into bulletin_generation_runs(id,requester,fingerprint,state) values('${owner}','${owner}','test','failed');`);
+  await login(helper);
+  for (const k of ['musicNeeded','adsReady','scriptReady','sourceError','prayerUsage','prayerFailed','bulletinFailed'])
+    assert.ok(!(await kinds()).includes(k),k);
+  await login(owner);
+  const alerts = await box();
+  for (const k of ['sourceError','prayerUsage','prayerFailed','bulletinFailed'])
+    assert.ok(alerts.items.some(i=>i.kind===k),k);
+  const muted = ['bulletin','prayer','duty','admin','access','system','worship','family','group'];
+  assert.deepEqual((await box([],muted)).items,[]);
+  await assert.rejects(box([],['unknown']),/invalid topics/);
+  await box([],[]);
+  await fixture(`update members set role='admin' where id='${owner}';
+    update individual_permissions set status='revoked' where member_id='${helper}';`);
+  await login(owner);
+  assert.ok(!(await box()).available.includes('system'));
+  assert.ok(!(await kinds()).includes('prayerUsage'));
+  await login(helper);
+  assert.ok(!(await kinds()).includes('sermonReady'));
+}
