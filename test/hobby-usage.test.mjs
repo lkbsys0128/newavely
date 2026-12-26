@@ -90,30 +90,52 @@ test("unaligned Hobby buckets fall back to verified Seattle totals, never zero-f
   const values = days(280);
   values[30] = 770;
   const calls = [];
-  function read(args, corrupt = () => {}) {
-    const since = args[args.indexOf("--since") + 1], until = args[args.indexOf("--until") + 1];
-    calls.push([since, until]);
-    const index = key => (Date.parse(key) - Date.parse(window.since)) / 86400000;
-    const used = values.slice(index(since), index(until) + 1).reduce((a,b) => a + b, 0) / 3600;
-    const cpu = { product: "active-cpu", metric: "fluid_cpu_duration", unit: "hours", used };
-    const period = { from: since + "T08:00:00Z", to: new Date(Date.parse(until) + 32 * 3600000).toISOString() };
-    const response = { plan: "hobby", period, allowances: [cpu] };
-    if (args.includes("--breakdown")) {
-      response.breakdown = "daily";
-      cpu.periods = Array(32).fill({ used: 0 });
-    } else corrupt(response);
+  function read(args, input, corrupt = () => {}) {
+    if (args.includes("--breakdown")) return JSON.stringify({
+      plan: "hobby", period: billing().period, breakdown: "daily",
+      allowances: [{ product: "active-cpu", metric: "fluid_cpu_duration", unit: "hours", used: 3, periods: Array(32).fill({ used: 0 }) }],
+    });
+    assert.deepEqual(args, ["api", "/v1/usage-metrics/query", "--scope", "newave-hub", "--input", "-", "--raw"]);
+    const { from, to, metric, format } = JSON.parse(input);
+    assert.equal(metric, "fluid_cpu_duration");
+    assert.equal(format, "scalar");
+    calls.push([from, to]);
+    const index = key => (Date.parse(key) - Date.parse(billing().period.from)) / 86400000;
+    const totalValue = values.slice(index(from), index(to)).reduce((a,b) => a + b, 0) * 1000;
+    const response = { metric: { slug: metric, unit: { kind: "duration", name: "millisecond" } }, results: { format, totalValue } };
+    corrupt(response);
     return JSON.stringify(response);
   }
   const result = monitor(now, read);
-  assert.equal(calls.length, 11);
-  assert.deepEqual(calls[1], ["2026-11-26", "2026-12-25"]);
-  assert.deepEqual(calls.at(-1), ["2026-12-17", "2026-12-17"]);
+  assert.equal(calls.length, 10);
+  assert.deepEqual(calls[0], ["2026-11-26T08:00:00.000Z", "2026-12-26T08:00:00.000Z"]);
+  assert.deepEqual(calls.at(-1), ["2026-12-17T08:00:00.000Z", "2026-12-18T08:00:00.000Z"]);
   assert.ok(result.alert);
   assert.ok(result.summary.startsWith(report(values, window.until, false).summary));
-  assert.throws(() => monitor(now, args => read(args, d => d.period.from = d.period.to)), /Unexpected date range/);
-  assert.throws(() => monitor(now, args => read(args, d => d.allowances[0].used = null)), /Invalid CPU/);
-  assert.throws(() => monitor(now, args => read(args, d => d.allowances[0].used = 1)), /Inconsistent CPU/);
-  assert.throws(() => monitor(now, args => read(args, () => { throw new Error("403"); })), /403/);
+  const corrupt = change => () => monitor(now, (args, input) => read(args, input, change));
+  assert.throws(corrupt(d => d.metric.slug = "fluid_duration"), /CPU metric unavailable/);
+  assert.throws(corrupt(d => d.results.totalValue = null), /Invalid CPU/);
+  assert.throws(corrupt(d => d.results.totalValue = 1000), /Inconsistent CPU/);
+  assert.throws(corrupt(() => { throw new Error("403"); }), /403/);
+});
+
+test("CPU-only queries use the correct 23 and 25 hour Seattle day at DST changes", () => {
+  for (const [date, hours] of [["2026-03-09", 23], ["2026-11-02", 25]]) {
+    const times = [];
+    const run = new Date(date + "T12:00:00Z");
+    monitor(run, (args, input) => {
+      if (!input) return JSON.stringify({
+        period: { from: usageWindow(run).since + "T12:00Z", to: run }, plan: "hobby", breakdown: "daily",
+        allowances: [{ product: "active-cpu", metric: "fluid_cpu_duration", unit: "hours", used: 1, periods: [] }],
+      });
+      const { from, to } = JSON.parse(input);
+      times.push((Date.parse(to) - Date.parse(from)) / 3600000);
+      return JSON.stringify({ metric: { slug: "fluid_cpu_duration", unit: { kind: "duration", name: "microsecond" } },
+        results: { format: "scalar", totalValue: times.at(-1) * 1000000 } });
+    });
+    assert.equal(times[2], hours);
+    assert.equal(times[7], 24);
+  }
 });
 
 test("rolling budget excludes day 31, distinguishes current usage and forecast, and alerts on new levels", () => {

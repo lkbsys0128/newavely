@@ -11,6 +11,7 @@ const cpuUnits = new Map([
   ["min", 60], ["minutes", 60], ["minute", 60],
   ["s", 1], ["sec", 1], ["second", 1], ["seconds", 1],
   ["ms", 0.001], ["millisecond", 0.001], ["milliseconds", 0.001],
+  ["microsecond", 0.000001],
 ]);
 
 // Shift calendar dates, not instants: Seattle days can be 23 or 25 hours.
@@ -126,9 +127,28 @@ function compare(now, before, until, manual) {
   return { alert, summary };
 }
 
-function query(read, { since, until }, daily = false) {
-  return JSON.parse(read(["billing", "usage", "--scope", team, "--since", since, "--until", until,
-    ...(daily ? ["--breakdown", "daily"] : []), "--json"]));
+// Resolve each midnight independently; the offset can change within the range.
+function midnight(day) {
+  const instant = new Date(day + "T00:00:00Z");
+  const zone = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset" });
+  const offset = zone.formatToParts(instant).find(part => part.type === "timeZoneName").value.slice(3);
+  return new Date(day + "T00:00:00" + offset).toISOString();
+}
+
+// Same scalar meter as Vercel CLI's Hobby allowances, without refetching all
+// six products and pricing on every range. No metric data is written to disk.
+function readCPU(read, since, until) {
+  const input = JSON.stringify({
+    metric: "fluid_cpu_duration", from: midnight(since), to: midnight(shift(until, 1)),
+    format: "scalar", views: { total: { groupBy: [] } },
+  });
+  const { metric, results } = JSON.parse(read([
+    "api", "/v1/usage-metrics/query", "--scope", team, "--input", "-", "--raw",
+  ], input));
+  if (metric?.slug !== "fluid_cpu_duration" || metric.unit?.kind !== "duration" || results?.format !== "scalar") {
+    throw new Error("CPU metric unavailable");
+  }
+  return cpuSeconds(results.totalValue, metric.unit.name);
 }
 
 // If the provider's buckets don't map to Seattle dates, request each exact range.
@@ -136,11 +156,7 @@ function query(read, { since, until }, daily = false) {
 function exactUsage(read, end) {
   function total(length, offset = 0) {
     const until = shift(end, -offset);
-    const range = { since: shift(until, 1 - length), until };
-    const data = query(read, range);
-    checkRange(data, range);
-    const cpu = hobbyCPU(data);
-    return cpuSeconds(cpu.used, cpu.unit);
+    return readCPU(read, shift(until, 1 - length), until);
   }
   const month = total(30), week = total(7), day = total(1);
   const previousWeek = total(7, 7), previousDay = total(1, 7);
@@ -152,7 +168,8 @@ function exactUsage(read, end) {
 
 export function monitor(now, read, manual = false) {
   const window = usageWindow(now);
-  const data = query(read, window, true);
+  const data = JSON.parse(read(["billing", "usage", "--scope", team, "--since", window.since, "--until", window.until,
+    "--breakdown", "daily", "--json"]));
   try {
     return report(dailyCPU(data, window), window.until, manual);
   } catch (error) {
@@ -172,8 +189,8 @@ function main() {
     return;
   }
   try {
-    const result = monitor(new Date(), args => execFileSync("vercel", args, {
-      encoding: "utf8", timeout: 60000, maxBuffer: 8 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"],
+    const result = monitor(new Date(), (args, input) => execFileSync("vercel", args, {
+      input, encoding: "utf8", timeout: 60000, maxBuffer: 8 * 1024 * 1024, stdio: ["pipe", "pipe", "pipe"],
       env: { PATH: process.env.PATH, HOME: process.env.HOME, CI: "1", VERCEL_TELEMETRY_DISABLED: "1",
         VERCEL_TOKEN: process.env.VERCEL_USAGE_TOKEN },
     }), process.env.GITHUB_EVENT_NAME === "workflow_dispatch");
@@ -187,6 +204,9 @@ function main() {
     // Never emit raw CLI errors: they may contain account or billing details.
     const known = ["Incomplete window", "Unexpected date range", "CPU metric unavailable", "Invalid CPU measurement", "Inconsistent CPU totals"];
     const reason = known.includes(error.message) ? error.message
+      : error.code === "ETIMEDOUT" ? "CLI timed out"
+      : /429|rate.limit/i.test(String(error.stderr)) ? "API rate limit"
+      : /unauthorized|forbidden|invalid token/i.test(String(error.stderr)) ? "Token access denied"
       : error instanceof SyntaxError ? "Invalid JSON"
       : error.status != null || error.code ? "CLI request failed" : "Unexpected response format";
     console.error("::error::Usage unverified. " + reason + ". No usage assumed.");
