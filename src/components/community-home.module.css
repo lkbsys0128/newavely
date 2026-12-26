@@ -16,18 +16,19 @@
 .heading {
   grid-area: heading;
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin-block-end: 22px;
+  justify-content: flex-end;
+  margin-block-end: 12px;
 }
 
+/* Keep the page heading available to screen readers. */
 .heading h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
   margin: 0;
-  font-size: clamp(1.875rem, 3vw, 2.5rem);
-  font-weight: var(--font-weight-ui);
-  letter-spacing: var(--heading-tracking);
-  line-height: 1.15;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .heading time {
@@ -330,7 +331,6 @@
 
   .edition { min-height: 172px; gap: 12px; margin-block-end: 16px; }
   .edition h2 { margin-block-end: 4px; }
-  .heading { margin-block-end: 17px; }
   .shortcuts { margin-block: 15px 22px; }
 
   .agenda {
