@@ -8909,9 +8909,9 @@ begin
       || array[target.custom_fields->>'ministry_1',target.custom_fields->>'ministry_2']) as label(entry)
     where btrim(entry)<>'' and btrim(entry) not in ('찬양팀','예배운영팀','예배 진행팀','웰컴팀','순팀','행정팀')
     order by btrim(entry));
-  labels:=array(select l.label from (values ('music','찬양팀'),('service','예배운영팀'),('welcome','웰컴팀'),
-    ('groups','순팀'),('admin','행정팀')) l(team,label) where l.team=any(requested)) || legacy;
-  fields:=coalesce(target.custom_fields,'{}'::jsonb) ||
+  labels:=array(select l.label from (values (1,'music','찬양팀'),(2,'service','예배운영팀'),(3,'welcome','웰컴팀'),
+    (4,'groups','순팀'),(5,'admin','행정팀')) l(position,team,label) where l.team=any(requested) order by l.position) || legacy;
+  fields:=case when jsonb_typeof(target.custom_fields)='object' then target.custom_fields else '{}'::jsonb end ||
     jsonb_build_object('ministries',labels,'ministry_1',labels[1],'ministry_2',labels[2]);
   if previous=requested and fields is not distinct from target.custom_fields then return; end if;
 
@@ -9129,7 +9129,7 @@ begin
     'advertisementsConfirmed',case when p_team in ('admin','service') then
       coalesce(not (snapshot ? 'sheetError') and exists(select from app_private.worship_tasks a
         where a.sunday=p_day and a.step='ads' and a.state='done' and a.basis=snapshot->>'digest'),false) end,
-    'checked',src.checked_at,'sourceRevision',coalesce(src.revision,0),'tasks',coalesce((
+    'checked',src.checked_at,'sourceRevision',case when p_team is null then coalesce(src.revision,0) end,'tasks',coalesce((
     select jsonb_object_agg(t.step,jsonb_strip_nulls(jsonb_build_object('state',t.state,'assignee',t.assignee,'note',t.note,
       'revision',t.revision,'at',t.updated_at,'who',m.name,'basis',t.basis,
       'script',case when editor then t.script end,'host',case when editor then t.host end,
