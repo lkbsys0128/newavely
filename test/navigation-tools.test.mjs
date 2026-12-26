@@ -90,7 +90,9 @@ test("both menu modes display the same purpose groups above fixed preferences", 
   assert.match(nav, /tabIndex=\{0\}/);
   assert.match(nav, /\{groupNavItems\(items\)\.map\(section => \(/);
   assert.doesNotMatch(nav, /\bmobile\b/);
-  assert.match(nav, /aria-current=\{activeHref === href \? "page" : undefined\}/);
+  assert.match(nav, /aria-current=\{activeHref === href && !\(href === "\/worship" && inTeam\) \? "page" : undefined\}/);
+  assert.match(nav, /section\.items\.some\(item => item\.href === "\/worship"\)/);
+  assert.match(nav, /worshipHref\(\{ team \}, worshipDay\)/);
 });
 
 test("menu keeps the current account and preference controls", () => {
