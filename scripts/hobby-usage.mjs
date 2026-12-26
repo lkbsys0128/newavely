@@ -38,20 +38,31 @@ export function usageWindow(now) {
   return { since: shift(today, -31), until: shift(today, -1) };
 }
 
-export function dailyCPU(response, { since, until }) {
-  // A missing bucket or unknown unit must never look like a day with zero usage.
-  const { period, breakdown } = response;
+function checkRange({ period }, { since, until }) {
   if (dateKey.format(new Date(period.from)) !== since || dateKey.format(new Date(period.to)) !== shift(until, 1)) {
-    throw new Error("Incomplete window");
+    throw new Error("Unexpected date range");
   }
+}
+
+function hobbyCPU(response) {
+  const rows = response.allowances.filter(row => row.product === "active-cpu" && row.metric === "fluid_cpu_duration");
+  if (response.plan !== "hobby" || rows.length !== 1) throw new Error("CPU metric unavailable");
+  return rows[0];
+}
+
+class IncompleteDays extends Error {}
+
+export function dailyCPU(response, window) {
+  // A missing bucket or unknown unit must never look like a day with zero usage.
+  checkRange(response, window);
+  const { since } = window;
+  const { breakdown } = response;
   let total, days;
   if (response.plan === "hobby") {
     // Hobby has allowances, not billing cost rows. Ignore the temporary limit multiplier.
-    const rows = response.allowances.filter(row => row.product === "active-cpu" && row.metric === "fluid_cpu_duration");
-    if (rows.length !== 1) throw new Error("CPU metric unavailable");
-    const [cpu] = rows;
-    if (breakdown !== "daily" || cpu.periods.length !== 31) throw new Error("Incomplete window");
+    const cpu = hobbyCPU(response);
     total = cpuSeconds(cpu.used, cpu.unit);
+    if (breakdown !== "daily" || cpu.periods.length !== 31) throw new IncompleteDays("Incomplete window");
     days = new Map(cpu.periods.map(day => [day.periodKey, cpuSeconds(day.used, cpu.unit)]));
   } else {
     if (breakdown.period !== "daily" || breakdown.data.length !== 31) throw new Error("Incomplete window");
@@ -59,7 +70,7 @@ export function dailyCPU(response, { since, until }) {
     days = new Map(breakdown.data.map(day => [day.periodKey, seconds(day.services)]));
   }
   const values = Array.from({ length: 31 }, (_, i) => days.get(shift(since, i)));
-  if (values.includes(undefined)) throw new Error("Incomplete window");
+  if (values.includes(undefined)) throw new IncompleteDays("Incomplete window");
   const sum = values.reduce((a, b) => a + b, 0);
   if (!Number.isFinite(sum) || Math.abs(total - sum) > 0.000001) throw new Error("Inconsistent CPU totals");
   return values;
@@ -72,6 +83,10 @@ export function assess(days) {
   const month = sum(30);
   const previousWeek = sum(14) - week;
   const previousDay = days.at(-8);
+  return evaluateUsage({ day, previousDay, week, previousWeek, month });
+}
+
+function evaluateUsage({ day, previousDay, week, previousWeek, month }) {
   const forecast = week * 30 / 7;
   const monthLevel = [7200, 10800, 12960, 14400].filter(limit => month >= limit).length;
   const weekLevel = [2520, 3360].filter(limit => week >= limit).length;
@@ -82,8 +97,10 @@ export function assess(days) {
 }
 
 export function report(values, until, manual) {
-  const now = assess(values);
-  const before = assess(values.slice(0, -1));
+  return compare(assess(values), assess(values.slice(0, -1)), until, manual);
+}
+
+function compare(now, before, until, manual) {
   const increased = now.monthLevel > before.monthLevel || now.weekLevel > before.weekLevel
     || (now.daySpike && !before.daySpike) || (now.weekSpike && !before.weekSpike)
     || (now.sustained && !before.sustained);
@@ -109,10 +126,43 @@ export function report(values, until, manual) {
   return { alert, summary };
 }
 
+function query(read, { since, until }, daily = false) {
+  return JSON.parse(read(["billing", "usage", "--scope", team, "--since", since, "--until", until,
+    ...(daily ? ["--breakdown", "daily"] : []), "--json"]));
+}
+
+// If the provider's buckets don't map to Seattle dates, request each exact range.
+// Never round a partial day, synthesize missing usage, or reuse the affected buckets.
+function exactUsage(read, end) {
+  function total(length, offset = 0) {
+    const until = shift(end, -offset);
+    const range = { since: shift(until, 1 - length), until };
+    const data = query(read, range);
+    checkRange(data, range);
+    const cpu = hobbyCPU(data);
+    return cpuSeconds(cpu.used, cpu.unit);
+  }
+  const month = total(30), week = total(7), day = total(1);
+  const previousWeek = total(7, 7), previousDay = total(1, 7);
+  if (day > week || previousDay > previousWeek || week + previousWeek > month + 0.000001) {
+    throw new Error("Inconsistent CPU totals");
+  }
+  return evaluateUsage({ day, previousDay, week, previousWeek, month });
+}
+
 export function monitor(now, read, manual = false) {
   const window = usageWindow(now);
-  const data = read(["billing", "usage", "--scope", team, "--since", window.since, "--until", window.until, "--breakdown", "daily", "--json"]);
-  return report(dailyCPU(JSON.parse(data), window), window.until, manual);
+  const data = query(read, window, true);
+  try {
+    return report(dailyCPU(data, window), window.until, manual);
+  } catch (error) {
+    if (!(error instanceof IncompleteDays) || data.plan !== "hobby") throw error;
+    const current = exactUsage(read, window.until);
+    const previous = exactUsage(read, shift(window.until, -1));
+    const result = compare(current, previous, window.until, manual);
+    result.summary += "\n\n일별 구간 불일치로 시애틀 날짜별 기간 합계를 직접 조회했습니다.";
+    return result;
+  }
 }
 
 function main() {
@@ -135,7 +185,7 @@ function main() {
     }
   } catch (error) {
     // Never emit raw CLI errors: they may contain account or billing details.
-    const known = ["Incomplete window", "CPU metric unavailable", "Invalid CPU measurement", "Inconsistent CPU totals"];
+    const known = ["Incomplete window", "Unexpected date range", "CPU metric unavailable", "Invalid CPU measurement", "Inconsistent CPU totals"];
     const reason = known.includes(error.message) ? error.message
       : error instanceof SyntaxError ? "Invalid JSON"
       : error.status != null || error.code ? "CLI request failed" : "Unexpected response format";

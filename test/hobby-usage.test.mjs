@@ -86,6 +86,36 @@ test("Hobby CLI allowances use raw hourly CPU and ignore the 3x increase and unr
   }
 });
 
+test("unaligned Hobby buckets fall back to verified Seattle totals, never zero-fill", () => {
+  const values = days(280);
+  values[30] = 770;
+  const calls = [];
+  function read(args, corrupt = () => {}) {
+    const since = args[args.indexOf("--since") + 1], until = args[args.indexOf("--until") + 1];
+    calls.push([since, until]);
+    const index = key => (Date.parse(key) - Date.parse(window.since)) / 86400000;
+    const used = values.slice(index(since), index(until) + 1).reduce((a,b) => a + b, 0) / 3600;
+    const cpu = { product: "active-cpu", metric: "fluid_cpu_duration", unit: "hours", used };
+    const period = { from: since + "T08:00:00Z", to: new Date(Date.parse(until) + 32 * 3600000).toISOString() };
+    const response = { plan: "hobby", period, allowances: [cpu] };
+    if (args.includes("--breakdown")) {
+      response.breakdown = "daily";
+      cpu.periods = Array(32).fill({ used: 0 });
+    } else corrupt(response);
+    return JSON.stringify(response);
+  }
+  const result = monitor(now, read);
+  assert.equal(calls.length, 11);
+  assert.deepEqual(calls[1], ["2026-11-26", "2026-12-25"]);
+  assert.deepEqual(calls.at(-1), ["2026-12-17", "2026-12-17"]);
+  assert.ok(result.alert);
+  assert.ok(result.summary.startsWith(report(values, window.until, false).summary));
+  assert.throws(() => monitor(now, args => read(args, d => d.period.from = d.period.to)), /Unexpected date range/);
+  assert.throws(() => monitor(now, args => read(args, d => d.allowances[0].used = null)), /Invalid CPU/);
+  assert.throws(() => monitor(now, args => read(args, d => d.allowances[0].used = 1)), /Inconsistent CPU/);
+  assert.throws(() => monitor(now, args => read(args, () => { throw new Error("403"); })), /403/);
+});
+
 test("rolling budget excludes day 31, distinguishes current usage and forecast, and alerts on new levels", () => {
   for (const [daily, month, week] of [[239,0,0],[240,1,0],[360,2,1],[432,3,1],[480,4,2]]) {
     const values = days(daily);
