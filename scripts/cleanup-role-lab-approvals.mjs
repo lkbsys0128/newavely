@@ -6,14 +6,11 @@ const endpoint = "https://api.github.com/repos/" + repo + "/actions/variables/" 
 const key = /^\d{3}_[a-z0-9_]+\.sql:[a-f0-9]{64}$/;
 const tokens = value => value.split(/\s+/).filter(Boolean);
 
-export async function retireApprovals(verified, token, request = fetch, warn = console.warn) {
+export async function retireApprovals(verified, token, request = fetch) {
   const remove = new Set(tokens(verified));
   if (!remove.size) return 0;
   if ([...remove].some(item => !key.test(item))) throw new Error("Invalid verified approval");
-  if (!token) {
-    warn("::warning::ROLE_LAB_VARIABLES_TOKEN missing. Keep sync enabled; remove verified approvals manually.");
-    return 0;
-  }
+  if (!token?.trim()) throw new Error("Missing role lab installation token");
 
   async function call(value) {
     const method = value === undefined ? "GET" : "PATCH";
@@ -53,7 +50,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (env.GITHUB_REPOSITORY !== repo || env.GITHUB_EVENT_NAME !== "workflow_run" ||
       env.GITHUB_REF !== "refs/heads/main") throw new Error("Use the trusted main sync workflow");
   try {
-    const count = await retireApprovals(env.VERIFIED_APPROVALS ?? "", env.ROLE_LAB_VARIABLES_TOKEN);
+    const count = await retireApprovals(env.VERIFIED_APPROVALS ?? "", env.ROLE_LAB_APP_TOKEN);
     console.log("Temporary SQL approval entries removed: " + count);
   } catch {
     console.error("::error::Role Preview verified, but approval cleanup could not be confirmed. Check the variable and token before retrying.");

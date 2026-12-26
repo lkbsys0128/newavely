@@ -6,7 +6,7 @@
 
 GitHub Actions 전용 Secret `ROLE_LAB_DB_URL`에는 테스트 프로젝트 Session pooler(5432) 주소만 등록합니다. Vercel이나 클라이언트에는 설정하지 않습니다. PR에서 SQL을 먼저 검사하며 열·인덱스 추가, RLS를 켜는 새 테이블, 제한된 호출자 권한 함수는 머지 후 테스트 DB에 자동 적용합니다. 삭제·권한 변경 등은 머지 전에 검토한 파일만 Actions 변수 `ROLE_LAB_SQL_APPROVALS`로 승인합니다. 운영 DB는 자동 적용 대상이 아닙니다. [적용 범위 및 재실행](docs/role-lab.md#test-database-migrations)
 
-자동 정리에는 이 저장소의 Actions Secret `ROLE_LAB_VARIABLES_TOKEN`(이 저장소만, Variables 읽기·쓰기)이 필요합니다. 역할 체험 배포가 검증되면 이번 변경에 추가되고 테스트 DB 이력까지 일치하는 임시 승인만 제거합니다. 토큰이 없으면 경고 후 승인 값을 유지합니다. Vercel 환경변수에는 등록하지 않습니다. [설정과 재시도](docs/role-lab.md#temporary-approval-cleanup)
+자동 정리는 전용 GitHub App과 저장소 Actions Secret `ROLE_LAB_APP_PRIVATE_KEY`를 사용합니다. 역할 체험 배포 검증 후 필요할 때만 설치 토큰을 발급해 이번 변경에 추가되고 테스트 DB 이력까지 일치하는 임시 승인만 제거합니다. 인증 실패 시 승인을 유지하며 개인 토큰으로 대체하지 않습니다. Vercel 환경변수는 필요 없습니다. [설정과 재시도](docs/role-lab.md#temporary-approval-cleanup)
 
 최고관리자의 실제 역할별 화면/동작 확인은 별도 테스트 Supabase와 Preview에서 수행합니다. 운영 계정의 역할을 수정하지 않으며, 실제 테스트 계정 세션과 기존 서버 권한/RLS를 사용합니다. 설정과 검증 절차, `ROLE_LAB_*` 환경 변수는 [역할 체험 가이드](docs/role-lab.md)를 참고하세요. 기본 비활성이며 운영 DB migration은 없습니다.
 
