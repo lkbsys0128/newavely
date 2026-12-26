@@ -7,6 +7,7 @@ import { WeeklyEditionLink } from "@/components/weekly-edition";
 import { getHomePageData } from "@/lib/app-page-data";
 import { homeAnnouncements, homeUpcomingEvents } from "@/lib/community-home";
 import { spaceEnabled } from "@/lib/supabase/member-space";
+import { getHomeWidgets } from "@/lib/supabase/home-widgets";
 
 export const dynamic = "force-dynamic";
 
@@ -17,10 +18,12 @@ export default async function HomePage() {
     return <AppPageGate data={data} authPanel={<GuestCover edition={edition} />}>{() => null}</AppPageGate>;
   }
 
-  const { bulletin, state } = await readHomeBulletin();
+  const [{ bulletin, state }, widgets] = await Promise.all([readHomeBulletin(), getHomeWidgets()]);
   const events = homeUpcomingEvents(data.calendarEvents ?? [], bulletin?.calendar ?? null, data.today);
 
   return <CommunityHome
+    key={widgets.memberId}
+    widgets={widgets}
     today={data.today}
     edition={bulletin ? { date: bulletin.date, title: bulletin.title } : null}
     editionState={state}

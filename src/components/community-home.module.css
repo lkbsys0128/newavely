@@ -4,6 +4,7 @@
   grid-template-areas:
     "heading heading"
     "edition agenda"
+    "ministry ministry"
     "shortcuts shortcuts"
     "community birthdays";
   align-items: start;
@@ -15,8 +16,9 @@
 
 .heading {
   grid-area: heading;
-  display: flex;
-  justify-content: flex-end;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
   margin-block-end: 12px;
 }
 
@@ -32,9 +34,114 @@
 }
 
 .heading time {
+  grid-area: 1 / 2;
   color: var(--muted);
   font-size: .875rem;
 }
+
+.settings { display: contents; }
+.settings button {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 7px;
+  min-height: 44px;
+  padding: 6px;
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  border-radius: var(--radius-control);
+  font: inherit;
+  font-size: .875rem;
+  cursor: pointer;
+}
+.settings button:hover, .settings button[aria-expanded="true"] {
+  color: var(--ink);
+  background: var(--interaction-hover);
+}
+.settings section {
+  grid-column: 1 / -1;
+  padding-block: 14px 4px;
+  border-block: 1px solid var(--line);
+}
+.settings p, .settings small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: .8125rem;
+  color: var(--muted);
+}
+.settings h2 {
+  margin: 8px 0 0;
+  font-size: .9375rem;
+  font-weight: var(--font-weight-ui);
+}
+.options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  gap: 0 12px;
+  margin-block: 6px;
+}
+.options label {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+  font-size: .875rem;
+  cursor: pointer;
+}
+.options input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--interaction-solid);
+}
+.settingsFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  border-block-start: 1px solid var(--line);
+  padding-block-start: 6px;
+}
+.ministry {
+  grid-area: ministry;
+  margin-block-start: 18px;
+  border-block-end: 1px solid var(--line);
+}
+.ministry nav {
+  display: grid;
+  grid-template-columns: minmax(140px, 22%) 1fr;
+  align-items: baseline;
+  border-block-start: 1px solid var(--line);
+  gap: 0 12px;
+  padding-block: 4px;
+}
+.ministry h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: var(--font-weight-ui);
+}
+.ministry nav div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  font-size: .875rem;
+  color: var(--muted);
+}
+.ministry a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 4px;
+  text-decoration: none;
+  color: inherit;
+}
+.ministry svg { color: var(--highlight-ink); }
+.ministry a:hover { color: var(--highlight-ink); text-decoration: underline; }
 
 .edition {
   grid-area: edition;
@@ -317,12 +424,20 @@
 .notes :global(.member-status-list) { gap: 0; }
 .birthdays { grid-area: birthdays; min-width: 0; }
 
+@media (min-width: 761px) {
+  .home:not(:has(.agenda)) .edition,
+  .home:not(:has(.community)) .birthdays,
+  .home:not(:has(.birthdays)) .community { grid-column: 1 / -1; }
+  .home:not(:has(.shortcuts)) :is(.community, .birthdays) { margin-top: 22px; }
+}
+
 @media (max-width: 760px) {
   .home {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-areas:
       "heading heading"
       "edition edition"
+      "ministry ministry"
       "agenda birthdays"
       "shortcuts shortcuts"
       "community community";
@@ -332,6 +447,13 @@
   .edition { min-height: 172px; gap: 12px; margin-block-end: 16px; }
   .edition h2 { margin-block-end: 4px; }
   .shortcuts { margin-block: 15px 22px; }
+  .ministry { margin-block: 0 16px; }
+  .ministry nav { grid-template-columns: 1fr; padding: 0; }
+  .ministry nav div { gap: 0 12px; }
+  .ministry h2 a { display: flex; justify-content: space-between; }
+  .home:not(:has(.agenda)) .birthdays,
+  .home:not(:has(.birthdays)) .agenda { grid-column: 1 / -1; }
+  .home:not(:has(.shortcuts)) .community { margin-top: 16px; }
 
   .agenda {
     grid-template-columns: minmax(0, 1fr);
