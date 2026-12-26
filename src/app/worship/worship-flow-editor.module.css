@@ -32,7 +32,7 @@
 }
 .parts { list-style: none; padding: 0; margin: 0; }
 .part { display: flex; min-width: 0; max-width: 100%; border-radius: var(--radius-control); background: var(--soft); }
-.part[data-targeted], .part[data-editing-number] { box-shadow: inset 0 0 0 1px var(--interaction-selected-border); }
+.part[data-targeted], .part[data-editing] { box-shadow: inset 0 0 0 1px var(--interaction-selected-border); }
 .part[data-dragging], .preset[data-dragging] { opacity: .4; }
 .builder .handle, .builder .partLabel, .builder .remove {
   display: inline-flex;
@@ -77,13 +77,15 @@
 }
 .hint, .paletteHint { margin: 0; padding-inline: 6px; font-size: .8125rem; color: var(--muted); }
 .paletteHint { margin-bottom: 6px; }
+.partEditor { display: grid; gap: 8px; padding-block: 4px; }
+.partEditorHeading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.partEditorHeading h4 { min-width: 0; margin: 0; font-size: .9375rem; font-weight: var(--font-weight-ui); overflow-wrap: anywhere; }
 .numberEditor {
   display: grid;
-  grid-template-columns: minmax(0, 112px) auto;
+  grid-template-columns: minmax(0, 112px) minmax(0, 1fr);
   align-items: end;
-  justify-content: start;
-  gap: 6px 8px;
-  padding-block: 4px;
+  gap: 6px 12px;
 }
 .numberEditor input { min-height: 44px; }
-.numberEditor .hint { grid-column: 1 / -1; padding-inline: 0; }
+.partEditor .hint { padding-inline: 0; }
+.numberEditor .hint { align-self: center; margin-top: 18px; }

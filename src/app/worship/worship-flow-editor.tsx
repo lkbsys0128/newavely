@@ -7,16 +7,19 @@ import {
 import { arrayMove, rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, Plus, X } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
 import {
-  joinWorshipFlow, splitWorshipFlow, splitWorshipFlowLabel, withWorshipFlowNumber, worshipFlowLimit, worshipFlowPresets,
+  joinWorshipFlow, splitWorshipFlow, withWorshipFlowNumber, worshipFlowLimit, worshipFlowPresets,
+  worshipPartLyricsLimit, type WorshipPartLyrics,
 } from "@/lib/worship-song-flow";
+import { WorshipPartEditor } from "./worship-part-editor";
 import css from "./worship-flow-editor.module.css";
 
 type Part = { id: string; label: string };
 type Tools = "parts" | "text";
-type NumberControl = { partId?: string; panelId: string; toggle: (partId: string, button: HTMLButtonElement) => void };
+type PartControl = { partId?: string; panelId: string; toggle: (partId: string, button: HTMLButtonElement) => void };
+const emptyLyrics: readonly WorshipPartLyrics[] = [];
 const sequenceId = "sequence";
 
 const detectTarget: CollisionDetection = args => {
@@ -39,26 +42,26 @@ function Preset({ label, disabled, add }: { label: string; disabled: boolean; ad
   </button>;
 }
 
-function SortablePart({ part, position, disabled, remove, numberControl }: {
-  part: Part; position: number; disabled: boolean; remove: () => void; numberControl: NumberControl;
+function SortablePart({ part, position, disabled, remove, partControl }: {
+  part: Part; position: number; disabled: boolean; remove: () => void; partControl: PartControl;
 }) {
   const { t } = useLanguage();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging, isOver } =
     useSortable({ id: part.id, data: { label: part.label }, disabled });
   const name = `${part.label} (${position + 1})`;
-  const editingNumber = numberControl.partId === part.id;
+  const editing = partControl.partId === part.id;
   return <li ref={setNodeRef} className={css.part} data-dragging={isDragging || undefined}
     data-targeted={isOver && !isDragging || undefined}
-    data-editing-number={editingNumber || undefined}
+    data-editing={editing || undefined}
     style={{ transform: CSS.Transform.toString(transform), transition }}>
     <button type="button" ref={setActivatorNodeRef} className={css.handle} disabled={disabled} {...attributes} {...listeners}
       aria-label={`${t("worshipMusicFlowMove")} · ${name}`}>
       <GripVertical size={15} aria-hidden />
     </button>
     <button type="button" className={css.partLabel} disabled={disabled}
-      aria-label={`${t("worshipMusicFlowNumberEdit")} · ${name}`}
-      aria-expanded={editingNumber} aria-controls={numberControl.panelId}
-      onClick={event => numberControl.toggle(part.id, event.currentTarget)}>
+      aria-label={`${t("worshipMusicFlowPartEdit")} · ${name}`}
+      aria-expanded={editing} aria-controls={partControl.panelId}
+      onClick={event => partControl.toggle(part.id, event.currentTarget)}>
       {part.label}
     </button>
     <button type="button" className={css.remove} disabled={disabled} onClick={remove}
@@ -68,8 +71,8 @@ function SortablePart({ part, position, disabled, remove, numberControl }: {
   </li>;
 }
 
-function FlowSequence({ parts, disabled, remove, numberControl }: {
-  parts: Part[]; disabled: boolean; remove: (id: string) => void; numberControl: NumberControl;
+function FlowSequence({ parts, disabled, remove, partControl }: {
+  parts: Part[]; disabled: boolean; remove: (id: string) => void; partControl: PartControl;
 }) {
   const { t } = useLanguage();
   const { setNodeRef, isOver, over } = useDroppable({ id: sequenceId, disabled });
@@ -78,14 +81,18 @@ function FlowSequence({ parts, disabled, remove, numberControl }: {
     {parts.length ? <SortableContext items={parts.map(part => part.id)} strategy={rectSortingStrategy}>
       <ol aria-label={t("worshipMusicFlow")} className={css.parts}>
         {parts.map((part, index) => <SortablePart key={part.id} part={part} position={index}
-          disabled={disabled} remove={() => remove(part.id)} numberControl={numberControl} />)}
+          disabled={disabled} remove={() => remove(part.id)} partControl={partControl} />)}
       </ol>
     </SortableContext> : <p className={css.hint}>{t("worshipMusicFlowDrop")}</p>}
   </div>;
 }
 
-export function WorshipFlowEditor({ value, onChange, disabled = false }: {
-  value: string; onChange: (value: string) => void; disabled?: boolean;
+export function WorshipFlowEditor({ value, lyrics = emptyLyrics, onChange, onLyricsChange, disabled = false }: {
+  value: string;
+  lyrics?: readonly WorshipPartLyrics[];
+  onChange: (value: string) => void;
+  onLyricsChange: (lyrics: WorshipPartLyrics[] | undefined) => void;
+  disabled?: boolean;
 }) {
   const { t } = useLanguage();
   const id = useId();
@@ -93,23 +100,19 @@ export function WorshipFlowEditor({ value, onChange, disabled = false }: {
   const [draft, setDraft] = useState<{ value: string; parts: Part[] }>();
   const [draggedLabel, setDraggedLabel] = useState<string>();
   const [limitReached, setLimitReached] = useState(false);
-  const [numberPartId, setNumberPartId] = useState<string>();
-  const numberInput = useRef<HTMLInputElement>(null);
-  const numberButton = useRef<HTMLButtonElement | null>(null);
+  const [editingPartId, setEditingPartId] = useState<string>();
+  const partButton = useRef<HTMLButtonElement | null>(null);
   // Keep duplicate parts individually draggable and honor updated text after a plan reload.
   const parts = draft?.value === value ? draft.parts
     : splitWorshipFlow(value).map((label, index) => ({ id: `initial-${index}`, label }));
-  const numberPart = parts.find(part => part.id === numberPartId);
-  const numberPanelId = id + "-number";
+  const editingPart = parts.find(part => part.id === editingPartId);
+  const editingLyrics = lyrics.find(entry => entry.label === editingPart?.label);
+  const partPanelId = id + "-part";
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 160, tolerance: 7 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
-
-  useEffect(() => {
-    if (numberPartId) numberInput.current?.focus();
-  }, [numberPartId]);
 
   function commit(next: Part[]) {
     const serialized = joinWorshipFlow(next.map(part => part.label));
@@ -124,15 +127,25 @@ export function WorshipFlowEditor({ value, onChange, disabled = false }: {
     commit([...parts.slice(0, index), part, ...parts.slice(index)]);
   }
 
-  function closeNumber() {
-    setNumberPartId(undefined);
-    numberButton.current?.focus();
+  function closePart() {
+    setEditingPartId(undefined);
+    partButton.current?.focus();
   }
 
   function changeNumber(part: Part, number: string) {
     const label = withWorshipFlowNumber(part.label, number);
     if (label === null || label === part.label) return;
     commit(parts.map(item => item.id === part.id ? { ...item, label } : item));
+  }
+
+  function changeLyrics(label: string, text: string) {
+    const index = lyrics.findIndex(entry => entry.label === label);
+    if (index < 0 && (!text || lyrics.length >= worshipPartLyricsLimit)) return;
+    const next = [...lyrics];
+    if (index < 0) next.push({ label, text });
+    else if (text) next[index] = { label, text };
+    else next.splice(index, 1);
+    onLyricsChange(next.length ? next : undefined);
   }
 
   function labelFor(active: Active) {
@@ -181,35 +194,23 @@ export function WorshipFlowEditor({ value, onChange, disabled = false }: {
         },
       }}>
       <FlowSequence parts={parts} disabled={disabled} remove={partId => {
-        if (numberPartId === partId) setNumberPartId(undefined);
+        if (editingPartId === partId) setEditingPartId(undefined);
         commit(parts.filter(part => part.id !== partId));
-      }} numberControl={{
-        partId: numberPartId, panelId: numberPanelId,
+      }} partControl={{
+        partId: editingPartId, panelId: partPanelId,
         toggle: (partId, button) => {
-          if (numberPartId === partId) closeNumber();
+          if (editingPartId === partId) closePart();
           else {
-            numberButton.current = button;
-            setNumberPartId(partId);
+            partButton.current = button;
+            setEditingPartId(partId);
           }
         },
       }} />
-      <div id={numberPanelId} hidden={!numberPart}>
-        {numberPart && <div className={css.numberEditor}>
-          <label>
-            {t("worshipMusicFlowNumber")}
-            <input type="text" ref={numberInput} inputMode="numeric" maxLength={worshipFlowLimit}
-              aria-describedby={id + "-label-hint"} value={splitWorshipFlowLabel(numberPart.label).number}
-              onChange={event => changeNumber(numberPart, event.target.value)}
-              onKeyDown={event => {
-                if (event.key === "Enter" || event.key === "Escape") {
-                  event.preventDefault();
-                  closeNumber();
-                }
-              }} />
-          </label>
-          <button type="button" className={css.tool} onClick={closeNumber}>{t("worshipMusicFlowNumberDone")}</button>
-          <p className={css.hint} id={id + "-label-hint"}>{t("worshipMusicFlowLabelHint")}</p>
-        </div>}
+      <div id={partPanelId} hidden={!editingPart}>
+        {editingPart && <WorshipPartEditor key={editingPart.id} id={partPanelId} label={editingPart.label}
+          text={editingLyrics?.text ?? ""} lyricsLimitReached={!editingLyrics && lyrics.length >= worshipPartLyricsLimit}
+          onNumber={number => changeNumber(editingPart, number)}
+          onText={text => changeLyrics(editingPart.label, text)} onClose={closePart} />}
       </div>
       <div id={id + "-parts"} hidden={tools !== "parts"}>
         {tools === "parts" && <>
@@ -228,7 +229,7 @@ export function WorshipFlowEditor({ value, onChange, disabled = false }: {
         <textarea rows={2} maxLength={worshipFlowLimit} value={value} placeholder={t("worshipMusicFlowExample")}
           onChange={event => {
             setLimitReached(false);
-            setNumberPartId(undefined);
+            setEditingPartId(undefined);
             setDraft(undefined);
             onChange(event.target.value);
           }} />

@@ -1,4 +1,8 @@
 export const worshipFlowLimit = 300;
+export const worshipPartLyricsLimit = 48;
+export const worshipPartLyricsTextLimit = 2000;
+
+export type WorshipPartLyrics = { label: string; text: string };
 
 export const worshipFlowPresets = [
   "Intro", "Verse", "Verse 1", "Verse 2", "Verse 3", "Pre-Chorus",
@@ -6,7 +10,7 @@ export const worshipFlowPresets = [
 ] as const;
 
 export function splitWorshipFlow(flow: string) {
-  return flow.split(/→|->|\r?\n/).map(part => part.trim()).filter(Boolean);
+  return flow.split(/→|->|[\r\n]/).map(part => part.trim()).filter(Boolean);
 }
 
 export function joinWorshipFlow(parts: readonly string[]) {

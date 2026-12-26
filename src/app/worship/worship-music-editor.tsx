@@ -7,6 +7,7 @@ import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import type { Task } from "@/lib/weekly-worship";
 import { emptyWorshipSong, worshipMusicLink, worshipSongLimit, type WorshipMusicPlan, type WorshipSong } from "@/lib/worship-music";
+import { splitWorshipFlow } from "@/lib/worship-song-flow";
 import { readWorshipMusicPlan, saveWorshipMusicPlan } from "./music-actions";
 import { WorshipFlowEditor } from "./worship-flow-editor";
 import css from "./worship-music.module.css";
@@ -27,6 +28,22 @@ type Props = {
   onSaved: (task: Task) => void;
 };
 
+function WorshipSongLyrics({ song }: { song: WorshipSong }) {
+  const { t } = useLanguage();
+  if (!song.partLyrics?.length) return null;
+  const lyrics = new Map(song.partLyrics.map(entry => [entry.label, entry.text]));
+  const groups = [...new Set(splitWorshipFlow(song.flow))].filter(label => lyrics.get(label)?.trim());
+  if (!groups.length) return null;
+  return <details className={css.detail}>
+    <summary>{t("worshipMusicPartLyrics")}</summary>
+    <dl className={css.lyrics}>
+      {groups.map(label => <div key={label}>
+        <dt>{label}</dt><dd>{lyrics.get(label)}</dd>
+      </div>)}
+    </dl>
+  </details>;
+}
+
 export function WorshipMusicEditor({ initial, previous, original, preview, onChange, onSaved }: Props) {
   const { locale, t } = useLanguage();
   const [plan, setPlan] = useState(initial);
@@ -46,7 +63,7 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
     if (next.task) onSaved(next.task);
   }
 
-  function update(id: string, field: keyof WorshipSong, value: string) {
+  function update<K extends keyof WorshipSong>(id: string, field: K, value: WorshipSong[K]) {
     setRows(current => current.map(row => row.id === id ? { ...row, song: { ...row.song, [field]: value } } : row));
     onChange(true, true);
   }
@@ -139,7 +156,8 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
                   }}><Trash2 size={15} aria-hidden /></button>
               </div>
             </div>
-            <WorshipFlowEditor key={plan.version} value={song.flow} onChange={flow => update(id, "flow", flow)} disabled={pending} />
+            <WorshipFlowEditor key={plan.version} value={song.flow} lyrics={song.partLyrics} disabled={pending}
+              onChange={flow => update(id, "flow", flow)} onLyricsChange={lyrics => update(id, "partLyrics", lyrics)} />
             <details className={css.detail}>
               <summary>{t("worshipMusicDetails")}</summary>
               <div className={css.fields}>
@@ -172,6 +190,7 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
       {plan.songs.length ? <ol className={css.songs}>{plan.songs.map((song, index) => <li key={index}>
         <div className={css.track}><span>{index + 1}.</span><strong>{song.title}</strong>{song.key && <small>{song.key}</small>}</div>
         {song.flow && <p className={css.flow}>{song.flow}</p>}
+        <WorshipSongLyrics song={song} />
         {(worshipMusicLink(song.scoreUrl) || worshipMusicLink(song.referenceUrl)) && <div className={css.links}>
           {(["scoreUrl", "referenceUrl"] as const).flatMap(field => {
             const url = worshipMusicLink(song[field]);

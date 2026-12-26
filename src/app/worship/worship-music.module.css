@@ -59,6 +59,9 @@
 .controls button { width: 34px; min-height: 38px; padding: 0; display: grid; place-items: center; }
 .detail { margin-top: 6px; }
 .detail summary { cursor: pointer; font-size: .875rem; }
+.lyrics { display: grid; gap: 12px; margin-block: 8px; font-size: .875rem; }
+.lyrics dt { font-weight: var(--font-weight-ui); }
+.lyrics dd { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; margin-top: 8px; }
 .actions { justify-content: flex-end; }
 @media (max-width: 480px) {
