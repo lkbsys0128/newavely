@@ -45,7 +45,7 @@ test("archive retains provenance for review, omits incomplete rows and clears ol
 test("database gates pastoral access, reviews archive rows and pins managed approval across legacy checks", { timeout: 90000 }, async () => {
   const db = new PGlite();
   const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-  const [owner, pastor, operator, member, team] = [1, 2, 3, 4, 5].map(id);
+  const [owner, pastor, operator, member, team, administration] = [1, 2, 3, 4, 5, 6].map(id);
   try {
     await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
       create schema auth;
@@ -66,15 +66,18 @@ test("database gates pastoral access, reviews archive rows and pins managed appr
     const template = (archive, reviewed) =>
       get("select public.save_announcement_template($1,null,0,$2,$3) as value", [row, archive, reviewed]);
     for (const [account, role, name] of [[owner, "owner", "Owner"], [pastor, "member", "Pastor"], [operator, "admin", "Operator"],
-      [member, "member", "Member"], [team, "member", "Service team"]]) {
+      [member, "member", "Member"], [team, "member", "Service team"], [administration, "member", "Administration team"]]) {
       await db.query("insert into auth.users(id) values($1)", [account]);
       await db.query("insert into public.members(id,auth_user_id,role,name,status) values($1,$1,$2,$3,'active')", [account, role, name]);
     }
-    await db.query("insert into app_private.worship_team_assignments(member_id,team) values($1,'service')", [team]);
+    await db.query("insert into app_private.worship_team_assignments(member_id,team) values($1,'service'),($2,'admin')", [team, administration]);
     await db.query("insert into public.care_followups(member_id,assigned_to_member_id,note) values($1,$2,'private care notes')", [member, pastor]);
     await actor(member);
     await assert.rejects(readWeek, /forbidden/);
     await assert.rejects(() => get("select public.pastoral_followups() as value"), /forbidden/);
+    await actor(administration);
+    await assert.rejects(readWeek, /forbidden/);
+    await assert.rejects(() => get("select public.read_announcement_templates() as value"), /forbidden/);
     await actor(operator);
     const grant = () => db.query("select public.manage_individual_permission('grant',$1,'pastoral','member')", [pastor]);
     await assert.rejects(grant, /access_denied/);

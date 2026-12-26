@@ -35,7 +35,7 @@ export default async function MinistryTeamPage({ params }: { params: Promise<{ t
           <strong><LocalizedText id="wwWeeklyPrep" /></strong>
           <ArrowRight size={18} aria-hidden="true" />
         </Link>
-        {(team === "service" || team === "admin") && <Link className={css.workspaceLink}
+        {team === "service" && <Link className={css.workspaceLink}
           href={announcementWorkspaceHref()} prefetch={false}>
           <Megaphone size={18} aria-hidden="true" />
           <LocalizedText id="adsWorkspace" />

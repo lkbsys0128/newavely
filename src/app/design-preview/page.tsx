@@ -58,6 +58,11 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     if (viewer === "guest") return <main className="main-content"><GuestCover edition={<WeeklyEditionLink date="2026-12-13" />} /></main>;
     if (viewer === "pending") return <OnboardingPanel user={{ id: "preview", name: "미리보기", email: "", role: "member" }} memberLinkRequests={[]} />;
     return <CommunityHome
+      widgets={{ memberId: "demo-home", teams: state === "teams" ? [
+        { team: "service", assigned: true, shortcuts: [] },
+        { team: "welcome", assigned: true, shortcuts: ["/new-family", "/attendance"] },
+        { team: "music", assigned: false, shortcuts: [] },
+      ] : [] }}
       today="2026-12-25"
       edition={state === "empty" ? null : { date: "2026-12-27", title: { ko: "우리 가운데 거하시는 빛", en: "The Light That Dwells Among Us" } }}
       editionState={state === "empty" ? "empty" : "ready"}

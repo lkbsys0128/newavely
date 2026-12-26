@@ -119,7 +119,7 @@ returns text[] language sql stable security definer set search_path='' as $$
     case when 'pastoral'=any(keys) then 'approve' end,
     case when actor.role in ('owner','admin') or keys && array['pastoral','ministryLead'] then 'edit' end,
     case when actor.role in ('owner','admin','leader') or keys && array['pastoral','ministryLead']
-      or exists(select from app_private.worship_team_assignments a where a.member_id=actor.id and a.team in ('service','admin'))
+      or exists(select from app_private.worship_team_assignments a where a.member_id=actor.id and a.team='service')
       then 'read' end
   ],null) end from grants;
 $$;
