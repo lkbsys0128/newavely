@@ -91,8 +91,8 @@ function evaluateUsage({ day, previousDay, week, previousWeek, month }) {
   const forecast = week * 30 / 7;
   const monthLevel = [7200, 10800, 12960, 14400].filter(limit => month >= limit).length;
   const weekLevel = [2520, 3360].filter(limit => week >= limit).length;
-  const daySpike = day >= 720 || (day - previousDay >= 120 && day >= previousDay * 1.5);
-  const weekSpike = week - previousWeek >= 360 && week >= previousWeek * 1.25;
+  const daySpike = day != null && (day >= 720 || (day - previousDay >= 120 && day >= previousDay * 1.5));
+  const weekSpike = previousWeek != null && week - previousWeek >= 360 && week >= previousWeek * 1.25;
   const sustained = week > 3360 && previousWeek > 3360;
   return { day, week, month, previousDay, previousWeek, forecast, monthLevel, weekLevel, daySpike, weekSpike, sustained };
 }
@@ -102,12 +102,12 @@ export function report(values, until, manual) {
 }
 
 function compare(now, before, until, manual) {
-  const increased = now.monthLevel > before.monthLevel || now.weekLevel > before.weekLevel
+  const increased = before && (now.monthLevel > before.monthLevel || now.weekLevel > before.weekLevel
     || (now.daySpike && !before.daySpike) || (now.weekSpike && !before.weekSpike)
-    || (now.sustained && !before.sustained);
+    || (now.sustained && !before.sustained));
   const risk = now.monthLevel >= 3 || now.weekLevel === 2 || now.daySpike || now.weekSpike;
   const monday = new Date(until + "T12:00:00Z").getUTCDay() === 0;
-  const alert = increased || (risk && (manual || monday));
+  const alert = increased || (risk && (manual || monday || !before));
   // This is a public repository. Emit only broad budget bands, never the billing response.
   const monthly = ["목표 이내", "50% 도달", "75% 도달", "90% 도달", "기본 한도 도달"][now.monthLevel];
   const weekly = ["목표 이내", "목표 초과 주의", "기본 한도 속도 도달"][now.weekLevel];
@@ -119,7 +119,7 @@ function compare(now, before, until, manual) {
     "시애틀 " + until + " 종료 기준 · 팀 전체 · 임시 부스트 제외",
     "- 최근 30일: " + monthly,
     "- 최근 7일의 30일 환산: " + weekly,
-    "- 전주 대비 또는 절대 급증: " + ([now.daySpike && "일간", now.weekSpike && "주간"].filter(Boolean).join(", ") || "없음"),
+    "- 전주 대비 또는 절대 급증: " + (before ? [now.daySpike && "일간", now.weekSpike && "주간"].filter(Boolean).join(", ") || "없음" : "미확인 (기간 합계만 검증)"),
     "- CPU 예산 판단: " + outlook,
     "Preview 포함. 실제 운영과 테스트의 비중은 이 통계만으로 판별할 수 없습니다.",
     "[상세 사용량](https://vercel.com/newave-hub/~/usage) · [환경별 확인](https://vercel.com/newave-hub/newavehub/observability/vercel-functions)",
@@ -135,51 +135,66 @@ function midnight(day) {
   return new Date(day + "T00:00:00" + offset).toISOString();
 }
 
-// Same scalar meter as Vercel CLI's Hobby allowances, without refetching all
-// six products and pricing on every range. No metric data is written to disk.
-function readCPU(read, since, until) {
+// One CPU series replaces overlapping queries for every comparison window.
+function hourlyCPU(read, { since, until }) {
+  const from = midnight(since), to = midnight(shift(until, 1));
   const input = JSON.stringify({
-    metric: "fluid_cpu_duration", from: midnight(since), to: midnight(shift(until, 1)),
-    format: "scalar", views: { total: { groupBy: [] } },
+    metric: "fluid_cpu_duration", from, to, format: "timeseries",
+    granularity: { unit: "hour", step: 1 }, views: { total: { groupBy: [] } },
   });
   const { metric, results } = JSON.parse(read([
     "api", "/v1/usage-metrics/query", "--scope", team, "--input", "-", "--raw",
   ], input));
-  if (metric?.slug !== "fluid_cpu_duration" || metric.unit?.kind !== "duration" || results?.format !== "scalar") {
+  if (metric?.slug !== "fluid_cpu_duration" || metric.unit?.kind !== "duration" || results?.format !== "timeseries") {
     throw new Error("CPU metric unavailable");
   }
-  return cpuSeconds(results.totalValue, metric.unit.name);
-}
-
-// If the provider's buckets don't map to Seattle dates, request each exact range.
-// Never round a partial day, synthesize missing usage, or reuse the affected buckets.
-function exactUsage(read, end) {
-  function total(length, offset = 0) {
-    const until = shift(end, -offset);
-    return readCPU(read, shift(until, 1 - length), until);
+  const rows = results.views?.total?.results;
+  const times = results.times;
+  const start = Date.parse(from);
+  if (rows?.length !== 1 || times?.length !== (Date.parse(to) - start) / 3600000 ||
+      rows[0].values?.length !== times.length) throw new IncompleteDays("Incomplete window");
+  const days = new Map();
+  for (const [i, time] of times.entries()) {
+    if (Date.parse(time) !== start + i * 3600000) throw new IncompleteDays("Incomplete window");
+    const day = dateKey.format(new Date(time));
+    days.set(day, (days.get(day) ?? 0) + cpuSeconds(rows[0].values[i], metric.unit.name));
   }
-  const month = total(30), week = total(7), day = total(1);
-  const previousWeek = total(7, 7), previousDay = total(1, 7);
-  if (day > week || previousDay > previousWeek || week + previousWeek > month + 0.000001) {
+  const total = cpuSeconds(results.totalValue, metric.unit.name);
+  const values = [...days.values()];
+  if (days.size !== 31 || Math.abs(total - values.reduce((a,b) => a+b, 0)) > 0.000001) {
     throw new Error("Inconsistent CPU totals");
   }
-  return evaluateUsage({ day, previousDay, week, previousWeek, month });
+  return values;
+}
+
+function billing(read, window) {
+  const data = JSON.parse(read(["billing", "usage", "--scope", team, "--since", window.since, "--until", window.until,
+    "--breakdown", "daily", "--json"]));
+  checkRange(data, window);
+  return data;
 }
 
 export function monitor(now, read, manual = false) {
   const window = usageWindow(now);
-  const data = JSON.parse(read(["billing", "usage", "--scope", team, "--since", window.since, "--until", window.until,
-    "--breakdown", "daily", "--json"]));
+  try {
+    return report(hourlyCPU(read, window), window.until, manual);
+  } catch (error) {
+    if (!(error instanceof IncompleteDays) && error.code !== "ETIMEDOUT" && error.status == null) throw error;
+  }
+  const data = billing(read, window);
   try {
     return report(dailyCPU(data, window), window.until, manual);
   } catch (error) {
     if (!(error instanceof IncompleteDays) || data.plan !== "hobby") throw error;
-    const current = exactUsage(read, window.until);
-    const previous = exactUsage(read, shift(window.until, -1));
-    const result = compare(current, previous, window.until, manual);
-    result.summary += "\n\n일별 구간 불일치로 시애틀 날짜별 기간 합계를 직접 조회했습니다.";
-    return result;
   }
+  // Aggregate reads are independent of incomplete buckets. No inferred daily trends.
+  function aggregate(length) {
+    const cpu = hobbyCPU(billing(read, { since: shift(window.until, 1 - length), until: window.until }));
+    return cpuSeconds(cpu.used, cpu.unit);
+  }
+  const month = aggregate(30), week = aggregate(7);
+  if (week > month + 0.000001) throw new Error("Inconsistent CPU totals");
+  return compare(evaluateUsage({ month, week }), null, window.until, manual);
 }
 
 function main() {
