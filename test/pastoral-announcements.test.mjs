@@ -5,24 +5,33 @@ import { PGlite } from "@electric-sql/pglite";
 import { loadTsModule } from "./load-ts-module.mjs";
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-const { announcementWorkspaceHref, prayerRequestMailto, reviewAnnouncementArchive, announcementImport } =
+const { announcementWorkspaceHref, prayerRequestLinks, reviewAnnouncementArchive, announcementImport } =
   loadTsModule("../src/lib/announcements.ts");
 const row = { title: "Welcome", body: "Welcome to worship.", phase: "start", category: "Greeting", url: "" };
 
 test("prayer email links contain only a configured address and a blank draft", () => {
-  assert.equal(prayerRequestMailto(undefined, "ko"), null);
-  assert.equal(prayerRequestMailto("pastor@example.test\r\nBcc:admin@example.test", "ko"), null);
-  assert.equal(prayerRequestMailto("pastor@example.test?bcc=admin@example.test", "en"), null);
+  assert.equal(prayerRequestLinks(undefined, "ko"), null);
+  assert.equal(prayerRequestLinks("pastor@example.test\r\nBcc:admin@example.test", "ko"), null);
+  assert.equal(prayerRequestLinks("pastor@example.test?bcc=admin@example.test", "en"), null);
   for (const locale of ["ko", "en"]) {
-    const url = new URL(prayerRequestMailto("pastor@example.test", locale));
-    assert.equal(url.protocol, "mailto:");
-    assert.equal(url.pathname, "pastor@example.test");
-    assert.deepEqual([...url.searchParams.keys()], ["subject", "body"]);
-    assert.match(url.searchParams.get("subject"), /Newavely|뉴웨이블리/);
+    const address = "pastor+prayer@example.test";
+    const links = prayerRequestLinks(` ${address} `, locale);
+    const mailto = new URL(links.mailto);
+    const gmail = new URL(links.gmail);
+    assert.equal(mailto.protocol, "mailto:");
+    assert.equal(decodeURIComponent(mailto.pathname), address);
+    assert.deepEqual([...mailto.searchParams.keys()], ["subject", "body"]);
+    assert.match(mailto.searchParams.get("subject"), /Newavely|뉴웨이블리/);
+    assert.equal(gmail.origin + gmail.pathname, "https://mail.google.com/mail/");
+    assert.deepEqual(Object.fromEntries(gmail.searchParams), {
+      view: "cm", fs: "1", to: address, su: mailto.searchParams.get("subject"), body: mailto.searchParams.get("body"),
+    });
   }
   const page = read("src/app/prayer/request/page.tsx");
   assert.doesNotMatch(page, /<form|<textarea|<input|\.rpc\(|fetch\(/);
   assert.match(page, /roleLabBlocksExternalEffects\(process\.env\)/);
+  assert.match(page, /className="primary-button" href=\{links\.gmail\}/);
+  assert.match(page, /className="secondary-button" href=\{links\.mailto\}/);
 });
 
 test("archive retains provenance for review, omits incomplete rows and clears old links from drafts", () => {

@@ -72,11 +72,14 @@ export function reviewAnnouncementArchive(cells: GoogleSheetCell[][]) {
   return { candidates, omitted };
 }
 
-export function prayerRequestMailto(address: string | undefined, locale: "ko" | "en") {
+export function prayerRequestLinks(address: string | undefined, locale: "ko" | "en") {
   const to = address?.trim();
   if (!to || !/^[a-z0-9][a-z0-9._+-]*@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}$/i.test(to)) return null;
   const subject = locale === "ko" ? "[뉴웨이블리] 중보기도 요청" : "[Newavely] Prayer request";
   const body = locale === "ko" ? "이름 (선택)\r\n\r\n기도제목\r\n\r\n답장을 원하시면 편한 연락 방법과 시간을 알려주세요.\r\n"
     : "Name (optional)\r\n\r\nPrayer request\r\n\r\nIf you would like a reply, share your preferred way and time to be contacted.\r\n";
-  return `mailto:${encodeURIComponent(to).replace("%40", "@")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const gmail = new URL("https://mail.google.com/mail/");
+  gmail.search = new URLSearchParams({ view: "cm", fs: "1", to, su: subject, body }).toString();
+  const mailto = `mailto:${encodeURIComponent(to).replace("%40", "@")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  return { gmail: gmail.href, mailto };
 }
