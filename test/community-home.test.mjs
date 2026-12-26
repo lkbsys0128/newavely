@@ -169,6 +169,44 @@ test("the registered home uses a shared read-only view and moves role tools to o
   assert.match(nav, /s.eligible && s.state === "open" && !s.confirmed/);
 });
 
+test("member home separates the Seattle date, edition and linked priority notices before the existing widgets", () => {
+  let locale = "ko";
+  const getModule = appModuleLoader({ mocks: {
+    "@/components/language-provider": { useLanguage: () => ({ locale, t: key => translate(locale, key) }) },
+  } });
+  const { translate } = getModule("src/lib/i18n.ts");
+  const { CommunityHome } = getModule("src/components/community-home.tsx");
+  const title = { ko: "겨울 수련회", en: "Winter retreat" };
+  const render = (props = {}) => load(renderToStaticMarkup(createElement(CommunityHome, {
+    widgets: { memberId: "demo", teams: [] }, today: "2026-12-25",
+    edition: { date: "2026-12-27", title: { ko: "빛", en: "Light" } }, editionState: "ready",
+    notes: [], birthdays: { month: 12, members: [] }, events: [], showCommunity: true,
+    announcements: [
+      { id: "a", title, status: "deadline", deadline: "2027-01-03" },
+      { id: "b", title: { ko: "예배 일정", en: "Services" }, status: "important" },
+    ], ...props,
+  })));
+  const home = render();
+  assert.equal(home("h1 time").text(), "12월 25일 금요일");
+  assert.equal(home('a[href="/bulletin"] time').attr("datetime"), "2026-12-27");
+  assert.equal(home('a[href="/bulletin"] h2').text(), "빛");
+  assert.equal(home('a[href="/bulletin#news"]').length, 2);
+  assert.equal(home('a[href="/bulletin#news"] time').text(), "1월 3일 마감");
+  assert.deepEqual(home("main a").slice(0, 3).map((_, el) => home(el).attr("href")).get(),
+    ["/bulletin", "/bulletin#news", "/bulletin#news"]);
+  assert.equal(home("#home-agenda-title").length, 1);
+  assert.equal(home("#dashboard-recent-notes").length, 1);
+  locale = "en";
+  const en = render({ announcements: [{ id: "a", title, status: "today", deadline: "2026-12-25" }] });
+  assert.equal(en("h1 time").text(), "Fri, Dec 25");
+  assert.equal(en('a[href="/bulletin#news"] time').text(), "Due today");
+  assert.equal(en('a[href="/bulletin"] h2').text(), "Light");
+  const empty = render({ edition: null, editionState: "empty", announcements: [] });
+  assert.equal(empty('a[href="/bulletin#news"]').length, 0);
+  assert.equal(empty('a[href="/bulletin"] time').length, 0);
+  assert.equal(empty("#home-edition-title").text(), translate("en", "editionEmpty"));
+});
+
 test("home defaults to assigned teams and limits task and operational links to visible destinations", async () => {
   const mocks = {
     "./member-space": { spaceEnabled: true },
