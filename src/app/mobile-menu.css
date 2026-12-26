@@ -354,11 +354,9 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
 
 #navigation-panel[open] .nav-ministry-teams a[aria-current="page"]::after { content: none; }
 
-.nav-worship-teams {
-  margin-block-start: 6px;
-}
+.nav-ministry-disclosure + .nav-ministry-disclosure { margin-block-start: 4px; }
 
-.nav-worship-teams summary {
+.nav-ministry-disclosure summary {
   display: grid;
   grid-template-columns: 22px minmax(0, 1fr) 16px;
   align-items: center;
@@ -374,12 +372,15 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
   cursor: pointer;
 }
 
-.nav-worship-teams summary:hover { background: var(--interaction-hover); }
-.nav-worship-teams summary:focus-visible { outline: 2px solid var(--interaction-border); outline-offset: -2px; }
-.nav-worship-teams summary::-webkit-details-marker { display: none; }
-.nav-worship-teams[open] .nav-worship-chevron { transform: rotate(180deg); }
+.nav-ministry-disclosure summary:hover,
+.nav-ministry-disclosure[open] summary { background: var(--interaction-hover); }
+.nav-ministry-disclosure summary:focus-visible { outline: 2px solid var(--interaction-border); outline-offset: -2px; }
+.nav-ministry-disclosure summary::-webkit-details-marker { display: none; }
+.nav-ministry-disclosure[open] .nav-ministry-chevron { transform: rotate(180deg); }
 
+.nav-ministry-teams,
 .nav-worship-team-links {
+  margin-block: 4px 6px;
   margin-inline-start: var(--row-inset);
   border-inline-start: 1px solid var(--line);
   padding-inline-start: 7px;

@@ -7,10 +7,10 @@ export const roleViewLabels: Record<ViewRole, MessageKey> = { owner: "roleOwner"
 export function canInspectRoleViews(state: string, role: string) { return state === "ready" && role === "owner"; }
 export function roleViewSnapshot(role: ViewRole) {
   const registered = role !== "guest" && role !== "pending";
-  const visible = new Set(getVisibleNavItems(registered ? role : null).map(item => item.href));
+  const visible = new Map(getVisibleNavItems(registered ? role : null).map(item => [item.href, item]));
   const admin = registered && hasPermission(role, "roles:manage");
   const scope: MessageKey = !registered ? "scopePublic" : role === "welcome" ? "scopeWelcome" : role === "member" ? "scopeSelf" : role === "staff" || role === "assistant" ? "scopeGroup" : "scopeAll";
-  return { scope, rows: navItems.map(item => ({ ...item, visible: visible.has(item.href), detail: (
+  return { scope, rows: navItems.map(item => ({ ...item, ...visible.get(item.href), visible: visible.has(item.href), detail: (
     !registered ? item.public ? "scopePublic" : "scopeUnavailable"
       : item.href === "/worship" ? admin ? "wwPermission" : role === "leader" ? "wwRead" : "scopeUnavailable"
       : item.requiredPermission && !hasPermission(role, item.requiredPermission) ? "scopeUnavailable"

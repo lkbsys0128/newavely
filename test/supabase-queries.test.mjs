@@ -249,9 +249,10 @@ test("primary navigation uses decorative line icons and keeps translated labels"
     if (href === "/worship") continue;
     assert.ok(mobileAwareNavSource.includes(`"${href}": `), `missing icon for ${href}`);
   }
-  assert.match(mobileAwareNavSource, /<summary>\s*<ListChecks className="nav-icon"[^>]*aria-hidden="true"/);
+  assert.match(mobileAwareNavSource, /<MinistryDisclosure className="nav-worship-teams" icon=\{ListChecks\}/);
   assert.match(mobileAwareNavSource, /<Icon className="nav-icon"[^>]*aria-hidden="true"/);
-  assert.match(mobileAwareNavSource, /t\(navMessageKeys\[href\]\)/);
+  assert.match(mobileAwareNavSource, /messageKey = navMessageKeys\[href\]/);
+  assert.match(mobileAwareNavSource, /t\(messageKey\)/);
   assert.doesNotMatch(mobileAwareNavSource, /getSectionEmoji/);
   assert.match(globalCssSource, /\.nav-list \.nav-icon\s*\{[^}]*color: var\(--accent\)/);
 });
@@ -496,7 +497,7 @@ test("primary navigation hides pages without the current role permission", () =>
   assert.match(renderNav, /if \(!isRegisteredMember\(data\)\) return \{ role: null, signedIn: true \}/);
   assert.match(renderNav, /getVisibleNavItems\(role, access, spaceEnabled, teams \?\? \[\]\)/);
   assert.match(layoutSource, /<NavigationMenu items=\{visibleNavItems\}/);
-  assert.match(navigationSource, /\{ href: "\/calendar", label: "캘린더", section: "community" \}/);
+  assert.match(navigationSource, /\{ href: "\/calendar", label: "캘린더", section: "worship" \}/);
   assert.match(navigationSource, /requiredPermission: "new-family:read"/);
   assert.match(navigationSource, /requiredPermission: "attendance:read"/);
   assert.match(navigationSource, /requiredPermission: "roles:manage"/);
