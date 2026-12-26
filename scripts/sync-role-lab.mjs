@@ -146,14 +146,26 @@ export function verifiedApprovals(files, env = process.env, run = spawnSync) {
   return candidates;
 }
 
+export function verificationOutputs(files, env = process.env, verify = verifiedApprovals) {
+  const outputs = [];
+  // Exercise the installation on changes to this workflow even without outstanding approvals.
+  if (files.some(file => file.filename === ".github/workflows/sync-role-lab.yml"))
+    outputs.push("check_app=true");
+  if (env.ROLE_LAB_SQL_APPROVALS?.trim()) {
+    const keys = verify(files, env);
+    if (keys.length) outputs.push("cleanup=" + keys.join(" "));
+  }
+  return outputs;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (process.env.GITHUB_REPOSITORY !== repo || process.env.GITHUB_EVENT_NAME !== "workflow_run" ||
       process.env.GITHUB_REF !== "refs/heads/main" || !process.env.GH_TOKEN) {
     throw new Error("Use the trusted main validation workflow");
   }
-  const publish = process.env.ROLE_LAB_SQL_APPROVALS?.trim() ? files => {
-    const keys = verifiedApprovals(files);
-    if (keys.length) appendFileSync(process.env.GITHUB_OUTPUT, "cleanup=" + keys.join(" ") + "\n");
-  } : undefined;
+  const publish = files => {
+    const outputs = verificationOutputs(files);
+    if (outputs.length) appendFileSync(process.env.GITHUB_OUTPUT, outputs.join("\n") + "\n");
+  };
   console.log(await syncRoleLab(process.env.VALIDATED_SHA, github, delay, migrateLab, productionFeatures, checkLabPolicy, publish));
 }

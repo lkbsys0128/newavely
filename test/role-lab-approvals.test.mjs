@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { approvalKey, migrationPlan, migrationsFromDisk } from "../scripts/role-lab-migrations.mjs";
-import { verifiedApprovals } from "../scripts/sync-role-lab.mjs";
+import { verificationOutputs, verifiedApprovals } from "../scripts/sync-role-lab.mjs";
 import { retireApprovals } from "../scripts/cleanup-role-lab-approvals.mjs";
 
 const [older, target] = migrationPlan(migrationsFromDisk()).slice(-2);
@@ -10,11 +10,24 @@ const stale = target.filename + ":" + "0".repeat(64);
 const pending = "999_pending.sql:" + "1".repeat(64);
 const added = [{ status: "added", filename: "db/" + target.filename }];
 
+test("workflow changes probe the app without granting approval or triggering writes", () => {
+  const workflow = { status: "modified", filename: ".github/workflows/sync-role-lab.yml" };
+  const skip = () => assert.fail("unexpected ledger check");
+  const env = { ROLE_LAB_SQL_APPROVALS: used };
+  assert.deepEqual(verificationOutputs(added, {}, skip), []);
+  assert.deepEqual(verificationOutputs([workflow], { ROLE_LAB_SQL_APPROVALS: " " }, skip), ["check_app=true"]);
+  assert.deepEqual(verificationOutputs(added, env, () => []), []);
+  assert.deepEqual(verificationOutputs(added, env, () => [used]), ["cleanup=" + used]);
+  assert.deepEqual(verificationOutputs([workflow, ...added], env, () => [used]), ["check_app=true", "cleanup=" + used]);
+  assert.throws(() => verificationOutputs([workflow, ...added], env, () => { throw new Error("missing ledger"); }), /ledger/);
+});
+
 test("only manually approved, newly added, exact file bytes in the test ledger qualify", () => {
   const env = {
     ROLE_LAB_DB_URL: "postgresql://postgres.xghrctxjtjnnhnpqvzav:dummy@aws-1-us-east-2.pooler.supabase.com:5432/postgres",
     ROLE_LAB_SQL_APPROVALS: [used, stale, approvalKey(older), pending].join(" "),
-    ROLE_LAB_VARIABLES_TOKEN: "never pass to psql",
+    ROLE_LAB_APP_TOKEN: "never pass to psql",
+    ROLE_LAB_APP_PRIVATE_KEY: "never pass to psql",
   };
   const unexpected = () => assert.fail("unexpected ledger call");
   assert.deepEqual(verifiedApprovals([], env, unexpected), []);
@@ -23,7 +36,8 @@ test("only manually approved, newly added, exact file bytes in the test ledger q
   assert.deepEqual(verifiedApprovals(added, env, (cmd, args, opts) => {
     assert.equal(cmd, "psql");
     assert.match(args.at(-1), /^select .*from role_lab_sync\.applied /);
-    assert.equal(opts.env.ROLE_LAB_VARIABLES_TOKEN, undefined);
+    assert.equal(opts.env.ROLE_LAB_APP_TOKEN, undefined);
+    assert.equal(opts.env.ROLE_LAB_APP_PRIVATE_KEY, undefined);
     return { status: 0, stdout: used + "\n" };
   }), [used]);
   for (const result of [{ status: 0, stdout: stale }, { status: 1, stdout: used }]) {
@@ -67,9 +81,8 @@ test("retire only matching entries, preserve concurrent additions and changed ha
 test("no writes for missing credentials, observed races, or malformed keys; no blind retries", async () => {
   const unexpected = () => assert.fail("unexpected API call");
   assert.equal(await retireApprovals("", "fixture", unexpected), 0);
-  const warnings = [];
-  assert.equal(await retireApprovals(used, "", unexpected, message => warnings.push(message)), 0);
-  assert.match(warnings[0], /ROLE_LAB_VARIABLES_TOKEN missing/);
+  for (const token of [undefined, "", " "])
+    await assert.rejects(retireApprovals(used, token, unexpected), /Missing role lab installation token/);
   await assert.rejects(retireApprovals("invalid", "fixture", unexpected), /Invalid/);
   const race = variable(used, { race: true });
   await assert.rejects(retireApprovals(used, "fixture", race.request), /changed/);

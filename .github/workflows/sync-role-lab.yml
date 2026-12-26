@@ -77,9 +77,29 @@ jobs:
         if: failure()
         run: echo "::error::Role lab sync failed. Check deployment, feature snapshot and isolated database policy before retrying."
 
+      # This private app is installed only on newavely (Actions variables write, metadata read).
+      - name: Mint role lab installation token
+        id: lab_app
+        if: success() && (steps.publish.outputs.cleanup != '' || steps.publish.outputs.check_app == 'true')
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: Iv23lixsoOVSih5WMdJ3
+          private-key: ${{ secrets.ROLE_LAB_APP_PRIVATE_KEY }}
+          owner: lkbsys0128
+          repositories: newavely
+          skip-token-revoke: false
+
+      - name: Check role lab token repository scope
+        if: success() && steps.lab_app.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ steps.lab_app.outputs.token }}
+        run: |
+          test -n "$GH_TOKEN"
+          test "$(gh api /installation/repositories --jq 'select(.total_count == 1) | .repositories[0].full_name')" = "lkbsys0128/newavely"
+
       - name: Retire verified temporary SQL approvals
-        if: success() && steps.publish.outputs.cleanup != ''
+        if: success() && steps.publish.outputs.cleanup != '' && steps.lab_app.outcome == 'success'
         env:
           VERIFIED_APPROVALS: ${{ steps.publish.outputs.cleanup }}
-          ROLE_LAB_VARIABLES_TOKEN: ${{ secrets.ROLE_LAB_VARIABLES_TOKEN }}
+          ROLE_LAB_APP_TOKEN: ${{ steps.lab_app.outputs.token }}
         run: node scripts/cleanup-role-lab-approvals.mjs
