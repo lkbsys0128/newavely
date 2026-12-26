@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
-import type { AnnouncementRow, AnnouncementTemplate, WeekAnnouncements } from "@/lib/announcements";
+import type { AnnouncementTemplate, WeekAnnouncements } from "@/lib/announcements";
 import { announcementWorkspaceHref } from "@/lib/announcements";
 import { announcementSourceUrl } from "@/lib/bulletin-announcements";
 import type { MessageKey } from "@/lib/i18n";
