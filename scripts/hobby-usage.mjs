@@ -20,15 +20,17 @@ function shift(day, delta) {
   return date.toISOString().slice(0, 10);
 }
 
+function cpuSeconds(quantity, unit) {
+  const multiplier = cpuUnits.get(normalize(unit).replace(/^cpu/, ""));
+  if (!multiplier || !Number.isFinite(quantity) || quantity < 0) throw new Error("Invalid CPU measurement");
+  return quantity * multiplier;
+}
+
 function seconds(services) {
   const cpu = services.filter(row => row.category === "usage" && [row.product, row.name]
     .some(key => /^(?:fluid|fluidcompute|function|functions)?activecpu(?:time)?$/.test(normalize(key))));
   if (!cpu.length || new Set(cpu.map(row => row.product)).size !== 1) throw new Error("CPU metric unavailable");
-  return cpu.reduce((total, row) => {
-    const multiplier = cpuUnits.get(normalize(row.unit).replace(/^cpu/, ""));
-    if (!multiplier || !Number.isFinite(row.quantity) || row.quantity < 0) throw new Error("Invalid CPU measurement");
-    return total + row.quantity * multiplier;
-  }, 0);
+  return cpu.reduce((total, row) => total + cpuSeconds(row.quantity, row.unit), 0);
 }
 
 export function usageWindow(now) {
@@ -39,12 +41,27 @@ export function usageWindow(now) {
 export function dailyCPU(response, { since, until }) {
   // A missing bucket or unknown unit must never look like a day with zero usage.
   const { period, breakdown } = response;
-  if (dateKey.format(new Date(period.from)) !== since || dateKey.format(new Date(period.to)) !== shift(until, 1)
-      || breakdown.period !== "daily" || breakdown.data.length !== 31) throw new Error("Incomplete window");
-  const days = new Map(breakdown.data.map(day => [day.periodKey, seconds(day.services)]));
+  if (dateKey.format(new Date(period.from)) !== since || dateKey.format(new Date(period.to)) !== shift(until, 1)) {
+    throw new Error("Incomplete window");
+  }
+  let total, days;
+  if (response.plan === "hobby") {
+    // Hobby has allowances, not billing cost rows. Ignore the temporary limit multiplier.
+    const rows = response.allowances.filter(row => row.product === "active-cpu" && row.metric === "fluid_cpu_duration");
+    if (rows.length !== 1) throw new Error("CPU metric unavailable");
+    const [cpu] = rows;
+    if (breakdown !== "daily" || cpu.periods.length !== 31) throw new Error("Incomplete window");
+    total = cpuSeconds(cpu.used, cpu.unit);
+    days = new Map(cpu.periods.map(day => [day.periodKey, cpuSeconds(day.used, cpu.unit)]));
+  } else {
+    if (breakdown.period !== "daily" || breakdown.data.length !== 31) throw new Error("Incomplete window");
+    total = seconds(response.services);
+    days = new Map(breakdown.data.map(day => [day.periodKey, seconds(day.services)]));
+  }
   const values = Array.from({ length: 31 }, (_, i) => days.get(shift(since, i)));
+  if (values.includes(undefined)) throw new Error("Incomplete window");
   const sum = values.reduce((a, b) => a + b, 0);
-  if (!Number.isFinite(sum) || Math.abs(seconds(response.services) - sum) > 0.000001) throw new Error("Inconsistent CPU totals");
+  if (!Number.isFinite(sum) || Math.abs(total - sum) > 0.000001) throw new Error("Inconsistent CPU totals");
   return values;
 }
 
@@ -116,8 +133,13 @@ function main() {
       console.error("::error::Hobby CPU budget alert. Check the summary and Vercel Usage.");
       process.exitCode = 2;
     }
-  } catch {
-    console.error("::error::Usage unverified. Check token access, CLI output units and daily coverage. No usage assumed.");
+  } catch (error) {
+    // Never emit raw CLI errors: they may contain account or billing details.
+    const known = ["Incomplete window", "CPU metric unavailable", "Invalid CPU measurement", "Inconsistent CPU totals"];
+    const reason = known.includes(error.message) ? error.message
+      : error instanceof SyntaxError ? "Invalid JSON"
+      : error.status != null || error.code ? "CLI request failed" : "Unexpected response format";
+    console.error("::error::Usage unverified. " + reason + ". No usage assumed.");
     process.exitCode = 1;
   }
 }
