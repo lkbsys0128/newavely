@@ -21,7 +21,7 @@ export async function PrayerApiUsage() {
 }
 
 export function PrayerApiUsageView({ report }: { report: UsageReport | null }) {
-  return <details className="prayer-api-usage">
+  return <details className="prayer-api-usage" id="prayer-usage">
     <summary>API 사용량 · 최근 30일</summary>
     {!report ? <p role="status">사용량을 불러오지 못했습니다. 사용량 DB 설정을 확인해주세요.</p> : <>
       <div className="prayer-usage-totals"><strong>수집된 예상 비용 {money(report.estimated_usd)}</strong>
