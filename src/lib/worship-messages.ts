@@ -1,4 +1,8 @@
 export const worshipKo = {
+  wwAssignmentTitle: "사역팀 배정", wwAssignmentHint: "선택한 팀의 예배 준비 페이지를 열람할 수 있습니다. 기존 팀 표시는 관리자가 확인한 뒤 권한으로 적용됩니다.",
+  wwAssignmentSave: "사역팀 저장", wwAssignmentSaved: "사역팀을 저장했습니다.", wwAssignmentDenied: "이 멤버의 사역팀을 배정할 권한이 없습니다.",
+  wwAssignmentConflict: "다른 관리자가 먼저 변경했습니다. 새로고침해서 현재 배정을 확인해주세요.",
+  wwAssignmentUnavailable: "사역팀 배정을 불러오지 못했습니다.",
   wwTeams: "사역팀 준비", wwTeamPages: "팀별 페이지", wwSwitchTeam: "팀 이동",
   wwPriority: "먼저 확인", wwCommonResources: "예배 공용 자료", wwTeamTasks: "이 주의 준비", wwTeamResources: "업무 바로가기",
   wwPriorityEmpty: "확인이 필요한 항목이 없어요.", wwAdsWaiting: "광고 확정 대기", wwTaskDetails: "준비 항목",
@@ -73,6 +77,10 @@ export const worshipKo = {
   wwDemo:"미리보기", wwRefreshed:"최신 현황을 불러왔습니다.", wwName:"이름", wwMemoPrompt:"다음 담당자에게 전할 내용",
 };
 export const worshipEn: Record<keyof typeof worshipKo, string> = {
+  wwAssignmentTitle: "Ministry team assignments", wwAssignmentHint: "Selected teams grant read access to their worship workspaces. An administrator must confirm existing team labels before they grant access.",
+  wwAssignmentSave: "Save teams", wwAssignmentSaved: "Team assignments saved.", wwAssignmentDenied: "You do not have permission to assign teams to this member.",
+  wwAssignmentConflict: "Another administrator updated these assignments. Reload to review the latest version.",
+  wwAssignmentUnavailable: "Team assignments could not be loaded.",
   wwTeams: "Ministry teams", wwTeamPages: "Team pages", wwSwitchTeam: "Switch teams",
   wwPriority: "Needs attention", wwCommonResources: "Shared worship materials", wwTeamTasks: "This week’s tasks", wwTeamResources: "Team shortcuts",
   wwPriorityEmpty: "Nothing needs review.", wwAdsWaiting: "Waiting for announcements", wwTaskDetails: "Preparation item",

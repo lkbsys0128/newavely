@@ -1,5 +1,6 @@
 import type { IndividualKey } from "./permission-center";
 import type { MessageKey } from "./i18n";
+import type { WorshipTeam } from "./worship-workspaces";
 import { hasPermission, type Permission, type Role } from "./rbac";
 
 const navSections = [
@@ -18,6 +19,7 @@ export type NavItem = {
   hiddenForRoles?: Role[];
   public?: boolean;
   feature?: "memberExperience";
+  worshipTeams?: readonly WorshipTeam[];
 };
 
 const registry: NavItem[] = [
