@@ -10,7 +10,7 @@ const load = appModuleLoader({ mocks: {
   "@/app/actions": {}, "next/link": "a", "next/navigation": {},
   "@/components/language-provider": language, "./language-provider": language,
 } });
-const { buildHomeOverview, buildGlobalAppStats } = load("src/lib/app-page-data.ts");
+const { buildOperationsOverview, buildGlobalAppStats } = load("src/lib/app-page-data.ts");
 const { getDashboardData } = load("src/lib/supabase/data.ts");
 const { DashboardOverview } = load("src/components/dashboard.tsx");
 
@@ -30,7 +30,7 @@ test("home projects embedded present records only, without dropping non-attendee
       eq(...filter) { this.filter = filter; return this; },
     };
   } };
-  const { members, groups, attendanceEvents } = await getDashboardData(client, undefined, { compactHome: true });
+  const { members, groups, attendanceEvents } = await getDashboardData(client, undefined, { compactOverview: true });
   assert.match(queries.members.fields, /attendance_records!attendance_records_member_id_fkey\(event_id, status\)/);
   assert.doesNotMatch(queries.members.fields, /!inner|care_|note|excuse|phone|address|attendance_events/);
   assert.deepEqual(queries.members.filter, ["attendance_records.status", "present"]);
@@ -50,7 +50,7 @@ test("home initial render keeps the summary and shortcuts but defers the roster 
   members[3].attendanceHistory[0].note = "private reason";
   const globalStats = buildGlobalAppStats(members, groups, attendanceEvents, undefined, undefined, [], "dashboard");
   const memberStatusMessages = [{ memberId: "m0", memberName: "Sample", message: "Shared update", updatedAt: "2026-12-06T08:00:00Z" }];
-  const props = buildHomeOverview({ ...fixture, globalStats, currentMemberId: "m0", memberStatusMessages });
+  const props = buildOperationsOverview({ ...fixture, globalStats, currentMemberId: "m0", memberStatusMessages });
   assert.equal(props.metrics.totalMembers, 118);
   assert.equal(props.dashboardInsights.birthdayMonths[9].members[0].day, 15);
   assert.equal(props.summaries[0].averageGroupMeetingRate, globalStats.groupAttendanceSummary[0].averageGroupMeetingRate);

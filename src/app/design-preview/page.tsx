@@ -11,11 +11,11 @@ import { BulletinPage } from "@/components/bulletin-page";
 import { emptyBulletinContent } from "@/lib/bulletin-content";
 import { buildBibleLink } from "@/lib/bible-links";
 import { PrayerMeetingPage } from "@/components/prayer-meeting-page";
-import { AttendanceManager, CalendarPageContent, DashboardOverview, FeedbackPageContent, GroupsPageContent, LinksPageContent, MemberDashboardNotes, MembersManager, NewFamilyPageContent } from "@/components/dashboard";
-import { DashboardBirthdays } from "@/components/dashboard-birthdays";
+import { AttendanceManager, CalendarPageContent, DashboardOverview, FeedbackPageContent, GroupsPageContent, LinksPageContent, MembersManager, NewFamilyPageContent } from "@/components/dashboard";
+import { CommunityHome } from "@/components/community-home";
 import { MemberDetailPageContent } from "@/components/member-detail";
 import { sampleGroups, sampleMembers } from "@/lib/sample-data";
-import { buildGlobalAppStats, buildHomeOverview } from "@/lib/app-page-data";
+import { buildGlobalAppStats, buildOperationsOverview } from "@/lib/app-page-data";
 import { seattleDate } from "@/lib/prayer-meetings";
 import { PrayerGenerationPreview } from "./prayer-generation-preview";
 import { PrayerApiUsageView } from "@/components/prayer-api-usage";
@@ -57,17 +57,28 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
   if (view === "member-home") {
     if (viewer === "guest") return <main className="main-content"><GuestCover edition={<WeeklyEditionLink date="2026-12-13" />} /></main>;
     if (viewer === "pending") return <OnboardingPanel user={{ id: "preview", name: "미리보기", email: "", role: "member" }} memberLinkRequests={[]} />;
-    return <main className="main-content management-content">
-      <MemberDashboardNotes
-        birthdays={<DashboardBirthdays data={{ month: 12, members: [
-          { name: "김하은", day: 6 },
-          { name: "박서준", day: 13 },
-          { name: "이예린", day: 13 },
-          { name: "최도윤", day: 24 },
-        ] }} />}
-        messages={sampleCommunityNotes}
-      />
-    </main>;
+    return <CommunityHome
+      today="2026-12-25"
+      edition={state === "empty" ? null : { date: "2026-12-27", title: { ko: "우리 가운데 거하시는 빛", en: "The Light That Dwells Among Us" } }}
+      editionState={state === "empty" ? "empty" : "ready"}
+      events={state === "empty" ? [] : [
+        { id: "worship", date: "2026-12-27", title: { ko: "뉴웨이브 주일예배", en: "Newave Sunday Worship" }, time: "14:00", allDay: false },
+        { id: "prayer", date: "2026-12-30", title: { ko: "수요 기도회", en: "Wednesday Prayer" }, time: "19:30", allDay: false },
+        { id: "groups", date: "2027-01-03", title: { ko: "새해 첫 순모임", en: "First Small Group of the Year" }, time: "15:30", allDay: false },
+      ]}
+      announcements={state === "empty" ? [] : [
+        { id: "retreat", title: { ko: "겨울 수련회 참가 신청", en: "Winter Retreat Registration" }, status: "deadline", deadline: "2027-01-03" },
+        { id: "service", title: { ko: "연말·새해 예배 일정 안내", en: "Year-End and New Year Worship Schedule" }, status: "important" },
+      ]}
+      notes={state === "empty" ? [] : sampleCommunityNotes}
+      birthdays={{ month: 12, members: state === "empty" ? [] : [
+        { name: "김하은", day: 6 },
+        { name: "박서준", day: 13 },
+        { name: "이예린", day: 13 },
+        { name: "최도윤", day: 24 },
+      ] }}
+      showCommunity
+    />;
   }
   if (view === "member-bulletin") {
     const content = emptyBulletinContent();
@@ -260,7 +271,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
 }
 
 function PreviewOverview({ user, members, groups, memberStatusMessages = [] }: Parameters<typeof CalendarPageContent>[0]) {
-  return <DashboardOverview {...buildHomeOverview({
+  return <DashboardOverview {...buildOperationsOverview({
     currentMemberId: user.id, user, members, groups, attendanceEvents: [], memberStatusMessages,
     globalStats: buildGlobalAppStats(members, groups, [], undefined, undefined, [], "dashboard"),
   })} />;

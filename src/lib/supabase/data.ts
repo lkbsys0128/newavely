@@ -364,25 +364,25 @@ async function readDashboardEvents(supabase: SupabaseClient, ensureSunday = fals
 }
 
 export async function getDashboardData(supabase: SupabaseClient, selectedEventId?: string, options: {
-  compactHome?: boolean;
+  compactOverview?: boolean;
   ensureSunday?: boolean;
   attendanceHistory?: boolean;
   careFollowups?: boolean;
   attendanceEvents?: boolean;
   historyMemberId?: string;
 } = {}) {
-  const memberFields = options.compactHome
+  const memberFields = options.compactOverview
     ? "id, name, email, role, status, custom_fields, group_id, groups!members_group_id_fkey(name)"
     : "id, auth_user_id, name, email, phone, address, baptism_status, role, status, custom_fields, care_notes, group_id, groups!members_group_id_fkey(name)";
-  const attendanceFields = options.compactHome
+  const attendanceFields = options.compactOverview
     ? ", attendance_records!attendance_records_member_id_fkey(event_id, status)"
     : ", attendance_records!attendance_records_member_id_fkey(event_id, status, note, excuse_start_date, excuse_end_date, attendance_events(event_date, title))";
   const careFields = ", care_followups!care_followups_member_id_fkey(id, status, note, assigned_to_member_id, created_at, completed_at, assigned_to:members!care_followups_assigned_to_member_id_fkey(name))";
   let membersQuery = supabase.from("members").select(memberFields
     + (options.attendanceHistory === false ? "" : attendanceFields)
-    + (options.compactHome || options.careFollowups === false ? "" : careFields)).order("name");
+    + (options.compactOverview || options.careFollowups === false ? "" : careFields)).order("name");
   // Filter only the embedded relation. Members with zero visits still count in the denominator.
-  if (options.compactHome && options.attendanceHistory !== false) {
+  if (options.compactOverview && options.attendanceHistory !== false) {
     membersQuery = membersQuery.eq("attendance_records.status", "present");
   }
   if (options.historyMemberId) {
@@ -427,7 +427,7 @@ export async function getDashboardData(supabase: SupabaseClient, selectedEventId
   const members = (membersData as unknown as DbMember[]).map<Member>((member) => {
     const group = Array.isArray(member.groups) ? member.groups[0] : member.groups;
     const records = member.attendance_records ?? [];
-    const attendanceHistory = options.compactHome
+    const attendanceHistory = options.compactOverview
       ? records.map(record => ({ eventId: record.event_id, status: record.status, eventDate: "", title: "", note: "", excuseStartDate: "", excuseEndDate: "" }))
       : records
       .map((record) => {
@@ -778,6 +778,24 @@ export async function getCalendarEvents(supabase: SupabaseClient): Promise<Calen
       updatedAt: event.updated_at,
     };
   });
+}
+
+export async function getHomeCalendarEvents(supabase: SupabaseClient, from: string, through: string) {
+  const { data, error } = await supabase
+    .from("calendar_events")
+    .select("id, event_date, title, description")
+    .gte("event_date", from)
+    .lte("event_date", through)
+    .order("event_date")
+    .order("created_at")
+    .limit(32);
+  if (error) throw error;
+  return (data ?? []).map(row => ({
+    id: row.id as string,
+    eventDate: row.event_date as string,
+    title: row.title as string,
+    description: (row.description ?? "") as string,
+  }));
 }
 
 export async function getMemberStatusMessages(supabase: SupabaseClient): Promise<MemberStatusMessage[]> {

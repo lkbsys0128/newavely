@@ -112,24 +112,34 @@ test("loader keeps common attendance totals for every role and scopes raw member
     const data={members:roster,groups,attendanceEvents:events,attendanceEventId:"w",attendanceDate:"2026-11-29",attendanceTitle:"주일 예배"};
     const mocks={
       "@/lib/supabase/env":{hasSupabaseEnv:()=>true},
-      "@/lib/supabase/request-auth":{getRequestAuth:async()=>({supabase:{},user:{id:"auth",email:"",user_metadata:{}}})},
+      "@/lib/supabase/request-auth":{getRequestAuth:async()=>({supabase:{
+        rpc:async name=>{assert.equal(name,"get_dashboard_birthdays");return {data:{month:12,members:[]}};},
+      },user:{id:"auth",email:"",user_metadata:{}}})},
       "@/lib/supabase/data":{
         getOrCreateCurrentMember:async()=>({id:"a",groupId:"g",role,status:"active",needsOnboarding:false}),
         getDashboardData:async(_client,_event,options)=>{calls.push(options);return data;},
         getPublicDashboardData:async()=>{calls.push("common");return data;},
         getMemberStatusMessages:async()=>[{message:"Shared"}],
+        getHomeCalendarEvents:async()=>[],
         getFeedbackAlerts:async()=>[],getMemberLinkRequests:async()=>{calls.push("requests");return [];},getAttendanceExtraCounts:async()=>[],
         getCustomFieldDefinitions:async()=>[],getMyMemberStatusMessage:async()=>[],formatSupabaseError:String,
       },
     };
-    const {getAppPageData,getHomePageData,buildHomeOverview}=appModuleLoader({mocks})("src/lib/app-page-data.ts");
+    const {getAppPageData,getHomePageData,getOperationsPageData,buildOperationsOverview}=appModuleLoader({mocks})("src/lib/app-page-data.ts");
     const home=await getHomePageData();
-    assert.equal(home.status,role==="member" ? "member-home" : "ready",role);
+    assert.equal(home.status,"member-home",role);
     assert.equal(home.memberStatusMessages[0].message,"Shared");
-    if(role==="member") assert.deepEqual(calls,[]);
-    else {
-      const props = buildHomeOverview(home);
-      assert.equal(calls[0].compactHome, true);
+    assert.deepEqual(calls,[]);
+    assert.deepEqual(Object.keys(home).sort(), ["birthdays","calendarEvents","memberStatusMessages","status","today"]);
+    const operations = await getOperationsPageData();
+    if(role==="member") {
+      assert.equal(operations.status,"restricted");
+      assert.deepEqual(calls,[]);
+    } else {
+      assert.equal(operations.status,"ready");
+      assert.equal(operations.globalStats.dashboardMetrics.totalMembers,3);
+      const props = buildOperationsOverview(operations);
+      assert.equal(calls[0].compactOverview, true);
       assert.equal(props.metrics.totalMembers, 3);
       assert.equal(props.summaries[0].memberCount, 2);
       assert.equal(props.summaries[0].averageWorshipRate, 50);
@@ -139,7 +149,7 @@ test("loader keeps common attendance totals for every role and scopes raw member
     calls.length=0;
     const result=await getAppPageData({page:"attendance"});
     assert.equal(result.status,"ready",result.message);
-    assert.equal(calls[0].compactHome,false);
+    assert.equal(calls[0].compactOverview,false);
     assert.equal(result.globalStats.attendance.currentPresentCount,1);
     assert.equal(calls.includes("requests"), ["owner","admin"].includes(role), role);
     assert.equal(calls[0].ensureSunday, ["owner","admin","leader","staff"].includes(role));

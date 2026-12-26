@@ -58,14 +58,21 @@ test("prayer workflow retries result checks only, stopping on success or one fin
 test("home checks registration before notes and never reuses viewer results", async () => {
   let id;
   let notes = 0;
+  let calendar = 0;
+  let birthdays = 0;
   const mocks = {
     "@/lib/supabase/env": {hasSupabaseEnv:()=>true},
-    "@/lib/supabase/request-auth": {getRequestAuth:async()=>({user:id ? {id} : null, supabase:{id}})},
+    "@/lib/supabase/request-auth": {getRequestAuth:async()=>({user:id ? {id} : null, supabase:{id, rpc: async key => {
+      assert.equal(key, "get_dashboard_birthdays");
+      birthdays++;
+      return { data: { month: 12, members: [] } };
+    }}})},
     "@/lib/supabase/data": {
       getOrCreateCurrentMember: async client => ({
         id:client.id, role:"member", needsOnboarding:client.id==="pending",
       }),
       getMemberLinkRequests: async () => [],
+      getHomeCalendarEvents: async () => { calendar++; return []; },
       getMemberStatusMessages: async client => {
         notes++;
         return [{message:client.id}];
@@ -76,14 +83,14 @@ test("home checks registration before notes and never reuses viewer results", as
   assert.equal((await getHomePageData()).status,"auth");
   id = "pending";
   assert.equal((await getHomePageData()).status,"onboarding");
-  assert.equal(notes,0);
+  assert.deepEqual([notes, calendar, birthdays], [0, 0, 0]);
   const results = await Promise.all(["first","second"].map(viewer => {
     id = viewer;
     return getHomePageData();
   }));
-  assert.equal(notes,2);
+  assert.deepEqual([notes, calendar, birthdays], [2, 2, 2]);
   for (const [index, expected] of ["first","second"].entries()) {
-    assert.deepEqual(Object.keys(results[index]).sort(), ["memberStatusMessages","status"]);
+    assert.deepEqual(Object.keys(results[index]).sort(), ["birthdays","calendarEvents","memberStatusMessages","status","today"]);
     assert.equal(results[index].memberStatusMessages[0].message,expected);
   }
 });

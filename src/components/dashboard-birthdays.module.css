@@ -119,3 +119,31 @@
   .date { min-height: 46px; }
   .names { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 }
+
+@media (max-width: 760px) {
+  .compact .header {
+    flex-wrap: wrap;
+    column-gap: 6px;
+    row-gap: 2px;
+    min-height: 49px;
+    padding: 8px 10px;
+  }
+
+  .section.compact .header h2 {
+    min-width: 0;
+    gap: 5px;
+    font-size: .9375rem;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  .compact .header h2 svg { width: 16px; height: 16px; }
+  .compact .count { border: 0; padding: 0; font-size: .75rem; }
+  .compact .list { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 10px; }
+  .compact .list > li { grid-template-columns: 38px minmax(0, 1fr); gap: 8px; padding-block: 8px; }
+  .compact .list > li + li { border-block-start: 1px solid var(--line); }
+  .compact .date { min-height: 39px; }
+  .compact .day { font-size: 1rem; }
+  .compact .names { display: grid; gap: 3px; font-size: .875rem; }
+  .compact .empty { padding: 10px; font-size: .8125rem; }
+}
