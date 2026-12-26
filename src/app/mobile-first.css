@@ -45,23 +45,11 @@
 :root .web-bulletin-title .reader-title-bar > :is(h1, h2) { font-size: var(--page-title-size); font-weight: var(--font-weight-ui); }
 :root .web-bulletin-title .web-bulletin-date { margin: 4px 0 0; color: var(--secondary-ink); gap: 4px 10px; }
 .web-bulletin-date time + span::before { content: "·"; margin-inline-end: 10px; }
-.web-bulletin-message {
-  display: grid;
-  gap: 4px;
-  margin-block-end: 10px;
-  padding-inline-start: 13px;
-  border-inline-start: 2px solid var(--accent);
-}
-.web-bulletin-message > p { color: var(--accent); font-size: .8125rem; font-weight: var(--font-weight-ui); margin: 0; }
-:root .web-bulletin-section .web-bulletin-message h3 {
-  display: block;
-  margin: 0;
-  padding: 0;
-  border: 0;
+.web-bulletin-row .web-bulletin-sermon-title {
   font-size: 1.375rem;
+  font-weight: var(--font-weight-ui);
   line-height: 1.25;
   letter-spacing: -.035em;
-  white-space: pre-wrap;
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
@@ -71,16 +59,12 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 0 12px;
-  font-weight: var(--font-weight-ui);
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
+.web-bulletin-scripture p { font-size: 1rem; font-weight: var(--font-weight-ui); }
 .web-bulletin-scripture a {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   min-height: var(--touch-target);
-  color: var(--accent);
   font-size: .8125rem;
 }
 .web-bulletin-scripture a svg { flex: none; }
