@@ -31,6 +31,14 @@ import { publicBulletinCalendarSource } from "@/lib/community-calendar";
 import { makeAttendanceDesignFixture } from "./attendance-fixture";
 import { makeGroupFixture } from "./group-fixture";
 
+const sampleCommunityNotes = [
+  { memberId: "demo-1", memberName: "한지우", groupName: "시애틀 순", message: "이번 주도 함께 예배할 수 있어 감사해요.", updatedAt: "2026-12-24T18:00:00Z" },
+  { memberId: "demo-2", memberName: "윤서아", groupName: "", message: "오랜만에 친구에게 먼저 안부를 물었어요. 이번 주에는 작은 연락 한 통으로 안부를 나눠보려고 해요.", updatedAt: "2026-12-23T18:00:00Z" },
+  { memberId: "demo-3", memberName: "백준호", groupName: "벨뷰 순", message: "주일에 만나요!", updatedAt: "2026-12-22T18:00:00Z" },
+  { memberId: "demo-4", memberName: "서유나", groupName: "시애틀 순", message: "순모임에서 나눈 이야기 덕분에 힘이 났어요.", updatedAt: "2026-12-21T18:00:00Z" },
+  { memberId: "demo-5", memberName: "강은우", groupName: "벨뷰 순", message: "다들 따뜻한 한 주 보내세요.", updatedAt: "2026-12-20T18:00:00Z" },
+];
+
 export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string; session?: string; prayer?: string; eventId?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   const { view, edit, state, image, image2, session, prayer, eventId } = await searchParams;
@@ -56,13 +64,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
           { name: "이예린", day: 13 },
           { name: "최도윤", day: 24 },
         ] }} />}
-        messages={[{
-          memberId: "demo-message",
-          memberName: "한지우",
-          groupName: "시애틀 순",
-          message: "이번 주도 함께 예배할 수 있어 감사해요.",
-          updatedAt: "2026-12-24T18:00:00Z",
-        }]}
+        messages={sampleCommunityNotes}
       />
     </main>;
   }
@@ -243,7 +245,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
           memberId: "timestamp-preview", memberName: "테스트 멤버", groupName: "테스트 순",
           message: "서버와 브라우저의 시간대가 달라도 같은 시간을 표시합니다.",
           updatedAt: "2026-06-29T06:30:00Z",
-        }] : []}
+        }] : state === "recent-notes" ? sampleCommunityNotes : []}
         bulletinCalendar={view === "calendar" ? publicBulletinCalendarSource({event_date: "2026-12-06", published: true, content: decemberBulletin()}) : null}
         newFamilyApplicants={view === "new-family" ? [{
           id: "preview-applicant", sourceRowNumber: 2, submittedAt: "2026-12-06T00:00:00Z", name: "테스트 새가족",
