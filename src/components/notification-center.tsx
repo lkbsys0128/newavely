@@ -1,0 +1,135 @@
+"use client";
+
+import { ArrowLeft, Bell, BellRing, CalendarCheck, CheckCheck, ChevronRight, ClipboardList,
+  KeyRound, MessageSquare, Newspaper, Settings2, Users, X } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useLanguage } from "./language-provider";
+import { inboxDestination, inboxTime, topics, type Inbox, type InboxItem, type Topic } from "@/lib/inbox";
+import { loadInbox, type InboxChange } from "@/lib/supabase/inbox";
+import styles from "./notification-center.module.css";
+
+const icons = { bulletin: Newspaper, prayer: ClipboardList, worshipDuty: CalendarCheck,
+  prayerDuty: CalendarCheck, request: KeyRound, link: Users, feedback: MessageSquare,
+  approved: KeyRound, granted: KeyRound, revoked: KeyRound, rejected: KeyRound };
+
+export function NotificationCenter({ closeMenu }: { closeMenu: () => void }) {
+  const { t, locale } = useLanguage();
+  const router = useRouter();
+  const pathname = usePathname();
+  const panel = useRef<HTMLDialogElement>(null);
+  const [box, setBox] = useState<Inbox | null>(null);
+  const [settings, setSettings] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const pending = useRef(false);
+  const lastLoad = useRef(0);
+  const unread = box?.items.filter(item => !item.read).map(item => item.id) ?? [];
+  const options = (Object.keys(topics) as Topic[]).filter(key => key !== "admin" || box?.manager);
+
+  const refresh = useCallback(async (change?: InboxChange) => {
+    if (pending.current) return false;
+    pending.current = true;
+    setBusy(true);
+    setFailed(false);
+    try {
+      setBox(await loadInbox(change));
+      lastLoad.current = Date.now();
+      return true;
+    } catch {
+      setBox(null);
+      setFailed(true);
+      return false;
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    function onReturn() {
+      if (!document.hidden && Date.now() - lastLoad.current > 60000) void refresh();
+    }
+    function onChange() { if (!document.hidden) void refresh(); }
+    onReturn();
+    document.addEventListener("visibilitychange", onReturn);
+    window.addEventListener("newavely:inbox", onChange);
+    return () => {
+      document.removeEventListener("visibilitychange", onReturn);
+      window.removeEventListener("newavely:inbox", onChange);
+    };
+  }, [refresh]);
+
+  useEffect(() => { panel.current?.close(); }, [pathname]);
+
+  function open() {
+    closeMenu();
+    setSettings(false);
+    panel.current?.showModal();
+    if (Date.now() - lastLoad.current > 5000 || failed) void refresh();
+  }
+
+  async function visit(item: InboxItem) {
+    if (busy || (!item.read && !await refresh({ p_read: [item.id] }))) return;
+    if (!panel.current?.open) return;
+    panel.current.close();
+    router.push(inboxDestination(item).href);
+  }
+
+  const label = t("inboxTitle") + (unread.length ? ", " + t("inboxCount").replace("{count}", String(unread.length)) : "");
+  return <>
+    <button className="nav-tool" aria-label={label} data-tooltip={t("inboxTitle")}
+      type="button" aria-haspopup="dialog" onClick={open}>
+      <Bell size={20} aria-hidden />
+      {unread.length > 0 && <span className={styles.badge} aria-hidden>{unread.length > 99 ? "99+" : unread.length}</span>}
+    </button>
+    <dialog ref={panel} lang={locale} className={styles.panel} aria-labelledby="inbox-title"
+      onClick={event => { if (event.target === event.currentTarget) panel.current?.close(); }}>
+      <div className={styles.frame}>
+        <header>
+          {settings && <button type="button" aria-label={t("inboxBack")} onClick={() => setSettings(false)}><ArrowLeft size={19}/></button>}
+          <h2 id="inbox-title">{t(settings ? "inboxSettings" : "inboxTitle")}</h2>
+          {!settings && <button type="button" title={t("inboxSettings")} aria-label={t("inboxSettings")}
+            onClick={() => setSettings(true)}><Settings2 size={19}/></button>}
+          <button type="button" aria-label={t("close")} onClick={() => panel.current?.close()}><X size={21}/></button>
+        </header>
+        {!settings && box && <div className={styles.tools}>
+          <span>{t("inboxHistory")}</span>
+          {unread.length > 0 && <button type="button" disabled={busy} onClick={() => refresh({ p_read: unread })}>
+            <CheckCheck size={16} aria-hidden/>{t("inboxReadAll")}
+          </button>}
+        </div>}
+        <div className={styles.scroll} key={String(settings)} aria-busy={busy}>
+          {failed ? <div className={styles.state} role="alert">{t("inboxError")}
+            <button type="button" onClick={() => refresh()}>{t("inboxRetry")}</button></div>
+            : !box ? <p role="status" className={styles.state}>{t("inboxLoading")}</p>
+            : settings ? options.map(key => {
+              const muted = box.muted.includes(key);
+              return <label key={key} className={styles.option}>
+                {t(topics[key])}
+                <input type="checkbox" role="switch" checked={!muted} disabled={busy}
+                  onChange={() => refresh({ p_muted: muted ? box.muted.filter(k => k !== key) : [...box.muted, key] })}/>
+              </label>;
+            }) : box.items.length === 0 ? <p className={styles.state}>
+              <Bell size={24} aria-hidden/>{t(options.every(topic => box.muted.includes(topic)) ? "inboxOff" : "inboxEmpty")}
+            </p> : <ul>{box.items.map(item => {
+              const Icon = item.important ? BellRing : icons[item.kind];
+              return <li key={item.id}>
+                <button className={styles.row} type="button" disabled={busy} data-unread={!item.read} onClick={() => visit(item)}>
+                  <Icon size={19} aria-hidden/>
+                  <span>
+                    {item.date && <time dateTime={item.date}>{item.date.slice(5).replace("-", "/")} </time>}
+                    {t(inboxDestination(item).title)}
+                    <span className={styles.meta}>
+                      <time dateTime={item.at}>{inboxTime(item.at, locale)}</time>
+                    </span>
+                  </span>
+                  {item.read ? <ChevronRight size={15} aria-hidden/> : <span role="img" aria-label={t("inboxUnread")} className={styles.dot}/>}
+                </button>
+              </li>;
+            })}</ul>}
+        </div>
+      </div>
+    </dialog>
+  </>;
+}

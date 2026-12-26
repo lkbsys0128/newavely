@@ -63,6 +63,7 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
     }
     if (content.sections[1].rows.some(row => row.announcementPriority === "deadline" && !validAnnouncementDate(row.deadlineDate))) { setMessage(t("bulletinDeadlineRequired")); return; }
     const result = await saveWebBulletin({ title, date, content, version: copy ? 0 : bulletin?.version ?? 0, publish });
+    if (result.ok && publish) window.dispatchEvent(new Event("newavely:inbox"));
     setMessage(result.message);
     if (result.ok) { onClose(); router.push(`/bulletin?date=${date}`); router.refresh(); }
   });
