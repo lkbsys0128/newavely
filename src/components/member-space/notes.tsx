@@ -5,11 +5,12 @@ import { HealthInputHint } from "@/components/health-input-hint";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { reconcileApplications, type Application } from "@/lib/sermon-applications";
-import { Check, ChevronRight, LockKeyhole, NotebookPen, NotebookText, Trash2, X } from "lucide-react";
-import { noteHistoryKinds, type Actor, type Note, type NoteHistoryKind, type Summary, type Viewer } from "@/lib/member-space";
+import { BookHeart, Check, LockKeyhole, NotebookPen, Search, Trash2, X } from "lucide-react";
+import { CollectionHeading } from "../collection-heading";
+import { noteArchivePath, noteHistoryKinds, type Actor, type Note, type NoteHistoryKind, type Summary, type Viewer } from "@/lib/member-space";
 import type { MessageKey } from "@/lib/i18n";
 import { useLanguage } from "../language-provider";
-import { Heading, Login, Pager, PrivateBoundary, Row, Status, errorKey, invoke, usePrivate } from "./common";
+import { Heading, Login, Pager, PrivateBoundary, Status, errorKey, invoke, usePrivate } from "./common";
 import { HistoryMonthPicker } from "./history-month-picker";
 
 type NoteTabs = { answers: boolean; select: (answers: boolean) => void };
@@ -24,6 +25,7 @@ export function BulletinNotes({ viewer, date, active, prayerId, questions, openA
 }) {
   const { t } = useLanguage();
   const label = t(prayerId ? "mxReflection" : "mxNotes");
+  const NoteIcon = prayerId ? BookHeart : NotebookPen;
   const dialog = useRef<HTMLDialogElement>(null);
   const [opened, setOpened] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -67,7 +69,7 @@ export function BulletinNotes({ viewer, date, active, prayerId, questions, openA
         <button type="button" className="mx-note-trigger" aria-label={label} title={label}
           aria-haspopup="dialog" aria-expanded={opened} aria-controls="sermon-notes" onClick={() => open()}>
           <span role="status">{t("mxUnsaved")}</span>
-          <NotebookPen size={23} aria-hidden />
+          <NoteIcon size={23} aria-hidden />
         </button>
       )}
       <dialog ref={dialog} className="mx mx-notes" id="sermon-notes" aria-labelledby="sermon-notes-title"
@@ -81,8 +83,8 @@ export function BulletinNotes({ viewer, date, active, prayerId, questions, openA
         <div className="mx-note-panel">
           <header>
             <div>
-              <h3 id="sermon-notes-title">{!prayerId && <NotebookPen size={20} aria-hidden />}{label}</h3>
-              {!prayerId && <small>{date}{sermon && " · " + sermon}</small>}
+              <h3 id="sermon-notes-title"><NoteIcon size={20} aria-hidden />{label}</h3>
+              <small>{date}{sermon && " · " + sermon}</small>
             </div>
             <button type="button" aria-label={t("close")} title={t("close")} onClick={dismiss}>
               <X size={22} aria-hidden />
@@ -98,8 +100,9 @@ export function BulletinNotes({ viewer, date, active, prayerId, questions, openA
             </PrivateBoundary>
           ))}
           {(!prayerId || typeof viewer === "object") && (
-            <Row icon={NotebookText} title={t("mxArchive")} sub={t("mxArchiveSub")}
-              href={prayerId ? "/space/notes?kind=reflection" : "/space/notes"} />
+            <Link className="mx-note-archive-link" href={noteArchivePath(prayerId ? "reflection" : "sermon")} prefetch={false}>
+              <NoteIcon size={20} aria-hidden />{t(prayerId ? "mxReflectionArchive" : "mxSermonArchive")}
+            </Link>
           )}
         </div>
       </dialog>
@@ -339,7 +342,7 @@ function NoteEditor({
           <button type="button" disabled={busy} onClick={() => discard(back)}>
             <Back />
           </button>
-          <Heading eyebrow={note.date} title={note.title} wave={false} />
+          <Heading eyebrow={t(note.prayer ? "mxReflection" : "mxNotes") + " · " + note.date} title={note.title} wave={false} />
         </>
       )}
       {hasQuestions && <div className="mx-note-tabs" role="group" aria-label={t("mxNotes")}>
@@ -434,6 +437,9 @@ export function Archive({ actor, recent = false, children, initialKind = "all" }
 }) {
   const { t, locale } = useLanguage();
   const [query, setQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchButton = useRef<HTMLButtonElement>(null);
+  const searchId = useId();
   const [offset, setOffset] = useState(0);
   const [kind, setKind] = useState(initialKind);
   const [month, setMonth] = useState<string | null>(null);
@@ -450,7 +456,13 @@ export function Archive({ actor, recent = false, children, initialKind = "all" }
   );
   const legacy = !!list.data && !Array.isArray(list.data);
   const notes = Array.isArray(list.data) ? list.data : list.data?.items;
-  const filtered = !!query || (!legacy && (kind !== "all" || month !== null));
+  const filtered = !!query || (!legacy && month !== null);
+  const selected = legacy ? "all" : kind;
+  function closeSearch() {
+    setSearchOpen(false);
+    if (query) { setQuery(""); setOffset(0); }
+    searchButton.current?.focus();
+  }
   if (edition)
     return (
       <LoadNote
@@ -468,17 +480,25 @@ export function Archive({ actor, recent = false, children, initialKind = "all" }
     <>
       {children}
       {recent ? (
-        <h2 className="mx-meta">{t("mxRecent")}</h2>
+        (!notes || notes.length > 0) && <h2 className="mx-recent-title">{t("mxRecent")}</h2>
       ) : (
         <>
-          <header className="mx-history-header">
-            <h1 className="mx-community-title" ref={listHeading} tabIndex={-1}>{t("mxAllNotes")}</h1>
-            <p>{t("mxArchiveSub")}</p>
-          </header>
-          <div className="mx-history-toolbar mx-note-history-toolbar">
-            <input
+          <CollectionHeading title={t("mxAllNotes")} headingRef={listHeading}>
+            <button type="button" ref={searchButton} aria-expanded={searchOpen} aria-controls={searchId}
+              aria-label={t(searchOpen ? "close" : "mxSearch")} title={t(searchOpen ? "close" : "mxSearch")}
+              onClick={() => searchOpen ? closeSearch() : setSearchOpen(true)}>
+              {searchOpen ? <X size={21} aria-hidden /> : <Search size={21} aria-hidden />}
+            </button>
+            {!legacy && <HistoryMonthPicker compact value={month} change={(next) => {
+              if (month !== next) { setMonth(next); setOffset(0); }
+            }} />}
+          </CollectionHeading>
+          <div id={searchId} hidden={!searchOpen}>
+            {searchOpen && <input
               className="mx-note-history-search"
               type="search"
+              autoFocus
+              onKeyDown={e => { if (e.key === "Escape" && !e.nativeEvent.isComposing) closeSearch(); }}
               aria-label={t("mxSearch")}
               placeholder={t("mxSearch")}
               autoComplete="off"
@@ -486,16 +506,20 @@ export function Archive({ actor, recent = false, children, initialKind = "all" }
               maxLength={150}
               value={query}
               onChange={(e) => { setQuery(e.target.value); setOffset(0); }}
-            />
-            {!legacy && <HistoryMonthPicker value={month} change={(next) => {
-              if (month !== next) { setMonth(next); setOffset(0); }
-            }} />}
+            />}
           </div>
           {!legacy && (
-            <div className="mx-history-filters mx-note-history-filters" role="group" aria-label={t("mxNoteFilterKind")}>
+            <div className="mx-note-history-filters" role="group" aria-label={t("mxNoteFilterKind")}>
               {noteHistoryKinds.map(option => (
                 <button key={option} type="button" aria-pressed={kind === option} aria-controls={listId}
-                  onClick={() => { if (kind !== option) { setKind(option); setOffset(0); } }}>
+                  onClick={() => {
+                    if (kind === option) return;
+                    setKind(option);
+                    setOffset(0);
+                    if (window.location.pathname === "/space/notes") {
+                      window.history.replaceState(null, "", noteArchivePath(option));
+                    }
+                  }}>
                   {t(noteHistoryLabels[option])}
                 </button>
               ))}
@@ -503,17 +527,27 @@ export function Archive({ actor, recent = false, children, initialKind = "all" }
           )}
         </>
       )}
-      <div id={listId} className={recent ? undefined : "mx-note-history-list"} aria-busy={!notes && !list.error}>
+      {!recent && !legacy && month && (
+        <button type="button" className="mx-active-month" onClick={() => { setMonth(null); setOffset(0); }}
+          title={t("mxHistoryAllMonths")} aria-label={month + " · " + t("mxHistoryAllMonths")}>
+          {new Date(month + "-01T12:00:00Z").toLocaleDateString(locale, { month: "long", year: "numeric", timeZone: "UTC" })}
+          <X size={16} aria-hidden />
+        </button>
+      )}
+      <div id={listId} className={recent ? "mx-recent-list" : "mx-note-history-list"} aria-busy={!notes && !list.error}>
         {!notes ? <Status {...list} /> : (
           <>
-            {!notes.length && (
+            {!notes.length && !recent && (
               <p>
                 {t(filtered || offset ? "mxNoMatch" : "mxNoNote")}{" "}
-                {!filtered && !offset && <Link href="/bulletin#notes">{t("mxThis")}</Link>}
+                {!filtered && !offset && selected !== "reflection" && <Link href="/bulletin#notes" prefetch={false}>{t("mxThis")}</Link>}
+                {!filtered && !offset && selected === "all" && " · "}
+                {!filtered && !offset && selected !== "sermon" && <Link href="/prayer#notes" prefetch={false}>{t("mxPrayer")}</Link>}
               </p>
             )}
             {notes.map((n, i) => {
               const day = new Date(n.date + "T12:00:00Z");
+              const Icon = n.prayer ? BookHeart : NotebookPen;
               const group = (legacy || !month) && n.date.slice(0, 7) !== notes[i - 1]?.date.slice(0, 7);
               return (
                 <div key={n.edition}>
@@ -522,27 +556,20 @@ export function Archive({ actor, recent = false, children, initialKind = "all" }
                       {day.toLocaleDateString(locale, { month: "long", year: "numeric", timeZone: "UTC" })}
                     </h2>
                   )}
-                  <button type="button" className="mx-row mx-entry" onClick={() => {
+                  <button type="button" className="mx-entry" data-tone={n.prayer ? "mint" : "gold"} onClick={() => {
                     listPosition.current = window.scrollY;
                     select(n.edition);
                     window.scrollTo({ top: 0, behavior: "instant" });
                   }}>
-                    <time dateTime={n.date}>
-                      {recent ? (
-                        n.date.slice(5).replace("-", ".")
-                      ) : (
-                        <>
-                          <b>{n.date.slice(8)}</b>
-                          {day.toLocaleDateString(locale, { weekday: "short", timeZone: "UTC" })}
-                        </>
-                      )}
-                    </time>
+                    {recent && <Icon size={19} aria-hidden />}
                     <span>
-                      {(recent || legacy || kind === "all") && <small>{t(n.prayer ? "mxReflection" : "mxNotes")}</small>}
+                      <b>{t(n.prayer ? "mxNoteFilterReflection" : "mxNoteFilterSermon")}</b>
                       <strong>{n.title}</strong>
-                      {!recent && <small>{n.excerpt}</small>}
+                      {!recent && n.excerpt && <small>{n.excerpt}</small>}
                     </span>
-                    <ChevronRight size={20} aria-hidden />
+                    <time dateTime={n.date} aria-label={day.toLocaleDateString(locale, { dateStyle: "full", timeZone: "UTC" })}>
+                      {n.date.slice(5).replace("-", ".")}
+                    </time>
                   </button>
                 </div>
               );
@@ -553,7 +580,7 @@ export function Archive({ actor, recent = false, children, initialKind = "all" }
                   listHeading.current?.focus();
                   setOffset(next);
                 }} />
-                <small>
+                <small className="mx-note-privacy">
                   <LockKeyhole size={16} aria-hidden /> {t("mxPrivate")}
                 </small>
               </>

@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { load as html } from "cheerio";
 import { appModuleLoader } from "./helpers/load-app-module.mjs";
 
 test("member login returns only to local, fixed member contexts", () => {
@@ -11,6 +14,7 @@ test("member login returns only to local, fixed member contexts", () => {
     "/prayer#notes",
     "/space/notes",
     "/space/notes?kind=reflection",
+    "/space/notes?kind=sermon",
     "/community?session=00000000-0000-4000-8000-000000000001",
     "/community?prayer=00000000-0000-4000-8000-000000000001",
     "/community?attendance=00000000-0000-4000-8000-000000000001",
@@ -20,6 +24,8 @@ test("member login returns only to local, fixed member contexts", () => {
     "//other.test",
     "/space?next=other",
     "/space/notes?kind=reflection&next=other",
+    "/space/notes?kind=sermon&next=other",
+    "/space/notes?kind=sermon&kind=reflection",
     "/audit",
     "https://example.test/",
     "/community%2fother",
@@ -30,6 +36,35 @@ test("member login returns only to local, fixed member contexts", () => {
     "/community?session=00000000-0000-4000-8000-000000000001#check=ABCDEF",
   ])
     assert.equal(spaceReturnPath(invalid), "/");
+});
+
+test("My Space has one notes entrance while editors open their matching archive", () => {
+  const language = { useLanguage: () => ({ locale: "ko", t: key => key }) };
+  const load = appModuleLoader({
+    mocks: { "../language-provider": language, "@/components/language-provider": language },
+  });
+  const { SpacePage } = load("src/components/member-space/pages.tsx");
+  const { BulletinNotes } = load("src/components/member-space/notes.tsx");
+  const viewer = { account: "a", member: "m" };
+  const render = (component, props) => html(renderToStaticMarkup(createElement(component, { viewer, ...props })));
+  const home = render(SpacePage, {});
+  assert.equal(home('.mx-record-links a[href^="/space/notes"]').length, 1);
+  assert.equal(home('.mx-record-links a[href="/space/notes"] strong').text(), "mxAllNotes");
+  assert.equal(home(".mx-record-links .lucide-arrow-up-right").length, 0);
+  assert.equal(home('a[href="/space/prayers"] strong').text(), "mxPrayers");
+  const all = render(SpacePage, { view: "notes" });
+  assert.equal(all('.mx-note-history-filters [aria-pressed="true"]').text(), "mxNoteFilterAll");
+  assert.equal(all('.collection-heading button[aria-expanded="false"]').length, 2);
+  for (const [kind, label] of [["sermon", "mxNotes"], ["reflection", "mxReflection"]]) {
+    const href = "/space/notes?kind=" + kind;
+    const editor = render(BulletinNotes, { date: "2026-12-27", active: true, prayerId: kind === "reflection" ? "p" : undefined });
+    assert.equal(editor(".mx-note-trigger").attr("aria-label"), label);
+    assert.equal(editor(".mx-note-panel a").attr("href"), href);
+    const archive = render(SpacePage, { view: "notes", noteKind: kind });
+    assert.equal(archive("h1").text(), "mxAllNotes");
+    assert.equal(archive('.mx-note-history-filters [aria-pressed="true"]').text(),
+      kind === "reflection" ? "mxNoteFilterReflection" : "mxNoteFilterSermon");
+  }
 });
 
 test("attendance history translates built-in events only", () => {

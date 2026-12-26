@@ -17,6 +17,6 @@ export default async function Page({ params, searchParams }: {
     (path.length && !["notes", "attendance", "prayers"].includes(path[0]))
   )
     notFound();
-  const noteKind = path[0] === "notes" && kind === "reflection" ? kind : undefined;
+  const noteKind = path[0] === "notes" && (kind === "reflection" || kind === "sermon") ? kind : undefined;
   return <SpacePage viewer={await spaceViewer()} view={path[0]} noteKind={noteKind} />;
 }

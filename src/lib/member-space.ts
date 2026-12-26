@@ -43,9 +43,12 @@ export type Topic = {
   managed?: boolean;
 };
 export const prayerHistoryKinds = ["prayer", "group"] as const;
-export const noteHistoryKinds = ["all", "reflection", "sermon"] as const;
+export const noteHistoryKinds = ["all", "sermon", "reflection"] as const;
 export type PrayerHistoryKind = (typeof prayerHistoryKinds)[number];
 export type NoteHistoryKind = (typeof noteHistoryKinds)[number];
+export function noteArchivePath(kind: NoteHistoryKind = "all") {
+  return kind === "all" ? "/space/notes" : "/space/notes?kind=" + kind;
+}
 export const prayerHistoryPageSize = 8;
 export type PrayerHistory = {
   counts: Record<PrayerHistoryKind, number>;
@@ -95,7 +98,7 @@ export const meetingActions = [
 
 // OAuth uses the existing callback URL. Only local, fixed contexts are accepted.
 export function spaceReturnPath(value?: string) {
-  if (value === "/prayer#notes" || value === "/space/notes?kind=reflection") return value;
+  if (value === "/prayer#notes" || value === noteArchivePath("reflection") || value === noteArchivePath("sermon")) return value;
   return value &&
     /^\/(?:space(?:\/(?:notes|attendance|prayers))?|community(?:\?(?:kind=(?:group|prayer|worship)|(?:session|prayer|attendance)=[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}))?|bulletin\?date=\d{4}-\d{2}-\d{2}#notes)$/.test(
       value,
