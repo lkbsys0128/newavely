@@ -64,7 +64,7 @@ import {
 import { hasPermission, type Role } from "@/lib/rbac";
 import { canDeleteMemberRole, canUseDeleteActions } from "@/lib/role-policy";
 import { canManageMemberDetail } from "@/lib/member-management";
-import type { AppUser, DashboardMetrics, GlobalAppStats } from "@/lib/app-page-data";
+import type { AppUser, GlobalAppStats, HomeOverview } from "@/lib/app-page-data";
 import type {
   AttendanceExtraCount,
   AttendanceEvent,
@@ -121,7 +121,6 @@ type AppDataProps = {
   memberStatusMessages?: MemberStatusMessage[];
   adminFeedbackMessages?: AdminFeedbackMessage[];
   newFamilyApplicants?: NewFamilyApplicant[];
-  dashboardMetrics?: DashboardMetrics;
   globalStats?: GlobalAppStats;
 };
 
@@ -168,37 +167,13 @@ function getHostname(url: string) {
 }
 
 export function DashboardOverview({
-  user,
-  members,
-  groups,
-  attendanceEvents = [],
-  memberStatusMessages = [],
-  dashboardMetrics,
-  globalStats,
-  birthdays,
-}: AppDataProps & { birthdays?: ReactNode }) {
-  const dashboardMembers = members.filter((member) => !isStatsExcludedMember(member));
-  const activeMembers = dashboardMembers.filter((member) => member.status !== "inactive");
-  const localPresentCount = activeMembers.filter((member) => member.present).length;
-  const metrics = dashboardMetrics ?? {
-    totalMembers: dashboardMembers.length,
-    activeMembers: activeMembers.length,
-    inactiveMembers: dashboardMembers.length - activeMembers.length,
-    presentMembers: localPresentCount,
-    attendanceEligibleMembers: activeMembers.length,
-    groups: groups.length,
-  };
+  user, ownGroup, attendanceShortcutEvent, memberStatusMessages, metrics, dashboardInsights, summaries, birthdays,
+}: HomeOverview & { birthdays?: ReactNode }) {
   const attendanceRate = metrics.attendanceEligibleMembers
     ? Math.round((metrics.presentMembers / metrics.attendanceEligibleMembers) * 100)
     : 0;
-  const dashboardInsights = globalStats?.dashboardInsights ?? buildDashboardInsights(activeMembers, groups);
-  const statisticsSummary = globalStats?.statisticsSummary ?? dashboardInsights.statisticsSummary;
-  const currentMember = members.find((member) => member.authUserId === user.id) ?? members.find((member) => member.email === user.email);
-  const ledGroup = currentMember ? groups.find((group) => group.leaderMemberId === currentMember.id) : undefined;
-  const ownGroup = ledGroup ?? (currentMember?.groupId ? groups.find((group) => group.id === currentMember.groupId) : undefined);
-  const attendanceShortcutEvent = chooseAttendanceShortcutEvent(attendanceEvents);
-  const canShowAttendanceShortcut = hasPermission(user.role, "attendance:write") && ownGroup && attendanceShortcutEvent;
-
+  const statisticsSummary = dashboardInsights.statisticsSummary;
+  const canShowAttendanceShortcut = ownGroup && attendanceShortcutEvent;
   return (
     <>
       <div className="editorial-dashboard">
@@ -264,23 +239,17 @@ export function DashboardOverview({
       <MemberStatusBoard messages={memberStatusMessages} recent />
       </PageView>
 
-      <PageView view="member-status-board">
+      <PageView view="member-status-board" activeOnly>
       <MemberStatusBoard messages={memberStatusMessages} />
       </PageView>
-      <PageView view="statistics-summary">
+      <PageView view="statistics-summary" activeOnly>
       <DashboardStatisticsSummary summary={statisticsSummary} />
       </PageView>
       <DashboardRosterInsights insights={dashboardInsights} />
 
-      <PageView view="group-roster">
+      <PageView view="group-roster" activeOnly>
       <div className="dashboard-layout single-panel-layout">
-        <GroupSummaryPanel
-          attendanceEvents={attendanceEvents}
-          groupMemberStats={globalStats?.groupPage.groups}
-          groupStats={globalStats?.groupAttendanceSummary}
-          members={activeMembers}
-          groups={groups}
-        />
+        <GroupSummaryPanel summaries={summaries} />
       </div>
       </PageView>
       </PageViews>
@@ -359,29 +328,6 @@ function MemberStatusList({ messages, locale }: { messages: MemberStatusMessage[
   );
 }
 
-function getPacificTodayDateString() {
-  const formatter = new Intl.DateTimeFormat("en-US", {
-    day: "2-digit",
-    month: "2-digit",
-    timeZone: "America/Los_Angeles",
-    year: "numeric",
-  });
-  const parts = Object.fromEntries(formatter.formatToParts(new Date()).map((part) => [part.type, part.value]));
-  return `${parts.year}-${parts.month}-${parts.day}`;
-}
-
-function chooseAttendanceShortcutEvent(attendanceEvents: AttendanceEvent[]) {
-  if (attendanceEvents.length === 0) return undefined;
-
-  const today = getPacificTodayDateString();
-  const todayEvents = attendanceEvents.filter((event) => event.eventDate === today);
-  const latestDate = attendanceEvents[0]?.eventDate;
-  const fallbackEvents = latestDate ? attendanceEvents.filter((event) => event.eventDate === latestDate) : attendanceEvents;
-  const candidates = todayEvents.length > 0 ? todayEvents : fallbackEvents;
-
-  return candidates.find((event) => event.title === "순모임") ?? candidates.find((event) => event.title === "주일 예배") ?? candidates[0];
-}
-
 const attendanceOverviewTitleOrder = ["주일 예배", "순모임"] as const;
 
 function getAttendanceOverviewEvents(events: AttendanceEvent[], selectedEventId?: string) {
@@ -393,11 +339,14 @@ function getAttendanceOverviewEvents(events: AttendanceEvent[], selectedEventId?
   });
 }
 
+const statusFormatters = new Map<string, Intl.DateTimeFormat>();
+
 function formatStatusUpdatedAt(value: string, noteLocale?: Locale) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return noteLocale === "en" ? "Just now" : "방금";
   const timeZone = "America/Los_Angeles";
-  const formatted = new Intl.DateTimeFormat(noteLocale === "en" ? "en-US" : "ko-KR", {
+  const key = noteLocale ?? "default";
+  if (!statusFormatters.has(key)) statusFormatters.set(key, new Intl.DateTimeFormat(noteLocale === "en" ? "en-US" : "ko-KR", {
     timeZone,
     year: "numeric",
     timeZoneName: noteLocale ? undefined : "short",
@@ -405,10 +354,12 @@ function formatStatusUpdatedAt(value: string, noteLocale?: Locale) {
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
-  }).format(date);
+  }));
+  const formatted = statusFormatters.get(key)!.format(date);
   if (!noteLocale) return formatted;
   // Resolve the abbreviation independently from the display language.
-  const zone = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "short" })
+  if (!statusFormatters.has("zone")) statusFormatters.set("zone", new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "short" }));
+  const zone = statusFormatters.get("zone")!
     .formatToParts(date).find((part) => part.type === "timeZoneName")?.value;
   return zone ? `${formatted} ${zone}` : formatted;
 }
@@ -549,7 +500,7 @@ function StatisticsBarCard({ title, rows }: { title: string; rows: StatSummaryRo
 function DashboardRosterInsights({ insights }: { insights: DashboardInsights }) {
   return (
     <div className="dashboard-insights">
-      <PageView view="birthday-overview">
+      <PageView view="birthday-overview" activeOnly>
       <section className="panel insight-panel" id="birthday-overview">
         <div className="panel-heading">
           <div>
@@ -582,7 +533,7 @@ function DashboardRosterInsights({ insights }: { insights: DashboardInsights }) 
       </section>
       </PageView>
 
-      <PageView view="group-roster">
+      <PageView view="group-roster" activeOnly>
       <section className="panel insight-panel" id="group-roster">
         <div className="panel-heading">
           <div>
@@ -598,7 +549,7 @@ function DashboardRosterInsights({ insights }: { insights: DashboardInsights }) 
       </section>
       </PageView>
 
-      <PageView view="ministry-roster">
+      <PageView view="ministry-roster" activeOnly>
       <section className="panel insight-panel" id="ministry-roster">
         <div className="panel-heading">
           <div>
@@ -614,7 +565,7 @@ function DashboardRosterInsights({ insights }: { insights: DashboardInsights }) 
       </section>
       </PageView>
 
-      <PageView view="statistics-summary">
+      <PageView view="statistics-summary" activeOnly>
       <section className="dashboard-insight-row">
         <div className="panel insight-panel" id="job-distribution">
           <div className="panel-heading">
@@ -4803,7 +4754,7 @@ function PageHeader({
 }: {
   eyebrow: string;
   title: string;
-  user: AppUser | null;
+  user: Pick<AppUser, "name" | "role"> | null;
   children?: ReactNode;
   compactActions?: boolean;
 }) {
@@ -4826,22 +4777,7 @@ function PageHeader({
   );
 }
 
-function GroupSummaryPanel({
-  attendanceEvents,
-  groupMemberStats,
-  groupStats,
-  members,
-  groups,
-}: {
-  attendanceEvents: AttendanceEvent[];
-  groupMemberStats?: GlobalAppStats["groupPage"]["groups"];
-  groupStats?: GlobalAppStats["groupAttendanceSummary"];
-  members: Member[];
-  groups: Group[];
-}) {
-  const worshipEvents = attendanceEvents.filter((event) => event.title === "주일 예배");
-  const groupMeetingEvents = attendanceEvents.filter((event) => event.title === "순모임");
-
+function GroupSummaryPanel({ summaries }: Pick<HomeOverview, "summaries">) {
   return (
     <section className="panel" id="group-summary">
       <div className="panel-heading">
@@ -4849,34 +4785,24 @@ function GroupSummaryPanel({
         <span>최근/평균 출석률</span>
       </div>
       <div className="group-summary">
-        {groups.map((group) => {
-          const groupMembers = members.filter((member) => member.groupName === group.name);
-          const worship = buildDashboardGroupAttendanceRates(groupMembers, worshipEvents);
-          const groupMeeting = buildDashboardGroupAttendanceRates(groupMembers, groupMeetingEvents);
-          const globalMemberStats = groupMemberStats?.find((item) => item.id === group.id);
-          const globalGroupStats = groupStats?.find((item) => item.id === group.id);
-          return (
-            <article className="summary-row group-attendance-summary-row" key={group.id}>
-              <div className="person-block">
-                <strong>{group.name}</strong>
-                <span>
-                  리더 {group.leaderName} · {globalMemberStats?.memberCount ?? groupMembers.length}명
-                </span>
-              </div>
-              <div className="group-attendance-metrics">
-                <DashboardGroupRate label="최근 예배" value={globalGroupStats?.latestWorshipRate ?? worship.latestRate} />
-                <DashboardGroupRate label="평균 예배" value={globalGroupStats?.averageWorshipRate ?? worship.averageRate} />
-                <DashboardGroupRate label="최근 순모임" value={globalGroupStats?.latestGroupMeetingRate ?? groupMeeting.latestRate} />
-                <DashboardGroupRate label="평균 순모임" value={globalGroupStats?.averageGroupMeetingRate ?? groupMeeting.averageRate} />
-              </div>
-            </article>
-          );
-        })}
+        {summaries.map(group => (
+          <article className="summary-row group-attendance-summary-row" key={group.id}>
+            <div className="person-block">
+              <strong>{group.name}</strong>
+              <span>리더 {group.leaderName} · {group.memberCount}명</span>
+            </div>
+            <div className="group-attendance-metrics">
+              <DashboardGroupRate label="최근 예배" value={group.latestWorshipRate} />
+              <DashboardGroupRate label="평균 예배" value={group.averageWorshipRate} />
+              <DashboardGroupRate label="최근 순모임" value={group.latestGroupMeetingRate} />
+              <DashboardGroupRate label="평균 순모임" value={group.averageGroupMeetingRate} />
+            </div>
+          </article>
+        ))}
       </div>
     </section>
   );
 }
-
 function DashboardGroupRate({ label, value }: { label: string; value: number | null }) {
   return (
     <span className={`dashboard-rate-pill ${value !== null && value >= 70 ? "strong" : ""}`}>
@@ -4884,36 +4810,6 @@ function DashboardGroupRate({ label, value }: { label: string; value: number | n
       <strong>{value === null ? "-" : `${value}%`}</strong>
     </span>
   );
-}
-
-function buildDashboardGroupAttendanceRates(members: Member[], events: AttendanceEvent[]) {
-  const latestEvent = events[0];
-  const latestRate = latestEvent ? calculateEventAttendanceRate(members, latestEvent.id) : null;
-  const possibleCount = members.length * events.length;
-  if (!possibleCount) {
-    return { latestRate, averageRate: null };
-  }
-
-  const eventIds = new Set(events.map((event) => event.id));
-  let presentCount = 0;
-  for (const member of members) {
-    for (const record of member.attendanceHistory) {
-      if (eventIds.has(record.eventId) && record.status === "present") presentCount += 1;
-    }
-  }
-
-  return {
-    latestRate,
-    averageRate: Math.round((presentCount / possibleCount) * 100),
-  };
-}
-
-function calculateEventAttendanceRate(members: Member[], eventId: string) {
-  if (!members.length) return 0;
-  const presentCount = members.filter((member) =>
-    member.attendanceHistory.some((record) => record.eventId === eventId && record.status === "present"),
-  ).length;
-  return Math.round((presentCount / members.length) * 100);
 }
 
 const roleLabels: Record<Role, string> = {

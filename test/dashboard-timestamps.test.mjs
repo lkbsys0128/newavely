@@ -15,7 +15,7 @@ assert.equal(functions.length, names.length);
 const compiled = ts.transpileModule(functions.map(node => node.getText(parsed)).join("\n"), {
   compilerOptions: { target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const formatters = vm.runInNewContext(`${compiled}\n({ ${names.join(", ")} })`);
+const formatters = vm.runInNewContext(`${compiled}\n({ ${names.join(", ")} })`, { statusFormatters: new Map() });
 
 test("dashboard timestamps hydrate identically across server and browser timezones", () => {
   const original = process.env.TZ;

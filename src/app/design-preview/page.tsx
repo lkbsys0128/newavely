@@ -15,6 +15,7 @@ import { AttendanceManager, CalendarPageContent, DashboardOverview, FeedbackPage
 import { DashboardBirthdays } from "@/components/dashboard-birthdays";
 import { MemberDetailPageContent } from "@/components/member-detail";
 import { sampleGroups, sampleMembers } from "@/lib/sample-data";
+import { buildGlobalAppStats, buildHomeOverview } from "@/lib/app-page-data";
 import { seattleDate } from "@/lib/prayer-meetings";
 import { PrayerGenerationPreview } from "./prayer-generation-preview";
 import { PrayerApiUsageView } from "@/components/prayer-api-usage";
@@ -232,7 +233,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     user={{ id: "design-preview", name: "미리보기", email: "preview@example.com", role: state === "staff" ? "staff" : "admin" }}
     {...makeGroupFixture(state === "staff")} /></main>;
   const views = { calendar: CalendarPageContent, members: MembersManager, "new-family": NewFamilyPageContent };
-  const Preview = view && Object.hasOwn(views, view) ? views[view as keyof typeof views] : DashboardOverview;
+  const Preview = view && Object.hasOwn(views, view) ? views[view as keyof typeof views] : PreviewOverview;
 
   return (
     <main className="main-content">
@@ -256,4 +257,11 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
       />
     </main>
   );
+}
+
+function PreviewOverview({ user, members, groups, memberStatusMessages = [] }: Parameters<typeof CalendarPageContent>[0]) {
+  return <DashboardOverview {...buildHomeOverview({
+    currentMemberId: user.id, user, members, groups, attendanceEvents: [], memberStatusMessages,
+    globalStats: buildGlobalAppStats(members, groups, [], undefined, undefined, [], "dashboard"),
+  })} />;
 }

@@ -1,7 +1,7 @@
 import { AppPageGate } from "@/components/app-page-gate";
 import { DashboardOverview, MemberDashboardNotes } from "@/components/dashboard";
 import { DashboardBirthdays, type DashboardBirthdayList } from "@/components/dashboard-birthdays";
-import { getHomePageData } from "@/lib/app-page-data";
+import { buildHomeOverview, getHomePageData } from "@/lib/app-page-data";
 import { measureServerWork } from "@/lib/server-performance";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { Suspense } from "react";
@@ -44,13 +44,7 @@ export default async function HomePage() {
         <>
           {attendance}
           <DashboardOverview
-            user={readyData.user}
-            members={readyData.members}
-            groups={readyData.groups}
-            attendanceEvents={readyData.attendanceEvents}
-            memberStatusMessages={readyData.memberStatusMessages}
-            dashboardMetrics={readyData.dashboardMetrics}
-            globalStats={readyData.globalStats}
+            {...buildHomeOverview(readyData)}
             birthdays={birthdays}
           />
         </>
