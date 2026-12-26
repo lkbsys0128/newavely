@@ -242,7 +242,7 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
     assert.deepEqual(before.map(({capability,status})=>[capability,status]),[["calendar","pending"],["sermons","granted"]]);
     await db.transaction(async(tx)=>{ await tx.exec(migration); });
     assert.deepEqual((await existingPermissions()).rows,before);
-    const assignmentMigration = read("db/108_worship_team_assignments.sql");
+    const assignmentMigration = read("db/109_worship_team_assignments.sql");
     assert.ok(schema.endsWith(assignmentMigration));
     await db.transaction(async tx => { await tx.exec(assignmentMigration); });
     // Match the exposed members table grants omitted from this schema fixture slice.

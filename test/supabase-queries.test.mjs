@@ -490,7 +490,7 @@ test("attendance extra counts load through page data and save through a separate
 test("primary navigation hides pages without the current role permission", () => {
   assert.match(layoutSource, /role: navRole, signedIn[\s\S]*?await Promise\.all\(\[\s*cookies\(\), getCurrentNavState\(\), getSeasonalSetting\(\)/);
   assert.match(layoutSource, /if \(!isRegisteredMember\(data\)\) return \{ role: null, signedIn: true \}/);
-  assert.match(layoutSource, /const visibleNavItems = getVisibleNavItems\(navRole, access, spaceEnabled\)/);
+  assert.match(layoutSource, /getVisibleNavItems\(navRole, access, spaceEnabled\)/);
   assert.match(layoutSource, /<NavigationMenu items=\{visibleNavItems\}/);
   assert.match(navigationSource, /\{ href: "\/calendar", label: "캘린더", section: "community" \}/);
   assert.match(navigationSource, /requiredPermission: "new-family:read"/);
