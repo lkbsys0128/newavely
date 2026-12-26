@@ -19,7 +19,8 @@
   border-block-end: 1px solid var(--line);
 }
 
-.section > summary {
+.section > summary,
+a.section {
   display: grid;
   grid-template-columns: 20px minmax(0, 1fr) 19px;
   align-items: center;
@@ -29,6 +30,7 @@
   color: var(--ink);
   font-weight: var(--font-weight-ui);
   list-style: none;
+  text-decoration: none;
   cursor: pointer;
 }
 
@@ -36,17 +38,20 @@
   display: none;
 }
 
-.section > summary svg {
+.section > summary svg,
+a.section svg {
   color: var(--interaction-ink);
 }
 
 .section > summary:is(:hover, :active),
+a.section:is(:hover, :active),
 a.feature:is(:hover, :active),
 .destination:is(:hover, :active) {
   background: var(--interaction-hover);
 }
 
 .section > summary:focus-visible,
+a.section:focus-visible,
 a.feature:focus-visible,
 .destination:focus-visible {
   outline: 2px solid var(--accent);
