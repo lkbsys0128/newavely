@@ -1867,7 +1867,11 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
                 <textarea name="notes" defaultValue={selectedMember.notes} disabled={!canManageSelectedMember} aria-describedby={`${noteGuidanceId}-edit`} />
               </label>
               <HealthInputHint id={`${noteGuidanceId}-edit`} className="full-width" />
-              <MemberMinistryLabels member={selectedMember} showEmpty />
+              <div className="full-width">
+                <MemberMinistryLabels member={selectedMember} showEmpty />
+                {hasPermission(user.role, "roles:manage") && (selectedMember.role !== "owner" || user.role === "owner") &&
+                  <Link className="secondary-button" href={`/members/${selectedMember.id}#custom-fields`}>{t("wwAssignmentTitle")}</Link>}
+              </div>
               <div className="form-actions member-detail-actions full-width">
                 {memberDetailMessageMemberId === selectedMember.id ? <ActionMessage state={updateMemberState} /> : null}
                 <button className="primary-button" type="submit" disabled={!canManageSelectedMember || isUpdatingMember}>
