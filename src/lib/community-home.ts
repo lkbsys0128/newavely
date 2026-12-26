@@ -17,12 +17,13 @@ type PublishedAnnouncement = Pick<BulletinRow, "id" | "title" | "announcementPri
 
 export type HomeBulletin = {
   date: string;
+  time: string;
   title: LocalizedTitle;
   calendar: BulletinCalendarSource | null;
   announcements: PublishedAnnouncement[];
 };
 
-export type HomeEvent = { id: string; date: string; title: LocalizedTitle; time: string; allDay: boolean };
+export type HomeEvent = { id: string; date: string; title: LocalizedTitle; time: string; allDay: boolean; location?: LocalizedTitle };
 export type HomeAnnouncement = {
   id: string;
   title: LocalizedTitle;
@@ -41,6 +42,7 @@ export function projectHomeBulletin(value: unknown): HomeBulletin | null {
   const announcements = content?.sections.find(section => section.title === "광고" && section.visible)?.rows ?? [];
   return {
     date,
+    time: content?.time ?? "",
     title: {
       ko: sermon?.body.trim().slice(0, 120) || title,
       en: (sermon && translatedBulletinRow(sermon, "en").body.trim().slice(0, 120)) || translatedText(title, content?.titleEn, "en"),
@@ -79,7 +81,7 @@ export function homeUpcomingEvents(events: CalendarSourceEvent[], bulletin: Bull
       if (event.eventDate < today || event.eventDate > through) continue;
       upcoming.push({
         id: event.id, date: event.eventDate, title: { ko: event.title, en: event.englishTitle ?? event.title },
-        time: event.time, allDay: event.allDay,
+        time: event.time, allDay: event.allDay, location: event.location,
       });
       if (upcoming.length === 3) return upcoming;
     }
