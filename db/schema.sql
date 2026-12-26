@@ -375,7 +375,7 @@ create policy "authorized users can delete lower role members"
 on members for delete
 to authenticated
 using (
-  current_member_role() in ('owner', 'admin', 'leader', 'staff', 'assistant', 'welcome')
+  current_member_role() in ('owner', 'admin', 'leader', 'staff')
   and
   case current_member_role()
     when 'owner' then 5
@@ -8211,3 +8211,26 @@ end;
 $$;
 revoke all on function public.account_withdrawal(text, uuid) from public, anon, authenticated, service_role;
 grant execute on function public.account_withdrawal(text, uuid) to authenticated;
+
+-- 103: fresh installs already have the link indexes and 044/061/062 functions above.
+create index if not exists attendance_records_excuse_period_idx
+  on public.attendance_records(excuse_start_date, excuse_end_date) where status = 'excused';
+create index if not exists care_followups_created_at_idx on public.care_followups(created_at desc);
+create index if not exists attendance_events_date_title_idx on public.attendance_events(event_date, title);
+create index if not exists attendance_records_status_idx on public.attendance_records(status);
+create index if not exists deleted_auth_users_restore_requested_at_idx
+  on public.deleted_auth_users(restore_requested_at desc) where restore_requested_at is not null;
+
+-- Preserve any customized field definition (including its sensitivity).
+insert into public.member_custom_field_definitions (key, label, field_type, is_sensitive)
+values ('community_leader_role', '공동체 리더 구분', 'text', false)
+on conflict (key) do nothing;
+
+create index if not exists members_community_leader_role_idx
+  on public.members ((custom_fields ->> 'community_leader_role'))
+  where custom_fields ? 'community_leader_role';
+
+-- Supabase default grants can survive a revoke from PUBLIC.
+revoke execute on function public.claim_prayer_source_search() from anon;
+revoke execute on function public.save_prayer_meeting(uuid, integer, date, jsonb) from public, anon;
+revoke execute on function public.save_prayer_template(uuid, integer, text, jsonb) from public, anon;
