@@ -66,11 +66,14 @@ function MemberStatusList({ messages, locale }: { messages: MemberStatusMessage[
   );
 }
 
+const statusFormatters = new Map<string, Intl.DateTimeFormat>();
+
 export function formatStatusUpdatedAt(value: string, noteLocale?: Locale) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return noteLocale === "en" ? "Just now" : "방금";
   const timeZone = "America/Los_Angeles";
-  const formatted = new Intl.DateTimeFormat(noteLocale === "en" ? "en-US" : "ko-KR", {
+  const key = noteLocale ?? "default";
+  if (!statusFormatters.has(key)) statusFormatters.set(key, new Intl.DateTimeFormat(noteLocale === "en" ? "en-US" : "ko-KR", {
     timeZone,
     year: "numeric",
     timeZoneName: noteLocale ? undefined : "short",
@@ -78,10 +81,12 @@ export function formatStatusUpdatedAt(value: string, noteLocale?: Locale) {
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
-  }).format(date);
+  }));
+  const formatted = statusFormatters.get(key)!.format(date);
   if (!noteLocale) return formatted;
   // Resolve the abbreviation independently from the display language.
-  const zone = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "short" })
+  if (!statusFormatters.has("zone")) statusFormatters.set("zone", new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "short" }));
+  const zone = statusFormatters.get("zone")!
     .formatToParts(date).find((part) => part.type === "timeZoneName")?.value;
   return zone ? `${formatted} ${zone}` : formatted;
 }

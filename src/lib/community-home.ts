@@ -71,12 +71,18 @@ export function homeCalendarThrough(today: string) {
 
 export function homeUpcomingEvents(events: CalendarSourceEvent[], bulletin: BulletinCalendarSource | null, today: string): HomeEvent[] {
   const through = homeCalendarThrough(today);
-  const months = [0, 1, 2].map(offset => calendarMonth(today, offset)).filter(month => month <= through);
-  return months.flatMap(month => {
-    const english = new Map(mergeCommunityCalendarEvents(events, bulletin, month, "en").map(event => [event.id, event.title]));
-    return mergeCommunityCalendarEvents(events, bulletin, month).map(event => ({
-      id: event.id, date: event.eventDate, title: { ko: event.title, en: english.get(event.id) ?? event.title },
-      time: event.time, allDay: event.allDay,
-    }));
-  }).filter(event => event.date >= today && event.date <= through).slice(0, 3);
+  const upcoming: HomeEvent[] = [];
+  for (const offset of [0, 1, 2]) {
+    const month = calendarMonth(today, offset);
+    if (month > through) break;
+    for (const event of mergeCommunityCalendarEvents(events, bulletin, month, "both")) {
+      if (event.eventDate < today || event.eventDate > through) continue;
+      upcoming.push({
+        id: event.id, date: event.eventDate, title: { ko: event.title, en: event.englishTitle ?? event.title },
+        time: event.time, allDay: event.allDay,
+      });
+      if (upcoming.length === 3) return upcoming;
+    }
+  }
+  return upcoming;
 }

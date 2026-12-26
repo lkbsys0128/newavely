@@ -325,10 +325,11 @@ export function buildGlobalAppStats(
   const statsGroups = needsAttendance ? attendanceGroups : [];
   const attendanceIndex = indexAttendance(statsMembers);
 
+  const dashboardInsights = buildDashboardInsights(needsDashboard || page === "calendar" ? activeMembers : [], needsDashboard ? groups : []);
   return {
     dashboardMetrics,
-    statisticsSummary: buildStatisticsSummary(needsDashboard ? activeMembers : []),
-    dashboardInsights: buildDashboardInsights(needsDashboard || page === "calendar" ? activeMembers : [], needsDashboard ? groups : []),
+    statisticsSummary: needsDashboard ? dashboardInsights.statisticsSummary : buildStatisticsSummary([]),
+    dashboardInsights,
     groupPage: buildGroupPageStats(needsGroups ? activeMembers : [], needsGroups ? groups : []),
     groupAttendanceSummary: buildDashboardGroupAttendanceSummary(needsDashboard ? attendanceMembers : [], needsDashboard ? attendanceGroups : [], needsDashboard ? attendanceEvents : []),
     permissions: {
@@ -418,11 +419,12 @@ function buildStatisticsSummary(members: Member[]): StatisticsSummary {
 
 function buildDashboardInsights(members: Member[], groups: Group[]): DashboardInsights {
   const sortedMembers = [...members].sort((a, b) => a.name.localeCompare(b.name));
+  const birthdayMonths = buildBirthdayMonths(sortedMembers);
 
   return {
     statisticsSummary: buildStatisticsSummary(sortedMembers),
-    upcomingBirthdays: buildUpcomingBirthdayMonths(sortedMembers),
-    birthdayMonths: buildBirthdayMonths(sortedMembers),
+    upcomingBirthdays: buildUpcomingBirthdayMonths(birthdayMonths),
+    birthdayMonths,
     groupRosters: buildGroupRosters(sortedMembers, groups),
     ministryRosters: buildMinistryRosters(sortedMembers),
     jobDistribution: buildJobDistribution(sortedMembers),
@@ -430,10 +432,9 @@ function buildDashboardInsights(members: Member[], groups: Group[]): DashboardIn
   };
 }
 
-function buildUpcomingBirthdayMonths(members: Member[], today = new Date()): BirthdayMonthBucket[] {
+function buildUpcomingBirthdayMonths(birthdayMonths: BirthdayMonthBucket[], today = new Date()): BirthdayMonthBucket[] {
   const currentMonth = today.getMonth() + 1;
   const nextMonth = currentMonth === 12 ? 1 : currentMonth + 1;
-  const birthdayMonths = buildBirthdayMonths(members);
 
   return [currentMonth, nextMonth].map((month, index) => ({
     ...birthdayMonths[month - 1],
@@ -442,27 +443,19 @@ function buildUpcomingBirthdayMonths(members: Member[], today = new Date()): Bir
 }
 
 function buildBirthdayMonths(members: Member[]): BirthdayMonthBucket[] {
-  return Array.from({ length: 12 }, (_, index) => {
-    const month = index + 1;
-    const monthMembers: BirthdayInsightMember[] = [];
-
-    for (const member of members) {
-      const birthdate = getCustomFieldString(member, "birthdate");
-      const [, birthMonth, birthDay] = birthdate.split("-").map(Number);
-      if (birthMonth !== month || !birthDay) continue;
-
-      monthMembers.push({
-        id: member.id,
-        name: member.displayName,
-        day: birthDay,
-        meta: `${birthDay}일${member.groupName ? ` · ${member.groupName}` : ""}`,
-      });
-    }
-
-    monthMembers.sort((a, b) => a.day - b.day || a.name.localeCompare(b.name));
-
-    return { month, label: `${month}월`, members: monthMembers };
-  });
+  const months: BirthdayMonthBucket[] = Array.from({ length: 12 }, (_, i) => ({
+    month: i + 1, label: `${i + 1}월`, members: [],
+  }));
+  for (const member of members) {
+    const [, month, day] = getCustomFieldString(member, "birthdate").split("-").map(Number);
+    if (!months[month - 1] || !day) continue;
+    months[month - 1].members.push({
+      id: member.id, name: member.displayName, day,
+      meta: `${day}일${member.groupName ? ` · ${member.groupName}` : ""}`,
+    });
+  }
+  for (const bucket of months) bucket.members.sort((a, b) => a.day - b.day || a.name.localeCompare(b.name));
+  return months;
 }
 
 function buildGroupRosters(members: Member[], groups: Group[]): InsightBucket[] {
@@ -747,8 +740,9 @@ function calculateEventAttendanceRate(members: Member[], eventId: string) {
 
 function buildMinistrySummaryRows(members: Member[]): StatSummaryRow[] {
   const uniqueAssignedMemberIds = new Set<string>();
+  const assignments = members.map(member => ({ id: member.id, ministries: getMemberMinistries(member) }));
   const teamRows = ministryOptions.map((ministry) => {
-    const assignedMembers = members.filter((member) => getMemberMinistries(member).includes(ministry));
+    const assignedMembers = assignments.filter(member => member.ministries.includes(ministry));
     for (const member of assignedMembers) uniqueAssignedMemberIds.add(member.id);
     return {
       label: ministry,
@@ -835,6 +829,55 @@ type MemberHome = {
   birthdays: DashboardBirthdayList | null;
 };
 type OperationsPageData = AppPageData | { status: "restricted" };
+
+function chooseAttendanceShortcutEvent(events: AttendanceEvent[]) {
+  if (!events.length) return undefined;
+  const today = pacificCalendarToday();
+  const date = events.some(event => event.eventDate === today) ? today : events[0].eventDate;
+  const candidates = events.filter(event => event.eventDate === date);
+  return candidates.find(event => event.title === "순모임") ?? candidates.find(event => event.title === "주일 예배") ?? candidates[0];
+}
+
+// Only this projection crosses the operations RSC boundary. Never serialize the underlying roster or history.
+export function buildOperationsOverview({
+  currentMemberId, user, members, groups, attendanceEvents, memberStatusMessages, globalStats,
+}: Pick<ReadyAppPageData, "currentMemberId" | "user" | "members" | "groups" | "attendanceEvents" | "memberStatusMessages" | "globalStats">) {
+  const viewer = members.find(member => member.id === currentMemberId);
+  const ownGroup = viewer && hasPermission(user.role, "attendance:write")
+    ? groups.find(group => group.leaderMemberId === viewer.id) ?? groups.find(group => group.id === viewer.groupId)
+    : undefined;
+  const counts = new Map(globalStats.groupPage.groups.map(group => [group.id, group.memberCount]));
+  const rates = new Map(globalStats.groupAttendanceSummary.map(group => [group.id, group]));
+  const summaries = groups.map(group => {
+    const shared = rates.get(group.id);
+    // Keep the existing scoped fallback for groups outside the attendance roster.
+    const scoped = !shared || shared.averageWorshipRate === null || shared.averageGroupMeetingRate === null
+      ? members.filter(member => member.groupName === group.name && member.status !== "inactive" && !isStatsExcludedMember(member))
+      : [];
+    const worship = !shared || shared.averageWorshipRate === null
+      ? buildGroupAttendanceRates(scoped, attendanceEvents.filter(event => event.title === "주일 예배")) : undefined;
+    const meeting = !shared || shared.averageGroupMeetingRate === null
+      ? buildGroupAttendanceRates(scoped, attendanceEvents.filter(event => event.title === "순모임")) : undefined;
+    return {
+      id: group.id, name: group.name, leaderName: group.leaderName, memberCount: counts.get(group.id) ?? 0,
+      latestWorshipRate: shared?.latestWorshipRate ?? worship?.latestRate ?? null,
+      averageWorshipRate: shared?.averageWorshipRate ?? worship?.averageRate ?? null,
+      latestGroupMeetingRate: shared?.latestGroupMeetingRate ?? meeting?.latestRate ?? null,
+      averageGroupMeetingRate: shared?.averageGroupMeetingRate ?? meeting?.averageRate ?? null,
+    };
+  });
+  return {
+    user: { name: user.name, role: user.role },
+    ownGroup: ownGroup && { id: ownGroup.id, name: ownGroup.name },
+    attendanceShortcutEvent: ownGroup ? chooseAttendanceShortcutEvent(attendanceEvents) : undefined,
+    metrics: globalStats.dashboardMetrics,
+    dashboardInsights: globalStats.dashboardInsights,
+    summaries,
+    memberStatusMessages,
+  };
+}
+
+export type OperationsOverview = ReturnType<typeof buildOperationsOverview>;
 
 export function getHomePageData() {
   return measureServerWork("page.home", () => loadAppPageData({ page: "dashboard" }, "home"));
@@ -923,10 +966,11 @@ async function loadAppPageData(options: AppPageDataOptions, mode?: "home" | "ope
       (["dashboard", "groups", "calendar", "permissions"].includes(page) && !hasPermission(currentMember.role, "members:write"));
     const needsHistory = ["dashboard", "attendance", "members", "groups", "profile", "member-detail"].includes(page);
     const dashboardPromise = getDashboardData(supabase, options.attendanceEventId, {
+      compactOverview: mode === "operations",
       ensureSunday,
       attendanceHistory: needsHistory,
       attendanceEvents: needsHistory || page === "calendar",
-      careFollowups: ["dashboard", "members", "groups", "profile", "member-detail"].includes(page),
+      careFollowups: mode !== "operations" && ["dashboard", "members", "groups", "profile", "member-detail"].includes(page),
       historyMemberId: page === "profile" ? currentMember.id : page === "member-detail" ? options.memberId : undefined,
     });
     const [dashboardData, sharedDashboardData] = await Promise.all([
