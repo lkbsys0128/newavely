@@ -1,0 +1,96 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { PGlite } from "@electric-sql/pglite";
+import { loadTsModule } from "./load-ts-module.mjs";
+
+const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");
+const { worshipMusicLink, isNativeWorshipMusic } = loadTsModule("../src/lib/worship-music.ts");
+const { needsReview } = loadTsModule("../src/lib/worship-materials.ts");
+const song = {title:"Synthetic song A",key:"G",flow:"Intro → Verse → Chorus",scoreUrl:"https://example.com/score",referenceUrl:""};
+
+test("native completion does not become stale when the previous Google tab changes", () => {
+  assert.equal(needsReview({tasks:{music:{state:"done",basis:"native-music:2"}},basis:{music:"previous-tab"}}, "music"),false);
+  assert.equal(needsReview({tasks:{music:{state:"done",basis:"old-tab"}},basis:{music:"previous-tab"}}, "music"),true);
+  assert.equal(isNativeWorshipMusic({basis:"native-music:2"}),true);
+  assert.equal(isNativeWorshipMusic({basis:"native-music:0"}),false);
+  assert.equal(worshipMusicLink(song.scoreUrl),song.scoreUrl);
+  for (const link of ["javascript:alert(0)", "http://example.com", "https://login@example.com/x", "https://example.com\\path"]) {
+    assert.equal(worshipMusicLink(link),"");
+  }
+});
+
+test("setlist permission, revisions, date locks and task state use the same transaction", {timeout: 90000}, async () => {
+  const db=new PGlite();
+  try {
+    await db.exec("create role anon; create role authenticated; create role service_role bypassrls; create schema auth;" +
+      "create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb default '{}',created_at timestamptz default now());" +
+      "create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;" +
+      "grant usage on schema auth to anon,authenticated;");
+    await db.exec(read("test/sql/storage-fixture.sql"));
+    assert.ok(read("db/schema.sql").includes(read("db/111_worship_music_plans.sql").trimEnd()));
+    await db.exec(read("db/schema.sql"));
+    await db.exec(read("db/003_audit_logs.sql").split("create or replace function record_audit_log")[0]);
+    const [admin, music, other, pending] = Array.from({length:4}, () => crypto.randomUUID());
+    for (const [i,id] of [admin,music,other,pending].entries()) {
+      await db.query("insert into auth.users(id) values($1)",[id]);
+      await db.query("insert into members(id,auth_user_id,name,role,status) values($1,$1,$2,$3,$4)",
+        [id,"Synthetic "+i,i?"member":"admin",i===3?"new":"active"]);
+    }
+    const get=async(sql,args=[]) => (await db.query(sql,args)).rows[0].value;
+    const day=await get("with d as (select (now() at time zone 'America/Los_Angeles')::date as local_day) select (local_day+7-extract(isodow from local_day)::int)::text as value from d");
+    const next=await get("select ($1::date+7)::text as value",[day]);
+    const prior=await get("select ($1::date-7)::text as value",[day]);
+    const login = id => db.exec("reset role; set role authenticated; set request.jwt.claim.sub='"+id+"'");
+    const plan = date => get("select read_worship_music_plan($1) as value",[date]);
+    const save = (date, version, ready, songs = [song], memo = "Private rehearsal note") => get(
+      "select save_worship_music_plan($1,$2,$3,$4,$5) as value",[date,version,ready,JSON.stringify(songs),memo]);
+    await db.exec("set role anon");
+    await assert.rejects(plan(day),/permission denied/);
+    for (const id of [music, other, pending]) {
+      await login(id);
+      await assert.rejects(plan(day),/forbidden/);
+      await assert.rejects(save(day,0,true),/forbidden/);
+    }
+    await login(admin);
+    await db.query("select set_worship_team_assignments($1,array['music'],'{}'::text[])",[music]);
+    await db.query("select set_worship_team_assignments($1,array['service'],'{}'::text[])",[other]);
+    await login(other);
+    await assert.rejects(save(day,0,true),/forbidden/);
+    await login(music);
+    await assert.rejects(db.exec("select * from app_private.worship_music_plans"),/permission denied/);
+    await assert.rejects(save(day,0,true,[]),/invalid_input/);
+    await assert.rejects(save(day,0,true,[{...song,scoreUrl:"https://fake@example.com"}]),/invalid_input/);
+    const draft=await save(day,0,false);
+    assert.equal(draft.version,1);
+    assert.equal(draft.task.state,"working");
+    assert.equal(draft.task.basis,"native-music:1");
+    const second={...song,title:"Synthetic song B",scoreUrl:""};
+    const ready=await save(day,1,true,[second,song]);
+    assert.equal(ready.task.state,"done");
+    assert.equal(ready.version,2);
+    assert.deepEqual((await plan(day)).songs.map(row=>row.title),["Synthetic song B","Synthetic song A"]);
+    assert.equal((await save(day,2,true,[second,song])).version,2);
+    assert.equal((await get("select worship_team_week($1,'music') as value",[day])).tasks.music.state,"done");
+    await assert.rejects(save(day,1,false),/changed/);
+    await assert.rejects(save(prior,0,true),/week_read_only/);
+    await assert.rejects(plan(next),/week_locked/);
+
+    await login(admin);
+    await assert.rejects(db.query("select worship_week($1,p_step=>'music',p_revision=>2,p_state=>'working')",[day]),/music_plan_required/);
+    await db.query("select set_worship_week_open($1,true)",[next]);
+    await login(music);
+    assert.equal((await save(next,0,false)).editable,true);
+    await login(admin);
+    await db.query("select set_worship_team_assignments($1,'{}'::text[],array['music'])",[music]);
+    await login(music);
+    await assert.rejects(save(day,2,false),/forbidden/);
+
+    await db.exec("reset role");
+    const audit=await db.query("select metadata from audit_logs where action='worship.music.save'");
+    assert.equal(audit.rows.length,3);
+    assert.doesNotMatch(JSON.stringify(audit.rows),/Private rehearsal note|Synthetic song/);
+  } finally {
+    await db.close();
+  }
+});

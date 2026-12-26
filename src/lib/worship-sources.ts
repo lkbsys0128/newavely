@@ -177,9 +177,9 @@ export async function announcements(day:string) {
   return {digest:hash([day,sheet.sheetId,parsed.sections]),sheetId:sheet.sheetId,rows,parsed};
 }
 
-export async function checkWorshipSources(day: string, early=false): Promise<Materials> {
+export async function checkWorshipSources(day: string, early=false, nativeMusic?: Pick<Materials, "tab">): Promise<Materials> {
   const [music,files,sheet]=await Promise.all([
-    songs(day).catch(()=>({docsError:true})),
+    nativeMusic ?? songs(day).catch(()=>({docsError:true})),
     slides(day).catch(()=>({driveError:true})),
     early ? {} : announcements(day).then(({digest,sheetId,rows})=>({digest,sheetId,count:rows.length}))
       .catch(error=>error instanceof WorshipSheetError

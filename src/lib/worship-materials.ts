@@ -1,5 +1,6 @@
 import type { AnnouncementImport } from "./bulletin-announcements";
 import type { Step, Week } from "./weekly-worship";
+import { isNativeWorshipMusic } from "./worship-music";
 import { hostFields } from "./worship-mc";
 
 export type Notice = { phase: "start" | "end" | "other"; title: string; body: string };
@@ -74,6 +75,7 @@ export function scriptRows(sections: AnnouncementImport["sections"]): Notice[] {
 export function needsReview(week: Week, key: Step) {
   const task = week.tasks[key];
   if (!task || task.state !== "done") return false;
+  if (key === "music" && isNativeWorshipMusic(task)) return false;
   if (task.basis !== week.basis?.[key]) return true;
   if (key==="ads" && week.materials?.sheetError) return true;
   return usesAds(key) && Boolean(week.materials?.digest) && !adsConfirmed(week);
@@ -100,6 +102,7 @@ export function materialLabel(week: Week, key: Step) {
   if (key === "sermon") return week.sermon==="ready" ? "wwReady" : week.sermon ? "wwDraft" : "wwMissing";
   if (key === "bulletin") return week.bulletin==="published" ? "wwPublished" : week.bulletin ? "wwDraft" : "wwMissing";
   if (key === "script") return firstSunday(week.day) ? "wwBoth" : "wwOpening";
+  if (key === "music" && isNativeWorshipMusic(week.tasks.music)) return "worshipMusicTitle";
   if (!m) return "wwUnchecked";
   if (key === "ads" && m.sheetPending) return "wwAdsLater";
   if (key === "music") return m.docsError ? "wwUnavailable" : m.tab ? "wwTab" : "wwMissing";

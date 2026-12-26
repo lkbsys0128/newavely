@@ -218,6 +218,14 @@ test("worship sources: read-only scoped tokens, paged archives, no sheet content
   assert.match(links.adSlides,/folders\/sunday$/);
 });
 
+test("native setlists preserve the previous reference without reading Google Docs", async () => {
+  const { api, paths } = sourceFixture({ sheetRows: rows });
+  const check = await api.checkWorshipSources(day, false, { tab: "t.previous" });
+  assert.equal(check.tab, "t.previous");
+  assert.ok(check.sermonZip && check.digest);
+  assert.ok(!paths.some(path => path.startsWith("/v1/documents/")));
+});
+
 test("worship sources: ambiguous tabs and denied folders are not missing uploads; role lab never calls external services",async()=>{
   const partial=await fixture({duplicate:true,missing:true}).api.checkWorshipSources(day);
   assert.equal(partial.docsError,true);

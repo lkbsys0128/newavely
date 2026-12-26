@@ -3,6 +3,7 @@ import { isSunday, shiftWeek, type Task, type Week } from "@/lib/weekly-worship"
 import { parseWorshipTask, parseWorshipTeam, type WorshipPreviewParams } from "@/lib/worship-workspaces";
 import type { Notice } from "@/lib/worship-materials";
 import { WorshipBoard } from "../worship-board";
+import { emptyWorshipSong, type WorshipMusicPlan } from "@/lib/worship-music";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots:{index:false, follow:false} };
@@ -55,8 +56,15 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
       script:day < current ? {...sample("done","정유진","14:05"),basis:"sample"} : sample("todo","정유진","14:05"),
     },
   };
+  const musicPlan: WorshipMusicPlan | undefined = team === "music" ? {
+    day, editable: week.editor, version: 1, ready: false, memo: "", task: null,
+    songs: [
+      { ...emptyWorshipSong(), title: "예시 곡 A", key: "G", flow: "Intro → Verse → Chorus" },
+      { ...emptyWorshipSong(), title: "예시 곡 B", key: "D", flow: "Verse → Chorus → Ending" },
+    ],
+  } : undefined;
   return <main className="main-content">
     <WorshipBoard key={`${day}:${team ?? ""}:${task ?? ""}`} initial={week} current={current}
-      team={team} task={task} preview={notices} previewParams={previewParams} />
+      team={team} task={task} musicPlan={musicPlan} preview={notices} previewParams={previewParams} />
   </main>;
 }
