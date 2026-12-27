@@ -271,6 +271,32 @@ test("inline sharing only loads requests for the matching confirmed session", ()
   assert.deepEqual(calls, [["sessions", undefined], ["board", "session"]]);
 });
 
+test("the prayer editor still describes sharing privacy in the selected language", () => {
+  const { translate } = appModuleLoader()("src/lib/i18n.ts");
+  const item = { kind: "prayer", date: "2026-12-16", source: "current", session: "session",
+    confirmed: true, state: "closed", board: true, until: "2026-12-23T00:00:00Z" };
+  for (const locale of ["ko", "en"]) {
+    const { MeetingPrayers } = appModuleLoader({ mocks: {
+      "../language-provider": { useLanguage: () => ({ locale, t: key => translate(locale, key) }) },
+      "./common": {
+        useMutation: () => ({}),
+        usePrivate: (_, op) => ({ data: op === "sessions" ? { items: [item] } : [
+          { name: "Person", body: null, mine: true, revision: null },
+        ] }),
+      },
+    } })("src/components/member-space/gatherings.tsx");
+    const $ = load(renderToStaticMarkup(createElement(MeetingPrayers, {
+      actor: { account: "fixture", member: "member" }, prayer: item.source, date: item.date,
+    })));
+    const id = $("textarea").attr("aria-describedby");
+    assert.ok(id);
+    const hint = $(`[id="${id}"]`);
+    assert.equal(hint.length, 1);
+    assert.equal(hint.attr("lang"), locale);
+    assert.equal(hint.text(), translate(locale, "mxPrivacy"));
+  }
+});
+
 test("prayer attendance overlay is gated by admin role, registered viewer and reading mode", () => {
   const page = read("../src/app/prayer/page.tsx");
   assert.match(page, /isAdmin = canEdit && \["owner", "admin"\]\.includes\(member\?\.role/);

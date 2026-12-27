@@ -1414,11 +1414,6 @@ h3 {
   color: var(--muted);
 }
 
-.meta.health-input-hint {
-  font-size: .6875rem;
-  line-height: 1.5;
-}
-
 .metric-card strong {
   color: var(--accent-dark);
   font-size: 1.72rem;
