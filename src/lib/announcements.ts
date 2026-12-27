@@ -75,8 +75,59 @@ export function reviewAnnouncementArchive(cells: GoogleSheetCell[][]) {
 export function prayerRequestMailto(address: string | undefined, locale: "ko" | "en") {
   const to = address?.trim();
   if (!to || !/^[a-z0-9][a-z0-9._+-]*@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}$/i.test(to)) return null;
-  const subject = locale === "ko" ? "[뉴웨이블리] 중보기도 요청" : "[Newavely] Prayer request";
-  const body = locale === "ko" ? "이름 (선택)\r\n\r\n기도제목\r\n\r\n답장을 원하시면 편한 연락 방법과 시간을 알려주세요.\r\n"
-    : "Name (optional)\r\n\r\nPrayer request\r\n\r\nIf you would like a reply, share your preferred way and time to be contacted.\r\n";
+  const subject = locale === "ko" ? "[형제교회 뉴웨이브] 중보기도 요청" : "[Community Church of Seattle · Newave] Prayer Request";
+  const divider = "━━━━━━━━━━━━━━━━━━━━";
+  const lines = locale === "ko" ? [
+    "목사님, 안녕하세요.",
+    "",
+    "아래의 기도제목을 두고 함께 기도해 주시기를 부탁드립니다.",
+    "",
+    divider,
+    "",
+    "01. 기도제목",
+    "",
+    "[기도를 요청하고 싶은 내용을 자유롭게 작성해 주세요.]",
+    "",
+    "02. 요청자 정보 (선택)",
+    "",
+    "• 이름",
+    "• 소속 순",
+    "",
+    "03. 회신 요청 (선택)",
+    "",
+    "• 희망 연락 방법 (이메일 / 문자 / 전화)",
+    "• 연락처",
+    "• 연락 가능한 시간대",
+    "",
+    divider,
+    "",
+    "함께 마음을 모아 기도해 주셔서 감사합니다.",
+  ] : [
+    "Dear Pastor,",
+    "",
+    "Please join me in praying for the following.",
+    "",
+    divider,
+    "",
+    "01. Prayer request",
+    "",
+    "[Share what you would like prayer for.]",
+    "",
+    "02. About me (optional)",
+    "",
+    "• Name",
+    "• Small group",
+    "",
+    "03. Reply preferences (optional)",
+    "",
+    "• Preferred contact method (email / text / phone)",
+    "• Contact information",
+    "• Best time to reach me",
+    "",
+    divider,
+    "",
+    "Thank you for praying with me.",
+  ];
+  const body = lines.join("\r\n") + "\r\n";
   return `mailto:${encodeURIComponent(to).replace("%40", "@")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
