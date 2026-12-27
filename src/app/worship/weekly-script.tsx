@@ -44,7 +44,7 @@ export function WeeklyScript({week,draft,current,preview,reload,edit,compare,ai}
   },[day,digest,source,ready,preview,previous,attempt]);
 
   if (!ready) return <div className={css.intro}>
-    <p role="status">{t(!current?"mcFuture":!week.canImport?"wwScriptAccess":previous && materials?.managedAds && !adsConfirmed(week)?"mcWaitReapproval":!canDraftFromSheet(week)?"mcSourceNeed":"mcUnconfirmed")}</p>
+    <p role="status">{t(!current?"mcFuture":!week.canImport && adsConfirmed(week)?"mcDraftOnly":previous && materials?.managedAds && !adsConfirmed(week)?"mcWaitReapproval":!canDraftFromSheet(week)?"mcSourceNeed":"mcUnconfirmed")}</p>
     {current && week.canImport && <button type="button" className={css.hostAction} onClick={reload}>{t("wwReload")}</button>}
   </div>;
   const reading=preview

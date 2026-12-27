@@ -6,8 +6,7 @@ import { AiSkillGuide } from "@/components/ai-skill-guide";
 import type { MessageKey } from "@/lib/i18n";
 import type { Revision, Update, Week } from "@/lib/weekly-worship";
 import { adsConfirmed, canDraftFromSheet, type Notice } from "@/lib/worship-materials";
-import { combine, greetingTopic, updateGreeting, hostFields, hostSchema, isItem, scriptIssue, splitScript, type Host, type ScriptPosition } from "@/lib/worship-mc";
-import { pendingRoster } from "@/lib/worship-rosters";
+import { hostFields, hostSchema, isItem, publicationIssue, splitScript, type Host, type ScriptPosition } from "@/lib/worship-mc";
 import type { Fallback } from "@/lib/worship-script-ai";
 import { ScriptWriter, type ScriptSample } from "./script-writer";
 import { CopyScript, ScriptText } from "./script-reader";
@@ -32,12 +31,12 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
   const {day,materials,sermonInfo}=week;
   const host=hostSchema.safeParse(draft.host).data ?? hostFields(day,sermonInfo);
   const text=draft.script ?? "";
-  const sections=splitScript(text);
-  const approved=current && canDraftFromSheet(week) && adsConfirmed(week);
-  const stale=!!text && (host.source!==week.basis?.script || text.includes(pendingRoster));
+  const editable=current && week.editor && !!week.basis?.script && !materials?.sheetPending && adsConfirmed(week);
+  const approved=editable && canDraftFromSheet(week);
+  const stale=!!text && host.source!==week.basis?.script;
   const rows=preview && materials?.digest==="revised" ? [...preview.slice(0,1),
     {phase:"start" as const,title:"주차 안내",body:"오늘은 북쪽 주차장을 이용해주세요."},...preview.slice(1)] : preview;
-  const published=!!week.tasks.script?.published && week.tasks.script.state==="done" && !stale && approved;
+  const published=!!week.tasks.script?.published && week.tasks.script.state==="done" && !stale && editable;
   const [editing,setEditing]=useState(published && clean);
   const [before,setBefore]=useState(draft);
   const [versions,setVersions]=useState<Revision[]>();
@@ -46,9 +45,10 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
   const top=useRef<HTMLDivElement>(null);
   const feedbackRef=useRef<HTMLParagraphElement>(null);
   const target=useRef<HTMLTextAreaElement>(null);
-  const issue=text && !stale ? scriptIssue(host,text) : undefined;
+  const empty=!text.trim() || text.trim()==="할렐루야!";
+  const issue=text && !stale && (!editing || (host.manual && !empty)) ? publicationIssue(host,text) : undefined;
   const ready=clean && draft.state==="review" && !issue && !stale && !!text && approved;
-  const problem=position && sections[position.phase].filter(isItem)[position.number-1]?.split("\n")[0];
+  const problem=position && splitScript(text)[position.phase].filter(isItem)[position.number-1]?.split("\n")[0];
   useEffect(()=>{
     if (error) feedbackRef.current?.scrollIntoView({block:"nearest"});
   },[error]);
@@ -59,6 +59,9 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
   }
   function begin() {
     setBefore(draft);
+    if (stale || !text) {
+      edit(text || "할렐루야! ",{...hostFields(day,sermonInfo),source:week.basis?.script ?? "",manual:true});
+    }
     setEditing(true);
     requestAnimationFrame(()=>{
       const element=target.current ?? top.current;
@@ -67,11 +70,11 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
     });
   }
   function cancel() {
-    if (published && before.state==="done") {
+    if (published && before.state==="done" && before.host?.source===week.basis?.script) {
       closePublished();
       return;
     }
-    if (JSON.stringify(before)!==JSON.stringify(draft) && !window.confirm(t("wwDiscard"))) return;
+    if ((!empty || before.script) && JSON.stringify(before)!==JSON.stringify(draft) && !window.confirm(t("wwDiscard"))) return;
     setDraft(before);
     setEditing(false);
   }
@@ -92,17 +95,20 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
   const refreshNeeded=error && ["wwChanged","wwCheckAds","wwSheetChanged","wwConflict"].includes(error);
   const feedback=(error || issue) && <p ref={feedbackRef} className={css.feedback} role="alert">
     {problem && <strong>{problem} · </strong>}{t(error || issue!)}
-    {refreshNeeded && approved && <button type="button" className={css.hostAction} onClick={reload}>{t("wwReload")}</button>}
+    {refreshNeeded && editable && <button type="button" className={css.hostAction} onClick={reload}>{t("wwReload")}</button>}
   </p>;
   if (proposal) return <ScriptReview current={text} proposed={proposal.text}
     cancel={()=>setProposal(undefined)} canRetain={proposal.canRetain}
     apply={value=>edit(value,proposal.host)}/>;
 
-  if (!approved || (!editing && (!text || stale))) return <>
+  if (!editable || (!editing && (!text || stale))) return <>
     <WeeklyScript ai={writer} week={week} draft={draft} current={current} preview={rows}
       reload={canDraftFromSheet(week) || materials?.managedAds?reload:sync}
       edit={reading=>edit(reading.text,reading.host)} compare={setProposal}/>
     {feedback}
+    {editable && <button type="button" className={css.hostAction} onClick={begin}>
+      {t(text?"mcEditAgain":"mcManualStart")}
+    </button>}
     {text && <details className={css.materialTools}>
       <summary>{t("mcPrevious")}</summary><ScriptText text={text}/>
     </details>}
@@ -112,37 +118,16 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
     <div className={css.hostToolbar}>
       <span>{t("mcEdit")}</span>
       <button type="button" className={css.hostAction} onClick={cancel}>{t("mcCancelEdit")}</button>
-      <button type="button" className={css.save} disabled={clean || !text.trim() || text.length>30000}
+      <button type="button" className={css.save} disabled={clean || empty || text.length>30000}
         onClick={save}>{t("mcSave")}</button>
     </div>
     {feedback}
-    {(["start","end"] as const).map(phase=>sections[phase].length>0 && <section key={phase} className={css.scriptBody}>
-      {sections.end.length>0 && <h3>{t(phase==="start"?"mcStart":"mcEnd")}</h3>}
-      {sections[phase].map((block,i)=>{
-        if (phase==="start" && i===1 && !isItem(block)) return <label key={i}>
-          {t("mcGreetingText")}
-          <input lang="ko" maxLength={500} value={host.greeting} placeholder={greetingTopic(host)}
-            onChange={e=>{
-              const next={...host,greeting:e.target.value};
-              edit(updateGreeting(text,host,next),next);
-            }}/>
-        </label>;
-        const heading=isItem(block)?block.split("\n")[0]:"";
-        const body=heading?block.slice(heading.length+1):block;
-        const flagged=position?.phase===phase && heading && heading===problem;
-        return <label key={i} data-flagged={flagged || undefined}>
-          {heading}
-          <textarea lang="ko" aria-label={heading || t(phase==="start"?"mcStart":"mcEnd")+" "+(i+1)}
-            ref={flagged?target:undefined} rows={Math.min(12,Math.max(2,body.split("\n").length+Math.floor(body.length/36)))}
-            defaultValue={body===" "?"":body} onChange={e=>{
-              // Keep an empty block in place while typing. Blank lines separate script sections.
-              const value=e.target.value.replace(/\n{2,}/g,"\n").replace(/^\n|\n$/g,"") || " ";
-              const next=sections[phase].map((b,j)=>i===j?(heading?heading+"\n":"")+value:b);
-              edit(phase==="start"?combine(next,sections.end):combine(sections.start,next));
-            }}/>
-        </label>;
-      })}
-    </section>)}
+    <label className={css.scriptBody}>
+      <span id="script-edit-hint">{t("mcEditHint")}</span>
+      <textarea lang="ko" ref={target} rows={18} maxLength={30000} value={text}
+        aria-label={t("mcRaw")} aria-describedby="script-edit-hint"
+        onChange={event=>edit(event.target.value,{...host,manual:true})}/>
+    </label>
     <details className={css.materialTools}>
       <summary>{t("mcHandoff")}</summary>
       <label>{t("wwAssignee")}<input maxLength={60} value={draft.assignee}
@@ -156,18 +141,19 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
     <div className={css.hostToolbar}>
       <span>{t(clean?"mcSavedDraft":"mcUnsaved")}</span>
       <CopyScript text={text}/>
-      <button type="button" className={css.hostAction} onClick={begin}>{t("edit")}</button>
+      <button type="button" className={css.hostAction} onClick={begin}>{t("mcEdit")}</button>
       {!clean && <button type="button" className={css.save} onClick={save}>{t("mcSave")}</button>}
       {ready && <button type="button" className={css.save} onClick={()=>{
-        if (window.confirm(t("mcRelease"))) publish();
+        if (window.confirm(t(host.manual?"mcManualRelease":"mcRelease"))) publish();
       }}>{t("mcPublish")}</button>}
     </div>
     {feedback}
-    <details className={css.regenerate}>
+    {!week.canImport && <p>{t("mcDraftOnly")}</p>}
+    {approved && <details className={css.regenerate}>
       <summary>{t("mcRegenerate")}</summary>
       {writer}
       <AiSkillGuide kind="host"/>
-    </details>
+    </details>}
     <ScriptText text={text}/>
     {week.tasks.script?.script && <details className={css.materialTools}
       onToggle={e=>{if (e.currentTarget.open && !versions) void history();}}>

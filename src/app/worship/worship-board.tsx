@@ -17,7 +17,7 @@ import { tasksForWorshipView, worshipHref, worshipTeamIds, worshipTeams,
 import { WorshipTaskStatusForm } from "./worship-task-status-form";
 import { WorshipOverview, WorshipTeamShortcuts } from "./worship-overview";
 import { readWorshipTeamWeek, refreshWorshipWeek, setNextWorshipOpen, worshipAction } from "./actions";
-import { scriptIssue, type ScriptPosition } from "@/lib/worship-mc";
+import { publicationIssue, type ScriptPosition } from "@/lib/worship-mc";
 import type { Fallback } from "@/lib/worship-script-ai";
 import { ScriptWriter, type ScriptSample } from "./script-writer";
 import { CopyScript, ScriptText } from "./script-reader";
@@ -267,7 +267,7 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
             basis:{...week.basis,ads:digest,bulletin:digest,adSlides:digest,script:digest}};
         }
         if (key==="script" && publish && draft.host) {
-          const issue=scriptIssue(draft.host,draft.script ?? "",preview,setPosition);
+          const issue=publicationIssue(draft.host,draft.script ?? "",preview,setPosition);
           if (issue) {setError(issue);return;}
         }
         if (key && update && editor) {
@@ -408,10 +408,10 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
           <span>{t("mcLive")}</span>
           <CopyScript text={finalScript}/>
           {editor && isCurrent && <button type="button" className={css.hostAction} disabled={busy}
-            onClick={()=>toggle("script")}>{t("edit")}</button>}
+            onClick={()=>toggle("script")}>{t("mcEdit")}</button>}
           <ScriptReader text={finalScript}/>
         </div>
-        {editor && isCurrent && <details className={css.regenerate}>
+        {editor && week.canImport && isCurrent && <details className={css.regenerate}>
           <summary>{t("mcRegenerate")}</summary>
           <ScriptWriter onOverwrite={onOverwrite} sample={scriptSample} key={JSON.stringify([script?.revision,week.basis?.script])} week={week} previous={finalScript} preview={preview} busy={busy} setBusy={setBusy}
           apply={(next,value,host)=>{
