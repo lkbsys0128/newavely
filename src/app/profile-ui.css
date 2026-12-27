@@ -217,6 +217,7 @@
 .self-profile-more, .self-profile-account > a { width: 100%; padding: 16px 0; font-weight: var(--font-weight-ui); }
 .self-profile-more[aria-expanded="true"] svg { transform: rotate(180deg); }
 .self-profile-account > a { margin-block-start: 20px; border-block: 1px solid var(--line); }
+.self-profile-account > a + a { margin-block-start: 0; border-block-start: 0; }
 .self-profile-account svg:last-child { margin-inline-start: auto; }
 .self-profile-heading button:hover { background: var(--interaction-hover); }
 .self-profile-more:hover, .self-profile-account > a:hover { color: var(--accent); }

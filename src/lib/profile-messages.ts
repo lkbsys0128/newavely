@@ -1,4 +1,5 @@
 export const profileKo = {
+  profileRecordLink: "내 교적 관리",
   profileSettings: "계정 설정", profileLogin: "로그인 계정", profileKoreanName: "한국 이름", profileEnglishName: "영어 이름",
   profileEmail: "이메일", profilePhone: "연락처", profileAddress: "주소", profileBaptism: "세례/등록", profileNotes: "메모",
   profileEmpty: "미입력", profileEditInfo: "기본 정보 수정", profileSensitive: "민감",
@@ -24,6 +25,7 @@ profileAvatarSave: "저장", profileAvatarSaving: "저장 중…", profileAvatar
 };
 
 export const profileEn: Record<keyof typeof profileKo, string> = {
+  profileRecordLink: "Manage my member record",
   profileSettings: "Account", profileLogin: "Signed in as", profileKoreanName: "Korean name", profileEnglishName: "English name",
   profileEmail: "Email", profilePhone: "Phone", profileAddress: "Address", profileBaptism: "Baptism / registration", profileNotes: "Notes",
   profileEmpty: "Not provided", profileEditInfo: "Edit basic info", profileSensitive: "Sensitive",
