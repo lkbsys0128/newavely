@@ -206,21 +206,25 @@ test("a ministry landing opens only for an authorized team and links to its exis
   ]);
 });
 
-test("page help is the rightmost header action with and without notifications", () => {
+test("header keeps help after the menu and notifications immediately before the account action", () => {
   const app = appModuleLoader({ mocks: {
     "next/navigation": { usePathname: () => "/guide", useRouter: () => ({}), useSearchParams: () => new URLSearchParams() },
   } });
   const { NavigationMenu } = app("src/components/navigation-tools.tsx");
-  for (const signedIn of [false, true]) {
+  for (const [signedIn, inboxMember] of [[false, undefined], [true, undefined], [true, "fixture"]]) {
     const $ = load(renderToStaticMarkup(createElement(NavigationMenu, {
-      signedIn, items: [], inboxMember: signedIn ? "fixture" : undefined, authEnabled: false,
+      signedIn, items: [], inboxMember, authEnabled: false,
       initialTextSize: "default", canManageSeasonal: false,
     })));
+    const left = $(".brand-header .header-menu-tools .nav-tool");
+    assert.deepEqual(left.map((_, node) => $(node).attr("aria-controls")).get(), ["navigation-panel", "page-help"]);
     const actions = $(".brand-header .header-actions .nav-tool");
-    assert.equal(actions.length, signedIn ? 3 : 2);
-    assert.equal(actions.last().attr("aria-controls"), "page-help");
+    assert.equal(actions.length, inboxMember ? 2 : 1);
+    if (inboxMember) assert.ok(actions.first().hasClass("nav-tool-inbox"));
+    assert.ok(actions.last().hasClass("nav-tool-account"));
     assert.equal($('button[aria-controls="page-help"]').length, 1);
   }
+  assert.doesNotMatch(menu, /\.nav-tool-inbox\s*\{[^}]*position:\s*absolute/);
 });
 
 test("menu keeps the current account and preference controls", () => {

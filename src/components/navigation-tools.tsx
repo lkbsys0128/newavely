@@ -208,14 +208,14 @@ export function NavigationMenu({ items, signedIn, authEnabled, initialTextSize, 
             aria-controls="navigation-panel" aria-haspopup="dialog" onClick={toggleMenu}>
             {mode === "desktop" ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
           </button>
+          <Suspense fallback={null}>
+            <PageHelp items={visibleItems} signedIn={accountSignedIn} closeMenu={closeMenu} />
+          </Suspense>
         </div>
         <NavigationBrand onNavigate={closeMenu} />
         <div className="navigation-tools header-account-tool header-actions">
           {accountSignedIn && inboxMember && <NotificationCenter key={inboxMember} closeMenu={closeMenu} />}
           {mode !== "mobile" && account}
-          <Suspense fallback={null}>
-            <PageHelp items={visibleItems} signedIn={accountSignedIn} closeMenu={closeMenu} />
-          </Suspense>
         </div>
       </div>
       <dialog ref={dialog} className="sidebar-menu" id="navigation-panel" aria-label={t("mainMenu")} onClose={() => setMode("closed")}>
