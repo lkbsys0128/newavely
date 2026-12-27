@@ -398,7 +398,7 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
   overflow-wrap: anywhere;
 }
 
-#navigation-panel[open] .nav-list .nav-ministry-teams a {
+#navigation-panel[open] .nav-list .nav-ministry-disclosure a:not(.nav-worship-overview) {
   grid-template-columns: 18px minmax(0, 1fr) 6px;
 }
 
