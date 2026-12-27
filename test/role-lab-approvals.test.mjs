@@ -22,7 +22,7 @@ test("workflow changes probe the app without granting approval or triggering wri
   assert.throws(() => verificationOutputs([workflow, ...added], env, () => { throw new Error("missing ledger"); }), /ledger/);
 });
 
-test("only manually approved, newly added, exact file bytes in the test ledger qualify", () => {
+test("a later verified sync catches up applied manual approvals even with no SQL changes", async () => {
   const env = {
     ROLE_LAB_DB_URL: "postgresql://postgres.xghrctxjtjnnhnpqvzav:dummy@aws-1-us-east-2.pooler.supabase.com:5432/postgres",
     ROLE_LAB_SQL_APPROVALS: [used, stale, approvalKey(older), pending].join(" "),
@@ -30,18 +30,30 @@ test("only manually approved, newly added, exact file bytes in the test ledger q
     ROLE_LAB_APP_PRIVATE_KEY: "never pass to psql",
   };
   const unexpected = () => assert.fail("unexpected ledger call");
-  assert.deepEqual(verifiedApprovals([], env, unexpected), []);
-  assert.deepEqual(verifiedApprovals([{ ...added[0], status: "modified" }], env, unexpected), []);
-  assert.deepEqual(verifiedApprovals(added, { ROLE_LAB_SQL_APPROVALS: stale, ROLE_LAB_AUTO_APPROVALS: used }, unexpected), []);
-  assert.deepEqual(verifiedApprovals(added, env, (cmd, args, opts) => {
+  assert.deepEqual(verifiedApprovals({ ROLE_LAB_SQL_APPROVALS: stale + " " + pending, ROLE_LAB_AUTO_APPROVALS: used }, unexpected), []);
+  const previous = approvalKey(older);
+  const row = target.version + ":" + used;
+  const oldRow = older.version + ":" + previous;
+  const verify = snapshot => verifiedApprovals(snapshot, (cmd, args, opts) => {
     assert.equal(cmd, "psql");
     assert.match(args.at(-1), /^select .*from role_lab_sync\.applied /);
     assert.equal(opts.env.ROLE_LAB_APP_TOKEN, undefined);
     assert.equal(opts.env.ROLE_LAB_APP_PRIVATE_KEY, undefined);
-    return { status: 0, stdout: used + "\n" };
-  }), [used]);
-  for (const result of [{ status: 0, stdout: stale }, { status: 1, stdout: used }]) {
-    assert.throws(() => verifiedApprovals(added, env, () => result), /Cannot confirm/);
+    return { status: 0, stdout: row + "\n" + oldRow + "\n" };
+  });
+  const [output] = verificationOutputs([], env, verify);
+  assert.equal(output, "cleanup=" + previous + " " + used);
+  assert.deepEqual(verificationOutputs(added, env, verify), [output]);
+  const live = variable(env.ROLE_LAB_SQL_APPROVALS);
+  assert.equal(await retireApprovals(output.slice("cleanup=".length), "fixture", live.request), 2);
+  assert.deepEqual(live.writes, [stale + " " + pending]);
+  for (const result of [
+    { status: 0, stdout: row },
+    { status: 0, stdout: oldRow + "\n" + target.version + ":" + stale },
+    { status: 0, stdout: oldRow + "\n" + (target.version + 1) + ":" + used },
+    { status: 1, stdout: row + "\n" + oldRow },
+  ]) {
+    assert.throws(() => verifiedApprovals(env, () => result), /Cannot confirm/);
   }
 });
 
