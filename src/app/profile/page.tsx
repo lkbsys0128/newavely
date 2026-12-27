@@ -44,7 +44,7 @@ export default async function ProfilePage() {
 
         return (
           <MemberDetailPageContent
-            prayerHistory={spaceEnabled && !member.attendanceHistoryHidden &&
+            prayerHistory={spaceEnabled && readyData.user.role !== "member" && !member.attendanceHistoryHidden &&
               (member.id === readyData.currentMemberId || ["owner", "admin"].includes(readyData.user.role)) ? (
               <MemberPrayerHistory actor={{ account: readyData.user.id, member: readyData.currentMemberId }} target={member.id} />
             ) : null}

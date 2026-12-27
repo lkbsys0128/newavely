@@ -906,7 +906,7 @@ test("member status messages are short self-managed dashboard updates", () => {
   assert.doesNotMatch(appGateSource, /data\.user\.role === "member"/);
   assert.match(memberStatusComposerSource, /quickStatusMessages/);
   assert.match(memberStatusComposerSource, /textarea/);
-  assert.match(memberStatusComposerSource, /비우기/);
+  assert.match(memberStatusComposerSource, /t\("profileClear"\)/);
   assert.match(globalCssSource, /member-status-board/);
   assert.match(globalCssSource, /status-composer-panel/);
   assert.match(globalCssSource, /status-quick-list/);

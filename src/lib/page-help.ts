@@ -1,0 +1,255 @@
+import type { Locale } from "./i18n";
+import type { NavItem } from "./navigation";
+import { parseWorshipTeam, type WorshipTeam } from "./worship-workspaces";
+
+type Tip = [label: string, description: string, englishLabel: string, englishDescription: string];
+function localize([label, text, enLabel, enText]: Tip, locale: Locale) {
+  return locale === "ko" ? { label, text } : { label: enLabel, text: enText };
+}
+
+function guide(title: string, englishTitle: string, ...tips: Tip[]) {
+  return (locale: Locale) => ({
+    title: locale === "ko" ? title : englishTitle,
+    tips: tips.map(tip => localize(tip, locale)),
+  });
+}
+
+function withTip(topic: ReturnType<typeof guide>, tip: Tip) {
+  return (locale: Locale) => {
+    const { title, tips } = topic(locale);
+    return { title, tips: [...tips, localize(tip, locale)] };
+  };
+}
+
+const preferences: Tip = ["화면 설정", "메뉴 아래 ‘환경 설정’에서 언어, 테마, 글자 크기를 바꿔요.",
+  "Display", "Open Preferences at the bottom of the menu to change language, theme or text size."];
+const gettingStarted = guide("처음 이용하기", "Getting started",
+  ["바로 보기", "메뉴에서 주보와 오늘의 기도회를 로그인 없이 열 수 있어요.", "Explore", "Open the bulletin or prayer meeting from the menu without signing in."],
+  ["교적 연결", "홈에서 Google로 로그인한 뒤 이름과 순 또는 새가족 주차를 적어 연결을 요청하세요.", "Join", "Sign in with Google on Home and request access with your name and small group or newcomer week."],
+  preferences);
+const pending = guide("교적 연결", "Membership",
+  ["연결 요청", "홈에서 이름과 순 또는 새가족 주차를 입력하세요. 이미 신청했다면 승인 상태를 확인하세요.", "Request access", "Enter your name and group or newcomer week on Home. If you already applied, check your status there."],
+  ["기다리는 동안", "메뉴에서 주보, 오늘의 기도회, 중보기도 요청을 이용할 수 있어요.", "While you wait", "Open the bulletin, prayer meeting or prayer request from the menu."]);
+const guides = {
+  "/": guide("홈", "Home",
+    ["이번 주 소식", "주보를 열어 예배 순서와 광고를 읽고, 다가오는 일정과 이번 달 생일을 살펴보세요.", "This week", "Open the bulletin for the service order and news. Check upcoming events and birthdays on Home."],
+    ["오늘의 한마디", "최근 글 아래 ‘더 보기’를 누르면 이전 글도 볼 수 있어요.", "Daily messages", "Use Show more below the latest messages to read earlier posts."],
+    preferences),
+  "/guide": guide("처음 이용 안내", "Getting started",
+    ["주제별로 보기", "궁금한 항목을 펼쳐 설명과 예시 화면을 확인하세요.", "Browse topics", "Expand a topic for instructions and examples."],
+    ["화면별 도움말", "다른 페이지에서도 상단 ‘사용법’을 누르면 그 화면의 기능을 볼 수 있어요.", "Page help", "Select Help on any page for tips specific to that screen."],
+    preferences),
+  "/bulletin": guide("주보", "Bulletin",
+    ["예배 순서", "예배 순서에서 설교 제목과 성경 본문을 확인하세요.", "Service order", "Check the sermon title and Scripture in the order of worship."],
+    ["광고와 일정", "광고에서 신청 링크를 열고, 달력에서 날짜를 눌러 행사 내용을 보세요.", "News and events", "Follow sign-up links in announcements or select a calendar date for details."],
+    ["나눔", "나눔 탭에서 설교를 돌아보며 질문을 읽어 보세요.", "Discussion", "Open the discussion tab for questions about the sermon."]),
+  sermonText: guide("영문 설교", "English sermon",
+    ["본문 읽기", "설교 날짜와 제목을 확인하고 아래로 내려 전문을 읽으세요.", "Read", "Check the date and title, then scroll through the sermon."],
+    ["주보로 돌아가기", "위쪽 ‘Back to bulletin’을 눌러 주보를 여세요.", "Return", "Select Back to bulletin above the title."]),
+  "/prayer": guide("오늘의 기도회", "Prayer meeting",
+    ["순서지", "찬양과 말씀을 순서대로 따라가세요. 악보나 성경 링크를 누르면 원문이 열려요.", "Follow along", "Follow the songs and readings. Select a score or Scripture link to open it."],
+    ["기도제목 나눔", "출석이 확인된 참석자는 나눔 기간에 이 항목을 펼쳐 읽고 쓸 수 있어요.", "Share requests", "Confirmed attendees can expand prayer sharing to read and post during the sharing period."],
+    ["순서지 공유", "공유 아이콘을 눌러 링크를 복사하거나 QR 코드를 보여 주세요.", "Share the program", "Use the share icon to copy the link or display a QR code."]),
+  "/prayer-request": guide("중보기도 요청", "Prayer requests",
+    ["목사님께만", "개인 요청을 선택하고 메일 앱에서 작성한 뒤 직접 보내세요. 앱에는 기도제목이 저장되지 않아요.", "Pastor only", "Choose a personal request, then write and send it in your mail app. Newavely does not store it."],
+    ["중보기도팀에", "팀 요청에서 익명 또는 이름 공개를 선택하고 기도제목을 작성해 보내세요.", "Prayer team", "Choose anonymous or named sharing, write your request and submit it."],
+    ["공개 범위", "팀 요청은 최고관리자와 중보기도팀 권한이 있는 사람만 볼 수 있어요.", "Who can read it", "Only the owner and authorized prayer team members can read team requests."]),
+  "/calendar": guide("캘린더", "Calendar",
+    ["날짜 찾기", "원하는 달로 이동한 뒤 일정이 있는 날짜를 선택하세요.", "Find a date", "Go to a month and select a date with events."],
+    ["일정 확인", "선택한 날짜의 일정에서 시간과 장소를 확인하세요.", "Plan ahead", "Check the listed times and locations for that day."]),
+  "/community": guide("공동체", "Community",
+    ["주일 출석", "주일 당일 셀프 출석이 열려 있으면 출석을 기록하고 완료 표시를 확인하세요.", "Sunday check-in", "When check-in is open on Sunday, mark your attendance and check for confirmation."],
+    ["모임 찾기", "나의 순이나 오늘의 기도회를 열어 모임별 기록을 확인하세요.", "Gatherings", "Open your group or the prayer meeting for gathering details."]),
+  group: guide("나의 순", "My small group",
+    ["순원 보기", "현재 배정된 순과 순장, 순원을 확인하세요.", "People", "Check your assigned group, leader and members."],
+    ["순모임", "모임 날짜를 골라 출석과 참여 가능한 나눔을 확인하세요.", "Meetings", "Choose a meeting date for attendance and available sharing."]),
+  sharing: guide("기도제목 나눔", "Prayer sharing",
+    ["모임 선택", "모임 날짜와 출석 확인 여부를 먼저 살펴보세요.", "Check the meeting", "Check the date and your attendance status."],
+    ["함께 나누기", "나눔 기간에 참석자에게 공유할 내용을 작성하세요. 내가 쓴 글은 나의 공간에서 다시 볼 수 있어요.", "Share", "Write for attendees during the sharing period. Revisit your posts in My Space."]),
+  prayerAttendance: guide("기도회 출석", "Prayer attendance",
+    ["참석자 확인", "기도회 날짜를 확인하고 이름으로 참석자를 찾으세요.", "Find attendees", "Check the meeting date and search for each attendee by name."],
+    ["출석과 나눔", "실제 참석과 이름 공개 동의를 확인하세요. 출석을 확정하면 해당 회차 나눔을 볼 수 있어요.", "Confirm", "Verify attendance and consent to share names. Confirmation grants access to that meeting’s sharing."]),
+  "/space": guide("나의 공간", "My Space",
+    ["나의 노트", "최근 노트를 열거나 나의 노트에서 지난 설교와 묵상 기록을 찾으세요.", "Notes", "Open a recent note or browse earlier sermon and reflection notes."],
+    ["나의 기록", "함께 나눈 기도제목과 출석 기록을 각각 열어 보세요.", "History", "Open your shared prayers or attendance history."]),
+  "/space/notes": guide("나의 노트", "My notes",
+    ["종류 선택", "주일 설교와 기도회 묵상 중 원하는 종류를 고르세요.", "Filter", "Choose sermon notes or prayer meeting reflections."],
+    ["다시 읽기", "날짜와 제목으로 노트를 찾아 메모와 답변을 확인하세요.", "Read", "Find a note by date and title to review your thoughts and answers."]),
+  "/space/attendance": guide("나의 출석 기록", "My attendance",
+    ["기록 읽기", "날짜별 예배, 순모임, 기도회 표시를 위쪽 범례와 비교하세요.", "Read the symbols", "Use the key to read attendance for worship, groups and prayer meetings."],
+    ["이전 기록", "‘지난 기록’으로 이동하면 더 오래된 날짜를 볼 수 있어요.", "Earlier dates", "Use Older records to see previous dates."]),
+  "/space/prayers": guide("함께 나눈 기도제목", "Shared prayers",
+    ["내가 쓴 글", "모임 종류와 월을 선택해 내가 작성한 기도제목을 찾으세요.", "My posts", "Choose the gathering type and month to find your requests."],
+    ["나눔 종료 후", "참석자 공유가 끝나도 내가 쓴 기도제목은 여기에서 다시 볼 수 있어요.", "After sharing ends", "You can still read your own posts here after attendee access ends."]),
+  "/links": guide("중요 링크", "Useful links",
+    ["링크 찾기", "제목과 설명에서 필요한 자료를 찾으세요.", "Find a resource", "Look for the resource by title and description."],
+    ["열기", "링크를 누르면 해당 사이트나 신청 양식으로 이동해요.", "Open", "Select a link to visit the site or form."]),
+  "/profile": guide("내 프로필", "My profile",
+    ["내 정보", "이름과 소속 순을 확인하고 ‘아바타 변경’에서 내 아이콘을 고르세요.", "My details", "Check your name and group. Select Change avatar to choose an icon."],
+    ["나의 출석", "조회 기간을 고르고 날짜를 눌러 출석 기록을 보세요.", "Attendance", "Choose a date range and select a date to see your attendance."]),
+  "/feedback": guide("피드백", "Feedback",
+    ["작성", "작성 화면에서 종류를 고르고 제목과 내용을 적어 보내세요.", "Compose", "Choose a category, add a title and message, then send."],
+    ["처리 상태", "목록에서 보낸 글과 처리 상태를 확인하세요.", "Status", "Return to the list to check progress."]),
+  "/privacy": guide("개인정보처리방침", "Privacy policy",
+    ["정보 확인", "궁금한 항목을 펼쳐 어떤 정보를 왜 사용하는지 확인하세요.", "Data use", "Review what information is used and why."],
+    ["보관과 문의", "보관 기간과 개인정보 관련 요청 방법을 살펴보세요.", "Retention", "Find retention periods and how to make a privacy request."]),
+  "/operations/overview": guide("운영 현황", "Operations",
+    ["현황 보기", "멤버와 출석 통계를 확인하고 집계 기간을 살펴보세요.", "Overview", "Review membership and attendance totals and the reporting period."],
+    ["명단 확인", "순과 사역팀별로 소속 멤버를 확인하세요.", "Rosters", "Review members by small group and ministry team."]),
+  "/members": guide("멤버", "Members",
+    ["멤버 찾기", "이름으로 검색하거나 필터로 명단을 좁히세요.", "Search", "Search by name or narrow the list with filters."],
+    ["상세보기", "같은 이름이 있으면 소속 순을 확인한 뒤 상세보기를 여세요.", "Details", "Check the group to distinguish similar names, then open member details."]),
+  member: guide("멤버 상세", "Member details",
+    ["기본 정보", "이름과 소속 순, 교적 상태를 확인하세요.", "Profile", "Check the name, group and membership status."],
+    ["출석 기록", "출석 요약에서 기간별 기록을 살펴보세요.", "Attendance", "Review attendance for the selected period."]),
+  "/groups": guide("순 관리", "Small groups",
+    ["순 찾기", "순 이름과 순장을 확인해 원하는 순을 찾으세요.", "Find a group", "Identify a group by its name and leader."],
+    ["배정 확인", "순원 명단을 확인하고 배정이 필요한 멤버를 살펴보세요.", "Assignments", "Review the roster and check who still needs a group."]),
+  "/attendance": guide("출석", "Attendance",
+    ["회차 선택", "날짜와 출석 종류를 먼저 확인하세요.", "Choose a session", "Check the date and attendance type first."],
+    ["출석 체크", "이름이나 순으로 찾고 실제 참석한 멤버의 출석을 표시하세요.", "Check in", "Search by name or group and mark those who attended."],
+    ["다시 확인", "출석 요약에서 미확인 기록과 사유를 살펴보세요.", "Review", "Check unconfirmed entries and reasons in the attendance summary."]),
+  "/new-family": guide("새가족", "Newcomers",
+    ["신청 확인", "신청자 이름을 선택해 등록 정보와 진행 상태를 확인하세요.", "Applications", "Select an applicant to review details and progress."],
+    ["수료 등록", "수료한 분은 기존 멤버와 중복되지 않는지 확인한 뒤 멤버로 등록하고 순을 배정하세요.", "Graduation", "Check for an existing member before registering a graduate and assigning a group."]),
+  "/permissions": guide("내 권한·요청", "My access",
+    ["권한 확인", "현재 사용할 수 있는 기능을 확인하세요.", "Review", "Check which features you can use."],
+    ["추가 요청", "필요한 권한을 선택해 요청하고 처리 상태를 확인하세요.", "Request", "Select the access you need, submit a request and check its status."]),
+  manageAccess: guide("권한 관리", "Manage access",
+    ["요청 검토", "요청자와 필요한 기능을 확인하고 승인 여부를 결정하세요.", "Review", "Check the requester and requested feature before deciding."],
+    ["멤버별 권한", "대상 멤버를 찾아 현재 역할과 개별 권한을 확인한 뒤 변경하세요.", "By member", "Find the member and review their role and grants before making changes."]),
+  "/audit": guide("감사 로그", "Audit log",
+    ["기록 찾기", "작업자 또는 대상 멤버를 고르고 기간과 작업 종류로 검색하세요.", "Search", "Filter by actor or affected member, date range and action."],
+    ["변경값", "기록을 열어 변경 전후 값을 비교하세요.", "Changes", "Open a record to compare before and after values."]),
+  "/pastoral": guide("목회실", "Pastoral desk",
+    ["주간 광고", "이번 주일의 광고를 열어 내용을 검토하세요.", "Announcements", "Open this Sunday’s announcements to review them."],
+    ["성도 돌봄", "돌봄 중, 잦은 결석, 출석 미확인을 구분해 명단을 확인하세요.", "Care", "Review care, repeated absences and unconfirmed attendance separately."]),
+  "/pastoral/care": guide("연락이 필요한 성도", "Pastoral contacts",
+    ["연락 대상", "배정된 명단에서 연락 필요 여부를 확인하세요.", "Review", "Check which of your assigned contacts need a call."],
+    ["전화하기", "전화번호가 링크로 표시되면 눌러 통화를 시작할 수 있어요.", "Call", "Select a linked phone number to open the dialer."]),
+  "/sermons": guide("설교 자료", "Sermon materials",
+    ["주일 선택", "설교할 날짜를 확인하고 제목과 본문을 작성해 저장하세요.", "Prepare", "Check the Sunday, enter the title and text, then save."],
+    ["주보 반영", "주보에서 저장한 버전을 불러와 검토하세요. 설교를 수정해도 게시된 주보는 그대로예요.", "Bulletin", "Import the saved version in the bulletin editor. Later edits do not change the published bulletin."]),
+  "/role-lab": guide("역할 체험", "Role preview",
+    ["체험 시작", "체험 환경에서 역할과 계정을 선택해 해당 화면을 확인하세요.", "Start", "Select a role and account in the preview environment."],
+    ["운영 복귀", "확인을 마치면 운영 사이트로 돌아가는 링크를 누르세요.", "Return", "Use the return link to go back to the live site."]),
+  "/worship": guide("이번 주 예배 준비", "Worship preparation",
+    ["먼저 할 일", "날짜 옆 화살표로 주일을 고르고 ‘먼저 할 일’에서 다음 업무를 여세요.", "Do next", "Choose a Sunday with the date arrows and open the task under Do next."],
+    ["팀별 준비", "팀을 선택해 자료와 진행 상태를 확인하세요. ‘전체 진행상황’으로 돌아와도 날짜는 유지돼요.", "Team tasks", "Select a team for materials and progress. All progress returns to the same Sunday."],
+    ["광고 확정", "광고 슬라이드, 주보, 사회자 대본을 마무리하려면 이번 주 광고가 먼저 확정돼야 해요.", "Approval", "Confirm announcements before finishing the slides, bulletin and host script."]),
+  script: guide("사회자 대본", "Host script",
+    ["예배 전", "해당 주일의 공개본을 열고 호명할 이름과 시간, 장소를 확인하세요.", "Before worship", "Open the published script for your Sunday and check names, times and locations."],
+    ["전체 화면", "‘전체 화면’을 누르면 본문만 보여요. 본문을 한 번 누르면 닫기 버튼이 나타나요.", "Full screen", "Select Full screen to read just the text. Tap the text to show the close button."]),
+  sermon: guide("설교 원문", "Sermon source",
+    ["주일 확인", "예배 날짜와 설교 제목을 먼저 확인하세요.", "Verify Sunday", "Check the service date and sermon title."],
+    ["원본 보기", "연결된 원본을 열어 본문과 준비 상태를 확인하세요.", "Source", "Open the linked source and check the text and preparation status."]),
+  diagnose: guide("자료 진단", "Source diagnostics",
+    ["자료 확인", "선택한 주일과 각 자료의 연결 상태를 살펴보세요.", "Check sources", "Check the selected date and each source’s connection status."],
+    ["문제 찾기", "누락되거나 중복된 자료가 있으면 원본 위치를 확인하세요. 진단은 읽기 전용이에요.", "Troubleshoot", "Check the source for missing or duplicate items. This report is read-only."]),
+  music: guide("찬양 콘티", "Worship setlist",
+    ["송폼 읽기", "화살표 순서대로 연주하세요. ×2는 두 번 반복, 4마디는 연주 길이예요.", "Follow the arrows", "Read left to right. ×2 means play twice and 4 bars is the length of the section."],
+    ["파트별 가사", "곡 아래 ‘파트별 가사’를 펼쳐 각 구간의 가사를 확인하세요.", "Section lyrics", "Expand the lyrics under a song to check each section."]),
+  service: guide("예배운영팀", "Service team",
+    ["가사 순서 보기", "곡을 눌러 가사가 나오는 순서와 반복 횟수를 확인하세요. 다시 누르면 접혀요.", "Lyrics order", "Select a song to see the lyric sequence and repeats. Select it again to collapse."],
+    ["가사 TXT", "곡 옆 ‘가사 TXT’를 누르면 반복 순서까지 반영된 파일을 받아요.", "Download", "Use the TXT button next to a song for lyrics in order, including repeats."],
+    ["예배 자료", "업무를 펼쳐 이번 주 광고, 슬라이드, 주보의 상태와 인계 메모를 확인하세요.", "Materials", "Open a task to check announcements, slides, bulletin status and handoff notes."]),
+  sync: guide("주보 동기화", "Bulletin sync",
+    ["변경점 검토", "주일이 맞는지 확인하고 설교, 찬양, 광고를 주보 초안과 비교하세요.", "Review", "Check the date and compare the sermon, songs and announcements with the draft."],
+    ["초안 반영", "유지할 내용과 바꿀 내용을 선택하세요. 초안에 적용한 뒤에는 게시 전 다시 확인하세요.", "Apply", "Choose what to keep or update. Review the draft before publishing."]),
+  "/worship/announcements/templates": guide("광고 템플릿", "Announcement templates",
+    ["지난 광고", "지난 광고를 불러와 다시 쓸 내용을 선택하세요.", "Past notices", "Load past announcements and choose a notice to reuse."],
+    ["저장 전 검토", "이름과 날짜, 신청 링크를 확인하고 반복해서 쓸 문구만 템플릿으로 저장하세요.", "Review", "Check names, dates and links. Save only the reusable text as a template."]),
+};
+
+const teamTitles = {
+  music: ["찬양팀", "Worship team"], service: ["예배운영팀", "Service team"],
+  welcome: ["웰컴팀", "Welcome team"], groups: ["순팀", "Small groups team"], admin: ["행정팀", "Administration team"],
+} as const satisfies Record<WorshipTeam, readonly [string, string]>;
+
+function teamGuide(team: WorshipTeam, ministry: boolean) {
+  const [ko, en] = teamTitles[team];
+  const shortcuts: Record<WorshipTeam, Tip> = {
+    welcome: ["새가족", "업무 바로가기에서 새가족 신청과 예배 추가 출석을 확인하세요.", "Newcomers", "Use the available shortcuts for applications and extra worship attendance."],
+    groups: ["순모임", "업무 바로가기에서 일정, 순 관리, 출석 중 필요한 항목을 여세요.", "Group meetings", "Use the available shortcuts for dates, groups and attendance."],
+    admin: ["일정과 링크", "업무 바로가기에서 캘린더나 중요 링크를 여세요.", "Dates and links", "Use the available shortcuts for the calendar or useful links."],
+    music: ["찬양곡 선정", "이 주의 준비에서 찬양곡 선정을 열어 콘티와 송폼을 확인하세요.", "Setlist", "Open song selection under team tasks for the setlist and arrangement."],
+    service: ["주간 광고", "광고를 열어 이번 주 내용을 확인하거나 이 주의 준비에서 자료별로 이동하세요.", "Announcements", "Open announcements to review this week’s notices or select a task for its materials."],
+  };
+  return guide(ko, en, ministry
+    ? ["이번 주 예배 준비", "상단 바로가기로 우리 팀의 주일별 준비 화면을 여세요.", "Prepare for Sunday", "Open worship preparation at the top to see your team’s weekly page."]
+    : ["주일 선택", "날짜 옆 화살표로 확인할 주일을 고르세요.", "Select Sunday", "Use the arrows beside the date to choose a Sunday."], shortcuts[team]);
+}
+
+const scriptEditorTip: Tip = ["대본 작성", "편집 담당자는 광고 확정 후 AI로 대본을 만들고, 검토한 초안을 저장한 뒤 공개하세요.", "For editors", "Once announcements are confirmed, generate the script, review and save the draft, then publish it."];
+
+const musicEditorTip: Tip = ["콘티 편집", "동기화한 곡과 순서를 확인해 편집기에 적용하세요. 초안을 저장한 뒤 확정할 수 있어요.", "For editors", "When syncing a document, review the order, apply it to the editor, save the draft and confirm."];
+
+function announcementGuide(mode?: string) {
+  const check: Tip = ["주일 선택", "날짜 옆 화살표로 주일을 고르고 광고의 확정 상태를 확인하세요.", "Service date", "Use the arrows to select a Sunday and check approval status."];
+  const review: Tip = ["내용 확인", "예배 시작과 예배 후 광고를 구분해 순서와 내용을 살펴보세요.", "Review", "Check the order and wording of the opening and closing announcements."];
+  const tips: Tip[] = [check];
+  if (mode === "approve") {
+    tips.push(review, ["광고 확정", "이름, 날짜, 장소를 검토한 뒤 ‘광고 확정하기’를 누르세요. 주보 게시는 별도예요.", "Approve", "Verify names, dates and places before confirming. The bulletin is published separately."]);
+  } else if (mode === "edit" || mode === "share") {
+    tips.push(["초안 저장", "항목과 순서를 확인해 저장하세요. 시트에서 다시 불러오면 기존 광고가 교체돼요.", "Save a draft", "Check the items and order before saving. Importing from the sheet replaces existing announcements."]);
+    if (mode === "share") tips.push(["검토 요청", "‘검토 링크 복사’를 눌러 확정 담당자에게 링크를 전달하세요.", "Request review", "Select Copy review link and send the link to the approver."]);
+  } else tips.push(review);
+  return guide("주간 광고", "Weekly announcements", ...tips);
+}
+
+const statusTip: Tip = ["상태 변경", "‘상태 변경’에서 진행 상태를 고르고 ‘상태 저장’을 누르세요. 담당자와 인계 메모도 남길 수 있어요.",
+  "Change status", "Select Change status, choose a status and save. You can also add an assignee and handoff note."];
+
+function serviceTask(task: string | null, edit: boolean) {
+  const title = task === "sermonSlides" ? ["설교 슬라이드", "Sermon slides"] :
+    task === "adSlides" ? ["광고 슬라이드", "Announcement slides"] :
+    task === "ads" ? ["이번 주 광고", "Weekly announcements"] :
+    task === "bulletin" ? ["주보 준비", "Bulletin preparation"] : null;
+  if (!title) {
+    if (!edit) return guides.service;
+    return guide("예배운영팀", "Service team",
+      ["찬양 가사", "곡을 눌러 순서와 반복 횟수를 확인하고 ‘가사 TXT’로 파일을 받으세요.", "Song lyrics", "Select a song to check repeats and order, then use the TXT button to download."],
+      ["예배 자료", "광고를 먼저 확정하고 광고 슬라이드와 주보를 마무리하세요.", "Materials", "Make sure announcements are approved before finalizing announcement slides and the bulletin."],
+      statusTip);
+  }
+  const topic = guide(title[0], title[1],
+    ["준비 상태", "해당 주일의 업무를 펼쳐 담당자와 준비 상태, 인계 메모를 확인하세요.", "Status", "Expand the task for the selected Sunday to check its owner, status and handoff notes."],
+    task === "ads" ? ["주간 광고", "주간 광고를 열어 순서와 확정 여부를 확인하세요.", "Announcements", "Open weekly announcements to check the order and approval status."] :
+    task === "bulletin" ? ["주보 확인", "초안과 게시 상태를 구분하세요. 동기화한 내용은 초안에서 먼저 확인해요.", "Check the bulletin", "Check whether the bulletin is a draft or published. Review synced content in the draft."] :
+    ["슬라이드 확인", "원본이 연결돼 있으면 열어 설교 또는 확정된 광고와 대조하세요.", "Review slides", "Open the linked file when available and check it against the sermon or approved announcements."]);
+  return edit && task !== "ads" ? withTip(topic, statusTip) : topic;
+}
+
+type Query = Pick<URLSearchParams, "get" | "has">;
+
+export function pageHelp(path: string, query: Query, items: readonly NavItem[], signedIn: boolean, mode?: string) {
+  const member = items.some(item => item.href === "/profile");
+  if (path.startsWith("/bulletin/sermon/")) return guides.sermonText;
+  if (path === "/worship/preview/announcements" || path === "/worship/announcements") return announcementGuide(mode);
+  if (path === "/worship/preview/bulletin-sync" || (path === "/bulletin" && member && query.get("worshipSync") === "1")) return guides.sync;
+  if (path === "/worship" || path === "/worship/preview" || path.startsWith("/worship/teams/")) {
+    const team = parseWorshipTeam(path === "/worship/preview" ? query.get("team") ?? undefined : path.split("/")[3]);
+    if (team === "music") return mode === "edit" ? withTip(guides.music, musicEditorTip) : guides.music;
+    if (team === "service") return serviceTask(query.get("task"), mode === "edit");
+    if (team) return teamGuide(team, false);
+    if (query.get("diagnose") === "1") return guides.diagnose;
+    if (query.get("task") === "script") return mode === "edit" ? withTip(guides.script, scriptEditorTip) : guides.script;
+    if (query.get("task") === "sermon") return mode === "edit" ? withTip(guides.sermon, statusTip) : guides.sermon;
+    return guides["/worship"];
+  }
+  if (path.startsWith("/ministry/")) {
+    const team = parseWorshipTeam(path.split("/")[2]);
+    if (team) return teamGuide(team, true);
+  }
+  if (!member && (path === "/" || path === "/community" || path === "/space" || path.startsWith("/space/"))) {
+    return signedIn ? pending : gettingStarted;
+  }
+  if (path === "/community") {
+    if (query.has("attendance")) return guides.prayerAttendance;
+    if (query.has("session") || query.has("prayer") || query.get("kind") === "prayer") return guides.sharing;
+    if (query.get("kind") === "group") return guides.group;
+  }
+  if (path === "/permissions" && items.some(item => item.messageKey === "navPermissionsManage")) return guides.manageAccess;
+  if (path.startsWith("/members/")) return guides.member;
+  return Object.hasOwn(guides, path) ? guides[path as keyof typeof guides] : gettingStarted;
+}

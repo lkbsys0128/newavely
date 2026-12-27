@@ -12,6 +12,8 @@ import { TabTransition } from "./tab-transition";
 
 type View = { id: string; label: MessageKey; aliases?: string[]; navigation?: boolean };
 const sectionIcons: Partial<Record<MessageKey, LucideIcon>> = {
+  profile: IdCard,
+  profileSettings: Settings2,
   viewBasicInfo: IdCard,
   viewUpdates: MessageSquareText,
   viewLinkAccount: Link2,

@@ -2,6 +2,7 @@
 
 
 import Link from "next/link";
+import { MemberSelfProfile } from "./member-self-profile";
 import { useActionState, useState } from "react";
 import { PageView, PageViews } from "@/components/page-views";
 import { MemberLastAttendance } from "@/components/member-last-attendance";
@@ -152,6 +153,74 @@ export function MemberDetailPageContent({
   const rejectedLinkRequest = currentMemberLinkRequests.find((request) => request.status === "rejected");
   const linkableMembers = assignableMembers.filter((item) => item.id !== member.id && !item.authUserId);
 
+  const identityFields = (
+    <>
+      <input name="id" type="hidden" value={member.id} />
+      <label>
+        {t("profileKoreanName")}
+        <input name="name" required defaultValue={member.name} disabled={!canEditProfile} />
+      </label>
+      <label>
+        {t("profileEnglishName")}
+        <input
+          name="englishName"
+          defaultValue={typeof member.customFields.english_name === "string" ? member.customFields.english_name : ""}
+          disabled={!canEditProfile}
+          placeholder="Daniel"
+        />
+      </label>
+      <label>
+        {t("profileEmail")}
+        <input name="email" type="email" defaultValue={member.email} disabled={!canEditProfile} />
+      </label>
+      <label>
+        {t("profilePhone")}
+        <input name="phone" required defaultValue={member.phone} disabled={!canEditProfile} />
+      </label>
+    </>
+  );
+  const registrationFields = (
+    <>
+      <label>
+        {t("profileBaptism")}
+        <BaptismStatusSelect value={member.baptismStatus} disabled={!canEditProfile} />
+      </label>
+      <label className="full-width">
+        {t("profileNotes")}
+        <textarea name="notes" defaultValue={member.notes} disabled={!canEditProfile} />
+      </label>
+    </>
+  );
+  const extraFields = (
+    <>
+      {additionalFieldDefinitions.map((field) => (
+        <label key={field.id} className={field.fieldType === "boolean" ? "checkbox-label" : undefined}>
+          {field.label}
+          {field.isSensitive ? <span className="field-note">{t("profileSensitive")}</span> : null}
+          <CustomFieldInput
+            field={field}
+            value={member.customFields[field.key]}
+            customFields={member.customFields}
+            disabled={!canEditProfile}
+          />
+        </label>
+      ))}
+    </>
+  );
+
+  if (personalProfile && user.role === "member" && member.authUserId === user.id &&
+      !showLinkRequest && (member.status === "active" || member.status === "care")) {
+    return (
+      <MemberSelfProfile key={member.id} member={member} loginEmail={user.email}
+        ministries={selectedMinistries} message={currentStatusMessage} withdrawalPanel={withdrawalPanel}
+        additionalFields={additionalFieldDefinitions.length ? extraFields : null}>
+        {identityFields}
+        <label>{t("profileAddress")}<input name="address" defaultValue={member.address} /></label>
+        {registrationFields}
+      </MemberSelfProfile>
+    );
+  }
+
   return (
     <div className={personalProfile ? "editor-workspace profile-workspace" : "editor-workspace"} data-editor-active={canEditProfile ? "true" : undefined}>
       <header className="topbar workspace-heading">
@@ -254,28 +323,7 @@ export function MemberDetailPageContent({
             <span>{canEditProfile ? "수정 가능" : "읽기 전용"}</span>
           </div>
           <EditableForm key={`profile-${member.id}`} canEdit={canEditProfile} busy={isSavingProfile} action={profileAction} className="management-form">
-            <input name="id" type="hidden" value={member.id} />
-            <label>
-              한국 이름
-              <input name="name" required defaultValue={member.name} disabled={!canEditProfile} />
-            </label>
-            <label>
-              영어 이름
-              <input
-                name="englishName"
-                defaultValue={typeof member.customFields.english_name === "string" ? member.customFields.english_name : ""}
-                disabled={!canEditProfile}
-                placeholder="예: Daniel"
-              />
-            </label>
-            <label>
-              이메일
-              <input name="email" type="email" defaultValue={member.email} disabled={!canEditProfile} />
-            </label>
-            <label>
-              연락처
-              <input name="phone" required defaultValue={member.phone} disabled={!canEditProfile} />
-            </label>
+            {identityFields}
             <label>
               순
               <select name="groupId" defaultValue={member.groupId ?? ""} disabled={!canManageMembers}>
@@ -330,14 +378,7 @@ export function MemberDetailPageContent({
                 ))}
               </select>
             </label>
-            <label>
-              세례/등록
-              <BaptismStatusSelect value={member.baptismStatus} disabled={!canEditProfile} />
-            </label>
-            <label className="full-width">
-              메모
-              <textarea name="notes" defaultValue={member.notes} disabled={!canEditProfile} />
-            </label>
+            {registrationFields}
             <div className="form-actions full-width">
               <ActionMessage state={profileState} />
               <button className="primary-button" type="submit" disabled={!canEditProfile || isSavingProfile}>
@@ -357,18 +398,7 @@ export function MemberDetailPageContent({
           {teamAssignmentPanel}
           <EditableForm key={`fields-${member.id}`} canEdit={canEditProfile} busy={isSavingCustomFields} action={customFieldsAction} className="management-form">
             <input name="id" type="hidden" value={member.id} />
-            {additionalFieldDefinitions.map((field) => (
-              <label key={field.id} className={field.fieldType === "boolean" ? "checkbox-label" : undefined}>
-                {field.label}
-                {field.isSensitive ? <span className="field-note">민감</span> : null}
-                <CustomFieldInput
-                  field={field}
-                  value={member.customFields[field.key]}
-                  customFields={member.customFields}
-                  disabled={!canEditProfile}
-                />
-              </label>
-            ))}
+            {extraFields}
             {additionalFieldDefinitions.length === 0 ? (
               <article className="care-item full-width">
                 <div className="person-block">
@@ -703,12 +733,13 @@ function JobFieldInput({ name, value, disabled }: { name: string; value: unknown
 }
 
 function BaptismStatusSelect({ value, disabled }: { value: unknown; disabled: boolean }) {
+  const { t } = useLanguage();
   const normalizedValue = normalizeBaptismStatus(value);
 
   return (
     <select name="baptismStatus" defaultValue={normalizedValue} disabled={disabled}>
-      <option value="">미입력</option>
-      {baptismStatusOptions.map((option) => (
+      <option value="">{t("profileEmpty")}</option>
+      {appendCurrentOption(baptismStatusOptions, normalizedValue).map((option) => (
         <option key={option} value={option}>
           {option}
         </option>

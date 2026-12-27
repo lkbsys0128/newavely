@@ -1,4 +1,10 @@
 export const profileKo = {
+  profileSettings: "계정 설정", profileLogin: "로그인 계정", profileKoreanName: "한국 이름", profileEnglishName: "영어 이름",
+  profileEmail: "이메일", profilePhone: "연락처", profileAddress: "주소", profileBaptism: "세례/등록", profileNotes: "메모",
+  profileEmpty: "미입력", profileEditInfo: "기본 정보 수정", profileSensitive: "민감",
+  profileToday: "오늘의 한마디", profileQuick: "빠른 한마디", profileClear: "비우기", profileRemaining: "{count}자 남음",
+  profileOverLimit: "{count}자 줄여주세요", profileExample: "예: 오늘은 기도 부탁이 있어요.",
+  profileQuickPrayer: "기도 부탁이 있어요", profileQuickThanks: "오늘 감사한 하루", profileQuickBusy: "이번 주 조금 바빠요", profileQuickShare: "함께 나누고 싶어요",
   avatarCross: "은혜의 십자가", avatarChurch: "우리 교회", avatarBible: "생명의 말씀", avatarFish: "믿음의 물고기", avatarWheat: "감사의 밀", avatarGrapes: "포도나무", avatarHeart: "사랑의 마음", avatarPrayer: "따뜻한 기도", avatarFlame: "성령의 불꽃", avatarSunrise: "부활의 아침", avatarRainbow: "약속의 무지개", avatarAnchor: "소망의 닻", avatarCrown: "생명의 면류관", avatarStar: "베들레헴의 별", avatarGift: "은혜의 선물", avatarPraise: "기쁨의 찬양", avatarShield: "믿음의 방패", avatarFootsteps: "주님과 동행", avatarLamp: "말씀의 등불", avatarSprout: "자라나는 믿음",
   calendarBulletinSource: "주보 일정", calendarBulletinUnavailable: "주보 일정을 불러오지 못했습니다. 기존 일정은 계속 볼 수 있습니다.", calendarBulletinOpen: "주보에서 보기", calendarCombinedEvents: "공동체 일정",
 
@@ -18,6 +24,12 @@ profileAvatarSave: "저장", profileAvatarSaving: "저장 중…", profileAvatar
 };
 
 export const profileEn: Record<keyof typeof profileKo, string> = {
+  profileSettings: "Account", profileLogin: "Signed in as", profileKoreanName: "Korean name", profileEnglishName: "English name",
+  profileEmail: "Email", profilePhone: "Phone", profileAddress: "Address", profileBaptism: "Baptism / registration", profileNotes: "Notes",
+  profileEmpty: "Not provided", profileEditInfo: "Edit basic info", profileSensitive: "Sensitive",
+  profileToday: "Today’s update", profileQuick: "Quick updates", profileClear: "Clear", profileRemaining: "{count} left",
+  profileOverLimit: "Remove {count} characters", profileExample: "Example: I could use some prayer today.",
+  profileQuickPrayer: "Please pray for me", profileQuickThanks: "Grateful for today", profileQuickBusy: "It’s a busy week", profileQuickShare: "I’d love to share",
   avatarCross: "Cross of grace", avatarChurch: "Our church", avatarBible: "Living Word", avatarFish: "Fish of faith", avatarWheat: "Grateful harvest", avatarGrapes: "The true vine", avatarHeart: "Heart of love", avatarPrayer: "Gentle prayer", avatarFlame: "Holy Spirit flame", avatarSunrise: "Resurrection morning", avatarRainbow: "Rainbow promise", avatarAnchor: "Anchor of hope", avatarCrown: "Crown of life", avatarStar: "Bethlehem star", avatarGift: "Gift of grace", avatarPraise: "Joyful praise", avatarShield: "Shield of faith", avatarFootsteps: "Walking with Jesus", avatarLamp: "Lamp of the Word", avatarSprout: "Growing faith",
   calendarBulletinSource: "From the bulletin", calendarBulletinUnavailable: "Bulletin events could not be loaded. Existing events are still available.", calendarBulletinOpen: "View bulletin", calendarCombinedEvents: "Community events",
 
