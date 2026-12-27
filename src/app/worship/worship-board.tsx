@@ -3,16 +3,18 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleDashed, Clock3, RefreshCw, X, ExternalLink, CloudDownload, ScanSearch } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleDashed, CircleHelp, Clock3, RefreshCw, ExternalLink, CloudDownload, ScanSearch } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
-import { isSunday, labels, recentSteps, shiftWeek, stateLabels, states, steps,
+import { isSunday, labels, recentSteps, shiftWeek, stateLabels, steps,
   type Step, type Task, type Update, type Week } from "@/lib/weekly-worship";
-import { adsConfirmed, materialLabel, needsReview, sheetErrorLabel, usesAds, type Notice } from "@/lib/worship-materials";
+import { adsConfirmed, materialLabel, needsReview, sheetErrorLabel, type Notice } from "@/lib/worship-materials";
+import { worshipTaskProgress, worshipWaitsForAds } from "@/lib/worship-progress";
 import { announcementWorkspaceHref } from "@/lib/announcements";
 import { tasksForWorshipView, worshipHref, worshipTeamIds, worshipTeams,
   type WorshipPreviewParams, type WorshipTeam, type WorshipView } from "@/lib/worship-workspaces";
+import { WorshipTaskStatusForm } from "./worship-task-status-form";
 import { WorshipOverview, WorshipTeamShortcuts } from "./worship-overview";
 import { readWorshipTeamWeek, refreshWorshipWeek, setNextWorshipOpen, worshipAction } from "./actions";
 import { scriptIssue, type ScriptPosition } from "@/lib/worship-mc";
@@ -58,6 +60,10 @@ function taskFields(week: Week, key: Step) {
 export function WorshipBoard({ initial, current, team, task, musicPlan, songExports, previewSongs,
   preview, previewParams, scriptSample, shortcuts = [], permittedTeams, canDiagnose = false, canSyncBulletin = false }: BoardProps) {
   const { locale, t } = useLanguage();
+  const guideId = useId();
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [savedTask, setSavedTask] = useState<Step>();
+  const taskButtons = useRef<Partial<Record<Step, HTMLButtonElement | null>>>({});
   const router = useRouter();
   const scopedTeam = permittedTeams ? team : undefined;
   const availableTeams = permittedTeams ?? worshipTeamIds;
@@ -83,8 +89,11 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
   const hostPage = task === "script";
   const script = tasks.script;
   const finalScript = hostPage && !needsReview(week, "script") && adsConfirmed(week) ? script?.published : undefined;
-  const shownTasks = team ? tasksForWorshipView(team).filter(key => key !== "music" || !musicPlan) : task ? [task] : [];
-  const done = steps.filter(key => tasks[key]?.state === "done" && !needsReview(week, key)).length;
+  const teamTasks = team ? tasksForWorshipView(team) : [];
+  const shownTasks = team ? teamTasks.filter(key => key !== "music" || !musicPlan) : task ? [task] : [];
+  const guideTask = musicPlan?.editable ? "wwGuideSetlist" : team && !teamTasks.length ? "wwGuideShortcuts"
+    : hostPage && editor ? "wwGuideHost" : editor ? "wwGuideStatus" : "wwGuideRead";
+  const done = steps.filter(key => worshipTaskProgress(week, key) === "done").length;
   const { materials, checked } = week;
   const incomplete = materials?.docsError || materials?.driveError || (materials?.sheetError && !materials.sheetIssue);
   const recent = recentSteps(tasks);
@@ -114,6 +123,10 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
     }, 0);
     return () => window.clearTimeout(restore);
   }, [demoKey, initial.day, initial.editor, task]);
+
+  useEffect(() => {
+    if (savedTask && !busy) taskButtons.current[savedTask]?.focus();
+  }, [busy, savedTask]);
 
   function updateWeek(next: Week) {
     setWeek(next);
@@ -204,8 +217,10 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
   function beforeNavigate(event: { preventDefault: () => void }) {
     if (busy || !canLeave()) event.preventDefault();
   }
-  function toggle(key:Step) {
+  function toggle(key:Step, focusRow = false) {
     if (!canLeave()) return;
+    if (focusRow) taskButtons.current[key]?.focus();
+    setSavedTask(undefined);
     setOpen(open===key ? undefined : key);
     setDraft(taskFields(week, key));
     setVerified(false);
@@ -233,6 +248,7 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
 
   async function change(key?: Step, sync = false, publish = false) {
     if (busy || (!key && !canLeave())) return;
+    setSavedTask(undefined);
     setBusy(true);
     setChecking(sync);
     setPosition(undefined);
@@ -282,7 +298,10 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
         setDraft(fields(next.tasks.script));
         setOpen(next.tasks.script?.state==="done" && next.tasks.script.published &&
           !needsReview(next,"script") && adsConfirmed(next) ? undefined : "script");
-      } else setOpen(undefined);
+      } else {
+        setOpen(undefined);
+        if (key && !hostPage) setSavedTask(key);
+      }
       setNotice(syncDeferred ? "worshipSyncSourceSaved" : key ? "wwSaved" : "wwRefreshed");
     } catch {
       setError("wwError");
@@ -304,28 +323,31 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
       <CloudDownload size={16} aria-hidden/>{t(checking?"wwSyncing":"wwSync")}
     </button>}
   </div>;
-  const heading = team ? worshipTeams[team].title : task ? (task === "script" ? "wwScriptText" : labels[task][0]) : "wwTitle";
+  const heading = team ? worshipTeams[team].title : task ? (task === "script" ? "wwScriptText" : labels[task][0]) : "wwProgressTitle";
   return <div className={`${css.board} ${dashboard ? css.dashboard : ""}`} lang={locale}
     aria-busy={busy} data-editor-active={editor && open ? "true" : undefined}>
     <header>
-      {!dashboard && (!scopedTeam || availableTeams.length > 1) && <div className={css.workspaceNav}>
-        {!scopedTeam && <Link href={hrefFor()} prefetch={false} onNavigate={beforeNavigate}>
+      <nav className={css.workspaceNav} aria-label={t("wwProgressTitle")}>
+        {!dashboard && !scopedTeam ? <Link href={hrefFor()} prefetch={false} onNavigate={beforeNavigate}>
           <ArrowLeft size={16} aria-hidden />{t("wwBackToBoard")}
-        </Link>}
-        {team && availableTeams.length > 1 && <label className={css.teamPicker}>
-          <span>{t("wwSwitchTeam")}</span>
-          <select value={team} disabled={busy} onChange={event => {
-            const selected = availableTeams.find(id => id === event.target.value);
-            if (selected && canLeave()) router.push(hrefFor({ team: selected }));
-          }}>
-            {availableTeams.map(id => <option key={id} value={id}>{t(worshipTeams[id].title)}</option>)}
-          </select>
-        </label>}
-      </div>}
+        </Link> : <span>{t("wwTitle")}</span>}
+        <button type="button" className={css.guideButton} aria-controls={guideId} aria-expanded={guideOpen}
+          onClick={() => setGuideOpen(value => !value)}>
+          <CircleHelp size={17} aria-hidden />{t("wwPrepGuide")}
+        </button>
+      </nav>
+      <section id={guideId} className={css.prepGuide} aria-label={t("wwPrepGuideTitle")} hidden={!guideOpen}>
+        <h2>{t("wwPrepGuideTitle")}</h2>
+        <ul>
+          <li>{t(dashboard ? "wwGuideDashboard" : scopedTeam ? "wwGuideScoped" : "wwGuideReturn")}</li>
+          <li>{t(guideTask)}</li>
+          {(!team || team === "service") && <li>{t("wwGuideAds")}</li>}
+        </ul>
+      </section>
       <div className={css.workspaceHeader}>
         <div>
           <h1>{t(heading)}</h1>
-          {team ? <p>{t(worshipTeams[team].description)}</p> : dashboard ? <p>{t("wwDashboardInfo")}</p> : null}
+          {team && <p>{t(worshipTeams[team].description)}</p>}
         </div>
         <div className={css.date}>
           {isSunday(previousDay) ? <Link className={css.icon} aria-label={t("wwPrevious")} title={t("wwPrevious")}
@@ -340,6 +362,15 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
         </div>
       </div>
       <div className={css.workspaceMeta}>
+        {team && availableTeams.length > 1 && <label className={css.teamPicker}>
+          <span>{t("wwSwitchTeam")}</span>
+          <select value={team} disabled={busy} onChange={event => {
+            const selected = availableTeams.find(id => id === event.target.value);
+            if (selected && canLeave()) router.push(hrefFor({ team: selected }));
+          }}>
+            {availableTeams.map(id => <option key={id} value={id}>{t(worshipTeams[id].title)}</option>)}
+          </select>
+        </label>}
         {preview && <small>{t("wwDemo")}</small>}
         {!editor && <small className={canEditSetlist ? css.setlistAccess : undefined}>
           {t(canEditSetlist ? "worshipMusicCanEdit" : day < current ? "wwPast" : "wwReadOnly")}
@@ -360,7 +391,7 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
       </div>}
       <span className={notice === "worshipSyncSourceSaved" ? css.sheetWarning : css.sr}
         role="status">{notice && t(hostPage && notice==="wwSaved" && !open ? "mcShareDone" : notice)}</span>
-      {!hostPage && sources}
+      {!hostPage && !dashboard && team !== "service" && sources}
       {materials?.sheetIssue && <p className={css.sheetWarning} role="status">{t(sheetErrorLabel(materials.sheetIssue))}</p>}
       {incomplete && !hostPage && <small role="status">{t("wwPartial")}</small>}
       {refreshFailed && day>=current && <small role="status">{t("wwRefreshFailed")}</small>}
@@ -369,8 +400,6 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
 
     {dashboard && <WorshipOverview week={week} current={current} hrefFor={hrefFor} beforeNavigate={beforeNavigate} />}
     {team && <WorshipTeamShortcuts team={team} shortcuts={shortcuts} preview={!!preview} beforeNavigate={beforeNavigate} />}
-    {team === "service" && songExports && <WorshipSongDownloads key={`${day}:${songExports.version}`} day={day} source={songExports}
-      previewSongs={preview ? previewSongs : undefined} />}
     {musicPlan && <WorshipMusicEditor initial={musicPlan} previous={tasks.music} original={week.links?.music}
       preview={!!preview} onChange={(editing, dirty) => { setMusicEditing(editing); setMusicDirty(dirty); }}
       onSaved={music => {
@@ -420,82 +449,86 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
       </form> : null}
     </section>}
     {!hostPage && shownTasks.length > 0 && <section className={css.section}>
-      <h2>{t(team ? "wwTeamTasks" : "wwTaskDetails")}</h2>
-      {shownTasks.map(key=>{
-        const task=tasks[key];
-        const managedAds=key==="ads" && !!materials?.managedAds;
-        const changed=needsReview(week,key);
-        const state=changed ? "review" : task?.state ?? "todo";
-        const label=early && key==="ads" ? "wwAdsLater" : materialLabel(week,key);
-        const found=label==="wwReady" || label==="wwDraft" || label==="wwPublished" ||
-          label==="wwTab" || label==="wwZip" || label==="wwSheet";
-        const link=key==="ads" && (!isCurrent || managedAds) ? undefined : week.links?.[key];
-        const blocked=key==="ads" ? Boolean(materials?.sheetError || !materials?.digest)
-          : Boolean((early || materials) && usesAds(key) && !adsConfirmed(week));
-        const waitingForAds = key === "adSlides" && blocked && day >= current;
-        const Symbol = symbols[waitingForAds ? "review" : state];
-        const expanded=open===key;
-        const [name,taskTeam]=labels[key];
-        const controls=expanded && editor && <>
-            <label>{t("wwAssignee")}<input maxLength={60} value={draft.assignee} placeholder={t("wwName")}
-              onChange={event=>setDraft({...draft,assignee:event.target.value})}/></label>
-            <label>{t("wwNote")}<textarea maxLength={500} value={draft.note} rows={3} placeholder={t("wwMemoPrompt")}
-              onChange={event=>setDraft({...draft,note:event.target.value})}/></label>
-            {notice==="wwSaved" && <small role="status">{t(notice)}</small>}
-            {error && <p role="alert">{t(error)}</p>}
-            <div className={css.actions}>
-              <button type="button" aria-label={t("wwCancel")} title={t("wwCancel")} className={css.icon}
-                onClick={()=>toggle(key)}><X size={18} aria-hidden/></button>
-              <button type="submit" className={css.save}
-                disabled={draft.state==="done" && blocked}>
-                {t(key==="ads" && draft.state==="done" && materials?.digest?"wwApprove":"wwSave")}
-              </button>
-            </div>
-          </>;
+      <div className={css.teamSectionHeading}>
+        <h2>{t(team ? "wwTeamTasks" : "wwTaskDetails")}</h2>
+        {team && <small>{shownTasks.filter(key => worshipTaskProgress(week, key) === "done").length} / {shownTasks.length} {t("wwDone")}</small>}
+      </div>
+      {shownTasks.map(key => {
+        const task = tasks[key];
+        const managedAds = key === "ads" && !!materials?.managedAds;
+        const label = early && key === "ads" ? "wwAdsLater" : materialLabel(week, key);
+        const link = key === "ads" && (!isCurrent || managedAds) ? undefined : week.links?.[key];
+        const waitingForAds = worshipWaitsForAds(week, key, current);
+        const blocked = key === "ads" ? Boolean(materials?.sheetError || !materials?.digest) : waitingForAds;
+        const state = worshipTaskProgress(week, key);
+        const needsAdsLabel = waitingForAds && day >= current && (key === "adSlides" || state === "todo");
+        const shownState = needsAdsLabel ? "review" : state;
+        const statusLabel = t(needsAdsLabel ? early ? "wwAdsLater" : "wwAdsWaiting" : stateLabels[state]);
+        const Symbol = symbols[shownState];
+        const expanded = open === key;
+        const [name, taskTeam] = labels[key];
+        const adsHref = preview ? hrefFor({ team: "service", task: "ads" }) : announcementWorkspaceHref(day);
+        const canEditTask = editor && !managedAds;
+        const actionLabel = t(canEditTask ? "wwChangeStatus" : managedAds ? "wwReviewAdsAction" : "wwOpenTask");
+
         return <div key={key} className={css.item} data-open={expanded}>
-          <button type="button" className={css.row} disabled={busy} aria-expanded={expanded} aria-controls={"prep-"+key}
-            data-state={waitingForAds ? "review" : state} onClick={()=>toggle(key)}>
-            <Symbol size={20} aria-hidden />
-            <span className={css.detail}><strong>{t(name)}</strong>
-              <small>{t(taskTeam)}{task?.assignee && " · "+task.assignee}
-                {found && state!=="done" && <> · {t(label)}{key==="ads" && materials?.count ? " "+materials.count+t("wwCount") : ""}</>}
-              </small>
+          <button ref={button => { taskButtons.current[key] = button; }}
+            type="button" className={css.row} disabled={busy} aria-expanded={expanded} aria-controls={"prep-" + key}
+            aria-label={t("wwTaskAction").replace("{task}", t(name)).replace("{status}", statusLabel).replace("{action}", actionLabel)}
+            data-state={shownState} onClick={() => toggle(key)}>
+            <span className={css.detail}>
+              <strong>{t(name)}</strong>
+              <span className={css.status}>
+                <Symbol size={14} aria-hidden />
+                {statusLabel}
+              </span>
+              {task?.assignee && <small>{task.assignee}</small>}
             </span>
-            <span className={css.status}>{t(waitingForAds ? (early ? "wwAdsLater" : "wwAdsWaiting") : stateLabels[state])}</span>
-            <ChevronDown className={css.arrow} size={16} aria-hidden/>
+            <span className={css.rowAction}>{actionLabel}<ChevronDown className={css.arrow} size={15} aria-hidden /></span>
           </button>
-          <div id={"prep-"+key} hidden={!expanded}>
-            {expanded && <div className={css.panel}>
+          {savedTask === key && <p className={css.taskSaved}>{t("wwSaved")}</p>}
+          <div id={"prep-" + key} hidden={!expanded}>
+            {expanded && <div className={`${css.panel} ${css.taskPanel}`}>
               <div className={css.source}>
-                <span>{t(label)}{key==="ads" && materials?.count && !materials.sheetError ? " · "+materials.count+t("wwCount") : ""}</span>
-                {key==="bulletin" && (canSyncBulletin || (preview && editor)) &&
+                <span>{t(taskTeam)} · {t(label)}{key === "ads" && materials?.count && !materials.sheetError ? " · " + materials.count + t("wwCount") : ""}</span>
+                {key === "bulletin" && (canSyncBulletin || (preview && editor)) &&
                   <Link href={preview ? "/worship/preview/bulletin-sync" : `/bulletin?date=${day}&worshipSync=1#worship-bulletin-sync`}
                     prefetch={false} onNavigate={beforeNavigate}>{t("worshipSyncOpen")}<RefreshCw size={14} aria-hidden /></Link>}
-                {key==="ads" && !preview && (editor || team==="service") &&
-                  <Link href={announcementWorkspaceHref(day)} prefetch={false} onNavigate={beforeNavigate}>{t("adsWorkspace")}</Link>}
-                {link && <a href={link} target="_blank" rel="noopener noreferrer">{t("wwSource")}<ExternalLink size={14} aria-hidden/></a>}
+                {key === "ads" && !preview && (editor || team === "service") &&
+                  <Link href={adsHref} prefetch={false} onNavigate={beforeNavigate}>{t("adsWorkspace")}</Link>}
+                {link && <a href={link} target="_blank" rel="noopener noreferrer">{t("wwSource")}<ExternalLink size={14} aria-hidden /></a>}
               </div>
-              {changed && !(key==="ads" && blocked) && <p className={css.warning}>{t("wwChanged")}</p>}
-              {editor && blocked && key!=="ads" && (early || key!=="script") && <small>{t(early?"wwAdsLater":"wwCheckAds")}</small>}
-              {editor && !managedAds ? <form onSubmit={event=>{event.preventDefault();void change(key);}}>
-                <fieldset disabled={busy}>
-                  <legend>{t("wwStatus")}</legend>
-                  <div className={css.options}>
-                    {states.map(value=><button key={value} type="button" disabled={value==="done" && blocked} aria-pressed={draft.state===value}
-                      onClick={()=>setDraft({...draft,state:value})}>{t(stateLabels[value])}</button>)}
-                  </div>
-                  {key==="ads" && !blocked && draft.state==="done" && materials?.digest && <label className={css.check}>
-                    <input required type="checkbox" checked={verified} onChange={e=>setVerified(e.target.checked)}/>
-                    {t("mcDate")} · {day}</label>}
-                  {controls}
-                </fieldset>
-              </form> : <><strong>{t("wwNote")}</strong><p>{task?.note || t("wwNoNote")}</p></>}
-              {task && <small>{task.who && task.who+" · "}<time dateTime={task.at}>{stamp(task)} PT</time></small>}
+              {needsReview(week, key) && !(key === "ads" && blocked) && <p className={css.warning}>{t("wwChanged")}</p>}
+              {blocked && (waitingForAds || key === "ads") &&
+                <div className={css.statusBlocker}>
+                  <p>{t(early ? "wwAdsLater" : waitingForAds ? "wwCheckAds" : "wwAdsUnavailableDetail")}</p>
+                  {waitingForAds && isCurrent && team === "service" && <Link href={adsHref} prefetch={false}
+                    onNavigate={event => {
+                      if (!preview) return beforeNavigate(event);
+                      event.preventDefault();
+                      if (!busy) toggle("ads");
+                    }}>{t("wwReviewAdsAction")}<ChevronRight size={15} aria-hidden /></Link>}
+                </div>}
+              {canEditTask ? <WorshipTaskStatusForm
+                draft={draft} busy={busy} blocked={blocked} verified={verified}
+                needsDateConfirmation={key === "ads" && Boolean(materials?.digest)}
+                day={day} error={error}
+                onChange={setDraft} onVerify={setVerified}
+                onClose={() => toggle(key, true)} onSave={() => { void change(key); }} />
+                : <><strong>{t("wwNote")}</strong><p>{task?.note || t("wwNoNote")}</p></>}
+              {task && <small>{task.who && task.who + " · "}<time dateTime={task.at}>{stamp(task)} PT</time></small>}
             </div>}
           </div>
         </div>;
       })}
     </section>}
+
+    {team === "service" && songExports && <WorshipSongDownloads key={`${day}:${songExports.version}`} day={day} source={songExports}
+      previewSongs={preview ? previewSongs : undefined} />}
+    {!hostPage && (dashboard || team === "service") && <details className={css.prepSources}>
+      <summary>{t("wwPrepSources")}</summary>
+      {sources}
+    </details>}
     {dashboard && recent.length > 0 && <details className={css.recent}>
       <summary>{t("wwRecent")}</summary>
       {recent.map(key=>{

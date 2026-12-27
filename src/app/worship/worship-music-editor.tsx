@@ -178,15 +178,15 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
 
   return <section className={css.section} lang={locale} aria-busy={pending} aria-labelledby="worship-music-heading">
     <header className={css.header}>
-      <div>
+      <div className={css.headerTitle}>
         <h2 id="worship-music-heading">{t("worshipMusicTitle")}</h2>
         {plan.version > 0 && <small data-ready={plan.ready}>{t(plan.ready ? "worshipMusicReady" : "worshipMusicDraft")}</small>}
       </div>
-      {plan.editable && !editing && !source && <div>
+      {plan.editable && !editing && !source && <div className={css.headerActions}>
         <button type="button" className={css.sync} disabled={pending} onClick={sync}>
           <RefreshCw size={15} aria-hidden/>{t(pending ? "musicDocLoading" : "musicDocSync")}
         </button>
-        <button type="button" disabled={pending} className={`secondary-button ${css.textButton}`} onClick={() => {
+        <button type="button" disabled={pending} className={`primary-button ${css.textButton}`} onClick={() => {
           setEditing(true); setNotice(undefined); setBulletinNotice(undefined); onChange(true, false);
         }}><Pencil size={15} aria-hidden />{t(plan.ready ? "worshipMusicReopen" : "worshipMusicEdit")}</button></div>}
     </header>
