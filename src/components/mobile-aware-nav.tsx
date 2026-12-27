@@ -89,8 +89,10 @@ function NavigationList({ items, onNavigate, date, task }: NavProps & { date?: s
     const Icon = teamIcons[team];
     const title = t(worshipTeams[team].title);
     const prep = destination === "prep";
-    const href = prep ? worshipHref({ team }, worshipDay) : ministryTeamHref(team);
-    const current = prep ? activeTeam === team : pathname === href;
+    const teamPage = ministryTeamHref(team);
+    const href = prep ? worshipHref({ team }, worshipDay) :
+      worshipDay ? `${teamPage}?${new URLSearchParams({ date: worshipDay })}` : teamPage;
+    const current = prep ? activeTeam === team : pathname === teamPage;
     return (
       <Link key={team} href={href} aria-current={current ? "page" : undefined}
         aria-label={prep ? t("wwTeamPrepLink").replace("{team}", title) : undefined}

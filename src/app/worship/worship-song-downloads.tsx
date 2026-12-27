@@ -96,7 +96,7 @@ export function WorshipSongDownloads({ day, source, previewSongs }: {
     });
   }
 
-  return <section className={css.section} aria-labelledby={heading} aria-busy={pending} lang={locale}>
+  return <section id="worship-song-files" className={css.section} aria-labelledby={heading} aria-busy={pending} lang={locale}>
     <header>
       <h2 id={heading}>{t("worshipMusicExports")}</h2>
       {source.version > 0 && <small data-ready={source.ready}>{t(source.ready ? "worshipMusicReady" : "worshipMusicDraft")}</small>}

@@ -357,6 +357,7 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
             {availableTeams.map(id => <option key={id} value={id}>{t(worshipTeams[id].title)}</option>)}
           </select>
         </label>}
+        {team === "service" && songExports && <a href="#worship-song-files">{t("worshipMusicExports")}</a>}
         {preview && <small>{t("wwDemo")}</small>}
         {!editor && <small className={canEditSetlist ? css.setlistAccess : undefined}>
           {t(canEditSetlist ? "worshipMusicCanEdit" : day < current ? "wwPast" : "wwReadOnly")}
@@ -377,7 +378,7 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
       </div>}
       <span className={notice === "worshipSyncSourceSaved" ? css.sheetWarning : css.sr}
         role="status">{notice && t(hostPage && notice==="wwSaved" && !open ? "mcShareDone" : notice)}</span>
-      {!hostPage && !dashboard && team !== "service" && sources}
+      {!hostPage && !dashboard && !team && sources}
       {materials?.sheetIssue && <p className={css.sheetWarning} role="status">{t(sheetErrorLabel(materials.sheetIssue))}</p>}
       {incomplete && !hostPage && <small role="status">{t("wwPartial")}</small>}
       {refreshFailed && day>=current && <small role="status">{t("wwRefreshFailed")}</small>}
@@ -385,7 +386,7 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
     </header>
 
     {dashboard && <WorshipOverview week={week} current={current} hrefFor={hrefFor} beforeNavigate={beforeNavigate} />}
-    {team && <WorshipTeamShortcuts team={team} shortcuts={shortcuts} preview={!!preview} beforeNavigate={beforeNavigate} />}
+    {team && <WorshipTeamShortcuts team={team} shortcuts={shortcuts} day={day} preview={!!preview} beforeNavigate={beforeNavigate} />}
     {musicPlan && <WorshipMusicEditor initial={musicPlan} previous={tasks.music} original={week.links?.music}
       preview={!!preview} onChange={(editing, dirty) => { setMusicEditing(editing); setMusicDirty(dirty); }}
       onSaved={music => {
@@ -511,7 +512,7 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
 
     {team === "service" && songExports && <WorshipSongDownloads key={`${day}:${songExports.version}`} day={day} source={songExports}
       previewSongs={preview ? previewSongs : undefined} />}
-    {!hostPage && (dashboard || team === "service") && <details className={css.prepSources}>
+    {!hostPage && (dashboard || team) && <details className={css.prepSources}>
       <summary>{t("wwPrepSources")}</summary>
       {sources}
     </details>}

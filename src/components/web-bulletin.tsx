@@ -18,7 +18,7 @@ import { EditionDate } from "./weekly-edition";
 import { WaveLine } from "./wave-line";
 import { TabTransition } from "./tab-transition";
 
-export function WebBulletinDocument({ viewer, today, mainTitle = false, shareAction, title, date, content, links = [], linksError = "", editorialPreview = false }: { mainTitle?: boolean; shareAction?: React.ReactNode; viewer?: import("@/lib/member-space").Viewer; today?: string; title: string; date: string; content: BulletinContent; links?: PublicLink[]; linksError?: string; editorialPreview?: boolean }) {
+export function WebBulletinDocument({ viewer, today, mainTitle = false, shareAction, management, title, date, content, links = [], linksError = "", editorialPreview = false }: { mainTitle?: boolean; shareAction?: React.ReactNode; management?: React.ReactNode; viewer?: import("@/lib/member-space").Viewer; today?: string; title: string; date: string; content: BulletinContent; links?: PublicLink[]; linksError?: string; editorialPreview?: boolean }) {
   const Title = mainTitle ? "h1" : "h2";
   const { t, locale } = useLanguage();
   const sections = bulletinReaderSections(content);
@@ -79,6 +79,7 @@ export function WebBulletinDocument({ viewer, today, mainTitle = false, shareAct
         </div>
         <p className="web-bulletin-date"><EditionDate date={date} inline /><span>{formatBulletinTime(content.time, locale)}</span></p>
         <WaveLine />
+        {management}
       </div>
     </header>
     }

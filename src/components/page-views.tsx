@@ -10,7 +10,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { useLanguage } from "./language-provider";
 import { TabTransition } from "./tab-transition";
 
-type View = { id: string; label: MessageKey; aliases?: string[]; navigation?: boolean };
+type View = { id: string; label: MessageKey; aliases?: string[]; navigation?: boolean; count?: number };
 const sectionIcons: Partial<Record<MessageKey, LucideIcon>> = {
   profile: IdCard,
   profileSettings: Settings2,
@@ -43,6 +43,7 @@ const sectionIcons: Partial<Record<MessageKey, LucideIcon>> = {
   mxPrayerTab: HandHeart,
   viewSermonEditor: PencilLine,
   sermonRecent: BookOpen,
+  pcReviewQueue: Inbox,
   pcMine: ShieldCheck,
   pcManageTab: UsersRound,
   viewLinkRequests: Link2,
@@ -65,10 +66,11 @@ function subscribe(sync: () => void) {
 function readHash() { return window.location.hash.slice(1); }
 function readServerHash() { return ""; }
 
-export function PageViews({ views, defaultView, children }: {
+export function PageViews({ views, defaultView, children, compact = false }: {
   views: View[];
   defaultView: string;
   children: ReactNode;
+  compact?: boolean;
 }) {
   const { t, locale } = useLanguage();
   const hash = useSyncExternalStore(subscribe, readHash, readServerHash);
@@ -95,12 +97,12 @@ export function PageViews({ views, defaultView, children }: {
 
   return (
     <ActivePageView.Provider value={active}>
-      {navigationViews.length > 1 ? <div ref={navigation} className="web-bulletin-reader-nav page-view-tabs" data-section-tabs="" role="group" aria-label={t("editorPageSections")} lang={locale}>
-        {navigationViews.map(({ id, label }) => {
+      {navigationViews.length > 1 ? <div ref={navigation} className="web-bulletin-reader-nav page-view-tabs" data-section-tabs="" data-compact-tabs={compact || undefined} role="group" aria-label={t("editorPageSections")} lang={locale}>
+        {navigationViews.map(({ id, label, count }) => {
           const Icon = sectionIcons[label] ?? LayoutList;
           return <button aria-pressed={active === id} key={id} onClick={() => select(id)} type="button">
             <Icon className="section-tab-icon" aria-hidden="true" />
-            <span>{t(label)}</span>
+            <span>{t(label)}{count !== undefined && ` · ${count}`}</span>
           </button>;
         })}
       </div> : null}

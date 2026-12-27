@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { ExternalLink, Upload, X, Newspaper, Plus, Pencil, ChevronDown, Copy, Trash2 } from "lucide-react";
+import { ExternalLink, Upload, X, Newspaper, Plus, Pencil, ChevronDown, Copy, Settings2, Trash2 } from "lucide-react";
 import { ActionOptions, EditOptions } from "@/components/action-tools";
 import { AnnounceChange } from "./announce-change";
 import { useLanguage } from "@/components/language-provider";
@@ -60,37 +60,52 @@ export function BulletinPage({ viewer, bulletin, imageUrl, canEdit: manager, acc
   const showWorshipSync = canEdit && !error && !webEdit && !editing && !deleting
     && isSunday(prepDay) && prepDay >= sunday && prepDay <= shiftWeek(sunday, 1);
   const share = bulletin && (imageUrl || bulletin.content) && bulletin.event_date === latestDate ? <BulletinShare /> : null;
+  const hasManagement = canEdit || (publishable && history.length > 0) || sync;
+  const management = hasManagement && !webEdit && !editing ? (
+    <details className="bulletin-management" key={bulletin?.event_date} lang={locale} open={showWorshipSync && Boolean(syncDate) || undefined}>
+      <summary><Settings2 size={17} aria-hidden="true" />{t("bulletinManage")}<ChevronDown size={16} aria-hidden="true" /></summary>
+      <div className="bulletin-management-body">
+        {canEdit && <div className="bulletin-actions">
+          <ActionOptions label={t("create")} icon={<Plus size={20} aria-hidden="true" />}>
+            <button type="button" onClick={() => { setEditing(false); setWebEdit("new"); }}><Plus size={17} />{t("createWebBulletin")}</button>
+            {bulletin?.content || bulletin?.draft_content ? <button type="button" onClick={() => { setEditing(false); setWebEdit("copy"); }}><Copy size={17} />{t("copyBulletin")}</button> : null}
+            {manager && <button type="button" disabled={pending} onClick={() => { setWebEdit(null); setEditing(true); setReplacing(false); setFile(null); setMessage(""); }}><Upload size={17} />{t("uploadBulletin")}</button>}
+          </ActionOptions>
+          {bulletin ? <EditOptions>
+            <button type="button" onClick={() => { setEditing(false); setWebEdit("edit"); }}><Pencil size={17} />{t("editContent")}</button>
+            {manager && bulletin.published && bulletin.event_date === latestDate && bulletin.event_date >= today &&
+              <AnnounceChange kind="bulletin" date={bulletin.event_date} version={bulletin.version} report={setMessage} />}
+            {manager && imageUrl ? <button type="button" disabled={pending} onClick={() => { setWebEdit(null); setEditing(true); setReplacing(true); setFile(null); setMessage(""); }}><Upload size={17} />{t("replaceImage")}</button> : null}
+            {manager && <button type="button" disabled={pending} onClick={() => setDeleting(true)}><Trash2 size={17} aria-hidden="true" />{t("bulletinDelete")}</button>}
+          </EditOptions> : null}
+        </div>}
+        {latestDate && bulletin && bulletin.event_date !== latestDate && (canEdit || publishable) && (
+          <Link className="bulletin-latest-link" href="/bulletin" prefetch={false}>{t("bulletinLatestPublic")} · {latestDate}</Link>
+        )}
+        {(canEdit || publishable) && history.length > 0 && <details className="bulletin-history">
+          <summary><span>{t("bulletinHistory")} <span className="bulletin-count">{history.length}</span></span><ChevronDown size={18} aria-hidden="true" /></summary>
+          <ul>{history.map((item) => <li key={item.event_date}><Link prefetch={false} href={`/bulletin?date=${item.event_date}`} aria-current={item.event_date === bulletin?.event_date ? "page" : undefined}>
+            <time dateTime={item.event_date}>{item.event_date}</time><span className="bulletin-history-title">{translatedText(item.title, item.titleEn, locale)}</span>{item.published === false ? <span className="bulletin-status">{t("bulletinDraft")}</span> : item.event_date === latestDate ? <span className="bulletin-status">{t("bulletinLatestPublic")}</span> : null}
+          </Link></li>)}</ul>
+        </details>}
+        {showWorshipSync && <BulletinWorshipSyncPanel key={prepDay} date={prepDay} />}
+        {sync && !canEdit && <details className="bulletin-history"><summary>{t("pcSheets")}</summary>
+          <BulletinAnnouncementSync ai={false} date={today} disabled={false} onBusy={() => {}} />
+        </details>}
+      </div>
+    </details>
+  ) : null;
   return <>
-    {!webEdit && (!webReader || canEdit || imageUrl) ? <header className="bulletin-heading bulletin-page-heading" lang={locale}>
+    {!webEdit && (!webReader || imageUrl) ? <header className="bulletin-heading bulletin-page-heading" lang={locale}>
       {!webReader && <div><p className="eyebrow">{t("bulletinCommunity")}</p><h1><Newspaper size={28} />{t("bulletin")}</h1></div>}
       {!webEdit && !editing ? <div className="bulletin-actions" lang={locale}>{imageUrl ? <a className="secondary-button action-icon" aria-label={t("viewOriginal")} title={t("viewOriginal")} href={imageUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={19} aria-hidden="true" /></a> : null}
         {!webReader && share}
-        {canEdit ? <ActionOptions label={t("create")} icon={<Plus size={20} aria-hidden="true" />}>
-          <button type="button" onClick={() => { setEditing(false); setWebEdit("new"); }}><Plus size={17} />{t("createWebBulletin")}</button>
-          {bulletin?.content || bulletin?.draft_content ? <button type="button" onClick={() => { setEditing(false); setWebEdit("copy"); }}><Copy size={17} />{t("copyBulletin")}</button> : null}
-          {manager && <button type="button" disabled={pending} onClick={() => { setWebEdit(null); setEditing(true); setReplacing(false); setFile(null); setMessage(""); }}><Upload size={17} />{t("uploadBulletin")}</button>}
-        </ActionOptions> : null}
-        {canEdit && bulletin ? <EditOptions>
-          <button type="button" onClick={() => { setEditing(false); setWebEdit("edit"); }}><Pencil size={17} />{t("editContent")}</button>
-          {manager && bulletin.published && bulletin.event_date === latestDate && bulletin.event_date >= today &&
-            <AnnounceChange kind="bulletin" date={bulletin.event_date} version={bulletin.version} report={setMessage} />}
-          {manager && imageUrl ? <button type="button" disabled={pending} onClick={() => { setWebEdit(null); setEditing(true); setReplacing(true); setFile(null); setMessage(""); }}><Upload size={17} />{t("replaceImage")}</button> : null}
-          {manager && <button type="button" disabled={pending} onClick={() => setDeleting(true)}><Trash2 size={17} aria-hidden="true" />{t("bulletinDelete")}</button>}
-        </EditOptions> : null}</div> : null}
+      </div> : null}
     </header> : null}
+    {!webReader && management}
     {manager && bulletin && deleting ? <BulletinDeleteDialog bulletin={bulletin} latest={bulletin.event_date === latestDate}
       onClose={() => setDeleting(false)} onDeleted={() => { setDeleting(false); setMessage(t("bulletinDeleted")); router.replace("/bulletin"); router.refresh(); }} /> : null}
-    {(canEdit || publishable) && !webEdit && history.length > 0 ? <details className="bulletin-history" open>
-      <summary><span>{t("bulletinHistory")} <span className="bulletin-count">{history.length}</span></span><ChevronDown size={18} /></summary>
-      <ul>{history.map((item) => <li key={item.event_date}><Link prefetch={false} href={`/bulletin?date=${item.event_date}`} aria-current={item.event_date === bulletin?.event_date ? "page" : undefined}>
-        <time dateTime={item.event_date}>{item.event_date}</time><span className="bulletin-history-title">{translatedText(item.title, item.titleEn, locale)}</span>{item.published === false ? <span className="bulletin-status">{t("bulletinDraft")}</span> : item.event_date === latestDate ? <span className="bulletin-status">{t("bulletinLatestPublic")}</span> : null}
-      </Link></li>)}</ul>
-    </details> : null}
     {error || message ? <p className="prayer-message" role="status">{error || message}</p> : null}
-    {showWorshipSync && <BulletinWorshipSyncPanel key={prepDay} date={prepDay} />}
-    {sync && !canEdit && <details className="bulletin-history"><summary>{t("pcSheets")}</summary>
-      <BulletinAnnouncementSync ai={false} date={today} disabled={false} onBusy={() => {}} />
-    </details>}
     {review && <div className="bulletin-heading">
       <strong>{t("bulletinDraft")} · {review.event_date}</strong>
       <button type="button" className="primary-button" disabled={pending} onClick={() => {
@@ -132,7 +147,7 @@ export function BulletinPage({ viewer, bulletin, imageUrl, canEdit: manager, acc
       <div className="bulletin-actions"><button type="button" className="secondary-button" disabled={pending} onClick={() => { setEditing(false); setFile(null); }}><X size={16} />취소</button>
         <button type="submit" className="primary-button" disabled={pending || !file}><Upload size={16} />{pending ? "저장 중..." : "주보 저장"}</button></div>
     </form> : null}
-    {review?.draft_content ? <WebBulletinDocument title={review.draft_title || review.title} date={review.event_date} content={review.draft_content} links={links} linksError={linksError} /> : !webEdit && bulletin?.content ? <WebBulletinDocument today={today} mainTitle={webReader} shareAction={webReader ? share : null} viewer={bulletin.event_date===latestDate ? viewer : undefined} title={bulletin.title} date={bulletin.event_date} content={bulletin.content} links={links} linksError={linksError} /> : !webEdit && bulletin?.draft_content && bulletin.published === false ? <><p className="meta">아직 게시하지 않은 초안입니다.</p><WebBulletinDocument title={bulletin.draft_title || bulletin.title} date={bulletin.event_date} content={bulletin.draft_content} links={links} linksError={linksError} /></> : !webEdit && bulletin && imageUrl ? <article className="bulletin-document"><div className="bulletin-caption"><h2>{bulletin.title}</h2><time dateTime={bulletin.event_date}>{formatPrayerDate(bulletin.event_date)}</time></div>
+    {review?.draft_content ? <WebBulletinDocument title={review.draft_title || review.title} date={review.event_date} content={review.draft_content} links={links} linksError={linksError} /> : !webEdit && bulletin?.content ? <WebBulletinDocument today={today} mainTitle={webReader} shareAction={webReader ? share : null} management={webReader ? management : null} viewer={bulletin.event_date===latestDate ? viewer : undefined} title={bulletin.title} date={bulletin.event_date} content={bulletin.content} links={links} linksError={linksError} /> : !webEdit && bulletin?.draft_content && bulletin.published === false ? <><p className="meta">아직 게시하지 않은 초안입니다.</p><WebBulletinDocument title={bulletin.draft_title || bulletin.title} date={bulletin.event_date} content={bulletin.draft_content} links={links} linksError={linksError} /></> : !webEdit && bulletin && imageUrl ? <article className="bulletin-document"><div className="bulletin-caption"><h2>{bulletin.title}</h2><time dateTime={bulletin.event_date}>{formatPrayerDate(bulletin.event_date)}</time></div>
       <a href={imageUrl} target="_blank" rel="noopener noreferrer" aria-label="주보 원본 크게 보기"><img src={imageUrl} alt={`${bulletin.event_date} ${bulletin.title}`} className="bulletin-image" /></a>
     </article> : !error && !webEdit ? <section className="prayer-empty"><Newspaper size={32} /><h2>{t("bulletinEmpty")}</h2></section> : null}
   </>;

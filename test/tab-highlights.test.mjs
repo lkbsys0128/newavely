@@ -68,7 +68,7 @@ test("management views preserve browser history and translated selection control
   }
   const dashboard = read("src/components/dashboard.tsx");
   const permissions = read("src/components/permission-center.tsx");
-  assert.match(permissions, /<PageViews views=\{views\} defaultView="my-access"/);
+  assert.match(permissions, /<PageViews views=\{views\} defaultView=\{manager \? "request-center" : "my-access"\}/);
   assert.ok(((dashboard + permissions).match(/<PageViews\b/g) ?? []).length >= 7);
   assert.match(dashboard, /<select aria-label=\{t\("groupSectionSelect"\)\}[^\n]*value=\{selectedGroup.id\}/);
   assert.match(read("src/components/member-detail.tsx"), /<PageViews defaultView=\{showLinkRequest \? "account-link" : "basic-info"\}/);

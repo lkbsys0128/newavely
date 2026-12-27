@@ -11,7 +11,7 @@ import { BulletinPage } from "@/components/bulletin-page";
 import { emptyBulletinContent } from "@/lib/bulletin-content";
 import { buildBibleLink } from "@/lib/bible-links";
 import { PrayerMeetingPage } from "@/components/prayer-meeting-page";
-import { AttendanceManager, CalendarPageContent, DashboardOverview, FeedbackPageContent, GroupsPageContent, LinksPageContent, MembersManager, NewFamilyPageContent } from "@/components/dashboard";
+import { AttendanceManager, CalendarPageContent, DashboardOverview, FeedbackPageContent, GroupsPageContent, LinksPageContent, MembersManager, NewFamilyPageContent, PermissionAccounts } from "@/components/dashboard";
 import { CommunityHome } from "@/components/community-home";
 import { MemberDetailPageContent } from "@/components/member-detail";
 import { sampleGroups, sampleMembers } from "@/lib/sample-data";
@@ -128,11 +128,14 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
       status: "open", adminNote: "", createdAt: "2026-12-10T00:00:00Z", updatedAt: "2026-12-10T00:00:00Z", resolvedAt: null,
     }]} /></main>;
   if (view === "role-views") return <main className="main-content"><RoleViewInspector /></main>;
-  if (view === "permissions") return <main className="main-content management-content"><PermissionCenter
-    me={{ id: "fixture-admin", name: "미리보기", role: state === "member" ? "member" : "admin" }}
-    members={sampleMembers.map((member) => ({ id: member.id, name: member.displayName, role: member.role, groupName: member.groupName }))}
-    requests={[]} counts={roles.map((role) => ({ role, count: sampleMembers.filter((member) => member.role === role).length }))}
-    unavailable={state === "error"} inspector={null} accounts={null} /></main>;
+  if (view === "permissions") {
+    const user = { id: "fixture-admin", name: "미리보기", role: state === "member" ? "member" : "admin", email: "preview@example.test" } as const;
+    return <main className="main-content management-content"><PermissionCenter
+      me={user} members={sampleMembers.map((member) => ({ id: member.id, name: member.displayName, role: member.role, groupName: member.groupName }))}
+      requests={[]} counts={roles.map((role) => ({ role, count: sampleMembers.filter((member) => member.role === role).length }))}
+      unavailable={state === "error"} inspector={null} accounts={user.role === "admin" ? <PermissionAccounts
+        user={user} members={sampleMembers} groups={sampleGroups} unregistered={null} /> : null} /></main>;
+  }
   if (view === "sermons") return <main className="main-content"><SermonManager today={seattleDate()} initial={[]} /></main>;
   if (view === "unregistered") return <main className="main-content"><UnregisteredAccounts accounts={[
     { auth_user_id: "06400000-0000-4000-8000-000000000001", name: "미승인 테스트 계정", email: "pending@example.test", created_at: "2026-11-30T00:00:00Z", legacy_member_id: null },

@@ -70,7 +70,9 @@ test("attendance detail defaults to all dates while keeping range controls", () 
 test("attendance chart stays outside the collapsed detail panel", () => {
   const ui = readFileSync(new URL("../src/components/dashboard.tsx", import.meta.url), "utf8");
   const chart = ui.indexOf("<AttendanceLineChart ");
-  const details = ui.lastIndexOf("<DisclosurePanel", ui.indexOf('id="attendance-stats"'));
+  const details = ui.lastIndexOf("<DisclosurePanel", ui.indexOf('id="attendance-stats-details"'));
+  const followup = ui.indexOf("<AttendanceFollowup ");
+  assert.ok(followup > 0 && followup < chart);
   assert.ok(chart > 0 && chart < details);
   assert.match(ui.slice(chart, details), /<\/section>/);
   assert.equal((ui.match(/<AttendanceLineChart /g) ?? []).length, 1);

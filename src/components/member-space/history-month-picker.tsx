@@ -78,3 +78,12 @@ export function HistoryMonthPicker({ value, change, compact = false }: {
     </>
   );
 }
+
+export function HistoryMonthReset({ month, onReset }: { month: string; onReset: () => void }) {
+  const { locale, t } = useLanguage();
+  const label = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(dateForMonth(month));
+  return <button type="button" className="mx-active-month" onClick={onReset}
+    title={t("mxHistoryAllMonths")} aria-label={label + " · " + t("mxHistoryAllMonths")}>
+    {label}<X size={16} aria-hidden />
+  </button>;
+}
