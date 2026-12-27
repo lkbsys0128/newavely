@@ -22,6 +22,7 @@ import type { Fallback } from "@/lib/worship-script-ai";
 import { ScriptWriter, type ScriptSample } from "./script-writer";
 import { CopyScript, ScriptText } from "./script-reader";
 import { ScriptEditor, ScriptReader } from "./script-editor";
+import { saveAndPublishScript } from "./script-publication";
 import { WorshipMusicEditor } from "./worship-music-editor";
 import { WorshipSongDownloads } from "./worship-song-downloads";
 import type { WorshipMusicPlan } from "@/lib/worship-music";
@@ -86,6 +87,7 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
   const dashboard = !team && !task;
   const hostPage = task === "script";
   const script = tasks.script;
+  const scriptClean = hostPage && JSON.stringify(draft) === JSON.stringify(fields(script));
   const finalScript = hostPage && !needsReview(week, "script") && adsConfirmed(week) ? script?.published : undefined;
   const teamTasks = team ? tasksForWorshipView(team) : [];
   const shownTasks = team ? teamTasks.filter(key => key !== "music" || !musicPlan) : task ? [task] : [];
@@ -254,10 +256,9 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
       const update=key ? {key, revision:tasks[key]?.revision ?? 0, ...draft,
         ...(key==="script" && {state:publish?"done" as const:"review" as const,reviewed:publish}),
         basis:week.basis?.[key],digest:preview?undefined:materials?.digest} : undefined;
-      let next:Week;
+      let next=week;
       let syncDeferred = false;
-      if (preview) {
-        next = week;
+      if (preview && !update) {
         if (sync && editor && early) {
           next={...next,checked:new Date().toISOString(),materials:{sheetPending:true,tab:"sample",sermonZip:"sample"}};
         } else if (sync && editor) {
@@ -266,18 +267,30 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
               sheetError:undefined,sheetIssue:undefined},
             basis:{...week.basis,ads:digest,bulletin:digest,adSlides:digest,script:digest}};
         }
-        if (key==="script" && publish && draft.host) {
-          const issue=publicationIssue(draft.host,draft.script ?? "",preview,setPosition);
-          if (issue) {setError(issue);return;}
-        }
-        if (key && update && editor) {
-          const task:Task={...draft,state:update.state,published:publish?draft.script:tasks[key]?.published, note:draft.note.trim(), assignee:draft.assignee.trim(),
-            revision:update.revision+1, basis:update.basis, at:new Date().toISOString(), who:t("wwDemo")};
-          next={...next,tasks:{...next.tasks,[key]:task},versions:key==="script"?[task,...(next.versions ?? [])]:next.versions};
-        }
       } else {
-        const result:Awaited<ReturnType<typeof worshipAction>> = scopedTeam ? await readWorshipTeamWeek(day, scopedTeam)
-          : await worshipAction({day,update,sync:sync ? week.sourceRevision ?? 0 : undefined});
+        const submit: (value: Parameters<typeof worshipAction>[0]["update"]) => ReturnType<typeof worshipAction> = async value => {
+          if (!preview) return scopedTeam ? readWorshipTeamWeek(day, scopedTeam)
+            : worshipAction({day,update:value,sync:sync ? week.sourceRevision ?? 0 : undefined});
+          if (!value || !editor) return {error:"wwForbidden"};
+          const release=value.key==="script" && value.state==="done";
+          if (release && value.host) {
+            let position:ScriptPosition | undefined;
+            const issue=publicationIssue(value.host,value.script ?? "",preview,at=>{position=at;});
+            if (issue) return {error:issue,position};
+          }
+          const task:Task={...draft,state:value.state,published:release?value.script:next.tasks[value.key]?.published,
+            note:draft.note.trim(),assignee:draft.assignee.trim(),revision:value.revision+1,
+            basis:value.basis,at:new Date().toISOString(),who:t("wwDemo")};
+          return {week:{...next,tasks:{...next.tasks,[value.key]:task},
+            versions:value.key==="script"?[task,...(next.versions ?? [])]:next.versions}};
+        };
+        const result=publish && update && !scriptClean
+          ? await saveAndPublishScript(update,submit,saved=>{
+            next=saved;
+            updateWeek(saved);
+            setDraft(fields(saved.tasks.script));
+          })
+          : await submit(update);
         if ("error" in result) {
           if (result.error==="wwForbidden") window.location.replace("/");
           setPosition(result.position);
@@ -429,7 +442,7 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
           <ScriptEditor position={error?position:undefined} closePublished={()=>toggle("script")} onOverwrite={onOverwrite} sample={scriptSample} key={JSON.stringify([script?.revision,checked,week.basis?.script,materials?.digest,adsConfirmed(week)])}
             week={week} current={isCurrent} preview={preview} refreshBasis={updateWeek} draft={draft} busy={busy} setBusy={setBusy}
             setDraft={value=>{setDraft(value);setError(undefined);setNotice(undefined);}}
-            clean={JSON.stringify(draft)===JSON.stringify(fields(script))}
+            clean={scriptClean}
             error={error} save={()=>change("script")}
             reload={()=>change()} sync={()=>change(undefined,true)} publish={()=>change("script",false,true)} />
         </fieldset>
