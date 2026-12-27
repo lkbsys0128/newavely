@@ -47,6 +47,32 @@ test("worship workspaces share the seven tasks, only link to valid views and pre
     "/worship/preview?pending=1&date=2026-12-20&team=music");
 });
 
+test("worship progress prioritizes actionable work and respects the selected week", () => {
+  const { nextWorshipTask, worshipTaskProgress, worshipWaitsForAds } = loadTsModule("../src/lib/worship-progress.ts");
+  const current = "2026-12-27";
+  const tasks = Object.fromEntries(steps.map(key => [key, { state: "done" }]));
+  const base = { day: current, advertisementsConfirmed: true, tasks };
+  assert.equal(nextWorshipTask(base, current), undefined);
+
+  const pending = { ...base, advertisementsConfirmed: false, materials: { digest: "current" }, tasks: {
+    ...tasks, ads: { state: "review" }, music: { state: "working" },
+    adSlides: { state: "todo" }, bulletin: { state: "working" },
+  } };
+  assert.equal(nextWorshipTask(pending, current), "ads");
+  assert.equal(worshipWaitsForAds(pending, "adSlides", current), true);
+  assert.equal(worshipWaitsForAds(pending, "music", current), false);
+  assert.equal(nextWorshipTask({ ...pending, day: "2026-12-20" }, current), undefined);
+  assert.equal(nextWorshipTask({ ...pending, day: "2027-01-03" }, current), "music");
+  assert.equal(nextWorshipTask({ ...pending, advertisementsConfirmed: true, tasks: {
+    ...pending.tasks, ads: { state: "done" },
+  } }, current), "music");
+
+  const stale = { ...base, tasks: { ...tasks, sermonSlides: { state: "working" },
+    bulletin: { state: "done", basis: "previous" } }, basis: { bulletin: "latest" } };
+  assert.equal(worshipTaskProgress(stale, "bulletin"), "review");
+  assert.equal(nextWorshipTask(stale, current), "bulletin");
+});
+
 test("worship: match the exact Sunday and distinguish slide archives",()=>{
   for (const title of ["12/20","12/20 10:00 예배","주일 12월 20일","2026-12-20 예배","261220","20261220","12202026",
     "12/20/2026","12-20-26 예배","12 20 2026"]) {
