@@ -284,7 +284,30 @@ export function reorder(blocks:string[],i:number,offset:number) {
   return numberItems(next);
 }
 
-export function scriptIssue(host:Host,text:string,rows?:Notice[]) {
+export type ScriptPosition = { phase:"start"|"end"; number:number };
+
+// Only the standalone opening roster has a flexible spoken ending. Match
+// every name against the approved list, in order, before comparing other facts.
+function matchOpeningRoster(original:string, edited:string) {
+  const stripLead=(line:string)=>line.replace(/^(먼저|마지막으로|다음으로|이어서), /,"").trim();
+  const rosters=original.split("\n").map(stripLead).filter(line=>line.endsWith(" 형제자매님들입니다."));
+  if (!rosters.length) return edited;
+  let seen=0;
+  const lines=edited.split("\n").map(line=>{
+    const parts=/^(.+?)(?:\s*형제자매님들|님들?)입니다[.!]?$/.exec(stripLead(line));
+    if (!parts) return line;
+    const expected=rosters[seen++];
+    if (!expected) return line;
+    const names=expected.slice(0,-" 형제자매님들입니다.".length).split(", ");
+    const spoken=normalizeRoster(parts[1]).split(", ");
+    if (names.length!==spoken.length ||
+        names.some((name,i)=>spoken[i]!==name && spoken[i]!==name+"님")) return null;
+    return expected;
+  });
+  return seen===rosters.length && !lines.includes(null) ? lines.join("\n") : null;
+}
+
+export function scriptIssue(host:Host,text:string,rows?:Notice[],locate?:(position:ScriptPosition)=>void) {
   if (!host.title.trim() || !host.passage.trim() || !greeting(host) || incomplete.test(host.title+host.passage)) return "mcMissing";
   if (!text.trim() || text.length>30000 || incomplete.test(text) || !text.startsWith("할렐루야!") ||
       text.split(divider).length>2 || !(text.includes(stand) || text.includes(legacyStand))) return "mcInvalid";
@@ -318,9 +341,17 @@ export function scriptIssue(host:Host,text:string,rows?:Notice[]) {
       const title=heading.replace(/^\d+\. /,"");
       const index=pool.findIndex(b=>b.split("\n")[0].replace(/^\d+\. /,"")===title);
       const number=phase==="start"?i-1:i+1;
-      if (index<0 || !heading.startsWith(number+". ")) return "mcOrder";
+      if (index<0 || !heading.startsWith(number+". ")) {
+        locate?.({phase,number});
+        return "mcOrder";
+      }
       const body=pool.splice(index,1)[0].split("\n").slice(1).join("\n");
-      if (!sameFacts(body,lines.join("\n")) || !lines.join("").replace(/^(먼저|마지막으로|다음으로|이어서), /,"").trim()) return "mcFacts";
+      const spoken=lines.join("\n");
+      const comparable=phase==="start" ? matchOpeningRoster(body,spoken) : spoken;
+      if (comparable===null || !sameFacts(body,comparable) || !lines.join("").replace(/^(먼저|마지막으로|다음으로|이어서), /,"").trim()) {
+        locate?.({phase,number});
+        return comparable===null ? "mcNames" : "mcFacts";
+      }
     }
   }
 }

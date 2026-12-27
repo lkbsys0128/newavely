@@ -23,7 +23,7 @@ const exampleSongs: WorshipSongExport[] = [
 ];
 
 export default async function Preview({ searchParams }: { searchParams: Promise<{
-  view?: string; partial?: string; changed?: string; first?: string; wrongWeek?: string; pending?: string; date?: string; team?: string; task?: string;
+  view?: string; draft?: string; partial?: string; changed?: string; first?: string; wrongWeek?: string; pending?: string; date?: string; team?: string; task?: string;
 }> }) {
   if (process.env.NODE_ENV !== "development" && process.env.VERCEL_ENV !== "preview") notFound();
   const params=await searchParams;
@@ -36,6 +36,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   const task = parseWorshipTask(params.task, team);
   if ((params.team !== undefined && !team) || (params.task !== undefined && !task) || day > shiftWeek(current, 1)) notFound();
   const previewParams: WorshipPreviewParams = {
+    ...(params.draft==="1" && {draft:"1"}),
     ...(params.partial==="1" && {partial:"1"}),
     ...(first && { first: "1" }),
     ...(wrongWeek && { wrongWeek: "1" }),
@@ -52,6 +53,8 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
     {phase:"start",title:"수요 기도회",body:"이번 수요일 오후 8시에 모입니다."},
 
   ];
+  const saved=params.draft==="1" && task==="script" && params.view==="editor" && !first && day===current;
+  if (saved) notices[1]={phase:"start",title:"새가족 환영",body:"지난주 뉴웨이브에 등록하신 분들을 환영합니다.\n(김예시, 이가명)"};
   const partial=params.partial==="1" && !first && task==="script" && params.view==="editor";
   if (partial) notices[0].body="- 1월 8-9일 빌딩2에서 MT가 열립니다.\n- RSVP를 통해 신청해 주세요.";
   if (first && task==="script") {
@@ -95,6 +98,13 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
       week.materials.count=notices.length;
       if (params.pending==="1") week.materials={...week.materials,managedAds:true,sheetError:true,digest:undefined};
     }
+  }
+  if (saved && !wrongWeek && params.pending!=="1") {
+    const {text,host}=draftFromAnnouncements(notices,{...hostFields(day,week.sermonInfo),source:"sample"},"all","",true);
+    const script={...sample("review","정유진","14:05"),basis:"sample",host,
+      script:text.replace("김예시, 이가명 형제자매님들입니다.","김예시, 이가명님입니다.")};
+    week.tasks.script=script;
+    week.versions=[script];
   }
   if (params.view==="read" && task==="script" && !wrongWeek && params.pending!=="1") {
     const {text}=draftFromAnnouncements(notices,{...hostFields(day,week.sermonInfo),source:"sample"},"all","",true);
