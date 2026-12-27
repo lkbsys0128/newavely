@@ -150,7 +150,8 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,preview}:Pr
     <Check aria-hidden size={18}/>{t("adsConfirm")}
   </button>;
 
-  return <div className={css.workspace} lang={locale}>
+  return <div className={css.workspace} lang={locale}
+    data-help-mode={canApprove ? "approve" : canShare ? "share" : editor ? "edit" : undefined}>
     {preview && <small>{t("adsDemo")}</small>}
     <header className={css.header}>
       <h1>{t("adsWorkspace")}</h1>

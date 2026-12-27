@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown, CircleHelp, LogIn, Menu, Settings2, X } from "lucide-react";
+import { ChevronDown, LogIn, Menu, Settings2, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { Suspense, useEffect, useRef, useState, useTransition } from "react";
 import { BrandLink, LanguageToggle, NavigationRegion, useLanguage } from "@/components/language-provider";
 import { MobileAwareNav } from "@/components/mobile-aware-nav";
 import { ThemeToggle, useThemeSetting } from "@/components/theme-toggle";
 import { PersonalSeasonalControl, SeasonalThemeControl } from "@/components/seasonal-theme";
 import { SignOutButton } from "@/components/sign-out-button";
+import { PageHelp } from "./page-help";
 import { NotificationCenter } from "@/components/notification-center";
 import { createClient } from "@/lib/supabase/browser";
 import type { NavItem } from "@/lib/navigation";
@@ -87,13 +88,7 @@ function NavigationAccount({ signedIn, authEnabled, onNavigate }: {
   onNavigate: () => void;
 }) {
   const { t, locale } = useLanguage();
-  const pathname = usePathname();
   return <div className="navigation-tools header-account-tool" lang={locale}>
-    <Link className="nav-tool nav-tool-guide" href="/guide" prefetch={false} onNavigate={onNavigate}
-      aria-label={t("firstVisitGuide")} data-tooltip={t("firstVisitGuide")}
-      aria-current={pathname === "/guide" ? "page" : undefined}>
-      <CircleHelp size={20} aria-hidden="true" />
-    </Link>
     {signedIn ? <SignOutButton enabled={authEnabled} compact /> :
       <Link className="nav-tool nav-tool-account" href="/#sign-in" prefetch={false} onNavigate={onNavigate} aria-label={t("signIn")} title={t("signIn")} data-tooltip={t("signIn")}>
         <LogIn size={18} aria-hidden="true" />
@@ -213,6 +208,9 @@ export function NavigationMenu({ items, signedIn, authEnabled, initialTextSize, 
             aria-controls="navigation-panel" aria-haspopup="dialog" onClick={toggleMenu}>
             {mode === "desktop" ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
           </button>
+          <Suspense fallback={null}>
+            <PageHelp items={visibleItems} signedIn={accountSignedIn} closeMenu={closeMenu} />
+          </Suspense>
         </div>
         <NavigationBrand onNavigate={closeMenu} />
         <div className="navigation-tools header-account-tool header-actions">

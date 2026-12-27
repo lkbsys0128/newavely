@@ -314,7 +314,7 @@ dialog.reader {
   margin-bottom: 12px;
   border-bottom: 1px solid var(--line);
 }
-.workspaceNav a, .board .guideButton {
+.workspaceNav a {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -324,18 +324,6 @@ dialog.reader {
   font-weight: var(--font-weight-ui);
 }
 .workspaceNav a { padding-inline: 0 6px; }
-.workspaceNav > span { color: var(--secondary-ink); font-size: .8125rem; }
-.board .guideButton { padding-inline: 9px; margin-inline-start: auto; }
-.board .guideButton[aria-expanded="true"] { background: var(--interaction-selected); }
-.prepGuide {
-  margin-block: 0 14px;
-  padding: 10px 12px;
-  background: var(--surface);
-  border-radius: var(--radius-control);
-  font-size: .875rem;
-}
-.prepGuide ul { margin: 6px 0 0; padding-inline-start: 18px; color: var(--secondary-ink); }
-.prepGuide li + li { margin-top: 4px; }
 .prepSources { margin-block: 14px 0; border-block-start: 1px solid var(--line); }
 .teamPicker { display: flex; align-items: center; gap: 7px; color: var(--secondary-ink); font-size: .8125rem; }
 .teamPicker select {
