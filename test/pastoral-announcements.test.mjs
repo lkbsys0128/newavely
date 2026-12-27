@@ -81,7 +81,9 @@ test("the owner can open the pastoral landing page while personal links require 
       "@/lib/supabase/render-navigation": { getRenderNavigation: async () => ({
         ...navigation, items: getVisibleNavItems(navigation.role, navigation.access),
       }) },
-      "@/lib/supabase/request-auth": { getRequestAuth: async () => ({ supabase: { rpc: async name => {
+      "@/lib/supabase/request-auth": { getRequestAuth: async () => ({ supabase: { rpc: name => {
+        if (name === "read_prayer_team_requests") return { select: () => ({ data: [] }) };
+        if (name === "pastoral_followups") return { data: [] };
         assert.equal(name, "read_weekly_announcements");
         reads++;
         return { data: { approved: false } };
@@ -92,6 +94,7 @@ test("the owner can open the pastoral landing page while personal links require 
   const ownerPage = renderToStaticMarkup(await PastoralPage());
   assert.match(ownerPage, /href="\/worship\/announcements\?date=/);
   assert.match(ownerPage, /href="\/sermons"/);
+  assert.match(ownerPage, /href="\/prayer-request#prayer-team-inbox"/);
   assert.doesNotMatch(ownerPage, /\/pastoral\/care|mail\.google\.com/);
   navigation.role = "admin";
   await assert.rejects(PastoralPage, /redirect:\//);
@@ -100,6 +103,7 @@ test("the owner can open the pastoral landing page while personal links require 
   const pastorPage = renderToStaticMarkup(await PastoralPage());
   assert.match(pastorPage, /href="\/pastoral\/care"/);
   assert.match(pastorPage, /href="https:\/\/mail\.google\.com\//);
+  assert.doesNotMatch(pastorPage, /prayer-team-inbox/);
 });
 
 test("archive retains provenance for review, omits incomplete rows and clears old links from drafts", () => {
