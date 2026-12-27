@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { generationSchemas, type GenerationKind } from "./bulletin-generation";
+import type { PolishItem } from "./worship-mc-polish";
 import { roleLabBlocksExternalEffects } from "./role-lab-config";
 
 function credentials() {
@@ -27,6 +28,20 @@ export async function rewriteWorshipItem(input: unknown) {
   const schema=z.object({text:z.string(),warnings:z.array(z.string())}).strict();
   const result=await structuredResponse(config,"worship_mc",schema,input,1800,skill);
   return schema.parse(result.raw);
+}
+
+export async function rewriteWorshipBatch(input: { day: string; instructions: string; items: PolishItem[] }) {
+  const config = credentials();
+  const skill = await readFile(join(process.cwd(), "agent/newavely-worship-host/SKILL.md"), "utf8");
+  const schema = z.object({
+    items: z.array(z.object({ id: z.string(), text: z.string(), warnings: z.array(z.string()) }).strict()),
+  }).strict();
+  const instructions = skill + "\n여러 광고를 함께 다듬는 요청입니다. 각 항목은 독립적인 광고입니다. " +
+    "같은 예배의 다른 광고와 말투를 통일하고, 각 id마다 한 번씩 해당 광고의 본문만 text로 반환하세요. " +
+    "광고를 합치거나 다른 항목의 내용을 옮기지 마세요. 번호, 제목과 ‘먼저,’ 등 연결어는 앱이 붙입니다. " +
+    "불확실한 항목은 원문을 유지하고 해당 warnings에 사유를 적으세요.";
+  const result = await structuredResponse(config, "worship_mc", schema, input, 8200, instructions);
+  return schema.parse(result.raw).items;
 }
 
 async function structuredResponse({key,model}:ReturnType<typeof credentials>,name:string,schema:z.ZodType,
