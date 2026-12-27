@@ -1,9 +1,8 @@
 "use client";
 
-import { HealthInputHint } from "@/components/health-input-hint";
 
 import { Minus, Plus } from "lucide-react";
-import { useId, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useLanguage } from "@/components/language-provider";
 import css from "./attendance-overview.module.css";
 
@@ -18,7 +17,6 @@ export function AttendanceExtraCounts({ date, values, action, pending, hasSavedC
   feedback: ReactNode;
 }) {
   const { t } = useLanguage();
-  const noteHintId = useId();
   const [visitors, setVisitors] = useState(String(values.visitorCount));
   const [newFamily, setNewFamily] = useState(String(values.newFamilyCount));
   const [note, setNote] = useState(values.note);
@@ -43,10 +41,9 @@ export function AttendanceExtraCounts({ date, values, action, pending, hasSavedC
     </div>)}
     <p className={css.extraTotal}><span>{t("atExtraTotal")}</span><strong>{Number(visitors) + Number(newFamily)} {t("atMemberCount")}</strong></p>
     <label className={css.extraNote}>{t("atExtraNote")}
-      <textarea name="note" rows={2} maxLength={500} value={note} readOnly={pending} aria-describedby={noteHintId}
+      <textarea name="note" rows={2} maxLength={500} value={note} readOnly={pending}
         placeholder={t("atExtraNoteHint")} onChange={(event) => setNote(event.target.value)} />
     </label>
-    <HealthInputHint id={noteHintId} />
     <div className={css.extraActions}>
       <p role="status">{status}</p>
       <button type="submit" className="primary-button" disabled={pending || (hasSavedCount && !dirty)}>{t("atExtraSave")}</button>
