@@ -22,9 +22,15 @@ const retentionRows = [
   ["privacyBackup", "privacyBackupPeriod", "privacyBackupDetail"],
 ] as const satisfies readonly (readonly [MessageKey, MessageKey, MessageKey?])[];
 
-function Disclosure({ title, children }: { title: string; children: ReactNode }) {
+const privacySections = [
+  ["privacy-retention", "privacyRetention"], ["privacy-data", "privacyDataTitle"],
+  ["privacy-access", "privacyAccessTitle"], ["privacy-services", "privacyServicesTitle"],
+  ["privacy-requests", "privacyRequestsTitle"],
+] as const satisfies readonly (readonly [string, MessageKey])[];
+
+function Disclosure({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <details className={styles.disclosure}>
+    <details id={id} className={styles.disclosure}>
       <summary>
         <span>{title}</span>
         <ChevronDown className={styles.chevron} size={18} aria-hidden="true" />
@@ -51,6 +57,12 @@ export function PrivacyPolicy() {
             <div><dt>{t("privacyContact")}</dt><dd><a href={`mailto:${contactEmail}`}>{contactEmail}</a></dd></div>
             <div><dt>{t("privacyEffectiveDate")}</dt><dd><time dateTime={effectiveDate}>{effectiveDateLabel}</time></dd></div>
           </dl>
+          <nav className={styles.contents} aria-label={t("uiContents")}>
+            {privacySections.map(([id, label]) => <a key={id} href={`#${id}`} onClick={() => {
+              const section = document.getElementById(id);
+              if (section instanceof HTMLDetailsElement) section.open = true;
+            }}>{t(label)}</a>)}
+          </nav>
         </header>
 
         <section className={styles.retention} aria-labelledby="privacy-retention">
@@ -67,24 +79,24 @@ export function PrivacyPolicy() {
           </dl>
         </section>
 
-        <Disclosure title={t("privacyDataTitle")}>
+        <Disclosure id="privacy-data" title={t("privacyDataTitle")}>
           <p>{t("privacyDataGoogle")}</p>
           <p>{t("privacyDataChurch")}</p>
           <p>{t("privacyDataSite")}</p>
           <p>{t("privacyHealthInput")}</p>
         </Disclosure>
-        <Disclosure title={t("privacyAccessTitle")}>
+        <Disclosure id="privacy-access" title={t("privacyAccessTitle")}>
           <p>{t("privacyAccessPublic")}</p>
           <p>{t("privacyAccessMembers")}</p>
           <p>{t("privacyAccessPrivate")}</p>
         </Disclosure>
-        <Disclosure title={t("privacyServicesTitle")}>
+        <Disclosure id="privacy-services" title={t("privacyServicesTitle")}>
           <p>{t("privacyServicesHosting")}</p>
           <p>{t("privacyServicesInputs")}</p>
           <p>{t("privacyServicesExternal")}</p>
           <a href={`https://policies.google.com/privacy?hl=${locale}`}>{t("privacyGooglePolicy")}</a>
         </Disclosure>
-        <Disclosure title={t("privacyRequestsTitle")}>
+        <Disclosure id="privacy-requests" title={t("privacyRequestsTitle")}>
           <p>{t("privacyRequestsDetail")}</p>
           <p>{t("privacyRequestsSelf")}</p>
           <p>{t("privacyHealthReport")}</p>

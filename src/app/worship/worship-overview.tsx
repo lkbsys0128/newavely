@@ -6,7 +6,7 @@ import { ArrowRight, CalendarDays, ChevronRight, ClipboardCheck, ClipboardList,
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import { adsConfirmed } from "@/lib/worship-materials";
-import { labels, stateLabels, steps, type Week } from "@/lib/weekly-worship";
+import { isSunday, labels, stateLabels, steps, type Week } from "@/lib/weekly-worship";
 import { nextWorshipTask, worshipTaskProgress, worshipWaitsForAds } from "@/lib/worship-progress";
 import { tasksForWorshipView, worshipTaskView, worshipTeamIds, worshipTeams,
   type WorshipTeam, type WorshipView } from "@/lib/worship-workspaces";
@@ -86,8 +86,8 @@ const teamShortcuts = {
     { path: "/links", label: "navImportantLinks", icon: Link2 },
   ],
   welcome: [
-    { path: "/attendance", label: "wwWelcomeAttendance", icon: ClipboardCheck },
     { path: "/new-family", label: "newcomers", icon: HandHeart },
+    { path: "/attendance", label: "wwWelcomeAttendance", icon: ClipboardCheck },
   ],
   groups: [
     { path: "/calendar", label: "calendar", icon: CalendarDays },
@@ -96,9 +96,10 @@ const teamShortcuts = {
   ],
 } satisfies Record<string, { path: string; label: MessageKey; icon: LucideIcon }[]>;
 
-export function WorshipTeamShortcuts({ team, shortcuts, preview = false, beforeNavigate }: {
+export function WorshipTeamShortcuts({ team, shortcuts, day, preview = false, beforeNavigate }: {
   team: WorshipTeam;
   shortcuts: readonly string[];
+  day?: string;
   preview?: boolean;
   beforeNavigate?: LinkProps["beforeNavigate"];
 }) {
@@ -111,7 +112,8 @@ export function WorshipTeamShortcuts({ team, shortcuts, preview = false, beforeN
     {!preview && links.length === 0 && <p className={css.empty}>{t("wwTeamNoLinks")}</p>}
     {links.map(({ path, label, icon: Icon }) => preview
       ? <div key={path} className={css.workspaceLink}><Icon size={18} aria-hidden /><strong>{t(label)}</strong></div>
-      : <Link key={path} href={path} className={css.workspaceLink} prefetch={false} onNavigate={beforeNavigate}>
+      : <Link key={path} href={path === "/calendar" && day && isSunday(day) ? `${path}?date=${day}`
+          : team === "welcome" && path === "/attendance" ? "/attendance?focus=extras#attendance-extra-entry" : path} className={css.workspaceLink} prefetch={false} onNavigate={beforeNavigate}>
         <Icon size={18} aria-hidden /><strong>{t(label)}</strong><ArrowRight size={16} aria-hidden />
       </Link>)}
   </section>;

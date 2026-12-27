@@ -243,7 +243,6 @@ export function DashboardOverview({
           <small>리더 배정 완료</small>
         </article>
       </div>
-      <MemberStatusBoard messages={memberStatusMessages} recent />
       </PageView>
 
       <PageView view="member-status-board" activeOnly>
@@ -772,10 +771,10 @@ const calendarEventTypeLabels: Record<CalendarEvent["eventType"], MessageKey> = 
 
 export function CalendarPageContent({
   delegated = false, user, members, groups, attendanceEvents = [], calendarEvents = [],
-  globalStats, bulletinCalendar = null, bulletinCalendarUnavailable = false, today = pacificCalendarToday(),
-}: AppDataProps & { delegated?: boolean; today?: string }) {
+  globalStats, bulletinCalendar = null, bulletinCalendarUnavailable = false, today = pacificCalendarToday(), selectedDate = today,
+}: AppDataProps & { delegated?: boolean; today?: string; selectedDate?: string }) {
   const { t, locale } = useLanguage();
-  const [selectedCalendarDateKey, setSelectedCalendarDateKey] = useState(today);
+  const [selectedCalendarDateKey, setSelectedCalendarDateKey] = useState(selectedDate);
   const visibleMonth = calendarDate(selectedCalendarDateKey.slice(0, 7) + "-01");
   const monthYear = visibleMonth.getFullYear();
   const monthIndex = visibleMonth.getMonth();
@@ -1058,6 +1057,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
   const filteredMembers = useMemo(() => {
     return filterMembers(visibleMembers, filters);
   }, [visibleMembers, filters]);
+  const activeDetailFilterCount = [filters.groupId, filters.role, filters.status, filters.account].filter(value => value !== "all").length;
   const hasActiveFilters =
     filters.query !== "" ||
     filters.groupId !== "all" ||
@@ -1240,7 +1240,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
           />
         </label>
         <details className="member-extra-filters">
-        <summary lang={locale}>{t("viewFilters")}</summary>
+        <summary lang={locale}>{t("viewFilters")} {activeDetailFilterCount > 0 && <span>{activeDetailFilterCount}</span>}</summary>
         <div className="filter-grid">
           <label>
             순
@@ -1311,7 +1311,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
                 {!isSoonjang ? <th>역할</th> : null}
                 {!isSoonjang ? <th>상태</th> : null}
                 {!isSoonjang ? <th>계정</th> : null}
-                {!isSoonjang ? <th>연락처</th> : null}
+                {!isSoonjang ? <th className="member-directory-contact">연락처</th> : null}
                 <th>상세</th>
               </tr>
             </thead>
@@ -1349,7 +1349,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
                         </span>
                       </td>
                     ) : null}
-                    {!isSoonjang ? <td>{member.phone}</td> : null}
+                    {!isSoonjang ? <td className="member-directory-contact">{member.phone}</td> : null}
                     <td>
                       <button
                         className="secondary-button table-action"
@@ -2332,6 +2332,7 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
       <PageView view="new-family-roster">
       <section className="panel new-family-stage-panel" aria-label={t("newFamilyStage")} lang={locale}>
         <button
+          data-stage="all"
           className={`new-family-stage-chip ${statusFilter === "all" ? "is-active" : ""}`}
           aria-pressed={statusFilter === "all"}
           type="button"
@@ -2342,6 +2343,7 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
         </button>
         {newFamilyStatusOrder.map((status) => (
           <button
+            data-stage={status}
             className={`new-family-stage-chip ${statusFilter === status ? "is-active" : ""} ${status}`}
             aria-pressed={statusFilter === status}
             type="button"
@@ -2397,7 +2399,7 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
 
       <section className="new-family-roster-layout" id="new-family-roster" aria-label={t("viewApplications")} lang={locale}>
         <div className="new-family-roster-bar">
-          <span role="status">{t("newFamilyResults")} {visibleApplicants.length}</span>
+          <span role="status">{statusFilter !== "all" && `${t(newFamilyStatusLabels[statusFilter])} · `}{t("newFamilyResults")} {visibleApplicants.length}</span>
           {pageCount > 1 ? (
             <nav className="compact-page-pagination" aria-label={t("newFamilyPages")}>
               <IconAction label={t("viewPreviousPage")} disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>
@@ -2674,7 +2676,7 @@ export function FeedbackPageContent({ user, adminFeedbackMessages = [] }: Pick<A
       <PageHeader eyebrow="운영 피드백" title="피드백" user={user}>
         <span className="status-pill">{canManageFeedback ? `${openCount + reviewingCount}건 진행 중` : "관리자에게 전달"}</span>
       </PageHeader>
-      <PageViews defaultView="feedback-list" views={[
+      <PageViews defaultView={canManageFeedback ? "feedback-list" : "feedback-create"} views={[
         { id: "feedback-list", label: canManageFeedback ? "viewFeedbackInbox" : "viewFeedbackSent" },
         { id: "feedback-create", label: "viewCompose" },
       ]}>
@@ -3218,7 +3220,8 @@ export function AttendanceManager({
     <span className="attendance-refresh-label">{t(isRefreshingRoster ? "atRefreshingRoster" : "atRefreshRoster")}</span>
   </button>;
   const extraCountsSection = canManageAttendanceExtraCounts && (
-    <ExtraAttendanceSection className={attendanceCss.extraSection} lang={locale}>
+    <ExtraAttendanceSection id="attendance-extra-entry" className={attendanceCss.extraSection} lang={locale}
+      open={isWelcomeAttendanceOnly ? undefined : searchParams.get("focus") === "extras" || undefined}>
       {isWelcomeAttendanceOnly ? <h2>{t("atExtra")}</h2> : <summary>{t("atExtra")}</summary>}
       <div className={attendanceCss.extraInner}>
         {hasExplicitAttendanceSelection ? <>
@@ -3350,6 +3353,13 @@ export function AttendanceManager({
 
       {prayerAttendance && <PageView view="attendance-prayer" activeOnly>{prayerAttendance}</PageView>}
       <PageView view="attendance-stats">
+      <div id="attendance-stats" />
+      {!isWelcomeAttendanceOnly && (canManageAttendance || user.role === "leader") && (
+        <AttendanceFollowup members={activeMembers} events={attendanceEvents} groups={manageableAttendanceGroups} today={today}
+          allowUnassigned={!shouldScopeAttendanceGroups} showReasonNotes={!fullCheck}
+          onOpenMember={(memberId, followup) => setAttendanceMemberModal({ memberId, mode: "menu", followup })} />
+      )}
+
       {canReadAttendanceTotals ? (
         <section className="attendance-total-panel pinned-attendance-total" aria-label="예배 총 출석 집계">
           <div className="attendance-total-heading">
@@ -3429,14 +3439,8 @@ export function AttendanceManager({
         </details>
       </section>}
 
-      {!isWelcomeAttendanceOnly && (canManageAttendance || user.role === "leader") && (
-        <AttendanceFollowup members={activeMembers} events={attendanceEvents} groups={manageableAttendanceGroups} today={today}
-          allowUnassigned={!shouldScopeAttendanceGroups} showReasonNotes={!fullCheck}
-          onOpenMember={(memberId, followup) => setAttendanceMemberModal({ memberId, mode: "menu", followup })} />
-      )}
-
       <DisclosurePanel
-        id="attendance-stats"
+        id="attendance-stats-details"
         title="상세 출석 통계"
         meta={statsRange.start || statsRange.end ? `${statsRange.start || "처음"} ~ ${statsRange.end || "최근"}` : "전체 기간"}
       >
@@ -4097,7 +4101,8 @@ export function PermissionAccounts({ user, members, groups, memberLinkRequests =
   const [reopenState, reopenAction, isReopeningRequest] = useActionState(reopenMemberLinkRequest, initialActionState);
   const [restoreState, restoreAction, isRestoringDeletedUser] = useActionState(restoreDeletedAuthUser, initialActionState);
   const canManageRoles = hasPermission(user.role, "roles:manage");
-  const pendingLinkRequests = memberLinkRequests.filter(isActionableLinkRequest);
+  const pendingLinkRequests = memberLinkRequests.filter(isActionableLinkRequest)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const rejectedLinkRequests = memberLinkRequests
     .filter((request) => request.status === "rejected" && request.requesterStatus !== "inactive")
     .slice(0, 10);
@@ -4110,7 +4115,6 @@ export function PermissionAccounts({ user, members, groups, memberLinkRequests =
   return (
     <>
       <PageView view="link-requests">
-      {unregistered}
       <section className="panel form-panel link-request-section" id="link-requests">
         <div className="panel-heading link-request-heading">
           <div>
@@ -4278,6 +4282,7 @@ export function PermissionAccounts({ user, members, groups, memberLinkRequests =
           </div>
         ) : null}
       </section>
+      {unregistered}
       </PageView>
 
       <PageView view="deleted-account-restore">

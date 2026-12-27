@@ -1,6 +1,6 @@
 .audit-view .audit-filters {
   display: grid;
-  grid-template-columns: minmax(132px, 0.85fr) minmax(0, 1.4fr) repeat(2, minmax(0, 1fr)) auto;
+  grid-template-columns: repeat(3, minmax(120px, 1fr)) auto;
   gap: 14px;
   align-items: end;
   margin: 0;
@@ -35,7 +35,10 @@
   gap: 10px;
   align-items: center;
 }
-.audit-actions { grid-area: 1 / 5; }
+.audit-actions { grid-column: -2 / -1; }
+.audit-filter-options { grid-row: 2; grid-column: 1 / -1; }
+.audit-filter-options > summary { min-height: 44px; align-content: center; cursor: pointer; color: var(--accent-dark); }
+.audit-filter-fields { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); }
 .audit-actions button, .audit-results button { min-height: 44px; min-width: 44px; }
 .audit-results { flex-wrap: wrap; margin: 16px 0; }
 .audit-results h2 { margin: 0; font-size: 1.05rem; }
@@ -79,8 +82,8 @@
 .audit-change ins { background: var(--soft); }
 @media (max-width: 900px) {
   .audit-view .audit-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 8px; }
-  .audit-actions { grid-area: auto / 1 / auto / -1; }
-  .audit-actions .primary-button { flex: 1; }
+  .audit-filter-options { grid-row: auto; }
+  .audit-actions { justify-content: end; flex-wrap: wrap; }
 }
 @media (max-width: 600px) {
   .audit-view .audit-filters { padding-bottom: 12px; }

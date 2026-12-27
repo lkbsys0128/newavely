@@ -39,9 +39,9 @@ export function SermonManager({ initial, today, loadError = false }: { initial: 
       if (dirty && !confirm(t("sermonDiscard"))) return; setImportSession(old => old + 1); setSelected(null); setData(emptySermon(today)); setDirty(false); setMessage(null); setSection("basics"); window.location.hash = "sermon-editor";
     }}><Plus size={20} /></button></header>
     {message ? <p role="status">{t(message)}</p> : null}
-    <PageViews defaultView="sermon-editor" views={[
-      { id: "sermon-editor", label: "viewSermonEditor" },
+    <PageViews defaultView="sermon-library" views={[
       { id: "sermon-library", label: "sermonRecent" },
+      { id: "sermon-editor", label: "viewSermonEditor" },
     ]}>
     <PageView view="sermon-library">
     <section className={styles.library} id="sermon-library">

@@ -596,11 +596,11 @@ test("attendance checklist uses roster members and exposes search filters", () =
   assert.match(dashboardSource, /unreadAttendanceEventIds/);
   assert.match(dashboardSource, /hasUnread \? "● " : ""/);
   assert.match(dashboardSource, /id="attendance-stats"/);
-  const statsPanel = dashboardSource.match(/<DisclosurePanel\s+id="attendance-stats"[^>]*>/)?.[0];
+  const statsPanel = dashboardSource.match(/<DisclosurePanel\s+id="attendance-stats-details"[^>]*>/)?.[0];
   assert.ok(statsPanel);
   assert.doesNotMatch(statsPanel, /defaultOpen/);
   assert.match(globalCssSource, /attendance-page-flow/);
-  assert.match(globalCssSource, /\.attendance-page-flow #attendance-stats/);
+  assert.match(globalCssSource, /\.attendance-page-flow #attendance-stats-details/);
   assert.match(appPageDataSource, /eventGroupTrend/);
   assert.match(attendanceFollowupUi, /streakMinimum/);
   assert.match(dashboardSource, /dailyTrendPoints/);
@@ -745,9 +745,9 @@ test("permissions page separates personal access from manager search, role count
   assert.match(page, /manager \? readyData.globalStats.permissions.roleCounts : \[\]/);
   assert.match(page, /const targets = manager \? members\.filter/);
   assert.match(center, /type="search"/);
-  assert.match(center, /manager && accounts/);
-  assert.match(center, /"permission-metrics","permission-matrix","admin-checks"/);
-  assert.match(center, /"link-requests".*"deleted-account-restore"/);
+  assert.match(center, /manager && <PageView view="request-center">[\s\S]*?\{accounts\}/);
+  assert.match(center, /"permission-metrics",\s*"permission-matrix",\s*"admin-checks"/);
+  assert.match(center, /"link-requests"[\s\S]*?"deleted-account-restore"/);
   assert.match(center, /"role-management"/);
   assert.match(dashboardSource, /link-request-section/);
   assert.match(dashboardSource, /request-count-pill/);
@@ -897,7 +897,7 @@ test("member status messages are short self-managed dashboard updates", () => {
   assert.match(appPageDataSource, /getMyMemberStatusMessage\(supabase, currentMember\.id\)/);
   assert.match(actionsSource, /export async function updateMyStatusMessage/);
   assert.match(actionsSource, /max\(80/);
-  assert.match(dashboardSource, /<MemberStatusBoard messages=\{memberStatusMessages\} recent/);
+  assert.match(dashboardSource, /<PageView view="member-status-board" activeOnly>\s*<MemberStatusBoard messages=\{memberStatusMessages\}/);
   assert.match(homePageSource, /<CommunityHome[\s\S]*?notes=\{data\.memberStatusMessages\}/);
   const memberHome = readFileSync(new URL("../src/components/community-home.tsx", import.meta.url), "utf8");
   assert.match(memberHome, /<MemberStatusBoard messages=\{notes\} recent readOnly/);

@@ -78,7 +78,7 @@ export function SundayWorship({ actor, initiallyExpanded, service }: { actor: Ac
           onClick={() => setExpanded((open) => !open)}>
           <Church size={24} aria-hidden />
           <strong>{t("mxWorship")}</strong>
-          <small>{(confirmed || state === "open") && service ? service
+          <small>{state === "open" && service ? `${t("uiWorshipOpen")} · ${service}`
             : state === "legacy" ? t("mxSelfWorship") : summary ? t(summary) : !listing.error && t("mxLoading")}</small>
         </button>
         {checkIn}

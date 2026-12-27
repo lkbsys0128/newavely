@@ -85,6 +85,7 @@ export function GroupWorkspace({ groups, members, events, totals, counts, select
           const {group, rows, rates} = summary;
           const count = counts.get(group.id) ?? rows.length;
           return <a className={styles.group} key={group.id} href="#group-detail"
+            aria-current={group.id === selected.id ? "true" : undefined}
             onClick={() => { select(group.id); window.scrollTo(0, 0); }}>
             <span className={styles.identity}>
               <span className={styles.name}>{group.name}

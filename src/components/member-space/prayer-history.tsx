@@ -6,7 +6,8 @@ import { prayerHistoryKinds, prayerHistoryPageSize, type Actor, type PrayerHisto
 import { useLanguage } from "../language-provider";
 import { Pager, Status, usePrivate } from "./common";
 import { Gatherings } from "./gatherings";
-import { HistoryMonthPicker } from "./history-month-picker";
+import { CollectionHeading } from "../collection-heading";
+import { HistoryMonthPicker, HistoryMonthReset } from "./history-month-picker";
 
 const labels = { prayer: "mxPrayerTab", group: "mxGroupEvent" } as const;
 
@@ -32,27 +33,16 @@ export function SharedPrayerPage({ actor }: { actor: Actor }) {
 
   return (
     <>
-      <header className="mx-history-header">
-        <h1 className="mx-community-title">{t("mxPrayers")}</h1>
-        <p>{t("mxPrayerHistoryIntro")}</p>
-      </header>
-      {legacy ? <Gatherings actor={actor} shared /> : (
-        <details className="mx-prayer-history-gatherings" onToggle={(event) => setGatheringsOpen(event.currentTarget.open)}>
-          <summary>
-            {t("mxPrayerHistoryGatherings")}
-            <ChevronDown size={18} aria-hidden />
-          </summary>
-          {gatheringsOpen && <Gatherings actor={actor} shared onMyPrayerChanged={reloadHistory} />}
-        </details>
-      )}
+      <CollectionHeading title={t("mxPrayers")}>
+        {!legacy && <HistoryMonthPicker compact value={month} change={(next) => {
+          if (month !== next) { setMonth(next); setOffset(0); }
+        }} />}
+      </CollectionHeading>
+      <p className="mx-history-intro">{t("mxPrayerHistoryIntro")}</p>
       {!legacy && (
         <section className="mx-prayer-history" aria-labelledby={id + "-heading"}>
-          <div className="mx-history-toolbar">
-            <h2 id={id + "-heading"} ref={heading} tabIndex={-1}>{t("mxPrayerHistory")}</h2>
-            <HistoryMonthPicker value={month} change={(next) => {
-              if (month !== next) { setMonth(next); setOffset(0); }
-            }} />
-          </div>
+          <h2 id={id + "-heading"} ref={heading} tabIndex={-1}>{t("mxPrayerHistory")}</h2>
+          {month && <HistoryMonthReset month={month} onReset={() => { setMonth(null); setOffset(0); }} />}
           <div className="mx-history-filters" role="group" aria-label={t("mxPrayerHistoryKind")}>
             {prayerHistoryKinds.map((option) => (
               <button key={option} type="button" aria-pressed={kind === option} aria-controls={id + "-records"}
@@ -63,7 +53,7 @@ export function SharedPrayerPage({ actor }: { actor: Actor }) {
             ))}
           </div>
           <div id={id + "-records"} aria-busy={!history && !listing.error}>
-            {!history ? <Status {...listing} /> : (
+            {!history ? <Status error={listing.error} reload={listing.reload} /> : (
               <>
                 {history.items.length ? (
                   <ul className="mx-prayer-history-list">
@@ -93,6 +83,15 @@ export function SharedPrayerPage({ actor }: { actor: Actor }) {
             )}
           </div>
         </section>
+      )}
+      {legacy ? <Gatherings actor={actor} shared /> : (
+        <details className="mx-prayer-history-gatherings" onToggle={(event) => setGatheringsOpen(event.currentTarget.open)}>
+          <summary>
+            {t("mxPrayerHistoryGatherings")}
+            <ChevronDown size={18} aria-hidden />
+          </summary>
+          {gatheringsOpen && <Gatherings actor={actor} shared onMyPrayerChanged={reloadHistory} />}
+        </details>
       )}
     </>
   );

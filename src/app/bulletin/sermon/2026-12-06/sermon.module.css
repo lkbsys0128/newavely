@@ -1,5 +1,5 @@
 .page { padding-inline: 20px; }
-.article { max-width: 680px; margin: 0 auto; color: var(--ink); overflow-wrap: anywhere; }
+.article { scroll-margin-top: 84px; max-width: 680px; margin: 0 auto; color: var(--ink); overflow-wrap: anywhere; }
 .back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--accent); }
 .header { padding: 32px 0 24px; border-bottom: 1px solid var(--line); }
 .header :global(.newave-logo) { height: 34px; margin-bottom: 16px; }
@@ -8,10 +8,10 @@
 .scripture { margin: 0 0 16px; font-size: .9375rem; }
 .scripture a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); text-underline-offset: 3px; }
 .contents { padding: 16px 0; border-bottom: 1px solid var(--line); }
-.contents summary { cursor: pointer; color: var(--accent); font-size: 14px; padding-block: 6px; }
+.contents summary { min-height: 44px; align-content: center; cursor: pointer; color: var(--accent); font-size: 14px; padding-block: 6px; }
 .contents nav { display: grid; gap: 8px; padding-top: 16px; }
-.contents a { font-size: 14px; line-height: 1.6; color: var(--accent); padding-block: 4px; text-underline-offset: 3px; }
-.body { padding-bottom: 64px; }
+.contents a { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; line-height: 1.6; color: var(--accent); padding-block: 4px; text-underline-offset: 3px; }
+.body { padding-block: 16px 28px; }
 .body h2 { font-size: 21px; line-height: 1.5; font-weight: var(--font-weight-ui); margin: 40px 0 20px; scroll-margin-top: 160px; }
 .body p { font-size: 17px; line-height: 1.85; margin: 0 0 20px; }
 @media (max-width: 480px) {

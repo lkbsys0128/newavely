@@ -17,7 +17,7 @@ const shortcuts = [
   { view: "excused", label: "atExcused" },
 ] as const;
 const categories = [...attendanceReasonCategories, "unclassified"] as const;
-const pageSize = 15;
+const pageSize = 6;
 
 export function AttendanceFollowup({ members, events, groups, today, onOpenMember, allowUnassigned, showReasonNotes }: {
   members: Member[];
@@ -73,7 +73,7 @@ export function AttendanceFollowup({ members, events, groups, today, onOpenMembe
     </div>
     <details className={css.followupOptions}>
       <summary>{t("atFilterOptions")} <span>
-        {t(period === 4 ? "atRecent4" : "atRecent12")} · {eventType === "all" ? t("atAllEvents") : attendanceEventLabel(eventType, t)} · {activeGroup}
+        {t(period === 4 ? "atRecent4" : "atRecent12")} · {eventType === "all" ? t("atAllEvents") : attendanceEventLabel(eventType, t)} · {activeGroup}{showReasonNotes && view === "excused" && category !== "all" && ` · ${t(reasonLabels[category])}`}
       </span></summary>
       <div className={`attendance-stats-toolbar ${css.filters}`}>
       <label>{t("atFilter")}

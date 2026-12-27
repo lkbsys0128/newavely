@@ -63,6 +63,6 @@ test("home initial render keeps the summary and shortcuts but defers the roster 
   assert.match(html, /id="overview-metrics"/);
   assert.match(html, /eventId=e0-1&amp;groupId=g0/);
   assert.match(html, /viewBirthdays/);
-  assert.equal(html.match(/Shared update/g)?.length, 1);
+  assert.doesNotMatch(html, /Shared update/);
   assert.doesNotMatch(html, /insight-member-chip|id="birthday-overview"|id="group-summary"|id="member-status-board"/);
 });

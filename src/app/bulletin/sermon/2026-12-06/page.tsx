@@ -9,7 +9,7 @@ const headingIndices = [3, 11, 26, 47, 69, 86];
 
 export default function SermonPage() {
   return <main className={`main-content ${styles.page}`} lang="en" data-sermon-reader>
-    <article className={styles.article}>
+    <article className={styles.article} id="sermon-top">
       <Link className={styles.back} href="/bulletin"><ArrowLeft size={16} aria-hidden="true" />Bulletin / 주보</Link>
       <header className={styles.header}>
         <span className="newave-logo" aria-hidden="true" />
@@ -26,6 +26,7 @@ export default function SermonPage() {
           ? <h2 id={`section-${index}`} key={index}>{text}</h2>
           : <p key={index}>{text}</p>;
       })}</div>
+      <a className={styles.back} href="#sermon-top"><LocalizedText id="uiBackToTop" /></a>
     </article>
   </main>;
 }

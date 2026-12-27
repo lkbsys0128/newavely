@@ -106,3 +106,24 @@
   .rows h3 { padding-right: 29px; }
   .rows li p { font-size: .97rem; }
 }
+
+.workspace .adEntry { min-width: 0; }
+.workspace .adEntry > summary {
+  width: 100%;
+  justify-content: space-between;
+  padding: 4px 8px;
+  color: var(--ink);
+  text-align: start;
+}
+.adEntry > summary span { min-width: 0; }
+.adEntry > summary strong { display: block; overflow-wrap: anywhere; }
+.workspace .adEntry > summary::after { flex: none; }
+.workspace .adEntry > summary:hover { background: var(--interaction-hover); text-decoration: none; }
+.rows li { padding-block: 10px; }
+.rows li .number { padding-block: 11px; }
+.rows li button { margin: 0; }
+@media (max-width: 620px) {
+  .rows li { grid-template-columns: 1.55rem minmax(0, 1fr) auto; }
+  .rows li button { position: static; }
+  .rows li small { padding: 0; }
+}

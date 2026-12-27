@@ -3,6 +3,7 @@ import { WithdrawalReviewQueue } from "@/components/account-withdrawal";
 import { withdrawalQueueSchema } from "@/lib/account-withdrawal";
 import { PermissionAccounts } from "@/components/dashboard";
 import { PermissionCenter } from "@/components/permission-center";
+import { isActionableLinkRequest } from "@/lib/member-link-requests";
 import { isMergedPlaceholderMember } from "@/lib/member-filters";
 import type { IndividualAccess, PermissionRequest } from "@/lib/permission-center";
 import { getAppPageData } from "@/lib/app-page-data";
@@ -68,6 +69,8 @@ export default async function PermissionsPage() {
           access={access} members={targets} requests={requests} unavailable={unavailable}
           counts={manager ? readyData.globalStats.permissions.roleCounts : []}
           inspector={canInspectRoleViews(readyData.status, readyData.user.role) ? <RoleViewInspector labUrl={roleLabLaunchUrl(process.env)} /> : null}
+          linkCount={manager ? readyData.memberLinkRequests.filter(isActionableLinkRequest).length : 0}
+          restoreCount={manager ? readyData.deletedAuthUsers.length : 0}
           withdrawalCount={withdrawalQueue?.items.length}
           withdrawals={withdrawalQueue ? <WithdrawalReviewQueue requests={withdrawalQueue.items} unavailable={withdrawalQueue.unavailable} /> : null}
           accounts={manager ? <PermissionAccounts
