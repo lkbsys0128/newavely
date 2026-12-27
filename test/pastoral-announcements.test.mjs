@@ -166,8 +166,9 @@ test("database gates pastoral access, reviews archive rows and pins managed appr
     assert.equal((await readWeek()).editor, false);
     await assert.rejects(() => edit("save", 1, "app", [row]), /forbidden/);
     await actor(owner);
-    assert.equal((await readWeek()).approver, false);
-    await assert.rejects(() => edit("approve", 1), /forbidden/);
+    assert.equal((await readWeek()).approver, true);
+    assert.equal((await get("select public.read_weekly_announcements($1::date+7) as value", [day])).approver, false);
+    await assert.rejects(() => edit("approve", 0), /changed/);
     await assert.rejects(() => get("select public.pastoral_followups() as value"), /forbidden/);
     await grant();
     await actor(pastor);
@@ -194,5 +195,33 @@ test("database gates pastoral access, reviews archive rows and pins managed appr
     assert.equal((await get("select public.read_bulletin_worship_sync($1) as value", [day])).source.adsDigest, null);
     await db.exec("reset role");
     assert.equal(await get("select rows->0->>'title' as value from app_private.announcement_approvals where sunday=$1", [day]), row.title);
+    // Check the incremental migration against the original 113 policy, too.
+    const original = read("db/113_pastoral_announcements.sql");
+    const start = original.indexOf("create function app_private.announcement_permissions(");
+    const end = original.indexOf("revoke all on function app_private.announcement_permissions(",start);
+    assert.ok(start>=0 && end>start);
+    await db.exec(original.slice(start,end).replace("create function","create or replace function"));
+    await actor(owner);
+    assert.equal((await readWeek()).approver,false);
+    await assert.rejects(() => edit("approve",3), /forbidden/);
+    await db.exec("reset role");
+    const migration=read("db/123_owner_announcement_approval.sql");
+    await db.exec(migration);
+    await db.exec(migration);
+    for (const role of ["anon","authenticated","service_role"]) {
+      assert.equal(await get("select has_function_privilege($1,'app_private.announcement_permissions(public.members)','EXECUTE') as value",[role]),false);
+    }
+    await actor(operator);
+    assert.equal((await readWeek()).approver,false);
+    await assert.rejects(() => edit("approve",3), /forbidden/);
+    await actor(owner);
+    assert.equal((await readWeek()).approver,true);
+    await assert.rejects(() => edit("approve",2), /changed/);
+    assert.equal((await edit("approve",3)).approved,true);
+    await assert.rejects(() => get("select public.pastoral_followups() as value"), /forbidden/);
+    await actor(pastor);
+    assert.equal((await readWeek()).approver,true);
+    await db.exec("reset role");
+    assert.equal(await get("select approved_by as value from app_private.announcement_approvals where sunday=$1 and revision=4",[day]),owner);
   } finally { await db.close(); }
 });
