@@ -33,10 +33,10 @@ test("confirmed announcements open directly in the script without setup or manua
   assert.match($("article").text(),/할렐루야![\s\S]+먼저, 모임 안내입니다\.이번 주 수요일 오후 7시에 만납니다\./);
   assert.equal($("form input,form textarea,form button[type=submit]").length,0);
   assert.doesNotMatch($("form").text(),/mcSetup|mcGuide|mcMake|mcLists|mcRange|mcPray|mcPublish|mcAssist/);
-  assert.match($("form").text(),/mcRehearse.*mcCopy.*mcEditShare/);
+  assert.match($("form").text(),/mcWrite.*mcBasic.*mcCopy.*mcEditShare/);
   for (const overrides of [{advertisementsConfirmed:false},{canImport:false},{materials:{sheetError:true}}]) {
     const pending=render(WorshipBoard,{initial:{...week,...overrides},current:day,task:"script",preview});
-    assert.doesNotMatch(pending("form").text(),/mcCopy|mcRehearse|mcEditShare|수요일/);
+    assert.doesNotMatch(pending("form").text(),/mcCopy|mcWrite|mcEditShare|수요일/);
   }
 });
 
@@ -49,7 +49,9 @@ test("unconfirmed, stale, invalid and unsaved drafts never offer publication",()
     assert.equal(editor(props)("button:contains('mcPublish')").length,0);
   }
   assert.equal(editor({clean:false})("button:contains('mcSave')").length,1);
-  assert.equal(editor({saved:false})("button:contains('mcRehearse')").length,1);
+  const unsaved=editor({saved:false});
+  assert.equal(unsaved("button:contains('mcRewrite')").length,1);
+  assert.equal(unsaved("dialog,button:contains('mcRead'),button:contains('mcRehearse')").length,0);
 });
 
 test("the read-only host page omits the draft and only opens a current confirmed final",()=>{

@@ -357,7 +357,8 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
       {notice==="wwSaved" && !open && <small role="status">{t("mcShareDone")}</small>}
       {notice==="wwRefreshed" && <small role="status">{t(notice)}</small>}
       {finalScript && (!editor || !open) && <div className={css.finalReader}>
-        <div className={css.readTools}><ScriptReader text={finalScript} day={day}/><CopyScript text={finalScript} labelled/></div>
+        <div className={css.readTools}><ScriptReader text={finalScript}/><CopyScript text={finalScript} labelled/></div>
+        <small>{t("mcFullscreenHint")}</small>
         <ScriptText text={finalScript}/>
       </div>}
       {!editor ? <>

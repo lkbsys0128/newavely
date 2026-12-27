@@ -13,7 +13,8 @@ import { isSunday, shiftWeek, states, steps, type Week } from "@/lib/weekly-wors
 import { draftFromAnnouncements, matchesAnnouncementRoster, hostFields, hostSchema, scriptIssue, sameFacts, incomplete, type Host, type Scope } from "@/lib/worship-mc";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { applyPolish, polishSources } from "@/lib/worship-mc-polish";
-import { rewriteWorshipBatch, rewriteWorshipItem } from "@/lib/bulletin-generation-server";
+import { prepareScript, assembleScript } from "@/lib/worship-script-ai";
+import { generateWorshipScript, rewriteWorshipBatch, rewriteWorshipItem } from "@/lib/bulletin-generation-server";
 import type { MessageKey } from "@/lib/i18n";
 import { parseWorshipTeam, tasksForWorshipView, type WorshipTeam } from "@/lib/worship-workspaces";
 
@@ -71,7 +72,7 @@ export async function worshipAction(input: z.input<typeof request>): Promise<
           if (!update.host || update.host.source!==week.basis.script) return {error:"wwChanged"};
           if (!matchesAnnouncementRoster(update.host,sheet.rows)) return {error:"mcNames"};
           const issue=scriptIssue(update.host,update.script ?? "",sheet.rows);
-          if (issue) return {error:issue};
+          if (issue) return {error:issue} as const;
           const result=await createServiceRoleClient().rpc("review_worship_script",{
             p_day:day,p_revision:update.revision,p_user:user.id,
           });
@@ -180,6 +181,7 @@ export async function refreshWorshipWeek(): Promise<{week:Week}|{error:MessageKe
 }
 
 const rewrite = z.union([
+  z.object({kind:z.literal("script")}).strict(),
   z.object({kind:z.enum(["start","end","greeting"]),title:z.string().max(120),body:z.string().max(5000)}).strict(),
   z.object({kind:z.literal("batch"),title:z.literal(""),body:z.literal(""),
     ids:z.array(z.string().regex(/^\d{1,5}$/)).min(1).max(12)}).strict(),
@@ -208,6 +210,31 @@ export async function hostDraft(day:string,digest:string,input:Host,scope:Scope,
     const verified=await allowed();
     if (sheet.digest!==digest || !verified ||
         Boolean(verified.materials?.managedAds)!==managed || adsConfirmed(verified)!==approved) return {error:"wwSheetChanged"} as const;
+    if (item?.kind==="script") {
+      const sermon=verified.sermonInfo;
+      if (!sermon?.title.trim() || !sermon.passage.trim()) return {error:"mcMissing"} as const;
+      const plan=prepareScript(day,host.source,sermon,sheet.rows);
+      const issue=scriptIssue(plan.base.host,plan.base.text,sheet.rows);
+      if (issue) return {error:issue} as const;
+      if (plan.input.items.length>50 || JSON.stringify(plan.input).length>30000) return {error:"wwScriptLimit"} as const;
+      const claim=await supabase.rpc("claim_worship_edit",{p_day:day,p_basis:host.source});
+      if (claim.error) return {error:claim.error.message==="rate_limit"?"mcLimit":"wwForbidden"} as const;
+      try {
+        const reply=await generateWorshipScript(plan.input);
+        const refreshed=managed ? await effectiveAnnouncements(day) : await announcements(day);
+        if (refreshed.digest!==digest) return {error:"wwSheetChanged"} as const;
+        const latest=await allowed();
+        if (!latest || Boolean(latest.materials?.managedAds)!==managed ||
+            latest.sermonInfo?.title!==sermon.title || latest.sermonInfo?.passage!==sermon.passage ||
+            latest.tasks.script?.revision!==verified.tasks.script?.revision) return {error:"wwChanged"} as const;
+        const result=assembleScript(plan,reply,sheet.rows);
+        if (!result) return {error:"mcAiCheck"} as const;
+        return result;
+      } catch (error) {
+        return typeof error==="object" && error && "message" in error && error.message==="not_configured" ?
+          {error:"mcAiUnavailable"} as const : {error:"mcAiFailed"} as const;
+      }
+    }
     if (item) {
       const greeting=item.kind==="greeting";
       const row=sheet.rows.find(r=>r.phase===item.kind && r.title===item.title);

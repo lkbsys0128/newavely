@@ -104,3 +104,25 @@ test("invalid usage metadata is omitted instead of inventing token totals", asyn
   const result=await api.generateBulletinPart("sermon",{});
   assert.equal(result.usage.model,"configured-test-model"); assert.equal(result.usage.total_tokens,undefined);
 });
+
+test("whole-script generation loads the host skill once and uses a private structured request", async () => {
+  const input={day:"2026-12-27",title:"감사",passage:"시 100편",items:[{id:"2",title:"모임",phase:"start",mode:"notice",body:"모임 안내"}]};
+  const candidate={greeting:"함께 예배드려 감사합니다!",items:[{id:"2",text:"함께 모이겠습니다.",warnings:[]}],warnings:[]};
+  let calls=0;
+  const api=client(async(_url,options)=>{
+    calls++;
+    const body=JSON.parse(options.body);
+    assert.equal(body.text.format.name,"worship_script");
+    assert.equal(body.text.format.strict,true);
+    assert.equal(body.store,false);
+    assert.equal(body.tools,undefined);
+    assert.match(body.instructions,/newave-worship-mc/);
+    assert.match(body.instructions,/전체 대본 작성 모드/);
+    assert.deepEqual(JSON.parse(body.input),{kind:"script",...input});
+    return Response.json({status:"completed",output:[{type:"message",content:[{type:"output_text",text:JSON.stringify(candidate)}]}]});
+  });
+  const result=await api.generateWorshipScript(input);
+  assert.equal(result.items[0].text,candidate.items[0].text);
+  assert.equal(calls,1);
+  await assert.rejects(client(()=>assert.fail(),"false").generateWorshipScript(input),/not_configured/);
+});

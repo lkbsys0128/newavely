@@ -1,3 +1,4 @@
+import { draftFromAnnouncements, hostFields } from "@/lib/worship-mc";
 import { notFound } from "next/navigation";
 import { isSunday, shiftWeek, type Task, type Week } from "@/lib/weekly-worship";
 import { parseWorshipTask, parseWorshipTeam, type WorshipPreviewParams } from "@/lib/worship-workspaces";
@@ -78,6 +79,10 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
       script:day < current ? {...sample("done","정유진","14:05"),basis:"sample"} : sample("todo","정유진","14:05"),
     },
   };
+  if (params.view==="read" && task==="script" && !wrongWeek && params.pending!=="1") {
+    const {text}=draftFromAnnouncements(notices,{...hostFields(day,week.sermonInfo),source:"sample"},"all","",true);
+    week.tasks.script={...sample("done","정유진","14:05"),basis:"sample",published:text};
+  }
   const musicPlan: WorshipMusicPlan | undefined = team === "music" ? {
     day, editable: day >= current && (week.editor || assignedTeam === "music"), version: 1, ready: false, memo: "", task: null,
     songs: [
