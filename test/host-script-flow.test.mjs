@@ -82,7 +82,7 @@ test("labelled names are never copied to a script unless selected, including in 
   assert.doesNotMatch(script, /가온|여름/);
   assert.match(script, /새봄 형제자매님들입니다/);
   assert.match(script, /다온 형제자매님들입니다/);
-  assert.match(script, /장소: 본당/);
+  assert.match(script, /장소는 본당입니다/);
   assert.match(script, /예배 후 웰컴팀을 찾아주세요/);
   assert.equal(scriptIssue(verified, script, sheet), undefined);
 });

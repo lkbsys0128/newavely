@@ -296,3 +296,91 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
 .editor .mcInset small { display:block; }
 .editor .mcInset .save { margin-block:8px 2px; }
 .editor .mcInset .check + .check { border-top:1px solid var(--line); }
+
+/* The host opens a single document, without the team task accordion. */
+.board .hostPage { padding: 0; margin-block: 4px 32px; word-break: keep-all; }
+.byline { display:grid; grid-template-columns:minmax(0,1fr); border-bottom:1px solid var(--line); }
+.byline > span, .guide { grid-area:1/1; }
+.byline > span { font-size:.875rem; color:var(--secondary-ink); align-self:start; padding-block:12px; max-width:40%; }
+.guide summary, .materialTools > summary, .hostEditor .fold > summary {
+  display:flex; align-items:center; gap:8px; list-style:none; padding:10px 0;
+  min-height:44px; cursor:pointer; font-weight:var(--font-weight-ui); font-size:.875rem;
+}
+.guide summary::-webkit-details-marker, .materialTools > summary::-webkit-details-marker,
+.fold > summary::-webkit-details-marker { display:none; }
+.guide summary { width:fit-content; margin-inline-start:auto; color:var(--gold); max-width:60%; }
+.guide ol { padding: 10px 0 16px 22px; margin:0; font-size:.9375rem; line-height:1.65; }
+.guide li { padding:4px 0 4px 6px; }
+.guide li::marker { color:var(--gold); font-weight:var(--font-weight-ui); }
+.hostPage summary svg { flex:none; }
+.hostPage details[open] > summary > svg:last-child { transform:rotate(180deg); }
+.hostPage summary:focus-visible { outline:2px solid var(--interaction-border); outline-offset:2px; }
+.hostPage summary:hover { color:var(--gold); }
+.board .finalReader .generate { margin-block:16px; font-size:1rem; padding:10px 18px; background:var(--interaction-solid); color:var(--interaction-solid-ink); }
+.board .finalReader .generate:hover { background:var(--interaction-solid-hover); }
+.hostEditor { margin:0; gap:0; scroll-margin-block-start:76px; }
+.hostEditor:focus { outline:none; }
+.hostEditor :global(.editor-section-nav) { gap:clamp(8px,3vw,28px); }
+.hostEditor :global(.editor-section-nav) button {
+  flex:1 1 auto; justify-content:center; font-size:.875rem; padding:8px 0;
+  border-radius:0; border-block-end:2px solid transparent; color:var(--secondary-ink);
+  white-space:normal; min-width:0;
+}
+.hostEditor :global(.editor-section-nav) button[aria-pressed="true"] { color:var(--gold); border-color:var(--accent); }
+.stage { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; padding-top:24px; }
+.hostEditor .intro h2 { font-size:clamp(1.1875rem,2vw,1.375rem); color:var(--ink); line-height:1.38; letter-spacing:-.025em; }
+.intro p { margin:6px 0 0; color:var(--secondary-ink); line-height:1.6; font-size:.9375rem; }
+.intro > .save { margin-top:12px; }
+.sermon { border-inline-start:2px solid var(--accent); padding-inline-start:18px; margin-top:6px; }
+.reference { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 12px; }
+.reference strong { color:var(--gold); font-size:1rem; }
+.reference span { color:var(--secondary-ink); font-size:.875rem; }
+.sermon > p { margin:8px 0 0; font-size:1.125rem; line-height:1.75; text-wrap:pretty; }
+.hostEditor details.fold { border:0; padding:0; }
+.fold > summary svg:last-child { margin-left:auto; }
+.sermon .fold > summary { color:var(--gold); }
+.sermon .fold > summary { width:fit-content; }
+.hostEditor .pair { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); }
+.hostEditor .next, .readTools { display:flex; align-items:center; flex-wrap:wrap; gap:8px 18px; }
+.hostEditor .next { justify-content:space-between; background:var(--bg); margin:0; }
+.hostEditor .next .save { display:inline-flex; align-items:center; gap:10px; margin-left:auto; justify-content:center; min-height:48px; padding:10px 20px; font-size:.96rem; }
+.readTools { margin-top:8px; }
+.board .readTools .generate { margin:0; }
+.hostEditor > .fold, .hostEditor .stage > .fold, .hostEditor .stage > .hostAction, .materialTools { border-top:1px solid var(--line); }
+.hostEditor > .fold, .hostEditor .stage > .fold, .materialTools { color:var(--secondary-ink); }
+.hostEditor > .fold { margin-top:12px; }
+.hostEditor .stage > .hostAction { width:100%; border-radius:0; color:var(--secondary-ink); }
+.materialTools > summary::after { content:""; width:8px; height:8px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); margin-left:auto; margin-right:4px; }
+.materialTools[open] > summary::after { transform:rotate(225deg); }
+.materialTools small { display:block; }
+.hostPage .saved { color:var(--done); margin-top:12px; }
+.hostEditor .scriptBody h3 { font-size:1.125rem; margin:4px 0 10px; }
+.hostEditor .scriptBody .tools { gap:10px; }
+.hostEditor .scriptBody textarea { line-height:1.7; border-color:var(--line); background:transparent; }
+.hostEditor .scriptBody textarea:hover { border-color:var(--control-border); }
+.hostEditor .scriptBody textarea:focus { background:var(--surface); }
+.hostEditor .feedback { margin:8px 0; color:var(--gold); }
+@media(max-width:540px) {
+  .hostEditor .stage { gap:12px; padding-top:18px; }
+  .hostEditor .next .save { width:100%; }
+  .hostEditor .next { gap:4px; }
+  .hostEditor .sermon { padding-inline-start:14px; }
+  .sermon > p { font-size:1.04rem; }
+}
+
+
+.transcript { max-width: 42rem; margin: 1.75rem auto 2.5rem; }
+.transcript > div + div { border-top: 1px solid var(--line); padding-top: 1.75rem; margin-top: 2.25rem; }
+.transcript h2 { font-size: .9rem; font-weight: var(--font-weight-ui); color: var(--gold); }
+.transcript section { margin-top: 1.4rem; }
+.transcript section:first-of-type { margin-top: .625rem; }
+.transcript strong { display: block; margin-bottom: .3rem; font-size: 1.125rem; color: var(--ink); }
+.transcript p { font-size: clamp(1.0625rem, 2.1vw, 1.1875rem); line-height: 1.8; margin: 0; text-wrap: pretty; }
+.transcript .cue { color: var(--gold); font-size: .9375rem; margin-block: .5rem; }
+.hostPage .readTools { margin-block: 12px 6px; }
+.hostPage .readTools .generate { padding: 10px 16px; background: var(--interaction-solid); color: var(--interaction-solid-ink); }
+.hostPage .readTools .generate:hover { background: var(--interaction-solid-hover); }
+@media(max-width:540px) {
+  .hostPage .readTools { gap: 4px 12px; }
+  .hostPage .readTools .generate { padding: 8px 12px; }
+}
