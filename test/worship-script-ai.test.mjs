@@ -63,18 +63,20 @@ test("invalid drafts are rejected, never silently represented as AI output",()=>
 });
 
 test("server action gates approval and quota, uses server data and drops a stale response without saving",async()=>{
-  let approved=false, revoked=false, changed=false, blocked=false, during=()=>{},calls=0,claims=0,reads=0;
+  let managedReads=0, revision=0, approved=false, revoked=false, changed=false, blocked=false, during=()=>{},calls=0,claims=0,reads=0;
   const rpc=async name=>{
     if(name==="claim_worship_edit") {claims++;return blocked?{error:{message:"rate_limit"}}:{data:true};}
     assert.equal(name,"worship_week");
     return {data:{editor:!revoked,canImport:true,advertisementsConfirmed:approved,sermonInfo:sermon,
-      basis:{script:"v1"},materials:{digest:"current"},tasks:{}}};
+      basis:{script:"v1"},materials:{digest:"current",managedAds:revision>0},tasks:revision ? {script:{revision}} : {}}};
   };
   const loadAction=appModuleLoader({mocks:{
     "@/lib/supabase/request-auth":{getRequestAuth:async()=>({user:{id:"editor"},supabase:{rpc}})},
     "@/lib/sermons":{upcomingSunday:()=>day},"@/lib/prayer-meetings":{seattleDate:()=>day},
     "./worship-music":{},"@/lib/worship-music":{},"@/lib/bulletin-worship-sync-server":{},
-    "@/lib/worship-sources":{announcements:async()=>{reads++;return {digest:changed?"stale":"current",rows};}},
+    "@/lib/worship-sources":{withLinks:week=>week,
+      effectiveAnnouncements:async()=>{managedReads++;return {digest:"current",rows};},
+      announcements:async()=>{reads++;return {digest:changed?"stale":"current",rows};}},
     "@/lib/bulletin-generation-server":{generateWorshipScript:async input=>{
       calls++;assert.equal(JSON.stringify(input),JSON.stringify(plan.input));during();return reply;
     }},
@@ -99,4 +101,25 @@ test("server action gates approval and quota, uses server data and drops a stale
   revoked=false;
   during=()=>{throw new Error("not_configured");};
   assert.equal((await run()).error,"mcAiUnavailable");
+  const regenerate=()=>hostDraft(day,"old",{...hostFields(day),source:"old"},"all","",{kind:"script",revision:2});
+  const before=claims;
+  revision=2;
+  approved=false;
+  assert.equal((await regenerate()).error,"wwCheckAds");
+  approved=true;
+  revision=3;
+  assert.equal((await regenerate()).error,"wwConflict");
+  assert.equal(claims,before);
+  revision=2;
+  during=()=>{};
+  const latest=await regenerate();
+  assert.equal(managedReads,2);
+  assert.equal(latest.week.materials.digest,"current");
+  assert.equal(latest.host.source,"v1");
+  assert.ok(latest.text.includes(spoken[0]));
+  during=()=>{revision++;};
+  assert.equal((await regenerate()).error,"wwChanged");
+  revision=2;
+  during=()=>{approved=false;};
+  assert.equal((await regenerate()).error,"wwChanged");
 });

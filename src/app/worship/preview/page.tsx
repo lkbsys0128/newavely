@@ -22,7 +22,7 @@ const exampleSongs: WorshipSongExport[] = [
 ];
 
 export default async function Preview({ searchParams }: { searchParams: Promise<{
-  view?: string; first?: string; wrongWeek?: string; pending?: string; date?: string; team?: string; task?: string;
+  view?: string; changed?: string; first?: string; wrongWeek?: string; pending?: string; date?: string; team?: string; task?: string;
 }> }) {
   if (process.env.NODE_ENV !== "development" && process.env.VERCEL_ENV !== "preview") notFound();
   const params=await searchParams;
@@ -37,6 +37,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   const previewParams: WorshipPreviewParams = {
     ...(first && { first: "1" }),
     ...(wrongWeek && { wrongWeek: "1" }),
+    ...((params.changed==="1" || params.changed==="0") && {changed:params.changed}),
     ...(params.pending === "1" && { pending: "1" }),
     ...((params.view === "read" || params.view === "editor") && { view: params.view }),
     ...(assignedTeam && { view: "team" }),
@@ -79,6 +80,18 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
       script:day < current ? {...sample("done","정유진","14:05"),basis:"sample"} : sample("todo","정유진","14:05"),
     },
   };
+  if (params.view==="editor" && task==="script" && !wrongWeek && day===current &&
+      (params.changed==="1" || params.changed==="0")) {
+    const changed=params.changed==="1";
+    const fields={...hostFields(day,week.sermonInfo),source:changed?"previous":"sample"};
+    const {text,host}=draftFromAnnouncements(notices,fields,"all","",true);
+    week.tasks.script={...sample("done","정유진","14:05"),basis:host.source,published:changed?undefined:text,script:text,host};
+    if (changed && week.materials) {
+      notices.splice(1,0,{phase:"start",title:"주차 안내",body:"이번 주일은 북쪽 주차장을 이용해 주세요."});
+      week.materials.count=notices.length;
+      if (params.pending==="1") week.materials={...week.materials,managedAds:true,sheetError:true,digest:undefined};
+    }
+  }
   if (params.view==="read" && task==="script" && !wrongWeek && params.pending!=="1") {
     const {text}=draftFromAnnouncements(notices,{...hostFields(day,week.sermonInfo),source:"sample"},"all","",true);
     week.tasks.script={...sample("done","정유진","14:05"),basis:"sample",published:text};

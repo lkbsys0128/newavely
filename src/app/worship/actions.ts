@@ -181,7 +181,7 @@ export async function refreshWorshipWeek(): Promise<{week:Week}|{error:MessageKe
 }
 
 const rewrite = z.union([
-  z.object({kind:z.literal("script")}).strict(),
+  z.object({kind:z.literal("script"),revision:z.number().int().nonnegative().optional()}).strict(),
   z.object({kind:z.enum(["start","end","greeting"]),title:z.string().max(120),body:z.string().max(5000)}).strict(),
   z.object({kind:z.literal("batch"),title:z.literal(""),body:z.literal(""),
     ids:z.array(z.string().regex(/^\d{1,5}$/)).min(1).max(12)}).strict(),
@@ -197,13 +197,21 @@ export async function hostDraft(day:string,digest:string,input:Host,scope:Scope,
   try {
     const {supabase,user}=await getRequestAuth();
     if (!user) return {error:"wwForbidden"} as const;
-    async function allowed(): Promise<Week | null> {
+    // An explicit new generation may follow a newer approval. Pin its source
+    // on the first read, then require the same version at each subsequent check.
+    const revision=item?.kind==="script" ? item.revision : undefined;
+    async function allowed(pin=false): Promise<Week | null> {
       const {data,error}=await supabase.rpc("worship_week",{p_day:day});
-      return !error && data && canDraftFromSheet(data) && data.materials.digest===digest &&
-        host.source===data.basis.script && ((!item && !automatic) || adsConfirmed(data)) ? data : null;
+      if (error || !data || !canDraftFromSheet(data) || ((item || automatic) && !adsConfirmed(data))) return null;
+      if (pin) {
+        digest=data.materials.digest;
+        host.source=data.basis.script;
+      }
+      return data.materials.digest===digest && host.source===data.basis.script ? data : null;
     }
-    const week=await allowed();
+    const week=await allowed(revision!==undefined);
     if (!week) return {error:"wwCheckAds"} as const;
+    if (revision!==undefined && revision!==(week.tasks.script?.revision ?? 0)) return {error:"wwConflict"} as const;
     const managed=Boolean(week.materials?.managedAds);
     const approved=adsConfirmed(week);
     const sheet=managed ? await effectiveAnnouncements(day) : await announcements(day);
@@ -211,6 +219,7 @@ export async function hostDraft(day:string,digest:string,input:Host,scope:Scope,
     if (sheet.digest!==digest || !verified ||
         Boolean(verified.materials?.managedAds)!==managed || adsConfirmed(verified)!==approved) return {error:"wwSheetChanged"} as const;
     if (item?.kind==="script") {
+      if (revision!==undefined && revision!==(verified.tasks.script?.revision ?? 0)) return {error:"wwConflict"} as const;
       const sermon=verified.sermonInfo;
       if (!sermon?.title.trim() || !sermon.passage.trim()) return {error:"mcMissing"} as const;
       const plan=prepareScript(day,host.source,sermon,sheet.rows);
@@ -229,7 +238,7 @@ export async function hostDraft(day:string,digest:string,input:Host,scope:Scope,
             latest.tasks.script?.revision!==verified.tasks.script?.revision) return {error:"wwChanged"} as const;
         const result=assembleScript(plan,reply,sheet.rows);
         if (!result) return {error:"mcAiCheck"} as const;
-        return result;
+        return revision===undefined ? result : {...result,week:withLinks(latest)};
       } catch (error) {
         return typeof error==="object" && error && "message" in error && error.message==="not_configured" ?
           {error:"mcAiUnavailable"} as const : {error:"mcAiFailed"} as const;
