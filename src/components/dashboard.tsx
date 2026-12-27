@@ -15,6 +15,11 @@ import { MemberProfilePeek } from "@/components/member-avatar";
 import { formatStatusUpdatedAt, MemberStatusBoard } from "@/components/member-status-board";
 import { mergeCommunityCalendarEvents, type BulletinCalendarSource } from "@/lib/community-calendar";
 import { pacificCalendarToday } from "@/lib/bulletin-calendar";
+import {
+  CalendarDayAgenda, CalendarMonthAgenda, CalendarMonthDates, CalendarMonthHeading,
+  calendarDate, calendarDateKey, type CalendarDay, type CalendarEventItem,
+} from "./calendar-workspace";
+import calendarStyles from "./calendar-workspace.module.css";
 import { editionDayLabel } from "@/lib/weekly-edition";
 import { EditorCloseButton } from "@/components/editor-close-button";
 import { restoreAttendanceEvents } from "@/lib/attendance-optimistic";
@@ -759,53 +764,29 @@ function getCustomFieldString(member: Member, key: string) {
   return typeof value === "string" || typeof value === "number" ? String(value).trim() : "";
 }
 
-type CalendarDay = {
-  date: Date;
-  dateKey: string;
-  day: number;
-  isCurrentMonth: boolean;
-  isToday: boolean;
+const calendarEventTypeLabels: Record<CalendarEvent["eventType"], MessageKey> = {
+  event: "calendarEventKind",
+  meeting: "calendarMeetingKind",
+  notice: "calendarNoticeKind",
 };
 
-type CalendarEventItem = {
-  id: string;
-  dateKey: string;
-  type: "birthday" | "worship" | "custom";
-  title: string;
-  meta: string;
-  href?: string;
-  isPlanned?: boolean;
-  sourceEvent?: CalendarEvent;
-  description?: string;
-  time?: string;
-  bulletin?: boolean;
-  externalUrl?: string;
-};
-
-const calendarEventTypeLabels: Record<CalendarEvent["eventType"], string> = {
-  event: "일정",
-  meeting: "모임",
-  notice: "공지",
-};
-
-export function CalendarPageContent({ delegated = false, user, members, groups, attendanceEvents = [], calendarEvents = [], globalStats, bulletinCalendar = null, bulletinCalendarUnavailable = false }: AppDataProps & { delegated?: boolean }) {
+export function CalendarPageContent({
+  delegated = false, user, members, groups, attendanceEvents = [], calendarEvents = [],
+  globalStats, bulletinCalendar = null, bulletinCalendarUnavailable = false, today = pacificCalendarToday(),
+}: AppDataProps & { delegated?: boolean; today?: string }) {
   const { t, locale } = useLanguage();
-  const todayKey = useMemo(() => pacificCalendarToday(), []);
-  const [visibleMonth, setVisibleMonth] = useState(() => {
-    const today = new Date(`${todayKey}T12:00:00`);
-    return new Date(today.getFullYear(), today.getMonth(), 1);
-  });
+  const [selectedCalendarDateKey, setSelectedCalendarDateKey] = useState(today);
+  const visibleMonth = calendarDate(selectedCalendarDateKey.slice(0, 7) + "-01");
+  const monthYear = visibleMonth.getFullYear();
+  const monthIndex = visibleMonth.getMonth();
+  const monthStart = calendarDateKey(visibleMonth);
   const canFollowAdminLinks = hasPermission(user.role, "roles:manage");
   const canManageCalendar = delegated || canFollowAdminLinks;
   const [editingCalendarEvent, setEditingCalendarEvent] = useState<CalendarEvent | null>(null);
-  const [selectedCalendarDateKey, setSelectedCalendarDateKey] = useState<string | null>(null);
+  const [newEventDate, setNewEventDate] = useState(today);
   const [createCalendarEventState, createCalendarEventAction, isCreatingCalendarEvent] = useActionState(createCalendarEvent, initialActionState);
   const [updateCalendarEventState, updateCalendarEventAction, isUpdatingCalendarEvent] = useActionState(updateCalendarEvent, initialActionState);
   const [deleteCalendarEventState, deleteCalendarEventAction, isDeletingCalendarEvent] = useActionState(deleteCalendarEvent, initialActionState);
-  const monthYear = visibleMonth.getFullYear();
-  const monthIndex = visibleMonth.getMonth();
-  const monthNumber = monthIndex + 1;
-  const monthLabel = formatCalendarMonthLabel(visibleMonth);
   const birthdayMonths =
     globalStats?.dashboardInsights.birthdayMonths ??
     buildDashboardInsights(
@@ -815,27 +796,25 @@ export function CalendarPageContent({ delegated = false, user, members, groups, 
   const birthdaysByDay = useMemo(() => {
     const bucket = birthdayMonths[monthIndex]?.members ?? [];
     const nextMap = new Map<number, BirthdayInsightMember[]>();
-
     for (const member of bucket) {
       const current = nextMap.get(member.day) ?? [];
       current.push(member);
       nextMap.set(member.day, current);
     }
-
     return nextMap;
   }, [birthdayMonths, monthIndex]);
   const worshipEventsByDate = useMemo(() => {
     const nextMap = new Map<string, AttendanceEvent>();
-
     for (const event of attendanceEvents) {
       if (event.title !== "주일 예배") continue;
       if (!nextMap.has(event.eventDate)) nextMap.set(event.eventDate, event);
     }
-
     return nextMap;
   }, [attendanceEvents]);
-  const calendarDays = useMemo(() => buildCalendarDays(monthYear, monthIndex, todayKey), [monthYear, monthIndex, todayKey]);
-  const communityEvents = useMemo(() => mergeCommunityCalendarEvents(calendarEvents, bulletinCalendar, `${monthYear}-${String(monthNumber).padStart(2, "0")}-01`, locale), [calendarEvents, bulletinCalendar, monthYear, monthNumber, locale]);
+  const calendarDays = useMemo(() => buildCalendarDays(monthYear, monthIndex, today), [monthYear, monthIndex, today]);
+  const communityEvents = useMemo(() =>
+    mergeCommunityCalendarEvents(calendarEvents, bulletinCalendar, monthStart, locale),
+  [calendarEvents, bulletinCalendar, monthStart, locale]);
   const eventsByDate = useMemo(() => {
     const nextMap = new Map<string, CalendarEventItem[]>();
 
@@ -845,333 +824,167 @@ export function CalendarPageContent({ delegated = false, user, members, groups, 
       const birthdays = birthdaysByDay.get(day.day) ?? [];
       for (const birthday of birthdays) {
         addCalendarEvent(nextMap, {
-          id: `birthday-${day.dateKey}-${birthday.id}`,
+          id: "birthday-" + day.dateKey + "-" + birthday.id,
           dateKey: day.dateKey,
           type: "birthday",
           title: birthday.name,
-          meta: birthday.meta ?? `${day.day}일 생일`,
-          href: canFollowAdminLinks ? `/members?memberId=${birthday.id}` : undefined,
+          meta: [t("calendarBirthdayKind"), birthday.meta?.split(" · ").slice(1).join(" · ")].filter(Boolean).join(" · "),
+          href: canFollowAdminLinks ? "/members?memberId=" + birthday.id : undefined,
         });
       }
 
-      if (day.date.getDay() === 0 && !communityEvents.some(event => event.eventDate === day.dateKey && event.isSundayWorship)) {
+      const dayEvents = communityEvents.filter((event) => event.eventDate === day.dateKey);
+      if (day.date.getDay() === 0 && !dayEvents.some(event => event.isSundayWorship)) {
         const worshipEvent = worshipEventsByDate.get(day.dateKey);
         addCalendarEvent(nextMap, {
-          id: `worship-${day.dateKey}`,
+          id: "worship-" + day.dateKey,
           dateKey: day.dateKey,
           type: "worship",
-          title: "주일 예배",
-          meta: worshipEvent ? "출석 이벤트 연결됨" : "예정",
-          href: worshipEvent && canFollowAdminLinks ? `/attendance?eventId=${worshipEvent.id}` : canFollowAdminLinks ? "/attendance#event-setup" : undefined,
+          title: t("calendarSundayWorship"),
+          meta: t(worshipEvent ? "calendarAttendanceLinked" : "calendarWorshipPlanned"),
+          href: worshipEvent && canFollowAdminLinks ? "/attendance?eventId=" + worshipEvent.id : canFollowAdminLinks ? "/attendance#event-setup" : undefined,
           isPlanned: !worshipEvent,
         });
       }
 
-      for (const event of communityEvents.filter((calendarEvent) => calendarEvent.eventDate === day.dateKey)) {
+      for (const event of dayEvents) {
+        const source = event.bulletin ? t("calendarBulletinSource") : t(calendarEventTypeLabels[event.manual!.eventType]);
         addCalendarEvent(nextMap, {
-          id: `calendar-${event.id}`,
+          id: "calendar-" + event.id,
           dateKey: event.eventDate,
           type: "custom",
           title: event.title,
-          meta: [event.time || (event.allDay ? t("sermonAllDay") : ""), event.bulletin ? t("calendarBulletinSource") : calendarEventTypeLabels[event.manual!.eventType]].filter(Boolean).join(" · "),
+          meta: [event.time || (event.allDay ? t("sermonAllDay") : ""), source].filter(Boolean).join(" · "),
           sourceEvent: event.manual,
-          description: event.description, time: event.allDay ? "00:00" : event.time, bulletin: event.bulletin, externalUrl: event.url,
+          description: event.description,
+          time: event.allDay ? "00:00" : event.time,
+          bulletin: event.bulletin,
+          externalUrl: event.url,
         });
       }
     }
 
-    for (const events of nextMap.values()) events.sort((a, b) => (a.time || "99:99").localeCompare(b.time || "99:99") || calendarEventSortOrder(a) - calendarEventSortOrder(b));
+    for (const events of nextMap.values()) {
+      events.sort((first, second) => (first.time || "99:99").localeCompare(second.time || "99:99") || calendarEventSortOrder(first) - calendarEventSortOrder(second));
+    }
     return nextMap;
   }, [birthdaysByDay, calendarDays, communityEvents, canFollowAdminLinks, worshipEventsByDate, t]);
-  const monthEvents = useMemo(
-    () =>
-      [...eventsByDate.values()]
-        .flat()
-        .sort((first, second) => first.dateKey.localeCompare(second.dateKey) || (first.time || "99:99").localeCompare(second.time || "99:99") || calendarEventSortOrder(first) - calendarEventSortOrder(second)),
-    [eventsByDate],
-  );
-  const birthdayEventCount = monthEvents.filter((event) => event.type === "birthday").length;
-  const worshipEventCount = monthEvents.filter((event) => event.type === "worship").length;
-  const customEventCount = monthEvents.filter((event) => event.type === "custom").length;
-  const selectedCalendarDayEvents = selectedCalendarDateKey ? (eventsByDate.get(selectedCalendarDateKey) ?? []) : [];
+  const selectedEvents = eventsByDate.get(selectedCalendarDateKey) ?? [];
+  const nextEventDate = [...eventsByDate.keys()].find((date) => date > selectedCalendarDateKey);
 
   function moveMonth(offset: number) {
-    setVisibleMonth((current) => new Date(current.getFullYear(), current.getMonth() + offset, 1));
+    setSelectedCalendarDateKey((current) => {
+      const date = calendarDate(current);
+      const firstDate = calendarDateKey(new Date(date.getFullYear(), date.getMonth() + offset, 1));
+      return today.slice(0, 7) === firstDate.slice(0, 7) ? today : firstDate;
+    });
   }
 
-  function showToday() {
-    const today = new Date(`${pacificCalendarToday()}T12:00:00`);
-    setVisibleMonth(new Date(today.getFullYear(), today.getMonth(), 1));
+  function renderCalendarActions(item: CalendarEventItem) {
+    const source = item.sourceEvent;
+    if (!canManageCalendar || !source) return null;
+    return <div className={calendarStyles.eventActions}>
+      <EditOptions disabled={isDeletingCalendarEvent || isUpdatingCalendarEvent}>
+        <button type="button" onClick={() => { setEditingCalendarEvent(source); window.location.hash = "calendar-edit"; }}>
+          <Pencil size={17} aria-hidden="true" />{t("editContent")}
+        </button>
+        <form action={deleteCalendarEventAction} onSubmit={(event) => { if (!window.confirm(t("editDeleteConfirm"))) event.preventDefault(); }}>
+          <input name="id" type="hidden" value={source.id} />
+          <button className="danger-text-button compact-button" type="submit" disabled={isDeletingCalendarEvent}>
+            <Trash2 size={17} aria-hidden="true" />{t("editDeleteLabel")}
+          </button>
+        </form>
+      </EditOptions>
+    </div>;
   }
+
+  const monthHeading = <CalendarMonthHeading month={visibleMonth} onMove={moveMonth} onToday={() => setSelectedCalendarDateKey(today)} />;
 
   return (
-    <>
-      <PageHeader eyebrow="공동체 일정" title="캘린더" user={user}>
-        <span className="status-pill active">{monthNumber}월 일정</span>
-      </PageHeader>
-      {bulletinCalendarUnavailable ? <p className="meta" role="status">{t("calendarBulletinUnavailable")}</p> : null}
+    <div className={calendarStyles.workspace} lang={locale}>
+      <header className={calendarStyles.titleBar}>
+        <h1>{t("calendar")}</h1>
+        {canManageCalendar && <a href="#calendar-edit" className={calendarStyles.addEvent} onClick={() => {
+          setEditingCalendarEvent(null);
+          setNewEventDate(selectedCalendarDateKey);
+        }}>
+          <Plus size={18} aria-hidden="true" />{t("calendarAddEvent")}
+        </a>}
+      </header>
+      {bulletinCalendarUnavailable && <p className={calendarStyles.notice} role="status">{t("calendarBulletinUnavailable")}</p>}
 
       <PageViews defaultView="calendar-month" views={[
         { id: "calendar-month", label: "viewMonth" },
         { id: "calendar-list", label: "viewSchedule" },
-        ...(canManageCalendar ? [{ id: "calendar-edit", label: "viewCalendarEdit" as const }] : []),
+        ...(canManageCalendar ? [{ id: "calendar-edit", label: "viewCalendarEdit" as const, navigation: false }] : []),
       ]}>
-
-      <PageView view="calendar-month">
-      <section className="calendar-layout calendar-month-view" id="calendar-month">
-        <div className="panel calendar-panel">
-          <div className="calendar-toolbar">
-            <div className="calendar-title-block">
-              <span>{t("calendarCombinedEvents")}</span>
-              <strong>{monthLabel}</strong>
+        <PageView view="calendar-month" activeOnly>
+          <section className={calendarStyles.monthLayout} id="calendar-month" aria-label={t("viewMonth")}>
+            <div className={calendarStyles.monthSheet}>
+              {monthHeading}
+              <CalendarMonthDates days={calendarDays} selected={selectedCalendarDateKey} events={eventsByDate} onSelect={setSelectedCalendarDateKey} />
             </div>
-            <div className="calendar-controls" aria-label="캘린더 월 이동">
-              <button className="secondary-button compact-button" type="button" onClick={() => moveMonth(-1)}>
-                이전
-              </button>
-              <button className="secondary-button compact-button" type="button" onClick={showToday}>
-                오늘
-              </button>
-              <button className="secondary-button compact-button" type="button" onClick={() => moveMonth(1)}>
-                다음
-              </button>
-            </div>
-          </div>
-
-          <div className="calendar-month-scroll">
-            <div className="calendar-weekdays" aria-hidden="true">
-              {["일", "월", "화", "수", "목", "금", "토"].map((weekday) => (
-                <span key={weekday}>{weekday}</span>
-              ))}
-            </div>
-            <div className="calendar-month-grid">
-              {calendarDays.map((day) => {
-                const events = eventsByDate.get(day.dateKey) ?? [];
-                return (
-                  <button
-                    data-tab-swipe=""
-                    aria-label={`${formatCalendarFullDate(day.dateKey)} 일정 ${events.length}개 보기`}
-                    className={`calendar-day-card${day.isCurrentMonth ? "" : " outside"}${day.isToday ? " today" : ""}${events.length ? "" : " no-events"}`}
-                    aria-disabled={!events.length}
-                    tabIndex={events.length ? 0 : -1}
-                    key={day.dateKey}
-                    onClick={() => { if (events.length) setSelectedCalendarDateKey(day.dateKey); }}
-                    type="button"
-                  >
-                    <div className="calendar-day-heading">
-                      <strong>{day.day}</strong>
-                      {day.isToday ? <span>오늘</span> : null}
-                    </div>
-                    <div className="calendar-event-stack">
-                      {events.slice(0, 3).map((event) => (
-                        <CalendarEventBadge canManage={false} event={event} key={event.id} />
-                      ))}
-                      {events.length > 3 ? <span className="calendar-more-event">+{events.length - 3}</span> : null}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      </section>
-      </PageView>
-      <PageView view="calendar-list">
-        <aside className="calendar-summary-panel">
-          <article className="panel calendar-mini-panel">
-            <div className="panel-heading">
-              <div>
-                <h2>이번 달 요약</h2>
-                <span>{monthLabel}</span>
+            <CalendarDayAgenda dateKey={selectedCalendarDateKey} items={selectedEvents} nextDate={nextEventDate}
+              onSelect={setSelectedCalendarDateKey} renderActions={renderCalendarActions} />
+          </section>
+        </PageView>
+        <PageView view="calendar-list" activeOnly>
+          <section className={calendarStyles.monthAgenda} id="calendar-list" aria-label={t("viewSchedule")}>
+            {monthHeading}
+            <CalendarMonthAgenda events={eventsByDate} renderActions={renderCalendarActions} />
+          </section>
+        </PageView>
+        {canManageCalendar && <PageView view="calendar-edit">
+          <section className={calendarStyles.editor + " calendar-event-editor"} id="calendar-edit" aria-labelledby="calendar-editor-title">
+            <h2 id="calendar-editor-title">{t(editingCalendarEvent ? "calendarEditEvent" : "calendarAddEvent")}</h2>
+            <form action={editingCalendarEvent ? updateCalendarEventAction : createCalendarEventAction}
+              className="calendar-event-form" key={editingCalendarEvent?.id ?? newEventDate}>
+              {editingCalendarEvent && <input name="id" type="hidden" value={editingCalendarEvent.id} />}
+              <label>
+                {t("calendarEventDate")}
+                <input name="eventDate" type="date" defaultValue={editingCalendarEvent?.eventDate ?? newEventDate} required />
+              </label>
+              <label>
+                {t("calendarEventType")}
+                <select name="eventType" defaultValue={editingCalendarEvent?.eventType ?? "event"}>
+                  {Object.entries(calendarEventTypeLabels).map(([value, key]) => <option value={value} key={value}>{t(key)}</option>)}
+                </select>
+              </label>
+              <label className="full-width">
+                {t("calendarEventTitle")}
+                <input name="title" defaultValue={editingCalendarEvent?.title ?? ""} required />
+              </label>
+              <label className="full-width">
+                {t("calendarEventDescription")}
+                <textarea name="description" defaultValue={editingCalendarEvent?.description ?? ""} />
+              </label>
+              <div className="calendar-editor-actions full-width">
+                {editingCalendarEvent && <button className="secondary-button" type="button" onClick={() => setEditingCalendarEvent(null)}>
+                  {t("calendarCancel")}
+                </button>}
+                <button className="primary-button" type="submit" disabled={isCreatingCalendarEvent || isUpdatingCalendarEvent}>
+                  {t(editingCalendarEvent ? "calendarSaveEvent" : "calendarAddEvent")}
+                </button>
               </div>
-            </div>
-            <div className="calendar-summary-grid">
-              <div>
-                <span>생일</span>
-                <strong>{birthdayEventCount}</strong>
-              </div>
-              <div>
-                <span>주일 예배</span>
-                <strong>{worshipEventCount}</strong>
-              </div>
-              <div>
-                <span>{t("calendarCombinedEvents")}</span>
-                <strong>{customEventCount}</strong>
-              </div>
-            </div>
-          </article>
-
-          <article className="panel calendar-mini-panel" id="calendar-list">
-            <div className="panel-heading">
-              <div>
-                <h2>일정 목록</h2>
-                <span>날짜순으로 정리</span>
-              </div>
-            </div>
-            <div className="calendar-list">
-              {monthEvents.length ? (
-                monthEvents.map((event) => (
-                  <div className="calendar-list-row" key={`${event.dateKey}-${event.id}`}>
-                    <div>
-                      <strong>{formatCalendarListDate(event.dateKey)}</strong>
-                      <CalendarEventBadge canManage={canManageCalendar} event={event} />
-                      {canManageCalendar && event.sourceEvent ? (
-                        <div className="calendar-list-actions">
-                          <EditOptions disabled={isDeletingCalendarEvent || isUpdatingCalendarEvent}>
-                            <button type="button" onClick={() => { setEditingCalendarEvent(event.sourceEvent ?? null); window.location.hash = "calendar-edit"; }}>
-                              <Pencil size={17} aria-hidden="true" />{t("editContent")}
-                            </button>
-                            <form action={deleteCalendarEventAction} onSubmit={event => { if (!window.confirm(t("editDeleteConfirm"))) event.preventDefault(); }}>
-                              <input name="id" type="hidden" value={event.sourceEvent.id} />
-                              <button className="danger-text-button compact-button" type="submit" disabled={isDeletingCalendarEvent}>
-                                <Trash2 size={17} aria-hidden="true" />{t("editDeleteLabel")}
-                              </button>
-                            </form>
-                          </EditOptions>
-                        </div>
-                      ) : null}
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="empty-state compact-empty-state">이번 달에 표시할 일정이 없습니다.</div>
-              )}
-            </div>
-            <ActionMessage state={deleteCalendarEventState} />
-          </article>
-        </aside>
-      </PageView>
-      <PageView view="calendar-edit">
-          {canManageCalendar ? (
-            <article className="panel calendar-mini-panel calendar-event-editor" id="calendar-edit">
-              <div className="panel-heading">
-                <div>
-                  <h2>{editingCalendarEvent ? "일정 수정" : "일정 추가"}</h2>
-                  <span>관리자 전용</span>
-                </div>
-              </div>
-              <form action={editingCalendarEvent ? updateCalendarEventAction : createCalendarEventAction} className="calendar-event-form">
-                {editingCalendarEvent ? <input name="id" type="hidden" value={editingCalendarEvent.id} /> : null}
-                <label>
-                  날짜
-                  <input name="eventDate" type="date" defaultValue={editingCalendarEvent?.eventDate ?? todayKey} required />
-                </label>
-                <label>
-                  종류
-                  <select name="eventType" defaultValue={editingCalendarEvent?.eventType ?? "event"}>
-                    <option value="event">일정</option>
-                    <option value="meeting">모임</option>
-                    <option value="notice">공지</option>
-                  </select>
-                </label>
-                <label className="full-width">
-                  이름
-                  <input name="title" placeholder="예: 여름 수련회" defaultValue={editingCalendarEvent?.title ?? ""} required />
-                </label>
-                <label className="full-width">
-                  설명
-                  <textarea name="description" placeholder="필요한 설명을 짧게 남겨주세요." defaultValue={editingCalendarEvent?.description ?? ""} />
-                </label>
-                <div className="calendar-editor-actions full-width">
-                  {editingCalendarEvent ? (
-                    <button className="secondary-button" type="button" onClick={() => setEditingCalendarEvent(null)}>
-                      취소
-                    </button>
-                  ) : null}
-                  <button className="primary-button" type="submit" disabled={isCreatingCalendarEvent || isUpdatingCalendarEvent}>
-                    {editingCalendarEvent ? "수정 저장" : "일정 추가"}
-                  </button>
-                </div>
-                <ActionMessage state={editingCalendarEvent ? updateCalendarEventState : createCalendarEventState} />
-              </form>
-            </article>
-          ) : null}
-
-      </PageView>
+              <ActionMessage state={editingCalendarEvent ? updateCalendarEventState : createCalendarEventState} />
+            </form>
+          </section>
+        </PageView>}
       </PageViews>
-
-      {selectedCalendarDateKey ? (
-        <div className="confirm-modal-backdrop" role="presentation" onClick={() => setSelectedCalendarDateKey(null)}>
-          <div
-            aria-labelledby="calendar-day-modal-title"
-            aria-modal="true"
-            className="panel calendar-day-modal"
-            onClick={(event) => event.stopPropagation()}
-            role="dialog"
-          >
-            <div className="panel-heading">
-              <div>
-                <span>날짜 상세</span>
-                <h2 id="calendar-day-modal-title">{formatCalendarFullDate(selectedCalendarDateKey)}</h2>
-              </div>
-              <button className="secondary-button compact-button" type="button" onClick={() => setSelectedCalendarDateKey(null)}>
-                닫기
-              </button>
-            </div>
-
-            {selectedCalendarDayEvents.length ? (
-              <div className="calendar-day-detail-list">
-                {selectedCalendarDayEvents.map((event) => (
-                  <article className={`calendar-day-detail-item ${event.type}`} key={event.id}>
-                    <div>
-                      <span className="calendar-day-detail-type">
-                        <strong>{calendarEventKindLabel(event)}</strong>
-                        <span>{event.meta}</span>
-                      </span>
-                      <strong>{event.title}</strong>
-                      {event.description || event.sourceEvent?.description ? <p>{event.description || event.sourceEvent?.description}</p> : null}
-                      {event.bulletin ? <Link className="calendar-bulletin-link" href="/bulletin">{t("calendarBulletinOpen")}</Link> : null}
-                      {event.externalUrl ? <a className="calendar-bulletin-link" href={event.externalUrl} target="_blank" rel="noopener noreferrer">{t("bulletinCalendarLink")}</a> : null}
-                      {event.isPlanned ? <p>아직 출석 이벤트가 생성되지 않은 예정 일정입니다.</p> : null}
-                    </div>
-                    {event.href && canManageCalendar ? (
-                      <Link className="secondary-button compact-button" href={event.href} onClick={() => setSelectedCalendarDateKey(null)}>
-                        열기
-                      </Link>
-                    ) : null}
-                  </article>
-                ))}
-              </div>
-            ) : (
-              <div className="empty-state compact-empty-state">이 날짜에는 표시할 일정이 없습니다.</div>
-            )}
-          </div>
-        </div>
-      ) : null}
-    </>
+      <ActionMessage state={deleteCalendarEventState} />
+    </div>
   );
-}
-
-function CalendarEventBadge({ event, canManage }: { event: CalendarEventItem; canManage: boolean }) {
-  const content = (
-    <>
-      <span className="calendar-event-dot" aria-hidden="true" />
-      <span className="calendar-event-title">{event.title}</span>
-      <small>{event.meta}</small>
-      {event.isPlanned ? <em>예정</em> : null}
-    </>
-  );
-
-  if (event.href && canManage) {
-    return (
-      <Link className={`calendar-event ${event.type}`} href={event.href}>
-        {content}
-      </Link>
-    );
-  }
-
-  return <span className={`calendar-event ${event.type}`}>{content}</span>;
 }
 
 function buildCalendarDays(year: number, monthIndex: number, todayKey: string): CalendarDay[] {
-  const firstDay = new Date(year, monthIndex, 1);
-  const startDate = new Date(year, monthIndex, 1 - firstDay.getDay());
+  const firstDay = new Date(year, monthIndex, 1, 12);
+  const daysInMonth = new Date(year, monthIndex + 1, 0, 12).getDate();
+  const weekday = firstDay.getDay();
+  const gridLength = Math.ceil((daysInMonth + weekday) / 7) * 7;
 
-  return Array.from({ length: 42 }, (_, index) => {
-    const date = new Date(startDate);
-    date.setDate(startDate.getDate() + index);
-    const dateKey = formatCalendarDateKey(date);
-
+  return Array.from({ length: gridLength }, (_, index) => {
+    const date = new Date(year, monthIndex, index + 1 - weekday, 12);
+    const dateKey = calendarDateKey(date);
     return {
       date,
       dateKey,
@@ -1192,30 +1005,6 @@ function calendarEventSortOrder(event: CalendarEventItem) {
   if (event.type === "worship") return 0;
   if (event.type === "custom") return 1;
   return 2;
-}
-
-function calendarEventKindLabel(event: CalendarEventItem) {
-  if (event.type === "birthday") return "생일";
-  if (event.type === "worship") return "주일 예배";
-  return event.meta;
-}
-
-function formatCalendarDateKey(date: Date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
-function formatCalendarMonthLabel(date: Date) {
-  return new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "long" }).format(date);
-}
-
-function formatCalendarListDate(dateKey: string) {
-  const [, month, day] = dateKey.split("-");
-  return `${Number(month)}월 ${Number(day)}일`;
-}
-
-function formatCalendarFullDate(dateKey: string) {
-  const [year, month, day] = dateKey.split("-");
-  return `${year}년 ${Number(month)}월 ${Number(day)}일`;
 }
 
 export function MembersManager({ user, members, groups, attendanceEvents = [] }: AppDataProps) {

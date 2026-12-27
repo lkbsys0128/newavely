@@ -170,7 +170,7 @@ test("role switching discards cached owner views, has bilingual controls, and gu
     assert.match(read(path), /roleLabBlocksExternalEffects\((?:process\.)?env\)/);
   }
   assert.match(read("src/components/bulletin-calendar.tsx"), /data-tab-swipe/);
-  assert.match(read("src/components/dashboard.tsx"), /data-tab-swipe/);
+  assert.match(read("src/components/calendar-workspace.tsx"), /data-tab-swipe/);
   for (const path of ["src/lib/supabase/server.ts", "src/lib/supabase/service-role.ts"]) {
     assert.match(read(path), /readRoleLabConfig\(process.env\)/);
   }

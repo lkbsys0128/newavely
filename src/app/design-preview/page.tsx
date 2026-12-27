@@ -252,7 +252,17 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
   if (view === "groups") return <main className="main-content management-content"><GroupsPageContent
     user={{ id: "design-preview", name: "미리보기", email: "preview@example.com", role: state === "staff" ? "staff" : "admin" }}
     {...makeGroupFixture(state === "staff")} /></main>;
-  const views = { calendar: CalendarPageContent, members: MembersManager, "new-family": NewFamilyPageContent };
+  if (view === "calendar") return <main className="main-content"><CalendarPageContent
+    user={{ id: "design-preview", name: "미리보기", email: "preview@example.test", role: state === "member" ? "member" : "admin" }}
+    today="2026-12-20" members={sampleMembers} groups={sampleGroups}
+    calendarEvents={[
+      { id: "preview-calendar", eventDate: "2026-12-20", title: "성탄 예배 준비 모임", eventType: "meeting",
+        description: "15:30 · 새가족실\n예배 후 준비팀과 순서를 확인해요.", createdByName: "미리보기",
+        createdAt: "2026-12-18T22:00:00Z", updatedAt: "2026-12-18T22:00:00Z" },
+    ]}
+    bulletinCalendar={publicBulletinCalendarSource({ event_date: "2026-12-06", published: true, content: decemberBulletin() })} />
+  </main>;
+  const views = { members: MembersManager, "new-family": NewFamilyPageContent };
   const Preview = view && Object.hasOwn(views, view) ? views[view as keyof typeof views] : PreviewOverview;
 
   return (
@@ -267,7 +277,6 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
           message: "서버와 브라우저의 시간대가 달라도 같은 시간을 표시합니다.",
           updatedAt: "2026-06-29T06:30:00Z",
         }] : state === "recent-notes" ? sampleCommunityNotes : []}
-        bulletinCalendar={view === "calendar" ? publicBulletinCalendarSource({event_date: "2026-12-06", published: true, content: decemberBulletin()}) : null}
         newFamilyApplicants={view === "new-family" ? [{
           id: "preview-applicant", sourceRowNumber: 2, submittedAt: "2026-12-06T00:00:00Z", name: "테스트 새가족",
           email: "preview@example.test", phone: "", groupInterest: "청년부", expectedGroup: "", memo: "모바일 화면 검증용 가상 항목",
