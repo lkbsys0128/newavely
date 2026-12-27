@@ -154,6 +154,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
       ];
     }
     if (view !== "bulletin-december" && view !== "bulletin-priority" && view !== "bulletin-calendar") {
+    content.sections[0].rows[1].body = "감사함으로\n나의 안에 거하라\n목마른 사슴";
     content.sections[0].rows[3].body = "열왕기상 18:41–46";
     content.sections[0].rows[3].url = buildBibleLink(11, 18);
     content.sections[0].rows[4].body = "하늘문을 연 기도";

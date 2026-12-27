@@ -59,6 +59,38 @@ test("the bulletin displays the localized passage and sermon title only in their
   }
 });
 
+test("opening praise starts collapsed only when it has songs, in either language", () => {
+  for (const locale of ["ko", "en"]) {
+    const app = appModuleLoader({ globals: { crypto }, mocks: {
+      "./language-provider": { useLanguage: () => ({ t: key => key, locale }), LanguageToggle: () => null },
+      "./member-space/notes": { BulletinNotes: () => null },
+      "./tab-transition": { TabTransition: ({ children }) => children },
+    } });
+    const { WebBulletinDocument } = app("src/components/web-bulletin.tsx");
+    const { emptyBulletinContent } = app("src/lib/bulletin-content.ts");
+    const content = emptyBulletinContent();
+    const praise = content.sections[0].rows[1];
+    const render = () => load(renderToStaticMarkup(createElement(WebBulletinDocument, {
+      title: "주일 주보", date: "2026-12-27", content,
+    })));
+    praise.body = "  ";
+    assert.equal(render()(".web-bulletin-worship details").length, 0);
+    praise.body = "첫 곡\n다음 곡\n첫 곡";
+    praise.en.body = { source: praise.body, value: "First\nNext\nFirst" };
+    content.sections[0].rows[5].body = "Response";
+    content.sections[0].rows[7].body = "Sending";
+    const $ = render();
+    const toggle = $(".web-bulletin-worship details");
+    assert.equal(toggle.length, 1);
+    assert.equal(toggle.is("[open]"), false);
+    assert.equal(toggle.find("summary .web-bulletin-sequence").text(), "02");
+    assert.equal(toggle.find("summary .web-bulletin-standing").text(), "*");
+    assert.equal(toggle.find("summary .web-bulletin-person").text(), locale === "ko" ? "뉴웨이브 찬양팀" : "Newave Worship Team");
+    assert.equal(toggle.find(".web-bulletin-row-content p").text(), locale === "ko" ? praise.body : praise.en.body.value);
+    assert.equal($(".web-bulletin-worship div.web-bulletin-order p").text(), "ResponseSending");
+  }
+});
+
 test("English sermon shortcut uses only this bulletin's visible safe link", () => {
   const url = "https://newavely.com/bulletin/sermon/2026-12-06";
   const section = { title: "말씀노트", visible: true, rows: [{ ...row("english", ""), title: "English Sermon", url }] };

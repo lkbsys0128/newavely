@@ -3,10 +3,10 @@ import { BulletinNotes } from "./member-space/notes";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { applicationQuestions } from "@/lib/sermon-applications";
-import { ListOrdered, Megaphone, BookOpen, CalendarCheck, CalendarDays, Users, ExternalLink, Globe, SquarePlay, Camera, Network, HandHeart, NotebookPen } from "lucide-react";
+import { ChevronDown, ListOrdered, Megaphone, BookOpen, CalendarCheck, CalendarDays, Users, ExternalLink, Globe, SquarePlay, Camera, Network, HandHeart, NotebookPen } from "lucide-react";
 import type { PublicLink } from "@/lib/public-links";
 import { bulletinLinks, bulletinLinkKind } from "@/lib/bulletin-links";
-import { isScriptureRow, bulletinEnglishSermonUrl, bulletinNextPrayerPerson, bulletinReaderSections, formatBulletinTime, safeBulletinUrl, type BulletinContent } from "@/lib/bulletin-content";
+import { isScriptureRow, isWorshipPraiseRow, bulletinEnglishSermonUrl, bulletinNextPrayerPerson, bulletinReaderSections, formatBulletinTime, safeBulletinUrl, type BulletinContent } from "@/lib/bulletin-content";
 import { parseBibleLink } from "@/lib/bible-links";
 import { LanguageToggle, useLanguage } from "./language-provider";
 import { BulletinCalendar } from "./bulletin-calendar";
@@ -139,15 +139,30 @@ export function WebBulletinDocument({ viewer, today, mainTitle = false, shareAct
             })}</ol>
           : <p className={isSermon && !editorialPreview ? "web-bulletin-sermon-title" : undefined}>{row.body}</p>;
         const link = url ? <a href={url} target="_blank" rel="noopener noreferrer">{linkLabel}<ExternalLink size={14} aria-hidden="true" /></a> : null;
+        const rowTitle = <>
+          {worshipRow ? <span className="web-bulletin-sequence">{String(rowIndex + 1).padStart(2, "0")}</span> : null}
+          {questions?.length ? t("mxApplyTab") : row.title}
+          {row.standing ? <span className="web-bulletin-standing" aria-label={t("bulletinStand")} title={t("bulletinStand")}>*</span> : null}
+        </>;
+        const person = row.person ? <span className="web-bulletin-person">{row.person}</span> : null;
+        const contentBlock = body || link || image ? <div className="web-bulletin-row-content">
+          {inlineScripture && (body || link) ? <div className="web-bulletin-scripture">{body}{link}</div> : <>{body}{link}</>}
+          {image ? <img src={image} alt={row.title} loading="lazy" referrerPolicy="no-referrer" /> : null}
+        </div> : null;
+        if (worshipRow && isWorshipPraiseRow(source) && row.body.trim()) {
+          return <details className="web-bulletin-row web-bulletin-order web-bulletin-praise" key={`${date}-${row.id}`}>
+            <summary>
+              <h4><span className="web-bulletin-praise-title">{rowTitle}<ChevronDown size={18} aria-hidden /></span>{person}</h4>
+            </summary>
+            {contentBlock}
+          </details>;
+        }
         return <div data-emphasis={editorialPreview && (isScripture || isSermon) ? "scripture" : undefined} className={`web-bulletin-row ${worshipRow || section.title === "섬기는 사람들" ? "web-bulletin-order" : ""}`} key={row.id}>
-          <div className="web-bulletin-row-heading"><h4>{worshipRow ? <span className="web-bulletin-sequence">{String(rowIndex + 1).padStart(2, "0")}</span> : null}{questions?.length ? t("mxApplyTab") : row.title}{row.standing ? <span className="web-bulletin-standing" aria-label={t("bulletinStand")} title={t("bulletinStand")}>*</span> : null}</h4>{row.person ? <span className="web-bulletin-person">{row.person}</span> : null}
+          <div className="web-bulletin-row-heading"><h4>{rowTitle}</h4>{person}
             {questions?.length ? <button type="button" className="mx-open-answers" aria-haspopup="dialog" aria-controls="sermon-notes"
               onClick={() => openApplications.current?.()}><NotebookPen size={16} aria-hidden />{t("mxOpenNotes")}</button> : null}
           </div>
-          {body || link || image ? <div className="web-bulletin-row-content">
-            {inlineScripture && (body || link) ? <div className="web-bulletin-scripture">{body}{link}</div> : <>{body}{link}</>}
-            {image ? <img src={image} alt={row.title} loading="lazy" referrerPolicy="no-referrer" /> : null}
-          </div> : null}
+          {contentBlock}
         </div>;
       })}</div>
       {section.rows.some(row => row.standing) ? <p className="web-bulletin-footnote">{t("bulletinStandNote")}</p> : null}
