@@ -11,7 +11,7 @@ import { adsConfirmed, canDraftFromSheet, type Notice } from "@/lib/worship-mate
 import { combine, draftFromAnnouncements, greeting, greetingTopic, updateGreeting, hostFields, hostSchema, isItem, reorder, scriptIssue, splitScript, type Host, type Scope } from "@/lib/worship-mc";
 import { pendingRoster } from "@/lib/worship-rosters";
 import { polishCandidates } from "@/lib/worship-mc-polish";
-import { ScriptWriter } from "./script-writer";
+import { ScriptWriter, type ScriptSample } from "./script-writer";
 import { CopyScript } from "./script-reader";
 import { hostDraft, scriptHistory } from "./actions";
 import { WeeklyScript } from "./weekly-script";
@@ -49,10 +49,10 @@ function BatchReview({items, run}: {
   </details>;
 }
 
-type Props={week:Week;current:boolean;preview?:Notice[];draft:Update;clean:boolean;saved:boolean;error?:MessageKey;save:()=>void;sync:()=>void;reload:()=>void;
+type Props={week:Week;current:boolean;preview?:Notice[];sample?:ScriptSample;draft:Update;clean:boolean;saved:boolean;error?:MessageKey;save:()=>void;sync:()=>void;reload:()=>void;
   refreshBasis:(week:Week)=>void;busy:boolean;setBusy:(busy:boolean)=>void;setDraft:(draft:Update)=>void;publish:()=>void};
 
-export function ScriptEditor({week,current,preview,draft,clean,busy,refreshBasis,setBusy,setDraft,publish,save,sync,reload,saved,error}:Props) {
+export function ScriptEditor({week,current,preview,sample,draft,clean,busy,refreshBasis,setBusy,setDraft,publish,save,sync,reload,saved,error}:Props) {
   const {t}=useLanguage();
   const {day,materials,sermonInfo}=week;
   const [scope,setScope]=useState<Scope>("all");
@@ -193,7 +193,7 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,refreshBasis
   const copy=text && <div className={css.readTools}>
     <CopyScript text={text} labelled/>
   </div>;
-  const writer=approved && <ScriptWriter week={week} preview={rows} busy={busy} setBusy={setBusy}
+  const writer=approved && <ScriptWriter sample={sample} week={week} preview={rows} busy={busy} setBusy={setBusy}
     previous={text} stale={stale} apply={(next,value,fields)=>{
       refreshBasis(next);
       edit(value,fields);

@@ -13,7 +13,7 @@ import { isSunday, shiftWeek, states, steps, type Week } from "@/lib/weekly-wors
 import { draftFromAnnouncements, matchesAnnouncementRoster, hostFields, hostSchema, scriptIssue, sameFacts, incomplete, type Host, type Scope } from "@/lib/worship-mc";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { applyPolish, polishSources } from "@/lib/worship-mc-polish";
-import { prepareScript, assembleScript } from "@/lib/worship-script-ai";
+import { prepareScript, reviewScriptReply, assembleScript } from "@/lib/worship-script-ai";
 import { generateWorshipScript, rewriteWorshipBatch, rewriteWorshipItem } from "@/lib/bulletin-generation-server";
 import type { MessageKey } from "@/lib/i18n";
 import { parseWorshipTeam, tasksForWorshipView, type WorshipTeam } from "@/lib/worship-workspaces";
@@ -229,14 +229,35 @@ export async function hostDraft(day:string,digest:string,input:Host,scope:Scope,
       const claim=await supabase.rpc("claim_worship_edit",{p_day:day,p_basis:host.source});
       if (claim.error) return {error:claim.error.message==="rate_limit"?"mcLimit":"wwForbidden"} as const;
       try {
+        async function checkCurrent():Promise<{week:Week}|{error:"wwSheetChanged"|"wwChanged"}> {
+          const refreshed=managed ? await effectiveAnnouncements(day) : await announcements(day);
+          if (refreshed.digest!==digest) return {error:"wwSheetChanged"} as const;
+          const latest=await allowed();
+          if (!latest || Boolean(latest.materials?.managedAds)!==managed ||
+              latest.sermonInfo?.title!==sermon?.title || latest.sermonInfo?.passage!==sermon?.passage ||
+              latest.tasks.script?.revision!==verified?.tasks.script?.revision) return {error:"wwChanged"} as const;
+          return {week:latest};
+        }
         const reply=await generateWorshipScript(plan.input);
-        const refreshed=managed ? await effectiveAnnouncements(day) : await announcements(day);
-        if (refreshed.digest!==digest) return {error:"wwSheetChanged"} as const;
-        const latest=await allowed();
-        if (!latest || Boolean(latest.materials?.managedAds)!==managed ||
-            latest.sermonInfo?.title!==sermon.title || latest.sermonInfo?.passage!==sermon.passage ||
-            latest.tasks.script?.revision!==verified.tasks.script?.revision) return {error:"wwChanged"} as const;
-        const result=assembleScript(plan,reply,sheet.rows);
+        let current=await checkCurrent();
+        if ("error" in current) return current;
+        let review=reviewScriptReply(plan,reply);
+        if (review.issues.length) {
+          // A single extra call shares the normal per-user limit. A quota
+          // denial retains safe paragraphs without contacting the provider.
+          const second=await supabase.rpc("claim_worship_edit",{p_day:day,p_basis:host.source});
+          if (second.error && second.error.message!=="rate_limit") return {error:"wwForbidden"} as const;
+          if (!second.error) {
+            const items=plan.input.items.filter(row=>!review.blocks.has(Number(row.id)));
+            const retry=await generateWorshipScript({...plan.input,items},review.greeting?"items":"greeting")
+              .catch(()=>null);
+            current=await checkCurrent();
+            if ("error" in current) return current;
+            if (retry) review=reviewScriptReply(plan,retry,review);
+          }
+        }
+        const latest=current.week;
+        const result=assembleScript(plan,review,sheet.rows);
         if (!result) return {error:"mcAiCheck"} as const;
         return revision===undefined ? result : {...result,week:withLinks(latest)};
       } catch (error) {

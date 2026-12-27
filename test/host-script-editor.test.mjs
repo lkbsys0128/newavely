@@ -81,3 +81,15 @@ test("editors can regenerate after saving and publishing, only with an approved 
   assert.doesNotMatch(pending.html(),/mcRewrite|mcRead/);
   assert.doesNotMatch(page({editor:false}).html(),/mcRewrite/);
 });
+
+test("source fallback labels stay in the review UI and map to opening and closing paragraphs",()=>{
+  const {ScriptText}=load("src/app/worship/script-reader.tsx");
+  const text="환영\n\n인사\n\n1. MT\n신청해 주세요.\n\n[예배 후 광고]\n\n1. 주차 안내\n북쪽 주차장입니다.";
+  const issues=[{index:1,reason:"mcInvalidLine"},{index:4,reason:"mcSourceMismatch"}];
+  const $=render(ScriptText,{text,issues});
+  assert.match($("[data-fallback='1']").text(),/mcInvalidLine.*인사/);
+  assert.match($("[data-fallback='4']").text(),/mcSourceMismatch.*주차 안내/);
+  assert.equal($("section:contains('MT') small").length,0);
+  const final=render(ScriptText,{text});
+  assert.doesNotMatch(final.html(),/mcInvalidLine|mcSourceMismatch|data-fallback/);
+});

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Copy, Maximize, X } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
+import type { Fallback } from "@/lib/worship-script-ai";
 import { isItem, splitScript } from "@/lib/worship-mc";
 import css from "./worship.module.css";
 
@@ -89,22 +90,26 @@ export function ScriptReader({text}:{text:string}) {
   </>;
 }
 
-function Blocks({blocks}:{blocks:string[]}) {
-  return <>{blocks.map((block, i) => <section key={i}>
+function Blocks({blocks,offset,issues}:{blocks:string[];offset:number;issues?:Fallback[]}) {
+  const {t}=useLanguage();
+  return <>{blocks.map((block, i) => {
+    const issue=issues?.find(item=>item.index===offset+i);
+    return <section key={i} data-fallback={issue?.index} tabIndex={issue?-1:undefined}>
+            {issue && <small className={css.fallbackLabel}>{t("mcFallbackLabel")} · {t(issue.reason)}</small>}
             {block.split("\n").map((line, j) => j === 0 && isItem(block)
               ? <strong key={j}>{line}</strong>
               : <p key={j} className={/^\[.+\]$/.test(line) ? css.cue : undefined}>{line}</p>)}
-          </section>)}</>;
+          </section>;})}</>;
 }
 
-export function ScriptText({text}:{text:string}) {
+export function ScriptText({text,issues}:{text:string;issues?:Fallback[]}) {
   const {t}=useLanguage();
   const sections=useMemo(()=>splitScript(text),[text]);
   return <article className={css.transcript} lang="ko">
     {(["start","end"] as const).map(phase=>sections[phase].length>0 &&
       <div key={phase}>
         <h2>{t(phase==="start"?"mcStart":"mcEnd")}</h2>
-        <Blocks blocks={sections[phase]}/>
+        <Blocks blocks={sections[phase]} offset={phase==="start"?0:sections.start.length+1} issues={issues}/>
       </div>)}
   </article>;
 }
