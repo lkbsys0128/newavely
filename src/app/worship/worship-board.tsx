@@ -15,6 +15,7 @@ import { tasksForWorshipView, worshipHref, worshipTeamIds, worshipTeams,
   type WorshipPreviewParams, type WorshipTeam, type WorshipView } from "@/lib/worship-workspaces";
 import { WorshipOverview, WorshipTeamShortcuts } from "./worship-overview";
 import { readWorshipTeamWeek, refreshWorshipWeek, setNextWorshipOpen, worshipAction } from "./actions";
+import { ScriptWriter } from "./script-writer";
 import { CopyScript, ScriptText } from "./script-reader";
 import { ScriptEditor, ScriptReader } from "./script-editor";
 import { WorshipMusicEditor } from "./worship-music-editor";
@@ -146,6 +147,12 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
           return;
         }
         setWeek(result.week);
+        // A published script can become stale while this page is open.
+        if (task==="script" && result.week.editor &&
+            (needsReview(result.week,"script") || !result.week.tasks.script?.published || !adsConfirmed(result.week))) {
+          setDraft(taskFields(result.week,"script"));
+          setOpen("script");
+        }
         setRefreshFailed(false);
       } catch {
         if (!stopped) setRefreshFailed(true);
@@ -359,6 +366,12 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
       {finalScript && (!editor || !open) && <div className={css.finalReader}>
         <div className={css.readTools}><ScriptReader text={finalScript}/><CopyScript text={finalScript} labelled/></div>
         <small>{t("mcFullscreenHint")}</small>
+        {editor && isCurrent && <ScriptWriter key={JSON.stringify([script?.revision,week.basis?.script])} week={week} previous={finalScript} preview={preview} busy={busy} setBusy={setBusy}
+          apply={(next,value,host)=>{
+            updateWeek(next);
+            setDraft({...fields(next.tasks.script),script:value,host,state:"review"});
+            setOpen("script");setNotice(undefined);setError(undefined);
+          }}/>}
         <ScriptText text={finalScript}/>
       </div>}
       {!editor ? <>
@@ -367,7 +380,7 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
       </> : open==="script" ? <form onSubmit={event=>event.preventDefault()}>
         <fieldset disabled={busy}>
           <ScriptEditor key={JSON.stringify([script?.revision,checked,week.basis?.script,materials?.digest,adsConfirmed(week)])}
-            week={week} current={isCurrent} preview={preview} draft={draft} busy={busy} setBusy={setBusy}
+            week={week} current={isCurrent} preview={preview} refreshBasis={updateWeek} draft={draft} busy={busy} setBusy={setBusy}
             setDraft={value=>{setDraft(value);setError(undefined);setNotice(undefined);}}
             clean={JSON.stringify(draft)===JSON.stringify(fields(script))}
             saved={notice==="wwSaved"} error={error} save={()=>change("script")}

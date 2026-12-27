@@ -11,7 +11,8 @@ import { adsConfirmed, canDraftFromSheet, type Notice } from "@/lib/worship-mate
 import { combine, draftFromAnnouncements, greeting, greetingTopic, updateGreeting, hostFields, hostSchema, isItem, reorder, scriptIssue, splitScript, type Host, type Scope } from "@/lib/worship-mc";
 import { pendingRoster } from "@/lib/worship-rosters";
 import { polishCandidates } from "@/lib/worship-mc-polish";
-import { CopyScript, ScriptText } from "./script-reader";
+import { ScriptWriter } from "./script-writer";
+import { CopyScript } from "./script-reader";
 import { hostDraft, scriptHistory } from "./actions";
 import { WeeklyScript } from "./weekly-script";
 import { ScriptReview } from "./script-review";
@@ -49,15 +50,15 @@ function BatchReview({items, run}: {
 }
 
 type Props={week:Week;current:boolean;preview?:Notice[];draft:Update;clean:boolean;saved:boolean;error?:MessageKey;save:()=>void;sync:()=>void;reload:()=>void;
-  busy:boolean;setBusy:(busy:boolean)=>void;setDraft:(draft:Update)=>void;publish:()=>void};
+  refreshBasis:(week:Week)=>void;busy:boolean;setBusy:(busy:boolean)=>void;setDraft:(draft:Update)=>void;publish:()=>void};
 
-export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setDraft,publish,save,sync,reload,saved,error}:Props) {
+export function ScriptEditor({week,current,preview,draft,clean,busy,refreshBasis,setBusy,setDraft,publish,save,sync,reload,saved,error}:Props) {
   const {t}=useLanguage();
   const {day,materials,sermonInfo}=week;
   const [scope,setScope]=useState<Scope>("all");
   const [message,setMessage]=useState<MessageKey>();
   const [versions,setVersions]=useState<Revision[]>();
-  const [proposal,setProposal]=useState<{text:string;fields?:Host;canRetain:boolean;whole?:boolean}>();
+  const [proposal,setProposal]=useState<{text:string;fields?:Host;canRetain:boolean}>();
   const [suggestion,setSuggestion]=useState<string>();
   const [confirmed,setConfirmed]=useState(false);
   const host=hostSchema.safeParse(draft.host).data ?? hostFields(day,sermonInfo);
@@ -102,26 +103,6 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
     const next={...host,...values};
     const patch="title" in values || "passage" in values || "greeting" in values;
     edit(patch?updateGreeting(text,host,next):text,next);
-  }
-  async function writeScript() {
-    if (!approved || busy || !materials?.digest) return;
-    if (preview) {setMessage("mcAiPreview");return;}
-    setBusy(true);
-    setMessage("mcWriting");
-    try {
-      const result=await hostDraft(day,materials.digest,{...hostFields(day),source},"all","",{kind:"script"});
-      if ("error" in result && result.error) {setMessage(result.error);return;}
-      if (!("host" in result) || !result.host || !result.text) {setMessage("mcAiFailed");return;}
-      if (result.text===text && result.host.source===host.source) {setMessage("syncNoChanges");return;}
-      if (text) {
-        setMessage(undefined);
-        setProposal({text:result.text,fields:result.host,canRetain:false,whole:true});
-      } else {
-        edit(result.text,result.host);
-        show("read");
-      }
-    } catch {setMessage("mcAiFailed");}
-    finally {setBusy(false);}
   }
   async function polish(ids:string[]) {
     if (busy || !approved || stale || !materials?.digest || !text || !ids.length) return;
@@ -212,32 +193,22 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
   const copy=text && <div className={css.readTools}>
     <CopyScript text={text} labelled/>
   </div>;
-  const writer=approved && <div className={css.writer}>
-    <button type="button" className={css.generate} disabled={busy} onClick={writeScript}>
-      <Sparkles aria-hidden size={18}/>{t(message==="mcWriting"?"mcWriting":text?"mcRewrite":"mcWrite")}
-    </button>
-    <small>{t(preview?"mcAiPreview":"mcWriteHint")}</small>
-    {stage==="read" && feedbackText && <p className={css.feedback} role={message==="mcWriting"?"status":"alert"}>{t(feedbackText)}</p>}
-  </div>;
+  const writer=approved && <ScriptWriter week={week} preview={rows} busy={busy} setBusy={setBusy}
+    previous={text} stale={stale} apply={(next,value,fields)=>{
+      refreshBasis(next);
+      edit(value,fields);
+      show("read");
+    }}/>;
   if (stage==="read" && !proposal) return <>
-    <WeeklyScript ai={writer} save={save} week={week} clean={clean} draft={draft} current={current} preview={rows} reload={canDraft?reload:sync}
+    <WeeklyScript ai={writer} save={save} week={week} clean={clean} draft={draft} current={current} preview={rows} reload={canDraft || materials?.managedAds?reload:sync}
       edit={reading=>{
         if (reading.text!==text || reading.host.source!==host.source || !clean ||
           reading.host.range!==host.range || reading.host.prayer!==host.prayer) edit(reading.text,reading.host);
         show("edit");
       }}
       compare={reading=>setProposal({text:reading.text,fields:reading.host,canRetain:reading.canRetain})}/>
-    {!approved && feedbackText && <p role="alert">{t(feedbackText)}</p>}
+    {feedbackText && <p role="alert">{t(feedbackText)}</p>}
   </>;
-  if (proposal?.whole && proposal.fields) return <div>
-    <p className={css.feedback}>{t("mcReviewAi")}</p>
-    <div className={css.readTools}>
-      <button type="button" className={css.save} onClick={()=>{edit(proposal.text,proposal.fields);show("read");}}>{t("mcUseAi")}</button>
-      <button type="button" className={css.hostAction} onClick={()=>{setProposal(undefined);show(stage);}}>{t("wwKeepScript")}</button>
-    </div>
-    <details className={css.materialTools}><summary>{t("mcPrevious")}</summary><ScriptText text={text}/></details>
-    <ScriptText text={proposal.text}/>
-  </div>;
   if (proposal) return <ScriptReview current={text} proposed={proposal.text}
     cancel={()=>{setProposal(undefined);show(stage);}}
     canRetain={proposal.canRetain} apply={value=>{edit(value,proposal.fields ?? host);show("edit");}}/>;
@@ -368,6 +339,7 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
         <h2>{t(reviewTitle)}</h2>
         <p>{t(reviewHint())}</p>
         {!final && copy}
+        {text && writer}
       </div>
       <details className={css.fold}>
         <summary>{t("mcHandoff")}<ChevronDown size={16} aria-hidden/></summary>
