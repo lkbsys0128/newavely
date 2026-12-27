@@ -71,13 +71,13 @@ type Problem = "mcSourceMismatch" | "mcUnsafeLine" | "mcInvalidLine" | "mcUncert
 export type Fallback = { index:number; reason:Problem };
 type Review = { blocks:Map<number,string>; greeting?:string; issues:Fallback[] };
 
-function checkLine(row:Line, spoken:string, privateSpeech:(text:string)=>boolean):Problem | undefined {
+function checkLine(row:Line, spoken:string, privateSpeech:(text:string)=>boolean,overwrite:boolean):Problem | undefined {
   if (!spoken || spoken.length>1500 || invalid.test(spoken) || !/[가-힣]/.test(spoken) ||
       incomplete.test(spoken)) return "mcInvalidLine";
-  if (!preservesDetails(row.body,spoken)) return "mcSourceMismatch";
+  if (!overwrite && !preservesDetails(row.body,spoken)) return "mcSourceMismatch";
   if (row.mode==="notice") {
     if (privateSpeech(spoken)) return "mcUnsafeLine";
-    if (spoken.replace(/\s/g,"")===row.body.replace(/\s/g,"")) return "mcCopiedLine";
+    if (!overwrite && spoken.replace(/\s/g,"")===row.body.replace(/\s/g,"")) return "mcCopiedLine";
   } else {
     // Roster names are reattached from the approved source, never generated.
     const generic=spoken.replace(/새\s*가족|목사님|팀장님|등록자/g,"");
@@ -90,7 +90,7 @@ function checkLine(row:Line, spoken:string, privateSpeech:(text:string)=>boolean
 
 // Start a retry with the verified paragraphs only. A second response cannot
 // replace a passing paragraph, even if it includes that paragraph's ID.
-export function reviewScriptReply(plan:Plan,reply:ScriptResponse,previous?:Review):Review {
+export function reviewScriptReply(plan:Plan,reply:ScriptResponse,previous?:Review,overwrite=false):Review {
   const {base,input,introductions}=plan;
   const original=base.text.split("\n\n");
   const protect=privacyCheck(plan.protectedHost);
@@ -110,13 +110,13 @@ export function reviewScriptReply(plan:Plan,reply:ScriptResponse,previous?:Revie
     const matches=reply.items.filter(item=>item.id===row.id);
     const spoken=matches[0]?.text.trim() ?? "";
     const reason=reply.warnings.length || matches[0]?.warnings.length ? "mcUncertainLine" :
-      matches.length!==1 ? "mcInvalidLine" : checkLine(row,spoken,privateSpeech);
+      matches.length!==1 ? "mcInvalidLine" : checkLine(row,spoken,privateSpeech,overwrite);
     if (reason) {review.issues.push({index,reason});continue;}
     const [heading,...lines]=original[index].split("\n");
     const lead=prefix.exec(lines[0])?.[0];
     const names=introductions.get(row.id);
     const body=(lead ?? "")+spoken+(names?"\n"+names+"\n따뜻한 환영의 박수 부탁드립니다!":"");
-    if (!lead || !sameFacts(lines.join("\n"),body)) {
+    if (!lead || (!overwrite && !sameFacts(lines.join("\n"),body))) {
       review.issues.push({index,reason:"mcSourceMismatch"});
       continue;
     }
@@ -125,7 +125,7 @@ export function reviewScriptReply(plan:Plan,reply:ScriptResponse,previous?:Revie
   return review;
 }
 
-export function assembleScript(plan:Plan,review:Review,rows:Notice[]) {
+export function assembleScript(plan:Plan,review:Review,rows:Notice[] | undefined) {
   const {base}=plan;
   const host={...base.host,greeting:review.greeting ?? base.host.greeting};
   const blocks=base.text.split("\n\n");

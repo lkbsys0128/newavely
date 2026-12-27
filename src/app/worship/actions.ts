@@ -181,7 +181,7 @@ export async function refreshWorshipWeek(): Promise<{week:Week}|{error:MessageKe
 }
 
 const rewrite = z.union([
-  z.object({kind:z.literal("script"),revision:z.number().int().nonnegative().optional()}).strict(),
+  z.object({kind:z.literal("script"),revision:z.number().int().nonnegative().optional(),overwrite:z.boolean().optional()}).strict(),
   z.object({kind:z.enum(["start","end","greeting"]),title:z.string().max(120),body:z.string().max(5000)}).strict(),
   z.object({kind:z.literal("batch"),title:z.literal(""),body:z.literal(""),
     ids:z.array(z.string().regex(/^\d{1,5}$/)).min(1).max(12)}).strict(),
@@ -200,6 +200,8 @@ export async function hostDraft(day:string,digest:string,input:Host,scope:Scope,
     // An explicit new generation may follow a newer approval. Pin its source
     // on the first read, then require the same version at each subsequent check.
     const revision=item?.kind==="script" ? item.revision : undefined;
+    const overwrite=item?.kind==="script" && item.overwrite===true;
+    if (overwrite && (revision===undefined || automatic || scope!=="all")) return {error:"wwError"} as const;
     async function allowed(pin=false): Promise<Week | null> {
       const {data,error}=await supabase.rpc("worship_week",{p_day:day});
       if (error || !data || !canDraftFromSheet(data) || ((item || automatic) && !adsConfirmed(data))) return null;
@@ -220,6 +222,7 @@ export async function hostDraft(day:string,digest:string,input:Host,scope:Scope,
         Boolean(verified.materials?.managedAds)!==managed || adsConfirmed(verified)!==approved) return {error:"wwSheetChanged"} as const;
     if (item?.kind==="script") {
       if (revision!==undefined && revision!==(verified.tasks.script?.revision ?? 0)) return {error:"wwConflict"} as const;
+      const expectedRevision=verified.tasks.script?.revision;
       const sermon=verified.sermonInfo;
       if (!sermon?.title.trim() || !sermon.passage.trim()) return {error:"mcMissing"} as const;
       const plan=prepareScript(day,host.source,sermon,sheet.rows);
@@ -235,13 +238,13 @@ export async function hostDraft(day:string,digest:string,input:Host,scope:Scope,
           const latest=await allowed();
           if (!latest || Boolean(latest.materials?.managedAds)!==managed ||
               latest.sermonInfo?.title!==sermon?.title || latest.sermonInfo?.passage!==sermon?.passage ||
-              latest.tasks.script?.revision!==verified?.tasks.script?.revision) return {error:"wwChanged"} as const;
+              latest.tasks.script?.revision!==expectedRevision) return {error:"wwChanged"} as const;
           return {week:latest};
         }
         const reply=await generateWorshipScript(plan.input);
         let current=await checkCurrent();
         if ("error" in current) return current;
-        let review=reviewScriptReply(plan,reply);
+        let review=reviewScriptReply(plan,reply,undefined,overwrite);
         if (review.issues.length) {
           // A single extra call shares the normal per-user limit. A quota
           // denial retains safe paragraphs without contacting the provider.
@@ -253,12 +256,23 @@ export async function hostDraft(day:string,digest:string,input:Host,scope:Scope,
               .catch(()=>null);
             current=await checkCurrent();
             if ("error" in current) return current;
-            if (retry) review=reviewScriptReply(plan,retry,review);
+            if (retry) review=reviewScriptReply(plan,retry,review,overwrite);
           }
         }
         const latest=current.week;
-        const result=assembleScript(plan,review,sheet.rows);
+        const result=assembleScript(plan,review,overwrite ? undefined : sheet.rows);
         if (!result) return {error:"mcAiCheck"} as const;
+        if (overwrite && revision!==undefined) {
+          // Only drafts use the direct path. Published text has its own review
+          // and source checks. Never replace another editor's newer revision.
+          const task=latest.tasks.script;
+          const saved=await worshipAction({day,update:{
+            key:"script",state:"review",revision,script:result.text,host:result.host,
+            assignee:task?.assignee ?? "",note:task?.note ?? "",basis:host.source,
+          }});
+          if ("error" in saved) return saved;
+          return {...result,week:saved.week,overwritten:true as const};
+        }
         return revision===undefined ? result : {...result,week:withLinks(latest)};
       } catch (error) {
         return typeof error==="object" && error && "message" in error && error.message==="not_configured" ?

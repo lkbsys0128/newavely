@@ -235,3 +235,78 @@ test("an unverified greeting uses the local invitation, without dropping other a
   assert.equal(scriptIssue(draft.host,draft.text,rows),undefined);
   for (const line of spoken) assert.ok(draft.text.includes(line));
 });
+
+test("only explicit overwrite saves an unverified draft, retaining published content and assignment",async()=>{
+  const generated=structuredClone(reply);
+  generated.items[3].text=spoken[3].replace("1월 8-9일","1월 8일부터 9일까지").replace("RSVP","참가 등록");
+  const stored={revision:2,script:"기존 초안",published:"기존 공개본",state:"done",assignee:"사회자",note:"인계 메모"};
+  const week={day,editor:true,canImport:true,advertisementsConfirmed:true,sermonInfo:sermon,
+    basis:{script:"v1"},materials:{digest:"current",managedAds:true},tasks:{script:stored}};
+  let conflict=false,claims=0,moved=false;
+  const writes=[];
+  const rpc=async (name,args)=>{
+    if (name==="claim_worship_edit") {claims++;return {data:true};}
+    assert.equal(name,"worship_week");
+    if (!args.p_step) return {data:week};
+    writes.push(args);
+    if (conflict) return {error:{message:"changed"}};
+    return {data:{...week,tasks:{script:{...stored,revision:3,state:args.p_state,script:args.p_script,host:args.p_host}}}};
+  };
+  const loadAction=appModuleLoader({mocks:{
+    "@/lib/supabase/request-auth":{getRequestAuth:async()=>({user:{id:"editor"},supabase:{rpc}})},
+    "@/lib/sermons":{upcomingSunday:()=>day},"@/lib/prayer-meetings":{seattleDate:()=>day},
+    "./worship-music":{},"@/lib/worship-music":{},"@/lib/bulletin-worship-sync-server":{},
+    "@/lib/worship-sources":{withLinks:w=>w,effectiveAnnouncements:async()=>({digest:"current",rows})},
+    "@/lib/bulletin-generation-server":{generateWorshipScript:async()=>{
+      if (moved) week.tasks.script={...stored,revision:3};
+      return generated;
+    }},
+  }});
+  const {hostDraft}=loadAction("src/app/worship/actions.ts");
+  const run=(item,automatic=false)=>hostDraft(day,"old",{...hostFields(day),source:"old"},"all","",{kind:"script",...item},automatic);
+  const direct={revision:2,overwrite:true};
+  assert.equal((await run({overwrite:true})).error,"wwError");
+  assert.equal((await run(direct,true)).error,"wwError");
+  assert.equal((await run({...direct,revision:1})).error,"wwConflict");
+  week.advertisementsConfirmed=false;
+  assert.equal((await run(direct)).error,"wwCheckAds");
+  week.advertisementsConfirmed=true;
+  assert.equal(claims,0);
+  const preview=await run({revision:2});
+  assert.equal(preview.issues.length,1);
+  assert.equal(writes.length,0);
+  const before=claims;
+  const saved=await run(direct);
+  assert.equal(claims,before+1);
+  assert.equal(saved.overwritten,true);
+  assert.equal(saved.week.tasks.script.published,stored.published);
+  assert.equal(saved.week.tasks.script.revision,3);
+  assert.equal(writes.length,1);
+  const [write]=writes;
+  assert.equal(write.p_state,"review");
+  assert.equal(write.p_step,"script");
+  assert.equal(write.p_revision,2);
+  assert.equal(write.p_assignee,stored.assignee);
+  assert.equal(write.p_note,stored.note);
+  assert.equal(write.p_review,undefined);
+  assert.match(write.p_script,/참가 등록/);
+  assert.equal(write.p_host.source,"v1");
+  conflict=true;
+  assert.equal((await run(direct)).error,"wwConflict");
+  moved=true;
+  assert.equal((await run(direct)).error,"wwChanged");
+  assert.equal(writes.length,2);
+});
+
+test("direct draft mode still protects roster names, and publishing still checks times",()=>{
+  const candidate=structuredClone(reply);
+  candidate.items[1].text+=" 박예시님입니다.";
+  candidate.items[2].text=spoken[2].replace("9시","10시");
+  const review=reviewScriptReply(plan,candidate,undefined,true);
+  const draft=assembleScript(plan,review,undefined);
+  assert.equal(draft.issues.length,1);
+  assert.equal(draft.issues[0].index,3);
+  assert.doesNotMatch(draft.text,/박예시님/);
+  assert.match(draft.text,/10시/);
+  assert.equal(scriptIssue(draft.host,draft.text,rows),"mcFacts");
+});

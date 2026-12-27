@@ -15,6 +15,7 @@ import { tasksForWorshipView, worshipHref, worshipTeamIds, worshipTeams,
   type WorshipPreviewParams, type WorshipTeam, type WorshipView } from "@/lib/worship-workspaces";
 import { WorshipOverview, WorshipTeamShortcuts } from "./worship-overview";
 import { readWorshipTeamWeek, refreshWorshipWeek, setNextWorshipOpen, worshipAction } from "./actions";
+import type { Fallback } from "@/lib/worship-script-ai";
 import { ScriptWriter, type ScriptSample } from "./script-writer";
 import { CopyScript, ScriptText } from "./script-reader";
 import { ScriptEditor, ScriptReader } from "./script-editor";
@@ -70,6 +71,7 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
   const [refreshFailed,setRefreshFailed]=useState(false);
   const [musicEditing, setMusicEditing] = useState(false);
   const [musicDirty, setMusicDirty] = useState(false);
+  const [fallbacks,setFallbacks]=useState<Fallback[]>([]);
   const [notice,setNotice]=useState<MessageKey>();
   const [error,setError]=useState<MessageKey>();
   const { day, tasks } = week;
@@ -117,6 +119,16 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
     } catch {
       // Preview-only state is optional.
     }
+  }
+
+  function onOverwrite(next:Week,issues:Fallback[]) {
+    updateWeek(next);
+    setDraft(fields(next.tasks.script));
+    setFallbacks(issues);
+    setOpen("script");
+    setVerified(false);
+    setError(undefined);
+    setNotice("mcOverwriteSaved");
   }
 
   const hrefFor = (view: WorshipView = {}, date = day) => worshipHref(view, date, previewParams);
@@ -362,12 +374,21 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
           <ol>{(["mcGuidePrepare","mcGuideEdit","mcGuideShare"] as const).map(key=><li key={key}>{t(key)}</li>)}</ol>
         </details>}
       </div>
+      {notice==="mcOverwriteSaved" && <>
+        <p className={css.saved}>{t(notice)}</p>
+        {fallbacks.length>0 && <aside className={css.warning}>
+          <strong>{t("mcFallbackSaved")}</strong>
+          {fallbacks.map(({index,reason})=><p key={index}>
+            {index===1?t("mcGreetingText"):script?.script?.split("\n\n")[index]?.split("\n")[0]} · {t(reason)}
+          </p>)}
+        </aside>}
+      </>}
       {notice==="wwSaved" && !open && <small role="status">{t("mcShareDone")}</small>}
       {notice==="wwRefreshed" && <small role="status">{t(notice)}</small>}
       {finalScript && (!editor || !open) && <div className={css.finalReader}>
         <div className={css.readTools}><ScriptReader text={finalScript}/><CopyScript text={finalScript} labelled/></div>
         <small>{t("mcFullscreenHint")}</small>
-        {editor && isCurrent && <ScriptWriter sample={scriptSample} key={JSON.stringify([script?.revision,week.basis?.script])} week={week} previous={finalScript} preview={preview} busy={busy} setBusy={setBusy}
+        {editor && isCurrent && <ScriptWriter onOverwrite={onOverwrite} sample={scriptSample} key={JSON.stringify([script?.revision,week.basis?.script])} week={week} previous={finalScript} preview={preview} busy={busy} setBusy={setBusy}
           apply={(next,value,host)=>{
             updateWeek(next);
             setDraft({...fields(next.tasks.script),script:value,host,state:"review"});
@@ -380,7 +401,7 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
         {script?.note && <><strong>{t("wwNote")}</strong><p>{script.note}</p></>}
       </> : open==="script" ? <form onSubmit={event=>event.preventDefault()}>
         <fieldset disabled={busy}>
-          <ScriptEditor sample={scriptSample} key={JSON.stringify([script?.revision,checked,week.basis?.script,materials?.digest,adsConfirmed(week)])}
+          <ScriptEditor onOverwrite={onOverwrite} sample={scriptSample} key={JSON.stringify([script?.revision,checked,week.basis?.script,materials?.digest,adsConfirmed(week)])}
             week={week} current={isCurrent} preview={preview} refreshBasis={updateWeek} draft={draft} busy={busy} setBusy={setBusy}
             setDraft={value=>{setDraft(value);setError(undefined);setNotice(undefined);}}
             clean={JSON.stringify(draft)===JSON.stringify(fields(script))}

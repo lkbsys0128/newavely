@@ -43,7 +43,7 @@ test("confirmed announcements open directly in the script without setup or manua
 test("unconfirmed, stale, invalid and unsaved drafts never offer publication",()=>{
   const reviewed = editor();
   assert.equal(reviewed("button:contains('mcPublish')[disabled]").length,1);
-  assert.equal(reviewed("input[type=checkbox]:not(:checked)").length,1);
+  assert.equal(reviewed("label:contains('mcConfirm') input[type=checkbox]:not(:checked)").length,1);
   for (const props of [{week:{...week,advertisementsConfirmed:false}}, {clean:false}, {current:false},
     {week:{...week,canImport:false}}, {week:{...week,basis:{script:"v2"}}}, {draft:{...draft,script:"미정"}}]) {
     assert.equal(editor(props)("button:contains('mcPublish')").length,0);
@@ -71,6 +71,10 @@ test("editors can regenerate after saving and publishing, only with an approved 
     at:"2027-01-03T03:00:00Z",published:draft.script}}};
   const page=overrides=>render(WorshipBoard,{initial:{...initial,...overrides},current:day,task:"script"});
   const published=page({});
+  for (const view of [published,editor(),editor({saved:false})]) {
+    assert.equal(view("label:contains('mcOverwrite') input[type=checkbox]:not(:checked)").length,1);
+    assert.doesNotMatch(view("button").text(),/mcOverwriteAction/);
+  }
   assert.equal(published("button:contains('mcRead')").length,1);
   assert.equal(published("button:contains('mcRewrite')").length,1);
   const changed=page({basis:{script:"v2"}});
@@ -79,7 +83,8 @@ test("editors can regenerate after saving and publishing, only with an approved 
   const pending=page({advertisementsConfirmed:false,materials:{managedAds:true}});
   assert.match(pending("form").text(),/mcWaitReapproval/);
   assert.doesNotMatch(pending.html(),/mcRewrite|mcRead/);
-  assert.doesNotMatch(page({editor:false}).html(),/mcRewrite/);
+  assert.doesNotMatch(page({editor:false}).html(),/mcRewrite|mcOverwrite/);
+  assert.doesNotMatch(pending.html(),/mcOverwrite/);
 });
 
 test("source fallback labels stay in the review UI and map to opening and closing paragraphs",()=>{
