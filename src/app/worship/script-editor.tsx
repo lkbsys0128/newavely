@@ -13,6 +13,7 @@ import { pendingRoster } from "@/lib/worship-rosters";
 import { polishCandidates } from "@/lib/worship-mc-polish";
 import { CopyScript, ScriptReader } from "./script-reader";
 import { hostDraft, scriptHistory } from "./actions";
+import { WeeklyScript } from "./weekly-script";
 import { ScriptReview } from "./script-review";
 import css from "./worship.module.css";
 
@@ -47,10 +48,10 @@ function BatchReview({items, run}: {
   </details>;
 }
 
-type Props={week:Week;current:boolean;preview?:Notice[];draft:Update;clean:boolean;saved:boolean;error?:MessageKey;save:()=>void;sync:()=>void;
+type Props={week:Week;current:boolean;preview?:Notice[];draft:Update;clean:boolean;saved:boolean;error?:MessageKey;save:()=>void;sync:()=>void;reload:()=>void;
   busy:boolean;setBusy:(busy:boolean)=>void;setDraft:(draft:Update)=>void;publish:()=>void};
 
-export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setDraft,publish,save,sync,saved,error}:Props) {
+export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setDraft,publish,save,sync,reload,saved,error}:Props) {
   const {t}=useLanguage();
   const {day,materials,sermonInfo}=week;
   const [scope,setScope]=useState<Scope>("all");
@@ -62,7 +63,7 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
   const host=hostSchema.safeParse(draft.host).data ?? hostFields(day,sermonInfo);
   const text=draft.script ?? "";
   const sections=splitScript(text);
-  const [stage,setStage]=useState(!text ? "setup" : (saved || draft.state==="done") ? "review" : "edit");
+  const [stage,setStage]=useState(saved ? "review" : draft.state==="done" && clean && adsConfirmed(week) && week.tasks.script?.published && week.tasks.script.basis===week.basis?.script ? "edit" : "read");
   const [manual,setManual]=useState(false);
   const [expandSermon,setExpandSermon]=useState(()=>!(host.title.trim() && host.passage.trim()));
   const top=useRef<HTMLDivElement>(null);
@@ -121,7 +122,7 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
     return phase==="start"?combine(blocks,sections.end):combine(sections.start,blocks);
   }
   async function generate(target?:"start"|"end"|"greeting",index=0) {
-    if (busy || !canDraft || !materials?.digest || (target && !approved)) return;
+    if (busy || !approved || !materials?.digest) return;
     if (target && preview) {setMessage("mcAiPreview");return;}
     setBusy(true);
     setMessage(undefined);
@@ -192,17 +193,28 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
     <ScriptReader text={text} day={day} rehearsal/>
     <CopyScript text={text} labelled/>
   </div>;
+  if (stage==="read" && !proposal) return <>
+    <WeeklyScript week={week} clean={clean} draft={draft} current={current} preview={rows} reload={canDraft?reload:sync}
+      edit={reading=>{
+        if (reading.text!==text || reading.host.source!==host.source || !clean ||
+          reading.host.range!==host.range || reading.host.prayer!==host.prayer) edit(reading.text,reading.host);
+        show("edit");
+      }}
+      compare={reading=>setProposal({text:reading.text,fields:reading.host,canRetain:reading.canRetain})}/>
+    {feedbackText && <p role="alert">{t(feedbackText)}</p>}
+  </>;
   if (proposal) return <ScriptReview current={text} proposed={proposal.text}
     cancel={()=>{setProposal(undefined);show(stage);}}
     canRetain={proposal.canRetain} apply={value=>{edit(value,proposal.fields ?? host);show("edit");}}/>;
   return <div className={`${css.editor} ${css.hostEditor}`} ref={top} tabIndex={-1}>
+    <button type="button" className={css.hostAction} onClick={()=>show("read")}>{t("mcBackRead")}</button>
     {saved && (stage==="setup" || stage==="review" && ready) && <small className={css.saved} role="status">{t("mcDraftSaved")}</small>}
     {text && <EditorSectionNav label={t("wwScriptText")} sections={stageLabels} value={stage} onChange={show} disabled={busy}/>}
     {stage==="setup" && <div key="setup" className={css.stage}>
       <div className={css.intro}>
-        <h2>{t(!sermonReady?"mcMissingSermon":text?"mcReviseTitle":"mcStartTitle")}</h2>
+        <h2>{t(!sermonReady?"mcMissingSermon":"mcReviseTitle")}</h2>
         <p>{t(!current?"mcFuture":!week.canImport?"wwScriptAccess":!canDraft?"mcSourceNeed":
-          !approved?"mcUnconfirmed":!sermonReady?"mcGreetingHint":text?"mcCompareHint":"mcStartHint")}</p>
+          !approved?"mcUnconfirmed":!sermonReady?"mcGreetingHint":"mcCompareHint")}</p>
         {current && week.canImport && !canDraft &&
           <button type="button" className={css.save} onClick={sync}>{t("mcLoadSources")}</button>}
       </div>
@@ -236,21 +248,6 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
           </div>
         </details>
       </div>
-      <div className={css.closing}>
-        <label className={css.check}><input type="checkbox" checked={host.closing}
-          onChange={e=>{update({closing:e.target.checked});setScope("all");}}/>{t("mcIncludeClosing")}</label>
-        {host.closing && <>
-          <small className={css.rosterHint}>{t(materials?.managedAds?"mcRosterManaged":"mcRosterSheet")}</small>
-          <details className={css.fold}>
-            <summary>{t("mcLists")}<ChevronDown size={16} aria-hidden/></summary>
-            <div className={css.hostFields}>
-              {field("range","mcRange")}
-              <label className={css.check}><input type="checkbox" checked={host.prayer}
-                onChange={e=>update({prayer:e.target.checked})}/>{t("mcPray")}</label>
-            </div>
-          </details>
-        </>}
-      </div>
       {canDraft && text && host.closing && !stale && <div>
         <small>{t("mcScope")}</small>
         <div className={css.options}>
@@ -261,8 +258,8 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
       {stale && canDraft && <p className={css.warning}>{t("mcRecheck")}</p>}
       <div className={css.next}>
         {text && <button type="button" className={css.hostAction} onClick={()=>show("edit")}>{t("mcBackEdit")}</button>}
-        {canDraft && <button type="button" className={css.save} onClick={()=>generate()}>
-          {t(text?"mcCompare":approved?"mcMake":"mcMakeEarly")}<ArrowRight size={17} aria-hidden/>
+        {approved && <button type="button" className={css.save} onClick={()=>generate()}>
+          {t("mcCompare")}<ArrowRight size={17} aria-hidden/>
         </button>}
       </div>
       {!text && !clean && <button className={css.hostAction} type="button" onClick={save}>{t("mcSave")}</button>}
@@ -348,12 +345,6 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
       </div>
     </div>}
     {feedbackText && <p ref={feedback} className={css.feedback} role={error?"alert":"status"}>{t(feedbackText)}</p>}
-    {!text && stage==="setup" && <details className={css.fold}>
-      <summary>{t("mcTools")}<ChevronDown size={16} aria-hidden/></summary>
-      {handoff}
-      <button type="button" className={css.hostAction}
-        onClick={()=>{setManual(true);show("edit");}}>{t("mcManual")}</button>
-    </details>}
     {week.tasks.script && <details className={css.fold} key={week.tasks.script.revision} onToggle={e=>{if (e.currentTarget.open && versions?.[0]?.revision!==week.tasks.script?.revision) void history();}}>
       <summary>{t("mcHistory")}<ChevronDown size={16} aria-hidden/></summary>
       {versions?.map(v=><details key={v.revision}>

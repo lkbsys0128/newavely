@@ -1,3 +1,4 @@
+import { introduce, spokenLine } from "../../agent/newavely-worship-host/scripts/reading";
 import { divider, incomplete, isItem, normalizeRoster, sameFacts, type Host } from "./worship-mc";
 import type { Notice } from "./worship-materials";
 
@@ -60,7 +61,7 @@ export function polishSources(text: string, host: Host, rows: Notice[], ids: str
     if (!selected.has(id)) continue;
     const matches = rows.filter(row => row.phase === phase && row.title === title);
     if (matches.length !== 1) continue;
-    const source = matches[0].body.trim().split(/\r?\n/).map(line => line.trim()).filter(Boolean).join("\n");
+    const source = introduce(title,matches[0].body) + matches[0].body.trim().split(/\r?\n/).map(spokenLine).filter(Boolean).join("\n");
     if (body === source) items.push({ id, phase, title, body: source });
   }
   return items;

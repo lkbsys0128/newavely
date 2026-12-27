@@ -10,7 +10,7 @@ import { announcements, effectiveAnnouncements, checkWorshipSources, withLinks, 
 import { adsConfirmed, canDraftFromSheet, sheetErrorLabel, usesAds } from "@/lib/worship-materials";
 import { isSunday, shiftWeek, states, steps, type Week } from "@/lib/weekly-worship";
 
-import { draftFromAnnouncements, matchesAnnouncementRoster, hostSchema, scriptIssue, sameFacts, incomplete, type Host, type Scope } from "@/lib/worship-mc";
+import { draftFromAnnouncements, matchesAnnouncementRoster, hostFields, hostSchema, scriptIssue, sameFacts, incomplete, type Host, type Scope } from "@/lib/worship-mc";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { applyPolish, polishSources } from "@/lib/worship-mc-polish";
 import { rewriteWorshipBatch, rewriteWorshipItem } from "@/lib/bulletin-generation-server";
@@ -186,7 +186,7 @@ const rewrite = z.union([
 ]);
 
 export async function hostDraft(day:string,digest:string,input:Host,scope:Scope,previous:string,
-  item?:z.input<typeof rewrite>) {
+  item?:z.input<typeof rewrite>, automatic=false) {
   const parsed=hostSchema.safeParse(input);
   if (day!==upcomingSunday(seattleDate()) || !parsed.success || !["start","end","all"].includes(scope)
     || typeof previous!=="string" || previous.length>30000 || (item!==undefined && !rewrite.safeParse(item).success))
@@ -198,7 +198,7 @@ export async function hostDraft(day:string,digest:string,input:Host,scope:Scope,
     async function allowed(): Promise<Week | null> {
       const {data,error}=await supabase.rpc("worship_week",{p_day:day});
       return !error && data && canDraftFromSheet(data) && data.materials.digest===digest &&
-        host.source===data.basis.script && (!item || adsConfirmed(data)) ? data : null;
+        host.source===data.basis.script && ((!item && !automatic) || adsConfirmed(data)) ? data : null;
     }
     const week=await allowed();
     if (!week) return {error:"wwCheckAds"} as const;
@@ -237,7 +237,8 @@ export async function hostDraft(day:string,digest:string,input:Host,scope:Scope,
         return {text} as const;
       } catch { return {error:"mcAiError"} as const; }
     }
-    const draft=draftFromAnnouncements(sheet.rows,host,scope,previous,approved);
+    const inputFields=automatic ? {...hostFields(day,verified.sermonInfo),source:host.source} : host;
+    const draft=draftFromAnnouncements(sheet.rows,inputFields,scope,previous,approved);
     if (!draft.text || draft.text.length>30000) return {error:"wwScriptError"} as const;
     return draft;
   } catch (error) {

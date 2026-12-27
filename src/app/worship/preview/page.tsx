@@ -42,11 +42,11 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   };
   const saturday = new Date(Date.parse(day + "T12:00:00Z") - 86_400_000).toISOString().slice(0, 10);
   const notices:Notice[]=[
-    first ? {phase:"start",title:"새해 인사",body:"옆 사람과 새해 인사를 나눠주세요."}
-      : {phase:"start",title:"성탄 예배",body:"12월 25일 오전 11시에 함께 예배드립니다."},
+    first ? {phase:"start",title:"예배 환영",body:"현장과 온라인으로 함께하신 분들을 환영합니다."}
+      : {phase:"start",title:"뉴웨이브 MT",body:"- 1월 8일에 함께 모입니다.\n- 참여하실 분은 미리 신청해 주세요."},
     {phase:"start",title:"새가족 모임",body:"예배 후 웰컴 데스크에서 만나요."},
     {phase:"start",title:"수요 기도회",body:"이번 수요일 오후 8시에 모입니다."},
-    {phase:"end",title:"순모임 안내",body:"예배 후 각 순별로 모여주세요."},
+
   ];
   if (first && task==="script") {
     notices.push(
@@ -55,6 +55,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
       {phase:"end", title:"성경 통독 안내\n12월 완독자: 최가명, 박예시", body:"1월 통독: 창세기"},
     );
   }
+  notices.push({phase:"end",title:"순모임 안내",body:"예배 후 각 순별로 모여주세요."});
   const sample = (state:Task["state"], assignee:string, time:string, note=""):Task => ({
     state, assignee, revision:1, at:saturday+"T"+time+":00-08:00", who:assignee, note,
   });

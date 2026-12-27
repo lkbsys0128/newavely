@@ -15,6 +15,7 @@ import { tasksForWorshipView, worshipHref, worshipTeamIds, worshipTeams,
   type WorshipPreviewParams, type WorshipTeam, type WorshipView } from "@/lib/worship-workspaces";
 import { WorshipOverview, WorshipTeamShortcuts } from "./worship-overview";
 import { readWorshipTeamWeek, refreshWorshipWeek, setNextWorshipOpen, worshipAction } from "./actions";
+import { CopyScript, ScriptText } from "./script-reader";
 import { ScriptEditor, ScriptReader } from "./script-editor";
 import { WorshipMusicEditor } from "./worship-music-editor";
 import { WorshipSongDownloads } from "./worship-song-downloads";
@@ -57,7 +58,9 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
   const scopedTeam = permittedTeams ? team : undefined;
   const availableTeams = permittedTeams ?? worshipTeamIds;
   const [week, setWeek] = useState(initial);
-  const [open, setOpen] = useState<Step | undefined>(task === "music" && musicPlan ? undefined : task);
+  const [open, setOpen] = useState<Step | undefined>(
+    (task === "music" && musicPlan) || (task==="script" && initial.tasks.script?.state==="done" &&
+      initial.tasks.script.published && !needsReview(initial,"script") && adsConfirmed(initial)) ? undefined : task);
   const [draft, setDraft] = useState<Update>(() => task ? taskFields(initial, task) : fields());
   const [verified,setVerified]=useState(false);
   const [busy,setBusy]=useState(false);
@@ -353,18 +356,21 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
       </div>
       {notice==="wwSaved" && !open && <small role="status">{t("mcShareDone")}</small>}
       {notice==="wwRefreshed" && <small role="status">{t(notice)}</small>}
-      {finalScript && <div className={css.finalReader}><ScriptReader text={finalScript} day={day}/></div>}
+      {finalScript && (!editor || !open) && <div className={css.finalReader}>
+        <div className={css.readTools}><ScriptReader text={finalScript} day={day}/><CopyScript text={finalScript} labelled/></div>
+        <ScriptText text={finalScript}/>
+      </div>}
       {!editor ? <>
         {!finalScript && <p>{t("mcNoScript")}</p>}
         {script?.note && <><strong>{t("wwNote")}</strong><p>{script.note}</p></>}
       </> : open==="script" ? <form onSubmit={event=>event.preventDefault()}>
         <fieldset disabled={busy}>
-          <ScriptEditor key={JSON.stringify([script?.revision,checked,week.basis?.script])}
+          <ScriptEditor key={JSON.stringify([script?.revision,checked,week.basis?.script,materials?.digest,adsConfirmed(week)])}
             week={week} current={isCurrent} preview={preview} draft={draft} busy={busy} setBusy={setBusy}
             setDraft={value=>{setDraft(value);setError(undefined);setNotice(undefined);}}
             clean={JSON.stringify(draft)===JSON.stringify(fields(script))}
             saved={notice==="wwSaved"} error={error} save={()=>change("script")}
-            sync={()=>change(undefined,true)} publish={()=>change("script",false,true)} />
+            reload={()=>change()} sync={()=>change(undefined,true)} publish={()=>change("script",false,true)} />
         </fieldset>
       </form> : <button type="button" className={css.hostAction} disabled={busy}
         onClick={()=>toggle("script")}>{t("mcEditAgain")}</button>}

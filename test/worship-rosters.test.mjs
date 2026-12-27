@@ -27,9 +27,9 @@ test("confirmed sheet names replace old entries and stay in the correct phase wi
   assert.doesNotMatch(end,/박예시|최가명|지난명단/);
   for(const name of ["김예시","이가명","이새봄","한가온","오예시","안가명"]) assert.equal(end.split(name).length,2);
   assert.match(end,/생일 축하[\s\S]*새가족 환영[\s\S]*성경 통독/);
-  assert.match(end,/장소: 본당/);
+  assert.match(end,/장소는 본당입니다/);
   assert.match(end,/웰컴팀을 찾아주세요/);
-  assert.match(end,/1월 통독: 창세기/);
+  assert.match(end,/1월 성경 통독 범위는 창세기입니다\.\n지난달 통독/);
   assert.doesNotMatch(end,/안내 안내/);
   assert.equal(scriptIssue(draft.host,draft.text,rows),undefined);
   assert.equal(matchesAnnouncementRoster({...draft.host,guests:"수정됨"},rows),false);
@@ -85,6 +85,7 @@ function setup() {
   }});
   const {hostDraft}=loadAction("src/app/worship/actions.ts");
   state.read=(date=day,digest="digest",source="v1")=>hostDraft(date,digest,{...host,source},"all","");
+  state.auto=()=>hostDraft(day,"digest",{...host,closing:false,prayer:true,range:"지난 범위",greeting:"이전인사"},"all","",undefined,true);
   return state;
 }
 
@@ -130,4 +131,49 @@ test("no names after a change of source, access, approval or script during retri
     state.afterRead=()=>change(state);
     assert.equal((await state.read()).error,"wwSheetChanged");
   }
+});
+
+test("automatic reading uses the approved service date and sermon, never stale client options or an unapproved sheet",async()=>{
+  const state=setup();
+  state.week.sermonInfo={title:"작은 순종으로 들어오는 빛",passage:"눅 1:26-38"};
+  state.week.advertisementsConfirmed=false;
+  assert.equal((await state.auto()).error,"wwCheckAds");
+  assert.equal(state.reads.length,0);
+  state.week.advertisementsConfirmed=true;
+  const result=await state.auto();
+  assert.match(result.text,/기쁨으로 주님께 순종합시다[\s\S]+\[성도 간 인사\]\n네, 감사합니다/);
+  assert.match(result.text,/생일자들이 앞으로 나온 후/);
+  assert.doesNotMatch(result.text,/지난 범위|목사님 기도|이전인사/);
+  assert.equal(result.host.prayer,false);
+  assert.equal(result.host.range,"");
+  assert.equal(state.reads.length,1);
+  assert.equal(state.checks,3);
+  state.afterRead=()=>{state.week.advertisementsConfirmed=false;};
+  assert.equal((await state.auto()).error,"wwSheetChanged");
+});
+
+test("pastoral prayer and reading range require explicit source lines and come only once",()=>{
+  const list=[opening,closing("목사님 기도","[목사님 기도]"),closing("성경 통독 안내","이번 달 통독 범위: 창세기"),closing("순모임 안내","순별로 모여주세요.")];
+  const draft=draftFromAnnouncements(list,host,"all","",true);
+  assert.ok(draft.text.endsWith("[목사님 기도]"));
+  assert.equal(draft.text.split("[목사님 기도]").length,2);
+  assert.match(draft.text,/이번 달 성경 통독 범위는 창세기입니다/);
+  assert.equal(scriptIssue(draft.host,draft.text,list),undefined);
+  assert.equal(matchesAnnouncementRoster(draft.host,list),true);
+  assert.equal(matchesAnnouncementRoster({...draft.host,range:"지난 범위"},list),false);
+  const updated=draftFromAnnouncements([opening,closing("수요 기도회","함께 기도합시다.")],draft.host,"all",draft.text,true);
+  assert.doesNotMatch(updated.text,/창세기|목사님 기도/);
+});
+
+test("ordinary Sunday reads the service notices once, with spoken details and no first-Sunday carryover",()=>{
+  const service=[{phase:"start",title:"예배 환영",body:"환영합니다."},
+    {phase:"start",title:"MT",body:"- 1월 8일 모입니다\n- 장소: 본당\n- 미리 RSVP를 부탁드립니다"},
+    {phase:"start",title:"찬양으로 연결",body:"함께 일어나 찬양합니다."},
+    closing("새가족 등록","명단: 김예시")];
+  const draft=draftFromAnnouncements(service,hostFields("2026-12-13",{title:"새해",passage:"시 1편"}),"all","",true);
+  assert.match(draft.text,/새해에도 주님과 함께 걸어가요!/);
+  assert.match(draft.text,/먼저, 뉴웨이브 MT 안내입니다\.\n1월 8일 모입니다\.\n장소는 본당입니다\.\n미리 RSVP를 부탁드립니다\./);
+  assert.doesNotMatch(draft.text,/찬양으로 연결|김예시|예배 후 광고|\n- /);
+  assert.equal(scriptIssue(draft.host,draft.text,service),undefined);
+  assert.equal(scriptIssue(draft.host,draft.text.replace("본당","교육관"),service),"mcFacts");
 });

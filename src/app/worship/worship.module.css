@@ -338,11 +338,8 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
 .sermon > p { margin:8px 0 0; font-size:1.125rem; line-height:1.75; text-wrap:pretty; }
 .hostEditor details.fold { border:0; padding:0; }
 .fold > summary svg:last-child { margin-left:auto; }
-.sermon .fold > summary, .closing .fold > summary { color:var(--gold); }
+.sermon .fold > summary { color:var(--gold); }
 .sermon .fold > summary { width:fit-content; }
-.hostEditor .closing { border-block:1px solid var(--line); padding-block:4px; }
-.closing .fold { margin-left:28px; }
-.closing .fold > summary { font-weight:400; }
 .hostEditor .pair { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); }
 .hostEditor .next, .readTools { display:flex; align-items:center; flex-wrap:wrap; gap:8px 18px; }
 .hostEditor .next { justify-content:space-between; background:var(--bg); margin:0; }
@@ -371,4 +368,19 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
   .sermon > p { font-size:1.04rem; }
 }
 
-.hostEditor .rosterHint { display:block; margin:0 0 4px 28px; }
+
+.transcript { max-width: 42rem; margin: 1.75rem auto 2.5rem; }
+.transcript > div + div { border-top: 1px solid var(--line); padding-top: 1.75rem; margin-top: 2.25rem; }
+.transcript h2 { font-size: .9rem; font-weight: var(--font-weight-ui); color: var(--gold); }
+.transcript section { margin-top: 1.4rem; }
+.transcript section:first-of-type { margin-top: .625rem; }
+.transcript strong { display: block; margin-bottom: .3rem; font-size: 1.125rem; color: var(--ink); }
+.transcript p { font-size: clamp(1.0625rem, 2.1vw, 1.1875rem); line-height: 1.8; margin: 0; text-wrap: pretty; }
+.transcript .cue { color: var(--gold); font-size: .9375rem; margin-block: .5rem; }
+.hostPage .readTools { margin-block: 12px 6px; }
+.hostPage .readTools .generate { padding: 10px 16px; background: var(--interaction-solid); color: var(--interaction-solid-ink); }
+.hostPage .readTools .generate:hover { background: var(--interaction-solid-hover); }
+@media(max-width:540px) {
+  .hostPage .readTools { gap: 4px 12px; }
+  .hostPage .readTools .generate { padding: 8px 12px; }
+}

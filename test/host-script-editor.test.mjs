@@ -24,17 +24,20 @@ const draft = {state:"review",host,script:createScript([{phase:"start",title:"�
 const render = (component,props) => html(renderToStaticMarkup(createElement(component,props)));
 const editor = (props={}) => render(ScriptEditor,{week,draft,current:true,saved:true,clean:true,...props});
 
-test("first-time hosts see a single setup screen and can draft without opening AI or roster tools",()=>{
-  const $ = render(WorshipBoard,{initial:week,current:day,task:"script"});
+test("confirmed announcements open directly in the script without setup or manual fields",()=>{
+  const preview=[{phase:"start",title:"모임",body:"- 이번 주 수요일 오후 7시에 만납니다"}];
+  const $ = render(WorshipBoard,{initial:week,current:day,task:"script",preview});
   assert.equal($("h1").text(),"wwScriptText");
   assert.equal($("ol li").length,3);
   assert.equal($("button[aria-controls=prep-script]").length,0);
-  assert.equal($("button:contains('mcMake')").length,1);
-  assert.match($("form").text(),/mcRosterSheet/);
-  assert.doesNotMatch($("form").text(),/mcBirth|mcGuests|mcGraduates|mcReaders|mcFindNames/);
-  assert.ok($("[data-ai-skill=host]").parents("details:not([open])").length);
-  assert.doesNotMatch($("form").text(),/mcPublish|mcRehearse|mcNoScript/);
-  assert.equal($("form button[type=submit]").length,0);
+  assert.match($("article").text(),/할렐루야![\s\S]+먼저, 모임 안내입니다\.이번 주 수요일 오후 7시에 만납니다\./);
+  assert.equal($("form input,form textarea,form button[type=submit]").length,0);
+  assert.doesNotMatch($("form").text(),/mcSetup|mcGuide|mcMake|mcLists|mcRange|mcPray|mcPublish|mcAssist/);
+  assert.match($("form").text(),/mcRehearse.*mcCopy.*mcEditShare/);
+  for (const overrides of [{advertisementsConfirmed:false},{canImport:false},{materials:{sheetError:true}}]) {
+    const pending=render(WorshipBoard,{initial:{...week,...overrides},current:day,task:"script",preview});
+    assert.doesNotMatch(pending("form").text(),/mcCopy|mcRehearse|mcEditShare|수요일/);
+  }
 });
 
 test("unconfirmed, stale, invalid and unsaved drafts never offer publication",()=>{
