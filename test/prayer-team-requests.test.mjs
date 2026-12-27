@@ -37,7 +37,8 @@ test("database stores anonymous requests without names and only an explicit acti
   const [owner, admin, regular, team, pastor] = [1, 2, 3, 4, 5].map(id);
   const migration = read("db/115_prayer_team_requests.sql");
   const schema = read("db/schema.sql");
-  assert.ok(schema.endsWith(migration));
+  const migrationStart = schema.indexOf(migration.trimEnd());
+  assert.ok(migrationStart >= 0);
   try {
     await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
       create schema auth;
@@ -45,7 +46,7 @@ test("database stores anonymous requests without names and only an explicit acti
       create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
       grant usage on schema auth to anon,authenticated;`);
     await db.exec(read("test/sql/storage-fixture.sql"));
-    await db.exec(schema.slice(0, -migration.length));
+    await db.exec(schema.slice(0, migrationStart));
     await db.exec(migration);
     await db.exec(read("db/003_audit_logs.sql").split("create or replace function record_audit_log")[0]);
     for (const [account, role] of [[owner, "owner"], [admin, "admin"], [regular, "member"], [team, "member"], [pastor, "member"]]) {
