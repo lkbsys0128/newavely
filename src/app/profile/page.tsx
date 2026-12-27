@@ -4,8 +4,6 @@ import { MemberDetailPageContent } from "@/components/member-detail";
 import { getAppPageData } from "@/lib/app-page-data";
 import { withdrawalRequestSchema } from "@/lib/account-withdrawal";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
-import { spaceEnabled } from "@/lib/supabase/member-space";
-import { MemberPrayerHistory } from "@/components/member-space/prayer-attendance-history";
 
 export const dynamic = "force-dynamic";
 
@@ -44,17 +42,12 @@ export default async function ProfilePage() {
 
         return (
           <MemberDetailPageContent
-            prayerHistory={spaceEnabled && readyData.user.role !== "member" && !member.attendanceHistoryHidden &&
-              (member.id === readyData.currentMemberId || ["owner", "admin"].includes(readyData.user.role)) ? (
-              <MemberPrayerHistory actor={{ account: readyData.user.id, member: readyData.currentMemberId }} target={member.id} />
-            ) : null}
             user={readyData.user}
             member={member}
-            attendanceEvents={readyData.attendanceEvents}
-            groups={readyData.groups}
-            members={readyData.members}
+            groups={[]}
+            members={[member]}
             customFieldDefinitions={readyData.customFieldDefinitions}
-            memberLinkRequests={readyData.memberLinkRequests}
+            memberLinkRequests={member.status === "new" ? readyData.memberLinkRequests : []}
             memberStatusMessages={readyData.memberStatusMessages}
             withdrawalPanel={member.authUserId === readyData.user.id ? withdrawalPanel : null}
             personalProfile

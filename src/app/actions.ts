@@ -681,10 +681,11 @@ export async function updateMember(_previousState: ActionState, formData: FormDa
     const nextCustomFields = normalizeSubmittedCustomFields({
       ...existingCustomFields,
       english_name: nextEnglishName,
-      community_leader_role: canManageMembers
+      community_leader_role: canManageMembers && formData.has("communityLeaderRole")
         ? parsed.communityLeaderRole || undefined
         : existingCustomFields.community_leader_role,
-      ...(canManageRoles
+      // Only roster forms send an explicit off value after the checkbox. Profile edits omit both.
+      ...(canManageRoles && formData.has("isTestAccount")
         ? formData.get("isTestAccount") === "on"
           ? { test_account: true }
           : { test_account: undefined }

@@ -1479,6 +1479,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
                     defaultChecked={selectedMember.customFields.test_account === true}
                     disabled={!canManageSelectedMemberRole}
                   />
+                  <input name="isTestAccount" type="hidden" value="off" disabled={!canManageSelectedMemberRole} />
                   테스트 계정으로 표시하고 모든 통계에서 제외
                 </label>
               ) : null}

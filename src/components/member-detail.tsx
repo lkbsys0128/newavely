@@ -208,10 +208,10 @@ export function MemberDetailPageContent({
     </>
   );
 
-  if (personalProfile && user.role === "member" && member.authUserId === user.id &&
+  if (personalProfile && member.authUserId === user.id &&
       !showLinkRequest && (member.status === "active" || member.status === "care")) {
     return (
-      <MemberSelfProfile key={member.id} member={member} loginEmail={user.email}
+      <MemberSelfProfile key={member.id} member={member} loginEmail={user.email} canManageRecord={canManageMembers}
         ministries={selectedMinistries} message={currentStatusMessage} withdrawalPanel={withdrawalPanel}
         additionalFields={additionalFieldDefinitions.length ? extraFields : null}>
         {identityFields}
@@ -360,6 +360,7 @@ export function MemberDetailPageContent({
             {canManageRoles ? (
               <label className="toggle-field full-width">
                 <input name="isTestAccount" type="checkbox" defaultChecked={member.customFields.test_account === true} />
+                <input name="isTestAccount" type="hidden" value="off" />
                 테스트 계정으로 표시하고 모든 통계에서 제외
               </label>
             ) : null}

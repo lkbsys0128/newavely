@@ -158,9 +158,9 @@ test("loader keeps common attendance totals for every role and scopes raw member
     calls.length=0;
     const profile=await getAppPageData({page:"profile"});
     assert.equal(profile.status,"ready",profile.message);
-    assert.equal(calls[0].historyMemberId,"a");
+    assert.equal(calls[0].historyMemberId,undefined);
     for (const flag of ["attendanceEvents","attendanceHistory","careFollowups"]) {
-      assert.equal(calls[0][flag], role !== "member", role + ": " + flag);
+      assert.equal(calls[0][flag], false, role + ": " + flag);
     }
     assert.ok(calls.includes("requests"),role);
     assert.equal(calls[0].ensureSunday,false);
