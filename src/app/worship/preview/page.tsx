@@ -1,4 +1,5 @@
 import { draftFromAnnouncements, hostFields } from "@/lib/worship-mc";
+import { prepareScript, reviewScriptReply, assembleScript } from "@/lib/worship-script-ai";
 import { notFound } from "next/navigation";
 import { isSunday, shiftWeek, type Task, type Week } from "@/lib/weekly-worship";
 import { parseWorshipTask, parseWorshipTeam, type WorshipPreviewParams } from "@/lib/worship-workspaces";
@@ -22,7 +23,7 @@ const exampleSongs: WorshipSongExport[] = [
 ];
 
 export default async function Preview({ searchParams }: { searchParams: Promise<{
-  view?: string; changed?: string; first?: string; wrongWeek?: string; pending?: string; date?: string; team?: string; task?: string;
+  view?: string; partial?: string; changed?: string; first?: string; wrongWeek?: string; pending?: string; date?: string; team?: string; task?: string;
 }> }) {
   if (process.env.NODE_ENV !== "development" && process.env.VERCEL_ENV !== "preview") notFound();
   const params=await searchParams;
@@ -35,6 +36,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   const task = parseWorshipTask(params.task, team);
   if ((params.team !== undefined && !team) || (params.task !== undefined && !task) || day > shiftWeek(current, 1)) notFound();
   const previewParams: WorshipPreviewParams = {
+    ...(params.partial==="1" && {partial:"1"}),
     ...(first && { first: "1" }),
     ...(wrongWeek && { wrongWeek: "1" }),
     ...((params.changed==="1" || params.changed==="0") && {changed:params.changed}),
@@ -50,6 +52,8 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
     {phase:"start",title:"수요 기도회",body:"이번 수요일 오후 8시에 모입니다."},
 
   ];
+  const partial=params.partial==="1" && !first && task==="script" && params.view==="editor";
+  if (partial) notices[0].body="- 1월 8-9일 빌딩2에서 MT가 열립니다.\n- RSVP를 통해 신청해 주세요.";
   if (first && task==="script") {
     notices.push(
       {phase:"end", title:"생일 축하", body:"명단: 한가온, 이새봄"},
@@ -96,6 +100,16 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
     const {text}=draftFromAnnouncements(notices,{...hostFields(day,week.sermonInfo),source:"sample"},"all","",true);
     week.tasks.script={...sample("done","정유진","14:05"),basis:"sample",published:text};
   }
+  // Exercise the same validation and fallback paths with fictitious data only.
+  let scriptSample;
+  if (partial && week.sermonInfo && params.pending!=="1" && !wrongWeek) {
+    const plan=prepareScript(day,"sample",week.sermonInfo,notices);
+    const items=plan.input.items.map(({id,title})=>({id,warnings:[],text:title==="뉴웨이브 MT"
+      ? "1월 8일부터 9일까지 빌딩2에서 함께 MT를 떠납니다. RSVP로 신청해 주세요."
+      : title==="주차 안내" ? "이번 주일에는 북쪽 주차장에 주차해 주세요."
+      : "이번 수요일 오후 9시에 다 함께 기도해요."}));
+    scriptSample=assembleScript(plan,reviewScriptReply(plan,{items,warnings:[],greeting:"우리의 작은 친절로 이웃을 비춰요!"}),notices);
+  }
   const musicPlan: WorshipMusicPlan | undefined = team === "music" ? {
     day, editable: day >= current && (week.editor || assignedTeam === "music"), version: 1, ready: false, memo: "", task: null,
     songs: [
@@ -111,7 +125,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   return <main className="main-content">
     <WorshipBoard key={`${day}:${team ?? ""}:${task ?? ""}`} initial={week} current={current}
       team={team} task={task} musicPlan={musicPlan} songExports={songExports} previewSongs={songExports ? exampleSongs : undefined}
-      preview={notices} previewParams={previewParams}
+      preview={notices} previewParams={previewParams} scriptSample={scriptSample ?? undefined}
       permittedTeams={assignedTeam ? [assignedTeam] : undefined} />
   </main>;
 }

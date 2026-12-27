@@ -3,8 +3,8 @@ import test from "node:test";
 import { appModuleLoader } from "./helpers/load-app-module.mjs";
 
 const load=appModuleLoader();
-const {prepareScript,assembleScript}=load("src/lib/worship-script-ai.ts");
-const {scriptIssue,hostFields}=load("src/lib/worship-mc.ts");
+const {prepareScript,reviewScriptReply,assembleScript}=load("src/lib/worship-script-ai.ts");
+const {scriptIssue,hostFields,sameFacts}=load("src/lib/worship-mc.ts");
 const day="2026-12-27";
 const sermon={title:"시작되는 새로운 삶",passage:"마태복음 2:1–12"};
 const notice=(title,body)=>({phase:"start",title,body});
@@ -32,7 +32,8 @@ const reply={greeting:"우리도 예수님을 바라보며 새롭게 시작해�
 test("builds one spoken draft in sheet order, reattaches private names locally and passes publication checks",()=>{
   assert.deepEqual([...plan.input.items.map(r=>r.mode)],["visit","welcome","notice","notice","notice"]);
   assert.doesNotMatch(JSON.stringify(plan.input),/박예시|최가명/);
-  const draft=assembleScript(plan,{...reply,items:[...reply.items].reverse()},rows);
+  const draft=assembleScript(plan,reviewScriptReply(plan,{...reply,items:[...reply.items].reverse()}),rows);
+  assert.equal(draft.issues.length,0);
   assert.ok(draft);
   assert.equal(scriptIssue(draft.host,draft.text,rows),undefined);
   assert.match(draft.text,/박예시, 최가명 형제자매님들입니다.\n따뜻한/);
@@ -49,16 +50,16 @@ test("invalid drafts are rejected, never silently represented as AI output",()=>
     {...reply,warnings:["check"]},{...reply,items:reply.items.slice(1)},
     {...reply,greeting:"오늘 ‘시작되는 새로운 삶’의 은혜를 함께 나눠요"},
     {...reply,items:[reply.items[1],...reply.items.slice(1)]},
-  ]) assert.equal(assembleScript(plan,invalid,rows),null);
+  ]) assert.ok(reviewScriptReply(plan,invalid).issues.length);
   for(const [i,bad] of [[2,"9시"],[3,"빌딩2"],[3,"RSVP"],[4,"다음 주일"],[0,"뒤쪽"]]) {
     const changed=structuredClone(reply);
     changed.items[i].text=spoken[i].replace(bad,"다른");
-    assert.equal(assembleScript(plan,changed,rows),null,bad);
+    assert.ok(reviewScriptReply(plan,changed).issues.length,bad);
   }
   for(const text of ["- "+spoken[2],plan.input.items[2].body]){
     const changed=structuredClone(reply);
     changed.items[2].text=text;
-    assert.equal(assembleScript(plan,changed,rows),null);
+    assert.ok(reviewScriptReply(plan,changed).issues.length);
   }
 });
 
@@ -122,4 +123,190 @@ test("server action gates approval and quota, uses server data and drops a stale
   revision=2;
   during=()=>{approved=false;};
   assert.equal((await regenerate()).error,"wwChanged");
+});
+
+test("equivalent spoken ranges pass both generation and publication, while different schedules fail",()=>{
+  for (const date of ["1월 8일부터 9일까지","1월 8~9일","1월 8일 – 1월 9일","01월 08일~09일"]) {
+    const candidate=structuredClone(reply);
+    candidate.items[3].text=spoken[3].replace("1월 8-9일에는",date+" ");
+    const draft=assembleScript(plan,reviewScriptReply(plan,candidate),rows);
+    assert.equal(draft.issues.length,0);
+    assert.ok(draft.text.includes(date));
+    assert.equal(scriptIssue(draft.host,draft.text,rows),undefined);
+  }
+  for (const invalid of ["1월 8~10일","1월 8일부터 2월 9일까지","1월 8일과 1월 9일","1월 9~8일","1월 8일"]) {
+    assert.equal(sameFacts("1월 8-9일",invalid),false,invalid);
+  }
+  assert.ok(sameFacts("일시: 1월 8-9일 오후 7:30","일시: 1월 8일부터 9일까지 오후 7시 30분"));
+  assert.ok(sameFacts("오후 7시 반","오후 7:30"));
+  for (const invalid of ["오전 7시 30분","오후 7:31","오후 7시","오후 7시 30분 2층"]) {
+    assert.equal(sameFacts("오후 7시 30분",invalid),false);
+  }
+  assert.equal(sameFacts("회비 8-9원","회비 8~9원"),false);
+  assert.equal(sameFacts("https://example.com/1월8-9일","https://example.com/1월8~9일"),false);
+});
+
+test("the second pass can only repair rejected blocks and keeps local names out of the response",()=>{
+  const bad=structuredClone(reply);
+  bad.items[1].text+=" 박예시님입니다.";
+  bad.items[3].text=spoken[3].replace("빌딩2","빌딩9");
+  const first=reviewScriptReply(plan,bad);
+  assert.deepEqual(Array.from(first.issues,i=>i.index),[3,5]);
+  const second=reviewScriptReply(plan,{...reply,greeting:"다른 인사!",items:[reply.items[1],
+    {...reply.items[2],text:spoken[2]+" 다른 문장입니다."},bad.items[3]]},first);
+  const draft=assembleScript(plan,second,rows);
+  assert.deepEqual(structuredClone(draft.issues),[{index:5,reason:"mcSourceMismatch"}]);
+  assert.equal(draft.host.greeting,reply.greeting);
+  assert.equal(scriptIssue(draft.host,draft.text,rows),undefined);
+  assert.ok(draft.text.includes(spoken[1]));
+  assert.doesNotMatch(draft.text,/빌딩9|다른 문장|박예시님/);
+  assert.ok(draft.text.includes(plan.base.text.split("\n\n")[5]));
+  assert.equal(draft.text.split("박예시").length,2);
+});
+
+test("a single limited retry only sends failed source rows, never previous output, and rechecks rights",async()=>{
+  for (const scenario of ["ok","invalid","limit","failure","revoked","changed","greeting"]) {
+    let calls=0,claims=0,reads=0;
+    const rpc=async name=>{
+      if (name==="claim_worship_edit") {
+        claims++;
+        return claims===2 && scenario==="limit"?{error:{message:"rate_limit"}}:{data:true};
+      }
+      assert.equal(name,"worship_week");
+      return {data:{editor:!(scenario==="revoked" && calls===2),canImport:true,advertisementsConfirmed:true,
+        sermonInfo:sermon,basis:{script:"v1"},materials:{digest:"current",managedAds:true},tasks:{}}};
+    };
+    const loadAction=appModuleLoader({mocks:{
+      "@/lib/supabase/request-auth":{getRequestAuth:async()=>({user:{id:"editor"},supabase:{rpc}})},
+      "@/lib/sermons":{upcomingSunday:()=>day},"@/lib/prayer-meetings":{seattleDate:()=>day},
+      "./worship-music":{},"@/lib/worship-music":{},"@/lib/bulletin-worship-sync-server":{},
+      "@/lib/worship-sources":{withLinks:w=>w,effectiveAnnouncements:async()=>{
+        reads++;return {digest:scenario==="changed" && calls===2?"other":"current",rows};
+      }},
+      "@/lib/bulletin-generation-server":{generateWorshipScript:async(input,mode)=>{
+        calls++;
+        if (calls===1) {
+          const bad=structuredClone(reply);
+          if (scenario==="greeting") bad.greeting="";
+          else bad.items[3].text="개인정보 555-0111";
+          return bad;
+        }
+        assert.equal(mode,scenario==="greeting"?"greeting":"items");
+        assert.equal(JSON.stringify(input.items),JSON.stringify(scenario==="greeting"?[]:[plan.input.items[3]]));
+        if (scenario==="failure") throw new Error("timeout");
+        return {...reply,items:scenario==="invalid" || scenario==="greeting"?[]:[reply.items[3]]};
+      }},
+    }});
+    const {hostDraft}=loadAction("src/app/worship/actions.ts");
+    const res=await hostDraft(day,"current",{...hostFields(day),source:"v1"},"all","",{kind:"script",revision:0});
+    assert.equal(claims,2);
+    assert.equal(calls,scenario==="limit"?1:2);
+    assert.equal(reads,calls+1);
+    if (scenario==="revoked" || scenario==="changed") {
+      assert.equal(res.error,scenario==="revoked"?"wwChanged":"wwSheetChanged");
+      continue;
+    }
+    const fallback=["invalid","limit","failure"].includes(scenario);
+    assert.equal(res.issues.length,fallback?1:0);
+    assert.equal(res.text.includes(spoken[3]),!fallback);
+    assert.ok(res.text.includes(spoken[2]));
+    assert.doesNotMatch(res.text,/555-0111/);
+    assert.equal(scriptIssue(res.host,res.text,rows),undefined);
+  }
+});
+
+test("directional parking changes never pass review and unsafe replies are never shown",()=>{
+  const notices=[notice("주차 안내","이번 주일은 북쪽 주차장을 이용해 주세요.")];
+  const sample=prepareScript(day,"v1",sermon,notices);
+  const candidate={...reply,items:[{id:sample.input.items[0].id,text:"이번 주일에는 남쪽 주차장에 주차해 주세요.",warnings:[]}]};
+  const checked=reviewScriptReply(sample,candidate);
+  assert.equal(checked.issues[0].reason,"mcSourceMismatch");
+  const draft=assembleScript(sample,checked,notices);
+  assert.match(draft.text,/북쪽/);
+  assert.doesNotMatch(draft.text,/남쪽/);
+});
+
+test("an unverified greeting uses the local invitation, without dropping other approved text",()=>{
+  const checked=reviewScriptReply(plan,{...reply,greeting:"‘시작되는 새로운 삶’의 은혜를 함께 나눠요"});
+  assert.equal(checked.issues.length,1);
+  assert.equal(checked.issues[0].index,1);
+  const draft=assembleScript(plan,checked,rows);
+  assert.equal(draft.text.split("\n\n")[1],plan.base.text.split("\n\n")[1]);
+  assert.equal(scriptIssue(draft.host,draft.text,rows),undefined);
+  for (const line of spoken) assert.ok(draft.text.includes(line));
+});
+
+test("only explicit overwrite saves an unverified draft, retaining published content and assignment",async()=>{
+  const generated=structuredClone(reply);
+  generated.items[3].text=spoken[3].replace("1월 8-9일","1월 8일부터 9일까지").replace("RSVP","참가 등록");
+  const stored={revision:2,script:"기존 초안",published:"기존 공개본",state:"done",assignee:"사회자",note:"인계 메모"};
+  const week={day,editor:true,canImport:true,advertisementsConfirmed:true,sermonInfo:sermon,
+    basis:{script:"v1"},materials:{digest:"current",managedAds:true},tasks:{script:stored}};
+  let conflict=false,claims=0,moved=false;
+  const writes=[];
+  const rpc=async (name,args)=>{
+    if (name==="claim_worship_edit") {claims++;return {data:true};}
+    assert.equal(name,"worship_week");
+    if (!args.p_step) return {data:week};
+    writes.push(args);
+    if (conflict) return {error:{message:"changed"}};
+    return {data:{...week,tasks:{script:{...stored,revision:3,state:args.p_state,script:args.p_script,host:args.p_host}}}};
+  };
+  const loadAction=appModuleLoader({mocks:{
+    "@/lib/supabase/request-auth":{getRequestAuth:async()=>({user:{id:"editor"},supabase:{rpc}})},
+    "@/lib/sermons":{upcomingSunday:()=>day},"@/lib/prayer-meetings":{seattleDate:()=>day},
+    "./worship-music":{},"@/lib/worship-music":{},"@/lib/bulletin-worship-sync-server":{},
+    "@/lib/worship-sources":{withLinks:w=>w,effectiveAnnouncements:async()=>({digest:"current",rows})},
+    "@/lib/bulletin-generation-server":{generateWorshipScript:async()=>{
+      if (moved) week.tasks.script={...stored,revision:3};
+      return generated;
+    }},
+  }});
+  const {hostDraft}=loadAction("src/app/worship/actions.ts");
+  const run=(item,automatic=false)=>hostDraft(day,"old",{...hostFields(day),source:"old"},"all","",{kind:"script",...item},automatic);
+  const direct={revision:2,overwrite:true};
+  assert.equal((await run({overwrite:true})).error,"wwError");
+  assert.equal((await run(direct,true)).error,"wwError");
+  assert.equal((await run({...direct,revision:1})).error,"wwConflict");
+  week.advertisementsConfirmed=false;
+  assert.equal((await run(direct)).error,"wwCheckAds");
+  week.advertisementsConfirmed=true;
+  assert.equal(claims,0);
+  const preview=await run({revision:2});
+  assert.equal(preview.issues.length,1);
+  assert.equal(writes.length,0);
+  const before=claims;
+  const saved=await run(direct);
+  assert.equal(claims,before+1);
+  assert.equal(saved.overwritten,true);
+  assert.equal(saved.week.tasks.script.published,stored.published);
+  assert.equal(saved.week.tasks.script.revision,3);
+  assert.equal(writes.length,1);
+  const [write]=writes;
+  assert.equal(write.p_state,"review");
+  assert.equal(write.p_step,"script");
+  assert.equal(write.p_revision,2);
+  assert.equal(write.p_assignee,stored.assignee);
+  assert.equal(write.p_note,stored.note);
+  assert.equal(write.p_review,undefined);
+  assert.match(write.p_script,/참가 등록/);
+  assert.equal(write.p_host.source,"v1");
+  conflict=true;
+  assert.equal((await run(direct)).error,"wwConflict");
+  moved=true;
+  assert.equal((await run(direct)).error,"wwChanged");
+  assert.equal(writes.length,2);
+});
+
+test("direct draft mode still protects roster names, and publishing still checks times",()=>{
+  const candidate=structuredClone(reply);
+  candidate.items[1].text+=" 박예시님입니다.";
+  candidate.items[2].text=spoken[2].replace("9시","10시");
+  const review=reviewScriptReply(plan,candidate,undefined,true);
+  const draft=assembleScript(plan,review,undefined);
+  assert.equal(draft.issues.length,1);
+  assert.equal(draft.issues[0].index,3);
+  assert.doesNotMatch(draft.text,/박예시님/);
+  assert.match(draft.text,/10시/);
+  assert.equal(scriptIssue(draft.host,draft.text,rows),"mcFacts");
 });

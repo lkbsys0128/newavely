@@ -11,7 +11,7 @@ export type ScriptResponse = { greeting:string; items:{id:string;text:string;war
 const prefix=/^(먼저|마지막으로|다음으로|이어서), /;
 const privateLine=/형제자매님들입니다\.$/;
 const invalid=/[\r<>[\]#*`]|\n\s*\n|^\s*(?:[-•●▶]|\d+\.\s|(?:먼저|이어서|마지막으로|다음으로|다음은)[, ])/m;
-const logistics=/(?:저녁|새벽|아침|본당|예배실|웰컴팀|목사님|팀장님|빌딩\s*\d+|RSVP|링크트리|온라인|오프라인|지난\s*주|다음\s*주|이번\s*주|오늘|마감|신청)/gi;
+const logistics=/(?:저녁|새벽|아침|본당|예배실|(?:동쪽|서쪽|남쪽|북쪽|지하|지상|야외|실내)?\s*주차장|친교실|소예배실|체육관|교육관|비전홀|웰컴팀|목사님|팀장님|빌딩\s*\d+|RSVP|링크트리|온라인|오프라인|지난\s*주|다음\s*주|이번\s*주|오늘|마감|신청)/gi;
 
 function preservesDetails(source:string,spoken:string) {
   const terms=(s:string)=>[...new Set((s.match(logistics)??[]).map(t=>t.replace(/\s/g,"").toLowerCase()))].sort().join("|");
@@ -66,39 +66,71 @@ export function prepareScript(day:string,source:string,sermon:Pick<Host,"title"|
   return {base,input,introductions,protectedHost};
 }
 
-export function assembleScript(plan:ReturnType<typeof prepareScript>,reply:ScriptResponse,rows:Notice[]) {
+type Plan = ReturnType<typeof prepareScript>;
+type Problem = "mcSourceMismatch" | "mcUnsafeLine" | "mcInvalidLine" | "mcUncertainLine" | "mcCopiedLine";
+export type Fallback = { index:number; reason:Problem };
+type Review = { blocks:Map<number,string>; greeting?:string; issues:Fallback[] };
+
+function checkLine(row:Line, spoken:string, privateSpeech:(text:string)=>boolean,overwrite:boolean):Problem | undefined {
+  if (!spoken || spoken.length>1500 || invalid.test(spoken) || !/[가-힣]/.test(spoken) ||
+      incomplete.test(spoken)) return "mcInvalidLine";
+  if (!overwrite && !preservesDetails(row.body,spoken)) return "mcSourceMismatch";
+  if (row.mode==="notice") {
+    if (privateSpeech(spoken)) return "mcUnsafeLine";
+    if (!overwrite && spoken.replace(/\s/g,"")===row.body.replace(/\s/g,"")) return "mcCopiedLine";
+  } else {
+    // Roster names are reattached from the approved source, never generated.
+    const generic=spoken.replace(/새\s*가족|목사님|팀장님|등록자/g,"");
+    if (/@|https?:|\d|형제|자매|명단/.test(spoken) || privateSpeech(generic)) return "mcUnsafeLine";
+    if (row.mode==="visit" && (!/예배\s*후/.test(spoken) || !/뒤쪽/.test(spoken) ||
+        !/처음[^.\n]*?목사님/.test(spoken) || !/등록[^.\n]*?팀장님/.test(spoken))) return "mcSourceMismatch";
+    if (row.mode==="welcome" && !/뉴웨이브.*등록/.test(spoken)) return "mcSourceMismatch";
+  }
+}
+
+// Start a retry with the verified paragraphs only. A second response cannot
+// replace a passing paragraph, even if it includes that paragraph's ID.
+export function reviewScriptReply(plan:Plan,reply:ScriptResponse,previous?:Review,overwrite=false):Review {
   const {base,input,introductions}=plan;
-  const greeting=reply.greeting.trim();
+  const original=base.text.split("\n\n");
   const protect=privacyCheck(plan.protectedHost);
   const privateSpeech=(s:string)=>protect(s.replace(/하나님|주님|예수님|성도님들?/g,""));
-  if (reply.warnings.length || !greeting || greeting.length>100 || !/[가-힣]/.test(greeting) ||
-      /[\n"'“”‘’]|인사 나누|양옆|https?:|@|\d/.test(greeting) || invalid.test(greeting) ||
-      privateSpeech(greeting) || (greeting.includes(input.title) && input.title.length>=6) ||
-      reply.items.length!==input.items.length) return null;
-  const host={...base.host,greeting};
-  const blocks=base.text.split("\n\n");
-  const pending=new Map(input.items.map(row=>[row.id,row]));
-  for(const result of reply.items) {
-    const row=pending.get(result.id);
-    if (!row) return null;
-    pending.delete(result.id);
-    const spoken=result.text.trim();
-    if (!spoken || spoken.length>1500 || result.warnings.length || invalid.test(spoken) ||
-        !/[가-힣]/.test(spoken) || incomplete.test(spoken) || !preservesDetails(row.body,spoken)) return null;
-    if (row.mode==="notice" && privateSpeech(spoken)) return null;
-    if (row.mode!=="notice" && /@|https?:|\d|형제|자매|명단/.test(spoken)) return null;
-    if (row.mode==="visit" && (!/예배\s*후/.test(spoken) || !/뒤쪽/.test(spoken) ||
-        !/처음[^.\n]*?목사님/.test(spoken) || !/등록[^.\n]*?팀장님/.test(spoken))) return null;
-    if (row.mode==="welcome" && !/뉴웨이브.*등록/.test(spoken)) return null;
-    if (row.mode==="notice" && spoken.replace(/\s/g,"")===row.body.replace(/\s/g,"")) return null;
-    const index=Number(row.id);
-    const [heading,first]=blocks[index].split("\n");
-    const lead=prefix.exec(first)?.[0];
-    if (!lead) return null;
-    const names=introductions.get(row.id);
-    blocks[index]=heading+"\n"+lead+spoken+(names?"\n"+names+"\n따뜻한 환영의 박수 부탁드립니다!":"");
+  const review:Review={blocks:new Map(previous?.blocks),greeting:previous?.greeting,issues:[]};
+  const greeting=reply.greeting.trim();
+  if (!review.greeting) {
+    if (reply.warnings.length || !greeting || greeting.length>100 || !/[가-힣]/.test(greeting) ||
+        /[\n"'“”‘’]|인사 나누|양옆|https?:|@|\d/.test(greeting) || invalid.test(greeting) ||
+        privateSpeech(greeting) || (greeting.includes(input.title) && input.title.length>=6)) {
+      review.issues.push({index:1,reason:reply.warnings.length?"mcUncertainLine":"mcInvalidLine"});
+    } else review.greeting=greeting;
   }
+  for (const row of input.items) {
+    const index=Number(row.id);
+    if (review.blocks.has(index)) continue;
+    const matches=reply.items.filter(item=>item.id===row.id);
+    const spoken=matches[0]?.text.trim() ?? "";
+    const reason=reply.warnings.length || matches[0]?.warnings.length ? "mcUncertainLine" :
+      matches.length!==1 ? "mcInvalidLine" : checkLine(row,spoken,privateSpeech,overwrite);
+    if (reason) {review.issues.push({index,reason});continue;}
+    const [heading,...lines]=original[index].split("\n");
+    const lead=prefix.exec(lines[0])?.[0];
+    const names=introductions.get(row.id);
+    const body=(lead ?? "")+spoken+(names?"\n"+names+"\n따뜻한 환영의 박수 부탁드립니다!":"");
+    if (!lead || (!overwrite && !sameFacts(lines.join("\n"),body))) {
+      review.issues.push({index,reason:"mcSourceMismatch"});
+      continue;
+    }
+    review.blocks.set(index,heading+"\n"+body);
+  }
+  return review;
+}
+
+export function assembleScript(plan:Plan,review:Review,rows:Notice[] | undefined) {
+  const {base}=plan;
+  const host={...base.host,greeting:review.greeting ?? base.host.greeting};
+  const blocks=base.text.split("\n\n");
+  for (const [index,block] of review.blocks) blocks[index]=block;
   const text=updateGreeting(blocks.join("\n\n"),base.host,host);
-  if(pending.size || scriptIssue(host,text,rows)) return null;
-  return {text,host,canRetain:false};
+  if (scriptIssue(host,text,rows)) return null;
+  return {text,host,canRetain:false,issues:review.issues};
 }
