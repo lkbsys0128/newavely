@@ -8,7 +8,6 @@ import { WaveLine } from "../wave-line";
 import type { Actor, GroupMember, Session, Sessions, Topic } from "@/lib/member-space";
 import { MemberAvatar } from "../member-avatar";
 import { useLanguage } from "../language-provider";
-import { HealthInputHint } from "../health-input-hint";
 import { Heading, Row, Status, useMutation, usePrivate } from "./common";
 
 const states = {
@@ -562,7 +561,7 @@ function ActivePrayers({ actor, item, title, tools, onMyPrayerChanged }: PrayerP
               onChange={(e) => setDraft({ ...edit, body: e.target.value })}
             />
           </label>
-          <HealthInputHint id={privacyHintId} message="mxPrivacy" />
+          <small id={privacyHintId} lang={locale}>{t("mxPrivacy")}</small>
           {draft && <>
             <label className="mx-consent">
               <input type="checkbox" checked={consent} required onChange={(e) => agree(e.target.checked)} />

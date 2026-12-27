@@ -28,7 +28,7 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
 #navigation-panel[open]:not(:modal) {
   position: absolute;
   inset: calc(100% + 6px) auto auto max(20px, env(safe-area-inset-left), calc((100% - var(--content-width)) / 2));
-  width: min(592px, calc(100% - 40px));
+  width: min(360px, calc(100% - 40px));
   height: min(var(--menu-panel-height, 300px), calc(100dvh - 80px - env(safe-area-inset-bottom)));
   border: 1px solid var(--line);
   border-radius: var(--radius-surface);
@@ -143,26 +143,6 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
   background: currentColor;
 }
 
-#navigation-panel[open]:not(:modal) .nav-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-content: start;
-  align-items: start;
-  gap: 16px 20px;
-  padding-block: 18px;
-}
-
-#navigation-panel[open]:not(:modal) .nav-purpose + .nav-purpose {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-#navigation-panel[open]:not(:modal) .nav-purpose:nth-of-type(n + 3) {
-  padding-block-start: 12px;
-  border-block-start: 1px solid var(--line);
-}
-
 #navigation-panel[open]:not(:modal) .nav-list a {
   min-height: 44px;
   padding-block: 6px;
@@ -173,16 +153,19 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
 
 .nav-quick-links {
   display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 44px), 1fr));
-  gap: 4px;
+  grid-template-columns: minmax(0, 1fr);
+  margin-block-end: 12px;
   padding-block-end: 10px;
   border-block-end: 1px solid var(--line);
 }
 
-#navigation-panel:modal .nav-quick-links { margin-block-end: 14px; }
+#navigation-panel:modal .nav-quick-links {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 44px), 1fr));
+  gap: 4px;
+  margin-block-end: 14px;
+}
 
-#navigation-panel[open] .nav-list .nav-quick-links a {
+#navigation-panel:modal .nav-list .nav-quick-links a {
   align-content: start;
   justify-items: center;
   grid-template-columns: minmax(0, 1fr);
@@ -193,7 +176,7 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
   font-size: .8125rem;
 }
 
-#navigation-panel[open] .nav-list .nav-quick-links .nav-icon {
+#navigation-panel:modal .nav-list .nav-quick-links .nav-icon {
   box-sizing: border-box;
   inline-size: 42px;
   block-size: 42px;
@@ -202,8 +185,8 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
   background: var(--surface);
 }
 
-#navigation-panel[open] .nav-list .nav-quick-links a[aria-current="page"] .nav-icon { background: transparent; }
-#navigation-panel[open] .nav-list .nav-quick-links a[aria-current="page"]::after { content: none; }
+#navigation-panel:modal .nav-list .nav-quick-links a[aria-current="page"] .nav-icon { background: transparent; }
+#navigation-panel:modal .nav-list .nav-quick-links a[aria-current="page"]::after { content: none; }
 
 #navigation-panel[open] .nav-preferences {
   display: grid;
@@ -375,15 +358,15 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
   padding-inline-start: 10px;
 }
 
-/* Desktop sections can be narrower than the full-screen phone menu. */
+/* Only the full-screen menu uses extra width for side-by-side team links. */
 @container (min-width: 21rem) {
-  .nav-ministry-teams:lang(ko), .nav-worship-team-links:lang(ko) {
+  #navigation-panel:modal :is(.nav-ministry-teams, .nav-worship-team-links):lang(ko) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @container (min-width: 32rem) {
-  .nav-ministry-teams, .nav-worship-team-links {
+  #navigation-panel:modal :is(.nav-ministry-teams, .nav-worship-team-links) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
