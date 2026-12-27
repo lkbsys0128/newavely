@@ -33,7 +33,9 @@ export function SongSequence({ parts, lyrics = false }: { parts: readonly string
           </span>}
           {count > 1 && <span className={css.repeat}>×{count}</span>}
         </span>
-        {i < groups.length - 1 && <ChevronRight className={css.next} size={12} aria-hidden />}
+        {i < groups.length - 1 && (
+          <ChevronRight className={css.next} size={12} viewBox="4 4 16 16" strokeWidth={2.5} aria-hidden />
+        )}
       </li>;
     })}
   </ol>;
