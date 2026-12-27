@@ -112,3 +112,22 @@ test("a saved draft offers publish immediately and points to the rejected sectio
   const problem=editor({error:"mcFacts",position:{phase:"start",number:1}});
   assert.match(problem("[role=alert]").text(),/1\. 모임.*mcFacts/);
 });
+
+test("manual editing keeps the whole script together and separates drafting from publication",()=>{
+  const manual={...draft,host:{...host,manual:true},script:"할렐루야! 안녕하세요.\n\n7. 다른 광고\n내일 오후 8시에 만나요."};
+  const live={...manual,state:"done",basis:"v1",published:manual.script};
+  const form=editor({week:{...week,tasks:{script:live}},draft:live});
+  assert.equal(form("textarea[aria-label=mcRaw]").text(),manual.script);
+  assert.equal(form("textarea[aria-label=mcRaw]").attr("maxlength"),"30000");
+  assert.equal(editor({draft:manual})("button:contains('mcPublish')").length,1);
+  for (const script of ["다른 인사", "할렐루야!  ", "할렐루야! [확인 필요: 광고 명단]"]) {
+    assert.equal(editor({draft:{...manual,script}})("button:contains('mcPublish')").length,0);
+  }
+  const restricted=editor({week:{...week,canImport:false},draft:manual});
+  assert.equal(restricted("button:contains('mcEdit')").length,1);
+  assert.doesNotMatch(restricted("body").text(),/mcPublish|mcRewrite/);
+  const blank=editor({draft:{state:"todo",note:"",assignee:""}});
+  assert.equal(blank("button:contains('mcManualStart')").length,1);
+  const pending=editor({week:{...week,advertisementsConfirmed:false},draft:manual});
+  assert.doesNotMatch(pending("button").text(),/mcManualStart|mcEdit|mcPublish/);
+});

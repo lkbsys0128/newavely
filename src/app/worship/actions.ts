@@ -10,7 +10,7 @@ import { announcements, effectiveAnnouncements, checkWorshipSources, withLinks, 
 import { adsConfirmed, canDraftFromSheet, sheetErrorLabel, usesAds } from "@/lib/worship-materials";
 import { isSunday, shiftWeek, states, steps, type Week } from "@/lib/weekly-worship";
 
-import { draftFromAnnouncements, matchesAnnouncementRoster, hostFields, hostSchema, scriptIssue, sameFacts, incomplete, type Host, type Scope, type ScriptPosition } from "@/lib/worship-mc";
+import { draftFromAnnouncements, publicationIssue, hostFields, hostSchema, scriptIssue, sameFacts, incomplete, type Host, type Scope, type ScriptPosition } from "@/lib/worship-mc";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { applyPolish, polishSources } from "@/lib/worship-mc-polish";
 import { prepareScript, reviewScriptReply, assembleScript } from "@/lib/worship-script-ai";
@@ -70,9 +70,9 @@ export async function worshipAction(input: z.input<typeof request>): Promise<
           const task=week.tasks.script;
           if (!task || task.revision!==update.revision || task.state!=="review" || task.script!==update.script) return {error:"wwConflict"};
           if (!update.host || update.host.source!==week.basis.script) return {error:"wwChanged"};
-          if (!matchesAnnouncementRoster(update.host,sheet.rows)) return {error:"mcNames"};
+          if (task.host?.manual!==update.host.manual) return {error:"wwConflict"};
           let position:ScriptPosition | undefined;
-          const issue=scriptIssue(update.host,update.script ?? "",sheet.rows,at=>{position=at;});
+          const issue=publicationIssue(update.host,update.script ?? "",sheet.rows,at=>{position=at;});
           if (issue) return {error:issue,...(position && {position})};
           const result=await createServiceRoleClient().rpc("review_worship_script",{
             p_day:day,p_revision:update.revision,p_user:user.id,
