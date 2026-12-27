@@ -6,21 +6,24 @@ import { parseWorshipTask, parseWorshipTeam, type WorshipPreviewParams } from "@
 import type { Notice } from "@/lib/worship-materials";
 import { WorshipBoard } from "../worship-board";
 import { emptyWorshipSong, type WorshipMusicPlan } from "@/lib/worship-music";
-import { worshipSongTextFile, type WorshipSongExport } from "@/lib/worship-song-export";
+import { splitWorshipFlow, worshipPartTone } from "@/lib/worship-song-flow";
+import { worshipSongTextFile } from "@/lib/worship-song-export";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots:{index:false, follow:false} };
 
-const exampleSongs: WorshipSongExport[] = [
-  {
-    title: "예시 곡 A", flow: "Intro → Verse 1 → Chorus → Verse 1",
-    partLyrics: [
-      { label: "Verse 1", text: "첫 번째 예시 줄\n두 번째 예시 줄\n\n한 줄 예시" },
-      { label: "Chorus", text: "후렴 예시 줄" },
-    ],
-  },
-  { title: "예시 곡 B", flow: "Verse → Chorus → Ending" },
-];
+const exampleSongs = [
+  ["새벽을 여는 노래", "G", "Intro (4) → Verse 1 → Verse 1 → Pre-Chorus → Chorus → Chorus → Interlude (8) → KEY UP → Chorus"],
+  ["우리의 발걸음", "D", "Intro (8) → Verse → Verse → Hold (1) → Pre-Chorus → Chorus → Bridge → Bridge → Bridge → Bridge → Chorus 2 → Bis"],
+  ["함께 걷는 길", "A", "Verse 1 → Chorus → Verse 2 → Chorus → Chorus → Chorus → Outro (4)"],
+  ["묵상 연주", "G", "Intro (4) → Instrumental (8) → Ending"],
+  ["설교 후 찬양: 새벽을 여는 노래", "G", "Intro (4) → Verse 1 → Pre-Chorus → Chorus"],
+].map(([title, key, flow]) => ({
+  ...emptyWorshipSong(), title, key, flow,
+  partLyrics: [...new Set(splitWorshipFlow(flow))]
+    .filter(label => !["neutral", "cue"].includes(worshipPartTone(label)))
+    .map(label => ({ label, text: label + " 예시 줄" })),
+}));
 
 export default async function Preview({ searchParams }: { searchParams: Promise<{
   view?: string; draft?: string; partial?: string; changed?: string; first?: string; wrongWeek?: string; pending?: string; date?: string; team?: string; task?: string;
@@ -121,8 +124,8 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
     scriptSample=assembleScript(plan,reviewScriptReply(plan,{items,warnings:[],greeting:"우리의 작은 친절로 이웃을 비춰요!"}),notices);
   }
   const musicPlan: WorshipMusicPlan | undefined = team === "music" ? {
-    day, editable: day >= current && (week.editor || assignedTeam === "music"), version: 1, ready: false, memo: "", task: null,
-    songs: [
+    day, editable: day >= current && (week.editor || assignedTeam === "music"), version: 1, ready: params.draft !== "1", memo: "", task: null,
+    songs: params.draft !== "1" ? exampleSongs : [
       { ...emptyWorshipSong(), title: "예시 곡 A", key: "G", flow: "Intro → Verse 1 → Chorus → Bridge", partLyrics:[{label:"Chorus",text:"앱에서 편집한 예시"}] },
       { ...emptyWorshipSong(), title: "기존 예시 곡", key: "D", flow: "Verse → Chorus → Ending" },
     ],
