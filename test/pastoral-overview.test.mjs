@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { createClient } from "@supabase/supabase-js";
 import { appModuleLoader } from "./helpers/load-app-module.mjs";
 
@@ -43,7 +45,7 @@ test("seven Seattle days include local midnight and indicate truncated inbox res
   assert.equal(prayerWeek(Array(21).fill({ received_at: "2026-12-27T12:00:00Z" }), today).capped, true);
 });
 
-async function read(role, access, fail = false) {
+async function read(role, access, fail = false, contacts = [{ name: "secret", status: "needed", phone: "secret" }]) {
   const calls = new Map();
   const db = createClient("https://local.example.test", "fixture", {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -57,7 +59,7 @@ async function read(role, access, fail = false) {
       if (endpoint === "members") return Response.json([person("Grace", [], { status: "care" })], {
         headers: { "Content-Range": "0-0/1" },
       });
-      if (endpoint === "pastoral_followups") return Response.json([{ status: "needed", phone: "secret" }]);
+      if (endpoint === "pastoral_followups") return Response.json(contacts);
       return Response.json([{ received_at: "2026-12-27T12:00:00Z", requester_name: "secret", message: "secret" }]);
     } },
   });
@@ -73,6 +75,33 @@ test("a pastoral grant alone reads only assigned contacts, not raw attendance or
     assert.equal(data.contacts.needed, 1);
     assert.equal(data.week, undefined);
     assert.equal(data.lists, undefined);
+  }
+});
+
+test("assigned contacts show the total before its subset, without guessing unique people", async () => {
+  const { translate } = load("src/lib/i18n.ts");
+  const renderer = locale => {
+    const { PastoralOverview } = appModuleLoader({ mocks: {
+      "@/components/language-provider": { useLanguage: () => ({ locale, t: key => translate(locale, key) }) },
+    } })("src/app/pastoral/pastoral-overview.tsx");
+    return data => renderToStaticMarkup(createElement(PastoralOverview, {
+      day: today, adsHref: "/worship/announcements", data,
+    })).replace(/<[^>]+>/g, "");
+  };
+  const korean = renderer("ko");
+  const english = renderer("en");
+  const one = { name: "secret", status: "needed" };
+  const two = { name: "secret2", status: "contacted" };
+  for (const [rows, ko, en] of [
+    [[], "전체 0명 · 연락 필요 0명", "Total: 0 · To contact: 0"],
+    [[one], "전체 1명 · 연락 필요 1명", "Total: 1 · To contact: 1"],
+    [[one, two], "전체 2명 · 연락 필요 1명", "Total: 2 · To contact: 1"],
+    [[one, one], "전체 2건 · 연락 필요 2건", "Records: 2 · To contact: 2"],
+    [Array(50).fill(two), "최근 50건 · 연락 필요 0건", "Latest 50 records · To contact: 0"],
+  ]) {
+    const { data } = await read("member", ["pastoral"], false, rows);
+    assert.ok(korean(data).includes(ko), ko);
+    assert.ok(english(data).includes(en), en);
   }
 });
 
