@@ -1,0 +1,65 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { load as parse } from "cheerio";
+import { appModuleLoader } from "./helpers/load-app-module.mjs";
+
+const day="2026-12-27";
+const row={title:"안내",body:"공지 사항",url:"",phase:"start",category:""};
+const week={day,revision:2,source:"app",approved:false,approvedAt:null,rows:[row],editor:true,approver:false};
+const load=appModuleLoader({mocks:{
+  "next/link":({href,children})=>createElement("a",{href},children),
+  "@/components/language-provider":{useLanguage:()=>({locale:"ko",t:key=>key})},
+  "./actions":{},
+}});
+const {WeeklyAnnouncementsEditor}=load("src/app/worship/announcements/weekly-announcements-editor.tsx");
+const render=(changes={})=>parse(renderToStaticMarkup(createElement(WeeklyAnnouncementsEditor,{
+  currentDay:day,maxDay:"2027-01-03",initial:{...week,...changes},
+})));
+
+test("the editor can hand off a saved draft, and only a current pastoral approver can approve",()=>{
+  const editor=render();
+  assert.match(editor("section").text(),/adsAwait.*adsPass.*adsShare/);
+  assert.doesNotMatch(editor("section").text(),/adsConfirm/);
+  assert.equal(editor("textarea").length,0);
+  assert.match(editor("li").text(),/안내공지 사항/);
+  const pastor=render({approver:true});
+  assert.match(pastor("section").text(),/adsReview.*adsConfirm/);
+  assert.doesNotMatch(pastor("section").text(),/adsShare/);
+  const reader=render({editor:false});
+  assert.match(reader("section").text(),/adsPastorOnly/);
+  assert.doesNotMatch(reader("body").text(),/adsShare|adsConfirm|adsAdd|adsImport|adsEdit/);
+});
+
+test("approval is unavailable outside the current service, for empty or incomplete rows and after approval",()=>{
+  for (const [overrides,reason] of [
+    [{day:"2026-12-20",editor:false},"adsArchive"],[{day:"2027-01-03"},"adsDraftOnly"],
+    [{revision:0,source:null,rows:[]},"adsBegin"],[{rows:[{...row,phase:"end"}]},"adsNeedStart"],
+    [{approved:true,approvedAt:"2026-12-26T19:00:00Z"},"adsDone"],
+  ]) {
+    const page=render({...overrides,approver:true});
+    assert.ok(page("section").text().includes(reason),reason);
+    assert.doesNotMatch(page("body").text(),/adsConfirm|adsShare/);
+  }
+  const recheck=render({approvedAt:"2026-12-26T19:00:00Z",approver:true});
+  assert.match(recheck("section").text(),/adsEditAgain.*adsConfirm/);
+  assert.doesNotMatch(recheck("section").text(),/adsShare/);
+});
+
+test("after approval a bulletin sync failure does not report a failed approval or trigger a second write",async()=>{
+  const calls=[];
+  const rpc=async(name,args)=>{
+    calls.push([name,args.p_expected,args.p_operation]);
+    return {data:{...week,approved:true,revision:3}};
+  };
+  const server=appModuleLoader({mocks:{
+    "@/lib/supabase/request-auth":{getRequestAuth:async()=>({user:{id:"example"},supabase:{rpc}})},
+    "@/lib/bulletin-worship-sync-server":{syncBulletinWorshipDraft:async()=>{throw new Error("unavailable");}},
+    "@/lib/worship-sources":{},"@/lib/google-sheets":{},"@/lib/prayer-meetings":{},"@/lib/sermons":{},
+  }});
+  const result=await server("src/app/worship/announcements/actions.ts").editWeeklyAnnouncements({action:"approve",day,revision:2});
+  assert.deepEqual(calls,[["manage_weekly_announcements",2,"approve"]]);
+  assert.equal(result.data.approved,true);
+  assert.equal(result.message,"adsApprovalDeferred");
+});
