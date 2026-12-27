@@ -28,7 +28,7 @@ import { completedAttendanceRange, type AttendanceFollowupDetails } from "@/lib/
 import { attendancePresetRange, buildDailyGroupAttendance, filterDailyAttendance, inAttendanceRange, type AttendanceRange } from "@/lib/attendance-trend";
 import { GroupBulkAssignment } from "@/components/group-bulk-assignment";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useActionState, useEffect, useId, useMemo, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
+import { useActionState, useEffect, useMemo, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
 import {
   createAttendanceEvent,
   createAdminFeedbackMessage,
@@ -1244,7 +1244,6 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
   const { t, locale } = useLanguage();
   const canManageMembers = hasPermission(user.role, "members:write");
   const canManageRoles = hasPermission(user.role, "roles:manage");
-  const noteGuidanceId = useId();
   const canExportMembers = hasPermission(user.role, "members:write");
   const assignableRoleEntries = getAssignableRoleEntries(user.role);
   const isSoonjang = user.role === "staff";
@@ -1402,9 +1401,8 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
             <BaptismStatusSelect value="" disabled={!canManageMembers} />
           </label>
           <label>
-            <span id={`${noteGuidanceId}-label`}>메모</span>
-            <input name="notes" placeholder="돌봄 메모" disabled={!canManageMembers}
-              aria-labelledby={`${noteGuidanceId}-label`} />
+            메모
+            <input name="notes" placeholder="돌봄 메모" disabled={!canManageMembers} />
           </label>
           <label>
             역할
