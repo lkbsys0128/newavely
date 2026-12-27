@@ -16,7 +16,7 @@ test("icon actions expose names and native dismissible options", () => {
 
 test("creation variants remain grouped and permission gated", () => {
   const bulletin = read("../src/components/bulletin-page.tsx");
-  assert.match(bulletin, /canEdit \? <ActionOptions/);
+  assert.match(bulletin, /canEdit && <div className="bulletin-actions">\s*<ActionOptions/);
   for (const key of ["createWebBulletin", "copyBulletin", "uploadBulletin", "editContent", "replaceImage"]) assert.ok(bulletin.includes(`t("${key}")`));
   const prayer = read("../src/components/prayer-meeting-page.tsx");
   assert.match(prayer, /canEdit && !editorActive/);

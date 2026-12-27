@@ -1034,3 +1034,20 @@ html:has(.mx-notes[open]) { overflow: hidden; }
     display: none !important;
   }
 }
+
+.mx .mx-history-intro { margin-block: 0 16px; color: var(--secondary-ink); }
+.mx .mx-note-starters { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.mx .mx-note-starters a { display: inline-flex; align-items: center; min-height: 44px; }
+
+.mx-note-trigger.mx-reflection-trigger {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  width: auto;
+  max-width: min(58vw, 245px);
+  border-radius: var(--radius-surface);
+  padding-inline: 12px;
+}
+.mx-reflection-trigger svg { flex: none; }
+.mx-reflection-trigger small { font-weight: var(--font-weight-ui); line-height: 1.25; }

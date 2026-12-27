@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { BookOpen, CalendarDays, ChevronRight, HandHeart, Link2, Megaphone, UsersRound } from "lucide-react";
+import { useState } from "react";
+import { BookOpen, CalendarDays, ChevronDown, ChevronRight, HandHeart, Link2, Megaphone, UsersRound } from "lucide-react";
 import { DashboardBirthdays, type DashboardBirthdayList } from "@/components/dashboard-birthdays";
 import { MinistryWidgets, useHomeWidgets, WidgetSettings } from "@/components/home-widgets";
 import { useLanguage } from "@/components/language-provider";
@@ -26,6 +27,7 @@ export function CommunityHome({
   showCommunity: boolean;
 }) {
   const { t, locale } = useLanguage();
+  const [allEvents, setAllEvents] = useState(false);
   const settings = useHomeWidgets(widgets);
   const { visible, activeTeams } = settings;
   const title = edition?.title[locale];
@@ -79,7 +81,7 @@ export function CommunityHome({
         <div className={styles.sectionHeading}>
           <h2 id="home-agenda-title"><CalendarDays size={19} aria-hidden="true" />{t("communityHomeUpcoming")}</h2>
         </div>
-        {events?.length ? <ul className={styles.eventList} role="list">
+        {events?.length ? <ul className={styles.eventList} id="home-events" data-expanded={allEvents} role="list">
           {events.map(event => {
             const date = new Date(`${event.date}T12:00:00Z`);
             return <li key={event.id}>
@@ -94,6 +96,10 @@ export function CommunityHome({
             </li>;
           })}
         </ul> : <p className={styles.empty}>{t(events ? "communityHomeNoEvents" : "communityHomeUnavailable")}</p>}
+        {events && events.length > 1 && <button type="button" className={styles.agendaExpand}
+          aria-controls="home-events" aria-expanded={allEvents} onClick={() => setAllEvents(open => !open)}>
+          {t(allEvents ? "uiShowFewerEvents" : "uiShowMoreEvents")}<ChevronDown size={16} aria-hidden="true" />
+        </button>}
         <Link className={styles.fullSchedule} href="/calendar" prefetch={false}>
           {t("communityHomeAllEvents")}<ChevronRight size={16} aria-hidden="true" />
         </Link>

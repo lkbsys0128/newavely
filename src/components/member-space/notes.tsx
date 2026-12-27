@@ -10,7 +10,7 @@ import { noteArchivePath, noteHistoryKinds, type Actor, type Note, type NoteHist
 import type { MessageKey } from "@/lib/i18n";
 import { useLanguage } from "../language-provider";
 import { Heading, Login, Pager, PrivateBoundary, Status, errorKey, invoke, usePrivate } from "./common";
-import { HistoryMonthPicker } from "./history-month-picker";
+import { HistoryMonthPicker, HistoryMonthReset } from "./history-month-picker";
 
 type NoteTabs = { answers: boolean; select: (answers: boolean) => void };
 
@@ -65,10 +65,11 @@ export function BulletinNotes({ viewer, date, active, prayerId, questions, openA
   return (
     <>
       {active && (
-        <button type="button" className="mx-note-trigger" aria-label={label} title={label}
+        <button type="button" className={prayerId ? "mx-note-trigger mx-reflection-trigger" : "mx-note-trigger"} aria-label={label} title={label}
           aria-haspopup="dialog" aria-expanded={opened} aria-controls="sermon-notes" onClick={() => open()}>
           <span role="status">{t("mxUnsaved")}</span>
           <NoteIcon size={23} aria-hidden />
+          {prayerId && <small>{label}</small>}
         </button>
       )}
       <dialog ref={dialog} className="mx mx-notes" id="sermon-notes" aria-labelledby="sermon-notes-title"
@@ -481,14 +482,14 @@ export function Archive({ actor, recent = false, children, initialKind = "all" }
       ) : (
         <>
           <CollectionHeading title={t("mxAllNotes")} headingRef={listHeading}>
+            {!legacy && <HistoryMonthPicker compact value={month} change={(next) => {
+              if (month !== next) { setMonth(next); setOffset(0); }
+            }} />}
             <button type="button" ref={searchButton} aria-expanded={searchOpen} aria-controls={searchId}
               aria-label={t(searchOpen ? "close" : "mxSearch")} title={t(searchOpen ? "close" : "mxSearch")}
               onClick={() => searchOpen ? closeSearch() : setSearchOpen(true)}>
               {searchOpen ? <X size={21} aria-hidden /> : <Search size={21} aria-hidden />}
             </button>
-            {!legacy && <HistoryMonthPicker compact value={month} change={(next) => {
-              if (month !== next) { setMonth(next); setOffset(0); }
-            }} />}
           </CollectionHeading>
           <div id={searchId} hidden={!searchOpen}>
             {searchOpen && <input
@@ -524,16 +525,14 @@ export function Archive({ actor, recent = false, children, initialKind = "all" }
           )}
         </>
       )}
-      {!recent && !legacy && month && (
-        <button type="button" className="mx-active-month" onClick={() => { setMonth(null); setOffset(0); }}
-          title={t("mxHistoryAllMonths")} aria-label={month + " · " + t("mxHistoryAllMonths")}>
-          {new Date(month + "-01T12:00:00Z").toLocaleDateString(locale, { month: "long", year: "numeric", timeZone: "UTC" })}
-          <X size={16} aria-hidden />
-        </button>
-      )}
+      {!recent && !legacy && month && <HistoryMonthReset month={month} onReset={() => { setMonth(null); setOffset(0); }} />}
       <div id={listId} className={recent ? "mx-recent-list" : "mx-note-history-list"} aria-busy={!notes && !list.error}>
-        {!notes ? <Status {...list} /> : (
+        {!notes ? <Status error={list.error} reload={list.reload} /> : (
           <>
+            {!notes.length && recent && <div className="mx-note-starters">
+              <Link href="/bulletin#notes" prefetch={false}>{t("mxThis")}</Link>
+              <Link href="/prayer#notes" prefetch={false}>{t("mxReflection")}</Link>
+            </div>}
             {!notes.length && !recent && (
               <p>
                 {t(filtered || offset ? "mxNoMatch" : "mxNoNote")}{" "}

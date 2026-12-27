@@ -43,6 +43,7 @@ export function OnboardingPanel({ user, memberLinkRequests }: {
               {pendingRequest?.targetMemberId && pendingRequest.targetName ? (
                 <p className="meta">{t("registrationRequestedProfile")} · {pendingRequest.targetName}</p>
               ) : null}
+              <Link href="/guide" prefetch={false}>{t("firstVisitGuide")}</Link>
             </div>
           </div>
         ) : rejectedRequest ? (

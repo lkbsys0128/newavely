@@ -367,3 +367,19 @@
   :root[data-season="christmas"] .christmas-foreground { background: var(--bg); }
   :root[data-season="christmas"] body:has(dialog[open], [aria-modal="true"]) .christmas-foreground { display: none; }
 }
+
+@media (max-width: 760px) {
+  :root .main-content #member-list .member-directory-contact { display: none; }
+}
+
+@media (max-width: 760px) {
+  :root .main-content .new-family-stage-panel {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    padding-block: 4px;
+    margin-block-end: 4px;
+  }
+  :root .main-content .new-family-stage-panel .new-family-stage-chip:not([data-stage="all"], [data-stage="new"], [aria-pressed="true"]) { display: none; }
+}
+:is(#attendance-extra-entry, #attendance-stats) { scroll-margin-top: calc(84px + env(safe-area-inset-top, 0px)); }

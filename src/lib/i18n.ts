@@ -18,6 +18,14 @@ export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
 
 const ko = {
+  bulletinManage: "주보 관리",
+  pcReviewQueue: "처리할 요청",
+  uiContents: "목차",
+  uiBackToTop: "맨 위로",
+  uiShowMoreEvents: "일정 더 보기",
+  uiShowFewerEvents: "일정 접기",
+  uiWorshipOpen: "출석 가능",
+  uiGuideNext: "요청을 보내면 승인 대기 상태를 확인할 수 있어요. 승인되면 나의 공동체와 개인 기록을 이용할 수 있습니다.",
   ...inboxKo,
   ...privacyKo,
   ...withdrawalKo,
@@ -379,7 +387,7 @@ const ko = {
   navPreferences: "환경 설정",
   navThemeDark: "다크", navThemeLight: "라이트",
   navQuickLinks: "바로가기", navMinistry: "사역", navCommunity: "공동체", navPersonal: "내 계정", navOperations: "운영", navResources: "안내·문의",
-  navTeamPages: "팀 페이지", navGroupsManage: "순 관리", navMyPermissions: "내 권한·요청",
+  navTeamPages: "팀별 업무 바로가기", navGroupsManage: "순 관리", navMyPermissions: "내 권한·요청",
   navPermissionsManage: "권한 관리", navImportantLinks: "중요 링크", navSendFeedback: "피드백 보내기",
   navLanguage: "언어", navTheme: "테마", navClose: "메뉴 닫기",
   textSize: "글자 크기", textSizeSmall: "작게", textSizeDefault: "기본", textSizeLarge: "크게",
@@ -412,6 +420,14 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  bulletinManage: "Manage bulletin",
+  pcReviewQueue: "Requests",
+  uiContents: "Contents",
+  uiBackToTop: "Back to top",
+  uiShowMoreEvents: "Show more events",
+  uiShowFewerEvents: "Show fewer events",
+  uiWorshipOpen: "Check-in open",
+  uiGuideNext: "After you send the request, you can check its status. Once approved, you can open My Community and your personal records.",
   ...privacyEn,
   ...inboxEn,
   ...withdrawalEn,
@@ -743,7 +759,7 @@ const en: Record<MessageKey, string> = {
   navPreferences: "Preferences",
   navThemeDark: "Dark", navThemeLight: "Light",
   navQuickLinks: "Quick links", navMinistry: "Ministry", navCommunity: "Community", navPersonal: "My account", navOperations: "Operations", navResources: "Help & contact",
-  navTeamPages: "Team pages", navGroupsManage: "Manage small groups", navMyPermissions: "My access & requests",
+  navTeamPages: "Team shortcuts", navGroupsManage: "Manage small groups", navMyPermissions: "My access & requests",
   navPermissionsManage: "Manage permissions", navImportantLinks: "Important links", navSendFeedback: "Send feedback",
   navLanguage: "Language", navTheme: "Theme", navClose: "Close menu",
   textSize: "Text size", textSizeSmall: "Small", textSizeDefault: "Default", textSizeLarge: "Large",

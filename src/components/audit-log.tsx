@@ -76,20 +76,6 @@ export function AuditLogPageContent({ role, initial }: { role: Role; initial?: A
       <section className="panel" id="audit-list">
         <form onSubmit={event => { event.preventDefault(); void search(filters); }}>
           <fieldset disabled={busy} className="audit-filters">
-            <label>{t("auditScope")}
-              <select value={filters.scope} onChange={e => setFilters({ ...filters, scope: e.target.value as AuditFilters["scope"] })}>
-                {auditNameScopes.map(key => <option key={key} value={key}>{t(scopes[key])}</option>)}
-              </select>
-            </label>
-            <label>{t("auditWho")}
-              <input type="search" placeholder={t("auditPlaceholder")} autoComplete="off" maxLength={80}
-                value={filters.name} onChange={e => setFilters({ ...filters, name: e.target.value })} />
-            </label>
-            <label>{t("auditType")}
-              <select value={filters.category} onChange={e => setFilters({ ...filters, category: e.target.value as AuditFilters["category"] })}>
-                {auditCategories.map(key => <option key={key} value={key}>{t(categories[key])}</option>)}
-              </select>
-            </label>
             <label>{t("auditPeriod")}
               <select value={filters.period} onChange={e => setFilters({ ...filters, period: e.target.value as AuditFilters["period"] })}>
                 {auditPeriods.map(key => <option key={key} value={key}>{t(periods[key])}</option>)}
@@ -101,6 +87,25 @@ export function AuditLogPageContent({ role, initial }: { role: Role; initial?: A
               <label>{t("auditEnd")}<input type="date" required value={filters.end} min={filters.start || undefined}
                 onChange={e => setFilters({ ...filters, end: e.target.value })} /></label>
             </>}
+            <details className="audit-filter-options">
+              <summary>{t("viewFilters")}{(filters.name || filters.category !== "all") && ` · ${t(categories[filters.category])}`}</summary>
+              <div className="audit-filter-fields">
+                <label>{t("auditScope")}
+                  <select value={filters.scope} onChange={e => setFilters({ ...filters, scope: e.target.value as AuditFilters["scope"] })}>
+                    {auditNameScopes.map(key => <option key={key} value={key}>{t(scopes[key])}</option>)}
+                  </select>
+                </label>
+                <label>{t("auditWho")}
+                  <input type="search" placeholder={t("auditPlaceholder")} autoComplete="off" maxLength={80}
+                    value={filters.name} onChange={e => setFilters({ ...filters, name: e.target.value })} />
+                </label>
+                <label>{t("auditType")}
+                  <select value={filters.category} onChange={e => setFilters({ ...filters, category: e.target.value as AuditFilters["category"] })}>
+                    {auditCategories.map(key => <option key={key} value={key}>{t(categories[key])}</option>)}
+                  </select>
+                </label>
+              </div>
+            </details>
             <div className="audit-actions">
               <button type="button" className="secondary-button" title={t("auditClear")} aria-label={t("auditClear")}
                 onClick={() => { setFilters(defaultAuditFilters); void search(defaultAuditFilters); }}>

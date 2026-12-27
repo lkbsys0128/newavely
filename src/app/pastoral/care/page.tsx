@@ -4,6 +4,7 @@ import { LocalizedText } from "@/components/language-provider";
 import { getRenderNavigation } from "@/lib/supabase/render-navigation";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import css from "../../worship/announcements/announcements.module.css";
+import pastoral from "../pastoral.module.css";
 
 const statusLabels = { needed: "pastoralCareNeeded", contacted: "pastoralCareContacted", prayer: "pastoralCarePrayer" } as const;
 type Followup = { id: string; name: string; phone: string | null; status: keyof typeof statusLabels };
@@ -27,8 +28,8 @@ export default async function PastoralCarePage({ searchParams }: {
       : <ul className={css.list}>{list.map(person => {
         const phone = person.phone?.trim();
         const callable = phone && /^\+?[0-9() .-]{7,30}$/.test(phone);
-        return <li className={css.surface} key={person.id}>
-          <strong>{person.name}</strong><small><LocalizedText id={statusLabels[person.status]} /></small>
+        return <li className={pastoral.contactRow} key={person.id}>
+          <div><strong>{person.name}</strong><small><LocalizedText id={statusLabels[person.status]} /></small></div>
           {callable && <a href={`tel:${phone.replace(/[^+\d]/g, "")}`}>{phone}</a>}
         </li>;
       })}</ul>}

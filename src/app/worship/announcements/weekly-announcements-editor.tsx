@@ -175,6 +175,10 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,preview}:Pr
     </section>
     {message && <p id="ads-result" role="status" className={css.result}>{t(message)}</p>}
     {manualLink && <input aria-label={t("adsReviewLink")} readOnly value={manualLink} onFocus={e=>e.target.select()}/>}
+    <div className={css.listHeading}>
+      <h2>{t("adsSection")} <small>{count}</small></h2>
+      {editor && <button onClick={()=>open("edit")} disabled={rows.length>=50}><Plus size={18} aria-hidden/>{t("adsAdd")}</button>}
+    </div>
     <div className={css.toolbar}>
       <span>{t("adsSource")} · {t(source)}</span>
       <details>
@@ -188,19 +192,14 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,preview}:Pr
         </div>
       </details>
     </div>
-    <div className={css.listHeading}>
-      <h2>{t("adsSection")} <small>{count}</small></h2>
-      {editor && <button onClick={()=>open("edit")} disabled={rows.length>=50}><Plus size={18} aria-hidden/>{t("adsAdd")}</button>}
-    </div>
     <ol className={css.rows}>
       {rows.map((item,i)=><li key={i}>
         <span className={css.number} aria-hidden>{String(i+1).padStart(2,"0")}</span>
-        <div>
-          <small>{t(phaseLabels[item.phase])}{item.category && " · "+item.category}</small>
-          <h3>{item.title}</h3>
+        <details className={css.adEntry}>
+          <summary><span><small>{t(phaseLabels[item.phase])}{item.category && " · " + item.category}</small><strong>{item.title}</strong></span></summary>
           <p>{item.body}</p>
-          {item.url && <a href={item.url} target="_blank" rel="noreferrer">{t("adsOpenLink")}<ExternalLink size={14} aria-hidden/></a>}
-        </div>
+          {item.url && <a href={item.url} target="_blank" rel="noreferrer">{t("adsOpenLink")}<ExternalLink size={14} aria-hidden /></a>}
+        </details>
         {editor && <button aria-label={t("adsEdit")+" "+(i+1)+" · "+item.title} onClick={()=>open("edit",i)}>
           <PencilLine size={16} aria-hidden/><span>{t("adsEdit")}</span>
         </button>}

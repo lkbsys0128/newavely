@@ -68,7 +68,7 @@ export function AnnouncementTemplateLibrary({ templates: initial, editor }: { te
       <label>{t("adsSearch")}<input value={query} onChange={e => setQuery(e.target.value)} maxLength={120} /></label>
       <button type="submit" className="secondary-button" disabled={pending}>{t("adsSearchButton")}</button>
       {editor && <>
-        <button type="button" className="secondary-button" disabled={pending} onClick={() => select({ row: { ...emptyAnnouncement }, revision: 0 })}>{t("adsNewTemplate")}</button>
+        <button type="button" className="primary-button" disabled={pending} onClick={() => select({ row: { ...emptyAnnouncement }, revision: 0 })}>{t("adsNewTemplate")}</button>
         <button type="button" className="secondary-button" disabled={pending} onClick={() => run("archive")}>{t("adsArchiveRead")}</button>
       </>}
     </form>

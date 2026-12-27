@@ -21,7 +21,7 @@ type Props = {
   access?: IndividualAccess[]; me: RoleTarget; members: RoleTarget[]; requests: PermissionRequest[];
   counts: { role: Role; count: number }[]; unavailable: boolean;
   inspector: ReactNode; accounts: ReactNode;
-  withdrawals?: ReactNode; withdrawalCount?: number;
+  withdrawals?: ReactNode; withdrawalCount?: number; linkCount?: number; restoreCount?: number;
 };
 type Selection =
   | AccessChoice
@@ -54,7 +54,7 @@ export function DeputyRoleControl({ me, member, groups }: {
   </>;
 }
 
-export function PermissionCenter({ access = [], me, members, requests, counts, unavailable, inspector, accounts, withdrawals, withdrawalCount = 0 }: Props) {
+export function PermissionCenter({ access = [], me, members, requests, counts, unavailable, inspector, accounts, withdrawals, withdrawalCount = 0, linkCount = 0, restoreCount = 0 }: Props) {
   const { locale, t } = useLanguage();
   const [selection, select] = useState<Selection | null>(null);
   const [message, notify] = useState<MessageKey>();
@@ -76,23 +76,38 @@ export function PermissionCenter({ access = [], me, members, requests, counts, u
     { title: "pcMine", items: granted.filter(key => isIndividualKey(key) || allowed(me.role,key)) },
     { title: "pcRequest", items: individualKeys.filter(key => !hasAccess(key)) },
   ];
-  const views: {id:string; label:MessageKey; aliases?:string[]}[] = [
-    {id:"my-access", label:"pcMine", aliases:["permission-metrics","permission-matrix","admin-checks"]},
+  const queues: { id: string; label: MessageKey; count: number }[] = [
+    { id: "link-requests", label: "viewLinkRequests", count: linkCount },
+    { id: "role-requests", label: "pcRequests", count: pendingCount },
+    { id: "deleted-account-restore", label: "viewAccountRestore", count: restoreCount },
   ];
-  if (manager) views.push({id:"role-management",label:"pcManageTab"},
-    {id:"link-requests",label:"viewLinkRequests"},{id:"deleted-account-restore",label:"viewAccountRestore"});
-  if (manager && withdrawals) views.push({id:"account-withdrawals",label:"withdrawalQueue"});
-  if (showInspector) views.push({id:"role-views",label:"roleViews"});
+  if (withdrawals) queues.push({ id: "account-withdrawals", label: "withdrawalQueue", count: withdrawalCount });
+  const availableQueues = queues.filter(view => accounts || view.id === "role-requests" || view.id === "account-withdrawals");
+  const queueDefault = availableQueues.find(view => view.count > 0)?.id ?? availableQueues[0].id;
+  const views: { id: string; label: MessageKey; aliases?: string[]; count?: number }[] = [
+    { id: "my-access", label: "pcMine", aliases: ["permission-metrics", "permission-matrix", "admin-checks"] },
+  ];
+  if (manager) {
+    views.unshift({ id: "request-center", label: "pcReviewQueue", aliases: availableQueues.map(view => view.id),
+      count: availableQueues.reduce((total, view) => total + view.count, 0) });
+    views.push({ id: "role-management", label: "pcManageTab" });
+  }
+  if (showInspector) views.push({ id: "role-views", label: "roleViews" });
 
   return <div className={styles.center} lang={locale}>
-    <header className={styles.row}>
-      <h1>{t("permissions")}</h1>
-      {pendingCount > 0 && <a href="#role-management" className={styles.action}>{t("pcRequests")} {pendingCount} <ChevronRight size={16}/></a>}
-      {manager && withdrawalCount > 0 && <a href="#account-withdrawals" className={styles.action}>{t("withdrawalQueue")} {withdrawalCount} <ChevronRight size={16}/></a>}
-    </header>
+    <header><h1>{t("permissions")}</h1></header>
     {unavailable && <p role="alert">{t("pcUnavailable")}</p>}
     {message && <p role="status">{t(message)}</p>}
-    <PageViews views={views} defaultView="my-access">
+    <PageViews views={views} defaultView={manager ? "request-center" : "my-access"} compact>
+      {manager && <PageView view="request-center">
+        <PageViews views={availableQueues} defaultView={queueDefault} compact>
+          {accounts}
+          <PageView view="role-requests">
+            <RoleRequests {...{me,members,queue,unavailable,select,access,pendingCount}} />
+          </PageView>
+          {withdrawals && <PageView view="account-withdrawals">{withdrawals}</PageView>}
+        </PageViews>
+      </PageView>}
       <PageView view="my-access">
         <div className={styles.sheet}>
           <div className={styles.identity}>
@@ -151,27 +166,18 @@ export function PermissionCenter({ access = [], me, members, requests, counts, u
         </div>
       </PageView>
       {manager && <PageView view="role-management">
-        <RoleManagement {...{me,members,counts,queue,unavailable,select,access,pendingCount}} />
+        <RoleManagement {...{me,members,counts,queue,unavailable,select}} />
       </PageView>}
-      {manager && accounts}
-      {manager && withdrawals && <PageView view="account-withdrawals">{withdrawals}</PageView>}
       {showInspector && <PageView view="role-views">{inspector}</PageView>}
     </PageViews>
     {selection?.mode === "individual" ? <AccessDialog choice={selection} close={result => {select(null); notify(result);}}/> : selection && <PermissionDialog {...{me,selection,access,select}} close={result => {select(null); notify(result);}}/>}
   </div>;
 }
 
-function RoleManagement({ me, members, counts, queue, unavailable, select, access, pendingCount }: Pick<Props,"me"|"members"|"counts"|"unavailable"> & {
-  access: IndividualAccess[]; pendingCount:number; queue: PermissionRequest[]; select: (selection:Selection) => void;
+function RoleRequests({ me, members, queue, unavailable, select, access, pendingCount }: Pick<Props,"me"|"members"|"unavailable"> & {
+  access: IndividualAccess[]; pendingCount: number; queue: PermissionRequest[]; select: (selection: Selection) => void;
 }) {
   const { t } = useLanguage();
-  const [query, setQuery] = useState("");
-  const [role, setRole] = useState("");
-  const [limit, setLimit] = useState(30);
-  const term = query.trim().toLowerCase();
-  const matches = members.filter(m => (!role || m.role === role) &&
-    [m.name,m.groupName,m.email,t(roleViewLabels[m.role])].some(s => s?.toLowerCase().includes(term)))
-    .sort((a,b) => a.name.localeCompare(b.name,"ko"));
   return <div className={styles.sheet}>
     <section>
       <h2>{t("pcRequests")} · {pendingCount}</h2>
@@ -197,6 +203,21 @@ function RoleManagement({ me, members, counts, queue, unavailable, select, acces
         </div>;
       })}
     </section>
+  </div>;
+}
+
+function RoleManagement({ me, members, counts, queue, unavailable, select }: Pick<Props,"me"|"members"|"counts"|"unavailable"> & {
+  queue: PermissionRequest[]; select: (selection:Selection) => void;
+}) {
+  const { t } = useLanguage();
+  const [query, setQuery] = useState("");
+  const [role, setRole] = useState("");
+  const [limit, setLimit] = useState(30);
+  const term = query.trim().toLowerCase();
+  const matches = members.filter(m => (!role || m.role === role) &&
+    [m.name,m.groupName,m.email,t(roleViewLabels[m.role])].some(s => s?.toLowerCase().includes(term)))
+    .sort((a,b) => a.name.localeCompare(b.name,"ko"));
+  return <div className={styles.sheet}>
     <section>
       <h2>{t("pcMembers")}</h2>
       <div className={styles.search}>

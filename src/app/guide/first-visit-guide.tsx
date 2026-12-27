@@ -67,6 +67,7 @@ export function FirstVisitGuide({ memberExperience }: { memberExperience: boolea
             {t("guideStart")}
             <ArrowRight size={18} aria-hidden="true" />
           </Link>
+          {memberExperience && <p>{t("uiGuideNext")}</p>}
         </GuideSection>
 
         <GuideSection icon={Newspaper} title={t("bulletin")}>
