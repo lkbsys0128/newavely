@@ -60,8 +60,9 @@ test("setlist permission, revisions, date locks and task state use the same tran
     const schema = read("db/schema.sql");
     const lyricsMigration = read("db/114_worship_part_lyrics.sql");
     assert.ok(schema.includes(read("db/112_worship_music_plans.sql").trimEnd()));
-    assert.ok(schema.endsWith(lyricsMigration));
-    await db.exec(schema.slice(0, -lyricsMigration.length));
+    const lyricsStart = schema.indexOf(lyricsMigration);
+    assert.ok(lyricsStart >= 0);
+    await db.exec(schema.slice(0, lyricsStart));
     await db.exec(read("db/003_audit_logs.sql").split("create or replace function record_audit_log")[0]);
     const [admin, music, other, pending] = Array.from({length:4}, () => crypto.randomUUID());
     for (const [i,id] of [admin,music,other,pending].entries()) {

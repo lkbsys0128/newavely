@@ -50,6 +50,7 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
   const [rows, setRows] = useState(() => toRows(initial.songs));
   const [memo, setMemo] = useState(initial.memo);
   const [editing, setEditing] = useState(false);
+  const [openPart, setOpenPart] = useState<{ songId: string; partId: string }>();
   const [notice, setNotice] = useState<MessageKey>();
   const [error, setError] = useState<MessageKey>();
   const [pending, start] = useTransition();
@@ -59,6 +60,7 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
     setRows(toRows(next.songs));
     setMemo(next.memo);
     setEditing(keepEditing && next.editable);
+    setOpenPart(undefined);
     onChange(keepEditing && next.editable, false);
     if (next.task) onSaved(next.task);
   }
@@ -152,11 +154,17 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
                 <button type="button" className="secondary-button action-icon" aria-label={t("worshipMusicRemove")} title={t("worshipMusicRemove")}
                   onClick={() => {
                     setRows(current => current.filter(row => row.id !== id));
+                    if (openPart?.songId === id) setOpenPart(undefined);
                     onChange(true, true);
                   }}><Trash2 size={15} aria-hidden /></button>
               </div>
             </div>
             <WorshipFlowEditor key={plan.version} value={song.flow} lyrics={song.partLyrics} disabled={pending}
+              editingPartId={openPart?.songId === id ? openPart.partId : undefined}
+              onPartChange={partId => setOpenPart(current => {
+                if (partId) return { songId: id, partId };
+                return current?.songId === id ? undefined : current;
+              })}
               onChange={flow => update(id, "flow", flow)} onLyricsChange={lyrics => update(id, "partLyrics", lyrics)} />
             <details className={css.detail}>
               <summary>{t("worshipMusicDetails")}</summary>

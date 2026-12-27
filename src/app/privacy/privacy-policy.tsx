@@ -16,6 +16,7 @@ const retentionRows = [
   ["privacyAttendanceTotals", "privacyAttendanceTotalsPeriod", "privacyAttendanceTotalsDetail"],
   ["privacyCare", "privacyCarePeriod"],
   ["privacyPrayer", "privacyPrayerPeriod", "privacyPrayerDetail"],
+  ["privacyPrayerTeam", "privacyPrayerTeamPeriod", "privacyPrayerTeamDetail"],
   ["privacyPersonal", "privacyPersonalPeriod", "privacyPersonalDetail"],
   ["privacyAudit", "privacyAuditPeriod"],
   ["privacyBackup", "privacyBackupPeriod", "privacyBackupDetail"],

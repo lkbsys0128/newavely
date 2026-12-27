@@ -9,7 +9,7 @@ import { hasPermission, roles, type Role } from "@/lib/rbac";
 import { roleViewLabels } from "@/lib/role-view";
 import type { Group, Member } from "@/lib/types";
 import {
-  allowed, capabilities, changeChoices, covers, individualKeys, isIndividualKey, type IndividualAccess, gained, permissionName, scopeKeys, sections,
+  allowed, capabilities, changeChoices, covers, individualKeys, isIndividualKey, type IndividualAccess, gained, permissionName, requiresOwnerGrant, scopeKeys, sections,
   type Capability, type PermissionRequest, type RoleTarget,
 } from "@/lib/permission-center";
 import { AccessControls, AccessDialog, AccessHistory, type AccessChoice } from "./individual-permissions";
@@ -68,7 +68,7 @@ export function PermissionCenter({ access = [], me, members, requests, counts, u
   const extra = (key:Capability) => mine.find(row => row.status === "granted" && covers(row.capability,key));
   const hasAccess = (key:Capability) => allowed(me.role,key) || Boolean(extra(key));
   const pendingCount = queue.length + (manager ? access.filter(row => row.status === "pending" && row.member_id !== me.id &&
-    (row.capability !== "pastoral" || me.role === "owner")).length : 0);
+    (!requiresOwnerGrant(row.capability) || me.role === "owner")).length : 0);
   const granted = capabilities.filter(hasAccess);
   const totals = { pcAll: capabilities.length, pcGranted: granted.length, pcMissing: capabilities.length - granted.length };
   // A personal grant is one task, not a list of its underlying operations.
@@ -177,7 +177,7 @@ function RoleManagement({ me, members, counts, queue, unavailable, select, acces
       <h2>{t("pcRequests")} · {pendingCount}</h2>
       {!pendingCount && !unavailable && <p>{t("pcNone")}</p>}
       {access.filter(r => r.status === "pending" && r.member_id !== me.id &&
-        (r.capability !== "pastoral" || me.role === "owner")).map(item => {
+        (!requiresOwnerGrant(r.capability) || me.role === "owner")).map(item => {
         const target = members.find(m => m.id === item.member_id);
         if (!target) return <p key={item.id}>{t("pcStale")}</p>;
         return <div className={styles.row} key={item.id}>

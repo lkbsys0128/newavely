@@ -39,9 +39,11 @@ test("ministry grants expose only their own pages and operations", () => {
     newFamily: ["new-family:read", "new-family:write"],
     linkManage: ["links:write", "removeLinks"],
   };
-  assert.equal(individualKeys.length, 11);
+  assert.equal(individualKeys.length, 12);
   assert.ok(individualKeys.includes("ministryLead"));
   assert.equal(allowed("owner", "pastoral"), false);
+  assert.equal(allowed("owner", "prayerTeam"), false);
+  assert.equal(allowed("admin", "prayerTeam"), false);
   assert.ok(!getVisibleNavItems("admin").some(item => item.href === "/pastoral"));
   assert.ok(getVisibleNavItems("member", ["pastoral"]).some(item => item.href === "/pastoral"));
   for (const [task, rows] of Object.entries(bundles)) {

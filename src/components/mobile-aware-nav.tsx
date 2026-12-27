@@ -83,6 +83,22 @@ function NavigationList({ items, onNavigate, date }: NavProps & { date?: string 
   const inMinistryTeam = visibleTeams.some(team => pathname === ministryTeamHref(team));
   const sections = groupNavItems(items);
 
+  function renderTeamLink(team: WorshipTeam, destination: "prep" | "page") {
+    const Icon = teamIcons[team];
+    const title = t(worshipTeams[team].title);
+    const prep = destination === "prep";
+    const href = prep ? worshipHref({ team }, worshipDay) : ministryTeamHref(team);
+    const current = prep ? activeTeam === team : pathname === href;
+    return (
+      <Link key={team} href={href} aria-current={current ? "page" : undefined}
+        aria-label={prep ? t("wwTeamPrepLink").replace("{team}", title) : undefined}
+        prefetch={false} onNavigate={onNavigate}>
+        <Icon className="nav-icon" size={18} strokeWidth={1.75} aria-hidden="true" />
+        <span>{title}</span>
+      </Link>
+    );
+  }
+
   function renderItem({ href, label, messageKey = navMessageKeys[href] }: NavItem) {
     const Icon = navIcons[href] ?? Link2;
     return (
@@ -111,24 +127,13 @@ function NavigationList({ items, onNavigate, date }: NavProps & { date?: string 
                   {worshipItem && !worshipItem.worshipTeams && <Link className="nav-worship-overview"
                     href={worshipHref({}, worshipDay)} aria-current={activeHref === "/worship" && !activeTeam ? "page" : undefined}
                     prefetch={false} onNavigate={onNavigate}><span>{t("wwOverview")}</span></Link>}
-                  {visibleTeams.map(team => <Link key={team} href={worshipHref({ team }, worshipDay)}
-                    aria-current={activeTeam === team ? "page" : undefined} prefetch={false} onNavigate={onNavigate}>
-                    <span>{t("wwTeamPrepLink").replace("{team}", t(worshipTeams[team].title))}</span>
-                  </Link>)}
+                  {visibleTeams.map(team => renderTeamLink(team, "prep"))}
                 </div>
               </MinistryDisclosure>
               <MinistryDisclosure className="nav-ministry-pages" icon={UsersRound}
                 label={t("navTeamPages")} active={inMinistryTeam}>
                 <div className="nav-ministry-teams">
-                  {visibleTeams.map(team => {
-                    const href = ministryTeamHref(team);
-                    const Icon = teamIcons[team];
-                    return <Link key={team} href={href} aria-current={pathname === href ? "page" : undefined}
-                      prefetch={false} onNavigate={onNavigate}>
-                      <Icon className="nav-icon" size={18} strokeWidth={1.75} aria-hidden="true" />
-                      <span>{t(worshipTeams[team].title)}</span>
-                    </Link>;
-                  })}
+                  {visibleTeams.map(team => renderTeamLink(team, "page"))}
                 </div>
               </MinistryDisclosure>
             </div>

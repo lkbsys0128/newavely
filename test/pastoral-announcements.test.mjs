@@ -7,50 +7,68 @@ import { loadTsModule } from "./load-ts-module.mjs";
 import { appModuleLoader } from "./helpers/load-app-module.mjs";
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-const { announcementWorkspaceHref, prayerRequestLinks, reviewAnnouncementArchive, announcementImport } =
+const { announcementWorkspaceHref, prayerRequestMailto, reviewAnnouncementArchive, announcementImport } =
   loadTsModule("../src/lib/announcements.ts");
 const { getVisibleNavItems } = loadTsModule("../src/lib/navigation.ts");
 const row = { title: "Welcome", body: "Welcome to worship.", phase: "start", category: "Greeting", url: "" };
 
 test("prayer email links contain only a configured address and a blank draft", () => {
-  assert.equal(prayerRequestLinks(undefined, "ko"), null);
-  assert.equal(prayerRequestLinks("pastor@example.test\r\nBcc:admin@example.test", "ko"), null);
-  assert.equal(prayerRequestLinks("pastor@example.test?bcc=admin@example.test", "en"), null);
+  assert.equal(prayerRequestMailto(undefined, "ko"), null);
+  assert.equal(prayerRequestMailto("pastor@example.test\r\nBcc:admin@example.test", "ko"), null);
+  assert.equal(prayerRequestMailto("pastor@example.test?bcc=admin@example.test", "en"), null);
   for (const locale of ["ko", "en"]) {
     const address = "pastor+prayer@example.test";
-    const links = prayerRequestLinks(` ${address} `, locale);
-    const mailto = new URL(links.mailto);
-    const gmail = new URL(links.gmail);
+    const mailto = new URL(prayerRequestMailto(` ${address} `, locale));
     assert.equal(mailto.protocol, "mailto:");
     assert.equal(decodeURIComponent(mailto.pathname), address);
     assert.deepEqual([...mailto.searchParams.keys()], ["subject", "body"]);
     assert.match(mailto.searchParams.get("subject"), /Newavely|뉴웨이블리/);
-    assert.equal(gmail.origin + gmail.pathname, "https://mail.google.com/mail/");
-    assert.deepEqual(Object.fromEntries(gmail.searchParams), {
-      view: "cm", fs: "1", to: address, su: mailto.searchParams.get("subject"), body: mailto.searchParams.get("body"),
-    });
+    assert.match(mailto.searchParams.get("body"), /^(?:이름 \(선택\)|Name \(optional\))\r\n\r\n/);
   }
   const page = read("src/app/prayer-request/page.tsx");
   assert.doesNotMatch(page, /<form|<textarea|<input|\.rpc\(|fetch\(/);
   assert.match(page, /roleLabBlocksExternalEffects\(process\.env\)/);
-  assert.match(page, /className="primary-button" href=\{links\.gmail\}/);
-  assert.match(page, /className="secondary-button" href=\{links\.mailto\}/);
+  assert.match(page, /className="primary-button" href=\{href\}/);
 });
 
 test("guests can open a blank mail template from the standalone prayer request page", async () => {
   const env = { PASTORAL_PRAYER_EMAIL: "pastor@example.test" };
   const load = appModuleLoader({
     globals: { process: { env } },
-    mocks: { "next/headers": { cookies: async () => ({ get: () => undefined }) } },
+    mocks: {
+      "next/headers": { cookies: async () => ({ get: () => undefined }) },
+      "@/lib/supabase/env": { hasSupabaseEnv: () => false },
+    },
+  });
+  const { default: PrayerRequestPage, metadata } = load("src/app/prayer-request/page.tsx");
+  const props = { searchParams: Promise.resolve({}) };
+  const publicPage = renderToStaticMarkup(await PrayerRequestPage(props));
+  assert.equal(metadata.title, "형제교회 청장년부 뉴웨이브 중보기도 요청");
+  assert.match(publicPage, /<h1>.*형제교회 청장년부 뉴웨이브.*중보기도 요청.*<\/h1>/);
+  assert.match(publicPage, /class="primary-button" href="mailto:pastor@example\.test\?/);
+  assert.doesNotMatch(publicPage, /href="\/prayer"|mail\.google\.com|role="tablist"|<textarea/);
+  env.ROLE_LAB_ENABLED = "true";
+  const rolePreview = renderToStaticMarkup(await PrayerRequestPage(props));
+  assert.doesNotMatch(rolePreview, /mail\.google\.com|mailto:/);
+});
+
+test("public team request controls are available without exposing the team inbox", async () => {
+  const load = appModuleLoader({
+    globals: { process: { env: { NODE_ENV: "production", PASTORAL_PRAYER_EMAIL: "pastor@example.test" } } },
+    mocks: {
+      "next/headers": { cookies: async () => ({ get: () => undefined }) },
+      "next/navigation": { useRouter: () => ({ refresh() {} }) },
+      "@/lib/supabase/env": { hasSupabaseEnv: () => true },
+      "@/lib/supabase/render-navigation": { getRenderNavigation: async () => ({ access: [] }) },
+    },
   });
   const { default: PrayerRequestPage } = load("src/app/prayer-request/page.tsx");
-  const publicPage = renderToStaticMarkup(await PrayerRequestPage());
-  assert.match(publicPage, /class="primary-button" href="https:\/\/mail\.google\.com\/mail\/\?/);
-  assert.match(publicPage, /class="secondary-button" href="mailto:pastor@example\.test\?/);
-  assert.doesNotMatch(publicPage, /href="\/prayer"/);
-  env.ROLE_LAB_ENABLED = "true";
-  const rolePreview = renderToStaticMarkup(await PrayerRequestPage());
-  assert.doesNotMatch(rolePreview, /mail\.google\.com|mailto:/);
+  const publicPage = renderToStaticMarkup(await PrayerRequestPage({ searchParams: Promise.resolve({}) }));
+  assert.match(publicPage, /role="tablist"/);
+  assert.match(publicPage, /중보기도팀에 요청/);
+  assert.match(publicPage, /익명/);
+  assert.match(publicPage, /이름 공개/);
+  assert.doesNotMatch(publicPage, /중보기도팀 접수 목록|prayer-team-inbox/);
 });
 
 test("the owner can open the pastoral landing page while personal links require a pastoral grant", async () => {
