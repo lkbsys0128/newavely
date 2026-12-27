@@ -11,7 +11,7 @@ import { ChevronRight, GripVertical, Plus } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
 import {
-  joinWorshipFlow, splitWorshipFlow, withWorshipFlowNumber, worshipFlowLimit, worshipFlowPresets,
+  expandWorshipFlow, worshipMeasures, joinWorshipFlow, splitWorshipFlow, withWorshipFlowNumber, worshipFlowLimit, worshipFlowPresets,
   worshipPartLyricsLimit, type WorshipPartLyrics,
 } from "@/lib/worship-song-flow";
 import { WorshipPartEditor } from "./worship-part-editor";
@@ -43,10 +43,11 @@ function Preset({ label, disabled, add }: { label: string; disabled: boolean; ad
 function SortablePart({ part, position, last, disabled, partControl }: {
   part: Part; position: number; last: boolean; disabled: boolean; partControl: PartControl;
 }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging, isOver } =
     useSortable({ id: part.id, data: { label: part.label }, disabled });
   const name = `${part.label} (${position + 1})`;
+  const measure = worshipMeasures(part.label);
   const editing = partControl.partId === part.id;
   return <li ref={setNodeRef} className={css.part} data-dragging={isDragging || undefined}
     data-targeted={isOver && !isDragging || undefined}
@@ -61,7 +62,7 @@ function SortablePart({ part, position, last, disabled, partControl }: {
         aria-label={`${t("worshipMusicFlowPartEdit")} · ${name}`}
         aria-expanded={editing} aria-controls={editing ? partControl.panelId : undefined}
         onClick={event => partControl.toggle(part.id, event.currentTarget)}>
-        {part.label}
+        {measure?.bars ? measure.name + " · " + measure.bars + (locale === "ko" ? "" : " ") + t("musicDocUnit") : part.label}
       </button>
     </div>
     {!last && <ChevronRight size={12} className={css.connector} aria-hidden />}
@@ -156,7 +157,9 @@ export function WorshipFlowEditor({
   }
 
   function changeNumber(part: Part, number: string) {
-    const label = withWorshipFlowNumber(part.label, number);
+    const measure = worshipMeasures(part.label);
+    if (measure && number && !/^[1-9]\d{0,2}$/.test(number)) return;
+    const label = measure ? measure.name + (number ? " (" + number + ")" : "") : withWorshipFlowNumber(part.label, number);
     if (label === null || label === part.label) return;
     commit(parts.map(item => item.id === part.id ? { ...item, label } : item));
   }
@@ -253,15 +256,23 @@ export function WorshipFlowEditor({
       </DragOverlay>
     </DndContext>
     <div id={id + "-text"} hidden={tools !== "text"}>
-      {tools === "text" && <label>{t("worshipMusicFlow")}
-        <textarea rows={2} maxLength={worshipFlowLimit} value={value} placeholder={t("worshipMusicFlowExample")}
+      {tools === "text" && <><label>{t("worshipMusicFlow")}
+        <textarea rows={2} maxLength={worshipFlowLimit} value={value} placeholder={t("musicDocExample")}
           onChange={event => {
             setLimitReached(false);
             if (editingPart) onPartChange();
             setDraft(undefined);
             onChange(event.target.value);
           }} />
-      </label>}
+      </label>
+      <button type="button" className={css.tool} disabled={!value.trim()} onClick={() => {
+        const expanded = expandWorshipFlow(value);
+        if (!expanded) { setLimitReached(true); return; }
+        setLimitReached(false);
+        setDraft(undefined);
+        onPartChange();
+        onChange(expanded.flow);
+      }}>{t("musicDocExpand")}</button></>}
     </div>
     {limitReached && <p className={css.hint} role="alert">{t("worshipMusicFlowMax")}</p>}
   </section>;

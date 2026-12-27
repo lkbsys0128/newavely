@@ -15,6 +15,12 @@ const message = content => content.sections[0].rows.find(row => row.title === "�
 const scripture = content => content.sections[0].rows.find(isScriptureRow);
 const praise = content => content.sections[0].rows.find(isWorshipPraiseRow);
 
+test("post-sermon reprises stay out of the opening praise row", () => {
+  const musicTitles = ["First", "Second", "설교 후 찬양: First"];
+  const plan = reconcileBulletinWorship(emptyBulletinContent(), {}, { musicTitles });
+  assert.equal(praise(plan.content).body, "First\nSecond");
+});
+
 test("ordered song titles update the praise row while bulletin edits wait for explicit review", () => {
   const draft = emptyBulletinContent();
   praise(draft).title = "경배와찬양";

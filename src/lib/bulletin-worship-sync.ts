@@ -1,3 +1,4 @@
+import { worshipSongTitle } from "./worship-music";
 import { matchAnnouncement } from "./bulletin-announcement-priority";
 import { emptyBulletinContent, isScriptureRow, isWorshipPraiseRow, newBulletinRow, withWorshipLabels, type BulletinContent, type BulletinRow } from "./bulletin-content";
 
@@ -108,7 +109,9 @@ export function reconcileBulletinWorship(
     const row = matches.find(item => item.id === previous?.rowId) ?? (matches.length === 1 ? matches[0] : undefined);
     if (row || matches.length === 0) {
       const rowId = row?.id ?? previous?.rowId ?? "worship-sync-music";
-      const body = sources.musicTitles.map(title => title.replace(/[\r\n]+/g, " ").trim()).filter(Boolean).join("\n");
+      // The opening praise row must not include the separately labelled response.
+      const body = sources.musicTitles.filter(title => worshipSongTitle(title) === title)
+        .map(title => title.replace(/[\r\n]+/g, " ").trim()).filter(Boolean).join("\n");
       const source = body ? { body } : null;
       reconcile({ key: "music", kind: "music", current: worshipValue(row, false), source }, rowId, () => {
         if (row) row.body = body;
