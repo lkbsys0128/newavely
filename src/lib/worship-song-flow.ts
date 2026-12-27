@@ -75,3 +75,25 @@ export function expandWorshipFlow(input: string) {
   const flow = joinWorshipFlow(parts);
   return flow ? { flow, unknown } : null;
 }
+
+// Display only. Keep the stored flow and lyric keys intact.
+export function worshipPartTone(label: string) {
+  const name = label.replace(/\s*\d+$/, "");
+  if (/^(v|verse|벌스)$/i.test(name)) return "verse";
+  if (/^(pc|pre[ -]?chorus|프리코러스)$/i.test(name)) return "pre";
+  if (/^(c|chorus|후렴|코러스)$/i.test(name)) return "chorus";
+  if (/^(b|bridge|tag|bis|브릿지|브리지)$/i.test(name)) return "bridge";
+  if (/^(key\s*up|전조)$/i.test(label) || worshipMeasures(label)?.name.toLowerCase() === "hold") return "cue";
+  return "neutral";
+}
+
+export function groupWorshipParts(labels: readonly string[]) {
+  const parts: { label: string; count: number }[] = [];
+  for (const label of labels) {
+    const last = parts.at(-1);
+    const tone = worshipPartTone(label);
+    if (last?.label === label && tone !== "neutral" && tone !== "cue") last.count++;
+    else parts.push({ label, count: 1 });
+  }
+  return parts;
+}

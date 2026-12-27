@@ -11,10 +11,11 @@ import { ChevronRight, GripVertical, Plus } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
 import {
-  expandWorshipFlow, worshipMeasures, joinWorshipFlow, splitWorshipFlow, withWorshipFlowNumber, worshipFlowLimit, worshipFlowPresets,
+  expandWorshipFlow, worshipMeasures, worshipPartTone, joinWorshipFlow, splitWorshipFlow, withWorshipFlowNumber, worshipFlowLimit, worshipFlowPresets,
   worshipPartLyricsLimit, type WorshipPartLyrics,
 } from "@/lib/worship-song-flow";
 import { WorshipPartEditor } from "./worship-part-editor";
+import sequence from "./worship-sequence.module.css";
 import css from "./worship-flow-editor.module.css";
 
 type Part = { id: string; label: string };
@@ -32,7 +33,7 @@ const detectPointerTarget: CollisionDetection = args => {
 function Preset({ label, disabled, add }: { label: string; disabled: boolean; add: () => void }) {
   const { t } = useLanguage();
   const { setNodeRef, listeners, isDragging } = useDraggable({ id: "preset-" + label, data: { label }, disabled });
-  return <button ref={setNodeRef} type="button" className={`secondary-button ${css.preset}`}
+  return <button ref={setNodeRef} type="button" className={`secondary-button ${css.preset} ${sequence.tone}`} data-tone={worshipPartTone(label)}
     disabled={disabled} data-dragging={isDragging || undefined}
     onMouseDown={event => listeners?.onMouseDown?.(event)} onTouchStart={event => listeners?.onTouchStart?.(event)}
     aria-label={`${t("worshipMusicFlowParts")} · ${label}`} onClick={add}>
@@ -53,7 +54,7 @@ function SortablePart({ part, position, last, disabled, partControl }: {
     data-targeted={isOver && !isDragging || undefined}
     data-editing={editing || undefined}
     style={{ transform: CSS.Transform.toString(transform), transition }}>
-    <div className={css.partToken}>
+    <div className={`${css.partToken} ${sequence.tone}`} data-tone={worshipPartTone(part.label)}>
       <button type="button" ref={setActivatorNodeRef} className={css.handle} disabled={disabled} {...attributes} {...listeners}
         aria-label={`${t("worshipMusicFlowMove")} · ${name}`}>
         <GripVertical size={15} aria-hidden />
