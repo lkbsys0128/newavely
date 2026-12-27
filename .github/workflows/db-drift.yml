@@ -1,0 +1,56 @@
+name: Database drift
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [Sync role lab]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  compare:
+    if: >-
+      github.repository == 'lkbsys0128/newavely' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.path == '.github/workflows/sync-role-lab.yml' &&
+       github.event.workflow_run.conclusion == 'success'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # Sync also receives skipped runs for non-push validation. Never load secrets for those.
+      - id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" \
+              --jq '"ready=" + (any(.jobs[]; .name == "Update isolated role preview" and .conclusion == "success") | tostring)' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: steps.gate.outputs.ready == 'true'
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Snapshot role lab
+        if: steps.gate.outputs.ready == 'true'
+        env:
+          DATABASE_URI: ${{ secrets.ROLE_LAB_DB_URL }}
+        run: node scripts/db-drift.mjs lab
+      - name: Snapshot production
+        if: steps.gate.outputs.ready == 'true'
+        env:
+          DATABASE_URI: ${{ secrets.SUPABASE_DB_URL }}
+        run: node scripts/db-drift.mjs production
+      - name: Compare metadata only
+        if: steps.gate.outputs.ready == 'true'
+        run: node scripts/db-drift.mjs compare
