@@ -88,7 +88,8 @@ test("both menu modes display the same purpose groups above fixed preferences", 
   assert.match(tools, /<MobileAwareNav items=\{visibleItems\} onNavigate=\{closeMenu\} \/>\s*<NavigationTools/);
   assert.match(tools, /if \(event !== "SIGNED_OUT"\) return;[\s\S]*?setSessionEnded\(true\);[\s\S]*?closeMenu\(\)/);
   assert.match(menu, /#navigation-panel:modal \{[^}]*position: fixed;[^}]*height: 100vh;\s*height: 100dvh;/);
-  assert.match(menu, /#navigation-panel\[open\]:not\(:modal\) \{[^}]*position: absolute;[^}]*width: min\(360px,[^}]*height: min\(var\(--menu-panel-height, 300px\), calc\(100dvh/);
+  assert.match(menu, /#navigation-panel\[open\]:not\(:modal\) \{[^}]*position: absolute;[^}]*width: min\(360px,[^}]*height: auto;[^}]*max-height: calc\(100dvh - 80px - env\(safe-area-inset-bottom\)\)/);
+  assert.doesNotMatch(menu, /--menu-panel-height/);
   assert.match(menu, /#navigation-panel\[open\] \{[^}]*overflow: hidden;/);
   assert.doesNotMatch(menu, /#navigation-panel\[open\]:not\(:modal\) \.nav-list \{[^}]*grid-template-columns:/);
   assert.match(menu, /\.nav-quick-links \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
