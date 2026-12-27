@@ -573,17 +573,17 @@ to authenticated
 using (public.current_member_role() in ('owner', 'admin'))
 with check (public.current_member_role() in ('owner', 'admin'));
 
-create policy "owners and admins can read new family applicants"
+create policy "owners admins and welcome can read new family applicants"
 on new_family_applicants for select
 to authenticated
 using (public.current_member_role() in ('owner', 'admin', 'welcome'));
 
-create policy "owners and admins can create new family applicants"
+create policy "owners admins and welcome can create new family applicants"
 on new_family_applicants for insert
 to authenticated
 with check (public.current_member_role() in ('owner', 'admin', 'welcome'));
 
-create policy "owners and admins can update new family applicants"
+create policy "owners admins and welcome can update new family applicants"
 on new_family_applicants for update
 to authenticated
 using (public.current_member_role() in ('owner', 'admin', 'welcome'))

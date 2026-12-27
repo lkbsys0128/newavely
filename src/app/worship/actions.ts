@@ -12,7 +12,8 @@ import { isSunday, shiftWeek, states, steps, type Week } from "@/lib/weekly-wors
 
 import { createScript, hostSchema, scriptIssue, sameFacts, incomplete, type Host, type Scope } from "@/lib/worship-mc";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
-import { rewriteWorshipItem } from "@/lib/bulletin-generation-server";
+import { applyPolish, polishSources } from "@/lib/worship-mc-polish";
+import { rewriteWorshipBatch, rewriteWorshipItem } from "@/lib/bulletin-generation-server";
 import type { MessageKey } from "@/lib/i18n";
 import { parseWorshipTeam, tasksForWorshipView, type WorshipTeam } from "@/lib/worship-workspaces";
 
@@ -177,8 +178,11 @@ export async function refreshWorshipWeek(): Promise<{week:Week}|{error:MessageKe
   } catch { return {error:"wwError"}; }
 }
 
-const rewrite=z.object({kind:z.enum(["start","end","greeting"]),title:z.string().max(120),
-  body:z.string().max(5000)}).strict();
+const rewrite = z.union([
+  z.object({kind:z.enum(["start","end","greeting"]),title:z.string().max(120),body:z.string().max(5000)}).strict(),
+  z.object({kind:z.literal("batch"),title:z.literal(""),body:z.literal(""),
+    ids:z.array(z.string().regex(/^\d{1,5}$/)).min(1).max(12)}).strict(),
+]);
 
 export async function hostDraft(day:string,digest:string,input:Host,scope:Scope,previous:string,
   item?:z.input<typeof rewrite>) {
@@ -202,12 +206,22 @@ export async function hostDraft(day:string,digest:string,input:Host,scope:Scope,
     if (item) {
       const greeting=item.kind==="greeting";
       const row=sheet.rows.find(r=>r.phase===item.kind && r.title===item.title);
-      if (greeting ? !host.title.trim() || !host.passage.trim() :
+      const batch = item.kind === "batch" ? polishSources(previous, host, sheet.rows, item.ids) : null;
+      if (batch) {
+        if (!batch.length) return {error:"mcNothingToPolish"} as const;
+      } else if (greeting ? !host.title.trim() || !host.passage.trim() :
         !row || !sameFacts(row.body,item.body) || /생일|새가족|명단|형제자매님들|통독|수료|선교사/.test(row.title+row.body+item.body))
         return {error:"mcFacts"} as const;
       try {
         const claim=await supabase.rpc("claim_worship_edit",{p_day:day,p_basis:host.source});
         if (claim.error) return {error:claim.error.message==="rate_limit"?"mcLimit":"wwForbidden"} as const;
+        if (batch) {
+          const suggestions = await rewriteWorshipBatch({ day, instructions: host.instructions, items: batch });
+          const text = applyPolish(previous, host, batch, suggestions);
+          if (!text) return {error:"mcFacts"} as const;
+          if (!await allowed()) return {error:"wwForbidden"} as const;
+          return {text,canRetain:false} as const;
+        }
         const result=await rewriteWorshipItem({day,kind:item.kind,instructions:host.instructions,
           ...(greeting ? {title:host.title,passage:host.passage} : {source:row,current:item.body})});
         const text=result.text.trim();

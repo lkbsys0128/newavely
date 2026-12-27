@@ -280,3 +280,19 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
   .date .icon { width: 36px; }
   .workspaceMeta .opening { margin-inline-start: 0; }
 }
+
+.editor .hostFields { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; padding-block:4px 10px; }
+.editor .hostFields label { margin:0; }
+.editor .tools:empty { display:none; }
+.board .hostAction {
+  display:inline-flex; align-items:center; gap:6px; min-height:44px; justify-self:start;
+  color:var(--accent); font-size:.875rem; font-weight:var(--font-weight-ui);
+}
+.editor .tools .generate { margin:0; }
+.editor .mcInset {
+  margin:0; padding:10px 14px; border-inline-start:2px solid var(--interaction-border);
+  background:var(--soft); line-height:1.65; word-break:keep-all; overflow-wrap:anywhere;
+}
+.editor .mcInset small { display:block; }
+.editor .mcInset .save { margin-block:8px 2px; }
+.editor .mcInset .check + .check { border-top:1px solid var(--line); }

@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { normalizeRoster, rosterLine } from "./worship-rosters";
+export { normalizeRoster } from "./worship-rosters";
 import type { Notice } from "./worship-materials";
 
 const line = z.string().max(500).regex(/^[^\r\n]*$/);
@@ -12,7 +14,8 @@ export type Scope = "start" | "end" | "all";
 export const divider = "[예배 후 광고]";
 export const welcome = "할렐루야! 형제교회 청년부 뉴웨이브 예배에 오신 여러분을 주님의 이름으로 환영하고 축복합니다. 온라인으로 함께 예배드리시는 여러분도 환영합니다.";
 const finish = "이상으로 광고를 마치겠습니다.";
-const stand = "이제 다 함께 자리에서 일어나셔서 하나님을 찬양하며 나아가겠습니다.";
+const legacyStand = "이제 다 함께 자리에서 일어나셔서 하나님을 찬양하며 나아가겠습니다.";
+const stand = "다 같이 일어나셔서 하나님께 영광의 박수를 올려드리며 찬양으로 예배를 시작하겠습니다.";
 
 export function hostFields(day:string, sermon?:{title:string;passage:string} | null): Host {
   return {title:sermon?.title ?? "",passage:sermon?.passage ?? "",greeting:"",birthdays:"",guests:"",
@@ -20,7 +23,7 @@ export function hostFields(day:string, sermon?:{title:string;passage:string} | n
 }
 
 function names(value:string) {
-  const list=value.split(/[,，·]/).map(name=>name.trim().replace(/(?:\s*(?:형제|자매))?님$|(?:\s+(?:형제|자매))$/,"")).filter(Boolean);
+  const list=normalizeRoster(value).split(", ").map(name=>name.trim().replace(/(?:\s*(?:형제|자매))?님$|(?:\s+(?:형제|자매))$/,"")).filter(Boolean);
   return list.length ? list.join(", ")+" 형제자매님들입니다." : "";
 }
 
@@ -47,16 +50,77 @@ function closingWords(host:Host) {
     host.prayer && "다 함께 마음을 모아 기도하겠습니다.",host.prayer && "[목사님 기도]"].filter(Boolean).join("\n");
 }
 
-export function greeting(host:Host) {
+function legacyTopic(host:Host) {
   const theme=host.title+" "+host.passage;
-  const suggestion=/빛|마태복음\s*5:1[46]/.test(theme)?"함께 세상의 빛으로 살아요"
+  return /빛|마태복음\s*5:1[46]/.test(theme)?"함께 세상의 빛으로 살아요"
     : /평안|평강/.test(theme)?"주님의 평안이 함께하시길 바라요"
     : /사랑|요한복음\s*13:34/.test(theme)?"주님의 사랑으로 서로 사랑해요"
     : /감사/.test(theme)?"함께 예배드릴 수 있어 감사합니다"
     : /소망/.test(theme)?"주님 안에서 함께 소망을 품어요"
     : "오늘 ‘"+host.title.trim()+"’의 은혜를 함께 나눠요";
-  const topic=host.greeting.trim() || (host.title.trim() && host.passage.trim() ? suggestion : "");
+}
+
+// Match the book and the actual verse span, including common Korean abbreviations.
+// Leave ambiguous references to the title or the MC's own wording.
+function passageGreeting(passage:string) {
+  const match=/^([가-힣]+)(\d{1,3})(?:장|:)(\d{1,3})절?(?:[-~–—](\d{1,3})절?)?$/.exec(
+    passage.normalize("NFKC").replace(/\s/g,""));
+  if (!match) return;
+  const [,book,chapter,first,last=first]=match;
+  const includes=(books:string[],ch:number,verse:number)=>
+    books.includes(book) && Number(chapter)===ch && Number(first)<=verse && Number(last)>=verse;
+  if (includes(["고린도후서","고후"],5,18) || includes(["고린도후서","고후"],5,20))
+    return "우리 먼저 다가가 화해의 손을 내밀어요";
+  if (includes(["빌립보서","빌"],4,6)) return "걱정되는 일도 함께 주님께 기도해요";
+  if (includes(["데살로니가전서","살전"],5,17)) return "이번 주도 서로를 위해 기도해요";
+  if (includes(["야고보서","약"],5,16)) return "오늘 제가 함께 기도할게요";
+  if (includes(["마태복음","마"],5,14) || includes(["마태복음","마"],5,16))
+    return "우리의 작은 섬김으로 세상을 밝혀요";
+  if (includes(["마태복음","마"],11,28)) return "무거운 짐을 주님께 맡기고 함께 쉬어요";
+  if (includes(["요한복음","요"],13,34)) return "예수님이 사랑하신 것처럼 서로 사랑해요";
+  if (includes(["요한복음","요"],14,27)) return "주님의 평안이 오늘도 함께하시길 바라요";
+  if (includes(["로마서","롬"],12,15)) return "기쁜 날에도 슬픈 날에도 함께할게요";
+  if (includes(["에베소서","엡"],4,32)) return "주님이 우리를 용서하신 것처럼 서로 용서해요";
+}
+
+export function greetingTopic(host:Host) {
+  if (host.greeting.trim()) return host.greeting.trim();
+  if (!host.title.trim() || !host.passage.trim()) return "";
+  const passage=passageGreeting(host.passage);
+  if (passage) return passage;
+  if (/화목|화해/.test(host.title)) return "우리 먼저 다가가 화해의 손을 내밀어요";
+  if (/기도|간구/.test(host.title)) return "이번 주도 서로를 위해 기도해요";
+  if (/용서/.test(host.title)) return "주님이 우리를 용서하신 것처럼 서로 용서해요";
+  if (/섬김|섬기/.test(host.title)) return "이번 주에 서로의 짐을 나눠 져요";
+  return legacyTopic(host);
+}
+
+function invitation(topic:string) {
   return topic ? "우리 양옆과 앞뒤에 계신 성도님들과 '"+topic+"'라고 인사 나누시겠습니다." : "";
+}
+
+export function greeting(host:Host) {
+  return invitation(greetingTopic(host));
+}
+
+function matchesGreeting(block:string,host:Host,legacy:boolean) {
+  return block===greeting(host) || (legacy && !host.greeting.trim() && !!host.title.trim() &&
+    !!host.passage.trim() && block===invitation(legacyTopic(host)));
+}
+
+// Patch just the generated invitation. Do not reformat hand-edited notices or closing cues.
+export function updateGreeting(text:string,before:Host,after:Host) {
+  if (!text.startsWith("할렐루야!")) return text;
+  const blocks=text.split("\n\n");
+  const next=greeting(after);
+  if (blocks[1] && matchesGreeting(blocks[1],before,text.includes(legacyStand))) {
+    if (next) blocks[1]=next;
+    else blocks.splice(1,1);
+  } else if (next && blocks[0]===welcome && (isItem(blocks[1] ?? "") ||
+      blocks[1]===finish+"\n"+stand || blocks[1]===finish+"\n"+legacyStand)) {
+    blocks.splice(1,0,next);
+  } else return text;
+  return blocks.join("\n\n");
 }
 
 function cleanBody(row:Notice) {
@@ -69,7 +133,7 @@ function cleanBody(row:Notice) {
 // confirmed fields for the reading, retaining any separate logistical lines.
 function rosterKey(title:string) {
   const key=title.replace(/\s/g,"");
-  if (/^(?:이달의|이번달|[0-9]+월)?생일(?:자|축하|자축하)?$/.test(key)) return "birthdays";
+  if (/^(?:이달의|이번달|지난달|[0-9]+월)?생일(?:자|축하|자축하)?$/.test(key)) return "birthdays";
   if (/^새가족(?:등록|환영|수료|환영및수료|등록및수료)$/.test(key)) return "guests";
   if (/^성경통독(?:완료자|범위|안내)?$/.test(key)) return "reading";
 }
@@ -80,16 +144,22 @@ function endItems(rows:Notice[],host:Host) {
   const result:Notice[]=[];
   for (const row of rows) {
     const key=rosterKey(row.title);
-    if (!key) {result.push(row);continue;}
+    const lines=row.body.split("\n");
+    const entries=lines.map(line=>rosterLine(row.title,line));
+    const body=lines.filter((_,i)=>!entries[i]).join("\n");
+    if (!key) {
+      if (body || !entries.some(entry=>entry && host[entry.key].trim())) result.push({...row,body});
+      continue;
+    }
     const index=remaining.findIndex(item=>rosterKey(item.title)===key);
     const ritual=index>=0 ? remaining.splice(index,1)[0] : undefined;
     if (!ritual && !used.has(key)) {
-      result.push({...row,body:"[확인 필요: "+row.title+"]\n"+row.body});
+      result.push({...row,body:"[확인 필요: "+row.title+"]"});
       continue;
     }
     if (ritual) result.push(ritual);
     used.add(key);
-    const details=row.body.split("\n").filter(line=>/\d|https?:|장소|신청|마감|대상/.test(line) &&
+    const details=body.split("\n").filter(line=>/\d|https?:|장소|신청|마감|대상/.test(line) &&
       !(key==="reading" && host.range && line.includes(host.range))).join("\n");
     if (details) result.push({...row,title:row.title+" 안내",body:details});
   }
@@ -165,9 +235,10 @@ export function reorder(blocks:string[],i:number,offset:number) {
 export function scriptIssue(host:Host,text:string,rows?:Notice[]) {
   if (!host.title.trim() || !host.passage.trim() || !greeting(host) || incomplete.test(host.title+host.passage)) return "mcMissing";
   if (!text.trim() || text.length>30000 || incomplete.test(text) || !text.startsWith("할렐루야!") ||
-      text.split(divider).length>2 || !text.includes(stand)) return "mcInvalid";
+      text.split(divider).length>2 || !(text.includes(stand) || text.includes(legacyStand))) return "mcInvalid";
   const actual=splitScript(text);
-  if (actual.start[1]!==greeting(host) || !actual.start.at(-1)?.endsWith(stand)) return "mcGreeting";
+  const oldEnding=actual.start.at(-1)?.endsWith(legacyStand) ?? false;
+  if (!matchesGreeting(actual.start[1],host,oldEnding) || (!oldEnding && !actual.start.at(-1)?.endsWith(stand))) return "mcGreeting";
   if (actual.start[0].includes("[목사님 기도]") || text.includes("\r")) return "mcInvalid";
   if (!actual.start.at(-1)?.includes(finish) || (actual.end.length && !actual.end.at(-1)?.includes(finish))) return "mcInvalid";
   if ((text.match(/\[목사님 기도\]/g)?.length ?? 0)!==Number(host.closing && host.prayer) ||
@@ -185,6 +256,8 @@ export function scriptIssue(host:Host,text:string,rows?:Notice[]) {
     if (expected[phase].length!==actual[phase].length) return "mcOrder";
     const pool=expected[phase].filter(isItem);
     for (const [i,block] of actual[phase].entries()) {
+      // The exact invitation above already includes the manually supplied or legacy topic.
+      if (phase==="start" && i===1) continue;
       if (!isItem(expected[phase][i])) {
         if (isItem(block) || !sameFacts(expected[phase][i],block)) return "mcInvalid";
         continue;
