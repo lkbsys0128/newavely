@@ -17,8 +17,8 @@
   --font-weight-ui: 600;
   min-block-size: 44px;
   max-inline-size: 100%;
-  padding: 8px 14px;
-  gap: 8px;
+  padding: 5px 9px;
+  gap: 6px;
   font-size: .875rem;
   line-height: 1.35;
   white-space: normal;
@@ -34,7 +34,7 @@
 .feedback, .flow, .memo p { margin: 8px 0 0; }
 .flow, .memo p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .songs { padding: 0; margin: 6px 0; list-style: none; }
-.songs > li { min-width: 0; padding-block: 16px 10px; border-bottom: 1px solid var(--line); }
+.songs > li { min-width: 0; padding-block: 10px; border-bottom: 1px solid var(--line); }
 .track strong { min-width: 0; overflow-wrap: anywhere; }
 .memo { margin-block: 12px; }
 .links { margin-top: 8px; }
@@ -56,7 +56,7 @@
 .fieldset input:focus-visible, .fieldset textarea:focus-visible { outline: 2px solid var(--accent); }
 .songHeader { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
 .controls { gap: 4px; }
-.controls button { width: 34px; min-height: 38px; padding: 0; display: grid; place-items: center; }
+.controls button { width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; }
 .detail { margin-top: 6px; }
 .detail summary { cursor: pointer; font-size: .875rem; }
 .lyrics { display: grid; gap: 12px; margin-block: 8px; font-size: .875rem; }
@@ -69,14 +69,14 @@
 }
 
 .section .sync, .section .dismiss {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 44px;
-  padding: 8px 12px; font-size: .875rem; color: var(--interaction-selected-ink);
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px;
+  padding: 5px 9px; font-size: .875rem; color: var(--interaction-selected-ink);
 }
 .section .sync:hover, .section .dismiss:hover { text-decoration: underline; }
 .review { margin-block: 12px; font-size: .9rem; }
 .review > p { margin-block: 6px; line-height: 1.6; }
-.review li { padding-block: 14px; }
-.review li > small, .review summary { color: var(--secondary-ink); }
+.review .songs > li { padding-block: 14px; }
+.review .songs > li > small, .review summary { color: var(--secondary-ink); }
 .review li [role="alert"] { color: var(--danger); margin-bottom: 0; }
 .detail .lyricToggle {
   min-height: 44px;

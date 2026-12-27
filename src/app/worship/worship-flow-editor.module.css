@@ -9,9 +9,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   min-height: 44px;
-  padding: 8px 12px;
+  padding: 5px 9px;
   border-radius: var(--radius-control);
   font-size: .875rem;
 }
@@ -65,7 +65,7 @@
 .builder .partLabel {
   flex: 1;
   min-inline-size: min(44px, 100%);
-  padding: 8px 12px;
+  padding: 5px 9px;
   border-start-end-radius: var(--radius-control);
   border-end-end-radius: var(--radius-control);
   font-size: .875rem;
@@ -88,9 +88,9 @@
 .builder .preset {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-height: 44px;
-  padding: 8px 12px;
+  padding: 5px 9px;
   font-size: .875rem;
   cursor: grab;
 }
@@ -98,7 +98,7 @@
 .overlay {
   width: fit-content;
   max-width: min(260px, 80vw);
-  padding: 8px 12px;
+  padding: 5px 9px;
   border: 1px solid var(--interaction-selected-border);
   border-radius: var(--radius-control);
   background: var(--interaction-selected);
