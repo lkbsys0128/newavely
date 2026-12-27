@@ -31,7 +31,7 @@ export async function rewriteWorshipItem(input: unknown) {
   return schema.parse(result.raw);
 }
 
-export async function generateWorshipScript(input:ScriptInput) {
+export async function generateWorshipScript(input:ScriptInput,retry?:"items"|"greeting") {
   const config=credentials();
   const skill=await readFile(join(process.cwd(),"agent/newavely-worship-host/SKILL.md"),"utf8");
   const schema=z.object({
@@ -44,7 +44,10 @@ export async function generateWorshipScript(input:ScriptInput) {
     "광고 원문에 없는 오늘·이번 주 등의 시간 표현을 추가하지 마세요. 장소는, 대상은, 신청 방법은 등으로 시작하는 상세 정보 줄은 원문 그대로 별도 줄에 유지하세요. " +
     "mode=visit은 처음 오신 분과 목사님, 등록하신 분과 팀장님을 각각 그 순서로 한 문장 안에서 연결하세요. mode=welcome은 지난주 뉴웨이브에 등록하신 분들을 소개하세요. " +
     "확실하지 않은 항목만 warnings에 사유를 적습니다. 다른 광고의 정보를 섞지 않습니다.";
-  const result=await structuredResponse(config,"worship_script",schema,{kind:"script",...input},8200,instructions);
+  const correction=retry ? "\n원본 대조를 통과하지 못한 부분만 다시 작성합니다. 주어진 id만 사용하고 원본의 시간·장소 표현을 보존하세요. " +
+    (retry==="items" ? "greeting은 빈 문자열로 두세요." : "새로운 회중 인사도 작성하세요.") : "";
+  const result=await structuredResponse(config,"worship_script",schema,{kind:"script",...input},8200,instructions+correction,
+    retry ? 35000 : 110000);
   return schema.parse(result.raw);
 }
 
@@ -63,9 +66,9 @@ export async function rewriteWorshipBatch(input: { day: string; instructions: st
 }
 
 async function structuredResponse({key,model}:ReturnType<typeof credentials>,name:string,schema:z.ZodType,
-  input:unknown,limit:number,instructions:string) {
+  input:unknown,limit:number,instructions:string,timeout=110000) {
   const response = await fetch("https://api.openai.com/v1/responses", {
-    method: "POST", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(110000),
+    method: "POST", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(timeout),
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({ model, store: false, instructions, input: JSON.stringify(input), max_output_tokens: limit,
       text: { format: { type: "json_schema", name, strict: true, schema: z.toJSONSchema(schema) } } }),

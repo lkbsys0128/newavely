@@ -422,3 +422,8 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
   position:sticky; bottom:0; justify-content:flex-end;
   margin-bottom:0; padding:12px 0; background:var(--bg);
 }
+.rewriteDialog .fallbackSummary { margin:16px 0; padding-block:12px; border-block:1px solid var(--line); }
+.fallbackSummary strong { display:block; font-size:.94rem; }
+.rewriteDialog .fallbackSummary button { text-decoration:underline; text-underline-offset:4px; margin-right:12px; }
+.rewriteDialog [data-fallback] { scroll-margin:20px; border-inline-start:3px solid var(--gold); padding-inline-start:14px; }
+.rewriteDialog .fallbackLabel { display:block; margin-bottom:8px; color:var(--review); line-height:1.5; }

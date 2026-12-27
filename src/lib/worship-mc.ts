@@ -243,14 +243,26 @@ function composeScript(rows:Notice[],host:Host,scope:Scope,previous:string) {
   return combine(start,end);
 }
 
+// Compare explicit Korean date ranges and clock times without changing the
+// spoken script. Never rewrite a link, stage direction or unlabelled number.
+function comparableSchedule(text:string) {
+  return text.split(/(https?:\/\/\S+|www\.\S+|\[[^\]\n]*\])/gi).map((part,i)=>i%2 ? part : part
+    .replace(/(?<!\d)(0?[1-9]|1[0-2])월[ \t]*(0?[1-9]|[12]\d|3[01])(?:일?[ \t]*[-~–—～][ \t]*|일[ \t]*부터[ \t]*)(?:(0?[1-9]|1[0-2])월[ \t]*)?(0?[1-9]|[12]\d|3[01])일(?:[ \t]*까지)?/g,
+      (_,month,start,endMonth,end)=>Number(month)+"월 "+Number(start)+"일~"+Number(endMonth || month)+"월 "+Number(end)+"일")
+    .replace(/(오전|오후|저녁|아침|새벽)[ \t]*(0?[1-9]|1[0-2])(?::([0-5]\d)(?![\d:])|시(?:[ \t]*(?:([0-5]?\d)분|(반)(?=에|부터|까지|[ \t.,!?]|$)))?)/g,
+      (_,period,hour,clock,minutes,half)=>period+" "+Number(hour)+"시 "+Number(clock ?? minutes ?? (half?30:0))+"분")
+  ).join("");
+}
+
 // Dates, times, amounts, URLs and cues are not paraphrasable.
 function facts(text:string) {
-  return (text.replace(/(이번|다음)\s*주/g,"$1 주").match(/https?:\/\/[^\s\]]+|\[[^\]\n]*\]|(?:오전|오후|오늘|내일|모레|이번 주|다음 주)|\d+(?:[.,:/~-]\d+)*(?:월|일|시|분|원|층|호|명|까지)?/g) ?? []).join("|");
+  return (text.replace(/(이번|다음)\s*주/g,"$1 주").match(/https?:\/\/[^\s\]]+|\[[^\]\n]*\]|(?:오전|오후|오늘|내일|모레|이번 주|다음 주)|\d+(?:[.,:/~-]\d+)*(?:월|일~|일|시|분|원|층|호|명|까지)?/g) ?? []).join("|");
 }
 export function sameFacts(a:string,b:string) {
   const keyLines=(s:string)=>s.split("\n").map(l=>l.replace(/^(먼저|마지막으로|다음으로|이어서), /,""))
     .filter(l=>/^(?:장소|대상|신청(?: 방법| 마감)?|마감|일시|시간|회비|참가비)(?:\s*[:：]|[은는] )|형제자매님들입니다|통독 범위는/.test(l)).join("\n");
-  return facts(a)===facts(b) && keyLines(a)===keyLines(b);
+  const left=comparableSchedule(a), right=comparableSchedule(b);
+  return facts(left)===facts(right) && keyLines(left)===keyLines(right);
 }
 export const incomplete = /(?:\{\{|\}\}|___|TBD|TODO|확인 필요|미정|\[(?:입력|이름|날짜|설교|명단|미확인)|<[^>]+>)/i;
 export function isItem(block:string) { return /^\d+\. [^\n]+\n/.test(block); }
