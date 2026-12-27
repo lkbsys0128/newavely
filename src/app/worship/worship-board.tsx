@@ -306,6 +306,7 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
   </div>;
   const heading = team ? worshipTeams[team].title : task ? (task === "script" ? "wwScriptText" : labels[task][0]) : "wwTitle";
   return <div className={`${css.board} ${dashboard ? css.dashboard : ""}`} lang={locale}
+    data-help-mode={team === "music" ? (canEditSetlist ? "edit" : undefined) : hostPage && editor && isCurrent ? "edit" : undefined}
     aria-busy={busy} data-editor-active={editor && open ? "true" : undefined}>
     <header>
       {!dashboard && (!scopedTeam || availableTeams.length > 1) && <div className={css.workspaceNav}>
