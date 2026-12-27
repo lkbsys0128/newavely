@@ -10,7 +10,7 @@ import { announcements, effectiveAnnouncements, checkWorshipSources, withLinks, 
 import { adsConfirmed, canDraftFromSheet, sheetErrorLabel, usesAds } from "@/lib/worship-materials";
 import { isSunday, shiftWeek, states, steps, type Week } from "@/lib/weekly-worship";
 
-import { createScript, hostSchema, scriptIssue, sameFacts, incomplete, type Host, type Scope } from "@/lib/worship-mc";
+import { draftFromAnnouncements, matchesAnnouncementRoster, hostSchema, scriptIssue, sameFacts, incomplete, type Host, type Scope } from "@/lib/worship-mc";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { applyPolish, polishSources } from "@/lib/worship-mc-polish";
 import { rewriteWorshipBatch, rewriteWorshipItem } from "@/lib/bulletin-generation-server";
@@ -69,6 +69,7 @@ export async function worshipAction(input: z.input<typeof request>): Promise<
           const task=week.tasks.script;
           if (!task || task.revision!==update.revision || task.state!=="review" || task.script!==update.script) return {error:"wwConflict"};
           if (!update.host || update.host.source!==week.basis.script) return {error:"wwChanged"};
+          if (!matchesAnnouncementRoster(update.host,sheet.rows)) return {error:"mcNames"};
           const issue=scriptIssue(update.host,update.script ?? "",sheet.rows);
           if (issue) return {error:issue};
           const result=await createServiceRoleClient().rpc("review_worship_script",{
@@ -201,8 +202,12 @@ export async function hostDraft(day:string,digest:string,input:Host,scope:Scope,
     }
     const week=await allowed();
     if (!week) return {error:"wwCheckAds"} as const;
-    const sheet=week.materials?.managedAds ? await effectiveAnnouncements(day) : await announcements(day);
-    if (sheet.digest!==digest || !await allowed()) return {error:"wwSheetChanged"} as const;
+    const managed=Boolean(week.materials?.managedAds);
+    const approved=adsConfirmed(week);
+    const sheet=managed ? await effectiveAnnouncements(day) : await announcements(day);
+    const verified=await allowed();
+    if (sheet.digest!==digest || !verified ||
+        Boolean(verified.materials?.managedAds)!==managed || adsConfirmed(verified)!==approved) return {error:"wwSheetChanged"} as const;
     if (item) {
       const greeting=item.kind==="greeting";
       const row=sheet.rows.find(r=>r.phase===item.kind && r.title===item.title);
@@ -210,7 +215,7 @@ export async function hostDraft(day:string,digest:string,input:Host,scope:Scope,
       if (batch) {
         if (!batch.length) return {error:"mcNothingToPolish"} as const;
       } else if (greeting ? !host.title.trim() || !host.passage.trim() :
-        !row || !sameFacts(row.body,item.body) || /생일|새가족|명단|형제자매님들|통독|수료|선교사/.test(row.title+row.body+item.body))
+        !row || !sameFacts(row.body,item.body) || /생일|새\s*가족|명단|형제자매님들|통독|완독|수료|선교사/.test(row.title+row.body+item.body))
         return {error:"mcFacts"} as const;
       try {
         const claim=await supabase.rpc("claim_worship_edit",{p_day:day,p_basis:host.source});
@@ -232,9 +237,9 @@ export async function hostDraft(day:string,digest:string,input:Host,scope:Scope,
         return {text} as const;
       } catch { return {error:"mcAiError"} as const; }
     }
-    const text=createScript(sheet.rows,host,scope,previous);
-    if (!text || text.length>30000) return {error:"wwScriptError"} as const;
-    return {text,canRetain:scope==="all" && !!previous && !scriptIssue(host,previous,sheet.rows)} as const;
+    const draft=draftFromAnnouncements(sheet.rows,host,scope,previous,approved);
+    if (!draft.text || draft.text.length>30000) return {error:"wwScriptError"} as const;
+    return draft;
   } catch (error) {
     return {error:sheetErrorLabel(error instanceof WorshipSheetError?error.issue:undefined)} as const;
   }

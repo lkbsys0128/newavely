@@ -409,7 +409,7 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
     await login(5);
     const header=["순서","제목","세부 내용","종류","링크"];
     const sheetRows=[["예배 시작광고 "+sunday],header,["1","주일 모임","오후 3시 본당에서 만납니다."],
-      ["예배 후 광고 "+shiftWeek(sunday,-1)],header,["1","순모임","순별로 모입니다."]];
+      ["예배 후 광고 "+shiftWeek(sunday,-1)],header,["1","순모임","순별로 모입니다."],["2","생일 축하","명단: 김예시"]];
     const aiInputs=[];
     const rpc=async(name,params)=>{
       const entries=Object.entries(params).filter(([,v])=>v!==undefined);
@@ -454,7 +454,7 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
     assert.equal(fresh.materials.sheetIssue,undefined);
     assert.equal(fresh.materials.sheetId,7);
     assert.match(fresh.links.ads,/#gid=7$/);
-    assert.equal(fresh.materials.count,2);
+    assert.equal(fresh.materials.count,3);
     const currentDigest=fresh.materials.digest;
     const earlyHost={...hostFields(sunday),source:fresh.basis.script};
     assert.equal(adsConfirmed(fresh),false);
@@ -476,9 +476,11 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
     const approved=await actions.worshipAction({day:sunday,update:{key:"ads",state:"done",revision:1,
       digest:currentDigest,basis:currentDigest,assignee:"",note:""}});
     assert.ok(adsConfirmed(approved.week));
-    const fields={...host,source:fresh.basis.script,closing:true,birthdays:"김예시",prayer:true,instructions:"정중하게"};
+    const fields={...host,source:fresh.basis.script,closing:true,birthdays:"",prayer:true,instructions:"정중하게"};
     const generated=await actions.hostDraft(sunday,currentDigest,fields,"all","");
     assert.match(generated.text,/오후 3시/);
+    assert.equal(generated.host.birthdays,"김예시");
+    assert.match(generated.text,/김예시 형제자매님들입니다/);
     const body=splitScript(generated.text).start[2].split("\n")[1];
     const edited=await actions.hostDraft(sunday,currentDigest,fields,"all",generated.text,
       {kind:"start",title:"주일 모임",body});
@@ -486,7 +488,7 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
     assert.equal(aiInputs.length,1);
     assert.doesNotMatch(JSON.stringify(aiInputs),/김예시|순모임|secret/);
     const update={key:"script",state:"review",revision:5,script:generated.text.replace(body,edited.text),
-      host:fields,basis:fresh.basis.script,digest:currentDigest,assignee:"",note:""};
+      host:generated.host,basis:fresh.basis.script,digest:currentDigest,assignee:"",note:""};
     const compare=(text,scope="all")=>actions.hostDraft(sunday,currentDigest,fields,scope,text);
     assert.equal((await compare(update.script)).canRetain,true);
     assert.equal((await compare(update.script,"start")).canRetain,false);
@@ -500,6 +502,8 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
     sheetRows[2][2]="오후 6시 본당에서 만납니다.";
     assert.equal((await actions.worshipAction({day:sunday,update:final})).error,"wwSheetChanged");
     sheetRows[2][2]="오후 3시 본당에서 만납니다.";
+    const altered={...final,host:{...generated.host,birthdays:"다른이름"}};
+    assert.equal((await actions.worshipAction({day:sunday,update:altered})).error,"mcNames");
     const publicResult=await actions.worshipAction({day:sunday,update:final});
     assert.equal(publicResult.week.tasks.script.published,update.script);
     assert.match(publicResult.week.tasks.script.published,/\[목사님 기도\]$/);

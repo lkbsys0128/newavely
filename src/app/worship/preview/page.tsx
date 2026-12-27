@@ -49,7 +49,11 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
     {phase:"end",title:"순모임 안내",body:"예배 후 각 순별로 모여주세요."},
   ];
   if (first && task==="script") {
-    notices.push({phase:"end", title:"새가족 안내", body:"등록 새가족: 김예시, 이가명\n예배 후 웰컴팀을 찾아주세요."});
+    notices.push(
+      {phase:"end", title:"생일 축하", body:"명단: 한가온, 이새봄"},
+      {phase:"end", title:"새가족 안내", body:"등록 새가족: 김예시, 이가명\n예배 후 웰컴팀을 찾아주세요."},
+      {phase:"end", title:"성경 통독 안내\n12월 완독자: 최가명, 박예시", body:"1월 통독: 창세기"},
+    );
   }
   const sample = (state:Task["state"], assignee:string, time:string, note=""):Task => ({
     state, assignee, revision:1, at:saturday+"T"+time+":00-08:00", who:assignee, note,

@@ -370,3 +370,5 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
   .hostEditor .sermon { padding-inline-start:14px; }
   .sermon > p { font-size:1.04rem; }
 }
+
+.hostEditor .rosterHint { display:block; margin:0 0 4px 28px; }

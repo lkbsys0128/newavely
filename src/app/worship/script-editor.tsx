@@ -8,10 +8,10 @@ import { AiSkillGuide } from "@/components/ai-skill-guide";
 import type { MessageKey } from "@/lib/i18n";
 import type { Revision, Update, Week } from "@/lib/weekly-worship";
 import { adsConfirmed, canDraftFromSheet, type Notice } from "@/lib/worship-materials";
-import { combine, createScript, greeting, greetingTopic, updateGreeting, hostFields, hostSchema, isItem, reorder, scriptIssue, splitScript, type Host, type Scope } from "@/lib/worship-mc";
+import { combine, draftFromAnnouncements, greeting, greetingTopic, updateGreeting, hostFields, hostSchema, isItem, reorder, scriptIssue, splitScript, type Host, type Scope } from "@/lib/worship-mc";
+import { pendingRoster } from "@/lib/worship-rosters";
 import { polishCandidates } from "@/lib/worship-mc-polish";
 import { CopyScript, ScriptReader } from "./script-reader";
-import { RosterFields } from "./roster-fields";
 import { hostDraft, scriptHistory } from "./actions";
 import { ScriptReview } from "./script-review";
 import css from "./worship.module.css";
@@ -56,7 +56,7 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
   const [scope,setScope]=useState<Scope>("all");
   const [message,setMessage]=useState<MessageKey>();
   const [versions,setVersions]=useState<Revision[]>();
-  const [proposal,setProposal]=useState<{text:string;full:boolean;canRetain:boolean}>();
+  const [proposal,setProposal]=useState<{text:string;fields?:Host;canRetain:boolean}>();
   const [suggestion,setSuggestion]=useState<string>();
   const [confirmed,setConfirmed]=useState(false);
   const host=hostSchema.safeParse(draft.host).data ?? hostFields(day,sermonInfo);
@@ -83,7 +83,8 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
   const canDraft=current && canDraftFromSheet(week);
   const approved=canDraft && adsConfirmed(week);
   const source=week.basis?.script ?? "";
-  const stale=Boolean(text && source!==host.source);
+  const waitingNames=text.includes(pendingRoster);
+  const stale=Boolean(text && (source!==host.source || (approved && waitingNames)));
   const rows=preview && materials?.digest==="revised" ? [...preview.slice(0,1),
     {phase:"start" as const,title:"주차 안내",body:"오늘은 북쪽 주차장을 이용해주세요."},...preview.slice(1)] : preview;
 
@@ -109,10 +110,10 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
     try {
       const result=await hostDraft(day,materials.digest,{...host,source},"all",text,
         {kind:"batch",title:"",body:"",ids});
-      if (result.error) {setMessage(result.error);return;}
+      if ("error" in result && result.error) {setMessage(result.error);return;}
       if (!result.text || result.text===text) {setMessage("syncNoChanges");return;}
       setMessage(undefined);
-      setProposal({text:result.text,full:false,canRetain:false});
+      setProposal({text:result.text,canRetain:false});
     } catch {setMessage("mcAiError");}
     finally {setBusy(false);}
   }
@@ -128,18 +129,19 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
       const [title,...body]=target && target!=="greeting"?sections[target][index].split("\n"):[""];
       const selection=stale || !text || !host.closing ? "all" : scope;
       const full=!target && selection==="all";
-      const result=rows ? {text:createScript(rows,host,selection,text),error:undefined,canRetain:!scriptIssue(host,text,rows)}
+      const result=rows ? draftFromAnnouncements(rows,{...host,source},selection,text,approved)
         : await hostDraft(day,materials.digest,{...host,source},selection,text,target?
           {kind:target,title:title.replace(/^\d+\. /,""),body:body.join("\n")}:undefined);
       if ("error" in result && result.error) {setMessage(result.error);return;}
       if (target==="greeting") {setSuggestion(result.text);return;}
+      const fields="host" in result ? result.host : host;
       const next=target?replace(target,sections[target].map((b,i)=>i===index?title+"\n"+result.text:b)):result.text;
       if (!next || next.length>30000) setMessage("wwScriptError");
       else if (next===text) {
-        if (stale && full) update({source});
+        if (!target && JSON.stringify(fields)!==JSON.stringify(host)) edit(next,fields);
         setMessage("syncNoChanges");
-      } else if (text) setProposal({text:next,full,canRetain:full && stale && "canRetain" in result && !!result.canRetain});
-      else {edit(next,{...host,source});show("edit");}
+      } else if (text) setProposal({text:next,fields,canRetain:full && stale && "canRetain" in result && !!result.canRetain});
+      else {edit(next,fields);show("edit");}
     } catch {setMessage("wwError");}
     finally {setBusy(false);}
   }
@@ -156,7 +158,7 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
   function field(key:keyof Omit<Host,"closing"|"prayer">,label:MessageKey) {
     return <label>{t(label)}<input value={host[key]} maxLength={500} onChange={e=>update({[key]:e.target.value})}/></label>;
   }
-  const issue=text && scriptIssue(host,text,rows);
+  const issue=text && (waitingNames ? (approved?"mcNames":"mcPendingNames") : scriptIssue(host,text,rows));
   const ready=approved && text && !stale && !issue && clean && draft.state==="review";
   const sermonReady=!!(host.title.trim() && host.passage.trim());
   const final=clean && draft.state==="done" && !stale && adsConfirmed(week) && !!week.tasks.script?.published;
@@ -192,7 +194,7 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
   </div>;
   if (proposal) return <ScriptReview current={text} proposed={proposal.text}
     cancel={()=>{setProposal(undefined);show(stage);}}
-    canRetain={proposal.canRetain} apply={value=>{edit(value,proposal.full?{...host,source}:host);show("edit");}}/>;
+    canRetain={proposal.canRetain} apply={value=>{edit(value,proposal.fields ?? host);show("edit");}}/>;
   return <div className={`${css.editor} ${css.hostEditor}`} ref={top} tabIndex={-1}>
     {saved && (stage==="setup" || stage==="review" && ready) && <small className={css.saved} role="status">{t("mcDraftSaved")}</small>}
     {text && <EditorSectionNav label={t("wwScriptText")} sections={stageLabels} value={stage} onChange={show} disabled={busy}/>}
@@ -237,11 +239,17 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
       <div className={css.closing}>
         <label className={css.check}><input type="checkbox" checked={host.closing}
           onChange={e=>{update({closing:e.target.checked});setScope("all");}}/>{t("mcIncludeClosing")}</label>
-        {host.closing && <details className={css.fold}>
-          <summary>{t("mcLists")}<ChevronDown size={16} aria-hidden/></summary>
-          <RosterFields key={source} host={host} update={update} day={day} digest={approved?materials?.digest:undefined}
-            basis={source} rows={rows} setBusy={setBusy}/>
-        </details>}
+        {host.closing && <>
+          <small className={css.rosterHint}>{t(materials?.managedAds?"mcRosterManaged":"mcRosterSheet")}</small>
+          <details className={css.fold}>
+            <summary>{t("mcLists")}<ChevronDown size={16} aria-hidden/></summary>
+            <div className={css.hostFields}>
+              {field("range","mcRange")}
+              <label className={css.check}><input type="checkbox" checked={host.prayer}
+                onChange={e=>update({prayer:e.target.checked})}/>{t("mcPray")}</label>
+            </div>
+          </details>
+        </>}
       </div>
       {canDraft && text && host.closing && !stale && <div>
         <small>{t("mcScope")}</small>
@@ -262,7 +270,7 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
     {stage==="edit" && <div key="edit" className={css.stage}>
       <div className={css.intro}>
         <h2>{t("mcEditTitle")}</h2>
-        <p>{t(!text?"mcEmptyEdit":stale?"mcRecheck":"mcEditHint")}</p>
+        <p>{t(!text?"mcEmptyEdit":waitingNames?(approved?"mcNames":"mcPendingNames"):stale?"mcRecheck":"mcEditHint")}</p>
         {!text && <button type="button" className={css.hostAction} onClick={()=>show("setup")}>{t("mcSaveReturn")}</button>}
         {rehearsal}
       </div>
@@ -276,7 +284,7 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
             <summary>{t("mcOne")}</summary>
             {(["start","end"] as const).map(phase=>sections[phase].map((block,i)=>{
               const heading=block.split("\n")[0];
-              return isItem(block) && !/생일|새가족|명단|통독|수료|선교사/.test(heading) &&
+              return isItem(block) && !/생일|새\s*가족|명단|통독|완독|수료|선교사/.test(heading) &&
                 <button key={phase+i} type="button" className={css.hostAction} onClick={()=>generate(phase,i)}>
                   {t(phase==="start"?"mcStart":"mcEnd")} · {heading} · {t("mcPolish")}
                 </button>;
@@ -314,7 +322,7 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
         <textarea lang="ko" aria-label={t("mcRaw")} value={text} maxLength={30000} rows={10}
           onChange={e=>edit(e.target.value)}/>
       </details>
-      {issue && <p className={css.warning}>{t(issue)}</p>}
+      {issue && !waitingNames && <p className={css.warning}>{t(issue)}</p>}
       <div className={css.next}>
         <button type="button" className={css.save} disabled={!text.trim()} onClick={()=>show("review")}>{t("mcGoReview")}<ArrowRight size={17} aria-hidden/></button>
       </div>

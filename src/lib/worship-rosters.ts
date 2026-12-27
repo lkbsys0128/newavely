@@ -1,63 +1,84 @@
 import type { Host } from "./worship-mc";
 import type { Notice } from "./worship-materials";
 
-// Keep the order, spelling and duplicate names of the confirmed list.
+// Keep the order and spelling used on the announcement sheet.
 export function normalizeRoster(value:string) {
   return value.split(/[,，·ㆍ•、\t\r\n]+/).map(name=>name.trim()).filter(Boolean).join(", ");
 }
 
 export const rosterKeys = ["birthdays", "guests", "graduates", "readers"] as const;
 export type RosterKey = typeof rosterKeys[number];
-export type RosterCandidate = { key: RosterKey; name: string };
+export type Roster = Pick<Host, RosterKey>;
 
 function category(value: string): RosterKey | undefined {
   const label = value.normalize().replace(/\s/g, "").replace(/^(?:이달의|이번달|지난달|\d{1,2}월)/, "");
   if (/^생일(?:자|축하|자축하)?$/.test(label)) return "birthdays";
   if (/^(?:등록새가족|새가족(?:환영|등록|등록자)?)$/.test(label)) return "guests";
   if (/^새가족(?:과정)?수료자?$/.test(label)) return "graduates";
-  if (/^(?:성경)?통독(?:완료자|완독자|자)$/.test(label)) return "readers";
+  if (/^(?:성경)?(?:통독(?:완료자?|완독자|자)|완독자?)$/.test(label)) return "readers";
 }
 
-export function rosterLine(title: string, line: string) {
-  if (!/생일|새\s*가족|통독/.test(title)) return;
-  const match = /^\s*(?:[-•·]\s*)?([^:：]{1,25})[:：]\s*(.+)$/.exec(line);
-  if (!match) return;
+function rosterLine(title: string, line: string) {
+  if (!/생일|새\s*가족|통독|완독/.test(title) || /일대일|1:1|선교사/.test(title)) return;
   const rowCategory = category(title);
+  // A separate parenthesized line follows the welcome sentence in the sheet.
+  const group = /^\s*[(（]([^()（）]+)[)）]\s*$/.exec(line);
+  if (group && rowCategory && (/[,，·ㆍ•、]/.test(group[1]) || /^[가-힣]{2,4}$/.test(group[1]))) return { key: rowCategory, raw: group[1] };
+  const match = /^\s*(?:[-•·]\s*)?([^:：]{1,25})[:：]\s*(.*)$/.exec(line);
+  if (!match) return;
   const key = /^(?:명단|이름|대상자)$/.test(match[1].trim()) ? rowCategory : category(match[1]);
   if (key && (!rowCategory || rowCategory === key)) return { key, raw: match[2] };
 }
 
-// Only parse labelled lists in closing announcements. Never infer names
-// from free text, the church directory or attendance records.
-export function rosterSuggestions(rows: readonly Notice[]): RosterCandidate[] {
-  const result: RosterCandidate[] = [];
-  const seen = new Set<string>();
-  for (const row of rows) {
-    if (row.phase !== "end") continue;
-    for (const line of row.body.split(/\r?\n/)) {
-      const entry = rosterLine(row.title, line);
-      if (!entry) continue;
-      const {key,raw} = entry;
-      const names = normalizeRoster(raw).split(",").map(s => s.trim().replace(/\s*(?:형제|자매)?님$|\s+(?:형제|자매)$/, ""));
-      if (!names.length || names.some(n => !/^[가-힣]{2,5}$/.test(n) || /^(?:미정|없음|확인필요|준비중|추후공지|해당없음|확인중|별도안내)$/.test(n))) continue;
-      for (const name of names) {
-        const id = key + "/" + name;
-        if (seen.has(id)) continue;
-        seen.add(id);
-        result.push({ key, name });
-        if (result.length >= 100) return result;
-      }
-    }
-  }
-  return result;
+function parseNames(raw: string) {
+  const names = normalizeRoster(raw).split(",").map(s => s.trim().replace(/\s*(?:형제|자매)?님$|\s+(?:형제|자매)$/, ""));
+  if (names.some(n => !/^[가-힣]{2,5}$/.test(n) || /^(?:미정|없음|확인필요|준비중|추후공지|해당없음|확인중|별도안내|별도공지|추후확정|추후안내|생일자|마이크|대표자|환영|공지|예배후|선물|박수|찬양|목사|축복|본당|새가족)$/.test(n))) return;
+  return names;
 }
 
-export function appendRoster(host: Host, selected: readonly RosterCandidate[]) {
-  const patch: Partial<Record<RosterKey, string>> = {};
-  for (const {key, name} of selected) {
-    const current = patch[key] ?? host[key];
-    const existing = normalizeRoster(current).split(",").map(n => n.trim().replace(/\s*(?:형제|자매)?님$|\s+(?:형제|자매)$/, ""));
-    if (!existing.includes(name)) patch[key] = [current.trim(), name].filter(Boolean).join(", ");
+export const pendingRoster = "[확인 필요: 광고 명단]";
+
+// Parse this week's verified snapshot only. Names in opening announcements stay
+// in their original paragraph. Only closing lists populate the closing rituals.
+export function announcementRosters(rows: readonly Notice[], confirmed: boolean) {
+  const names: Record<RosterKey,Set<string>> = {
+    birthdays:new Set(), guests:new Set(), graduates:new Set(), readers:new Set(),
+  };
+  const invalid = new Set<RosterKey>();
+  const notices = rows.flatMap(row => {
+    if (row.phase==="other") return row;
+    const [title,...extra] = row.title.split(/\r?\n/);
+    const opening=row.phase==="start";
+    const labels=new Set<string>();
+    // Some monthly reading lists are on a second line of the title cell.
+    const lines = [...extra,...row.body.split(/\r?\n/)];
+    const body:string[]=[];
+    for (const line of lines) {
+      const entry=rosterLine(title,line);
+      if (!entry) { if (line.trim()) body.push(line); continue; }
+      labels.add(entry.key==="birthdays" ? "생일 축하" : entry.key==="readers" ? "성경 통독" : "새가족 환영");
+      const list=confirmed ? parseNames(entry.raw) : undefined;
+      if (opening) {
+        body.push(list ? list.join(", ")+" 형제자매님들입니다." : pendingRoster);
+      } else if (!list) invalid.add(entry.key);
+      else for (const name of list) names[entry.key].add(name);
+    }
+    if (!labels.size) return row;
+    const cleaned={...row,title:title.trim(),body:body.join("\n")};
+    if (opening) return cleaned;
+    // Keep each ritual at its source position, even in mixed announcements.
+    // Separate logistics remain an ordinary notice at the same position.
+    const slots=[...labels].map(label=>({...row,title:label,body:""}));
+    if (cleaned.body) slots.push(cleaned);
+    return slots;
+  });
+  const roster:Roster={birthdays:"",guests:"",graduates:"",readers:""};
+  for (const key of rosterKeys) {
+    const value=[...names[key]].join(", ");
+    if (value.length>500 || names[key].size>100) invalid.add(key);
+    if (!invalid.has(key)) roster[key]=value;
   }
-  return patch;
+  // Never silently truncate or partially accept a malformed list.
+  if (invalid.size) notices.push({phase:"end",title:"광고 명단",body:pendingRoster});
+  return {notices,roster};
 }

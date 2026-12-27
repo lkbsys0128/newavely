@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { normalizeRoster, rosterLine } from "./worship-rosters";
+import { announcementRosters, normalizeRoster, rosterKeys } from "./worship-rosters";
 export { normalizeRoster } from "./worship-rosters";
 import type { Notice } from "./worship-materials";
 
@@ -129,8 +129,7 @@ function cleanBody(row:Notice) {
     && !/\d+시|신청|마감|\d+원/.test(s))).join("\n");
 }
 
-// A sheet roster is evidence, not permission to call out everyone on it. Use only
-// confirmed fields for the reading, retaining any separate logistical lines.
+// Closing rituals replace the corresponding sheet row. Keep logistical details.
 function rosterKey(title:string) {
   const key=title.replace(/\s/g,"");
   if (/^(?:이달의|이번달|지난달|[0-9]+월)?생일(?:자|축하|자축하)?$/.test(key)) return "birthdays";
@@ -144,13 +143,8 @@ function endItems(rows:Notice[],host:Host) {
   const result:Notice[]=[];
   for (const row of rows) {
     const key=rosterKey(row.title);
-    const lines=row.body.split("\n");
-    const entries=lines.map(line=>rosterLine(row.title,line));
-    const body=lines.filter((_,i)=>!entries[i]).join("\n");
-    if (!key) {
-      if (body || !entries.some(entry=>entry && host[entry.key].trim())) result.push({...row,body});
-      continue;
-    }
+    const body=row.body;
+    if (!key) {result.push(row);continue;}
     const index=remaining.findIndex(item=>rosterKey(item.title)===key);
     const ritual=index>=0 ? remaining.splice(index,1)[0] : undefined;
     if (!ritual && !used.has(key)) {
@@ -191,6 +185,26 @@ export function combine(start:string[],end:string[]) {
 }
 
 export function createScript(rows:Notice[],host:Host,scope:Scope="all",previous="") {
+  return composeScript(announcementRosters(rows,true).notices,host,scope,previous);
+}
+
+export function draftFromAnnouncements(rows:Notice[], host:Host, scope:Scope, previous:string, confirmed:boolean) {
+  const {notices,roster}=announcementRosters(rows,confirmed);
+  // A partial opening refresh must not alter the closing text or its metadata.
+  const fields=scope==="start" ? host : {...host,...(host.closing ? roster :
+    {birthdays:"",guests:"",graduates:"",readers:""})};
+  const text=composeScript(notices,fields,scope,previous);
+  const canRetain=scope==="all" && !!previous && !scriptIssue(fields,previous,rows);
+  return {text,host:fields,canRetain};
+}
+
+export function matchesAnnouncementRoster(host:Host,rows:Notice[]) {
+  if (!host.closing) return true;
+  const {roster}=announcementRosters(rows,true);
+  return rosterKeys.every(key=>host[key]===roster[key]);
+}
+
+function composeScript(rows:Notice[],host:Host,scope:Scope,previous:string) {
   const old=splitScript(previous);
   const source=(phase:Notice["phase"])=>rows.filter(r=>r.phase===phase).map(r=>({...r,body:cleanBody(r)}));
   const opening=source("start");

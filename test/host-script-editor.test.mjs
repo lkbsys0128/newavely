@@ -8,7 +8,7 @@ import { appModuleLoader } from "./helpers/load-app-module.mjs";
 const day = "2027-01-03";
 const load = appModuleLoader({ mocks: {
   "@/components/language-provider": { useLanguage: () => ({ locale: "ko", t: key => key }) },
-  "./actions": {}, "./script-rosters": {},
+  "./actions": {},
   "next/navigation": {useRouter: () => ({})},
   "next/link": ({children}) => createElement("a", null, children),
   "./worship-overview": {}, "./worship-music-editor": {}, "./worship-song-downloads": {},
@@ -30,7 +30,8 @@ test("first-time hosts see a single setup screen and can draft without opening A
   assert.equal($("ol li").length,3);
   assert.equal($("button[aria-controls=prep-script]").length,0);
   assert.equal($("button:contains('mcMake')").length,1);
-  assert.equal($("button:contains('mcFindNames')").parents("details:not([open])").length,1);
+  assert.match($("form").text(),/mcRosterSheet/);
+  assert.doesNotMatch($("form").text(),/mcBirth|mcGuests|mcGraduates|mcReaders|mcFindNames/);
   assert.ok($("[data-ai-skill=host]").parents("details:not([open])").length);
   assert.doesNotMatch($("form").text(),/mcPublish|mcRehearse|mcNoScript/);
   assert.equal($("form button[type=submit]").length,0);
