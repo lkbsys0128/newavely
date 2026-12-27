@@ -1,6 +1,5 @@
 "use client";
 
-import { HealthInputHint } from "@/components/health-input-hint";
 
 import Link from "next/link";
 import { useCallback, useEffect, useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
@@ -186,7 +185,6 @@ function NoteEditor({
   back?: () => void;
 }) {
   const { t, locale } = useLanguage();
-  const noteHintId = useId();
   const [text, setText] = useState(() => ({
     body: note.body,
     applications: note.prayer ? [] : reconcileApplications(questions, note.applications),
@@ -393,7 +391,7 @@ function NoteEditor({
               <span>{locale === "en" && item.en || item.question}</span>
             </span>
             <textarea rows={3} maxLength={Math.max(item.answer.length, 10000 - total + item.answer.length)}
-              value={item.answer} aria-describedby={noteHintId} placeholder={t("mxAnswer")}
+              value={item.answer} placeholder={t("mxAnswer")}
               autoComplete="off" disabled={removing} onBlur={() => void flush()}
               onChange={event => change({ ...text, applications: text.applications.map((row, i) =>
                 i === index ? { ...row, answer: event.target.value } : row) })} />
@@ -402,12 +400,11 @@ function NoteEditor({
         {total >= 10000 && <small role="status">{t("mxAnswerLimit")}</small>}
       </> : <label>
         <span>{t("mxHint")}</span>
-        <textarea aria-label={t(note.prayer ? "mxReflection" : "mxNotes")} aria-describedby={noteHintId}
+        <textarea aria-label={t(note.prayer ? "mxReflection" : "mxNotes")}
           rows={back ? 12 : 6} maxLength={10000} autoComplete="off" spellCheck={false}
           disabled={removing} value={text.body} onChange={event => change({ ...text, body: event.target.value })}
           onBlur={() => void flush()} />
       </label>}
-      <HealthInputHint id={noteHintId} />
       <div className="mx-tools">
         {back &&
           (note.current ? (
