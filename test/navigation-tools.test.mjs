@@ -88,11 +88,12 @@ test("both menu modes display the same purpose groups above fixed preferences", 
   assert.match(tools, /<MobileAwareNav items=\{visibleItems\} onNavigate=\{closeMenu\} \/>\s*<NavigationTools/);
   assert.match(tools, /if \(event !== "SIGNED_OUT"\) return;[\s\S]*?setSessionEnded\(true\);[\s\S]*?closeMenu\(\)/);
   assert.match(menu, /#navigation-panel:modal \{[^}]*position: fixed;[^}]*height: 100vh;\s*height: 100dvh;/);
-  assert.match(menu, /#navigation-panel\[open\]:not\(:modal\) \{[^}]*position: absolute;[^}]*width: min\(592px,[^}]*height: min\(var\(--menu-panel-height, 300px\), calc\(100dvh/);
+  assert.match(menu, /#navigation-panel\[open\]:not\(:modal\) \{[^}]*position: absolute;[^}]*width: min\(360px,[^}]*height: min\(var\(--menu-panel-height, 300px\), calc\(100dvh/);
   assert.match(menu, /#navigation-panel\[open\] \{[^}]*overflow: hidden;/);
-  assert.match(menu, /#navigation-panel\[open\]:not\(:modal\) \.nav-list \{[^}]*display: grid;[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
-  assert.match(menu, /\.nav-quick-links \{[^}]*grid-column: 1 \/ -1;[^}]*min\(100%, 44px\)/);
-  assert.match(menu, /#navigation-panel\[open\] \.nav-list \{[^}]*flex: 1 1 auto;[^}]*min-height: 0;[^}]*overflow-y: auto;[^}]*overscroll-behavior-y: contain;/);
+  assert.doesNotMatch(menu, /#navigation-panel\[open\]:not\(:modal\) \.nav-list \{[^}]*grid-template-columns:/);
+  assert.match(menu, /\.nav-quick-links \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+  assert.match(menu, /#navigation-panel:modal \.nav-quick-links \{[^}]*grid-template-columns: repeat\(auto-fit, minmax\(min\(100%, 44px\), 1fr\)\)/);
+  assert.match(menu, /#navigation-panel\[open\] \.nav-list \{[^}]*display: block;[^}]*flex: 1 1 auto;[^}]*min-height: 0;[^}]*overflow-y: auto;[^}]*overscroll-behavior-y: contain;/);
   assert.match(menu, /safe-area-inset-top/);
   assert.match(menu, /safe-area-inset-bottom/);
   assert.match(read("../src/app/christmas-theme.css"), /body:has\(:modal, :popover-open\) :is\(\.christmas-scene, \.christmas-snow\) \{ display: none; \}/);
@@ -105,8 +106,9 @@ test("both menu modes display the same purpose groups above fixed preferences", 
 
 test("home is first and ministry links and weekly disclosure follow current access", () => {
   let pathname = "/";
+  let search = "date=2027-01-03";
   const { MobileAwareNav } = appModuleLoader({ mocks: {
-    "next/navigation": { usePathname: () => pathname, useSearchParams: () => new URLSearchParams("date=2027-01-03") },
+    "next/navigation": { usePathname: () => pathname, useSearchParams: () => new URLSearchParams(search) },
   } })("src/components/mobile-aware-nav.tsx");
   const menuFor = (role, access = [], teams = []) => load(renderToStaticMarkup(createElement(MobileAwareNav, {
     items: getVisibleNavItems(role, access, false, teams), onNavigate() {},
@@ -147,10 +149,13 @@ test("home is first and ministry links and weekly disclosure follow current acce
     assert.equal(weekly.find("svg").toString(), page.find("svg").toString());
   }
   assert.equal(admin('.nav-ministry-pages a[href="/ministry/music"]').text(), "찬양팀");
-  assert.deepEqual(hrefs(admin, '[aria-labelledby="nav-heading-ministry"] > .nav-purpose-items a'), ["/sermons"]);
+  assert.deepEqual(hrefs(admin, '[aria-labelledby="nav-heading-ministry"] > .nav-purpose-items a'), ["/worship?task=script", "/sermons"]);
+  assert.equal(admin('a[href="/worship?task=script"]').text(), "사회자 대본");
+  assert.equal(menuFor("member", ["ministryLead"])('a[href="/worship?task=script"]').length, 1);
   const assigned = menuFor("member", [], ["music", "welcome"]);
   assert.deepEqual(hrefs(assigned, ".nav-ministry-teams a"), ["/ministry/music", "/ministry/welcome"]);
   assert.deepEqual(hrefs(assigned, ".nav-worship-teams a"), ["/worship/teams/music", "/worship/teams/welcome"]);
+  assert.equal(assigned('a[href="/worship?task=script"]').length, 0);
   assert.equal(menuFor(null, ["ministryLead"], ["music"])(".nav-worship-teams").length, 0);
   assert.equal(menuFor("member", ["ministryLead"], ["music"])(".nav-ministry-teams a").length, 5);
 
@@ -164,6 +169,12 @@ test("home is first and ministry links and weekly disclosure follow current acce
   assert.equal(teamPage(".nav-worship-teams[open]").length, 0);
   assert.equal(teamPage(".nav-ministry-pages[open]").length, 1);
   assert.deepEqual(hrefs(teamPage, 'nav [aria-current="page"]'), ["/ministry/music"]);
+
+  pathname = "/worship";
+  search = "date=2027-01-03&task=script";
+  const host = menuFor("admin");
+  assert.deepEqual(hrefs(host, 'nav [aria-current="page"]'), ["/worship?date=2027-01-03&task=script"]);
+  assert.equal(host(".nav-worship-teams[open]").length, 0);
 });
 
 test("a ministry landing opens only for an authorized team and links to its existing prep tasks", async () => {

@@ -5,7 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import {
   BookOpenText, CalendarDays, ChevronDown, CircleHelp, CircleUserRound, ClipboardCheck, ClipboardList, HandHeart, ListChecks,
-  House, LayoutDashboard, Link2, Mail, MessageSquareText, Music2, Network, Newspaper, Presentation, ScrollText,
+  House, LayoutDashboard, Link2, Mail, MessageSquareText, Mic, Music2, Network, Newspaper, Presentation, ScrollText,
   ShieldCheck, UserRoundPlus, UsersRound, type LucideIcon,
 } from "lucide-react";
 import { getActiveNavHref, groupNavItems, visibleWorshipTeams, type NavItem } from "@/lib/navigation";
@@ -50,7 +50,7 @@ export function MobileAwareNav(props: NavProps) {
 
 function DatedNavigationList(props: NavProps) {
   const searchParams = useSearchParams();
-  return <NavigationList {...props} date={searchParams.get("date") ?? undefined} />;
+  return <NavigationList {...props} date={searchParams.get("date") ?? undefined} task={searchParams.get("task") ?? undefined} />;
 }
 
 function MinistryDisclosure({ className, icon: Icon, label, active, children }: {
@@ -72,13 +72,15 @@ function MinistryDisclosure({ className, icon: Icon, label, active, children }: 
   );
 }
 
-function NavigationList({ items, onNavigate, date }: NavProps & { date?: string }) {
+function NavigationList({ items, onNavigate, date, task }: NavProps & { date?: string; task?: string }) {
   const pathname = usePathname();
   const { t, locale } = useLanguage();
   const activeHref = getActiveNavHref(pathname, items);
   const activeTeam = worshipTeamForPath(pathname);
+  const activeHost = pathname === "/worship" && task === "script";
   const worshipDay = activeHref === "/worship" ? date : undefined;
   const worshipItem = items.find(item => item.href === "/worship");
+  const canViewWorshipOverview = Boolean(worshipItem && !worshipItem.worshipTeams);
   const visibleTeams = visibleWorshipTeams(worshipItem);
   const inMinistryTeam = visibleTeams.some(team => pathname === ministryTeamHref(team));
   const sections = groupNavItems(items);
@@ -122,10 +124,10 @@ function NavigationList({ items, onNavigate, date }: NavProps & { date?: string 
           {section.id === "ministry" && visibleTeams.length > 0 && (
             <div key={pathname}>
               <MinistryDisclosure className="nav-worship-teams" icon={ListChecks}
-                label={t("wwWeeklyPrep")} active={activeHref === "/worship"}>
+                label={t("wwWeeklyPrep")} active={activeHref === "/worship" && !activeHost}>
                 <div className="nav-worship-team-links">
-                  {worshipItem && !worshipItem.worshipTeams && <Link className="nav-worship-overview"
-                    href={worshipHref({}, worshipDay)} aria-current={activeHref === "/worship" && !activeTeam ? "page" : undefined}
+                  {canViewWorshipOverview && <Link className="nav-worship-overview"
+                    href={worshipHref({}, worshipDay)} aria-current={activeHref === "/worship" && !activeTeam && !activeHost ? "page" : undefined}
                     prefetch={false} onNavigate={onNavigate}><span>{t("wwOverview")}</span></Link>}
                   {visibleTeams.map(team => renderTeamLink(team, "prep"))}
                 </div>
@@ -139,6 +141,13 @@ function NavigationList({ items, onNavigate, date }: NavProps & { date?: string 
             </div>
           )}
           <div className="nav-purpose-items">
+            {section.id === "ministry" && canViewWorshipOverview && (
+              <Link href={worshipHref({ task: "script" }, worshipDay)} aria-current={activeHost ? "page" : undefined}
+                prefetch={false} onNavigate={onNavigate}>
+                <Mic className="nav-icon" size={22} strokeWidth={1.75} aria-hidden="true" />
+                <span>{t("wwScriptText")}</span>
+              </Link>
+            )}
             {section.items.filter(item => item.href !== "/worship").map(renderItem)}
           </div>
         </section>
