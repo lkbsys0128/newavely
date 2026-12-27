@@ -62,6 +62,7 @@ export function requiresOwnerGrant(key: Capability) {
   return key === "pastoral" || key === "prayerTeam";
 }
 export function allowed(role: Role, key: Capability) {
+  if (key === "prayerTeam") return role === "owner";
   if (requiresOwnerGrant(key)) return false;
   if (key === "attendanceCheck" && role === "leader") return true;
   return hasPermission(role, key in base ? key as Permission : derived[key as keyof typeof derived][0]);
