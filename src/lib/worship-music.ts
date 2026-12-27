@@ -27,3 +27,8 @@ export function worshipMusicLink(value: string) {
 export function isNativeWorshipMusic(task?: Pick<Task, "basis">) {
   return Boolean(task?.basis && /^native-music:[1-9]\d*$/.test(task.basis));
 }
+
+// The same song can appear again with a different arrangement after the sermon.
+export function worshipSongTitle(title: string) {
+  return title.replace(/^설교\s*후\s*찬양\s*[:：]\s*/, "");
+}
