@@ -392,4 +392,16 @@ test("publish the exact saved revision only after the approved roster and sheet 
   assert.equal(writes.length,2);
   assert.equal(writes[0].p_revision,3);
   assert.equal(writes[1].p_review,"reviewed");
+  // A reviewed manual draft can differ from the snapshot without changing it.
+  task.host={...host,manual:true};
+  for(const names of ["김다른, 박예시님입니다.","최가명님입니다.","스킵"]) {
+    task.script=script.replace("박예시, 최가명님입니다.",names);
+    const edited=await publish();
+    assert.equal(edited.week?.tasks.script.published,task.script,edited.error);
+  }
+  week.advertisementsConfirmed=false;
+  assert.equal((await publish()).error,"wwCheckAds");
+  week.advertisementsConfirmed=true;
+  week.canImport=false;
+  assert.equal((await publish()).error,"wwCheckAds");
 });
