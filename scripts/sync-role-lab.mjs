@@ -114,8 +114,7 @@ export async function syncRoleLab(sha, api = github, sleep = delay, migrate = mi
   }
   verifyPolicy(features);
   if (onVerified) {
-    // A retry after a Preview failure already has the new mirror as its tip.
-    // Recover that transition, not an arbitrary set of historical approvals.
+    // Recover the workflow-change probe on retry. SQL cleanup is independent of this diff.
     if (source === sha) {
       const parent = await api("git/commits/" + tip.parents[0].sha);
       const from = parent.parents[1]?.sha;
@@ -129,21 +128,22 @@ export async function syncRoleLab(sha, api = github, sleep = delay, migrate = mi
   return `Role lab ${preview} deployed from main ${sha}`;
 }
 
-export function verifiedApprovals(files, env = process.env, run = spawnSync) {
-  const added = new Set(files.filter(f => f.status === "added").map(f => f.filename));
+export function verifiedApprovals(env = process.env, run = spawnSync) {
+  // A failed Preview may already have advanced the mirror and committed its SQL.
+  // Match manual approvals against the entire verified checkout, never auto-approvals.
   const plan = migrationPlan(migrationsFromDisk(), env.ROLE_LAB_SQL_APPROVALS);
-  const candidates = plan.filter(m => m.approved && added.has("db/" + m.filename)).map(approvalKey);
+  const candidates = plan.filter(m => m.approved);
   if (!candidates.length) return [];
   // Recheck the committed ledger even on retries, which skip migrateLab.
   const result = run("psql", ["-X", "-w", "-At", "-v", "ON_ERROR_STOP=1", "-c",
-    "select filename || ':' || sha256 from role_lab_sync.applied where version > 74"], {
+    "select version || ':' || filename || ':' || sha256 from role_lab_sync.applied where version > 74"], {
     encoding: "utf8", env: connectionEnv(env.ROLE_LAB_DB_URL), timeout: 30000,
   });
   const applied = new Set(result.stdout?.split(/\r?\n/));
-  if (result.status !== 0 || candidates.some(key => !applied.has(key))) {
+  if (result.status !== 0 || candidates.some(m => !applied.has(m.version + ":" + approvalKey(m)))) {
     throw new Error("Cannot confirm applied role lab approvals; keeping temporary approvals");
   }
-  return candidates;
+  return candidates.map(approvalKey);
 }
 
 export function verificationOutputs(files, env = process.env, verify = verifiedApprovals) {
@@ -152,7 +152,7 @@ export function verificationOutputs(files, env = process.env, verify = verifiedA
   if (files.some(file => file.filename === ".github/workflows/sync-role-lab.yml"))
     outputs.push("check_app=true");
   if (env.ROLE_LAB_SQL_APPROVALS?.trim()) {
-    const keys = verify(files, env);
+    const keys = verify(env);
     if (keys.length) outputs.push("cleanup=" + keys.join(" "));
   }
   return outputs;
