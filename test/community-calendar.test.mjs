@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {loadTsModule} from "./load-ts-module.mjs";
 const {publicBulletinCalendarSource,mergeCommunityCalendarEvents}=loadTsModule("../src/lib/community-calendar.ts");
+const {projectHomeBulletin, homeUpcomingEvents}=loadTsModule("../src/lib/community-home.ts");
 const titles=["예배 순서","광고","말씀노트","캘린더","섬기는 사람들"];
 const row=(id,title="성탄 예배",time="14:00")=>({id,title,body:"함께 예배드립니다",person:"",url:"",image:"",standing:false,schedule:{date:"2026-12-25",time,allDay:false,sourceId:""}});
 const snapshot=rows=>({event_date:"2026-12-13",published:true,content:{time:"14:00",sections:titles.map(title=>({title,visible:true,rows:title==="캘린더"?rows:[]}))}});
@@ -13,6 +14,37 @@ test("calendar uses only public content and excludes hidden sections and drafts"
  assert.equal(publicBulletinCalendarSource({...value,published:false}),null);
  assert.equal(publicBulletinCalendarSource({...value,event_date:"2026-02-30"}),null);
  assert.equal(publicBulletinCalendarSource({...value,content:null}),null);
+});
+test("a published announcement edit refreshes a single linked event in the calendar and on home", () => {
+ const body = "1월 8일 저녁 6시반에 MT가 시작됩니다. RSVP를 확인해 주세요.";
+ const title = "뉴웨이브 MT";
+ const linked = { ...row("linked", "MT", ""), body: "1월 8-9일 MT가 진행됩니다.", person: "빌딩 2",
+   schedule: { date: "2027-01-08", time: "", allDay: true, sourceId: "notice" } };
+ const value = { ...snapshot([linked]), event_date: "2026-12-27" };
+ const { schedule: _schedule, ...notice } = row("notice", title);
+ value.content.sections[1].rows = [{ ...notice, body, en: { title: { source: title, value: "Newave retreat" } } }];
+ const unchanged = JSON.stringify(value);
+ const source = publicBulletinCalendarSource(value);
+ const events = mergeCommunityCalendarEvents([], source, "2027-01-01");
+ assert.equal(events.length, 1);
+ assert.equal(events[0].eventDate, "2027-01-08");
+ assert.equal(events[0].time, "18:30");
+ assert.equal(events[0].allDay, false);
+ assert.equal(events[0].title, title);
+ assert.equal(events[0].description, body);
+ assert.equal(source.rows[0].person, "빌딩 2");
+ const home = homeUpcomingEvents([], projectHomeBulletin(value).calendar, "2026-12-27");
+ assert.equal(home[0].time, "18:30");
+ assert.equal(home[0].title.en, "Newave retreat");
+ assert.equal(JSON.stringify(value), unchanged);
+
+ value.content.sections[1].rows[0].body = "1월 9일 오후 7시에 시작합니다.";
+ assert.equal(publicBulletinCalendarSource(value).rows[0].schedule.date, "2027-01-09");
+ assert.equal(publicBulletinCalendarSource(value).rows[0].schedule.time, "19:00");
+ value.content.sections[1].rows[0].body = "날짜와 시간은 추후 안내합니다.";
+ assert.equal(publicBulletinCalendarSource(value).rows[0].schedule.allDay, true);
+ value.content.sections[1].rows[0].body = "RSVP 마감은 1월 7일 저녁 6시반입니다.";
+ assert.equal(publicBulletinCalendarSource(value).rows[0].schedule.date, "2027-01-08");
 });
 test("calendar merges bulletin and manual duplicates without changing stored records",()=>{
  const source=publicBulletinCalendarSource(snapshot([row("a"),row("b","성탄예배"),row("c","성탄 예배","")]));
