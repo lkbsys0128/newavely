@@ -106,10 +106,8 @@ export function PastoralOverview({ day, adsHref, sermons, mail, data }: {
           {contacts !== undefined && <Link className={css.row} prefetch={false} href="/pastoral/care">
             <Phone size={17} aria-hidden /><strong>{t("pastoralAssigned")}</strong>
             <small>{contacts ? <>
-              <span>{t(contacts.scope === "recent" ? "pastoralRecordsRecent" : contacts.scope === "records"
-                ? "pastoralRecordsTotal" : "pastoralAssignedTotal").replace("{count}", String(contacts.total))}</span>{" · "}
-              <span>{t(contacts.scope === "people" ? "pastoralAssignedNeeded" : "pastoralRecordsNeeded")
-                .replace("{count}", String(contacts.needed))}</span>
+              <span>{t("pastoralAssignedTotal").replace("{count}", String(contacts.total))}</span>{" · "}
+              <span>{t("pastoralAssignedNeeded").replace("{count}", String(contacts.needed))}</span>
             </> : t("pastoralUnavailable")}</small>
             <ChevronRight size={16} aria-hidden />
           </Link>}

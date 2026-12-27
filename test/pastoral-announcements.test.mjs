@@ -83,7 +83,7 @@ test("the owner can open the pastoral landing page while personal links require 
       }) },
       "@/lib/supabase/request-auth": { getRequestAuth: async () => ({ supabase: { rpc: name => {
         if (name === "read_prayer_team_requests") return { select: () => ({ data: [] }) };
-        if (name === "pastoral_followups") return { data: [] };
+        if (name === "pastoral_contacts") return { data: { total: 0, needed: 0 } };
         assert.equal(name, "read_weekly_announcements");
         reads++;
         return { data: { approved: false } };
@@ -135,11 +135,19 @@ test("database gates pastoral access, reviews archive rows and pins managed appr
       grant usage on schema auth to anon,authenticated;`);
     await db.exec(read("test/sql/storage-fixture.sql"));
     await db.exec(read("db/schema.sql"));
+    const contactsSql = read("db/124_pastoral_contacts.sql");
+    assert.ok(read("db/schema.sql").includes(contactsSql.trim()));
+    await db.exec(contactsSql);
     await db.exec(read("db/003_audit_logs.sql").split("create or replace function record_audit_log")[0]);
     const get = async (sql, args = []) => (await db.query(sql, args)).rows[0].value;
     const day = await get(`with d as (select (now() at time zone 'America/Los_Angeles')::date as day)
       select (day+7-extract(isodow from day)::int)::text as value from d`);
     const actor = account => db.exec(`reset role; set role authenticated; set request.jwt.claim.sub='${account}'`);
+    const contacts = (page = null) => get("select public.pastoral_contacts($1) as value", [page]);
+    for (const role of ["anon", "authenticated", "service_role"]) {
+      assert.equal(await get("select has_function_privilege($1,'public.pastoral_contacts(integer)','execute') as value",
+        [role]), role === "authenticated");
+    }
     const readWeek = () => get("select public.read_weekly_announcements($1) as value", [day]);
     const edit = (action, revision, source = null, rows = null) =>
       get("select public.manage_weekly_announcements($1,$2,$3,$4,$5) as value",
@@ -154,6 +162,7 @@ test("database gates pastoral access, reviews archive rows and pins managed appr
     await db.query("insert into app_private.worship_team_assignments(member_id,team) values($1,'service'),($2,'admin')", [team, administration]);
     await db.query("insert into public.care_followups(member_id,assigned_to_member_id,note) values($1,$2,'private care notes')", [member, pastor]);
     await actor(member);
+    await assert.rejects(() => contacts(), /forbidden/);
     await assert.rejects(readWeek, /forbidden/);
     await assert.rejects(() => get("select public.pastoral_followups() as value"), /forbidden/);
     await actor(administration);
@@ -170,6 +179,7 @@ test("database gates pastoral access, reviews archive rows and pins managed appr
     assert.equal((await readWeek()).editor, false);
     await assert.rejects(() => edit("save", 1, "app", [row]), /forbidden/);
     await actor(owner);
+    await assert.rejects(() => contacts(1), /forbidden/);
     assert.equal((await readWeek()).approver, true);
     assert.equal((await get("select public.read_weekly_announcements($1::date+7) as value", [day])).approver, false);
     await assert.rejects(() => edit("approve", 0), /changed/);
@@ -179,6 +189,40 @@ test("database gates pastoral access, reviews archive rows and pins managed appr
     const care = await get("select public.pastoral_followups() as value");
     assert.equal(care[0].name, "Member");
     assert.doesNotMatch(JSON.stringify(care), /private care notes/);
+    assert.deepEqual(await contacts(), { total: 1, needed: 1 });
+    await assert.rejects(() => contacts(0), /invalid page/);
+    await db.exec("reset role");
+    await db.query(`insert into public.members(id,name,status) values
+      ($1,'Member','care'),($2,'Inactive','inactive')`, [id(7), id(8)]);
+    await db.query(`insert into public.care_followups(member_id,assigned_to_member_id,status,note,created_at) values
+      ($1,$2,'needed','private',now()-interval '2 days'),
+      ($1,$2,'contacted','private',now()+interval '1 hour'),
+      ($3,$2,'prayer','private',now()-interval '1 day'),
+      ($3,$2,'contacted','private',now()),
+      ($3,$4,'needed','private',now()),
+      ($4,$2,'resolved','private',now()),
+      ($5,$2,'needed','private',now())`, [member, pastor, id(7), owner, id(8)]);
+    await actor(pastor);
+    assert.deepEqual(await contacts(), { total: 2, needed: 1 });
+    const first = await contacts(1);
+    assert.deepEqual(first.items.map(r => [r.name, r.status]), [["Member", "needed"], ["Member", "contacted"]]);
+    assert.deepEqual(Object.keys(first.items[0]).sort(), ["id","name","phone","status"]);
+    assert.equal(first.items[0].id, care[0].id);
+    assert.equal(first.hasNext, false);
+    await db.exec("reset role");
+    await db.query(`with more as (
+      insert into public.members(name,status) select 'Same','active' from generate_series(1,50) returning id
+    ) insert into public.care_followups(member_id,assigned_to_member_id,note)
+      select id,$1,'private' from more`, [pastor]);
+    await actor(pastor);
+    assert.deepEqual(await contacts(), { total: 52, needed: 51 });
+    const a = await contacts(1), b = await contacts(2);
+    assert.equal(a.items.length, 50);
+    assert.equal(a.hasNext, true);
+    assert.equal(b.items.length, 2);
+    assert.equal(b.hasNext, false);
+    assert.equal(new Set([...a.items, ...b.items].map(r => r.id)).size, 52);
+    assert.deepEqual(await contacts(3), { items: [], hasNext: false });
     assert.equal((await edit("approve", 1)).approved, true);
     await assert.rejects(() => get("select public.read_managed_announcement_snapshot($1) as value", [day]), /permission denied/);
     await actor(operator);

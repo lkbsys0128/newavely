@@ -190,6 +190,7 @@ PostgreSQL 17 이상에서 119 다음에 아래 순서로 테스트 DB 검증 �
 2. `db/121_attendance_policy_alignment.sql`: 동일한 출석 관리 정책만 하나로 정리합니다. 웰컴팀의 직접 출석 기록 조회는 본인으로 제한하며 추가 출석 보정은 유지합니다.
 3. `db/122_public_default_privileges.sql`: postgres가 public에 만드는 테이블·시퀀스·함수의 API 역할 자동 부여를 중단합니다. 함수의 전역 PUBLIC 실행 권한은 별도로 회수해야 합니다.
 4. `db/123_owner_announcement_approval.sql`은 최고관리자에게 이번 주일 광고 확정 권한을 추가합니다. 목회실 개별 권한이나 돌봄 정보 접근 범위는 변경하지 않습니다.
+5. `db/124_pastoral_contacts.sql`을 앱 배포 전에 적용합니다. 목회실 권한자 본인에게 배정된 미완료 연락 중 활성·돌봄 멤버를 ID 기준으로 집계합니다. 한 건이라도 연락 필요이면 우선 표시하며, 같은 우선순위에서는 최신 기록을 사용합니다. 요약은 인원수만, 상세는 50명씩 반환합니다. 기존 연락 이력은 변경하지 않습니다.
 
 신규 설치는 최신 `db/schema.sql`을 사용합니다. [Database drift](docs/role-lab.md#database-drift)는 기존 GitHub Secrets만 사용하며 앱 환경변수는 추가하지 않습니다.
 
