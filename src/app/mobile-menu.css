@@ -1,5 +1,15 @@
 .header-actions > .header-account-tool { display: contents; }
 
+/* Keep the logo centered and the help label visible when all three actions are present. */
+@media (max-width: 460px) {
+  .brand-header { position: relative; }
+  .header-actions .nav-tool-inbox {
+    position: absolute;
+    inset-inline-start: calc(44px + 3px);
+  }
+  .header-actions .nav-tool-inbox[data-tooltip]::after { left: 0; right: auto; }
+}
+
 html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
   overflow: hidden;
   overscroll-behavior: none;

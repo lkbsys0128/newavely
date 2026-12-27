@@ -206,6 +206,23 @@ test("a ministry landing opens only for an authorized team and links to its exis
   ]);
 });
 
+test("page help is the rightmost header action with and without notifications", () => {
+  const app = appModuleLoader({ mocks: {
+    "next/navigation": { usePathname: () => "/guide", useRouter: () => ({}), useSearchParams: () => new URLSearchParams() },
+  } });
+  const { NavigationMenu } = app("src/components/navigation-tools.tsx");
+  for (const signedIn of [false, true]) {
+    const $ = load(renderToStaticMarkup(createElement(NavigationMenu, {
+      signedIn, items: [], inboxMember: signedIn ? "fixture" : undefined, authEnabled: false,
+      initialTextSize: "default", canManageSeasonal: false,
+    })));
+    const actions = $(".brand-header .header-actions .nav-tool");
+    assert.equal(actions.length, signedIn ? 3 : 2);
+    assert.equal(actions.last().attr("aria-controls"), "page-help");
+    assert.equal($('button[aria-controls="page-help"]').length, 1);
+  }
+});
+
 test("menu keeps the current account and preference controls", () => {
   for (const tag of ["LanguageToggle", "ThemeToggle", "PersonalSeasonalControl", "SeasonalThemeControl"]) {
     assert.match(tools, new RegExp(`<${tag} compact`));
