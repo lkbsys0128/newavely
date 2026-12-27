@@ -177,7 +177,7 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
   const stageLabels=[
     {id:"setup",label:t("mcSetup")}, {id:"edit",label:t("mcEdit")}, {id:"review",label:t("mcFinish")},
   ];
-  const feedbackText=error || message;
+  const feedbackText=error || (message==="mcSermonLoaded" ? undefined : message);
   const aiHelp=<>
     <AiSkillGuide kind="host"/>
     {field("instructions","mcRequest")}
@@ -228,7 +228,10 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
           <div className={css.hostFields}>
             <div className={css.pair}>{field("title","mcTitle")}{field("passage","mcPassage")}</div>
             {sermonInfo && (sermonInfo.title!==host.title || sermonInfo.passage!==host.passage) &&
-              <button type="button" className={css.hostAction} onClick={()=>update(sermonInfo)}>{t("mcRefresh")}</button>}
+              <button type="button" className={css.hostAction} onClick={()=>{update(sermonInfo);setMessage("mcSermonLoaded");}}>
+                {t("mcRefresh")}
+              </button>}
+            {message==="mcSermonLoaded" && <small className={css.saved} role="status">{t(message)}</small>}
             <label>{t("mcGreetingText")}
               <input value={host.greeting} placeholder={topic} maxLength={500}
                 onChange={e=>update({greeting:e.target.value})}/>
