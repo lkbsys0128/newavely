@@ -5,7 +5,6 @@ import { Check, Circle, MessageSquare } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { useLanguage } from "@/components/language-provider";
-import { HealthInputHint } from "@/components/health-input-hint";
 import type { MessageKey } from "@/lib/i18n";
 import type { AttendanceEvent, Member } from "@/lib/types";
 import { attendanceNote, attendanceReasonInputCategories, type AttendanceFollowupDetails, type AttendanceReasonFilter } from "@/lib/attendance-followup";
@@ -217,7 +216,6 @@ export function AttendanceReasonFields({ member, attendanceDate, events, focusEv
   focusEventId?: string;
 }) {
   const { t } = useLanguage();
-  const noteGuidanceId = useId();
   const [eventId, setEventId] = useState(() => (
     events.find((event) => event.id === focusEventId) ??
     events.find((event) => !member.attendanceHistory.some((record) => record.eventId === event.id && record.status === "present")) ??
@@ -247,8 +245,7 @@ export function AttendanceReasonFields({ member, attendanceDate, events, focusEv
       <input name="excuseEndDate" type="date" defaultValue={record?.excuseEndDate || attendanceDate} />
     </label>
     <label key={eventId + "-note"} className="reason-note-field">{t("atNote")}
-      <textarea name="note" defaultValue={text} aria-describedby={noteGuidanceId} />
+      <textarea name="note" defaultValue={text} />
     </label>
-    <HealthInputHint id={noteGuidanceId} className={css.reasonScope} />
   </>;
 }

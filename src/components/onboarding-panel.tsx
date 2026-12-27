@@ -1,6 +1,5 @@
 "use client";
 
-import { HealthInputHint } from "@/components/health-input-hint";
 
 import Link from "next/link";
 import { useActionState, useId, useState } from "react";
@@ -71,10 +70,9 @@ export function OnboardingPanel({ user, memberLinkRequests }: {
               required
               value={note}
               onChange={(event) => setNote(event.target.value)}
-              aria-describedby={`${noteId}-instructions ${noteId}-examples ${noteId}-privacy`}
+              aria-describedby={`${noteId}-instructions ${noteId}-examples`}
             />
             <p id={`${noteId}-examples`} className="meta">{t("registrationNoteExamples")}</p>
-            <HealthInputHint id={`${noteId}-privacy`} />
             <Link href="/privacy" prefetch={false} className="home-privacy-link">{t("privacyLink")}</Link>
             {state.message ? <p className="action-message error" role="alert">
               {locale === "ko" ? state.message : t("registrationRequestError")}
