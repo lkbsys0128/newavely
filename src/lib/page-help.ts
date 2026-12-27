@@ -40,7 +40,7 @@ const guides = {
     ["화면별 도움말", "다른 페이지에서도 상단 ‘사용법’을 누르면 그 화면의 기능을 볼 수 있어요.", "Page help", "Select Help on any page for tips specific to that screen."],
     preferences),
   "/bulletin": guide("주보", "Bulletin",
-    ["예배 순서", "예배 순서에서 설교 제목과 성경 본문을 확인하세요.", "Service order", "Check the sermon title and Scripture in the order of worship."],
+    ["예배 순서", "‘경배와 찬양’을 펼치면 곡 목록이 보여요. 성경 본문과 설교 제목도 확인하세요.", "Service order", "Expand Praise & Worship to see the song list. You can also find the Scripture passage and sermon title here."],
     ["광고와 일정", "광고에서 신청 링크를 열고, 달력에서 날짜를 눌러 행사 내용을 보세요.", "News and events", "Follow sign-up links in announcements or select a calendar date for details."],
     ["나눔", "나눔 탭에서 설교를 돌아보며 질문을 읽어 보세요.", "Discussion", "Open the discussion tab for questions about the sermon."]),
   sermonText: guide("영문 설교", "English sermon",
