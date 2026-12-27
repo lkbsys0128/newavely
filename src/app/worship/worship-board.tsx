@@ -369,7 +369,7 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
 
     {dashboard && <WorshipOverview week={week} current={current} hrefFor={hrefFor} beforeNavigate={beforeNavigate} />}
     {team && <WorshipTeamShortcuts team={team} shortcuts={shortcuts} preview={!!preview} beforeNavigate={beforeNavigate} />}
-    {team === "service" && songExports && <WorshipSongDownloads day={day} source={songExports}
+    {team === "service" && songExports && <WorshipSongDownloads key={`${day}:${songExports.version}`} day={day} source={songExports}
       previewSongs={preview ? previewSongs : undefined} />}
     {musicPlan && <WorshipMusicEditor initial={musicPlan} previous={tasks.music} original={week.links?.music}
       preview={!!preview} onChange={(editing, dirty) => { setMusicEditing(editing); setMusicDirty(dirty); }}

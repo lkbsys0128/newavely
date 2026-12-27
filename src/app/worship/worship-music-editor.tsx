@@ -6,8 +6,10 @@ import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import type { Task } from "@/lib/weekly-worship";
 import { emptyWorshipSong, worshipMusicLink, worshipSongLimit, type WorshipMusicPlan, type WorshipSong } from "@/lib/worship-music";
-import { splitWorshipFlow } from "@/lib/worship-song-flow";
-import { MusicImportReview, SongSequence } from "./worship-music-import";
+import { splitWorshipFlow, worshipPartTone } from "@/lib/worship-song-flow";
+import { SongSequence, TrackTitle } from "./worship-sequence";
+import sequence from "./worship-sequence.module.css";
+import { MusicImportReview } from "./worship-music-import";
 import { parseMusicDocument, type MusicImport } from "@/lib/worship-music-import";
 import { importMusicDocument, readWorshipMusicPlan, saveWorshipMusicPlan } from "./music-actions";
 import { WorshipFlowEditor } from "./worship-flow-editor";
@@ -72,10 +74,10 @@ function WorshipSongLyrics({ song }: { song: WorshipSong }) {
   const groups = [...new Set(splitWorshipFlow(song.flow))].filter(label => lyrics.get(label)?.trim());
   if (!groups.length) return null;
   return <details className={css.detail}>
-    <summary>{t("worshipMusicPartLyrics")}</summary>
+    <summary className={css.lyricToggle}>{t("worshipMusicPartLyrics")} · {groups.length}</summary>
     <dl className={css.lyrics}>
       {groups.map(label => <div key={label}>
-        <dt>{label}</dt><dd>{lyrics.get(label)}</dd>
+        <dt className={sequence.tone} data-tone={worshipPartTone(label)}>{label}</dt><dd>{lyrics.get(label)}</dd>
       </div>)}
     </dl>
   </details>;
@@ -262,8 +264,8 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
       </fieldset>
     </form> : <>
       {plan.songs.length ? <ol className={css.songs}>{plan.songs.map((song, index) => <li key={index}>
-        <div className={css.track}><span>{index + 1}.</span><strong>{song.title}</strong>{song.key && <small>{song.key}</small>}</div>
-        {song.flow && <SongSequence flow={song.flow}/>}
+        <TrackTitle title={song.title} index={index} songKey={song.key} />
+        {song.flow && <SongSequence parts={splitWorshipFlow(song.flow)}/>}
         <WorshipSongLyrics song={song} />
         {(worshipMusicLink(song.scoreUrl) || worshipMusicLink(song.referenceUrl)) && <div className={css.links}>
           {(["scoreUrl", "referenceUrl"] as const).flatMap(field => {

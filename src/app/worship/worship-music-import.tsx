@@ -4,20 +4,9 @@ import { useState } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { mergeMusicImport, type MusicImport } from "@/lib/worship-music-import";
 import type { WorshipSong } from "@/lib/worship-music";
-import { splitWorshipFlow, worshipMeasures } from "@/lib/worship-song-flow";
+import { splitWorshipFlow } from "@/lib/worship-song-flow";
+import { SongSequence } from "./worship-sequence";
 import css from "./worship-music.module.css";
-
-export function SongSequence({ flow }: {flow: string}) {
-  const {t, locale} = useLanguage();
-  return <p className={css.sequence}>{splitWorshipFlow(flow).map((part, i) => {
-    const measure = worshipMeasures(part);
-    return <span key={i}>
-      {i > 0 && <span aria-hidden> → </span>}
-      {measure?.name ?? part}
-      {measure?.bars && <small> {measure.bars}{locale === "ko" ? "" : " "}{t("musicDocUnit")}</small>}
-    </span>;
-  })}</p>;
-}
 
 export function MusicImportReview({source, existing, memo, apply, cancel}: {
   source: MusicImport; existing: WorshipSong[]; memo: string; apply: (songs: WorshipSong[], memo: string) => void; cancel: () => void;
@@ -51,9 +40,9 @@ export function MusicImportReview({source, existing, memo, apply, cancel}: {
             <small>{t(retained ? "musicDocLocal" : !before ? "musicDocNew" :
               before.flow===song.flow ? "musicDocSame" : "musicDocUpdated")}</small>
           </div>
-          <SongSequence flow={song.flow}/>
+          <SongSequence parts={splitWorshipFlow(song.flow)}/>
           {before?.flow && before.flow !== song.flow && <details className={css.detail}>
-            <summary>{t("musicDocBefore")}</summary><SongSequence flow={before.flow}/>
+            <summary>{t("musicDocBefore")}</summary><SongSequence parts={splitWorshipFlow(before.flow)}/>
           </details>}
           {retained && <label className={css.replace}>
             <input type="checkbox" checked={!excluded.includes(i)} aria-label={t("musicDocKeep")+" · "+song.title}

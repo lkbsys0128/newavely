@@ -34,7 +34,7 @@
 .feedback, .flow, .memo p { margin: 8px 0 0; }
 .flow, .memo p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .songs { padding: 0; margin: 6px 0; list-style: none; }
-.songs > li { min-width: 0; padding-block: 9px; border-bottom: 1px solid var(--line); }
+.songs > li { min-width: 0; padding-block: 16px 10px; border-bottom: 1px solid var(--line); }
 .track strong { min-width: 0; overflow-wrap: anywhere; }
 .memo { margin-block: 12px; }
 .links { margin-top: 8px; }
@@ -60,7 +60,7 @@
 .detail { margin-top: 6px; }
 .detail summary { cursor: pointer; font-size: .875rem; }
 .lyrics { display: grid; gap: 12px; margin-block: 8px; font-size: .875rem; }
-.lyrics dt { font-weight: var(--font-weight-ui); }
+.lyrics dt { color: var(--part-ink); overflow-wrap: anywhere; font-weight: var(--font-weight-ui); }
 .lyrics dd { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; margin-top: 8px; }
 .actions { justify-content: flex-end; }
@@ -78,9 +78,13 @@
 .review li { padding-block: 14px; }
 .review li > small, .review summary { color: var(--secondary-ink); }
 .review li [role="alert"] { color: var(--danger); margin-bottom: 0; }
-.sequence { display: flex; flex-wrap: wrap; margin: 6px 0; font-size: .9rem; line-height: 1.8; }
-.sequence > span { overflow-wrap: anywhere; }
-.sequence span[aria-hidden] { color: var(--muted); margin-inline: 4px; }
-.sequence small { color: var(--interaction-selected-ink); font-weight: var(--font-weight-ui); }
+.detail .lyricToggle {
+  min-height: 44px;
+  line-height: 1.5;
+  padding-block: 12px;
+  font-size: .8125rem;
+  color: var(--secondary-ink);
+}
+.lyricToggle:hover { color: var(--ink); }
 .replace { display: flex; align-items: center; gap: 8px; min-height: 44px; }
 .replace input { width: 18px; height: 18px; accent-color: var(--accent); }
