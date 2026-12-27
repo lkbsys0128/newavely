@@ -36,7 +36,14 @@ async function careLists(db: Client, today: string, viewer: Navigation) {
 async function assigned(db: Client) {
   const { data, error } = await db.rpc("pastoral_followups");
   if (error || !Array.isArray(data)) return null;
-  return { needed: data.filter(item => item.status === "needed").length, total: data.length };
+  // The RPC identifies follow-ups, not members. Repeated names may be different people.
+  const names = new Set(data.map(item => item.name));
+  const scope = data.length === 50 ? "recent" : names.size === data.length ? "people" : "records";
+  return {
+    total: data.length,
+    needed: data.filter(item => item.status === "needed").length,
+    scope,
+  };
 }
 
 async function requests(db: Client, today: string) {
