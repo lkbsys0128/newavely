@@ -5,7 +5,7 @@
   border-block: 1px solid var(--line);
 }
 
-.header, .header > div, .track, .actions, .links, .controls {
+.header, .headerTitle, .headerActions, .track, .actions, .links, .controls {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -27,10 +27,12 @@
 .section .confirmButton { min-block-size: 48px; }
 .textButton svg { flex-shrink: 0; }
 
-.header { justify-content: space-between; }
+.header { justify-content: space-between; gap: 4px 12px; }
+.headerTitle { align-items: baseline; }
+.headerActions { justify-content: flex-end; }
 .header h2 { margin: 0; font-size: 1rem; font-weight: var(--font-weight-ui); }
 .header small, .track small, .track > span { color: var(--muted); }
-.header small[data-ready="true"] { color: var(--interaction-selected-ink); }
+.header small[data-ready="true"] { color: var(--accent-3); }
 .feedback, .flow, .memo p { margin: 8px 0 0; }
 .flow, .memo p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .songs { padding: 0; margin: 6px 0; list-style: none; }
