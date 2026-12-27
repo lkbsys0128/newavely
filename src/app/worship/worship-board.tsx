@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowLeft, BookOpen, ChevronDown, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleDashed, Clock3, RefreshCw, X, ExternalLink, CloudDownload, ScanSearch } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleDashed, Clock3, RefreshCw, X, ExternalLink, CloudDownload, ScanSearch } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import { isSunday, labels, recentSteps, shiftWeek, stateLabels, states, steps,
@@ -15,6 +15,7 @@ import { tasksForWorshipView, worshipHref, worshipTeamIds, worshipTeams,
   type WorshipPreviewParams, type WorshipTeam, type WorshipView } from "@/lib/worship-workspaces";
 import { WorshipOverview, WorshipTeamShortcuts } from "./worship-overview";
 import { readWorshipTeamWeek, refreshWorshipWeek, setNextWorshipOpen, worshipAction } from "./actions";
+import { scriptIssue, type ScriptPosition } from "@/lib/worship-mc";
 import type { Fallback } from "@/lib/worship-script-ai";
 import { ScriptWriter, type ScriptSample } from "./script-writer";
 import { CopyScript, ScriptText } from "./script-reader";
@@ -73,6 +74,7 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
   const [musicDirty, setMusicDirty] = useState(false);
   const [fallbacks,setFallbacks]=useState<Fallback[]>([]);
   const [notice,setNotice]=useState<MessageKey>();
+  const [position,setPosition]=useState<ScriptPosition>();
   const [error,setError]=useState<MessageKey>();
   const { day, tasks } = week;
   const editor = week.editor && day >= current;
@@ -104,6 +106,8 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
         if (saved.day !== initial.day || saved.editor !== initial.editor) return;
         setWeek(saved);
         if (task) setDraft(taskFields(saved, task));
+        if (task==="script") setOpen(saved.tasks.script?.state==="done" && saved.tasks.script.published &&
+          !needsReview(saved,task) && adsConfirmed(saved) ? undefined : task);
       } catch {
         // Preview storage can be unavailable in a protected browser context.
       }
@@ -146,7 +150,7 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
       if (stopped || running || document.hidden || !navigator.onLine) return;
       running=true;
       try {
-        const result = scopedTeam ? await readWorshipTeamWeek(day, scopedTeam)
+        const result:Awaited<ReturnType<typeof worshipAction>> = scopedTeam ? await readWorshipTeamWeek(day, scopedTeam)
           : early ? await worshipAction({day}) : await refreshWorshipWeek();
         if (stopped || document.hidden) return;
         if ("error" in result) {
@@ -231,6 +235,7 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
     if (busy || (!key && !canLeave())) return;
     setBusy(true);
     setChecking(sync);
+    setPosition(undefined);
     setError(undefined);
     setNotice(undefined);
     try {
@@ -249,16 +254,21 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
               sheetError:undefined,sheetIssue:undefined},
             basis:{...week.basis,ads:digest,bulletin:digest,adSlides:digest,script:digest}};
         }
+        if (key==="script" && publish && draft.host) {
+          const issue=scriptIssue(draft.host,draft.script ?? "",preview,setPosition);
+          if (issue) {setError(issue);return;}
+        }
         if (key && update && editor) {
           const task:Task={...draft,state:update.state,published:publish?draft.script:tasks[key]?.published, note:draft.note.trim(), assignee:draft.assignee.trim(),
             revision:update.revision+1, basis:update.basis, at:new Date().toISOString(), who:t("wwDemo")};
           next={...next,tasks:{...next.tasks,[key]:task},versions:key==="script"?[task,...(next.versions ?? [])]:next.versions};
         }
       } else {
-        const result = scopedTeam ? await readWorshipTeamWeek(day, scopedTeam)
+        const result:Awaited<ReturnType<typeof worshipAction>> = scopedTeam ? await readWorshipTeamWeek(day, scopedTeam)
           : await worshipAction({day,update,sync:sync ? week.sourceRevision ?? 0 : undefined});
         if ("error" in result) {
           if (result.error==="wwForbidden") window.location.replace("/");
+          setPosition(result.position);
           setError(result.error);
           return;
         }
@@ -270,7 +280,8 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
       setVerified(false);
       if (hostPage && !publish) {
         setDraft(fields(next.tasks.script));
-        setOpen("script");
+        setOpen(next.tasks.script?.state==="done" && next.tasks.script.published &&
+          !needsReview(next,"script") && adsConfirmed(next) ? undefined : "script");
       } else setOpen(undefined);
       setNotice(syncDeferred ? "worshipSyncSourceSaved" : key ? "wwSaved" : "wwRefreshed");
     } catch {
@@ -283,14 +294,14 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
 
   const sources = <div className={css.sources}>
     <small>{checked ? <>{t("wwChecked")} <time dateTime={checked}>{stamp({at:checked})} PT</time></> : t("wwUnchecked")}</small>
-    <button className={hostPage ? css.hostAction : css.icon} type="button" disabled={busy} onClick={()=>change()}
-      title={t("wwReload")} aria-label={t("wwReload")}><RefreshCw size={17} aria-hidden />{hostPage && t("wwReload")}</button>
+    <button className={css.icon} type="button" disabled={busy} onClick={()=>change()}
+      title={t("wwReload")} aria-label={t("wwReload")}><RefreshCw size={17} aria-hidden /></button>
     {canDiagnose && <a href={"/worship?date="+day+"&diagnose=1"} target="_blank" rel="noopener noreferrer">
       <ScanSearch size={16} aria-hidden/>{t("wwDiagnose")}
     </a>}
     {editor && <button type="button" disabled={busy} onClick={()=>change(undefined,true)}
       title={t(preview?"wwSampleSync":"wwSync")}>
-      <CloudDownload size={16} aria-hidden/>{t(checking?"wwSyncing":hostPage?"mcLoadSources":"wwSync")}
+      <CloudDownload size={16} aria-hidden/>{t(checking?"wwSyncing":"wwSync")}
     </button>}
   </div>;
   const heading = team ? worshipTeams[team].title : task ? (task === "script" ? "wwScriptText" : labels[task][0]) : "wwTitle";
@@ -348,10 +359,10 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
         </div>
       </div>}
       <span className={notice === "worshipSyncSourceSaved" ? css.sheetWarning : css.sr}
-        role="status">{notice && t(notice)}</span>
+        role="status">{notice && t(hostPage && notice==="wwSaved" && !open ? "mcShareDone" : notice)}</span>
       {!hostPage && sources}
       {materials?.sheetIssue && <p className={css.sheetWarning} role="status">{t(sheetErrorLabel(materials.sheetIssue))}</p>}
-      {incomplete && <small role="status">{t("wwPartial")}</small>}
+      {incomplete && !hostPage && <small role="status">{t("wwPartial")}</small>}
       {refreshFailed && day>=current && <small role="status">{t("wwRefreshFailed")}</small>}
       {error && (!open || (hostPage && !editor)) && <p role="alert">{t(error)}</p>}
     </header>
@@ -367,15 +378,7 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
         else setWeek(current => ({ ...current, tasks: { ...current.tasks, music } }));
       }} />}
     {hostPage && <section className={`${css.panel} ${css.hostPage}`}>
-      <div className={css.byline}>
-        <span>{script?.assignee && t("wwMC")+" · "+script.assignee}</span>
-        {editor && <details className={css.guide}>
-          <summary><BookOpen size={16} aria-hidden/>{t("mcGuide")}<ChevronDown size={15} aria-hidden/></summary>
-          <ol>{(["mcGuidePrepare","mcGuideEdit","mcGuideShare"] as const).map(key=><li key={key}>{t(key)}</li>)}</ol>
-        </details>}
-      </div>
       {notice==="mcOverwriteSaved" && <>
-        <p className={css.saved}>{t(notice)}</p>
         {fallbacks.length>0 && <aside className={css.warning}>
           <strong>{t("mcFallbackSaved")}</strong>
           {fallbacks.map(({index,reason})=><p key={index}>
@@ -383,17 +386,23 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
           </p>)}
         </aside>}
       </>}
-      {notice==="wwSaved" && !open && <small role="status">{t("mcShareDone")}</small>}
       {notice==="wwRefreshed" && <small role="status">{t(notice)}</small>}
       {finalScript && (!editor || !open) && <div className={css.finalReader}>
-        <div className={css.readTools}><ScriptReader text={finalScript}/><CopyScript text={finalScript} labelled/></div>
-        <small>{t("mcFullscreenHint")}</small>
-        {editor && isCurrent && <ScriptWriter onOverwrite={onOverwrite} sample={scriptSample} key={JSON.stringify([script?.revision,week.basis?.script])} week={week} previous={finalScript} preview={preview} busy={busy} setBusy={setBusy}
+        <div className={css.hostToolbar}>
+          <span>{t("mcLive")}</span>
+          <CopyScript text={finalScript}/>
+          {editor && isCurrent && <button type="button" className={css.hostAction} disabled={busy}
+            onClick={()=>toggle("script")}>{t("edit")}</button>}
+          <ScriptReader text={finalScript}/>
+        </div>
+        {editor && isCurrent && <details className={css.regenerate}>
+          <summary>{t("mcRegenerate")}</summary>
+          <ScriptWriter onOverwrite={onOverwrite} sample={scriptSample} key={JSON.stringify([script?.revision,week.basis?.script])} week={week} previous={finalScript} preview={preview} busy={busy} setBusy={setBusy}
           apply={(next,value,host)=>{
             updateWeek(next);
             setDraft({...fields(next.tasks.script),script:value,host,state:"review"});
             setOpen("script");setNotice(undefined);setError(undefined);
-          }}/>}
+          }}/></details>}
         <ScriptText text={finalScript}/>
       </div>}
       {!editor ? <>
@@ -401,22 +410,14 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
         {script?.note && <><strong>{t("wwNote")}</strong><p>{script.note}</p></>}
       </> : open==="script" ? <form onSubmit={event=>event.preventDefault()}>
         <fieldset disabled={busy}>
-          <ScriptEditor onOverwrite={onOverwrite} sample={scriptSample} key={JSON.stringify([script?.revision,checked,week.basis?.script,materials?.digest,adsConfirmed(week)])}
+          <ScriptEditor position={error?position:undefined} closePublished={()=>toggle("script")} onOverwrite={onOverwrite} sample={scriptSample} key={JSON.stringify([script?.revision,checked,week.basis?.script,materials?.digest,adsConfirmed(week)])}
             week={week} current={isCurrent} preview={preview} refreshBasis={updateWeek} draft={draft} busy={busy} setBusy={setBusy}
             setDraft={value=>{setDraft(value);setError(undefined);setNotice(undefined);}}
             clean={JSON.stringify(draft)===JSON.stringify(fields(script))}
-            saved={notice==="wwSaved"} error={error} save={()=>change("script")}
+            error={error} save={()=>change("script")}
             reload={()=>change()} sync={()=>change(undefined,true)} publish={()=>change("script",false,true)} />
         </fieldset>
-      </form> : <button type="button" className={css.hostAction} disabled={busy}
-        onClick={()=>toggle("script")}>{t("mcEditAgain")}</button>}
-      <details className={css.materialTools}>
-        <summary>{t("mcSources")}</summary>
-        {sources}
-        {week.links?.script && <a href={week.links.script} target="_blank" rel="noopener noreferrer">
-          {t("wwSource")} <ExternalLink size={14} aria-hidden /></a>}
-        {script && <small>{t("mcLastSaved")} · {script.who && script.who+" · "}<time dateTime={script.at}>{stamp(script)} PT</time></small>}
-      </details>
+      </form> : null}
     </section>}
     {!hostPage && shownTasks.length > 0 && <section className={css.section}>
       <h2>{t(team ? "wwTeamTasks" : "wwTaskDetails")}</h2>

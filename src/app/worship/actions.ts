@@ -10,7 +10,7 @@ import { announcements, effectiveAnnouncements, checkWorshipSources, withLinks, 
 import { adsConfirmed, canDraftFromSheet, sheetErrorLabel, usesAds } from "@/lib/worship-materials";
 import { isSunday, shiftWeek, states, steps, type Week } from "@/lib/weekly-worship";
 
-import { draftFromAnnouncements, matchesAnnouncementRoster, hostFields, hostSchema, scriptIssue, sameFacts, incomplete, type Host, type Scope } from "@/lib/worship-mc";
+import { draftFromAnnouncements, matchesAnnouncementRoster, hostFields, hostSchema, scriptIssue, sameFacts, incomplete, type Host, type Scope, type ScriptPosition } from "@/lib/worship-mc";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { applyPolish, polishSources } from "@/lib/worship-mc-polish";
 import { prepareScript, reviewScriptReply, assembleScript } from "@/lib/worship-script-ai";
@@ -31,7 +31,7 @@ const request = z.object({
 }).strict();
 
 export async function worshipAction(input: z.input<typeof request>): Promise<
-  {week: Week; syncDeferred?: boolean} | {error: MessageKey}> {
+  {week: Week; syncDeferred?: boolean} | {error: MessageKey; position?:ScriptPosition}> {
   const parsed = request.safeParse(input);
   if (!parsed.success) return {error:"wwError"};
   const {day, update, sync} = parsed.data;
@@ -71,8 +71,9 @@ export async function worshipAction(input: z.input<typeof request>): Promise<
           if (!task || task.revision!==update.revision || task.state!=="review" || task.script!==update.script) return {error:"wwConflict"};
           if (!update.host || update.host.source!==week.basis.script) return {error:"wwChanged"};
           if (!matchesAnnouncementRoster(update.host,sheet.rows)) return {error:"mcNames"};
-          const issue=scriptIssue(update.host,update.script ?? "",sheet.rows);
-          if (issue) return {error:issue} as const;
+          let position:ScriptPosition | undefined;
+          const issue=scriptIssue(update.host,update.script ?? "",sheet.rows,at=>{position=at;});
+          if (issue) return {error:issue,...(position && {position})};
           const result=await createServiceRoleClient().rpc("review_worship_script",{
             p_day:day,p_revision:update.revision,p_user:user.id,
           });
