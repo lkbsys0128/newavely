@@ -337,6 +337,8 @@ DB migration을 추가하면:
 - `db/schema.sql` 반영
 - `README.md` migration 순서 반영
 - 필요한 테스트 추가
+- 운영과 역할 체험 DB의 함수 기본 권한이 다를 수 있습니다. 새 RPC는 인자 타입까지 명시해 `PUBLIC`, `anon`, `authenticated`, `service_role` 실행 권한을 회수한 뒤 필요한 역할에만 부여하세요. 기존 RPC를 교체할 때도 이전 권한이 유지되므로 실제 호출 주체와 대조합니다. 전역 기본 권한 변경으로 해결하지 않습니다.
+- 사용자 세션 전용 RPC와 서버 전용 RPC를 구분해 `has_function_privilege`로 두 DB의 실제 실행 권한을 검증하고, 함수 내부 권한 검사도 테스트합니다. 예: 116의 개별 권한 RPC 3개는 `authenticated`만, 115의 중보기도 접수는 `service_role`만 호출합니다.
 
 현재 중요한 최근 migration:
 
