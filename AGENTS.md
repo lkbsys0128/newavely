@@ -333,6 +333,9 @@ npm run build
 
 DB migration을 추가하면:
 
+- 120~122 이후에는 Supabase 기본 권한에 의존하지 않습니다. 새 테이블은 RLS를 켜고 필요한 역할·열·명령만 명시합니다. 함수는 생성과 같은 트랜잭션에서 서명별로 PUBLIC, anon, authenticated, service_role 실행 권한을 회수한 뒤 실제 호출자만 허용합니다. public 스키마 기본값만으로 PostgreSQL 전역 PUBLIC EXECUTE가 제거되지는 않습니다.
+- 직접 SQL, 등록·비등록 사용자, 공개 주보·기도회·링크, 서버 전용 작업을 구분해서 테스트합니다. 역할 체험의 제한 정책이나 열 권한을 운영 수준으로 넓혀 차이를 없애지 마세요. 출석 보정은 일반 출석 명단 조회 권한이 아닙니다.
+- 머지 후 Sync role lab과 별개로 Database drift의 비교 단계까지 확인합니다. 예외는 양쪽 정의를 대조한 정확한 지문만 [검사 절차](docs/role-lab.md#database-drift)에 따라 검토합니다. 자동 재기준화·권한 복사·운영 SQL 자동 실행은 금지합니다.
 - `db/0xx_*.sql` 파일 추가
 - `db/schema.sql` 반영
 - `README.md` migration 순서 반영
