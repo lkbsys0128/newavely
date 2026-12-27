@@ -43,7 +43,7 @@ h1, h2, h3, h4, h5, h6, strong, b, th { font-weight: var(--font-weight-ui); lett
   box-shadow: none;
 }
 :root .editorial-shell :is(.metric-card, .panel, .section-nav, .login-card,
-  .new-family-sheet-panel, .new-family-breakdown-card, .calendar-layout,
+  .new-family-sheet-panel, .new-family-breakdown-card,
   .prayer-sheet, .status-composer-panel,
   .attendance-trend-card, .attendance-compare-card, .event-selector-panel) {
   background: var(--surface);
@@ -74,22 +74,6 @@ h1, h2, h3, h4, h5, h6, strong, b, th { font-weight: var(--font-weight-ui); lett
   background: var(--positive-surface);
   color: var(--accent-3);
   border-color: var(--accent-3);
-}
-:root .editorial-shell :is(.calendar-day-card, .calendar-list-row, .calendar-summary-grid div) {
-  background: var(--surface);
-  border-color: var(--line);
-}
-:root .editorial-shell .calendar-day-card.outside { background: var(--surface-strong); }
-:root .editorial-shell .calendar-day-card.today { border-color: var(--season-accent); box-shadow: inset 0 0 0 1px var(--season-accent); }
-:root .editorial-shell :is(.calendar-event.worship, .calendar-day-detail-item.worship) {
-  background: var(--soft);
-  color: var(--accent-dark);
-  border-color: var(--line);
-}
-:root .editorial-shell :is(.calendar-event.birthday, .calendar-day-detail-item.birthday) {
-  background: var(--season-soft);
-  color: var(--season-berry);
-  border-color: var(--line);
 }
 :root .editorial-shell :is(.member-status-card, .status-quick-list button, .status-input-shell textarea) { background: var(--surface); color: var(--ink); border-color: var(--line); }
 :root .editorial-shell .member-status-card :is(p, strong) { color: var(--ink); }
@@ -162,9 +146,6 @@ h1, h2, h3, h4, h5, h6, strong, b, th { font-weight: var(--font-weight-ui); lett
 :root .editorial-shell .theme-toggle-switch { border-color: var(--interaction-border); background: var(--interaction-hover); }
 :root .editorial-shell .theme-toggle-switch span { background: var(--interaction-solid); }
 :root .editorial-shell :is(input, select, textarea):focus { border-color: var(--interaction-border); box-shadow: none; }
-:root .editorial-shell .calendar-day-card:hover { background: var(--interaction-hover); border-color: var(--interaction-border); }
-:root .editorial-shell .calendar-day-card.no-events:hover { background: var(--surface); border-color: var(--line); }
-:root .editorial-shell :is(.calendar-event, .calendar-day-detail-item):focus-visible { outline-color: var(--interaction-border); }
 :root .editorial-shell :is(.care-item, .summary-row, .history-row, .permission-row,
   .detail-row, .member-list-table tbody tr):hover { background: var(--interaction-hover); }
 :root .editorial-shell .member-list-table tbody tr.selected-row:hover { background: var(--interaction-selected); }

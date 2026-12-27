@@ -2,6 +2,7 @@ import { renderAccess } from "@/lib/supabase/individual-access";
 import { AppPageGate } from "@/components/app-page-gate";
 import { CalendarPageContent } from "@/components/dashboard";
 import { getAppPageData } from "@/lib/app-page-data";
+import { pacificCalendarToday } from "@/lib/bulletin-calendar";
 import { readPublicBulletinCalendar } from "@/lib/public-bulletin-calendar";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +15,7 @@ export default async function CalendarPage() {
   return (
     <AppPageGate data={data}>
       {(readyData) => (
-        <CalendarPageContent delegated={delegated}
+        <CalendarPageContent delegated={delegated} today={pacificCalendarToday()}
           user={readyData.user}
           members={readyData.members}
           groups={readyData.groups}
