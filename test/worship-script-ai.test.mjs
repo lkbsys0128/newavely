@@ -310,3 +310,64 @@ test("direct draft mode still protects roster names, and publishing still checks
   assert.match(draft.text,/10시/);
   assert.equal(scriptIssue(draft.host,draft.text,rows),"mcFacts");
 });
+
+test("publication accepts spoken honorifics only for the same ordered opening roster",()=>{
+  const {text,host}=assembleScript(plan,reviewScriptReply(plan,reply),rows);
+  const line="박예시, 최가명 형제자매님들입니다.";
+  assert.ok(text.includes(line));
+  for (const spoken of ["박예시, 최가명님입니다.","박예시님, 최가명님입니다.","박예시·최가명 님들입니다!"]) {
+    assert.equal(scriptIssue(host,text.replace(line,spoken),rows),undefined,spoken);
+  }
+  for (const spoken of ["최가명, 박예시님입니다.","박예시, 김다른님입니다.","최가명님입니다.",
+    "박예시, 최가명, 김추가님입니다.",line+"\n김추가님입니다.",""]) {
+    let position;
+    const issue=scriptIssue(host,text.replace(line,spoken),rows,p=>{position=p;});
+    assert.ok(issue,spoken);
+    if (spoken) assert.deepEqual(structuredClone(position),{phase:"start",number:2});
+  }
+  let position;
+  assert.equal(scriptIssue(host,text.replace(line,"박예시, 최가명님입니다.").replace("9시","8시"),rows,
+    p=>{position=p;}),"mcFacts");
+  assert.equal(position.number,3);
+});
+
+test("publish the exact saved revision only after the approved roster and sheet pass review",async()=>{
+  const {text,host}=assembleScript(plan,reviewScriptReply(plan,reply),rows);
+  const script=text.replace("박예시, 최가명 형제자매님들입니다.","박예시, 최가명님입니다.");
+  const digest="a".repeat(64);
+  const task={state:"review",revision:3,host,script,assignee:"",note:""};
+  const week={day,editor:true,canImport:true,advertisementsConfirmed:true,
+    basis:{script:"v1"},materials:{digest,managedAds:true},tasks:{script:task}};
+  const writes=[];
+  const rpc=async(name,args)=>{
+    assert.equal(name,"worship_week");
+    if (!args.p_step) return {data:week};
+    writes.push(args);
+    return {data:{...week,tasks:{script:{...task,state:args.p_state,published:args.p_script}}}};
+  };
+  const loadAction=appModuleLoader({mocks:{
+    "@/lib/supabase/request-auth":{getRequestAuth:async()=>({user:{id:"editor"},supabase:{rpc}})},
+    "@/lib/supabase/service-role":{createServiceRoleClient:()=>({rpc:async(name,args)=>{
+      assert.equal(name,"review_worship_script");
+      writes.push(args);
+      return {data:"reviewed"};
+    }})},
+    "@/lib/sermons":{upcomingSunday:()=>day},"@/lib/prayer-meetings":{seattleDate:()=>day},
+    "./worship-music":{},"@/lib/worship-music":{},"@/lib/bulletin-worship-sync-server":{},
+    "@/lib/worship-sources":{withLinks:w=>w,effectiveAnnouncements:async()=>({digest,rows})},
+    "@/lib/bulletin-generation-server":{},
+  }});
+  const {worshipAction}=loadAction("src/app/worship/actions.ts");
+  const publish=(extra={})=>worshipAction({day,update:{...task,key:"script",state:"done",reviewed:true,basis:"v1",digest,...extra}});
+  assert.equal((await publish({revision:2})).error,"wwConflict");
+  assert.equal((await publish({digest:"b".repeat(64)})).error,"wwSheetChanged");
+  task.script=script.replace("박예시, 최가명님입니다.","박예시님입니다.");
+  assert.deepEqual(structuredClone(await publish()),{error:"mcNames",position:{phase:"start",number:2}});
+  assert.equal(writes.length,0);
+  task.script=script;
+  const result=await publish();
+  assert.equal(result.week?.tasks.script.published,script,result.error);
+  assert.equal(writes.length,2);
+  assert.equal(writes[0].p_revision,3);
+  assert.equal(writes[1].p_review,"reviewed");
+});

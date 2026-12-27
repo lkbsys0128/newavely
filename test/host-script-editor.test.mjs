@@ -28,22 +28,25 @@ test("confirmed announcements open directly in the script without setup or manua
   const preview=[{phase:"start",title:"모임",body:"- 이번 주 수요일 오후 7시에 만납니다"}];
   const $ = render(WorshipBoard,{initial:week,current:day,task:"script",preview});
   assert.equal($("h1").text(),"wwScriptText");
-  assert.equal($("ol li").length,3);
+  assert.equal($("ol li").length,0);
   assert.equal($("button[aria-controls=prep-script]").length,0);
   assert.match($("article").text(),/할렐루야![\s\S]+먼저, 모임 안내입니다\.이번 주 수요일 오후 7시에 만납니다\./);
   assert.equal($("form input,form textarea,form button[type=submit]").length,0);
   assert.doesNotMatch($("form").text(),/mcSetup|mcGuide|mcMake|mcLists|mcRange|mcPray|mcPublish|mcAssist/);
-  assert.match($("form").text(),/mcWrite.*mcBasic.*mcCopy.*mcEditShare/);
+  assert.match($("form").text(),/mcWrite.*mcBasic.*mcUseBasic/);
   for (const overrides of [{advertisementsConfirmed:false},{canImport:false},{materials:{sheetError:true}}]) {
     const pending=render(WorshipBoard,{initial:{...week,...overrides},current:day,task:"script",preview});
-    assert.doesNotMatch(pending("form").text(),/mcCopy|mcWrite|mcEditShare|수요일/);
+    assert.doesNotMatch(pending("form").text(),/mcCopy|mcWrite|mcUseBasic|수요일/);
   }
 });
 
 test("unconfirmed, stale, invalid and unsaved drafts never offer publication",()=>{
   const reviewed = editor();
-  assert.equal(reviewed("button:contains('mcPublish')[disabled]").length,1);
-  assert.equal(reviewed("label:contains('mcConfirm') input[type=checkbox]:not(:checked)").length,1);
+  assert.equal(reviewed("button:contains('mcPublish'):not([disabled])").length,1);
+  assert.equal(reviewed("label:contains('mcConfirm')").length,0);
+  assert.equal(reviewed("details button:contains('mcPublish')").length,0);
+  assert.equal(reviewed("details button:contains('mcRewrite')").length,1);
+  assert.doesNotMatch(reviewed("body").text(),/mcSetup|mcGoReview|mcAssist|mcEditShare/);
   for (const props of [{week:{...week,advertisementsConfirmed:false}}, {clean:false}, {current:false},
     {week:{...week,canImport:false}}, {week:{...week,basis:{script:"v2"}}}, {draft:{...draft,script:"미정"}}]) {
     assert.equal(editor(props)("button:contains('mcPublish')").length,0);
@@ -51,6 +54,7 @@ test("unconfirmed, stale, invalid and unsaved drafts never offer publication",()
   assert.equal(editor({clean:false})("button:contains('mcSave')").length,1);
   const unsaved=editor({saved:false});
   assert.equal(unsaved("button:contains('mcRewrite')").length,1);
+  assert.equal(unsaved("button:contains('mcPublish')").length,1);
   assert.equal(unsaved("dialog,button:contains('mcRead'),button:contains('mcRehearse')").length,0);
 });
 
@@ -97,4 +101,14 @@ test("source fallback labels stay in the review UI and map to opening and closin
   assert.equal($("section:contains('MT') small").length,0);
   const final=render(ScriptText,{text});
   assert.doesNotMatch(final.html(),/mcInvalidLine|mcSourceMismatch|data-fallback/);
+});
+
+test("a saved draft offers publish immediately and points to the rejected section",()=>{
+  const initial={...week,tasks:{script:{...draft,basis:"v1",revision:3,at:"2027-01-03T03:00:00Z"}}};
+  const $=render(WorshipBoard,{initial,current:day,task:"script"});
+  assert.equal($("button:contains('mcPublish'):not([disabled])").length,1);
+  assert.equal($("button:contains('mcSave')").length,0);
+  assert.doesNotMatch($("body").text(),/mcGuide|mcSources|mcEditShare|mcGoReview|mcSetup/);
+  const problem=editor({error:"mcFacts",position:{phase:"start",number:1}});
+  assert.match(problem("[role=alert]").text(),/1\. 모임.*mcFacts/);
 });
