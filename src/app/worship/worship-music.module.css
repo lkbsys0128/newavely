@@ -67,3 +67,20 @@
 @media (max-width: 480px) {
   .fields { grid-template-columns: minmax(0, 1fr); }
 }
+
+.section .sync, .section .dismiss {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px;
+  padding: 6px 4px; font-size: .875rem; color: var(--interaction-selected-ink);
+}
+.section .sync:hover, .section .dismiss:hover { text-decoration: underline; }
+.review { margin-block: 12px; font-size: .9rem; }
+.review > p { margin-block: 6px; line-height: 1.6; }
+.review li { padding-block: 14px; }
+.review li > small, .review summary { color: var(--secondary-ink); }
+.review li [role="alert"] { color: var(--danger); margin-bottom: 0; }
+.sequence { display: flex; flex-wrap: wrap; margin: 6px 0; font-size: .9rem; line-height: 1.8; }
+.sequence > span { overflow-wrap: anywhere; }
+.sequence span[aria-hidden] { color: var(--muted); margin-inline: 4px; }
+.sequence small { color: var(--interaction-selected-ink); font-weight: var(--font-weight-ui); }
+.replace { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.replace input { width: 18px; height: 18px; accent-color: var(--accent); }

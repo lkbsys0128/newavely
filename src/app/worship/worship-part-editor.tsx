@@ -3,7 +3,7 @@
 import { Trash2, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useLanguage } from "@/components/language-provider";
-import { splitWorshipFlowLabel, worshipFlowLimit, worshipPartLyricsTextLimit } from "@/lib/worship-song-flow";
+import { worshipMeasures, splitWorshipFlowLabel, worshipFlowLimit, worshipPartLyricsTextLimit } from "@/lib/worship-song-flow";
 import css from "./worship-flow-editor.module.css";
 
 export function WorshipPartEditor({ id, label, text, lyricsLimitReached, sharedLyrics, onNumber, onText, onClose, onRemove }: {
@@ -18,6 +18,7 @@ export function WorshipPartEditor({ id, label, text, lyricsLimitReached, sharedL
   onRemove: () => void;
 }) {
   const { t } = useLanguage();
+  const measure = worshipMeasures(label);
   const heading = useRef<HTMLHeadingElement>(null);
   const hintId = id + "-lyrics-hint";
   const sharedId = id + "-shared-lyrics";
@@ -35,9 +36,9 @@ export function WorshipPartEditor({ id, label, text, lyricsLimitReached, sharedL
     <div className={css.partEditorHeading}>
       <h4 ref={heading} id={id + "-label"} tabIndex={-1}>{label}</h4>
       <label className={css.numberEditor}>
-        {t("worshipMusicFlowNumber")}
-        <input type="text" inputMode="numeric" maxLength={worshipFlowLimit}
-          value={splitWorshipFlowLabel(label).number}
+        {t(measure ? "musicDocBars" : "worshipMusicFlowNumber")}
+        <input type="text" inputMode="numeric" maxLength={measure ? 3 : worshipFlowLimit}
+          value={measure?.bars ?? splitWorshipFlowLabel(label).number}
           onChange={event => onNumber(event.target.value)}
           onKeyDown={event => {
             if (event.key === "Enter") event.preventDefault();

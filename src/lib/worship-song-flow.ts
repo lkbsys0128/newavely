@@ -6,7 +6,7 @@ export type WorshipPartLyrics = { label: string; text: string };
 
 export const worshipFlowPresets = [
   "Intro", "Verse", "Verse 1", "Verse 2", "Verse 3", "Pre-Chorus",
-  "Chorus", "Chorus 1", "Bridge", "Interlude", "Instrumental", "Tag", "Outro", "Ending",
+  "Chorus", "Chorus 1", "Bridge", "Interlude", "Instrumental", "Tag", "Outro", "Ending", "Hold", "KEY UP", "Bis",
 ] as const;
 
 export function splitWorshipFlow(flow: string) {
@@ -31,4 +31,47 @@ export function withWorshipFlowNumber(label: string, number: string) {
   if (!/^[0-9]*$/.test(number)) return null;
   const { group, separator } = splitWorshipFlowLabel(label);
   return number ? group + separator + number : group;
+}
+
+// A group number ("Chorus 2") identifies lyrics. Parentheses count measures.
+export function worshipMeasures(label: string) {
+  const match = /^(Intro|Interlude|Instrumental|Outro|Ending|Hold)\s*\(([1-9]\d{0,2})\)$/i.exec(label);
+  if (match) return { name: match[1], bars: match[2] };
+  return /^(Intro|Interlude|Instrumental|Outro|Ending|Hold)$/i.test(label) ? { name: label, bars: "" } : null;
+}
+
+const abbreviations: Record<string, string> = {
+  V: "Verse", PC: "Pre-Chorus", C: "Chorus", B: "Bridge",
+};
+
+export function expandWorshipFlow(input: string) {
+  if (!input.trim() || input.length > 1200) return null;
+  const parts: string[] = [];
+  const unknown: string[] = [];
+  const chunks = input.normalize("NFKC").replace(/pre[ -]?chorus/gi, "PreChorus")
+    .split(/\s*(?:->|→|[-–—\n])\s*/);
+  for (const raw of chunks) {
+    const chunk = raw.trim();
+    if (!chunk) return null;
+    const measure = /^(Intro|Inter(?:lude)?|Instrumental|Outro|Ending|Hold)\s*\(\s*([1-9]\d{0,2})\s*(?:마디|bars?)?\s*\)$/i.exec(chunk);
+    const hold = /^\(?\s*([1-9]\d{0,2})\s*(?:마디|bars?)\s*hold\s*\)?$/i.exec(chunk);
+    const section = /^(V|PC|C|B|Verse|PreChorus|Chorus|Bridge)\s*(\d+)?$/i.exec(chunk);
+    const preset = (value: string) => worshipFlowPresets.find(p => p.replace("-", "").toLowerCase() === value.toLowerCase());
+    if (measure) parts.push((preset(measure[1]) ?? "Interlude") + " (" + measure[2] + ")");
+    else if (hold) parts.push("Hold (" + hold[1] + ")");
+    else if (/^\(?key\s*up\)?$/i.test(chunk)) parts.push("KEY UP");
+    else if (section) parts.push((abbreviations[section[1].toUpperCase()] ?? preset(section[1])) + (section[2] ? " " + section[2] : ""));
+    else if (/^inter$/i.test(chunk)) parts.push("Interlude");
+    else if (preset(chunk)) parts.push(preset(chunk)!);
+    else if (/^(?:[VCB]|PC)\d*(?:\s*(?:[VCB]|PC)\d*)+$/i.test(chunk)) {
+      for (const match of chunk.toUpperCase().matchAll(/(PC|[VCB])(\d*)/g)) {
+        parts.push(abbreviations[match[1]] + (match[2] ? " " + match[2] : ""));
+      }
+    } else {
+      unknown.push(chunk);
+      parts.push(chunk);
+    }
+  }
+  const flow = joinWorshipFlow(parts);
+  return flow ? { flow, unknown } : null;
 }

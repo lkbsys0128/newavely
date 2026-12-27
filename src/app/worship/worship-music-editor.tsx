@@ -1,15 +1,53 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Check, ExternalLink, Pencil, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ExternalLink, Pencil, Plus, RefreshCw, Save, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import type { Task } from "@/lib/weekly-worship";
 import { emptyWorshipSong, worshipMusicLink, worshipSongLimit, type WorshipMusicPlan, type WorshipSong } from "@/lib/worship-music";
 import { splitWorshipFlow } from "@/lib/worship-song-flow";
-import { readWorshipMusicPlan, saveWorshipMusicPlan } from "./music-actions";
+import { MusicImportReview, SongSequence } from "./worship-music-import";
+import { parseMusicDocument, type MusicImport } from "@/lib/worship-music-import";
+import { importMusicDocument, readWorshipMusicPlan, saveWorshipMusicPlan } from "./music-actions";
 import { WorshipFlowEditor } from "./worship-flow-editor";
 import css from "./worship-music.module.css";
+
+// Synthetic fixture only. Preview never contacts Google or saves a plan.
+const example = `인도: 예시 인도자
+| 송폼 |
+1. 예시 곡 A
+Intro (4) - V1 V1 - PC - CC - Inter (8) - (KEY UP) - C
+2. 예시 곡 B
+Intro (8) - VV - (1마디 hold) - PC - C - BBBB - C2 - Bis
+3. 설교 후 찬양: 예시 곡 A
+Intro (4) - V1 - PC - C
+| 가사 |
+예시 곡 A
+
+Intro
+Verse 1
+첫 번째 예시
+Pre-Chorus
+연결 예시
+Chorus
+후렴 예시
+
+예시 곡 B
+
+Intro
+Verse
+본문 예시
+Pre-Chorus
+연결 예시
+Chorus
+후렴 예시
+Bridge
+브리지 예시
+Chorus 2
+두 번째 후렴 예시
+Bis
+끝부분 예시`;
 
 const fields = {
   title: [120, "worshipMusicSong"], key: [12, "worshipMusicKey"],
@@ -53,6 +91,7 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
   const [notice, setNotice] = useState<MessageKey>();
   const [bulletinNotice, setBulletinNotice] = useState<MessageKey>();
   const [error, setError] = useState<MessageKey>();
+  const [source, setSource] = useState<MusicImport>();
   const [pending, start] = useTransition();
 
   function load(next: WorshipMusicPlan, keepEditing = false) {
@@ -109,6 +148,19 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
     });
   }
 
+  function sync() {
+    setError(undefined);
+    setNotice(undefined);
+    setBulletinNotice(undefined);
+    start(async () => {
+      try {
+        const result = preview ? parseMusicDocument(example)! : await importMusicDocument(plan.day, plan.version);
+        if ("error" in result) setError(result.error);
+        else setSource(result);
+      } catch { setError("musicDocUnavailable"); }
+    });
+  }
+
   function refresh() {
     if (!window.confirm(t("wwDiscard"))) return;
     start(async () => {
@@ -128,9 +180,13 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
         <h2 id="worship-music-heading">{t("worshipMusicTitle")}</h2>
         {plan.version > 0 && <small data-ready={plan.ready}>{t(plan.ready ? "worshipMusicReady" : "worshipMusicDraft")}</small>}
       </div>
-      {plan.editable && !editing && <button type="button" className={`secondary-button ${css.textButton}`} onClick={() => {
-        setEditing(true); setNotice(undefined); setBulletinNotice(undefined); onChange(true, false);
-      }}><Pencil size={15} aria-hidden />{t(plan.ready ? "worshipMusicReopen" : "worshipMusicEdit")}</button>}
+      {plan.editable && !editing && !source && <div>
+        <button type="button" className={css.sync} disabled={pending} onClick={sync}>
+          <RefreshCw size={15} aria-hidden/>{t(pending ? "musicDocLoading" : "musicDocSync")}
+        </button>
+        <button type="button" disabled={pending} className={`secondary-button ${css.textButton}`} onClick={() => {
+          setEditing(true); setNotice(undefined); setBulletinNotice(undefined); onChange(true, false);
+        }}><Pencil size={15} aria-hidden />{t(plan.ready ? "worshipMusicReopen" : "worshipMusicEdit")}</button></div>}
     </header>
     {notice && <p role="status" className={css.feedback}>{t(notice)}</p>}
     {bulletinNotice && <p role="status" className={css.feedback}>{t(bulletinNotice)}</p>}
@@ -138,7 +194,15 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
       {error === "worshipMusicChanged" && <button type="button" className={`secondary-button ${css.textButton}`} disabled={pending}
         onClick={refresh}>{t("worshipMusicReload")}</button>}
     </div>}
-    {editing ? <form className={css.form} onSubmit={event => {
+    {source ? <MusicImportReview existing={plan.songs} memo={plan.memo} source={source} cancel={()=>setSource(undefined)}
+      apply={(songs, notes)=>{
+        setMemo(notes);
+        setSource(undefined);
+        setNotice("musicDocApplied");
+        setRows(toRows(songs));
+        setEditing(true);
+        onChange(true,true);
+      }}/> : editing ? <form className={css.form} onSubmit={event => {
       event.preventDefault();
       const button = (event.nativeEvent as SubmitEvent).submitter;
       save(button instanceof HTMLButtonElement && button.value === "ready");
@@ -190,7 +254,7 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
         <div className={css.actions}>
           <button type="button" className={`secondary-button ${css.textButton}`} onClick={() => {
             if (JSON.stringify(rows.map(row => row.song)) === JSON.stringify(plan.songs) && memo === plan.memo
-              || window.confirm(t("wwDiscard"))) { load(plan); setError(undefined); }
+              || window.confirm(t("wwDiscard"))) { load(plan); setError(undefined); setNotice(undefined); }
           }}>{t("worshipMusicCancel")}</button>
           <button type="submit" value="draft" className={`secondary-button ${css.textButton}`}><Save size={15} aria-hidden />{t("worshipMusicSaveDraft")}</button>
           <button type="submit" value="ready" className={`primary-button ${css.textButton} ${css.confirmButton}`} disabled={!rows.length}><Check size={15} aria-hidden />{t("worshipMusicConfirm")}</button>
@@ -199,7 +263,7 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
     </form> : <>
       {plan.songs.length ? <ol className={css.songs}>{plan.songs.map((song, index) => <li key={index}>
         <div className={css.track}><span>{index + 1}.</span><strong>{song.title}</strong>{song.key && <small>{song.key}</small>}</div>
-        {song.flow && <p className={css.flow}>{song.flow}</p>}
+        {song.flow && <SongSequence flow={song.flow}/>}
         <WorshipSongLyrics song={song} />
         {(worshipMusicLink(song.scoreUrl) || worshipMusicLink(song.referenceUrl)) && <div className={css.links}>
           {(["scoreUrl", "referenceUrl"] as const).flatMap(field => {

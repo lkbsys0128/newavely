@@ -123,8 +123,8 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   const musicPlan: WorshipMusicPlan | undefined = team === "music" ? {
     day, editable: day >= current && (week.editor || assignedTeam === "music"), version: 1, ready: false, memo: "", task: null,
     songs: [
-      { ...emptyWorshipSong(), title: "예시 곡 A", key: "G", flow: "Intro → Verse 1 → Chorus → Bridge" },
-      { ...emptyWorshipSong(), title: "예시 곡 B", key: "D", flow: "Verse → Chorus → Ending" },
+      { ...emptyWorshipSong(), title: "예시 곡 A", key: "G", flow: "Intro → Verse 1 → Chorus → Bridge", partLyrics:[{label:"Chorus",text:"앱에서 편집한 예시"}] },
+      { ...emptyWorshipSong(), title: "기존 예시 곡", key: "D", flow: "Verse → Chorus → Ending" },
     ],
   } : undefined;
   const songExports = team === "service" && params.view !== "read" ? {

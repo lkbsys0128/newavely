@@ -211,3 +211,20 @@ export function withLinks(week:Week):Week {
     ads:week.materials?.managedAds ? announcementWorkspaceHref(week.day) : ads.href,sermonSlides:drive,adSlides:drive,
   }};
 }
+
+// Keep body reads separate from the metadata-only worship dashboard. No child
+// tabs (archives), formatting, URLs or caller-supplied document IDs.
+export async function musicDocumentText(day: string) {
+  type Block = { paragraph?: { elements?: {textRun?: {content?: string}}[] } };
+  type MusicTab = Tab & { documentTab?: {body?: {content?: Block[]}} };
+  const token = await worshipMetadataToken("docs");
+  const fields = "tabs(tabProperties(title,tabId),documentTab(body(content(paragraph(elements(textRun(content)))))))";
+  const doc = await google<{tabs?: MusicTab[]}>(
+    "https://docs.googleapis.com/v1/documents/"+songDoc+"?includeTabsContent=true&fields="+fields+
+    "&suggestionsViewMode=PREVIEW_WITHOUT_SUGGESTIONS",token);
+  const matches = doc.tabs?.filter(tab => matchesWorshipTitle(tab.tabProperties.title,day));
+  if (matches?.length !== 1) return null;
+  const blocks = matches[0].documentTab?.body?.content ?? [];
+  return blocks.map(block => (block.paragraph?.elements ?? []).map(e=>e.textRun?.content ?? "").join("")
+    .replace(/\n$/,"")).join("\n");
+}
