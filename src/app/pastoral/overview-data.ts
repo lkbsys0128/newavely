@@ -34,16 +34,10 @@ async function careLists(db: Client, today: string, viewer: Navigation) {
 }
 
 async function assigned(db: Client) {
-  const { data, error } = await db.rpc("pastoral_followups");
-  if (error || !Array.isArray(data)) return null;
-  // The RPC identifies follow-ups, not members. Repeated names may be different people.
-  const names = new Set(data.map(item => item.name));
-  const scope = data.length === 50 ? "recent" : names.size === data.length ? "people" : "records";
-  return {
-    total: data.length,
-    needed: data.filter(item => item.status === "needed").length,
-    scope,
-  };
+  const { data, error } = await db.rpc("pastoral_contacts");
+  if (error || !Number.isSafeInteger(data?.total) || !Number.isSafeInteger(data?.needed)
+    || data.needed < 0 || data.needed > data.total) return null;
+  return { total: data.total as number, needed: data.needed as number };
 }
 
 async function requests(db: Client, today: string) {

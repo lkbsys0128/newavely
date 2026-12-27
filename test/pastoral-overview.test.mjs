@@ -45,7 +45,7 @@ test("seven Seattle days include local midnight and indicate truncated inbox res
   assert.equal(prayerWeek(Array(21).fill({ received_at: "2026-12-27T12:00:00Z" }), today).capped, true);
 });
 
-async function read(role, access, fail = false, contacts = [{ name: "secret", status: "needed", phone: "secret" }]) {
+async function read(role, access, fail = false, contacts = { total: 1, needed: 1, phone: "secret" }) {
   const calls = new Map();
   const db = createClient("https://local.example.test", "fixture", {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -59,7 +59,7 @@ async function read(role, access, fail = false, contacts = [{ name: "secret", st
       if (endpoint === "members") return Response.json([person("Grace", [], { status: "care" })], {
         headers: { "Content-Range": "0-0/1" },
       });
-      if (endpoint === "pastoral_followups") return Response.json(contacts);
+      if (endpoint === "pastoral_contacts") return Response.json(contacts);
       return Response.json([{ received_at: "2026-12-27T12:00:00Z", requester_name: "secret", message: "secret" }]);
     } },
   });
@@ -71,14 +71,14 @@ async function read(role, access, fail = false, contacts = [{ name: "secret", st
 test("a pastoral grant alone reads only assigned contacts, not raw attendance or team requests", async () => {
   for (const role of ["member","assistant","welcome"]) {
     const { calls, data } = await read(role, ["pastoral"]);
-    assert.deepEqual([...calls.keys()].sort(), ["pastoral_followups", "read_weekly_announcements"]);
+    assert.deepEqual([...calls.keys()].sort(), ["pastoral_contacts", "read_weekly_announcements"]);
     assert.equal(data.contacts.needed, 1);
     assert.equal(data.week, undefined);
     assert.equal(data.lists, undefined);
   }
 });
 
-test("assigned contacts show the total before its subset, without guessing unique people", async () => {
+test("assigned contacts always render the uncapped member counts, never follow-up counts", async () => {
   const { translate } = load("src/lib/i18n.ts");
   const renderer = locale => {
     const { PastoralOverview } = appModuleLoader({ mocks: {
@@ -90,19 +90,49 @@ test("assigned contacts show the total before its subset, without guessing uniqu
   };
   const korean = renderer("ko");
   const english = renderer("en");
-  const one = { name: "secret", status: "needed" };
-  const two = { name: "secret2", status: "contacted" };
-  for (const [rows, ko, en] of [
-    [[], "전체 0명 · 연락 필요 0명", "Total: 0 · To contact: 0"],
-    [[one], "전체 1명 · 연락 필요 1명", "Total: 1 · To contact: 1"],
-    [[one, two], "전체 2명 · 연락 필요 1명", "Total: 2 · To contact: 1"],
-    [[one, one], "전체 2건 · 연락 필요 2건", "Records: 2 · To contact: 2"],
-    [Array(50).fill(two), "최근 50건 · 연락 필요 0건", "Latest 50 records · To contact: 0"],
+  for (const [total, needed, ko, en] of [
+    [0, 0, "전체 0명 · 연락 필요 0명", "Total: 0 · To contact: 0"],
+    [1, 1, "전체 1명 · 연락 필요 1명", "Total: 1 · To contact: 1"],
+    [2, 1, "전체 2명 · 연락 필요 1명", "Total: 2 · To contact: 1"],
+    [52, 51, "전체 52명 · 연락 필요 51명", "Total: 52 · To contact: 51"],
   ]) {
-    const { data } = await read("member", ["pastoral"], false, rows);
+    const { data } = await read("member", ["pastoral"], false, { total, needed });
     assert.ok(korean(data).includes(ko), ko);
     assert.ok(english(data).includes(en), en);
   }
+  assert.equal((await read("member", ["pastoral"], false, { total: 0, needed: 1 })).data.contacts, null);
+});
+
+test("contact details require a grant and page by assigned member", async () => {
+  const access = [];
+  const calls = [];
+  const loadPage = appModuleLoader({ mocks: {
+    "next/navigation": { redirect: href => { throw new Error(`redirect:${href}`); } },
+    "@/lib/supabase/render-navigation": { getRenderNavigation: async () => ({ access }) },
+    "@/lib/supabase/request-auth": { getRequestAuth: async () => ({ supabase: {
+      rpc: (name, { p_page: page }) => {
+        assert.equal(name, "pastoral_contacts");
+        calls.push(page);
+        if (page === 3) return { error: { code: "42501" } };
+        return { data: { hasNext: page === 1, items: [
+          { id: "task", name: "Grace", phone: null, status: "needed" },
+        ] } };
+      },
+    } }) },
+  } });
+  const Page = loadPage("src/app/pastoral/care/page.tsx").default;
+  const open = async page => renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ page }) }));
+  await assert.rejects(() => open("1"), /redirect:\//);
+  assert.equal(calls.length, 0);
+  access.push("pastoral");
+  const first = await open("-1");
+  assert.match(first, /Grace/);
+  assert.match(first, /href="\/pastoral\/care\?page=2"/);
+  const last = await open("2");
+  assert.match(last, /href="\/pastoral\/care\?page=1"/);
+  assert.doesNotMatch(last, /page=3/);
+  await assert.rejects(() => open("3"), /redirect:\//);
+  assert.deepEqual(calls, [1, 2, 3]);
 });
 
 test("staff are limited to led groups and the team RPC selects timestamps only", async () => {
@@ -119,7 +149,7 @@ test("staff are limited to led groups and the team RPC selects timestamps only",
   const owner = await read("owner", []);
   assert.equal(owner.data.contacts, undefined);
   assert.equal(owner.data.week.total, 1);
-  assert.equal(owner.calls.has("pastoral_followups"), false);
+  assert.equal(owner.calls.has("pastoral_contacts"), false);
 });
 
 test("denied reads are unavailable, not zeroes, without blocking announcements", async () => {
