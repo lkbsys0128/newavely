@@ -43,7 +43,7 @@ dialog > .frame {
 }
 .transport {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) minmax(76px, 5rem);
+  grid-template-columns: 44px minmax(0, 1fr) 6.75rem;
   align-items: center;
   gap: 10px;
   max-width: 26rem;
@@ -67,11 +67,11 @@ dialog > .frame {
 @media (hover: hover) {
   .footer .transport button.play:hover { background: var(--interaction-solid-hover); }
 }
-.transport select {
+.footer .transport select {
   width: 100%;
   min-width: 0;
   min-height: 44px;
-  padding-inline: 6px;
+  padding-inline: 8px 34px;
   font: inherit;
   font-size: 1rem;
   color: var(--ink);
@@ -81,6 +81,10 @@ dialog > .frame {
 }
 .transport select:focus-visible { outline: 2px solid var(--interaction-border); outline-offset: 2px; }
 .footer small { display: block; margin-top: 5px; }
+@media (max-width: 360px) {
+  .transport { gap: 5px; }
+  .footer .transport button.play { gap: 4px; padding-inline: 4px; }
+}
 @media (max-height: 420px) {
   .footer { padding-block: 4px calc(4px + env(safe-area-inset-bottom)); }
   .footer small { height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
