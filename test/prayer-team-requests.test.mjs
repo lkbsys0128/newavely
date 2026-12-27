@@ -38,8 +38,8 @@ test("database stores anonymous requests without names and restricts inbox reads
   const intakeMigration = read("db/115_prayer_team_requests.sql");
   const ownerMigration = read("db/116_prayer_inbox_owner_access.sql");
   const schema = read("db/schema.sql");
-  const appendedMigrations = `${intakeMigration}\n${ownerMigration}`;
-  assert.ok(schema.endsWith(appendedMigrations));
+  const migrationStart = schema.indexOf(intakeMigration + "\n" + ownerMigration);
+  assert.ok(migrationStart >= 0);
   try {
     await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
       create schema auth;
@@ -47,7 +47,7 @@ test("database stores anonymous requests without names and restricts inbox reads
       create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
       grant usage on schema auth to anon,authenticated;`);
     await db.exec(read("test/sql/storage-fixture.sql"));
-    await db.exec(schema.slice(0, -appendedMigrations.length));
+    await db.exec(schema.slice(0, migrationStart));
     await db.exec(intakeMigration);
     await db.exec(ownerMigration);
     await db.exec(read("db/003_audit_logs.sql").split("create or replace function record_audit_log")[0]);

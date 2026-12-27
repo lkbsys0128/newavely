@@ -49,6 +49,15 @@ export const worshipMusicKo = {
   worshipMusicReload: "최신 콘티 불러오기",
   worshipMusicSaved: "콘티 초안을 저장했습니다.",
   worshipMusicConfirmed: "콘티가 확정됐어요. 예배 준비에 완료로 표시됩니다.",
+  worshipMusicBulletinUpdated: "주보 초안의 경배와 찬양에 곡 목록을 반영했어요.",
+  worshipMusicBulletinReview: "콘티를 저장했어요. 주보 편집 화면에서 곡 목록 동기화를 확인해 주세요.",
+  worshipMusicExports: "찬양 가사 파일",
+  worshipMusicExportEmpty: "이 날짜에 저장된 찬양곡이 없어요.",
+  worshipMusicExportDownload: "가사 TXT",
+  worshipMusicExportHint: "ProPresenter에서 파일 → 가져오기 → 파일을 열고 슬라이드 구분을 문단 나누기로 선택하세요.",
+  worshipMusicExportNoLyrics: "입력된 가사 없음",
+  worshipMusicExportChanged: "콘티가 변경됐어요. 페이지를 새로고침한 뒤 다시 내려받아 주세요.",
+  worshipMusicExportFailed: "가사 파일을 받지 못했어요. 다시 시도해 주세요.",
 };
 
 export const worshipMusicEn: Record<keyof typeof worshipMusicKo, string> = {
@@ -102,4 +111,13 @@ export const worshipMusicEn: Record<keyof typeof worshipMusicKo, string> = {
   worshipMusicReload: "Load latest setlist",
   worshipMusicSaved: "Setlist draft saved.",
   worshipMusicConfirmed: "Setlist confirmed and marked done on the worship board.",
+  worshipMusicBulletinUpdated: "Song titles were added to Praise & Worship in the bulletin draft.",
+  worshipMusicBulletinReview: "Setlist saved. Check song list sync in the bulletin editor.",
+  worshipMusicExports: "Worship lyric files",
+  worshipMusicExportEmpty: "No songs have been saved for this date.",
+  worshipMusicExportDownload: "Lyrics TXT",
+  worshipMusicExportHint: "In ProPresenter, choose File → Import → File, then use Paragraph Break to split slides.",
+  worshipMusicExportNoLyrics: "No lyrics entered",
+  worshipMusicExportChanged: "The setlist changed. Refresh this page and try the download again.",
+  worshipMusicExportFailed: "Could not download the lyric file. Try again.",
 };

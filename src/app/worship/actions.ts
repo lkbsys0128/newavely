@@ -90,7 +90,7 @@ export async function worshipAction(input: z.input<typeof request>): Promise<
     if (error?.message==="check_ads") return {error:"wwCheckAds"};
     if (error || !data) return {error: error?.code==="42501" ? "wwForbidden" : error?.message==="changed" ? "wwConflict" : "wwError"};
     const syncResult = confirmedAds ? await syncBulletinWorshipDraft(day, { ads: confirmedAds })
-      : update?.key === "sermon" && update.state === "done" ? await syncBulletinWorshipDraft(day, { sermonOnly: true })
+      : update?.key === "sermon" && update.state === "done" ? await syncBulletinWorshipDraft(day, { only: "sermon" })
       : undefined;
     const syncDeferred = syncResult && ("error" in syncResult
       ? syncResult.error === "unavailable" || syncResult.error === "stale" : syncResult.view.adsUnavailable);
@@ -126,7 +126,7 @@ export async function setNextWorshipOpen(day:string,open:boolean):Promise<{week:
     if (!user) return {error:"wwForbidden"};
     const {error}=await supabase.rpc("set_worship_week_open",{p_day:day,p_open:open});
     if (error) return {error:error.code==="42501"?"wwForbidden":error.message==="invalid_day"?"wwLocked":"wwError"};
-    if (open) await syncBulletinWorshipDraft(day, { sermonOnly: true });
+    if (open) await syncBulletinWorshipDraft(day, { only: "sermon" });
     return worshipAction({day:sunday});
   } catch { return {error:"wwError"}; }
 }

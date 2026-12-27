@@ -18,7 +18,7 @@ const errors = {
   stale: "worshipSyncStale",
   forbidden: "worshipSyncForbidden",
 } as const;
-const labels = { sermon: "worshipSyncSermon", scripture: "worshipSyncScripture", announcement: "worshipSyncAd" } as const;
+const labels = { sermon: "worshipSyncSermon", scripture: "worshipSyncScripture", announcement: "worshipSyncAd", music: "worshipSyncMusic" } as const;
 
 function Material({ value, incoming }: { value: BulletinSyncConflict["current"]; incoming: boolean }) {
   const { t } = useLanguage();
