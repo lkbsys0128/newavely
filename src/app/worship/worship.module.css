@@ -512,6 +512,11 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
   .hostToolbar .hostAction { padding-inline:8px; }
   .hostPage .hostToolbar :is(.save,.generate) { padding-inline:12px; }
 }
+@media(max-width:420px) {
+  .hostEditor:has(.scriptBody) .hostToolbar { justify-content:flex-end; }
+  .hostEditor:has(.scriptBody) .hostToolbar > span { display:none; }
+  .hostEditor:has(.scriptBody) .hostToolbar .hostAction { padding-inline:6px; }
+}
 @media(max-height:500px) {
   .hostEditor:has(.scriptBody) .hostToolbar { position:static; }
 }

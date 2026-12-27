@@ -40,7 +40,7 @@ test("confirmed announcements open directly in the script without setup or manua
   }
 });
 
-test("unconfirmed, stale, invalid and unsaved drafts never offer publication",()=>{
+test("only saved drafts offer direct publication; unsaved drafts require saving first",()=>{
   const reviewed = editor();
   assert.equal(reviewed("button:contains('mcPublish'):not([disabled])").length,1);
   assert.equal(reviewed("label:contains('mcConfirm')").length,0);
@@ -51,7 +51,8 @@ test("unconfirmed, stale, invalid and unsaved drafts never offer publication",()
     {week:{...week,canImport:false}}, {week:{...week,basis:{script:"v2"}}}, {draft:{...draft,script:"미정"}}]) {
     assert.equal(editor(props)("button:contains('mcPublish')").length,0);
   }
-  assert.equal(editor({clean:false})("button:contains('mcSave')").length,1);
+  assert.equal(editor({clean:false})("button:contains('mcSave'):not(:contains('mcSaveAndPublish'))").length,1);
+  assert.equal(editor({clean:false})("button:contains('mcSaveAndPublish')").length,1);
   const unsaved=editor({saved:false});
   assert.equal(unsaved("button:contains('mcRewrite')").length,1);
   assert.equal(unsaved("button:contains('mcPublish')").length,1);
@@ -130,4 +131,17 @@ test("manual editing keeps the whole script together and separates drafting from
   assert.equal(blank("button:contains('mcManualStart')").length,1);
   const pending=editor({week:{...week,advertisementsConfirmed:false},draft:manual});
   assert.doesNotMatch(pending("button").text(),/mcManualStart|mcEdit|mcPublish/);
+});
+
+test("editing a published script offers a confirmed save and publish only to current publishers",()=>{
+  const live={...draft,state:"done",basis:"v1",published:draft.script};
+  const edited={...draft,host:{...host,manual:true},script:"할렐루야! 함께 예배드려요."};
+  const form=editor({week:{...week,tasks:{script:live}},draft:live});
+  assert.equal(form("button:contains('mcSaveAndPublish'):not([disabled])").length,0);
+  for (const props of [{},{current:false},{week:{...week,editor:false}},{week:{...week,canImport:false}},
+    {week:{...week,advertisementsConfirmed:false}}, {week:{...week,basis:{script:"new"}}},
+    {draft:{...edited,script:"다른 인사"}},{draft:{...edited,script:"할렐루야! [확인 필요]"}}]) {
+    const view=editor({draft:edited,clean:false,...props});
+    assert.equal(view("button:contains('mcSaveAndPublish')").length,Object.keys(props).length?0:1);
+  }
 });
