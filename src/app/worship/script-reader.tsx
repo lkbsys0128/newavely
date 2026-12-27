@@ -8,7 +8,7 @@ import { isItem, splitScript } from "@/lib/worship-mc";
 import css from "./worship.module.css";
 import styles from "./reader.module.css";
 
-export function CopyScript({ text, onCopy }: { text: string; onCopy?: () => void }) {
+export function CopyScript({ text, onCopy, labelled }: { text: string; labelled?: boolean; onCopy?: () => void }) {
   const { t } = useLanguage();
   const [status, setStatus] = useState<MessageKey>();
 
@@ -23,8 +23,8 @@ export function CopyScript({ text, onCopy }: { text: string; onCopy?: () => void
   }
 
   return <>
-    <button type="button" className={css.icon} title={t("mcCopy")} aria-label={t("mcCopy")} onClick={copy}>
-      <Copy size={18} aria-hidden />
+    <button type="button" className={labelled ? css.hostAction : css.icon} title={t("mcCopy")} aria-label={t("mcCopy")} onClick={copy}>
+      <Copy size={18} aria-hidden />{labelled && t("mcCopy")}
     </button>
     {status && <small role="status">{t(status)}</small>}
   </>;

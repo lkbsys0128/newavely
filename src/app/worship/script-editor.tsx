@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Sparkles } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowDown, ArrowUp, ArrowRight, Sparkles, ChevronDown, PencilLine } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
+import { EditorSectionNav } from "@/components/editor-section-nav";
 import { AiSkillGuide } from "@/components/ai-skill-guide";
 import type { MessageKey } from "@/lib/i18n";
 import type { Revision, Update, Week } from "@/lib/weekly-worship";
@@ -46,10 +47,10 @@ function BatchReview({items, run}: {
   </details>;
 }
 
-type Props={week:Week;current:boolean;preview?:Notice[];draft:Update;clean:boolean;children:ReactNode;
+type Props={week:Week;current:boolean;preview?:Notice[];draft:Update;clean:boolean;saved:boolean;error?:MessageKey;save:()=>void;sync:()=>void;
   busy:boolean;setBusy:(busy:boolean)=>void;setDraft:(draft:Update)=>void;publish:()=>void};
 
-export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setDraft,publish,children}:Props) {
+export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setDraft,publish,save,sync,saved,error}:Props) {
   const {t}=useLanguage();
   const {day,materials,sermonInfo}=week;
   const [scope,setScope]=useState<Scope>("all");
@@ -61,6 +62,24 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
   const host=hostSchema.safeParse(draft.host).data ?? hostFields(day,sermonInfo);
   const text=draft.script ?? "";
   const sections=splitScript(text);
+  const [stage,setStage]=useState(!text ? "setup" : (saved || draft.state==="done") ? "review" : "edit");
+  const [manual,setManual]=useState(false);
+  const [expandSermon,setExpandSermon]=useState(()=>!(host.title.trim() && host.passage.trim()));
+  const top=useRef<HTMLDivElement>(null);
+  const feedback=useRef<HTMLParagraphElement>(null);
+  useEffect(()=>{
+    if (message || error) feedback.current?.scrollIntoView({block:"nearest"});
+  },[message,error]);
+  function show(next:string) {
+    setStage(next);
+    if (next!=="edit") setManual(false);
+    setMessage(undefined);
+    setConfirmed(false);
+    requestAnimationFrame(()=>{
+      top.current?.focus({preventScroll:true});
+      top.current?.scrollIntoView({block:"start",behavior:"instant"});
+    });
+  }
   const canDraft=current && canDraftFromSheet(week);
   const approved=canDraft && adsConfirmed(week);
   const source=week.basis?.script ?? "";
@@ -107,9 +126,10 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
     setMessage(undefined);
     try {
       const [title,...body]=target && target!=="greeting"?sections[target][index].split("\n"):[""];
-      const full=!target && scope==="all";
-      const result=rows ? {text:createScript(rows,host,scope,text),error:undefined,canRetain:!scriptIssue(host,text,rows)}
-        : await hostDraft(day,materials.digest,{...host,source},scope,text,target?
+      const selection=stale || !text || !host.closing ? "all" : scope;
+      const full=!target && selection==="all";
+      const result=rows ? {text:createScript(rows,host,selection,text),error:undefined,canRetain:!scriptIssue(host,text,rows)}
+        : await hostDraft(day,materials.digest,{...host,source},selection,text,target?
           {kind:target,title:title.replace(/^\d+\. /,""),body:body.join("\n")}:undefined);
       if ("error" in result && result.error) {setMessage(result.error);return;}
       if (target==="greeting") {setSuggestion(result.text);return;}
@@ -119,7 +139,7 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
         if (stale && full) update({source});
         setMessage("syncNoChanges");
       } else if (text) setProposal({text:next,full,canRetain:full && stale && "canRetain" in result && !!result.canRetain});
-      else edit(next,{...host,source});
+      else {edit(next,{...host,source});show("edit");}
     } catch {setMessage("wwError");}
     finally {setBusy(false);}
   }
@@ -136,107 +156,204 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
   function field(key:keyof Omit<Host,"closing"|"prayer">,label:MessageKey) {
     return <label>{t(label)}<input value={host[key]} maxLength={500} onChange={e=>update({[key]:e.target.value})}/></label>;
   }
-  function ai(kind:"start"|"end"|"greeting",index?:number) {
-    const label=kind==="greeting"?"mcAiGreeting":"mcAi";
-    return approved && <button type="button" className={kind==="greeting"?css.hostAction:css.icon}
-      aria-label={t(label)} title={t(label)} onClick={()=>generate(kind,index)}>
-      <Sparkles aria-hidden size={17}/>{kind==="greeting" && t(label)}
-    </button>;
-  }
   const issue=text && scriptIssue(host,text,rows);
-  if (proposal) return <ScriptReview current={text} proposed={proposal.text} cancel={()=>setProposal(undefined)}
-    canRetain={proposal.canRetain} apply={value=>edit(value,proposal.full?{...host,source}:host)}/>;
-  return <><div className={css.editor}>
-    {canDraft && <AiSkillGuide kind="host"/>}
-    {canDraft && !approved && <small>{t("mcUnconfirmed")}</small>}
-    {current && week.canImport && !canDraft && <small>{t("mcCheckSources")}</small>}
-    <details open={!text}>
-      <summary>{t("mcSermon")}</summary>
-      <div className={css.hostFields}>
-        {field("title","mcTitle")}{field("passage","mcPassage")}
-        {sermonInfo && <button type="button" className={css.hostAction} onClick={()=>update(sermonInfo)}>{t("mcRefresh")}</button>}
-        <label>{t("mcGreetingText")}
-          <input value={host.greeting} placeholder={topic} maxLength={500}
-            onChange={e=>update({greeting:e.target.value})}/>
-        </label>
-        {greeting(host) && <p lang="ko" className={css.mcInset}>{greeting(host)}</p>}
-        <div className={css.tools}>
-          {host.greeting && topic && <button type="button" className={css.hostAction}
-            onClick={()=>update({greeting:""})}>{t("mcRecommend")}</button>}
-          {ai("greeting")}
+  const ready=approved && text && !stale && !issue && clean && draft.state==="review";
+  const sermonReady=!!(host.title.trim() && host.passage.trim());
+  const final=clean && draft.state==="done" && !stale && adsConfirmed(week) && !!week.tasks.script?.published;
+  const reviewTitle=!clean?"mcSaveTitle":final?"mcFinalTitle":ready?"mcShareTitle":"mcSavedTitle";
+  function reviewHint():MessageKey {
+    if (!clean) return "mcSaveHint";
+    if (final) return "mcFinalHint";
+    if (!current) return "mcFuture";
+    if (!week.canImport) return "wwScriptAccess";
+    if (!canDraft) return "mcSourceNeed";
+    if (!approved) return "mcWait";
+    if (stale) return "mcRecheck";
+    return issue || "mcShareHint";
+  }
+  const stageLabels=[
+    {id:"setup",label:t("mcSetup")}, {id:"edit",label:t("mcEdit")}, {id:"review",label:t("mcFinish")},
+  ];
+  const feedbackText=error || message;
+  const aiHelp=<>
+    <AiSkillGuide kind="host"/>
+    {field("instructions","mcRequest")}
+  </>;
+  const handoff=<div className={css.hostFields}>
+      <label>{t("wwAssignee")}<input maxLength={60} value={draft.assignee} placeholder={t("wwName")}
+        onChange={event=>setDraft({...draft,assignee:event.target.value})}/></label>
+      <label>{t("wwNote")}<textarea maxLength={500} value={draft.note} rows={3} placeholder={t("wwMemoPrompt")}
+        onChange={event=>setDraft({...draft,note:event.target.value})}/></label>
+    </div>;
+  const saveDraft=<button type="button" className={css.save} onClick={save} disabled={clean}>{t("mcSave")}</button>;
+  const rehearsal=text && <div className={css.readTools}>
+    <ScriptReader text={text} day={day} rehearsal/>
+    <CopyScript text={text} labelled/>
+  </div>;
+  if (proposal) return <ScriptReview current={text} proposed={proposal.text}
+    cancel={()=>{setProposal(undefined);show(stage);}}
+    canRetain={proposal.canRetain} apply={value=>{edit(value,proposal.full?{...host,source}:host);show("edit");}}/>;
+  return <div className={`${css.editor} ${css.hostEditor}`} ref={top} tabIndex={-1}>
+    {saved && (stage==="setup" || stage==="review" && ready) && <small className={css.saved} role="status">{t("mcDraftSaved")}</small>}
+    {text && <EditorSectionNav label={t("wwScriptText")} sections={stageLabels} value={stage} onChange={show} disabled={busy}/>}
+    {stage==="setup" && <div key="setup" className={css.stage}>
+      <div className={css.intro}>
+        <h2>{t(!sermonReady?"mcMissingSermon":text?"mcReviseTitle":"mcStartTitle")}</h2>
+        <p>{t(!current?"mcFuture":!week.canImport?"wwScriptAccess":!canDraft?"mcSourceNeed":
+          !approved?"mcUnconfirmed":!sermonReady?"mcGreetingHint":text?"mcCompareHint":"mcStartHint")}</p>
+        {current && week.canImport && !canDraft &&
+          <button type="button" className={css.save} onClick={sync}>{t("mcLoadSources")}</button>}
+      </div>
+      <div className={css.sermon}>
+        {sermonReady && <>
+          <div className={css.reference}><strong>{host.title}</strong><span>{host.passage}</span></div>
+          <p lang="ko">{greeting(host)}</p>
+        </>}
+        <details className={css.fold} open={expandSermon} onToggle={event=>setExpandSermon(event.currentTarget.open)}>
+          <summary><PencilLine size={16} aria-hidden/>{t(sermonReady?"mcEditGreeting":"mcSermon")}<ChevronDown size={16} aria-hidden/></summary>
+          <div className={css.hostFields}>
+            <div className={css.pair}>{field("title","mcTitle")}{field("passage","mcPassage")}</div>
+            {sermonInfo && (sermonInfo.title!==host.title || sermonInfo.passage!==host.passage) &&
+              <button type="button" className={css.hostAction} onClick={()=>update(sermonInfo)}>{t("mcRefresh")}</button>}
+            <label>{t("mcGreetingText")}
+              <input value={host.greeting} placeholder={topic} maxLength={500}
+                onChange={e=>update({greeting:e.target.value})}/>
+            </label>
+            {host.greeting && topic && <button type="button" className={css.hostAction}
+              onClick={()=>update({greeting:""})}>{t("mcRecommend")}</button>}
+            {approved && <details>
+              <summary>{t("mcAiGreeting")}</summary>
+              {aiHelp}
+              <button type="button" className={css.hostAction} disabled={!sermonReady} onClick={()=>generate("greeting")}>
+                <Sparkles aria-hidden size={16}/>{t("mcSuggest")}
+              </button>
+              {suggestion && <div className={css.mcInset}><p lang="ko">{suggestion}</p>
+                <button type="button" className={css.hostAction} onClick={()=>update({greeting:suggestion})}>{t("mcApply")}</button>
+              </div>}
+            </details>}
+          </div>
+        </details>
+      </div>
+      <div className={css.closing}>
+        <label className={css.check}><input type="checkbox" checked={host.closing}
+          onChange={e=>{update({closing:e.target.checked});setScope("all");}}/>{t("mcIncludeClosing")}</label>
+        {host.closing && <details className={css.fold}>
+          <summary>{t("mcLists")}<ChevronDown size={16} aria-hidden/></summary>
+          <RosterFields key={source} host={host} update={update} day={day} digest={approved?materials?.digest:undefined}
+            basis={source} rows={rows} setBusy={setBusy}/>
+        </details>}
+      </div>
+      {canDraft && text && host.closing && !stale && <div>
+        <small>{t("mcScope")}</small>
+        <div className={css.options}>
+          {(["all","start","end"] as const).map(key=><button key={key} type="button" aria-pressed={scope===key}
+            onClick={()=>setScope(key)}>{t(key==="all"?"mcAll":key==="start"?"mcStart":"mcEnd")}</button>)}
         </div>
-        {suggestion && <div className={css.mcInset}><p lang="ko">{suggestion}</p>
-          <button type="button" className={css.hostAction} onClick={()=>update({greeting:suggestion})}>{t("mcApply")}</button>
-        </div>}
-      </div>
-    </details>
-    <label className={css.check}><input type="checkbox" checked={host.closing}
-      onChange={e=>{update({closing:e.target.checked});setScope("all");}}/>{t("mcEnd")}</label>
-    {host.closing && <details>
-      <summary>{t("mcLists")}</summary>
-      <RosterFields key={source} host={host} update={update} day={day} digest={approved?materials?.digest:undefined}
-        basis={source} rows={rows} setBusy={setBusy}/>
-    </details>}
-    {canDraft && <>
-      {stale && <p className={css.warning}>{t("mcRecheck")}</p>}
-      {host.closing && <div className={css.options}>
-        {(["all","start","end"] as const).map(key=><button key={key} type="button" aria-pressed={scope===key}
-          onClick={()=>setScope(key)}>{t(key==="all"?"mcAll":key==="start"?"mcStart":"mcEnd")}</button>)}
       </div>}
-      <div className={css.tools}>
-        <button type="button" className={css.save} onClick={()=>generate()}>{t(text?"wwCompare":approved?"mcMake":"mcMakeEarly")}</button>
+      {stale && canDraft && <p className={css.warning}>{t("mcRecheck")}</p>}
+      <div className={css.next}>
+        {text && <button type="button" className={css.hostAction} onClick={()=>show("edit")}>{t("mcBackEdit")}</button>}
+        {canDraft && <button type="button" className={css.save} onClick={()=>generate()}>
+          {t(text?"mcCompare":approved?"mcMake":"mcMakeEarly")}<ArrowRight size={17} aria-hidden/>
+        </button>}
       </div>
-      {approved && <>{field("instructions","mcRequest")}<small>{t("mcHint")}</small></>}
-    </>}
-    {current && !week.canImport && <small>{t("wwScriptAccess")}</small>}
-    {text && <div className={css.tools}>
-      <ScriptReader text={text} day={day} rehearsal/>
-      <CopyScript text={text}/>
+      {!text && !clean && <button className={css.hostAction} type="button" onClick={save}>{t("mcSave")}</button>}
     </div>}
-    {approved && text && !stale && <BatchReview key={JSON.stringify(items)} items={items} run={polish}/>}
-    {message && <p role="status">{t(message)}</p>}
-    {(["start","end"] as const).map(phase=>sections[phase].length>0 && <section key={phase}>
-      <h3>{t(phase==="start"?"mcStart":"mcEnd")}</h3>
-      {sections[phase].map((block,i)=>{
-        const numbered=isItem(block);
-        const heading=numbered?block.split("\n")[0]:"";
-        const body=numbered?block.slice(heading.length+1):block;
-        const list=sections[phase];
-        return <div key={i}>
-          {numbered && <div className={css.tools}>
-            <strong lang="ko">{heading}</strong>
-            {!/생일|새가족|명단|통독|수료|선교사/.test(heading) && ai(phase,i)}
-            {([-1,1]).map(d=><button type="button" className={css.icon} key={d} disabled={!isItem(list[i+d])}
-              aria-label={t(d<0?"mcUp":"mcDown")} title={t(d<0?"mcUp":"mcDown")}
-              onClick={()=>edit(replace(phase,reorder(list,i,d)))}>{d<0?<ArrowUp size={17}/>:<ArrowDown size={17}/>}</button>)}
-          </div>}
-          <textarea lang="ko" aria-label={heading || t("wwScriptText")+" "+(i+1)}
-            rows={Math.min(10,Math.max(2,body.split("\n").length+Math.floor(body.length/36)))}
-            value={body} onChange={e=>{
-              const value=e.target.value.replace(/\n{2,}/g,"\n");
-              edit(replace(phase,list.map((b,j)=>i===j?(heading?heading+"\n":"")+value:b)));
-            }}/>
-        </div>;
-      })}
-    </section>)}
-    <details>
-      <summary>{t("mcRaw")}</summary>
-      <textarea lang="ko" aria-label={t("mcRaw")} value={text} maxLength={30000} rows={10}
-        onChange={e=>edit(e.target.value)}/>
-    </details>
-    {issue && <p className={css.warning}>{t(issue)}</p>}
-    {week.tasks.script && <details key={week.tasks.script.revision} onToggle={e=>{if (e.currentTarget.open && versions?.[0]?.revision!==week.tasks.script?.revision) void history();}}>
-      <summary>{t("mcHistory")}</summary>
+    {stage==="edit" && <div key="edit" className={css.stage}>
+      <div className={css.intro}>
+        <h2>{t("mcEditTitle")}</h2>
+        <p>{t(!text?"mcEmptyEdit":stale?"mcRecheck":"mcEditHint")}</p>
+        {!text && <button type="button" className={css.hostAction} onClick={()=>show("setup")}>{t("mcSaveReturn")}</button>}
+        {rehearsal}
+      </div>
+      {stale && canDraft && <button type="button" className={css.hostAction} onClick={()=>show("setup")}>{t("mcCompare")}</button>}
+      {approved && text && !stale && <details className={css.fold}>
+        <summary><Sparkles size={16} aria-hidden/>{t("mcAssist")}<ChevronDown size={16} aria-hidden/></summary>
+        <div className={css.hostFields}>
+          {aiHelp}
+          <BatchReview key={JSON.stringify(items)} items={items} run={polish}/>
+          <details>
+            <summary>{t("mcOne")}</summary>
+            {(["start","end"] as const).map(phase=>sections[phase].map((block,i)=>{
+              const heading=block.split("\n")[0];
+              return isItem(block) && !/생일|새가족|명단|통독|수료|선교사/.test(heading) &&
+                <button key={phase+i} type="button" className={css.hostAction} onClick={()=>generate(phase,i)}>
+                  {t(phase==="start"?"mcStart":"mcEnd")} · {heading} · {t("mcPolish")}
+                </button>;
+            }))}
+          </details>
+        </div>
+      </details>}
+      {!manual && (["start","end"] as const).map(phase=>sections[phase].length>0 && <section key={phase} className={css.scriptBody}>
+        <h3>{t(phase==="start"?"mcStart":"mcEnd")}</h3>
+        {sections[phase].map((block,i)=>{
+          const numbered=isItem(block);
+          const heading=numbered?block.split("\n")[0]:"";
+          const body=numbered?block.slice(heading.length+1):block;
+          const list=sections[phase];
+          return <div key={i}>
+            {numbered && <div className={css.tools}>
+              <strong lang="ko">{heading}</strong>
+              {([-1,1]).map(d=>isItem(list[i+d]) && <button type="button" className={css.hostAction} key={d}
+                aria-label={heading+" "+t(d<0?"mcUp":"mcDown")}
+                onClick={()=>edit(replace(phase,reorder(list,i,d)))}>
+                {d<0?<ArrowUp size={15} aria-hidden/>:<ArrowDown size={15} aria-hidden/>}{t(d<0?"mcUp":"mcDown")}
+              </button>)}
+            </div>}
+            <textarea lang="ko" aria-label={heading || t(phase==="start"?"mcStart":"mcEnd")+" "+(i+1)}
+              rows={Math.min(10,Math.max(2,body.split("\n").length+Math.floor(body.length/36)))}
+              value={body} onChange={e=>{
+                const value=e.target.value.replace(/\n{2,}/g,"\n");
+                edit(replace(phase,list.map((b,j)=>i===j?(heading?heading+"\n":"")+value:b)));
+              }}/>
+          </div>;
+        })}
+      </section>)}
+      <details className={css.fold} open={manual || !text} onToggle={e=>setManual(e.currentTarget.open)}>
+        <summary>{t("mcRaw")}<ChevronDown size={16} aria-hidden/></summary>
+        <textarea lang="ko" aria-label={t("mcRaw")} value={text} maxLength={30000} rows={10}
+          onChange={e=>edit(e.target.value)}/>
+      </details>
+      {issue && <p className={css.warning}>{t(issue)}</p>}
+      <div className={css.next}>
+        <button type="button" className={css.save} disabled={!text.trim()} onClick={()=>show("review")}>{t("mcGoReview")}<ArrowRight size={17} aria-hidden/></button>
+      </div>
+    </div>}
+    {stage==="review" && <div key="review" className={css.stage}>
+      <div className={css.intro}>
+        <h2>{t(reviewTitle)}</h2>
+        <p>{t(reviewHint())}</p>
+        {!final && rehearsal}
+      </div>
+      <details className={css.fold}>
+        <summary>{t("mcHandoff")}<ChevronDown size={16} aria-hidden/></summary>
+        {handoff}
+      </details>
+      {ready && <label className={css.check}><input type="checkbox" checked={confirmed}
+        onChange={e=>setConfirmed(e.target.checked)}/>{t("mcConfirm")}</label>}
+      <div className={`editor-save-bar ${css.next}`}>
+        <button type="button" className={css.hostAction} onClick={()=>show(stale && canDraft?"setup":"edit")}>
+          {t(stale && canDraft?"mcCompare":"mcBackEdit")}</button>
+        {!clean && saveDraft}
+        {ready && <button type="button" className={css.save} disabled={!confirmed}
+          onClick={()=>{if (window.confirm(t("mcRelease"))) publish();}}>{t("mcPublish")}</button>}
+      </div>
+    </div>}
+    {feedbackText && <p ref={feedback} className={css.feedback} role={error?"alert":"status"}>{t(feedbackText)}</p>}
+    {!text && stage==="setup" && <details className={css.fold}>
+      <summary>{t("mcTools")}<ChevronDown size={16} aria-hidden/></summary>
+      {handoff}
+      <button type="button" className={css.hostAction}
+        onClick={()=>{setManual(true);show("edit");}}>{t("mcManual")}</button>
+    </details>}
+    {week.tasks.script && <details className={css.fold} key={week.tasks.script.revision} onToggle={e=>{if (e.currentTarget.open && versions?.[0]?.revision!==week.tasks.script?.revision) void history();}}>
+      <summary>{t("mcHistory")}<ChevronDown size={16} aria-hidden/></summary>
       {versions?.map(v=><details key={v.revision}>
         <summary>v{v.revision} · {v.who} · {new Date(v.at).toLocaleString("en-US",{timeZone:"America/Los_Angeles"})} PT {v.state==="done" && t("wwPublished")}</summary>
         <p lang="ko">{v.script}</p>
-        <button type="button" onClick={()=>{if (window.confirm(t("mcRestoreAsk"))) edit(v.script ?? "",v.host ?? hostFields(day,sermonInfo));}}>{t("mcRestore")}</button>
+        <button type="button" onClick={()=>{if (window.confirm(t("mcRestoreAsk"))) {edit(v.script ?? "",v.host ?? hostFields(day,sermonInfo));show(v.script?"edit":"setup");}}}>{t("mcRestore")}</button>
       </details>)}
       {!preview && (versions?.at(-1)?.revision ?? 0)>1 && <button type="button" onClick={()=>history(true)}>{t("mcMore")}</button>}
     </details>}
-    {approved && text && !issue && draft.state!=="done" && (clean && source===host.source ? <>
-      <label className={css.check}><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>{t("mcConfirm")}</label>
-      <button type="button" className={css.save} disabled={!confirmed} onClick={()=>{if (window.confirm(t("mcRelease"))) publish();}}>{t("mcPublish")}</button>
-    </> : <small>{t(host.source===source?"mcReview":"wwChanged")}</small>)}
-  </div>{children}</>;
+  </div>;
 }
