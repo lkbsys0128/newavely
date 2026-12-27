@@ -23,6 +23,7 @@ const derived = {
   sermons: ["roles:manage", "pcSermons"],
   ministryLead: ["roles:manage", "wwPermission"],
   pastoral: ["roles:manage", "pastoralTitle"],
+  prayerTeam: ["roles:manage", "pastoralPrayerTeamPermission"],
   calendar: ["roles:manage", "scopeCalendarManage"],
   attendanceCheck: ["roles:manage", "pcAttendanceCheck"],
   attendanceManage: ["roles:manage", "pcAttendanceManage"],
@@ -35,7 +36,7 @@ const derived = {
 } as const satisfies Record<string, readonly [Permission, MessageKey]>;
 
 export type Capability = Permission | keyof typeof derived;
-export const individualKeys = ["bulletin","publish","sheetSync","sermons","ministryLead","calendar","attendanceCheck","attendanceManage","newFamily","linkManage","pastoral"] as const satisfies readonly Capability[];
+export const individualKeys = ["bulletin","publish","sheetSync","sermons","ministryLead","calendar","attendanceCheck","attendanceManage","newFamily","linkManage","pastoral","prayerTeam"] as const satisfies readonly Capability[];
 export type IndividualKey = typeof individualKeys[number];
 export function isIndividualKey(key: unknown): key is IndividualKey {
   return individualKeys.some(value => value === key);
@@ -57,8 +58,11 @@ export const capabilities = sections.flatMap(section => section.items);
 export function permissionName(key: Capability): MessageKey {
   return key in base ? base[key as Permission] : derived[key as keyof typeof derived][1];
 }
+export function requiresOwnerGrant(key: Capability) {
+  return key === "pastoral" || key === "prayerTeam";
+}
 export function allowed(role: Role, key: Capability) {
-  if (key === "pastoral") return false;
+  if (requiresOwnerGrant(key)) return false;
   if (key === "attendanceCheck" && role === "leader") return true;
   return hasPermission(role, key in base ? key as Permission : derived[key as keyof typeof derived][0]);
 }
@@ -74,6 +78,7 @@ export function covers(grant:IndividualKey, key:Capability) {
 }
 export const taskDescriptions = {
   ministryLead:"wwPermissionHint",
+  prayerTeam:"pastoralPrayerTeamPermissionHint",
   attendanceCheck:"pcCheckHint", attendanceManage:"pcManageHint",
   newFamily:"pcFamilyHint", linkManage:"pcLinksHint", sheetSync:"pcSheetScope",
 } satisfies Partial<Record<IndividualKey,MessageKey>>;
