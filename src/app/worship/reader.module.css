@@ -1,0 +1,87 @@
+/* The script owns the scroll port so controls never cover a spoken line. */
+dialog > .frame {
+  display: grid;
+  height: 100%;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  padding-inline: max(clamp(12px, 4vw, 32px), env(safe-area-inset-left))
+                  max(clamp(12px, 4vw, 32px), env(safe-area-inset-right));
+}
+.bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: .875rem;
+}
+.caption {
+  flex: 1 1 72px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+  color: var(--secondary-ink);
+  font-size: .8125rem;
+}
+.caption strong { color: var(--highlight-ink); font-weight: var(--font-weight-ui); }
+.bar small { order: 1; width: 100%; text-align: center; }
+.size { min-width: 2ch; text-align: center; font-weight: var(--font-weight-ui); }
+
+.frame article.page {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-behavior: auto;
+  padding-bottom: 22dvh;
+}
+.frame .page:focus-visible {
+  outline: 2px solid var(--interaction-border);
+  outline-offset: -2px;
+}
+.footer {
+  border-top: 1px solid var(--line);
+  padding-block: 10px calc(8px + env(safe-area-inset-bottom));
+  text-align: center;
+}
+.transport {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) minmax(76px, 5rem);
+  align-items: center;
+  gap: 10px;
+  max-width: 26rem;
+  margin-inline: auto;
+}
+.footer .transport button.play {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 12px;
+  color: var(--interaction-solid-ink);
+  background: var(--interaction-solid);
+  font-size: .9375rem;
+  font-weight: var(--font-weight-ui);
+  line-height: 1.35;
+  word-break: keep-all;
+}
+.play svg { flex-shrink: 0; }
+@media (hover: hover) {
+  .footer .transport button.play:hover { background: var(--interaction-solid-hover); }
+}
+.transport select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: 6px;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--ink);
+  background: var(--surface);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--control-border);
+}
+.transport select:focus-visible { outline: 2px solid var(--interaction-border); outline-offset: 2px; }
+.footer small { display: block; margin-top: 5px; }
+@media (max-height: 420px) {
+  .footer { padding-block: 4px calc(4px + env(safe-area-inset-bottom)); }
+  .footer small { height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+}
