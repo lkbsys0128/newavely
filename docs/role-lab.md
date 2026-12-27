@@ -43,6 +43,15 @@ After merge a read-only job rechecks the validated main SHA with the pinned Post
 - Review required: data writes/deletes, drops, policy edits, grants, SECURITY DEFINER (including 091–094), dynamic SQL, unknown syntax and mixed files. Routine checks are conservative, not proof of behavior of other functions they call. Keep reviewing SQL in PRs, and split unrelated risky changes into separate PRs.
 - No automatic production SQL. A failed DB batch rolls back as a unit; the workflow never skips ahead or rewrites the ledger.
 
+### Database drift
+
+After a successful **Sync role lab** publish job, check **Database drift → Compare metadata only**. A skipped job is not verification. Use **Run workflow** on main to repeat independently. Failed checks notify via GitHub Actions; they never repair or roll back either DB.
+
+- Trusted main only, no PR artifacts. Separate steps use existing GitHub Secrets ROLE_LAB_DB_URL and SUPABASE_DB_URL (production direct or session pooler, port 5432). Use verified TLS, read-only transactions and a short timeout. Credentials themselves are privileged, not read-only roles. No new Vercel variable.
+- Compare public/app_private structures, policies including storage, application triggers including auth, routine definitions, explicit ACLs, postgres defaults, publications and the two bulletin bucket settings. No member rows, storage objects, SQL bodies, credentials or dumps in logs. This is not a comparison of data, all Supabase-managed settings, or external Auth providers.
+- scripts/db-drift-exceptions.json pins exact [production, lab] fingerprints; null means absent. Categories: narrower lab writes and fixture policies, lab identity and auto-RLS, production-only 015 reporting views, redundant explicit grants with equivalent effective RPC privileges, and two formatting differences. Each side is pinned, including absence. Removing or changing an exception requires review.
+- When a check fails, inspect the named object in both catalogs using scripts/db-drift.sql and the relevant migration. Check effective grants and role behavior, including public paths. Fix unintended differences with a numbered migration. Only edit individual reviewed exceptions for intentional differences; remove obsolete pairs after convergence. Never copy grants wholesale, log raw policy expressions or replace the whole baseline automatically.
+
 ## Setup (server-only except the existing public Supabase URL/key)
 
 | Variable | Dedicated Preview | Production |
