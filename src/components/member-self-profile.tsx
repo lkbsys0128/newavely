@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, useTransition, type ReactNode } from "react";
-import { ChevronDown, ChevronRight, Pencil, ShieldCheck } from "lucide-react";
+import { ChevronDown, ChevronRight, IdCard, Pencil, ShieldCheck } from "lucide-react";
 import { updateMember, updateMemberCustomFields, type ActionState } from "@/app/actions";
 import type { Member } from "@/lib/types";
 import { useLanguage } from "./language-provider";
@@ -57,9 +57,10 @@ function ProfileFields({ children, save, summary }: {
   </>;
 }
 
-export function MemberSelfProfile({ member, loginEmail, ministries, message, withdrawalPanel, additionalFields, children }: {
+export function MemberSelfProfile({ member, loginEmail, canManageRecord, ministries, message, withdrawalPanel, additionalFields, children }: {
   member: Member;
   loginEmail: string;
+  canManageRecord: boolean;
   ministries: string[];
   message: string;
   withdrawalPanel?: ReactNode;
@@ -110,6 +111,11 @@ export function MemberSelfProfile({ member, loginEmail, ministries, message, wit
           <section className="self-profile-account">
             <h2>{t("profileLogin")}</h2>
             <p>{loginEmail}</p>
+            {canManageRecord && (
+              <Link href={`/members/${member.id}`} prefetch={false}>
+                <IdCard size={18} aria-hidden="true" />{t("profileRecordLink")}<ChevronRight size={17} aria-hidden="true" />
+              </Link>
+            )}
             <Link href="/privacy" prefetch={false}><ShieldCheck size={18} aria-hidden="true" />{t("privacyLink")}<ChevronRight size={17} aria-hidden="true" /></Link>
             {withdrawalPanel}
           </section>
