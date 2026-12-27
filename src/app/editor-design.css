@@ -302,10 +302,6 @@
   display: none;
 }
 
-.calendar-layout.calendar-month-view {
-  grid-template-columns: minmax(0, 1fr);
-}
-
 .compact-page-pagination {
   display: flex;
   align-items: center;
