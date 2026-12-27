@@ -53,8 +53,11 @@ export async function editWeeklyAnnouncements(input: z.input<typeof operation>):
     });
     if (error || !data) return { error: errorKey(error?.code) };
     if (action !== "approve") return { data, message: "adsSaved" };
-    const synced = await syncBulletinWorshipDraft(day, { actor: user.id });
-    return { data, message: "error" in synced || synced.view.adsUnavailable ? "adsApprovalDeferred" : "adsApprovalRecorded" };
+    // The approval is already committed even when the follow-up sync fails.
+    try {
+      const synced = await syncBulletinWorshipDraft(day, { actor: user.id });
+      return { data, message: "error" in synced || synced.view.adsUnavailable ? "adsApprovalDeferred" : "adsApprovalRecorded" };
+    } catch { return { data, message: "adsApprovalDeferred" }; }
   } catch { return { error: "adsOperationFailed" }; }
 }
 
