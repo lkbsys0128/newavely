@@ -64,3 +64,20 @@ test("the read-only host page omits the draft and only opens a current confirmed
     assert.doesNotMatch($.html(),/PRIVATE|mcGuide|mcPublish/);
   }
 });
+
+test("editors can regenerate after saving and publishing, only with an approved source",()=>{
+  assert.equal(editor()("button:contains('mcRewrite')").length,1);
+  const initial={...week,tasks:{script:{...draft,state:"done",basis:"v1",revision:3,
+    at:"2027-01-03T03:00:00Z",published:draft.script}}};
+  const page=overrides=>render(WorshipBoard,{initial:{...initial,...overrides},current:day,task:"script"});
+  const published=page({});
+  assert.equal(published("button:contains('mcRead')").length,1);
+  assert.equal(published("button:contains('mcRewrite')").length,1);
+  const changed=page({basis:{script:"v2"}});
+  assert.match(changed("form").text(),/mcNewBasis.*mcRewrite/);
+  assert.equal(changed("button:contains('mcRead')").length,0);
+  const pending=page({advertisementsConfirmed:false,materials:{managedAds:true}});
+  assert.match(pending("form").text(),/mcWaitReapproval/);
+  assert.doesNotMatch(pending.html(),/mcRewrite|mcRead/);
+  assert.doesNotMatch(page({editor:false}).html(),/mcRewrite/);
+});

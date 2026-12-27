@@ -46,13 +46,14 @@ export function WeeklyScript({week,draft,clean,current,preview,reload,edit,compa
   },[day,digest,source,ready,useSaved,preview,previous,attempt]);
 
   if (!ready) return <div className={css.intro}>
-    <p role="status">{t(!current?"mcFuture":!week.canImport?"wwScriptAccess":!canDraftFromSheet(week)?"mcSourceNeed":"mcUnconfirmed")}</p>
+    <p role="status">{t(!current?"mcFuture":!week.canImport?"wwScriptAccess":previous && materials?.managedAds && !adsConfirmed(week)?"mcWaitReapproval":!canDraftFromSheet(week)?"mcSourceNeed":"mcUnconfirmed")}</p>
     {current && week.canImport && <button type="button" className={css.hostAction} onClick={reload}>{t("wwReload")}</button>}
   </div>;
   const reading=useSaved ? {text:previous,host:saved,canRetain:false} : preview
     ? draftFromAnnouncements(preview,fields,"all",previous,true) : result;
-  if (!reading) return <p role="status">{t("mcPreparing")}</p>;
+  if (!reading) return <>{previous && ai}<p role="status">{t("mcPreparing")}</p></>;
   if ("error" in reading || !reading.text) return <div className={css.intro}>
+    {previous && ai}
     <p role="alert">{t("error" in reading ? reading.error : "wwScriptError")}</p>
     <button type="button" className={css.hostAction} onClick={()=>{setResult(undefined);retry(n=>n+1);}}>{t("mcRetry")}</button>
     <button type="button" className={css.hostAction} onClick={reload}>{t("wwReload")}</button>

@@ -1,6 +1,11 @@
 export const worshipKo = {
   mcWrite: "AI로 대본 만들기",
-  mcRewrite: "AI로 대본 다시 쓰기",
+  mcRewrite: "최신 광고로 대본 재생성",
+  mcWaitReapproval: "변경된 광고가 확정되면 대본을 다시 생성할 수 있습니다. 확정 후 새로고침해 주세요.",
+  mcNewBasis: "이전 대본을 만든 뒤 예배 자료가 바뀌었습니다. 최신 확정 광고로 다시 작성해 주세요.",
+  mcRegenerateHint: "최신 확정 광고를 다시 확인합니다. 새 대본을 검토한 뒤 기존 대본을 유지할 수 있습니다.",
+  mcRegeneratePreview: "예시 광고로 비교와 적용을 체험할 수 있습니다. AI는 호출하지 않습니다.",
+  mcNewScript: "새 대본 검토",
   mcWriting: "AI가 이번 주 대본을 쓰고 있어요…",
   mcBasic: "기본 대본 보기 · AI 미사용",
   mcWriteHint: "설교 제목·본문과 일반 광고를 OpenAI에 보냅니다. 호명 명단은 앱에서 넣습니다.",
@@ -148,7 +153,12 @@ export const worshipKo = {
 };
 export const worshipEn: Record<keyof typeof worshipKo, string> = {
   mcWrite: "Write script with AI",
-  mcRewrite: "Rewrite script with AI",
+  mcRewrite: "Regenerate from latest announcements",
+  mcWaitReapproval: "The revised announcements need approval. Refresh after approval to regenerate the script.",
+  mcNewBasis: "Service materials have changed. Regenerate using the latest approved announcements.",
+  mcRegenerateHint: "Checks the latest approval. You can keep the current script after reviewing the new one.",
+  mcRegeneratePreview: "Compare and apply a sample script without calling AI.",
+  mcNewScript: "Review new script",
   mcWriting: "Writing this week’s script…",
   mcBasic: "View basic script without AI",
   mcWriteHint: "Sermon title, passage and general notices go to OpenAI. The app adds the names locally.",
