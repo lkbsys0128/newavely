@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { load as parseHtml } from "cheerio";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { appModuleLoader } from "./helpers/load-app-module.mjs";
@@ -27,6 +28,25 @@ test("arrangement distinguishes variants, counts and musical cues without changi
   assert.equal(parts.join(" → "), song.flow);
   const title = render(TrackTitle, { title: song.title, index: 4 });
   assert.match(title, /05.*worshipMusicPostSermon.*테스트/);
+});
+
+test("arrangement and lyric order keep each decorative chevron with its preceding group", () => {
+  for (const lyrics of [false, true]) {
+    for (const parts of [[], ["Verse"], ["Verse", "Chorus", "Chorus", "Chorus 2"]]) {
+      const $ = parseHtml(render(SongSequence, { parts, lyrics }));
+      const rows = $("ol > li");
+      const groups = groupWorshipParts(parts);
+      assert.equal(rows.length, groups.length);
+      rows.each((index, row) => {
+        const marker = $(row).children("svg");
+        assert.equal(marker.length, index < groups.length - 1 ? 1 : 0);
+        if (marker.length) {
+          assert.equal(marker.attr("aria-hidden"), "true");
+          assert.ok(marker.prev().is("[data-tone]"));
+        }
+      });
+    }
+  }
 });
 
 test("lyric preview matches downloaded headings, returns no body and enforces the same version and permissions", async () => {
