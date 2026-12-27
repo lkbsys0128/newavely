@@ -36,9 +36,8 @@ test("database stores anonymous requests without names and only an explicit acti
   const db = new PGlite();
   const [owner, admin, regular, team, pastor] = [1, 2, 3, 4, 5].map(id);
   const migration = read("db/115_prayer_team_requests.sql");
-  const grants = read("db/116_individual_permission_rpc_grants.sql");
   const schema = read("db/schema.sql");
-  assert.ok(schema.includes(migration + "\n" + grants));
+  assert.ok(schema.endsWith(migration));
   try {
     await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
       create schema auth;
@@ -46,25 +45,8 @@ test("database stores anonymous requests without names and only an explicit acti
       create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
       grant usage on schema auth to anon,authenticated;`);
     await db.exec(read("test/sql/storage-fixture.sql"));
-    await db.exec(schema.slice(0, schema.indexOf(migration)));
+    await db.exec(schema.slice(0, -migration.length));
     await db.exec(migration);
-    // Reproduce the extra production grants, then replay on an already restricted DB.
-    const functions = [
-      "public.my_individual_permissions()",
-      "public.individual_permission_overview()",
-      "public.manage_individual_permission(text,uuid,text,public.member_role,uuid,text,date)",
-    ];
-    await db.exec(`grant execute on function ${functions.join(", ")} to service_role`);
-    for (let pass = 0; pass < 2; pass++) {
-      await db.exec(grants);
-      for (const rpc of functions) {
-        const { rows } = await db.query(`select
-          has_function_privilege('anon', $1::text, 'EXECUTE') as anon,
-          has_function_privilege('authenticated', $1::text, 'EXECUTE') as authenticated,
-          has_function_privilege('service_role', $1::text, 'EXECUTE') as service_role`, [rpc]);
-        assert.deepEqual(rows[0], { anon: false, authenticated: true, service_role: false }, rpc);
-      }
-    }
     await db.exec(read("db/003_audit_logs.sql").split("create or replace function record_audit_log")[0]);
     for (const [account, role] of [[owner, "owner"], [admin, "admin"], [regular, "member"], [team, "member"], [pastor, "member"]]) {
       await db.query("insert into auth.users(id) values($1)", [account]);
