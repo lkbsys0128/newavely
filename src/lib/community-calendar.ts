@@ -14,7 +14,7 @@ export function publicBulletinCalendarSource(value: unknown): BulletinCalendarSo
   const snapshot = value as Record<string, unknown>;
   if (snapshot.published === false || !validAnnouncementDate(snapshot.event_date)) return null;
   const content = publicBulletinContent(snapshot.content);
-  return content ? { date: snapshot.event_date, rows: bulletinCalendarRows(content) } : null;
+  return content ? { date: snapshot.event_date, rows: bulletinCalendarRows(content, snapshot.event_date) } : null;
 }
 
 export function publicBulletinContent(value: unknown): BulletinContent | null {

@@ -4,7 +4,7 @@ import { reflectionDraft, type Discussion } from "./sermon-pdf";
 import { reflectionParts } from "./bulletin-reflection";
 import { newBulletinRow, type BulletinRow } from "./bulletin-content";
 import { validAnnouncementDate } from "./bulletin-announcement-priority";
-import { deduplicateCalendarRows } from "./bulletin-calendar";
+import { deduplicateCalendarRows, explicitAnnouncementTimes } from "./bulletin-calendar";
 import { sermonNivReference } from "./sermon-scripture";
 
 const pair = z.object({ ko: z.string().max(6000), en: z.string().max(8000) }).strict();
@@ -27,15 +27,7 @@ export const generationSchemas = {
 export type GenerationCandidate = { kind: GenerationKind; warnings: string[]; rows?: BulletinRow[]; events?: BulletinRow[]; excluded?: { title: string; body: string }[]; englishSermon?: { title: string; text: string }; scriptureEnglish?: string; context?: { sermonId?: string; version?: number; date: string }; preparedAt?: string };
 
 export function hasExplicitAnnouncementTime(source: string, time: string) {
-  for (const match of source.matchAll(/(?:(오전|오후|새벽|아침|저녁|밤)\s*)?(\d{1,2})\s*(?::\s*(\d{2})|시(?:\s*(\d{1,2})분)?)(?:\s*(am|pm))?/gi)) {
-    const hour = Number(match[2]), minute = Number(match[3] ?? match[4] ?? 0);
-    if (hour > 23 || minute > 59) continue;
-    const period = match[1] ?? match[5]?.toLowerCase();
-    if (!period && hour > 0 && hour <= 12) continue;
-    const resolvedHour = period ? hour % 12 + (["오후", "저녁", "밤", "pm"].includes(period) ? 12 : 0) : hour;
-    if (`${String(resolvedHour).padStart(2, "0")}:${String(minute).padStart(2, "0")}` === time) return true;
-  }
-  return false;
+  return explicitAnnouncementTimes(source).has(time);
 }
 function bilingualRow(title: string, titleEn: string, body: { ko: string; en: string }): BulletinRow {
   return { ...newBulletinRow(title), body: body.ko, en: { title: { source: title, value: titleEn }, body: { source: body.ko, value: body.en } } };
