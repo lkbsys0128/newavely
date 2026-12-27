@@ -1,3 +1,4 @@
+import { introduce, spokenLine } from "../../agent/newavely-worship-host/scripts/reading";
 import { divider, incomplete, isItem, normalizeRoster, sameFacts, type Host } from "./worship-mc";
 import type { Notice } from "./worship-materials";
 
@@ -6,7 +7,7 @@ export type PolishItem = Candidate & { body: string };
 type Suggestion = { id: string; text: string; warnings: string[] };
 
 const transition = /^(먼저|마지막으로|다음으로|이어서), /;
-const reserved = /예배환영|생일|새가족|명단|등록자|신청자|통독|수료|선교사|일대일|(?:^|\D)1:1(?!\d)|형제(?!교회)|자매|님|목사|전도사|집사|성함|이름|담당|연락|문의|전화|카톡|카카오|휴대폰|핸드폰|개인기도|기도요청|장로|권사|간사|사모|순장|팀장|이메일|기도제목|진단명|개인정보|birthday|roster|contact|pastor|missionary|volunteerlist|cellphone|phone:|e-?mail|@|[<[\]>]|(?:\d[\s().+-]*){9}/i;
+const reserved = /예배환영|생일|새\s*가족|명단|등록자|신청자|통독|완독|수료|선교사|일대일|(?:^|\D)1:1(?!\d)|형제(?!교회)|자매|님|목사|전도사|집사|성함|이름|담당|연락|문의|전화|카톡|카카오|휴대폰|핸드폰|개인기도|기도요청|장로|권사|간사|사모|순장|팀장|이메일|기도제목|진단명|개인정보|birthday|roster|contact|pastor|missionary|volunteerlist|cellphone|phone:|e-?mail|@|[<[\]>]|(?:\d[\s().+-]*){9}/i;
 
 function privacyCheck(host: Host) {
   const compact = (s: string) => s.normalize("NFKC").replace(/\s/g, "").toLowerCase();
@@ -60,7 +61,7 @@ export function polishSources(text: string, host: Host, rows: Notice[], ids: str
     if (!selected.has(id)) continue;
     const matches = rows.filter(row => row.phase === phase && row.title === title);
     if (matches.length !== 1) continue;
-    const source = matches[0].body.trim().split(/\r?\n/).map(line => line.trim()).filter(Boolean).join("\n");
+    const source = introduce(title,matches[0].body) + matches[0].body.trim().split(/\r?\n/).map(spokenLine).filter(Boolean).join("\n");
     if (body === source) items.push({ id, phase, title, body: source });
   }
   return items;

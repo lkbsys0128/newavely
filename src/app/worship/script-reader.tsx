@@ -8,7 +8,7 @@ import { isItem, splitScript } from "@/lib/worship-mc";
 import css from "./worship.module.css";
 import styles from "./reader.module.css";
 
-export function CopyScript({ text, onCopy }: { text: string; onCopy?: () => void }) {
+export function CopyScript({ text, onCopy, labelled }: { text: string; labelled?: boolean; onCopy?: () => void }) {
   const { t } = useLanguage();
   const [status, setStatus] = useState<MessageKey>();
 
@@ -23,8 +23,8 @@ export function CopyScript({ text, onCopy }: { text: string; onCopy?: () => void
   }
 
   return <>
-    <button type="button" className={css.icon} title={t("mcCopy")} aria-label={t("mcCopy")} onClick={copy}>
-      <Copy size={18} aria-hidden />
+    <button type="button" className={labelled ? css.hostAction : css.icon} title={t("mcCopy")} aria-label={t("mcCopy")} onClick={copy}>
+      <Copy size={18} aria-hidden />{labelled && t("mcCopy")}
     </button>
     {status && <small role="status">{t(status)}</small>}
   </>;
@@ -173,11 +173,7 @@ function ReaderDialog({ text, day, rehearsal, dismiss }: ReaderProps & { dismiss
               if (!event.repeat) toggle();
             } else pause();
           }}>
-          {sections[phase].map((block, i) => <section key={i}>
-            {block.split("\n").map((line, j) => j === 0 && isItem(block)
-              ? <strong key={j}>{line}</strong>
-              : <p key={j} className={/^\[.+\]$/.test(line) ? css.cue : undefined}>{line}</p>)}
-          </section>)}
+          <Blocks blocks={sections[phase]}/>
         </article>
         <footer className={styles.footer}>
           <div className={styles.transport}>
@@ -197,4 +193,24 @@ function ReaderDialog({ text, day, rehearsal, dismiss }: ReaderProps & { dismiss
       </div>
     </dialog>
   );
+}
+
+function Blocks({blocks}:{blocks:string[]}) {
+  return <>{blocks.map((block, i) => <section key={i}>
+            {block.split("\n").map((line, j) => j === 0 && isItem(block)
+              ? <strong key={j}>{line}</strong>
+              : <p key={j} className={/^\[.+\]$/.test(line) ? css.cue : undefined}>{line}</p>)}
+          </section>)}</>;
+}
+
+export function ScriptText({text}:{text:string}) {
+  const {t}=useLanguage();
+  const sections=useMemo(()=>splitScript(text),[text]);
+  return <article className={css.transcript} lang="ko">
+    {(["start","end"] as const).map(phase=>sections[phase].length>0 &&
+      <div key={phase}>
+        <h2>{t(phase==="start"?"mcStart":"mcEnd")}</h2>
+        <Blocks blocks={sections[phase]}/>
+      </div>)}
+  </article>;
 }
