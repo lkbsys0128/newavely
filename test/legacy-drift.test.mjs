@@ -6,17 +6,70 @@ import { PGlite } from "@electric-sql/pglite";
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const migration = read("db/103_reconcile_legacy_drift.sql");
 
-test("103 restores legacy constraints and registered-only prayer access without overwriting records", { timeout: 120000 }, async () => {
-  const db = new PGlite();
-  const scalar = async sql => (await db.query(sql)).rows[0].v;
-  try {
-    await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
+async function loadSchema(db) {
+  await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
       create schema auth;
       create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb default '{}',created_at timestamptz default now());
       create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
       grant usage on schema auth to anon, authenticated;`);
-    await db.exec(read("test/sql/storage-fixture.sql"));
-    await db.exec(read("db/schema.sql"));
+  await db.exec(read("test/sql/storage-fixture.sql"));
+  await db.exec(read("db/schema.sql"));
+}
+
+test("119 preserves policy identities and restrictions while matching the 031 names", { timeout: 120000 }, async () => {
+  const db = new PGlite();
+  const rename = read("db/119_new_family_policy_names.sql");
+  const snapshot = async () => (await db.query(`
+    select p.oid, to_jsonb(v) as definition
+    from pg_policies v join pg_policy p on p.polname=v.policyname
+    where v.schemaname='public' and v.tablename='new_family_applicants'
+      and p.polrelid='public.new_family_applicants'::regclass order by v.policyname`)).rows;
+  try {
+    await loadSchema(db);
+    const fresh = await snapshot();
+    await db.exec(rename);
+    assert.deepEqual(await snapshot(), fresh);
+    await db.exec(read("db/031_welcome_team_new_family_policies.sql"));
+    const definitions = rows => rows.map(row => row.definition);
+    assert.deepEqual(definitions(await snapshot()), definitions(fresh));
+    await db.exec("create policy lab_family_view on new_family_applicants as restrictive for select to authenticated using(false)");
+    const expected = await snapshot();
+    for (const verb of ["read", "create", "update"]) {
+      await db.exec(`alter policy "owners admins and welcome can ${verb} new family applicants"
+        on new_family_applicants rename to "owners and admins can ${verb} new family applicants"`);
+    }
+    await db.exec(rename);
+    await db.exec(rename);
+    assert.deepEqual(await snapshot(), expected);
+
+    // A conflict on the last policy must roll back an earlier rename.
+    await db.exec(`alter policy "owners admins and welcome can read new family applicants"
+      on new_family_applicants rename to "owners and admins can read new family applicants";
+      create policy "owners and admins can update new family applicants" on new_family_applicants
+      for update to authenticated using(false)`);
+    const duplicate = await snapshot();
+    await assert.rejects(db.exec(rename), { code: "P0003" });
+    assert.deepEqual(await snapshot(), duplicate);
+    await db.exec(`drop policy "owners and admins can update new family applicants" on new_family_applicants;
+      drop policy "owners admins and welcome can update new family applicants" on new_family_applicants`);
+    const missing = await snapshot();
+    await assert.rejects(db.exec(rename), { code: "P0002" });
+    assert.deepEqual(await snapshot(), missing);
+    await db.exec(`create policy "owners and admins can update new family applicants"
+      on new_family_applicants for update to anon using(false)`);
+    const wrongRole = await snapshot();
+    await assert.rejects(db.exec(rename), /Unexpected new family policy/);
+    assert.deepEqual(await snapshot(), wrongRole);
+  } finally {
+    await db.close();
+  }
+});
+
+test("103 restores legacy constraints and registered-only prayer access without overwriting records", { timeout: 120000 }, async () => {
+  const db = new PGlite();
+  const scalar = async sql => (await db.query(sql)).rows[0].v;
+  try {
+    await loadSchema(db);
     // Reproduce both old environments in a disposable database.
     await db.exec(`grant select,delete on members to authenticated;
       insert into auth.users(id) select gen_random_uuid() from generate_series(1,2);
