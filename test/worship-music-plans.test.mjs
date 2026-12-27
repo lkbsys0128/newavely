@@ -159,7 +159,7 @@ test("setlist permission, revisions, date locks and task state use the same tran
     assert.equal(audit.rows.length,3);
     assert.doesNotMatch(JSON.stringify(audit.rows),/Private rehearsal note|Synthetic song|Synthetic line A|partLyrics/);
 
-    const handoffMigration = read("db/116_worship_song_handoff.sql");
+    const handoffMigration = read("db/117_worship_song_handoff.sql");
     assert.ok(schema.includes(handoffMigration.trimEnd()));
     await db.exec(handoffMigration);
     const list = date => get("select public.read_worship_song_exports($1) as value",[date]);
