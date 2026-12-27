@@ -6,7 +6,7 @@ import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import styles from "./privacy.module.css";
 
-const contactEmail = "newave@hyungjae.org";
+const contactEmail = "newavelyccs@gmail.com";
 const effectiveDate = "2026-12-25";
 const retentionRows = [
   ["privacyAccount", "privacyAccountPeriod", "privacyAccountDetail"],
