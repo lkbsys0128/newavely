@@ -27,12 +27,13 @@
 .section button.toggle {
   min-width: 0;
   min-height: 44px;
+  padding: 8px 12px;
   text-align: start;
 }
 .action {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   margin-top: 4px;
   color: var(--secondary-ink);
   font-size: .8125rem;
@@ -42,13 +43,15 @@
   display: inline-flex;
   grid-area: 1 / 2;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-height: 44px;
-  padding-inline: 6px;
+  padding: 8px 12px;
   font-size: .875rem;
   font-weight: var(--font-weight-ui);
   color: var(--interaction-selected-ink);
 }
+.songs > li > span { padding-inline: 12px; }
+.action svg, .download svg { flex: none; }
 .toggle:hover .action, .download:hover { text-decoration: underline; }
 .order { grid-column: 1 / -1; }
 .order > ol { margin-top: 0; }

@@ -65,7 +65,7 @@
 .builder .partLabel {
   flex: 1;
   min-inline-size: min(44px, 100%);
-  padding: 8px 12px 8px 4px;
+  padding: 8px 12px;
   border-start-end-radius: var(--radius-control);
   border-end-end-radius: var(--radius-control);
   font-size: .875rem;
@@ -88,7 +88,7 @@
 .builder .preset {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-height: 44px;
   padding: 8px 12px;
   font-size: .875rem;

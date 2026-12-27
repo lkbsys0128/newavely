@@ -33,7 +33,7 @@
 .sequence {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 6px;
   padding: 0;
   margin: 10px 0 0;
   list-style: none;
@@ -41,9 +41,9 @@
 .sequence > li {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   max-width: 100%;
-  padding: 5px 8px;
+  padding: 8px 12px;
   border-radius: 4px;
   color: var(--part-ink);
   background: var(--part-tint);
@@ -53,5 +53,5 @@
   overflow-wrap: anywhere;
 }
 .repeat, .value { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.repeat { padding-left: 5px; border-left: 1px solid color-mix(in srgb, currentColor 35%, transparent); }
+.repeat { padding-inline-start: 8px; border-inline-start: 1px solid color-mix(in srgb, currentColor 35%, transparent); }
 .value { font-weight: 500; }

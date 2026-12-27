@@ -49,7 +49,7 @@
   color: var(--ink);
   background: var(--soft);
   border: 1px solid var(--line);
-  padding: 8px;
+  padding: 10px 12px;
   border-radius: 6px;
   font: inherit;
 }
@@ -69,8 +69,8 @@
 }
 
 .section .sync, .section .dismiss {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 44px;
-  padding: 6px 4px; font-size: .875rem; color: var(--interaction-selected-ink);
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px;
+  padding: 8px 12px; font-size: .875rem; color: var(--interaction-selected-ink);
 }
 .section .sync:hover, .section .dismiss:hover { text-decoration: underline; }
 .review { margin-block: 12px; font-size: .9rem; }
