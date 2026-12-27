@@ -22,8 +22,23 @@ test("prayer email links contain only a configured address and a blank draft", (
     assert.equal(mailto.protocol, "mailto:");
     assert.equal(decodeURIComponent(mailto.pathname), address);
     assert.deepEqual([...mailto.searchParams.keys()], ["subject", "body"]);
-    assert.match(mailto.searchParams.get("subject"), /Newavely|뉴웨이블리/);
-    assert.match(mailto.searchParams.get("body"), /^(?:이름 \(선택\)|Name \(optional\))\r\n\r\n/);
+    assert.equal(mailto.searchParams.get("subject"), locale === "ko"
+      ? "[형제교회 뉴웨이브] 중보기도 요청" : "[Community Church of Seattle · Newave] Prayer Request");
+    const sections = mailto.searchParams.get("body").split("\r\n\r\n");
+    const divider = "━━━━━━━━━━━━━━━━━━━━";
+    assert.deepEqual(sections, locale === "ko" ? [
+      "목사님, 안녕하세요.", "아래의 기도제목을 두고 함께 기도해 주시기를 부탁드립니다.", divider,
+      "01. 기도제목", "[기도를 요청하고 싶은 내용을 자유롭게 작성해 주세요.]",
+      "02. 요청자 정보 (선택)", "• 이름\r\n• 소속 순",
+      "03. 회신 요청 (선택)", "• 희망 연락 방법 (이메일 / 문자 / 전화)\r\n• 연락처\r\n• 연락 가능한 시간대",
+      divider, "함께 마음을 모아 기도해 주셔서 감사합니다.\r\n",
+    ] : [
+      "Dear Pastor,", "Please join me in praying for the following.", divider,
+      "01. Prayer request", "[Share what you would like prayer for.]",
+      "02. About me (optional)", "• Name\r\n• Small group",
+      "03. Reply preferences (optional)", "• Preferred contact method (email / text / phone)\r\n• Contact information\r\n• Best time to reach me",
+      divider, "Thank you for praying with me.\r\n",
+    ]);
   }
   const page = read("src/app/prayer-request/page.tsx");
   assert.doesNotMatch(page, /<form|<textarea|<input|\.rpc\(|fetch\(/);
