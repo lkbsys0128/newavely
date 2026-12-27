@@ -13,9 +13,9 @@ const request = z.object({
   review: z.object({
     token: z.string().regex(/^[a-f0-9]{64}$/),
     choices: z.array(z.tuple([
-      z.string().regex(/^(?:sermon|scripture|worship-ad-[a-f0-9]{64})$/),
+      z.string().regex(/^(?:sermon|scripture|music|worship-ad-[a-f0-9]{64})$/),
       z.enum(["keep", "replace"]),
-    ])).min(1).max(102),
+    ])).min(1).max(103),
   }).optional(),
 }).strict();
 

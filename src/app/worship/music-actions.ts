@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { MessageKey } from "@/lib/i18n";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
+import { syncBulletinWorshipDraft } from "@/lib/bulletin-worship-sync-server";
 import { isSunday } from "@/lib/weekly-worship";
 import { worshipMusicLink, worshipSongLimit, type WorshipMusicPlan } from "@/lib/worship-music";
 import { worshipFlowLimit, worshipPartLyricsLimit, worshipPartLyricsTextLimit } from "@/lib/worship-song-flow";
@@ -29,7 +30,10 @@ const planInput = z.object({
   }).strict()).max(worshipSongLimit),
 }).strict().refine(plan => !plan.ready || plan.songs.length > 0);
 
-type MusicResult = { plan: WorshipMusicPlan } | { error: MessageKey };
+type MusicResult = {
+  plan: WorshipMusicPlan;
+  bulletinNotice?: "worshipMusicBulletinUpdated" | "worshipMusicBulletinReview";
+} | { error: MessageKey };
 
 function rpcError(error: { code: string; message: string }): MessageKey {
   if (error.code === "42501") return "wwForbidden";
@@ -64,8 +68,11 @@ export async function saveWorshipMusicPlan(input: unknown): Promise<MusicResult>
     });
     if (error) return { error: rpcError(error) };
     if (!data) return { error: "worshipMusicError" };
+    const sync = await syncBulletinWorshipDraft(plan.day, { actor: user.id, only: "music" });
+    const bulletinNotice = "error" in sync || sync.view.conflicts.length
+      ? "worshipMusicBulletinReview" : sync.view.updated ? "worshipMusicBulletinUpdated" : undefined;
     revalidatePath("/worship");
-    return { plan: data as WorshipMusicPlan };
+    return { plan: data as WorshipMusicPlan, bulletinNotice };
   } catch {
     return { error: "worshipMusicError" };
   }

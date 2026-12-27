@@ -1,5 +1,5 @@
 import { matchAnnouncement } from "./bulletin-announcement-priority";
-import { emptyBulletinContent, isScriptureRow, newBulletinRow, withWorshipLabels, type BulletinContent, type BulletinRow } from "./bulletin-content";
+import { emptyBulletinContent, isScriptureRow, isWorshipPraiseRow, newBulletinRow, withWorshipLabels, type BulletinContent, type BulletinRow } from "./bulletin-content";
 
 type Fields = { body: string; title?: string; url?: string };
 type SyncValue = Fields | null;
@@ -8,12 +8,13 @@ export type BulletinSyncHistory = Record<string, Entry>;
 export type BulletinSyncChoice = "keep" | "replace";
 export type BulletinSyncConflict = {
   key: string;
-  kind: "sermon" | "scripture" | "announcement";
+  kind: "sermon" | "scripture" | "announcement" | "music";
   current: SyncValue;
   source: SyncValue;
 };
 export type BulletinWorshipSources = {
   sermon?: { title: string; passage: string; url: string };
+  musicTitles?: readonly string[];
   announcements?: { key: string; row: BulletinRow }[];
 };
 
@@ -95,6 +96,28 @@ export function reconcileBulletinWorship(
           const messageIndex = worship.findIndex(item => item.title === "말씀");
           if (scripture && messageIndex >= 0) worship.splice(messageIndex, 0, created);
           else worship.push(created);
+        }
+        return true;
+      });
+    }
+  }
+
+  if (sources.musicTitles && (sources.musicTitles.length || entries.music)) {
+    const matches = worship.filter(isWorshipPraiseRow);
+    const previous = entries.music;
+    const row = matches.find(item => item.id === previous?.rowId) ?? (matches.length === 1 ? matches[0] : undefined);
+    if (row || matches.length === 0) {
+      const rowId = row?.id ?? previous?.rowId ?? "worship-sync-music";
+      const body = sources.musicTitles.map(title => title.replace(/[\r\n]+/g, " ").trim()).filter(Boolean).join("\n");
+      const source = body ? { body } : null;
+      reconcile({ key: "music", kind: "music", current: worshipValue(row, false), source }, rowId, () => {
+        if (row) row.body = body;
+        else if (body) {
+          if (worship.length >= 50 || worship.some(item => item.id === rowId)) return false;
+          const praise = withWorshipLabels({ ...newBulletinRow("경배와 찬양"),
+            id: rowId, body, person: "뉴웨이브 찬양팀", standing: true });
+          const prayer = worship.findIndex(item => /기도/.test(item.title));
+          worship.splice(prayer < 0 ? worship.length : prayer, 0, praise);
         }
         return true;
       });

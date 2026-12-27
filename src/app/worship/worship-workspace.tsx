@@ -10,6 +10,7 @@ import { worshipDiagnostics } from "@/lib/worship-diagnostics";
 import { readWorshipTeamWeek, worshipAction } from "./actions";
 import { SourceReport } from "./source-report";
 import { readWorshipMusicPlan } from "./music-actions";
+import { readWorshipSongExportList } from "./song-export-actions";
 import { WorshipBoard } from "./worship-board";
 
 export type WorshipParams = { date?: string; diagnose?: string; task?: string };
@@ -51,8 +52,10 @@ export async function WorshipWorkspace({ params, team }: { params: WorshipParams
   const canSyncBulletin = Boolean(checkBulletinAccess && navigation &&
     (navigation.role === "owner" || navigation.role === "admin" || navigation.access.includes("bulletin")));
   const music = team === "music" ? await readWorshipMusicPlan(day) : null;
+  const songExports = team === "service" ? await readWorshipSongExportList(day) : null;
   return <main className="main-content">
     <WorshipBoard key={`${day}:${team ?? ""}:${task ?? ""}`} initial={result.week} current={current}
-      team={team} task={task} musicPlan={music && "plan" in music ? music.plan : undefined} canSyncBulletin={canSyncBulletin} shortcuts={shortcuts} permittedTeams={permittedTeams} canDiagnose={!!diagnostics} />
+      team={team} task={task} musicPlan={music && "plan" in music ? music.plan : undefined} songExports={songExports ?? undefined}
+      canSyncBulletin={canSyncBulletin} shortcuts={shortcuts} permittedTeams={permittedTeams} canDiagnose={!!diagnostics} />
   </main>;
 }

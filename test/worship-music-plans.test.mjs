@@ -6,10 +6,26 @@ import { loadTsModule } from "./load-ts-module.mjs";
 
 const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");
 const { worshipMusicLink, isNativeWorshipMusic } = loadTsModule("../src/lib/worship-music.ts");
+const { worshipSongTextFile } = loadTsModule("../src/lib/worship-song-export.ts");
 const { needsReview } = loadTsModule("../src/lib/worship-materials.ts");
 const { splitWorshipFlow, joinWorshipFlow, splitWorshipFlowLabel, withWorshipFlowNumber, worshipFlowLimit, worshipPartLyricsTextLimit } =
   loadTsModule("../src/lib/worship-song-flow.ts");
 const song = {title:"Synthetic song A",key:"G",flow:"Intro → Verse → Chorus",scoreUrl:"https://example.com/score",referenceUrl:""};
+
+test("song text keeps repeated numbered labels, line breaks and song order without exporting unused lyrics", () => {
+  const contents = worshipSongTextFile({
+    title: "예배 / 테스트",
+    flow: "Intro → Verse 1 → Chorus 2 → Verse 1",
+    partLyrics: [
+      { label: "Verse 1", text: "첫 줄\r\n둘째 줄\r\n\r\n한 줄 예시" },
+      { label: "Chorus 2", text: "후렴 예시" },
+      { label: "Bridge", text: "Unused fixture" },
+    ],
+  }, 2);
+  assert.equal(contents.filename, "03 - 예배 테스트.txt");
+  assert.equal(contents.text, "[Verse 1]\n첫 줄\n둘째 줄\n\n한 줄 예시\n\n[Chorus 2]\n후렴 예시\n\n[Verse 1]\n첫 줄\n둘째 줄\n\n한 줄 예시\n");
+  assert.equal(worshipSongTextFile(song, 0), null);
+});
 
 test("song form keeps repeated sections, numbered verses and custom arrangement notes", () => {
   const parts = Array.from(splitWorshipFlow("Intro -> Verse 1\nChorus → Bridge (2×) → Chorus"));
@@ -142,6 +158,37 @@ test("setlist permission, revisions, date locks and task state use the same tran
     const audit=await db.query("select metadata from audit_logs where action='worship.music.save'");
     assert.equal(audit.rows.length,3);
     assert.doesNotMatch(JSON.stringify(audit.rows),/Private rehearsal note|Synthetic song|Synthetic line A|partLyrics/);
+
+    const handoffMigration = read("db/117_worship_song_handoff.sql");
+    assert.ok(schema.includes(handoffMigration.trimEnd()));
+    await db.exec(handoffMigration);
+    const list = date => get("select public.read_worship_song_exports($1) as value",[date]);
+    const file = (index, version) => get("select public.read_worship_song_exports($1,$2,$3) as value",[day,index,version]);
+    await db.exec("set role anon");
+    await assert.rejects(list(day),/permission denied/);
+    await login(pending);
+    await assert.rejects(file(0,2),/forbidden/);
+    await login(admin);
+    await db.query("select set_worship_team_assignments($1,array['music'],'{}'::text[])",[music]);
+    await login(music);
+    await assert.rejects(list(day),/forbidden/);
+    await login(other);
+    assert.deepEqual(await list(day), {
+      version:2, ready:true,
+      songs:[{title:"Synthetic song B",downloadable:true},{title:"Synthetic song A",downloadable:false}],
+    });
+    assert.deepEqual(await file(0,2), {title:second.title,flow:second.flow,partLyrics:[verse,chorus]});
+    assert.equal(await file(3,2),null);
+    await assert.rejects(file(0,1),/changed/);
+    await assert.rejects(save(day,2,true),/forbidden/);
+    await login(admin);
+    await db.query("select set_worship_week_open($1,false)",[next]);
+    await login(other);
+    await assert.rejects(list(next),/week_locked/);
+    await login(admin);
+    await db.query("select set_worship_team_assignments($1,'{}'::text[],array['service'])",[other]);
+    await login(other);
+    await assert.rejects(file(0,2),/forbidden/);
   } finally {
     await db.close();
   }

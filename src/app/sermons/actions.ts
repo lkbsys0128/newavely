@@ -34,7 +34,7 @@ export async function saveSermon(input: unknown) {
     if (result.error) return { error: result.error.code === "40001" ? "sermonConflict" as const : "sermonSaveFailed" as const };
     revalidatePath("/sermons");
     const sync = value.state === "ready"
-      ? await syncBulletinWorshipDraft(value.data.date, { sermonOnly: true }) : undefined;
+      ? await syncBulletinWorshipDraft(value.data.date, { only: "sermon" }) : undefined;
     return { sermon: result.data as Sermon,
       syncDeferred: sync && "error" in sync && (sync.error === "unavailable" || sync.error === "stale") };
   } catch { return { error: "sermonSaveFailed" as const }; }

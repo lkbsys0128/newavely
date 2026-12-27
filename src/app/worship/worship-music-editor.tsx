@@ -52,6 +52,7 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
   const [editing, setEditing] = useState(false);
   const [openPart, setOpenPart] = useState<{ songId: string; partId: string }>();
   const [notice, setNotice] = useState<MessageKey>();
+  const [bulletinNotice, setBulletinNotice] = useState<MessageKey>();
   const [error, setError] = useState<MessageKey>();
   const [pending, start] = useTransition();
 
@@ -83,6 +84,7 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
   function save(ready: boolean) {
     setError(undefined);
     setNotice(undefined);
+    setBulletinNotice(undefined);
     start(async () => {
       try {
         const songs = rows.map(row => row.song);
@@ -101,6 +103,7 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
         }
         load(result.plan);
         setNotice(ready ? "worshipMusicConfirmed" : "worshipMusicSaved");
+        setBulletinNotice(result.bulletinNotice);
       } catch {
         setError("worshipMusicError");
       }
@@ -127,10 +130,11 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
         {plan.version > 0 && <small data-ready={plan.ready}>{t(plan.ready ? "worshipMusicReady" : "worshipMusicDraft")}</small>}
       </div>
       {plan.editable && !editing && <button type="button" className={`secondary-button ${css.textButton}`} onClick={() => {
-        setEditing(true); setNotice(undefined); onChange(true, false);
+        setEditing(true); setNotice(undefined); setBulletinNotice(undefined); onChange(true, false);
       }}><Pencil size={15} aria-hidden />{t(plan.ready ? "worshipMusicReopen" : "worshipMusicEdit")}</button>}
     </header>
     {notice && <p role="status" className={css.feedback}>{t(notice)}</p>}
+    {bulletinNotice && <p role="status" className={css.feedback}>{t(bulletinNotice)}</p>}
     {error && <div className={css.feedback} role="alert">{t(error)}
       {error === "worshipMusicChanged" && <button type="button" className={`secondary-button ${css.textButton}`} disabled={pending}
         onClick={refresh}>{t("worshipMusicReload")}</button>}

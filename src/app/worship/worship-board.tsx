@@ -18,7 +18,9 @@ import { WorshipOverview, WorshipTeamShortcuts } from "./worship-overview";
 import { readWorshipTeamWeek, refreshWorshipWeek, setNextWorshipOpen, worshipAction } from "./actions";
 import { ScriptEditor, ScriptReader } from "./script-editor";
 import { WorshipMusicEditor } from "./worship-music-editor";
+import { WorshipSongDownloads } from "./worship-song-downloads";
 import type { WorshipMusicPlan } from "@/lib/worship-music";
+import type { WorshipSongExport, WorshipSongExportList } from "@/lib/worship-song-export";
 import css from "./worship.module.css";
 
 const symbols = { done:CircleCheck, todo:Circle, working:CircleDashed, review:Clock3 };
@@ -37,6 +39,8 @@ type BoardProps = {
   shortcuts?: string[];
   permittedTeams?: readonly WorshipTeam[];
   musicPlan?: WorshipMusicPlan;
+  songExports?: WorshipSongExportList;
+  previewSongs?: readonly WorshipSongExport[];
   canSyncBulletin?: boolean;
   canDiagnose?: boolean;
 };
@@ -47,7 +51,8 @@ function taskFields(week: Week, key: Step) {
   return value;
 }
 
-export function WorshipBoard({ initial, current, team, task, musicPlan, preview, previewParams, shortcuts = [], permittedTeams, canDiagnose = false, canSyncBulletin = false }: BoardProps) {
+export function WorshipBoard({ initial, current, team, task, musicPlan, songExports, previewSongs,
+  preview, previewParams, shortcuts = [], permittedTeams, canDiagnose = false, canSyncBulletin = false }: BoardProps) {
   const { locale, t } = useLanguage();
   const router = useRouter();
   const scopedTeam = permittedTeams ? team : undefined;
@@ -325,6 +330,8 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, preview,
 
     {dashboard && <WorshipOverview week={week} current={current} hrefFor={hrefFor} beforeNavigate={beforeNavigate} />}
     {team && <WorshipTeamShortcuts team={team} shortcuts={shortcuts} preview={!!preview} beforeNavigate={beforeNavigate} />}
+    {team === "service" && songExports && <WorshipSongDownloads day={day} source={songExports}
+      previewSongs={preview ? previewSongs : undefined} />}
     {musicPlan && <WorshipMusicEditor initial={musicPlan} previous={tasks.music} original={week.links?.music}
       preview={!!preview} onChange={(editing, dirty) => { setMusicEditing(editing); setMusicDirty(dirty); }}
       onSaved={music => {
