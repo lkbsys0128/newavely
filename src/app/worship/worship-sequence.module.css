@@ -43,7 +43,7 @@
   align-items: center;
   max-width: 100%;
 }
-.sequence .next { flex: none; color: var(--secondary-ink); }
+.sequence .next { flex: none; color: var(--ink); }
 .sequence .tone {
   display: inline-flex;
   align-items: center;
