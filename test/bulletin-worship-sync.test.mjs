@@ -6,7 +6,7 @@ import { loadTsModule } from "./load-ts-module.mjs";
 
 const load = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");
 const { reconcileBulletinWorship } = loadTsModule("../src/lib/bulletin-worship-sync.ts");
-const { emptyBulletinContent, isScriptureRow, isWorshipPraiseRow, newBulletinRow } = loadTsModule("../src/lib/bulletin-content.ts");
+const { emptyBulletinContent, isScriptureRow, isWorshipPraiseRow, responseSongRow, validBulletinContent, newBulletinRow } = loadTsModule("../src/lib/bulletin-content.ts");
 
 const adKey = "worship-ad-example";
 const sermon = { title: "Hope", passage: "John 1:1", url: "https://www.biblegateway.com/passage/?search=John+1%3A1" };
@@ -14,6 +14,26 @@ const ad = body => ({ key: adKey, row: { ...newBulletinRow("Welcome"), body } })
 const message = content => content.sections[0].rows.find(row => row.title === "말씀");
 const scripture = content => content.sections[0].rows.find(isScriptureRow);
 const praise = content => content.sections[0].rows.find(isWorshipPraiseRow);
+
+test("manual response titles follow their row and survive opening praise sync", () => {
+  const draft = emptyBulletinContent();
+  const song = responseSongRow(draft);
+  assert.equal(song.body, "");
+  song.title = "결단찬양";
+  song.body = "Manual response";
+  draft.sections[0].rows.reverse();
+  const plan = reconcileBulletinWorship(draft, {}, { musicTitles: ["Opening", "설교 후 찬양: Other"] });
+  assert.equal(validBulletinContent(plan.content), true);
+  assert.equal(praise(plan.content).body, "Opening");
+  assert.equal(responseSongRow(plan.content).body, "Manual response");
+  assert.equal(responseSongRow(plan.content).id, song.id);
+
+  draft.sections[0].rows.push(newBulletinRow("결단 찬양"));
+  assert.equal(responseSongRow(draft), undefined);
+  draft.sections[0].rows = [newBulletinRow("파송 찬양")];
+  draft.sections[1].rows.push(newBulletinRow("결단 찬양"));
+  assert.equal(responseSongRow(draft), undefined);
+});
 
 test("post-sermon reprises stay out of the opening praise row", () => {
   const musicTitles = ["First", "Second", "설교 후 찬양: First"];

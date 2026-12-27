@@ -39,6 +39,14 @@ export function isScriptureRow(row: BulletinRow) {
 export function isWorshipPraiseRow(row: BulletinRow) {
   return /^(경배와찬양|찬양과경배|찬양)$/.test(row.title.replace(/\s/g, ""));
 }
+export function isResponseSongRow(row: BulletinRow) {
+  return row.title.replace(/\s/g, "") === "결단찬양";
+}
+export function responseSongRow(content: BulletinContent) {
+  const matches = content.sections[0].rows.filter(isResponseSongRow);
+  // Only offer the shortcut when the target is unambiguous.
+  return matches.length === 1 ? matches[0] : undefined;
+}
 export function isNextPrayerRow(row: BulletinRow) {
   return row.title.replace(/\s/g, "") === "다음주기도";
 }
