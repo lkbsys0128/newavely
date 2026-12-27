@@ -360,6 +360,7 @@ test("publish the exact saved revision only after the approved roster and sheet 
   const {worshipAction}=loadAction("src/app/worship/actions.ts");
   const publish=(extra={})=>worshipAction({day,update:{...task,key:"script",state:"done",reviewed:true,basis:"v1",digest,...extra}});
   assert.equal((await publish({revision:2})).error,"wwConflict");
+  assert.equal((await publish({host:{...host,manual:true}})).error,"wwConflict");
   assert.equal((await publish({digest:"b".repeat(64)})).error,"wwSheetChanged");
   task.script=script.replace("박예시, 최가명님입니다.","박예시님입니다.");
   assert.deepEqual(structuredClone(await publish()),{error:"mcNames",position:{phase:"start",number:2}});

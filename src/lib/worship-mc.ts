@@ -9,7 +9,7 @@ const line = z.string().max(500).regex(/^[^\r\n]*$/);
 export const hostSchema = z.object({
   title:line, passage:line, greeting:line, birthdays:line, guests:line, graduates:line,
   range:line, readers:line, closing:z.boolean(), prayer:z.boolean(),
-  instructions:line, source:line,
+  instructions:line, source:line, manual:z.literal(true).optional(),
 }).strict();
 export type Host = z.infer<typeof hostSchema>;
 export type Scope = "start" | "end" | "all";
@@ -305,6 +305,20 @@ function matchOpeningRoster(original:string, edited:string) {
     return expected;
   });
   return seen===rosters.length && !lines.includes(null) ? lines.join("\n") : null;
+}
+
+// Manual revisions are reviewed by the host, not matched to generated wording.
+// The publication RPC requires the opening greeting on every published script.
+function manualScriptIssue(text:string) {
+  if (!text.trim() || text.length>30000) return "wwScriptLimit";
+  if (!text.startsWith("할렐루야!")) return "mcOpeningRequired";
+  if (!text.slice("할렐루야!".length).trim() || text.includes("[확인 필요")) return "mcManualIncomplete";
+}
+
+export function publicationIssue(host:Host,text:string,rows?:Notice[],locate?:(position:ScriptPosition)=>void) {
+  if (host.manual) return manualScriptIssue(text);
+  if (rows && !matchesAnnouncementRoster(host,rows)) return "mcNames";
+  return scriptIssue(host,text,rows,locate);
 }
 
 export function scriptIssue(host:Host,text:string,rows?:Notice[],locate?:(position:ScriptPosition)=>void) {

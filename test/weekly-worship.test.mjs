@@ -537,6 +537,28 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
     assert.doesNotMatch(publicResult.week.tasks.script.published,/\[목사님 기도\]/);
     await login(2);
     assert.equal((await readWeek()).tasks.script.published,update.script);
+
+    // A revision deliberately edited by the host may differ from the sheet.
+    const manual={...update,revision:7,host:{...generated.host,manual:true},
+      script:"할렐루야! 반갑습니다.\n\n1. 새 안내\n오후 5시 교육관에서 만나요.\n\n함께 찬양하겠습니다."};
+    await assert.rejects(rpc("worship_week",{p_day:sunday,p_step:"script",p_revision:7,p_state:"review",
+      p_host:manual.host,p_script:manual.script}),{code:"42501"});
+    await login(5);
+    const savedManual=await actions.worshipAction({day:sunday,update:manual});
+    assert.equal(savedManual.week.tasks.script.revision,8);
+    assert.equal(savedManual.week.tasks.script.published,update.script);
+    const release={...manual,revision:8,state:"done",reviewed:true};
+    const publishManual=patch=>actions.worshipAction({day:sunday,update:{...release,...patch}});
+    assert.equal((await publishManual({script:manual.script+"!"})).error,"wwConflict");
+    assert.equal((await publishManual({reviewed:false})).error,"mcReview");
+    assert.equal((await publishManual({revision:7})).error,"wwConflict");
+    sheetRows[2][2]="다른 일정";
+    assert.equal((await publishManual({})).error,"wwSheetChanged");
+    sheetRows[2][2]="오후 3시 본당에서 만납니다.";
+    const released=await publishManual({});
+    assert.equal(released.week?.tasks.script.published,manual.script,released.error);
+    await login(2);
+    assert.equal((await readWeek()).tasks.script.published,manual.script);
     assert.equal(await actions.scriptHistory(sunday).catch(()=>null),null);
     await db.exec("reset role");
     assert.doesNotMatch(JSON.stringify((await db.query("select * from public.audit_logs where action like 'worship.%'")).rows),/private script|confidential handoff|김예시|정중하게/);
