@@ -331,6 +331,27 @@ test("publication accepts spoken honorifics only for the same ordered opening ro
   assert.equal(position.number,3);
 });
 
+test("a legacy skipped welcome requires explicit host review even when its text stays unchanged",async()=>{
+  const {text,host}=assembleScript(plan,reviewScriptReply(plan,reply),rows);
+  const script=text.replace(/2\. 새가족 환영\n[\s\S]*?(?=\n\n)/,"2. 새가족 환영\n스킵");
+  const {publicationIssue}=load("src/lib/worship-mc.ts");
+  const {saveAndPublishScript}=load("src/app/worship/script-publication.ts");
+  let position;
+  assert.equal(publicationIssue(host,script,rows,at=>{position=at;}),"mcNames");
+  assert.deepEqual(structuredClone(position),{phase:"start",number:2});
+  const update={key:"script",state:"done",revision:7,host:{...host,manual:true},script,reviewed:true,basis:"v1"};
+  const steps=[];
+  const result=await saveAndPublishScript(update,async value=>{
+    steps.push([value.state,value.revision,value.reviewed]);
+    assert.equal(value.script,script);
+    assert.equal(value.host.manual,true);
+    if(value.reviewed) assert.equal(publicationIssue(value.host,value.script,rows),undefined);
+    return {week:{basis:{script:"v1"},tasks:{script:{...value,revision:value.revision+1}}}};
+  },week=>assert.equal(week.tasks.script.state,"review"));
+  assert.deepEqual(steps,[["review",7,false],["done",8,true]]);
+  assert.equal(result.week.tasks.script.state,"done");
+});
+
 test("publish the exact saved revision only after the approved roster and sheet pass review",async()=>{
   const {text,host}=assembleScript(plan,reviewScriptReply(plan,reply),rows);
   const script=text.replace("박예시, 최가명 형제자매님들입니다.","박예시, 최가명님입니다.");

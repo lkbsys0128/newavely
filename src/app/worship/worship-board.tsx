@@ -244,7 +244,7 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
     finally { setBusy(false); }
   }
 
-  async function change(key?: Step, sync = false, publish = false) {
+  async function change(key?: Step, sync = false, publish?: "standard"|"manualReview") {
     if (busy || (!key && !canLeave())) return;
     setSavedTask(undefined);
     setBusy(true);
@@ -254,7 +254,8 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
     setNotice(undefined);
     try {
       const update=key ? {key, revision:tasks[key]?.revision ?? 0, ...draft,
-        ...(key==="script" && {state:publish?"done" as const:"review" as const,reviewed:publish}),
+        ...(key==="script" && {state:publish?"done" as const:"review" as const,reviewed:!!publish}),
+        ...(publish==="manualReview" && draft.host && {host:{...draft.host,manual:true as const}}),
         basis:week.basis?.[key],digest:preview?undefined:materials?.digest} : undefined;
       let next=week;
       let syncDeferred = false;
@@ -278,13 +279,13 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
             const issue=publicationIssue(value.host,value.script ?? "",preview,at=>{position=at;});
             if (issue) return {error:issue,position};
           }
-          const task:Task={...draft,state:value.state,published:release?value.script:next.tasks[value.key]?.published,
+          const task:Task={...draft,host:value.host,state:value.state,published:release?value.script:next.tasks[value.key]?.published,
             note:draft.note.trim(),assignee:draft.assignee.trim(),revision:value.revision+1,
             basis:value.basis,at:new Date().toISOString(),who:t("wwDemo")};
           return {week:{...next,tasks:{...next.tasks,[value.key]:task},
             versions:value.key==="script"?[task,...(next.versions ?? [])]:next.versions}};
         };
-        const result=publish && update && !scriptClean
+        const result=publish && update && (!scriptClean || publish==="manualReview")
           ? await saveAndPublishScript(update,submit,saved=>{
             next=saved;
             updateWeek(saved);
@@ -444,7 +445,7 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
             setDraft={value=>{setDraft(value);setError(undefined);setNotice(undefined);}}
             clean={scriptClean}
             error={error} save={()=>change("script")}
-            reload={()=>change()} sync={()=>change(undefined,true)} publish={()=>change("script",false,true)} />
+            reload={()=>change()} sync={()=>change(undefined,true)} publish={mode=>change("script",false,mode)} />
         </fieldset>
       </form> : null}
     </section>}

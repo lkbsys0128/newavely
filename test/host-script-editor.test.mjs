@@ -112,6 +112,10 @@ test("a saved draft offers publish immediately and points to the rejected sectio
   assert.doesNotMatch($("body").text(),/mcGuide|mcSources|mcEditShare|mcGoReview|mcSetup/);
   const problem=editor({error:"mcFacts",position:{phase:"start",number:1}});
   assert.match(problem("[role=alert]").text(),/1\. 모임.*mcFacts/);
+  const mismatch=editor({error:"mcNames",position:{phase:"start",number:1}});
+  assert.match(mismatch("[role=alert]").text(),/1\. 모임.*mcEditNames/);
+  assert.equal(mismatch("button:contains('mcReviewPublish')").length,0);
+  assert.doesNotMatch(editor({week:{...week,canImport:false},error:"mcNames"})("body").text(),/mcReviewPublish|mcEditNames/);
 });
 
 test("manual editing keeps the whole script together and separates drafting from publication",()=>{
