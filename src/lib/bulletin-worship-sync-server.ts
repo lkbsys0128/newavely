@@ -14,14 +14,18 @@ import { reconcileBulletinWorship, type BulletinSyncChoice, type BulletinSyncCon
 
 type CheckedAds = Awaited<ReturnType<typeof effectiveAnnouncements>>;
 type Snapshot = {
-  source: { sermon: { id: string; version: number; title: string; passage: string; url: string } | null; adsDigest: string | null };
+  source: {
+    sermon: { id: string; version: number; title: string; passage: string; url: string } | null;
+    adsDigest: string | null;
+    musicTitles?: string[] | null;
+  };
   draft: { title: string; content: BulletinContent | null; version: number; imageOnly: boolean } | null;
   history: { revision: number; entries: BulletinSyncHistory } | null;
 };
 export type BulletinSyncView = { token: string; conflicts: BulletinSyncConflict[]; updated: number; atCapacity: boolean; adsUnavailable: boolean };
 export type BulletinSyncResult = { view: BulletinSyncView } | { error: "unavailable" | "closed" | "image" | "stale" | "forbidden" };
 type Review = { token: string; choices: ReadonlyMap<string, BulletinSyncChoice> };
-type SyncOptions = { actor?: string; review?: Review; ads?: CheckedAds; sermonOnly?: boolean };
+type SyncOptions = { actor?: string; review?: Review; ads?: CheckedAds; only?: "sermon" | "music" };
 
 const fingerprint = (data: unknown) => createHash("sha256").update(JSON.stringify(data)).digest("hex");
 
@@ -50,15 +54,17 @@ export async function syncBulletinWorshipDraft(day: string, options: SyncOptions
       if (!snapshot) return { error: "closed" };
       if (snapshot.draft?.imageOnly) return { error: "image" };
       const { source, draft, history } = snapshot;
+      if (options.only === "music" && !source.musicTitles) return { error: "unavailable" };
       const version = draft?.version ?? 0;
       const revision = history?.revision ?? 0;
       const sources: BulletinWorshipSources = {};
-      if (source.sermon?.title && source.sermon.passage && parseBibleLink(source.sermon.url)) {
+      if (options.only !== "music" && source.sermon?.title && source.sermon.passage && parseBibleLink(source.sermon.url)) {
         const { title, passage, url } = source.sermon;
         sources.sermon = { title, passage, url };
       }
+      if (options.only !== "sermon" && source.musicTitles) sources.musicTitles = source.musicTitles;
       let adsUnavailable = false;
-      if (source.adsDigest && !options.sermonOnly) {
+      if (source.adsDigest && !options.only) {
         try { sources.announcements = await checkedAnnouncements(day, source.adsDigest, options.ads); }
         catch { adsUnavailable = true; }
       }

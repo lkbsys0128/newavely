@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { BulletinWorshipSyncPanel } from "@/components/bulletin-worship-sync-panel";
-import { emptyBulletinContent, isScriptureRow, newBulletinRow } from "@/lib/bulletin-content";
+import { emptyBulletinContent, isScriptureRow, isWorshipPraiseRow, newBulletinRow } from "@/lib/bulletin-content";
 import { reconcileBulletinWorship, type BulletinSyncHistory } from "@/lib/bulletin-worship-sync";
 import { useLanguage } from "@/components/language-provider";
 
@@ -15,9 +15,11 @@ function sample() {
   const draft = emptyBulletinContent();
   const reading = draft.sections[0].rows.find(isScriptureRow)!;
   const sermonRow = draft.sections[0].rows.find(item => item.title === "말씀")!;
+  const praise = draft.sections[0].rows.find(isWorshipPraiseRow)!;
   reading.body = "마태복음 5:13–16";
   reading.url = "https://www.biblegateway.com/passage/?search=Matthew%205%3A13-16";
   sermonRow.body = "소금과 빛";
+  praise.body = "주보에서 직접 편집한 곡";
   const prior = "예배 후 웰컴 데스크로 모여 주세요.";
   draft.sections[1].rows.push({ ...row, body: "예배 후 10분 동안 웰컴 데스크에서 만나요." });
   const entries: BulletinSyncHistory = {
@@ -37,6 +39,7 @@ export function BulletinSyncDemo() {
       const { draft, entries } = state.current ?? sample();
       const next = reconcileBulletinWorship(draft, entries, {
         sermon,
+        musicTitles: ["예시 곡 A", "예시 곡 B"],
         announcements: [{ key, row: { ...row, body: "예배 후 2층 로비에서 새가족 모임을 시작합니다." } }],
       }, new Map(review?.choices));
       state.current = { draft: next.content, entries: next.entries };

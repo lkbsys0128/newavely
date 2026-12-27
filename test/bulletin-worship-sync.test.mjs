@@ -6,13 +6,43 @@ import { loadTsModule } from "./load-ts-module.mjs";
 
 const load = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");
 const { reconcileBulletinWorship } = loadTsModule("../src/lib/bulletin-worship-sync.ts");
-const { emptyBulletinContent, isScriptureRow, newBulletinRow } = loadTsModule("../src/lib/bulletin-content.ts");
+const { emptyBulletinContent, isScriptureRow, isWorshipPraiseRow, newBulletinRow } = loadTsModule("../src/lib/bulletin-content.ts");
 
 const adKey = "worship-ad-example";
 const sermon = { title: "Hope", passage: "John 1:1", url: "https://www.biblegateway.com/passage/?search=John+1%3A1" };
 const ad = body => ({ key: adKey, row: { ...newBulletinRow("Welcome"), body } });
 const message = content => content.sections[0].rows.find(row => row.title === "말씀");
 const scripture = content => content.sections[0].rows.find(isScriptureRow);
+const praise = content => content.sections[0].rows.find(isWorshipPraiseRow);
+
+test("ordered song titles update the praise row while bulletin edits wait for explicit review", () => {
+  const draft = emptyBulletinContent();
+  praise(draft).title = "경배와찬양";
+  praise(draft).person = "Guest worship leader";
+  const first = reconcileBulletinWorship(draft, {}, { musicTitles: ["First", "Second", "First"] });
+  assert.equal(first.updated, 1);
+  assert.equal(praise(first.content).body, "First\nSecond\nFirst");
+  assert.equal(praise(first.content).person, "Guest worship leader");
+  const originalBody = "First\nSecond\nFirst";
+  praise(first.content).body = "Manual list";
+  const updated = { musicTitles: ["Second", "First"] };
+  const review = reconcileBulletinWorship(first.content, first.entries, updated);
+  assert.equal(praise(review.content).body, "Manual list");
+  assert.equal(review.conflicts[0].kind, "music");
+  assert.equal(review.conflicts[0].source.body, "Second\nFirst");
+  const kept = reconcileBulletinWorship(review.content, review.entries, updated, new Map([["music", "keep"]]));
+  assert.equal(praise(kept.content).body, "Manual list");
+  assert.equal(reconcileBulletinWorship(kept.content, kept.entries, updated).conflicts.length, 0);
+  const changed = reconcileBulletinWorship(review.content, review.entries, updated, new Map([["music", "replace"]]));
+  assert.equal(praise(changed.content).body, "Second\nFirst");
+  assert.equal(praise(reconcileBulletinWorship(changed.content, changed.entries, { musicTitles: [] }).content).body, "");
+  assert.equal(first.entries.music.base.body, originalBody);
+
+  draft.sections[0].rows = draft.sections[0].rows.filter(row => !isWorshipPraiseRow(row));
+  const created = reconcileBulletinWorship(draft, {}, updated);
+  const praiseIndex = created.content.sections[0].rows.findIndex(isWorshipPraiseRow);
+  assert.equal(created.content.sections[0].rows[praiseIndex + 1].title, "기도");
+});
 
 test("confirmed worship sources fill untouched draft fields and preserve unrelated manual content", () => {
   const draft = emptyBulletinContent();
@@ -122,6 +152,7 @@ test("SQL authorizes only the sync service, rejects stale drafts and keeps publi
     const ready = await read(day);
     assert.equal(ready.source.adsDigest, null);
     assert.equal(ready.source.sermon.title, sermon.title);
+    assert.equal(ready.source.musicTitles, null);
     assert.doesNotMatch(JSON.stringify(ready), /secret source/);
     assert.equal(await read(next), null);
 
@@ -148,6 +179,19 @@ test("SQL authorizes only the sync service, rejects stale drafts and keeps publi
     const changed = reconcileBulletinWorship(updated.draft.content, updated.history.entries, { sermon: updated.source.sermon });
     assert.deepEqual(await commit(2, 1, updated.source, changed), { version: 3, revision: 2, changed: true });
     assert.equal(message((await read(day)).draft.content).body, "New source");
+    await db.exec("reset role");
+    const songs = [{ title: "Fixture worship song", key: "G", flow: "Verse 1", scoreUrl: "", referenceUrl: "",
+      partLyrics: [{ label: "Verse 1", text: "Private lyrics fixture" }] }];
+    await db.exec(`set role authenticated; set request.jwt.claim.sub='${admin}'`);
+    await get("select public.save_worship_music_plan($1,0,false,$2,'Private music memo') as value", [day, JSON.stringify(songs)]);
+    await db.exec("reset role; set role service_role");
+    const withMusic = await read(day);
+    assert.deepEqual(withMusic.source.musicTitles, ["Fixture worship song"]);
+    assert.doesNotMatch(JSON.stringify(withMusic.source), /Private lyrics fixture|Private music memo|partLyrics/);
+    const handoff = reconcileBulletinWorship(withMusic.draft.content, withMusic.history.entries, { musicTitles: withMusic.source.musicTitles });
+    await assert.rejects(commit(3, 2, updated.source, handoff), /changed/);
+    assert.deepEqual(await commit(3, 2, withMusic.source, handoff), { version: 4, revision: 3, changed: true });
+    assert.equal(praise((await read(day)).draft.content).body, "Fixture worship song");
     await db.exec("reset role; set role anon");
     assert.deepEqual((await get("select public.get_public_bulletin() as value")).content, originalPublic.content);
   } finally { await db.close(); }

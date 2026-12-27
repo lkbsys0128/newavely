@@ -3,6 +3,7 @@ import { ArrowUpRight } from "lucide-react";
 import { LocalizedText } from "@/components/language-provider";
 import { prayerRequestMailto } from "@/lib/announcements";
 import { localeCookie, parseLocale } from "@/lib/i18n";
+import { allowed } from "@/lib/permission-center";
 import { roleLabBlocksExternalEffects } from "@/lib/role-lab-config";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { getRenderNavigation } from "@/lib/supabase/render-navigation";
@@ -20,7 +21,10 @@ export default async function PrayerRequestPage({ searchParams }: { searchParams
   const href = externalEffectsBlocked ? null : prayerRequestMailto(process.env.PASTORAL_PRAYER_EMAIL, locale);
   const recipient = href ? decodeURIComponent(new URL(href).pathname) : null;
   const showTeamRequests = hasSupabaseEnv();
-  const canReadInbox = showTeamRequests && (await getRenderNavigation()).access.includes("prayerTeam");
+  const navigation = showTeamRequests ? await getRenderNavigation() : null;
+  const canReadInbox = Boolean(navigation?.role && (
+    allowed(navigation.role, "prayerTeam") || navigation.access.includes("prayerTeam")
+  ));
   const personal = <div className={styles.panel}>
     <p className={styles.lead}><LocalizedText id="pastoralPrayerInstructions" /></p>
     <div className={styles.details}>
