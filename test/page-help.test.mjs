@@ -63,6 +63,9 @@ test("editor and approval instructions follow the displayed controls, never URL 
     assert.ok(!tips(route).includes(edit));
     assert.ok(tips(route, "edit").includes(edit));
   }
+  assert.match(tips("/worship"), /먼저 할 일/);
+  assert.match(tips("/worship/teams/service", "edit"), /상태 변경/);
+  assert.doesNotMatch(tips("/worship/teams/service"), /상태 변경/);
   const ads = "/worship/announcements?role=owner&mode=approve";
   assert.doesNotMatch(tips(ads), /광고 확정|초안 저장/);
   assert.doesNotMatch(tips(ads, "edit"), /광고 확정/);

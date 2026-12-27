@@ -134,9 +134,9 @@ const guides = {
     ["체험 시작", "체험 환경에서 역할과 계정을 선택해 해당 화면을 확인하세요.", "Start", "Select a role and account in the preview environment."],
     ["운영 복귀", "확인을 마치면 운영 사이트로 돌아가는 링크를 누르세요.", "Return", "Use the return link to go back to the live site."]),
   "/worship": guide("이번 주 예배 준비", "Worship preparation",
-    ["주일 확인", "날짜 옆 화살표로 주일을 고르고 먼저 확인할 항목을 살펴보세요.", "Select Sunday", "Use the date arrows and review items needing attention."],
-    ["팀별 준비", "담당 팀을 열어 이번 주 업무와 준비 상태를 확인하세요.", "Team tasks", "Open your team for this week’s tasks and status."],
-    ["공용 자료", "설교 원문과 사회자 대본은 예배 공용 자료에서 여세요.", "Shared materials", "Find the sermon and host script under shared materials."]),
+    ["먼저 할 일", "날짜 옆 화살표로 주일을 고르고 ‘먼저 할 일’에서 다음 업무를 여세요.", "Do next", "Choose a Sunday with the date arrows and open the task under Do next."],
+    ["팀별 준비", "팀을 선택해 자료와 진행 상태를 확인하세요. ‘전체 진행상황’으로 돌아와도 날짜는 유지돼요.", "Team tasks", "Select a team for materials and progress. All progress returns to the same Sunday."],
+    ["광고 확정", "광고 슬라이드, 주보, 사회자 대본을 마무리하려면 이번 주 광고가 먼저 확정돼야 해요.", "Approval", "Confirm announcements before finishing the slides, bulletin and host script."]),
   script: guide("사회자 대본", "Host script",
     ["예배 전", "해당 주일의 공개본을 열고 호명할 이름과 시간, 장소를 확인하세요.", "Before worship", "Open the published script for your Sunday and check names, times and locations."],
     ["전체 화면", "‘전체 화면’을 누르면 본문만 보여요. 본문을 한 번 누르면 닫기 버튼이 나타나요.", "Full screen", "Select Full screen to read just the text. Tap the text to show the close button."]),
@@ -152,7 +152,7 @@ const guides = {
   service: guide("예배운영팀", "Service team",
     ["가사 순서 보기", "곡을 눌러 가사가 나오는 순서와 반복 횟수를 확인하세요. 다시 누르면 접혀요.", "Lyrics order", "Select a song to see the lyric sequence and repeats. Select it again to collapse."],
     ["가사 TXT", "곡 옆 ‘가사 TXT’를 누르면 반복 순서까지 반영된 파일을 받아요.", "Download", "Use the TXT button next to a song for lyrics in order, including repeats."],
-    ["예배 자료", "이번 주 광고, 슬라이드, 주보의 준비 상태를 확인하세요.", "Materials", "Check the status of announcements, slides and the bulletin."]),
+    ["예배 자료", "업무를 펼쳐 이번 주 광고, 슬라이드, 주보의 상태와 인계 메모를 확인하세요.", "Materials", "Open a task to check announcements, slides, bulletin status and handoff notes."]),
   sync: guide("주보 동기화", "Bulletin sync",
     ["변경점 검토", "주일이 맞는지 확인하고 설교, 찬양, 광고를 주보 초안과 비교하세요.", "Review", "Check the date and compare the sermon, songs and announcements with the draft."],
     ["초안 반영", "유지할 내용과 바꿀 내용을 선택하세요. 초안에 적용한 뒤에는 게시 전 다시 확인하세요.", "Apply", "Choose what to keep or update. Review the draft before publishing."]),
@@ -197,17 +197,27 @@ function announcementGuide(mode?: string) {
   return guide("주간 광고", "Weekly announcements", ...tips);
 }
 
-function serviceTask(task: string | null) {
+const statusTip: Tip = ["상태 변경", "‘상태 변경’에서 진행 상태를 고르고 ‘상태 저장’을 누르세요. 담당자와 인계 메모도 남길 수 있어요.",
+  "Change status", "Select Change status, choose a status and save. You can also add an assignee and handoff note."];
+
+function serviceTask(task: string | null, edit: boolean) {
   const title = task === "sermonSlides" ? ["설교 슬라이드", "Sermon slides"] :
     task === "adSlides" ? ["광고 슬라이드", "Announcement slides"] :
     task === "ads" ? ["이번 주 광고", "Weekly announcements"] :
     task === "bulletin" ? ["주보 준비", "Bulletin preparation"] : null;
-  if (!title) return guides.service;
-  return guide(title[0], title[1],
+  if (!title) {
+    if (!edit) return guides.service;
+    return guide("예배운영팀", "Service team",
+      ["찬양 가사", "곡을 눌러 순서와 반복 횟수를 확인하고 ‘가사 TXT’로 파일을 받으세요.", "Song lyrics", "Select a song to check repeats and order, then use the TXT button to download."],
+      ["예배 자료", "광고를 먼저 확정하고 광고 슬라이드와 주보를 마무리하세요.", "Materials", "Make sure announcements are approved before finalizing announcement slides and the bulletin."],
+      statusTip);
+  }
+  const topic = guide(title[0], title[1],
     ["준비 상태", "해당 주일의 업무를 펼쳐 담당자와 준비 상태, 인계 메모를 확인하세요.", "Status", "Expand the task for the selected Sunday to check its owner, status and handoff notes."],
     task === "ads" ? ["주간 광고", "주간 광고를 열어 순서와 확정 여부를 확인하세요.", "Announcements", "Open weekly announcements to check the order and approval status."] :
     task === "bulletin" ? ["주보 확인", "초안과 게시 상태를 구분하세요. 동기화한 내용은 초안에서 먼저 확인해요.", "Check the bulletin", "Check whether the bulletin is a draft or published. Review synced content in the draft."] :
     ["슬라이드 확인", "원본이 연결돼 있으면 열어 설교 또는 확정된 광고와 대조하세요.", "Review slides", "Open the linked file when available and check it against the sermon or approved announcements."]);
+  return edit && task !== "ads" ? withTip(topic, statusTip) : topic;
 }
 
 type Query = Pick<URLSearchParams, "get" | "has">;
@@ -220,11 +230,11 @@ export function pageHelp(path: string, query: Query, items: readonly NavItem[], 
   if (path === "/worship" || path === "/worship/preview" || path.startsWith("/worship/teams/")) {
     const team = parseWorshipTeam(path === "/worship/preview" ? query.get("team") ?? undefined : path.split("/")[3]);
     if (team === "music") return mode === "edit" ? withTip(guides.music, musicEditorTip) : guides.music;
-    if (team === "service") return serviceTask(query.get("task"));
+    if (team === "service") return serviceTask(query.get("task"), mode === "edit");
     if (team) return teamGuide(team, false);
     if (query.get("diagnose") === "1") return guides.diagnose;
     if (query.get("task") === "script") return mode === "edit" ? withTip(guides.script, scriptEditorTip) : guides.script;
-    if (query.get("task") === "sermon") return guides.sermon;
+    if (query.get("task") === "sermon") return mode === "edit" ? withTip(guides.sermon, statusTip) : guides.sermon;
     return guides["/worship"];
   }
   if (path.startsWith("/ministry/")) {

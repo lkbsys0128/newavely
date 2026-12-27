@@ -3,8 +3,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleDashed, CircleHelp, Clock3, RefreshCw, ExternalLink, CloudDownload, ScanSearch } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleDashed, Clock3, RefreshCw, ExternalLink, CloudDownload, ScanSearch } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import { isSunday, labels, recentSteps, shiftWeek, stateLabels, steps,
@@ -60,8 +60,6 @@ function taskFields(week: Week, key: Step) {
 export function WorshipBoard({ initial, current, team, task, musicPlan, songExports, previewSongs,
   preview, previewParams, scriptSample, shortcuts = [], permittedTeams, canDiagnose = false, canSyncBulletin = false }: BoardProps) {
   const { locale, t } = useLanguage();
-  const guideId = useId();
-  const [guideOpen, setGuideOpen] = useState(false);
   const [savedTask, setSavedTask] = useState<Step>();
   const taskButtons = useRef<Partial<Record<Step, HTMLButtonElement | null>>>({});
   const router = useRouter();
@@ -91,8 +89,6 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
   const finalScript = hostPage && !needsReview(week, "script") && adsConfirmed(week) ? script?.published : undefined;
   const teamTasks = team ? tasksForWorshipView(team) : [];
   const shownTasks = team ? teamTasks.filter(key => key !== "music" || !musicPlan) : task ? [task] : [];
-  const guideTask = musicPlan?.editable ? "wwGuideSetlist" : team && !teamTasks.length ? "wwGuideShortcuts"
-    : hostPage && editor ? "wwGuideHost" : editor ? "wwGuideStatus" : "wwGuideRead";
   const done = steps.filter(key => worshipTaskProgress(week, key) === "done").length;
   const { materials, checked } = week;
   const incomplete = materials?.docsError || materials?.driveError || (materials?.sheetError && !materials.sheetIssue);
@@ -324,27 +320,16 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
     </button>}
   </div>;
   const heading = team ? worshipTeams[team].title : task ? (task === "script" ? "wwScriptText" : labels[task][0]) : "wwProgressTitle";
+  const helpEditable = team === "music" ? canEditSetlist : editor && (!hostPage || isCurrent);
   return <div className={`${css.board} ${dashboard ? css.dashboard : ""}`} lang={locale}
-    data-help-mode={team === "music" ? (canEditSetlist ? "edit" : undefined) : hostPage && editor && isCurrent ? "edit" : undefined}
+    data-help-mode={helpEditable ? "edit" : undefined}
     aria-busy={busy} data-editor-active={editor && open ? "true" : undefined}>
     <header>
-      <nav className={css.workspaceNav} aria-label={t("wwProgressTitle")}>
-        {!dashboard && !scopedTeam ? <Link href={hrefFor()} prefetch={false} onNavigate={beforeNavigate}>
+      {!dashboard && !scopedTeam && <nav className={css.workspaceNav} aria-label={t("wwProgressTitle")}>
+        <Link href={hrefFor()} prefetch={false} onNavigate={beforeNavigate}>
           <ArrowLeft size={16} aria-hidden />{t("wwBackToBoard")}
-        </Link> : <span>{t("wwTitle")}</span>}
-        <button type="button" className={css.guideButton} aria-controls={guideId} aria-expanded={guideOpen}
-          onClick={() => setGuideOpen(value => !value)}>
-          <CircleHelp size={17} aria-hidden />{t("wwPrepGuide")}
-        </button>
-      </nav>
-      <section id={guideId} className={css.prepGuide} aria-label={t("wwPrepGuideTitle")} hidden={!guideOpen}>
-        <h2>{t("wwPrepGuideTitle")}</h2>
-        <ul>
-          <li>{t(dashboard ? "wwGuideDashboard" : scopedTeam ? "wwGuideScoped" : "wwGuideReturn")}</li>
-          <li>{t(guideTask)}</li>
-          {(!team || team === "service") && <li>{t("wwGuideAds")}</li>}
-        </ul>
-      </section>
+        </Link>
+      </nav>}
       <div className={css.workspaceHeader}>
         <div>
           <h1>{t(heading)}</h1>
