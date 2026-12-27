@@ -30,12 +30,14 @@ test("confirmed sheet names replace old entries and stay in the correct phase wi
   assert.match(end,/장소: 본당/);
   assert.match(end,/웰컴팀을 찾아주세요/);
   assert.match(end,/1월 통독: 창세기/);
+  assert.doesNotMatch(end,/안내 안내/);
   assert.equal(scriptIssue(draft.host,draft.text,rows),undefined);
   assert.equal(matchesAnnouncementRoster({...draft.host,guests:"수정됨"},rows),false);
   assert.equal(draftFromAnnouncements(rows,draft.host,"start",draft.text,true).text,draft.text);
   const pending=draftFromAnnouncements(rows,host,"all","",false);
   assert.doesNotMatch(JSON.stringify(pending),/김예시|이새봄|오예시|박예시/);
-  assert.match(pending.text,/확인 필요/);
+  assert.equal(pending.text.match(/확인 필요/g).length,5);
+  assert.doesNotMatch(pending.text,/안내 안내/);
   assert.equal(draftFromAnnouncements(rows,{...host,closing:false},"all","",true).text.includes("이새봄"),false);
 });
 

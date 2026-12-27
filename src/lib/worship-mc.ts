@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { announcementRosters, normalizeRoster, rosterKeys } from "./worship-rosters";
+import { announcementRosters, normalizeRoster, pendingRoster, rosterKeys } from "./worship-rosters";
 export { normalizeRoster } from "./worship-rosters";
 import type { Notice } from "./worship-materials";
 
@@ -145,6 +145,11 @@ function endItems(rows:Notice[],host:Host) {
     const key=rosterKey(row.title);
     const body=row.body;
     if (!key) {result.push(row);continue;}
+    if (body===pendingRoster) {
+      result.push(row);
+      used.add(key);
+      continue;
+    }
     const index=remaining.findIndex(item=>rosterKey(item.title)===key);
     const ritual=index>=0 ? remaining.splice(index,1)[0] : undefined;
     if (!ritual && !used.has(key)) {
@@ -155,7 +160,7 @@ function endItems(rows:Notice[],host:Host) {
     used.add(key);
     const details=body.split("\n").filter(line=>/\d|https?:|장소|신청|마감|대상/.test(line) &&
       !(key==="reading" && host.range && line.includes(host.range))).join("\n");
-    if (details) result.push({...row,title:row.title+" 안내",body:details});
+    if (details) result.push({...row,title:row.title.endsWith("안내") ? row.title : row.title+" 안내",body:details});
   }
   const priority=(row:Notice)=>["birthdays","guests","reading"].indexOf(rosterKey(row.title) ?? "");
   for (const item of remaining) {

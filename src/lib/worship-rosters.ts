@@ -45,32 +45,41 @@ export function announcementRosters(rows: readonly Notice[], confirmed: boolean)
     birthdays:new Set(), guests:new Set(), graduates:new Set(), readers:new Set(),
   };
   const invalid = new Set<RosterKey>();
+  const slots = new Map<RosterKey,Notice>();
   const notices = rows.flatMap(row => {
     if (row.phase==="other") return row;
     const [title,...extra] = row.title.split(/\r?\n/);
     const opening=row.phase==="start";
-    const labels=new Set<string>();
+    const keys=new Set<RosterKey>();
     // Some monthly reading lists are on a second line of the title cell.
     const lines = [...extra,...row.body.split(/\r?\n/)];
     const body:string[]=[];
     for (const line of lines) {
       const entry=rosterLine(title,line);
       if (!entry) { if (line.trim()) body.push(line); continue; }
-      labels.add(entry.key==="birthdays" ? "생일 축하" : entry.key==="readers" ? "성경 통독" : "새가족 환영");
+      keys.add(entry.key);
       const list=confirmed ? parseNames(entry.raw) : undefined;
       if (opening) {
         body.push(list ? list.join(", ")+" 형제자매님들입니다." : pendingRoster);
       } else if (!list) invalid.add(entry.key);
       else for (const name of list) names[entry.key].add(name);
     }
-    if (!labels.size) return row;
+    if (!keys.size) return row;
     const cleaned={...row,title:title.trim(),body:body.join("\n")};
     if (opening) return cleaned;
     // Keep each ritual at its source position, even in mixed announcements.
     // Separate logistics remain an ordinary notice at the same position.
-    const slots=[...labels].map(label=>({...row,title:label,body:""}));
-    if (cleaned.body) slots.push(cleaned);
-    return slots;
+    const parts:Notice[]=[];
+    for (const key of keys) {
+      if (slots.has(key)) continue;
+      const title=key==="birthdays" ? "생일 축하" : key==="readers" ? "성경 통독" :
+        key==="graduates" ? "새가족 수료" : "새가족 환영";
+      const slot={...row,title,body:""};
+      slots.set(key,slot);
+      parts.push(slot);
+    }
+    if (cleaned.body) parts.push(cleaned);
+    return parts;
   });
   const roster:Roster={birthdays:"",guests:"",graduates:"",readers:""};
   for (const key of rosterKeys) {
@@ -79,6 +88,9 @@ export function announcementRosters(rows: readonly Notice[], confirmed: boolean)
     if (!invalid.has(key)) roster[key]=value;
   }
   // Never silently truncate or partially accept a malformed list.
-  if (invalid.size) notices.push({phase:"end",title:"광고 명단",body:pendingRoster});
+  for (const key of invalid) {
+    const slot=slots.get(key);
+    if (slot) slot.body=pendingRoster;
+  }
   return {notices,roster};
 }
