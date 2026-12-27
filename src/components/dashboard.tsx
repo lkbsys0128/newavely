@@ -1,6 +1,5 @@
 "use client";
 
-import { HealthInputHint } from "@/components/health-input-hint";
 
 import Link from "next/link";
 import { CalendarDays, ChevronLeft, ChevronRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2, Pencil, UserPlus, Settings2, Download, RefreshCw } from "lucide-react";
@@ -1073,7 +1072,6 @@ export function CalendarPageContent({ delegated = false, user, members, groups, 
                   설명
                   <textarea name="description" placeholder="필요한 설명을 짧게 남겨주세요." defaultValue={editingCalendarEvent?.description ?? ""} />
                 </label>
-                <HealthInputHint className="full-width" />
                 <div className="calendar-editor-actions full-width">
                   {editingCalendarEvent ? (
                     <button className="secondary-button" type="button" onClick={() => setEditingCalendarEvent(null)}>
@@ -1406,8 +1404,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
           <label>
             <span id={`${noteGuidanceId}-label`}>메모</span>
             <input name="notes" placeholder="돌봄 메모" disabled={!canManageMembers}
-              aria-labelledby={`${noteGuidanceId}-label`} aria-describedby={`${noteGuidanceId}-new`} />
-            <HealthInputHint id={`${noteGuidanceId}-new`} />
+              aria-labelledby={`${noteGuidanceId}-label`} />
           </label>
           <label>
             역할
@@ -1723,9 +1720,8 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
               </label>
               <label className="full-width">
                 커스텀 메모
-                <textarea name="notes" defaultValue={selectedMember.notes} disabled={!canManageSelectedMember} aria-describedby={`${noteGuidanceId}-edit`} />
+                <textarea name="notes" defaultValue={selectedMember.notes} disabled={!canManageSelectedMember} />
               </label>
-              <HealthInputHint id={`${noteGuidanceId}-edit`} className="full-width" />
               <div className="full-width">
                 <MemberMinistryLabels member={selectedMember} showEmpty />
                 {hasPermission(user.role, "roles:manage") && (selectedMember.role !== "owner" || user.role === "owner") &&
@@ -2201,7 +2197,6 @@ export function LinksPageContent({ user, importantLinks = [], delegated = false 
               {t("linksDescription")}
               <input name="description" placeholder={t("linksDescriptionPlaceholder")} />
             </label>
-            <HealthInputHint className="full-width" />
             <div className="form-actions full-width">
               <button className="primary-button" type="submit" disabled={isCreatingLink}>
                 {t(isCreatingLink ? "linksAdding" : "linksAdd")}
@@ -2746,7 +2741,6 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
                 메모
                 <textarea name="memo" defaultValue={selectedApplicant.memo} placeholder="연락/수료 진행 메모" rows={4} />
               </label>
-              <HealthInputHint className="full-width" />
               {shouldGuideToMemberCreation ? (
                 <div className="inline-help-panel success">
                   <strong>수료/등록은 멤버 로스터 등록으로 완료됩니다</strong>
@@ -2877,7 +2871,6 @@ const feedbackStatusLabels: Record<AdminFeedbackMessage["status"], string> = {
 
 export function FeedbackPageContent({ user, adminFeedbackMessages = [] }: Pick<AppDataProps, "user" | "adminFeedbackMessages">) {
   const canManageFeedback = hasPermission(user.role, "roles:manage");
-  const noteHintId = useId();
   const [createFeedbackState, createFeedbackAction, isCreatingFeedback] = useActionState(
     createAdminFeedbackMessage,
     initialActionState,
@@ -2927,13 +2920,11 @@ export function FeedbackPageContent({ user, adminFeedbackMessages = [] }: Pick<A
             내용
             <textarea
               name="message"
-              aria-describedby={noteHintId}
               placeholder="어떤 상황에서 필요하거나 문제가 생겼는지 적어주세요."
               required
               rows={4}
             />
           </label>
-          <HealthInputHint id={noteHintId} className="full-width" />
           <div className="form-actions full-width">
             <button className="primary-button" type="submit" disabled={isCreatingFeedback}>
               {isCreatingFeedback ? "보내는 중" : "관리자에게 보내기"}
@@ -2985,9 +2976,8 @@ export function FeedbackPageContent({ user, adminFeedbackMessages = [] }: Pick<A
                   </label>
                   <label>
                     관리자 메모
-                    <input name="adminNote" placeholder="처리 메모" defaultValue={message.adminNote} aria-describedby={`${noteHintId}-${message.id}`} />
+                    <input name="adminNote" placeholder="처리 메모" defaultValue={message.adminNote} />
                   </label>
-                  <HealthInputHint id={`${noteHintId}-${message.id}`} className="full-width" />
                   <button className="secondary-button" type="submit" disabled={isUpdatingFeedback}>
                     업데이트
                   </button>

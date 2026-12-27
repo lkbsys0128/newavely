@@ -2,7 +2,6 @@
 
 import { ArrowDown, ArrowUp, Check, ExternalLink, Pencil, Plus, Save, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
-import { HealthInputHint } from "@/components/health-input-hint";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import type { Task } from "@/lib/weekly-worship";
@@ -188,7 +187,6 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
         <label>{t("worshipMusicMemo")}<textarea rows={2} value={memo} maxLength={1000} onChange={event => {
           setMemo(event.target.value); onChange(true, true);
         }} /></label>
-        <HealthInputHint />
         <div className={css.actions}>
           <button type="button" className={`secondary-button ${css.textButton}`} onClick={() => {
             if (JSON.stringify(rows.map(row => row.song)) === JSON.stringify(plan.songs) && memo === plan.memo

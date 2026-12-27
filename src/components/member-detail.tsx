@@ -1,9 +1,8 @@
 "use client";
 
-import { HealthInputHint } from "@/components/health-input-hint";
 
 import Link from "next/link";
-import { useActionState, useId, useState } from "react";
+import { useActionState, useState } from "react";
 import { PageView, PageViews } from "@/components/page-views";
 import { MemberLastAttendance } from "@/components/member-last-attendance";
 import { PersonalAttendance } from "@/components/personal-attendance";
@@ -95,7 +94,6 @@ export function MemberDetailPageContent({
   attendanceEvents?: AttendanceEvent[];
 }) {
   const { t } = useLanguage();
-  const noteGuidanceId = useId();
   const currentMember = members.find((item) => item.authUserId === user.id);
   const canManageMembers = canManageMemberDetail({
     role: user.role,
@@ -235,9 +233,8 @@ export function MemberDetailPageContent({
               </label>
               <label>
                 메모
-                <input name="note" placeholder="예: 제가 이 멤버입니다" aria-describedby={`${noteGuidanceId}-link`} />
+                <input name="note" placeholder="예: 제가 이 멤버입니다" />
               </label>
-              <HealthInputHint id={`${noteGuidanceId}-link`} className="full-width" />
               <div className="form-actions">
                 <ActionMessage state={linkRequestState} />
                 <button className="primary-button" type="submit" disabled={isCreatingLinkRequest || linkableMembers.length === 0}>
@@ -339,9 +336,8 @@ export function MemberDetailPageContent({
             </label>
             <label className="full-width">
               메모
-              <textarea name="notes" defaultValue={member.notes} disabled={!canEditProfile} aria-describedby={`${noteGuidanceId}-profile`} />
+              <textarea name="notes" defaultValue={member.notes} disabled={!canEditProfile} />
             </label>
-            <HealthInputHint id={`${noteGuidanceId}-profile`} className="full-width" />
             <div className="form-actions full-width">
               <ActionMessage state={profileState} />
               <button className="primary-button" type="submit" disabled={!canEditProfile || isSavingProfile}>
@@ -439,9 +435,8 @@ export function MemberDetailPageContent({
                 </label>
                 <label className="full-width">
                   메모
-                  <textarea name="note" required defaultValue={followup.note} disabled={!canManageMembers} aria-describedby={`${noteGuidanceId}-${followup.id}`} />
+                  <textarea name="note" required defaultValue={followup.note} disabled={!canManageMembers} />
                 </label>
-                <HealthInputHint id={`${noteGuidanceId}-${followup.id}`} className="full-width" />
                 <div className="person-block">
                   <strong>{careFollowupStatusLabels[followup.status]}</strong>
                   <span>
@@ -495,9 +490,8 @@ export function MemberDetailPageContent({
           </label>
           <label className="full-width">
             메모
-            <textarea name="note" required disabled={!canManageMembers} aria-describedby={`${noteGuidanceId}-new`} />
+            <textarea name="note" required disabled={!canManageMembers} />
           </label>
-          <HealthInputHint id={`${noteGuidanceId}-new`} className="full-width" />
           <div className="form-actions full-width">
             <ActionMessage state={createFollowupState} />
             <button className="primary-button" type="submit" disabled={!canManageMembers || isCreatingFollowup}>
