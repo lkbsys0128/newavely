@@ -90,7 +90,7 @@ export function NotificationCenter({ closeMenu }: { closeMenu: () => void }) {
 
   const label = t("inboxTitle") + (unread.length ? ", " + t("inboxCount").replace("{count}", String(unread.length)) : "");
   return <>
-    <button className="nav-tool" aria-label={label} data-tooltip={t("inboxTitle")}
+    <button className="nav-tool nav-tool-inbox" aria-label={label} data-tooltip={t("inboxTitle")}
       type="button" aria-haspopup="dialog" onClick={open}>
       <Bell size={20} aria-hidden />
       {unread.length > 0 && <span className={styles.badge} aria-hidden>{unread.length > 99 ? "99+" : unread.length}</span>}
