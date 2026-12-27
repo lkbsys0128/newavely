@@ -46,8 +46,11 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
   const feedbackRef=useRef<HTMLParagraphElement>(null);
   const target=useRef<HTMLTextAreaElement>(null);
   const empty=!text.trim() || text.trim()==="할렐루야!";
-  const issue=text && !stale && (!editing || (host.manual && !empty)) ? publicationIssue(host,text) : undefined;
-  const ready=clean && draft.state==="review" && !issue && !stale && !!text && approved;
+  const issue=text && !stale && !empty ? publicationIssue(host,text) : undefined;
+  const ready=draft.state==="review" && !issue && !stale && !empty && approved;
+  const publishButton=(ready || (editing && approved)) && <button type="button" className={css.save} disabled={busy || !ready} onClick={()=>{
+    if (window.confirm(t(host.manual?"mcManualRelease":"mcRelease"))) publish();
+  }}>{t(clean && draft.state==="review"?"mcPublish":"mcSaveAndPublish")}</button>;
   const problem=position && splitScript(text)[position.phase].filter(isItem)[position.number-1]?.split("\n")[0];
   useEffect(()=>{
     if (error) feedbackRef.current?.scrollIntoView({block:"nearest"});
@@ -118,10 +121,12 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
     <div className={css.hostToolbar}>
       <span>{t("mcEdit")}</span>
       <button type="button" className={css.hostAction} onClick={cancel}>{t("mcCancelEdit")}</button>
-      <button type="button" className={css.save} disabled={clean || empty || text.length>30000}
+      <button type="button" className={approved?css.hostAction:css.save} disabled={clean || empty || text.length>30000}
         onClick={save}>{t("mcSave")}</button>
+      {publishButton}
     </div>
     {feedback}
+    {!week.canImport && <p>{t("mcDraftOnly")}</p>}
     <label className={css.scriptBody}>
       <span id="script-edit-hint">{t("mcEditHint")}</span>
       <textarea lang="ko" ref={target} rows={18} maxLength={30000} value={text}
@@ -142,10 +147,8 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
       <span>{t(clean?"mcSavedDraft":"mcUnsaved")}</span>
       <CopyScript text={text}/>
       <button type="button" className={css.hostAction} onClick={begin}>{t("mcEdit")}</button>
-      {!clean && <button type="button" className={css.save} onClick={save}>{t("mcSave")}</button>}
-      {ready && <button type="button" className={css.save} onClick={()=>{
-        if (window.confirm(t(host.manual?"mcManualRelease":"mcRelease"))) publish();
-      }}>{t("mcPublish")}</button>}
+      {!clean && <button type="button" className={ready?css.hostAction:css.save} onClick={save}>{t("mcSave")}</button>}
+      {publishButton}
     </div>
     {feedback}
     {!week.canImport && <p>{t("mcDraftOnly")}</p>}

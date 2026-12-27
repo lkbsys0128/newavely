@@ -1,5 +1,6 @@
 export const worshipKo = {
   mcSavedDraft: "저장된 초안",
+  mcSaveAndPublish: "저장 후 공개",
   mcUnsaved: "저장 전",
   mcLive: "공개 중",
   mcRegenerate: "다시 생성하기",
@@ -188,6 +189,7 @@ export const worshipEn: Record<keyof typeof worshipKo, string> = {
   mcOverwriteSaved: "New draft saved. Check times, locations and names before publishing.",
   mcFallbackSaved: "Parts using the basic wording",
   mcSavedDraft: "Saved draft",
+  mcSaveAndPublish: "Save & publish",
   mcUnsaved: "Unsaved",
   mcLive: "Published",
   mcRegenerate: "Regenerate script",
