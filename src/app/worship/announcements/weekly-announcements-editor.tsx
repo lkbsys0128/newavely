@@ -30,7 +30,7 @@ function reviewState(week:WeekAnnouncements, current:string):[MessageKey, Messag
   if (!week.revision || !week.rows.length) return ["adsBegin",week.editor ? "adsBeginHint" : "wwReadOnly"];
   if (!week.rows.some(row=>row.phase==="start")) return ["adsNeedStart","adsNeedStartHint"];
   if (week.approver && week.editor) return [week.approvedAt?"adsEditAgain":"adsReview","adsReviewHint"];
-  return [week.approvedAt ? "adsEditAgain" : "adsAwait",week.editor ? "adsPass" : "adsPastorOnly"];
+  return [week.approvedAt ? "adsEditAgain" : "adsAwait",week.editor ? "adsPass" : "adsApprovalAccess"];
 }
 
 export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,preview}:Props) {

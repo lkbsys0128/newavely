@@ -14,7 +14,7 @@ const sample=[
   example("순모임","각 순별로 모여 주세요.","end"),
 ];
 export function ReviewDemo({day,view}:{day:string;view:string}) {
-  const initial:WeekAnnouncements={day,editor:view!=="reader" && day>=current,approver:view==="pastor" && day===current,
+  const initial:WeekAnnouncements={day,editor:view!=="reader" && day>=current,approver:(view==="owner" || view==="pastor") && day===current,
     approved:false,approvedAt:null,rows:day===current?sample:[],revision:day===current?1:0,source:day===current?"app":null};
   const saved=useRef(initial);
   return <div className={css.page}><WeeklyAnnouncementsEditor initial={initial} currentDay={current} maxDay="2027-01-03"

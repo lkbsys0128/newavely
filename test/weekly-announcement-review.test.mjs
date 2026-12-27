@@ -18,17 +18,17 @@ const render=(changes={})=>parse(renderToStaticMarkup(createElement(WeeklyAnnoun
   currentDay:day,maxDay:"2027-01-03",initial:{...week,...changes},
 })));
 
-test("the editor can hand off a saved draft, and only a current pastoral approver can approve",()=>{
+test("the editor can hand off a saved draft, and an owner or pastoral approver can approve the current week",()=>{
   const editor=render();
   assert.match(editor("section").text(),/adsAwait.*adsPass.*adsShare/);
   assert.doesNotMatch(editor("section").text(),/adsConfirm/);
   assert.equal(editor("textarea").length,0);
   assert.match(editor("li").text(),/안내공지 사항/);
-  const pastor=render({approver:true});
-  assert.match(pastor("section").text(),/adsReview.*adsConfirm/);
-  assert.doesNotMatch(pastor("section").text(),/adsShare/);
+  const approver=render({approver:true});
+  assert.match(approver("section").text(),/adsReview.*adsConfirm/);
+  assert.doesNotMatch(approver("section").text(),/adsShare/);
   const reader=render({editor:false});
-  assert.match(reader("section").text(),/adsPastorOnly/);
+  assert.match(reader("section").text(),/adsApprovalAccess/);
   assert.doesNotMatch(reader("body").text(),/adsShare|adsConfirm|adsAdd|adsImport|adsEdit/);
 });
 
