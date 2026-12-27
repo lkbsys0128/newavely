@@ -138,7 +138,14 @@ test("home is first and ministry links and weekly disclosure follow current acce
   assert.deepEqual(admin(".nav-ministry-disclosure summary").map((_, summary) => admin(summary).text()).get(),
     ["이번 주 예배 준비", "팀 페이지"]);
   assert.equal(admin(".nav-ministry-disclosure[open]").length, 0);
-  assert.equal(admin('.nav-worship-teams a[href="/worship/teams/music"]').text(), "찬양팀 준비");
+  for (const team of teamIds) {
+    const weekly = admin(`.nav-worship-teams a[href="/worship/teams/${team}"]`);
+    const page = admin(`.nav-ministry-pages a[href="/ministry/${team}"]`);
+    assert.equal(weekly.text(), page.text());
+    assert.equal(weekly.attr("aria-label"), `${page.text()} 준비`);
+    assert.equal(weekly.find('svg.nav-icon[aria-hidden="true"]').length, 1);
+    assert.equal(weekly.find("svg").toString(), page.find("svg").toString());
+  }
   assert.equal(admin('.nav-ministry-pages a[href="/ministry/music"]').text(), "찬양팀");
   assert.deepEqual(hrefs(admin, '[aria-labelledby="nav-heading-ministry"] > .nav-purpose-items a'), ["/sermons"]);
   const assigned = menuFor("member", [], ["music", "welcome"]);

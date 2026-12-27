@@ -337,22 +337,7 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
   #navigation-panel[open] :is(a, button) { transition: none; }
 }
 
-.nav-ministry-teams, .nav-worship-team-links {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-}
-
-#navigation-panel[open] .nav-ministry-teams a {
-  grid-template-columns: 18px minmax(0, 1fr);
-  gap: 7px;
-  min-height: 44px;
-  padding-inline: 9px;
-  background: var(--surface);
-  font-size: .875rem;
-}
-
-#navigation-panel[open] .nav-ministry-teams a[aria-current="page"]::after { content: none; }
+.nav-ministry-disclosure { container-type: inline-size; }
 
 .nav-ministry-disclosure + .nav-ministry-disclosure { margin-block-start: 4px; }
 
@@ -368,30 +353,54 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
   font-size: .9375rem;
   font-weight: var(--font-weight-ui);
   line-height: 1.4;
+  word-break: keep-all;
   overflow-wrap: anywhere;
   cursor: pointer;
 }
 
-.nav-ministry-disclosure summary:hover,
-.nav-ministry-disclosure[open] summary { background: var(--interaction-hover); }
+.nav-ministry-disclosure summary:is(:hover, :active) { background: var(--interaction-hover); }
 .nav-ministry-disclosure summary:focus-visible { outline: 2px solid var(--interaction-border); outline-offset: -2px; }
 .nav-ministry-disclosure summary::-webkit-details-marker { display: none; }
+.nav-ministry-disclosure[open] summary { color: var(--interaction-ink); }
 .nav-ministry-disclosure[open] .nav-ministry-chevron { transform: rotate(180deg); }
 
 .nav-ministry-teams,
 .nav-worship-team-links {
-  margin-block: 4px 6px;
-  margin-inline-start: var(--row-inset);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 6px;
+  margin-block: 0 8px;
+  margin-inline-start: calc(var(--row-inset) + 11px);
   border-inline-start: 1px solid var(--line);
-  padding-inline-start: 7px;
+  padding-inline-start: 10px;
 }
 
-#navigation-panel[open] .nav-worship-team-links a {
+/* Desktop sections can be narrower than the full-screen phone menu. */
+@container (min-width: 21rem) {
+  .nav-ministry-teams:lang(ko), .nav-worship-team-links:lang(ko) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 32rem) {
+  .nav-ministry-teams, .nav-worship-team-links {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+#navigation-panel[open] .nav-list .nav-ministry-disclosure a {
   grid-template-columns: minmax(0, 1fr) 6px;
-  gap: 5px;
+  gap: 8px;
   min-height: 44px;
-  padding-inline: 8px;
+  padding: 7px 12px;
   font-size: .875rem;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
-.nav-worship-overview { grid-column: 1 / -1; }
+#navigation-panel[open] .nav-list .nav-ministry-disclosure a:not(.nav-worship-overview) {
+  grid-template-columns: 18px minmax(0, 1fr) 6px;
+}
+
+.nav-worship-overview,
+.nav-ministry-disclosure a:only-child { grid-column: 1 / -1; }
