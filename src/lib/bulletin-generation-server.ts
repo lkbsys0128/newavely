@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { generationSchemas, type GenerationKind } from "./bulletin-generation";
+import type { ScriptInput } from "./worship-script-ai";
 import type { PolishItem } from "./worship-mc-polish";
 import { roleLabBlocksExternalEffects } from "./role-lab-config";
 
@@ -27,6 +28,23 @@ export async function rewriteWorshipItem(input: unknown) {
   const skill=await readFile(join(process.cwd(),"agent/newavely-worship-host/SKILL.md"),"utf8");
   const schema=z.object({text:z.string(),warnings:z.array(z.string())}).strict();
   const result=await structuredResponse(config,"worship_mc",schema,input,1800,skill);
+  return schema.parse(result.raw);
+}
+
+export async function generateWorshipScript(input:ScriptInput) {
+  const config=credentials();
+  const skill=await readFile(join(process.cwd(),"agent/newavely-worship-host/SKILL.md"),"utf8");
+  const schema=z.object({
+    greeting:z.string(), warnings:z.array(z.string()),
+    items:z.array(z.object({id:z.string(),text:z.string(),warnings:z.array(z.string())}).strict()),
+  }).strict();
+  const instructions=skill+"\n이번 요청은 전체 대본 작성 모드입니다. 각 id를 한 번씩 포함하세요. " +
+    "제목을 끼워 넣은 상투적인 인사는 금지합니다. 광고를 읽기 좋은 한국어로 새로 쓰세요. " +
+    "각 항목의 숫자와 시간 표현, 오늘·지난주·다음 주·이번 주, 신청·마감·RSVP, 장소와 담당 역할은 그대로 보존하세요. " +
+    "광고 원문에 없는 오늘·이번 주 등의 시간 표현을 추가하지 마세요. 장소는, 대상은, 신청 방법은 등으로 시작하는 상세 정보 줄은 원문 그대로 별도 줄에 유지하세요. " +
+    "mode=visit은 처음 오신 분과 목사님, 등록하신 분과 팀장님을 각각 그 순서로 한 문장 안에서 연결하세요. mode=welcome은 지난주 뉴웨이브에 등록하신 분들을 소개하세요. " +
+    "확실하지 않은 항목만 warnings에 사유를 적습니다. 다른 광고의 정보를 섞지 않습니다.";
+  const result=await structuredResponse(config,"worship_script",schema,{kind:"script",...input},8200,instructions);
   return schema.parse(result.raw);
 }
 

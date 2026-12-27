@@ -245,7 +245,7 @@ function composeScript(rows:Notice[],host:Host,scope:Scope,previous:string) {
 
 // Dates, times, amounts, URLs and cues are not paraphrasable.
 function facts(text:string) {
-  return (text.match(/https?:\/\/[^\s\]]+|\[[^\]\n]*\]|(?:오전|오후|오늘|내일|모레|이번 주|다음 주)|\d+(?:[.,:/~-]\d+)*(?:월|일|시|분|원|층|호|명|까지)?/g) ?? []).join("|");
+  return (text.replace(/(이번|다음)\s*주/g,"$1 주").match(/https?:\/\/[^\s\]]+|\[[^\]\n]*\]|(?:오전|오후|오늘|내일|모레|이번 주|다음 주)|\d+(?:[.,:/~-]\d+)*(?:월|일|시|분|원|층|호|명|까지)?/g) ?? []).join("|");
 }
 export function sameFacts(a:string,b:string) {
   const keyLines=(s:string)=>s.split("\n").map(l=>l.replace(/^(먼저|마지막으로|다음으로|이어서), /,""))

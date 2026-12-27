@@ -1,4 +1,4 @@
-// Shared by the on-page script, its rehearsal and the server's publication check.
+// Shared by the on-page script, its fullscreen view and the server's publication check.
 export const welcome = "할렐루야! 형제교회 청년부 뉴웨이브 예배에 오신 여러분을 주님의 이름으로 환영하고 축복합니다. 온라인으로 함께 예배드리시는 여러분도 환영합니다.";
 export const finish = "이상으로 광고를 마치겠습니다.";
 export const stand = "다 같이 일어나셔서 하나님께 영광의 박수를 올려드리며 찬양으로 예배를 시작하겠습니다.";

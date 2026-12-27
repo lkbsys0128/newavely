@@ -9,7 +9,7 @@ type Suggestion = { id: string; text: string; warnings: string[] };
 const transition = /^(먼저|마지막으로|다음으로|이어서), /;
 const reserved = /예배환영|생일|새\s*가족|명단|등록자|신청자|통독|완독|수료|선교사|일대일|(?:^|\D)1:1(?!\d)|형제(?!교회)|자매|님|목사|전도사|집사|성함|이름|담당|연락|문의|전화|카톡|카카오|휴대폰|핸드폰|개인기도|기도요청|장로|권사|간사|사모|순장|팀장|이메일|기도제목|진단명|개인정보|birthday|roster|contact|pastor|missionary|volunteerlist|cellphone|phone:|e-?mail|@|[<[\]>]|(?:\d[\s().+-]*){9}/i;
 
-function privacyCheck(host: Host) {
+export function privacyCheck(host: Host) {
   const compact = (s: string) => s.normalize("NFKC").replace(/\s/g, "").toLowerCase();
   const names = [host.birthdays, host.guests, host.graduates, host.readers]
     .flatMap(value => normalizeRoster(value).split(/[,;]/))
@@ -67,7 +67,7 @@ export function polishSources(text: string, host: Host, rows: Notice[], ids: str
   return items;
 }
 
-function scheduleAndLinks(body: string) {
+export function scheduleAndLinks(body: string) {
   return (body.match(/(?:[월화수목금토일]요일|주일|이번\s*주|다음\s*주|다다음\s*주|\([월화수목금토일]\)|(?:https?:\/\/|www\.)\S+)/gi) ?? []).join("|");
 }
 

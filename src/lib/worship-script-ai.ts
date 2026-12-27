@@ -1,0 +1,104 @@
+import { introduce } from "../../agent/newavely-worship-host/scripts/reading";
+import { divider, draftFromAnnouncements, hostFields, incomplete, isItem, sameFacts, scriptIssue, updateGreeting, type Host } from "./worship-mc";
+import { announcementRosters } from "./worship-rosters";
+import { polishCandidates, polishSources, privacyCheck, scheduleAndLinks } from "./worship-mc-polish";
+import type { Notice } from "./worship-materials";
+
+type Line = { id:string; phase:"start"|"end"; title:string; body:string; mode:"notice"|"welcome"|"visit" };
+export type ScriptInput = { day:string; title:string; passage:string; items:Line[] };
+export type ScriptResponse = { greeting:string; items:{id:string;text:string;warnings:string[]}[]; warnings:string[] };
+
+const prefix=/^(먼저|마지막으로|다음으로|이어서), /;
+const privateLine=/형제자매님들입니다\.$/;
+const invalid=/[\r<>[\]#*`]|\n\s*\n|^\s*(?:[-•●▶]|\d+\.\s|(?:먼저|이어서|마지막으로|다음으로|다음은)[, ])/m;
+const logistics=/(?:저녁|새벽|아침|본당|예배실|웰컴팀|목사님|팀장님|빌딩\s*\d+|RSVP|링크트리|온라인|오프라인|지난\s*주|다음\s*주|이번\s*주|오늘|마감|신청)/gi;
+
+function preservesDetails(source:string,spoken:string) {
+  const terms=(s:string)=>[...new Set((s.match(logistics)??[]).map(t=>t.replace(/\s/g,"").toLowerCase()))].sort().join("|");
+  const schedule=(s:string)=>scheduleAndLinks(s).replace(/\s/g,"");
+  return sameFacts(source,spoken) && terms(source)===terms(spoken) && schedule(source)===schedule(spoken);
+}
+
+// Every input line comes from the verified snapshot. Neither the caller's draft
+// nor the private portions of the ceremonial sections are included in the request.
+export function prepareScript(day:string,source:string,sermon:Pick<Host,"title"|"passage">,rows:Notice[]) {
+  const base=draftFromAnnouncements(rows,{...hostFields(day,sermon),source},"all","",true);
+  const {host,text}=base;
+  const blocks=text.split("\n\n");
+  const {notices,roster}=announcementRosters(rows,true);
+  const openingNames=notices.filter(row=>row.phase==="start").flatMap(row=>row.body.split("\n"))
+    .filter(line=>privateLine.test(line)).map(line=>line.replace(privateLine,""));
+  const protectedHost={...host,...roster,guests:[...openingNames,roster.guests].join(", ")};
+  const candidates=polishCandidates(text,protectedHost);
+  const items:Line[]=polishSources(text,protectedHost,rows,candidates.map(item=>item.id)).map(item=>{
+    // The legacy template adds a canned introduction to bullet lists. It is
+    // neither a fact nor part of the source the model should paraphrase.
+    const row=rows.find(r=>r.phase===item.phase && r.title===item.title);
+    const intro=row ? introduce(row.title,row.body) : "";
+    return {...item,body:item.body.slice(intro.length),mode:"notice"};
+  });
+  const introductions=new Map<string,string>();
+  const opening=blocks.indexOf(divider);
+  for (const [index,block] of blocks.entries()) {
+    if (!isItem(block) || (opening>=0 && index>=opening)) continue;
+    const [heading,...lines]=block.split("\n");
+    const title=heading.replace(/^\d+\. /,"");
+    const id=String(index);
+    const matches=rows.filter(row=>row.phase==="start" && row.title===title);
+    if(matches.length!==1) continue;
+    // Only send generic facts for known welcome formats. Never forward
+    // arbitrary strings from a private section, even with the names removed.
+    const raw=matches[0].body.replace(/^[•●▪▶-]/gm,"").replace(/[\s.]/g,"");
+    const nameLine=lines.at(-1);
+    if (title==="새가족 환영" && /^지난주뉴웨이브에등록(?:해주신|하신|한)분들(?:이계십니다|을환영합니다)[（(][가-힣,，ㆍ·、]+[）)]$/.test(raw)
+        && nameLine && privateLine.test(nameLine)) {
+      items.push({id,phase:"start",title,mode:"welcome",body:"지난주 뉴웨이브에 등록한 분들을 소개합니다."});
+      introductions.set(id,nameLine);
+    }
+    const gathering=/^오늘예배에처음오신분들과등록(?:해주신|하신)새가족분들은예배후뒤쪽웰컴팀표시(?:가있는)?장소로(?:와주시기바랍니다|와주세요)/;
+    const meetings=/^처음오신분(?:은|들은)목사님과,?등록하신새가족분들은팀장님과새가족만남을(?:갖고돌아가시면감사하겠습니다|갖습니다)$/;
+    if (title==="새가족 등록" && gathering.test(raw) && meetings.test(raw.replace(gathering,""))) {
+      items.push({id,phase:"start",title,mode:"visit",body:"오늘 처음 오신 분과 등록한 새가족은 예배 후 뒤쪽 웰컴팀 표시가 있는 곳으로 모입니다. 처음 오신 분은 목사님과, 등록한 분은 팀장님과 만납니다."});
+    }
+  }
+  items.sort((a,b)=>Number(a.id)-Number(b.id));
+  const input:ScriptInput={day,title:host.title,passage:host.passage,items};
+  return {base,input,introductions,protectedHost};
+}
+
+export function assembleScript(plan:ReturnType<typeof prepareScript>,reply:ScriptResponse,rows:Notice[]) {
+  const {base,input,introductions}=plan;
+  const greeting=reply.greeting.trim();
+  const protect=privacyCheck(plan.protectedHost);
+  const privateSpeech=(s:string)=>protect(s.replace(/하나님|주님|예수님|성도님들?/g,""));
+  if (reply.warnings.length || !greeting || greeting.length>100 || !/[가-힣]/.test(greeting) ||
+      /[\n"'“”‘’]|인사 나누|양옆|https?:|@|\d/.test(greeting) || invalid.test(greeting) ||
+      privateSpeech(greeting) || (greeting.includes(input.title) && input.title.length>=6) ||
+      reply.items.length!==input.items.length) return null;
+  const host={...base.host,greeting};
+  const blocks=base.text.split("\n\n");
+  const pending=new Map(input.items.map(row=>[row.id,row]));
+  for(const result of reply.items) {
+    const row=pending.get(result.id);
+    if (!row) return null;
+    pending.delete(result.id);
+    const spoken=result.text.trim();
+    if (!spoken || spoken.length>1500 || result.warnings.length || invalid.test(spoken) ||
+        !/[가-힣]/.test(spoken) || incomplete.test(spoken) || !preservesDetails(row.body,spoken)) return null;
+    if (row.mode==="notice" && privateSpeech(spoken)) return null;
+    if (row.mode!=="notice" && /@|https?:|\d|형제|자매|명단/.test(spoken)) return null;
+    if (row.mode==="visit" && (!/예배\s*후/.test(spoken) || !/뒤쪽/.test(spoken) ||
+        !/처음[^.\n]*?목사님/.test(spoken) || !/등록[^.\n]*?팀장님/.test(spoken))) return null;
+    if (row.mode==="welcome" && !/뉴웨이브.*등록/.test(spoken)) return null;
+    if (row.mode==="notice" && spoken.replace(/\s/g,"")===row.body.replace(/\s/g,"")) return null;
+    const index=Number(row.id);
+    const [heading,first]=blocks[index].split("\n");
+    const lead=prefix.exec(first)?.[0];
+    if (!lead) return null;
+    const names=introductions.get(row.id);
+    blocks[index]=heading+"\n"+lead+spoken+(names?"\n"+names+"\n따뜻한 환영의 박수 부탁드립니다!":"");
+  }
+  const text=updateGreeting(blocks.join("\n\n"),base.host,host);
+  if(pending.size || scriptIssue(host,text,rows)) return null;
+  return {text,host,canRetain:false};
+}
