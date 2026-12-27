@@ -26,16 +26,16 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
 }
 
 #navigation-panel[open]:not(:modal) {
+  --menu-row-height: clamp(36px, 3dvh, 44px);
   position: absolute;
   inset: calc(100% + 6px) auto auto max(20px, env(safe-area-inset-left), calc((100% - var(--content-width)) / 2));
   width: min(360px, calc(100% - 40px));
-  height: min(var(--menu-panel-height, 300px), calc(100dvh - 80px - env(safe-area-inset-bottom)));
+  height: auto;
+  max-height: calc(100dvh - 80px - env(safe-area-inset-bottom));
   border: 1px solid var(--line);
   border-radius: var(--radius-surface);
   box-shadow: var(--shadow-soft);
 }
-
-#navigation-panel[open]:not(:modal):has(.nav-purpose:nth-of-type(2)) { --menu-panel-height: 560px; }
 
 #navigation-panel:modal {
   position: fixed;
@@ -144,9 +144,14 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
 }
 
 #navigation-panel[open]:not(:modal) .nav-list a {
-  min-height: 44px;
-  padding-block: 6px;
+  min-height: var(--menu-row-height);
+  padding-block: 5px;
   font-size: .9375rem;
+}
+
+#navigation-panel[open]:not(:modal) .nav-purpose + .nav-purpose {
+  margin-block-start: 8px;
+  padding-block-start: 9px;
 }
 
 #navigation-panel[open]:not(:modal) .nav-list .nav-icon { width: 19px; height: 19px; }
@@ -329,7 +334,7 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
   grid-template-columns: 22px minmax(0, 1fr) 16px;
   align-items: center;
   gap: 12px;
-  min-height: 46px;
+  min-height: var(--menu-row-height, 46px);
   padding: 8px var(--row-inset);
   border-radius: var(--radius-control);
   color: var(--ink);
@@ -374,7 +379,7 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
 #navigation-panel[open] .nav-list .nav-ministry-disclosure a {
   grid-template-columns: minmax(0, 1fr) 6px;
   gap: 8px;
-  min-height: 44px;
+  min-height: var(--menu-row-height, 44px);
   padding: 7px 12px;
   font-size: .875rem;
   word-break: keep-all;
