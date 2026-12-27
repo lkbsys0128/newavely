@@ -157,3 +157,93 @@
 @media (max-width: 350px) { .avatar-presets { column-gap: 4px; } }
 @media (prefers-reduced-motion: reduce) { .profile-spin { animation: none; } }
 @media (forced-colors: active) { :root select:not([multiple]):not([size]):not(.nav-tool-seasonal select) { appearance: auto; background-image: none; } }
+
+.self-profile { max-width: 640px; margin-inline: auto; }
+.self-profile-identity {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 5px;
+  padding-block: 4px 22px;
+  overflow-wrap: anywhere;
+}
+.self-profile-identity .member-avatar-trigger .member-avatar.large {
+  inline-size: 112px;
+  block-size: 112px;
+}
+.self-profile-identity .avatar-edit-badge { padding: 7px; right: 3px; }
+:root .self-profile-identity h1 { margin: 0; font-size: 1.5rem; line-height: 1.3; }
+.self-profile-identity > p, .self-profile-account > p { margin: 0; color: var(--muted); font-size: .9375rem; }
+.self-profile-identity .avatar-dialog { text-align: start; }
+:root .main-content .self-profile .page-view-tabs[data-section-tabs] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+:root .main-content .self-profile .page-view-tabs[data-section-tabs] > button {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  justify-content: center;
+}
+.self-profile-info, .self-profile-account { min-width: 0; overflow-wrap: anywhere; }
+.self-profile-heading, .self-profile-more, .self-profile-account > a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+:root .self-profile :is(.self-profile-heading, .self-profile-account) h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: var(--font-weight-ui);
+}
+.self-profile-heading button, .self-profile-more, .self-profile-account > a {
+  min-height: 44px;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  text-decoration: none;
+}
+.self-profile-heading button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  border-radius: 50%;
+  color: var(--accent);
+}
+.self-profile-more, .self-profile-account > a { width: 100%; padding: 16px 0; font-weight: var(--font-weight-ui); }
+.self-profile-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+.self-profile-account > a { margin-block-start: 20px; border-block: 1px solid var(--line); }
+.self-profile-account svg:last-child { margin-inline-start: auto; }
+.self-profile-heading button:hover { background: var(--interaction-hover); }
+.self-profile-more:hover, .self-profile-account > a:hover { color: var(--accent); }
+.self-profile-values { margin: 0; font-size: .9375rem; }
+.self-profile-values > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
+  align-items: baseline;
+  gap: 12px;
+  padding-block: 13px;
+  border-bottom: 1px solid var(--line);
+}
+.self-profile-values dt, .self-profile-values dd span { color: var(--muted); }
+.self-profile-values dd { margin: 0; text-align: end; white-space: pre-wrap; }
+:root .main-content .self-profile .status-composer-panel { padding: 0; margin: 0; }
+.self-profile .status-composer-heading .eyebrow,
+.self-profile .status-composer-form[data-editing="true"] .editable-form-tools { display: none; }
+:root .self-profile .status-composer-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding-block: 12px;
+}
+.self-profile .status-composer-heading h2 { font-size: 1.0625rem; }
+.self-profile .status-composer-heading .meta { margin: 6px 0 0; }
+.self-profile .status-quick-list button { white-space: normal; }
+@media (max-width: 760px) {
+  .self-profile-identity .member-avatar-trigger .member-avatar.large { inline-size: 96px; block-size: 96px; }
+}

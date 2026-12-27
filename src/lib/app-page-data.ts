@@ -964,13 +964,14 @@ async function loadAppPageData(options: AppPageDataOptions, mode?: "home" | "ope
     const ensureSunday = page === "attendance" && hasPermission(currentMember.role, "attendance:write") && currentMember.role !== "assistant";
     const needsPublicDashboard = page === "attendance" ||
       (["dashboard", "groups", "calendar", "permissions"].includes(page) && !hasPermission(currentMember.role, "members:write"));
-    const needsHistory = ["dashboard", "attendance", "members", "groups", "profile", "member-detail"].includes(page);
+    const memberProfile = page === "profile" && currentMember.role === "member" && !currentMember.needsOnboarding;
+    const needsHistory = !memberProfile && ["dashboard", "attendance", "members", "groups", "profile", "member-detail"].includes(page);
     const dashboardPromise = getDashboardData(supabase, options.attendanceEventId, {
       compactOverview: mode === "operations",
       ensureSunday,
       attendanceHistory: needsHistory,
       attendanceEvents: needsHistory || page === "calendar",
-      careFollowups: mode !== "operations" && ["dashboard", "members", "groups", "profile", "member-detail"].includes(page),
+      careFollowups: !memberProfile && mode !== "operations" && ["dashboard", "members", "groups", "profile", "member-detail"].includes(page),
       historyMemberId: page === "profile" ? currentMember.id : page === "member-detail" ? options.memberId : undefined,
     });
     const [dashboardData, sharedDashboardData] = await Promise.all([
