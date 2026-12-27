@@ -32,7 +32,7 @@ test("calendar removes link-only duplicates and keeps current announcement links
     { title: "캘린더", visible: true, rows: manual },
   ] };
   const before = JSON.stringify(content);
-  const result = Array.from(bulletinCalendarRows(content));
+  const result = Array.from(bulletinCalendarRows(content, "2026-12-06"));
   assert.deepEqual(result, announcements);
   assert.equal(result.filter(item => bulletinEventDates(item, "2026-12-06", "2026-12-01").includes("2026-12-13")).length, 2);
   assert.equal(result.filter(item => bulletinEventDates(item, "2026-12-06", "2026-12-01").includes("2026-12-27")).length, 1);
@@ -42,7 +42,7 @@ test("calendar removes link-only duplicates and keeps current announcement links
 test("calendar keeps same-title events with different times, dates or people", () => {
   const items = [row("12월 13일 오후 2시", "one"), row("12월 13일 오후 4시", "two"), row("12월 20일 오후 2시", "three"), { ...row("12월 13일 오후 2시", "four"), person: "다른 담당자" }];
   const content = { sections: [{ title: "캘린더", visible: true, rows: items }] };
-  assert.equal(bulletinCalendarRows(content).length, 4);
+  assert.equal(bulletinCalendarRows(content, "2026-12-06").length, 4);
 });
 
 test("a repeated date in a range does not add an unknown-time copy to the published day", () => {
@@ -54,7 +54,7 @@ test("a repeated date in a range does not add an unknown-time copy to the publis
   const calendar = rows => Array.from(bulletinCalendarRows({ sections: [
     { title: "광고", visible: true, rows: [notice] },
     { title: "캘린더", visible: true, rows },
-  ] }));
+  ] }, "2026-12-06"));
   assert.deepEqual(calendar([timed, unknown]), [timed]);
   assert.deepEqual(calendar([unknown, timed]), [timed]);
   const distinct = [timed, event("late", "07:00"), event("other-day", "", { date: "2026-12-19" }),
@@ -103,15 +103,15 @@ test("calendar follows current published announcements, retains manual entries a
     { title: "광고", visible: true, rows: [announcement, row("12월 생일 축하", "birthday")] },
     { title: "캘린더", visible: true, rows: [{ ...announcement, id: "calendar-sheet-0-row-1", body: "12월 6일" }, manual] },
   ] };
-  const result = Array.from(bulletinCalendarRows(content));
+  const result = Array.from(bulletinCalendarRows(content, "2026-12-06"));
   assert.equal(result.length, 2);
   assert.equal(result[0].body, "12월 13일");
   assert.equal(result[1].id, "manual");
   content.sections[1].visible = false;
-  assert.equal(bulletinCalendarRows(content).length, 0);
+  assert.equal(bulletinCalendarRows(content, "2026-12-06").length, 0);
   content.sections[1].visible = true;
   content.sections[0].visible = false;
-  assert.deepEqual(Array.from(bulletinCalendarRows(content)).map(item => item.id), ["manual"]);
+  assert.deepEqual(Array.from(bulletinCalendarRows(content, "2026-12-06")).map(item => item.id), ["manual"]);
 });
 
 test("December announcement fixture maps dinner, baptism and retreat dates", () => {

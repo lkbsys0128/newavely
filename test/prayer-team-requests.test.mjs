@@ -32,12 +32,16 @@ test("the intake action sends no identity fields for anonymous requests and repo
   assert.equal((await submitPrayerTeamRequest(anonymous)).error, "pastoralPrayerFailed");
 });
 
-test("database stores anonymous requests without names and only an explicit active team grant reads the inbox", { timeout: 90000 }, async () => {
+test("database stores anonymous requests without names and restricts inbox reads to registered owners and granted members", { timeout: 90000 }, async () => {
   const db = new PGlite();
   const [owner, admin, regular, team, pastor] = [1, 2, 3, 4, 5].map(id);
-  const migration = read("db/115_prayer_team_requests.sql");
+  const intakeMigration = read("db/115_prayer_team_requests.sql");
+  const ownerMigration = read("db/116_prayer_inbox_owner_access.sql");
+  const grants = read("db/118_individual_permission_rpc_grants.sql");
   const schema = read("db/schema.sql");
-  assert.ok(schema.endsWith(migration));
+  assert.ok(schema.includes(intakeMigration + "\n" + ownerMigration));
+  const grantsStart = schema.indexOf(grants);
+  assert.ok(grantsStart > schema.indexOf(ownerMigration));
   try {
     await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
       create schema auth;
@@ -45,8 +49,24 @@ test("database stores anonymous requests without names and only an explicit acti
       create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
       grant usage on schema auth to anon,authenticated;`);
     await db.exec(read("test/sql/storage-fixture.sql"));
-    await db.exec(schema.slice(0, -migration.length));
-    await db.exec(migration);
+    await db.exec(schema.slice(0, grantsStart));
+    // Reproduce the extra production grants, then replay on an already restricted DB.
+    const functions = [
+      "public.my_individual_permissions()",
+      "public.individual_permission_overview()",
+      "public.manage_individual_permission(text,uuid,text,public.member_role,uuid,text,date)",
+    ];
+    await db.exec(`grant execute on function ${functions.join(", ")} to service_role`);
+    for (let pass = 0; pass < 2; pass++) {
+      await db.exec(grants);
+      for (const rpc of functions) {
+        const { rows } = await db.query(`select
+          has_function_privilege('anon', $1::text, 'EXECUTE') as anon,
+          has_function_privilege('authenticated', $1::text, 'EXECUTE') as authenticated,
+          has_function_privilege('service_role', $1::text, 'EXECUTE') as service_role`, [rpc]);
+        assert.deepEqual(rows[0], { anon: false, authenticated: true, service_role: false }, rpc);
+      }
+    }
     await db.exec(read("db/003_audit_logs.sql").split("create or replace function record_audit_log")[0]);
     for (const [account, role] of [[owner, "owner"], [admin, "admin"], [regular, "member"], [team, "member"], [pastor, "member"]]) {
       await db.query("insert into auth.users(id) values($1)", [account]);
@@ -74,8 +94,12 @@ test("database stores anonymous requests without names and only an explicit acti
     await setActor("authenticated", admin);
     await assert.rejects(() => grant(team), /access_denied/);
     await assert.rejects(inbox, /access_denied/);
-    await setActor("authenticated", owner);
+    await setActor("authenticated");
     await assert.rejects(inbox, /access_denied/);
+    await setActor("authenticated", owner);
+    await assert.rejects(() => db.query("select * from app_private.prayer_team_requests"), /permission denied/);
+    assert.deepEqual((await db.query("select public.my_individual_permissions() as grants")).rows[0].grants, []);
+    assert.deepEqual((await inbox()).rows.map(row => row.id), [id(11), id(10)]);
     await grant(team);
     await grant(pastor, "pastoral");
     await setActor("authenticated", pastor);
@@ -105,6 +129,15 @@ test("database stores anonymous requests without names and only an explicit acti
     await setActor("authenticated", owner);
     await db.query("select public.manage_individual_permission('revoke',$1,'prayerTeam','member',$2)", [team, grantId]);
     await setActor("authenticated", team);
+    await assert.rejects(inbox, /access_denied/);
+    await db.exec("reset role");
+    await db.query("insert into public.deleted_auth_users(auth_user_id) values($1)", [owner]);
+    await setActor("authenticated", owner);
+    await assert.rejects(inbox, /access_denied/);
+    await db.exec("reset role");
+    await db.query("delete from public.deleted_auth_users where auth_user_id=$1", [owner]);
+    await db.query("update public.members set status='inactive' where auth_user_id=$1", [owner]);
+    await setActor("authenticated", owner);
     await assert.rejects(inbox, /access_denied/);
   } finally {
     await db.close();

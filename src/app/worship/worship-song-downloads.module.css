@@ -1,0 +1,36 @@
+.section {
+  min-width: 0;
+  margin-block: 14px;
+  padding-block: 12px;
+  border-block: 1px solid var(--line);
+}
+.section header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+.section h2 { margin: 0; font-size: 1rem; font-weight: var(--font-weight-ui); }
+.section small, .section p { color: var(--muted); font-size: .8125rem; }
+.section p { margin: 8px 0 0; line-height: 1.5; }
+.songs { margin: 6px 0 0; padding: 0; list-style: none; }
+.songs li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  min-height: 52px;
+  padding-block: 4px;
+  border-block-end: 1px solid var(--line);
+}
+.songs li > span { overflow-wrap: anywhere; }
+.section .download {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: .875rem;
+  white-space: normal;
+}
+.download svg { flex: none; }

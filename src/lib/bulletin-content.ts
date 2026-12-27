@@ -36,6 +36,9 @@ export function isPrayerRow(row: BulletinRow) {
 export function isScriptureRow(row: BulletinRow) {
   return row.title.replace(/\s/g, "") === "성경봉독";
 }
+export function isWorshipPraiseRow(row: BulletinRow) {
+  return /^(경배와찬양|찬양과경배|찬양)$/.test(row.title.replace(/\s/g, ""));
+}
 export function isNextPrayerRow(row: BulletinRow) {
   return row.title.replace(/\s/g, "") === "다음주기도";
 }

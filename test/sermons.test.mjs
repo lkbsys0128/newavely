@@ -205,7 +205,7 @@ test("structured calendar avoids source duplicates and sorts all-day, timed, unk
   const event = (id, time, allDay = false) => ({ ...base, id, schedule: { date: "2026-12-13", time, allDay, sourceId: "sheet-a" } });
   content.sections[3].rows = [event("late", "16:00"), event("duplicate", ""), event("early", "09:00"),
     event("all", "", true), { ...event("unknown", ""), title: "별도 모임" }];
-  const rows = bulletinCalendarRows(content); assert.equal(rows.length, 4);
+  const rows = bulletinCalendarRows(content, "2026-12-06"); assert.equal(rows.length, 4);
   assert.deepEqual(Array.from(sortBulletinEvents(rows), row => row.id), ["all", "early", "late", "unknown"]);
   assert.deepEqual(Array.from(bulletinEventDates(rows[0], "2026-12-06", "2026-12-01")), ["2026-12-13"]);
 });

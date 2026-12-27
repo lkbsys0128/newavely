@@ -4,9 +4,21 @@ import { parseWorshipTask, parseWorshipTeam, type WorshipPreviewParams } from "@
 import type { Notice } from "@/lib/worship-materials";
 import { WorshipBoard } from "../worship-board";
 import { emptyWorshipSong, type WorshipMusicPlan } from "@/lib/worship-music";
+import { worshipSongTextFile, type WorshipSongExport } from "@/lib/worship-song-export";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots:{index:false, follow:false} };
+
+const exampleSongs: WorshipSongExport[] = [
+  {
+    title: "예시 곡 A", flow: "Intro → Verse 1 → Chorus → Verse 1",
+    partLyrics: [
+      { label: "Verse 1", text: "첫 번째 예시 줄\n두 번째 예시 줄\n\n한 줄 예시" },
+      { label: "Chorus", text: "후렴 예시 줄" },
+    ],
+  },
+  { title: "예시 곡 B", flow: "Verse → Chorus → Ending" },
+];
 
 export default async function Preview({ searchParams }: { searchParams: Promise<{
   view?: string; first?: string; wrongWeek?: string; pending?: string; date?: string; team?: string; task?: string;
@@ -65,9 +77,15 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
       { ...emptyWorshipSong(), title: "예시 곡 B", key: "D", flow: "Verse → Chorus → Ending" },
     ],
   } : undefined;
+  const songExports = team === "service" && params.view !== "read" ? {
+    version: 1, ready: true, songs: exampleSongs.map((song, index) => ({
+      title: song.title, downloadable: Boolean(worshipSongTextFile(song, index)),
+    })),
+  } : undefined;
   return <main className="main-content">
     <WorshipBoard key={`${day}:${team ?? ""}:${task ?? ""}`} initial={week} current={current}
-      team={team} task={task} musicPlan={musicPlan} preview={notices} previewParams={previewParams}
+      team={team} task={task} musicPlan={musicPlan} songExports={songExports} previewSongs={songExports ? exampleSongs : undefined}
+      preview={notices} previewParams={previewParams}
       permittedTeams={assignedTeam ? [assignedTeam] : undefined} />
   </main>;
 }

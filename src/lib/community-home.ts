@@ -47,7 +47,7 @@ export function projectHomeBulletin(value: unknown): HomeBulletin | null {
       ko: sermon?.body.trim().slice(0, 120) || title,
       en: (sermon && translatedBulletinRow(sermon, "en").body.trim().slice(0, 120)) || translatedText(title, content?.titleEn, "en"),
     },
-    calendar: content ? { date, rows: bulletinCalendarRows(content) } : null,
+    calendar: content ? { date, rows: bulletinCalendarRows(content, date) } : null,
     announcements: announcements
       .filter(row => row.title.trim() && (row.announcementPriority === "important" || row.announcementPriority === "deadline"))
       .map(row => ({

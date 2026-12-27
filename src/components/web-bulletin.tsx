@@ -28,7 +28,7 @@ export function WebBulletinDocument({ viewer, today, mainTitle = false, shareAct
   }
   const calendar = content.sections.find(section => section.title === "캘린더" && section.visible);
   if (calendar && !sections.some(section => section.title === "캘린더")) sections.push(calendar);
-  const calendarRows = bulletinCalendarRows(content);
+  const calendarRows = bulletinCalendarRows(content, date);
   const coverRows = editorialPreview || viewer ? sections.find(section => section.title === "예배 순서")?.rows : undefined;
   const sermonRow = coverRows?.find(row => row.title === "말씀");
   const scriptureRow = coverRows?.find(isScriptureRow);

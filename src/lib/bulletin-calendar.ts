@@ -70,6 +70,35 @@ export function bulletinEventDates(row: BulletinRow, reference: string, month: s
   return [...dates].sort();
 }
 
+export function explicitAnnouncementTimes(source: string) {
+  const times = new Set<string>();
+  const pattern = /(?<!\d)(?:(오전|오후|새벽|아침|저녁|밤)\s*)?(\d{1,2})\s*(?::\s*(\d{2})(?!\d)|시(?:\s*(?:(\d{1,2})\s*분|(반)))?)(?:\s*(am|pm)\b)?/gi;
+  for (const match of source.matchAll(pattern)) {
+    const hour = Number(match[2]);
+    const minute = Number(match[3] ?? match[4] ?? (match[5] ? 30 : 0));
+    const period = match[1] ?? match[6]?.toLowerCase();
+    if (hour > 23 || minute > 59 || (!period && hour > 0 && hour <= 12)) continue;
+    const resolvedHour = period ? hour % 12 + (["오후", "저녁", "밤", "pm"].includes(period) ? 12 : 0) : hour;
+    times.add(`${String(resolvedHour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`);
+  }
+  return times;
+}
+
+function singleAnnouncementSchedule(announcement: BulletinRow, reference: string) {
+  const month = calendarMonth(reference);
+  const dates = bulletinEventDates({ ...announcement, schedule: undefined }, reference, month);
+  if (dates.length !== 1) return;
+  const sentences = `${announcement.title}\n${announcement.body}`.split(/\n|(?<=[.!?])\s+/);
+  const times = new Set<string>();
+  for (const sentence of sentences) {
+    if (/마감|접수\s*기한|등록\s*기준|\bdeadline\b/i.test(sentence)) continue;
+    const mentioned = bulletinEventDates({ ...announcement, title: "", body: sentence, schedule: undefined }, reference, month);
+    if (mentioned.length !== 1 || mentioned[0] !== dates[0]) continue;
+    for (const time of explicitAnnouncementTimes(sentence)) times.add(time);
+  }
+  if (times.size === 1) return { date: dates[0], time: [...times][0], allDay: false };
+}
+
 function calendarIdentity(row: BulletinRow) {
   const normalize = (value: string) => value.normalize("NFKC").trim().replace(/\s+/g, " ");
   return [row.title, row.body, row.person].map(normalize);
@@ -98,15 +127,34 @@ export function deduplicateCalendarRows(rows: BulletinRow[]) {
   });
 }
 
-export function bulletinCalendarRows(content: BulletinContent) {
+export function bulletinCalendarRows(content: BulletinContent, reference: string) {
   const calendar = content.sections.find(section => section.title === "캘린더");
   if (!calendar?.visible) return [];
   const announcements = content.sections.find(section => section.title === "광고" && section.visible)?.rows ?? [];
-  const scheduled = new Set(calendar.rows.flatMap(row => row.schedule?.sourceId ? [row.schedule.sourceId] : []));
-  // Imported rows follow the current announcement text; manual calendar rows remain intact.
-  const rows = [...announcements.filter(row => !scheduled.has(row.id) && /\d{1,2}\s*월\s*\d|\d{1,2}[-/.]\d|매주/.test(`${row.title}\n${row.body}`)),
-    ...calendar.rows.filter(row => !row.id.startsWith("calendar-sheet-") && !announcements.some(item => `calendar-${item.id}` === row.id))];
-  return deduplicateCalendarRows(rows);
+  const byId = new Map(announcements.map(row => [row.id, row]));
+  const linkedCounts = new Map<string, number>();
+  for (const row of calendar.rows) {
+    const source = row.schedule?.sourceId;
+    if (source) linkedCounts.set(source, (linkedCounts.get(source) ?? 0) + 1);
+  }
+  const inferred = announcements.filter(row => !linkedCounts.has(row.id) && /\d{1,2}\s*월\s*\d|\d{1,2}[-/.]\d|매주/.test(`${row.title}\n${row.body}`));
+  const scheduled = calendar.rows.filter(row => !row.id.startsWith("calendar-sheet-") && !announcements.some(item => `calendar-${item.id}` === row.id));
+  return deduplicateCalendarRows([...inferred, ...scheduled.map(row => {
+    if (!row.schedule) return row;
+    const announcement = byId.get(row.schedule.sourceId);
+    // Notices with several occurrences can have distinct entries and times for each session.
+    if (!announcement || linkedCounts.get(announcement.id) !== 1) return row;
+    if (row.title === announcement.title && row.body === announcement.body && !announcement.en?.title && !announcement.en?.body) return row;
+    const timing = row.body !== announcement.body ? singleAnnouncementSchedule(announcement, reference) : undefined;
+    const previous = timing ? singleAnnouncementSchedule(row, reference) : undefined;
+    const changed = timing && (timing.date !== previous?.date || timing.time !== previous?.time);
+    const en = row.en || announcement.en ? { ...row.en,
+      ...(announcement.en?.title && { title: announcement.en.title }),
+      ...(announcement.en?.body && { body: announcement.en.body }),
+    } : undefined;
+    return { ...row, title: announcement.title, body: announcement.body,
+      ...(en && { en }), schedule: changed ? { ...row.schedule, ...timing } : row.schedule };
+  })]);
 }
 
 export function sortBulletinEvents(rows: BulletinRow[]) {
