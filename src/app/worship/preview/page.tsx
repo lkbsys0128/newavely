@@ -48,6 +48,9 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
     {phase:"start",title:"수요 기도회",body:"이번 수요일 오후 8시에 모입니다."},
     {phase:"end",title:"순모임 안내",body:"예배 후 각 순별로 모여주세요."},
   ];
+  if (first && task==="script") {
+    notices.push({phase:"end", title:"새가족 안내", body:"등록 새가족: 김예시, 이가명\n예배 후 웰컴팀을 찾아주세요."});
+  }
   const sample = (state:Task["state"], assignee:string, time:string, note=""):Task => ({
     state, assignee, revision:1, at:saturday+"T"+time+":00-08:00", who:assignee, note,
   });

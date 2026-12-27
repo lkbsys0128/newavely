@@ -1,66 +1,49 @@
 "use client";
 
-
-import { useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, BookOpen, Copy, Minus, Plus, Sparkles, X } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, Sparkles } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { AiSkillGuide } from "@/components/ai-skill-guide";
 import type { MessageKey } from "@/lib/i18n";
 import type { Revision, Update, Week } from "@/lib/weekly-worship";
 import { adsConfirmed, canDraftFromSheet, type Notice } from "@/lib/worship-materials";
-import { combine, createScript, hostFields, hostSchema, isItem, reorder, scriptIssue, splitScript, type Host, type Scope } from "@/lib/worship-mc";
+import { combine, createScript, greeting, greetingTopic, updateGreeting, hostFields, hostSchema, isItem, reorder, scriptIssue, splitScript, type Host, type Scope } from "@/lib/worship-mc";
+import { polishCandidates } from "@/lib/worship-mc-polish";
+import { CopyScript, ScriptReader } from "./script-reader";
+import { RosterFields } from "./roster-fields";
 import { hostDraft, scriptHistory } from "./actions";
 import { ScriptReview } from "./script-review";
 import css from "./worship.module.css";
 
-function CopyScript({text}:{text:string}) {
-  const {t}=useLanguage();
-  const [status,setStatus]=useState<MessageKey>();
-  return <>
-    <button type="button" className={css.icon} title={t("mcCopy")} aria-label={t("mcCopy")}
-      onClick={async()=>{try {await navigator.clipboard.writeText(text);setStatus("mcCopied");} catch {setStatus("wwError");}}}>
-      <Copy size={18} aria-hidden/>
-    </button>
-    {status && <small role="status">{t(status)}</small>}
-  </>;
-}
+export { ScriptReader };
 
-export function ScriptReader({text,day}:{text:string;day:string}) {
+function BatchReview({items, run}: {
+  items: ReturnType<typeof polishCandidates>;
+  run: (ids: string[]) => void;
+}) {
   const {t}=useLanguage();
-  const dialog=useRef<HTMLDialogElement>(null);
-  const [size,setSize]=useState(24);
-  const [phase,setPhase]=useState<"start"|"end">("start");
-  const sections=splitScript(text);
-  return <>
-    <button type="button" className={css.generate} onClick={()=>dialog.current?.showModal()}>
-      <BookOpen size={18} aria-hidden/>{t("mcRead")}
-    </button>
-    <dialog ref={dialog} className={css.reader} aria-label={t("mcRead")} onClick={e=>{
-      if (e.target===e.currentTarget) dialog.current?.close();
-    }}>
-      <div>
-        <header>
-          <div className={css.tools}>
-            <time>{day}</time>
-            <CopyScript text={text}/>
-            <button type="button" className={css.icon} disabled={size<=18} aria-label={t("mcSmaller")} title={t("mcSmaller")} onClick={()=>setSize(size-2)}><Minus size={18}/></button>
-            <button type="button" className={css.icon} disabled={size>=40} aria-label={t("mcLarger")} title={t("mcLarger")} onClick={()=>setSize(size+2)}><Plus size={18}/></button>
-            <button type="button" className={css.icon} aria-label={t("wwCancel")} title={t("wwCancel")} onClick={()=>dialog.current?.close()}><X size={20}/></button>
-          </div>
-          {!!sections.end.length && <div className={css.options}>
-            {(["start","end"] as const).map(key=><button key={key} type="button" aria-pressed={phase===key}
-              onClick={()=>{setPhase(key);dialog.current?.scrollTo(0,0);}}>{t(key==="start"?"mcStart":"mcEnd")}</button>)}
-          </div>}
-        </header>
-        <article lang="ko" style={{fontSize:size}}>
-          {sections[phase].map((block,i)=><section key={i}>
-            {block.split("\n").map((line,j)=>j===0 && isItem(block) ? <strong key={j}>{line}</strong>
-              : <p key={j} className={/^\[.+\]$/.test(line)?css.cue:undefined}>{line}</p>)}
-          </section>)}
-        </article>
-      </div>
-    </dialog>
-  </>;
+  const [selected,setSelected]=useState<string[]>([]);
+  const limit=Math.min(items.length,12);
+  return <details>
+    <summary>{t("mcBatch")} · {items.length}</summary>
+    {!items.length ? <small>{t("mcNothingToPolish")}</small> : <div className={css.mcInset}>
+      <small>{t("mcBatchHint")}</small>
+      <button type="button" className={css.hostAction} onClick={()=>setSelected(
+        selected.length===limit ? [] : items.slice(0,limit).map(({id})=>id)
+      )}>{t(selected.length===limit ? "syncNone" : items.length>12 ? "mcFirstTwelve" : "syncAll")}</button>
+      {items.map(({id,phase,title})=>{
+        const checked=selected.includes(id);
+        return <label key={id} className={css.check}>
+          <input type="checkbox" checked={checked} disabled={!checked && selected.length>=limit}
+            onChange={()=>setSelected(checked ? selected.filter(value=>value!==id) : [...selected,id])}/>
+          <span>{t(phase==="start"?"mcStart":"mcEnd")} · {title}</span>
+        </label>;
+      })}
+      <button type="button" className={css.save} disabled={!selected.length} onClick={()=>run(selected)}>
+        {t("mcPolish")} ({selected.length})
+      </button>
+    </div>}
+  </details>;
 }
 
 type Props={week:Week;current:boolean;preview?:Notice[];draft:Update;clean:boolean;children:ReactNode;
@@ -92,7 +75,28 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
     setSuggestion(undefined);
     setDraft({...draft,script,host:fields,state:"review"});
   }
-  function update(values:Partial<Host>) {edit(text,{...host,...values});}
+  const topic=greetingTopic({...host,greeting:""});
+  const items=approved && text && !stale ? polishCandidates(text,host) : [];
+  function update(values:Partial<Host>) {
+    const next={...host,...values};
+    const patch="title" in values || "passage" in values || "greeting" in values;
+    edit(patch?updateGreeting(text,host,next):text,next);
+  }
+  async function polish(ids:string[]) {
+    if (busy || !approved || stale || !materials?.digest || !text || !ids.length) return;
+    if (preview) {setMessage("mcAiPreview");return;}
+    setBusy(true);
+    setMessage("mcPolishing");
+    try {
+      const result=await hostDraft(day,materials.digest,{...host,source},"all",text,
+        {kind:"batch",title:"",body:"",ids});
+      if (result.error) {setMessage(result.error);return;}
+      if (!result.text || result.text===text) {setMessage("syncNoChanges");return;}
+      setMessage(undefined);
+      setProposal({text:result.text,full:false,canRetain:false});
+    } catch {setMessage("mcAiError");}
+    finally {setBusy(false);}
+  }
   function replace(phase:"start"|"end",blocks:string[]) {
     return phase==="start"?combine(blocks,sections.end):combine(sections.start,blocks);
   }
@@ -104,10 +108,10 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
     try {
       const [title,...body]=target && target!=="greeting"?sections[target][index].split("\n"):[""];
       const full=!target && scope==="all";
-      const result=rows ? {text:createScript(rows,host,scope,text),canRetain:!scriptIssue(host,text,rows)}
+      const result=rows ? {text:createScript(rows,host,scope,text),error:undefined,canRetain:!scriptIssue(host,text,rows)}
         : await hostDraft(day,materials.digest,{...host,source},scope,text,target?
           {kind:target,title:title.replace(/^\d+\. /,""),body:body.join("\n")}:undefined);
-      if (result.error) {setMessage(result.error);return;}
+      if ("error" in result && result.error) {setMessage(result.error);return;}
       if (target==="greeting") {setSuggestion(result.text);return;}
       const next=target?replace(target,sections[target].map((b,i)=>i===index?title+"\n"+result.text:b)):result.text;
       if (!next || next.length>30000) setMessage("wwScriptError");
@@ -133,8 +137,11 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
     return <label>{t(label)}<input value={host[key]} maxLength={500} onChange={e=>update({[key]:e.target.value})}/></label>;
   }
   function ai(kind:"start"|"end"|"greeting",index?:number) {
-    return approved && <button type="button" className={css.icon} aria-label={t("mcAi")} title={t("mcAi")}
-      onClick={()=>generate(kind,index)}><Sparkles size={17}/></button>;
+    const label=kind==="greeting"?"mcAiGreeting":"mcAi";
+    return approved && <button type="button" className={kind==="greeting"?css.hostAction:css.icon}
+      aria-label={t(label)} title={t(label)} onClick={()=>generate(kind,index)}>
+      <Sparkles aria-hidden size={17}/>{kind==="greeting" && t(label)}
+    </button>;
   }
   const issue=text && scriptIssue(host,text,rows);
   if (proposal) return <ScriptReview current={text} proposed={proposal.text} cancel={()=>setProposal(undefined)}
@@ -145,19 +152,30 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
     {current && week.canImport && !canDraft && <small>{t("mcCheckSources")}</small>}
     <details open={!text}>
       <summary>{t("mcSermon")}</summary>
-      {field("title","mcTitle")}{field("passage","mcPassage")}
-      {sermonInfo && <button type="button" className={css.generate} onClick={()=>update(sermonInfo)}>{t("mcRefresh")}</button>}
-      <div className={css.tools}>{field("greeting","mcGreetingText")}{ai("greeting")}</div>
-      {suggestion && <p>{suggestion} <button type="button" onClick={()=>update({greeting:suggestion})}>{t("mcApply")}</button></p>}
+      <div className={css.hostFields}>
+        {field("title","mcTitle")}{field("passage","mcPassage")}
+        {sermonInfo && <button type="button" className={css.hostAction} onClick={()=>update(sermonInfo)}>{t("mcRefresh")}</button>}
+        <label>{t("mcGreetingText")}
+          <input value={host.greeting} placeholder={topic} maxLength={500}
+            onChange={e=>update({greeting:e.target.value})}/>
+        </label>
+        {greeting(host) && <p lang="ko" className={css.mcInset}>{greeting(host)}</p>}
+        <div className={css.tools}>
+          {host.greeting && topic && <button type="button" className={css.hostAction}
+            onClick={()=>update({greeting:""})}>{t("mcRecommend")}</button>}
+          {ai("greeting")}
+        </div>
+        {suggestion && <div className={css.mcInset}><p lang="ko">{suggestion}</p>
+          <button type="button" className={css.hostAction} onClick={()=>update({greeting:suggestion})}>{t("mcApply")}</button>
+        </div>}
+      </div>
     </details>
     <label className={css.check}><input type="checkbox" checked={host.closing}
       onChange={e=>{update({closing:e.target.checked});setScope("all");}}/>{t("mcEnd")}</label>
     {host.closing && <details>
       <summary>{t("mcLists")}</summary>
-      <small>{t("mcNamesHint")}</small>
-      {field("birthdays","mcBirth")}{field("guests","mcGuests")}{field("graduates","mcGraduates")}
-      {field("range","mcRange")}{field("readers","mcReaders")}
-      <label className={css.check}><input type="checkbox" checked={host.prayer} onChange={e=>update({prayer:e.target.checked})}/>{t("mcPray")}</label>
+      <RosterFields key={source} host={host} update={update} day={day} digest={approved?materials?.digest:undefined}
+        basis={source} rows={rows} setBusy={setBusy}/>
     </details>}
     {canDraft && <>
       {stale && <p className={css.warning}>{t("mcRecheck")}</p>}
@@ -167,11 +185,15 @@ export function ScriptEditor({week,current,preview,draft,clean,busy,setBusy,setD
       </div>}
       <div className={css.tools}>
         <button type="button" className={css.save} onClick={()=>generate()}>{t(text?"wwCompare":approved?"mcMake":"mcMakeEarly")}</button>
-        {text && <CopyScript text={text}/>}
       </div>
       {approved && <>{field("instructions","mcRequest")}<small>{t("mcHint")}</small></>}
     </>}
     {current && !week.canImport && <small>{t("wwScriptAccess")}</small>}
+    {text && <div className={css.tools}>
+      <ScriptReader text={text} day={day} rehearsal/>
+      <CopyScript text={text}/>
+    </div>}
+    {approved && text && !stale && <BatchReview key={JSON.stringify(items)} items={items} run={polish}/>}
     {message && <p role="status">{t(message)}</p>}
     {(["start","end"] as const).map(phase=>sections[phase].length>0 && <section key={phase}>
       <h3>{t(phase==="start"?"mcStart":"mcEnd")}</h3>
