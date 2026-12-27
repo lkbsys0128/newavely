@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { MessageKey } from "@/lib/i18n";
-import { capabilities, changeChoices, individualKeys, type Capability } from "@/lib/permission-center";
+import { capabilities, changeChoices, individualKeys, requiresOwnerGrant, type Capability } from "@/lib/permission-center";
 import { hasPermission, roles } from "@/lib/rbac";
 import { isRegisteredMember } from "@/lib/registration-access";
 import { readCurrentMemberRow } from "@/lib/supabase/current-member-row";
@@ -70,7 +70,7 @@ export async function submitIndividualChange(input: z.infer<typeof individualCha
   const personal = operation === "request" || operation === "cancel";
   if (personal ? actor.id !== memberId || expectedRole !== actor.role
     : actor.id === memberId || !hasPermission(actor.role,"roles:manage")) return {error:"pcDenied"};
-  if (capability === "pastoral" ? !personal && actor.role !== "owner"
+  if (requiresOwnerGrant(capability) ? !personal && actor.role !== "owner"
     : expectedRole === "owner" || expectedRole === "admin") return {error:"pcDenied"};
   const result = await supabase.rpc("manage_individual_permission", {
     p_operation:operation, p_member_id:memberId, p_expected_role:expectedRole, p_capability:capability,

@@ -1,26 +1,51 @@
 import { cookies } from "next/headers";
+import { ArrowUpRight } from "lucide-react";
 import { LocalizedText } from "@/components/language-provider";
 import { prayerRequestMailto } from "@/lib/announcements";
 import { localeCookie, parseLocale } from "@/lib/i18n";
 import { roleLabBlocksExternalEffects } from "@/lib/role-lab-config";
-import css from "../worship/announcements/announcements.module.css";
+import { hasSupabaseEnv } from "@/lib/supabase/env";
+import { getRenderNavigation } from "@/lib/supabase/render-navigation";
+import { PrayerRequestChannels } from "./prayer-request-channels";
+import { PrayerTeamInbox } from "./prayer-team-inbox";
+import styles from "./prayer-request.module.css";
 
 export const metadata = { title: "형제교회 청장년부 뉴웨이브 중보기도 요청" };
+export const dynamic = "force-dynamic";
 
-export default async function PrayerRequestPage() {
+export default async function PrayerRequestPage({ searchParams }: { searchParams: Promise<{ before?: string | string[] }> }) {
   const cookieStore = await cookies();
   const locale = parseLocale(cookieStore.get(localeCookie)?.value);
-  const href = roleLabBlocksExternalEffects(process.env) ? null : prayerRequestMailto(process.env.PASTORAL_PRAYER_EMAIL, locale);
-  return <main className="main-content"><div className={css.page}>
-    <h1><LocalizedText id="pastoralPrayerRequest" /></h1>
-    <section className={css.surface}>
-      <p><LocalizedText id="pastoralPrayerInstructions" /></p>
-      <p className={css.status}><LocalizedText id="pastoralPrayerPrivacy" /></p>
-      {href ? <div className={css.controls}>
+  const externalEffectsBlocked = roleLabBlocksExternalEffects(process.env);
+  const href = externalEffectsBlocked ? null : prayerRequestMailto(process.env.PASTORAL_PRAYER_EMAIL, locale);
+  const recipient = href ? decodeURIComponent(new URL(href).pathname) : null;
+  const showTeamRequests = hasSupabaseEnv();
+  const canReadInbox = showTeamRequests && (await getRenderNavigation()).access.includes("prayerTeam");
+  const personal = <div className={styles.panel}>
+    <p className={styles.lead}><LocalizedText id="pastoralPrayerInstructions" /></p>
+    <div className={styles.details}>
+      {href && recipient ? <>
+        <dl className={styles.recipient}>
+          <dt><LocalizedText id="pastoralPrayerRecipient" /></dt>
+          <dd><bdi>{recipient}</bdi></dd>
+        </dl>
         <a className="primary-button" href={href}>
-          <LocalizedText id="pastoralPrayerCompose" />
+          <LocalizedText id="pastoralPrayerCompose" /> <ArrowUpRight size={16} aria-hidden="true" />
         </a>
-      </div> : <p role="status"><LocalizedText id="pastoralPrayerUnavailable" /></p>}
-    </section>
+      </> : <p role="status"><LocalizedText id="pastoralPrayerUnavailable" /></p>}
+      <p className={styles.note}><LocalizedText id="pastoralPrayerPrivacy" /></p>
+    </div>
+  </div>;
+
+  return <main className="main-content"><div className={styles.page}>
+    <header className={styles.header}>
+      <h1>
+        <span className={styles.organisation}><LocalizedText id="pastoralPrayerOrganisation" /></span>{" "}
+        <LocalizedText id="pastoralPrayerHeading" />
+      </h1>
+      {showTeamRequests && <p className={styles.intro}><LocalizedText id="pastoralPrayerIntro" /></p>}
+    </header>
+    {showTeamRequests ? <PrayerRequestChannels personal={personal} canReadInbox={canReadInbox} /> : <section className={styles.personalOnly}>{personal}</section>}
+    {canReadInbox && <PrayerTeamInbox locale={locale} before={(await searchParams).before} />}
   </div></main>;
 }

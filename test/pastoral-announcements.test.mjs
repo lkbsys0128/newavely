@@ -35,17 +35,40 @@ test("guests can open a blank mail template from the standalone prayer request p
   const env = { PASTORAL_PRAYER_EMAIL: "pastor@example.test" };
   const load = appModuleLoader({
     globals: { process: { env } },
-    mocks: { "next/headers": { cookies: async () => ({ get: () => undefined }) } },
+    mocks: {
+      "next/headers": { cookies: async () => ({ get: () => undefined }) },
+      "@/lib/supabase/env": { hasSupabaseEnv: () => false },
+    },
   });
   const { default: PrayerRequestPage, metadata } = load("src/app/prayer-request/page.tsx");
-  const publicPage = renderToStaticMarkup(await PrayerRequestPage());
+  const props = { searchParams: Promise.resolve({}) };
+  const publicPage = renderToStaticMarkup(await PrayerRequestPage(props));
   assert.equal(metadata.title, "형제교회 청장년부 뉴웨이브 중보기도 요청");
-  assert.match(publicPage, /형제교회 청장년부 뉴웨이브 중보기도 요청/);
+  assert.match(publicPage, /<h1>.*형제교회 청장년부 뉴웨이브.*중보기도 요청.*<\/h1>/);
   assert.match(publicPage, /class="primary-button" href="mailto:pastor@example\.test\?/);
-  assert.doesNotMatch(publicPage, /href="\/prayer"|mail\.google\.com/);
+  assert.doesNotMatch(publicPage, /href="\/prayer"|mail\.google\.com|role="tablist"|<textarea/);
   env.ROLE_LAB_ENABLED = "true";
-  const rolePreview = renderToStaticMarkup(await PrayerRequestPage());
+  const rolePreview = renderToStaticMarkup(await PrayerRequestPage(props));
   assert.doesNotMatch(rolePreview, /mail\.google\.com|mailto:/);
+});
+
+test("public team request controls are available without exposing the team inbox", async () => {
+  const load = appModuleLoader({
+    globals: { process: { env: { NODE_ENV: "production", PASTORAL_PRAYER_EMAIL: "pastor@example.test" } } },
+    mocks: {
+      "next/headers": { cookies: async () => ({ get: () => undefined }) },
+      "next/navigation": { useRouter: () => ({ refresh() {} }) },
+      "@/lib/supabase/env": { hasSupabaseEnv: () => true },
+      "@/lib/supabase/render-navigation": { getRenderNavigation: async () => ({ access: [] }) },
+    },
+  });
+  const { default: PrayerRequestPage } = load("src/app/prayer-request/page.tsx");
+  const publicPage = renderToStaticMarkup(await PrayerRequestPage({ searchParams: Promise.resolve({}) }));
+  assert.match(publicPage, /role="tablist"/);
+  assert.match(publicPage, /중보기도팀에 요청/);
+  assert.match(publicPage, /익명/);
+  assert.match(publicPage, /이름 공개/);
+  assert.doesNotMatch(publicPage, /중보기도팀 접수 목록|prayer-team-inbox/);
 });
 
 test("the owner can open the pastoral landing page while personal links require a pastoral grant", async () => {
