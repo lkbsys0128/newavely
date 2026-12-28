@@ -37,7 +37,7 @@ const guides = {
     preferences),
   "/guide": guide("처음 이용 안내", "Getting started",
     ["주제별로 보기", "궁금한 항목을 펼쳐 설명과 예시 화면을 확인하세요.", "Browse topics", "Expand a topic for instructions and examples."],
-    ["화면별 도움말", "다른 페이지에서도 상단 ‘사용법’을 누르면 그 화면의 기능을 볼 수 있어요.", "Page help", "Select Help on any page for tips specific to that screen."],
+    ["화면별 도움말", "오른쪽 아래 물음표를 누르면 지금 화면의 사용법을 볼 수 있어요.", "Page help", "Select the question mark at the bottom right for help with the current page."],
     preferences),
   "/bulletin": guide("주보", "Bulletin",
     ["예배 순서", "‘경배와 찬양’을 펼치면 곡 목록이 보여요. 성경 본문과 설교 제목도 확인하세요.", "Service order", "Expand Praise & Worship to see the song list. You can also find the Scripture passage and sermon title here."],
@@ -224,6 +224,11 @@ function serviceTask(task: string | null, edit: boolean) {
 type Query = Pick<URLSearchParams, "get" | "has">;
 
 export function pageHelp(path: string, query: Query, items: readonly NavItem[], signedIn: boolean, mode?: string) {
+  if (path === "/design-preview") {
+    const view = query.get("view");
+    if (view === "member-home" && !["guest", "pending"].includes(query.get("state") ?? "")) return guides["/"];
+    if (view === "web-bulletin" || view === "member-bulletin") return guides["/bulletin"];
+  }
   const member = items.some(item => item.href === "/profile");
   if (path.startsWith("/bulletin/sermon/")) return guides.sermonText;
   if (path === "/worship/preview/announcements" || path === "/worship/announcements") return announcementGuide(mode);

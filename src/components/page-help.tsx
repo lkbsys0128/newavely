@@ -1,12 +1,13 @@
 "use client";
 
-import { ArrowRight, CircleHelp, X } from "lucide-react";
+import { ArrowRight, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { NavItem } from "@/lib/navigation";
 import { pageHelp } from "@/lib/page-help";
 import { useLanguage } from "./language-provider";
+import { useScrollVisibility } from "./use-scroll-visibility";
 import css from "./page-help.module.css";
 
 export function PageHelp({ items, signedIn, closeMenu }: {
@@ -17,25 +18,61 @@ export function PageHelp({ items, signedIn, closeMenu }: {
   const { t, locale } = useLanguage();
   const path = usePathname();
   const query = useSearchParams();
+  const trigger = useRef<HTMLButtonElement>(null);
+  useScrollVisibility(trigger, path + "?" + query.toString());
   const panel = useRef<HTMLDialogElement>(null);
   const [mode, setMode] = useState<string>();
   const { title, tips } = pageHelp(path, query, items, signedIn, mode)(locale);
   const label = locale === "ko" ? "사용법" : "Help";
 
-  useEffect(() => { panel.current?.close(); }, [path, query, signedIn]);
+  useEffect(() => {
+    const dialog = panel.current;
+    const mobile = window.matchMedia("(max-width: 760px)");
+    const dismiss = () => dialog?.close();
+    function outside(event: Event) {
+      if (dialog?.open && !dialog.matches(":modal") && event.target instanceof Node &&
+          !dialog.contains(event.target) && !trigger.current?.contains(event.target)) dismiss();
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape" && dialog?.open && !dialog.matches(":modal")) {
+        dismiss();
+        trigger.current?.focus({ preventScroll: true });
+      }
+    }
+    mobile.addEventListener("change", dismiss);
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      dismiss();
+      mobile.removeEventListener("change", dismiss);
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [path, query, signedIn]);
 
-  function open() {
+  function toggle() {
+    const dialog = panel.current;
+    if (!dialog) return;
+    if (dialog.open) return dialog.close();
     // The page already knows which actions are available for the selected week.
     setMode(document.querySelector<HTMLElement>("main [data-help-mode]")?.dataset.helpMode);
     closeMenu();
-    panel.current?.showModal();
+    if (window.matchMedia("(max-width: 760px)").matches) dialog.showModal();
+    else dialog.show();
+    dialog.scrollTop = 0;
   }
 
   return <>
-    <button className={`nav-tool ${css.trigger}`} type="button" aria-haspopup="dialog"
-      aria-controls="page-help" onClick={open} lang={locale}>
-      <CircleHelp size={18} aria-hidden />
-      {label}
+    <button ref={trigger} className={css.trigger} type="button" aria-haspopup="dialog"
+      aria-controls="page-help" aria-label={label} onClick={toggle} lang={locale}>
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
+        strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
+        <path d="M7.6 8a4.4 4.1 0 1 1 7.1 3.2C13 12.4 12 12.6 12 15"/>
+        <circle cx="12" cy="19.5" r="1.25" fill="currentColor" stroke="none"/>
+      </svg>
+      <span aria-hidden="true">{label}</span>
     </button>
     <dialog id="page-help" className={css.dialog} ref={panel} lang={locale}
       aria-labelledby="page-help-title" onClick={event => {
