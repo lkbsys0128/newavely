@@ -97,6 +97,23 @@ test("the two documents must agree and be for an open Sunday; no side effects wi
   assert.equal(s.calls.length, 0);
 });
 
+test("pasted and mixed sources share review, date checks and duplicate protection with PDFs", async () => {
+  const s = example();
+  const manuscript = { filename: "", text: pair.manuscript.text.replaceAll("\n", "\r\n") };
+  const group = { filename: "", text: pair.group.text };
+  assert.equal((await s.submit({ ...pair, manuscript, group: { ...group, filename: "12202026.pdf" } })).error, "pdfWrongDate");
+  for (const text of ["  ", "a".repeat(60001)]) {
+    assert.ok((await s.submit({ ...pair, manuscript: { filename: "", text }, group })).error);
+  }
+  assert.equal(s.writes, 0);
+  for (const sources of [{ manuscript, group }, { manuscript }, { group }, {}]) {
+    assert.equal((await s.submit({ ...pair, ...sources })).error, undefined);
+  }
+  assert.equal(s.writes, 1);
+  assert.deepEqual(s.calls, ["sermon", "sharing"]);
+  assert.equal(s.saved.data.manuscript, pair.manuscript.text);
+});
+
 test("a delegated pastor can prepare a bilingual draft once without reading it or publishing", async () => {
   const s = example();
   const receipt = await s.submit(pair);
