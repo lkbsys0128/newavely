@@ -1,6 +1,6 @@
 import type { AttendanceEvent, Member } from "./types";
 
-export type MemberAttendanceRate = { title: string; total: number; present: number; excused: number; unconfirmed: number; rate: number | null };
+export type MemberAttendanceRate = { title: string; total: number; present: number; excused: number; absent: number; rate: number | null };
 
 export function memberAttendanceRates(member: Member, events: AttendanceEvent[], start: string, end: string): MemberAttendanceRate[] | null {
   if (member.attendanceHistoryHidden) return null;
@@ -24,7 +24,7 @@ export function memberAttendanceRates(member: Member, events: AttendanceEvent[],
     const present = values.filter((value) => value.has("present")).length;
     const excused = values.filter((value) => !value.has("present") && value.has("excused")).length;
     const total = values.length;
-    return { title, total, present, excused, unconfirmed: total - present - excused,
+    return { title, total, present, excused, absent: total - present - excused,
       rate: total ? Math.round(present / total * 100) : null };
   });
 }

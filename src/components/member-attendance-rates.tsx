@@ -14,7 +14,7 @@ function RateCell({ rate }: { rate: MemberAttendanceRate }) {
     <div className="member-rate-value"><strong>{rate.rate === null ? "—" : `${rate.rate}%`}</strong></div>
     {rate.rate !== null ? <meter min={0} max={100} value={rate.rate} aria-label={`${title} · ${t("rateLabel")}`} /> : null}
     <span>{rate.total ? `${rate.present} / ${rate.total}` : t("groupNoMeeting")}</span>
-    {rate.unconfirmed || rate.excused ? <small>{t("profileUnknown")} {rate.unconfirmed}<br />{t("profileExcused")} {rate.excused}</small> : null}
+    {rate.absent || rate.excused ? <small>{t("profileAbsent")} {rate.absent}<br />{t("profileExcused")} {rate.excused}</small> : null}
   </td>;
 }
 

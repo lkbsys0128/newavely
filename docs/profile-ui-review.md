@@ -8,7 +8,7 @@ Date: 2026-12-12 (America/Los_Angeles)
 - Newcomer sync is an accessible icon action; status feedback remains outside the hidden legacy sync view.
 - Member creation is a header icon. Export stays permission-gated inside the settings menu. Include-inactive stays next to the roster count.
 - Personal profile no longer links back to the dashboard. Native selects retain keyboard behavior with an inset chevron and text padding; forced-colors restores native appearance.
-- Personal attendance reuses the existing rate calculation and inclusive date filters. Compact date tiles distinguish present, absent, excused and unconfirmed, with selectable record details. Duplicate event dates are combined without deleting source records.
+- Personal attendance reuses the existing rate calculation and inclusive date filters. Compact date tiles show present, absent or excused. Missing marks count as absences for existing events, with selectable record details. Duplicate event dates are combined without deleting source records.
 - Profiles use a silhouette or twenty faith-themed avatars (cross, church, Bible, fish, wheat, grapes, heart, prayer, flame, sunrise, rainbow, anchor, crown, star, gift, praise, shield, footsteps, lamp, sprout). There is no photo upload or delivery route. Desktop hover/focus shows name/group/avatar; selecting the avatar opens the existing member detail interface.
 - At the user's explicit request, registered members share only name/group/avatar. Existing contact, notes and attendance scopes are unchanged.
 - The landing cover aligns the motto and weekly edition, with consistent link columns, quieter spacing and a full-width sign-in action. Wave Line and the seasonal landscape are preserved.

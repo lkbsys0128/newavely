@@ -12,11 +12,11 @@ const events = [
 const member = { id: "person", email: "", groupId: "g", groupName: "순", customFields: {}, attendanceHistory: [
   { eventId: "a", status: "present" }, { eventId: "b", status: "excused" }, { eventId: "d", status: "absent" },
 ] };
-test("individual rate separates worship and group with unconfirmed and excused counts", () => {
+test("individual rate separates worship and group with absent and excused counts", () => {
   const [worship, group] = memberAttendanceRates(member, events, "", "2026-11-29");
   assert.equal(worship.rate, 33); assert.equal(worship.total, 3);
-  assert.equal(worship.excused, 1); assert.equal(worship.unconfirmed, 1);
-  assert.equal(group.rate, 0); assert.equal(group.unconfirmed, 1);
+  assert.equal(worship.excused, 1); assert.equal(worship.absent, 1);
+  assert.equal(group.rate, 0); assert.equal(group.absent, 1);
 });
 test("inclusive range, duplicate dates, missing events and empty periods", () => {
   const duplicate = { ...events[0], id: "duplicate" };

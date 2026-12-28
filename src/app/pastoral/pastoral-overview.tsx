@@ -14,7 +14,6 @@ const previewSize = 3;
 const filters = [
   ["care", "pastoralCareList", "pastoralCareHint"],
   ["absent", "pastoralAbsent", "pastoralAbsentHint"],
-  ["unknown", "pastoralUnknown", "pastoralUnknownHint"],
 ] as const;
 
 function MemberCare({ lists }: { lists: CareLists }) {
