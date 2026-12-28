@@ -1,26 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ChevronDown, Heart, LockKeyhole, Pencil, PenLine, RefreshCw, Trash2 } from "lucide-react";
-import { EditOptions, IconAction } from "../action-tools";
+import { useEffect, useState, type ReactNode } from "react";
+import { Trash2 } from "lucide-react";
 import type { Actor, GroupPrayer, GroupPrayers } from "@/lib/member-space";
 import { useLanguage } from "../language-provider";
-import { MemberAvatar } from "../member-avatar";
+import { PrayerByline, PrayerPanel, PrayerToolbar } from "./prayer-panel";
 import { Status, useMutation, usePrivate } from "./common";
 
 type Props = { actor: Actor; onChange?: () => void; version?: number };
 
 type DeleteProps = { id: string; revision: string; onChange: () => void };
 
-function DeleteButton({ id, revision, onChange, mutation }: DeleteProps & { mutation: ReturnType<typeof useMutation> }) {
-  const { t } = useLanguage();
-  return (
-    <button type="button" className="mx-group-delete" disabled={mutation.busy} onClick={() => {
-      if (confirm(t("mxGroupDelete"))) void mutation.run("group_prayer_delete", { id, revision }, onChange);
-    }}>
-      <Trash2 size={16} aria-hidden /> {t("mxDelete")}
-    </button>
-  );
+function removePrayer(mutation: ReturnType<typeof useMutation>, { id, revision, onChange }: DeleteProps, prompt: string) {
+  if (confirm(prompt)) void mutation.run("group_prayer_delete", { id, revision }, onChange);
 }
 
 export function DeleteGroupPrayer({ actor, ...props }: DeleteProps & { actor: Actor }) {
@@ -28,24 +20,23 @@ export function DeleteGroupPrayer({ actor, ...props }: DeleteProps & { actor: Ac
   const mutation = useMutation(actor);
   return (
     <>
-      <DeleteButton {...props} mutation={mutation} />
+      <button type="button" className="mx-group-delete" disabled={mutation.busy}
+        onClick={() => removePrayer(mutation, props, t("mxGroupDelete"))}>
+        <Trash2 size={16} aria-hidden />{t("mxDelete")}
+      </button>
       {mutation.error && <p role="alert">{t(mutation.error)}</p>}
     </>
   );
 }
 
-export function GroupPrayerPanel(props: Props) {
+export function GroupPrayerPanel({ children, ...props }: Props & { children?: ReactNode }) {
   const { t } = useLanguage();
-  const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Draft>();
   return (
-    <details className="mx-prayer-history-gatherings mx-group-prayers" onToggle={e => setOpen(e.currentTarget.open)}>
-      <summary>
-        <span><Heart size={18} aria-hidden />{t("mxGroupBoard")}</span>
-        <ChevronDown size={18} aria-hidden />
-      </summary>
-      {open && <GroupBoard {...props} key={props.version} draft={draft} setDraft={setDraft} />}
-    </details>
+    <PrayerPanel title={t("mxGroupBoard")}>
+      <GroupBoard {...props} key={props.version} draft={draft} setDraft={setDraft} />
+      {children}
+    </PrayerPanel>
   );
 }
 
@@ -59,7 +50,7 @@ function nextExpiry(data: GroupPrayers) {
 function GroupBoard({ actor, onChange, draft, setDraft }: Props & {
   draft?: Draft; setDraft: (draft?: Draft) => void;
 }) {
-  const { locale, t } = useLanguage();
+  const { t } = useLanguage();
   const listing = usePrivate<GroupPrayers>(actor, "group_prayers", {}, nextExpiry);
   const mutation = useMutation(actor);
   const { busy, error, run } = mutation;
@@ -112,39 +103,17 @@ function GroupBoard({ actor, onChange, draft, setDraft }: Props & {
     const { id, revision, body } = item;
     return (
       <article className="mx-topic" key={id}>
-        <div className="mx-group-byline">
-          <MemberAvatar value={item.avatar} />
-          <div>
-            <h3>{item.name}</h3>
-            <small><time dateTime={item.until}>{t("mxGroupUntil")} {new Date(item.until).toLocaleString(locale, {
-              timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
-            })}</time></small>
-          </div>
-          {revision && !editor && (
-            <EditOptions label={t("mxMyPrayer")} disabled={busy}>
-              <button type="button" onClick={() => setDraft({ scope, id, revision, body, consent: false })}>
-                <Pencil size={16} aria-hidden />{t("mxEdit")}
-              </button>
-              <DeleteButton id={id} revision={revision} onChange={changed} mutation={mutation} />
-            </EditOptions>
-          )}
-        </div>
+        <PrayerByline name={item.name} avatar={item.avatar} until={item.until} busy={busy}
+          edit={revision && !editor ? () => setDraft({ scope, id, revision, body, consent: false }) : undefined}
+          remove={revision ? () => removePrayer(mutation, { id, revision, onChange: changed }, t("mxGroupDelete")) : undefined} />
         {editor?.id === id ? form(editor) : <p className="mx-body">{body}</p>}
       </article>
     );
   }
   return (
     <>
-      <div className="mx-group-toolbar">
-        <small><LockKeyhole size={14} aria-hidden />{t("mxGroupVisibility")}</small>
-        <div>
-          <IconAction label={t("mxRefresh")} disabled={busy} onClick={listing.reload}><RefreshCw size={17} aria-hidden /></IconAction>
-          {!editor && <button type="button" className="mx-primary" disabled={busy}
-            onClick={() => setDraft({ scope, body: "", consent: false })}>
-            <PenLine size={17} aria-hidden />{t("mxGroupWrite")}
-          </button>}
-        </div>
-      </div>
+      <PrayerToolbar audience={t("mxGroupVisibility")} busy={busy} refresh={listing.reload}
+        write={editor ? undefined : () => setDraft({ scope, body: "", consent: false })} />
       {draft && !editor && <p role="status">{t("mxChanged")}</p>}
       {error && !editor && <p role="alert">{t(error)}</p>}
       {editor && !editor.id && form(editor)}
