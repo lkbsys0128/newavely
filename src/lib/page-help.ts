@@ -80,7 +80,7 @@ const guides = {
     ["이전 기록", "‘지난 기록’으로 이동하면 더 오래된 날짜를 볼 수 있어요.", "Earlier dates", "Use Older records to see previous dates."]),
   "/space/prayers": guide("함께 나눈 기도제목", "Shared prayers",
     ["내가 쓴 글", "모임 종류와 월을 선택해 내가 작성한 기도제목을 찾으세요.", "My posts", "Choose the gathering type and month to find your requests."],
-    ["순 나눔", "순모임 탭에서 우리 순 기도제목을 펼치세요. 공유가 끝나도 내 글은 여기에서 볼 수 있어요.", "Group sharing", "Open your group’s prayers in the Small group tab. Your own posts remain here after sharing ends."]),
+    ["함께 나누기", "탭 아래 기도제목을 펼치세요. 기도회는 참석자끼리, 우리 순은 출석과 관계없이 순원끼리 나눠요.", "Sharing", "Expand the requests below each tab. Prayer meetings are for confirmed attendees. Your group can share regardless of attendance."]),
   "/links": guide("중요 링크", "Useful links",
     ["링크 찾기", "제목과 설명에서 필요한 자료를 찾으세요.", "Find a resource", "Look for the resource by title and description."],
     ["열기", "링크를 누르면 해당 사이트나 신청 양식으로 이동해요.", "Open", "Select a link to visit the site or form."]),

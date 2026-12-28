@@ -67,6 +67,66 @@ test("My Space has one notes entrance while editors open their matching archive"
   }
 });
 
+test("the shared prayer archive starts with a closed board and loads only personal entries", () => {
+  const language = { useLanguage: () => ({ locale: "ko", t: key => key }) };
+  const calls = [];
+  const load = appModuleLoader({ mocks: {
+    "../language-provider": language, "./language-provider": language,
+    "./common": {
+      useMutation: () => ({}), Pager: () => null,
+      usePrivate: (_, op, args) => {
+        calls.push([op, { ...args }]);
+        return { data: { counts: { prayer: 1, group: 0 }, items: [
+          { session: "s", date: "2026-12-20", body: "personal" },
+        ] } };
+      },
+    },
+  } });
+  const { SharedPrayerPage } = load("src/components/member-space/prayer-history.tsx");
+  const page = html(renderToStaticMarkup(createElement(SharedPrayerPage, { actor: {} })));
+  assert.deepEqual(calls, [["my_shared_prayer_history", { kind: "prayer", month: null, offset: 0 }]]);
+  assert.equal(page(".mx-history-filters button").length, 2);
+  assert.equal(page(".mx-history-filters [aria-pressed=true]").text(), "mxPrayerTab");
+  assert.equal(page("details[open]").length, 0);
+  assert.equal(page(".mx-prayer-history-excerpt").text(), "personal");
+  assert.equal(page(".mx-archive-tools .mx-history-month-trigger").length, 1);
+});
+
+test("prayer meeting access never selects another kind or a closed, unconfirmed or revoked session", () => {
+  const language = { useLanguage: () => ({ locale: "en", t: key => key }) };
+  const active = { date: "2026-12-20", until: "2099-01-01", session: "meeting", kind: "prayer", confirmed: true, board: true };
+  const group = { ...active, kind: "group", session: "legacy" };
+  const items = [group, ...[{ confirmed: false }, { state: "cancelled" }, { state: "revoked" },
+    { sharingClosed: true }, { until: "2000-01-01" }, { until: null }].map((props, i) => ({
+    ...active, session: String(i), ...props,
+  }))];
+  const reads = [];
+  const load = appModuleLoader({ mocks: {
+    "../language-provider": language, "./language-provider": language,
+    "./common": {
+      useMutation: () => ({}),
+      usePrivate: (_, op, args) => {
+        if (op === "sessions") return { data: { items } };
+        reads.push([op, args.session]);
+        return { data: [{ name: "Other", body: "shared" }, { name: "Me", mine: true, body: null }] };
+      },
+    },
+  } });
+  const { SharedSessions } = load("src/components/member-space/gatherings.tsx");
+  const render = kind => html(renderToStaticMarkup(createElement(SharedSessions, { actor: {}, kind })));
+  assert.equal(render("prayer")("p").text(), "mxNoSessions");
+  assert.equal(render("group")(".mx-session-choices button").length, 1);
+  assert.deepEqual(reads, []);
+  items.push(active);
+  const single = render("prayer");
+  assert.equal(single(".mx-group-toolbar .mx-primary").length, 1);
+  assert.equal(single(".mx-group-byline button").length, 0);
+  assert.equal(single(".mx-body").text(), "shared");
+  items.push({ ...active, session: "another" });
+  assert.equal(render("prayer")(".mx-session-choices button").length, 2);
+  assert.deepEqual(reads, [["board", "meeting"]]);
+});
+
 test("attendance history translates built-in events only", () => {
   const load = appModuleLoader();
   const { visitTitle } = load("src/lib/member-space.ts");

@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
-import { CalendarCheck, Check, ChevronDown, Church, CircleCheck, Heart, LockKeyhole, Plus, RefreshCw, Users } from "lucide-react";
+import { CalendarCheck, Check, ChevronDown, ChevronRight, Church, CircleCheck, Ellipsis, Heart, LockKeyhole, Plus, RefreshCw, Trash2, Users } from "lucide-react";
 import Link from "next/link";
 import { WaveLine } from "../wave-line";
 import type { Actor, GroupMember, Session, Sessions, Topic } from "@/lib/member-space";
@@ -10,6 +10,8 @@ import { MemberAvatar } from "../member-avatar";
 import { useLanguage } from "../language-provider";
 import { Heading, Row, Status, useMutation, usePrivate } from "./common";
 import { GroupPrayerPanel } from "./group-prayers";
+import { PrayerByline, PrayerToolbar } from "./prayer-panel";
+import { ActionOptions } from "../action-tools";
 
 const states = {
   waiting: "mxWaiting",
@@ -93,6 +95,54 @@ export function SundayWorship({ actor, initiallyExpanded, service }: { actor: Ac
         {expanded && content}
       </div>
     </section>
+  );
+}
+
+// Current sharing and the older attendee-only group sessions use the same private reader.
+export function SharedSessions({ actor, kind, onMyPrayerChanged }: {
+  actor: Actor; kind: "group" | "prayer"; onMyPrayerChanged: () => void;
+}) {
+  const { t, locale } = useLanguage();
+  const [selected, select] = useState("");
+  const listing = usePrivate<Sessions>(actor, "sessions", {}, selected || kind === "prayer" ? 30000 : 0);
+  const [now, setNow] = useState(Date.now);
+  const available = (listing.data?.items ?? []).filter(s => s.kind === kind && canReadPrayers(s)
+    && s.session && s.until && s.state !== "cancelled" && s.state !== "revoked"
+    && Date.parse(s.until) > now);
+  const nextExpiry = Math.min(...available.map(s => Date.parse(s.until!)));
+  useEffect(() => {
+    if (!Number.isFinite(nextExpiry)) return;
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.max(0, nextExpiry - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [nextExpiry]);
+  if (!listing.data) return kind === "group" && !listing.error ? null : <Status error={listing.error} reload={listing.reload} />;
+  // Never fold an attendee-only group post into the group-wide feed.
+  const active = selected ? available.find(s => s.session === selected)
+    : kind === "prayer" && available.length === 1 ? available[0] : undefined;
+  if (active) return (
+    <>
+      {selected && <div className="mx-session-back">
+        <button type="button" onClick={() => select("")}>{t("mxBack")}</button>
+        {kind === "group" && <small>{t("mxGroupLegacy")}</small>}
+      </div>}
+      <Prayers key={active.session} actor={actor} item={active} onMyPrayerChanged={onMyPrayerChanged}
+        archiveDate={new Date(active.date + "T12:00:00Z").toLocaleDateString(locale, {
+          month: "short", day: "numeric", timeZone: "UTC",
+        })} />
+    </>
+  );
+  if (!available.length) return kind === "group" ? null : <p>{t("mxNoSessions")}</p>;
+  return (
+    <div className="mx-session-choices">
+      {kind === "group" && <small><LockKeyhole size={14} aria-hidden />{t("mxGroupLegacy")}</small>}
+      {available.map(s => (
+        <button key={s.session} type="button" onClick={() => select(s.session!)}>
+          <CalendarCheck size={17} aria-hidden />{new Date(s.date + "T12:00:00Z").toLocaleDateString(locale, {
+            month: "long", day: "numeric", weekday: "short", timeZone: "UTC",
+          })}<ChevronRight size={16} aria-hidden />
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -243,29 +293,32 @@ function GroupMembers({ members }: { members: GroupMember[] }) {
   );
 }
 
-function EraseClosed({ actor, onErase }: { actor: Actor; onErase?: () => void }) {
+export function EraseClosed({ actor, onErase }: { actor: Actor; onErase?: () => void }) {
   const { t } = useLanguage();
   const { busy, error, run } = useMutation(actor);
   const [done, setDone] = useState(false);
   return (
-    <div className="mx-block">
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => {
-          if (!confirm(t("mxEraseAsk"))) return;
-          setDone(false);
-          void run("erase_closed", {}, () => {
-            setDone(true);
-            onErase?.();
-          });
-        }}
-      >
-        {t("mxErase")}
-      </button>
+    <>
+      <ActionOptions label={t("mxPrayerManage")} icon={<Ellipsis size={20} aria-hidden />} disabled={busy}>
+        <button
+          className="danger-text-button"
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            if (!confirm(t("mxEraseAsk"))) return;
+            setDone(false);
+            void run("erase_closed", {}, () => {
+              setDone(true);
+              onErase?.();
+            });
+          }}
+        >
+          <Trash2 size={17} aria-hidden />{t("mxErase")}
+        </button>
+      </ActionOptions>
       {error && <p role="alert">{t(error)}</p>}
       {done && <p role="status">{t("mxErased")}</p>}
-    </div>
+    </>
   );
 }
 
@@ -511,7 +564,7 @@ export function MeetingPrayers({ actor, prayer, date, tools }: PrayerTools & { a
   return <Prayers key={item.session} actor={actor} item={item} tools={tools} />;
 }
 
-type PrayerProps = PrayerTools & { actor: Actor; item: Session; title?: string; onMyPrayerChanged?: () => void };
+type PrayerProps = PrayerTools & { actor: Actor; item: Session; title?: string; archiveDate?: string; onMyPrayerChanged?: () => void };
 
 function Prayers(props: PrayerProps) {
   const { t } = useLanguage();
@@ -525,7 +578,7 @@ function Prayers(props: PrayerProps) {
   return <ActivePrayers {...props} />;
 }
 
-function ActivePrayers({ actor, item, title, tools, onMyPrayerChanged }: PrayerProps) {
+function ActivePrayers({ actor, item, title, tools, archiveDate, onMyPrayerChanged }: PrayerProps) {
   const { locale, t } = useLanguage();
   const session = item.session;
   const result = usePrivate<Topic[]>(actor, item.board ? "board" : "prayers", { session }, 15000);
@@ -535,7 +588,7 @@ function ActivePrayers({ actor, item, title, tools, onMyPrayerChanged }: PrayerP
   const privacyHintId = useId();
   const deadline = new Date(item.until!);
   const mine = result.data?.find((p) => p.mine);
-  const inlineEntry = item.board && mine && !mine.body && !draft?.member;
+  const inlineEntry = !archiveDate && item.board && mine && !mine.body && !draft?.member;
   const edit = draft ?? (inlineEntry ? { body: "", revision: null, member: undefined } : undefined);
   function done() {
     setDraft(undefined);
@@ -546,8 +599,12 @@ function ActivePrayers({ actor, item, title, tools, onMyPrayerChanged }: PrayerP
     done();
     onMyPrayerChanged?.();
   }
+  const cancel = <button type="button" disabled={busy} onClick={done}>{t("mxCancel")}</button>;
+  const submit = <button className="mx-primary" disabled={busy || !consent || !edit?.body.trim()}>{t("mxShare")}</button>;
   const editor = edit && (
         <form
+          className={archiveDate ? "mx-group-editor" : undefined}
+          data-editor-active={archiveDate ? "true" : undefined}
           onSubmit={(e) => {
             e.preventDefault();
             if (!consent || !edit.body.trim()) return;
@@ -555,11 +612,12 @@ function ActivePrayers({ actor, item, title, tools, onMyPrayerChanged }: PrayerP
           }}
         >
           <label>
-            {t(inlineEntry ? "mxMyPrayer" : "mxToday")}
+            {archiveDate ? <span>{edit.member ? t("mxAddFor") : t("mxMyPrayer")} · {archiveDate}</span>
+              : t(inlineEntry ? "mxMyPrayer" : "mxToday")}
             <textarea
               required
               maxLength={1500}
-              rows={inlineEntry ? 3 : 5}
+              rows={archiveDate ? 4 : inlineEntry ? 3 : 5}
               autoComplete="off"
               spellCheck={false}
               value={edit.body}
@@ -574,42 +632,43 @@ function ActivePrayers({ actor, item, title, tools, onMyPrayerChanged }: PrayerP
               <input type="checkbox" checked={consent} required onChange={(e) => agree(e.target.checked)} />
               {t(edit.member ? "mxDelegateConsent" : item.board ? "mxBoardConsent" : "mxConsent")}
             </label>
-            <button className="mx-primary" disabled={busy || !consent || !edit.body.trim()}>
-              {t("mxShare")}
-            </button>
-            <button type="button" disabled={busy} onClick={done}>
-              {t("mxCancel")}
-            </button>
+            {archiveDate ? <div className="mx-group-submit">{cancel}{submit}</div> : <>{submit}{cancel}</>}
             {error && <p role="alert">{t(error)}</p>}
           </>}
         </form>
   );
-  if (!result.data) return <Status {...result} />;
+  if (!result.data) return <Status error={result.error} reload={result.reload} />;
   const shared = result.data.filter(p => p.body);
   const pending = result.data.filter(p => !p.body && !p.mine);
   function topic(p: Topic, index: number) {
     const delegate = item.board && item.manager && !p.mine && p.member;
     const editing = edit && (edit.member ? edit.member === p.member : p.mine);
+    function startEditing() {
+      agree(false);
+      setDraft({ body: p.body || "", revision: p.revision, member: delegate || undefined });
+    }
+    function withdraw() {
+      if (confirm(t("mxWithdrawAsk"))) void run("withdraw", { session, revision: p.revision }, savedMyPrayer);
+    }
     return (
       <article key={p.mine ? "mine" : p.member || p.revision || index} className="mx-topic">
-        <div className="mx-topic-line">
+        {archiveDate && p.body ? (
+          <PrayerByline name={p.name} avatar={p.avatar} until={item.until!} busy={busy}
+            edit={!edit && (p.mine || delegate) ? startEditing : undefined}
+            remove={p.mine ? withdraw : undefined} />
+        ) : <div className="mx-topic-line">
           <h2><MemberAvatar value={p.avatar} /><span>{p.name}</span></h2>
           {!editing && (p.mine || delegate) && (
-            <button type="button" disabled={busy || !!draft} onClick={() => {
-              agree(false);
-              setDraft({ body: p.body || "", revision: p.revision, member: delegate || undefined });
-            }}>
+            <button type="button" disabled={busy || !!draft} onClick={startEditing}>
               {t(p.body ? "mxEdit" : delegate ? "mxAddFor" : "mxAdd")}
             </button>
           )}
-        </div>
+        </div>}
         {editing ? editor : <>
           {p.body && <p className="mx-body">{p.body}</p>}
           {p.managed && <small>{t("mxManaged")}</small>}
-          {p.body && p.mine && (
-            <button type="button" disabled={busy || !!edit} onClick={() => {
-              if (confirm(t("mxWithdrawAsk"))) void run("withdraw", { session, revision: p.revision }, savedMyPrayer);
-            }}>{t("mxWithdraw")}</button>
+          {!archiveDate && p.body && p.mine && (
+            <button type="button" disabled={busy || !!edit} onClick={withdraw}>{t("mxWithdraw")}</button>
           )}
         </>}
       </article>
@@ -619,7 +678,11 @@ function ActivePrayers({ actor, item, title, tools, onMyPrayerChanged }: PrayerP
     <>
       {title && <Heading eyebrow={item.date + " · " + title} title={t("mxMutual")} wave={false} />}
       <ReadingTools tools={tools} read={result} />
-      <div className="mx-topic-access">
+      {archiveDate ? (
+        <PrayerToolbar audience={archiveDate + " · " + t("mxAttendeesOnly")} busy={busy} refresh={result.reload}
+          write={!edit && !mine?.body && (!item.board || mine)
+            ? () => setDraft({ body: "", revision: mine?.revision ?? null }) : undefined} />
+      ) : <div className="mx-topic-access">
         <small>
           <Users aria-hidden size={16} />
           {t("mxOnly")}
@@ -632,15 +695,15 @@ function ActivePrayers({ actor, item, title, tools, onMyPrayerChanged }: PrayerP
             timeStyle: "short",
           })}
         </small>
-      </div>
-      {mine && !mine.body && topic(mine, 0)}
-      {!shared.length && <p>{t("mxNoPrayer")}</p>}
+      </div>}
+      {archiveDate ? !mine?.body && !edit?.member && editor : mine && !mine.body && topic(mine, 0)}
+      {!shared.length && (!archiveDate || !edit) && <p>{t("mxNoPrayer")}</p>}
       <div className="mx-topic-list">{shared.map(topic)}</div>
       {pending.length > 0 && <details className="mx-topic-pending">
         <summary>{t("mxAwaitingPrayer")} ({pending.length})<ChevronDown size={17} aria-hidden /></summary>
         {pending.map(topic)}
       </details>}
-      {!item.board && !mine && (editor || (
+      {!archiveDate && !item.board && !mine && (editor || (
         <button className="mx-primary" type="button" onClick={() => setDraft({ body: "", revision: null })}>
           <Plus aria-hidden />
           {t("mxAdd")}
