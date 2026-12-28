@@ -112,6 +112,20 @@ test("a saved draft offers publish immediately and points to the rejected sectio
   assert.doesNotMatch($("body").text(),/mcGuide|mcSources|mcEditShare|mcGoReview|mcSetup/);
   const problem=editor({error:"mcFacts",position:{phase:"start",number:1}});
   assert.match(problem("[role=alert]").text(),/1\. 모임.*mcFacts/);
+  const mismatch=editor({error:"mcNames",position:{phase:"start",number:1}});
+  assert.match(mismatch("[role=alert]").text(),/1\. 모임.*mcEditNames/);
+  assert.equal(mismatch("button:contains('mcPublishAsIs'):not([disabled])").length,1);
+  assert.doesNotMatch(editor({week:{...week,canImport:false},error:"mcNames"})("body").text(),/mcPublishAsIs|mcReviewPublish|mcEditNames/);
+});
+
+test("a saved legacy skip can be reviewed in place, not when stale, incomplete or unauthorized",()=>{
+  const skipped={...draft,script:draft.script.replace(/1\. 모임\n[\s\S]*?(?=\n\n)/,"1. 모임\n스킵")};
+  const view=props=>editor({draft:skipped,...props})("button:contains('mcPublishAsIs'):not([disabled])").length;
+  assert.equal(view({}),1);
+  assert.equal(view({draft:{...skipped,script:skipped.script.replace("스킵","[생략]")}}),1);
+  for (const props of [{current:false},{clean:false},{week:{...week,editor:false}},{week:{...week,canImport:false}},
+    {week:{...week,advertisementsConfirmed:false}},{week:{...week,basis:{script:"v2"}}},
+    {draft:{...skipped,script:skipped.script+"\n[확인 필요]"}}]) assert.equal(view(props),0);
 });
 
 test("manual editing keeps the whole script together and separates drafting from publication",()=>{
