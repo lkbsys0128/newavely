@@ -172,6 +172,80 @@ test("personal histories filter by calendar month and ownership while the shared
     assert.deepEqual(await history(1), { counts: { prayer: 0, group: 0 }, items: [], more: false });
     await asUser(2);
     assert.equal((await history(2)).counts.prayer, 1);
+
+    const groupSql = read("db/125_group_prayers.sql").trimEnd();
+    assert.ok(schema.includes(groupSql));
+    await db.exec("reset role;");
+    for (const role of ["anon", "authenticated", "service_role"]) {
+      assert.equal(await rpc("select has_function_privilege($1,'public.my_group_prayers(uuid,uuid,text,jsonb)','execute') as value", [role]),
+        role === "authenticated");
+      assert.equal(await rpc("select has_table_privilege($1,'app_private.group_prayers','select,insert,update,delete') as value", [role]), false);
+    }
+    const board = (n, op = "group_prayers", args = {}) => rpc(
+      "select public.my_group_prayers($1,$2,$3,$4) as value", [id(n), id(50+n), op, JSON.stringify(args)],
+    );
+    const share = "group_prayer_share", remove = "group_prayer_delete";
+    const move = async (n, group) => db.exec(`reset role; update members set group_id=fixture_uuid(${group}) where id=fixture_uuid(${50+n});`);
+    await db.exec("insert into groups(id,name) values(fixture_uuid(101),'Other'); set role anon;");
+    await assert.rejects(board(1), /permission denied/);
+    await move(4,101);
+    await asUser(3);
+    await assert.rejects(board(3), /unavailable/);
+    await asUser(2);
+    await assert.rejects(board(1), /unavailable/);
+    await assert.rejects(db.query("select * from app_private.group_prayers"), /permission denied/);
+    const { scope } = await board(2);
+    const draft = { scope, consent:true, body:"No attendance required" };
+    assert.equal(await board(2,share,{ ...draft, consent:false }), null);
+    assert.equal(await board(2,share,{ ...draft, body:"   " }), null);
+    assert.equal(await board(2,share,{ ...draft, scope:id(101) }), null);
+    assert.deepEqual(await board(2,share,draft), {ok:true});
+    const [mine] = (await board(2)).items;
+    const target = { id:mine.id, revision:mine.revision };
+    await asUser(1);
+    const [visible] = (await board(1)).items;
+    assert.equal(visible.body,draft.body);
+    assert.equal(visible.revision,null);
+    assert.equal((await history(1,"group")).items.length,0);
+    assert.equal((await board(1,remove,target)).error,"changed");
+    assert.equal((await board(1,share,{...draft,...target,scope:(await board(1)).scope})).error,"changed");
+    await asUser(4);
+    assert.deepEqual((await board(4)).items,[]);
+    await move(4,100);
+    await asUser(4);
+    assert.deepEqual((await board(4)).items,[]);
+    await move(1,101);
+    await move(1,100);
+    await asUser(1);
+    assert.deepEqual((await board(1)).items,[]);
+    await asUser(2);
+    assert.ok((await board(2,share,{...draft,...target,body:"Edited"})).ok);
+    assert.equal((await board(2)).items[0].until,mine.until);
+    assert.equal((await board(2,remove,target)).error,"changed");
+    await move(2,101);
+    await asUser(2);
+    assert.equal(await board(2,share,draft),null);
+    assert.deepEqual((await board(2)).items,[]);
+    await move(2,100);
+    await asUser(2);
+    assert.deepEqual((await board(2)).items,[]);
+    const [retained] = (await history(2,"group")).items;
+    assert.equal(retained.body,"Edited");
+    assert.ok((await board(2,remove,{id:retained.session, revision:retained.groupRevision})).ok);
+    assert.ok((await board(2,share,{...draft,scope:(await board(2)).scope})).ok);
+    await asUser(1);
+    assert.equal((await board(1)).items.length,1);
+    await db.exec("reset role; update app_private.group_prayer_membership set since=now()-interval '200 hours'; update app_private.group_prayers set shared_at=now()-interval '168 hours';");
+    await asUser(1);
+    assert.deepEqual((await board(1)).items,[]);
+    await asUser(2);
+    assert.deepEqual((await board(2)).items,[]);
+    const [expired] = (await history(2,"group")).items;
+    assert.equal(expired.body, draft.body);
+    assert.equal((await board(2,share,{...draft,scope:(await board(2)).scope,
+      id:expired.session,revision:expired.groupRevision})).error,"changed");
+    assert.ok((await board(2,remove,{id:expired.session,revision:expired.groupRevision})).ok);
+    assert.equal((await history(2,"group")).counts.group,0);
   } finally {
     await db.close();
   }

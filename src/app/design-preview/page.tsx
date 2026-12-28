@@ -108,6 +108,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     ]} />
   </main>;
   if (view === "member-space") return <SpacePage viewer={viewer} view={edit} session={session} prayer={prayer}
+    kind={state === "group" ? "group" : undefined}
     overview={{ today: "2026-12-27", worshipTime: "14:00", events: state === "empty" ? [] : [
       { id: "group", date: "2026-12-27", title: { ko: "순모임", en: "Small group" }, time: "", allDay: false, location: { ko: "각 순별 모임 장소", en: "Group locations" } },
       { id: "prayer", date: "2026-12-30", title: { ko: "수요 기도회", en: "Wednesday prayer meeting" }, time: "20:00", allDay: false, location: { ko: "새가족실", en: "Welcome room" } },

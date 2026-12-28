@@ -281,6 +281,16 @@
   margin-bottom: 20px;
   border-block: 1px solid var(--line);
 }
+.mx .mx-group-prayers { margin-block: 16px; }
+.mx .mx-group-prayers summary span {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.mx .mx-group-prayers[open] summary span svg { transform: none; }
+.mx .mx-group-prayers summary span svg { color: var(--accent); }
+.mx .mx-group-prayers .mx-tools { overflow-wrap: anywhere; }
+.mx .mx-group-prayers form { padding-block-end: 14px; }
 .mx .mx-worship-panel:not([hidden]) {
   padding-inline-start: 12px;
   border-inline-start: 2px solid var(--interaction-selected-border);

@@ -6,6 +6,7 @@ import { prayerHistoryKinds, prayerHistoryPageSize, type Actor, type PrayerHisto
 import { useLanguage } from "../language-provider";
 import { Pager, Status, usePrivate } from "./common";
 import { Gatherings } from "./gatherings";
+import { GroupPrayerPanel, DeleteGroupPrayer } from "./group-prayers";
 import { CollectionHeading } from "../collection-heading";
 import { HistoryMonthPicker, HistoryMonthReset } from "./history-month-picker";
 
@@ -17,6 +18,7 @@ export function SharedPrayerPage({ actor }: { actor: Actor }) {
   const [offset, setOffset] = useState(0);
   const [month, setMonth] = useState<string | null>(null);
   const [gatheringsOpen, setGatheringsOpen] = useState(false);
+  const [boardVersion, setBoardVersion] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const id = useId();
   const listing = usePrivate<PrayerHistory | { state: "legacy" }>(actor, "my_shared_prayer_history", { kind, month, offset });
@@ -52,6 +54,7 @@ export function SharedPrayerPage({ actor }: { actor: Actor }) {
               </button>
             ))}
           </div>
+          {kind === "group" && <GroupPrayerPanel actor={actor} onChange={reloadHistory} version={boardVersion} />}
           <div id={id + "-records"} aria-busy={!history && !listing.error}>
             {!history ? <Status error={listing.error} reload={listing.reload} /> : (
               <>
@@ -69,6 +72,11 @@ export function SharedPrayerPage({ actor }: { actor: Actor }) {
                             <ChevronDown size={18} aria-hidden />
                           </summary>
                           <p>{item.body}</p>
+                          {item.groupRevision && <DeleteGroupPrayer actor={actor} id={item.session}
+                            revision={item.groupRevision} onChange={() => {
+                              setBoardVersion(v => v + 1);
+                              reloadHistory();
+                            }} />}
                         </details>
                       </li>
                     ))}
