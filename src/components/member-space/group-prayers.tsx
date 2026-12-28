@@ -85,7 +85,7 @@ function GroupBoard({ actor, onChange, draft, setDraft }: Props & {
   }
   function form(value: Draft) {
     return (
-      <form className="mx-group-editor" onSubmit={e => {
+      <form className="mx-group-editor" data-editor-active="true" onSubmit={e => {
         e.preventDefault();
         if (value.consent && value.body.trim()) void run("group_prayer_share", value, changed);
       }}>
