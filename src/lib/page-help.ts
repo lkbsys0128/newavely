@@ -130,7 +130,7 @@ const guides = {
     ["전화하기", "전화번호가 링크로 표시되면 눌러 통화를 시작할 수 있어요.", "Call", "Select a linked phone number to open the dialer."]),
   "/sermons": guide("설교 자료", "Sermon materials",
     ["자료 찾기", "날짜·제목·설교자로 검색한 뒤 설교를 눌러 여세요.", "Find a sermon", "Search by date, title or preacher, then select a sermon."],
-    ["새 설교", "새 설교에서 원고와 순장 나눔자료 PDF를 선택하고 날짜·설교자·본문을 확인하세요.", "New sermon", "Select the manuscript and group guide PDFs, then check the date, preacher and Scripture."],
+    ["새 설교", "설교 원고와 순장 나눔자료는 각각 PDF를 선택하거나 텍스트를 붙여넣으세요. 날짜·설교자·본문을 확인하세요.", "New sermon", "Choose a PDF or paste Korean text for each source, then check the date, preacher and Scripture."],
     ["주보 반영", "확인 및 제출하면 AI가 영문 설교와 한·영 나눔을 준비합니다. 주보 담당자가 초안을 검토하고 게시합니다.", "Bulletin", "Confirm and submit to prepare the English sermon and bilingual discussion. The bulletin editor reviews and publishes the draft."]),
   "/role-lab": guide("역할 체험", "Role preview",
     ["체험 시작", "체험 환경에서 역할과 계정을 선택해 해당 화면을 확인하세요.", "Start", "Select a role and account in the preview environment."],

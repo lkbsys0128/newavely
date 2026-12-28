@@ -1,6 +1,6 @@
 ---
 name: newavely-bulletin
-description: Prepare and review bilingual Newavely weekly bulletin drafts from selected sermon materials and the announcements sheet, following the approved December 6, 2026 bulletin. Use for weekly bulletin authoring, translation, discussion summaries, and schedule extraction.
+description: Assemble and review full bilingual Newavely weekly bulletins, summarize announcements and extract schedules using the approved December 6 layout.
 ---
 
 # Newavely Weekly Bulletin
@@ -54,42 +54,16 @@ endpoints actually available in the runtime.
   Normalize legacy 다같이 / 다 같이 / Everyone in these participant fields only.
   Preserve explicitly assigned names and teams.
   Default a new preacher field to 이사야 목사, but preserve explicit edits.
-- Make the English sermon a faithful, readable full translation, not a summary.
-  Preserve the author's meaning, references, and uncertainty. Never fabricate a
+- For full English manuscript translation and NIV reference handling, use
+  [English sermon](../newavely-english-sermon/SKILL.md). Never fabricate a
   published sermon URL; use a verified saved page or mark the link pending.
-- Use NIV (New International Version) as the English sermon scripture source.
-  Return the scripture reference only in `passage`. Translate the author's prose
-  in `text`, preserve references and the author's commentary, and omit separate
-  Bible readings and verse quotations. The reader links the reviewed Scripture
-  Reading reference to Bible Gateway with NIV selected. Flag an ambiguous or
-  conflicting reference for review.
-- Keep NIV verse text outside generation inputs and output. If an authorized editor
-  has a license covering in-page publication, incorporate the verified verbatim
-  quotation and required Biblica acknowledgment separately from AI generation.
-  See [Biblica permissions](https://www.biblica.com/permissions/).
-- Derive a short introduction, numbered reflection points, per-point explanations,
-  and application questions from the supplied leader material. Preserve the
-  teaching rather than inventing additional theology. Keep the original separately.
-- When a small-group leader guide is supplied, use its numbered statements,
-  answers (including final 것), order and application questions over inferred
-  manuscript points. Preserve the exact Korean text and answer in structured
-  fields. Only the intended phrase in the heading is a blank, not quotations
-  inside its explanation. Condense each explanation separately and align the
-  English answer to its own sentence. Never turn private leader instructions
-  into public notes. Flag missing or conflicting dates, titles and passages.
+- For bilingual introductions, reflections, explanations and application questions,
+  use [Small-group discussion](../newavely-group-sharing/SKILL.md). Preserve the
+  Korean statements, answers and questions. Never publish private leader notes.
+- For announcement-only generation do not perform either of these tasks.
 - For a reflection-only update, change only 묵상하기 and its matching notes and
   translations. Preserve introduction, applications, all worship rows, sermon,
   attachments, announcements and manually edited sections. Review before saving.
-- Structured sharing contract (Task=sharing): Return a bilingual short introduction
-  and one point for each input reflection, in order, copying its number. Summarize
-  each note in Korean and English. Translate the sentence into English in three
-  parts: before, answer, after. Include the translated blank ONLY in answer.
-  Example: before="A new life begins with", answer="seeking the King", after="."
-  Do not add numbering, quotes, underscores or placeholders to these fields.
-  If the source has no answer, put the complete translation in before and return
-  empty strings for answer and after. Return applications as the English translation
-  of every question, keeping numbering. The server preserves the original Korean
-  sentences, answers and questions and adds the blank markers in both languages.
 - In the final rendered draft put intended reflection answers in paired single quotes, as supported by
   `reflectionParts`; do not quote unrelated phrases that would become blanks.
   Match each `reflectionNotes[].text` exactly to its current reflection paragraph.
@@ -114,10 +88,6 @@ endpoints actually available in the runtime.
   merely to clear a warning.
 - Use the existing five-section `BulletinContent` schema and safe URL validation.
   Do not add raw HTML, unsupported fields, scraped Bible text, or external trackers.
-- The reader already prints the English sermon title and NIV reference link. Do not
-  repeat them in the body. Keep the author's quotations, sequence, and conclusion. Use natural
-  spoken English (e.g. "Dear Newave family"). Check that condensed notes
-  preserve the original contrast, motives, and negation in both languages.
 
 ## Review and Save
 

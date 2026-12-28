@@ -9,10 +9,13 @@ the first date, wrapping at the end. Existing editions retain their assignments
 unless an editor applies the rotation. Change either name directly for a
 one-week exception. Do not send the roster to AI or include it in snapshots.
 
-## Two-PDF submission
+## Paired submission (PDF or pasted text)
 
 In /sermons → 새 설교, verify the upcoming Seattle Sunday and preacher.
-Select the text manuscript and group guide, review the extracted content, and
+Choose a text PDF or paste Korean text independently for each source. Switching
+modes retains both inputs locally; only the active input is submitted. Pasted
+sources have an empty filename and prompt a Sunday check. Include the title
+and Scripture in both texts. Review the content and
 choose 확인 및 제출. This path requires a matching title and Bible passage,
 introduction, numbered points with answers and explanations, and questions.
 Unknown filename dates require visual review. Only the current Sunday and
@@ -98,9 +101,24 @@ bulletin editing or publication rights. Pending accounts cannot submit.
 - Deploy code after the migration. Test complete Preview authoring/import/generation/
   save/publish and public English reading before a separate production decision.
 
+## Server skill routing
+
+Both paired submission and the bulletin editor use the same strict schemas and
+server-side generator. Edit the appropriate skill instead of the full weekly prompt:
+
+| Task | Skill in agent/ | Input beyond the shared title and Scripture reference |
+| --- | --- | --- |
+| sermon | [newavely-english-sermon](../agent/newavely-english-sermon/SKILL.md) | Author's manuscript only |
+| sharing | [newavely-group-sharing](../agent/newavely-group-sharing/SKILL.md) | Introduction, numbered reflections with answers and notes, application questions |
+
+Only announcements still load the general bulletin skill and December 6 layout
+reference, with the date and announcement rows instead of either sermon source.
+Keep the dedicated files traced for /sermons, /bulletin and the preparation API.
+Verify routing with `node --test test/bulletin-generation-client.test.mjs`.
+
 ## Manual AI reliability and limits
 
-AI requests use the maintained repository skill with strict JSON output and domain
+AI requests use the corresponding repository skill with strict JSON output and domain
 validation. The app sends only the requested source section, not member rosters.
 Each request has an idempotent ID and private source snapshot; duplicate submissions
 do not call the provider again. There is one in-flight request per author and a
