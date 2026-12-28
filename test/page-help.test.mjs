@@ -45,6 +45,11 @@ test("home, access and subpage help follow the available view", () => {
   assert.equal(help("/", guest, false)("ko").title, "처음 이용하기");
   assert.equal(help("/", guest)("ko").title, "교적 연결");
   assert.equal(help("/")("ko").title, "홈");
+  assert.equal(help("/design-preview?view=member-home", guest, false), help("/"));
+  assert.equal(help("/design-preview?view=member-bulletin", guest, false), help("/bulletin"));
+  assert.equal(help("/design-preview?view=web-bulletin", guest, false), help("/bulletin"));
+  assert.match(help("/guide")("ko").tips[1].text, /오른쪽 아래 물음표/);
+  assert.match(help("/guide")("en").tips[1].text, /question mark at the bottom right/);
   assert.equal(help("/permissions")("ko").title, "내 권한·요청");
   assert.equal(help("/permissions", owner)("ko").title, "권한 관리");
   for (const [route, title] of [
@@ -81,7 +86,9 @@ test("one named help dialog links to the first visit guide without linking to it
   } })("src/components/page-help.tsx");
   const render = () => load(renderToStaticMarkup(createElement(PageHelp, { items: guest, signedIn: false, closeMenu() {} })));
   const $ = render();
-  assert.equal($("button[aria-controls=page-help]").text(), "사용법");
+  assert.equal($("button[aria-controls=page-help]").attr("aria-label"), "사용법");
+  assert.equal($("button[aria-controls=page-help] svg[aria-hidden=true]").length, 1);
+  assert.equal($("button[aria-controls=page-help]").attr("aria-haspopup"), "dialog");
   assert.equal($("dialog#page-help h2").text(), "중보기도 요청 사용법");
   assert.equal($("dialog a").attr("href"), "/guide");
   assert.equal($("dialog button").attr("aria-label"), "close");

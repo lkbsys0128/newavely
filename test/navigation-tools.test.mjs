@@ -206,7 +206,7 @@ test("a ministry landing opens only for an authorized team and links to its exis
   ]);
 });
 
-test("header keeps help after the menu and notifications immediately before the account action", () => {
+test("help floats outside the header while notifications stay before the account action", () => {
   const app = appModuleLoader({ mocks: {
     "next/navigation": { usePathname: () => "/guide", useRouter: () => ({}), useSearchParams: () => new URLSearchParams() },
   } });
@@ -217,7 +217,9 @@ test("header keeps help after the menu and notifications immediately before the 
       initialTextSize: "default", canManageSeasonal: false,
     })));
     const left = $(".brand-header .header-menu-tools .nav-tool");
-    assert.deepEqual(left.map((_, node) => $(node).attr("aria-controls")).get(), ["navigation-panel", "page-help"]);
+    assert.deepEqual(left.map((_, node) => $(node).attr("aria-controls")).get(), ["navigation-panel"]);
+    assert.equal($('.brand-header [aria-controls="page-help"]').length, 0);
+    assert.equal($('button[aria-controls="page-help"]').length, 1);
     const actions = $(".brand-header .header-actions .nav-tool");
     assert.equal(actions.length, inboxMember ? 2 : 1);
     if (inboxMember) assert.ok(actions.first().hasClass("nav-tool-inbox"));
