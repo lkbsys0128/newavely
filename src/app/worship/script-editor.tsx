@@ -21,7 +21,7 @@ type Props={
   week:Week; current:boolean; preview?:Notice[]; sample?:ScriptSample; draft:Update; clean:boolean;
   error?:MessageKey; position?:ScriptPosition; save:()=>void; sync:()=>void; reload:()=>void;
   onOverwrite:(next:Week,issues:Fallback[])=>void; refreshBasis:(week:Week)=>void;
-  busy:boolean; setBusy:(busy:boolean)=>void; setDraft:(draft:Update)=>void; publish:()=>void;
+  busy:boolean; setBusy:(busy:boolean)=>void; setDraft:(draft:Update)=>void; publish:(mode:"standard"|"manualReview")=>void;
   closePublished:()=>void;
 };
 
@@ -46,11 +46,20 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
   const feedbackRef=useRef<HTMLParagraphElement>(null);
   const target=useRef<HTMLTextAreaElement>(null);
   const empty=!text.trim() || text.trim()==="할렐루야!";
-  const issue=text && !stale && !empty ? publicationIssue(host,text) : undefined;
+  // Legacy drafts may have been edited before the manual flag existed. Offer
+  // explicit review, never an automatic retry or a change to the source roster.
+  const initialIssue=text && !stale && !empty ? publicationIssue(host,text) : undefined;
+  const rosterMismatch=error==="mcNames" || initialIssue==="mcNames";
+  const skippedItem=/(?:^|\n\n)\d+\. [^\n]+\n[ \t]*(?:스킵|생략|\[스킵\]|\[생략\])[ \t]*(?:\n\n|$)/.test(text);
+  const manualReview=clean && approved && !stale && !host.manual && draft.state==="review" &&
+    (editing || rosterMismatch || skippedItem);
+  const issue=manualReview && !empty ? publicationIssue({...host,manual:true},text) : initialIssue;
   const ready=draft.state==="review" && !issue && !stale && !empty && approved;
   const publishButton=(ready || (editing && approved)) && <button type="button" className={css.save} disabled={busy || !ready} onClick={()=>{
-    if (window.confirm(t(host.manual?"mcManualRelease":"mcRelease"))) publish();
-  }}>{t(clean && draft.state==="review"?"mcPublish":"mcSaveAndPublish")}</button>;
+    if (window.confirm(t(manualReview?"mcReviewRelease":host.manual?"mcManualRelease":"mcRelease"))) {
+      publish(manualReview?"manualReview":"standard");
+    }
+  }}>{t(manualReview?(editing?"mcReviewPublish":"mcPublishAsIs"):clean && draft.state==="review"?"mcPublish":"mcSaveAndPublish")}</button>;
   const problem=position && splitScript(text)[position.phase].filter(isItem)[position.number-1]?.split("\n")[0];
   useEffect(()=>{
     if (error) feedbackRef.current?.scrollIntoView({block:"nearest"});
@@ -96,8 +105,10 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
     week={week} preview={rows} busy={busy} setBusy={setBusy} previous={text} stale={stale}
     apply={(next,value,fields)=>{refreshBasis(next);edit(value,fields);setEditing(false);}}/>;
   const refreshNeeded=error && ["wwChanged","wwCheckAds","wwSheetChanged","wwConflict"].includes(error);
-  const feedback=(error || issue) && <p ref={feedbackRef} className={css.feedback} role="alert">
-    {problem && <strong>{problem} · </strong>}{t(error || issue!)}
+  const message=manualReview && rosterMismatch && !issue && (!error || error==="mcNames")
+    ? editing?"mcReviewNames":"mcEditNames" : error || issue;
+  const feedback=message && <p ref={feedbackRef} className={css.feedback} role="alert">
+    {problem && <strong>{problem} · </strong>}{t(message)}
     {refreshNeeded && editable && <button type="button" className={css.hostAction} onClick={reload}>{t("wwReload")}</button>}
   </p>;
   if (proposal) return <ScriptReview current={text} proposed={proposal.text}
