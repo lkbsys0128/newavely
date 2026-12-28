@@ -59,7 +59,7 @@
 .row .dates { font-size: .8125rem; }
 .hint { margin: 12px 0; }
 .empty { margin: 0; text-align: center; padding: 24px 4px; }
-.filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .page button {
   background: transparent;
   color: var(--secondary-ink);

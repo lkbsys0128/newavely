@@ -2,6 +2,10 @@ import type { AttendanceEvent, AttendanceExtraCount, Member } from "./types";
 import { isAttendanceRosterMember } from "./member-filters";
 
 export type AttendanceRange = { start: string; end: string };
+export function attendanceRangeThroughToday(range: AttendanceRange, today: string): AttendanceRange {
+  return range.end && range.end <= today ? range : { ...range, end: today };
+}
+
 export type DailyAttendancePoint = { date: string; combined: number; worship: number | null; meeting: number | null };
 export type DailyGroupAttendancePoint = DailyAttendancePoint & { groupId: string };
 export type DailyAttendanceTotal = { date: string; youth: number; total: number; clergy: number; teamLeaders: number; visitors: number; newFamily: number };

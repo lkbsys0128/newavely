@@ -11,7 +11,7 @@ function trace(days: AttendanceDay[], kind: string, today: string) {
   const marks = days.filter(day => day.title === kind).map(({date, status}) => ({date, status}));
   let streak = 0;
   for (const mark of marks) {
-    if (mark.date === today && (mark.status === "unknown" || mark.status === "absent")) continue;
+    if (mark.date === today && mark.status === "absent") continue;
     if (mark.status !== "absent") break;
     streak++;
   }

@@ -52,7 +52,7 @@ export function buildAttendanceFollowup(members: Member[], units: ReturnType<typ
   return members.filter((member) => !member.attendanceHistoryHidden).map((member) => {
     const records = new Map(member.attendanceHistory.map((record) => [record.eventId, record]));
     let present = 0;
-    let unconfirmed = 0;
+    let absent = 0;
     let streak = 0;
     let streakOpen = true;
     const excuses: AttendanceFollowupReason[] = [];
@@ -65,7 +65,7 @@ export function buildAttendanceFollowup(members: Member[], units: ReturnType<typ
       }
       const excused = matched.filter((record) => record.status === "excused");
       if (!excused.length) {
-        unconfirmed += 1;
+        absent += 1;
         if (streakOpen) streak += 1;
         continue;
       }
@@ -75,6 +75,6 @@ export function buildAttendanceFollowup(members: Member[], units: ReturnType<typ
       excuses.push({ date: unit.date, title: unit.title, category: note?.category ?? "unclassified", text: note?.text ?? "" });
     }
     const rate = units.length ? Math.round(present * 100 / units.length) : null;
-    return { member, present, total: units.length, rate, streak, unconfirmed, excuses };
+    return { member, present, total: units.length, rate, streak, absent, excuses };
   });
 }

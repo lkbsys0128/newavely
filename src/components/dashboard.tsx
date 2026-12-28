@@ -30,7 +30,7 @@ import { AttendanceExtraCounts } from "@/components/attendance-extra-counts";
 import { AttendanceMemberDialog, AttendanceMemberTrigger, AttendanceReasonFields, AttendanceStatusButton, attendanceEventLabel, checkStatusLabels } from "@/components/attendance-member-overview";
 import attendanceCss from "@/components/attendance-overview.module.css";
 import { completedAttendanceRange, type AttendanceFollowupDetails } from "@/lib/attendance-followup";
-import { attendancePresetRange, buildDailyGroupAttendance, filterDailyAttendance, inAttendanceRange, type AttendanceRange } from "@/lib/attendance-trend";
+import { attendanceRangeThroughToday, attendancePresetRange, buildDailyGroupAttendance, filterDailyAttendance, inAttendanceRange, type AttendanceRange } from "@/lib/attendance-trend";
 import { GroupBulkAssignment } from "@/components/group-bulk-assignment";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useActionState, useEffect, useMemo, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
@@ -2860,7 +2860,7 @@ export function AttendanceManager({
   const [attendanceGroupId, setAttendanceGroupId] = useState(initialAttendanceGroupId);
   const [eventSearchQuery, setEventSearchQuery] = useState("");
   const [statsEventTypeFilter, setStatsEventTypeFilter] = useState("all");
-  const [statsRange, setStatsRange] = useState<AttendanceRange>({ start: "", end: "" });
+  const [selectedRange, setSelectedRange] = useState<AttendanceRange>({ start: "", end: "" });
   const [statsPeriod, setStatsPeriod] = useState("all");
   const [statsGroupId, setStatsGroupId] = useState("all");
   const [eventPendingDelete, setEventPendingDelete] = useState<AttendanceEvent | null>(null);
@@ -2868,6 +2868,7 @@ export function AttendanceManager({
     memberId: string; mode: "menu" | "reason"; followup?: AttendanceFollowupDetails; focusEventId?: string;
   } | null>(null);
   const today = pacificCalendarToday();
+  const statsRange = attendanceRangeThroughToday(selectedRange, today);
   const recentThrough = attendanceDate && attendanceDate < today ? attendanceDate : completedAttendanceRange(today, 4).end;
   const readAttendanceEventIds = useAttendanceReadState(user.id, attendanceEvents, explicitAttendanceEventId);
   const hasExplicitAttendanceSelection = Boolean(explicitAttendanceEventId);
@@ -3397,7 +3398,7 @@ export function AttendanceManager({
           <div>
             <h2>날짜별 출석 추이</h2>
             <p className="meta">{statsGroupId === "all" ? "청년 출석 + 교역자·팀장 이상·방문자·새가족 = 총 출석" : "선택 순 · 예배 또는 순모임 출석자 중복 제외"}</p>
-            <p className="meta">{statsRange.start || statsRange.end ? `${statsRange.start || "처음"} ~ ${statsRange.end || "최근"}` : "전체 기간"}</p>
+            <p className="meta">{selectedRange.start || selectedRange.end ? `${selectedRange.start || "처음"} ~ ${selectedRange.end || "최근"}` : "전체 기간"}</p>
           </div>
           <span>{dailyTotalPoints?.length ?? dailyTrendPoints.length}일</span>
         </div>
@@ -3443,7 +3444,7 @@ export function AttendanceManager({
       <DisclosurePanel
         id="attendance-stats-details"
         title="상세 출석 통계"
-        meta={statsRange.start || statsRange.end ? `${statsRange.start || "처음"} ~ ${statsRange.end || "최근"}` : "전체 기간"}
+        meta={selectedRange.start || selectedRange.end ? `${selectedRange.start || "처음"} ~ ${selectedRange.end || "최근"}` : "전체 기간"}
       >
         <section className="attendance-insight-panel" aria-label="상호작용 출석 통계">
           <div className="attendance-stats-toolbar">
@@ -3462,18 +3463,18 @@ export function AttendanceManager({
               <select value={statsPeriod} onChange={(event) => {
                 const period = event.target.value;
                 setStatsPeriod(period);
-                if (period !== "custom") setStatsRange(attendancePresetRange(Number(period) || 0, [...eventDateOptions].sort().at(-1) ?? ""));
+                if (period !== "custom") setSelectedRange(attendancePresetRange(Number(period) || 0, eventDateOptions.find(date => date <= today) ?? ""));
               }}>
                 <option value="all">전체 기간</option><option value="4">최근 4주</option><option value="12">최근 12주</option><option value="custom">직접 지정</option>
               </select>
             </label>
-            <label>시작일<input type="date" aria-label="통계 시작일" value={statsRange.start} max={statsRange.end || undefined} onChange={(event) => {
+            <label>시작일<input type="date" aria-label="통계 시작일" value={selectedRange.start} max={statsRange.end} onChange={(event) => {
               const start = event.target.value; setStatsPeriod("custom");
-              setStatsRange((range) => ({ start, end: range.end && start > range.end ? start : range.end }));
+              setSelectedRange((range) => ({ start, end: range.end && start > range.end ? start : range.end }));
             }} /></label>
-            <label>종료일<input type="date" aria-label="통계 종료일" value={statsRange.end} min={statsRange.start || undefined} onChange={(event) => {
+            <label>종료일<input type="date" aria-label="통계 종료일" value={selectedRange.end} min={selectedRange.start || undefined} max={today} onChange={(event) => {
               const end = event.target.value; setStatsPeriod("custom");
-              setStatsRange((range) => ({ end, start: range.start && end && end < range.start ? end : range.start }));
+              setSelectedRange((range) => ({ end, start: range.start && end && end < range.start ? end : range.start }));
             }} /></label>
             <label>
               순
@@ -3501,7 +3502,7 @@ export function AttendanceManager({
               <small>필터 범위 전체</small>
             </article>
             <article>
-              <span>미확인</span>
+              <span>{t("atAbsent")}</span>
               <strong>{displayAggregateAbsentCount}</strong>
               <small>출석/사유 없음</small>
             </article>

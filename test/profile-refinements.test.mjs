@@ -8,13 +8,13 @@ const { scopeMembersForRole } = loadTsModule("../src/lib/member-visibility.ts");
 const { mergeProfileDirectory } = loadTsModule("../src/lib/member-profile-directory.ts");
 const read = (path) => readFileSync(new URL(path,import.meta.url),"utf8");
 
-test("personal timeline deduplicates dates and distinguishes absence from missing records", () => {
+test("personal timeline deduplicates dates and counts missing marks as absent", () => {
   const events = [{id:"a",title:"주일 예배",eventDate:"2026-12-06"},{id:"b",title:"주일 예배",eventDate:"2026-12-06"},{id:"c",title:"순모임",eventDate:"2026-12-06"},{id:"d",title:"주일 예배",eventDate:"2026-11-29"}];
   const member = {attendanceHistory: [{eventId:"a",eventDate:"2026-12-06",title:"주일 예배",status:"absent"},{eventId:"b",eventDate:"2026-12-06",title:"주일 예배",status:"present"},{eventId:"d",eventDate:"2026-11-29",title:"주일 예배",status:"absent"}]};
   const days = personalAttendanceDays(member,events,"2026-11-01","2026-12-12");
   assert.equal(days.length,3);
   assert.equal(days.find(d=>d.title==="주일 예배"&&d.date==="2026-12-06").status,"present");
-  assert.equal(days.find(d=>d.title==="순모임").status,"unknown");
+  assert.equal(days.find(d=>d.title==="순모임").status,"absent");
   assert.equal(days.find(d=>d.date==="2026-11-29").status,"absent");
   assert.equal(personalAttendanceDays({...member,attendanceHistoryHidden:true},events,"","2026-12-12").length,0);
   assert.equal(personalAttendanceDays(member,[],"2026-12-06","2026-12-06").length,1);
