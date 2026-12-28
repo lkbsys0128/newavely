@@ -13,6 +13,7 @@ import { readWorshipMusicPlan } from "./music-actions";
 import { readWorshipSongExportList } from "./song-export-actions";
 import { readDuty, readDutyRoster } from "./duty-actions";
 import { DutyReader } from "./duty-reader";
+import { canUseSlidePreview } from "./announcements/slide-access";
 import { WorshipBoard } from "./worship-board";
 
 export type WorshipParams = { date?: string; diagnose?: string; task?: string };
@@ -72,6 +73,7 @@ export async function WorshipWorkspace({ params, team }: { params: WorshipParams
   return <main className="main-content">
     <WorshipBoard key={`${day}:${team ?? ""}:${task ?? ""}`} initial={result.week} current={current} roster={roster}
       team={team} task={task} musicPlan={music && "plan" in music ? music.plan : undefined} songExports={songExports ?? undefined}
+      slidePreview={team === "service" && await canUseSlidePreview()}
       canSyncBulletin={canSyncBulletin} shortcuts={shortcuts} permittedTeams={permittedTeams} canDiagnose={!!diagnostics} />
   </main>;
 }
