@@ -98,7 +98,6 @@
 .history svg { display: block; }
 .present { color: var(--accent-3); }
 .absent { color: var(--danger); }
-.unknown { color: var(--muted); }
 .excused { color: var(--accent); }
 .legend { justify-content: flex-end; padding-block: 12px; font-size: 12px; }
 .legend span { gap: 3px; }

@@ -14,12 +14,14 @@ const person = (name, records, fields = {}) => ({
   id: name, name, status: "active", group_id: "a", groups: { name: "Grace" }, attendance_records: records, ...fields,
 });
 
-test("care separates repeated, explicit Sunday absences from missing check-ins", () => {
+test("care combines explicit absences and eligible missing check-ins before applying the threshold", () => {
   const history = [mark("2026-11-08", "present")];
   const absences = [mark("2026-12-06", "absent"), mark("2026-12-13", "absent")];
   const lists = pastoralLists([
     person("recorded", [mark("2026-12-06", "present"), mark("2026-12-13", "present")]),
     person("missing", history),
+    person("mixed", [...history, absences[0]]),
+    person("excused gap", [...history, mark("2026-12-06", "excused")]),
     person("different group", history, { group_id: "b" }),
     person("no history", []),
     person("recent arrival", [mark("2026-12-13", "present")]),
@@ -30,10 +32,9 @@ test("care separates repeated, explicit Sunday absences from missing check-ins",
     person("hidden group", absences, { groups: { name: "공동체 리더" } }),
     person("unassigned new", absences, { status: "new", group_id: null, groups: null }),
   ], today);
-  assert.deepEqual(Array.from(lists.absent, row => row.id), ["care"]);
+  assert.deepEqual(Array.from(lists.absent, row => row.id), ["care", "missing", "mixed"]);
   assert.deepEqual(Array.from(lists.care, row => row.id), ["care"]);
-  assert.deepEqual(Array.from(lists.unknown, row => row.id), ["missing"]);
-  assert.deepEqual(Array.from(lists.unknown[0].dates), ["2026-12-06", "2026-12-13"]);
+  for (const row of lists.absent) assert.deepEqual(Array.from(row.dates), ["2026-12-06", "2026-12-13"]);
 });
 
 test("seven Seattle days include local midnight and indicate truncated inbox results", () => {

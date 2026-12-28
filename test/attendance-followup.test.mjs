@@ -37,7 +37,7 @@ test("pastoral follow-up counts each event type once per date and respects hidde
   assert.equal(row.rate, 20);
   assert.equal(row.present, 1);
   assert.equal(row.streak, 1);
-  assert.equal(row.unconfirmed, 2);
+  assert.equal(row.absent, 2);
   assert.deepEqual(Array.from(row.excuses, ({ category }) => category).sort(), ["family", "unclassified"]);
   assert.equal(hidden, undefined);
 });

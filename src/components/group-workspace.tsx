@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
-import { CalendarCheck, Check, ChevronRight, Clock3, HeartHandshake, Minus, X } from "lucide-react";
+import { CalendarCheck, Check, ChevronRight, Clock3, HeartHandshake, X } from "lucide-react";
 import type { GroupPageStats } from "@/lib/app-page-data";
 import { groupOverview, type Mark } from "@/lib/group-overview";
 import { isAttendanceVisibleGroup } from "@/lib/group-filters";
@@ -111,7 +111,7 @@ export function GroupWorkspace({ groups, members, events, totals, counts, select
 
 const marks = {
   present: [Check, "profilePresent"], absent: [X, "profileAbsent"],
-  unknown: [Minus, "profileUnknown"], excused: [Clock3, "profileExcused"],
+  excused: [Clock3, "profileExcused"],
 } as const;
 
 function History({ recent }: { recent: Mark[] }) {

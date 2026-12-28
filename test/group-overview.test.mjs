@@ -16,18 +16,18 @@ function member(statuses, extra = {}) {
 }
 const summary = (...members) => groupOverview(group, members, events, "2026-12-27", 4);
 
-test("weekly marks distinguish missing events, unrecorded attendance and zero percent", () => {
+test("weekly marks count unchecked meetings as absences but leave missing events empty", () => {
   const { rows, rates } = summary(member(["absent", null, "excused"]));
   assert.deepEqual([...rates], [0, null]);
-  assert.deepEqual(Array.from(rows[0].stats[0].recent, m => m.status), ["absent", "unknown", "excused", "unknown"]);
+  assert.deepEqual(Array.from(rows[0].stats[0].recent, m => m.status), ["absent", "absent", "excused", "absent"]);
   assert.equal(rows[0].stats[1].recent.length, 0);
 });
 
-test("follow-up counts consecutive explicit absences only and respects today's check-in", () => {
+test("follow-up combines consecutive explicit and unchecked absences and respects today's check-in", () => {
   const streak = statuses => summary(member(statuses)).rows[0].stats[0].streak;
   assert.equal(streak(["present", "absent", "absent"]), 2);
   assert.equal(streak(["absent", "absent", "absent", "present"]), 0);
-  assert.equal(streak(["absent", null, "absent", "absent"]), 1);
+  assert.equal(streak(["absent", null, "absent", "absent"]), 3);
   assert.equal(streak(["absent", "excused", "absent"]), 1);
 });
 

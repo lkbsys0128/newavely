@@ -50,7 +50,7 @@ export function AttendanceFollowup({ members, events, groups, today, onOpenMembe
   const visible = rows.filter((row) => {
     if (row.rate === null) return false;
     if (view === "low") return row.total >= 2 && row.present * 2 < row.total;
-    if (view === "absent") return row.unconfirmed > 0;
+    if (view === "absent") return row.absent > 0;
     if (view === "streak") return row.streak >= streakMinimum;
     if (view === "excused") return row.excuses.some((excuse) => !showReasonNotes || category === "all" || excuse.category === category);
     return true;
@@ -115,7 +115,7 @@ export function AttendanceFollowup({ members, events, groups, today, onOpenMembe
       </button>)}
     </div>}
     {visible.length ? <ul className={css.followupList}>
-      {visible.slice(0, limit).map(({ member, rate, present, total, unconfirmed, streak, excuses }) => {
+      {visible.slice(0, limit).map(({ member, rate, present, total, absent, streak, excuses }) => {
         const reasons = !showReasonNotes ? [] : view === "excused" && category !== "all"
           ? excuses.filter((reason) => reason.category === category) : excuses;
         const latest = reasons[0];
@@ -125,7 +125,7 @@ export function AttendanceFollowup({ members, events, groups, today, onOpenMembe
             <span className={css.followupRate}>{present}/{total} {t("atCount")} <small>{rate}%</small></span>
           </button>
           <div className={css.followupFacts}>
-            <span>{t("atMissedCount")} {unconfirmed} {t("atCount")}</span><span>{t("atReasonCount")} {excuses.length} {t("atCount")}</span>
+            <span>{t("atMissedCount")} {absent} {t("atCount")}</span><span>{t("atReasonCount")} {excuses.length} {t("atCount")}</span>
             {streak > 1 && <span>{t("atStreak")} {streak} {t("atCount")}</span>}
           </div>
           {latest && <p className={css.reasonExcerpt}>
