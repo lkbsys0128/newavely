@@ -1,8 +1,9 @@
 "use client";
 
-
 import { useState, useTransition } from "react";
-import { Plus, Save, Check, Trash2 } from "lucide-react";
+import { ArrowLeft, PencilLine, Plus, Save, Check, Trash2 } from "lucide-react";
+import { CollectionHeading } from "./collection-heading";
+import { SermonLibrary } from "./sermon-library";
 import { useLanguage } from "./language-provider";
 import { PrayerBiblePicker } from "./prayer-bible-picker";
 import { getSermon, saveSermon, type SermonSummary } from "@/app/sermons/actions";
@@ -21,7 +22,7 @@ export function SermonManager({ initial, today, loadError = false }: { initial: 
   const [selected, setSelected] = useState<Sermon | null>(null);
   const [data, setData] = useState(() => emptySermon(today));
   const [dirty, setDirty] = useState(false);
-  const [message, setMessage] = useState<MessageKey | null>(loadError ? "sermonLoadFailed" : null);
+  const [message, setMessage] = useState<MessageKey | null>(null);
   const [pending, startTransition] = useTransition();
   const [section, setSection] = useState("basics");
   const [importSession, setImportSession] = useState(0);
@@ -34,27 +35,63 @@ export function SermonManager({ initial, today, loadError = false }: { initial: 
     } else setMessage(result.error ?? "sermonSaveFailed");
     } catch { setMessage("sermonSaveFailed"); }
   }); }
+  function showEditor() {
+    window.location.hash = "sermon-editor";
+  }
+  function begin() {
+    if (dirty && !confirm(t("sermonDiscard"))) return;
+    setImportSession(old => old + 1);
+    setSelected(null);
+    setData(emptySermon(today));
+    setDirty(false);
+    setMessage(null);
+    setSection("basics");
+    showEditor();
+  }
+  function open(id: string) {
+    if (dirty && selected?.id === id) return showEditor();
+    if (dirty && !confirm(t("sermonDiscard"))) return;
+    startTransition(async () => {
+      try {
+        const result = await getSermon(id);
+        if (!result.sermon) return setMessage("sermonLoadFailed");
+        setSelected(result.sermon);
+        setData(result.sermon.data);
+        setDirty(false);
+        setMessage(null);
+        setSection("basics");
+        showEditor();
+      } catch { setMessage("sermonLoadFailed"); }
+    });
+  }
   return <div className={`${styles.workspace} editor-workspace`} data-editor-active="true" lang={locale}>
-    <header className="editor-toolbar"><h1>{t("sermons")}</h1><button type="button" className="secondary-button action-icon" aria-label={t("sermonNew")} title={t("sermonNew")} disabled={pending} onClick={() => {
-      if (dirty && !confirm(t("sermonDiscard"))) return; setImportSession(old => old + 1); setSelected(null); setData(emptySermon(today)); setDirty(false); setMessage(null); setSection("basics"); window.location.hash = "sermon-editor";
-    }}><Plus size={20} /></button></header>
-    {message ? <p role="status">{t(message)}</p> : null}
     <PageViews defaultView="sermon-library" views={[
       { id: "sermon-library", label: "sermonRecent" },
-      { id: "sermon-editor", label: "viewSermonEditor" },
+      { id: "sermon-editor", label: "viewSermonEditor", navigation: false },
     ]}>
-    <PageView view="sermon-library">
-    <section className={styles.library} id="sermon-library">
-      <label className={styles.field}>{t("sermonSearch")}<input type="search" value={query} onChange={e => setQuery(e.target.value)} /></label>
-      <div className={styles.libraryList}>{list.filter(item => `${item.date} ${item.title} ${item.preacher}`.toLowerCase().includes(query.toLowerCase())).map(item => <button type="button" key={item.id} aria-pressed={selected?.id === item.id} disabled={pending} onClick={() => {
-        if (dirty && !confirm(t("sermonDiscard"))) return;
-        startTransition(async () => { try { const result = await getSermon(item.id); if (result.sermon) { setSelected(result.sermon); setData(result.sermon.data); setDirty(false); setMessage(null); setSection("basics"); window.location.hash = "sermon-editor"; } else setMessage("sermonLoadFailed"); } catch { setMessage("sermonLoadFailed"); } });
-      }}><time>{item.date}</time><strong>{item.title}</strong><span>{item.preacher} · {t(item.state === "ready" ? "sermonReady" : "sermonDraft")}</span></button>)}</div>
-    </section>
+    <PageView view="sermon-library" activeOnly>
+      <div id="sermon-library">
+        <CollectionHeading eyebrow="WORSHIP" title={t("sermons")}>
+          <button type="button" className={styles.create} disabled={pending} onClick={begin}>
+            <Plus size={17} aria-hidden />{t("sermonNew")}
+          </button>
+        </CollectionHeading>
+        {message ? <p role="status">{t(message)}</p> : loadError && !list.length && <p role="alert">{t("sermonLoadFailed")}</p>}
+        {dirty && <button type="button" className={styles.resume} disabled={pending} onClick={showEditor}>
+          <PencilLine size={16} aria-hidden />{t("sermonResume")}{data.title && " · " + data.title}
+        </button>}
+        <SermonLibrary list={list} query={query} onQuery={setQuery} onOpen={open}
+          pending={pending} selectedId={selected?.id} loadError={loadError && !list.length} />
+      </div>
     </PageView>
     <PageView view="sermon-editor">
+    <header id="sermon-editor" className="editor-toolbar">
+      <h1>{t(selected ? "viewSermonEditor" : "sermonNew")}</h1>
+      <a href="#sermon-library" className={styles.back}><ArrowLeft size={16} aria-hidden />{t("sermonList")}</a>
+    </header>
+    {message && <p role="status">{t(message)}</p>}
     <p className="editor-notice" lang={locale}>{t("sermonEditorNotice")}</p>
-    <EditableForm key={selected?.id ?? "new"} initiallyEditing={!selected} busy={pending} className="management-form" id="sermon-editor" onInvalidCapture={event => {
+    <EditableForm key={selected?.id ?? "new"} initiallyEditing={!selected} busy={pending} className="management-form" onInvalidCapture={event => {
       const field = event.target as HTMLInputElement;
       const targetSection = field.closest<HTMLElement>("[data-sermon-section]")?.dataset.sermonSection;
       if (targetSection) { setSection(targetSection); requestAnimationFrame(() => field.focus()); }
@@ -76,7 +113,7 @@ export function SermonManager({ initial, today, loadError = false }: { initial: 
         <EditorSectionNav label={t("editorSermonSections")} value={section} onChange={setSection} disabled={pending}
           sections={[{ id: "basics", label: t("editorBasicInfo") }, { id: "manuscript", label: t("sermonManuscript") }, { id: "sharing", label: t("bulletinDiscussionTab") }]} />
         <TabTransition active={section} ids={["basics", "manuscript", "sharing"]} onChange={setSection} disabled={pending} spaced>
-        <section className={styles.section} hidden={section !== "basics"} data-sermon-section="basics"><h2>{selected ? data.title : t("sermonNew")}</h2><div className={styles.columns}>
+        <section className={styles.section} hidden={section !== "basics"} data-sermon-section="basics">{selected && <h2>{data.title}</h2>}<div className={styles.columns}>
           <label>{t("sermonDate")}<input type="date" required value={data.date} onChange={e => change("date", e.target.value)} /></label>
           <label>{t("sermonPreacher")}<input required maxLength={120} value={data.preacher} onChange={e => change("preacher", e.target.value)} /></label>
         </div><label>{t("sermonTitle")}<input required maxLength={120} value={data.title} onChange={e => change("title", e.target.value)} /></label>
