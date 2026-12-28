@@ -7,6 +7,7 @@ import { seattleDate } from "@/lib/prayer-meetings";
 import { upcomingSunday } from "@/lib/sermons";
 import { isSunday, shiftWeek } from "@/lib/weekly-worship";
 import { WeeklyAnnouncementsEditor } from "./weekly-announcements-editor";
+import { canUseSlidePreview } from "./slide-access";
 import css from "./announcements.module.css";
 
 export default async function WeeklyAnnouncementsPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
@@ -27,7 +28,7 @@ export default async function WeeklyAnnouncementsPage({ searchParams }: { search
 
   return <main className="main-content">
     <div className={css.page}>
-      {data && !error ? <WeeklyAnnouncementsEditor key={day} initial={data} maxDay={shiftWeek(current, 1)} currentDay={current} />
+      {data && !error ? <WeeklyAnnouncementsEditor slides={await canUseSlidePreview()} key={day} initial={data} maxDay={shiftWeek(current, 1)} currentDay={current} />
         : <><h1><LocalizedText id="adsWorkspace" /></h1><p role="alert"><LocalizedText id="pastoralUnavailable" /></p></>}
     </div>
   </main>;

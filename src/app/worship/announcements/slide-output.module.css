@@ -1,0 +1,9 @@
+.panel { border-block: 1px solid var(--line); padding-block: 6px 20px; scroll-margin-top: 6rem; display:grid; gap:10px; min-width:0; }
+.panel > p { color:var(--secondary-ink); font-size:.94rem; line-height:1.6; }
+.panel > button { justify-self:start; }
+.panel label { display:grid; grid-template-columns:minmax(0,1fr) minmax(8em,32%); align-items:center; gap:12px; padding-block:6px; }
+.output { display:flex; flex-wrap:wrap; align-items:center; gap:4px 18px; }
+.output details { width:100%; }
+.output details button { display:flex; text-align:start; }
+.panel [role=status]:empty { display:none; }
+@media(max-width:400px){.panel label {grid-template-columns:1fr;gap:4px;}}

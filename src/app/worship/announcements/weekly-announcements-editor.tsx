@@ -11,10 +11,12 @@ import type { MessageKey } from "@/lib/i18n";
 import { useLanguage } from "@/components/language-provider";
 import { editWeeklyAnnouncements, searchAnnouncementTemplates } from "./actions";
 import { AnnouncementFields, emptyAnnouncement, phaseLabels } from "./announcement-fields";
+import { ApprovedSlides } from "./approved-slides";
 import css from "./weekly-review.module.css";
 
 type Panel = "approve" | "import" | "edit" | "remove" | "date" | "copy";
 type Props = {
+  slides?: boolean;
   initial: WeekAnnouncements; maxDay: string; currentDay: string;
   preview?: {
     run: typeof editWeeklyAnnouncements;
@@ -33,7 +35,7 @@ function reviewState(week:WeekAnnouncements, current:string):[MessageKey, Messag
   return [week.approvedAt ? "adsEditAgain" : "adsAwait",week.editor ? "adsPass" : "adsApprovalAccess"];
 }
 
-export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,preview}:Props) {
+export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,preview,slides}:Props) {
   const { t, locale } = useLanguage();
   const [week,setWeek]=useState(initial);
   const [panel,setPanel]=useState<Panel>();
@@ -173,6 +175,9 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,preview}:Pr
       {canShare && <button className={css.primary} onClick={copyReview}><Copy size={16} aria-hidden/>{t("adsShare")}</button>}
       {canImport && !rows.length && <button className={css.primary} onClick={()=>open("import")}>{t("adsImport")}</button>}
     </section>
+    {slides && !preview && approved && week.approvedAt && (
+      <ApprovedSlides key={week.day + ":" + week.revision} day={week.day} revision={week.revision} />
+    )}
     {message && <p id="ads-result" role="status" className={css.result}>{t(message)}</p>}
     {manualLink && <input aria-label={t("adsReviewLink")} readOnly value={manualLink} onFocus={e=>e.target.select()}/>}
     <div className={css.listHeading}>
