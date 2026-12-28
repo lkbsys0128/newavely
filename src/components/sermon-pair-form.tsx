@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, FileCheck2, FileText, LoaderCircle, PencilLine, Upload } from "lucide-react";
+import { Check, ChevronDown, ClipboardPaste, FileCheck2, FileText, LoaderCircle, PencilLine, Upload } from "lucide-react";
 import type { MessageKey } from "@/lib/i18n";
 import { reviewSermonPair, type SermonPair } from "@/lib/sermon-submission";
 import type { SermonInput } from "@/lib/sermons";
@@ -9,7 +9,7 @@ import { useLanguage } from "./language-provider";
 import { AiSkillGuide } from "./ai-skill-guide";
 import styles from "./sermon-workflow.module.css";
 
-const slots = { manuscript: "pdfManuscript", group: "pdfGroup" } as const;
+const slots = { manuscript: "pairManuscript", group: "pairGroup" } as const;
 type Slot = keyof typeof slots;
 
 export function SermonPairForm({ initial, pending, onDirty, submit, manual }: {
@@ -21,13 +21,22 @@ export function SermonPairForm({ initial, pending, onDirty, submit, manual }: {
   const [date, setDate] = useState(initial.date);
   const [preacher, setPreacher] = useState(initial.preacher);
   const [files, setFiles] = useState<Partial<Pick<SermonPair, Slot>>>({});
+  const [pasting, setPasting] = useState({ manuscript: false, group: false });
+  const [texts, setTexts] = useState({ manuscript: "", group: "" });
   const [error, setError] = useState<MessageKey>();
   const [saved, setSaved] = useState(false);
   const [reading, setReading] = useState<Slot>();
   const input = useRef<HTMLInputElement>(null);
   const target = useRef<Slot>("manuscript");
-  const pair = useMemo(() => files.manuscript && files.group ?
-    { date, preacher, manuscript: files.manuscript, group: files.group } : undefined, [date, preacher, files]);
+  const pair = useMemo(() => {
+    function source(slot: Slot) {
+      if (!pasting[slot]) return files[slot];
+      const text = texts[slot];
+      return text.length <= 60000 && text.trim() ? { filename: "", text } : undefined;
+    }
+    const manuscript = source("manuscript"), group = source("group");
+    if (manuscript && group) return { date, preacher, manuscript, group };
+  }, [date, preacher, files, pasting, texts]);
   const review = useMemo(() => pair && reviewSermonPair(pair), [pair]);
   const data = review?.data;
   function changed() {
@@ -69,15 +78,40 @@ export function SermonPairForm({ initial, pending, onDirty, submit, manual }: {
       <div className={styles.uploads}>
         {(["manuscript", "group"] as const).map(slot => {
           const current = files[slot];
-          const Icon = reading === slot ? LoaderCircle : current ? FileCheck2 : FileText;
-          return <button type="button" key={slot} onClick={() => { target.current = slot; input.current?.click(); }}>
-            <Icon size={22} aria-hidden />
-            <span>{t(slots[slot])}
-              {current && <small>{current.filename}</small>}
-              {reading === slot && <small role="status">{t("pdfReading")}</small>}
-            </span>
-            {current ? <PencilLine size={16} aria-hidden /> : <Upload size={16} aria-hidden />}
-          </button>;
+          const Icon = reading === slot ? LoaderCircle : current ? FileCheck2 : Upload;
+          const label = t(slots[slot]);
+          return <div className={styles.source} key={slot}>
+            <div className={styles.sourceHeading}>
+              <strong>{label}</strong>
+              <div className={styles.sourceModes} role="group" aria-label={label}>
+                {[false, true].map(text => <button key={String(text)} type="button"
+                  aria-pressed={pasting[slot] === text} onClick={() => {
+                    if (pasting[slot] === text) return;
+                    changed();
+                    setPasting(old => ({ ...old, [slot]: text }));
+                  }}>
+                  {text ? <ClipboardPaste size={16} aria-hidden /> : <FileText size={16} aria-hidden />}
+                  {text ? t("pairPaste") : "PDF"}
+                </button>)}
+              </div>
+            </div>
+            {pasting[slot] ? <>
+              <textarea aria-label={label} rows={slot === "group" ? 7 : 5} required
+                placeholder={t(slot === "group" ? "pairGroupExample" : "pairManuscriptExample")}
+                value={texts[slot]} onChange={event => {
+                  const text = event.target.value;
+                  changed();
+                  setTexts(old => ({ ...old, [slot]: text }));
+                }} />
+              {texts[slot].length > 60000 && <small role="alert" className={styles.pairProblem}>{t("pairTextLimit")}</small>}
+            </> : <button type="button" className={styles.fileSelect}
+              aria-label={label + " · " + (current?.filename ?? t("pairChoose"))}
+              onClick={() => { target.current = slot; input.current?.click(); }}>
+              <Icon size={18} aria-hidden />
+              <span>{reading === slot ? t("pdfReading") : current?.filename ?? t("pairChoose")}</span>
+              {current && <PencilLine size={16} aria-hidden />}
+            </button>}
+          </div>;
         })}
       </div>
       {data && <div className={styles.pairReview}>

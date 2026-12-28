@@ -9,10 +9,13 @@ the first date, wrapping at the end. Existing editions retain their assignments
 unless an editor applies the rotation. Change either name directly for a
 one-week exception. Do not send the roster to AI or include it in snapshots.
 
-## Two-PDF submission
+## Paired submission (PDF or pasted text)
 
 In /sermons → 새 설교, verify the upcoming Seattle Sunday and preacher.
-Select the text manuscript and group guide, review the extracted content, and
+Choose a text PDF or paste Korean text independently for each source. Switching
+modes retains both inputs locally; only the active input is submitted. Pasted
+sources have an empty filename and prompt a Sunday check. Include the title
+and Scripture in both texts. Review the content and
 choose 확인 및 제출. This path requires a matching title and Bible passage,
 introduction, numbered points with answers and explanations, and questions.
 Unknown filename dates require visual review. Only the current Sunday and

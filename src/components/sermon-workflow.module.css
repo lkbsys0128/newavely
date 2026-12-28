@@ -1,14 +1,22 @@
-.uploads { display: grid; border-block: 1px solid var(--line); }
-.uploads button {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
-  gap: 14px; padding: 18px 12px; background: transparent; border: 0;
-  color: var(--ink); text-align: start; cursor: pointer; font: inherit; font-weight: var(--font-weight-ui);
+.uploads { display: grid; grid-template-columns: minmax(0, 1fr); border-block: 1px solid var(--line); }
+.source { display: grid; gap: 8px; padding-block: 14px; min-width: 0; }
+.source + .source { border-top: 1px solid var(--line); }
+.sourceHeading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.sourceHeading strong { font-weight: var(--font-weight-ui); }
+.sourceModes { display: inline-flex; gap: 2px; }
+.source button {
+  display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 10px; border: none;
+  border-radius: var(--radius-control); background: transparent; color: var(--secondary-ink);
+  cursor: pointer; font: inherit; font-size: .875rem; font-weight: var(--font-weight-ui);
 }
-.uploads button + button { border-top: 1px solid var(--line); }
-.uploads button:is(:hover,:active) { background: var(--interaction-hover); }
-.uploads svg, .pairReview summary { color: var(--accent); }
-.uploads small { display: block; margin-top: 4px; font-size: .875rem; font-weight: normal; overflow-wrap: anywhere; }
-.uploads small, .pairReview > span { color: var(--secondary-ink); }
+.source button:not(:disabled):is(:hover,:active) { background: var(--interaction-hover); }
+.sourceModes button[aria-pressed=true] { background: var(--interaction-selected); color: var(--interaction-ink); }
+.source .fileSelect { min-width: 0; text-align: start; gap: 10px; color: var(--highlight-ink); background: var(--surface); }
+.fileSelect svg { flex: none; }
+.fileSelect span { flex: 1; overflow-wrap: anywhere; }
+.fields .source textarea { min-width: 0; width: 100%; font-size: 1rem; line-height: 1.55; resize: vertical; }
+.pairReview summary { color: var(--accent); }
+.pairReview > span { color: var(--secondary-ink); }
 .pairReview { min-width: 0; overflow-wrap: anywhere; }
 .pairReview h2 { font-size: 1.25rem; font-weight: var(--font-weight-ui); margin: 0 0 6px; }
 .pairReview small { display: block; margin-top: 8px; }
