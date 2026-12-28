@@ -4,7 +4,11 @@ import { emptyBulletinContent, isScriptureRow, isWorshipPraiseRow, newBulletinRo
 
 type Fields = { body: string; title?: string; url?: string };
 type SyncValue = Fields | null;
-type Entry = { rowId: string; base: SyncValue; dismissed?: SyncValue };
+export type SermonSubmission = {
+  output?: string; completed?: string;
+  attempts: { at: number; state: "running" | "failed" | "done"; usage?: unknown[] }[];
+};
+type Entry = { rowId: string; base: SyncValue; dismissed?: SyncValue; submission?: SermonSubmission };
 export type BulletinSyncHistory = Record<string, Entry>;
 export type BulletinSyncChoice = "keep" | "replace";
 export type BulletinSyncConflict = {

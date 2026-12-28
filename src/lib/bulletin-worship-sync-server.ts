@@ -13,7 +13,7 @@ import { reconcileBulletinWorship, type BulletinSyncChoice, type BulletinSyncCon
   type BulletinSyncHistory, type BulletinWorshipSources } from "./bulletin-worship-sync";
 
 type CheckedAds = Awaited<ReturnType<typeof effectiveAnnouncements>>;
-type Snapshot = {
+export type BulletinSyncSnapshot = {
   source: {
     sermon: { id: string; version: number; title: string; passage: string; url: string } | null;
     adsDigest: string | null;
@@ -50,7 +50,7 @@ export async function syncBulletinWorshipDraft(day: string, options: SyncOptions
     for (let attempt = 0; attempt < 3; attempt++) {
       const read = await db.rpc("read_bulletin_worship_sync", { p_day: day });
       if (read.error) return { error: "unavailable" };
-      const snapshot = read.data as Snapshot | null;
+      const snapshot = read.data as BulletinSyncSnapshot | null;
       if (!snapshot) return { error: "closed" };
       if (snapshot.draft?.imageOnly) return { error: "image" };
       const { source, draft, history } = snapshot;
