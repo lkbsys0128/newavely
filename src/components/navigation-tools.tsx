@@ -199,7 +199,7 @@ export function NavigationMenu({ items, signedIn, authEnabled, initialTextSize, 
   }, [signedIn, authEnabled, router]);
 
   const account = <NavigationAccount signedIn={accountSignedIn} authEnabled={authEnabled} onNavigate={closeMenu} />;
-  return (
+  return <>
     <NavigationRegion as="aside" className="sidebar" label="mainMenu">
       <div className="brand-header">
         <div className="navigation-tools header-menu-tools">
@@ -208,9 +208,6 @@ export function NavigationMenu({ items, signedIn, authEnabled, initialTextSize, 
             aria-controls="navigation-panel" aria-haspopup="dialog" onClick={toggleMenu}>
             {mode === "desktop" ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
           </button>
-          <Suspense fallback={null}>
-            <PageHelp items={visibleItems} signedIn={accountSignedIn} closeMenu={closeMenu} />
-          </Suspense>
         </div>
         <NavigationBrand onNavigate={closeMenu} />
         <div className="navigation-tools header-account-tool header-actions">
@@ -235,5 +232,8 @@ export function NavigationMenu({ items, signedIn, authEnabled, initialTextSize, 
           expanded={preferencesOpen} onToggle={() => setPreferencesOpen(value => !value)} />
       </dialog>
     </NavigationRegion>
-  );
+    <Suspense fallback={null}>
+      <PageHelp items={visibleItems} signedIn={accountSignedIn} closeMenu={closeMenu} />
+    </Suspense>
+  </>;
 }
