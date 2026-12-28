@@ -137,7 +137,19 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
       unavailable={state === "error"} inspector={null} accounts={user.role === "admin" ? <PermissionAccounts
         user={user} members={sampleMembers} groups={sampleGroups} unregistered={null} /> : null} /></main>;
   }
-  if (view === "sermons") return <main className="main-content"><SermonManager today={seattleDate()} initial={[]} /></main>;
+  if (view === "sermons") {
+    const samples = [
+      ["2026-12-27", "시작되는 새로운 삶", "김예시 목사"],
+      ["2026-12-13", "작은 순종으로 들어오는 빛", "박예시 목사"],
+      ["2026-12-06", "어둠 속에서 시작되는 빛", "김예시 목사"],
+      ["2026-11-29", "감사를 배우는 시간", "김예시 목사"],
+    ];
+    if (state === "long") samples.splice(1, 0, ["2026-12-20", "긴 기다림 속에서도 사랑으로 서로를 돌보는 공동체의 소망", "Example Guest Speaker With A Long Name"]);
+    return <main className="main-content"><SermonManager today={seattleDate()} initial={state === "empty" ? [] :
+      samples.map(([date, title, preacher], i) => ({
+        date, title, preacher, id: "sample-" + i, version: 1, updated_at: date, state: i === 1 ? "draft" : "ready",
+      }))} /></main>;
+  }
   if (view === "unregistered") return <main className="main-content"><UnregisteredAccounts accounts={[
     { auth_user_id: "06400000-0000-4000-8000-000000000001", name: "미승인 테스트 계정", email: "pending@example.test", created_at: "2026-11-30T00:00:00Z", legacy_member_id: null },
   ]} /></main>;
