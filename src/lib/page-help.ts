@@ -138,6 +138,9 @@ const guides = {
     ["먼저 할 일", "날짜 옆 화살표로 주일을 고르고 ‘먼저 할 일’에서 다음 업무를 여세요.", "Do next", "Choose a Sunday with the date arrows and open the task under Do next."],
     ["팀별 준비", "팀을 선택해 자료와 진행 상태를 확인하세요. ‘전체 진행상황’으로 돌아와도 날짜는 유지돼요.", "Team tasks", "Select a team for materials and progress. All progress returns to the same Sunday."],
     ["광고 확정", "광고 슬라이드, 주보, 사회자 대본을 마무리하려면 이번 주 광고가 먼저 확정돼야 해요.", "Approval", "Confirm announcements before finishing the slides, bulletin and host script."]),
+  duty: guide("담당 업무", "Your assignment",
+    ["담당 주일", "선택한 주일의 진행 상태와 인계 메모를 확인하세요.", "Assigned Sunday", "Check the status and handoff note for your task."],
+    ["열람 기간", "배정된 주간에만 업무가 열려요. 변경이 필요하면 관리자에게 문의하세요.", "Access period", "For changes or access outside the assigned weeks, ask an administrator."]),
   script: guide("사회자 대본", "Host script",
     ["예배 전", "해당 주일의 공개본을 열고 호명할 이름과 시간, 장소를 확인하세요.", "Before worship", "Open the published script for your Sunday and check names, times and locations."],
     ["전체 화면", "‘전체 화면’을 누르면 본문만 보여요. 본문을 한 번 누르면 닫기 버튼이 나타나요.", "Full screen", "Select Full screen to read just the text. Tap the text to show the close button."]),
@@ -235,12 +238,18 @@ export function pageHelp(path: string, query: Query, items: readonly NavItem[], 
   if (path === "/worship/preview/bulletin-sync" || (path === "/bulletin" && member && query.get("worshipSync") === "1")) return guides.sync;
   if (path === "/worship" || path === "/worship/preview" || path.startsWith("/worship/teams/")) {
     const team = parseWorshipTeam(path === "/worship/preview" ? query.get("team") ?? undefined : path.split("/")[3]);
+    if (mode === "duty" && query.get("task") !== "script") return guides.duty;
     if (team === "music") return mode === "edit" ? withTip(guides.music, musicEditorTip) : guides.music;
     if (team === "service") return serviceTask(query.get("task"), mode === "edit");
     if (team) return teamGuide(team, false);
     if (query.get("diagnose") === "1") return guides.diagnose;
+    if (query.get("task") === "script" && mode === "duty") return withTip(guides.script, ["지난 사회자 대본", "이전 주일의 공개본을 날짜별로 볼 수 있어요.", "Past host scripts", "Choose a date to read a previous published script."]);
     if (query.get("task") === "script") return mode === "edit" ? withTip(guides.script, scriptEditorTip) : guides.script;
     if (query.get("task") === "sermon") return mode === "edit" ? withTip(guides.sermon, statusTip) : guides.sermon;
+    if (mode === "manage") return guide("이번 주 예배 준비", "Worship preparation",
+      ["담당자 설정", "시작·마지막 주일과 업무를 선택하고 등록 멤버를 검색해 배정하세요.", "Assign a member", "Choose a Sunday range and task, then search for a linked member."],
+      ["변경·해제", "기간과 업무를 다시 선택해 담당자를 바꾸거나 배정을 해제하세요.", "Change an assignment", "Select the dates and task again to replace or remove the assignee."],
+      ["사회자", "담당자는 배정 기간에 지난 주일의 공개 대본도 읽을 수 있어요.", "Hosts", "Hosts can also read past published scripts while assigned."]);
     return guides["/worship"];
   }
   if (path.startsWith("/ministry/")) {

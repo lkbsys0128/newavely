@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { isSunday, shiftWeek, type Task, type Week } from "@/lib/weekly-worship";
 import { parseWorshipTask, parseWorshipTeam, type WorshipPreviewParams } from "@/lib/worship-workspaces";
 import type { Notice } from "@/lib/worship-materials";
+import { DutyReader } from "../duty-reader";
 import { WorshipBoard } from "../worship-board";
 import { emptyWorshipSong, type WorshipMusicPlan } from "@/lib/worship-music";
 import { splitWorshipFlow, worshipPartTone } from "@/lib/worship-song-flow";
@@ -112,6 +113,11 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   if (params.view==="read" && task==="script" && !wrongWeek && params.pending!=="1") {
     const {text}=draftFromAnnouncements(notices,{...hostFields(day,week.sermonInfo),source:"sample"},"all","",true);
     week.tasks.script={...sample("done","정유진","14:05"),basis:"sample",published:text};
+  }
+  if (params.view==="host" && task==="script") {
+    const {text}=draftFromAnnouncements(notices,{...hostFields(day,week.sermonInfo),source:"sample"},"all","",true);
+    return <main className="main-content"><DutyReader preview initial={{task, day, assigned:[current],
+      history:[shiftWeek(current,-1),shiftWeek(current,-2)], published:params.pending==="1"?null:text}} /></main>;
   }
   // Exercise the same validation and fallback paths with fictitious data only.
   let scriptSample;

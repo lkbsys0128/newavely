@@ -29,6 +29,9 @@ import type { WorshipMusicPlan } from "@/lib/worship-music";
 import type { WorshipSongExport, WorshipSongExportList } from "@/lib/worship-song-export";
 import css from "./worship.module.css";
 
+import type { Slot } from "@/lib/worship-duties";
+import { DutyManager } from "./duty-manager";
+
 const symbols = { done:CircleCheck, todo:Circle, working:CircleDashed, review:Clock3 };
 
 function fields(task?:Task):Update {
@@ -37,6 +40,7 @@ function fields(task?:Task):Update {
 
 type BoardProps = {
   initial: Week;
+  roster?: Slot[] | null;
   current: string;
   team?: WorshipTeam;
   task?: Step;
@@ -58,7 +62,7 @@ function taskFields(week: Week, key: Step) {
   return value;
 }
 
-export function WorshipBoard({ initial, current, team, task, musicPlan, songExports, previewSongs,
+export function WorshipBoard({ initial, current, roster, team, task, musicPlan, songExports, previewSongs,
   preview, previewParams, scriptSample, shortcuts = [], permittedTeams, canDiagnose = false, canSyncBulletin = false }: BoardProps) {
   const { locale, t } = useLanguage();
   const [savedTask, setSavedTask] = useState<Step>();
@@ -336,7 +340,7 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
   const heading = team ? worshipTeams[team].title : task ? (task === "script" ? "wwScriptText" : labels[task][0]) : "wwProgressTitle";
   const helpEditable = team === "music" ? canEditSetlist : editor && (!hostPage || isCurrent);
   return <div className={`${css.board} ${dashboard ? css.dashboard : ""}`} lang={locale}
-    data-help-mode={helpEditable ? "edit" : undefined}
+    data-help-mode={dashboard && week.canManageOpening && day >= current ? "manage" : helpEditable ? "edit" : undefined}
     aria-busy={busy} data-editor-active={editor && open ? "true" : undefined}>
     <header>
       {!dashboard && !scopedTeam && <nav className={css.workspaceNav} aria-label={t("wwProgressTitle")}>
@@ -399,6 +403,8 @@ export function WorshipBoard({ initial, current, team, task, musicPlan, songExpo
       {error && (!open || (hostPage && !editor)) && <p role="alert">{t(error)}</p>}
     </header>
 
+    {dashboard && week.canManageOpening && day >= current && (preview || roster !== undefined) &&
+      <DutyManager current={current} day={day} initial={roster ?? null} preview={!!preview} />}
     {dashboard && <WorshipOverview week={week} current={current} hrefFor={hrefFor} beforeNavigate={beforeNavigate} />}
     {team && <WorshipTeamShortcuts team={team} shortcuts={shortcuts} day={day} preview={!!preview} beforeNavigate={beforeNavigate} />}
     {musicPlan && <WorshipMusicEditor initial={musicPlan} previous={tasks.music} original={week.links?.music}
