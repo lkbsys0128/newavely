@@ -78,6 +78,8 @@ test("the public privacy policy renders the operational retention and AI notice 
     const content = $("main").text();
     assert.equal($("main").attr("lang"), locale);
     assert.ok(content.includes(sharing));
+    assert.ok(content.includes(locale === "ko" ? "출석과 관계없이 공유 당시부터 같은 순" : "regardless of attendance"));
+    assert.ok(content.includes(locale === "ko" ? "수정해도 기한은 늘지 않습니다" : "Editing does not extend it"));
     assert.ok(content.includes(archive));
     assert.ok(content.includes(automaticDeletion));
     assert.ok(content.includes(backup));

@@ -9,6 +9,7 @@ import type { Actor, GroupMember, Session, Sessions, Topic } from "@/lib/member-
 import { MemberAvatar } from "../member-avatar";
 import { useLanguage } from "../language-provider";
 import { Heading, Row, Status, useMutation, usePrivate } from "./common";
+import { GroupPrayerPanel } from "./group-prayers";
 
 const states = {
   waiting: "mxWaiting",
@@ -203,6 +204,7 @@ export function Gatherings({
         <>
           {myGroup && !listing.data.groupName && <p>{t("mxNoGroup")}</p>}
           {myGroup && items.filter(s => s.today).map(sessionRow)}
+          {myGroup && listing.data.groupName && <GroupPrayerPanel key={listing.data.groupName} actor={actor} />}
           {myGroup && listing.data.groupMembers && <GroupMembers members={listing.data.groupMembers} />}
           {myGroup && items.some(s => !s.today) && <h2>{t("mxGroupMeetings")}</h2>}
           {!items.length && (!myGroup || listing.data.groupName) && <p>{t(shared ? "mxNoSessions" : "mxNone")}</p>}
@@ -305,7 +307,7 @@ function Checkin({
               <Check aria-hidden />
               {t("mxConfirmed")}
             </p>
-            {canReadPrayers(s) && <p>{t("mxConfirmedSub")}</p>}
+            {s.kind !== "group" && canReadPrayers(s) && <p>{t("mxConfirmedSub")}</p>}
           </>
         ) : s.state === "open" && s.eligible ? (
           enter ? (
@@ -346,6 +348,11 @@ function Checkin({
       </div>
       {worship ? (
         <Row icon={CalendarCheck} title={t("mxWorshipDone")} href="/space/attendance" />
+      ) : s.kind === "group" ? (
+        <>
+          {s.eligible && <GroupPrayerPanel actor={actor} />}
+          {!sharingEnded && canReadPrayers(s) && <Row icon={LockKeyhole} title={t("mxGroupLegacy")} onClick={read} />}
+        </>
       ) : sharingEnded ? (
         <small>{t("mxSharingEnded")}</small>
       ) : canReadPrayers(s) ? (

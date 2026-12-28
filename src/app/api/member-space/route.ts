@@ -2,7 +2,7 @@ import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { spaceEnabled, readViewer } from "@/lib/supabase/member-space";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { NextResponse } from "next/server";
-import { isHistoryMonth, noteActions, noteHistoryKinds, meetingActions, prayerAttendanceActions, prayerHistoryKinds, spaceUuid, worshipActions } from "@/lib/member-space";
+import { groupPrayerActions, isHistoryMonth, noteActions, noteHistoryKinds, meetingActions, prayerAttendanceActions, prayerHistoryKinds, spaceUuid, worshipActions } from "@/lib/member-space";
 
 function reply(value: unknown, status = 200) {
   return NextResponse.json(value, {
@@ -33,7 +33,20 @@ export async function POST(request: Request) {
     const dates = op === "prayer_attendance_dates";
     const prayerHistory = op === "my_shared_prayer_history";
     const noteHistory = op === "filtered_archive";
-    if (!notes && !worship && !reopen && !prayerAttendance && !dates && !prayerHistory && !meetingActions.includes(op)) return denied();
+    const groupPrayer = groupPrayerActions.includes(op);
+    if (!notes && !worship && !reopen && !prayerAttendance && !dates && !prayerHistory && !groupPrayer && !meetingActions.includes(op)) return denied();
+    if (groupPrayer) {
+      if (!args || typeof args !== "object" || Array.isArray(args)) return denied();
+      const allowed = op === "group_prayers" ? [] : op === "group_prayer_delete"
+        ? ["id", "revision"] : ["id", "revision", "body", "scope", "consent"];
+      if (Object.keys(args).some(key => !allowed.includes(key))) return denied();
+      if (op === "group_prayer_delete" || "id" in args || "revision" in args) {
+        if (typeof args.id !== "string" || !spaceUuid.test(args.id) ||
+          typeof args.revision !== "string" || !spaceUuid.test(args.revision)) return denied();
+      }
+      if (op === "group_prayer_share" && (args.consent !== true || typeof args.scope !== "string" ||
+        !spaceUuid.test(args.scope) || typeof args.body !== "string" || !args.body.trim() || args.body.length > 1500)) return denied();
+    }
     if ((prayerHistory || noteHistory) && (!isHistoryMonth(args?.month) ||
       !Number.isInteger(args?.offset) || args.offset < 0 || args.offset > 2147483647)) return denied();
     if (prayerHistory && !prayerHistoryKinds.includes(args.kind)) return denied();
@@ -56,7 +69,9 @@ export async function POST(request: Request) {
     const { supabase } = auth;
     const identity = { expected_account: viewer.account, expected_member: viewer.member };
     const input = noteHistory ? { kind: args.kind, month: args.month, query: args.query, offset: args.offset } : args;
-    const { data, error } = prayerHistory
+    const { data, error } = groupPrayer
+      ? await supabase.rpc("my_group_prayers", { ...identity, op, args })
+      : prayerHistory
       ? await supabase.rpc("my_shared_prayer_history", { ...identity, p_kind: args.kind, p_offset: args.offset, p_month: args.month ?? null })
       : dates
       ? await supabase.rpc("prayer_attendance_dates", { ...identity, target_member: args.target })

@@ -21,6 +21,10 @@ export type Session = {
   state: "waiting" | "open" | "limited" | "closed" | "revoked" | "cancelled";
 };
 export type GroupMember = { name: string; avatar: unknown; self: boolean; leader: boolean };
+export type GroupPrayer = Pick<GroupMember, "name" | "avatar"> & {
+  id: string; revision: string | null; body: string; until: string;
+};
+export type GroupPrayers = { groupName?: string; scope?: string; now?: string; items: GroupPrayer[] };
 export type Sessions = { groupName: string | null; groupMembers?: GroupMember[]; items: Session[] };
 export type Note = {
   applications?: import("./sermon-applications").Application[];
@@ -52,7 +56,7 @@ export function noteArchivePath(kind: NoteHistoryKind = "all") {
 export const prayerHistoryPageSize = 8;
 export type PrayerHistory = {
   counts: Record<PrayerHistoryKind, number>;
-  items: { session: string; date: string; groupName: string | null; body: string }[];
+  items: { session: string; date: string; groupName: string | null; body: string; groupRevision?: string }[];
   more: boolean;
 };
 export type Visit = { date: string; title: string | null; status: "present" | "absent" | "excused" };
@@ -68,6 +72,7 @@ export function isHistoryMonth(value: unknown) {
   return value == null || (typeof value === "string" && value.length === 7 && /^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$/.test(value));
 }
 export const worshipActions = ["worship_status", "worship_check"];
+export const groupPrayerActions = ["group_prayers", "group_prayer_share", "group_prayer_delete"];
 export const prayerAttendanceActions = [
   "prayer_attendance_view",
   "prayer_attendance_find",

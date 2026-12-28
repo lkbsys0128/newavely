@@ -281,6 +281,84 @@
   margin-bottom: 20px;
   border-block: 1px solid var(--line);
 }
+.mx .mx-group-prayers { margin-block: 16px 24px; }
+.mx .mx-prayer-history .mx-history-filters button {
+  flex-wrap: wrap;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--mx-secondary);
+  padding: 10px 12px;
+  min-height: 48px;
+}
+.mx .mx-prayer-history .mx-history-filters button:hover { background: var(--interaction-hover); }
+.mx .mx-prayer-history .mx-history-filters button[aria-pressed="true"] {
+  color: var(--accent);
+  box-shadow: inset 0 -2px currentColor;
+}
+.mx .mx-prayer-history .mx-group-prayers {
+  margin-block: 0 12px;
+  border-top: none;
+}
+.mx .mx-prayer-history-list li:last-child { border-bottom: 0; }
+.mx .mx-group-prayers > summary {
+  min-height: 56px;
+  padding-inline: 8px;
+  font-size: 1.0625rem;
+}
+.mx .mx-group-prayers > summary:hover { background: var(--interaction-hover); }
+.mx .mx-group-prayers > summary span {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+.mx .mx-group-prayers[open] summary span svg { transform: none; }
+.mx .mx-group-prayers summary span svg { color: var(--accent); }
+.mx .mx-group-toolbar, .mx .mx-group-toolbar > div, .mx .mx-group-submit {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.mx .mx-group-toolbar { padding: 0 0 12px 8px; }
+.mx .mx-group-toolbar > div { margin-inline-start: auto; gap: 4px; }
+.mx .mx-group-prayers .action-icon {
+  background: none;
+  border: 0;
+  color: var(--mx-secondary);
+  box-shadow: none;
+}
+.mx .mx-group-prayers .mx-primary {
+  width: auto;
+  margin: 0;
+  font-size: .9375rem;
+  padding: 8px 16px;
+}
+.mx .mx-group-prayers .mx-topic { padding: 20px 4px; }
+.mx .mx-group-byline {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.mx .mx-group-byline .member-avatar { width: 40px; height: 40px; }
+.mx .mx-group-byline h3 { font-size: 1rem; margin: 0; }
+.mx .mx-group-byline small, .mx .mx-group-toolbar small { font-size: .8125rem; }
+.mx .mx-group-byline .action-options-panel button { justify-content: start; }
+.mx button.mx-group-delete { color: var(--danger); }
+.mx .mx-group-editor {
+  padding: 4px 4px 20px;
+  margin-top: 0;
+  gap: 12px;
+}
+.mx .mx-group-editor label { margin: 0; gap: 8px 12px; line-height: 1.55; }
+.mx .mx-group-editor label:first-child span { color: var(--ink); font-weight: var(--font-weight-ui); }
+.mx .mx-group-submit { justify-content: end; }
+.mx .mx-group-submit > button:first-child { color: var(--mx-secondary); }
+.mx .mx-group-prayers > p { margin: 12px 8px 24px; }
+@media (max-width: 360px) {
+  .mx .mx-group-toolbar .mx-primary { padding-inline: 12px; }
+}
 .mx .mx-worship-panel:not([hidden]) {
   padding-inline-start: 12px;
   border-inline-start: 2px solid var(--interaction-selected-border);

@@ -141,6 +141,14 @@ test("member API validates the current viewer, rejects stale tabs and never forw
     assert.deepEqual(calls.at(-1), [op === "reflection" ? "my_sermon_notes" : "my_gatherings", op, "a", "m"]);
   }
   const prayer = "00000000-0000-4000-8000-000000000001";
+  const groupPost = { scope: prayer, consent: true, body: "Synthetic topic" };
+  for (const invalid of [{ consent:false }, { body:" " }, { revision:prayer }, { member:prayer }, { scope:null }]) {
+    assert.equal((await send("group_prayer_share","same-origin",{...groupPost,...invalid})).status,403);
+  }
+  assert.equal((await send("group_prayer_delete")).status,403);
+  assert.equal((await send("group_prayers","same-origin",{group_id:prayer})).status,403);
+  assert.equal((await send("group_prayer_share","same-origin",groupPost)).status,200);
+  assert.deepEqual(calls.at(-1),["my_group_prayers","group_prayer_share","a","m"]);
   assert.equal((await send("prayer_attendance_mark", "same-origin", { prayer })).status, 403);
   assert.equal((await send("prayer_attendance_find", "same-origin", { prayer, purpose: "other", query: "Name" })).status, 403);
   assert.equal((await send("confirm_prayer", "same-origin", { prayer })).status, 403);
