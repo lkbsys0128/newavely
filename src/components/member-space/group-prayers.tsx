@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronDown, Heart, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ChevronDown, Heart, LockKeyhole, Pencil, PenLine, RefreshCw, Trash2 } from "lucide-react";
+import { EditOptions, IconAction } from "../action-tools";
 import type { Actor, GroupPrayer, GroupPrayers } from "@/lib/member-space";
 import { useLanguage } from "../language-provider";
 import { MemberAvatar } from "../member-avatar";
@@ -9,17 +10,26 @@ import { Status, useMutation, usePrivate } from "./common";
 
 type Props = { actor: Actor; onChange?: () => void; version?: number };
 
-export function DeleteGroupPrayer({ actor, id, revision, onChange }: Props & { id: string; revision: string }) {
+type DeleteProps = { id: string; revision: string; onChange: () => void };
+
+function DeleteButton({ id, revision, onChange, mutation }: DeleteProps & { mutation: ReturnType<typeof useMutation> }) {
   const { t } = useLanguage();
-  const { busy, error, run } = useMutation(actor);
+  return (
+    <button type="button" className="mx-group-delete" disabled={mutation.busy} onClick={() => {
+      if (confirm(t("mxGroupDelete"))) void mutation.run("group_prayer_delete", { id, revision }, onChange);
+    }}>
+      <Trash2 size={16} aria-hidden /> {t("mxDelete")}
+    </button>
+  );
+}
+
+export function DeleteGroupPrayer({ actor, ...props }: DeleteProps & { actor: Actor }) {
+  const { t } = useLanguage();
+  const mutation = useMutation(actor);
   return (
     <>
-      <button type="button" disabled={busy} onClick={() => {
-        if (confirm(t("mxGroupDelete"))) void run("group_prayer_delete", { id, revision }, () => onChange?.());
-      }}>
-        <Trash2 size={16} aria-hidden /> {t("mxDelete")}
-      </button>
-      {error && <p role="alert">{t(error)}</p>}
+      <DeleteButton {...props} mutation={mutation} />
+      {mutation.error && <p role="alert">{t(mutation.error)}</p>}
     </>
   );
 }
@@ -27,13 +37,14 @@ export function DeleteGroupPrayer({ actor, id, revision, onChange }: Props & { i
 export function GroupPrayerPanel(props: Props) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<Draft>();
   return (
     <details className="mx-prayer-history-gatherings mx-group-prayers" onToggle={e => setOpen(e.currentTarget.open)}>
       <summary>
         <span><Heart size={18} aria-hidden />{t("mxGroupBoard")}</span>
         <ChevronDown size={18} aria-hidden />
       </summary>
-      {open && <GroupBoard {...props} key={props.version} />}
+      {open && <GroupBoard {...props} key={props.version} draft={draft} setDraft={setDraft} />}
     </details>
   );
 }
@@ -45,11 +56,13 @@ function nextExpiry(data: GroupPrayers) {
   return Math.max(1, Math.min(...data.items.map(item => Date.parse(item.until))) - Date.parse(data.now));
 }
 
-function GroupBoard({ actor, onChange }: Props) {
+function GroupBoard({ actor, onChange, draft, setDraft }: Props & {
+  draft?: Draft; setDraft: (draft?: Draft) => void;
+}) {
   const { locale, t } = useLanguage();
   const listing = usePrivate<GroupPrayers>(actor, "group_prayers", {}, nextExpiry);
-  const { busy, error, run } = useMutation(actor);
-  const [draft, setDraft] = useState<Draft>();
+  const mutation = useMutation(actor);
+  const { busy, error, run } = mutation;
   const data = listing.data;
   // Reauthorize at the first expiry, using the server clock rather than the phone's date.
   const [expired, setExpired] = useState<GroupPrayers>();
@@ -72,21 +85,25 @@ function GroupBoard({ actor, onChange }: Props) {
   }
   function form(value: Draft) {
     return (
-      <form onSubmit={e => {
+      <form className="mx-group-editor" onSubmit={e => {
         e.preventDefault();
         if (value.consent && value.body.trim()) void run("group_prayer_share", value, changed);
       }}>
-        <label>{t("mxMyPrayer")}
+        <label>
+          <span>{t("mxMyPrayer")} · {data?.groupName}</span>
           <textarea required rows={4} maxLength={1500} autoComplete="off" spellCheck={false}
             value={value.body} disabled={busy} onChange={e => setDraft({ ...value, body: e.target.value })} />
         </label>
+        <small>{t("mxGroupAudience")}</small>
         <label className="mx-consent">
           <input type="checkbox" required checked={value.consent} disabled={busy}
             onChange={e => setDraft({ ...value, consent: e.target.checked })} />
           {t("mxGroupConsent")}
         </label>
-        <button className="mx-primary" disabled={busy || !value.consent || !value.body.trim()}>{t("mxShare")}</button>
-        <button type="button" disabled={busy} onClick={() => setDraft(undefined)}>{t("mxCancel")}</button>
+        <div className="mx-group-submit">
+          <button type="button" disabled={busy} onClick={() => setDraft(undefined)}>{t("mxCancel")}</button>
+          <button className="mx-primary" disabled={busy || !value.consent || !value.body.trim()}>{t("mxShare")}</button>
+        </div>
         {error && <p role="alert">{t(error)}</p>}
       </form>
     );
@@ -95,31 +112,42 @@ function GroupBoard({ actor, onChange }: Props) {
     const { id, revision, body } = item;
     return (
       <article className="mx-topic" key={id}>
-        <div className="mx-topic-line">
-          <h2><MemberAvatar value={item.avatar} /><span>{item.name}</span></h2>
-          {revision && !editor && <button type="button" onClick={() => setDraft({ scope, id, revision, body, consent: false })}>
-            {t("mxEdit")}
-          </button>}
+        <div className="mx-group-byline">
+          <MemberAvatar value={item.avatar} />
+          <div>
+            <h3>{item.name}</h3>
+            <small><time dateTime={item.until}>{t("mxGroupUntil")} {new Date(item.until).toLocaleString(locale, {
+              timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+            })}</time></small>
+          </div>
+          {revision && !editor && (
+            <EditOptions label={t("mxMyPrayer")} disabled={busy}>
+              <button type="button" onClick={() => setDraft({ scope, id, revision, body, consent: false })}>
+                <Pencil size={16} aria-hidden />{t("mxEdit")}
+              </button>
+              <DeleteButton id={id} revision={revision} onChange={changed} mutation={mutation} />
+            </EditOptions>
+          )}
         </div>
-        <small>{t("mxUntil")} · <time dateTime={item.until}>{new Date(item.until).toLocaleString(locale, {
-          timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
-        })}</time></small>
         {editor?.id === id ? form(editor) : <p className="mx-body">{body}</p>}
-        {revision && !editor && <DeleteGroupPrayer actor={actor} id={id} revision={revision} onChange={changed} />}
       </article>
     );
   }
   return (
     <>
-      <div className="mx-tools">
-        <strong>{data.groupName}</strong>
-        <button type="button" disabled={busy} onClick={listing.reload}><RefreshCw size={16} aria-hidden />{t("mxRefresh")}</button>
+      <div className="mx-group-toolbar">
+        <small><LockKeyhole size={14} aria-hidden />{t("mxGroupVisibility")}</small>
+        <div>
+          <IconAction label={t("mxRefresh")} disabled={busy} onClick={listing.reload}><RefreshCw size={17} aria-hidden /></IconAction>
+          {!editor && <button type="button" className="mx-primary" disabled={busy}
+            onClick={() => setDraft({ scope, body: "", consent: false })}>
+            <PenLine size={17} aria-hidden />{t("mxGroupWrite")}
+          </button>}
+        </div>
       </div>
-      <small>{t("mxGroupAudience")}</small>
       {draft && !editor && <p role="status">{t("mxChanged")}</p>}
-      {!editor ? <button type="button" className="mx-primary" onClick={() => setDraft({ scope, body: "", consent: false })}>
-        <Plus size={18} aria-hidden />{t("mxAdd")}
-      </button> : !editor.id && form(editor)}
+      {error && !editor && <p role="alert">{t(error)}</p>}
+      {editor && !editor.id && form(editor)}
       {!data.items.length && !editor && <p>{t("mxNoPrayer")}</p>}
       <div className="mx-topic-list">{data.items.map(topic)}</div>
     </>
