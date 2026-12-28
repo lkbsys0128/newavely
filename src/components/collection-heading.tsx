@@ -1,8 +1,9 @@
 import type { ReactNode, Ref } from "react";
 import { WaveLine } from "./wave-line";
 
-export function CollectionHeading({ title, links, community, children, headingRef }: {
+export function CollectionHeading({ title, links, community, eyebrow, children, headingRef }: {
   title: string;
+  eyebrow?: string;
   links?: boolean;
   community?: boolean;
   children?: ReactNode;
@@ -11,7 +12,7 @@ export function CollectionHeading({ title, links, community, children, headingRe
   return (
     <header className="collection-heading">
       <div>
-        <span lang="en">{links ? "NEWAVE" : community ? "COMMUNITY" : "MY SPACE"}</span>
+        <span lang="en">{eyebrow ?? (links ? "NEWAVE" : community ? "COMMUNITY" : "MY SPACE")}</span>
         <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>{title}</h1>
       </div>
       {links && <WaveLine />}
