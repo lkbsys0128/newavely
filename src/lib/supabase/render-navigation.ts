@@ -11,7 +11,7 @@ import { hasSupabaseEnv } from "./env";
 import { renderAccess } from "./individual-access";
 import { spaceEnabled } from "./member-space";
 import { getRequestAuth } from "./request-auth";
-import { readWorshipTeamAssignments } from "./worship-team-access";
+import { myWorshipAccess } from "./worship-team-access";
 
 async function getCurrentNavState(): Promise<{ role: Role | null; signedIn: boolean; inboxMember?: string }> {
   const signedOut = { role: null, signedIn: false };
@@ -34,11 +34,13 @@ export const getRenderNavigation = cache(async () => {
   const viewer = await getCurrentNavState();
   const { role } = viewer;
   const baseItems = getVisibleNavItems(role, [], spaceEnabled);
-  const [access, teams]: [IndividualKey[], WorshipTeam[] | null] = await Promise.all([
+  const [access, worship]: [IndividualKey[], Awaited<ReturnType<typeof myWorshipAccess>>] = await Promise.all([
     role ? renderAccess() : [],
-    role && !baseItems.some(item => item.href === "/worship") ? readWorshipTeamAssignments() : null,
+    role && !baseItems.some(item => item.href === "/worship") ? myWorshipAccess() : null,
   ]);
-  const items = access.length || teams?.length ? getVisibleNavItems(role, access, spaceEnabled, teams ?? []) : baseItems;
+  const teams = worship?.teams;
+  const items = worship?.duties.length ? getVisibleNavItems(role, access, spaceEnabled, teams ?? [], worship.duties)
+    : access.length || teams?.length ? getVisibleNavItems(role, access, spaceEnabled, teams ?? []) : baseItems;
   return { ...viewer, items, access };
 });
 

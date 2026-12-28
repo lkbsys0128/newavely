@@ -3,14 +3,16 @@ import { LocalizedText } from "@/components/language-provider";
 import { seattleDate } from "@/lib/prayer-meetings";
 import { upcomingSunday } from "@/lib/sermons";
 import { getRenderNavigation, worshipTeamShortcutPaths } from "@/lib/supabase/render-navigation";
-import { readWorshipTeamAssignments } from "@/lib/supabase/worship-team-access";
+import { myWorshipAccess } from "@/lib/supabase/worship-team-access";
 import { isSunday } from "@/lib/weekly-worship";
-import { parseWorshipTask, worshipHref, type WorshipTeam } from "@/lib/worship-workspaces";
+import { parseWorshipTask, worshipTaskView, worshipHref, type WorshipTeam } from "@/lib/worship-workspaces";
 import { worshipDiagnostics } from "@/lib/worship-diagnostics";
 import { readWorshipTeamWeek, worshipAction } from "./actions";
 import { SourceReport } from "./source-report";
 import { readWorshipMusicPlan } from "./music-actions";
 import { readWorshipSongExportList } from "./song-export-actions";
+import { readDuty, readDutyRoster } from "./duty-actions";
+import { DutyReader } from "./duty-reader";
 import { WorshipBoard } from "./worship-board";
 
 export type WorshipParams = { date?: string; diagnose?: string; task?: string };
@@ -23,10 +25,23 @@ export async function WorshipWorkspace({ params, team }: { params: WorshipParams
   if (requested && (typeof date !== "string" || !isSunday(date))) notFound();
   const current = upcomingSunday(seattleDate());
   const day = typeof date === "string" && isSunday(date) ? date : current;
+  // Resolve isolated duty links without requesting a full board or loading other team tools.
+  if (task && !requested) {
+    const item = (await getRenderNavigation()).items.find(i => i.href === "/worship");
+    if (item?.duties && !(team && item.worshipTeams?.includes(team))) {
+      const entry = await readDuty({ task, day });
+      if (!entry) redirect("/");
+      return <main className="main-content"><DutyReader initial={entry} /></main>;
+    }
+  }
   let result = await worshipAction({ day });
   let permittedTeams: WorshipTeam[] | undefined;
-  if ("error" in result && result.error === "wwForbidden" && !requested && (!task || team)) {
-    const assigned = await readWorshipTeamAssignments();
+  if ("error" in result && result.error === "wwForbidden" && !requested) {
+    const access = await myWorshipAccess();
+    const assigned = access?.teams;
+    const first = access?.duties[0];
+    if (task && !team) redirect("/");
+    if (!team && !task && first && !assigned?.length) redirect(worshipHref(worshipTaskView(first.task), first.day));
     if (team && assigned?.includes(team)) {
       permittedTeams = assigned;
       result = await readWorshipTeamWeek(day, team);
@@ -45,6 +60,7 @@ export async function WorshipWorkspace({ params, team }: { params: WorshipParams
     if (!diagnostics?.report) notFound();
     return <main className="main-content"><SourceReport day={day} report={diagnostics.report} /></main>;
   }
+  const roster = !task && !team && result.week.canManageOpening && day >= current ? await readDutyRoster() : undefined;
   const showTeamShortcuts = team === "welcome" || team === "groups" || team === "admin";
   const checkBulletinAccess = team === "service" && day >= current && result.week.canBulletin;
   const navigation = showTeamShortcuts || checkBulletinAccess ? await getRenderNavigation() : null;
@@ -54,7 +70,7 @@ export async function WorshipWorkspace({ params, team }: { params: WorshipParams
   const music = team === "music" ? await readWorshipMusicPlan(day) : null;
   const songExports = team === "service" ? await readWorshipSongExportList(day) : null;
   return <main className="main-content">
-    <WorshipBoard key={`${day}:${team ?? ""}:${task ?? ""}`} initial={result.week} current={current}
+    <WorshipBoard key={`${day}:${team ?? ""}:${task ?? ""}`} initial={result.week} current={current} roster={roster}
       team={team} task={task} musicPlan={music && "plan" in music ? music.plan : undefined} songExports={songExports ?? undefined}
       canSyncBulletin={canSyncBulletin} shortcuts={shortcuts} permittedTeams={permittedTeams} canDiagnose={!!diagnostics} />
   </main>;

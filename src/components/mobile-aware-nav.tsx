@@ -11,7 +11,8 @@ import {
 import { getActiveNavHref, groupNavItems, visibleWorshipTeams, type NavItem } from "@/lib/navigation";
 import { useLanguage } from "@/components/language-provider";
 import { navMessageKeys } from "@/lib/i18n";
-import { ministryTeamHref, worshipHref, worshipTeamForPath, worshipTeams, type WorshipTeam } from "@/lib/worship-workspaces";
+import { labels } from "@/lib/weekly-worship";
+import { ministryTeamHref, worshipTaskView, worshipHref, worshipTeamForPath, worshipTeams, type WorshipTeam } from "@/lib/worship-workspaces";
 
 const navIcons: Record<string, LucideIcon> = {
   "/": House,
@@ -143,6 +144,15 @@ function NavigationList({ items, onNavigate, date, task }: NavProps & { date?: s
             </div>
           )}
           <div className="nav-purpose-items">
+            {section.id === "ministry" && worshipItem?.duties?.map(duty => {
+              const Icon = duty.task === "script" ? Mic : ListChecks;
+              return <Link key={duty.task + duty.day} href={worshipHref(worshipTaskView(duty.task), duty.day)}
+                aria-current={activeHref === "/worship" && task === duty.task && date === duty.day ? "page" : undefined}
+                prefetch={false} onNavigate={onNavigate}>
+                <Icon className="nav-icon" size={22} strokeWidth={1.75} aria-hidden="true" />
+                <span>{t(duty.task === "script" ? "wwScriptText" : labels[duty.task][0])} · {duty.day.slice(5).replace("-", "/")}</span>
+              </Link>;
+            })}
             {section.id === "ministry" && canViewWorshipOverview && (
               <Link href={worshipHref({ task: "script" }, worshipDay)} aria-current={activeHost ? "page" : undefined}
                 prefetch={false} onNavigate={onNavigate}>
