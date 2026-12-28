@@ -101,9 +101,24 @@ bulletin editing or publication rights. Pending accounts cannot submit.
 - Deploy code after the migration. Test complete Preview authoring/import/generation/
   save/publish and public English reading before a separate production decision.
 
+## Server skill routing
+
+Both paired submission and the bulletin editor use the same strict schemas and
+server-side generator. Edit the appropriate skill instead of the full weekly prompt:
+
+| Task | Skill in agent/ | Input beyond the shared title and Scripture reference |
+| --- | --- | --- |
+| sermon | [newavely-english-sermon](../agent/newavely-english-sermon/SKILL.md) | Author's manuscript only |
+| sharing | [newavely-group-sharing](../agent/newavely-group-sharing/SKILL.md) | Introduction, numbered reflections with answers and notes, application questions |
+
+Only announcements still load the general bulletin skill and December 6 layout
+reference, with the date and announcement rows instead of either sermon source.
+Keep the dedicated files traced for /sermons, /bulletin and the preparation API.
+Verify routing with `node --test test/bulletin-generation-client.test.mjs`.
+
 ## Manual AI reliability and limits
 
-AI requests use the maintained repository skill with strict JSON output and domain
+AI requests use the corresponding repository skill with strict JSON output and domain
 validation. The app sends only the requested source section, not member rosters.
 Each request has an idempotent ID and private source snapshot; duplicate submissions
 do not call the provider again. There is one in-flight request per author and a

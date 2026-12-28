@@ -1,7 +1,7 @@
 export const sermonKo = {
-  pairGuideTitle: "설교와 나눔",
+  pairGuideTitle: "영문 설교 번역 · 나눔 자료 생성",
   pairGuideInput: "같은 주일의 설교 원고와 순장 나눔자료가 필요합니다. 제출 전 개인 메모가 없는지 확인해 주세요.",
-  pairGuideProcess: "설교 전문을 영어로 번역하고, 도입·묵상 빈칸·해설·적용 질문을 한영으로 정리해 주보 초안에 반영합니다.",
+  pairGuideProcess: "영문 설교 번역은 원고 전문을 영어로 옮깁니다. 나눔 자료 생성은 순장 자료에서 도입과 해설을 요약하고 묵상 빈칸과 적용 질문을 한영으로 정리합니다. 두 결과를 함께 초안에 반영합니다.",
   pairGuideReview: "주보 담당자가 번역과 해설을 확인하고 게시합니다. 기존 편집과 충돌하면 자동 반영을 중단합니다.",
   pairForbidden: "설교 자료 작성 권한이 필요합니다. 계정과 권한을 확인해 주세요.",
   pairTooLarge: "두 자료의 분량이 너무 많습니다. 불필요한 내용을 줄이거나 직접 작성해 주세요.",
@@ -75,9 +75,9 @@ export const sermonKo = {
   scopeCalendarRead: "공동체 일정 읽기", scopeCalendarManage: "공동체 일정 조회·생성·수정·삭제", scopeLinksRead: "공개 링크 읽기", scopeLinksManage: "공개 링크 조회·관리", scopeFeedback: "피드백 제출 · 본인 피드백 조회", scopeFeedbackManage: "피드백 조회·처리", scopeShared: "공통 통계 및 본인 현황", scopeAudit: "감사 기록 조회",
 };
 export const sermonEn: Record<keyof typeof sermonKo, string> = {
-  pairGuideTitle: "Sermon and discussion",
+  pairGuideTitle: "Sermon translation · Discussion notes",
   pairGuideInput: "Use the manuscript and group guide for the same Sunday. Check for private notes before submitting.",
-  pairGuideProcess: "Translates the full sermon into English and prepares a bilingual introduction, reflection blanks, explanations and application questions in the bulletin draft.",
+  pairGuideProcess: "One skill translates the full sermon into English. The other uses the group guide to summarize the introduction and explanations and prepare bilingual reflection blanks and application questions. Both results go into the same draft.",
   pairGuideReview: "The bulletin editor reviews the translation and notes before publishing. Automation stops if existing edits conflict.",
   pairForbidden: "Check your account and permission to write sermon materials.",
   pairTooLarge: "The combined materials are too long. Shorten the files or use manual entry.",
