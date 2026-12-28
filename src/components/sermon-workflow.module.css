@@ -1,3 +1,27 @@
+.uploads { display: grid; border-block: 1px solid var(--line); }
+.uploads button {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
+  gap: 14px; padding: 18px 12px; background: transparent; border: 0;
+  color: var(--ink); text-align: start; cursor: pointer; font: inherit; font-weight: var(--font-weight-ui);
+}
+.uploads button + button { border-top: 1px solid var(--line); }
+.uploads button:is(:hover,:active) { background: var(--interaction-hover); }
+.uploads svg, .pairReview summary { color: var(--accent); }
+.uploads small { display: block; margin-top: 4px; font-size: .875rem; font-weight: normal; overflow-wrap: anywhere; }
+.uploads small, .pairReview > span { color: var(--secondary-ink); }
+.pairReview { min-width: 0; overflow-wrap: anywhere; }
+.pairReview h2 { font-size: 1.25rem; font-weight: var(--font-weight-ui); margin: 0 0 6px; }
+.pairReview small { display: block; margin-top: 8px; }
+.pairReview summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.pairReview summary::-webkit-details-marker { display: none; }
+.pairReview details[open] summary svg { transform: rotate(180deg); }
+.pairActions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.pairActions button { min-height: 48px; }
+.workspace .pairProblem { margin: 0; color: var(--danger); }
+@media (max-width: 420px) {
+  .pairActions button { width: 100%; justify-content: center; }
+  .pairActions button[type="submit"] { order: -1; }
+}
 .pdf, .pdfReview { display: grid; min-width: 0; gap: 12px; overflow-wrap: anywhere; }
 .pdfReview { padding-block: 14px; border-block: 1px solid var(--line); line-height: 1.65; }
 .pdfReview summary { cursor: pointer; padding-block: 8px; color: var(--accent); }
