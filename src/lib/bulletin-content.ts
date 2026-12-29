@@ -30,7 +30,7 @@ export function bulletinReaderSections(content: BulletinContent) {
       : section.rows,
   })).filter(section => section.rows.length > 0);
 }
-export function isPrayerRow(row: BulletinRow) {
+export function isPrayerRow(row: Pick<BulletinRow, "title">) {
   return /^(대표)?기도$/.test(row.title.replace(/\s/g, ""));
 }
 export function isScriptureRow(row: BulletinRow) {
@@ -50,6 +50,12 @@ export function responseSongRow(content: BulletinContent) {
 export function isNextPrayerRow(row: BulletinRow) {
   return row.title.replace(/\s/g, "") === "다음주기도";
 }
+export function prayerSlot(section: number, row: BulletinRow) {
+  if (section === 0 && isPrayerRow(row)) return "current";
+  if ((section === 0 || section === 4) && isNextPrayerRow(row)) return "next";
+  return null;
+}
+
 export function bulletinNextPrayerPerson(content: BulletinContent, locale: "ko" | "en" = "ko") {
   for (const title of ["예배 순서", "섬기는 사람들"]) {
     const section = content.sections.find(section => section.title === title && section.visible);
