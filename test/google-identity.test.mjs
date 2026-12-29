@@ -83,31 +83,38 @@ test("unknown or missing state, empty credential, or unmounted button never exch
 });
 
 test("Google exchange refreshes the server layout for note fragments and preserves safe return paths", async () => {
-  for (const [current, returnTo, expected] of [
+  for (const [current, returnTo, expected, move] of [
     ["/prayer#notes", "/prayer#notes", ["reload"]],
-    ["/prayer#prayer-program", "/prayer#notes", ["state:/prayer#notes", "reload"]],
+    ["/prayer#notes", "/prayer#notes", ["reload"], "/prayer#prayer-program"],
+    ["/bulletin#notes", "/bulletin?date=2026-12-27#notes", ["reload"], "/bulletin#sharing"],
+    ["/prayer#notes", "/prayer#notes", ["reload"], "/links"],
+    ["/prayer#notes", "/prayer#notes", ["reload"], "unmount"],
+    ["/prayer#prayer-program", "/prayer#notes", ["reload"], "closed"],
     ["/bulletin?date=2026-12-27#notes", "/bulletin?date=2026-12-27#notes", ["reload"]],
     ["/bulletin#notes", "/bulletin?date=2026-12-27#notes", ["replace:/bulletin?date=2026-12-27#notes"]],
     ["/#sign-in", "https://example.invalid/", ["replace:/"]],
   ]) {
     const calls = [];
     const state = { bulletinNote: "2026-12-27" };
-    const { pathname, search, hash } = new URL(current, "https://local.test");
-    let receive;
+    const location = new URL(current, "https://local.test");
+    location.reload = () => calls.push("reload");
+    location.replace = path => calls.push("replace:" + path);
+    let receive, cleanup;
     const { GoogleSignIn } = appModuleLoader({
       globals: {
         process: { env: { NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID: "test.apps.googleusercontent.com" } },
         document: {}, AbortController,
         window: {
-          location: { pathname, search, hash, reload: () => calls.push("reload"), replace: path => calls.push("replace:" + path) },
+          location,
           history: { state, replaceState(data, _, path) { assert.equal(data, state); calls.push("state:" + path); } },
         },
       },
       mocks: {
         react: {
-          useEffect: run => run(), useId: () => "id", useState: value => [value, () => {}],
-          useRef: value => ({ current: value ?? {} }),
+          useEffect: run => { cleanup = run() ?? cleanup; }, useId: () => "id", useState: value => [value, () => {}],
+          useRef: value => ({ current: value ?? { closest: () => ({ open: move !== "closed" }) } }),
         },
+        "@/lib/auth-tab-sync": { notifyAuthChange: event => calls.push(event) },
         "@/components/language-provider": { useLanguage: () => ({ t: key => key, locale: "ko" }) },
         "@/lib/google-identity": {
           isGoogleWebClientId,
@@ -120,8 +127,10 @@ test("Google exchange refreshes the server layout for note fragments and preserv
     })("src/components/google-sign-in.tsx");
     GoogleSignIn({ returnTo });
     receive("fixture", "nonce");
+    if (move === "unmount") cleanup();
+    if (move?.startsWith("/")) location.href = new URL(move, location).href;
     await new Promise(resolve => setImmediate(resolve));
-    assert.deepEqual(calls, expected, current);
+    assert.deepEqual(calls, ["SIGNED_IN", ...expected], current);
   }
 });
 

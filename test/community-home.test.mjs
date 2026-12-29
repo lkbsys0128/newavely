@@ -158,8 +158,11 @@ test("guest login uses the same Google button and first-login help in every acco
 test("the registered home uses a shared read-only view and moves role tools to operations", () => {
   const page = read("../src/app/page.tsx");
   const operations = read("../src/app/operations/overview/page.tsx");
-  assert.match(page, /authPanel=\{<GuestCover edition=\{edition\}/);
-  assert.match(page, /<PublicWeeklyEdition \/>/);
+  assert.match(page, /<AppPageGate data=\{data\}>/);
+  assert.doesNotMatch(page, /authPanel=|<GuestCover|<PublicWeeklyEdition/);
+  const gate = read("../src/components/app-page-gate.tsx");
+  assert.match(gate, /<GuestCover edition=\{/);
+  assert.match(gate, /<PublicWeeklyEdition \/>/);
   assert.match(page, /data.status !== "member-home"[\s\S]*<CommunityHome/);
   assert.match(page, /birthdays=\{data.birthdays\}/);
   assert.doesNotMatch(page, /data\.user\.role|DashboardOverview|OpenCheckIns|getDashboardData/);

@@ -12,7 +12,7 @@
 
 ## 아이콘과 보안
 
-`public/pwa/`의 네 PNG는 기존 `public/newave-icon.png`의 파란 로고를 Quiet Wave 라이트 배경에 배치한 정적 파생 에셋이다. 일반 192/512, Android maskable 512, Apple 180 규격을 분리하여 마스킹 잘림을 방지한다. 기존 로고 파일은 보존한다.
+`public/pwa/newavely-v2-*.png`는 기존 `public/newave-icon.png`의 평면 파란 로고를 Quiet Wave 라이트 배경에 배치한 홈 화면 아이콘이다. 일반 192/512, Android maskable 512, Apple 180 규격을 사용한다. 새 아이콘은 고유한 파일명으로 배포하고, 이미 설치된 앱이 같은 앱으로 인식되도록 manifest 주소와 `id: "/"`를 유지한다.
 
 **온라인 설치 기반만 구현한다.** 서비스 워커, Cache Storage, 오프라인 데이터, 푸시/백그라운드 동기화, 자동 권한 요청은 추가하지 않는다. 최신 설치 기준은 manifest와 HTTPS로 충족할 수 있으며, 비공개 출석·기도제목·노트·인증 응답을 오프라인 캐시에 보관하지 않는 것이 우선이다. 설치로 기존 HTTP 캐시 정책 또는 인증 경계가 바뀌지 않는다.
 

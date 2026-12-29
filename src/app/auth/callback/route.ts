@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
 import { spaceReturnPath } from "@/lib/member-space";
+import { authReturnSignal } from "@/lib/auth-tab-sync";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,9 @@ export async function GET(request: Request) {
       redirectUrl.searchParams.set("auth_error", error.message);
       return NextResponse.redirect(redirectUrl);
     }
+    jar.set(authReturnSignal, "1", {
+      path: "/", sameSite: "lax", secure: requestUrl.protocol === "https:", maxAge: 60,
+    });
   }
 
   return NextResponse.redirect(new URL(code ? destination : "/", request.url));
