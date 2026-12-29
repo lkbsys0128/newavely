@@ -2,6 +2,8 @@
 
 
 import Link from "next/link";
+import type { WeeklyOverview } from "@/app/operations/overview/weekly";
+import weekCss from "./community-week.module.css";
 import { CalendarDays, ChevronLeft, ChevronRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2, Pencil, UserPlus, Settings2, Download, RefreshCw } from "lucide-react";
 import { CollectionHeading } from "./collection-heading";
 import { ResourceCopy } from "./resource-copy";
@@ -12,7 +14,7 @@ import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import { ActionOptions, IconAction } from "@/components/action-tools";
 import { MemberProfilePeek } from "@/components/member-avatar";
-import { formatStatusUpdatedAt, MemberStatusBoard } from "@/components/member-status-board";
+import { formatStatusUpdatedAt } from "@/components/member-status-board";
 import { mergeCommunityCalendarEvents, type BulletinCalendarSource } from "@/lib/community-calendar";
 import { pacificCalendarToday } from "@/lib/bulletin-calendar";
 import {
@@ -174,12 +176,17 @@ function getHostname(url: string) {
 }
 
 export function DashboardOverview({
-  user, ownGroup, attendanceShortcutEvent, memberStatusMessages, metrics, dashboardInsights, summaries, birthdays,
-}: OperationsOverview & { birthdays?: ReactNode }) {
+  user, ownGroup, attendanceShortcutEvent, metrics, dashboardInsights, summaries, weekly, sundays, care, careGroup, unassigned,
+}: OperationsOverview & { weekly?: WeeklyOverview }) {
   const { t } = useLanguage();
-  const attendanceRate = metrics.attendanceEligibleMembers
-    ? Math.round((metrics.presentMembers / metrics.attendanceEligibleMembers) * 100)
-    : null;
+  const latest = sundays[0];
+  const { applicants, service } = weekly ?? {};
+  const attendanceCell = (value: number | null, prior?: number | null) => {
+    if (value === null) return "—";
+    if (prior == null) return value;
+    const change = value - prior;
+    return <>{value} <small>({change > 0 ? "+" : ""}{change})</small></>;
+  };
   const statisticsSummary = dashboardInsights.statisticsSummary;
   const shortcuts: Array<{ href: string; label: MessageKey; detail: string }> = [];
   if (ownGroup && attendanceShortcutEvent) {
@@ -190,13 +197,18 @@ export function DashboardOverview({
     });
   }
   if (hasPermission(user.role, "attendance:read")) {
-    shortcuts.push({ href: "/attendance#attendance-stats", label: "communityReviewAttendance", detail: t("communityReviewAttendanceDetail") });
+    shortcuts.push({ href: "/attendance#attendance-stats", label: "communityReviewAttendance", detail: latest?.worship != null ? `${latest.date} · ${t("communityWorshipDelta")} ${latest.worship}` : t("communityReviewAttendanceDetail") });
   }
-  if (hasPermission(user.role, "new-family:read")) {
-    shortcuts.push({ href: "/new-family", label: "communityReviewNewcomers", detail: t("communityReviewNewcomersDetail") });
+  if (weekly?.family || hasPermission(user.role, "new-family:read")) {
+    shortcuts.push({ href: "/new-family", label: "communityReviewNewcomers", detail: applicants ? [
+      t("newFamilyStateNew") + " " + applicants.fresh, t("newFamilyStateContacted") + " " + applicants.contacted,
+      t("communityTraining") + " " + applicants.attending, t("newFamilyStateCompleted") + " " + applicants.completed,
+    ].join(" · ") : t("communityReviewNewcomersDetail") });
   }
-  if (hasPermission(user.role, "roles:manage") || user.role === "leader") {
-    shortcuts.push({ href: "/worship", label: "communityReviewWorship", detail: t("communityReviewWorshipDetail") });
+  if (weekly?.worship || hasPermission(user.role, "roles:manage") || user.role === "leader") {
+    shortcuts.push({ href: "/worship", label: "communityReviewWorship", detail: service
+      ? `${service.day} · ${t("communityDone")} ${service.done}/${service.total} · ${t("communityReviewCount")} ${service.review}`
+      : t("communityReviewWorshipDetail") });
   }
   return (
     <>
@@ -204,9 +216,7 @@ export function DashboardOverview({
       <PageHeader eyebrow="NEWAVE COMMUNITY · SEATTLE" title={t("operationsOverview")} user={user} />
       <PageViews defaultView="overview-metrics" views={[
         { id: "overview-metrics", label: "viewOverview" },
-        { id: "member-status-board", label: "viewUpdates" },
         { id: "statistics-summary", label: "viewStatistics", aliases: ["job-distribution", "age-distribution"] },
-        { id: "birthday-overview", label: "viewBirthdays" },
         { id: "group-roster", label: "viewGroupRoster", aliases: ["group-summary"] },
         { id: "ministry-roster", label: "viewMinistries" },
       ]}>
@@ -229,21 +239,44 @@ export function DashboardOverview({
         </section>
       )}
 
+      <section className="panel">
+        <div className="panel-heading"><h2 id="community-week">{t("communityWeekly")}</h2></div>
+        <table className={weekCss.trend} aria-labelledby="community-week" aria-describedby="community-week-note">
+          <thead><tr>
+            <th scope="col">{t("communityDay")}</th>
+            <th scope="col">{t("communityWorship")}</th>
+            <th scope="col">{t("communityMeeting")}</th>
+          </tr></thead>
+          <tbody>
+            {sundays.map(({ date, worship, meeting }, index) => (
+              <tr key={date}>
+                <th scope="row"><time dateTime={date}>{date.slice(5).replace("-", "/")}</time></th>
+                <td>{attendanceCell(worship, sundays[index + 1]?.worship)}</td>
+                <td>{attendanceCell(meeting, sundays[index + 1]?.meeting)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className={weekCss.note} id="community-week-note">{t("communityWeeklyNote")}</p>
+      </section>
+
       <div className="metric-grid" id="overview-metrics">
         <article className="metric-card">
           <span>{t("communityActiveMembers")}</span>
           <strong>{metrics.activeMembers}</strong>
           <small>{t("communityActiveMembersDetail")}</small>
         </article>
-        <article className="metric-card">
-          <span>{t("communityRecordedAttendance")}</span>
-          <strong>{attendanceRate === null ? "—" : `${attendanceRate}%`}</strong>
-          <small>{metrics.presentMembers}/{metrics.attendanceEligibleMembers} · {t("communityRecordedAttendanceDetail")}</small>
-        </article>
+        {care !== null && (
+          <article className="metric-card">
+            <span>{t("communityCare")}</span>
+            <strong>{care}</strong>
+            <small>{careGroup || t("communityCareDetail")}</small>
+          </article>
+        )}
         <article className="metric-card">
           <span>{t("groups")}</span>
           <strong>{metrics.groups}</strong>
-          <small>{t("communityGroupsDetail")}</small>
+          <small>{t("communityUnassigned")} {unassigned}</small>
         </article>
         <article className="metric-card">
           <span>{t("communityTotalMembers")}</span>
@@ -256,12 +289,8 @@ export function DashboardOverview({
           <small>{t("communityInactiveMembersDetail")}</small>
         </article>
       </div>
-      {birthdays}
       </PageView>
 
-      <PageView view="member-status-board" activeOnly>
-      <MemberStatusBoard messages={memberStatusMessages} />
-      </PageView>
       <PageView view="statistics-summary" activeOnly>
       <DashboardStatisticsSummary summary={statisticsSummary} />
       </PageView>
@@ -422,41 +451,9 @@ function StatisticsBarCard({ title, rows }: { title: string; rows: StatSummaryRo
   );
 }
 
-function DashboardRosterInsights({ insights }: { insights: DashboardInsights }) {
+function DashboardRosterInsights({ insights }: { insights: OperationsOverview["dashboardInsights"] }) {
   return (
     <div className="dashboard-insights">
-      <PageView view="birthday-overview" activeOnly>
-      <section className="panel insight-panel" id="birthday-overview">
-        <div className="panel-heading">
-          <div>
-            <h2>월별 생일자</h2>
-            <span>활동 멤버 기준</span>
-          </div>
-        </div>
-        <div className="upcoming-birthday-grid">
-          {insights.upcomingBirthdays.map((month) => (
-            <article className="upcoming-birthday-card" key={`upcoming-${month.month}`}>
-              <div className="mini-roster-heading">
-                <strong>{month.label} 생일자</strong>
-                <span>{month.members.length}명</span>
-              </div>
-              <MemberChipList emptyLabel="생일자 없음" members={month.members} />
-            </article>
-          ))}
-        </div>
-        <div className="birthday-month-grid">
-          {insights.birthdayMonths.map((month) => (
-            <article className="mini-roster-card" key={month.month}>
-              <div className="mini-roster-heading">
-                <strong>{month.label}</strong>
-                <span>{month.members.length}명</span>
-              </div>
-              <MemberChipList emptyLabel="생일자 없음" members={month.members} />
-            </article>
-          ))}
-        </div>
-      </section>
-      </PageView>
 
       <PageView view="group-roster" activeOnly>
       <section className="panel insight-panel" id="group-roster">
