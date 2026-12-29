@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight, Bell, BookOpen, CalendarDays, ChevronRight, Compass, House, Link2, ShieldCheck, UserRound, Users } from "lucide-react";
+import { ArrowUpRight, Bell, BookOpen, CalendarDays, ChevronDown, ChevronRight, Compass, House, Link2, ShieldCheck, UserRound, Users } from "lucide-react";
 import { useRef, type ReactNode } from "react";
 import { useScrollVisibility } from "../use-scroll-visibility";
 import type { Actor, Sessions } from "@/lib/member-space";
@@ -67,6 +68,39 @@ const guestShortcuts = [
   ["/links", "mxLinks", "links", Link2],
 ] as const;
 
+export function HomeScreenInstallGuide() {
+  const { t, locale } = useLanguage();
+  return (
+    <details className="home-screen-install-guide" lang={locale}>
+      <summary>
+        <Image src="/pwa/icon-192.png" alt={t("pwaIconAlt")} width={48} height={48} unoptimized />
+        <span className="home-screen-install-copy">
+          <strong>{t("pwaInstallTitle")}</strong>
+          <small>{t("pwaInstallSubtitle")}</small>
+        </span>
+        <ChevronDown size={20} aria-hidden="true" />
+      </summary>
+      <div className="home-screen-install-steps">
+        <div>
+          <strong>iPhone · Safari</strong>
+          <ol>
+            <li>{t("pwaIosShare")}</li>
+            <li>{t("pwaIosAdd")}</li>
+          </ol>
+        </div>
+        <div>
+          <strong>Android · Chrome</strong>
+          <ol>
+            <li>{t("pwaAndroidMenu")}</li>
+            <li>{t("pwaAndroidAdd")}</li>
+          </ol>
+        </div>
+        <p>{t("pwaBrowserNote")}</p>
+      </div>
+    </details>
+  );
+}
+
 export function GuestCover({ edition }: { edition: ReactNode }) {
   const { t, locale } = useLanguage();
   return (
@@ -102,6 +136,7 @@ export function GuestCover({ edition }: { edition: ReactNode }) {
           ))}
         </nav>
       </div>
+      <HomeScreenInstallGuide />
     </section>
   );
 }

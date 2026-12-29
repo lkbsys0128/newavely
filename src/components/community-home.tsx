@@ -7,6 +7,7 @@ import { DashboardBirthdays, type DashboardBirthdayList } from "@/components/das
 import { MinistryWidgets, useHomeWidgets, WidgetSettings } from "@/components/home-widgets";
 import { useLanguage } from "@/components/language-provider";
 import { MemberStatusBoard } from "@/components/member-status-board";
+import { HomeScreenInstallGuide } from "@/components/member-space/navigation";
 import { WaveLine } from "@/components/wave-line";
 import type { HomeAnnouncement, HomeBulletin, HomeEvent } from "@/lib/community-home";
 import type { MemberStatusMessage } from "@/lib/types";
@@ -75,6 +76,7 @@ export function CommunityHome({
             </li>)}
           </ul>
         </section>}
+        <HomeScreenInstallGuide />
       </div>
 
       {visible("agenda") && <section className={styles.agenda} aria-labelledby="home-agenda-title">
