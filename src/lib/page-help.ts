@@ -164,7 +164,7 @@ const guides = {
   service: guide("예배운영팀", "Service team",
     ["가사 순서 보기", "곡을 눌러 가사가 나오는 순서와 반복 횟수를 확인하세요. 다시 누르면 접혀요.", "Lyrics order", "Select a song to see the lyric sequence and repeats. Select it again to collapse."],
     ["가사 TXT", "곡 옆 ‘가사 TXT’를 누르면 반복 순서까지 반영된 파일을 받아요.", "Download", "Use the TXT button next to a song for lyrics in order, including repeats."],
-    ["예배 자료", "업무를 펼쳐 이번 주 광고, 슬라이드, 주보의 상태와 인계 메모를 확인하세요.", "Materials", "Open a task to check announcements, slides, bulletin status and handoff notes."]),
+    ["예배 자료", "광고를 눌러 내용을 확인하세요. 슬라이드와 주보를 펼치면 자료와 인계 메모를 볼 수 있어요.", "Materials", "Select announcements to review them. Expand the slides or bulletin to see materials and handoff notes."]),
   sync: guide("주보 동기화", "Bulletin sync",
     ["변경점 검토", "주일이 맞는지 확인하고 설교, 찬양, 광고를 주보 초안과 비교하세요.", "Review", "Check the date and compare the sermon, songs and announcements with the draft."],
     ["초안 반영", "유지할 내용과 바꿀 내용을 선택하세요. 초안에 적용한 뒤에는 게시 전 다시 확인하세요.", "Apply", "Choose what to keep or update. Review the draft before publishing."]),
@@ -210,8 +210,8 @@ function announcementGuide(mode?: string) {
   return guide("주간 광고", "Weekly announcements", ...tips);
 }
 
-const statusTip: Tip = ["상태 변경", "‘상태 변경’에서 진행 상태를 고르고 ‘상태 저장’을 누르세요. 담당자와 인계 메모도 남길 수 있어요.",
-  "Change status", "Select Change status, choose a status and save. You can also add an assignee and handoff note."];
+const statusTip: Tip = ["상태 변경", "업무를 펼쳐 진행 상태를 고르고 ‘상태 저장’을 누르세요. 담당자와 인계 메모도 남길 수 있어요.",
+  "Change status", "Expand a task, choose a status and save. You can also add an assignee and handoff note."];
 
 function serviceTask(task: string | null, edit: boolean) {
   const title = task === "sermonSlides" ? ["설교 슬라이드", "Sermon slides"] :
@@ -226,6 +226,7 @@ function serviceTask(task: string | null, edit: boolean) {
       statusTip);
   }
   const topic = guide(title[0], title[1],
+    task === "ads" ? ["확정 순서", "광고가 확정되면 광고 슬라이드와 주보를 완료할 수 있어요.", "Approval", "Announcement approval unlocks completion of the announcement slides and bulletin."] :
     ["준비 상태", "해당 주일의 업무를 펼쳐 담당자와 준비 상태, 인계 메모를 확인하세요.", "Status", "Expand the task for the selected Sunday to check its owner, status and handoff notes."],
     task === "ads" ? ["주간 광고", "주간 광고를 열어 순서와 확정 여부를 확인하세요.", "Announcements", "Open weekly announcements to check the order and approval status."] :
     task === "bulletin" ? ["주보 확인", "초안과 게시 상태를 구분하세요. 동기화한 내용은 초안에서 먼저 확인해요.", "Check the bulletin", "Check whether the bulletin is a draft or published. Review synced content in the draft."] :
