@@ -1,15 +1,13 @@
 /* The seasonal setting changes the scene, while controls use the shared theme. */
 :root[data-season="christmas"] {
   --winter-snow: #ffffff;
-  --winter-peak-light: 1;
+  --winter-ground: #92aaca;
   --landscape-height: 68px;
   --winter-reserve: calc(var(--landscape-height) + 24px);
 }
 :root[data-theme="dark"][data-season="christmas"] {
   --winter-snow: #f5f3ee;
   --winter-snow-shadow: #b5cdda44;
-  --winter-ground: #d9dfe8;
-  --winter-peak-light: .48;
 }
 :root[data-season="christmas"] .newave-christmas-greeting p,
 :root[data-season="christmas"] .newave-landing-hero > .wave-line { color: var(--logo-ink); }
@@ -17,7 +15,9 @@
 .christmas-scene { display: none; }
 :root[data-season="christmas"] .christmas-scene {
   display: block; position: fixed; inset: 0; overflow: hidden; pointer-events: none;
-  z-index: -1; contain: strict; --pixel-scale: .675; --scene-left: 0px; --ground-height: 16px;
+  z-index: -1; contain: strict;
+  /* One source pixel on the 30-row waterfront. Leave the extra sky clear. */
+  --px: min(2px, var(--landscape-height) / 30, 100vw / 320);
   top: auto; bottom: 0; height: calc(var(--landscape-height) + env(safe-area-inset-bottom));
   transform: translateZ(0); backface-visibility: hidden;
 }
@@ -27,29 +27,71 @@
 .christmas-scene * { pointer-events: none; }
 .christmas-scene img { position: absolute; display: block; max-width: none; image-rendering: pixelated; user-select: none; }
 .christmas-sky { position: absolute; inset: 0; background: var(--bg); }
-.christmas-mountains { position: absolute; bottom: calc(var(--ground-height) + env(safe-area-inset-bottom)); left: 0; right: 0; height: calc(var(--landscape-height) - var(--ground-height)); background: url("/seasonal/christmas/mountains.svg") repeat-x bottom / auto 100%; image-rendering: pixelated; opacity: .65; }
-.christmas-village { bottom: calc(var(--ground-height) + env(safe-area-inset-bottom)); left: 50%; width: calc(240px * var(--pixel-scale)); height: calc(64px * var(--pixel-scale)); transform: translateX(-50%); opacity: .85; }
-.christmas-ground { position: absolute; bottom: 0; inset-inline: 0; height: calc(var(--ground-height) + env(safe-area-inset-bottom)); background: url("/seasonal/christmas/ground.svg") repeat-x top / 256px 48px, var(--winter-ground, #d6e4dc); image-rendering: pixelated; }
-.christmas-trees { position: absolute; width: calc(80px * var(--pixel-scale)); height: calc(96px * var(--pixel-scale)); bottom: env(safe-area-inset-bottom); }
-.christmas-trees-left { left: calc(var(--scene-left) + 8px); }
-.christmas-trees-right { right: 8px; transform: scaleX(-1); }
-.christmas-sprite, .christmas-tree-lights { inset: 0; width: 100%; height: 100%; }
-.christmas-tree-lights { animation: christmas-lights 4s steps(2, end) infinite; }
-.christmas-trees-right .christmas-tree-lights { animation-delay: -2s; }
-.christmas-snowman { bottom: env(safe-area-inset-bottom); left: max(12px, env(safe-area-inset-left)); width: calc(64px * var(--pixel-scale)); height: calc(64px * var(--pixel-scale)); }
-.christmas-nativity { bottom: env(safe-area-inset-bottom); right: max(12px, env(safe-area-inset-right)); width: calc(96px * var(--pixel-scale)); height: calc(80px * var(--pixel-scale)); }
-.christmas-lantern { bottom: env(safe-area-inset-bottom); left: calc(80px * var(--pixel-scale)); width: calc(16px * var(--pixel-scale)); height: calc(24px * var(--pixel-scale)); animation: christmas-lantern 5s steps(3, end) infinite; }
-.christmas-star { bottom: calc(64px * var(--pixel-scale) + env(safe-area-inset-bottom)); right: calc(112px * var(--pixel-scale)); width: calc(24px * var(--pixel-scale)); height: calc(30px * var(--pixel-scale)); animation: christmas-star 6s steps(3, end) infinite; }
+/* Only the ridge repeats. Keep one chapel, skyline and ferry even on ultrawide screens. */
+.christmas-foreground > * {
+  position: absolute; bottom: env(safe-area-inset-bottom);
+  height: calc(30 * var(--px)); image-rendering: pixelated;
+}
+.christmas-mountains { inset-inline: 0; background: url("/seasonal/christmas/ridge.png") repeat-x center bottom / auto 100%; }
+.christmas-ground { bottom: 0; inset-inline: 0; height: env(safe-area-inset-bottom); background: var(--winter-ground); }
+.christmas-village {
+  left: 50%; margin-left: calc(-130 * var(--px)); width: calc(260 * var(--px));
+  background: url("/seasonal/christmas/harbor.png") no-repeat center / 100% 100%;
+}
+.christmas-village::before, .christmas-village::after {
+  content: ""; position: absolute; inset: 0; background-size: 100% 100%;
+  animation: christmas-lights 6s steps(5, end) infinite;
+}
+.christmas-village::before { background-image: url("/seasonal/christmas/windows-0.png"); }
+.christmas-village::after {
+  background-image: url("/seasonal/christmas/windows-1.png");
+  animation-duration: 8s; animation-delay: -3s;
+}
+.christmas-ferry {
+  position: absolute; z-index: 1; bottom: var(--px); left: calc(106 * var(--px));
+  width: calc(37 * var(--px)); height: calc(12 * var(--px));
+  animation: harbor-crossing 12s steps(102, end) -6s infinite alternate;
+}
+.christmas-ferry::before {
+  content: ""; position: absolute; inset: 0;
+  background: url("/seasonal/christmas/ferry.png") no-repeat center / 100% 100%;
+  transform-origin: calc(24 * var(--px)) center;
+  animation: harbor-direction 24s steps(1, end) -6s infinite;
+}
+@keyframes harbor-crossing {
+  from { transform: translateX(calc(-51 * var(--px))); }
+  to { transform: translateX(calc(51 * var(--px))); }
+}
+/* Implicit transform endpoints force style resolution each frame in Chrome. */
+@keyframes harbor-direction {
+  0%, 100% { transform: scaleX(1); }
+  50% { transform: scaleX(-1); }
+}
+.christmas-trees { width: calc(54 * var(--px)); background: url("/seasonal/christmas/grove.png") no-repeat center / 100% 100%; }
+.christmas-trees-left { left: 0; }
+.christmas-trees-right { right: 0; transform: scaleX(-1); }
+.christmas-snowman { left: max(calc(9 * var(--px)), env(safe-area-inset-left)); width: calc(21 * var(--px)); height: calc(21 * var(--px)); }
+.christmas-nativity { right: max(calc(8 * var(--px)), env(safe-area-inset-right)); width: calc(31 * var(--px)); height: calc(26 * var(--px)); }
+.christmas-lantern { left: max(calc(32 * var(--px)), env(safe-area-inset-left) + 23 * var(--px)); width: calc(6 * var(--px)); height: calc(9 * var(--px)); animation: christmas-lantern 5s steps(3, end) infinite; }
+.christmas-star { bottom: calc(20 * var(--px) + env(safe-area-inset-bottom)); right: calc(43 * var(--px)); width: calc(8 * var(--px)); height: calc(10 * var(--px)); animation: christmas-star 6s steps(3, end) infinite; }
 .christmas-snow { display: none; position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; contain: strict; }
 :root[data-season="christmas"] .christmas-snow { display: block; }
+:root[data-theme="dark"] .christmas-snow { opacity: .15; }
 .christmas-snow * { pointer-events: none; }
-.christmas-snow i { box-shadow: 0 0 1px 1px var(--winter-snow-shadow, #89a99c55); }
-.christmas-snow i { position: absolute; top: -16px; left: var(--snow-x); width: var(--snow-size); height: var(--snow-size); background: var(--winter-snow); opacity: .65; animation: pixel-snowfall var(--snow-duration) var(--snow-delay) linear infinite; }
+.christmas-snow i {
+  position: absolute; top: -16px; left: var(--snow-x);
+  width: var(--snow-size); height: var(--snow-size);
+  background: var(--winter-snow); opacity: .65;
+  box-shadow: 0 0 1px 1px var(--winter-snow-shadow, #89a99c55);
+  /* Keep each flake's travel time and align its updates to 30 steps per second. */
+  animation: pixel-snowfall calc(var(--snow-seconds) * 1s) var(--snow-delay)
+    steps(calc(var(--snow-seconds) * 30), end) infinite;
+}
 .christmas-snow i:nth-child(4n)::before, .christmas-snow i:nth-child(4n)::after { content: ""; position: absolute; background: inherit; }
 .christmas-snow i:nth-child(4n)::before { inset: -2px 1px; }
 .christmas-snow i:nth-child(4n)::after { inset: 1px -2px; }
 @keyframes pixel-snowfall { from { transform: translate(0, -16px); } to { transform: translate(var(--snow-drift), calc(100dvh + 32px)); } }
-@keyframes christmas-lights { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+@keyframes christmas-lights { 0%, 100% { opacity: .08; } 50% { opacity: .94; } }
 @keyframes christmas-star { 0%, 100% { opacity: 1; } 50% { opacity: .75; } }
 @keyframes christmas-lantern { 0%, 100% { opacity: 1; } 40% { opacity: .8; } 60% { opacity: .95; } }
 
@@ -71,18 +113,7 @@
 :root[data-season="christmas"] .editorial-shell .sidebar { border-top: 0; background: var(--surface-strong); }
 :root[data-season="christmas"] .login-page { background: transparent; min-height: calc(100dvh - 220px); }
 :root[data-season="christmas"] .login-card { background: var(--surface); }
-.christmas-scene[data-intensity="quiet"] .christmas-mountains { opacity: .16; }
-.christmas-scene[data-intensity="quiet"] .christmas-village { opacity: .2; }
-.christmas-scene[data-intensity="quiet"] .christmas-trees { opacity: .7; }
-.christmas-scene[data-intensity="quiet"] :is(.christmas-snowman, .christmas-nativity, .christmas-lantern) { opacity: 1; }
-.christmas-scene[data-intensity="quiet"] .christmas-ground { opacity: .2; }
 .christmas-snow[data-intensity="quiet"] i:nth-child(n + 13) { display: none; }
-/* Solid objects occlude scrolling text; transparent SVG cutouts remain clear. */
-.christmas-foreground :is(.christmas-mountains, .christmas-village, .christmas-ground, .christmas-trees),
-.christmas-foreground[data-intensity="quiet"] :is(.christmas-mountains, .christmas-village, .christmas-ground, .christmas-trees) { opacity: 1; }
-.christmas-foreground .christmas-village,
-.christmas-foreground[data-intensity="quiet"] .christmas-village { opacity: .9; }
-.christmas-foreground .christmas-mountains { filter: brightness(var(--winter-peak-light)); }
 
 .seasonal-theme-control { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; text-align: left; font-size: 12px; color: var(--muted); }
 .seasonal-theme-control select { width: 100%; min-width: 0; min-height: 40px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); font: inherit; }
@@ -90,20 +121,20 @@
 
 @media (max-width: 1024px) {
   :root[data-season="christmas"] { --landscape-height: 56px; }
-  :root[data-season="christmas"] .christmas-scene { --pixel-scale: .55; --ground-height: 12px; }
 }
 @media (max-width: 760px) {
   :root[data-season="christmas"] { --landscape-height: 40px; }
-  :root[data-season="christmas"] .christmas-scene { --pixel-scale: .4; --ground-height: 8px; }
   :root[data-season="christmas"] .main-content:not(.login-page) { width: 100%; }
   .christmas-snow i:nth-child(n + 11) { display: none !important; }
   .seasonal-theme-control { grid-template-columns: 1fr minmax(0, 150px); align-items: center; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
   :root[data-season="christmas"] { --landscape-height: 32px; }
-  :root[data-season="christmas"] .christmas-scene { --pixel-scale: .375; --ground-height: 8px; }
-  .christmas-mountains, .christmas-village, .christmas-trees, .christmas-star { display: none; }
   .christmas-snow i:nth-child(n + 7) { display: none !important; }
+}
+@media (max-width: 365px) {
+  .christmas-trees { width: calc(33 * var(--px)); background-position: left; background-size: auto 100%; }
+  .christmas-star { right: calc(29 * var(--px)); }
 }
 /* Editing and the mobile keyboard should never retain a decorative bottom gap. */
 :root[data-season="christmas"] body:has([data-editor-active="true"], input:focus, textarea:focus, select:focus:not(#navigation-panel *)) .page-transition { padding-bottom: 24px; }

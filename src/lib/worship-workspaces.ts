@@ -34,8 +34,17 @@ export function worshipTeamForPath(pathname: string): WorshipTeam | undefined {
   return pathname.startsWith(teamPath) ? parseWorshipTeam(pathname.slice(teamPath.length)) : undefined;
 }
 
-export function ministryTeamHref(team: WorshipTeam) {
-  return `${ministryPath}${team}`;
+export function ministryTeamHref(team: WorshipTeam, day?: string) {
+  const path = `${ministryPath}${team}`;
+  return day && isSunday(day) ? `${path}?date=${day}` : path;
+}
+
+export function worshipTeamHomeHref(team: WorshipTeam, day?: string) {
+  return tasksForWorshipView(team).length ? worshipHref({ team }, day) : ministryTeamHref(team, day);
+}
+
+export function worshipSermonHref(day: string) {
+  return isSunday(day) ? `/sermons?date=${day}` : "/sermons";
 }
 
 export function tasksForWorshipView(team?: WorshipTeam): readonly Step[] {

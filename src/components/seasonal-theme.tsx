@@ -65,10 +65,12 @@ export function ChristmasScene({ intensity = "full", paused = false }: { intensi
   </div>
   <div className="christmas-scene christmas-foreground" data-intensity={intensity} data-paused={paused} aria-hidden="true">
     <div className="christmas-mountains" />
-    {asset("village", "christmas-village", 240, 64)}
+    <div className="christmas-village">
+      <div className="christmas-ferry" />
+    </div>
     <div className="christmas-ground" />
-    <div className="christmas-trees christmas-trees-left">{asset("trees", "christmas-sprite", 80, 96)}{asset("tree-lights", "christmas-tree-lights", 80, 96)}</div>
-    <div className="christmas-trees christmas-trees-right">{asset("trees", "christmas-sprite", 80, 96)}{asset("tree-lights", "christmas-tree-lights", 80, 96)}</div>
+    <div className="christmas-trees christmas-trees-left" />
+    <div className="christmas-trees christmas-trees-right" />
     {asset("star", "christmas-star", 32, 40)}
     {asset("snowman", "christmas-snowman", 64, 64)}
     {asset("nativity", "christmas-nativity", 96, 80)}
@@ -76,7 +78,7 @@ export function ChristmasScene({ intensity = "full", paused = false }: { intensi
   </div>
     <div className="christmas-snow" data-intensity={intensity} data-paused={paused} aria-hidden="true">{Array.from({ length: 24 }, (_, index) => <i key={index} style={{
       "--snow-x": `${(index * 37 + 9) % 100}%`, "--snow-size": `${index % 3 === 0 ? 4 : 2}px`,
-      "--snow-duration": `${20 + index % 15}s`, "--snow-delay": `${-(index * 7 % 35)}s`,
+      "--snow-seconds": 20 + index % 15, "--snow-delay": `${-(index * 7 % 35)}s`,
       "--snow-drift": `${index % 2 ? 24 : -24}px`,
     } as CSSProperties} />)}</div>
   </>;

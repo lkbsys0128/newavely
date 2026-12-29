@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { ArrowLeft, PencilLine, Plus, Save, Check, Trash2 } from "lucide-react";
 import { CollectionHeading } from "./collection-heading";
@@ -8,6 +9,7 @@ import { useLanguage } from "./language-provider";
 import { PrayerBiblePicker } from "./prayer-bible-picker";
 import { getSermon, saveSermon, type SermonSummary } from "@/app/sermons/actions";
 import { emptySermon, type Sermon, type SermonInput } from "@/lib/sermons";
+import { worshipHref } from "@/lib/worship-workspaces";
 import type { MessageKey } from "@/lib/i18n";
 import styles from "./sermon-workflow.module.css";
 import { EditableForm } from "./editable-form";
@@ -18,17 +20,20 @@ import { SermonPdfImport } from "./sermon-pdf-import";
 import { SermonPairForm } from "./sermon-pair-form";
 import { submitSermonPair } from "@/app/sermons/submit";
 
-export function SermonManager({ initial, today, loadError = false }: { initial: SermonSummary[]; today: string; loadError?: boolean }) {
+export function SermonManager({ initial, today, loadError = false, worshipDate, initialSermon }: {
+  initial: SermonSummary[]; today: string; loadError?: boolean; worshipDate?: string; initialSermon?: Sermon | null;
+}) {
   const { t, locale } = useLanguage();
-  const [list, setList] = useState(initial), [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<Sermon | null>(null);
-  const [data, setData] = useState(() => emptySermon(today));
+  const selectedDate = worshipDate ?? today;
+  const [list, setList] = useState(initial), [query, setQuery] = useState(worshipDate ?? "");
+  const [selected, setSelected] = useState<Sermon | null>(initialSermon ?? null);
+  const [data, setData] = useState(() => initialSermon?.data ?? emptySermon(selectedDate));
   const [dirty, setDirty] = useState(false);
   const [message, setMessage] = useState<MessageKey | null>(null);
   const [pending, startTransition] = useTransition();
   const [section, setSection] = useState("basics");
   const [importSession, setImportSession] = useState(0);
-  const [uploadPair, setUploadPair] = useState(true);
+  const [uploadPair, setUploadPair] = useState(!initialSermon);
   const submitting = useRef(false);
   function remember(item: SermonSummary) {
     setList(old => [item, ...old.filter(row => row.id !== item.id)]);
@@ -51,7 +56,7 @@ export function SermonManager({ initial, today, loadError = false }: { initial: 
     setImportSession(old => old + 1);
     setSelected(null);
     setUploadPair(true);
-    setData(emptySermon(today));
+    setData(emptySermon(selectedDate));
     setDirty(false);
     setMessage(null);
     setSection("basics");
@@ -75,7 +80,13 @@ export function SermonManager({ initial, today, loadError = false }: { initial: 
     });
   }
   return <div className={`${styles.workspace} editor-workspace`} data-editor-active="true" lang={locale}>
-    <PageViews defaultView="sermon-library" views={[
+    {worshipDate && <Link href={worshipHref({ task: "sermon" }, worshipDate)} prefetch={false} className={styles.back}
+      onNavigate={event => {
+        if (dirty && !confirm(t("sermonDiscard"))) event.preventDefault();
+      }}>
+      <ArrowLeft size={16} aria-hidden />{t("wwStatus")}
+    </Link>}
+    <PageViews defaultView={initialSermon ? "sermon-editor" : "sermon-library"} views={[
       { id: "sermon-library", label: "sermonRecent" },
       { id: "sermon-editor", label: "viewSermonEditor", navigation: false },
     ]}>

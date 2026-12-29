@@ -69,8 +69,7 @@ test("personal theme choices override defaults without granting global write acc
 
 test("theme is opt-in scoped and preserves logo, typography and semantic status colors", () => {
   assert.doesNotMatch(css, /--danger\s*:|--accent-2\s*:|font-family\s*:/);
-  const nonArtworkCss = css.replace(/\.christmas-foreground \.christmas-mountains \{[^}]*\}/g, "");
-  assert.doesNotMatch(nonArtworkCss, /filter\s*:/);
+  assert.doesNotMatch(css, /filter\s*:/);
   const nav = readFileSync(new URL("../src/components/navigation-tools.tsx", import.meta.url), "utf8");
   assert.match(nav, /className="newave-logo"/);
   assert.doesNotMatch(nav, /christmas-mark|Snowflake/);
@@ -117,7 +116,7 @@ test("winter artwork covers the app as a single layer and clears native overlays
     assert.ok(foreground.includes(`christmas-${object}`), `${object} must be in front of text`);
   }
   assert.doesNotMatch(foreground, /christmas-sky/);
-  assert.match(css, /\.christmas-foreground\[data-intensity="quiet"\] :is\(\.christmas-mountains, \.christmas-village, \.christmas-ground, \.christmas-trees\) \{ opacity: 1; \}/);
+  assert.doesNotMatch(css, /\.christmas-(?:mountains|village|trees) \{[^}]*opacity:/);
   assert.match(layout, /<SeasonalTheme signedIn=\{signedIn\} \/>\s*<div className="app-shell editorial-shell">/);
   assert.match(css, /\.app-shell \{ isolation: isolate; \}/);
   assert.match(css, /\.christmas-foreground \{ z-index: 2; \}/);
@@ -125,7 +124,7 @@ test("winter artwork covers the app as a single layer and clears native overlays
   assert.doesNotMatch(css, /:is\(form, button,/);
   assert.match(css, /\.page-transition \{\s*animation: none;\s*padding-bottom: calc\(var\(--winter-reserve\)/);
   assert.doesNotMatch(css, /height: calc\(100dvh - var\(--winter-reserve\)/);
-  assert.match(css, /:is\(\.christmas-snowman, \.christmas-nativity, \.christmas-lantern\) \{ opacity: 1; \}/);
+  assert.doesNotMatch(css, /\.christmas-(?:snowman|nativity|lantern) \{[^}]*opacity:/);
 });
 
 test("desktop navigation leaves the animated scene visible and keeps it behind the menu", () => {
@@ -145,17 +144,34 @@ test("mobile art uses a stable bottom layer without per-scroll JavaScript", () =
   assert.doesNotMatch(component, /visualViewport|requestAnimationFrame|addEventListener\("scroll"/);
 });
 
-test("mountain shadows adapt to the theme without dimming village lights or the star", () => {
-  assert.match(css, /\.christmas-foreground \.christmas-village,\s*\.christmas-foreground\[data-intensity="quiet"\] \.christmas-village \{ opacity: \.9; \}/);
-  assert.match(css, /\.christmas-mountains \{ filter: brightness\(var\(--winter-peak-light\)\); \}/);
-  assert.match(css, /--winter-peak-light: 1;/);
-  assert.match(css, /--winter-peak-light: \.48;/);
-  assert.doesNotMatch(css, /\[data-intensity="quiet"\] \.christmas-star \{[^}]*animation: none/);
+test("the Seattle shoreline tiles but its harbor, windows and ferry are unique and aligned", () => {
+  assert.match(css, /ridge\.png"\) repeat-x/);
+  assert.match(css, /harbor\.png"\) no-repeat/);
+  assert.equal(component.match(/className="christmas-village"/g)?.length, 1);
+  assert.equal(component.match(/className="christmas-ferry"/g)?.length, 1);
+  assert.match(css, /harbor-crossing 12s steps\(102, end\) -6s infinite alternate/);
+  assert.match(css, /harbor-direction 24s steps\(1, end\) -6s infinite/);
+  assert.match(css, /@keyframes harbor-direction\s*\{\s*0%, 100% \{ transform: scaleX\(1\)/);
+  assert.match(css, /\.christmas-scene\[data-paused="true"\] \*::after \{ animation-play-state: paused !important/);
+  let bytes = 0;
+  for (const [name, width, height] of [
+    ["ridge", 390, 30], ["grove", 54, 30], ["harbor", 260, 30],
+    ["windows-0", 260, 30], ["windows-1", 260, 30], ["ferry", 37, 12],
+  ]) {
+    const png = readFileSync(new URL("../public/seasonal/christmas/" + name + ".png", import.meta.url));
+    assert.ok(css.includes("/seasonal/christmas/" + name + ".png"));
+    assert.equal(png.toString("ascii", 1, 4), "PNG");
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [width, height], name);
+    bytes += png.length;
+  }
+  assert.ok(bytes < 8192, "Harbor sprite budget: " + bytes);
 });
 
-test("snow moves smoothly while decorative lights retain stepped animation", () => {
-  assert.match(css, /animation: pixel-snowfall var\(--snow-duration\) var\(--snow-delay\) linear infinite/);
-  assert.match(css, /christmas-lights 4s steps\(2, end\) infinite/);
+test("snow keeps its travel times at 30 updates per second without retiming the lights", () => {
+  assert.ok(component.includes('"--snow-seconds": 20 + index % 15'));
+  assert.ok(css.includes("animation: pixel-snowfall calc(var(--snow-seconds) * 1s) var(--snow-delay)"));
+  assert.ok(css.includes("steps(calc(var(--snow-seconds) * 30), end) infinite"));
+  assert.match(css, /christmas-lights 6s steps\(5, end\) infinite/);
   assert.match(css, /christmas-star 6s steps\(3, end\) infinite/);
   assert.match(css, /christmas-lantern 5s steps\(3, end\) infinite/);
 });
@@ -193,11 +209,16 @@ test("warm theme text and interactive boundaries retain accessible contrast acro
     const pairs = [["ink", "surface"], ["muted", "surface"], ["ink", "bg"], ["muted", "bg"],
       ["accent-dark", "soft-strong"], ["accent", "bg"], ["accent", "surface"],
       ["accent-3", "positive-surface"], ["action-ink", "accent"]];
+    if (index === 1) {
+      for (const bg of ["bg", "surface", "surface-strong", "soft-strong"]) {
+        pairs.push(["secondary-ink", bg], ["muted", bg]);
+      }
+    }
     for (const [fg, bg] of pairs) {
       const values = [luminance(tokens[fg]), luminance(tokens[bg])].sort((a, b) => b - a);
       assert.ok((values[0] + .05) / (values[1] + .05) >= 4.5, `${fg} on ${bg}`);
     }
-    for (const bg of ["bg", "surface"]) {
+    for (const bg of ["bg", "surface", "surface-strong"]) {
       const values = [luminance(tokens["line-strong"]), luminance(tokens[bg])].sort((a, b) => b - a);
       assert.ok((values[0] + .05) / (values[1] + .05) >= 3, `control border on ${bg}`);
     }

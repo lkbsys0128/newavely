@@ -142,7 +142,7 @@ export function WebBulletinDocument({ viewer, today, mainTitle = false, shareAct
         const rowTitle = <>
           {worshipRow ? <span className="web-bulletin-sequence">{String(rowIndex + 1).padStart(2, "0")}</span> : null}
           {questions?.length ? t("mxApplyTab") : row.title}
-          {row.standing ? <span className="web-bulletin-standing" aria-label={t("bulletinStand")} title={t("bulletinStand")}>*</span> : null}
+          {row.standing ? <span className="web-bulletin-standing" role="img" aria-label={t("bulletinStand")} title={t("bulletinStand")}>*</span> : null}
         </>;
         const person = row.person ? <span className="web-bulletin-person">{row.person}</span> : null;
         const contentBlock = body || link || image ? <div className="web-bulletin-row-content">

@@ -104,9 +104,9 @@ const guides = {
     ["기본 정보", "이름과 소속 순, 교적 상태를 확인하세요.", "Profile", "Check the name, group and membership status."],
     ["출석 기록", "출석 요약에서 기간별 기록을 살펴보세요.", "Attendance", "Review attendance for the selected period."]),
   "/groups/years": guide("연도별 순 편성", "Group planning",
-    ["편성 초안", "순을 추가하고 이름을 끌거나 눌러 배정하세요. 배정하지 않을 사람은 보류로 두세요.", "Draft", "Add groups and drag or select names. Put anyone staying unassigned on hold."],
+    ["편성 초안", "순장을 선택해 순을 만들고 순원 추가로 여러 명을 배정하세요. 이름을 누르면 순과 역할을 바꿀 수 있습니다.", "Draft", "Select leaders to create groups. Add several members at once or tap a name to change its group and role."],
     ["일괄 전환", "순마다 순장 한 명을 정한 뒤 초안을 저장하고 권한 변경을 검토하세요. 연도를 입력하고 전환해야 적용됩니다.", "Apply", "Choose one leader per group, save and review access changes. Type the year and confirm to switch."],
-    ["보관본", "위쪽 연도 목록에서 이전 순과 순장, 순원 명단을 읽을 수 있습니다.", "Archive", "Select an earlier year to see its leaders and rosters."]),
+    ["보관과 복원", "보관 기록에서 과거 명단을 확인하세요. 최고관리자는 직전 편성과 권한 변경을 검토한 뒤 연도를 입력해 복원할 수 있습니다.", "History and restore", "Select a year to see past rosters. Owners can review access changes and type the previous year to undo the last switch."]),
   "/groups": guide("순 관리", "Small groups",
     ["순 찾기", "순 이름과 순장을 확인해 원하는 순을 찾으세요.", "Find a group", "Identify a group by its name and leader."],
     ["배정 확인", "순원 명단을 확인하고 배정이 필요한 멤버를 살펴보세요.", "Assignments", "Review the roster and check who still needs a group."]),
@@ -164,7 +164,7 @@ const guides = {
   service: guide("예배운영팀", "Service team",
     ["가사 순서 보기", "곡을 눌러 가사가 나오는 순서와 반복 횟수를 확인하세요. 다시 누르면 접혀요.", "Lyrics order", "Select a song to see the lyric sequence and repeats. Select it again to collapse."],
     ["가사 TXT", "곡 옆 ‘가사 TXT’를 누르면 반복 순서까지 반영된 파일을 받아요.", "Download", "Use the TXT button next to a song for lyrics in order, including repeats."],
-    ["예배 자료", "업무를 펼쳐 이번 주 광고, 슬라이드, 주보의 상태와 인계 메모를 확인하세요.", "Materials", "Open a task to check announcements, slides, bulletin status and handoff notes."]),
+    ["예배 자료", "광고를 눌러 내용을 확인하세요. 슬라이드와 주보를 펼치면 자료와 인계 메모를 볼 수 있어요.", "Materials", "Select announcements to review them. Expand the slides or bulletin to see materials and handoff notes."]),
   sync: guide("주보 동기화", "Bulletin sync",
     ["변경점 검토", "주일이 맞는지 확인하고 설교, 찬양, 광고를 주보 초안과 비교하세요.", "Review", "Check the date and compare the sermon, songs and announcements with the draft."],
     ["초안 반영", "유지할 내용과 바꿀 내용을 선택하세요. 초안에 적용한 뒤에는 게시 전 다시 확인하세요.", "Apply", "Choose what to keep or update. Review the draft before publishing."]),
@@ -210,8 +210,8 @@ function announcementGuide(mode?: string) {
   return guide("주간 광고", "Weekly announcements", ...tips);
 }
 
-const statusTip: Tip = ["상태 변경", "‘상태 변경’에서 진행 상태를 고르고 ‘상태 저장’을 누르세요. 담당자와 인계 메모도 남길 수 있어요.",
-  "Change status", "Select Change status, choose a status and save. You can also add an assignee and handoff note."];
+const statusTip: Tip = ["상태 변경", "업무를 펼쳐 진행 상태를 고르고 ‘상태 저장’을 누르세요. 담당자와 인계 메모도 남길 수 있어요.",
+  "Change status", "Expand a task, choose a status and save. You can also add an assignee and handoff note."];
 
 function serviceTask(task: string | null, edit: boolean) {
   const title = task === "sermonSlides" ? ["설교 슬라이드", "Sermon slides"] :
@@ -226,6 +226,7 @@ function serviceTask(task: string | null, edit: boolean) {
       statusTip);
   }
   const topic = guide(title[0], title[1],
+    task === "ads" ? ["확정 순서", "광고가 확정되면 광고 슬라이드와 주보를 완료할 수 있어요.", "Approval", "Announcement approval unlocks completion of the announcement slides and bulletin."] :
     ["준비 상태", "해당 주일의 업무를 펼쳐 담당자와 준비 상태, 인계 메모를 확인하세요.", "Status", "Expand the task for the selected Sunday to check its owner, status and handoff notes."],
     task === "ads" ? ["주간 광고", "주간 광고를 열어 순서와 확정 여부를 확인하세요.", "Announcements", "Open weekly announcements to check the order and approval status."] :
     task === "bulletin" ? ["주보 확인", "초안과 게시 상태를 구분하세요. 동기화한 내용은 초안에서 먼저 확인해요.", "Check the bulletin", "Check whether the bulletin is a draft or published. Review synced content in the draft."] :

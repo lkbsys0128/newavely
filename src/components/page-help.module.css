@@ -54,6 +54,9 @@
 :global(body:has(dialog[open]:not(#page-help), [aria-modal="true"], :popover-open, [data-editor-active="true"], .web-bulletin-fields, .bulletin-upload, input:focus, textarea:focus, select:focus, [contenteditable="true"]:focus)) .trigger {
   display: none;
 }
+@media (min-width: 761px) and (max-width: 1247px) {
+  .trigger { --help-edge: max(8px, env(safe-area-inset-right)); }
+}
 @media (max-width: 1024px) {
   /* Leave a clear tap target above the existing notes and attendance buttons. */
   :global(body:has(.mx-note-trigger:not([hidden], [hidden] *))) :is(.trigger, .dialog) { --help-stack: 66px; }

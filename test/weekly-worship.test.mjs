@@ -26,7 +26,7 @@ test("weekly worship: seven steps and local Sunday boundaries", () => {
 
 test("worship workspaces share the seven tasks, only link to valid views and preserve the selected week", () => {
   const { worshipTeamIds, commonWorshipTasks, tasksForWorshipView, parseWorshipTeam,
-    parseWorshipTask, worshipTaskView, worshipHref, worshipTeamForPath } = loadTsModule("../src/lib/worship-workspaces.ts");
+    parseWorshipTask, worshipTaskView, worshipHref, worshipSermonHref, worshipTeamHomeHref, worshipTeamForPath } = loadTsModule("../src/lib/worship-workspaces.ts");
   const mapped = [...commonWorshipTasks, ...worshipTeamIds.flatMap(team => tasksForWorshipView(team))];
   assert.deepEqual(mapped.sort(), [...steps].sort());
   assert.equal(parseWorshipTeam("toString"), undefined);
@@ -42,35 +42,56 @@ test("worship workspaces share the seven tasks, only link to valid views and pre
   assert.equal(worshipHref({ team: "service" }, "2026-12-20"),
     "/worship/teams/service?date=2026-12-20");
   assert.equal(worshipHref({}, "2026-12-20"), "/worship?date=2026-12-20");
+  assert.equal(worshipTeamHomeHref("service", "2026-12-20"), "/worship/teams/service?date=2026-12-20");
+  assert.equal(worshipTeamHomeHref("welcome", "2026-12-20"), "/ministry/welcome?date=2026-12-20");
+  assert.equal(worshipTeamHomeHref("groups", "2026-12-21"), "/ministry/groups");
+  assert.equal(worshipSermonHref("2026-12-20"), "/sermons?date=2026-12-20");
   assert.equal(worshipHref({ task: "script" }, "2026-12-21"), "/worship?task=script");
   assert.equal(worshipHref({ team: "music" }, "2026-12-20", { pending: "1" }),
     "/worship/preview?pending=1&date=2026-12-20&team=music");
 });
 
-test("worship progress prioritizes actionable work and respects the selected week", () => {
-  const { nextWorshipTask, worshipTaskProgress, worshipWaitsForAds } = loadTsModule("../src/lib/worship-progress.ts");
+test("worship progress uses actual confirmation, publication and separate file and review states", () => {
+  const { nextWorshipTask, worshipTaskProgress, worshipTaskStatus, worshipWaitsForAds } = loadTsModule("../src/lib/worship-progress.ts");
   const current = "2026-12-27";
   const tasks = Object.fromEntries(steps.map(key => [key, { state: "done" }]));
-  const base = { day: current, advertisementsConfirmed: true, tasks };
+  tasks.music.basis = "native-music:1";
+  const base = { day: current, advertisementsConfirmed: true, bulletin: "published", checked: "2026-12-26",
+    materials: { digest: "current", sermonZip: "sermon", adsZip: "ads" }, tasks };
   assert.equal(nextWorshipTask(base, current), undefined);
+  assert.equal(worshipTaskStatus(base, "bulletin", current).label, "wwPublished");
+  assert.equal(worshipTaskStatus(base, "ads", current).label, "wwApproved");
+  assert.equal(worshipTaskStatus(base, "music", current).label, "wwSetlistConfirmed");
+  assert.deepEqual({ ...worshipTaskStatus(base, "sermonSlides", current) }, {
+    state: "done", label: "wwSlideReviewed", file: "wwSlideFileUploaded",
+  });
 
-  const pending = { ...base, advertisementsConfirmed: false, materials: { digest: "current" }, tasks: {
-    ...tasks, ads: { state: "review" }, music: { state: "working" },
-    adSlides: { state: "todo" }, bulletin: { state: "working" },
+  const pending = { ...base, advertisementsConfirmed: false, tasks: {
+    ...tasks, adSlides: { state: "todo" }, music: { state: "working", basis: "native-music:2" },
   } };
   assert.equal(nextWorshipTask(pending, current), "ads");
   assert.equal(worshipWaitsForAds(pending, "adSlides", current), true);
   assert.equal(worshipWaitsForAds(pending, "music", current), false);
   assert.equal(nextWorshipTask({ ...pending, day: "2026-12-20" }, current), undefined);
   assert.equal(nextWorshipTask({ ...pending, day: "2027-01-03" }, current), "music");
-  assert.equal(nextWorshipTask({ ...pending, advertisementsConfirmed: true, tasks: {
-    ...pending.tasks, ads: { state: "done" },
-  } }, current), "music");
+  assert.equal(worshipTaskStatus(pending, "ads", current).label, "adsPending");
+  assert.equal(worshipTaskStatus(pending, "music", current).label, "wwSetlistDraft");
+  assert.equal(worshipTaskStatus(pending, "bulletin", current).label, "wwPublished");
 
-  const stale = { ...base, tasks: { ...tasks, sermonSlides: { state: "working" },
-    bulletin: { state: "done", basis: "previous" } }, basis: { bulletin: "latest" } };
-  assert.equal(worshipTaskProgress(stale, "bulletin"), "review");
-  assert.equal(nextWorshipTask(stale, current), "bulletin");
+  const legacy = { ...base, bulletin: "draft", tasks: { ...tasks, music: { state: "done", basis: "legacy" } } };
+  assert.equal(worshipTaskStatus(legacy, "bulletin", current).label, "wwBulletinDraftPending");
+  assert.equal(worshipTaskStatus(legacy, "music", current).label, "wwSetlistMissing");
+
+  const stale = { ...base, materials: { ...base.materials, adsZip: undefined },
+    basis: { sermonSlides: "replacement" } };
+  assert.deepEqual({ ...worshipTaskStatus(stale, "sermonSlides", current) }, {
+    state: "review", label: "wwReview", file: "wwSlideFileUploaded",
+  });
+  assert.deepEqual({ ...worshipTaskStatus(stale, "adSlides", current) }, {
+    state: "review", label: "wwReview", file: "wwSlideFileMissing",
+  });
+  assert.equal(worshipTaskProgress({ ...base, materials: { ...base.materials, driveError: true } }, "sermonSlides"), "review");
+  assert.equal(nextWorshipTask(stale, current), "sermonSlides");
 });
 
 test("worship: match the exact Sunday and distinguish slide archives",()=>{

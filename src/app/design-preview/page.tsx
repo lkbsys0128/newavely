@@ -1,3 +1,4 @@
+import { addLeaderGroups, assignMembers, prepareDraft, type YearState } from "@/lib/group-years";
 import { YearPlanner } from "../groups/years/year-planner";
 import { GuestCover } from "@/components/member-space/navigation";
 import { AuditLogPageContent } from "@/components/audit-log";
@@ -16,6 +17,7 @@ import { AttendanceManager, CalendarPageContent, DashboardOverview, FeedbackPage
 import { CommunityHome } from "@/components/community-home";
 import { MemberDetailPageContent } from "@/components/member-detail";
 import { sampleGroups, sampleMembers } from "@/lib/sample-data";
+import { MemberStatusBoard } from "@/components/member-status-board";
 import { buildGlobalAppStats, buildOperationsOverview } from "@/lib/app-page-data";
 import { seattleDate } from "@/lib/prayer-meetings";
 import { PrayerGenerationPreview } from "./prayer-generation-preview";
@@ -44,6 +46,31 @@ const sampleCommunityNotes = [
 export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string; session?: string; prayer?: string; eventId?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   const { view, edit, state, image, image2, session, prayer, eventId } = await searchParams;
+  if (view === "group-years" && (state === "leaders" || state === "board")) {
+    const first = "가온 예림 도윤 소현 은우 서준 하람 지유 선우 민서 하늘 시윤 연우 지훈 준서 유나 현우 수빈 다온 지안 나래".split(" ");
+    const members = Array.from({ length: 63 }, (_, i) => ({
+      id: String(i).padStart(3,"0")+"abc", name: "강고권김노문박서송오유이임장전정최한허홍황"[Math.floor(i/3)]+first[(i*5)%first.length],
+      groupId: String(i % 6), status: "active" as const, role: i < 6 ? "staff" as const : i === 7 ? "welcome" as const : "member" as const,
+    }));
+    members[34].name = members[33].name;
+    const groups = ["사랑순","소망순","믿음순","기쁨순","평안순","은혜순"].map((name,i) => ({
+      id: String(i), name, leaderId: members[i].id, leaderName: members[i].name, capacity: 12, rate: 80,
+    }));
+    const initial: YearState = {
+      year: 2026, groups, members, names: null, draft: null, owner: true, revision: "", basis: "", stale: false,
+      excluded: 0, savedAt: null, archives: [{ year: 2026, date: "2026-12-27T22:00:00Z", id: "demo", final: false }],
+    };
+    if (state === "board") {
+      const ids = [0,4,7,10,14,19].map(i => members[i].id);
+      let plan = addLeaderGroups(prepareDraft(initial), members, ids);
+      const pool = members.filter(m => !ids.includes(m.id)).map(m => m.id);
+      plan.names.forEach((group,i) => { plan = assignMembers(plan,group,pool.slice(i*6,i*6+6)); });
+      initial.names = plan.names;
+      initial.draft = plan.rows.map(r => r.id === pool[0] ? {...r,duty:"assistant"} : pool.slice(-2).includes(r.id) ? {...r,duty:"hold"} : r);
+      initial.savedAt = "2026-12-28T22:00:00Z";
+    }
+    return <main className="main-content management-content"><YearPlanner preview={{ groups, members }} initial={initial}/></main>;
+  }
   if (view === "group-years") {
     const groups = ["시애틀 순", "벨뷰 순", "긴 이름으로 편성한 뉴웨이브 순"].map((name, i) => ({
       id: String(i), name, capacity: 12, leaderId: String(i), leaderName: sampleCommunityNotes[i].memberName, rate: 80,
@@ -51,9 +78,12 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     const members = sampleCommunityNotes.map(({memberName}, i) => ({
       name: memberName, id: String(i), groupId: String(i % 3), role: i < 3 ? "staff" as const : "member" as const, status: "active" as const,
     }));
+    const recovery = state === "restore" || state === "changed";
     return <main className="main-content management-content"><YearPlanner preview={{ groups, members }} initial={{
-      year: 2026, owner: true, revision: "", basis: "", stale: false, excluded: 0, savedAt: null,
-      members, groups, names: null, draft: null, archives: [{ year: 2026, date: "2026-12-27T22:00:00Z", id: "demo", final: false }],
+      year: recovery ? 2027 : 2026, owner: true, revision: "", basis: "", stale: false, excluded: 0, savedAt: null,
+      members, groups, names: null, draft: null, archives: [{ year: 2026, date: "2026-12-27T22:00:00Z", id: "demo", final: recovery }],
+      restore: recovery ? { archive: "demo", blocked: state === "changed" ? "changed" : null, excluded: 2, unassigned: 1,
+        changes: members.map(m => ({ name: m.name, from: "assistant", to: m.role })) } : null,
     }} /></main>;
   }
   if (view === "audit") return <main className="main-content management-content">
@@ -319,8 +349,10 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
 }
 
 function PreviewOverview({ user, members, groups, memberStatusMessages = [] }: Parameters<typeof CalendarPageContent>[0]) {
+  // Keep the standalone notes fixtures available without putting notes back in the overview.
+  if (memberStatusMessages.length) return <MemberStatusBoard messages={memberStatusMessages} readOnly />;
   return <DashboardOverview {...buildOperationsOverview({
-    currentMemberId: user.id, user, members, groups, attendanceEvents: [], memberStatusMessages,
-    globalStats: buildGlobalAppStats(members, groups, [], undefined, undefined, [], "dashboard"),
+    currentMemberId: user.id, user, members, groups, attendanceEvents: [],
+    globalStats: buildGlobalAppStats(members, groups, [], undefined, undefined, [], "dashboard", true),
   })} />;
 }

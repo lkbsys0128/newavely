@@ -155,10 +155,10 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
     onClick={() => dialog.current?.close()}>{t("adsCancel")}</button>;
   const serviceSummary = <p className={css.meta}>{date} · {count} · {t(source)}</p>;
   const approveButton = canApprove && <button type="button" className={ui.action} onClick={() => open("approve")}>
-    <Check aria-hidden size={18} />{t("adsConfirm")}
+    <Check aria-hidden size={18} /><span className={ui.buttonLabel}>{t("adsConfirm")}</span>
   </button>;
   const headerAction = approveButton || (canShare && <button type="button" className={ui.compactAction} onClick={copyReview}>
-    <Copy size={16} aria-hidden />{t("adsShare")}
+    <Copy size={16} aria-hidden /><span className={ui.buttonLabel}>{t("adsShare")}</span>
   </button>);
 
   return <div className={`${ui.layout} ${css.workspace}`} lang={locale}
@@ -205,7 +205,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
         <h2 id="ads-list-title">{t("adsSection")} <small>{count}</small></h2>
         {editor && <button type="button" className={headerAction ? ui.textAction : ui.compactAction}
           onClick={() => open("edit")} disabled={rows.length >= 50}>
-          <Plus size={16} aria-hidden />{t("adsAdd")}
+          <Plus size={16} aria-hidden /><span className={ui.buttonLabel}>{t("adsAdd")}</span>
         </button>}
       </div>
       <div className={css.toolbar}>
@@ -247,30 +247,37 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
           window.location.assign(href(selected));
         }}>
           <label>{t("adsPickSunday")}<input name="date" type="date" min="2000-01-02" step={7} max={maxDay} defaultValue={day} required/></label>
-          <div className={ui.dialogActions}><Link className={ui.textAction} href={href(currentDay)} onClick={()=>dialog.current?.close()} prefetch={false}>{t("wwCurrent")}</Link><button type="submit" className={ui.compactAction}>{t("adsDateOpen")}</button></div>
+          <div className={ui.dialogActions}>
+            <Link className={ui.textAction} href={href(currentDay)} onClick={()=>dialog.current?.close()} prefetch={false}>{t("wwCurrent")}</Link>
+            <button type="submit" className={ui.compactAction}><span className={ui.buttonLabel}>{t("adsDateOpen")}</span></button>
+          </div>
         </form> : <>
           {serviceSummary}
           {panel==="approve" && canApprove && <>
             <p>{t("adsImpact")}</p>
-            <div className={ui.dialogActions}>{cancel}<button className={ui.action} disabled={pending} onClick={()=>commit("approve")}>{t("adsApprove")}</button></div>
+            <div className={ui.dialogActions}>{cancel}<button className={ui.action} disabled={pending} onClick={()=>commit("approve")}><span className={ui.buttonLabel}>{t("adsApprove")}</span></button></div>
           </>}
           {panel==="import" && canImport && <>
             <p>{t(rows.length?"adsImportHint":"adsNoSync")}</p>
             {approved && <p className={ui.error}>{t("adsRecheck")}</p>}
-            <div className={ui.dialogActions}>{cancel}<button className={ui.action} disabled={pending} onClick={()=>commit("import")}>{t(rows.length?"adsImportConfirm":"adsImport")}</button></div>
+            <div className={ui.dialogActions}>
+              {cancel}<button className={ui.action} disabled={pending} onClick={()=>commit("import")}>
+                <span className={ui.buttonLabel}>{t(rows.length?"adsImportConfirm":"adsImport")}</span>
+              </button>
+            </div>
           </>}
-          {panel==="copy" && <>{draftWarning}<div className={ui.dialogActions}>{cancel}<button className={ui.action} disabled={pending} onClick={()=>commit("save")}>{t("adsAppCopy")}</button></div></>}
+          {panel==="copy" && <>{draftWarning}<div className={ui.dialogActions}>{cancel}<button className={ui.action} disabled={pending} onClick={()=>commit("save")}><span className={ui.buttonLabel}>{t("adsAppCopy")}</span></button></div></>}
           {panel==="remove" && <>
             <strong>{rows[index]?.title}</strong><p>{t("adsRemoveHint")}</p>{draftWarning}
             <div className={ui.dialogActions}><button type="button" className={ui.textAction} disabled={pending} onClick={()=>setPanel("edit")}>{t("adsCancel")}</button>
-              <button className={ui.action} disabled={pending} onClick={()=>commit("save",rows.filter((_,at)=>index!==at))}>{t("adsDeleteNow")}</button></div>
+              <button className={ui.action} disabled={pending} onClick={()=>commit("save",rows.filter((_,at)=>index!==at))}><span className={ui.buttonLabel}>{t("adsDeleteNow")}</span></button></div>
           </>}
           {panel==="edit" && <>
             {adding && <details className={css.templates}>
               <summary className={ui.textAction}>{t("adsUseSaved")}<ChevronDown size={16} aria-hidden /></summary>
               <form onSubmit={e=>{e.preventDefault();loadTemplates();}}>
                 <input aria-label={t("adsSearch")} placeholder={t("adsSearch")} maxLength={120} value={query} onChange={e=>setQuery(e.target.value)}/>
-                <button className={ui.textAction} disabled={pending} type="submit">{t("adsSearchButton")}</button>
+                <button className={ui.searchAction} disabled={pending} type="submit"><span className={ui.buttonLabel}>{t("adsSearchButton")}</span></button>
               </form>
               {templates?.length===0 && <p>{t("adsNoTemplates")}</p>}
               {templates?.map(({id,row_data:item})=><button type="button" className={ui.textAction} key={id} disabled={pending} onClick={e=>{
@@ -286,7 +293,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
               {draftWarning}
               <div className={ui.dialogActions}>
                 {!adding && <button type="button" className={`${ui.textAction} ${ui.error} ${css.remove}`} disabled={pending} onClick={()=>{setError(undefined);setPanel("remove");dialog.current?.scrollTo(0,0);}}>{t("adsRemove")}</button>}
-                {cancel}<button type="submit" disabled={pending || !changed} className={ui.action}>{t("adsDraft")}</button>
+                {cancel}<button type="submit" disabled={pending || !changed} className={ui.action}><span className={ui.buttonLabel}>{t("adsDraft")}</span></button>
               </div>
             </form>
           </>}

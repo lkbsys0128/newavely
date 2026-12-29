@@ -360,7 +360,6 @@
     }
   }
   :root[data-season="christmas"] { --landscape-height: 30px; }
-  :root[data-season="christmas"] .christmas-scene { --pixel-scale: .32; }
   :root[data-season="christmas"] body:has(.mx-bottom) .christmas-scene {
     bottom: var(--mobile-dock-reserve, 0px);
   }

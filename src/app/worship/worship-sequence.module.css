@@ -16,7 +16,7 @@
   font-variant-numeric: tabular-nums;
   font-weight: var(--font-weight-ui);
 }
-.number { color: var(--accent-dark); }
+.number { flex: none; color: var(--accent-dark); }
 .key { margin-inline-start: auto; overflow-wrap: anywhere; }
 .after { display: block; margin-bottom: 2px; color: var(--accent-3); }
 

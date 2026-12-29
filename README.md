@@ -199,6 +199,8 @@ PostgreSQL 17 이상에서 119 다음에 아래 순서로 테스트 DB 검증 �
 
 8. `db/127_group_years.sql`은 126 이후 별도 검토를 거쳐 단일 트랜잭션으로 적용합니다. 이때 2026년 순 보관본이 생성됩니다. 실제 편성은 [순 관리 → 연도별 편성](docs/group-years.md)에서 별도로 전환합니다.
 9. `db/128_worship_cue.sql`을 127 이후 배포 전 단일 트랜잭션으로 적용합니다. 이번 주 예배 준비 → 큐시트(`/worship/cue`)는 대시보드 또는 예배운영·찬양팀 접근자용 읽기 전용 화면입니다. 담당자 단독 배정은 입장 권한이 아닙니다. 주보 초안·기도 순번·광고·콘티는 각 자료의 권한을 따르며 기존 주일 잠금은 유지합니다. 별도 테이블·환경변수·예약 작업은 없습니다.
+10. `db/129_restore_group_year.sql`은 128 이후 별도 검토를 거쳐 단일 트랜잭션으로 적용합니다. [이전 순 편성 복원](docs/group-years.md#이전-순-편성-복원)은 **129 적용 후에 실행한 전환**부터 최고관리자가 사용할 수 있습니다. 적용 자체는 기존 보관본, 순 배정, 운영 연도를 바꾸지 않습니다.
+11. `db/130_welcome_group_leaders.sql`은 129 이후 배포 전에 단일 트랜잭션으로 적용합니다. 연도별 편성에서 활동·돌봄 상태인 웰컴팀원의 순장 배정을 허용합니다. 기존 권한과 부순장 제한을 유지하며, 적용 시 초안 저장이나 순 전환은 실행하지 않습니다.
 
 신규 설치는 최신 `db/schema.sql`을 사용합니다. [Database drift](docs/role-lab.md#database-drift)는 기존 GitHub Secrets만 사용하며 앱 환경변수는 추가하지 않습니다.
 
@@ -826,12 +828,15 @@ git checkout -b feature/my-change
 npm test
 npm run typecheck
 npm run build
+npm run test:a11y
 git add .
 git commit -m "Describe the change"
 git push -u origin feature/my-change
 ```
 
 그 다음 GitHub에서 `main`을 base로 PR을 엽니다.
+
+`npm run test:a11y`는 설치된 Chrome과 로컬 개발 서버(127.0.0.1:3477)를 사용합니다. 기존 dev 서버를 종료한 뒤 실행하세요. Validate에서도 같은 명령으로 예시 화면을 다크모드(한국어 390px, 영어 1440px)에서 검사합니다. axe-core WCAG 2.0/2.1 A·AA 자동 위반, 입력 예시 반투명 처리 또는 가로 넘침이 있으면 실패합니다. 자동 판정이 어려운 항목은 별도로 집계하며 수동 검토가 필요합니다.
 
 `main`에 merge하기 전 필수 조건:
 
