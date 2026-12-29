@@ -66,9 +66,13 @@ test("shared edit menus preserve permission and dangerous-action confirmation bo
     ts.forEachChild(node, visit);
   }
   visit(parsed);
-  for (const action of ["updateMemberAction", "updateAction", "updateFeedbackAction", "renameGroupAction", "updateGroupAction"]) {
+  for (const action of ["updateMemberAction", "updateAction", "renameGroupAction", "updateGroupAction"]) {
     assert.ok(wrappedActions.has(action), action);
   }
+  const feedback = read("../src/components/feedback-workspace.tsx");
+  assert.match(feedback, /visited && <div className=\{css.detail\}>/);
+  assert.match(feedback, /canReview\s*\? <FeedbackReview/);
+  assert.match(feedback, /if \(!changed \|\| pending\) event.preventDefault\(\)/);
   assert.match(dashboard, /canDeleteSelectedMember && memberDeleteOpen/);
   assert.match(dashboard, /name="confirmName"/);
   assert.match(dashboard, /setGroupPendingDelete\(group\)/);
