@@ -4,7 +4,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
 import { useLanguage } from "@/components/language-provider";
 import { Globe, Sparkles } from "lucide-react";
-import { isSeasonalThemeExcluded, parsePersonalSeasonalPreference, parseSeasonalPreference, resolveSeasonalTheme } from "@/lib/seasonal-theme";
+import { isSeasonalThemeExcluded, parsePersonalSeasonalPreference, parseSeasonalPreference, resolveSeasonalScene, resolveSeasonalTheme } from "@/lib/seasonal-theme";
 import { useSeasonalSetting } from "@/components/seasonal-setting-provider";
 import { saveSeasonalSetting } from "@/app/seasonal-actions";
 import type { MessageKey } from "@/lib/i18n";
@@ -35,18 +35,27 @@ export function SeasonalTheme({ signedIn }: { signedIn: boolean }) {
     // Keep the bootstrap choice until the provider has read browser preferences.
     if (!personalReady) return;
     function sync() {
-      const season = excluded ? "none" : resolveSeasonalTheme(new Date(), preference);
-      document.documentElement.dataset.season = season;
-      setEnabled(season === "christmas");
+      const scene = resolveSeasonalScene(new Date(), excluded ? "off" : preference);
+      const { dataset } = document.documentElement;
+      if (dataset.season !== scene.season) dataset.season = scene.season;
+      if (dataset.newYear !== scene.newYear) dataset.newYear = scene.newYear;
+      setEnabled(scene.season === "christmas");
       setPaused(document.hidden);
     }
-    sync();
-    document.addEventListener("visibilitychange", sync);
-    // Recheck the LA month while a page remains open across midnight.
-    const timer = window.setInterval(sync, 60_000);
+    // Align with the Seattle minute boundary even when the app opened mid-minute.
+    let timer: number;
+    function refresh() {
+      window.clearTimeout(timer);
+      sync();
+      if (!document.hidden) timer = window.setTimeout(refresh, 60_000 - Date.now() % 60_000);
+    }
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("pageshow", refresh);
     return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", sync);
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("pageshow", refresh);
     };
   }, [preference, excluded, personalReady]);
 

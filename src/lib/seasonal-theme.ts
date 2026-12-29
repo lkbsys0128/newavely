@@ -8,6 +8,7 @@ export function parsePersonalSeasonalPreference(value: unknown): "on" | "off" | 
 export const seasonalConfig = {
   timeZone: "America/Los_Angeles",
   defaultTheme: "christmas" as SeasonalThemeId,
+  newYear: { eve: "2026-12-31", dawn: "2027-01-01" },
   themes: [{ id: "christmas" as SeasonalThemeId, months: [12] }],
 };
 
@@ -19,18 +20,34 @@ export function parseSeasonalPreference(value: unknown): SeasonalPreference {
   return value === "on" || value === "off" ? value : "auto";
 }
 
-export function resolveSeasonalTheme(date: Date, preference: SeasonalPreference = "auto"): SeasonalThemeId | "none" {
-  if (preference === "off") return "none";
-  if (preference === "on") return seasonalConfig.defaultTheme;
-  const month = Number(new Intl.DateTimeFormat("en-US", { timeZone: seasonalConfig.timeZone, month: "numeric" }).format(date));
-  return seasonalConfig.themes.find(theme => theme.months.includes(month))?.id ?? "none";
+// Also embedded in the first-paint script. Keep the calendar calculation self-contained.
+function calendarScene(date: Date, preference: SeasonalPreference, config: typeof seasonalConfig) {
+  if (preference === "off") return { season: "none", newYear: "none" } as const;
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: config.timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(date);
+  const part = (name: string) => parts.find(item => item.type === name)?.value;
+  const today = `${part("year")}-${part("month")}-${part("day")}`;
+  const newYear = today === config.newYear.eve ? "eve" : today === config.newYear.dawn ? "dawn" : "none";
+  // Both holiday scenes share the winter waterfront, including on January 1.
+  const season = preference === "on" || newYear !== "none" ? config.defaultTheme
+    : config.themes.find(theme => theme.months.includes(Number(part("month"))))?.id ?? "none";
+  return { season, newYear } as const;
+}
+
+export function resolveSeasonalScene(date: Date, preference: SeasonalPreference = "auto") {
+  return calendarScene(date, preference, seasonalConfig);
+}
+
+export function resolveSeasonalTheme(date: Date, preference: SeasonalPreference = "auto") {
+  return resolveSeasonalScene(date, preference).season;
 }
 
 // Runs before first paint; only fixed configuration is interpolated, never user input.
 export function seasonalBootstrapScript(value: SeasonalPreference = "auto") {
   return `(() => {
     if (typeof location !== "undefined" && (${isSeasonalThemeExcluded.toString()})(location.pathname)) {
-      document.documentElement.dataset.season = "none";
+      Object.assign(document.documentElement.dataset, { season: "none", newYear: "none" });
       return;
     }
     let preference = ${JSON.stringify(parseSeasonalPreference(value))};
@@ -38,8 +55,7 @@ export function seasonalBootstrapScript(value: SeasonalPreference = "auto") {
       const personal = localStorage.getItem(${JSON.stringify(seasonalPersonalStorageKey)});
       if (personal === "on" || personal === "off") preference = personal;
     } catch {}
-    const month = Number(new Intl.DateTimeFormat("en-US", { timeZone: ${JSON.stringify(seasonalConfig.timeZone)}, month: "numeric" }).format(new Date()));
-    const themes = ${JSON.stringify(seasonalConfig.themes)};
-    document.documentElement.dataset.season = preference === "off" ? "none" : preference === "on" ? ${JSON.stringify(seasonalConfig.defaultTheme)} : (themes.find(theme => theme.months.includes(month))?.id || "none");
+    const scene = (${calendarScene.toString()})(new Date(), preference, ${JSON.stringify(seasonalConfig)});
+    Object.assign(document.documentElement.dataset, scene);
   })();`;
 }

@@ -22,10 +22,11 @@ const css = readFileSync(new URL("../src/app/christmas-theme.css", import.meta.u
 const layout = readFileSync(new URL("../src/app/layout.tsx", import.meta.url), "utf8");
 const component = readFileSync(new URL("../src/components/seasonal-theme.tsx", import.meta.url), "utf8");
 
-test("seasonal dates use December in Los Angeles, including both month boundaries", () => {
+test("winter waterfront covers December and the Seattle New Year holiday", () => {
   for (const [date, expected] of [
     ["2026-12-01T07:59:59Z", "none"], ["2026-12-01T08:00:00Z", "christmas"],
-    ["2027-01-01T07:59:59Z", "christmas"], ["2027-01-01T08:00:00Z", "none"],
+    ["2027-01-01T07:59:59Z", "christmas"], ["2027-01-01T08:00:00Z", "christmas"],
+    ["2027-01-02T08:00:00Z", "none"],
     ["2026-07-01T12:00:00Z", "none"],
   ]) assert.equal(resolveSeasonalTheme(new Date(date)), expected, date);
   assert.equal(resolveSeasonalTheme(new Date("2026-07-01"), "on"), "christmas");

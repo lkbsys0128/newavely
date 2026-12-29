@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { NewYearGreeting } from "@/components/new-year-greeting";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { ArrowUpRight, Bell, BookOpen, CalendarDays, ChevronDown, ChevronRight, Compass, House, Link2, ShieldCheck, UserRound, Users } from "lucide-react";
@@ -105,6 +106,7 @@ export function GuestCover({ edition }: { edition: ReactNode }) {
   const { t, locale } = useLanguage();
   return (
     <section className="mx mx-cover mx-cover-guest" lang={locale}>
+      <NewYearGreeting />
       <header className="mx-guest-intro">
         <p lang="en">NEWAVE · SEATTLE</p>
         <h1 className="mx-guest-title">{t("mxWeekly")}</h1>
