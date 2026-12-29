@@ -14,6 +14,7 @@ function fixture(result) {
   let deadline;
   const run = vm.runInNewContext(`(async () => {${handler}})`, {
     dialog, locked, enabled: true,
+    notifyAuthChange: event => calls.push(event),
     AbortController,
     window: {
       location: { replace: path => calls.push(path) },
@@ -40,7 +41,7 @@ test("sign out requires the in-app dialog and ignores repeated confirmations", a
   assert.deepEqual(calls, []);
   dialog.current.open = true;
   await Promise.all([run(),run()]);
-  assert.deepEqual(calls, ["pending","/auth/sign-out","done","/"]);
+  assert.deepEqual(calls, ["pending","/auth/sign-out","done","SIGNED_OUT","/"]);
 });
 
 test("returned and thrown sign-out errors preserve the page and allow retry", async () => {
@@ -52,7 +53,7 @@ test("returned and thrown sign-out errors preserve the page and allow retry", as
     assert.deepEqual(calls, ["pending","/auth/sign-out","failed"]);
     first = false;
     await run();
-    assert.deepEqual(calls.slice(3), ["pending","/auth/sign-out","done","/"]);
+    assert.deepEqual(calls.slice(3), ["pending","/auth/sign-out","done","SIGNED_OUT","/"]);
   }
 });
 
@@ -67,7 +68,7 @@ test("a stalled sign-out aborts and releases the confirmation lock", async () =>
   assert.deepEqual(calls, ["pending", "/auth/sign-out", "failed"]);
   stall = false;
   await run();
-  assert.deepEqual(calls.slice(3), ["pending", "/auth/sign-out", "done", "/"]);
+  assert.deepEqual(calls.slice(3), ["pending", "/auth/sign-out", "done", "SIGNED_OUT", "/"]);
 });
 
 test("only same-origin requests can end the cookie session; server errors are not success", async () => {

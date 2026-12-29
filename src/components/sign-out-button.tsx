@@ -2,7 +2,8 @@
 
 import { useLanguage } from "@/components/language-provider";
 import { LogOut } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
+import { notifyAuthChange } from "@/lib/auth-tab-sync";
 import styles from "./sign-out-button.module.css";
 
 export function SignOutButton({ enabled, compact = false }: { enabled: boolean; compact?: boolean }) {
@@ -12,23 +13,6 @@ export function SignOutButton({ enabled, compact = false }: { enabled: boolean; 
   const title = useId();
   const [status, setStatus] = useState<"idle" | "pending" | "failed" | "done">("idle");
   const pending = status === "pending";
-
-  useEffect(() => {
-    // A previous signed-in page can be restored from the browser's back/forward cache.
-    const resume = (event: PageTransitionEvent) => {
-      if (event.persisted) window.location.reload();
-    };
-    // Server-side sign-out does not send the browser SDK's cross-tab event.
-    const signedOutElsewhere = (event: StorageEvent) => {
-      if (event.key === "newavely:signed-out" && event.newValue) window.location.replace("/");
-    };
-    window.addEventListener("pageshow", resume);
-    window.addEventListener("storage", signedOutElsewhere);
-    return () => {
-      window.removeEventListener("pageshow", resume);
-      window.removeEventListener("storage", signedOutElsewhere);
-    };
-  }, []);
 
   async function signOut() {
     if (!enabled || locked.current || !dialog.current?.open) return;
@@ -50,7 +34,7 @@ export function SignOutButton({ enabled, compact = false }: { enabled: boolean; 
       window.clearTimeout(timer);
     }
     setStatus("done");
-    try { localStorage.setItem("newavely:signed-out", String(Date.now())); } catch { /* Storage may be disabled. */ }
+    notifyAuthChange("SIGNED_OUT");
     window.location.replace("/");
   }
 
