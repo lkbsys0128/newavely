@@ -101,9 +101,9 @@ export function AnnouncementTemplateLibrary({ templates: initial, editor, backHr
     {preview && <p className={css.muted}>{t("adsDemo")}</p>}
     <header className={ui.header}>
       <h1>{t("adsTemplates")}</h1>
-      {editor && <button type="button" className={ui.action} disabled={pending}
+      {editor && <button type="button" className={ui.compactAction} disabled={pending}
         onClick={() => select({ row: { ...emptyAnnouncement }, revision: 0 })}>
-        <Plus size={17} aria-hidden />{t("adsNewTemplate")}
+        <Plus size={16} aria-hidden />{t("adsNewTemplate")}
       </button>}
     </header>
     <form className={css.search} onSubmit={e => { e.preventDefault(); run("search"); }}>

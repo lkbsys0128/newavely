@@ -1,0 +1,136 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { PGlite } from "@electric-sql/pglite";
+import { appModuleLoader } from "./helpers/load-app-module.mjs";
+
+const {worshipCues} = appModuleLoader()("src/lib/worship-cue.ts");
+const base = {day:"2026-12-13", current:"2026-12-13", canAds:true};
+const start = {phase:"start", title:"Welcome", body:"Hello"};
+const end = {phase:"end", title:"After", body:"Closing"};
+
+test("December template retains second-level timings, and an earlier service shifts the entire sheet",()=>{
+  const rows=worshipCues(base);
+  assert.equal(rows.map(c=>c.start).join(" "),
+    "13:50:00 14:00:00 14:00:30 14:01:00 14:04:00 14:26:00 14:29:00 14:34:00 15:09:00 15:17:00 15:18:00 15:20:00 15:20:00");
+  const earlier=worshipCues({...base,time:"10:30"});
+  assert.equal(earlier[0].lines.join(","),"10:25,10:29");
+  assert.equal(earlier.at(-1).start,"11:50:00");
+  assert.equal(rows[3].waiting,"cueWaitAds");
+  assert.equal(rows[4].waiting,"cueWaitSongs");
+  assert.equal(rows[5].personPending,"cueWaitPrayer");
+  assert.equal(rows[7].waiting,"cueWaitSermon");
+  assert.equal(rows.at(-1).title,"cueCommunity");
+  assert.equal(worshipCues({...base,day:"2027-01-03"}).at(-1).waiting,"cueWaitAds");
+});
+
+test("date-specific overrides, distinct response and sending songs, and explicit non-first closing",()=>{
+  const data={...base,prayer:"roster",host:"assigned",songs:["A","B","설교 후 찬양: A"],
+    order:[{title:"대표 기도",person:"Override"},{title:"다음 주 기도",person:"Not this week"},
+      {title:"찬양",body:"old"},{title:"결단 찬양",body:"old"},{title:"파송 찬양",body:"Send"}],
+    ads:[start,end,{...start,title:"Second"}],sermon:{title:"Light",preacher:"Speaker",passage:"John"}};
+  const cues=worshipCues(data);
+  assert.equal(cues[2].owner,"assigned");
+  assert.equal(cues[3].notices.map(a=>a.title).join(","),"Welcome,Second");
+  assert.equal(cues[4].lines.join(","),"A,B");
+  assert.equal(cues[5].owner,"Override");
+  assert.equal(cues[7].owner,"Speaker");
+  assert.equal(cues[8].lines.join(),"A");
+  assert.equal(cues[10].lines.join(),"Send");
+  assert.equal(cues.at(-1).notices[0].title,"After");
+  const unconfirmed=worshipCues({...data,songs:[]});
+  assert.equal(unconfirmed[4].waiting,"cueWaitSongs");
+  assert.equal(unconfirmed[8].waiting,"cueWaitResponse");
+  assert.equal(worshipCues({...base,prayer:"roster"})[5].owner,"roster");
+});
+
+test("cue action reads only authorized dates, and rejects changed legacy sheets",async()=>{
+  let calls=0, reads=0;
+  const data={...base, legacyDigest:"approved"};
+  const {readCue}=appModuleLoader({mocks:{
+    "@/lib/supabase/request-auth":{getRequestAuth:async()=>({user:{},supabase:{rpc:async(name,args)=>{
+      calls++;assert.equal(name,"read_worship_cue");assert.equal(args.p_day,base.day);return {data};
+    }}})},
+    "@/lib/worship-sources":{announcements:async()=>{reads++;return {digest:"changed",rows:[start]};}},
+  }})("src/app/worship/cue/actions.ts");
+  assert.equal(await readCue("2026-12-12"),"denied");
+  assert.equal(calls,0);
+  const rejected=await readCue(base.day);
+  assert.equal(rejected.sheetFailed,true);
+  assert.equal(rejected.ads,undefined);
+  assert.equal(rejected.legacyDigest,undefined);
+  data.ads=[start];
+  assert.equal((await readCue(base.day)).ads[0].title,"Welcome");
+  assert.equal(reads,1);
+});
+
+test("cue sheet projects one open Sunday, enforcing team, source, version and publication boundaries", {timeout:90000}, async () => {
+  const db = new PGlite();
+  const read = file => readFileSync(new URL("../"+file, import.meta.url), "utf8");
+  const get = async (expr,params=[]) => (await db.query("select "+expr+" as value",params)).rows[0].value;
+  const [admin, music, ops, pending, host, leader] = Array.from({length:6},()=>crypto.randomUUID());
+  const login = id => db.exec("reset role; set role authenticated; set request.jwt.claim.sub='"+id+"'");
+  try {
+    await db.exec("create role anon; create role authenticated; create role service_role bypassrls; create schema auth;" +
+      "create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb default '{}',created_at timestamptz default now());" +
+      "create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;" +
+      "grant usage on schema auth to anon,authenticated;");
+    await db.exec(read("test/sql/storage-fixture.sql"));
+    const schema=read("db/schema.sql"), migration=read("db/128_worship_cue.sql");
+    assert.ok(schema.includes(migration));
+    await db.exec(schema.slice(0,schema.indexOf(migration)));
+    await db.transaction(tx=>tx.exec(migration));
+    for(const [i,id] of [admin,music,ops,pending,host,leader].entries()){
+      await db.query("insert into auth.users(id) values($1)",[id]);
+      await db.query("insert into members(id,auth_user_id,name,role,status) values($1,$1,$2,$3,$4)",
+        [id,"Person "+i,["admin","member","member","member","member","leader"][i],i===3?"new":"active"]);
+    }
+    for(const role of ["anon","service_role","authenticated"])
+      assert.equal(await get("has_function_privilege($1,'public.read_worship_cue(date)','execute')",[role]),role==="authenticated");
+    const [prior,day,next]=await get("array(select (app_private.duty_sunday()+i*7)::text from generate_series(-1,1)i)");
+    const cue=(d=day)=>get("read_worship_cue($1)",[d]);
+    await db.query("insert into app_private.worship_team_assignments values($1,'music'),($2,'service'),($3,'music')",[music,ops,pending]);
+    await db.query("insert into app_private.worship_duties(sunday,step,member_id,account) values($1,'script',$2,$2)",[day,host]);
+    await db.query("insert into public.sermon_materials(state,data) values('ready',$1)",[{date:day,title:"Light",preacher:"Pastor",passage:"John",manuscript:"secret"}]);
+    await db.query("insert into public.bulletin_prayer_roster(start_date,names,version) values($1,array['secret','Prayer'],1)",[prior]);
+    await db.query("insert into public.bulletin(event_date,title,draft_content,version,published) values($1,'Sunday',$2,1,false)",
+      [day,{time:"14:30",sections:[{visible:true,rows:[{title:"기도",person:"Override"},{title:"다음 주 기도",person:"secret"}]}]}]);
+    await db.query("insert into app_private.worship_music_plans values($1,1,true,$2,'secret')",[day,JSON.stringify([{title:"Song",flow:"secret"}])]);
+    await db.query("insert into app_private.announcement_weeks(sunday,revision,source,rows,digest) values($1,1,'app',$2,'ok')",
+      [day,JSON.stringify([{phase:"start",title:"Notice",body:"Detail",url:""}])]);
+    await db.query("insert into app_private.worship_materials(sunday,revision,snapshot) values($1,1,'{}')",[day]);
+    await db.query("insert into app_private.worship_tasks(sunday,step,state,assignee,note,basis) values($1,'ads','done','','secret','ok')",[day]);
+    for (const id of [host,pending]) {
+      await login(id);
+      await assert.rejects(cue(),/forbidden/);
+    }
+    await login(admin);
+    await assert.rejects(cue(next),/week_locked/);
+    await assert.rejects(cue("2026-12-28"),/invalid_day/);
+    assert.equal((await cue(prior)).sermon,undefined);
+    const full=await cue();
+    assert.equal(full.host,"Person 4");
+    assert.equal(full.prayer,"Prayer");
+    assert.equal(full.order[0].person,"Override");
+    assert.equal(full.sermon.title,"Light");
+    assert.deepEqual(full.songs,["Song"]);
+    assert.equal(full.ads[0].title,"Notice");
+    assert.doesNotMatch(JSON.stringify(full),/secret/);
+    for (const id of [ops,music,leader]) {
+      await login(id);
+      const scoped=await cue();
+      assert.doesNotMatch(JSON.stringify(scoped),/secret|Override|Prayer|Light|Person 4/);
+      assert.equal(scoped.publishedOnly,true);
+      assert.equal(!!scoped.ads,id!==music);
+      assert.equal(!!scoped.songs,id!==leader);
+    }
+    await db.exec("reset role; update app_private.worship_music_plans set ready=false; update app_private.worship_tasks set basis='stale'; update public.bulletin set content=draft_content,published=true");
+    await login(ops);
+    assert.equal((await cue()).order[0].person,"Override");
+    assert.deepEqual((await cue()).songs,[]);
+    assert.equal((await cue()).ads,undefined);
+    await db.exec("reset role; delete from app_private.worship_team_assignments");
+    await login(ops);
+    await assert.rejects(cue(),/forbidden/);
+  } finally { await db.close(); }
+});

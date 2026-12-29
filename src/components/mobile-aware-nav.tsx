@@ -12,7 +12,7 @@ import { getActiveNavHref, groupNavItems, visibleWorshipTeams, type NavItem } fr
 import { useLanguage } from "@/components/language-provider";
 import { navMessageKeys } from "@/lib/i18n";
 import { labels } from "@/lib/weekly-worship";
-import { ministryTeamHref, worshipTaskView, worshipHref, worshipTeamForPath, worshipTeams, type WorshipTeam } from "@/lib/worship-workspaces";
+import { cueHref, ministryTeamHref, worshipTaskView, worshipHref, worshipTeamForPath, worshipTeams, type WorshipTeam } from "@/lib/worship-workspaces";
 
 const navIcons: Record<string, LucideIcon> = {
   "/": House,
@@ -130,8 +130,11 @@ function NavigationList({ items, onNavigate, date, task }: NavProps & { date?: s
                 label={t("wwWeeklyPrep")} active={activeHref === "/worship" && !activeHost}>
                 <div className="nav-worship-team-links">
                   {canViewWorshipOverview && <Link className="nav-worship-overview"
-                    href={worshipHref({}, worshipDay)} aria-current={activeHref === "/worship" && !activeTeam && !activeHost ? "page" : undefined}
+                    href={worshipHref({}, worshipDay)} aria-current={activeHref === "/worship" && !activeTeam && !activeHost && pathname !== "/worship/cue" ? "page" : undefined}
                     prefetch={false} onNavigate={onNavigate}><span>{t("wwOverview")}</span></Link>}
+                  {visibleTeams.some(id => id === "music" || id === "service") &&
+                    <Link href={cueHref(worshipDay)} aria-current={pathname === "/worship/cue" ? "page" : undefined}
+                      prefetch={false} onNavigate={onNavigate}><ClipboardList size={17} aria-hidden /><span>{t("cueTitle")}</span></Link>}
                   {visibleTeams.map(team => renderTeamLink(team, "prep"))}
                 </div>
               </MinistryDisclosure>

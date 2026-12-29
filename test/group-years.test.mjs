@@ -18,7 +18,9 @@ test("year archive, protected roles, stale drafts and atomic transition", {timeo
       "grant usage on schema auth to anon,authenticated;");
     await db.exec(read("test/sql/storage-fixture.sql"));
     const schema = read("db/schema.sql"), migration=read("db/127_group_years.sql");
-    assert.ok(schema.endsWith(migration));
+    assert.ok(schema.includes(migration));
+    assert.equal(schema.indexOf(migration),schema.lastIndexOf(migration));
+    assert.ok(schema.indexOf(migration) < schema.indexOf(read("db/128_worship_cue.sql")));
     await db.exec(schema.slice(0,schema.indexOf(migration)));
     await db.query("insert into groups(id,name) values($1,'A'),($2,'공동체 리더')",[oldGroup,protectedGroup]);
     for(const [i,id] of [owner,admin,old,student,other,deputy,inactive,leader].entries()){

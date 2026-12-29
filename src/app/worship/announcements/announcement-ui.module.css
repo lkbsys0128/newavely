@@ -9,13 +9,14 @@
 .sectionTitle h2 { font-size: var(--section-title-size); line-height: 1.4; }
 .sectionTitle small { color: var(--secondary-ink); font-weight: normal; font-size: .875rem; margin-inline-start: 6px; }
 
-.action, .textAction, .iconAction {
+.action, .compactAction, .textAction, .iconAction {
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   min-height: 44px;
+  min-width: 44px;
   max-width: 100%;
   padding: 8px 12px;
   border: 0;
@@ -31,12 +32,24 @@
   overflow-wrap: anywhere;
   cursor: pointer;
 }
-.action { min-height: 48px; background: var(--interaction-solid); color: var(--interaction-solid-ink); }
-.iconAction { min-width: 44px; padding-inline: 8px; color: var(--secondary-ink); }
+/* Shorten the visible fill for toolbar actions while keeping the full touch target. */
+.action, .compactAction { color: var(--interaction-solid-ink); }
+.action { min-height: 48px; background: var(--interaction-solid); }
+.compactAction { position: relative; isolation: isolate; gap: 6px; padding-block: 10px; }
+.compactAction::before {
+  content: "";
+  position: absolute;
+  inset: 4px 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--interaction-solid);
+}
+.iconAction { width: 44px; height: 44px; padding: 0; color: var(--secondary-ink); }
 .layout .textAction { text-decoration: none; }
 :is(.textAction, .iconAction):is(:hover, :active):not(:disabled) { color: var(--ink); background: var(--interaction-hover); }
-.action:is(:hover, :active):not(:disabled) { color: var(--interaction-solid-ink); background: var(--interaction-solid-hover); }
-:is(.action, .textAction, .iconAction):disabled { opacity: .5; cursor: default; }
+.action:is(:hover, :active):not(:disabled),
+.compactAction:is(:hover, :active):not(:disabled)::before { background: var(--interaction-solid-hover); }
+:is(.action, .compactAction, .textAction, .iconAction):disabled { opacity: .5; cursor: default; }
 .layout :is(button, a, summary, input, textarea, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .list { list-style: none; margin: 0; padding: 0; }

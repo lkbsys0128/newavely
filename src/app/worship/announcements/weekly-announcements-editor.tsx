@@ -155,7 +155,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
   const approveButton = canApprove && <button type="button" className={ui.action} onClick={() => open("approve")}>
     <Check aria-hidden size={18} />{t("adsConfirm")}
   </button>;
-  const headerAction = approveButton || (canShare && <button type="button" className={ui.action} onClick={copyReview}>
+  const headerAction = approveButton || (canShare && <button type="button" className={ui.compactAction} onClick={copyReview}>
     <Copy size={16} aria-hidden />{t("adsShare")}
   </button>);
 
@@ -198,9 +198,9 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
     <section className={css.items} aria-labelledby="ads-list-title">
       <div className={ui.sectionTitle}>
         <h2 id="ads-list-title">{t("adsSection")} <small>{count}</small></h2>
-        {editor && <button type="button" className={headerAction ? ui.textAction : ui.action}
+        {editor && <button type="button" className={headerAction ? ui.textAction : ui.compactAction}
           onClick={() => open("edit")} disabled={rows.length >= 50}>
-          <Plus size={17} aria-hidden />{t("adsAdd")}
+          <Plus size={16} aria-hidden />{t("adsAdd")}
         </button>}
       </div>
       <div className={css.toolbar}>
@@ -242,7 +242,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
           window.location.assign(href(selected));
         }}>
           <label>{t("adsPickSunday")}<input name="date" type="date" min="2000-01-02" step={7} max={maxDay} defaultValue={day} required/></label>
-          <div className={ui.dialogActions}><Link className={ui.textAction} href={href(currentDay)} onClick={()=>dialog.current?.close()} prefetch={false}>{t("wwCurrent")}</Link><button type="submit" className={ui.action}>{t("adsDateOpen")}</button></div>
+          <div className={ui.dialogActions}><Link className={ui.textAction} href={href(currentDay)} onClick={()=>dialog.current?.close()} prefetch={false}>{t("wwCurrent")}</Link><button type="submit" className={ui.compactAction}>{t("adsDateOpen")}</button></div>
         </form> : <>
           {serviceSummary}
           {panel==="approve" && canApprove && <>

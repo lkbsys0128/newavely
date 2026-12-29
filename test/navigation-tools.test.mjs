@@ -137,7 +137,7 @@ test("home is first and ministry links and weekly disclosure follow current acce
   assert.equal(admin('nav a[href="/permissions"]').text(), "권한 관리");
   assert.equal(admin('nav a[href="/permissions"]').length, 1);
   assert.deepEqual(hrefs(admin, ".nav-ministry-teams a"), teamIds.map(team => `/ministry/${team}`));
-  assert.deepEqual(hrefs(admin, ".nav-worship-teams a"), ["/worship", ...teamIds.map(team => `/worship/teams/${team}`)]);
+  assert.deepEqual(hrefs(admin, ".nav-worship-teams a"), ["/worship", "/worship/cue", ...teamIds.map(team => `/worship/teams/${team}`)]);
   assert.deepEqual(admin(".nav-ministry-disclosure summary").map((_, summary) => admin(summary).text()).get(),
     ["이번 주 예배 준비", "팀별 업무 바로가기"]);
   assert.equal(admin(".nav-ministry-disclosure[open]").length, 0);
@@ -160,7 +160,8 @@ test("home is first and ministry links and weekly disclosure follow current acce
   assert.equal(menuFor(null,[],[],duties)('a[href^="/worship"]').length,0);
   const assigned = menuFor("member", [], ["music", "welcome"]);
   assert.deepEqual(hrefs(assigned, ".nav-ministry-teams a"), ["/ministry/music", "/ministry/welcome"]);
-  assert.deepEqual(hrefs(assigned, ".nav-worship-teams a"), ["/worship/teams/music", "/worship/teams/welcome"]);
+  assert.deepEqual(hrefs(assigned, ".nav-worship-teams a"), ["/worship/cue", "/worship/teams/music", "/worship/teams/welcome"]);
+  assert.equal(menuFor("member", [], ["welcome"])('a[href="/worship/cue"]').length, 0);
   assert.equal(assigned('a[href="/worship?task=script"]').length, 0);
   assert.equal(menuFor(null, ["ministryLead"], ["music"])(".nav-worship-teams").length, 0);
   assert.equal(menuFor("member", ["ministryLead"], ["music"])(".nav-ministry-teams a").length, 5);
