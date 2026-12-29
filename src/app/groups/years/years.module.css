@@ -76,6 +76,20 @@
 .person[data-moving="true"] { opacity: .45; }
 .drag { color: var(--bg); background: var(--ink); padding: 12px 16px; border-radius: var(--radius-control); }
 
+.recovery, .roleChange {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  border-top: 1px solid var(--line);
+  padding-block: 16px;
+}
+.recovery > div { flex: 1 1 14rem; }
+.recovery > button { margin-inline-start: auto; }
+.roleChange > span:last-child { color: var(--secondary-ink); }
+.dialog h3 { margin-block: 20px 12px; font-size: 1rem; }
+
 .topline, .archiveLink, .pickerHead, .boardHead, .boardTools, .progress > div:first-child {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px;
 }

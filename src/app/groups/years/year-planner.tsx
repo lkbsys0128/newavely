@@ -89,16 +89,21 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
   const [draft, setDraft] = useState(() => prepareDraft(initial));
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<"" | "stale" | "denied" | "error" | "saved" | "live">("");
+  const [notice, setNotice] = useState<"" | "stale" | "denied" | "error" | "saved" | "live" | "restored">("");
   const [archive, setArchive] = useState<{ id: string; history: History } | null>(null);
   const [editing, edit] = useState<Assignment | null>(null);
   const [renaming, rename] = useState<string | null>(null);
+  const [restoring, setRestoring] = useState(false);
   const [checking, check] = useState(false);
   const [confirm, setConfirm] = useState("");
   const [moving, setMoving] = useState("");
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 5 } }));
   const [query, search] = useState("");
   const year = state.year + 1;
+  const recovery = state.owner ? state.restore : null;
+  const previous = state.year - 1;
+  const source = state.archives.find(a => a.id === recovery?.archive && a.year === previous && a.final && !a.reversed && !a.beforeRestore);
+  const reviewing = !!source && archive?.id === source.id;
   const result = review(state, draft);
   const people = new Map(state.members.map(p => [p.id,p]));
   const currentGroups = new Map(state.groups.map(g => [g.id,g.name]));
@@ -114,8 +119,16 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
   const messages = { "": "", stale: conflict, error: failure,
     denied: text("전환 권한을 확인해 주세요.","Check your access."),
     saved: text("초안을 저장했습니다.","Draft saved."),
+    restored: text(state.year+"년 순을 복원했습니다. "+year+"년 편성은 초안으로 남겨 두었습니다.",
+      "Restored "+state.year+" groups. The "+year+" plan is saved as a draft."),
     live: text(state.year+"년 순으로 전환했습니다.",state.year+" groups are now live.") };
   const pending = dirty || state.stale || !state.draft;
+  const restoreWarning = dirty ? text("저장하지 않은 변경이 있습니다. 변경을 버리고 복원하려면 새로고침하세요.",
+    "Unsaved changes. Reload to discard them before restoring.")
+    : recovery?.blocked === "draft" ? text("다음 연도 초안이 이미 저장되어 있어 이전 편성으로 복원할 수 없습니다.",
+      "A new draft is already saved. Restoring would overwrite it.")
+    : recovery?.blocked === "changed" ? text("전환 후 명단이나 권한이 변경되어 일괄 복원이 중단됐습니다. 순 관리에서 현재 배정을 확인하세요.",
+      "The roster or access changed after the switch. Check current assignments in Groups.") : "";
   const eligible = result.ready && !pending && !busy;
   const heldKey = "#hold";
   const choices = ["", ...draft.names, heldKey];
@@ -160,14 +173,23 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
       else setNotice("error");
     } catch { setNotice("error"); } finally { setBusy(false); }
   }
-  async function submit(action: "save" | "activate") {
+  async function submit(action: "save" | "activate" | "restore") {
+    const restoreRequest = source && reviewing && restoring && !restoreWarning && confirm === String(previous) && !preview
+      ? { action: "restore" as const, archive: source.id, revision: state.revision, confirm } : null;
     if (busy || (action === "activate" && (!eligible || confirm !== String(year) || preview))) return;
     setBusy(true);
     setNotice("");
     try {
       const expected = { year, revision: state.revision, basis: state.basis };
-      const next = preview ? { ...state, names: draft.names, draft: draft.rows, savedAt: new Date().toISOString() } :
-        await manageYear(action === "save" ? { ...expected, action, ...draft } : { ...expected, action, confirm });
+      let next: Awaited<ReturnType<typeof manageYear>>;
+      if (action === "restore") {
+        if (!restoreRequest) return;
+        next = await manageYear(restoreRequest);
+      } else if (preview) {
+        next = { ...state, names: draft.names, draft: draft.rows, savedAt: new Date().toISOString() };
+      } else {
+        next = await manageYear(action === "save" ? { ...expected, action, ...draft } : { ...expected, action, confirm });
+      }
       if (typeof next === "string") {
         window.scrollTo(0,0);
         setNotice(next);
@@ -177,9 +199,10 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
       setState(next);
       setDraft(prepareDraft(next));
       setDirty(false);
-      setNotice(action === "save" ? "saved" : "live");
+      if (action === "restore") setArchive(null);
+      setNotice(action === "save" ? "saved" : action === "restore" ? "restored" : "live");
     } catch { window.scrollTo(0,0); setNotice("error"); }
-    finally { setBusy(false); check(false); setConfirm(""); }
+    finally { setBusy(false); setRestoring(false); check(false); setConfirm(""); }
   }
 
   const placed = draft.rows.length - result.missing - result.held;
@@ -231,7 +254,8 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
           value={archive?.id ?? ""} onChange={event => void showArchive(event.target.value)}>
           <option value="">{year}{text("년 편성 초안"," draft")}</option>
           {state.archives.map(item => <option key={item.id} value={item.id}>
-            {item.year} · {item.final ? text("전환 직전","At transition") : text("보관본","Snapshot")} · {date(item.date)}
+            {item.year} · {item.beforeRestore ? text("복원 직전","Before restore") : item.reversed ? text("복원 완료","Restored")
+            : item.final ? text("전환 직전","At transition") : text("보관본","Snapshot")} · {date(item.date)}
           </option>)}
         </select>
       </div>
@@ -243,6 +267,19 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
     </CollectionHeading>
     {selectedArchive && <small>{date(selectedArchive.date)}</small>}
     <div role="status">{busy ? text("처리 중…","Working…") : messages[notice]}</div>
+    {source && recovery && <div className={css.recovery}>
+      {reviewing ? <>
+        <div>
+          <strong>{text(previous+"년 전환 직전 명단",previous+" final roster")}</strong>
+          <small>{restoreWarning || text("아래 명단을 확인하고 복원할 수 있습니다.","Check the roster below before restoring.")}</small>
+        </div>
+        <button disabled={busy || !!restoreWarning} onClick={() => { setConfirm(""); setRestoring(true); }}>
+          <RotateCcw size={16} aria-hidden/>{text("복원 검토","Review restore")}
+        </button>
+      </> : <button disabled={busy} onClick={() => void showArchive(source.id)}>
+        <RotateCcw size={16} aria-hidden/>{text(previous+"년 복원할 명단 보기","View "+previous+" roster for restore")}
+      </button>}
+    </div>}
     {archive && <Archive history={archive.history}/>}
     <fieldset hidden={!!archive} disabled={busy || !!archive}>
       {state.stale && <p className={css.warning}>{text("초안 저장 후 명단이 바뀌었습니다. 현재 대상자만 표시합니다. 배정과 역할을 다시 검토하고 저장하세요.",
@@ -361,6 +398,29 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
       <button className={css.primary} disabled={!canLead(selected,editing.duty) || (!!leaderConflict && editing.duty === "staff")} onClick={() => apply(editing)}>
         <Check size={16}/>{text("초안에 적용","Apply to draft")}</button>
     </Dialog>}
+    {restoring && reviewing && recovery && archive && <Dialog title={text("이전 순 편성 복원","Restore previous groups")}
+      close={() => { setRestoring(false); setConfirm(""); }}>
+      <strong>{state.year} → {previous} · {text(archive.history.groups.length+"개 순, "+archive.history.members.length+"명",
+        archive.history.groups.length+" groups, "+archive.history.members.length+" people")}</strong>
+      <p>{text("전환 직전의 순장과 소속을 복원합니다. 현재 편성은 보관하고 "+state.year+"년 초안으로 다시 열 수 있습니다.",
+        "Leaders and assignments return to their previous state. Current groups are archived and the "+state.year+" draft is restored.")}</p>
+      <p>{text("미배정으로 복귀","Return to unassigned")} · {recovery.unassigned}<br/>
+        {text("비활성 등 제외 인원 소속 복구","Restore links for excluded records")} · {recovery.excluded}</p>
+      <h3>{text("권한 변경","Access changes")} · {recovery.changes.length}</h3>
+      {recovery.changes.map(({name,from,to},i) => <div className={css.roleChange} key={i}>
+        <span>{name}</span><span>{dutyLabel[from]} → {dutyLabel[to]}</span>
+      </div>)}
+      <p>{text("출석 기록은 유지됩니다. 이전 기도제목의 공유는 다시 열리지 않습니다.",
+        "Attendance is kept. Previous prayer requests stay private.")}</p>
+      <label>{text("복원할 연도를 입력하세요","Type the year to restore")} · {previous}
+        <input inputMode="numeric" maxLength={4} autoComplete="off" value={confirm} disabled={busy}
+          onChange={event => setConfirm(event.target.value)}/>
+      </label>
+      <button className={css.primary} disabled={busy || !!preview || !!restoreWarning || confirm !== String(previous)}
+        onClick={() => void submit("restore")}>
+        {text(previous+"년 순으로 복원","Restore "+previous+" groups")}
+      </button>
+    </Dialog>}
     {checking && <Dialog title={text("일괄 전환 검토","Review transition")} close={() => { check(false); setConfirm(""); }}>
       <p>{state.year} → {year} · {draft.names.length}{text("개 순"," groups")}</p>
       {draft.names.map(name => <p key={name}><b>{name}</b> · {draft.rows.filter(r => r.group === name)
@@ -369,7 +429,7 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
       <p>{text("권한 변경","Access changes")} · {result.changes.map(r => people.get(r.id)?.name+" → "+dutyLabel[r.duty === "hold" ? "member" : r.duty]).join(", ") || "–"}</p>
       <p>{text("기존 순은 보관되고 비활성 등 편성 제외 인원의 기존 순 연결이 해제됩니다. 출석 기록과 공동체 리더 그룹은 유지됩니다.",
         "Old groups will be archived. Excluded records will lose their old group link. Attendance and the community leadership group stay intact.")} ({state.excluded})</p>
-      <p className={css.warning}>{text("전환 즉시 새 순과 권한이 적용됩니다. 자동으로 되돌릴 수 없습니다.","Assignments and permissions change immediately. There is no automatic undo.")}</p>
+      <p className={css.warning}>{text("즉시 적용됩니다. 전환 후 명단·권한이 바뀌거나 다음 초안을 저장하면 일괄 복원이 제한됩니다.","Changes apply immediately. Roster or access changes and new drafts can prevent restoring.")}</p>
       <label>{text("전환하려면 입력하세요","Type to confirm")} · {year}
         <input value={confirm} onChange={event => setConfirm(event.target.value)} inputMode="numeric" autoComplete="off"/>
       </label>

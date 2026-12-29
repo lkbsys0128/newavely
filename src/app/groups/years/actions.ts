@@ -7,6 +7,7 @@ import { getRequestAuth } from "@/lib/supabase/request-auth";
 
 const expected = z.object({ year: z.number().int(), revision: z.uuid(), basis: z.string().length(32) });
 const operation = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("restore"), archive: z.uuid(), revision: z.uuid(), confirm: z.string().regex(/^\d{4}$/) }).strict(),
   expected.extend({ action: z.literal("save"), names: z.array(z.string().min(1).max(60)).max(100),
     rows: z.array(z.object({ id: z.uuid(), group: z.string().max(60), duty: z.enum(["member","staff","assistant","hold"]) }).strict()).max(1500) }).strict(),
   expected.extend({ action: z.literal("activate"), confirm: z.string().length(4) }).strict(),
@@ -18,14 +19,16 @@ export async function manageYear(input: z.input<typeof operation>): Promise<Year
   const args = request.data;
   const { supabase, user } = await getRequestAuth();
   if (!user) return "denied";
-  const { data, error } = await supabase.rpc("manage_group_year", {
-    p_year: args.year, p_revision: args.revision, p_basis: args.basis, p_operation: args.action,
-    ...(args.action === "save" ? { p_rows: args.rows, p_names: args.names } : { p_confirm: args.confirm }),
-  });
+  const { data, error } = args.action === "restore"
+    ? await supabase.rpc("restore_group_year", { p_archive: args.archive, p_revision: args.revision, p_confirm: args.confirm })
+    : await supabase.rpc("manage_group_year", {
+      p_year: args.year, p_revision: args.revision, p_basis: args.basis, p_operation: args.action,
+      ...(args.action === "save" ? { p_rows: args.rows, p_names: args.names } : { p_confirm: args.confirm }),
+    });
   if (error?.code === "40001") return "stale";
   if (error?.code === "42501") return "denied";
   if (error || !data) return "error";
-  if (args.action === "activate") revalidatePath("/", "layout");
+  if (args.action !== "save") revalidatePath("/", "layout");
   return data;
 }
 
