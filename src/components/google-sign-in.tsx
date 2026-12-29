@@ -36,7 +36,18 @@ export function GoogleSignIn({ returnTo = "/" }: { returnTo?: string }) {
         // navigation makes the current server-side account gate read them.
         const secure = window.location.protocol === "https:" ? "; Secure" : "";
         document.cookie = `newavely-return=; Path=/; Max-Age=0; SameSite=Lax${secure}`;
-        window.location.assign(spaceReturnPath(returnTo));
+        const destination = spaceReturnPath(returnTo);
+        const { pathname, search, hash } = window.location;
+        // A fragment navigation (even to the same #notes) keeps the guest layout.
+        // Reload both the note and the shared menu with the new session cookies.
+        if (destination.includes("#") && destination.split("#")[0] === pathname + search) {
+          if (destination !== pathname + search + hash) {
+            window.history.replaceState(window.history.state, "", destination);
+          }
+          window.location.reload();
+        } else {
+          window.location.replace(destination);
+        }
       } catch {
         signingIn.current = false;
         if (!controller.signal.aborted) {
