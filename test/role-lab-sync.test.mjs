@@ -83,7 +83,7 @@ test("sync only follows validated main and isolates variable cleanup credentials
   assert.doesNotMatch(sync, /npm |role-lab-review\.mjs/);
   for (const job of [review, sync]) assert.ok(job.includes("ref: ${{ github.event.workflow_run.head_sha }}"));
   const validate = readFileSync(new URL("../.github/workflows/validate.yml", import.meta.url), "utf8");
-  assert.match(validate, /LAB_PR_BASE: \$\{\{ github.event.pull_request.base.sha \}\}/);
+  assert.match(validate, /LAB_PR_BASE: \$\{\{ steps\.merge_base\.outputs\.base \}\}/);
   assert.match(validate, /run: node scripts\/role-lab-review.mjs/);
 });
 
