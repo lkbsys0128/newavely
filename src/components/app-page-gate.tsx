@@ -1,6 +1,8 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
-import { AuthPanel } from "@/components/auth-panel";
+import { GuestCover } from "@/components/member-space/navigation";
+import { PublicWeeklyEdition } from "@/components/public-weekly-edition";
+import { WeeklyEditionLink } from "@/components/weekly-edition";
 import { ErrorPanel } from "@/components/error-panel";
 import { OnboardingPanel } from "@/components/onboarding-panel";
 import { SetupPanel } from "@/components/setup-panel";
@@ -24,7 +26,9 @@ export function AppPageGate<T extends PageHeaderData>({
   if (data.status === "auth") {
     return (
       <main className="main-content">
-        {authPanel ?? <AuthPanel />}
+        {authPanel ?? <GuestCover edition={
+          <Suspense fallback={<WeeklyEditionLink state="loading" />}><PublicWeeklyEdition /></Suspense>
+        } />}
       </main>
     );
   }

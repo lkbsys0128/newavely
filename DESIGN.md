@@ -540,7 +540,7 @@ Sections 1-16 preserve the adopted source guide. This section records how it map
 | Wave Line | `src/components/wave-line.tsx`: six static, decorative SVG paths using currentColor |
 | Edition typography | `src/components/weekly-edition.tsx`, `src/lib/weekly-edition.ts` |
 | Public edition data | `src/components/public-weekly-edition.tsx`: existing `get_public_bulletin` RPC; only valid `event_date` passed to the client |
-| Public home | `GuestCover` shows the server-rendered edition, Google sign-in and four shortcuts. Other sign-in surfaces use `AuthPanel`. |
+| Public home and protected page guest state | `AppPageGate` reuses `GuestCover` for the server-rendered public edition, Google sign-in, four shortcuts and install guide. For contextual public member features, inline login remains in place. `AuthPanel` is a legacy design-preview fixture. |
 | Signed-in home | `CommunityHome` shows the same read-only edition, upcoming events, announcements, notes and birthdays to registered roles. Role-scoped dashboards live at `/operations/overview`. |
 | Publication | `WebBulletinDocument`: existing title, date, time, language controls and five tabs retained |
 | Seasonal signature | Existing `SeasonalTheme`, `seasonal-theme.ts`, `christmas-theme.css`, all nine original local SVG assets |
