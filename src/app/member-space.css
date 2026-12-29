@@ -1173,3 +1173,29 @@ html:has(.mx-notes[open]) { overflow: hidden; }
 }
 .mx-reflection-trigger svg { flex: none; }
 .mx-reflection-trigger small { font-weight: var(--font-weight-ui); line-height: 1.25; }
+
+/* Reserve the reading column for the order of service, including its rightmost actions. */
+@media (min-width: 761px) and (max-width: 880px) {
+  :root .editorial-shell .main-content:is(.prayer-page, .bulletin-page):has(.mx-note-trigger) {
+    padding-inline: 80px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1199px) {
+  .mx-note-trigger.mx-reflection-trigger {
+    width: 52px;
+    padding: 0;
+    border-radius: 50%;
+  }
+  .mx-reflection-trigger small { display: none; }
+}
+@media (min-width: 1200px) {
+  .mx-note-trigger.mx-reflection-trigger {
+    left: calc(50% + var(--reading-width) / 2 + 18px);
+    right: auto;
+    max-width: min(245px, 50% - var(--reading-width) / 2 - 100px);
+    overflow-wrap: anywhere;
+    min-height: 52px;
+    height: auto;
+    padding-block: 8px;
+  }
+}
