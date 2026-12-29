@@ -79,3 +79,23 @@ export function worshipCues(source: CueSources) {
     return {...cue,start,runtime:clock(cue.seconds).slice(3)};
   });
 }
+
+// Pick only gaps that affect this running order, with the same visibility as its sources.
+export function worshipCueGaps(source: CueSources, cues: ReturnType<typeof worshipCues>): MessageKey[] {
+  const gaps: MessageKey[] = [];
+  const find = (title: MessageKey) => cues.find(cue => cue.title === title);
+  const sermon = find("cueSermon");
+  const reading = find("cueReading");
+  const ads = source.canAds && Boolean(find("cueAnnouncements")?.notices?.length);
+  const canSeeSharedDetails = !source.team && !source.publishedOnly;
+  if (canSeeSharedDetails && !find("cueWelcome")?.owner) gaps.push("cueMissingHost");
+  if (source.team !== "music" && source.canAds && !ads) gaps.push("cueMissingAds");
+  if ((source.team || !source.publishedOnly || source.order) && find("cuePraise")?.waiting) gaps.push("cueMissingSongs");
+  if (canSeeSharedDetails && !find("cuePrayer")?.owner) gaps.push("cueMissingPrayer");
+  const sermonReady = Boolean(sermon?.owner && !sermon.waiting && reading?.owner && !reading.waiting);
+  if (canSeeSharedDetails && !sermonReady) gaps.push("cueMissingReading");
+  if (sermonReady && source.slides?.sermonSlides === false) gaps.push("cueMissingSermonSlides");
+  if (ads && source.slides?.adSlides === false) gaps.push("cueMissingAdSlides");
+  if (canSeeSharedDetails && ads && sermonReady && source.script === false) gaps.push("cueMissingScript");
+  return gaps;
+}

@@ -393,7 +393,8 @@ dialog.reader {
 }
 .prepTaskLink:hover { background: var(--interaction-hover); }
 .prepTaskLink > svg { color: var(--muted); }
-.prepTaskLink .progressState { max-width: 9rem; text-align: end; }
+.taskIndicators { display: grid; gap: 2px; text-align: end; max-width: 9rem; }
+.fileStatus { color: var(--secondary-ink); font-size: .8125rem; font-weight: normal; }
 .workspaceSection { margin-block: 16px 0; }
 .workspaceSection h2 { padding: 0 0 7px; border-bottom: 1px solid var(--line); }
 .workspaceLink {
@@ -447,7 +448,7 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
 
 @media (max-width: 420px) {
   .workspaceMeta .opening { margin-inline-start: 0; }
-  .prepTaskLink .progressState { max-width: 7rem; }
+  .taskIndicators { max-width: 7.5rem; }
 }
 
 .editor .hostFields { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; padding-block:4px 10px; }

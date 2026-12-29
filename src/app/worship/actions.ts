@@ -7,6 +7,7 @@ import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { upcomingSunday } from "@/lib/sermons";
 import { seattleDate } from "@/lib/prayer-meetings";
 import { announcements, effectiveAnnouncements, checkWorshipSources, withLinks, WorshipSheetError } from "@/lib/worship-sources";
+import { isSlideTask, worshipSlideFile } from "@/lib/worship-progress";
 import { adsConfirmed, canDraftFromSheet, sheetErrorLabel, usesAds } from "@/lib/worship-materials";
 import { isSunday, shiftWeek, states, steps, type Week } from "@/lib/weekly-worship";
 
@@ -49,15 +50,17 @@ export async function worshipAction(input: z.input<typeof request>): Promise<
     const publishing=update?.key==="script" && update.state==="done";
     if (publishing && (!current || !update.reviewed)) return {error:"mcReview"};
     if (update?.key==="script" && !publishing && update.state!=="review") return {error:"mcReview"};
-    if (sync!==undefined || checkAds) {
+    const slide = update?.state === "done" && isSlideTask(update.key) ? update.key : undefined;
+    if (sync!==undefined || checkAds || slide) {
       const {data:week,error}=await supabase.rpc("worship_week",{p_day:day});
       if (error?.message==="week_locked" || (early && week && !week.nextOpen)) return {error:"wwLocked"};
       if (error || !week?.editor) return {error:"wwForbidden"};
       if (publishing && (!week.canImport || !adsConfirmed(week))) return {error:"wwCheckAds"};
+      if (slide && worshipSlideFile(week, slide) !== "wwSlideFileUploaded") return {error:"wwSlideFileRequired"};
       if (sync!==undefined) {
         if (sync!==week.sourceRevision) return {error:"wwConflict"};
         materials=await sharedSources(day,sync,early,week);
-      } else if (week.materials || update?.key==="ads") {
+      } else if (checkAds && (week.materials || update?.key==="ads")) {
         if (update?.key==="ads" && week.materials?.managedAds) return {error:"wwCheckAds"};
         if (week.materials?.sheetError) return {error:sheetErrorLabel(week.materials.sheetIssue)};
         if (!week.materials?.digest) return {error:"wwCheckAds"};

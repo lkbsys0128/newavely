@@ -38,35 +38,45 @@ test("real source failures stay visible and spreadsheet weeks retain the manual 
   assert.match($("details").text(), /wwMusicSourceUnavailable/);
   const sheet = render({ materials: { sheetError: true } });
   assert.match(sheet("header").text(), /wwAdsSheetUnavailable/);
-  assert.equal(sheet("#prep-ads form input[value=done]:disabled").length, 1);
+  assert.equal(sheet("#prep-ads form").length, 0);
   const ready = render({ materials: { digest: "sheet" }, links: { ads: "/sheet" } });
   assert.equal(ready("#prep-ads a[href='/sheet']").length, 1);
   assert.equal(ready("#prep-ads input[value=done]:enabled").length, 1);
 });
-test("only completion waits for approval and read-only team views preserve handoffs", () => {
-  for (const task of ["adSlides", "bulletin"]) {
-    const $ = render({}, {task});
-    assert.equal($("form input[type=radio]:disabled").val(), "done");
-    assert.equal($("form input[type=radio]:disabled").length, 1);
-    assert.match($("body").text(), /wwAfterApproval/);
-  }
+test("slide completion waits for an upload and ad approval while bulletin status is read-only", () => {
+  const missing = render({}, { task: "adSlides" });
+  assert.equal(missing("form input[type=radio]:disabled").val(), "done");
+  assert.equal(missing("form input[type=radio]:disabled").length, 1);
+  assert.match(missing("body").text(), /wwSlideFileRequired/);
+  const uploaded = render({ materials: { ...pending, adsZip: "file" } }, { task: "adSlides" });
+  assert.match(uploaded("body").text(), /wwSlideFileUploaded.*wwAfterApproval/);
+  assert.equal(uploaded("form input[type=radio]:disabled").val(), "done");
+
+  const bulletin = render({ bulletin: "draft" }, { task: "bulletin" });
+  assert.equal(bulletin("#prep-bulletin form").length, 0);
+  assert.match(bulletin('button[aria-controls="prep-bulletin"]').text(), /wwBulletinDraftPending/);
   const ads = { state: "done", note: "메모 예시", assignee: "예시", at: day };
   const $ = render({ editor: false, advertisementsConfirmed: true, tasks: { ads }, materials: {} },
     { permittedTeams: ["service"], task: "sermonSlides" });
-  assert.match($("#prep-ads").text(), /wwServiceApproved.*메모 예시/);
+  assert.match($("#prep-ads").text(), /wwApproved.*메모 예시/);
   assert.equal($("form, select").length, 0);
   assert.doesNotMatch($("body").text(), /wwServiceAdsHint|wwNoNote/);
 });
 
-test("service progress counts completed tasks and excludes pending announcements", () => {
-  const tasks = { sermonSlides: { state: "done" }, bulletin: { state: "working" } };
-  const $ = render({ tasks });
+test("service progress counts only reviewed uploads and actual confirmations and publications", () => {
+  const tasks = { sermonSlides: { state: "done", basis: "slides" }, bulletin: { state: "working" } };
+  const basis = { sermonSlides: "slides" };
+  const $ = render({ tasks, basis });
   const bar = $('[role="progressbar"]');
   assert.equal(bar.attr("aria-valuemax"), "4");
-  assert.equal(bar.attr("aria-valuenow"), "1");
-  assert.equal(bar.find('[data-complete="true"]').length, 1);
-  const approved = render({ tasks, advertisementsConfirmed: true, materials: { managedAds: true } });
-  assert.equal(approved('[role="progressbar"]').attr("aria-valuenow"), "2");
+  assert.equal(bar.attr("aria-valuenow"), "0");
+  const uploaded = render({ tasks, basis, materials: { ...pending, sermonZip: "file" } });
+  assert.equal(uploaded('[role="progressbar"]').attr("aria-valuenow"), "1");
+  assert.equal(uploaded('[data-complete="true"]').length, 1);
+  const approved = render({ tasks, basis, bulletin: "published", advertisementsConfirmed: true,
+    materials: { managedAds: true, sermonZip: "file" } });
+  assert.equal(approved('[role="progressbar"]').attr("aria-valuenow"), "3");
+  assert.match(approved('button[aria-controls="prep-bulletin"]').text(), /wwPublished/);
 });
 
 test("announcement navigation respects the workspace permission and preview scope", () => {

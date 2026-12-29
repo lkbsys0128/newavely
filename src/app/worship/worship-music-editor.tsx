@@ -180,7 +180,7 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
     <header className={css.header}>
       <div className={css.headerTitle}>
         <h2 id="worship-music-heading">{t("worshipMusicTitle")}</h2>
-        {plan.version > 0 && <small data-ready={plan.ready}>{t(plan.ready ? "worshipMusicReady" : "worshipMusicDraft")}</small>}
+        <small data-ready={plan.ready}>{t(plan.ready ? "wwSetlistConfirmed" : plan.version > 0 ? "wwSetlistDraft" : "wwSetlistMissing")}</small>
       </div>
       {plan.editable && !editing && !source && <div className={css.headerActions}>
         <button type="button" className={css.sync} disabled={pending} onClick={sync}>

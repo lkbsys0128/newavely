@@ -3,11 +3,12 @@
 import { useId } from "react";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
+import { slideReviewLabels } from "@/lib/worship-progress";
 import { stateLabels, states, type Update } from "@/lib/weekly-worship";
 import css from "./worship.module.css";
 
 export function WorshipTaskStatusForm({
-  draft, day, busy, blocked, verified, needsDateConfirmation, error,
+  draft, day, busy, blocked, verified, slide, needsDateConfirmation, error,
   onChange, onVerify, onClose, onSave,
 }: {
   draft: Update;
@@ -15,6 +16,7 @@ export function WorshipTaskStatusForm({
   busy: boolean;
   blocked: boolean;
   verified: boolean;
+  slide: boolean;
   needsDateConfirmation: boolean;
   error?: MessageKey;
   onChange: (update: Update) => void;
@@ -32,12 +34,12 @@ export function WorshipTaskStatusForm({
     if (!saveDisabled) onSave();
   }}>
     <fieldset disabled={busy}>
-      <legend>{t("wwStatus")}</legend>
+      <legend>{t(slide ? "wwSlideReviewStatus" : "wwStatus")}</legend>
       <div className={css.statusChoices}>
         {states.map(value => <label key={value} className={css.statusChoice}>
           <input type="radio" name={statusGroup} value={value} checked={draft.state === value}
             disabled={value === "done" && blocked} onChange={() => onChange({ ...draft, state: value })} />
-          {t(stateLabels[value])}
+          {t((slide ? slideReviewLabels : stateLabels)[value])}
         </label>)}
       </div>
       {confirm && <label className={css.check}>
