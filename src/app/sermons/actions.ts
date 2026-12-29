@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { validBulletinDate } from "@/lib/bulletin";
+import { isSunday } from "@/lib/weekly-worship";
 import { sermonInputSchema, sermonReady, type Sermon } from "@/lib/sermons";
 import type { GenerationCandidate } from "@/lib/bulletin-generation";
 import { editor, prepareBulletinCandidate } from "@/lib/bulletin-preparation";
@@ -23,6 +24,19 @@ export async function getSermon(id: string) {
     if (result.error) throw result.error;
     sermonInputSchema.parse(result.data.data);
     return { sermon: result.data as Sermon };
+  } catch { return { error: "sermonLoadFailed" as const }; }
+}
+export async function getSermonForWorshipDate(day: string) {
+  if (!isSunday(day)) return { error: "sermonLoadFailed" as const };
+  try {
+    const supabase = await editor(true);
+    const { data, error } = await supabase.from("sermon_materials").select("*").eq("data->>date", day)
+      .order("state", { ascending: false }).order("updated_at", { ascending: false }).order("id")
+      .limit(1).maybeSingle();
+    if (error) throw error;
+    if (!data) return { sermon: null };
+    sermonInputSchema.parse(data.data);
+    return { sermon: data as Sermon };
   } catch { return { error: "sermonLoadFailed" as const }; }
 }
 export async function saveSermon(input: unknown) {

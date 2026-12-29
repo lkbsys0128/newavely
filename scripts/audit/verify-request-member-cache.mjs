@@ -167,35 +167,40 @@ const recovered = await render(() => getRenderMemberRow(failed.client, user.id))
 assert.equal(recovered[0].error, null);
 assert.equal(failed.reads(), 2, "An error snapshot must not survive to the next request");
 
-async function sermonPageFixture(role, status, signedIn = true) {
+async function sermonPageFixture(role, status, signedIn = true, date) {
   const db = fixture();
   Object.assign(db.rows.get(user.id), { role, status });
   let listCalls = 0;
+  const requestedDates = [];
   const pages = appModuleLoader({ mocks: {
     "@/lib/supabase/individual-access": { renderAccess: async () => [] },
     "@/lib/supabase/request-auth": { getRequestAuth: async () => ({ supabase: db.client, user: signedIn ? user : null }) },
     "@/components/sermon-manager": { SermonManager: "sermons-view" },
     "next/navigation": { redirect: () => { throw new Error("synthetic-redirect"); } },
-    "./actions": { listSermons: async () => { listCalls++; return { sermons: [], error: false }; } },
+    "./actions": {
+      listSermons: async () => { listCalls++; return { sermons: [], error: false }; },
+      getSermonForWorshipDate: async day => { requestedDates.push(day); return { sermon: null }; },
+    },
   } });
   const shared = pages("src/lib/supabase/current-member-row.ts");
   const page = pages("src/app/sermons/page.tsx").default;
   const result = await render(
     () => signedIn ? shared.getRenderMemberRow(db.client, user.id) : null,
     async () => {
-      try { return await page(); }
+      try { return await page({ searchParams: Promise.resolve({ date }) }); }
       catch (error) { assert.equal(error.message, "synthetic-redirect"); return "redirect"; }
     },
   );
   assert.equal(db.reads(), Number(signedIn), `sermons/${role}/${status}`);
-  return { page: result[1], listCalls };
+  return { page: result[1], listCalls, requestedDates };
 }
 for (const role of ["owner", "admin", "leader", "staff", "assistant", "welcome", "member"]) {
   for (const status of ["active", "care", "new", "inactive"]) {
-    const sermons = await sermonPageFixture(role, status);
+    const sermons = await sermonPageFixture(role, status, true, "2027-01-03");
     const allowed = ["active", "care"].includes(status) && ["owner", "admin"].includes(role);
     assert.equal(sermons.page === "redirect", !allowed);
     assert.equal(sermons.listCalls, Number(allowed));
+    assert.deepEqual(sermons.requestedDates, allowed ? ["2027-01-03"] : []);
   }
 }
 assert.equal((await sermonPageFixture("member", "new", false)).page, "redirect");

@@ -1,12 +1,12 @@
 "use client";
 
+import { shiftWeek } from "@/lib/weekly-worship";
 import { useRef } from "react";
 import type { AnnouncementRow, AnnouncementTemplate, WeekAnnouncements } from "@/lib/announcements";
 import { WeeklyAnnouncementsEditor } from "../../announcements/weekly-announcements-editor";
 import { AnnouncementTemplateLibrary } from "../../announcements/templates/template-library";
 import css from "../../announcements/announcements.module.css";
 
-const current = "2026-12-27";
 const example = (title: string, body: string, phase: AnnouncementRow["phase"] = "start", category = ""): AnnouncementRow =>
   ({ title, body, phase, url: "", category });
 const sample = [
@@ -17,13 +17,18 @@ const sample = [
 ];
 const savedTemplates = sample.slice(1).map((row_data, i) => ({ id: `example-${i}`, revision: 1, archive_row: null, row_data }));
 
-export function ReviewDemo({ day, view, templateView }: { day: string; view: string; templateView: boolean }) {
+export function ReviewDemo({ day, current, view, templateView, teamOnly }: {
+  day: string; current: string; view: string; templateView: boolean; teamOnly: boolean;
+}) {
   const editor = view !== "reader";
   const initial: WeekAnnouncements = { day, editor: editor && day >= current, approver: (view === "owner" || view === "pastor") && day === current,
     approved: false, approvedAt: null, rows: day === current ? sample : [], revision: day === current ? 1 : 0, source: day === current ? "app" : null };
   const saved = useRef(initial);
   const templates = useRef<AnnouncementTemplate[]>(savedTemplates);
-  const weeklyHref = (date: string) => `/worship/preview/announcements?${new URLSearchParams({ role: view, date })}`;
+  const first = current === "2027-01-03" ? { first: "1" } : undefined;
+  const weeklyHref = (date: string) => `/worship/preview/announcements?${new URLSearchParams({
+    role: view, date, ...first, ...(teamOnly && { teamOnly: "1" }),
+  })}`;
   async function search(query = "") {
     const key = query.trim().toLowerCase();
     return { data: { editor, templates: templates.current.filter(({ row_data }) => `${row_data.title} ${row_data.category}`.toLowerCase().includes(key)) } };
@@ -38,8 +43,8 @@ export function ReviewDemo({ day, view, templateView }: { day: string; view: str
         templates.current = id ? templates.current.map(template => template.id === id ? item : template) : [item, ...templates.current];
         return { data: next, message: "adsSaved" };
       },
-    }} /> : <WeeklyAnnouncementsEditor initial={initial} currentDay={current} maxDay="2027-01-03"
-      back={{ href: `/worship/preview?${new URLSearchParams({ date: day, team: "service", view: "editor" })}`, label: "wwOps" }}
+    }} /> : <WeeklyAnnouncementsEditor initial={initial} currentDay={current} maxDay={shiftWeek(current, 1)}
+      back={{ href: `/worship/preview?${new URLSearchParams({ date: day, team: "service", view: teamOnly ? "team" : view === "reader" ? "read" : "editor", ...first })}`, label: "wwOps" }}
       preview={{
         href: weeklyHref,
         templatesHref: `${weeklyHref(day)}&view=templates`,

@@ -1,4 +1,5 @@
 import "server-only";
+import { worshipSermonHref } from "./worship-workspaces";
 import { createHash } from "node:crypto";
 import { announcementSourceUrl, announcementSpreadsheetId, parseAnnouncementCells } from "./bulletin-announcements";
 import { readGoogleSheetTabCells, worshipMetadataToken } from "./google-sheets";
@@ -205,7 +206,7 @@ export function withLinks(week:Week):Week {
   if (typeof sheetId==="number" && Number.isSafeInteger(sheetId) && sheetId>=0) ads.hash="gid="+sheetId;
   const drive="https://drive.google.com/drive/folders/"+encodeURIComponent(folder || slideFolder);
   return {...week,links:{
-    sermon:week.canSermon ? "/sermons" : undefined,
+    sermon:week.canSermon ? worshipSermonHref(week.day) : undefined,
     bulletin:week.canBulletin ? "/bulletin?date="+week.day : undefined,
     music:"https://docs.google.com/document/d/"+songDoc+"/edit"+(tab?"?tab="+encodeURIComponent(tab):""),
     ads:week.materials?.managedAds ? announcementWorkspaceHref(week.day) : ads.href,sermonSlides:drive,adSlides:drive,
