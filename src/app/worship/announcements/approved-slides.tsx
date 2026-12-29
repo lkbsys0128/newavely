@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, ExternalLink, Layers, RefreshCw, RotateCcw, X, ZoomIn } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { slideAction, type SlideResponse, type SlideInput } from "./slide-action";
+import { SlideReview } from "./slide-review";
 import { nextDesign } from "./design-match";
 import type { Intent } from "./slide-batch";
 import css from "./announcement-ui.module.css";
@@ -150,6 +151,7 @@ export function ApprovedSlides({day,revision}:{day:string;revision:number}){
         missing>0?<button className={css.action} disabled={disabled} onClick={()=>submit("retry")}><RotateCcw size={16}/>{ko?"미완료 광고만 재시도":"Retry missing"} · {missing}</button>:null}
       {dirty>0&&<button className={css.textAction} disabled={busy} onClick={()=>setChoices(original)}>{ko?"서식 변경 취소":"Reset templates"}</button>}
     </div>}
+    {board?.restored&&<p role="status">{ko?`${board.restored}번째 광고를 이전 PNG로 복원했습니다.`:`Slide ${board.restored} restored from history.`}</p>}
     <ol className={ui.grid}>
       {board?.items?.map((item,i)=>{
         const n=item.number, f=files.find(x=>x.n===n), proof=board.proofs?.[n];
@@ -177,6 +179,9 @@ export function ApprovedSlides({day,revision}:{day:string;revision:number}){
             {copies.length>1&&<a className={css.iconAction} href={copyLink(f.copy)} target="_blank" rel="noreferrer" aria-label={item.label+" "+t("slideCopy")}><ExternalLink size={16}/></a>}
             <button className={css.textAction} disabled={disabled||!!dirty} onClick={()=>submit("render",n)}><RotateCcw size={14}/>{ko?"다시 제작":"Remake"}</button>
           </div>}
+          {f&&board.id&&stage==="stored"&&<SlideReview key={board.id+"-"+n} day={day} revision={revision}
+            parent={board.id} ko={ko} n={n} label={item.label} page={item.templateNumber} proof={proof}
+            symbols={item.symbols??""} disabled={disabled||!!dirty} refresh={refresh}/>}
         </li>;
       })}
     </ol>

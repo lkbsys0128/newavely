@@ -12,6 +12,9 @@ const single = z.number().int().min(1).max(16);
 const request = z.discriminatedUnion("action", [
   base.extend({ action: z.literal("board") }).strict(),
   base.extend({ action: z.literal("catalog"), parent:z.uuid().nullable() }).strict(),
+  base.extend({ action:z.literal("history"), parent:z.uuid(), single }).strict(),
+  base.extend({ action:z.literal("compare"), parent:z.uuid(), single, source:z.uuid() }).strict(),
+  base.extend({ action:z.literal("restore"), parent:z.uuid(), single, source:z.uuid() }).strict(),
   base.extend({ action: z.literal("tick") }).strict(),
   base.extend({ action: z.literal("submit"), parent:z.uuid().nullable(),
     intent:z.enum(["start","change","retry","render"]), single:single.optional(),
@@ -21,7 +24,9 @@ const request = z.discriminatedUnion("action", [
 export type SlideInput = z.infer<typeof request>;
 export type SlideResponse = {
   id?: string|null; stage?: "empty"|"stored"|"failed"|"active"|"uncertain"|"expired";
-  items?: {number:number;label:string;templateNumber:number;flagged:boolean}[];
+  items?: {number:number;label:string;templateNumber:number;flagged:boolean;symbols?:string}[];
+  restored?:number; previous?:string;
+  versions?:{id:string;page:number;created:string;current:boolean;same:boolean;occupied:boolean}[];
   thumbs?:Record<string,string>; ranked?:import("./design-match").Suggestion[][];
   templates?: Record<string,string>; files?: import("./slide-batch").SlideAsset[];
   working?: number[]; proofs?:Record<string,string>; urls?:string[];
