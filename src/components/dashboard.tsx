@@ -176,15 +176,32 @@ function getHostname(url: string) {
 export function DashboardOverview({
   user, ownGroup, attendanceShortcutEvent, memberStatusMessages, metrics, dashboardInsights, summaries, birthdays,
 }: OperationsOverview & { birthdays?: ReactNode }) {
+  const { t } = useLanguage();
   const attendanceRate = metrics.attendanceEligibleMembers
     ? Math.round((metrics.presentMembers / metrics.attendanceEligibleMembers) * 100)
-    : 0;
+    : null;
   const statisticsSummary = dashboardInsights.statisticsSummary;
-  const canShowAttendanceShortcut = ownGroup && attendanceShortcutEvent;
+  const shortcuts: Array<{ href: string; label: MessageKey; detail: string }> = [];
+  if (ownGroup && attendanceShortcutEvent) {
+    shortcuts.push({
+      href: `/attendance?eventId=${attendanceShortcutEvent.id}&groupId=${ownGroup.id}&mode=group#attendance-checklist`,
+      label: "communityReviewOwnGroup",
+      detail: `${ownGroup.name} · ${attendanceShortcutEvent.eventDate}`,
+    });
+  }
+  if (hasPermission(user.role, "attendance:read")) {
+    shortcuts.push({ href: "/attendance#attendance-stats", label: "communityReviewAttendance", detail: t("communityReviewAttendanceDetail") });
+  }
+  if (hasPermission(user.role, "new-family:read")) {
+    shortcuts.push({ href: "/new-family", label: "communityReviewNewcomers", detail: t("communityReviewNewcomersDetail") });
+  }
+  if (hasPermission(user.role, "roles:manage") || user.role === "leader") {
+    shortcuts.push({ href: "/worship", label: "communityReviewWorship", detail: t("communityReviewWorshipDetail") });
+  }
   return (
     <>
       <div className="editorial-dashboard">
-      <PageHeader eyebrow="NEWAVE COMMUNITY · SEATTLE" title="운영 현황" user={user} />
+      <PageHeader eyebrow="NEWAVE COMMUNITY · SEATTLE" title={t("operationsOverview")} user={user} />
       <PageViews defaultView="overview-metrics" views={[
         { id: "overview-metrics", label: "viewOverview" },
         { id: "member-status-board", label: "viewUpdates" },
@@ -195,54 +212,51 @@ export function DashboardOverview({
       ]}>
 
       <PageView view="overview-metrics">
-      {canShowAttendanceShortcut ? (
-        <section className="mobile-attendance-shortcut panel">
-          <div>
-            <p className="eyebrow">빠른 출석 체크</p>
-            <h2>내 순 출석 바로가기</h2>
-            <p className="meta">
-              {ownGroup.name} · {attendanceShortcutEvent.eventDate}
-            </p>
+      {shortcuts.length > 0 && (
+        <section className="panel">
+          <div className="panel-heading"><h2>{t("communityReviewTitle")}</h2></div>
+          <div className="group-summary">
+            {shortcuts.map(({ href, label, detail }) => (
+              <Link key={href} className="summary-row" href={href} prefetch={false}>
+                <div className="person-block">
+                  <strong>{t(label)}</strong>
+                  <span>{detail}</span>
+                </div>
+                <ChevronRight size={18} aria-hidden="true" />
+              </Link>
+            ))}
           </div>
-          <Link
-            className="primary-button"
-            href={`/attendance?eventId=${attendanceShortcutEvent.id}&groupId=${ownGroup.id}&mode=group#attendance-checklist`}
-          >
-            출석체크 하기
-          </Link>
         </section>
-      ) : null}
+      )}
 
-      {birthdays}
       <div className="metric-grid" id="overview-metrics">
         <article className="metric-card">
-          <span>전체 멤버</span>
-          <strong>{metrics.totalMembers}</strong>
-          <small>비활성 멤버 포함</small>
-        </article>
-        <article className="metric-card">
-          <span>활동 멤버</span>
+          <span>{t("communityActiveMembers")}</span>
           <strong>{metrics.activeMembers}</strong>
-          <small>출석/돌봄 기준 인원</small>
+          <small>{t("communityActiveMembersDetail")}</small>
         </article>
         <article className="metric-card">
-          <span>비활성화</span>
-          <strong>{metrics.inactiveMembers}</strong>
-          <small>기록 보존 중</small>
+          <span>{t("communityRecordedAttendance")}</span>
+          <strong>{attendanceRate === null ? "—" : `${attendanceRate}%`}</strong>
+          <small>{metrics.presentMembers}/{metrics.attendanceEligibleMembers} · {t("communityRecordedAttendanceDetail")}</small>
         </article>
         <article className="metric-card">
-          <span>이번 주 출석</span>
-          <strong>{attendanceRate}%</strong>
-          <small>
-            활동 {metrics.presentMembers}/{metrics.attendanceEligibleMembers}명 출석
-          </small>
-        </article>
-        <article className="metric-card">
-          <span>순</span>
+          <span>{t("groups")}</span>
           <strong>{metrics.groups}</strong>
-          <small>리더 배정 완료</small>
+          <small>{t("communityGroupsDetail")}</small>
+        </article>
+        <article className="metric-card">
+          <span>{t("communityTotalMembers")}</span>
+          <strong>{metrics.totalMembers}</strong>
+          <small>{t("communityTotalMembersDetail")}</small>
+        </article>
+        <article className="metric-card">
+          <span>{t("communityInactiveMembers")}</span>
+          <strong>{metrics.inactiveMembers}</strong>
+          <small>{t("communityInactiveMembersDetail")}</small>
         </article>
       </div>
+      {birthdays}
       </PageView>
 
       <PageView view="member-status-board" activeOnly>
