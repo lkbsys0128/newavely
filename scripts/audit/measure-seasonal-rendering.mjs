@@ -54,6 +54,22 @@ try {
     assert.equal(state.overflow, false);
     if (season === "on") {
       assert.ok(state.snowCount > 0 && state.snowCount <= 24);
+      const crossing = await page.locator(".christmas-ferry").evaluate(ferry => {
+        const trip = ferry.getAnimations().find(animation => animation.animationName === "harbor-crossing");
+        const harbor = ferry.parentElement.getBoundingClientRect();
+        // Sample both shores and the return without delaying this audit for a full cycle.
+        const positions = [0, 6000, 12000, 18000, 24000].map(time => {
+          trip.currentTime = time + trip.effect.getTiming().delay;
+          const bounds = ferry.getBoundingClientRect();
+          return { x: Math.round(bounds.x), inside: bounds.left >= harbor.left && bounds.right <= harbor.right };
+        });
+        return positions;
+      });
+      assert.ok(crossing.every(point => point.inside));
+      const [left, center, right, back, end] = crossing.map(point => point.x);
+      assert.ok(left < center && center < right);
+      assert.equal(back, center);
+      assert.equal(end, left);
       await page.emulateMedia({ reducedMotion: "reduce" });
       assert.equal(await page.locator(".christmas-snow").evaluate(node => getComputedStyle(node).display), "none");
       assert.equal(await page.locator(".christmas-foreground").evaluate(node => node.getAnimations({ subtree: true }).length), 0);
@@ -64,6 +80,8 @@ try {
       });
       await page.waitForFunction(() => document.querySelector('.christmas-snow[data-paused="true"]'));
       assert.equal(await page.locator(".christmas-snow i").first().evaluate(node => getComputedStyle(node).animationPlayState), "paused");
+      assert.ok(await page.locator(".christmas-foreground").evaluate(node =>
+        node.getAnimations({ subtree: true }).every(animation => animation.playState === "paused")));
       await page.evaluate(() => {
         delete document.hidden;
         document.dispatchEvent(new Event("visibilitychange"));
