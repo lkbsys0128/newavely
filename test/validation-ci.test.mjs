@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { validationBase } from "../scripts/pr-validation-base.mjs";
 import { changedFiles, lintablePaths, validateSha } from "../scripts/lint-changed.mjs";
 
 const base = "a".repeat(40), head = "b".repeat(40);
@@ -47,4 +48,27 @@ test("validation workflow is credential-free, pinned and separate from deploymen
     assert.ok(workflow.includes(`run: ${command}`));
   }
   assert.equal(readFileSync(new URL("../.node-version", import.meta.url), "utf8").trim(), "24.23.0");
+});
+
+test("PR migration and lint checks follow the tested main parent without trusting a different head", () => {
+  const newer = "c".repeat(40);
+  const calls = [];
+  assert.equal(validationBase(base, head, () => base + " " + head), base);
+  assert.equal(validationBase(base, head, args => {
+    calls.push(args);
+    return newer + " " + head;
+  }), newer);
+  assert.deepEqual(calls[1], ["merge-base", "--is-ancestor", base, newer]);
+  for (const invalid of [base, head + " " + base, base + " " + head + " " + newer]) {
+    assert.throws(() => validationBase(base, head, () => invalid), /Checkout/);
+  }
+  assert.throws(() => validationBase(base, head, args => {
+    if (args[0] === "show") return newer + " " + head;
+    throw new Error("unrelated");
+  }), /unrelated/);
+  assert.throws(() => validationBase("", head, () => assert.fail()), /Invalid/);
+  const workflow = readFileSync(new URL("../.github/workflows/validate.yml", import.meta.url), "utf8");
+  assert.ok(workflow.includes("EVENT_BASE: ${{ github.event.pull_request.base.sha }}"));
+  assert.ok(workflow.includes("EVENT_HEAD: ${{ github.event.pull_request.head.sha }}"));
+  assert.ok(workflow.includes("CI_LINT_BASE_SHA: ${{ steps.merge_base.outputs.base || github.event.before }}"));
 });

@@ -35,19 +35,27 @@ jobs:
           node-version-file: .node-version
           package-manager-cache: false
 
+      - name: Verify the proposed merge parents
+        id: merge_base
+        if: github.event_name == 'pull_request'
+        env:
+          EVENT_BASE: ${{ github.event.pull_request.base.sha }}
+          EVENT_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/pr-validation-base.mjs >> "$GITHUB_OUTPUT"
+
       - name: Install locked dependencies
         run: npm ci --ignore-scripts --no-audit
 
       - name: Check isolated DB migrations before merge
         if: github.event_name == 'pull_request'
         env:
-          LAB_PR_BASE: ${{ github.event.pull_request.base.sha }}
+          LAB_PR_BASE: ${{ steps.merge_base.outputs.base }}
           ROLE_LAB_SQL_APPROVALS: ${{ vars.ROLE_LAB_SQL_APPROVALS }}
         run: node scripts/role-lab-review.mjs
 
       - name: Lint changed code
         env:
-          CI_LINT_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CI_LINT_BASE_SHA: ${{ steps.merge_base.outputs.base || github.event.before }}
         run: npm run lint:changed
 
       - name: Typecheck
