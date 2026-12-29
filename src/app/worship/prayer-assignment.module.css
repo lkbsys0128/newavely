@@ -1,0 +1,28 @@
+.prayer { margin: 12px 0 0; border-top: 1px solid var(--line); padding: 12px 0; min-width: 0; }
+.line, .controls, .prayer button.action, .prayer button.save { display: flex; align-items: center; gap: 8px; }
+.line { flex-wrap: wrap; font-size: .9375rem; min-height: 44px; }
+.line > svg, .form strong svg { color: var(--gold); }
+.line span { margin-inline-start: auto; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.line > strong + .action { margin-inline-start: auto; }
+.prayer button.action, .prayer button.save {
+  justify-content: center; padding: 8px 12px; min-height: 44px; color: var(--accent);
+  font-size: .9375rem; font-weight: var(--font-weight-ui); line-height: 1.4;
+}
+.prayer button.save { min-height: 48px; background: var(--interaction-solid); color: var(--interaction-solid-ink); }
+@media (hover:hover) {
+  .prayer button.save:not(:disabled):hover { background: var(--interaction-solid); filter: brightness(.93); }
+}
+.form { display: grid; max-width: 42rem; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 10px 16px; padding: 4px 0 6px; }
+.form label { display: grid; min-width: 0; gap: 12px; font-size: .9375rem; }
+.form strong { display: flex; gap: 8px; align-items: center; }
+.form input { width: 100%; min-width: 0; min-height: 48px; padding: 8px 12px; font-size: 1rem;
+  border-radius: var(--radius-control); background: var(--bg); color: var(--ink); border: 1px solid var(--line); }
+.form input:focus-visible { outline: 2px solid var(--interaction-border); outline-offset: 2px; }
+.controls { justify-content: end; flex-wrap: wrap; }
+.form small, .form p { grid-column: 1 / -1; margin: 0; text-wrap: pretty; }
+.form p { color: var(--danger); font-size: .9375rem; }
+.prayer > small { display: block; margin-block: 6px; }
+@media (max-width: 640px) {
+  .form { grid-template-columns: minmax(0,1fr); }
+  .controls { order: 1; }
+}

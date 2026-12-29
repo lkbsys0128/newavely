@@ -89,3 +89,16 @@ test("announcement navigation respects the workspace permission and preview scop
   assert.equal(scoped("#prep-ads a").attr("href"),
     "/worship/preview/announcements?date=2027-01-03&role=reader&first=1&teamOnly=1");
 });
+
+test("the prayer field is limited to open bulletin workspaces and reflects delegated editing", () => {
+  const week = { editor: false, canBulletin: true, basis: { bulletin: "a".repeat(32) } };
+  const props = { prayer: { initial: { name: "Example", rotation: "Other" }, canPublish: false } };
+  const $ = render(week, props);
+  assert.match($("header").text(), /prepPrayerAccess/);
+  assert.doesNotMatch($("header").text(), /wwReadOnly/);
+  assert.match($('[aria-label="cuePrayer"]').text(), /Exampleedit/);
+  for (const denied of [render(week), render({ ...week, canBulletin: false }, props),
+    render({ ...week, day: "2026-12-27" }, props)]) {
+    assert.equal(denied('[aria-label="cuePrayer"]').length, 0);
+  }
+});

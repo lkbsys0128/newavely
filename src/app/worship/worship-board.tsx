@@ -31,6 +31,8 @@ import type { WorshipSongExport, WorshipSongExportList } from "@/lib/worship-son
 import css from "./worship.module.css";
 
 import type { Slot } from "@/lib/worship-duties";
+import { PrayerEditor } from "./prayer-assignment";
+import type { PrayerAssignment } from "./prayer-actions";
 import { DutyManager } from "./duty-manager";
 
 const serviceIcons: Partial<Record<Step, typeof Megaphone>> = { ads: Megaphone, sermonSlides: Presentation, adSlides: GalleryHorizontalEnd, bulletin: Newspaper };
@@ -43,6 +45,7 @@ function fields(task?:Task):Update {
 type BoardProps = {
   initial: Week;
   roster?: Slot[] | null;
+  prayer?: { initial: PrayerAssignment | null; canPublish: boolean };
   current: string;
   team?: WorshipTeam;
   task?: Step;
@@ -66,7 +69,7 @@ function taskFields(week: Week, key: Step) {
   return value;
 }
 
-export function WorshipBoard({ initial, current, roster, team, task, musicPlan, songExports, previewSongs,
+export function WorshipBoard({ initial, current, roster, prayer, team, task, musicPlan, songExports, previewSongs,
   preview, previewParams, scriptSample, permittedTeams, canDiagnose = false, canSyncBulletin = false, canOpenAds = false }: BoardProps) {
   const { locale, t } = useLanguage();
   const [savedTask, setSavedTask] = useState<Step>();
@@ -88,6 +91,7 @@ export function WorshipBoard({ initial, current, roster, team, task, musicPlan, 
   const [checking,setChecking]=useState(false);
   const [refreshFailed,setRefreshFailed]=useState(false);
   const [musicEditing, setMusicEditing] = useState(false);
+  const [prayerDirty, setPrayerDirty] = useState(false);
   const [musicDirty, setMusicDirty] = useState(false);
   const [fallbacks,setFallbacks]=useState<Fallback[]>([]);
   const [notice,setNotice]=useState<MessageKey>();
@@ -97,6 +101,7 @@ export function WorshipBoard({ initial, current, roster, team, task, musicPlan, 
   const editor = week.editor && day >= current;
   const canEditSetlist = team === "music" && musicPlan?.editable === true;
   const dashboard = !team && !task;
+  const showPrayer = prayer && (dashboard || service) && day >= current && week.canBulletin && week.basis?.bulletin;
   const hostPage = task === "script";
   const script = tasks.script;
   const scriptClean = hostPage && JSON.stringify(draft) === JSON.stringify(fields(script));
@@ -245,15 +250,15 @@ export function WorshipBoard({ initial, current, roster, team, task, musicPlan, 
     timeZone:"America/Los_Angeles",month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit",
   }).format(new Date(task.at));
 
-  function canLeave() {
-    const dirty = musicDirty || (!!open && editor && JSON.stringify(draft) !== JSON.stringify(taskFields(week, open)));
+  function canLeave(navigating = true) {
+    const dirty = (navigating && prayerDirty) || musicDirty || (!!open && editor && JSON.stringify(draft) !== JSON.stringify(taskFields(week, open)));
     return !dirty || window.confirm(t("wwDiscard"));
   }
   function beforeNavigate(event: { preventDefault: () => void }) {
     if (busy || !canLeave()) event.preventDefault();
   }
   function toggle(key:Step, focusRow = false) {
-    if (!canLeave()) return;
+    if (!canLeave(false)) return;
     if (focusRow) taskButtons.current[key]?.focus();
     setSavedTask(undefined);
     setOpen(open===key ? undefined : key);
@@ -282,7 +287,7 @@ export function WorshipBoard({ initial, current, roster, team, task, musicPlan, 
   }
 
   async function change(key?: Step, sync = false, publish?: "standard"|"manualReview") {
-    if (busy || (!key && !canLeave())) return;
+    if (busy || (!key && !canLeave(false))) return;
     setSavedTask(undefined);
     setBusy(true);
     setChecking(sync);
@@ -422,7 +427,7 @@ export function WorshipBoard({ initial, current, roster, team, task, musicPlan, 
         </a>}
         {preview && <small>{t("wwDemo")}</small>}
         {!editor && <small className={canEditSetlist ? css.setlistAccess : undefined}>
-          {t(canEditSetlist ? "worshipMusicCanEdit" : day < current ? "wwPast" : "wwReadOnly")}
+          {t(canEditSetlist ? "worshipMusicCanEdit" : showPrayer ? "prepPrayerAccess" : day < current ? "wwPast" : "wwReadOnly")}
         </small>}
         {!isCurrent && <Link href={hrefFor({ team, task: taskForOtherWeek }, current)} prefetch={false}
           onNavigate={beforeNavigate}>{t("wwCurrent")}</Link>}
@@ -431,6 +436,16 @@ export function WorshipBoard({ initial, current, roster, team, task, musicPlan, 
           {t("wwOpenNext")} <time dateTime={nextDay}>{nextDay.slice(5).replace("-", "/")}</time>
         </label>}
       </div>
+      {showPrayer &&
+        <PrayerEditor key={day} day={day} basis={showPrayer} initial={prayer.initial}
+          publish={prayer.canPublish && week.bulletin === "published"} preview={!!preview} onDirty={setPrayerDirty}
+          onSaved={published => {
+            setWeek(prev => ({ ...prev, bulletin: published ? "published" : "draft" }));
+            if (!preview) void worshipAction({ day }).then(result => {
+              if ("week" in result) setWeek(result.week);
+              else setRefreshFailed(true);
+            }).catch(() => setRefreshFailed(true));
+          }} />}
       {early && <small className={css.early}>{t("wwEarlyInfo")}</small>}
       {dashboard && <div className={css.progressCard}>
         <div className={css.summary}><span>{t("wwProgress")}</span><strong>{done} / {steps.length} {t("wwDone")}</strong></div>

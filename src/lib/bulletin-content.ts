@@ -30,7 +30,7 @@ export function bulletinReaderSections(content: BulletinContent) {
       : section.rows,
   })).filter(section => section.rows.length > 0);
 }
-export function isPrayerRow(row: BulletinRow) {
+export function isPrayerRow(row: Pick<BulletinRow, "title">) {
   return /^(대표)?기도$/.test(row.title.replace(/\s/g, ""));
 }
 export function isScriptureRow(row: BulletinRow) {

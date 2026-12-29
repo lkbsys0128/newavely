@@ -81,7 +81,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   const week:Week = {
     day, editor:!assignedTeam && params.view!=="read" && day >= current,
     canManageOpening:!assignedTeam && params.view!=="read" && params.view!=="editor", nextOpen:false,
-    canImport:!assignedTeam, canSermon:!assignedTeam, sermon:"ready", sermonInfo:{title:"세상의 빛",passage:"마태복음 5:14-16"},
+    canBulletin: !assignedTeam && params.view !== "read", canImport:!assignedTeam, canSermon:!assignedTeam, sermon:"ready", sermonInfo:{title:"세상의 빛",passage:"마태복음 5:14-16"},
     bulletin:ready || day < current ? "published" : "draft", checked:saturday+"T21:00:00-08:00",
     materials:{tab:"sample",sermonZip:"sample",...(ready && {adsZip:"sample"}),count:notices.length,digest:"sample",
       ...(wrongWeek && {sheetError:true,sheetIssue:"wrong_week" as const})},
@@ -100,7 +100,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   if (team === "service" && params.pending === "1" && !wrongWeek && day === current) {
     week.materials = { managedAds: true, sheetError: true, ...(params.partial === "1" && { driveError: true }) };
     week.tasks = {};
-    week.basis = {};
+    week.basis = {bulletin:"sample"};
   }
   if (params.view==="editor" && task==="script" && !wrongWeek && day===current &&
       (params.changed==="1" || params.changed==="0")) {
@@ -180,6 +180,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   return <main className="main-content">
     <WorshipBoard key={`${day}:${team ?? ""}:${task ?? ""}`} initial={week} current={current}
       team={team} task={task} musicPlan={musicPlan} songExports={songExports} previewSongs={songExports ? exampleSongs : undefined}
+      prayer={week.canBulletin ? { initial: { name: params.draft === "1" ? "" : "이하람", rotation: "" }, canPublish: !!week.canManageOpening } : undefined}
       preview={notices} previewParams={previewParams} scriptSample={scriptSample ?? undefined}
       permittedTeams={assignedTeam ? [assignedTeam] : undefined} />
   </main>;

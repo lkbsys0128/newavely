@@ -210,6 +210,9 @@ function announcementGuide(mode?: string) {
   return guide("주간 광고", "Weekly announcements", ...tips);
 }
 
+const prayerTip: Tip = ["대표기도", "주보 편집자는 ‘지정’이나 ‘수정’을 눌러 이름을 입력하세요. 주보와 큐시트에 함께 반영돼요.",
+  "Prayer leader", "Bulletin editors can change the prayer leader for this Sunday. The bulletin draft and the editors’ cue sheet use the same name."];
+
 const statusTip: Tip = ["상태 변경", "업무를 펼쳐 진행 상태를 고르고 ‘상태 저장’을 누르세요. 담당자와 인계 메모도 남길 수 있어요.",
   "Change status", "Expand a task, choose a status and save. You can also add an assignee and handoff note."];
 
@@ -222,7 +225,7 @@ function serviceTask(task: string | null, edit: boolean) {
     if (!edit) return guides.service;
     return guide("예배운영팀", "Service team",
       ["찬양 가사", "곡을 눌러 순서와 반복 횟수를 확인하고 ‘가사 TXT’로 파일을 받으세요.", "Song lyrics", "Select a song to check repeats and order, then use the TXT button to download."],
-      ["예배 자료", "광고를 먼저 확정하고 광고 슬라이드와 주보를 마무리하세요.", "Materials", "Make sure announcements are approved before finalizing announcement slides and the bulletin."],
+      prayerTip,
       statusTip);
   }
   const topic = guide(title[0], title[1],
@@ -258,8 +261,8 @@ export function pageHelp(path: string, query: Query, items: readonly NavItem[], 
     if (query.get("task") === "script") return mode === "edit" ? withTip(guides.script, scriptEditorTip) : guides.script;
     if (query.get("task") === "sermon") return mode === "edit" ? withTip(guides.sermon, statusTip) : guides.sermon;
     if (mode === "manage") return guide("이번 주 예배 준비", "Worship preparation",
-      ["담당자 설정", "시작·마지막 주일과 업무를 선택하고 등록 멤버를 검색해 배정하세요.", "Assign a member", "Choose a Sunday range and task, then search for a linked member."],
-      ["변경·해제", "기간과 업무를 다시 선택해 담당자를 바꾸거나 배정을 해제하세요.", "Change an assignment", "Select the dates and task again to replace or remove the assignee."],
+      ["담당자 설정", "기간과 업무를 선택해 담당자를 배정·변경·해제하세요.", "Assign a member", "Choose the Sunday range and task to assign, replace or remove a member."],
+      prayerTip,
       ["사회자", "담당자는 배정 기간에 지난 주일의 공개 대본도 읽을 수 있어요.", "Hosts", "Hosts can also read past published scripts while assigned."]);
     return guides["/worship"];
   }
