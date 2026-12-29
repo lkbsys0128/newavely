@@ -38,6 +38,10 @@ test("year archive, protected roles, stale drafts and atomic transition", {timeo
     assert.ok(schema.indexOf(recovery)>schema.indexOf(read("db/128_worship_cue.sql")));
     await db.transaction(tx=>tx.exec(read("db/128_worship_cue.sql")));
     await db.transaction(tx=>tx.exec(recovery));
+    const welcomeLeaders=read("db/130_welcome_group_leaders.sql");
+    assert.ok(schema.includes(welcomeLeaders));
+    assert.ok(schema.indexOf(welcomeLeaders)>schema.indexOf(recovery));
+    await db.transaction(tx=>tx.exec(welcomeLeaders));
     await db.exec("update app_private.space_policy set enabled=true");
     for (const role of ["anon","authenticated","service_role"]) {
       assert.equal(await get("has_function_privilege($1,'app_private.manage_group_year(int,uuid,text,text,jsonb,text,text[])','EXECUTE')",[role]),false);
@@ -183,7 +187,26 @@ test("year archive, protected roles, stale drafts and atomic transition", {timeo
     await assert.rejects(undo(again,next.restore.archive),/stale/);
     const second=await undo(again);
     assert.equal(second.archives.length,5);
-    const third=await activate(second);
+    // A welcome leader keeps the same account access through activation and rollback.
+    const welcomeRows=rows.map(r=>r.id===student?{...r,duty:"member"}:r.id===other?{...r,duty:"staff"}:r);
+    const welcomeDraft=await save(second,welcomeRows);
+    const welcomeYear=await activate(welcomeDraft);
+    assert.equal(welcomeYear.groups[0].leaderId,other);
+    assert.equal(welcomeYear.members.find(m=>m.id===other).groupId,welcomeYear.groups[0].id);
+    assert.equal(welcomeYear.members.find(m=>m.id===other).role,"welcome");
+    assert.equal(welcomeYear.restore.changes.some(c=>c.name==="Person 4"),false);
+    await login(other);
+    await assert.rejects(view(),/forbidden/);
+    await login(owner);
+    const restored=await undo(welcomeYear);
+    assert.equal(restored.groups[0].leaderId,old);
+    assert.equal(restored.members.find(m=>m.id===other).role,"welcome");
+    assert.deepEqual(restored.draft,welcomeRows);
+    await db.query("update members set status='new' where id=$1",[other]);
+    const newcomer=await save(await view(),welcomeRows);
+    await assert.rejects(activate(newcomer),/invalid/);
+    await db.query("update members set status='active' where id=$1",[other]);
+    const third=await activate(await save(await view(),rows));
     const future=await save(third,rows);
     assert.equal(future.restore.blocked,"draft");
     await assert.rejects(undo(future),/stale/);
@@ -244,7 +267,7 @@ test("selecting leaders creates one distinct group each, without changing live m
   }));
   const state = {members,groups:[],owner:true};
   const empty = prepareDraft(state);
-  const first = addLeaderGroups(empty,members,["1","1","4","5","unknown"]);
+  const first = addLeaderGroups(empty,members,["1","1","5","unknown"]);
   assert.deepEqual([...first.names],["김하늘 순"]);
   assert.deepEqual({...first.rows[1]},{id:"1",group:"김하늘 순",duty:"staff"});
   assert.deepEqual(empty,prepareDraft(state));
@@ -264,4 +287,22 @@ test("selecting leaders creates one distinct group each, without changing live m
   const full = addLeaderGroups({...empty,names:Array.from({length:99},(_,i)=>String(i))},members,["0","1"]);
   assert.equal(full.names.length,100);
   assert.equal(full.rows[1].duty,"member");
+});
+
+test("welcome members can lead an annual group without becoming deputies or losing their role", () => {
+  const {prepareDraft,addLeaderGroups,canLead,review}=appModuleLoader()("src/lib/group-years.ts");
+  for (const status of ["active","care"]) {
+    const member={id:"w",name:"윤선우",role:"welcome",status,groupId:"g"};
+    const state={members:[member],groups:[{id:"g",name:"A",leaderId:"w"}],owner:true};
+    assert.equal(canLead(member,"staff"),true);
+    assert.equal(canLead(member,"assistant"),false);
+    assert.equal(canLead({...member,status:"new"},"staff"),false);
+    const draft=addLeaderGroups(prepareDraft(state),state.members,["w","w"]);
+    assert.deepEqual([...draft.names],["윤선우 순"]);
+    assert.equal(draft.rows[0].duty,"staff");
+    assert.equal(review(state,draft).ready,true);
+    assert.equal(review(state,draft).changes.length,0);
+    assert.equal(review(state,prepareDraft(state,"current")).ready,true);
+    assert.equal(member.role,"welcome");
+  }
 });
