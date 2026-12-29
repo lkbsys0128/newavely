@@ -32,7 +32,7 @@ export const metadata: Metadata = {
   description: "시애틀 형제교회 뉴웨이브 공동체의 주보와 소식, 함께하는 신앙생활",
   applicationName: "Newavely",
   icons: {
-    icon: { url: "/pwa/icon-192.png", sizes: "192x192", type: "image/png" },
+    icon: { url: "/pwa/favicon.svg", sizes: "any", type: "image/svg+xml" },
     apple: { url: "/pwa/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
   },
   appleWebApp: { capable: true, title: "Newavely", statusBarStyle: "default" },

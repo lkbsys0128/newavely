@@ -167,8 +167,10 @@ test("the Seattle shoreline tiles but its harbor, windows and ferry are unique a
   assert.ok(bytes < 8192, "Harbor sprite budget: " + bytes);
 });
 
-test("snow moves smoothly while decorative lights retain stepped animation", () => {
-  assert.match(css, /animation: pixel-snowfall var\(--snow-duration\) var\(--snow-delay\) linear infinite/);
+test("snow keeps its travel times at 30 updates per second without retiming the lights", () => {
+  assert.ok(component.includes('"--snow-seconds": 20 + index % 15'));
+  assert.ok(css.includes("animation: pixel-snowfall calc(var(--snow-seconds) * 1s) var(--snow-delay)"));
+  assert.ok(css.includes("steps(calc(var(--snow-seconds) * 30), end) infinite"));
   assert.match(css, /christmas-lights 6s steps\(5, end\) infinite/);
   assert.match(css, /christmas-star 6s steps\(3, end\) infinite/);
   assert.match(css, /christmas-lantern 5s steps\(3, end\) infinite/);

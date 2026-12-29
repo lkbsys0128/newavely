@@ -53,3 +53,31 @@ test("manifest and PNGs skip only unauthenticated static metadata work; private 
   }
   assert.match(middleware, /return updateSession\(request\)/);
 });
+
+test("home screen installation guide shows the actual branded icon to both home audiences", () => {
+  const navigation = read("src/components/member-space/navigation.tsx").toString();
+  const home = read("src/components/community-home.tsx").toString();
+  const styles = read("src/app/member-space.css").toString();
+  const i18n = read("src/lib/i18n.ts").toString();
+  assert.match(navigation, /<details className="home-screen-install-guide"/);
+  assert.match(navigation, /src="\/pwa\/icon-192\.png"[^>]+unoptimized/);
+  assert.match(navigation, /iPhone · Safari/);
+  assert.match(navigation, /Android · Chrome/);
+  assert.match(navigation, /<HomeScreenInstallGuide \/>/);
+  assert.match(home, /<HomeScreenInstallGuide \/>/);
+  assert.match(styles, /@media \(display-mode: standalone\)[\s\S]*?\.home-screen-install-guide \{ display: none; \}/);
+  for (const key of ["pwaIconAlt", "pwaInstallTitle", "pwaInstallSubtitle", "pwaIosShare", "pwaIosAdd", "pwaAndroidMenu", "pwaAndroidAdd", "pwaBrowserNote"]) {
+    assert.equal(i18n.split(key + ":").length - 1, 2, key);
+    assert.ok(navigation.includes('t("' + key + '")'), key);
+  }
+});
+
+test("browser favicon has rounded transparent corners without replacing the install icons", () => {
+  const layout = read("src/app/layout.tsx").toString();
+  const favicon = read("public/pwa/favicon.svg").toString();
+  assert.match(layout, /icon: \{ url: "\/pwa\/favicon\.svg", sizes: "any", type: "image\/svg\+xml" \}/);
+  assert.match(favicon, /<rect width="192" height="192" rx="42"\/>/);
+  assert.match(favicon, /clip-path="url\(#rounded\)"/);
+  const embedded = favicon.match(/href="data:image\/png;base64,([A-Za-z0-9+/=]+)"/)[1];
+  assert.deepEqual(Buffer.from(embedded, "base64"), read("public/pwa/icon-192.png"));
+});
