@@ -713,7 +713,7 @@ begin
   perform test_expect_error(format('select create_prayer_generation_request(gen_random_uuid(),%L::jsonb,%L)',request->'input',test_token_hash(repeat('x',43))));
 end $$;
 reset role;
-\ir ../../db/132_prayer_song_archive.sql
+\ir ../../db/133_prayer_song_archive.sql
 set local role authenticated;
 select save_prayer_meeting(null,0,'2001-01-01','[
   {"title":"기도","detail":"목마른 사슴","sourceUrl":"https://music.bugs.co.kr/track/456"},
