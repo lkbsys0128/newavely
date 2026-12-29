@@ -23,7 +23,7 @@ test("the common auth gate renders the current guest cover without invoking prot
     "@/lib/rbac": { hasPermission: () => false },
   } })("src/components/app-page-gate.tsx");
   const children = () => { protectedRenders++; return createElement("div", { "data-testid": "private-content" }); };
-  const render = data => load(renderToStaticMarkup(createElement(AppPageGate, { data, children })));
+  const render = data => load(renderToStaticMarkup(createElement(AppPageGate, { data }, children)));
   const guest = render({ status: "auth" });
   assert.equal(guest("main > .mx-cover-guest").length, 1);
   assert.equal(guest(".mx-cover-guest [data-testid='public-edition']").length, 1);
