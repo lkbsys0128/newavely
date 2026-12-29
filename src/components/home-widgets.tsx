@@ -8,7 +8,7 @@ import { useLanguage } from "@/components/language-provider";
 import { navMessageKeys } from "@/lib/i18n";
 import type { HomeWidgets } from "@/lib/supabase/home-widgets";
 import { labels } from "@/lib/weekly-worship";
-import { ministryTeamHref, tasksForWorshipView, worshipHref, worshipTeams, type WorshipTeam } from "@/lib/worship-workspaces";
+import { tasksForWorshipView, worshipHref, worshipTeamHomeHref, worshipTeams, type WorshipTeam } from "@/lib/worship-workspaces";
 import styles from "./community-home.module.css";
 
 const optional = {
@@ -119,16 +119,13 @@ export function MinistryWidgets({ teams }: Pick<HomeWidgets, "teams">) {
       const tasks = tasksForWorshipView(team);
       const Icon = widgetIcons[team];
       return <nav key={team} aria-label={title}>
-        <h2><Link href={ministryTeamHref(team)} prefetch={false}>
+        <h2><Link href={worshipTeamHomeHref(team)} prefetch={false}>
           <Icon size={18} aria-hidden /><span>{title}</span><ChevronRight size={16} aria-hidden />
         </Link></h2>
         <div>
           {tasks.map(task => <Link key={task} href={worshipHref({ team, task })} prefetch={false}>
             {t(labels[task][0])}
           </Link>)}
-          {!tasks.length && !shortcuts.length && <Link href={worshipHref({ team })} prefetch={false}>
-            {t("wwWeeklyPrep")}
-          </Link>}
           {shortcuts.map(path => <Link key={path} href={path} prefetch={false}>
             {t(navMessageKeys[path])}
           </Link>)}

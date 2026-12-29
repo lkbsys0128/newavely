@@ -26,7 +26,7 @@ test("weekly worship: seven steps and local Sunday boundaries", () => {
 
 test("worship workspaces share the seven tasks, only link to valid views and preserve the selected week", () => {
   const { worshipTeamIds, commonWorshipTasks, tasksForWorshipView, parseWorshipTeam,
-    parseWorshipTask, worshipTaskView, worshipHref, worshipTeamForPath } = loadTsModule("../src/lib/worship-workspaces.ts");
+    parseWorshipTask, worshipTaskView, worshipHref, worshipSermonHref, worshipTeamHomeHref, worshipTeamForPath } = loadTsModule("../src/lib/worship-workspaces.ts");
   const mapped = [...commonWorshipTasks, ...worshipTeamIds.flatMap(team => tasksForWorshipView(team))];
   assert.deepEqual(mapped.sort(), [...steps].sort());
   assert.equal(parseWorshipTeam("toString"), undefined);
@@ -42,6 +42,10 @@ test("worship workspaces share the seven tasks, only link to valid views and pre
   assert.equal(worshipHref({ team: "service" }, "2026-12-20"),
     "/worship/teams/service?date=2026-12-20");
   assert.equal(worshipHref({}, "2026-12-20"), "/worship?date=2026-12-20");
+  assert.equal(worshipTeamHomeHref("service", "2026-12-20"), "/worship/teams/service?date=2026-12-20");
+  assert.equal(worshipTeamHomeHref("welcome", "2026-12-20"), "/ministry/welcome?date=2026-12-20");
+  assert.equal(worshipTeamHomeHref("groups", "2026-12-21"), "/ministry/groups");
+  assert.equal(worshipSermonHref("2026-12-20"), "/sermons?date=2026-12-20");
   assert.equal(worshipHref({ task: "script" }, "2026-12-21"), "/worship?task=script");
   assert.equal(worshipHref({ team: "music" }, "2026-12-20", { pending: "1" }),
     "/worship/preview?pending=1&date=2026-12-20&team=music");
