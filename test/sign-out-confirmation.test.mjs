@@ -101,6 +101,6 @@ test("only same-origin requests can end the cookie session; server errors are no
 
 test("confirmation includes Korean and English translations", () => {
   const messages = readFileSync(new URL("../src/lib/i18n.ts", import.meta.url), "utf8");
-  assert.match(messages, /signOutConfirm: "로그아웃하시겠습니까\?"/);
-  assert.match(messages, /signOutConfirm: "Are you sure you want to sign out\?"/);
+  assert.match(messages, /signOutConfirm: "로그아웃할까요\?"/);
+  assert.match(messages, /signOutConfirm: "Sign out\?"/);
 });

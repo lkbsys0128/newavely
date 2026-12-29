@@ -1,8 +1,8 @@
 "use client";
 
 import { useLanguage } from "@/components/language-provider";
-import { LogOut } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { CircleAlert, CircleCheck, LoaderCircle, LogOut } from "lucide-react";
+import { useId, useRef, useState, type RefObject } from "react";
 import { notifyAuthChange } from "@/lib/auth-tab-sync";
 import styles from "./sign-out-button.module.css";
 
@@ -10,8 +10,7 @@ export function SignOutButton({ enabled, compact = false }: { enabled: boolean; 
   const { t, locale } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
   const locked = useRef(false);
-  const title = useId();
-  const [status, setStatus] = useState<"idle" | "pending" | "failed" | "done">("idle");
+  const [status, setStatus] = useState<SignOutStatus>("idle");
   const pending = status === "pending";
 
   async function signOut() {
@@ -47,23 +46,57 @@ export function SignOutButton({ enabled, compact = false }: { enabled: boolean; 
       }} type="button">
       {compact ? <LogOut size={18} aria-hidden="true" /> : t("signOut")}
     </button>
-    <dialog ref={dialog} className={styles.dialog} lang={locale} aria-labelledby={title} aria-describedby={title + "-scope"}
-      onCancel={event => { if (locked.current) event.preventDefault(); }}
-      onClick={event => { if (event.target === event.currentTarget && !locked.current) dialog.current?.close(); }}>
-      <div className={styles.content}>
-        <h2 id={title}>{t(status === "done" ? "signOutDone" : "signOutConfirm")}</h2>
-        <p id={title + "-scope"} role={status === "failed" ? "alert" : undefined}>
-          {t(status === "done" ? "signOutReturning" : status === "failed" ? "signOutFailed" : "signOutScope")}
-        </p>
-        <div className={styles.actions}>
-          {status === "idle" || status === "failed" ?
-            <button type="button" className="secondary-button" onClick={() => dialog.current?.close()}>{t("editorCancel")}</button> :
-            <button type="button" className="secondary-button" onClick={() => window.location.reload()}>{t("signOutReload")}</button>}
-          {status !== "done" && <button type="button" className="primary-button" disabled={pending} aria-busy={pending} onClick={signOut}>
-            {t(pending ? "signingOut" : status === "failed" ? "signOutRetry" : "signOut")}
-          </button>}
-        </div>
-      </div>
-    </dialog>
+    <SignOutDialog dialog={dialog} status={status} preventDismiss={() => locked.current}
+      onConfirm={signOut} onReload={() => window.location.reload()} />
   </>;
+}
+
+type SignOutStatus = "idle" | "pending" | "failed" | "done";
+
+const dialogCopy = {
+  idle: { title: "signOutConfirm", description: "signOutScope", icon: LogOut },
+  pending: { title: "signingOut", description: "signOutProgress", icon: LoaderCircle },
+  failed: { title: "signOutFailedTitle", description: "signOutFailed", icon: CircleAlert },
+  done: { title: "signOutDone", description: "signOutReturning", icon: CircleCheck },
+} as const;
+
+export function SignOutDialog({ dialog, status, preventDismiss, onConfirm, onReload }: {
+  dialog: RefObject<HTMLDialogElement | null>;
+  status: SignOutStatus;
+  preventDismiss: () => boolean;
+  onConfirm: () => void;
+  onReload: () => void;
+}) {
+  const { t, locale } = useLanguage();
+  const id = useId();
+  const { title, description, icon: Icon } = dialogCopy[status];
+  const canConfirm = status === "idle" || status === "failed";
+
+  function close() {
+    if (!preventDismiss()) dialog.current?.close();
+  }
+
+  return <dialog ref={dialog} className={styles.dialog} lang={locale} aria-labelledby={id} aria-describedby={id + "-description"}
+    data-status={status}
+    onCancel={event => { if (preventDismiss()) event.preventDefault(); }}
+    onKeyDown={event => { if (event.key === "Escape" && preventDismiss()) event.preventDefault(); }}
+    onClick={event => { if (event.target === event.currentTarget) close(); }}>
+    <div className={styles.content}>
+      <header className={styles.heading}>
+        <span className={styles.icon} aria-hidden="true"><Icon size={22} strokeWidth={1.75} /></span>
+        <div>
+          <h2 id={id}>{t(title)}</h2>
+          <p id={id + "-description"} aria-live="polite">{t(description)}</p>
+        </div>
+      </header>
+      <div className={styles.actions}>
+        {canConfirm ? <>
+          <button type="button" className={styles.secondary} onClick={close}>{t("editorCancel")}</button>
+          <button type="button" className={styles.primary} onClick={onConfirm}>
+            {t(status === "failed" ? "signOutRetry" : "signOut")}
+          </button>
+        </> : <button type="button" className={styles.secondary} onClick={onReload}>{t("signOutReload")}</button>}
+      </div>
+    </div>
+  </dialog>;
 }
