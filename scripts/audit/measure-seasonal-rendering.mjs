@@ -54,6 +54,16 @@ try {
     assert.equal(state.overflow, false);
     if (season === "on") {
       assert.ok(state.snowCount > 0 && state.snowCount <= 24);
+      const flakes = await page.locator(".christmas-snow i:visible").evaluateAll(nodes => nodes.map(node => {
+        const style = getComputedStyle(node);
+        return [style.animationDuration, style.animationTimingFunction];
+      }));
+      assert.equal(flakes.length, state.snowCount);
+      for (const [index, [duration, easing]] of flakes.entries()) {
+        const seconds = 20 + index % 15;
+        assert.equal(duration, seconds + "s");
+        assert.equal(easing, "steps(" + seconds * 30 + ")");
+      }
       const crossing = await page.locator(".christmas-ferry").evaluate(ferry => {
         const trip = ferry.getAnimations().find(animation => animation.animationName === "harbor-crossing");
         const harbor = ferry.parentElement.getBoundingClientRect();

@@ -78,8 +78,15 @@
 :root[data-season="christmas"] .christmas-snow { display: block; }
 :root[data-theme="dark"] .christmas-snow { opacity: .15; }
 .christmas-snow * { pointer-events: none; }
-.christmas-snow i { box-shadow: 0 0 1px 1px var(--winter-snow-shadow, #89a99c55); }
-.christmas-snow i { position: absolute; top: -16px; left: var(--snow-x); width: var(--snow-size); height: var(--snow-size); background: var(--winter-snow); opacity: .65; animation: pixel-snowfall var(--snow-duration) var(--snow-delay) linear infinite; }
+.christmas-snow i {
+  position: absolute; top: -16px; left: var(--snow-x);
+  width: var(--snow-size); height: var(--snow-size);
+  background: var(--winter-snow); opacity: .65;
+  box-shadow: 0 0 1px 1px var(--winter-snow-shadow, #89a99c55);
+  /* Keep each flake's travel time and align its updates to 30 steps per second. */
+  animation: pixel-snowfall calc(var(--snow-seconds) * 1s) var(--snow-delay)
+    steps(calc(var(--snow-seconds) * 30), end) infinite;
+}
 .christmas-snow i:nth-child(4n)::before, .christmas-snow i:nth-child(4n)::after { content: ""; position: absolute; background: inherit; }
 .christmas-snow i:nth-child(4n)::before { inset: -2px 1px; }
 .christmas-snow i:nth-child(4n)::after { inset: 1px -2px; }

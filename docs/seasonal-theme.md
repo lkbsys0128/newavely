@@ -36,7 +36,9 @@ on staggered 6s and 8s cycles. The earlier SVG landscape remains in the repo.
 Run `scripts/audit/measure-seasonal-rendering.mjs` against a local production
 build to check motion, pause and screen bounds.
 
-Snow uses 24 CSS particles (10 mobile, 6 short landscape), with linear movement.
+Snow uses up to 24 CSS particles (10 mobile, 6 short landscape). Each flake
+keeps its 20-34 second travel time with 30 CSS position steps per second.
+This does not cap the page frame rate or introduce JavaScript animation timers.
 Lights, star and lantern use restrained opacity animation. Hidden documents pause
 animations. Reduced-motion CSS removes animation and falling snow. Decorations
 are aria-hidden, non-interactive, fixed, and never cover controls. No dependencies,
