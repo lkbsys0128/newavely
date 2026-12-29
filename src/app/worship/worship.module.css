@@ -567,3 +567,82 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
 .rewriteDialog .fallbackSummary button { text-decoration:underline; text-underline-offset:4px; margin-right:12px; }
 .rewriteDialog [data-fallback] { scroll-margin:20px; border-inline-start:3px solid var(--gold); padding-inline-start:14px; }
 .rewriteDialog .fallbackLabel { display:block; margin-bottom:8px; color:var(--review); line-height:1.5; }
+
+/* Service team: navigation, Sunday, then one list of work and its current state. */
+.board[data-team="service"] {
+  .workspaceNav { border: 0; margin-bottom: 4px; }
+  .teamPicker {
+    position: relative;
+    min-height: 44px;
+    margin-inline-start: auto;
+    padding: 8px 12px;
+    color: var(--interaction-ink);
+    font-size: .875rem;
+    font-weight: var(--font-weight-ui);
+  }
+  .teamPicker select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .teamPicker:focus-within, a.row:focus-visible {
+    outline: 2px solid var(--interaction-border);
+    outline-offset: 2px;
+  }
+  .workspaceHeader { gap: 0 8px; }
+  .date { gap: 0; border: 0; background: transparent; }
+  .date time { padding-inline: 0; }
+  .workspaceMeta { gap: 0 18px; }
+  .workspaceMeta a { gap: 6px; }
+  .section { margin-top: 18px; }
+  .teamSectionHeading { padding-bottom: 12px; }
+  .teamSectionHeading h2 { padding: 0; }
+  .row {
+    display: flex;
+    justify-content: space-between;
+    min-height: 60px;
+    padding: 16px 12px;
+    gap: 10px;
+    color: var(--ink);
+  }
+  a.row:hover { background: var(--interaction-hover); }
+  .rowAction { max-width: 48%; flex: none; gap: 8px; color: var(--muted); }
+  .status { min-width: 0; }
+  @media (max-width: 440px) {
+    &:lang(en) .row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 6px 12px;
+    }
+    &:lang(en) .rowAction { display: contents; }
+    &:lang(en) .status { grid-area: 2 / 1; text-align: start; }
+    &:lang(en) .rowAction > svg { grid-area: 1 / 2 / 3; }
+  }
+  .adsHint {
+    margin: -6px 0 0;
+    padding: 0 12px 16px;
+    color: var(--secondary-ink);
+    font-size: .8125rem;
+    line-height: 1.6;
+    white-space: pre-wrap;
+  }
+  .taskPanel { padding: 12px 12px 20px; margin: 0; background: transparent; }
+  .taskPanel .source { margin-bottom: 12px; }
+  .statusBlocker { border: 0; background: transparent; padding: 0; }
+  @media (min-width: 660px) {
+    .statusChoices { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  .statusChoice { border: 0; padding: 8px 12px; }
+  .statusChoice:not(:has(:checked)) { background: transparent; }
+  .closeTask, .save { padding: 8px 12px; }
+  [id="worship-song-files"] {
+    border: 0;
+    margin: 0;
+    padding-block: 24px 0;
+    scroll-margin-block-start: 72px;
+  }
+  .prepSources { margin-top: 8px; border: 0; }
+}

@@ -110,7 +110,9 @@ export function WorshipSongDownloads({ day, source, previewSongs }: {
           {downloadable
             ? <button type="button" className={css.download} disabled={pending}
                 aria-label={`${title} · ${t("worshipMusicExportDownload")}`} onClick={() => download(index)}>
-                <Download aria-hidden="true" size={16} />{t("worshipMusicExportDownload")}
+                <Download aria-hidden="true" size={16} />
+                <span className={css.fullLabel}>{t("worshipMusicExportDownload")}</span>
+                <span className={css.shortLabel}>TXT</span>
               </button>
             : <small>{t("worshipMusicExportNoLyrics")}</small>}
         </li>)}

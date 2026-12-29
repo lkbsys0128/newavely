@@ -1,0 +1,59 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { load as html } from "cheerio";
+import { appModuleLoader } from "./helpers/load-app-module.mjs";
+
+const day = "2027-01-03";
+const load = appModuleLoader({ mocks: {
+  "@/components/language-provider": { useLanguage: () => ({ locale: "ko", t: key => key }) },
+  "./actions": {},
+  "next/navigation": { useRouter: () => ({}) },
+  "next/link": ({children, href}) => createElement("a", {href}, children),
+  "./worship-overview": { WorshipTeamShortcuts: () => null },
+  "./worship-music-editor": {}, "./worship-song-downloads": {},
+} });
+const { WorshipBoard } = load("src/app/worship/worship-board.tsx");
+const pending = { managedAds: true, sheetError: true };
+function render(week = {}, props = {}) {
+  return html(renderToStaticMarkup(createElement(WorshipBoard, {
+    initial: { day, editor: true, materials: pending, tasks: {}, ...week },
+    team: "service", current: day, task: "ads", ...props,
+  })));
+}
+
+test("a managed draft opens weekly announcements directly without a false source warning", () => {
+  const $ = render();
+  assert.equal($("a[href='/worship/announcements?date=2027-01-03']").length, 1);
+  assert.match($("#prep-ads a").text(), /adsWorkspaceadsPending/);
+  assert.match($("#prep-ads").text(), /wwServiceAdsHint/);
+  assert.doesNotMatch($("body").text(), /wwPartial|wwAdsSheetUnavailable|wwNoNote/);
+  assert.equal($("button[aria-controls=prep-ads],form").length, 0);
+  assert.equal($("button[aria-controls^=prep-]").length, 3);
+});
+test("real source failures stay visible and spreadsheet weeks retain the manual workflow", () => {
+  const $ = render({ materials: { ...pending, driveError: true, docsError: true } });
+  assert.match($("header").text(), /wwSlidesUnavailable/);
+  assert.match($("details").text(), /wwMusicSourceUnavailable/);
+  const sheet = render({ materials: { sheetError: true } });
+  assert.match(sheet("header").text(), /wwAdsSheetUnavailable/);
+  assert.equal(sheet("#prep-ads form input[value=done]:disabled").length, 1);
+  const ready = render({ materials: { digest: "sheet" }, links: { ads: "/sheet" } });
+  assert.equal(ready("#prep-ads a[href='/sheet']").length, 1);
+  assert.equal(ready("#prep-ads input[value=done]:enabled").length, 1);
+});
+test("only completion waits for approval and read-only team views preserve handoffs", () => {
+  for (const task of ["adSlides", "bulletin"]) {
+    const $ = render({}, {task});
+    assert.equal($("form input[type=radio]:disabled").val(), "done");
+    assert.equal($("form input[type=radio]:disabled").length, 1);
+    assert.match($("body").text(), /wwAfterApproval/);
+  }
+  const ads = { state: "done", note: "메모 예시", assignee: "예시", at: day };
+  const $ = render({ editor: false, advertisementsConfirmed: true, tasks: { ads }, materials: {} },
+    { permittedTeams: ["service"], task: "sermonSlides" });
+  assert.match($("#prep-ads").text(), /wwServiceApproved.*메모 예시/);
+  assert.equal($("form, select").length, 0);
+  assert.doesNotMatch($("body").text(), /wwServiceAdsHint|wwNoNote/);
+});

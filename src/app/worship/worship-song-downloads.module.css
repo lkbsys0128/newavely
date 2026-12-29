@@ -27,7 +27,7 @@
 .section button.toggle {
   min-width: 0;
   min-height: 44px;
-  padding: 5px 9px;
+  padding: 8px 12px;
   text-align: start;
 }
 .action {
@@ -45,14 +45,24 @@
   align-items: center;
   gap: 6px;
   min-height: 44px;
-  padding: 5px 9px;
+  padding: 8px 12px;
   font-size: .875rem;
   font-weight: var(--font-weight-ui);
   color: var(--interaction-selected-ink);
 }
-.songs > li > span { padding-inline: 9px; }
+.songs > li > span { padding-inline: 12px; }
 .action svg, .download svg { flex: none; }
 .toggle:hover .action, .download:hover { text-decoration: underline; }
 .order { grid-column: 1 / -1; }
 .order > ol { margin-top: 0; }
 .section [role="alert"] { color: var(--danger); }
+
+/* Keep the floating help target clear of the download action on narrow screens. */
+.shortLabel { display: none; }
+@media (max-width: 880px) {
+  .section button.download { margin-inline-end: 52px; }
+}
+@media (max-width: 440px) {
+  .fullLabel { display: none; }
+  .shortLabel { display: inline; }
+}
