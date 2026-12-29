@@ -1,6 +1,6 @@
 "use client";
 
-import type { BulletinContent, BulletinRow } from "@/lib/bulletin-content";
+import { prayerSlot, type BulletinContent, type BulletinRow } from "@/lib/bulletin-content";
 import type { PublicLink } from "@/lib/public-links";
 import { reflectionParagraphs } from "@/lib/bulletin-reflection";
 import { bulletinTitleSourceMatches } from "@/lib/bulletin-translation";
@@ -24,17 +24,18 @@ export function BulletinEnglishEditor({ content, title, section, links, update }
           })} />
         </label>)}
       </section>)}
-    </> : content.sections[section].rows.map((row, index) => <RowEnglish key={row.id} row={row} index={index} onChange={change => update(next => { const target = next.sections[section].rows.find(item => item.id === row.id); if (target) change(target); })} />)}
+    </> : content.sections[section].rows.map((row, index) => <RowEnglish prayer={prayerSlot(section, row)} key={row.id} row={row} index={index} onChange={change => update(next => { const target = next.sections[section].rows.find(item => item.id === row.id); if (target) change(target); })} />)}
   </div>;
 }
 
-function RowEnglish({ row, index, onChange }: { row: BulletinRow; index: number; onChange: (fn: (row: BulletinRow) => void) => void }) {
+function RowEnglish({ row, index, onChange, prayer }: { prayer: ReturnType<typeof prayerSlot>; row: BulletinRow; index: number; onChange: (fn: (row: BulletinRow) => void) => void }) {
   const { t } = useLanguage();
   const labels = { title: "bulletinEnglishTitle", body: "bulletinEnglishBody", person: "bulletinEnglishPerson", linkLabel: "bulletinEnglishLinkTitle" } as const;
   const paragraphs = reflectionParagraphs(row.en?.body?.value ?? "");
   return <section className="bulletin-english-row">
     <h3>{index + 1}. {row.title}</h3>
     {(["title", "person", "body", "linkLabel"] as const).filter(field => field === "title" || Boolean(row[field]) || (field === "linkLabel" && row.url)).map(field => {
+      if (prayer && (field === "person" || (field === "body" && prayer === "next"))) return null;
       const value = row.en?.[field]; const source = row[field] ?? "";
       const props = { lang: "en", value: value?.value ?? "", maxLength: field === "body" ? 10000 : field === "linkLabel" ? 80 : 120,
         onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange(target => { target.en = { ...target.en, [field]: { source, value: event.target.value } }; }) };

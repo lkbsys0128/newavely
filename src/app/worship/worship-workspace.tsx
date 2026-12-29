@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { LocalizedText } from "@/components/language-provider";
 import { seattleDate } from "@/lib/prayer-meetings";
@@ -16,7 +17,7 @@ import { DutyReader } from "./duty-reader";
 import { readPrepPrayer } from "./prayer-actions";
 import { WorshipBoard } from "./worship-board";
 
-export type WorshipParams = { date?: string; diagnose?: string; task?: string };
+export type WorshipParams = { prayer?: string; date?: string; diagnose?: string; task?: string };
 
 export async function WorshipWorkspace({ params, team }: { params: WorshipParams; team?: WorshipTeam }) {
   const { date, diagnose } = params;
@@ -52,6 +53,10 @@ export async function WorshipWorkspace({ params, team }: { params: WorshipParams
   }
   if ("error" in result) {
     if (result.error === "wwForbidden") redirect("/");
+    if (result.error === "wwLocked" && params.prayer === "1") {
+      return <main className="main-content"><p><LocalizedText id="prayerLocked" /></p>
+        <Link href="/worship" prefetch={false}><LocalizedText id="wwBackToBoard" /></Link></main>;
+    }
     if (result.error === "wwLocked") redirect(worshipHref({ team, task }, current));
     return <main className="main-content"><LocalizedText id="wwError" /></main>;
   }
@@ -75,7 +80,7 @@ export async function WorshipWorkspace({ params, team }: { params: WorshipParams
     (manager || navigation?.access.includes("bulletin")));
   const canSyncBulletin = team === "service" && canEditBulletin;
   const [prayer, music, songExports] = await Promise.all([
-    canEditBulletin ? readPrepPrayer(day) : null,
+    canEditBulletin && !team ? readPrepPrayer(day) : null,
     team === "music" ? readWorshipMusicPlan(day) : null,
     team === "service" ? readWorshipSongExportList(day) : null,
   ]);

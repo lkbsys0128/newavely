@@ -140,7 +140,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   if (params.cue==="1") {
     const scoped = assignedTeam === "music" || assignedTeam === "service" ? assignedTeam : undefined;
     const missing = params.draft==="1";
-    return <main className="main-content"><CueSheet key={day} preview={previewParams} initial={{
+    return <main className="main-content"><CueSheet canEditPrayer={week.canBulletin} key={day} preview={previewParams} initial={{
       day, current, early:false, team:scoped, time:"14:00", draft:missing,
       host:missing ? undefined : "정유진", prayer:missing ? undefined : "이하람",
       order:missing ? undefined : [{title:"축도", person:"김하늘 목사"}],

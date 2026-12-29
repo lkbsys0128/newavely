@@ -96,9 +96,10 @@ test("the prayer field is limited to open bulletin workspaces and reflects deleg
   const $ = render(week, props);
   assert.match($("header").text(), /prepPrayerAccess/);
   assert.doesNotMatch($("header").text(), /wwReadOnly/);
-  assert.match($('[aria-label="cuePrayer"]').text(), /Exampleedit/);
+  assert.equal($('[aria-label="cuePrayer"]').length, 0);
+  assert.equal($('a[href="/worship?date=2027-01-03&prayer=1#prayer-leader"]').length, 1);
   for (const denied of [render(week), render({ ...week, canBulletin: false }, props),
     render({ ...week, day: "2026-12-27" }, props)]) {
-    assert.equal(denied('[aria-label="cuePrayer"]').length, 0);
+    assert.equal(denied('[aria-label="cuePrayer"], a[href*="#prayer-leader"]').length, 0);
   }
 });

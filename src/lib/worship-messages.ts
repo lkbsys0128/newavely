@@ -1,4 +1,8 @@
 export const worshipKo = {
+  prayerEditLink: "예배 준비에서 수정", prayerEditTitle: "예배 준비에서 대표기도자 수정",
+  prayerMore: "다음 주 표기 · 기도자 순번", prepPrayerNext: "이 주보에 표시할 다음 주 기도자",
+  prayerLeave: "주보 초안을 저장하고 예배 준비에서 대표기도자를 수정할까요?",
+  prayerLocked: "이 주일은 아직 열리지 않았습니다. 예배 준비에서 다음 주를 먼저 열어 주세요.",
   prepPrayerAccess: "대표기도 편집 가능", prepPrayerAssign: "지정", prepPrayerName: "대표기도자 이름", prepPrayerRetry: "다시 불러오기",
   prepPrayerDraftHint: "주보 초안과 준비용 큐시트에 저장됩니다. 주보를 게시하면 모두에게 보입니다.",
   prepPrayerPublicHint: "게시된 주보와 예배 큐시트에 이름이 바로 반영됩니다.",
@@ -283,6 +287,10 @@ export const worshipKo = {
   wwDemo:"미리보기", wwRefreshed:"최신 현황을 불러왔습니다.", wwName:"이름", wwMemoPrompt:"다음 담당자에게 전할 내용",
 };
 export const worshipEn: Record<keyof typeof worshipKo, string> = {
+  prayerEditLink: "Edit in worship prep", prayerEditTitle: "Edit the prayer leader in worship prep",
+  prayerMore: "Next week’s listing · Prayer rotation", prepPrayerNext: "Next week’s name in this bulletin",
+  prayerLeave: "Save the bulletin draft and open worship prep to edit the prayer leader?",
+  prayerLocked: "This Sunday is still closed. Open next week in worship prep first.",
   prepPrayerAccess: "Can edit the prayer leader", prepPrayerAssign: "Assign", prepPrayerName: "Prayer leader’s name", prepPrayerRetry: "Try again",
   prepPrayerDraftHint: "Updates the draft and the editors’ cue sheet. Publish the bulletin to share the name with everyone.",
   prepPrayerPublicHint: "The name will appear immediately in the published bulletin and on the cue sheet.",

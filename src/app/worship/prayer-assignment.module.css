@@ -1,4 +1,4 @@
-.prayer { margin: 12px 0 0; border-top: 1px solid var(--line); padding: 12px 0; min-width: 0; }
+.prayer { scroll-margin-top: 96px; margin: 12px 0 0; border-top: 1px solid var(--line); padding: 12px 0; min-width: 0; }
 .line, .controls, .prayer button.action, .prayer button.save { display: flex; align-items: center; gap: 8px; }
 .line { flex-wrap: wrap; font-size: .9375rem; min-height: 44px; }
 .line > svg, .form strong svg { color: var(--gold); }
@@ -26,3 +26,11 @@
   .form { grid-template-columns: minmax(0,1fr); }
   .controls { order: 1; }
 }
+.more { grid-column: 1/-1; min-width: 0; }
+.more summary { padding: 10px 0; min-height: 44px; line-height: 1.6; cursor: pointer; font-size: .9375rem; color: var(--accent); }
+.more label { padding-block: 8px; gap: 8px; }
+.rotation { margin: 16px 0 0; padding: 8px 0; min-width: 0; border: 0; display: grid; gap: 8px; }
+.rotation legend { font-weight: var(--font-weight-ui); padding: 0 0 6px; }
+.rotation textarea { min-width: 0; width: 100%; font-size: 1rem; padding: 10px 12px; }
+.rotationTools { display: flex; gap: 8px; flex-wrap: wrap; }
+.rotation button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px; }

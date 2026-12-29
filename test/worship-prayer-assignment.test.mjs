@@ -55,7 +55,7 @@ test("the prayer editor writes through the versioned bulletin RPC and the cue re
       try { return {data:await value("read_bulletin_worship_sync($1)",[params.p_day])}; }
       finally { await login(admin); }
     };
-    const { savePrepPrayer,readPrepPrayer,invalidated,load } = actions(day,rpc,undefined,service);
+    const { savePrepPrayer,readPrepPrayer,readPrepNext,invalidated,load } = actions(day,rpc,undefined,service);
     const { worshipCues } = load("src/lib/worship-cue.ts");
     const { setPrayerName,prayerName } = load("src/lib/bulletin-prayer-roster.ts");
     const cueName = async () => worshipCues(await value("read_worship_cue($1)",[day])).find(c=>c.title==="cuePrayer").owner;
@@ -83,6 +83,8 @@ test("the prayer editor writes through the versioned bulletin RPC and the cue re
     assert.equal(prayerName(published.content,"current"),"이예시 집사");
     assert.equal(prayerName(published.content,"next"),"Next");
     assert.equal(published.title,"Title");
+    assert.equal(await readPrepNext(day,await basis()),"Next");
+    assert.equal(await readPrepNext(day,input.basis),null);
     assert.ok(invalidated.includes("edition"));
     await login(ops);
     assert.equal(await cueName(),"이예시 집사");
@@ -100,6 +102,9 @@ test("the prayer editor writes through the versioned bulletin RPC and the cue re
     assert.equal(edited.title,published.title);
     assert.ok((await savePrepPrayer({...input,basis:await basis(),name:""})).saved);
     assert.equal(await cueName(),"Rotation");
+    assert.ok((await savePrepPrayer({...input,basis:await basis(),name:"김예시",next:"김다음"})).saved);
+    assert.equal(await readPrepNext(day,await basis()),"김다음");
+    assert.equal(await cueName(),"김예시");
     assert.equal((await draft()).draft_content.sections[0].rows.filter(row=>row.title==="기도").length,1);
     await login(ops);
     assert.equal(await cueName(),"이예시 집사");
@@ -146,4 +151,49 @@ test("image-only, hidden, duplicate or full orders require review without saving
   order.rows = Array.from({ length: 50 }, () => newBulletinRow("찬양"));
   assert.equal((await action.savePrepPrayer(input)).error, "prepPrayerReview");
   assert.deepEqual(calls, Array(4).fill("worship_week"));
+});
+
+test("ordinary bulletin saves preserve both prayer listings, including translations and version", async () => {
+  const day = "2027-01-03";
+  let writes = 0;
+  let draft;
+  const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: { role: "admin", status: "active" } }) };
+  const client = {
+    auth: { getUser: async () => ({ data: { user: { id: admin } } }) }, from: () => q,
+    rpc: async fn => { assert.equal(fn, "save_web_bulletin"); writes++; return { data: {} }; },
+  };
+  const load = appModuleLoader({ globals: { crypto, structuredClone }, mocks: {
+    "next/cache": { revalidatePath() {}, updateTag() {} },
+    "@/lib/supabase/server": { createClient: async () => client },
+    "@/lib/prayer-meetings": { seattleDate: () => day },
+    "./prayer-roster": { bulletinPrayerRoster: async () => ({ data: { version: 1, start: day, names: ["A","B"] } }) },
+    "@/lib/supabase/service-role": { createServiceRoleClient: () => ({ rpc: async (fn, args) => {
+      assert.equal(fn, "read_bulletin_worship_sync");
+      assert.equal(args.p_day, day);
+      return { data: { draft } };
+    } }) },
+  }});
+  const { saveWebBulletin } = load("src/app/bulletin/actions.ts");
+  const { emptyBulletinContent } = load("src/lib/bulletin-content.ts");
+  const { setPrayerName, prayerRow } = load("src/lib/bulletin-prayer-roster.ts");
+  const content = emptyBulletinContent();
+  setPrayerName(content, "current", "A");
+  setPrayerName(content, "next", "B");
+  const input = { date: day, version: 1, title: "Title", content, publish: false };
+  draft = { version: 1, content: structuredClone(content) };
+  content.sections[0].rows.reverse();
+  assert.equal((await saveWebBulletin(input)).ok, true);
+  for (const slot of ["current", "next"]) {
+    const changed = structuredClone(content);
+    setPrayerName(changed, slot, "Other");
+    assert.equal((await saveWebBulletin({ ...input, content: changed })).ok, false);
+  }
+  const translated = structuredClone(content);
+  prayerRow(translated, "current").en = { person: { source: "A", value: "Other" } };
+  assert.equal((await saveWebBulletin({ ...input, content: translated, publish: true })).ok, false);
+  assert.equal((await saveWebBulletin({ ...input, version: 0 })).ok, false);
+  draft = null;
+  assert.equal((await saveWebBulletin({ ...input, version: 0 })).ok, true);
+  assert.equal((await saveWebBulletin({ ...input, version: 0, content: translated })).ok, false);
+  assert.equal(writes, 2);
 });

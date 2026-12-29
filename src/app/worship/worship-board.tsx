@@ -31,6 +31,7 @@ import type { WorshipSongExport, WorshipSongExportList } from "@/lib/worship-son
 import css from "./worship.module.css";
 
 import type { Slot } from "@/lib/worship-duties";
+import { PrayerPrepLink } from "@/components/prayer-prep-link";
 import { PrayerEditor } from "./prayer-assignment";
 import type { PrayerAssignment } from "./prayer-actions";
 import { DutyManager } from "./duty-manager";
@@ -425,6 +426,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
         {service && !!songExports?.songs.length && <a href="#worship-song-files">
           <Music2 size={17} aria-hidden />{t("worshipMusicExports")}
         </a>}
+        {showPrayer && service && <PrayerPrepLink day={day} preview={previewParams} name={t("cuePrayer")} onNavigate={beforeNavigate} />}
         {preview && <small>{t("wwDemo")}</small>}
         {!editor && <small className={canEditSetlist ? css.setlistAccess : undefined}>
           {t(canEditSetlist ? "worshipMusicCanEdit" : showPrayer ? "prepPrayerAccess" : day < current ? "wwPast" : "wwReadOnly")}
@@ -436,7 +438,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
           {t("wwOpenNext")} <time dateTime={nextDay}>{nextDay.slice(5).replace("-", "/")}</time>
         </label>}
       </div>
-      {showPrayer &&
+      {showPrayer && dashboard &&
         <PrayerEditor key={day} day={day} basis={showPrayer} initial={prayer.initial}
           publish={prayer.canPublish && week.bulletin === "published"} preview={!!preview} onDirty={setPrayerDirty}
           onSaved={published => {

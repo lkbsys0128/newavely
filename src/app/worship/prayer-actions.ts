@@ -13,7 +13,7 @@ import { canManageBulletin } from "@/lib/bulletin";
 import { readCurrentMemberRow } from "@/lib/supabase/current-member-row";
 import { readIndividualAccess } from "@/lib/supabase/individual-access";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
-import { createServiceRoleClient } from "@/lib/supabase/service-role";
+import { readOpenPrayerDraft } from "@/lib/bulletin-prayer-server";
 import { isSunday, shiftWeek, type Week } from "@/lib/weekly-worship";
 import type { CueSources } from "@/lib/worship-cue";
 
@@ -33,19 +33,19 @@ export async function readPrepPrayer(day: string): Promise<PrayerAssignment | nu
   } catch { return null; }
 }
 
+const person = z.string().trim().max(120).refine(value => !/[,\p{Cc}]/u.test(value));
 const assignment = z.object({
   day: z.string().refine(isSunday),
   basis: z.string().regex(/^[a-f0-9]{32}$/),
-  name: z.string().trim().max(120).refine(value => !/[,\p{Cc}]/u.test(value)),
+  name: person,
+  next: person.optional(),
   publish: z.boolean(),
 }).strict();
 
-export async function savePrepPrayer(input: z.input<typeof assignment>): Promise<
-  { error: MessageKey } | { saved: true }
+async function loadPrepIssue(day: string, basis: string, publish: boolean): Promise<
+  { error: MessageKey } | { supabase: Awaited<ReturnType<typeof getRequestAuth>>["supabase"];
+    content: ReturnType<typeof emptyBulletinContent>; draft: BulletinSyncSnapshot["draft"] }
 > {
-  const parsed = assignment.safeParse(input);
-  if (!parsed.success) return { error: "prepPrayerInvalid" };
-  const { day, name, basis, publish } = parsed.data;
   const current = upcomingSunday(seattleDate());
   if (day < current) return { error: "wwPast" };
   if (day > shiftWeek(current, 1)) return { error: "wwLocked" };
@@ -62,10 +62,9 @@ export async function savePrepPrayer(input: z.input<typeof assignment>): Promise
     }
 
     // Read only this open Sunday. Never use a privileged client to write or send the snapshot to the browser.
-    const read = await createServiceRoleClient().rpc("read_bulletin_worship_sync", { p_day: day });
-    if (read.error) return { error: "wwError" };
-    if (!read.data) return { error: "wwLocked" };
-    const { draft } = read.data as BulletinSyncSnapshot;
+    const read = await readOpenPrayerDraft(day);
+    if (!read) return { error: "wwLocked" };
+    const { draft } = read;
     // Check the board AFTER the snapshot. Its basis includes the bulletin version.
     // save_web_bulletin checks the version again under the write lock.
     const result = await supabase.rpc("worship_week", { p_day: day });
@@ -77,12 +76,38 @@ export async function savePrepPrayer(input: z.input<typeof assignment>): Promise
     // 'published' means both content AND title match the published copy (or there is no draft).
     if (draft?.imageOnly) return { error: "worshipSyncImage" };
     if (publish && (week.bulletin !== "published" || !draft?.content)) return { error: "wwConflict" };
-    if (draft === undefined || (draft && !validBulletinContent(draft.content))) return { error: "prepPrayerReview" };
+    if (draft && !validBulletinContent(draft.content)) return { error: "prepPrayerReview" };
     const content = draft?.content ?? emptyBulletinContent();
+    return { content, draft, supabase };
+  } catch { return { error: "wwError" }; }
+}
+
+// The extra listing is part of this edition, not an assignment for a different Sunday.
+export async function readPrepNext(day: string, basis: string) {
+  if (!assignment.pick({ day: true, basis: true }).safeParse({ day, basis }).success) return null;
+  const issue = await loadPrepIssue(day, basis, false);
+  return "error" in issue ? null : prayerName(issue.content, "next");
+}
+
+export async function savePrepPrayer(input: z.input<typeof assignment>): Promise<
+  { error: MessageKey } | { saved: true }
+> {
+  const parsed = assignment.safeParse(input);
+  if (!parsed.success) return { error: "prepPrayerInvalid" };
+  const { day, name, basis, publish } = parsed.data;
+  const issue = await loadPrepIssue(day, basis, publish);
+  if ("error" in issue) return issue;
+  const { content, draft, supabase } = issue;
+  const { next } = parsed.data;
+  try {
     const order = content.sections[0];
     if (!order.visible || order.rows.filter(isPrayerRow).length > 1) return { error: "prepPrayerReview" };
-    if (!name && !prayerName(content, "current")) return { error: "prepPrayerInvalid" };
+    if (!name && !prayerName(content, "current") && !next) return { error: "prepPrayerInvalid" };
     setPrayerName(content, "current", name);
+    if (next !== undefined) {
+      setPrayerName(content, "next", next);
+      if (prayerName(content, "next") !== next) return { error: "prepPrayerReview" };
+    }
     if (prayerName(content, "current") !== name || !validBulletinContent(content)) return { error: "prepPrayerReview" };
 
     const write = await supabase.rpc("save_web_bulletin", {
