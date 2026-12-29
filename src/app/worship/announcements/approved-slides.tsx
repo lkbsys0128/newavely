@@ -114,7 +114,7 @@ export function ApprovedSlides({day,revision}:{day:string;revision:number}){
     {stage==="empty"&&<p>{t("slideInfo")}</p>}
     {board&&!active&&<div className={ui.actions}>
       {stage==="empty"?<button className={css.action} disabled={disabled} onClick={()=>submit("start")}><Layers size={16}/>{t("slideStart")} · {total}</button>:
-        dirty>0?<button className={css.textAction} disabled={disabled} className={css.action} onClick={()=>submit("change")}><Layers size={16}/>{ko?"변경한 광고만 제작":"Render changes"} · {dirty}</button>:
+        dirty>0?<button disabled={disabled} className={css.action} onClick={()=>submit("change")}><Layers size={16}/>{ko?"변경한 광고만 제작":"Render changes"} · {dirty}</button>:
         missing>0?<button className={css.action} disabled={disabled} onClick={()=>submit("retry")}><RotateCcw size={16}/>{ko?"미완료 광고만 재시도":"Retry missing"} · {missing}</button>:null}
       {dirty>0&&<button className={css.textAction} disabled={busy} onClick={()=>setChoices(original)}>{ko?"서식 변경 취소":"Reset templates"}</button>}
     </div>}
