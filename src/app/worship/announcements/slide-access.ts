@@ -9,13 +9,13 @@ export function slideTarget() {
   const lane = process.env.VERCEL_ENV;
   const mode = process.env.NW_SLIDES_MODE;
   if (process.env.ROLE_LAB_ENABLED === "true") return null;
-  const legacy = lane === "preview" && mode === undefined;
-  if (!legacy && !((lane === "production" || lane === "preview") && mode === lane + "-v2")) return null;
+  const archive = lane === "preview" && mode === undefined;
+  if (!archive && !((lane === "production" || lane === "preview") && mode === lane + "-v2")) return null;
   const ref = lane === "preview" ? pvRef : process.env.NW_SLIDES_PRODUCTION_REF;
   if (!ref || !/^[a-z]{20}$/.test(ref) || (lane === "production" && ref === pvRef)) return null;
   const origin = "https://" + ref + ".supabase.co";
   if (origin !== process.env.NEXT_PUBLIC_SUPABASE_URL) return null;
-  return {lane, origin, fn: legacy ? "nw-ads-approved-pv" : "nw-ads-v2"};
+  return {lane, origin, fn: archive ? "nw-ads-v1-archive-read" : "nw-ads-v2"};
 }
 export const canUseSlidePreview = cache(async () => {
   if (!slideTarget()) return false;

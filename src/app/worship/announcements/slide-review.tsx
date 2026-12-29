@@ -9,7 +9,7 @@ import css from "./announcement-ui.module.css";
 import ui from "./slide-output.module.css";
 
 type Props={
-  ko:boolean; day:string; revision:number; parent:string; n:number; label:string; page:number;
+  archive?:boolean; ko:boolean; day:string; revision:number; parent:string; n:number; label:string; page:number;
   proof?:string; symbols:string; disabled:boolean; refresh:()=>Promise<void>;
 };
 type Version=NonNullable<SlideResponse["versions"]>[number];
@@ -18,7 +18,7 @@ function when(date:string,ko:boolean){
     timeZone:"America/Los_Angeles",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",second:"2-digit"
   }).format(new Date(date))+" PT";
 }
-export function SlideReview({ko,day,revision,parent,n,label,page,proof,symbols,disabled,refresh}:Props){
+export function SlideReview({archive,ko,day,revision,parent,n,label,page,proof,symbols,disabled,refresh}:Props){
   const modal=useRef<HTMLDialogElement>(null);
   const [issues,setIssues]=useState<Risk[]>();
   const [list,setList]=useState<Version[]>([]);
@@ -79,9 +79,9 @@ export function SlideReview({ko,day,revision,parent,n,label,page,proof,symbols,d
       aria-label={label+(ko?" 품질 검토 및 제작 이력":" quality and history")} onClick={()=>void request("history")}>
       <span>{summary}</span><b>{ko?"검토 · 이력":"Review"}</b>
     </button>
-    <dialog ref={modal} className={ui.history} aria-label={label+(ko?" 검토 및 복원":" review and restore")}
+    <dialog ref={modal} className={ui.history} aria-label={label+(archive?(ko?" 검토 및 비교":" review and compare"):ko?" 검토 및 복원":" review and restore")}
       onCancel={e=>{if(pending==="restore")e.preventDefault();}}>
-      <div className={ui.head}><strong>{label} · {ko?"검토 및 복원":"Review and restore"}</strong>
+      <div className={ui.head}><strong>{label} · {archive?(ko?"검토 및 비교":"Review and compare"):ko?"검토 및 복원":"Review and restore"}</strong>
         <button type="button" className={css.iconAction} disabled={pending==="restore"} aria-label={ko?"닫기":"Close"} onClick={()=>modal.current?.close()}><X size={20}/></button>
       </div>
       <div className={ui.compare}>
@@ -107,7 +107,7 @@ export function SlideReview({ko,day,revision,parent,n,label,page,proof,symbols,d
         <span>{ko?"서식":"Template"} {v.page} · {when(v.created,ko)}</span>
         <b>{v.occupied?(ko?"다른 광고에서 사용 중":"In use"):v.same?(ko?"동일 파일":"Same file"):(ko?"비교":"Compare")}</b>
       </button>)}
-      {choice&&previous&&!choice.occupied&&!choice.same&&<div className={ui.restore}>
+      {!archive&&choice&&previous&&!choice.occupied&&!choice.same&&<div className={ui.restore}>
         <p>{ko?`이 광고만 ${page}번에서 ${choice.page}번 서식의 저장된 PNG로 복원합니다. 현재 파일도 이력에 남습니다. 메일 발송은 없습니다.`:
           `Restore only this slide from template ${page} to the saved PNG for ${choice.page}. Current files stay in history. No email will be sent.`}</p>
         <div className={ui.actions}>{confirm?<>

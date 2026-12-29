@@ -40,15 +40,19 @@ export function pngZip(files: { name:string; data:ArrayBuffer }[]) {
   return new Blob([...body,...index,end.buffer],{type:"application/zip"});
 }
 
-export async function downloadSlides(date:string, assets:import("./slide-batch").SlideAsset[], urls:string[], single?:number) {
+export async function downloadSlides(date:string, assets:import("./slide-batch").SlideAsset[], urls:string[], single?:number, archive=false) {
   if(!assets.length || urls.length!==assets.length || (single!==undefined && assets.length!==1)) throw Error();
   const files=[];
   for (const [i,f] of assets.entries()) {
     if(f.n!==(single??i+1)||!Number.isInteger(f.slot)||f.slot<1||f.slot>16)throw Error();
     const n=String(f.n).padStart(2,"0");
     const url=new URL(urls[i]);
-    if(url.origin!==process.env.NEXT_PUBLIC_SUPABASE_URL || url.username || url.password ||
-       url.pathname!=="/storage/v1/object/sign/nw-miri-pv-1227-v3/"+f.job+"/"+String(f.slot).padStart(2,"0")+".png") throw Error();
+    const origin=process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const isPreview=origin==="https://xghrctxjtjnnhnpqvzav.supabase.co";
+    if(archive&&!isPreview)throw Error();
+    const bucket=archive?"nw-miri-pv-1227-v3":isPreview?"nw-slides-preview-v2":"nw-slides-prod-v2";
+    if(url.origin!==origin || url.username || url.password ||
+       url.pathname!=="/storage/v1/object/sign/"+bucket+"/"+f.job+"/"+String(f.slot).padStart(2,"0")+".png") throw Error();
     const r=await fetch(url,{redirect:"error",credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer"});
     if(!r.ok || !r.headers.get("content-type")?.startsWith("image/png")) throw Error();
     const data=await r.arrayBuffer();

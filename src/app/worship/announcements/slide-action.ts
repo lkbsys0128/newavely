@@ -25,7 +25,7 @@ export type SlideInput = z.infer<typeof request>;
 export type SlideResponse = {
   id?: string|null; stage?: "empty"|"stored"|"failed"|"active"|"uncertain"|"expired";
   items?: {number:number;label:string;templateNumber:number;flagged:boolean;symbols?:string}[];
-  restored?:number; previous?:string;
+  archived?:boolean; restored?:number; previous?:string;
   versions?:{id:string;page:number;created:string;current:boolean;same:boolean;occupied:boolean}[];
   thumbs?:Record<string,string>; ranked?:import("./design-match").Suggestion[][];
   templates?: Record<string,string>; files?: import("./slide-batch").SlideAsset[];
@@ -37,6 +37,8 @@ export async function slideAction(input: SlideInput): Promise<SlideResponse> {
   const parsed = request.safeParse(input);
   const target = slideTarget();
   if (!target || !target.lane || !parsed.success || !(await canUseSlidePreview())) return { error: "denied" };
+  if (target.fn === "nw-ads-v1-archive-read" && (parsed.data.date !== "2026-12-27" ||
+      parsed.data.revision !== 2 || !["board","history","compare","files"].includes(parsed.data.action))) return { error:"denied" };
   try {
     const { supabase, user } = await getRequestAuth();
     if (!user) return { error: "denied" };
@@ -49,7 +51,10 @@ export async function slideAction(input: SlideInput): Promise<SlideResponse> {
       headers: { "x-nw-slides-lane": target.lane, "content-type": "application/json", authorization: "Bearer " + session.access_token },
       body: JSON.stringify(parsed.data),
     });
-    if (result.ok) return await result.json();
+    if (result.ok) {
+      const payload:SlideResponse = await result.json();
+      return {...payload, archived:target.fn === "nw-ads-v1-archive-read"};
+    }
     if ([401,403].includes(result.status)) return { error: "denied" };
     const code = (await result.json()).error;
     return { error: code === "SOURCE" ? "changed" : code==="LIMIT" ? "limit" : code==="REVIEW" ? "review" : "failed" };

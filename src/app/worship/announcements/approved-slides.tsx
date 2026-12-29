@@ -38,6 +38,7 @@ export function ApprovedSlides({day,revision}:{day:string;revision:number}){
   const original=board?.items?.map(x=>x.templateNumber)??[];
   const dirty=choices.filter((c,i)=>c!==original[i]).length;
   const files=board?.files??[];
+  const archive=board?.archived===true;
   const total=original.length;
   const missing=total-files.length;
   const issue=!choices.length||choices.includes(0)||choices.length!==new Set(choices).size||board?.items?.some(i=>i.flagged);
@@ -117,7 +118,7 @@ export function ApprovedSlides({day,revision}:{day:string;revision:number}){
         return;
       }
       const list=single?files.filter(f=>f.n===single):files;
-      await (await import("./slide-files")).downloadSlides(day,list,res.urls,single);
+      await (await import("./slide-files")).downloadSlides(day,list,res.urls,single,res.archived===true);
     }catch{setError("failed");}finally{lock.current=false;setBusy(false);}
   }
   const progress=error==="limit"?(ko?"24시간 제작 한도에 도달했습니다.":"Daily request limit reached."):
@@ -145,7 +146,8 @@ export function ApprovedSlides({day,revision}:{day:string;revision:number}){
       {copies.length===1&&<a className={css.textAction} href={copyLink(copies[0])} target="_blank" rel="noreferrer">{t("slideCopy")}<ExternalLink size={14}/></a>}
     </div>
     {stage==="empty"&&<p>{t("slideInfo")}</p>}
-    {board&&!active&&<div className={dirty?ui.pending:ui.actions}>
+    {archive&&<p>{ko?"보관된 확정본입니다. PNG를 내려받거나 이전 디자인과 비교할 수 있습니다.":"Archived slides. Download the PNGs or compare previous versions."}</p>}
+    {board&&!active&&!archive&&<div className={dirty?ui.pending:ui.actions}>
       {stage==="empty"?<button className={css.action} disabled={disabled} onClick={()=>submit("start")}><Layers size={16}/>{t("slideStart")} · {total}</button>:
         dirty>0?<button disabled={disabled} className={css.action} onClick={()=>submit("change")}><Layers size={16}/>{ko?"변경한 광고만 제작":"Render changes"} · {dirty}</button>:
         missing>0?<button className={css.action} disabled={disabled} onClick={()=>submit("retry")}><RotateCcw size={16}/>{ko?"미완료 광고만 재시도":"Retry missing"} · {missing}</button>:null}
@@ -164,6 +166,7 @@ export function ApprovedSlides({day,revision}:{day:string;revision:number}){
             stage==="empty"?t("slideTemplate")+" "+(choices[i]||"–"):(ko?"미완료":"Incomplete")}</div>}
           <div className={ui.name}><span>{String(n).padStart(2,"0")}</span><strong>{item.label}</strong>
             {item.flagged&&<small>{t("slideCheck")}</small>}</div>
+          {archive?<small>{ko?"서식":"Template"} {item.templateNumber}</small>:<>
           <select disabled={busy||active} aria-label={item.label+" · "+t("slideTemplate")} value={choices[i]??0}
             onChange={e=>{const c=Number(e.target.value);setChoices(prev=>prev.map((v,k)=>k===i?c:v));}}>
             <option value={0}>{t("slidePick")}</option>
@@ -173,19 +176,20 @@ export function ApprovedSlides({day,revision}:{day:string;revision:number}){
             <button type="button" disabled={busy||loading||active||item.flagged||!!error} onClick={()=>void browse(i,false)}>{ko?"다른 디자인으로 제작":"Try another design"}</button>
             <button type="button" disabled={busy||loading||active||item.flagged||!!error} onClick={()=>void browse(i,true)}>{ko?"직접 선택":"Browse"}</button>
           </div>
+          </>}
           {choices[i]!==item.templateNumber&&<small className={ui.changed}>{ko?"변경 예정":"Pending"} · {item.templateNumber||"–"} → {choices[i]||"–"}</small>}
           {f&&<div className={ui.row}>
             <button className={css.textAction} aria-label={item.label+" PNG"} disabled={busy} onClick={()=>void download(n)}><Download size={15}/>PNG</button>
             {copies.length>1&&<a className={css.iconAction} href={copyLink(f.copy)} target="_blank" rel="noreferrer" aria-label={item.label+" "+t("slideCopy")}><ExternalLink size={16}/></a>}
-            <button className={css.textAction} disabled={disabled||!!dirty} onClick={()=>submit("render",n)}><RotateCcw size={14}/>{ko?"다시 제작":"Remake"}</button>
+            {!archive&&<button className={css.textAction} disabled={disabled||!!dirty} onClick={()=>submit("render",n)}><RotateCcw size={14}/>{ko?"다시 제작":"Remake"}</button>}
           </div>}
           {f&&board.id&&stage==="stored"&&<SlideReview key={board.id+"-"+n} day={day} revision={revision}
-            parent={board.id} ko={ko} n={n} label={item.label} page={item.templateNumber} proof={proof}
+            archive={archive} parent={board.id} ko={ko} n={n} label={item.label} page={item.templateNumber} proof={proof}
             symbols={item.symbols??""} disabled={disabled||!!dirty} refresh={refresh}/>}
         </li>;
       })}
     </ol>
-    {board&&<p>{ko?"서식을 바꾸면 선택한 광고만 새 사본에서 제작합니다. PNG와 ZIP은 예배 순서로 정리됩니다.":"Changed slides use a fresh copy. Files follow the service order."}</p>}
+    {board&&!archive&&<p>{ko?"서식을 바꾸면 선택한 광고만 새 사본에서 제작합니다. PNG와 ZIP은 예배 순서로 정리됩니다.":"Changed slides use a fresh copy. Files follow the service order."}</p>}
     <dialog ref={picker} className={manual?ui.catalog:ui.suggestion} aria-labelledby="template-heading">
       <div className={ui.head}>
         <strong id="template-heading">{current?.label} · {manual?(ko?"직접 선택":"Choose a design"):(ko?"다른 디자인 추천":"Suggested design")}</strong>
