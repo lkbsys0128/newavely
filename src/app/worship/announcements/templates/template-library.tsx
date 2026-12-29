@@ -103,14 +103,16 @@ export function AnnouncementTemplateLibrary({ templates: initial, editor, backHr
       <h1>{t("adsTemplates")}</h1>
       {editor && <button type="button" className={ui.compactAction} disabled={pending}
         onClick={() => select({ row: { ...emptyAnnouncement }, revision: 0 })}>
-        <Plus size={16} aria-hidden />{t("adsNewTemplate")}
+        <Plus size={16} aria-hidden /><span className={ui.buttonLabel}>{t("adsNewTemplate")}</span>
       </button>}
     </header>
     <form className={css.search} onSubmit={e => { e.preventDefault(); run("search"); }}>
       <label className={ui.field}>{t("adsSearch")}
         <input type="search" value={query} onChange={e => setQuery(e.target.value)} maxLength={120} />
       </label>
-      <button type="submit" className={ui.textAction} disabled={pending}><Search size={16} aria-hidden />{t("adsSearchButton")}</button>
+      <button type="submit" className={ui.searchAction} disabled={pending}>
+        <Search size={16} aria-hidden /><span className={ui.buttonLabel}>{t("adsSearchButton")}</span>
+      </button>
     </form>
     {appliedQuery && <div className={css.applied}>
       <span className={css.muted}>{t("adsSearchButton")} · {appliedQuery}</span>
@@ -178,7 +180,7 @@ export function AnnouncementTemplateLibrary({ templates: initial, editor, backHr
           <div className={ui.dialogActions}>
             <button type="button" className={ui.textAction} disabled={pending} onClick={() => dialog.current?.close()}>{t("adsCancel")}</button>
             <button type="submit" className={ui.action} disabled={pending || Boolean(edit.original && !reviewed)}>
-              {t(pending ? "adsBusy" : "adsSaveTemplate")}
+              <span className={ui.buttonLabel}>{t(pending ? "adsBusy" : "adsSaveTemplate")}</span>
             </button>
           </div>
         </form>

@@ -9,7 +9,7 @@
 .sectionTitle h2 { font-size: var(--section-title-size); line-height: 1.4; }
 .sectionTitle small { color: var(--secondary-ink); font-weight: normal; font-size: .875rem; margin-inline-start: 6px; }
 
-.action, .compactAction, .textAction, .iconAction {
+.action, .compactAction, .searchAction, .textAction, .iconAction {
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
@@ -32,24 +32,43 @@
   overflow-wrap: anywhere;
   cursor: pointer;
 }
-/* Shorten the visible fill for toolbar actions while keeping the full touch target. */
-.action, .compactAction { color: var(--interaction-solid-ink); }
-.action { min-height: 48px; background: var(--interaction-solid); }
-.compactAction { position: relative; isolation: isolate; gap: 6px; padding-block: 10px; }
-.compactAction::before {
+.action {
+  min-height: 48px;
+  padding-inline: 16px;
+  background: var(--interaction-solid);
+  color: var(--interaction-solid-ink);
+}
+/* The painted surface has its own inset inside the 44px touch target. */
+.compactAction, .searchAction { position: relative; isolation: isolate; gap: 6px; padding-block: 11px; }
+/* Icon paths start inside the SVG box, so their side needs less CSS padding. */
+:is(.compactAction, .searchAction):has(> svg:first-child) { padding-inline-start: 10px; }
+.compactAction {
+  --action-fill: var(--interaction-solid);
+  --action-hover-fill: var(--interaction-solid-hover);
+  color: var(--interaction-solid-ink);
+}
+.searchAction {
+  --action-fill: var(--surface);
+  --action-hover-fill: var(--interaction-hover);
+  color: var(--ink);
+}
+:is(.compactAction, .searchAction)::before {
   content: "";
   position: absolute;
-  inset: 4px 0;
+  inset: 3px 0;
   z-index: -1;
   border-radius: inherit;
-  background: var(--interaction-solid);
+  background: var(--action-fill);
 }
+.buttonLabel { min-width: 0; }
+/* Center the visible Hangul glyphs independently of the icon and focus area. */
+.layout:lang(ko) .buttonLabel { transform: translateY(.125em); }
 .iconAction { width: 44px; height: 44px; padding: 0; color: var(--secondary-ink); }
 .layout .textAction { text-decoration: none; }
 :is(.textAction, .iconAction):is(:hover, :active):not(:disabled) { color: var(--ink); background: var(--interaction-hover); }
-.action:is(:hover, :active):not(:disabled),
-.compactAction:is(:hover, :active):not(:disabled)::before { background: var(--interaction-solid-hover); }
-:is(.action, .compactAction, .textAction, .iconAction):disabled { opacity: .5; cursor: default; }
+.action:is(:hover, :active):not(:disabled) { background: var(--interaction-solid-hover); }
+:is(.compactAction, .searchAction):is(:hover, :active):not(:disabled)::before { background: var(--action-hover-fill); }
+:is(.action, .compactAction, .searchAction, .textAction, .iconAction):disabled { opacity: .5; cursor: default; }
 .layout :is(button, a, summary, input, textarea, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .list { list-style: none; margin: 0; padding: 0; }
