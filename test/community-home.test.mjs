@@ -165,7 +165,8 @@ test("the registered home uses a shared read-only view and moves role tools to o
   assert.doesNotMatch(page, /data\.user\.role|DashboardOverview|OpenCheckIns|getDashboardData/);
   assert.match(operations, /data.status === "restricted"\) redirect\("\/"\)/);
   assert.match(operations, /<OperationsCheckIns[\s\S]*<DashboardOverview/);
-  assert.match(operations, /birthdays=\{<Suspense fallback=\{null\}><OperationsBirthdays/);
+  assert.doesNotMatch(operations, /OperationsBirthdays|get_dashboard_birthdays|DashboardBirthdays/);
+  assert.match(operations, /data.status === "ready" \? await readWeeklyOverview/);
   const nav = read("../src/components/member-space/navigation.tsx");
   assert.match(nav, /\["\/", "mxHome", House\]/);
   assert.match(nav, /s.eligible && s.state === "open" && !s.confirmed/);
