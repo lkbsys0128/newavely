@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleDashed, Clock3, Music2, RefreshCw, ExternalLink, CloudDownload, ScanSearch } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleDashed, Clock3, Music2, Megaphone, Presentation, GalleryHorizontalEnd, Newspaper, ListMusic, RefreshCw, ExternalLink, CloudDownload, ScanSearch } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import { isSunday, labels, recentSteps, shiftWeek, stateLabels, steps,
@@ -24,6 +24,7 @@ import { CopyScript, ScriptText } from "./script-reader";
 import { ScriptEditor, ScriptReader } from "./script-editor";
 import { saveAndPublishScript } from "./script-publication";
 import { WorshipMusicEditor } from "./worship-music-editor";
+import { ServiceIllustration } from "./service-illustration";
 import { WorshipSongDownloads } from "./worship-song-downloads";
 import type { WorshipMusicPlan } from "@/lib/worship-music";
 import type { WorshipSongExport, WorshipSongExportList } from "@/lib/worship-song-export";
@@ -32,6 +33,7 @@ import css from "./worship.module.css";
 import type { Slot } from "@/lib/worship-duties";
 import { DutyManager } from "./duty-manager";
 
+const serviceIcons: Partial<Record<Step, typeof Megaphone>> = { ads: Megaphone, sermonSlides: Presentation, adSlides: GalleryHorizontalEnd, bulletin: Newspaper };
 const symbols = { done:CircleCheck, todo:Circle, working:CircleDashed, review:Clock3 };
 
 function fields(task?:Task):Update {
@@ -364,7 +366,7 @@ export function WorshipBoard({ initial, current, roster, team, task, musicPlan, 
   const heading = team ? worshipTeams[team].title : task ? (task === "script" ? "wwScriptText" : labels[task][0]) : "wwProgressTitle";
   const helpEditable = team === "music" ? canEditSetlist : editor && (!hostPage || isCurrent);
   return <div className={`${css.board} ${dashboard ? css.dashboard : ""}`} lang={locale}
-    data-team={team}
+    data-team={team} data-with-songs={service && songExports ? true : undefined}
     data-help-mode={dashboard && week.canManageOpening && day >= current ? "manage" : helpEditable ? "edit" : undefined}
     aria-busy={busy} data-editor-active={editor && open ? "true" : undefined}>
     <header>
@@ -375,7 +377,7 @@ export function WorshipBoard({ initial, current, roster, team, task, musicPlan, 
         {service && teamPicker}
       </nav>}
       <div className={css.workspaceHeader}>
-        <div>
+        <div className={service ? css.teamTitle : undefined}>
           <h1>{t(heading)}</h1>
           {team && !service && <p>{t(worshipTeams[team].description)}</p>}
         </div>
@@ -390,15 +392,16 @@ export function WorshipBoard({ initial, current, roster, team, task, musicPlan, 
             <ChevronRight size={18} aria-hidden />
           </Link> : !service && <span className={css.icon} />}
         </div>
+        {service && <ServiceIllustration />}
       </div>
       <div className={css.workspaceMeta}>
         {(dashboard || service || (!task && team === "music")) &&
           <Link href={cueHref(day, previewParams)} prefetch={false} onNavigate={beforeNavigate}>
-            <Clock3 size={16} aria-hidden />{t("cueTitle")}
+            {service ? <ListMusic size={18} aria-hidden /> : <Clock3 size={16} aria-hidden />}{t("cueTitle")}
           </Link>}
         {!service && teamPicker}
         {service && !!songExports?.songs.length && <a href="#worship-song-files">
-          <Music2 size={16} aria-hidden />{t("worshipMusicExports")}
+          <Music2 size={17} aria-hidden />{t("worshipMusicExports")}
         </a>}
         {preview && <small>{t("wwDemo")}</small>}
         {!editor && <small className={canEditSetlist ? css.setlistAccess : undefined}>
@@ -483,10 +486,15 @@ export function WorshipBoard({ initial, current, roster, team, task, musicPlan, 
     </section>}
     {!hostPage && shownTasks.length > 0 && <section className={css.section}>
       <div className={css.teamSectionHeading}>
-        <h2>{t(team ? "wwTeamTasks" : "wwTaskDetails")}</h2>
-        {team && <small>{teamDone} / {shownTasks.length} {t("wwDone")}</small>}
+        <h2>{t(service ? "wwServiceTasks" : team ? "wwTeamTasks" : "wwTaskDetails")}</h2>
+        {team && <small>{service ? <b>{teamDone}</b> : teamDone} / {shownTasks.length} {t("wwDone")}</small>}
       </div>
+      {service && <div className={css.serviceProgress} role="progressbar" aria-label={t("wwProgress")}
+        aria-valuemin={0} aria-valuenow={teamDone} aria-valuemax={shownTasks.length}>
+        {shownTasks.map((key, i) => <span key={key} data-complete={i < teamDone} />)}
+      </div>}
       {shownTasks.map(key => {
+        const TaskIcon = service && serviceIcons[key];
         const task = tasks[key];
         const managedAds = key === "ads" && !!materials?.managedAds;
         const label = early && key === "ads" ? "wwAdsLater" : materialLabel(week, key);
@@ -512,28 +520,33 @@ export function WorshipBoard({ initial, current, roster, team, task, musicPlan, 
           return <div key={key} className={css.item} id="prep-ads">
             <Link className={css.row} href={adsHref} onNavigate={beforeNavigate} prefetch={false}
               data-state={confirmed ? "done" : "review"}>
+              <Megaphone className={css.taskIcon} size={21} strokeWidth={1.7} aria-hidden />
               <span className={css.detail}>
                 <strong>{t("adsWorkspace")}</strong>
                 {task?.assignee && <small>{task.assignee}</small>}
               </span>
               <span className={css.rowAction}>
-                <span className={css.status}><Icon size={16} aria-hidden/>
+                <span className={css.status}><Icon size={14} aria-hidden/>
                   {t(confirmed ? "wwServiceApproved" : early ? "wwTodo" : "adsPending")}
                 </span>
                 <ChevronRight size={18} aria-hidden/>
               </span>
             </Link>
-            {isCurrent && !confirmed && <p className={css.adsHint}>{t("wwServiceAdsHint")}</p>}
+            {isCurrent && !confirmed && <p className={css.sr}>{t("wwServiceAdsHint")}</p>}
             {task?.note && <p className={css.adsHint}>{t("wwNote")} · {task.note}</p>}
           </div>;
         }
 
-        const status = <span className={css.status}><Symbol size={service ? 16 : 14} aria-hidden />{statusLabel}</span>;
+        const status = <span className={css.status} data-long={service && needsAdsLabel || undefined}>
+          {service && shownState === "todo" ? <span className={css.waitDot} /> : <Symbol size={14} aria-hidden />}
+          {statusLabel}
+        </span>;
         return <div key={key} className={css.item} data-open={expanded}>
           <button ref={button => { taskButtons.current[key] = button; }}
             type="button" className={css.row} disabled={busy} aria-expanded={expanded} aria-controls={"prep-" + key}
             aria-label={t("wwTaskAction").replace("{task}", t(name)).replace("{status}", statusLabel).replace("{action}", actionLabel)}
             data-state={shownState} onClick={() => toggle(key)}>
+            {TaskIcon && <TaskIcon className={css.taskIcon} size={21} strokeWidth={1.7} aria-hidden />}
             <span className={css.detail}>
               <strong>{t(name)}</strong>
               {!service && status}

@@ -44,12 +44,10 @@ function LyricOrder({ title, day, index, version, previewSongs }: {
 
   return <>
     <button type="button" className={css.toggle} onClick={toggle} disabled={pending} aria-busy={pending}
-      aria-expanded={expanded} aria-controls={id}>
+      aria-expanded={expanded} aria-controls={id}
+      aria-label={title + " · " + t(pending ? "worshipMusicOrderLoading" : expanded ? "worshipMusicHideOrder" : "worshipMusicShowOrder")}>
       <TrackTitle title={title} index={index} />
-      <span className={css.action}>
-        {t(pending ? "worshipMusicOrderLoading" : expanded ? "worshipMusicHideOrder" : "worshipMusicShowOrder")}
-        <ChevronDown size={14} aria-hidden />
-      </span>
+      <ChevronDown className={css.action} size={16} aria-hidden />
     </button>
     <div className={css.order} id={id} hidden={!expanded}>
       {expanded && order && <SongSequence parts={order} lyrics />}
@@ -111,8 +109,7 @@ export function WorshipSongDownloads({ day, source, previewSongs }: {
             ? <button type="button" className={css.download} disabled={pending}
                 aria-label={`${title} · ${t("worshipMusicExportDownload")}`} onClick={() => download(index)}>
                 <Download aria-hidden="true" size={16} />
-                <span className={css.fullLabel}>{t("worshipMusicExportDownload")}</span>
-                <span className={css.shortLabel}>TXT</span>
+                TXT
               </button>
             : <small>{t("worshipMusicExportNoLyrics")}</small>}
         </li>)}

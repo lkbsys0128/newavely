@@ -57,3 +57,14 @@ test("only completion waits for approval and read-only team views preserve hando
   assert.equal($("form, select").length, 0);
   assert.doesNotMatch($("body").text(), /wwServiceAdsHint|wwNoNote/);
 });
+
+test("service progress counts completed tasks and excludes pending announcements", () => {
+  const tasks = { sermonSlides: { state: "done" }, bulletin: { state: "working" } };
+  const $ = render({ tasks });
+  const bar = $('[role="progressbar"]');
+  assert.equal(bar.attr("aria-valuemax"), "4");
+  assert.equal(bar.attr("aria-valuenow"), "1");
+  assert.equal(bar.find('[data-complete="true"]').length, 1);
+  const approved = render({ tasks, advertisementsConfirmed: true, materials: { managedAds: true } });
+  assert.equal(approved('[role="progressbar"]').attr("aria-valuenow"), "2");
+});
