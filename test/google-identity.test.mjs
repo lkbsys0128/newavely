@@ -82,13 +82,56 @@ test("unknown or missing state, empty credential, or unmounted button never exch
   }
 });
 
+test("Google exchange refreshes the server layout for note fragments and preserves safe return paths", async () => {
+  for (const [current, returnTo, expected] of [
+    ["/prayer#notes", "/prayer#notes", ["reload"]],
+    ["/prayer#prayer-program", "/prayer#notes", ["state:/prayer#notes", "reload"]],
+    ["/bulletin?date=2026-12-27#notes", "/bulletin?date=2026-12-27#notes", ["reload"]],
+    ["/bulletin#notes", "/bulletin?date=2026-12-27#notes", ["replace:/bulletin?date=2026-12-27#notes"]],
+    ["/#sign-in", "https://example.invalid/", ["replace:/"]],
+  ]) {
+    const calls = [];
+    const state = { bulletinNote: "2026-12-27" };
+    const { pathname, search, hash } = new URL(current, "https://local.test");
+    let receive;
+    const { GoogleSignIn } = appModuleLoader({
+      globals: {
+        process: { env: { NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID: "test.apps.googleusercontent.com" } },
+        document: {}, AbortController,
+        window: {
+          location: { pathname, search, hash, reload: () => calls.push("reload"), replace: path => calls.push("replace:" + path) },
+          history: { state, replaceState(data, _, path) { assert.equal(data, state); calls.push("state:" + path); } },
+        },
+      },
+      mocks: {
+        react: {
+          useEffect: run => run(), useId: () => "id", useState: value => [value, () => {}],
+          useRef: value => ({ current: value ?? {} }),
+        },
+        "@/components/language-provider": { useLanguage: () => ({ t: key => key, locale: "ko" }) },
+        "@/lib/google-identity": {
+          isGoogleWebClientId,
+          renderGoogleIdentityButton: async options => { receive = options.onCredential; },
+        },
+        "@/lib/supabase/browser": { createClient: () => ({ auth: {
+          signInWithIdToken: async () => ({ data: { session: {} } }),
+        } }) },
+      },
+    })("src/components/google-sign-in.tsx");
+    GoogleSignIn({ returnTo });
+    receive("fixture", "nonce");
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(calls, expected, current);
+  }
+});
+
 test("uses the same Supabase cookie client and safe destination for both Google sign-in flows", () => {
   const panel = readFileSync(new URL("../src/components/google-sign-in.tsx", import.meta.url), "utf8");
   const gis = readFileSync(new URL("../src/lib/google-identity.ts", import.meta.url), "utf8");
   assert.match(panel, /createClient\(\)\.auth\.signInWithIdToken\(/);
   assert.match(panel, /provider: "google", token, nonce/);
   assert.match(panel, /!data\.session/);
-  assert.match(panel, /window\.location\.assign\(spaceReturnPath\(returnTo\)\)/);
+  assert.match(panel, /const destination = spaceReturnPath\(returnTo\)/);
   assert.match(panel, /createClient\(\)\.auth\.signInWithOAuth\(/);
   assert.match(panel, /NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID/);
   assert.match(gis, /https:\/\/accounts\.google\.com\/gsi\/client/);
