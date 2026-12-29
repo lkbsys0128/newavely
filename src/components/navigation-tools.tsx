@@ -12,6 +12,7 @@ import { SignOutButton } from "@/components/sign-out-button";
 import { PageHelp } from "./page-help";
 import { NotificationCenter } from "@/components/notification-center";
 import { createClient } from "@/lib/supabase/browser";
+import { watchAuthChanges } from "@/lib/auth-tab-sync";
 import type { NavItem } from "@/lib/navigation";
 import { textSizeCookie, type TextSize } from "@/lib/text-size";
 
@@ -167,6 +168,10 @@ export function NavigationMenu({ items, signedIn, authEnabled, initialTextSize, 
   useEffect(() => {
     if (openedPath.current !== pathname) closeMenu();
   }, [pathname]);
+
+  useEffect(() => {
+    if (authEnabled) return watchAuthChanges();
+  }, [authEnabled]);
 
   useEffect(() => {
     if (!signedIn || !authEnabled) return;
