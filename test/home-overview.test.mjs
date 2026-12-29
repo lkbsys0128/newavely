@@ -41,18 +41,24 @@ test("home projects embedded present records only, without dropping non-attendee
   assert.equal(stats.groupAttendanceSummary[0].averageGroupMeetingRate, null);
 });
 
-test("home initial render keeps the summary and shortcuts but defers the roster tabs", () => {
+test("community overview shows four Sundays and shortcuts without transporting notes or birthdays", () => {
   const fixture = attendanceFixture({ size: 120, weeks: 52 });
   const { members, groups, attendanceEvents } = fixture;
   members[0].customFields.birthdate = "2000-10-15";
   members[1].customFields.test_account = true;
   members[2].email = "merged@merged.local";
   members[3].attendanceHistory[0].note = "private reason";
-  const globalStats = buildGlobalAppStats(members, groups, attendanceEvents, undefined, undefined, [], "dashboard");
+  const globalStats = buildGlobalAppStats(members, groups, attendanceEvents, undefined, undefined, [], "dashboard", true);
+  const calendar = buildGlobalAppStats(members, groups, attendanceEvents, undefined, undefined, [], "calendar");
   const memberStatusMessages = [{ memberId: "m0", memberName: "Sample", message: "Shared update", updatedAt: "2026-12-06T08:00:00Z" }];
   const props = buildOperationsOverview({ ...fixture, globalStats, currentMemberId: "m0", memberStatusMessages });
   assert.equal(props.metrics.totalMembers, 118);
-  assert.equal(props.dashboardInsights.birthdayMonths[9].members[0].day, 15);
+  assert.equal(calendar.dashboardInsights.birthdayMonths[9].members[0].day, 15);
+  assert.equal(globalStats.dashboardInsights.birthdayMonths.length, 0);
+  assert.equal(props.sundays.length, 4);
+  assert.equal(props.unassigned, globalStats.groupPage.unassignedMembers);
+  assert.equal(props.care, members.filter(m => m.status === "care").length);
+  assert.doesNotMatch(JSON.stringify(props), /birthdayMonths|upcomingBirthdays|Shared update|memberStatusMessages/);
   assert.equal(props.summaries[0].averageGroupMeetingRate, globalStats.groupAttendanceSummary[0].averageGroupMeetingRate);
   assert.equal(props.summaries.at(-1).name, "공동체 리더");
   assert.equal(props.summaries.at(-1).averageWorshipRate, 33);
@@ -62,7 +68,10 @@ test("home initial render keeps the summary and shortcuts but defers the roster 
   const html = renderToStaticMarkup(createElement(DashboardOverview, props));
   assert.match(html, /id="overview-metrics"/);
   assert.match(html, /eventId=e0-1&amp;groupId=g0/);
-  assert.match(html, /viewBirthdays/);
+  assert.match(html, /communityWeekly/);
+  assert.match(html, /communityCare/);
+  assert.match(html, /communityUnassigned/);
+  assert.doesNotMatch(html, /viewBirthdays|viewUpdates/);
   assert.doesNotMatch(html, /Shared update/);
   assert.doesNotMatch(html, /insight-member-chip|id="birthday-overview"|id="group-summary"|id="member-status-board"/);
 });

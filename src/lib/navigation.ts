@@ -35,7 +35,7 @@ const registry: NavItem[] = [
   { href: "/worship", label: "이번 주 예배 준비", section: "ministry", requiredPermission: "roles:manage" },
   { href: "/sermons", label: "설교 자료", section: "ministry", requiredPermission: "roles:manage" },
   { href: "/pastoral", label: "목회실", section: "ministry", explicitGrant: "pastoral" },
-  { href: "/operations/overview", label: "운영 현황", section: "operations", hiddenForRoles: ["member"] },
+  { href: "/operations/overview", label: "공동체 현황", section: "operations", hiddenForRoles: ["member"] },
   { href: "/attendance", label: "출석", section: "operations", requiredPermission: "attendance:read" },
   { href: "/groups", label: "순 관리", section: "operations", requiredPermission: "groups:read", hiddenForRoles: ["assistant", "welcome", "member"] },
   { href: "/members", label: "멤버", section: "operations", requiredPermission: "members:read", hiddenForRoles: ["assistant", "welcome", "member"] },
