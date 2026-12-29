@@ -11,7 +11,7 @@ import { AgentDispatchError, getWorkspaceAgentRun, triggerWorkspaceAgent } from 
 import { triggerPrayerResponse } from "@/lib/prayer-responses-client";
 import { completePrayerResponse } from "@/lib/prayer-response-completion";
 import { schedulePrayerCompletion } from "@/lib/prayer-workflow-server";
-import { prayerResearchContextSchema, prayerResourceSearchInput } from "@/lib/prayer-resource-research";
+import { prayerResearchContextSchema, prayerResourceSearchInput, verifiedArchiveTracks } from "@/lib/prayer-resource-research";
 
 type ActionResult = { ok: boolean; message: string; job?: GenerationJob; jobs?: GenerationJob[]; uncertain?: boolean };
 class GenerationAccessError extends Error {}
@@ -71,7 +71,9 @@ export async function startPrayerGeneration(value: unknown): Promise<ActionResul
         if (context.error && context.error.code !== "PGRST202") throw new AgentDispatchError(false);
         if (!context.error) {
           const parsedContext = prayerResearchContextSchema.parse(context.data);
-          event.input = prayerResourceSearchInput(input, parsedContext.history);
+          const tracks = parsedContext.archive.length
+            ? await verifiedArchiveTracks(input, parsedContext.history, parsedContext.archive).catch(() => undefined) : undefined;
+          event.input = prayerResourceSearchInput(input, parsedContext.history, undefined, tracks);
           event.resources = "initial";
         }
       }
