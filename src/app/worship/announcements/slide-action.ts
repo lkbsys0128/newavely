@@ -11,6 +11,7 @@ const base = z.object({
 const single = z.number().int().min(1).max(16);
 const request = z.discriminatedUnion("action", [
   base.extend({ action: z.literal("board") }).strict(),
+  base.extend({ action: z.literal("catalog"), parent:z.uuid().nullable() }).strict(),
   base.extend({ action: z.literal("tick") }).strict(),
   base.extend({ action: z.literal("submit"), parent:z.uuid().nullable(),
     intent:z.enum(["start","change","retry","render"]), single:single.optional(),
@@ -21,6 +22,7 @@ export type SlideInput = z.infer<typeof request>;
 export type SlideResponse = {
   id?: string|null; stage?: "empty"|"stored"|"failed"|"active"|"uncertain"|"expired";
   items?: {number:number;label:string;templateNumber:number;flagged:boolean}[];
+  thumbs?:Record<string,string>; ranked?:import("./design-match").Suggestion[][];
   templates?: Record<string,string>; files?: import("./slide-batch").SlideAsset[];
   working?: number[]; proofs?:Record<string,string>; urls?:string[];
   error?: "denied" | "changed" | "review" | "failed" | "limit";

@@ -26,3 +26,26 @@
 .panel .ask p { margin:12px 0 18px; }
 .ask .actions { justify-content:flex-end; }
 @media(max-width:540px) { .grid { gap:18px; } .actions [role=status] {flex-basis:100%} .panel .grid select {font-size:1rem} }
+.switches { display:flex; gap:6px; }
+.switches button,.options button { border:1px solid var(--line); background:var(--surface); color:var(--ink); border-radius:10px; cursor:pointer; }
+.switches button { min-height:44px; padding:5px 8px; flex:auto; font-size:.85rem; font-weight:600; letter-spacing:-.025em; }
+.switches button:first-child,.changed,.options b { color:var(--accent-dark); }
+.switches button:disabled,.options button:disabled { opacity:.56; cursor:default; }
+.pending { position:sticky; top:5rem; z-index:3; display:flex; flex-wrap:wrap; gap:6px 12px; padding:8px; border:1px solid var(--line); border-radius:12px; background:var(--bg); align-items:center; }
+.panel .suggestion { width:min(92vw,440px); }
+.panel .catalog { width:min(94vw,900px); }
+.panel :is(.suggestion,.catalog) { padding-block:0; overscroll-behavior:contain; }
+.panel :is(.suggestion,.catalog) .head,.footer { position:sticky; background:var(--bg); padding-block:10px; z-index:1; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:nowrap; }
+.panel :is(.suggestion,.catalog) .head { top:0; line-height:1.5; overflow-wrap:anywhere; }
+.panel :is(.suggestion,.catalog) p { margin:4px 0 14px; }
+.footer { bottom:0; color:var(--secondary-ink); }
+.footer button { flex:none; }
+.options { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr)); }
+.options button { display:grid; gap:6px; padding:4px 4px 9px; min-width:0; align-content:start; line-height:1.4; font-size:.9rem; overflow:hidden; }
+.options img { display:block; width:100%; height:auto; border-radius:7px; }
+.options button[aria-pressed=true],.options button:enabled:hover,.switches button:enabled:hover { opacity:1; border-color:var(--accent-dark); box-shadow:inset 0 0 0 1px var(--accent-dark); }
+@media(max-width:540px) {
+  .catalog .options { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .catalog .options button { font-size:.8rem; }
+  .panel .catalog { padding-inline:12px; }
+}
