@@ -61,3 +61,26 @@ test("the bilingual home greeting does not appear in other guest sign-in gates",
   pathname = "/members";
   assert.equal(render(), "");
 });
+
+test("preview links only pin the two approved scenes on the preview home", () => {
+  for (const [enabled, pathname, search, expected] of [
+    [true, "/", "?newYear=eve", "eve"],
+    [true, "/", "?newYear=dawn", "dawn"],
+    [false, "/", "?newYear=eve", "none"],
+    [true, "/members", "?newYear=dawn", "none"],
+    [true, "/bulletin/sermon", "?newYear=eve", "none"],
+    [true, "/", "?newYear=other", "none"],
+    [true, "/", "", "none"],
+  ]) {
+    const dataset = enabled ? { seasonPreview: "true" } : {};
+    vm.runInNewContext(seasonalBootstrapScript("off"), {
+      document: { documentElement: { dataset } }, location: { pathname, search }, URLSearchParams, Intl,
+      Date: class extends Date { constructor() { super("2026-12-29T20:00Z"); } },
+    });
+    assert.equal(dataset.newYear, expected);
+    const preview = expected === "none" ? null : expected;
+    const active = resolveSeasonalScene(new Date("2026-12-29T20:00Z"), "off", preview);
+    assert.equal(dataset.newYear, active.newYear);
+    assert.equal(dataset.season, active.season);
+  }
+});

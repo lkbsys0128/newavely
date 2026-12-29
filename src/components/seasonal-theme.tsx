@@ -4,7 +4,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
 import { useLanguage } from "@/components/language-provider";
 import { Globe, Sparkles } from "lucide-react";
-import { isSeasonalThemeExcluded, parsePersonalSeasonalPreference, parseSeasonalPreference, resolveSeasonalScene, resolveSeasonalTheme } from "@/lib/seasonal-theme";
+import { isSeasonalThemeExcluded, parsePersonalSeasonalPreference, parseSeasonalPreference, readNewYearPreview, resolveSeasonalScene, resolveSeasonalTheme } from "@/lib/seasonal-theme";
 import { useSeasonalSetting } from "@/components/seasonal-setting-provider";
 import { saveSeasonalSetting } from "@/app/seasonal-actions";
 import type { MessageKey } from "@/lib/i18n";
@@ -35,7 +35,7 @@ export function SeasonalTheme({ signedIn }: { signedIn: boolean }) {
     // Keep the bootstrap choice until the provider has read browser preferences.
     if (!personalReady) return;
     function sync() {
-      const scene = resolveSeasonalScene(new Date(), excluded ? "off" : preference);
+      const scene = resolveSeasonalScene(new Date(), excluded ? "off" : preference, readNewYearPreview());
       const { dataset } = document.documentElement;
       if (dataset.season !== scene.season) dataset.season = scene.season;
       if (dataset.newYear !== scene.newYear) dataset.newYear = scene.newYear;
@@ -57,7 +57,7 @@ export function SeasonalTheme({ signedIn }: { signedIn: boolean }) {
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("pageshow", refresh);
     };
-  }, [preference, excluded, personalReady]);
+  }, [preference, excluded, personalReady, pathname]);
 
   if (!personalReady || !enabled || excluded) return null;
   return <ChristmasScene intensity={intensity} paused={paused} />;

@@ -20,8 +20,16 @@ export function parseSeasonalPreference(value: unknown): SeasonalPreference {
   return value === "on" || value === "off" ? value : "auto";
 }
 
+// Only the preview deployment marks its document. Never persist a preview choice.
+export function readNewYearPreview() {
+  if (document.documentElement.dataset.seasonPreview !== "true" || location.pathname !== "/") return null;
+  const scene = new URLSearchParams(location.search).get("newYear");
+  return scene === "eve" || scene === "dawn" ? scene : null;
+}
+
 // Also embedded in the first-paint script. Keep the calendar calculation self-contained.
-function calendarScene(date: Date, preference: SeasonalPreference, config: typeof seasonalConfig) {
+function calendarScene(date: Date, preference: SeasonalPreference, config: typeof seasonalConfig, preview: "eve" | "dawn" | null) {
+  if (preview) return { season: config.defaultTheme, newYear: preview } as const;
   if (preference === "off") return { season: "none", newYear: "none" } as const;
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: config.timeZone, year: "numeric", month: "2-digit", day: "2-digit",
@@ -35,8 +43,8 @@ function calendarScene(date: Date, preference: SeasonalPreference, config: typeo
   return { season, newYear } as const;
 }
 
-export function resolveSeasonalScene(date: Date, preference: SeasonalPreference = "auto") {
-  return calendarScene(date, preference, seasonalConfig);
+export function resolveSeasonalScene(date: Date, preference: SeasonalPreference = "auto", preview: "eve" | "dawn" | null = null) {
+  return calendarScene(date, preference, seasonalConfig, preview);
 }
 
 export function resolveSeasonalTheme(date: Date, preference: SeasonalPreference = "auto") {
@@ -55,7 +63,8 @@ export function seasonalBootstrapScript(value: SeasonalPreference = "auto") {
       const personal = localStorage.getItem(${JSON.stringify(seasonalPersonalStorageKey)});
       if (personal === "on" || personal === "off") preference = personal;
     } catch {}
-    const scene = (${calendarScene.toString()})(new Date(), preference, ${JSON.stringify(seasonalConfig)});
+    const preview = (${readNewYearPreview.toString()})();
+    const scene = (${calendarScene.toString()})(new Date(), preference, ${JSON.stringify(seasonalConfig)}, preview);
     Object.assign(document.documentElement.dataset, scene);
   })();`;
 }
