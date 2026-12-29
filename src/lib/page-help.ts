@@ -139,6 +139,9 @@ const guides = {
   "/role-lab": guide("역할 체험", "Role preview",
     ["체험 시작", "체험 환경에서 역할과 계정을 선택해 해당 화면을 확인하세요.", "Start", "Select a role and account in the preview environment."],
     ["운영 복귀", "확인을 마치면 운영 사이트로 돌아가는 링크를 누르세요.", "Return", "Use the return link to go back to the live site."]),
+  "/worship/cue": guide("예배 큐시트", "Service cue sheet",
+    ["진행 시간", "시애틀 기준 시작 시각 아래에 소요 시간(분:초)이 표시됩니다. 주보 시간이 없으면 오후 2시를 기준으로 합니다.", "Timing", "Duration (min:sec) appears under the Seattle start time. The default service starts at 2 PM."],
+    ["준비 순서", "준비 순서에서 원본을 확인하세요. 수정은 각 자료에서 하고, 확정된 광고는 광고 상세에서 펼쳐 보세요.", "Sources", "Open Preparation order to check each source. Expand Announcement details for confirmed notices."]),
   "/worship": guide("이번 주 예배 준비", "Worship preparation",
     ["먼저 할 일", "날짜 옆 화살표로 주일을 고르고 ‘먼저 할 일’에서 다음 업무를 여세요.", "Do next", "Choose a Sunday with the date arrows and open the task under Do next."],
     ["팀별 준비", "팀을 선택해 자료와 진행 상태를 확인하세요. ‘전체 진행상황’으로 돌아와도 날짜는 유지돼요.", "Team tasks", "Select a team for materials and progress. All progress returns to the same Sunday."],
@@ -239,6 +242,7 @@ export function pageHelp(path: string, query: Query, items: readonly NavItem[], 
     if (view === "web-bulletin" || view === "member-bulletin") return guides["/bulletin"];
   }
   const member = items.some(item => item.href === "/profile");
+  if (path === "/worship/preview" && query.get("cue")==="1") return guides["/worship/cue"];
   if (path.startsWith("/bulletin/sermon/")) return guides.sermonText;
   if (path === "/worship/preview/announcements" || path === "/worship/announcements") return announcementGuide(mode);
   if (path === "/worship/preview/bulletin-sync" || (path === "/bulletin" && member && query.get("worshipSync") === "1")) return guides.sync;

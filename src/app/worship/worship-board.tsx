@@ -12,7 +12,7 @@ import { isSunday, labels, recentSteps, shiftWeek, stateLabels, steps,
 import { adsConfirmed, materialLabel, needsReview, sheetErrorLabel, type Notice } from "@/lib/worship-materials";
 import { worshipTaskProgress, worshipWaitsForAds } from "@/lib/worship-progress";
 import { announcementWorkspaceHref } from "@/lib/announcements";
-import { tasksForWorshipView, worshipHref, worshipTeamIds, worshipTeams,
+import { cueHref, tasksForWorshipView, worshipHref, worshipTeamIds, worshipTeams,
   type WorshipPreviewParams, type WorshipTeam, type WorshipView } from "@/lib/worship-workspaces";
 import { WorshipTaskStatusForm } from "./worship-task-status-form";
 import { WorshipOverview, WorshipTeamShortcuts } from "./worship-overview";
@@ -366,6 +366,10 @@ export function WorshipBoard({ initial, current, roster, team, task, musicPlan, 
         </div>
       </div>
       <div className={css.workspaceMeta}>
+        {(dashboard || (!task && (team === "music" || team === "service"))) &&
+          <Link href={cueHref(day, previewParams)} prefetch={false} onNavigate={beforeNavigate}>
+            <Clock3 size={16} aria-hidden />{t("cueTitle")}
+          </Link>}
         {team && availableTeams.length > 1 && <label className={css.teamPicker}>
           <span>{t("wwSwitchTeam")}</span>
           <select value={team} disabled={busy} onChange={event => {

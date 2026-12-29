@@ -6,6 +6,7 @@ import { parseWorshipTask, parseWorshipTeam, type WorshipPreviewParams } from "@
 import type { Notice } from "@/lib/worship-materials";
 import { DutyReader } from "../duty-reader";
 import { WorshipBoard } from "../worship-board";
+import { CueSheet } from "../cue/cue-sheet";
 import { emptyWorshipSong, type WorshipMusicPlan } from "@/lib/worship-music";
 import { splitWorshipFlow, worshipPartTone } from "@/lib/worship-song-flow";
 import { worshipSongTextFile } from "@/lib/worship-song-export";
@@ -27,6 +28,7 @@ const exampleSongs = [
 }));
 
 export default async function Preview({ searchParams }: { searchParams: Promise<{
+  cue?: string;
   view?: string; draft?: string; partial?: string; changed?: string; first?: string; wrongWeek?: string; pending?: string; date?: string; team?: string; task?: string;
 }> }) {
   if (process.env.NODE_ENV !== "development" && process.env.VERCEL_ENV !== "preview") notFound();
@@ -113,6 +115,19 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   if (params.view==="read" && task==="script" && !wrongWeek && params.pending!=="1") {
     const {text}=draftFromAnnouncements(notices,{...hostFields(day,week.sermonInfo),source:"sample"},"all","",true);
     week.tasks.script={...sample("done","정유진","14:05"),basis:"sample",published:text};
+  }
+  if (params.cue==="1") {
+    const scoped = assignedTeam === "music" || assignedTeam === "service" ? assignedTeam : undefined;
+    const missing = params.draft==="1";
+    return <main className="main-content"><CueSheet key={day} preview={previewParams} initial={{
+      day, current, early:false, team:scoped, time:"14:00", draft:missing,
+      host:missing ? undefined : "정유진", prayer:missing ? undefined : "이하람",
+      order:missing ? undefined : [{title:"축도", person:"김하늘 목사"}],
+      sermon:missing ? undefined : {title:"세상의 빛", passage:"마태복음 5:14-16", preacher:"김하늘 목사"},
+      songs:missing ? [] : exampleSongs.map(s=>s.title),
+      canAds:scoped!=="music", ads:scoped==="music" || params.pending==="1" ? undefined : notices.filter(n=>first || n.phase==="start"),
+      slides:{sermonSlides:!missing,adSlides:false},script:false,
+    }} /></main>;
   }
   if (params.view==="host" && task==="script") {
     const {text}=draftFromAnnouncements(notices,{...hostFields(day,week.sermonInfo),source:"sample"},"all","",true);
