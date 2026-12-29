@@ -6766,7 +6766,7 @@ create or replace function public.get_prayer_resource_research(p_id uuid, p_toke
 returns jsonb language plpgsql security definer set search_path = pg_catalog, public
 as $$
 declare request public.prayer_generation_requests%rowtype;
-        history jsonb; usage jsonb;
+        history jsonb; usage jsonb; archive jsonb;
 begin
   request := public.lock_prayer_generation_callback(p_id, p_token);
   if request.status not in ('queued','running') or request.api_trigger_id is distinct from 'responses_v1' then
@@ -6793,12 +6793,33 @@ begin
   )
   select coalesce(jsonb_agg(to_jsonb(bounded)), '[]') into history
     from (select * from links order by title, artist, "lyricsUrl", "scoreSourceUrl" limit 24) bounded;
+  -- A saved manual program is a hint, not evidence. Only canonical track
+  -- URLs for an unambiguous exact slot can leave this capability boundary.
+  with wanted as (
+    select (ord - 1)::int as idx, lower(regexp_replace(value, '[[:space:]]+', '', 'g')) as title
+    from jsonb_array_elements_text((request.input->'beforeSongs') || (request.input->'afterSongs')) with ordinality s(value,ord)
+  ), recent as (
+    select m.entries from public.prayer_meetings m
+    where m.event_date >= request.event_date - 90 and m.event_date < request.event_date
+      and m.event_date <= (now() at time zone 'America/Los_Angeles')::date
+    order by m.event_date desc limit 40
+  ), tracks as (
+    select w.idx, min(link) as track
+    from recent m cross join lateral jsonb_array_elements(m.entries) song
+    join wanted w on lower(regexp_replace(song->>'detail','[[:space:]]+', '', 'g')) = w.title
+    cross join lateral jsonb_array_elements_text(jsonb_build_array(song->>'sourceUrl')
+      || coalesce(song->'additionalSourceUrls','[]'::jsonb)) as links(link)
+    where song->>'title'='찬양'
+      and link ~ '^https://(music[.]bugs[.]co[.]kr/track/[0-9]{1,18}/?|www[.]melon[.]com/song/detail[.]htm[?]songId=[0-9]{1,18}|www[.]genie[.]co[.]kr/detail/songInfo[?]xgnm=[0-9]{1,18})$'
+    group by w.idx having count(distinct link) = 1
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('index',idx,'url',track) order by idx),'[]') into archive from tracks;
   select jsonb_build_object(
     'searches', coalesce(sum(u.search_calls),0),
     'researchResponses', count(*) filter(where u.stage='research'),
     'outputTokens', coalesce(sum(u.output_tokens) filter(where u.stage='research'),0)
   ) into usage from public.prayer_api_usage u where u.request_id=p_id;
-  return jsonb_build_object('history',history,'usage',usage,'checkpoint',request.resource_retry_checkpoint,
+  return jsonb_build_object('archive',archive,'history',history,'usage',usage,'checkpoint',request.resource_retry_checkpoint,
     'reviewCheckpoint',case when request.resource_review->>'responseId'=request.run_id then request.resource_review->'checkpoint' end);
 end;
 $$;
