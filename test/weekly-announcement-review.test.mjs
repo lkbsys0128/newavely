@@ -23,7 +23,9 @@ test("the editor can hand off a saved draft, and an owner or pastoral approver c
   assert.match(editor("section").text(),/adsAwait.*adsPass.*adsShare/);
   assert.doesNotMatch(editor("section").text(),/adsConfirm/);
   assert.equal(editor("textarea").length,0);
-  assert.match(editor("li").text(),/안내공지 사항/);
+  assert.equal(editor("ol li summary strong").text(), "안내");
+  assert.equal(editor("ol li details p").text(), "공지 사항");
+  assert.equal(editor("ol li details[open]").length, 0);
   const approver=render({approver:true});
   assert.match(approver("section").text(),/adsReview.*adsConfirm/);
   assert.doesNotMatch(approver("section").text(),/adsShare/);
@@ -45,6 +47,29 @@ test("approval is unavailable outside the current service, for empty or incomple
   const recheck=render({approvedAt:"2026-12-26T19:00:00Z",approver:true});
   assert.match(recheck("section").text(),/adsEditAgain.*adsConfirm/);
   assert.doesNotMatch(recheck("section").text(),/adsShare/);
+});
+
+test("the weekly list links to templates with the selected Sunday", () => {
+  const page = render({ day: "2026-12-20", editor: false });
+  assert.equal(page('header a[href="/worship/announcements/templates?date=2026-12-20"]').text(), "adsTemplates");
+  assert.equal(page("ol li button").length, 0);
+});
+
+test("template readers can expand saved text and return to the same week without editing controls", async () => {
+  const loadPage = appModuleLoader({ mocks: {
+    "next/link": ({ href, children }) => createElement("a", { href }, children),
+    "@/components/language-provider": { useLanguage: () => ({ locale: "ko", t: key => key }) },
+    "@/lib/supabase/render-navigation": { getRenderNavigation: async () => ({ role: "member" }) },
+    "../actions": { searchAnnouncementTemplates: async () => ({
+      data: { editor: false, templates: [{ id: "example", revision: 1, row_data: row }] },
+    }) },
+  } });
+  const { default: page } = loadPage("src/app/worship/announcements/templates/page.tsx");
+  const html = parse(renderToStaticMarkup(await page({ searchParams: Promise.resolve({ date: "2026-12-20" }) })));
+  assert.equal(html('a[href="/worship/announcements?date=2026-12-20"]').text(), "adsWorkspace");
+  assert.equal(html("ul details summary strong").text(), row.title);
+  assert.equal(html("ul details p").text(), row.body);
+  assert.doesNotMatch(html("body").text(), /adsNewTemplate|adsArchiveRead/);
 });
 
 test("after approval a bulletin sync failure does not report a failed approval or trigger a second write",async()=>{
