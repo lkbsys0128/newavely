@@ -73,7 +73,7 @@ export function HomeScreenInstallGuide() {
   return (
     <details className="home-screen-install-guide" lang={locale}>
       <summary>
-        <Image src="/pwa/icon-192.png" alt={t("pwaIconAlt")} width={48} height={48} unoptimized />
+        <Image src="/pwa/newavely-v2-192.png" alt={t("pwaIconAlt")} width={48} height={48} unoptimized />
         <span className="home-screen-install-copy">
           <strong>{t("pwaInstallTitle")}</strong>
           <small>{t("pwaInstallSubtitle")}</small>

@@ -33,7 +33,7 @@ export const metadata: Metadata = {
   applicationName: "Newavely",
   icons: {
     icon: { url: "/pwa/favicon.svg", sizes: "any", type: "image/svg+xml" },
-    apple: { url: "/pwa/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    apple: { url: "/pwa/newavely-v2-apple-180.png", sizes: "180x180", type: "image/png" },
   },
   appleWebApp: { capable: true, title: "Newavely", statusBarStyle: "default" },
 };
