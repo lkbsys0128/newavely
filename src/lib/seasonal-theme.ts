@@ -29,18 +29,19 @@ export function readNewYearPreview() {
 
 // Also embedded in the first-paint script. Keep the calendar calculation self-contained.
 function calendarScene(date: Date, preference: SeasonalPreference, config: typeof seasonalConfig, preview: "eve" | "dawn" | null) {
-  if (preview) return { season: config.defaultTheme, newYear: preview } as const;
-  if (preference === "off") return { season: "none", newYear: "none" } as const;
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: config.timeZone, year: "numeric", month: "2-digit", day: "2-digit",
   }).formatToParts(date);
   const part = (name: string) => parts.find(item => item.type === name)?.value;
   const today = `${part("year")}-${part("month")}-${part("day")}`;
-  const newYear = today === config.newYear.eve ? "eve" : today === config.newYear.dawn ? "dawn" : "none";
+  const newYear = preview ?? (today === config.newYear.eve ? "eve" : today === config.newYear.dawn ? "dawn" : "none");
+  // The daily color scheme is independent of the setting for decorative artwork.
+  const defaultScheme = newYear === "dawn" ? "light" : "dark";
+  if (!preview && preference === "off") return { season: "none", newYear: "none", defaultScheme } as const;
   // Both holiday scenes share the winter waterfront, including on January 1.
   const season = preference === "on" || newYear !== "none" ? config.defaultTheme
     : config.themes.find(theme => theme.months.includes(Number(part("month"))))?.id ?? "none";
-  return { season, newYear } as const;
+  return { season, newYear, defaultScheme } as const;
 }
 
 export function resolveSeasonalScene(date: Date, preference: SeasonalPreference = "auto", preview: "eve" | "dawn" | null = null) {
@@ -54,15 +55,12 @@ export function resolveSeasonalTheme(date: Date, preference: SeasonalPreference 
 // Runs before first paint; only fixed configuration is interpolated, never user input.
 export function seasonalBootstrapScript(value: SeasonalPreference = "auto") {
   return `(() => {
-    if (typeof location !== "undefined" && (${isSeasonalThemeExcluded.toString()})(location.pathname)) {
-      Object.assign(document.documentElement.dataset, { season: "none", newYear: "none" });
-      return;
-    }
     let preference = ${JSON.stringify(parseSeasonalPreference(value))};
     try {
       const personal = localStorage.getItem(${JSON.stringify(seasonalPersonalStorageKey)});
       if (personal === "on" || personal === "off") preference = personal;
     } catch {}
+    if (typeof location !== "undefined" && (${isSeasonalThemeExcluded.toString()})(location.pathname)) preference = "off";
     const preview = (${readNewYearPreview.toString()})();
     const scene = (${calendarScene.toString()})(new Date(), preference, ${JSON.stringify(seasonalConfig)}, preview);
     Object.assign(document.documentElement.dataset, scene);

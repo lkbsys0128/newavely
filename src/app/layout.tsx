@@ -49,17 +49,14 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const textSize = parseTextSize(cookieStore.get(textSizeCookie)?.value);
   const themeScript = `
     (() => {
+      const root = document.documentElement;
+      let theme = root.dataset.defaultScheme === "light" ? "light" : "dark";
       try {
-        const savedTheme = localStorage.getItem("newavely-theme");
-        const theme = savedTheme === "light" || savedTheme === "dark"
-          ? savedTheme
-          : "dark";
-        document.documentElement.dataset.theme = theme;
-        document.documentElement.style.colorScheme = theme;
-      } catch {
-        document.documentElement.dataset.theme = "dark";
-        document.documentElement.style.colorScheme = "dark";
-      }
+        const saved = localStorage.getItem("newavely-theme");
+        if (saved === "light" || saved === "dark") theme = saved;
+      } catch {}
+      root.dataset.theme = theme;
+      root.style.colorScheme = theme;
     })();
   `;
 
@@ -67,8 +64,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html lang="ko" data-text-size={textSize} suppressHydrationWarning
       data-season-preview={process.env.VERCEL_ENV === "preview" ? "true" : undefined}>
       <body data-role-lab={process.env.ROLE_LAB_ENABLED === "true" ? "true" : undefined}>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <script dangerouslySetInnerHTML={{ __html: seasonalBootstrapScript(seasonalSetting.preference) }} />
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <LanguageProvider initialLocale={locale}>
         <RoleLabBanner />
         <SeasonalSettingProvider initial={seasonalSetting}>
