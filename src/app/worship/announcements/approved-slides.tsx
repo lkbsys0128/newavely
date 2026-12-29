@@ -6,7 +6,7 @@ import { Download, ExternalLink, Layers, RefreshCw, RotateCcw, X, ZoomIn } from 
 import { useLanguage } from "@/components/language-provider";
 import { slideAction, type SlideResponse, type SlideInput } from "./slide-action";
 import type { Intent } from "./slide-batch";
-import css from "./weekly-review.module.css";
+import css from "./announcement-ui.module.css";
 import ui from "./slide-output.module.css";
 
 type Submit=Extract<SlideInput,{action:"submit"}>;
@@ -48,7 +48,7 @@ export function ApprovedSlides({day,revision}:{day:string;revision:number}){
       }
       setBoard(data);setChoices(data.items.map(i=>i.templateNumber));setError(undefined);
     }catch{setError("failed");}finally{lock.current=false;}
-  },[day,revision,stage,board?.id]);
+  },[day,revision,stage,board]);
   useEffect(()=>{
     if(board)return;
     const id=window.setTimeout(()=>void refresh(),0);
@@ -103,20 +103,20 @@ export function ApprovedSlides({day,revision}:{day:string;revision:number}){
   return <section id="approved-slides" className={ui.panel} aria-labelledby="slides-heading">
     <header className={ui.head}>
       <h2 id="slides-heading">{t("slideHead")} <small>Preview · v{revision}</small></h2>
-      <button disabled={busy} onClick={()=>void refresh()}><RefreshCw size={15}/>{t("slideRefresh")}</button>
+      <button className={css.textAction} disabled={busy} onClick={()=>void refresh()}><RefreshCw size={15}/>{t("slideRefresh")}</button>
     </header>
     <div className={ui.actions}>
       <span role="status" aria-live="polite">{progress} {total>0&&<b>{files.length} / {total}</b>}</span>
-      {stage==="stored"&&missing===0&&<button className={css.primary} disabled={busy} onClick={()=>void download()}>
+      {stage==="stored"&&missing===0&&<button className={css.action} disabled={busy} onClick={()=>void download()}>
         <Download size={16}/>{t("slideZip")}</button>}
-      {copies.length===1&&<a href={copyLink(copies[0])} target="_blank" rel="noreferrer">{t("slideCopy")}<ExternalLink size={14}/></a>}
+      {copies.length===1&&<a className={css.textAction} href={copyLink(copies[0])} target="_blank" rel="noreferrer">{t("slideCopy")}<ExternalLink size={14}/></a>}
     </div>
     {stage==="empty"&&<p>{t("slideInfo")}</p>}
     {board&&!active&&<div className={ui.actions}>
-      {stage==="empty"?<button className={css.primary} disabled={disabled} onClick={()=>submit("start")}><Layers size={16}/>{t("slideStart")} · {total}</button>:
-        dirty>0?<button disabled={disabled} className={css.primary} onClick={()=>submit("change")}><Layers size={16}/>{ko?"변경한 광고만 제작":"Render changes"} · {dirty}</button>:
-        missing>0?<button className={css.primary} disabled={disabled} onClick={()=>submit("retry")}><RotateCcw size={16}/>{ko?"미완료 광고만 재시도":"Retry missing"} · {missing}</button>:null}
-      {dirty>0&&<button disabled={busy} onClick={()=>setChoices(original)}>{ko?"서식 변경 취소":"Reset templates"}</button>}
+      {stage==="empty"?<button className={css.action} disabled={disabled} onClick={()=>submit("start")}><Layers size={16}/>{t("slideStart")} · {total}</button>:
+        dirty>0?<button className={css.textAction} disabled={disabled} className={css.action} onClick={()=>submit("change")}><Layers size={16}/>{ko?"변경한 광고만 제작":"Render changes"} · {dirty}</button>:
+        missing>0?<button className={css.action} disabled={disabled} onClick={()=>submit("retry")}><RotateCcw size={16}/>{ko?"미완료 광고만 재시도":"Retry missing"} · {missing}</button>:null}
+      {dirty>0&&<button className={css.textAction} disabled={busy} onClick={()=>setChoices(original)}>{ko?"서식 변경 취소":"Reset templates"}</button>}
     </div>}
     <ol className={ui.grid}>
       {board?.items?.map((item,i)=>{
@@ -136,9 +136,9 @@ export function ApprovedSlides({day,revision}:{day:string;revision:number}){
             {Object.entries(board.templates??{}).map(([k,label])=><option key={k} value={k}>{k} · {label}</option>)}
           </select>
           {f&&<div className={ui.row}>
-            <button aria-label={item.label+" PNG"} disabled={busy} onClick={()=>void download(n)}><Download size={15}/>PNG</button>
-            {copies.length>1&&<a href={copyLink(f.copy)} target="_blank" rel="noreferrer" aria-label={item.label+" "+t("slideCopy")}><ExternalLink size={16}/></a>}
-            <button disabled={disabled||!!dirty} onClick={()=>submit("render",n)}><RotateCcw size={14}/>{ko?"다시 제작":"Remake"}</button>
+            <button className={css.textAction} aria-label={item.label+" PNG"} disabled={busy} onClick={()=>void download(n)}><Download size={15}/>PNG</button>
+            {copies.length>1&&<a className={css.iconAction} href={copyLink(f.copy)} target="_blank" rel="noreferrer" aria-label={item.label+" "+t("slideCopy")}><ExternalLink size={16}/></a>}
+            <button className={css.textAction} disabled={disabled||!!dirty} onClick={()=>submit("render",n)}><RotateCcw size={14}/>{ko?"다시 제작":"Remake"}</button>
           </div>}
         </li>;
       })}
@@ -146,14 +146,14 @@ export function ApprovedSlides({day,revision}:{day:string;revision:number}){
     {board&&<p>{ko?"서식을 바꾸면 선택한 광고만 새 사본에서 제작합니다. PNG와 ZIP은 예배 순서로 정리됩니다.":"Changed slides use a fresh copy. Files follow the service order."}</p>}
     <dialog ref={preview} className={ui.lightbox} aria-label={t("slideHead")}>
       <div className={ui.head}><strong>{zoom}. {board?.items?.[zoom-1]?.label}</strong>
-        <button aria-label={ko?"닫기":"Close"} onClick={()=>preview.current?.close()}><X size={20}/></button></div>
+        <button className={css.iconAction} aria-label={ko?"닫기":"Close"} onClick={()=>preview.current?.close()}><X size={20}/></button></div>
       {big&&<Image src={"data:image/png;base64,"+big} unoptimized width={480} height={270} alt={board?.items?.[zoom-1]?.label??""}/>}
     </dialog>
     <dialog ref={review} className={ui.ask} aria-label={t("slideStart")}>
       <strong>{board?.items?.[(confirm?.single??1)-1]?.label}</strong>
       <p>{ko?"이 광고 하나만 같은 서식으로 다시 제작할까요? 기존 파일은 보존됩니다.":"Render this slide again with the same template? The old file will be preserved."}</p>
-      <div className={ui.actions}><button onClick={()=>review.current?.close()}>{ko?"취소":"Cancel"}</button>
-        <button className={css.primary} disabled={disabled} onClick={()=>{review.current?.close();if(confirm)void run(confirm);}}>{ko?"한 장 다시 제작":"Render one slide"}</button></div>
+      <div className={ui.actions}><button className={css.textAction} onClick={()=>review.current?.close()}>{ko?"취소":"Cancel"}</button>
+        <button className={css.action} disabled={disabled} onClick={()=>{review.current?.close();if(confirm)void run(confirm);}}>{ko?"한 장 다시 제작":"Render one slide"}</button></div>
     </dialog>
   </section>;
 }
