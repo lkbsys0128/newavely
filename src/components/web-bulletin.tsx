@@ -6,7 +6,8 @@ import { applicationQuestions } from "@/lib/sermon-applications";
 import { ChevronDown, ListOrdered, Megaphone, BookOpen, CalendarCheck, CalendarDays, Users, ExternalLink, Globe, SquarePlay, Camera, Network, HandHeart, NotebookPen } from "lucide-react";
 import type { PublicLink } from "@/lib/public-links";
 import { bulletinLinks, bulletinLinkKind } from "@/lib/bulletin-links";
-import { isScriptureRow, isWorshipPraiseRow, bulletinEnglishSermonUrl, bulletinNextPrayerPerson, bulletinReaderSections, formatBulletinTime, safeBulletinUrl, type BulletinContent } from "@/lib/bulletin-content";
+import { PrayerPrepLink } from "./prayer-prep-link";
+import { isPrayerRow, isScriptureRow, isWorshipPraiseRow, bulletinEnglishSermonUrl, bulletinNextPrayerPerson, bulletinReaderSections, formatBulletinTime, safeBulletinUrl, type BulletinContent } from "@/lib/bulletin-content";
 import { parseBibleLink } from "@/lib/bible-links";
 import { LanguageToggle, useLanguage } from "./language-provider";
 import { BulletinCalendar } from "./bulletin-calendar";
@@ -18,7 +19,7 @@ import { EditionDate } from "./weekly-edition";
 import { WaveLine } from "./wave-line";
 import { TabTransition } from "./tab-transition";
 
-export function WebBulletinDocument({ viewer, today, mainTitle = false, shareAction, management, title, date, content, links = [], linksError = "", editorialPreview = false }: { mainTitle?: boolean; shareAction?: React.ReactNode; management?: React.ReactNode; viewer?: import("@/lib/member-space").Viewer; today?: string; title: string; date: string; content: BulletinContent; links?: PublicLink[]; linksError?: string; editorialPreview?: boolean }) {
+export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = false, shareAction, management, title, date, content, links = [], linksError = "", editorialPreview = false }: { canEditPrayer?: boolean; mainTitle?: boolean; shareAction?: React.ReactNode; management?: React.ReactNode; viewer?: import("@/lib/member-space").Viewer; today?: string; title: string; date: string; content: BulletinContent; links?: PublicLink[]; linksError?: string; editorialPreview?: boolean }) {
   const Title = mainTitle ? "h1" : "h2";
   const { t, locale } = useLanguage();
   const sections = bulletinReaderSections(content);
@@ -144,7 +145,9 @@ export function WebBulletinDocument({ viewer, today, mainTitle = false, shareAct
           {questions?.length ? t("mxApplyTab") : row.title}
           {row.standing ? <span className="web-bulletin-standing" role="img" aria-label={t("bulletinStand")} title={t("bulletinStand")}>*</span> : null}
         </>;
-        const person = row.person ? <span className="web-bulletin-person">{row.person}</span> : null;
+        const person = canEditPrayer && worshipRow && isPrayerRow(source)
+          ? <span className="web-bulletin-person"><PrayerPrepLink day={date} name={row.person || t("dutyEmpty")} /></span>
+          : row.person ? <span className="web-bulletin-person">{row.person}</span> : null;
         const contentBlock = body || link || image ? <div className="web-bulletin-row-content">
           {inlineScripture && (body || link) ? <div className="web-bulletin-scripture">{body}{link}</div> : <>{body}{link}</>}
           {image ? <img src={image} alt={row.title} loading="lazy" referrerPolicy="no-referrer" /> : null}

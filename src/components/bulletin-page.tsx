@@ -56,6 +56,8 @@ export function BulletinPage({ viewer, bulletin, imageUrl, canEdit: manager, acc
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
   const webReader = !webEdit && !editing && !review && !!bulletin?.content;
   const sunday = upcomingSunday(today);
+  const canEditPrayer = canEdit && !error && !!bulletin && isSunday(bulletin.event_date)
+    && bulletin.event_date >= sunday && bulletin.event_date <= shiftWeek(sunday, 1);
   const prepDay = syncDate ?? bulletin?.event_date ?? sunday;
   const showWorshipSync = canEdit && !error && !webEdit && !editing && !deleting
     && isSunday(prepDay) && prepDay >= sunday && prepDay <= shiftWeek(sunday, 1);
@@ -118,7 +120,7 @@ export function BulletinPage({ viewer, bulletin, imageUrl, canEdit: manager, acc
         });
       }}>{t("pcPublish")}</button>
     </div>}
-    {canEdit && webEdit ? <WebBulletinEditor manager={manager} publishable={publishable} sync={sync} sermons={manager || access.includes("sermons")} key={`${webEdit}-${bulletin?.event_date}`} bulletin={webEdit === "new" ? null : bulletin} today={syncDate ?? today} copy={webEdit === "copy"} onClose={() => setWebEdit(null)} links={links} linksError={linksError} /> : null}
+    {canEdit && webEdit ? <WebBulletinEditor manager={manager} publishable={publishable} sync={sync} sermons={manager || access.includes("sermons")} key={`${webEdit}-${bulletin?.event_date}`} bulletin={webEdit === "new" ? null : bulletin} currentSunday={sunday} today={syncDate ?? today} copy={webEdit === "copy"} onClose={() => setWebEdit(null)} links={links} linksError={linksError} /> : null}
     {manager && editing ? <form key={replacing ? bulletin?.event_date : "new"} className="management-form bulletin-upload" ref={formRef} onSubmit={(event) => {
       event.preventDefault();
       if (!file) { setMessage("주보 이미지를 선택해주세요."); return; }
@@ -147,7 +149,7 @@ export function BulletinPage({ viewer, bulletin, imageUrl, canEdit: manager, acc
       <div className="bulletin-actions"><button type="button" className="secondary-button" disabled={pending} onClick={() => { setEditing(false); setFile(null); }}><X size={16} />취소</button>
         <button type="submit" className="primary-button" disabled={pending || !file}><Upload size={16} />{pending ? "저장 중..." : "주보 저장"}</button></div>
     </form> : null}
-    {review?.draft_content ? <WebBulletinDocument title={review.draft_title || review.title} date={review.event_date} content={review.draft_content} links={links} linksError={linksError} /> : !webEdit && bulletin?.content ? <WebBulletinDocument today={today} mainTitle={webReader} shareAction={webReader ? share : null} management={webReader ? management : null} viewer={bulletin.event_date===latestDate ? viewer : undefined} title={bulletin.title} date={bulletin.event_date} content={bulletin.content} links={links} linksError={linksError} /> : !webEdit && bulletin?.draft_content && bulletin.published === false ? <><p className="meta">아직 게시하지 않은 초안입니다.</p><WebBulletinDocument title={bulletin.draft_title || bulletin.title} date={bulletin.event_date} content={bulletin.draft_content} links={links} linksError={linksError} /></> : !webEdit && bulletin && imageUrl ? <article className="bulletin-document"><div className="bulletin-caption"><h2>{bulletin.title}</h2><time dateTime={bulletin.event_date}>{formatPrayerDate(bulletin.event_date)}</time></div>
+    {review?.draft_content ? <WebBulletinDocument title={review.draft_title || review.title} date={review.event_date} content={review.draft_content} links={links} linksError={linksError} /> : !webEdit && bulletin?.content ? <WebBulletinDocument canEditPrayer={canEditPrayer} today={today} mainTitle={webReader} shareAction={webReader ? share : null} management={webReader ? management : null} viewer={bulletin.event_date===latestDate ? viewer : undefined} title={bulletin.title} date={bulletin.event_date} content={bulletin.content} links={links} linksError={linksError} /> : !webEdit && bulletin?.draft_content && bulletin.published === false ? <><p className="meta">아직 게시하지 않은 초안입니다.</p><WebBulletinDocument canEditPrayer={canEditPrayer} title={bulletin.draft_title || bulletin.title} date={bulletin.event_date} content={bulletin.draft_content} links={links} linksError={linksError} /></> : !webEdit && bulletin && imageUrl ? <article className="bulletin-document"><div className="bulletin-caption"><h2>{bulletin.title}</h2><time dateTime={bulletin.event_date}>{formatPrayerDate(bulletin.event_date)}</time></div>
       <a href={imageUrl} target="_blank" rel="noopener noreferrer" aria-label="주보 원본 크게 보기"><img src={imageUrl} alt={`${bulletin.event_date} ${bulletin.title}`} className="bulletin-image" /></a>
     </article> : !error && !webEdit ? <section className="prayer-empty"><Newspaper size={32} /><h2>{t("bulletinEmpty")}</h2></section> : null}
   </>;

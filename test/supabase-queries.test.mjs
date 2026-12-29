@@ -63,6 +63,7 @@ const attendanceFollowupSource = readFileSync(new URL("../src/lib/attendance-fol
 const attendanceExtraUi = readFileSync(new URL("../src/components/attendance-extra-counts.tsx", import.meta.url), "utf8");
 const memberVisibilitySource = readFileSync(new URL("../src/lib/member-visibility.ts", import.meta.url), "utf8");
 const feedbackPageSource = readFileSync(new URL("../src/app/feedback/page.tsx", import.meta.url), "utf8");
+const feedbackWorkspaceSource = readFileSync(new URL("../src/components/feedback-workspace.tsx", import.meta.url), "utf8");
 const googleSheetsSource = readFileSync(new URL("../src/lib/google-sheets.ts", import.meta.url), "utf8");
 const layoutSource = readFileSync(new URL("../src/app/layout.tsx", import.meta.url), "utf8");
 const memberDetailSource = readFileSync(new URL("../src/components/member-detail.tsx", import.meta.url), "utf8");
@@ -974,12 +975,15 @@ test("admin feedback inbox lets users message admins and admins update status", 
   assert.match(appPageDataSource, /adminFeedbackMessages/);
   assert.match(actionsSource, /export async function createAdminFeedbackMessage/);
   assert.match(actionsSource, /export async function updateAdminFeedbackMessage/);
-  assert.match(dashboardSource, /export function FeedbackPageContent/);
-  assert.match(dashboardSource, /관리자에게 보내기/);
+  assert.match(feedbackWorkspaceSource, /export function FeedbackPageContent/);
+  assert.match(feedbackWorkspaceSource, /hasPermission\(user.role, "roles:manage"\)/);
+  assert.match(feedbackWorkspaceSource, /canReview\s*\? <FeedbackReview/);
+  assert.match(feedbackWorkspaceSource, /createAction = createAdminFeedbackMessage/);
+  assert.match(feedbackWorkspaceSource, /updateAction = updateAdminFeedbackMessage/);
   assert.match(appGateSource, /피드백 접수함으로 이동/);
   assert.match(feedbackPageSource, /FeedbackPageContent/);
   assert.match(navigationSource, /href: "\/feedback"/);
-  assert.match(globalCssSource, /feedback-inbox-panel/);
+  assert.match(feedbackWorkspaceSource, /id="feedback-list"/);
 });
 
 test("new family applicants sync from Google Sheets into a role-gated roster", () => {
@@ -1085,5 +1089,5 @@ test("new family applicants sync from Google Sheets into a role-gated roster", (
   assert.match(globalCssSource, /new-family-management-modal/);
   assert.match(globalCssSource, /new-family-conversion-form/);
   assert.match(globalCssSource, /new-family-side-form label/);
-  assert.match(globalCssSource, /feedback-admin-form label/);
+  assert.match(feedbackWorkspaceSource, /management-form/);
 });

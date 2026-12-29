@@ -8,6 +8,7 @@ import { startVisiblePolling } from "@/lib/visible-polling";
 import { isSunday, shiftWeek } from "@/lib/weekly-worship";
 import { cueHref, worshipHref, worshipTeams, type WorshipPreviewParams } from "@/lib/worship-workspaces";
 import { worshipCues, worshipCueGaps, type CueSources } from "@/lib/worship-cue";
+import { PrayerPrepLink } from "@/components/prayer-prep-link";
 import { readCue } from "./actions";
 import board from "../worship.module.css";
 import css from "./cue.module.css";
@@ -24,7 +25,7 @@ function NoticeList({ rows, other=false }: {rows: CueSources["ads"]; other?: boo
   </details>;
 }
 
-export function CueSheet({ initial, preview }: {initial: CueSources; preview?: WorshipPreviewParams}) {
+export function CueSheet({ initial, preview, canEditPrayer }: {initial: CueSources; canEditPrayer?: boolean; preview?: WorshipPreviewParams}) {
   const { t, locale } = useLanguage();
   const [data,setData] = useState(initial);
   const [failed,setFailed] = useState(false);
@@ -94,7 +95,9 @@ export function CueSheet({ initial, preview }: {initial: CueSources; preview?: W
           {cue.title!=="cuePrepare" && cue.lines?.map((line,i)=><div key={i}>{cue.title==="cuePraise" && (i+1)+". "}{line}</div>)}
           {cue.waiting === "cueRestricted" && <small>{t(cue.waiting)}</small>}
         </div>
-        <div className={css.owner}>{cue.team ? t(cue.team) : cue.owner}</div>
+        <div className={css.owner}>{cue.title === "cuePrayer" && canEditPrayer && day >= current && !team
+          ? <PrayerPrepLink day={day} preview={preview} name={cue.owner || t("dutyEmpty")} />
+          : cue.team ? t(cue.team) : cue.owner}</div>
         <div className={css.gear}>
           {cue.mic && <span><Mic size={14} aria-label={t("cueMic")}/>{cue.mic}</span>}
           {cue.screen && <span className={css.screen}><Monitor size={14} aria-label={t("cueScreen")}/>{t(cue.screen)}</span>}

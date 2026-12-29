@@ -4,7 +4,7 @@ import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 
 const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");
-const migration = read("db/132_guard_member_test_account.sql");
+const migration = read("db/135_guard_member_test_account.sql");
 
 test("test-account guard is installed once in fresh schemas", () => {
   const schema = read("db/schema.sql");

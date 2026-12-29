@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { LocalizedText } from "@/components/language-provider";
 import { seattleDate } from "@/lib/prayer-meetings";
@@ -13,9 +14,10 @@ import { readWorshipMusicPlan } from "./music-actions";
 import { readWorshipSongExportList } from "./song-export-actions";
 import { readDuty, readDutyRoster } from "./duty-actions";
 import { DutyReader } from "./duty-reader";
+import { readPrepPrayer } from "./prayer-actions";
 import { WorshipBoard } from "./worship-board";
 
-export type WorshipParams = { date?: string; diagnose?: string; task?: string };
+export type WorshipParams = { prayer?: string; date?: string; diagnose?: string; task?: string };
 
 export async function WorshipWorkspace({ params, team }: { params: WorshipParams; team?: WorshipTeam }) {
   const { date, diagnose } = params;
@@ -51,6 +53,10 @@ export async function WorshipWorkspace({ params, team }: { params: WorshipParams
   }
   if ("error" in result) {
     if (result.error === "wwForbidden") redirect("/");
+    if (result.error === "wwLocked" && params.prayer === "1") {
+      return <main className="main-content"><p><LocalizedText id="prayerLocked" /></p>
+        <Link href="/worship" prefetch={false}><LocalizedText id="wwBackToBoard" /></Link></main>;
+    }
     if (result.error === "wwLocked") redirect(worshipHref({ team, task }, current));
     return <main className="main-content"><LocalizedText id="wwError" /></main>;
   }
@@ -62,7 +68,6 @@ export async function WorshipWorkspace({ params, team }: { params: WorshipParams
     return <main className="main-content"><SourceReport day={day} report={diagnostics.report} /></main>;
   }
   const roster = !task && !team && result.week.canManageOpening && day >= current ? await readDutyRoster() : undefined;
-  const checkBulletinAccess = team === "service" && day >= current && result.week.canBulletin;
   const navigation = (!task && !team) || team === "service" ? await getRenderNavigation() : null;
   // Match the announcement read policy for navigation. The destination still enforces its RPC policy.
   const canOpenAds = Boolean(navigation?.role && (
@@ -70,13 +75,19 @@ export async function WorshipWorkspace({ params, team }: { params: WorshipParams
     navigation.access.includes("pastoral") || navigation.access.includes("ministryLead") ||
     (permittedTeams ?? (await myWorshipAccess())?.teams)?.includes("service")
   ));
-  const canSyncBulletin = Boolean(checkBulletinAccess && navigation &&
-    (navigation.role === "owner" || navigation.role === "admin" || navigation.access.includes("bulletin")));
-  const music = team === "music" ? await readWorshipMusicPlan(day) : null;
-  const songExports = team === "service" ? await readWorshipSongExportList(day) : null;
+  const manager = navigation?.role === "owner" || navigation?.role === "admin";
+  const canEditBulletin = Boolean(day >= current && result.week.canBulletin &&
+    (manager || navigation?.access.includes("bulletin")));
+  const canSyncBulletin = team === "service" && canEditBulletin;
+  const [prayer, music, songExports] = await Promise.all([
+    canEditBulletin && !team ? readPrepPrayer(day) : null,
+    team === "music" ? readWorshipMusicPlan(day) : null,
+    team === "service" ? readWorshipSongExportList(day) : null,
+  ]);
   return <main className="main-content">
     <WorshipBoard key={`${day}:${team ?? ""}:${task ?? ""}`} initial={result.week} current={current} roster={roster}
       team={team} task={task} musicPlan={music && "plan" in music ? music.plan : undefined} songExports={songExports ?? undefined}
+      prayer={canEditBulletin ? { initial: prayer, canPublish: manager || !!navigation?.access.includes("publish") } : undefined}
       canSyncBulletin={canSyncBulletin} canOpenAds={canOpenAds} permittedTeams={permittedTeams} canDiagnose={!!diagnostics} />
   </main>;
 }

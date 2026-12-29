@@ -19,6 +19,10 @@ export const commonWorshipTasks = ["sermon", "script"] as const;
 export type WorshipView = { team?: WorshipTeam; task?: Step };
 export type WorshipPreviewParams = Record<string, string>;
 
+export function prayerHref(day: string, preview?: WorshipPreviewParams) {
+  return worshipHref({}, day, preview) + "&prayer=1#prayer-leader";
+}
+
 export function cueHref(day?: string, preview?: WorshipPreviewParams) {
   const params = new URLSearchParams(preview);
   if (preview) params.set("cue","1");

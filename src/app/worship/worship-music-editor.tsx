@@ -176,17 +176,25 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
     });
   }
 
+  const songCount = editing ? rows.length : plan.songs.length;
+  const state = plan.ready ? "done" : plan.version > 0 ? "working" : "todo";
   return <section className={css.section} lang={locale} aria-busy={pending} aria-labelledby="worship-music-heading">
     <header className={css.header}>
       <div className={css.headerTitle}>
-        <h2 id="worship-music-heading">{t("worshipMusicTitle")}</h2>
-        <small data-ready={plan.ready}>{t(plan.ready ? "wwSetlistConfirmed" : plan.version > 0 ? "wwSetlistDraft" : "wwSetlistMissing")}</small>
+        <div className={css.titleGroup}>
+          <h2 id="worship-music-heading">{t("worshipMusicTitle")}</h2>
+          <span className={css.count}>{t(songCount === 1 ? "worshipMusicSongCountOne" : "worshipMusicSongCount").replace("{count}", String(songCount))}</span>
+        </div>
+        {!editing && <span className={css.status} data-state={state}>
+          {plan.ready && <Check size={14} aria-hidden />}
+          {t(plan.ready ? "wwSetlistConfirmed" : plan.version > 0 ? "wwSetlistDraft" : "wwSetlistMissing")}
+        </span>}
       </div>
       {plan.editable && !editing && !source && <div className={css.headerActions}>
-        <button type="button" className={css.sync} disabled={pending} onClick={sync}>
+        <button type="button" className={`secondary-button ${css.textButton}`} disabled={pending} onClick={sync}>
           <RefreshCw size={15} aria-hidden/>{t(pending ? "musicDocLoading" : "musicDocSync")}
         </button>
-        <button type="button" disabled={pending} className={`primary-button ${css.textButton}`} onClick={() => {
+        <button type="button" disabled={pending} className={`primary-button ${css.textButton} ${css.confirmButton}`} onClick={() => {
           setEditing(true); setNotice(undefined); setBulletinNotice(undefined); onChange(true, false);
         }}><Pencil size={15} aria-hidden />{t(plan.ready ? "worshipMusicReopen" : "worshipMusicEdit")}</button></div>}
     </header>
@@ -263,16 +271,18 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
         </div>
       </fieldset>
     </form> : <>
-      {plan.songs.length ? <ol className={css.songs}>{plan.songs.map((song, index) => <li key={index}>
+      {plan.songs.length ? <ol className={`${css.songs} ${css.readSongs}`}>{plan.songs.map((song, index) => <li key={index}>
         <TrackTitle title={song.title} index={index} songKey={song.key} />
-        {song.flow && <SongSequence parts={splitWorshipFlow(song.flow)}/>}
-        <WorshipSongLyrics song={song} />
-        {(worshipMusicLink(song.scoreUrl) || worshipMusicLink(song.referenceUrl)) && <div className={css.links}>
-          {(["scoreUrl", "referenceUrl"] as const).flatMap(field => {
-            const url = worshipMusicLink(song[field]);
-            return url ? [<a key={field} href={url} target="_blank" rel="noopener noreferrer">{t(fields[field][1])}<ExternalLink size={13} aria-hidden /></a>] : [];
-          })}
-        </div>}
+        <div className={css.songBody}>
+          {song.flow && <SongSequence parts={splitWorshipFlow(song.flow)}/>}
+          <WorshipSongLyrics song={song} />
+          {(worshipMusicLink(song.scoreUrl) || worshipMusicLink(song.referenceUrl)) && <div className={css.links}>
+            {(["scoreUrl", "referenceUrl"] as const).flatMap(field => {
+              const url = worshipMusicLink(song[field]);
+              return url ? [<a key={field} href={url} target="_blank" rel="noopener noreferrer">{t(fields[field][1])}<ExternalLink size={13} aria-hidden /></a>] : [];
+            })}
+          </div>}
+        </div>
       </li>)}</ol> : <p className={css.feedback}>{t("worshipMusicEmpty")}</p>}
       {plan.memo && <div className={css.memo}><strong>{t("worshipMusicMemo")}</strong><p>{plan.memo}</p></div>}
       {previous?.note && <div className={css.memo}><strong>{t("wwNote")}</strong><p>{previous.note}</p></div>}

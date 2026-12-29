@@ -1,3 +1,5 @@
+import { browserGeneration, browserSessionHint } from "./auth-generation";
+
 // Signals only invalidate the current layout. Only the server can establish
 // the new account and permissions; never send credentials or paths across tabs.
 const signedIn = "newavely:signed-in";
@@ -17,6 +19,8 @@ export function notifyAuthChange(event: "SIGNED_IN" | "SIGNED_OUT") {
 
 export function watchAuthChanges() {
   let leaving = false;
+  const generation = browserGeneration();
+  const hadSession = browserSessionHint();
   function invalidate(key: unknown) {
     if (leaving || (key !== signedIn && key !== signedOut)) return;
     leaving = true;
@@ -29,6 +33,14 @@ export function watchAuthChanges() {
   const resume = (event: PageTransitionEvent) => {
     if (event.persisted) window.location.reload();
   };
+  // Suspended tabs can miss the storage event. Check on resume and Back,
+  // without polling the auth server or refreshing for ordinary token renewal.
+  function reconcile() {
+    if (generation !== browserGeneration()) invalidate(signedOut);
+    else if (hadSession !== browserSessionHint()) invalidate(hadSession ? signedOut : signedIn);
+  }
+  window.addEventListener("focus", reconcile);
+  window.addEventListener("popstate", reconcile);
   window.addEventListener("storage", storage);
   window.addEventListener("pageshow", resume);
   try {
@@ -42,6 +54,8 @@ export function watchAuthChanges() {
     notifyAuthChange("SIGNED_IN");
   }
   return () => {
+    window.removeEventListener("focus", reconcile);
+    window.removeEventListener("popstate", reconcile);
     window.removeEventListener("storage", storage);
     window.removeEventListener("pageshow", resume);
     channel?.close();

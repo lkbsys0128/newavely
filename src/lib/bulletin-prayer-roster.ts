@@ -1,4 +1,5 @@
 import { validBulletinDate } from "./bulletin";
+import { translatedBulletinRow } from "./bulletin-translation";
 import { englishWorshipPerson, isNextPrayerRow, isPrayerRow, isScriptureRow, newBulletinRow, withWorshipLabels, type BulletinContent } from "./bulletin-content";
 
 export type PrayerRoster = { start: string; names: string[]; version: number };
@@ -79,4 +80,27 @@ export function applyPrayerRoster(content: BulletinContent, date: string, roster
     else if (previous[slot] && previous[slot] === prayerName(next, slot)) setPrayerName(next, slot, "");
   }
   return next;
+}
+
+// Compare the displayed assignments, not unrelated order, notes or translated headings.
+export function samePrayerListings(before: BulletinContent, after: BulletinContent) {
+  const names = (content: BulletinContent, slot: PrayerSlot) => {
+    const rows = slot === "current" ? content.sections[0].rows.filter(isPrayerRow)
+      : [...content.sections[0].rows, ...content.sections[4].rows].filter(isNextPrayerRow);
+    return rows.map(row => {
+      const english = translatedBulletinRow(row, "en");
+      return JSON.stringify([row.person, english.person, ...(slot === "next" ? [row.body, english.body] : [])]);
+    });
+  };
+  return (["current", "next"] as const).every(slot => {
+    const old = names(before, slot), next = names(after, slot);
+    // A duplicated order may be repaired by keeping one of its existing entries.
+    return (old.length === next.length || (old.length > 1 && next.length === 1))
+      && next.every(name => {
+        const i = old.indexOf(name);
+        if (i < 0) return false;
+        old.splice(i, 1);
+        return true;
+      });
+  });
 }

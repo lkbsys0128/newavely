@@ -1,0 +1,246 @@
+"use client";
+
+import { Bug, ChevronDown, CircleHelp, Lightbulb, MessageSquare, Search, Send } from "lucide-react";
+import { useActionState, useState } from "react";
+import { createAdminFeedbackMessage, updateAdminFeedbackMessage, type ActionState } from "@/app/actions";
+import type { AppUser } from "@/lib/app-page-data";
+import type { MessageKey } from "@/lib/i18n";
+import { hasPermission } from "@/lib/rbac";
+import type { AdminFeedbackMessage } from "@/lib/types";
+import { useLanguage } from "./language-provider";
+import { PageView, PageViews } from "./page-views";
+import css from "./feedback-workspace.module.css";
+
+const categories = {
+  feature: { label: "feedbackFeature", hint: "feedbackFeatureHint", icon: Lightbulb },
+  bug: { label: "feedbackBug", hint: "feedbackBugHint", icon: Bug },
+  question: { label: "feedbackQuestion", hint: "feedbackQuestionHint", icon: CircleHelp },
+  other: { label: "feedbackOther", hint: "feedbackOtherHint", icon: MessageSquare },
+} as const;
+const statuses = {
+  open: "feedbackOpen",
+  reviewing: "feedbackReviewing",
+  resolved: "feedbackResolved",
+  closed: "feedbackClosed",
+} as const;
+const filters = { active: "feedbackActive", finished: "feedbackFinished", all: "feedbackAll" } as const;
+type Category = AdminFeedbackMessage["category"];
+type Status = AdminFeedbackMessage["status"];
+type Filter = keyof typeof filters;
+type FeedbackAction = (previous: ActionState, form: FormData) => Promise<ActionState>;
+const emptyState: ActionState = { ok: false, message: "" };
+const emptyDraft = { category: "feature" as Category, title: "", message: "" };
+
+export function FeedbackPageContent({ user, adminFeedbackMessages, createAction = createAdminFeedbackMessage,
+  updateAction = updateAdminFeedbackMessage }: {
+  user: Pick<AppUser, "role">;
+  adminFeedbackMessages: AdminFeedbackMessage[];
+  createAction?: FeedbackAction;
+  updateAction?: FeedbackAction;
+}) {
+  const { locale, t } = useLanguage();
+  const canReview = hasPermission(user.role, "roles:manage");
+  const inboxView = { id: "feedback-list", label: canReview ? "viewFeedbackInbox" : "viewFeedbackSent" } as const;
+  const composeView = { id: "feedback-create", label: "viewCompose" } as const;
+  const views = canReview ? [inboxView, composeView] : [composeView, inboxView];
+
+  return <section className={css.workspace} lang={locale} aria-labelledby="feedback-title">
+    <header className={css.header}><h1 id="feedback-title">{t("feedback")}</h1></header>
+    <PageViews defaultView={views[0].id} views={views} compact>
+      <PageView view="feedback-list">
+        <FeedbackInbox messages={adminFeedbackMessages} canReview={canReview} updateAction={updateAction} />
+      </PageView>
+      <PageView view="feedback-create">
+        <FeedbackComposer createAction={createAction} canReview={canReview} />
+      </PageView>
+    </PageViews>
+  </section>;
+}
+
+function FeedbackComposer({ createAction, canReview }: { createAction: FeedbackAction; canReview: boolean }) {
+  const { t } = useLanguage();
+  const [draft, setDraft] = useState(emptyDraft);
+  const [result, submit, pending] = useActionState(async (previous: ActionState, data: FormData) => {
+    const next = await createAction(previous, data);
+    if (next.ok) setDraft(emptyDraft);
+    return next;
+  }, emptyState);
+
+  return <section id="feedback-create" className={`${css.compose} feedback-compose-panel`} aria-label={t("viewCompose")}>
+    <form action={submit} className={`management-form ${css.form}`}>
+      <fieldset className={css.categories} disabled={pending}>
+        <legend>{t("feedbackKind")}</legend>
+        <div className={css.choices}>
+          {(Object.keys(categories) as Category[]).map(category => {
+            const { icon: Icon, label } = categories[category];
+            return <label key={category}>
+              <input type="radio" name="category" value={category} checked={draft.category === category}
+                onChange={() => setDraft({ ...draft, category })} />
+              <span><Icon size={16} aria-hidden />{t(label)}</span>
+            </label>;
+          })}
+        </div>
+      </fieldset>
+      <label className={css.field}>
+        {t("feedbackSubject")}
+        <input name="title" value={draft.title} onChange={event => setDraft({ ...draft, title: event.target.value })}
+          placeholder={t("feedbackSubjectPlaceholder")} minLength={2} maxLength={80} required readOnly={pending} />
+      </label>
+      <label className={css.field}>
+        {t("feedbackBody")}
+        <textarea name="message" value={draft.message} onChange={event => setDraft({ ...draft, message: event.target.value })}
+          placeholder={t(categories[draft.category].hint)} aria-describedby="feedback-privacy" minLength={5}
+          maxLength={1000} rows={4} required readOnly={pending} />
+      </label>
+      <div className={css.composeMeta}>
+        <small id="feedback-privacy">{t("feedbackPrivacyHint")}</small>
+        <small aria-hidden>{draft.message.length}/1000</small>
+      </div>
+      <div className={css.formActions}>
+        <button className="primary-button" type="submit" disabled={pending}>
+          <Send size={16} aria-hidden />{t(pending ? "feedbackSending" : "feedbackSend")}
+        </button>
+      </div>
+      <FeedbackResult result={result} success={canReview ? "feedbackSentAdmin" : "feedbackSent"} />
+    </form>
+  </section>;
+}
+
+function isActive(message: AdminFeedbackMessage) {
+  return message.status === "open" || message.status === "reviewing";
+}
+
+function FeedbackInbox({ messages, canReview, updateAction }: {
+  messages: AdminFeedbackMessage[];
+  canReview: boolean;
+  updateAction: FeedbackAction;
+}) {
+  const { locale, t } = useLanguage();
+  const [filter, setFilter] = useState<Filter>(canReview ? "active" : "all");
+  const [search, setSearch] = useState("");
+  const [lastSaved, setLastSaved] = useState("");
+  const query = search.trim().toLocaleLowerCase();
+  const matching = messages.filter(message => {
+    const fields = [message.title, message.message, t(categories[message.category].label)];
+    if (canReview) fields.push(message.reporterName, message.reporterGroupName);
+    return !query || fields.some(field => field.toLocaleLowerCase().includes(query));
+  });
+  const active = matching.filter(isActive);
+  const finished = matching.filter(message => !isActive(message));
+  const byFilter = { active, finished, all: matching };
+  const shown = byFilter[filter];
+  const formatDate = new Intl.DateTimeFormat(locale === "ko" ? "ko-KR" : "en-US", {
+    timeZone: "America/Los_Angeles", year: "numeric", month: "short", day: "numeric",
+  });
+
+  return <section className={css.inbox} id="feedback-list" aria-label={t(canReview ? "viewFeedbackInbox" : "viewFeedbackSent")}>
+    {messages.length > 0 && <div className={css.tools}>
+      <div className={css.filters} role="group" aria-label={t("feedbackFilter")}>
+        {(Object.keys(filters) as Filter[]).map(option => <button key={option} type="button" aria-pressed={filter === option}
+          onClick={() => { setFilter(option); setLastSaved(""); }}>
+          {t(filters[option])}<span>{byFilter[option].length}</span>
+        </button>)}
+      </div>
+      <label className={`search-field ${css.search}`}>
+        <Search size={17} aria-hidden />
+        <input type="search" value={search} onChange={event => { setSearch(event.target.value); setLastSaved(""); }}
+          aria-label={t("feedbackSearch")} placeholder={t("feedbackSearch")} />
+      </label>
+    </div>}
+    {messages.length === 100 && <small className={css.limit}>{t("feedbackRecentLimit")}</small>}
+    <div role="status" className={css.notice}>{lastSaved && t("feedbackUpdated")}</div>
+    {shown.length === 0 ? <p className={css.empty}>{t(messages.length ? "feedbackNoResults"
+      : canReview ? "feedbackInboxEmpty" : "feedbackSentEmpty")}</p> :
+      <ul className={css.rows}>
+        {shown.map(message => <FeedbackRow key={message.id} message={message} canReview={canReview}
+          date={formatDate.format(new Date(message.createdAt))} updateAction={updateAction}
+          onSaved={() => setLastSaved(message.id)} />)}
+      </ul>}
+  </section>;
+}
+
+function FeedbackRow({ message, canReview, date, updateAction, onSaved }: {
+  message: AdminFeedbackMessage;
+  canReview: boolean;
+  date: string;
+  updateAction: FeedbackAction;
+  onSaved: () => void;
+}) {
+  const { t } = useLanguage();
+  const [visited, setVisited] = useState(false);
+  const { icon: Icon, label } = categories[message.category];
+
+  return <li>
+    <details name="feedback-thread" className={css.thread} onToggle={event => { if (event.currentTarget.open) setVisited(true); }}>
+      <summary className={css.row}>
+        <Icon className={css.categoryIcon} size={19} aria-hidden />
+        <span className={css.rowHeading}>
+          <span className={css.rowMeta}>
+            {t(label)}
+            <span className={css.status} data-status={message.status}>{t(statuses[message.status])}</span>
+          </span>
+          <strong>{message.title}</strong>
+          <span className={css.rowDate}>
+            {canReview && <span>{message.reporterName} · {message.reporterGroupName}</span>}
+            <time dateTime={message.createdAt}>{date}</time>
+          </span>
+        </span>
+        <ChevronDown className={css.arrow} size={17} aria-hidden />
+      </summary>
+      {visited && <div className={css.detail}>
+        <p className={css.body}>{message.message}</p>
+        {canReview
+          ? <FeedbackReview message={message} updateAction={updateAction} onSaved={onSaved} />
+          : message.adminNote && <div className={css.note}><strong>{t("feedbackNote")}</strong><p>{message.adminNote}</p></div>}
+      </div>}
+    </details>
+  </li>;
+}
+
+function FeedbackReview({ message, updateAction, onSaved }: {
+  message: AdminFeedbackMessage;
+  updateAction: FeedbackAction;
+  onSaved: () => void;
+}) {
+  const { t } = useLanguage();
+  const [draft, setDraft] = useState<{ status: Status; note: string } | null>(null);
+  const { status, note } = draft ?? { status: message.status, note: message.adminNote };
+  const changed = status !== message.status || note.trim() !== message.adminNote.trim();
+  const [result, submit, pending] = useActionState(async (previous: ActionState, data: FormData) => {
+    const next = await updateAction(previous, data);
+    if (next.ok) {
+      setDraft(null);
+      onSaved();
+    }
+    return next;
+  }, emptyState);
+
+  return <form action={submit} className={`management-form ${css.form} ${css.review}`}
+    onSubmit={event => { if (!changed || pending) event.preventDefault(); }}>
+    <input type="hidden" name="id" value={message.id} />
+    <label className={css.field}>
+      {t("feedbackStatus")}
+      <select name="status" value={status} onChange={event => setDraft({ status: event.target.value as Status, note })} disabled={pending}>
+        {(Object.keys(statuses) as Status[]).map(option => <option key={option} value={option}>{t(statuses[option])}</option>)}
+      </select>
+    </label>
+    <label className={css.field}>
+      {t("feedbackNote")}
+      <textarea name="adminNote" value={note} onChange={event => setDraft({ status, note: event.target.value })}
+        aria-describedby={`feedback-note-${message.id}`} rows={3} readOnly={pending} />
+    </label>
+    <small className={css.helper} id={`feedback-note-${message.id}`}>{t("feedbackNoteVisibility")}</small>
+    <div className={css.formActions}>
+      <button className="secondary-button" type="submit" disabled={!changed || pending}>{t(pending ? "feedbackUpdating" : "feedbackUpdate")}</button>
+    </div>
+    {!result.ok && <FeedbackResult result={result} success="feedbackUpdated" />}
+  </form>;
+}
+
+function FeedbackResult({ result, success }: { result: ActionState; success: MessageKey }) {
+  const { locale, t } = useLanguage();
+  if (!result.message) return null;
+  return <p className={css.result} data-ok={result.ok} role={result.ok ? "status" : "alert"}>
+    {result.ok ? t(success) : locale === "ko" ? result.message : t("feedbackFormError")}
+  </p>;
+}
