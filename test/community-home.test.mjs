@@ -237,12 +237,12 @@ test("home defaults to assigned teams and limits task and operational links to v
   assert.deepEqual(await render("member", []), { available: 0, links: [] });
   assert.deepEqual(await render("admin", []), { available: 5, links: [] });
   assert.deepEqual((await render("member", ["music", "welcome"])).links, [
-    "/ministry/music", "/worship/teams/music?task=music", "/ministry/welcome", "/worship/teams/welcome",
+    "/worship/teams/music", "/worship/teams/music?task=music", "/ministry/welcome",
   ]);
   assert.deepEqual((await render("member", ["welcome"], ["newFamily"])).links, ["/ministry/welcome", "/new-family"]);
   assert.deepEqual((await render("welcome", ["welcome"])).links, ["/ministry/welcome", "/attendance", "/new-family"]);
   assert.deepEqual((await render("admin", ["service"])).links, [
-    "/ministry/service", "/worship/teams/service?task=ads", "/worship/teams/service?task=sermonSlides", "/worship/teams/service?task=adSlides", "/worship/teams/service?task=bulletin",
+    "/worship/teams/service", "/worship/teams/service?task=ads", "/worship/teams/service?task=sermonSlides", "/worship/teams/service?task=adSlides", "/worship/teams/service?task=bulletin",
   ]);
   assert.deepEqual((await render("member", ["groups"])).links, ["/ministry/groups", "/calendar"]);
   assert.deepEqual((await render("member", ["admin"])).links, ["/ministry/admin", "/calendar", "/links"]);

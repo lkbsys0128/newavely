@@ -2,10 +2,10 @@ import { notFound, redirect } from "next/navigation";
 import { LocalizedText } from "@/components/language-provider";
 import { seattleDate } from "@/lib/prayer-meetings";
 import { upcomingSunday } from "@/lib/sermons";
-import { getRenderNavigation, worshipTeamShortcutPaths } from "@/lib/supabase/render-navigation";
+import { getRenderNavigation } from "@/lib/supabase/render-navigation";
 import { myWorshipAccess } from "@/lib/supabase/worship-team-access";
 import { isSunday } from "@/lib/weekly-worship";
-import { parseWorshipTask, worshipTaskView, worshipHref, type WorshipTeam } from "@/lib/worship-workspaces";
+import { ministryTeamHref, parseWorshipTask, tasksForWorshipView, worshipTaskView, worshipTeamHomeHref, worshipHref, type WorshipTeam } from "@/lib/worship-workspaces";
 import { worshipDiagnostics } from "@/lib/worship-diagnostics";
 import { readWorshipTeamWeek, worshipAction } from "./actions";
 import { SourceReport } from "./source-report";
@@ -46,7 +46,7 @@ export async function WorshipWorkspace({ params, team }: { params: WorshipParams
       permittedTeams = assigned;
       result = await readWorshipTeamWeek(day, team);
     } else if (!team && assigned?.[0]) {
-      redirect(worshipHref({ team: assigned[0] }, day));
+      redirect(worshipTeamHomeHref(assigned[0], day));
     }
   }
   if ("error" in result) {
@@ -54,6 +54,7 @@ export async function WorshipWorkspace({ params, team }: { params: WorshipParams
     if (result.error === "wwLocked") redirect(worshipHref({ team, task }, current));
     return <main className="main-content"><LocalizedText id="wwError" /></main>;
   }
+  if (team && tasksForWorshipView(team).length === 0) redirect(ministryTeamHref(team, day));
   const diagnostics = permittedTeams ? null
     : await worshipDiagnostics(day, result.week.editor || !!result.week.canManageOpening, requested);
   if (requested) {
@@ -61,10 +62,14 @@ export async function WorshipWorkspace({ params, team }: { params: WorshipParams
     return <main className="main-content"><SourceReport day={day} report={diagnostics.report} /></main>;
   }
   const roster = !task && !team && result.week.canManageOpening && day >= current ? await readDutyRoster() : undefined;
-  const showTeamShortcuts = team === "welcome" || team === "groups" || team === "admin";
   const checkBulletinAccess = team === "service" && day >= current && result.week.canBulletin;
-  const navigation = showTeamShortcuts || checkBulletinAccess ? await getRenderNavigation() : null;
-  const shortcuts = showTeamShortcuts && navigation ? worshipTeamShortcutPaths(team, navigation) : [];
+  const navigation = (!task && !team) || team === "service" ? await getRenderNavigation() : null;
+  // Match the announcement read policy for navigation. The destination still enforces its RPC policy.
+  const canOpenAds = Boolean(navigation?.role && (
+    ["owner", "admin", "leader"].includes(navigation.role) ||
+    navigation.access.includes("pastoral") || navigation.access.includes("ministryLead") ||
+    (permittedTeams ?? (await myWorshipAccess())?.teams)?.includes("service")
+  ));
   const canSyncBulletin = Boolean(checkBulletinAccess && navigation &&
     (navigation.role === "owner" || navigation.role === "admin" || navigation.access.includes("bulletin")));
   const music = team === "music" ? await readWorshipMusicPlan(day) : null;
@@ -72,6 +77,6 @@ export async function WorshipWorkspace({ params, team }: { params: WorshipParams
   return <main className="main-content">
     <WorshipBoard key={`${day}:${team ?? ""}:${task ?? ""}`} initial={result.week} current={current} roster={roster}
       team={team} task={task} musicPlan={music && "plan" in music ? music.plan : undefined} songExports={songExports ?? undefined}
-      canSyncBulletin={canSyncBulletin} shortcuts={shortcuts} permittedTeams={permittedTeams} canDiagnose={!!diagnostics} />
+      canSyncBulletin={canSyncBulletin} canOpenAds={canOpenAds} permittedTeams={permittedTeams} canDiagnose={!!diagnostics} />
   </main>;
 }
