@@ -89,8 +89,8 @@ const guides = {
     ["한마디", "등록 멤버들과 나누고 싶은 짧은 글을 남기세요.", "Updates", "Share a short update with registered members."],
     ["계정 설정", "로그인 계정과 개인정보처리방침을 확인하세요.", "Account", "Check your sign-in email and the privacy policy."]),
   "/feedback": guide("피드백", "Feedback",
-    ["작성", "작성 화면에서 종류를 고르고 제목과 내용을 적어 보내세요.", "Compose", "Choose a category, add a title and message, then send."],
-    ["처리 상태", "목록에서 보낸 글과 처리 상태를 확인하세요.", "Status", "Return to the list to check progress."]),
+    ["메시지 보내기", "종류를 고르고 제목과 내용을 적어 관리자에게 보내세요.", "New message", "Choose a category, add a title and details, then send it to the administrators."],
+    ["처리 상태", "목록에서 상태를 고르거나 검색한 뒤 항목을 펼쳐 본문과 처리 메모를 확인하세요.", "Status", "Filter or search the list, then expand a request to read its details and response note."]),
   "/privacy": guide("개인정보처리방침", "Privacy policy",
     ["정보 확인", "궁금한 항목을 펼쳐 어떤 정보를 왜 사용하는지 확인하세요.", "Data use", "Review what information is used and why."],
     ["보관과 문의", "보관 기간과 개인정보 관련 요청 방법을 살펴보세요.", "Retention", "Find retention periods and how to make a privacy request."]),
@@ -247,7 +247,9 @@ export function pageHelp(path: string, query: Query, items: readonly NavItem[], 
     const view = query.get("view");
     if (view === "member-home" && !["guest", "pending"].includes(query.get("state") ?? "")) return guides["/"];
     if (view === "web-bulletin" || view === "member-bulletin") return guides["/bulletin"];
+    if (view === "feedback") return guides["/feedback"];
   }
+  if (path === "/feedback/preview") return guides["/feedback"];
   const member = items.some(item => item.href === "/profile");
   if (path === "/worship/preview" && query.get("cue")==="1") return guides["/worship/cue"];
   if (path.startsWith("/bulletin/sermon/")) return guides.sermonText;
