@@ -648,13 +648,19 @@ test("attendance checklist uses roster members and exposes search filters", () =
   assert.doesNotMatch(dashboardSource, /member\.groupName} · {member\.phone/);
 });
 
-test("dashboard gives leaders a mobile shortcut to their group attendance", () => {
-  assert.match(dashboardSource, /mobile-attendance-shortcut/);
+test("community overview gives leaders a group attendance shortcut on mobile and desktop", () => {
+  const overview = dashboardSource.slice(dashboardSource.indexOf("export function DashboardOverview"), dashboardSource.indexOf("const attendanceOverviewTitleOrder"));
   assert.match(appPageDataSource, /chooseAttendanceShortcutEvent/);
-  assert.match(dashboardSource, /\{ownGroup\.name\} · \{attendanceShortcutEvent\.eventDate\}/);
-  assert.doesNotMatch(dashboardSource, /\{ownGroup\.name\} · \{attendanceShortcutEvent\.eventDate\} · \{attendanceShortcutEvent\.title\}/);
-  assert.match(dashboardSource, /groupId=\$\{ownGroup\.id\}&mode=group#attendance-checklist/);
-  assert.match(globalCssSource, /mobile-attendance-shortcut/);
+  assert.match(appPageDataSource, /hasPermission\(user\.role, "attendance:write"\)/);
+  assert.match(overview, /if \(ownGroup && attendanceShortcutEvent\)/);
+  assert.match(overview, /label: "communityReviewOwnGroup"/);
+  assert.match(overview, /\{ownGroup\.name\} · \$\{attendanceShortcutEvent\.eventDate\}/);
+  assert.doesNotMatch(overview, /\{attendanceShortcutEvent\.title\}/);
+  assert.match(overview, /groupId=\$\{ownGroup\.id\}&mode=group#attendance-checklist/);
+  assert.match(overview, /className="summary-row" href=\{href\} prefetch=\{false\}/);
+  assert.match(globalCssSource, /\.summary-row/);
+  assert.match(overview, /hasPermission\(user\.role, "new-family:read"\)/);
+  assert.match(overview, /hasPermission\(user\.role, "roles:manage"\) \|\| user\.role === "leader"/);
 });
 
 test("attendance event setup supports batch creation and Sunday auto-create in Pacific time", () => {
