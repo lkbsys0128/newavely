@@ -7,6 +7,23 @@
   --ui-meta-size: .8125rem;
 }
 
+:root[data-theme="dark"] { --ui-meta-size: .875rem; }
+
+/* Lift secondary reading text without resizing compact tabs, badges or calendar cells. */
+:root[data-theme="dark"] .main-content :is(
+  .meta, .person-block > span, .member-status-person > span, .member-status-card time,
+  .mx-record-lead small, .resource-body small, .new-family-mobile-meta,
+  .web-bulletin-date time, .web-bulletin-date span, .web-bulletin-person,
+  .web-bulletin-scripture a, .web-bulletin-footnote, .web-bulletin-next-prayer span,
+  .bulletin-caption time, .prayer-reading, .prayer-generation-date label,
+  .prayer-generation-song-row label, .attendance-check-toolbar label,
+  .editable-form-fields label, .audit-filters label, .audit-filter-fields label,
+  .member-filter-search > span, .filter-grid label, .roster-inactive-filter, .new-family-control > span
+) {
+  font-size: var(--ui-meta-size);
+  line-height: 1.55;
+}
+
 body { font-weight: 400; line-height: 1.65; }
 :root .editorial-shell .main-content { max-width: var(--content-width); padding: 32px; }
 :root .editorial-shell .sidebar { background: var(--bg); }

@@ -79,7 +79,7 @@
   outline: 2px solid var(--accent); outline-offset: 2px; border-color: var(--accent);
 }
 :root .main-content :is(.management-form, .member-form, .calendar-event-form, .new-family-side-form, .feedback-admin-form, .reason-form, .status-composer-form) :is(input, select, textarea):disabled { opacity: .65; cursor: not-allowed; }
-:root .main-content :is(.management-form, .member-form, .calendar-event-form, .new-family-side-form, .feedback-admin-form, .reason-form, .status-composer-form) :is(input, textarea)::placeholder { color: var(--muted); opacity: .8; }
+:root:not([data-theme="dark"]) .main-content :is(.management-form, .member-form, .calendar-event-form, .new-family-side-form, .feedback-admin-form, .reason-form, .status-composer-form) :is(input, textarea)::placeholder { color: var(--muted); opacity: .8; }
 :root .main-content :is(.ministry-label-editor, .group-modal-admin-tools .management-form, .feedback-admin-form, .new-family-side-form) { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 20px 0 0; background: transparent; box-shadow: none; }
 :root .main-content .ministry-label-heading strong { font-size: 14px; }
 :root .main-content :is(.form-actions, .calendar-editor-actions) { gap: 12px; padding-top: 16px; margin-top: 4px; }

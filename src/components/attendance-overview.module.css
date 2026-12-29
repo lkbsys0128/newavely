@@ -1,4 +1,4 @@
-.muted { color: var(--muted); font-size: .83rem; margin: 0; }
+.muted { color: var(--muted); font-size: max(.83rem, var(--ui-meta-size)); margin: 0; }
 .pageHeading {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
   gap: 4px 12px; margin-bottom: 4px;
@@ -30,10 +30,23 @@
 .roster :global(.snapshot-member-row > .snapshot-status) { border-radius: var(--radius-control); }
 .roster :global(.snapshot-member-row > .snapshot-status.absent) { background: var(--surface); color: var(--muted); }
 .roster :global(.snapshot-grid-head) { padding-inline: 2px; white-space: normal; }
-.statusButton { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.statusButton { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; }
 .statusButton svg { flex: 0 0 auto; }
 .statusButton > span { min-width: 0; }
-.statusButton:global(.present) svg { color: var(--accent-3); }
+/* Use the same status palette in the roster and the event list, including dark mode. */
+:global(:root .editorial-shell) button.statusButton[data-attendance-status="present"] {
+  background: var(--positive-surface);
+  color: var(--accent-3);
+}
+:global(:root .editorial-shell) button.statusButton[data-attendance-status="absent"] {
+  background: color-mix(in srgb, var(--danger) 13%, var(--bg));
+  color: var(--danger);
+}
+:global(:root .editorial-shell) button.statusButton[data-attendance-status="excused"] {
+  background: var(--soft);
+  color: var(--accent-dark);
+}
+.statusButton[aria-busy="true"] { opacity: 1; cursor: progress; }
 
 .hoverCard, .dialog {
   color: var(--ink); background: var(--surface); border: 1px solid var(--line);
@@ -63,7 +76,7 @@
 .detailList strong, .detailList b { font-weight: var(--font-weight-ui); }
 .present { color: var(--accent-3); }
 .excused { color: var(--accent-dark); }
-.absent { color: var(--muted); }
+.absent { color: var(--danger); }
 .rateBlock { border-block-start: 1px solid var(--line); padding-top: 8px; }
 .rates { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); margin: 6px 0 0; gap: 12px; }
 .rates dt { font-size: .8rem; color: var(--muted); }

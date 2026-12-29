@@ -80,3 +80,29 @@ export function review(data: YearState, draft: Draft) {
     ready: draft.names.length > 0 && !leaders.length && !missing && !invalid.length && !ownerOnly &&
       new Set(draft.rows.map(a => a.id)).size === data.members.length && draft.rows.length === data.members.length };
 }
+
+/** Draft names are stored as data. Keep them identical across interface languages. */
+export function addLeaderGroups(draft: Draft, members: Person[], ids: string[]): Draft {
+  const people = new Map(members.map(m => [m.id, m]));
+  const names = [...draft.names];
+  const rows = new Map(draft.rows.map(row => [row.id, row]));
+  for (const id of new Set(ids)) {
+    const person = people.get(id);
+    const row = rows.get(id);
+    if (!person || !row || row.duty === "staff" || !canLead(person, "staff") || names.length >= 100) continue;
+    const base = person.name.trim().replace(/\s+/g, " ").slice(0, 48).trim();
+    const stem = base && validName([], base + " 순") ? base + " 순" : "새 순";
+    let group = stem;
+    for (let n = 2; !validName(names, group); n++) group = stem + " " + n;
+    names.push(group);
+    rows.set(id, { id, group, duty: "staff" });
+  }
+  return { names, rows: [...rows.values()] };
+}
+
+export function assignMembers(draft: Draft, group: string, ids: string[]): Draft {
+  if (!draft.names.includes(group)) return draft;
+  const selected = new Set(ids);
+  return { ...draft, rows: draft.rows.map(row => selected.has(row.id) && !row.group && row.duty === "member"
+    ? { ...row, group } : row) };
+}

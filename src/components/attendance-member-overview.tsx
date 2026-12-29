@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Check, Circle, MessageSquare } from "lucide-react";
+import { Check, MessageSquare, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { useLanguage } from "@/components/language-provider";
@@ -15,7 +15,7 @@ export const reasonLabels: Record<AttendanceReasonFilter, MessageKey> = {
   health: "atHealth", work: "atWork", family: "atFamily", travel: "atTravel", other: "atOther", unclassified: "atUnclassified",
 };
 export const checkStatusLabels = { present: "atPresent", excused: "atExcused", absent: "atAbsent" } as const;
-const statusIcons = { present: Check, excused: MessageSquare, absent: Circle };
+const statusIcons = { present: Check, excused: MessageSquare, absent: X };
 
 export function attendanceEventLabel(title: string, t: (key: MessageKey) => string) {
   return title === "주일 예배" ? t("atWorship") : title === "순모임" ? t("atGroup") : title;
@@ -37,13 +37,14 @@ export function AttendanceStatusButton({ memberName, event, status, className, c
   const opensReason = status === "excused";
   const Icon = statusIcons[status];
   return <button type="button" className={className + " " + css.statusButton}
+    data-attendance-status={status}
     aria-label={`${memberName} ${label} ${t(checkStatusLabels[status])}`}
     aria-haspopup={opensReason ? "dialog" : undefined}
     aria-pressed={opensReason ? undefined : status === "present"}
     disabled={!opensReason && (!canChange || pending)}
     aria-busy={!opensReason && pending}
     onClick={opensReason ? onOpenReason : onToggle}>
-    <Icon size={13} aria-hidden />
+    <Icon size={15} strokeWidth={2.5} aria-hidden />
     <span>{showEvent && label + " "}{t(checkStatusLabels[status])}</span>
   </button>;
 }

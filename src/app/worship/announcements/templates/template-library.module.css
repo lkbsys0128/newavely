@@ -6,11 +6,11 @@
   gap: 8px;
   padding-block: 14px 12px;
 }
-.search button { background: var(--surface); color: var(--ink); }
 .applied { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
 .muted { color: var(--secondary-ink); font-size: .875rem; line-height: 1.55; overflow-wrap: anywhere; }
 .saved { margin-block: 4px 12px; }
-.saved > :first-child { padding-block: 12px; border-bottom: 1px solid var(--line); }
+.savedHeader { min-block-size: 52px; padding-block: 6px; border-bottom: 1px solid var(--line); }
+.savedHeader button { margin-inline-start: auto; }
 .archive { padding-block: 0 6px; }
 .archive summary { list-style: none; }
 .archive summary::-webkit-details-marker { display: none; }

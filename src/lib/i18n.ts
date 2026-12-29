@@ -1,3 +1,4 @@
+import { planKo, planEn } from "./group-plan-messages";
 import { inboxKo, inboxEn } from "./inbox-messages";
 import { sermonKo, sermonEn } from "./sermon-messages";
 import { worshipKo, worshipEn } from "./worship-messages";
@@ -30,6 +31,7 @@ const ko = {
   ...privacyKo,
   ...withdrawalKo,
   ...attendanceKo,
+  ...planKo,
   ...aiProgressKo,
   memberNotesTitle: "오늘의 한마디",
   memberNotesEmpty: "아직 올라온 한마디가 없습니다",
@@ -433,6 +435,7 @@ const en: Record<MessageKey, string> = {
   ...inboxEn,
   ...withdrawalEn,
   ...attendanceEn,
+  ...planEn,
   ...aiProgressEn,
   memberNotesTitle: "Community notes",
   memberNotesEmpty: "No notes have been posted yet",

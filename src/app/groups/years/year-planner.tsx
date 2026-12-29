@@ -3,11 +3,13 @@
 import { DndContext, DragOverlay, MouseSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors } from "@dnd-kit/core";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, Check, GripVertical, Pencil, Plus, RotateCcw, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, GripVertical, History as HistoryIcon, Pencil, Plus, RotateCcw, Search, Star } from "lucide-react";
 import { CollectionHeading } from "@/components/collection-heading";
 import { useLanguage } from "@/components/language-provider";
 import { canLead, move, prepareDraft, review, validName, type Assignment, type Duty, type History, type YearState } from "@/lib/group-years";
 import { loadHistory, manageYear } from "./actions";
+import { EditorCloseButton } from "@/components/editor-close-button";
+import { PeoplePicker } from "./people-picker";
 import css from "./years.module.css";
 
 function useCopy() {
@@ -17,7 +19,6 @@ function useCopy() {
 
 function Dialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const text = useCopy();
   useEffect(() => {
     const element = dialog.current!;
     element.showModal();
@@ -25,7 +26,7 @@ function Dialog({ title, close, children }: { title: string; close: () => void; 
   }, []);
   return <dialog ref={dialog} className={css.dialog} aria-label={title} onCancel={close}>
     <div className={css.bar}><h2>{title}</h2>
-      <button type="button" onClick={close} aria-label={text("닫기","Close")}><X size={20}/></button>
+      <EditorCloseButton onClick={close}/>
     </div>
     {children}
   </dialog>;
@@ -36,12 +37,12 @@ function DropGroup({ name, children }: { name: string; children: ReactNode }) {
   return <section ref={setNodeRef} className={css.column} data-target={isOver}>{children}</section>;
 }
 
-function DraggablePerson({ id, disabled, onClick, children }: {
-  id: string; disabled: boolean; onClick: () => void; children: ReactNode;
+function DraggablePerson({ id, leader, onClick, children }: {
+  id: string; leader: boolean; onClick: () => void; children: ReactNode;
 }) {
-  const { setNodeRef, listeners, isDragging } = useDraggable({ id, disabled });
+  const { setNodeRef, listeners, isDragging } = useDraggable({ id, disabled: leader });
   return <button ref={setNodeRef} {...listeners} onClick={onClick} className={css.person} data-moving={isDragging}>
-    <GripVertical size={16} aria-hidden/>{children}
+    {leader ? <Star className={css.star} size={15} aria-hidden/> : <GripVertical size={16} aria-hidden/>}{children}
   </button>;
 }
 
@@ -66,8 +67,24 @@ function Archive({ history }: { history: History }) {
 }
 
 export function YearPlanner({ initial, preview }: { initial: YearState; preview?: History }) {
-  const { locale } = useLanguage();
+  const { locale, t } = useLanguage();
   const text = useCopy();
+  const [picking, setPicking] = useState<string | null>(null);
+  const [view, setView] = useState<"pool" | "groups" | "hold">("groups");
+  const [resetting, setResetting] = useState(false);
+  const returnGroup = useRef<string | null>(null);
+  function openPicker(name: string | null) {
+    returnGroup.current = name === null && picking ? picking : null;
+    setPicking(name);
+    if (!returnGroup.current) window.scrollTo(0,0);
+  }
+  useEffect(() => {
+    if (picking !== null || !returnGroup.current) return;
+    const heading = document.getElementById("planned-"+returnGroup.current);
+    heading?.focus({preventScroll:true});
+    heading?.scrollIntoView({block:"nearest"});
+    returnGroup.current = null;
+  }, [picking]);
   const [state, setState] = useState(initial);
   const [draft, setDraft] = useState(() => prepareDraft(initial));
   const [dirty, setDirty] = useState(false);
@@ -89,7 +106,10 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
   const reviewing = !!source && archive?.id === source.id;
   const result = review(state, draft);
   const people = new Map(state.members.map(p => [p.id,p]));
-  const current = (id: string) => state.groups.find(g => g.id === people.get(id)?.groupId)?.name;
+  const currentGroups = new Map(state.groups.map(g => [g.id,g.name]));
+  const current = (id: string) => currentGroups.get(people.get(id)?.groupId ?? "");
+  const nameCounts = new Map<string,number>();
+  for (const m of state.members) nameCounts.set(m.name,(nameCounts.get(m.name) ?? 0)+1);
   const selected = editing && people.get(editing.id);
   const dutyLabel = { member: text("순원","Member"), staff: text("순장","Leader"), assistant: text("부순장","Deputy"), hold: text("보류","On hold") };
   const failure = text("처리하지 못했습니다. 새로고침 후 저장 상태를 확인해 주세요.","Refresh and check the saved state before retrying.");
@@ -136,8 +156,11 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
     edit(null);
   }
   function start(source: "empty" | "current") {
-    if ((dirty || state.draft) && !window.confirm(text("작업 중인 편성을 바꿀까요? 저장한 초안은 다시 저장할 때까지 유지됩니다.",
+    if (!resetting && (dirty || state.draft) && !window.confirm(text("작업 중인 편성을 바꿀까요? 저장한 초안은 다시 저장할 때까지 유지됩니다.",
       "Replace these edits? The saved draft stays available until you save again."))) return;
+    setResetting(false);
+    setView("groups");
+    openPicker(null);
     update(prepareDraft(state, source));
     search("");
   }
@@ -168,34 +191,81 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
         next = await manageYear(action === "save" ? { ...expected, action, ...draft } : { ...expected, action, confirm });
       }
       if (typeof next === "string") {
+        window.scrollTo(0,0);
         setNotice(next);
         return;
       }
+      if (action !== "save") { setPicking(null); setView("groups"); search(""); }
       setState(next);
       setDraft(prepareDraft(next));
       setDirty(false);
-      if (action === "restore") { setArchive(null); search(""); }
+      if (action === "restore") setArchive(null);
       setNotice(action === "save" ? "saved" : action === "restore" ? "restored" : "live");
-    } catch { setNotice("error"); }
+    } catch { window.scrollTo(0,0); setNotice("error"); }
     finally { setBusy(false); setRestoring(false); check(false); setConfirm(""); }
   }
 
-  return <div className={css.page} lang={locale}>
-    <Link href="/groups" prefetch={false} onClick={event => {
-      if (dirty && !window.confirm(text("저장하지 않은 변경을 버릴까요?","Discard unsaved changes?"))) event.preventDefault();
-    }}><ArrowLeft size={16}/>{text("순 관리","Groups")}</Link>
-    <CollectionHeading eyebrow="SMALL GROUPS" title={text("연도별 순 편성","Group planning")} />
-    <div className={css.bar}>
-      <select aria-label={text("편성 연도와 기록","Plan or archive")} disabled={busy}
-        value={archive?.id ?? ""} onChange={event => void showArchive(event.target.value)}>
-        <option value="">{year}{text("년 편성 초안"," draft")}</option>
-        {state.archives.map(item => <option key={item.id} value={item.id}>
-          {item.year} · {item.beforeRestore ? text("복원 직전","Before restore") : item.reversed ? text("복원 완료","Restored")
+  const placed = draft.rows.length - result.missing - result.held;
+  const term = query.trim().toLowerCase();
+  function column(name: string) {
+    const all = draft.rows.filter(row => destination(row) === name);
+    const group = name !== heldKey && !!name;
+    const rank = { staff: 0, assistant: 1, member: 2, hold: 2 };
+    const visible = all.filter(row => [people.get(row.id)?.name,current(row.id),name].join(" ").toLowerCase().includes(term))
+      .sort((a,b) => rank[a.duty] - rank[b.duty]);
+    return <DropGroup name={name} key={name}>
+      <div className={css.bar}>
+        <h2 tabIndex={-1} id={"planned-"+name}>{label(name)} <span>{all.length}</span></h2>
+        {group && <button aria-label={text("순 편집 ","Edit group ")+name} onClick={() => rename(name)}><Pencil size={16}/></button>}
+      </div>
+      {group && result.leaders.includes(name) && <small className={css.warning}>
+        {t(all.some(r => r.duty === "staff") ? "planLeaderConflict" : "planLeaderNeeded")}
+      </small>}
+      {!visible.length && (term || !group) && <p className={css.fine}>
+        {t(term ? "planNoResults" : name ? "planHoldHint" : "planAllPlaced")}
+      </p>}
+      <div className={css.roster}>{visible.map(row => {
+        const person = people.get(row.id)!;
+        const duplicate = (nameCounts.get(person.name) ?? 0) > 1;
+        return <DraggablePerson key={row.id} id={row.id} leader={row.duty === "staff"} onClick={() => edit(row)}>
+          <span>{person.name}{duplicate && <small> · {person.id.slice(0,6)}</small>}</span>
+          {!group && <small>{current(row.id) ?? label("")}</small>}
+          {group && row.duty !== "member" && <strong data-duty={row.duty}>{dutyLabel[row.duty]}</strong>}
+        </DraggablePerson>;
+      })}</div>
+      {group && !term && !!result.missing && <button className={css.addPeople}
+        aria-label={name+" · "+t("planAddMembers")} onClick={() => openPicker(name)}>
+        <Plus size={15} aria-hidden/>{t("planAddMembers")}
+      </button>}
+    </DropGroup>;
+  }
+
+  const selectedArchive = state.archives.find(a => a.id === archive?.id);
+  const leaderConflict = editing && editing.group && draft.rows.some(row =>
+    row.id !== editing.id && row.group === editing.group && row.duty === "staff");
+  return <div className={css.page+" editor-workspace"} lang={locale} data-editor-active={!archive}>
+    <div className={css.topline}>
+      <Link href="/groups" prefetch={false} onClick={event => {
+        if (dirty && !window.confirm(text("저장하지 않은 변경을 버릴까요?","Discard unsaved changes?"))) event.preventDefault();
+      }}><ArrowLeft size={16}/>{text("순 관리","Groups")}</Link>
+      <div className={css.archiveLink}>
+        <HistoryIcon size={16} aria-hidden/>{t("planRecords")}<ChevronDown size={14} aria-hidden/>
+        <select aria-label={text("편성 연도와 기록","Plan or archive")} disabled={busy}
+          value={archive?.id ?? ""} onChange={event => void showArchive(event.target.value)}>
+          <option value="">{year}{text("년 편성 초안"," draft")}</option>
+          {state.archives.map(item => <option key={item.id} value={item.id}>
+            {item.year} · {item.beforeRestore ? text("복원 직전","Before restore") : item.reversed ? text("복원 완료","Restored")
             : item.final ? text("전환 직전","At transition") : text("보관본","Snapshot")} · {date(item.date)}
-        </option>)}
-      </select>
-      <small>{text("현재 운영","Live")} · {state.year}</small>
+          </option>)}
+        </select>
+      </div>
     </div>
+    <CollectionHeading eyebrow={selectedArchive ? "ARCHIVE" : "SMALL GROUPS"}
+      title={selectedArchive ? t("planArchiveYear").replace("{year}",String(selectedArchive.year)) : t("planTitle").replace("{year}",String(year))}>
+      {archive ? <button onClick={() => void showArchive("")}>{t("planBack")}</button> :
+        <small>{t("planCurrent").replace("{year}",String(state.year))}</small>}
+    </CollectionHeading>
+    {selectedArchive && <small>{date(selectedArchive.date)}</small>}
     <div role="status">{busy ? text("처리 중…","Working…") : messages[notice]}</div>
     {source && recovery && <div className={css.recovery}>
       {reviewing ? <>
@@ -210,86 +280,103 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
         <RotateCcw size={16} aria-hidden/>{text(previous+"년 복원할 명단 보기","View "+previous+" roster for restore")}
       </button>}
     </div>}
-    {archive ? <Archive history={archive.history}/> : <fieldset disabled={busy}>
-      <p>{text("이름을 끌거나 눌러 순과 역할을 정하세요. 초안은 관리자만 볼 수 있습니다.",
-        "Drag or select a name to set the group and role. Only admins can see drafts.")}</p>
-      <div className={css.tools}>
-        <button onClick={() => start("current")}>{text("현재 순 복사","Copy live groups")}</button>
-        <button onClick={() => start("empty")}>{text("빈 편성으로 시작","Start empty")}</button>
-        <button onClick={() => rename("")} disabled={draft.names.length >= 100}><Plus size={17}/>{text("순 추가","Add group")}</button>
-      </div>
-      <div className={css.stats}>
-        <strong>{text("순","Groups")} {draft.names.length}</strong>
-        <span>{text("배정","Placed")} {draft.rows.length - result.missing - result.held}</span>
-        <span>{label("")} {result.missing}</span><span>{dutyLabel.hold} {result.held}</span>
-      </div>
+    {archive && <Archive history={archive.history}/>}
+    <fieldset hidden={!!archive} disabled={busy || !!archive}>
       {state.stale && <p className={css.warning}>{text("초안 저장 후 명단이 바뀌었습니다. 현재 대상자만 표시합니다. 배정과 역할을 다시 검토하고 저장하세요.",
         "Roster changed. Only current candidates are shown. Review placements and roles, then save again.")}</p>}
-      {result.leaders.length > 0 && <p className={css.warning}>{text("순장이 한 명이어야 합니다","One leader required")} · {result.leaders.join(", ")}</p>}
-      {!!result.invalid.length && <p className={css.warning}>{text("역할 확인","Check roles")} · {result.invalid.map(r => people.get(r.id)?.name).join(", ")}</p>}
-      {result.ownerOnly && <p>{text("최고관리자가 포함된 편성은 최고관리자가 전환합니다.","Only an owner can apply a plan involving an owner.")}</p>}
-      <div className={css.bar}>
-        <small>{dirty ? text("저장 전","Unsaved") : state.savedAt ? date(state.savedAt) : text("새 초안","New draft")}</small>
-        <div className={css.tools}>
-          <button className={pending ? css.primary : ""} onClick={() => void submit("save")} disabled={!dirty && !state.stale}>
-            {text("초안 저장","Save draft")}</button>
-          <button className={!pending ? css.primary : ""} disabled={!eligible} onClick={() => check(true)}>
-            {text("전환 검토","Review switch")}</button>
-        </div>
-      </div>
-      <input type="search" aria-label={text("이름 검색","Find a person")} placeholder={text("이름 검색","Find a person")}
-        value={query} onChange={event => search(event.target.value)} />
-      <DndContext id="group-plan" sensors={sensors} collisionDetection={pointerWithin}
-        onDragStart={({active}) => setMoving(String(active.id))}
-        onDragCancel={() => setMoving("")}
-        onDragEnd={({active,over}) => {
-          setMoving("");
-          const row = draft.rows.find(r => r.id === active.id);
-          const name = over?.data.current?.name;
-          if (row && !busy && typeof name === "string" && destination(row) !== name) apply(changeDestination(row, name));
-        }}>
-      <div className={css.grid}>{choices.map(name => {
-        const all = draft.rows.filter(r => destination(r) === name);
-        const visible = all.filter(r => people.get(r.id)?.name.toLowerCase().includes(query.trim().toLowerCase()));
-        const group = name !== heldKey && !!name;
-        return <DropGroup name={name} key={name}>
-          <div className={css.bar}>
-            <h2>{label(name)} · {all.length}</h2>
-            {group && <button aria-label={text("순 편집 ","Edit group ")+name} onClick={() => rename(name)}><Pencil size={16}/></button>}
+      {picking !== null || !draft.names.length ?
+        <PeoplePicker key={picking ?? "start"} state={state} draft={draft} group={picking || undefined}
+          cancel={draft.names.length ? () => openPicker(null) : undefined}
+          copy={!draft.names.length && state.groups.length ? () => start("current") : undefined}
+          apply={next => { update(next); openPicker(null); search(""); setView("groups"); }} />
+        : <>
+        <div className={css.boardHead}>
+          <div className={css.progress}>
+            <div><strong>{t("planAssigned")} {placed} / {draft.rows.length}</strong>
+              <small>{t("planGroups").replace("{count}",String(draft.names.length))}</small>
+            </div>
+            <div className={css.track} aria-hidden>
+              <span style={{width: placed / Math.max(1,draft.rows.length) * 100+"%"}}/>
+              <span style={{width: result.held / Math.max(1,draft.rows.length) * 100+"%"}}/>
+            </div>
           </div>
-          {!group && <small>{name ? text("새 순에 배정하지 않음","Will remain without a group") :
-            text("모두 배정하거나 보류하세요.","Assign everyone or place them on hold.")}</small>}
-          {!visible.length && group && <p>{query ? "–" : text("여기로 이름을 옮기세요","Move people here")}</p>}
-          <div className={css.roster}>{visible.map(row => {
-            const person = people.get(row.id)!;
-            return <DraggablePerson key={row.id} id={row.id} disabled={busy} onClick={() => edit(row)}>
-              <span>{person.name}<small>{text("현재","Now")} · {current(row.id) ?? label("")}
-                {state.members.some(p => p.name === person.name && p.id !== person.id) && " · "+person.id.slice(0,6)}</small></span>
-              {group && <strong data-duty={row.duty}>{dutyLabel[row.duty]}</strong>}
-            </DraggablePerson>;
-          })}</div>
-        </DropGroup>;
-      })}</div>
-      <DragOverlay dropAnimation={null}>{moving && <div className={css.drag}>{people.get(moving)?.name}</div>}</DragOverlay>
-      </DndContext>
-    </fieldset>}
-    {renaming !== null && <Dialog title={renaming || text("순 추가","Add group")} close={() => rename(null)}>
+          <div className={css.tools}>
+            <button onClick={() => openPicker("")} disabled={draft.names.length >= 100}><Plus size={17}/>{t("planExtra")}</button>
+            <button aria-label={t("planReset")} title={t("planReset")} onClick={() => setResetting(true)}><RotateCcw size={17}/></button>
+          </div>
+        </div>
+        <div className={css.boardTools}>
+          <label className={css.search}><Search size={18} aria-hidden/>
+            <input type="search" aria-label={t("planSearch")} placeholder={t("planSearch")}
+              value={query} onChange={event => search(event.target.value)} />
+          </label>
+          <small className={css.wideHint}>{t("planHint")}</small>
+          <small className={css.narrowHint}>{t("planMobileHint")}</small>
+        </div>
+        {result.leaders.length > 0 && <p className={css.warning}>{text("순장이 한 명이어야 합니다","One leader required")} · {result.leaders.join(", ")}</p>}
+        {!!result.invalid.length && <p className={css.warning}>{text("역할 확인","Check roles")} · {result.invalid.map(r => people.get(r.id)?.name).join(", ")}</p>}
+        {result.ownerOnly && <p>{text("최고관리자가 포함된 편성은 최고관리자가 전환합니다.","Only an owner can apply a plan involving an owner.")}</p>}
+        <div className={css.mobileTabs+" "+css.tabs}>
+          <button aria-pressed={view === "groups"} onClick={() => setView("groups")}>{t("planGroupTab")} {placed}</button>
+          <button aria-pressed={view === "pool"} onClick={() => setView("pool")}>{label("")} {result.missing}</button>
+          <button aria-pressed={view === "hold"} onClick={() => setView("hold")}>{dutyLabel.hold} {result.held}</button>
+        </div>
+        <DndContext id="group-plan" sensors={sensors} collisionDetection={pointerWithin}
+          onDragStart={({active}) => setMoving(String(active.id))}
+          onDragCancel={() => setMoving("")}
+          onDragEnd={({active,over}) => {
+            setMoving("");
+            const row = draft.rows.find(r => r.id === active.id);
+            const name = over?.data.current?.name;
+            if (row && !busy && row.duty !== "staff" && typeof name === "string" && destination(row) !== name) apply(changeDestination(row, name));
+          }}>
+          <div className={css.board} data-view={view}>
+            <div className={css.pool}>
+              <div>{column("")}</div>
+              <div>{column(heldKey)}</div>
+            </div>
+            <div className={css.groups}>{draft.names.map(column)}</div>
+          </div>
+          <DragOverlay dropAnimation={null}>{moving && <div className={css.drag}>{people.get(moving)?.name}</div>}</DragOverlay>
+        </DndContext>
+        </>
+      }
+      {picking === null && draft.names.length > 0 && <div className={"editor-save-bar "+css.save}>
+        <small>{dirty || state.stale ? t("planNotSaved") : state.savedAt ? t("planSaved")+" · "+date(state.savedAt) : t("planNew")}</small>
+        <div className={css.tools}>
+          {(pending || !eligible) && <button className={pending ? css.primary : ""} onClick={() => void submit("save")} disabled={!dirty && !state.stale}>
+            {t("planSave")}</button>}
+          {eligible && <button className={css.primary} onClick={() => check(true)}>{t("planReview")} <ArrowRight size={16}/></button>}
+        </div>
+      </div>}
+    </fieldset>
+    {resetting && <Dialog title={t("planReset")} close={() => setResetting(false)}>
+      <p>{text("저장하지 않은 변경을 버리고 다시 시작합니다. 운영 순은 그대로 유지됩니다.",
+        "Restart and discard unsaved changes. Live groups stay as they are.")}</p>
+      <div className={css.tools}>
+        <button disabled={!state.groups.length} onClick={() => start("current")}>{t("planCopy")}</button>
+        <button className={css.primary} onClick={() => start("empty")}>{t("planSelectLeader")}</button>
+      </div>
+    </Dialog>}
+    {renaming !== null && <Dialog title={renaming} close={() => rename(null)}>
       <form onSubmit={event => {
         event.preventDefault();
         const name = String(new FormData(event.currentTarget).get("name")).trim();
         if (!validName(draft.names.filter(n => n !== renaming),name)) {
           window.alert(text("중복되거나 사용할 수 없는 순 이름입니다.","Choose a different, unique group name.")); return;
         }
-        update(renaming ? { names: draft.names.map(n => n === renaming ? name : n),
-          rows: draft.rows.map(row => row.group === renaming ? { ...row, group: name } : row) }
-          : { ...draft, names: [...draft.names,name] });
+        update({ names: draft.names.map(n => n === renaming ? name : n),
+          rows: draft.rows.map(row => row.group === renaming ? { ...row, group: name } : row) });
         rename(null);
       }}>
         <label>{text("순 이름","Group name")}<input required maxLength={60} name="name" defaultValue={renaming}/></label>
         <div className={css.bar}>
-          {renaming && <button type="button" disabled={draft.rows.some(r => r.group === renaming)}
-            onClick={() => { update({ ...draft,names:draft.names.filter(n => n !== renaming) }); rename(null); }}>
-            {text("빈 순 삭제","Remove empty group")}</button>}
+          <button type="button" className={css.warning} onClick={() => {
+            if (!window.confirm(t("planRemoveHint"))) return;
+            update({ names: draft.names.filter(n => n !== renaming),
+              rows: draft.rows.map(row => row.group === renaming ? changeDestination(row,"") : row) });
+            rename(null);
+          }}>{t("planRemove")}</button>
           <button className={css.primary}>{text("적용","Apply")}</button>
         </div>
       </form>
@@ -303,11 +390,12 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
       {editing.group && <label>{text("역할","Role")}<select value={editing.duty}
         onChange={event => edit({ ...editing, duty: event.target.value as Duty })}>
         {(["staff","assistant","member"] as const).map(role =>
-          <option key={role} value={role} disabled={!canLead(selected,role)}>{dutyLabel[role]}</option>)}
+          <option key={role} value={role} disabled={!canLead(selected,role) || (!!leaderConflict && role === "staff")}>{dutyLabel[role]}</option>)}
       </select></label>}
+      {leaderConflict && editing.duty === "staff" && <p>{t("planNewLeader")}</p>}
       {!canLead(selected,"assistant") && <p>{text("기존 권한과 교적 상태에 따라 선택할 수 있는 역할이 제한됩니다.",
         "Role options depend on existing access and membership status.")}</p>}
-      <button className={css.primary} disabled={!canLead(selected,editing.duty)} onClick={() => apply(editing)}>
+      <button className={css.primary} disabled={!canLead(selected,editing.duty) || (!!leaderConflict && editing.duty === "staff")} onClick={() => apply(editing)}>
         <Check size={16}/>{text("초안에 적용","Apply to draft")}</button>
     </Dialog>}
     {restoring && reviewing && recovery && archive && <Dialog title={text("이전 순 편성 복원","Restore previous groups")}

@@ -317,7 +317,7 @@ summary.eventHeading:hover {
 
 .eventMeta {
   color: var(--muted);
-  font-size: .8125rem;
+  font-size: var(--ui-meta-size);
   font-weight: 400;
   line-height: 1.35;
 }
