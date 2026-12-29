@@ -76,7 +76,7 @@ test("cue sheet projects one open Sunday, enforcing team, source, version and pu
       "create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;" +
       "grant usage on schema auth to anon,authenticated;");
     await db.exec(read("test/sql/storage-fixture.sql"));
-    const schema=read("db/schema.sql"), migration=read("db/127_worship_cue.sql");
+    const schema=read("db/schema.sql"), migration=read("db/128_worship_cue.sql");
     assert.ok(schema.includes(migration));
     await db.exec(schema.slice(0,schema.indexOf(migration)));
     await db.transaction(tx=>tx.exec(migration));

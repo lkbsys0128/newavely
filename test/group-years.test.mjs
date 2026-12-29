@@ -1,0 +1,137 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { PGlite } from "@electric-sql/pglite";
+import { appModuleLoader } from "./helpers/load-app-module.mjs";
+
+const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");
+
+test("year archive, protected roles, stale drafts and atomic transition", {timeout:90000}, async () => {
+  const db = new PGlite();
+  const get = async (expr,params=[]) => (await db.query("select (select "+expr+") as value",params)).rows[0].value;
+  const [owner,admin,old,student,other,deputy,inactive,leader,oldGroup,protectedGroup] = Array.from({length:10},()=>crypto.randomUUID());
+  const login = id => db.exec("reset role; set role authenticated; set request.jwt.claim.sub='"+id+"'");
+  try {
+    await db.exec("create role anon; create role authenticated; create role service_role bypassrls; create schema auth;" +
+      "create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb default '{}',created_at timestamptz default now());" +
+      "create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;" +
+      "grant usage on schema auth to anon,authenticated;");
+    await db.exec(read("test/sql/storage-fixture.sql"));
+    const schema = read("db/schema.sql"), migration=read("db/127_group_years.sql");
+    assert.ok(schema.endsWith(migration));
+    await db.exec(schema.slice(0,schema.indexOf(migration)));
+    await db.query("insert into groups(id,name) values($1,'A'),($2,'공동체 리더')",[oldGroup,protectedGroup]);
+    for(const [i,id] of [owner,admin,old,student,other,deputy,inactive,leader].entries()){
+      await db.query("insert into auth.users(id) values($1)",[id]);
+      await db.query("insert into members(id,auth_user_id,name,role,status,group_id) values($1,$1,$2,$3,$4,$5)",
+        [id,"Person "+i,["owner","admin","staff","member","welcome","assistant","member","leader"][i],
+          id===inactive?"inactive":"active",id===leader?protectedGroup:id===admin?null:oldGroup]);
+    }
+    await db.query("update groups set leader_member_id=$1 where id=$2",[old,oldGroup]);
+    await db.exec("insert into attendance_events(title,event_date) values ('순모임','2026-01-04')");
+    await db.query("insert into attendance_records(event_id,member_id,status,note) select id,$1,'present','private' from attendance_events",[student]);
+    await db.transaction(tx=>tx.exec(migration));
+    await db.exec("update app_private.space_policy set enabled=true");
+    for (const signature of ["read_group_year(uuid)", "manage_group_year(int,uuid,text,text,jsonb,text,text[])"]) {
+      for (const role of ["anon","authenticated","service_role"]) {
+        assert.equal(await get("has_function_privilege($1,$2,'EXECUTE')",[role,signature]),role==="authenticated");
+      }
+    }
+    const prayers=()=>get("my_group_prayers($1,$1,'group_prayers','{}')",[student]);
+    const view=()=>get("read_group_year()");
+    const archive=id=>get("read_group_year($1)",[id]);
+    const save=(s,rows)=>get("manage_group_year($1,$2,$3,'save',$4::jsonb,null,array['A'])",[s.year+1,s.revision,s.basis,JSON.stringify(rows)]);
+    const activate=(s,confirm='2027')=>get("manage_group_year($1,$2,$3,'activate',null,$4)",[s.year+1,s.revision,s.basis,confirm]);
+    await db.exec("set role anon");
+    await assert.rejects(view(),/permission denied/);
+    await login(student);
+    await assert.rejects(view(),/forbidden/);
+    await assert.rejects(get("count(*) from app_private.group_year_history"),/permission denied/);
+    await get("my_group_prayers($1,$1,'group_prayer_share',$2)",[student,{scope:(await prayers()).scope,consent:true,body:"old group only"}]);
+    assert.equal((await prayers()).items.length,1);
+    await login(admin);
+    const first=await view();
+    const snapshot=await archive(first.archives[0].id);
+    assert.equal(snapshot.groups[0].rate,20);
+    assert.equal(snapshot.members.length,5);
+    assert.equal(first.members.length,6);
+    assert.equal(first.excluded,1);
+    assert.doesNotMatch(JSON.stringify(snapshot),/private|email|phone/);
+    const rows=first.members.map(({id})=>({id,group:id===admin?"":"A",
+      duty:id===admin?"hold":id===student?"staff":id===old?"assistant":"member"}));
+    await assert.rejects(save(first,[...rows,rows[0]]),/invalid/);
+    await assert.rejects(save(first,[{id:inactive,group:"A",duty:"member"}]),/invalid/);
+    const incomplete=await save(first,rows.slice(1));
+    await assert.rejects(save(first,rows),/stale/);
+    await assert.rejects(activate(incomplete),/owner required/);
+    await login(owner);
+    await assert.rejects(activate(incomplete),/invalid/);
+    const conflict=await save(incomplete,rows.map(r=>r.id===old?{...r,duty:"staff"}:r));
+    await assert.rejects(activate(conflict),/invalid/);
+    const draft=await save(conflict,rows);
+    await assert.rejects(activate(draft,'2028'),/invalid/);
+    await db.query("update members set name='Changed' where id=$1",[student]);
+    assert.equal((await view()).stale,true);
+    await assert.rejects(activate(draft),/stale/);
+    assert.equal(await get("group_id from members where id=$1",[student]),oldGroup);
+    const denied=await save(await view(),rows.map(r=>r.id===other?{...r,duty:"assistant"}:r));
+    await assert.rejects(activate(denied),/invalid/);
+    const approved=await save(denied,rows);
+    await login(student);
+    await assert.rejects(archive(first.archives[0].id),/forbidden/);
+    await assert.rejects(activate(approved),/forbidden/);
+    await login(owner);
+    // A failure after groups and members change must also roll back the closing archive.
+    await db.exec("reset role; create function fail_transition() returns trigger language plpgsql as $$begin raise exception 'stop switch'; end$$; create trigger fail_switch before update of active_year on app_private.group_year_plan for each row execute function fail_transition()");
+    await login(owner);
+    await assert.rejects(activate(approved),/stop switch/);
+    assert.equal((await view()).archives.length,1);
+    assert.equal(await get("group_id from members where id=$1",[student]),oldGroup);
+    await db.exec("reset role; drop trigger fail_switch on app_private.group_year_plan");
+    await login(owner);
+    const next=await activate(approved);
+    await assert.rejects(activate(approved),/stale/);
+    assert.equal(next.year,2027);
+    assert.equal(next.draft,null);
+    assert.equal(next.archives.length,2);
+    assert.deepEqual(await archive(first.archives[0].id),snapshot);
+    assert.equal(next.groups.length,1);
+    assert.notEqual(next.groups[0].id,oldGroup);
+    assert.equal(next.groups[0].leaderId,student);
+    for (const [id,role] of [[old,'assistant'],[owner,'owner'],[deputy,'member'],[other,'welcome'],[student,'staff']])
+      assert.equal(next.members.find(m=>m.id===id).role,role);
+    assert.equal(await get("group_id from members where id=$1",[leader]),protectedGroup);
+    assert.equal(await get("count(*)::int from groups"),2);
+    assert.equal(await get("count(*)::int from get_public_dashboard_groups()"),2);
+    await assert.rejects(db.query("update members set group_id=$1 where id=$2",[oldGroup,student]),/obsolete/);
+    await login(student);
+    assert.equal((await prayers()).items.length,0);
+    await db.exec("reset role");
+    assert.equal(await get("count(*)::int from app_private.group_prayers where member=$1",[student]),1);
+    assert.equal(await get("count(*)::int from attendance_records where note='private'"),1);
+    assert.equal(await get("count(*)::int from app_private.inbox_arrivals"),1);
+    assert.equal(await get("count(*)::int from audit_logs where action='groups.year.activate'"),1);
+  } finally {await db.close();}
+});
+
+test("manual planning keeps namesakes distinct, saves empty groups and requires explicit holds", () => {
+  const {prepareDraft,move,review,validName}=appModuleLoader()("src/lib/group-years.ts");
+  const data={owner:true,groups:[{id:"g",name:"A",leaderId:"1"}],
+    members:[{id:"1",name:"Same",role:"staff",groupId:"g"},{id:"2",name:"Same",role:"member",groupId:null}]};
+  let draft=prepareDraft(data,"current");
+  assert.equal(review(data,draft).missing,1);
+  assert.equal(review(data,draft).ready,false);
+  draft=move(draft,"2","A","staff");
+  assert.equal(review(data,draft).leaders.length,1);
+  draft=move(draft,"2","","hold");
+  assert.equal(review(data,draft).ready,true);
+  assert.equal(draft.rows[0].group,"A");
+  assert.equal(draft.rows[1].group,"");
+  const saved=prepareDraft({...data,names:["A","B"],draft:draft.rows});
+  assert.equal(review(data,saved).leaders[0],"B");
+  assert.equal(validName(["ABC"],"a bc"),false);
+  for (const name of ["#hold","공동체 리더","미배정","보류","  "]) assert.equal(validName([],name),false);
+  const refreshed=prepareDraft({...data,members:[...data.members,{id:"3",role:"member"}],names:["A"],draft:draft.rows});
+  assert.equal(review(data,refreshed).missing,1);
+  assert.equal(review(data,refreshed).held,1);
+});
