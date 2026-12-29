@@ -11,8 +11,8 @@ test("install metadata uses the current origin and launches the existing home", 
   assert.equal(manifest.scope, "/");
   assert.equal(manifest.display, "standalone");
   assert.equal(manifest.prefer_related_applications, false);
-  assert.ok(manifest.name.includes("Newavely"));
-  assert.equal(manifest.short_name, "뉴웨이블리");
+  assert.equal(manifest.name, "Newavely");
+  assert.equal(manifest.short_name, "Newavely");
   assert.deepEqual(manifest.icons.map(({ sizes, purpose }) => [sizes, purpose]), [
     ["192x192", "any"], ["512x512", "any"], ["512x512", "maskable"],
   ]);
@@ -34,6 +34,8 @@ test("each install icon exists as a correctly sized opaque PNG", () => {
 
 test("root metadata supports iOS without changing viewport zoom or auth", () => {
   const layout = read("src/app/layout.tsx").toString();
+  assert.match(layout, /\n  title: "Newavely",/);
+  assert.match(layout, /applicationName: "Newavely"/);
   assert.match(layout, /apple: \{ url: "\/pwa\/apple-touch-icon\.png"/);
   assert.match(layout, /appleWebApp: \{ capable: true, title: "Newavely"/);
   assert.match(layout, /viewportFit: "cover"/);

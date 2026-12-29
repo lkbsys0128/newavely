@@ -28,7 +28,7 @@ import { SeasonalSettingProvider } from "@/components/seasonal-setting-provider"
 import { RoleLabBanner } from "@/components/role-lab-banner";
 
 export const metadata: Metadata = {
-  title: "Newavely · 뉴웨이브 공동체",
+  title: "Newavely",
   description: "시애틀 형제교회 뉴웨이브 공동체의 주보와 소식, 함께하는 신앙생활",
   applicationName: "Newavely",
   icons: {
