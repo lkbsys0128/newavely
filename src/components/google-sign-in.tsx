@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { spaceReturnPath } from "@/lib/member-space";
 import { notifyAuthChange } from "@/lib/auth-tab-sync";
+import { browserGeneration } from "@/lib/auth-generation";
 import { createClient } from "@/lib/supabase/browser";
 import { isGoogleWebClientId, renderGoogleIdentityButton } from "@/lib/google-identity";
 
@@ -29,9 +30,14 @@ export function GoogleSignIn({ returnTo = "/" }: { returnTo?: string }) {
     const container = identitySlot.current;
     if (!googleIdentityEnabled || !container) return;
     const controller = new AbortController();
+    const generation = browserGeneration();
     const unavailable = () => { if (!controller.signal.aborted) setFailed(true); };
     async function exchange(token: string, nonce: string) {
       if (controller.signal.aborted || signingIn.current) return;
+      if (generation !== browserGeneration()) {
+        window.location.reload();
+        return;
+      }
       const startedAt = window.location.href;
       const dialog = container?.closest("dialog");
       signingIn.current = true;
@@ -43,6 +49,10 @@ export function GoogleSignIn({ returnTo = "/" }: { returnTo?: string }) {
           provider: "google", token, nonce,
         });
         if (error || !data.session) throw new Error("google_identity_exchange_failed");
+        if (generation !== browserGeneration()) {
+          window.location.reload();
+          return;
+        }
         // createBrowserClient writes the existing Supabase SSR cookies. A full
         // navigation makes the current server-side account gate read them.
         const secure = window.location.protocol === "https:" ? "; Secure" : "";

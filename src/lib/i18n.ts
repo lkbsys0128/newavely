@@ -14,6 +14,7 @@ import { aiProgressKo, aiProgressEn } from "./ai-progress-messages";
 import { attendanceKo, attendanceEn } from "./attendance-messages";
 import { privacyKo, privacyEn } from "./privacy-messages";
 import { withdrawalKo, withdrawalEn } from "./withdrawal-messages";
+import { feedbackKo, feedbackEn } from "./feedback-messages";
 export type Locale = "ko" | "en";
 export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
@@ -30,6 +31,7 @@ const ko = {
   ...inboxKo,
   ...privacyKo,
   ...withdrawalKo,
+  ...feedbackKo,
   ...attendanceKo,
   ...planKo,
   ...aiProgressKo,
@@ -493,6 +495,7 @@ const en: Record<MessageKey, string> = {
   ...privacyEn,
   ...inboxEn,
   ...withdrawalEn,
+  ...feedbackEn,
   ...attendanceEn,
   ...planEn,
   ...aiProgressEn,
