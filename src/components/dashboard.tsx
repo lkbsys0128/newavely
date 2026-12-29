@@ -1939,7 +1939,7 @@ export function LinksPageContent({ user, importantLinks = [], delegated = false 
         ) : null}
       </CollectionHeading>
 
-      <div className="resource-list" id="link-list" aria-label={t("homeLinks")}>
+      <section className="resource-list" id="link-list" aria-label={t("homeLinks")}>
         {importantLinks.map((link) => {
           const Icon = linkIcons[link.iconKey] || Link2;
           return <article className="resource-row" key={link.id}>
@@ -1969,7 +1969,7 @@ export function LinksPageContent({ user, importantLinks = [], delegated = false 
             {canCreateLinks ? <span>{t("linksFirst")}</span> : null}
           </article>
         ) : null}
-      </div>
+      </section>
       <ActionMessage state={deleteLinkState} />
 
       {createLinkState.ok ? <ActionMessage state={createLinkState} /> : null}

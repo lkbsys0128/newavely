@@ -17,6 +17,22 @@ const routes = [
   "/worship/preview?task=script&view=editor",
 ];
 
+// A generic div/span with aria-label can land in axe's "incomplete" results.
+// Check the exposed role and name, not just the presence of a label attribute.
+async function checkNamedContent(page, path, issues) {
+  const view = new URL(path, base).searchParams.get("view");
+  const links = view === "public-links";
+  if (!links && !["bulletin-december", "bulletin-calendar", "member-bulletin"].includes(view)) return;
+  const selector = links ? "#link-list" : ".web-bulletin-standing";
+  const role = links ? "region" : "img";
+  const elements = page.locator(selector);
+  const count = await elements.count();
+  const named = await elements.and(page.getByRole(role, { name: /\S/ })).count();
+  if (!count || named !== count) {
+    issues.push(["accessible-name", count - named || 1, selector, "Expected a named " + role]);
+  }
+}
+
 // Preview fixtures are deliberately unavailable in production. Never fall back to a deployed site.
 const server = spawn(process.execPath, [require.resolve("next/dist/bin/next"), "dev", "--hostname", host, "--port", port], {
   env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1" },
@@ -76,13 +92,23 @@ try {
           const style = getComputedStyle(field, "::placeholder");
           return style.opacity !== "1" || style.color !== muted;
         });
+        // Closed native dialogs are hidden from axe until opened. Check ID references in the DOM.
+        const issues = violations.map(v => [v.id, v.nodes.length, v.nodes[0].target.join(" "), v.nodes[0].failureSummary]);
+        for (const trigger of document.querySelectorAll('button[aria-haspopup="dialog"][aria-controls]')) {
+          const id = trigger.getAttribute("aria-controls");
+          const targets = document.querySelectorAll('[id="' + CSS.escape(id) + '"]');
+          if (targets.length !== 1 || !targets[0].matches('dialog, [role="dialog"]')) {
+            issues.push(["dialog-reference", 1, id, "Expected a unique dialog for aria-controls"]);
+          }
+        }
         return {
-          issues: violations.map(v => [v.id, v.nodes.length, v.nodes[0].target.join(" "), v.nodes[0].failureSummary]),
+          issues,
           faded: faded.length,
           manual: incomplete.map(v => [v.id, v.nodes.map(node => node.target.join(" "))]),
           overflow: document.documentElement.scrollWidth > innerWidth + 1,
         };
       });
+      await checkNamedContent(page, path, result.issues);
       if (result.faded) result.issues.push(["placeholder", result.faded, "::placeholder", "Use opaque muted text"]);
       if (result.overflow) result.issues.push(["horizontal-overflow", 1, "html", "Content wider than viewport"]);
       for (const [rule, targets] of result.manual) {
