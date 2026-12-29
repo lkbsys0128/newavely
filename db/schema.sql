@@ -6766,7 +6766,7 @@ create or replace function public.get_prayer_resource_research(p_id uuid, p_toke
 returns jsonb language plpgsql security definer set search_path = pg_catalog, public
 as $$
 declare request public.prayer_generation_requests%rowtype;
-        history jsonb; usage jsonb;
+        history jsonb; usage jsonb; archive jsonb;
 begin
   request := public.lock_prayer_generation_callback(p_id, p_token);
   if request.status not in ('queued','running') or request.api_trigger_id is distinct from 'responses_v1' then
@@ -6793,12 +6793,33 @@ begin
   )
   select coalesce(jsonb_agg(to_jsonb(bounded)), '[]') into history
     from (select * from links order by title, artist, "lyricsUrl", "scoreSourceUrl" limit 24) bounded;
+  -- A saved manual program is a hint, not evidence. Only canonical track
+  -- URLs for an unambiguous exact slot can leave this capability boundary.
+  with wanted as (
+    select (ord - 1)::int as idx, lower(regexp_replace(value, '[[:space:]]+', '', 'g')) as title
+    from jsonb_array_elements_text((request.input->'beforeSongs') || (request.input->'afterSongs')) with ordinality s(value,ord)
+  ), recent as (
+    select m.entries from public.prayer_meetings m
+    where m.event_date >= request.event_date - 90 and m.event_date < request.event_date
+      and m.event_date <= (now() at time zone 'America/Los_Angeles')::date
+    order by m.event_date desc limit 40
+  ), tracks as (
+    select w.idx, min(link) as track
+    from recent m cross join lateral jsonb_array_elements(m.entries) song
+    join wanted w on lower(regexp_replace(song->>'detail','[[:space:]]+', '', 'g')) = w.title
+    cross join lateral jsonb_array_elements_text(jsonb_build_array(song->>'sourceUrl')
+      || coalesce(song->'additionalSourceUrls','[]'::jsonb)) as links(link)
+    where song->>'title'='찬양'
+      and link ~ '^https://(music[.]bugs[.]co[.]kr/track/[0-9]{1,18}/?|www[.]melon[.]com/song/detail[.]htm[?]songId=[0-9]{1,18}|www[.]genie[.]co[.]kr/detail/songInfo[?]xgnm=[0-9]{1,18})$'
+    group by w.idx having count(distinct link) = 1
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('index',idx,'url',track) order by idx),'[]') into archive from tracks;
   select jsonb_build_object(
     'searches', coalesce(sum(u.search_calls),0),
     'researchResponses', count(*) filter(where u.stage='research'),
     'outputTokens', coalesce(sum(u.output_tokens) filter(where u.stage='research'),0)
   ) into usage from public.prayer_api_usage u where u.request_id=p_id;
-  return jsonb_build_object('history',history,'usage',usage,'checkpoint',request.resource_retry_checkpoint,
+  return jsonb_build_object('archive',archive,'history',history,'usage',usage,'checkpoint',request.resource_retry_checkpoint,
     'reviewCheckpoint',case when request.resource_review->>'responseId'=request.run_id then request.resource_review->'checkpoint' end);
 end;
 $$;
@@ -11702,3 +11723,78 @@ returns uuid language sql set search_path='' as $$
  where id=j and lane=l and stage not in ('stored','failed') and created_at<=clock_timestamp()-interval '6 hours' returning id;
 $$;
 revoke all on function nw_slides_v2.expire_job(text,uuid) from public,anon,authenticated,service_role;
+
+-- Historical song arrangements are separate from editable weekly setlists.
+create table app_private.worship_song_archive (
+  day date not null check (isfinite(day) and extract(isodow from day) = 7),
+  title text not null check (title = btrim(title) and char_length(title) between 1 and 120 and title !~ '[[:cntrl:]]'),
+  song_key text generated always as (lower(regexp_replace(normalize(title, NFKC), '[[:space:]]+', '', 'g'))) stored,
+  musical_key text not null check (musical_key ~ '^([A-G][#b]?m?( → [A-G][#b]?m?)*)?$' and char_length(musical_key) <= 24),
+  flow text not null check (
+    char_length(flow) <= 720 and (flow = '' or flow ~ '^(Half )?(Intro|Verse|Pre-Chorus|Chorus|Bridge|Interlude|Instrumental|Tag|Outro|Ending|Hold|KEY UP|Bis)( [1-9][0-9]?)?( [(][1-9][0-9]{0,2}[)])?( [×][1-9][0-9]?|)([|](Half )?(Intro|Verse|Pre-Chorus|Chorus|Bridge|Interlude|Instrumental|Tag|Outro|Ending|Hold|KEY UP|Bis)( [1-9][0-9]?)?( [(][1-9][0-9]{0,2}[)])?( [×][1-9][0-9]?|))*$')
+  ),
+  source_tab text not null check (source_tab ~ '^t[.][a-zA-Z0-9_-]{1,64}$'),
+  unique (song_key, day, musical_key, flow)
+);
+
+alter table app_private.worship_song_archive enable row level security;
+revoke all on app_private.worship_song_archive from public, anon, authenticated, service_role;
+
+create function public.read_worship_song_archive()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare actor public.members := app_private.worship_music_actor();
+begin
+  if actor.id is null then raise exception 'forbidden' using errcode = '42501'; end if;
+  return jsonb_build_object(
+    'canImport', actor.role in ('owner', 'admin'),
+    'versions', coalesce((
+      select jsonb_agg(jsonb_build_object('songKey', v.song_key, 'title', v.title, 'day', v.day,
+        'musicalKey', v.musical_key, 'flow', v.flow, 'sourceTab', v.source_tab)
+        order by v.day desc, v.song_key, v.musical_key, v.flow)
+      from app_private.worship_song_archive v
+    ), '[]'::jsonb)
+  );
+end;
+$$;
+
+create function public.import_worship_song_archive(p_versions jsonb)
+returns integer language plpgsql security definer set search_path = '' as $$
+declare actor public.members := app_private.worship_music_actor();
+declare added integer;
+begin
+  if actor.id is null or actor.role not in ('owner', 'admin') then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  if jsonb_typeof(p_versions) is distinct from 'array' then
+    raise exception 'invalid_archive' using errcode = '22023';
+  end if;
+  if jsonb_array_length(p_versions) not between 1 and 500 or pg_column_size(p_versions) > 500000 then
+    raise exception 'invalid_archive' using errcode = '22023';
+  end if;
+  if exists (
+    select from jsonb_array_elements(p_versions) row(value)
+    where jsonb_typeof(value) is distinct from 'object'
+       or jsonb_typeof(value->'title') is distinct from 'string'
+       or jsonb_typeof(value->'day') is distinct from 'string'
+       or value->>'day' !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+       or jsonb_typeof(value->'musicalKey') is distinct from 'string'
+       or jsonb_typeof(value->'flow') is distinct from 'string'
+       or jsonb_typeof(value->'sourceTab') is distinct from 'string'
+       or value - array['day', 'title', 'musicalKey', 'flow', 'sourceTab'] <> '{}'::jsonb
+  ) then raise exception 'invalid_archive' using errcode = '22023'; end if;
+
+  insert into app_private.worship_song_archive (day, title, musical_key, flow, source_tab)
+  select row.day::date, row.title, row."musicalKey", row.flow, row."sourceTab"
+  from jsonb_to_recordset(p_versions) row(day text, title text, "musicalKey" text, flow text, "sourceTab" text)
+  on conflict (song_key, day, musical_key, flow) do nothing;
+  get diagnostics added = row_count;
+  if added > 0 then
+    perform public.record_audit_log('worship.song_archive.import', 'worship_song_archive', null,
+      null, null, jsonb_build_object('added', added));
+  end if;
+  return added;
+end;
+$$;
+
+revoke all on function public.read_worship_song_archive(), public.import_worship_song_archive(jsonb) from public, anon, authenticated, service_role;
+grant execute on function public.read_worship_song_archive(), public.import_worship_song_archive(jsonb) to authenticated;

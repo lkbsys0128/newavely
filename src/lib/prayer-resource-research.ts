@@ -39,7 +39,10 @@ type Slot = z.infer<typeof slotSchema>;
 type ScoreSong = PrayerGenerationResult["songs"][number] & { composer?: string; version?: string };
 
 export type ResearchHint = { title: string; artist: string; lyricsUrl: string; scoreSourceUrl: string };
+const archiveTrack = z.object({ index: z.number().int().min(0).max(maxPrayerSongs - 1), url });
+type ArchiveTrack = z.infer<typeof archiveTrack>;
 export const prayerResearchContextSchema = z.object({
+  archive: z.array(archiveTrack).max(maxPrayerSongs).default([]),
   history: z.array(z.object({ title, artist: title, lyricsUrl: url, scoreSourceUrl: url })).max(24),
   usage: z.object({ searches: z.number().nonnegative(), researchResponses: z.number().nonnegative(), outputTokens: z.number().nonnegative() }),
   checkpoint: prayerResearchCheckpointSchema.nullable(),
@@ -123,16 +126,43 @@ function evidenceKeys(value: string) {
 const blankSlot: Slot = { identity: null, lyrics: null, images: [], scoreSource: null, reference: null,
   lyricsFailure: "no_search_results", scoreFailure: "no_search_results" };
 
+// The archive is user-edited. Never trust the stored title as proof of identity.
+// Recheck at dispatch and at completion, without persisting a new verified flag.
+export async function verifiedArchiveTracks(input: PrayerGenerationInput, history: ResearchHint[], archive: ArchiveTrack[],
+  read = createPrayerSourceReader(fetch, Date.now() + 3500)) {
+  const targets = prayerResearchHints(input, history);
+  const matches = new Map<number, { lyrics: string; identity: NonNullable<Slot["identity"]> }>();
+  const requested = [...input.beforeSongs, ...input.afterSongs];
+  const exact = (name: string) => name.normalize("NFC").toLowerCase().replace(/\s+/g, "");
+  await Promise.all(archive.map(async ({ index, url }) => {
+    const target = targets[index];
+    const track = lyricTrackUrl(url);
+    if (!target || !track || archive.filter(item => item.index === index).length !== 1 ||
+      target.hints.some(hint => hint.lyricsUrl !== track.href)) return;
+    const page = await read(track.href);
+    if (page.status !== "read" || page.kind !== "song" || !page.lyricsPresent || !page.artist ||
+      exact(page.title) !== exact(songRequest(requested[index]).title) ||
+      (target.artist && !artistMatches(target.artist, page.artist))) return;
+    const parsed = identity.safeParse({ title: page.title, artist: page.artist, album: page.album,
+      composer: page.credits.find(credit => credit.label === "작곡")?.value ?? "",
+      lyricist: page.credits.find(credit => credit.label === "작사")?.value ?? "", version: "" });
+    if (parsed.success && parsed.data.artist && parsed.data.title) matches.set(index, { lyrics: track.href, identity: parsed.data });
+  }));
+  return matches;
+}
+
 /** Discoveries can populate individual slots only after their corresponding validation. */
 export async function reviewPrayerResources(input: PrayerGenerationInput, proposal: ResearchProposal,
   options: {
-    observedUrls: string[]; history: ResearchHint[]; previous?: PrayerResearchCheckpoint; now?: number;
+    observedUrls: string[]; history: ResearchHint[]; archive?: ArchiveTrack[]; previous?: PrayerResearchCheckpoint; now?: number;
     read?: ReturnType<typeof createPrayerSourceReader>; verifyScores: (songs: ScoreSong[]) => Promise<boolean[]>;
     onObservation?: (event: Record<string, number | string | boolean>) => void;
   }): Promise<PrayerResearchCheckpoint> {
   const verifiedAt = new Date(options.now ?? Date.now()).toISOString();
   const read = options.read ?? createPrayerSourceReader();
   const hints = prayerResearchHints(input, options.history);
+  const archived = !options.previous && options.archive?.length
+    ? await verifiedArchiveTracks(input, options.history, options.archive, read) : undefined;
   const observed = new Set([...options.observedUrls, ...hints.flatMap(({ hints }) => hints.flatMap((hint) => [hint.lyricsUrl, hint.scoreSourceUrl]))].flatMap(evidenceKeys));
   const requested = [...input.beforeSongs, ...input.afterSongs];
   const candidates = new Map<number, ResearchProposal["songs"][number]>();
@@ -147,7 +177,8 @@ export async function reviewPrayerResources(input: PrayerGenerationInput, propos
   let pageCount = 0;
   async function inspect(index: number) {
     const started = Date.now();
-    const prior = options.previous?.songs[index] ?? blankSlot;
+    const match = archived?.get(index);
+    const prior = options.previous?.songs[index] ?? (match ? { ...blankSlot, ...match, lyricsFailure: null } : blankSlot);
     const slot = { ...prior, reference: prior.reference ? publicScoreReference(prior.reference.url) : null };
     const row = candidates.get(index);
     const target = songRequest(requested[index]);
@@ -160,7 +191,7 @@ export async function reviewPrayerResources(input: PrayerGenerationInput, propos
       return { slot: { ...slot, lyricsFailure: "ambiguous_song", scoreFailure: "ambiguous_song" } as Slot, score: null };
     }
     let checkedLyrics = 0;
-    let cacheHit = false;
+    let cacheHit = Boolean(match);
     if (!slot.lyrics) {
       const lyrics = [...new Set([...references.map((item) => item.lyricsUrl), ...(row?.lyricsUrls ?? [])]
         .map((value) => lyricTrackUrl(value)?.href).filter((href): href is string => Boolean(href)))]
@@ -292,10 +323,15 @@ export function missingPrayerResources(state: PrayerResearchCheckpoint) {
   });
 }
 
-export function prayerResourceSearchInput(input: PrayerGenerationInput, history: ResearchHint[], previous?: PrayerResearchCheckpoint) {
+export function prayerResourceSearchInput(input: PrayerGenerationInput, history: ResearchHint[], previous?: PrayerResearchCheckpoint,
+  archive?: Awaited<ReturnType<typeof verifiedArchiveTracks>>) {
   const missing = previous ? missingPrayerResources(previous) : [];
   const targets = prayerResearchHints(input, history).flatMap((target) => {
-    if (!previous) return [{ ...target, resources: ["lyrics", "score"] }];
+    if (!previous) {
+      const confirmedIdentity = archive?.get(target.index)?.identity;
+      return confirmedIdentity ? [{ ...target, artist: confirmedIdentity.artist, confirmedIdentity, resources: ["score"] }]
+        : [{ ...target, resources: ["lyrics", "score"] }];
+    }
     const needed = missing.find((entry) => entry.index === target.index);
     if (!needed) return [];
     const confirmed = previous.songs[target.index].identity;

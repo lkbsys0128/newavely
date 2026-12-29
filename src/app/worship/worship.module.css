@@ -569,9 +569,8 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
 .rewriteDialog [data-fallback] { scroll-margin:20px; border-inline-start:3px solid var(--gold); padding-inline-start:14px; }
 .rewriteDialog .fallbackLabel { display:block; margin-bottom:8px; color:var(--review); line-height:1.5; }
 
-/* Service team: navigation, Sunday, then one list of work and its current state. */
-.board[data-team="service"] {
-  --service-gap: 12px;
+/* Shared worship team masthead: navigation, Sunday and cue sheet. */
+.board:is([data-team="service"], [data-team="music"]) {
   .workspaceNav { border: 0; margin: 0 0 12px; }
   .workspaceNav a, .workspaceNav .teamPicker { color: var(--secondary-ink); font-weight: 500; }
   .workspaceNav a:hover, .teamPicker:hover { color: var(--interaction-ink); }
@@ -633,6 +632,16 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
   .workspaceMeta a svg { color: var(--highlight-ink); }
   .workspaceMeta a:hover { text-decoration: underline; text-underline-offset: 4px; }
   .workspaceMeta small:first-of-type { margin-inline-start: auto; }
+  @media (max-width: 370px) {
+    .workspaceHeader { grid-template-columns: minmax(0, 1fr) 35%; }
+    .workspaceHeader h1 { font-size: 1.625rem; }
+    .workspaceMeta { gap: 0 10px; }
+  }
+}
+
+/* Service team: one list of work and its current state. */
+.board[data-team="service"] {
+  --service-gap: 12px;
   .section { margin-top: 18px; }
   .teamSectionHeading { padding-bottom: 14px; border-bottom: 0; }
   .teamSectionHeading h2 { font-size: 1.18rem; letter-spacing: -.025em; padding: 0; }
@@ -675,10 +684,7 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
   }
   @media (max-width: 370px) {
     --service-gap: 8px;
-    .workspaceHeader { grid-template-columns: minmax(0, 1fr) 35%; }
-    .workspaceHeader h1 { font-size: 1.625rem; }
     .rowAction { gap: 4px; max-width: 7rem; }
-    .workspaceMeta { gap: 0 10px; }
     .status { padding-inline: 6px; }
   }
   .adsHint {

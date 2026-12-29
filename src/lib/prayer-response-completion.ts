@@ -69,7 +69,7 @@ export async function completePrayerResponse(requestId: string, input: PrayerGen
     const context = await client.rpc("get_prayer_resource_research", { p_id: requestId, p_token: requestToken });
     if (context.error?.code === "P0001") return true;
     if (context.error) throw new Error("prayer-resource-context-unavailable");
-    const { history, usage: totals, checkpoint } = prayerResearchContextSchema.parse(context.data);
+    const { history, archive, usage: totals, checkpoint } = prayerResearchContextSchema.parse(context.data);
     if (await report("running", prayerProgressMessages.validation)) return true;
     const reviewParams = { p_id: requestId, p_token: requestToken, p_response_id: claim.data.run_id };
     const begun = await client.rpc("checkpoint_prayer_resource_review", { ...reviewParams, p_checkpoint: null });
@@ -79,7 +79,7 @@ export async function completePrayerResponse(requestId: string, input: PrayerGen
     if (review.pending) return false;
     let state = review.checkpoint ?? (response.proposal
       ? await reviewPrayerResources(input, response.proposal, {
-        previous: checkpoint ?? undefined, observedUrls: response.observedUrls, history,
+        previous: checkpoint ?? undefined, observedUrls: response.observedUrls, history, archive,
         verifyScores: (songs) => review.claimed ? verifyPrayerScoreBatches(config, { songs }, fetch, usage) : Promise.resolve([]),
         onObservation: (details) => console.info("prayer-generation: resource review", { requestId, ...details }),
       })

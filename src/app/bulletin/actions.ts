@@ -5,11 +5,16 @@ import { revalidatePath, updateTag } from "next/cache";
 import { bulletinEditionTag } from "@/lib/supabase/cached-public-read";
 import { createClient } from "@/lib/supabase/server";
 import { bulletinBucket, bulletinImageType, bulletinMaxBytes, canManageBulletin, validBulletinDate } from "@/lib/bulletin";
-import { validBulletinContent } from "@/lib/bulletin-content";
+import { emptyBulletinContent, validBulletinContent } from "@/lib/bulletin-content";
 import { allAnnouncementRows, announcementSpreadsheetId, checkAnnouncementLinks, parseAnnouncementCells, type AnnouncementImport } from "@/lib/bulletin-announcements";
 import { readGoogleSheetTabCells } from "@/lib/google-sheets";
 import { readManagedAnnouncementSnapshot } from "@/lib/supabase/announcement-snapshot";
-import { isSunday } from "@/lib/weekly-worship";
+import { isSunday, shiftWeek } from "@/lib/weekly-worship";
+import { upcomingSunday } from "@/lib/sermons";
+import { seattleDate } from "@/lib/prayer-meetings";
+import { samePrayerListings, prayerName, applyPrayerRoster } from "@/lib/bulletin-prayer-roster";
+import { readOpenPrayerDraft } from "@/lib/bulletin-prayer-server";
+import { bulletinPrayerRoster } from "./prayer-roster";
 
 export async function deleteBulletin(input: { date: string; version: number }): Promise<{ ok: boolean; error?: "invalid" | "forbidden" | "conflict" | "failed" }> {
   try {
@@ -88,6 +93,25 @@ export async function saveWebBulletin(input: { title: string; date: string; cont
     if (!user) return { ok: false, message: "로그인이 필요합니다." };
     const { data: member } = await supabase.from("members").select("role,status").eq("auth_user_id", user.id).maybeSingle();
     if (!canManageBulletin(member) && !(await readIndividualAccess(supabase)).includes(input.publish ? "publish" : "bulletin")) return { ok: false, message: "주보 권한을 확인해주세요." };
+    // The normal editor never assigns a prayer leader for an open worship week.
+    // Verify the submitted edition before the user-scoped RPC rechecks its version.
+    const sunday = upcomingSunday(seattleDate());
+    if (input.date === sunday || input.date === shiftWeek(sunday, 1)) {
+      const snapshot = await readOpenPrayerDraft(input.date);
+      if (snapshot) {
+        const { draft } = snapshot;
+        if ((draft?.version ?? 0) !== input.version) return { ok: false, message: "주보가 변경되었습니다. 다시 열어주세요." };
+        let prior = draft?.content;
+        if (!prior && (prayerName(input.content, "current") || prayerName(input.content, "next"))) {
+          const rotation = await bulletinPrayerRoster();
+          if ("error" in rotation) return { ok: false, message: "기도자 순번을 다시 확인해 주세요." };
+          prior = applyPrayerRoster(emptyBulletinContent(), input.date, rotation.data);
+        }
+        if (prior && !samePrayerListings(prior, input.content)) {
+          return { ok: false, message: "대표기도자는 예배 준비에서 변경해 주세요." };
+        }
+      }
+    }
     const result = await supabase.rpc("save_web_bulletin", { p_title: input.title, p_date: input.date, p_content: input.content, p_version: input.version, p_publish: input.publish });
     if (result.error) return { ok: false, message: result.error.code === "P0001" ? result.error.message : "저장하지 못했습니다. 연결 및 DB 설정을 확인해주세요." };
     revalidatePath("/bulletin");

@@ -31,8 +31,8 @@ group by b.id,b.public;
 node --test test/approved-slide*.test.mjs src/app/worship/announcements/*.test.mjs
 ```
 
-- DB 130번의 SHA-256은 `12b37d49d57c68f21d34fa724902d5c63cba0d4398ce59ccad0ee179c6202cf1`로 테스트 원장과 같았다. 재검토 시 main, 열린 PR, 테스트 원장의 마지막 번호와 해시를 다시 비교한다. 131번은 main의 순 편성 저장 보호에 사용됐다. 132번도 선점됐다면 적용 전에 이번 신규 파일과 관련 참조만 함께 조정한다.
-- 승인 검토 키는 `132_approved_slides_v2.sql:c1fc0aa757f4f9d28c0a3fff4f918cbbd0fd524071bb4f2ab17cf0b66b9026a2`이다. 보호된 스키마 및 트리거가 포함돼 저장소의 자동 승인 범위를 벗어난다. 담당자가 SQL을 검토한 뒤 기존 역할 체험 DB 승인 절차를 거쳐야 한다. 자동 승인 설정이나 원장을 임의로 바꾸지 않는다.
+- `132_approved_slides_v2.sql`은 #537을 통해 main에 포함됐다. 테스트 DB의 132번 이력과 동일한 파일이다. 기존 설치에 다시 실행하거나 번호를 바꾸지 않는다.
+- 132번 파일의 SHA-256은 `c1fc0aa757f4f9d28c0a3fff4f918cbbd0fd524071bb4f2ab17cf0b66b9026a2`이다. 신규 SQL이 필요하면 기존 승인 및 이력 검토 절차를 따른다.
 - 빈 DB는 `db/schema.sql`만 적용한다. 131번까지 적용된 DB에는 `db/132_approved_slides_v2.sql`만 단일 트랜잭션으로 적용한다. 배포 전에 설치된 http 확장의 위 서명, 실행 권한, HTTP 타임아웃을 확인한다. SQL 적용만으로는 버킷, 발신, 웹훅, 외부 호출이 생기지 않는다.
 - 전체 저장소에서 lint, 타입 검사, 빌드, 접근성 검사와 Deno 환경의 `deno check supabase/functions/nw-ads-v2/index.ts`를 별도로 실행한다. 웹 앱의 TypeScript 대상에서는 Deno 전용 폴더를 제외했다. 로컬 테스트는 PGlite 0.5.15와 Auth 및 Storage 대역을 사용한다. 실제 플랫폼의 세션, SMTP, 네트워크, 썸네일 코덱 및 배포 권한은 격리 Preview에서 다시 확인한다.
 

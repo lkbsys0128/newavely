@@ -3,7 +3,7 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, Trash2, Plus } from "lucide-react";
-import { changePrayerItemType, prayerItemTypes, selectPrayerSource, type PrayerEditEntry } from "@/lib/prayer-editor";
+import { changePrayerItemType, prayerItemTypes, selectPrayerSource, toPrayerEditEntry, type PrayerEditEntry } from "@/lib/prayer-editor";
 import { PrayerLinkEditor } from "@/components/prayer-link-editor";
 import { parseBibleLink } from "@/lib/bible-links";
 import { useRef, useState } from "react";
@@ -11,6 +11,7 @@ import { useLanguage } from "./language-provider";
 import { MemberAvatar } from "./member-avatar";
 import { assignPrayerLeader, findPrayerLeader, prayerLine, searchPrayerLeaders, type PrayerLeader } from "@/lib/prayer-leaders";
 import { PrayerLeaderPicker } from "./prayer-leader-picker";
+import { ArchiveButton } from "./prayer-song-archive";
 
 type Props = { entry: PrayerEditEntry; index: number; pending: boolean; onlyRow: boolean; leaders: PrayerLeader[];
   onChange: (entry: PrayerEditEntry) => void; onDelete: () => void };
@@ -58,6 +59,7 @@ function PrayerDetail({ entry, index, pending, leaders, onChange }: Omit<Props, 
 }
 
 export function PrayerEditRow({ entry, index, pending, onlyRow, onChange, onDelete, leaders }: Props) {
+  const { t } = useLanguage();
   function setLinkMode(url: string, mode: "auto" | "image" | "external") {
     const sourceModes = { ...entry.sourceModes };
     if (mode === "auto") delete sourceModes[url]; else sourceModes[url] = mode;
@@ -83,6 +85,11 @@ export function PrayerEditRow({ entry, index, pending, onlyRow, onChange, onDele
       ? <PrayerDetail entry={entry} index={index} pending={pending} leaders={leaders} onChange={onChange} />
       : <label><span className="prayer-mobile-label">찬양 제목 · 내용</span><textarea aria-label={`${index + 1}번 내용`} rows={2} value={entry.detail} maxLength={500} disabled={pending}
         onChange={(event) => onChange({ ...entry, detail: event.target.value })} /></label>}
+      {entry.kind === "찬양" && <ArchiveButton disabled={pending} label={t("prayerGenerationSong").replace("{count}", String(index + 1))}
+        choose={({ entry: song }) => {
+          if ((entry.detail.trim() || entry.sourceUrl || entry.additionalSourceUrls?.some(Boolean)) && !window.confirm(t("songArchiveReplace"))) return;
+          onChange(toPrayerEditEntry(song, entry.key));
+        }} />}
       {entry.kind === "묵상/나눔" || entry.kind === "찬양" || entry.sourceUrl ? <PrayerLinkEditor url={entry.sourceUrl} text={entry.sourceLabels?.[entry.sourceUrl ?? ""]}
         displayMode={entry.sourceModes?.[entry.sourceUrl ?? ""]} onDisplayModeChange={(mode) => setLinkMode(entry.sourceUrl ?? "", mode)}
         bible={entry.kind === "묵상/나눔" || Boolean(parseBibleLink(entry.sourceUrl))} disabled={pending} label={`${index + 1}번`}

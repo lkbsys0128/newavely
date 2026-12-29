@@ -40,7 +40,7 @@ test("two isolated Gmail envelopes reject v1, wrong project, modified or unauthe
 });
 
 const migration=read("db/132_approved_slides_v2.sql","utf8");
-const bootstrap=read("db/schema.sql","utf8").split("-- 132_approved_slides_v2.sql\n").at(-1);
+const bootstrap=read("db/schema.sql","utf8");
 const date="2026-12-27", version="a".repeat(64), actor=randomUUID();
 const rows=[{title:"환영",body:"함께 예배합니다",phase:"start",url:"",category:""},
   {title:"공지",body:"공지 본문",phase:"other",url:"",category:""},
@@ -70,7 +70,9 @@ begin
  return query select 202;
 end $$;`;
 test("132 matches bootstrap, RLS denies clients, retry, copy binding, delivery and restore preserve verified files",async t=>{
-  assert.equal(bootstrap,migration);
+  // Newer migrations may follow 132. Check its marker and exact bytes once.
+  assert.ok(bootstrap.includes("-- 132_approved_slides_v2.sql\n" + migration));
+  assert.equal(bootstrap.indexOf(migration), bootstrap.lastIndexOf(migration));
   const db=new PGlite();
   t.after(async()=>db.close());
   const query=async(sql,...params)=>(await db.query(sql,params)).rows;

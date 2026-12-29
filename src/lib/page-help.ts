@@ -89,8 +89,8 @@ const guides = {
     ["한마디", "등록 멤버들과 나누고 싶은 짧은 글을 남기세요.", "Updates", "Share a short update with registered members."],
     ["계정 설정", "로그인 계정과 개인정보처리방침을 확인하세요.", "Account", "Check your sign-in email and the privacy policy."]),
   "/feedback": guide("피드백", "Feedback",
-    ["작성", "작성 화면에서 종류를 고르고 제목과 내용을 적어 보내세요.", "Compose", "Choose a category, add a title and message, then send."],
-    ["처리 상태", "목록에서 보낸 글과 처리 상태를 확인하세요.", "Status", "Return to the list to check progress."]),
+    ["메시지 보내기", "종류를 고르고 제목과 내용을 적어 관리자에게 보내세요.", "New message", "Choose a category, add a title and details, then send it to the administrators."],
+    ["처리 상태", "목록에서 상태를 고르거나 검색한 뒤 항목을 펼쳐 본문과 처리 메모를 확인하세요.", "Status", "Filter or search the list, then expand a request to read its details and response note."]),
   "/privacy": guide("개인정보처리방침", "Privacy policy",
     ["정보 확인", "궁금한 항목을 펼쳐 어떤 정보를 왜 사용하는지 확인하세요.", "Data use", "Review what information is used and why."],
     ["보관과 문의", "보관 기간과 개인정보 관련 요청 방법을 살펴보세요.", "Retention", "Find retention periods and how to make a privacy request."]),
@@ -139,6 +139,9 @@ const guides = {
   "/role-lab": guide("역할 체험", "Role preview",
     ["체험 시작", "체험 환경에서 역할과 계정을 선택해 해당 화면을 확인하세요.", "Start", "Select a role and account in the preview environment."],
     ["운영 복귀", "확인을 마치면 운영 사이트로 돌아가는 링크를 누르세요.", "Return", "Use the return link to go back to the live site."]),
+  "/worship/song-archive": guide("찬양 아카이브", "Song archive",
+    ["곡 찾기", "곡 제목을 검색하고 곡을 선택해 예배 날짜별 송폼을 펼치세요.", "Find a song", "Search by title and select a song to expand its forms by service date."],
+    ["원본 확인", "각 버전의 ‘원본 탭’을 눌러 Google 문서에서 전체 콘티를 확인하세요.", "Check the source", "Open the source tab for any version to check the full setlist in Google Docs."]),
   "/worship/cue": guide("예배 큐시트", "Service cue sheet",
     ["진행 시간", "시애틀 기준 시작 시각 아래에 소요 시간(분:초)이 표시됩니다. 주보 시간이 없으면 오후 2시를 기준으로 합니다.", "Timing", "Duration (min:sec) appears under the Seattle start time. The default service starts at 2 PM."],
     ["준비 순서", "준비 순서에서 원본을 확인하세요. 수정은 각 자료에서 하고, 확정된 광고는 광고 상세에서 펼쳐 보세요.", "Sources", "Open Preparation order to check each source. Expand Announcement details for confirmed notices."]),
@@ -210,6 +213,9 @@ function announcementGuide(mode?: string) {
   return guide("주간 광고", "Weekly announcements", ...tips);
 }
 
+const prayerTip: Tip = ["대표기도", "‘예배 준비’에서만 이름을 바꿀 수 있어요. 주보와 큐시트에서는 이름 옆 화살표로 이동하세요.",
+  "Prayer leader", "Edit the prayer leader in worship prep. Use the arrow by the name on the bulletin or cue sheet."];
+
 const statusTip: Tip = ["상태 변경", "업무를 펼쳐 진행 상태를 고르고 ‘상태 저장’을 누르세요. 담당자와 인계 메모도 남길 수 있어요.",
   "Change status", "Expand a task, choose a status and save. You can also add an assignee and handoff note."];
 
@@ -222,7 +228,7 @@ function serviceTask(task: string | null, edit: boolean) {
     if (!edit) return guides.service;
     return guide("예배운영팀", "Service team",
       ["찬양 가사", "곡을 눌러 순서와 반복 횟수를 확인하고 ‘가사 TXT’로 파일을 받으세요.", "Song lyrics", "Select a song to check repeats and order, then use the TXT button to download."],
-      ["예배 자료", "광고를 먼저 확정하고 광고 슬라이드와 주보를 마무리하세요.", "Materials", "Make sure announcements are approved before finalizing announcement slides and the bulletin."],
+      prayerTip,
       statusTip);
   }
   const topic = guide(title[0], title[1],
@@ -241,7 +247,9 @@ export function pageHelp(path: string, query: Query, items: readonly NavItem[], 
     const view = query.get("view");
     if (view === "member-home" && !["guest", "pending"].includes(query.get("state") ?? "")) return guides["/"];
     if (view === "web-bulletin" || view === "member-bulletin") return guides["/bulletin"];
+    if (view === "feedback") return guides["/feedback"];
   }
+  if (path === "/feedback/preview") return guides["/feedback"];
   const member = items.some(item => item.href === "/profile");
   if (path === "/worship/preview" && query.get("cue")==="1") return guides["/worship/cue"];
   if (path.startsWith("/bulletin/sermon/")) return guides.sermonText;
@@ -258,8 +266,8 @@ export function pageHelp(path: string, query: Query, items: readonly NavItem[], 
     if (query.get("task") === "script") return mode === "edit" ? withTip(guides.script, scriptEditorTip) : guides.script;
     if (query.get("task") === "sermon") return mode === "edit" ? withTip(guides.sermon, statusTip) : guides.sermon;
     if (mode === "manage") return guide("이번 주 예배 준비", "Worship preparation",
-      ["담당자 설정", "시작·마지막 주일과 업무를 선택하고 등록 멤버를 검색해 배정하세요.", "Assign a member", "Choose a Sunday range and task, then search for a linked member."],
-      ["변경·해제", "기간과 업무를 다시 선택해 담당자를 바꾸거나 배정을 해제하세요.", "Change an assignment", "Select the dates and task again to replace or remove the assignee."],
+      ["담당자 설정", "기간과 업무를 선택해 담당자를 배정·변경·해제하세요.", "Assign a member", "Choose the Sunday range and task to assign, replace or remove a member."],
+      prayerTip,
       ["사회자", "담당자는 배정 기간에 지난 주일의 공개 대본도 읽을 수 있어요.", "Hosts", "Hosts can also read past published scripts while assigned."]);
     return guides["/worship"];
   }

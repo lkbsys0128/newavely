@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronRight, Music2, Pencil, Plus, Trash2, RefreshCw, X } from "lucide-react";
 import { cancelPrayerGeneration, getPrayerGenerationJob, listOwnPrayerGenerationJobs, startPrayerGeneration } from "@/app/prayer/generation-actions";
-import { maxPrayerSongs, type GenerationJob, type PrayerReplacement } from "@/lib/prayer-generation";
+import { maxPrayerSongs, prayerGenerationInputSchema, type GenerationJob, type PrayerReplacement } from "@/lib/prayer-generation";
+import { archiveDraft, type ArchivedSong } from "@/lib/prayer-song-archive";
+import { ArchiveButton } from "./prayer-song-archive";
 import { EditOptions } from "./action-tools";
 import { useLanguage } from "./language-provider";
 import { startVisiblePolling } from "@/lib/visible-polling";
@@ -13,7 +15,7 @@ import { AiGenerationProgress } from "./ai-generation-progress";
 import { prayerProgressStageIndex, prayerProgressSteps, prayerRegenerationProgressSteps, type AiProgressState } from "@/lib/ai-generation-progress";
 import { prayerDraftIssueText } from "@/lib/prayer-resource-issues";
 
-type Draft = { eventDate: string; beforeSongs: string[]; afterSongs: string[]; replacement?: PrayerReplacement; savedDraft?: GenerationJob["draft"] };
+type Draft = { eventDate: string; beforeSongs: string[]; afterSongs: string[]; replacement?: PrayerReplacement; savedDraft?: GenerationJob["draft"]; fromArchive?: boolean };
 type Submission = Draft & { requestId: string };
 type Notice = { message: string; error?: boolean };
 const serverActions = { cancelPrayerGeneration, getPrayerGenerationJob, listOwnPrayerGenerationJobs, startPrayerGeneration };
@@ -50,6 +52,8 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
   const targetId = regeneration?.target.id;
   const targetVersion = regeneration?.target.version;
   const [draft, setDraft] = useState<Draft>(() => emptyDraft(today, regeneration));
+  const [picks, setPicks] = useState<Record<"beforeSongs" | "afterSongs", (ArchivedSong | undefined)[]>>({ beforeSongs: [], afterSongs: [] });
+  const hasPicks = picks.beforeSongs.some(Boolean) || picks.afterSongs.some(Boolean);
   const [jobs, setJobs] = useState<GenerationJob[]>([]);
   const [job, setJob] = useState<GenerationJob | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -226,6 +230,7 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
   }
 
   function newRequest(copy?: GenerationJob) {
+    setPicks({ beforeSongs: [], afterSongs: [] });
     selectedId.current = null; submission.current = null;
     setJob(null); setDraft(copy ? jobDraft(copy) : emptyDraft(today, regeneration));
     setProgressRequest(null);
@@ -233,9 +238,25 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
     setUncertain(false); setNotice(null); setPollNotice("");
   }
 
+  function setSong(group: keyof typeof picks, index: number, value: string, pick?: ArchivedSong) {
+    draftTouched.current = true; submission.current = null;
+    setDraft(current => ({ ...current, [group]: current[group].map((song, i) => i === index ? value : song) }));
+    setPicks(current => ({ ...current, [group]: draft[group].map((_, i) => i === index ? pick : current[group][i]) }));
+  }
+
+  function openArchiveDraft() {
+    const selected = [...draft.beforeSongs.map((_, i) => picks.beforeSongs[i]), ...draft.afterSongs.map((_, i) => picks.afterSongs[i])];
+    const parsed = prayerGenerationInputSchema.safeParse({ eventDate: draft.eventDate,
+      beforeSongs: draft.beforeSongs.filter(song => song.trim()), afterSongs: draft.afterSongs.filter(song => song.trim()) });
+    if (!parsed.success) { setNotice({ error: true, message: t("songArchiveInvalid") }); return; }
+    const titles = [...draft.beforeSongs, ...draft.afterSongs];
+    onEditDraft?.({ ...parsed.data, replacement: regeneration?.target, fromArchive: true,
+      savedDraft: archiveDraft(parsed.data, selected.filter((_, i) => titles[i].trim())) });
+  }
+
   return <section lang={regeneration ? locale : undefined} className="prayer-generation-panel" id="prayer-generation-panel" hidden={!open} aria-labelledby="prayer-generation-title">
     <div className="prayer-generation-heading">
-      <div><h2 id="prayer-generation-title" ref={heading} tabIndex={-1}>{job ? <time dateTime={job.eventDate}>{job.eventDate}</time> : regeneration ? t("prayerRegenerateSongs") : "찬양 선택"}</h2>
+      <div><h2 id="prayer-generation-title" ref={heading} tabIndex={-1}>{job ? <time dateTime={job.eventDate}>{job.eventDate}</time> : regeneration ? t("prayerRegenerateSongs") : t("songArchiveSelect")}</h2>
         </div>
       {onClose ? <button type="button" className="prayer-icon-button" aria-label="자동 생성 닫기" onClick={onClose}><X size={18} /></button> : null}
     </div>
@@ -254,29 +275,35 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
       event.preventDefault(); if (!job && !uncertain) void generate();
     }}>
       <p className="meta prayer-generation-hint">{t(regeneration ? "prayerRegenerateHint" : "prayerResearchVersionHint")}</p>
-      <div className="prayer-generation-date"><label>{regeneration ? t("prayerRegenerateDate") : "기도회 날짜"}<input type="date" required value={shown.eventDate} readOnly={Boolean(regeneration)} disabled={fieldsDisabled} onChange={(event) => {
+      <div className="prayer-generation-date"><label>{regeneration ? t("prayerRegenerateDate") : t("songArchiveDate")}<input type="date" required value={shown.eventDate} readOnly={Boolean(regeneration)} disabled={fieldsDisabled} onChange={(event) => {
         draftTouched.current = true; submission.current = null; setDraft((current) => ({ ...current, eventDate: event.target.value }));
       }} /></label></div>
       <div className="prayer-generation-song-groups">{(["beforeSongs", "afterSongs"] as const).map((group) => <fieldset key={group} disabled={fieldsDisabled}>
         <legend>{t(group === "beforeSongs" ? "prayerGenerationBefore" : "prayerGenerationAfter")}</legend>
         {shown[group].map((_, index) => <div className="prayer-generation-song-row" key={index}><label>{t("prayerGenerationSong").replace("{count}", String(index + 1))}<input required maxLength={120} value={shown[group][index]}
           placeholder={group === "beforeSongs" ? (index === 0 ? "예: 목마른 사슴" : "예: 그 사랑 얼마나") : (index === 0 ? "예: 내 이름 아시죠" : "예: 주의 아름다움은 말로 다")}
-          onChange={(event) => {
+          onChange={event => setSong(group, index, event.target.value)} /></label>
+          <ArchiveButton ai disabled={fieldsDisabled} label={t(group === "beforeSongs" ? "prayerGenerationBefore" : "prayerGenerationAfter") + " " + (index + 1)}
+            choose={song => setSong(group, index, song.entry.detail, song)} />
+          <button type="button" className="prayer-icon-button" title={t("prayerGenerationRemoveSong").replace("{count}", String(index + 1))} aria-label={t("prayerGenerationRemoveSong").replace("{count}", String(index + 1))} disabled={fieldsDisabled || shown.beforeSongs.length + shown.afterSongs.length <= 1} onClick={() => {
             draftTouched.current = true; submission.current = null;
-            const value = event.target.value;
-            setDraft((current) => ({ ...current, [group]: current[group].map((song, i) => i === index ? value : song) }));
-          }} /></label><button type="button" className="prayer-icon-button" title={t("prayerGenerationRemoveSong").replace("{count}", String(index + 1))} aria-label={t("prayerGenerationRemoveSong").replace("{count}", String(index + 1))} disabled={fieldsDisabled || shown.beforeSongs.length + shown.afterSongs.length <= 1} onClick={() => {
-            draftTouched.current = true; submission.current = null;
+            setPicks(current => ({ ...current, [group]: current[group].filter((_, i) => i !== index) }));
             setDraft((current) => ({ ...current, [group]: current[group].filter((_, i) => i !== index) }));
-          }}><Trash2 size={16} /></button></div>)}
+          }}><Trash2 size={16} /></button>
+          {picks[group][index] && <small className="meta">{t("songArchive")} · {picks[group][index]?.date}</small>}</div>)}
         <button type="button" className="secondary-button" disabled={fieldsDisabled || shown.beforeSongs.length + shown.afterSongs.length >= maxPrayerSongs} onClick={() => {
           draftTouched.current = true; submission.current = null;
           setDraft((current) => ({ ...current, [group]: [...current[group], ""] }));
         }}><Plus size={16} />{t("prayerGenerationAddSong")}</button>
       </fieldset>)}</div>
+      {hasPicks && onEditDraft && !uncertain && <div className="prayer-archive-actions" lang={locale}>
+        <button type="button" className="secondary-button" disabled={fieldsDisabled} onClick={openArchiveDraft}>
+          <Pencil size={16} />{t("songArchiveDraft")}</button>
+        <small className="meta">{t("songArchiveHint")}</small>
+      </div>}
       {!job ? <div className="prayer-generation-actions">
         {uncertain ? <button className="primary-button" type="button" disabled={busy || !generationEnabled} onClick={() => void generate()}><RefreshCw size={16} />{pending ? "확인 중" : "같은 요청 다시 확인"}</button>
-          : <button className="primary-button" type="submit" disabled={busy || !generationEnabled}><Music2 size={16} />{regeneration ? t(pending ? "prayerRegeneratePending" : "prayerRegenerateSubmit") : pending ? "요청 접수 중" : "기도회 생성 · 공개"}</button>}
+          : <button className="primary-button" type="submit" disabled={busy || !generationEnabled}><Music2 size={16} />{regeneration ? t(pending ? "prayerRegeneratePending" : "prayerRegenerateSubmit") : t(pending ? "songArchivePending" : "songArchiveGenerate")}</button>}
         {loading ? <span className="meta" role="status">{t("prayerGenerationLoading")}</span> : null}
       </div> : null}
     </form> : null}
