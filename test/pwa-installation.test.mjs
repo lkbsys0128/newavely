@@ -4,6 +4,7 @@ import { test } from "node:test";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url));
 const manifest = JSON.parse(read("src/app/manifest.webmanifest").toString());
+const appleIcon = { src: "/pwa/newavely-v2-apple-180.png", sizes: "180x180", type: "image/png" };
 
 test("install metadata uses the current origin and launches the existing home", () => {
   assert.equal(manifest.id, "/");
@@ -13,13 +14,15 @@ test("install metadata uses the current origin and launches the existing home", 
   assert.equal(manifest.prefer_related_applications, false);
   assert.equal(manifest.name, "Newavely");
   assert.equal(manifest.short_name, "Newavely");
-  assert.deepEqual(manifest.icons.map(({ sizes, purpose }) => [sizes, purpose]), [
-    ["192x192", "any"], ["512x512", "any"], ["512x512", "maskable"],
+  assert.deepEqual(manifest.icons.map(({ src, sizes, purpose }) => [src, sizes, purpose]), [
+    ["/pwa/newavely-v2-192.png", "192x192", "any"],
+    ["/pwa/newavely-v2-512.png", "512x512", "any"],
+    ["/pwa/newavely-v2-maskable-512.png", "512x512", "maskable"],
   ]);
 });
 
 test("each install icon exists as a correctly sized opaque PNG", () => {
-  for (const icon of [...manifest.icons, { src: "/pwa/apple-touch-icon.png", sizes: "180x180", type: "image/png" }]) {
+  for (const icon of [...manifest.icons, appleIcon]) {
     assert.match(icon.src, /^\/pwa\/[a-z0-9-]+\.png$/);
     assert.equal(icon.type, "image/png");
     const png = read(`public${icon.src}`);
@@ -36,7 +39,7 @@ test("root metadata supports iOS without changing viewport zoom or auth", () => 
   const layout = read("src/app/layout.tsx").toString();
   assert.match(layout, /\n  title: "Newavely",/);
   assert.match(layout, /applicationName: "Newavely"/);
-  assert.match(layout, /apple: \{ url: "\/pwa\/apple-touch-icon\.png"/);
+  assert.ok(layout.includes(`apple: { url: "${appleIcon.src}", sizes: "${appleIcon.sizes}", type: "${appleIcon.type}" }`));
   assert.match(layout, /appleWebApp: \{ capable: true, title: "Newavely"/);
   assert.match(layout, /viewportFit: "cover"/);
   assert.doesNotMatch(layout, /maximumScale|userScalable|serviceWorker\.register/);
@@ -47,7 +50,7 @@ test("manifest and PNGs skip only unauthenticated static metadata work; private 
   const middleware = read("middleware.ts").toString();
   const matcherLiteral = middleware.match(/matcher:\s*\[\s*("[^"\n]+")/)[1];
   const matcher = new RegExp(`^${JSON.parse(matcherLiteral)}$`);
-  for (const path of ["/manifest.webmanifest", "/pwa/icon-192.png", "/pwa/apple-touch-icon.png"]) {
+  for (const path of ["/manifest.webmanifest", ...manifest.icons.map(icon => icon.src), appleIcon.src]) {
     assert.equal(matcher.test(path), false, path);
   }
   for (const path of ["/attendance", "/space", "/members", "/api/member-notes", "/manifest.webmanifest/private", "/manifestXwebmanifest"]) {
@@ -62,7 +65,7 @@ test("home screen installation guide shows the actual branded icon to both home 
   const styles = read("src/app/member-space.css").toString();
   const i18n = read("src/lib/i18n.ts").toString();
   assert.match(navigation, /<details className="home-screen-install-guide"/);
-  assert.match(navigation, /src="\/pwa\/icon-192\.png"[^>]+unoptimized/);
+  assert.match(navigation, /src="\/pwa\/newavely-v2-192\.png"[^>]+unoptimized/);
   assert.match(navigation, /iPhone · Safari/);
   assert.match(navigation, /Android · Chrome/);
   assert.match(navigation, /<HomeScreenInstallGuide \/>/);
