@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { generationCookie, sessionCookieOptions } from "@/lib/auth-generation";
 import { NextResponse, type NextRequest } from "next/server";
 import { hasSupabaseEnv, getSupabaseEnv } from "@/lib/supabase/env";
 
@@ -11,6 +12,7 @@ export async function updateSession(request: NextRequest) {
   const { supabaseUrl, supabaseAnonKey } = getSupabaseEnv();
 
   const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
+    ...sessionCookieOptions(supabaseUrl, request.cookies.get(generationCookie)?.value),
     cookies: {
       getAll() {
         return request.cookies.getAll();
