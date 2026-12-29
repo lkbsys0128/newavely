@@ -99,13 +99,7 @@ export function AnnouncementTemplateLibrary({ templates: initial, editor, backHr
   return <div className={`${ui.layout} ${css.library}`} lang={locale}>
     <Link className={`${ui.textAction} ${ui.back}`} href={backHref} prefetch={false}><ArrowLeft size={16} aria-hidden />{t("adsWorkspace")}</Link>
     {preview && <p className={css.muted}>{t("adsDemo")}</p>}
-    <header className={ui.header}>
-      <h1>{t("adsTemplates")}</h1>
-      {editor && <button type="button" className={ui.compactAction} disabled={pending}
-        onClick={() => select({ row: { ...emptyAnnouncement }, revision: 0 })}>
-        <Plus size={16} aria-hidden /><span className={ui.buttonLabel}>{t("adsNewTemplate")}</span>
-      </button>}
-    </header>
+    <header className={ui.header}><h1>{t("adsTemplates")}</h1></header>
     <form className={css.search} onSubmit={e => { e.preventDefault(); run("search"); }}>
       <label className={ui.field}>{t("adsSearch")}
         <input type="search" value={query} onChange={e => setQuery(e.target.value)} maxLength={120} />
@@ -143,7 +137,13 @@ export function AnnouncementTemplateLibrary({ templates: initial, editor, backHr
     </details>}
 
     <section className={css.saved} aria-label={t("adsSavedTemplates")}>
-      <div className={ui.sectionTitle}><h2>{t("adsSavedTemplates")} <small>{count}</small></h2></div>
+      <div className={`${ui.sectionTitle} ${css.savedHeader}`}>
+        <h2>{t("adsSavedTemplates")} <small>{count}</small></h2>
+        {editor && <button type="button" className={ui.textAction} disabled={pending}
+          onClick={() => select({ row: { ...emptyAnnouncement }, revision: 0 })}>
+          <Plus size={16} aria-hidden /><span className={ui.buttonLabel}>{t("adsNewTemplate")}</span>
+        </button>}
+      </div>
       {templates.length === 0 ? <p className={ui.empty}>{t("adsNoTemplates")}</p> : <ul className={ui.list}>
         {templates.map(template => <AnnouncementListEntry key={template.id} row={template.row_data}>
           {editor && <button type="button" className={ui.iconAction} disabled={pending} title={t("adsEdit")}
