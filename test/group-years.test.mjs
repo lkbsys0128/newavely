@@ -42,6 +42,15 @@ test("year archive, protected roles, stale drafts and atomic transition", {timeo
     assert.ok(schema.includes(welcomeLeaders));
     assert.ok(schema.indexOf(welcomeLeaders)>schema.indexOf(recovery));
     await db.transaction(tx=>tx.exec(welcomeLeaders));
+    const saveGuard=read("db/131_group_year_draft_save_guard.sql");
+    assert.ok(schema.indexOf(saveGuard)>schema.indexOf(welcomeLeaders));
+    assert.equal(schema.indexOf(saveGuard),schema.lastIndexOf(saveGuard));
+    const planBefore=await get("to_jsonb(p) from app_private.group_year_plan p");
+    await db.transaction(tx=>tx.exec(saveGuard));
+    assert.deepEqual(await get("to_jsonb(p) from app_private.group_year_plan p"),planBefore);
+    // PGlite alone accepts an UPDATE without a WHERE clause. Check the installed SQL too.
+    const body=await get("prosrc from pg_proc where oid='app_private.manage_group_year(int,uuid,text,text,jsonb,text,text[])'::regprocedure");
+    assert.match(body,/update\s+app_private\.group_year_plan\s+set\s+draft\s*=\s*p_rows[^;]*\bwhere\s+singleton\s*=\s*true\s+and\s+revision\s*=\s*p_revision\s*;/i);
     await db.exec("update app_private.space_policy set enabled=true");
     for (const role of ["anon","authenticated","service_role"]) {
       assert.equal(await get("has_function_privilege($1,'app_private.manage_group_year(int,uuid,text,text,jsonb,text,text[])','EXECUTE')",[role]),false);
@@ -78,7 +87,10 @@ test("year archive, protected roles, stale drafts and atomic transition", {timeo
     await assert.rejects(save(first,[...rows,rows[0]]),/invalid/);
     await assert.rejects(save(first,[{id:inactive,group:"A",duty:"member"}]),/invalid/);
     const incomplete=await save(first,rows.slice(1));
+    assert.notEqual(incomplete.revision,first.revision);
+    assert.deepEqual(incomplete.draft,rows.slice(1));
     await assert.rejects(save(first,rows),/stale/);
+    assert.deepEqual((await view()).draft,incomplete.draft);
     await assert.rejects(activate(incomplete),/owner required/);
     await login(owner);
     await assert.rejects(activate(incomplete),/invalid/);
