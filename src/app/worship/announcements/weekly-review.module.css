@@ -35,7 +35,7 @@
 .items { margin-block-start: 14px; }
 .toolbar { position: relative; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 8px; border-bottom: 1px solid var(--line); }
 .toolbar > span { padding-block: 12px; }
-.tools { display: flex; margin-inline-start: auto; }
+.tools { max-width: 100%; margin-inline-start: auto; }
 .tools summary, .templates summary { list-style: none; }
 .tools summary::-webkit-details-marker, .templates summary::-webkit-details-marker { display: none; }
 .tools[open] { flex: 1 0 100%; margin-inline-start: 0; }
