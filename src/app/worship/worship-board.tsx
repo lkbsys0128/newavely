@@ -422,6 +422,8 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
           <Link href={cueHref(day, previewParams)} prefetch={false} onNavigate={beforeNavigate}>
             {teamMasthead ? <ListMusic size={18} aria-hidden /> : <Clock3 size={16} aria-hidden />}{t("cueTitle")}
           </Link>}
+        {team === "music" && musicPlan && !preview && <Link href={"/worship/song-archive?date=" + day}
+          prefetch={false} onNavigate={beforeNavigate}><Music2 size={17} aria-hidden />{t("songArchiveTitle")}</Link>}
         {!teamMasthead && teamPicker}
         {service && !!songExports?.songs.length && <a href="#worship-song-files">
           <Music2 size={17} aria-hidden />{t("worshipMusicExports")}
