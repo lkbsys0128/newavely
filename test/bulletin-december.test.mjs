@@ -85,6 +85,7 @@ test("opening praise starts collapsed only when it has songs, in either language
     assert.equal(toggle.is("[open]"), false);
     assert.equal(toggle.find("summary .web-bulletin-sequence").text(), "02");
     assert.equal(toggle.find("summary .web-bulletin-standing").text(), "*");
+    assert.equal(toggle.find('summary .web-bulletin-standing[role="img"]').attr("aria-label"), "bulletinStand");
     assert.equal(toggle.find("summary .web-bulletin-person").text(), locale === "ko" ? "뉴웨이브 찬양팀" : "Newave Worship Team");
     assert.equal(toggle.find(".web-bulletin-row-content p").text(), locale === "ko" ? praise.body : praise.en.body.value);
     assert.equal($(".web-bulletin-worship div.web-bulletin-order p").text(), "ResponseSending");

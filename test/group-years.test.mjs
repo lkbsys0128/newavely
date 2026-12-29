@@ -33,12 +33,22 @@ test("year archive, protected roles, stale drafts and atomic transition", {timeo
     await db.exec("insert into attendance_events(title,event_date) values ('순모임','2026-01-04')");
     await db.query("insert into attendance_records(event_id,member_id,status,note) select id,$1,'present','private' from attendance_events",[student]);
     await db.transaction(tx=>tx.exec(migration));
+    const recovery=read("db/129_restore_group_year.sql");
+    assert.ok(schema.includes(recovery));
+    assert.ok(schema.indexOf(recovery)>schema.indexOf(read("db/128_worship_cue.sql")));
+    await db.transaction(tx=>tx.exec(read("db/128_worship_cue.sql")));
+    await db.transaction(tx=>tx.exec(recovery));
     await db.exec("update app_private.space_policy set enabled=true");
-    for (const signature of ["read_group_year(uuid)", "manage_group_year(int,uuid,text,text,jsonb,text,text[])"]) {
+    for (const role of ["anon","authenticated","service_role"]) {
+      assert.equal(await get("has_function_privilege($1,'app_private.manage_group_year(int,uuid,text,text,jsonb,text,text[])','EXECUTE')",[role]),false);
+      assert.equal(await get("has_function_privilege($1,'app_private.group_restore_basis(jsonb,jsonb)','EXECUTE')",[role]),false);
+    }
+    for (const signature of ["restore_group_year(uuid,uuid,text)","read_group_year(uuid)", "manage_group_year(int,uuid,text,text,jsonb,text,text[])"]) {
       for (const role of ["anon","authenticated","service_role"]) {
         assert.equal(await get("has_function_privilege($1,$2,'EXECUTE')",[role,signature]),role==="authenticated");
       }
     }
+    const undo=(state,id=state.restore?.archive,confirm="2026")=>get("restore_group_year($1,$2,$3)",[id,state.revision,confirm]);
     const prayers=()=>get("my_group_prayers($1,$1,'group_prayers','{}')",[student]);
     const view=()=>get("read_group_year()");
     const archive=id=>get("read_group_year($1)",[id]);
@@ -79,6 +89,8 @@ test("year archive, protected roles, stale drafts and atomic transition", {timeo
     const denied=await save(await view(),rows.map(r=>r.id===other?{...r,duty:"assistant"}:r));
     await assert.rejects(activate(denied),/invalid/);
     const approved=await save(denied,rows);
+    assert.equal(approved.restore,null);
+    await assert.rejects(undo(approved,first.archives[0].id),/stale/);
     await login(student);
     await assert.rejects(archive(first.archives[0].id),/forbidden/);
     await assert.rejects(activate(approved),/forbidden/);
@@ -113,6 +125,70 @@ test("year archive, protected roles, stale drafts and atomic transition", {timeo
     assert.equal(await get("count(*)::int from attendance_records where note='private'"),1);
     assert.equal(await get("count(*)::int from app_private.inbox_arrivals"),1);
     assert.equal(await get("count(*)::int from audit_logs where action='groups.year.activate'"),1);
+    assert.equal(next.restore.blocked,null);
+    assert.equal(next.restore.excluded,1);
+    assert.equal(next.restore.unassigned,1);
+    assert.equal(next.restore.changes.length,3);
+    assert.equal(next.restore.archive,next.archives.find(a=>a.final).id);
+    await login(admin);
+    assert.equal((await view()).restore,null);
+    await assert.rejects(undo(next),/owner required/);
+    await login(student);
+    await assert.rejects(undo(next),/forbidden/);
+    await login(owner);
+    await assert.rejects(undo(next,first.archives[0].id),/stale/);
+    await assert.rejects(undo(next,next.restore.archive,"2027"),/invalid/);
+    await assert.rejects(undo({...next,revision:approved.revision}),/stale/);
+    // Changes not visible in the new year's active roster are still protected.
+    await db.exec("reset role");
+    await db.query("update members set role='assistant' where id=$1",[inactive]);
+    await login(owner);
+    assert.equal((await view()).restore.blocked,"changed");
+    await assert.rejects(undo(next),/stale/);
+    await db.exec("reset role");
+    await db.query("update members set role='member' where id=$1",[inactive]);
+    await db.exec("create trigger fail_restore before update of active_year on app_private.group_year_plan for each row execute function fail_transition()");
+    await login(owner);
+    await assert.rejects(undo(next),/stop switch/);
+    assert.deepEqual(await view(),next);
+    await db.exec("reset role; drop trigger fail_restore on app_private.group_year_plan");
+    await login(owner);
+    const back=await undo(next);
+    assert.equal(back.year,2026);
+    assert.equal(back.restore,null);
+    assert.equal(back.archives.length,3);
+    assert.equal(back.archives.filter(a=>a.beforeRestore).length,1);
+    assert.equal(back.archives.filter(a=>a.reversed).length,1);
+    assert.deepEqual(back.groups,approved.groups);
+    assert.deepEqual(back.members,approved.members);
+    assert.deepEqual(back.draft,approved.draft);
+    assert.deepEqual(back.names,approved.names);
+    assert.equal(back.stale,false);
+    assert.deepEqual(await archive(first.archives[0].id),snapshot);
+    assert.equal(await get("group_id from members where id=$1",[inactive]),oldGroup);
+    assert.equal(await get("group_id from members where id=$1",[leader]),protectedGroup);
+    assert.equal(await get("count(*)::int from get_public_dashboard_groups()"),2);
+    await assert.rejects(undo(next),/stale/);
+    await login(student);
+    assert.equal((await prayers()).items.length,0);
+    await db.exec("reset role");
+    assert.equal(await get("count(*)::int from app_private.group_prayers where member=$1",[student]),1);
+    assert.equal(await get("count(*)::int from attendance_records where note='private'"),1);
+    assert.equal(await get("count(*)::int from app_private.inbox_arrivals"),1);
+    assert.equal(await get("count(*)::int from audit_logs where action='groups.year.restore'"),1);
+    await login(owner);
+    const again=await activate(back);
+    assert.notEqual(again.restore.archive,next.restore.archive);
+    assert.notEqual(again.groups[0].id,next.groups[0].id);
+    await assert.rejects(undo(again,next.restore.archive),/stale/);
+    const second=await undo(again);
+    assert.equal(second.archives.length,5);
+    const third=await activate(second);
+    const future=await save(third,rows);
+    assert.equal(future.restore.blocked,"draft");
+    await assert.rejects(undo(future),/stale/);
+    await assert.rejects(undo(third),/stale/);
+    assert.deepEqual((await view()).draft,rows);
   } finally {await db.close();}
 });
 
@@ -136,4 +212,56 @@ test("manual planning keeps namesakes distinct, saves empty groups and requires 
   const refreshed=prepareDraft({...data,members:[...data.members,{id:"3",role:"member"}],names:["A"],draft:draft.rows});
   assert.equal(review(data,refreshed).missing,1);
   assert.equal(review(data,refreshed).held,1);
+});
+
+test("restore posts only the selected closing, plan version and typed year", async () => {
+  const calls = [], invalidations = [];
+  let result = { data: { year: 2026 } };
+  const supabase = { rpc: async (name, params) => { calls.push([name,params]); return result; } };
+  const load = appModuleLoader({mocks:{
+    "@/lib/supabase/request-auth": { getRequestAuth: async () => ({ user: {id:"test"}, supabase }) },
+    "next/cache": { revalidatePath: (...args) => invalidations.push(args) },
+  }});
+  const { manageYear } = load("src/app/groups/years/actions.ts");
+  const input = { action:"restore", archive:crypto.randomUUID(), revision:crypto.randomUUID(), confirm:"2026" };
+  assert.equal(await manageYear({...input,rows:[]}),"error");
+  assert.equal(await manageYear({...input,confirm:""}),"error");
+  assert.equal(calls.length,0);
+  assert.equal((await manageYear(input)).year,2026);
+  assert.equal(calls[0][0],"restore_group_year");
+  assert.deepEqual({...calls[0][1]},{ p_archive:input.archive,p_revision:input.revision,p_confirm:"2026" });
+  result={error:{code:"40001"}};
+  assert.equal(await manageYear(input),"stale");
+  result={error:{code:"42501"}};
+  assert.equal(await manageYear(input),"denied");
+  assert.deepEqual(invalidations,[["/","layout"]]);
+});
+
+test("selecting leaders creates one distinct group each, without changing live members or prior drafts", () => {
+  const {prepareDraft,addLeaderGroups,assignMembers,review,move}=appModuleLoader()("src/lib/group-years.ts");
+  const members = ["김하늘","김하늘","박서준","이예림","윤선우","강유나"].map((name,i) => ({
+    name,id:String(i),role:i===4?"welcome":"member",status:i===5?"new":"active",groupId:null,
+  }));
+  const state = {members,groups:[],owner:true};
+  const empty = prepareDraft(state);
+  const first = addLeaderGroups(empty,members,["1","1","4","5","unknown"]);
+  assert.deepEqual([...first.names],["김하늘 순"]);
+  assert.deepEqual({...first.rows[1]},{id:"1",group:"김하늘 순",duty:"staff"});
+  assert.deepEqual(empty,prepareDraft(state));
+  const placed = assignMembers(first,first.names[0],["0","2","3","3"]);
+  const second = addLeaderGroups(placed,members,["1","0"]);
+  assert.deepEqual([...second.names],["김하늘 순","김하늘 순 2"]);
+  assert.equal(placed.rows[0].group,first.names[0]);
+  assert.equal(second.rows[0].group,second.names[1]);
+  assert.equal(second.rows[0].duty,"staff");
+  assert.equal(members[0].role,"member");
+  const held = move(second,"4","","hold");
+  assert.equal(assignMembers(held,"missing",["5"]),held);
+  const done = assignMembers(held,second.names[1],["0","2","4","5"]);
+  assert.deepEqual(done.rows.slice(0,5),held.rows.slice(0,5));
+  assert.equal(review(state,done).ready,true);
+  assert.deepEqual(structuredClone(prepareDraft({...state,names:done.names,draft:done.rows})),structuredClone(done));
+  const full = addLeaderGroups({...empty,names:Array.from({length:99},(_,i)=>String(i))},members,["0","1"]);
+  assert.equal(full.names.length,100);
+  assert.equal(full.rows[1].duty,"member");
 });
