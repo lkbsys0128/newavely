@@ -1,0 +1,249 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync as read} from "node:fs";
+import {createHash, randomUUID} from "node:crypto";
+import {PGlite} from "@electric-sql/pglite";
+import {channel,envelope,match} from "../supabase/functions/nw-ads-v2/channel.ts";
+import {build,prepare} from "../supabase/functions/nw-ads-v2/plan.ts";
+import {planBatch,collectFiles} from "../supabase/functions/nw-ads-v2/slide-batch.ts";
+import {restoreSelection} from "../supabase/functions/nw-ads-v2/slide-history.ts";
+
+const pv="xghrctxjtjnnhnpqvzav", prod="a".repeat(20);
+function env(lane,ref){
+  const obj={NW_SLIDES_LANE:lane, NW_SLIDES_ENABLED:lane,NW_SLIDES_PRODUCTION_REF:prod,
+    SUPABASE_URL:"https://"+ref+".supabase.co"};
+  for(const k of ["PV","PROD"]){
+    obj["NW_SLIDES_"+k+"_FROM"]="sender@gmail.com";
+    obj["NW_SLIDES_"+k+"_TO"]="receiver@gmail.com";
+  }
+  return obj;
+}
+const config=o=>channel(k=>o[k]);
+test("two isolated Gmail envelopes reject v1, wrong project, modified or unauthenticated mail",()=>{
+  const a=config(env("preview",pv)),b=config(env("production",prod));
+  assert.notEqual(a.passwordKey,b.passwordKey);
+  assert.notEqual(a.bucket,b.bucket);
+  for (const obj of [env("production",pv),env("preview",prod),env("testing",pv),
+    {...env("preview",pv),NW_SLIDES_ENABLED:undefined},{...env("preview",pv),ROLE_LAB_ENABLED:"true"},
+    {...env("preview",pv),NW_SLIDES_PV_TO:"a@gmail.com\r\nBcc:x"}]) assert.throws(()=>config(obj));
+  for(const [own,other] of [[a,b],[b,a]]){
+    const id=randomUUID(),mail=envelope(own,id);
+    const event={message:"abcdef123456",from:own.sender,to:own.recipient,inbox:true,googleDkim:true,
+      googleSpf:true,subject:mail.subject,plain:mail.text+"\r\n"};
+    assert.equal(match(own,event),id);
+    assert.equal(match(other,event),null);
+    for(const change of [{plain:mail.text+"!"},{plain:envelope(own,randomUUID()).text},{inbox:false},
+      {subject:mail.subject.replace("v2","v1")},{subject:"Re: "+mail.subject},{message:"ABCD12345678"},
+      {from:own.recipient},{to:own.sender},{googleDkim:false},{googleSpf:false}])
+      assert.equal(match(own,{...event,...change}),null);
+  }
+});
+
+const migration=read("db/132_approved_slides_v2.sql","utf8");
+const bootstrap=read("db/schema.sql","utf8").split("-- 132_approved_slides_v2.sql\n").at(-1);
+const date="2026-12-27", version="a".repeat(64), actor=randomUUID();
+const rows=[{title:"환영",body:"함께 예배합니다",phase:"start",url:"",category:""},
+  {title:"공지",body:"공지 본문",phase:"other",url:"",category:""},
+  {title:"MT",body:"행사 안내",phase:"end",url:"",category:""}];
+const choices=[1,40], full=build(date,1,version,rows,choices);
+function plan(parent=null,positions=[1,2],carry=[]){
+  return {...full,rows:positions.map((n,i)=>({...full.rows[n-1],number:i+1})),
+    bundle:{parent,positions,carry,choices}};
+}
+const digest=s=>createHash("sha256").update(s).digest("hex");
+const msg="ab1234567890";
+const fixture=`
+create role anon; create role authenticated; create role service_role bypassrls;
+create schema app_private; create schema extensions;
+create table public.members(id uuid,auth_user_id uuid,role text,status text,custom_fields jsonb);
+create table public.deleted_auth_users(auth_user_id uuid);
+create table app_private.worship_team_assignments(member_id uuid, team text);
+create table app_private.announcement_weeks(sunday date,revision int,digest text,rows jsonb,source text);
+create table app_private.announcement_approvals(like app_private.announcement_weeks);
+create table public.http_probe(calls int);
+insert into public.http_probe values(0);
+create function extensions.http_post(varchar,varchar,varchar) returns table(status int) language plpgsql as $$
+begin
+ if $1 <> 'https://xghrctxjtjnnhnpqvzav.supabase.co/functions/v1/nw-ads-v2/receive' or
+    $2::jsonb->>'lane'<>'preview' then raise exception 'wrong route'; end if;
+ update public.http_probe set calls=calls+1;
+ return query select 202;
+end $$;`;
+test("132 matches bootstrap, RLS denies clients, retry, copy binding, delivery and restore preserve verified files",async t=>{
+  assert.equal(bootstrap,migration);
+  const db=new PGlite();
+  t.after(async()=>db.close());
+  const query=async(sql,...params)=>(await db.query(sql,params)).rows;
+  const val=async(sql,...args)=>Object.values((await query(sql,...args))[0]??{})[0];
+  await db.exec(fixture);
+  await db.exec("begin;"+migration+"commit;");
+  const job="public.nw_slide_jobs_v2";
+  const insert=async(p=plan(),who=actor,lane="preview",restore=false)=>val(`insert into ${job}
+    (lane,service_day,requested_by,plan,fingerprint,stage,pub,priv,dispatch,finished_at)
+    values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id`,
+    lane,date,who,JSON.stringify(p),digest(lane+date+version+p.bundle.parent),
+    restore?"stored":"queued",restore?"":"public",restore?null:"private",restore?null:randomUUID(),restore?new Date():null);
+  await query("insert into public.members values ($1,$1,'member','care','{}')",actor);
+  await query("insert into app_private.announcement_weeks values ($1,1,$2,$3,'app')",date,version,JSON.stringify(rows));
+  await db.exec("insert into app_private.announcement_approvals select * from app_private.announcement_weeks");
+  await query("insert into app_private.worship_team_assignments values($1,'service')",actor);
+  await t.test("default closed, explicit table and routine grants",async()=>{
+    await assert.rejects(insert(),/SOURCE/);
+    for(const user of ["anon","authenticated","service_role"]){
+      assert.equal(await val("select has_table_privilege($1,'public.nw_slide_jobs_v2','select')",user),user==="service_role");
+      assert.equal(await val("select has_table_privilege($1,'public.nw_slide_jobs_v2','delete')",user),false);
+      assert.equal(await val("select bool_or(has_function_privilege($1,oid,'execute')) from pg_proc where pronamespace='nw_slides_v2'::regnamespace",user),false);
+    }
+    assert.equal(await val("select has_column_privilege('service_role','public.nw_slide_jobs_v2','plan','update')"),false);
+    assert.equal(await val("select relrowsecurity from pg_class where oid='public.nw_slide_jobs_v2'::regclass"),true);
+    await assert.rejects(query("insert into nw_slides_v2.route(lane,project_ref) values('production',$1)",pv));
+    await query("insert into nw_slides_v2.route(lane,project_ref,enabled) values('preview',$1,true)",pv);
+  });
+  await t.test("denies other project, missing permissions, tampered labels and template IDs",async()=>{
+    await assert.rejects(insert(plan(),actor,"production"),/SOURCE/);
+    await assert.rejects(insert(plan(),randomUUID()),/SOURCE/);
+    for(const patch of [{label:"수정"},{pageId:randomUUID()},{text:""},{phase:"end"}]){
+      const p=plan(); Object.assign(p.rows[0],patch);
+      await assert.rejects(insert(p),/SOURCE/);
+    }
+  });
+  const claim=(id,m=msg,l="preview")=>val("select task from nw_slides_v2.claim($1,$2,$3)",l,id,m);
+  const bind=(id,c)=>val("select nw_slides_v2.bind_copy('preview',$1,$2)",id,c);
+  const deliver=(id,c,packet="aaa.bbb.ccc")=>val("select nw_slides_v2.deliver('preview',$1,$2,$3)",id,c,packet);
+  const stop=(id,m)=>val("select nw_slides_v2.stop_job('preview',$1,$2,'EXPORT')",id,m);
+  await db.exec("set role service_role");
+  const j=await insert();
+  await db.exec("reset role");
+  await t.test("one job per parent, uncertain send, changed approval and revoked role",async()=>{
+    await assert.rejects(insert(),/STALE/);
+    await assert.rejects(insert(plan(j)),/BUSY/);
+    await query(`update ${job} set stage='uncertain' where id=$1`,j);
+    assert.equal(await claim(j,msg,"production"),undefined);
+    assert.equal(await claim(j,"BAD"),undefined);
+    await db.exec("update app_private.announcement_approvals set revision=2");
+    assert.equal(await claim(j),undefined);
+    await db.exec("update app_private.announcement_approvals set revision=1; update public.members set status='inactive'");
+    assert.equal(await claim(j),undefined);
+    await db.exec("update public.members set status='active'");
+    assert.equal(await claim(j),j);
+    assert.equal(await claim(j),undefined);
+  });
+  const c=randomUUID();
+  await t.test("single copy, single delivery, exact original rejected",async()=>{
+    assert.equal(await bind(j,full.sourceId),null);
+    assert.equal(await bind(j,c),c);
+    assert.equal(await bind(j,randomUUID()),null);
+    assert.equal(await deliver(j,c,"invalid"),403);
+    assert.equal(await deliver(j,c),202);
+    assert.equal(await deliver(j,c),409);
+    assert.equal(await stop(j,msg),null);
+    assert.equal(await val("select calls from public.http_probe"),1);
+  });
+  const record=(id,n,page,sheetRow)=>({n,page,sheetRow,verified:true,width:1920,height:1080,bytes:100,
+    sha256:digest(id+n),path:id+"/"+String(n).padStart(2,"0")+".png"});
+  const finish=(id,stage,records)=>query(`update ${job} set stage=$2,records=$3 where id=$1`,id,stage,JSON.stringify(records));
+  const load=id=>query(`select * from ${job} where id=$1`,id).then(r=>r[0]);
+  const a=record(j,1,1,1);
+  await t.test("partial failure retains file one and blocks false success",async()=>{
+    await finish(j,"saving",[]);
+    assert.equal((await load(j)).priv,null);
+    assert.equal((await load(j)).dispatch,null);
+    await assert.rejects(finish(j,"stored",[a]),/INCOMPLETE/);
+    for(const patch of [{width:1},{path:"../01.png"},{verified:false},{n:0},{page:5},{bytes:0}])
+      await assert.rejects(finish(j,"saving",[{...a,...patch}]),/RECORD/);
+    await finish(j,"saving",[a]);
+    await assert.rejects(finish(j,"saving",[]),/RECORD/);
+    await finish(j,"failed",[a]);
+    await assert.rejects(finish(j,"queued",[]),/STATE/);
+  });
+  const files=collectFiles(await load(j),prepare(rows,choices));
+  const batch=planBatch("retry",choices,choices,files);
+  assert.deepEqual(batch.positions,[2]);
+  const p=plan(j,batch.positions,batch.carry);
+  const forged=structuredClone(p); forged.bundle.carry[0].sha="0".repeat(64);
+  await assert.rejects(insert(forged),/CARRY/);
+  const j2=await insert(p);
+  assert.equal(await claim(j2),undefined);
+  assert.equal(await claim(j2,msg+"1"),j2);
+  const c2=randomUUID();
+  assert.equal(await bind(j2,c2),c2);
+  assert.equal(await deliver(j2,c2),202);
+  await finish(j2,"saving",[]);
+  await finish(j2,"stored",[record(j2,1,40,3)]);
+  const ok=collectFiles(await load(j2),prepare(rows,choices));
+  assert.deepEqual(ok.map(f=>[f.n,f.job,f.slot]),[[1,j,1],[2,j2,1]]);
+  await t.test("re-render then restore by reference, no dispatch or new upload",async()=>{
+    const j3=await insert(plan(j2,[2],[ok[0]]));
+    assert.equal(await claim(j3,msg+"2"),j3);
+    const c3=randomUUID(); await bind(j3,c3); await deliver(j3,c3);
+    await finish(j3,"saving",[]); await finish(j3,"stored",[record(j3,1,40,3)]);
+    const next=restoreSelection(collectFiles(await load(j3),prepare(rows,choices)),choices,ok[1]);
+    const restore=plan(j3,[2],next.carry);restore.bundle.restoredFrom=j2;
+    const j4=await insert(restore,actor,"preview",true);
+    assert.equal(await claim(j4,msg+"3"),undefined);
+    assert.deepEqual(collectFiles(await load(j4),prepare(rows,choices)),ok);
+    assert.equal(await val("select calls from public.http_probe"),3);
+    const j5=await insert(plan(j4)); await claim(j5,msg+"4");
+    assert.equal(await stop(j5,msg+"4"),j5);
+    assert.equal(await stop(j5,msg+"4"),null);
+    assert.equal((await load(j5)).priv,null);
+    const j6=await insert(plan(j5));
+    assert.equal(await claim(j6,msg+"5"),j6);
+    const copy=randomUUID();
+    await bind(j6,copy);
+    await db.exec("drop function extensions.http_post(varchar,varchar,varchar)");
+    assert.equal(await deliver(j6,copy),0);
+    assert.equal(await deliver(j6,copy),409);
+    assert.equal(await stop(j6,msg+"5"),null);
+    assert.equal(await val("select nw_slides_v2.expire_job('preview',$1)",j6),null);
+    await db.exec("update nw_slides_v2.route set enabled=false");
+    await assert.rejects(insert(plan(j5)),/SOURCE/);
+  });
+});
+
+test("SMTP sends one fixed envelope, no network, no resend after ambiguous DATA",async()=>{
+  const {smtp}=await import("../supabase/functions/nw-ads-v2/smtp.ts");
+  const envVars=env("preview",pv), route=config(envVars);
+  const old=globalThis.Deno;
+  let connects=0, closed=0;
+  const sent=[];
+  const pending=[220,250,235,250,250,354];
+  globalThis.Deno={env:{get:k=>k===route.passwordKey?"A".repeat(16):undefined},
+    connectTls:async({hostname,port})=>{
+      connects++;assert.equal(hostname,"smtp.gmail.com");assert.equal(port,465);
+      return {close(){closed++},async write(bytes){
+        const str=new TextDecoder().decode(bytes);
+        if(!str.startsWith("AUTH "))sent.push(str);
+        return bytes.length;
+      },async read(bytes){
+        const code=pending.shift();
+        if(!code)return null;
+        const data=new TextEncoder().encode(code+" ok\r\n");bytes.set(data);return data.length;
+      }};
+    }};
+  try{
+    const id=randomUUID();
+    await assert.rejects(smtp(route,id),/SMTP/);
+    assert.equal(connects,1);assert.equal(closed,1);
+    const body=sent.at(-1);
+    assert.ok(body.includes("Subject: "+route.title+id+"\r\n"));
+    assert.ok(body.endsWith("\r\n\r\n"+route.marker+id+"\r\n.\r\n"));
+    await assert.rejects(smtp(route,id+"\r\nBcc: test"),/ID/);
+    assert.equal(connects,1);
+  } finally { if(old===undefined)delete globalThis.Deno;else globalThis.Deno=old; }
+});
+
+test("rendered worker instructions use one project and one literal lane for every operation", async()=>{
+  const {execFileSync}=await import("node:child_process");
+  for(const [lane,ref] of [["preview",pv],["production",prod]]){
+    const vars=env(lane,ref),c=config(vars);
+    const body=execFileSync(process.execPath,["scripts/render-slides-webhook.mjs"],{
+      encoding:"utf8",env:{...vars,NODE_NO_WARNINGS:"1"}});
+    assert.ok(body.includes(c.title+"J")&&body.includes(c.marker+"J"));
+    assert.ok(body.includes(ref)&&!body.includes(ref===pv?prod:pv));
+    for(const op of ["claim","bind_copy","deliver","stop_job"])
+      assert.ok(body.includes("nw_slides_v2."+op+"('"+lane+"','J',"));
+    assert.ok(body.includes("where lane='"+lane+"' and id='J'"));
+    assert.ok(!body.includes("{{"));
+  }
+});
