@@ -1,98 +1,159 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Download, ExternalLink, Layers, RefreshCw } from "lucide-react";
+import { Download, ExternalLink, Layers, RefreshCw, RotateCcw, X, ZoomIn } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
-import { slideAction, type SlideJob, type SlideResponse, type SlideInput } from "./slide-action";
+import { slideAction, type SlideResponse, type SlideInput } from "./slide-action";
+import type { Intent } from "./slide-batch";
 import css from "./weekly-review.module.css";
 import ui from "./slide-output.module.css";
 
-const stopped = ["stored","failed","expired","uncertain"];
-export function ApprovedSlides({ day, revision }: { day:string; revision:number }) {
-  const {t} = useLanguage();
-  const [info, setInfo] = useState<SlideResponse>();
-  const [job, setJob] = useState<SlideJob>();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<SlideResponse["error"]>();
-  const [choices, setChoices] = useState<number[]>([]);
-  const lock = useRef(false);
-  const active = !!job && !stopped.includes(job.stage);
-  const refresh = useCallback(async (action:"week"|"status")=>{
+type Submit=Extract<SlideInput,{action:"submit"}>;
+const copyLink=(id:string)=>"https://www.miricanvas.com/v2/ko/design2/"+id;
+export function ApprovedSlides({day,revision}:{day:string;revision:number}){
+  const {t,locale}=useLanguage();
+  const ko=locale==="ko";
+  const [board,setBoard]=useState<SlideResponse>();
+  const [choices,setChoices]=useState<number[]>([]);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState<SlideResponse["error"]>();
+  const [zoom,setZoom]=useState(0);
+  const [confirm,setConfirm]=useState<Submit>();
+  const lock=useRef(false);
+  const preview=useRef<HTMLDialogElement>(null);
+  const review=useRef<HTMLDialogElement>(null);
+  const stage=board?.stage;
+  const active=stage==="active"||stage==="uncertain";
+  const original=board?.items?.map(x=>x.templateNumber)??[];
+  const dirty=choices.filter((c,i)=>c!==original[i]).length;
+  const files=board?.files??[];
+  const total=original.length;
+  const missing=total-files.length;
+  const issue=!choices.length||choices.includes(0)||choices.length!==new Set(choices).size||board?.items?.some(i=>i.flagged);
+  const disabled=busy||active||!!issue||!!error;
+  const refresh=useCallback(async (tick=false)=>{
     if(lock.current)return;
     lock.current=true;
-    try {
-      const result = await slideAction({date:day,revision,action});
-      if(result.error) {
-        setError(result.error);
-        if(result.error==="changed"||result.error==="denied"){ setInfo(undefined);setJob(undefined); }
+    try{
+      if(tick){
+        const next=await slideAction({date:day,revision,action:"tick"});
+        if(next.stage===stage&&next.id===board?.id&&!next.error){setError(undefined);return;}
+      }
+      const data=await slideAction({date:day,revision,action:"board"});
+      if(data.error||!data.items){
+        setError(data.error??"failed");
+        if(data.error==="changed"||data.error==="denied"){setBoard(undefined);setChoices([]);}
         return;
       }
-      if(action==="week" && result.items){
-        setInfo(result);
-        setChoices(result.items.map(x=>x.templateNumber));
-      }
-      setJob(result.jobs?.[0]);
-      setError(undefined);
-    } catch {setError("failed");} finally {lock.current=false;}
-  },[day,revision]);
+      setBoard(data);setChoices(data.items.map(i=>i.templateNumber));setError(undefined);
+    }catch{setError("failed");}finally{lock.current=false;}
+  },[day,revision,stage,board?.id]);
   useEffect(()=>{
-    const id=window.setTimeout(()=>void refresh("week"),0);
+    if(board)return;
+    const id=window.setTimeout(()=>void refresh(),0);
     return ()=>window.clearTimeout(id);
-  },[refresh]);
+  },[refresh,board]);
   useEffect(()=>{
     if(!active)return;
-    const tick=()=>{if(!document.hidden)void refresh("status");};
-    const id=window.setInterval(tick,30000);
-    document.addEventListener("visibilitychange",tick);
-    return ()=>{window.clearInterval(id);document.removeEventListener("visibilitychange",tick);};
+    const poll=()=>{if(!document.hidden)void refresh(true);};
+    const id=window.setInterval(poll,30000);
+    document.addEventListener("visibilitychange",poll);
+    return ()=>{window.clearInterval(id);document.removeEventListener("visibilitychange",poll);};
   },[active,refresh]);
-  async function act(input:SlideInput, single?:number) {
-    if(lock.current)return;
-    lock.current=true; setBusy(true); setError(undefined);
+  async function run(input:Submit){
+    if(lock.current||disabled)return;
+    lock.current=true;setBusy(true);
     try{
-      const r=await slideAction(input);
-      if(r.error){setError(r.error);return;}
-      if(r.job)setJob(r.job);
-      if(job && r.urls)await (await import("./slide-files")).downloadSlides(day,job,r.urls,single);
-    }catch{ setError("failed"); }finally{lock.current=false;setBusy(false);}
+      const data=await slideAction(input);
+      if(data.error||!data.id){setError(data.error??"failed");return;}
+    }catch{setError("failed");return;}
+    finally{lock.current=false;setBusy(false);}
+    await refresh();
   }
-  const issue = !choices.length || choices.includes(0) || choices.length!==new Set(choices).size || info?.items?.some(i=>i.flagged);
-  const blocked = error==="denied" || error==="changed";
+  function submit(intent:Intent,single?:number){
+    const req:Submit={date:day,revision,action:"submit",parent:board?.id??null,choices,intent,single};
+    if(intent==="render"){setConfirm(req);review.current?.showModal();}
+    else void run(req);
+  }
+  async function download(single?:number){
+    if(!board?.id||lock.current)return;
+    lock.current=true;setBusy(true);setError(undefined);
+    try{
+      const res=await slideAction({date:day,revision,action:"files",parent:board.id,single});
+      if(!res.urls){
+        setError(res.error??"failed");
+        if(res.error==="denied"||res.error==="changed"){setBoard(undefined);setChoices([]);}
+        return;
+      }
+      const list=single?files.filter(f=>f.n===single):files;
+      await (await import("./slide-files")).downloadSlides(day,list,res.urls,single);
+    }catch{setError("failed");}finally{lock.current=false;setBusy(false);}
+  }
+  const progress=error==="limit"?(ko?"24시간 제작 한도에 도달했습니다.":"Daily request limit reached."):
+    error?t(error==="changed"?"slideChanged":error==="denied"?"slideDenied":error==="review"?"slideReview":"slideFail"):
+    !board||busy?t("slideBusy"):
+    stage==="uncertain"?(ko?"발송 확인 중입니다. 중복 요청을 막기 위해 재전송을 보류합니다.":"Delivery is uncertain. Resending is paused."):
+    active?t("slideWait"):issue?t("slideReview"):
+    dirty?(ko?"변경한 서식은 제작 후 미리보기에 반영됩니다.":"Previews reflect saved files until the new render completes."):
+    stage==="stored"?t("slideStored"):
+    stage==="failed"||stage==="expired"?(ko?"미완료 광고만 다시 제작할 수 있습니다.":"Retry only the unfinished slides."):"";
+  const copies=Array.from(new Set(files.map(f=>f.copy)));
+  const big=board?.proofs?.[zoom];
   return <section id="approved-slides" className={ui.panel} aria-labelledby="slides-heading">
-    <div className={css.listHeading}>
+    <header className={ui.head}>
       <h2 id="slides-heading">{t("slideHead")} <small>Preview · v{revision}</small></h2>
-      <button disabled={busy} onClick={()=>void refresh("week")}><RefreshCw size={15}/>{t("slideRefresh")}</button>
+      <button disabled={busy} onClick={()=>void refresh()}><RefreshCw size={15}/>{t("slideRefresh")}</button>
+    </header>
+    <div className={ui.actions}>
+      <span role="status" aria-live="polite">{progress} {total>0&&<b>{files.length} / {total}</b>}</span>
+      {stage==="stored"&&missing===0&&<button className={css.primary} disabled={busy} onClick={()=>void download()}>
+        <Download size={16}/>{t("slideZip")}</button>}
+      {copies.length===1&&<a href={copyLink(copies[0])} target="_blank" rel="noreferrer">{t("slideCopy")}<ExternalLink size={14}/></a>}
     </div>
-    <p>{t("slideInfo")}</p>
-    {info?.items && <details open={!!issue}>
-      <summary>{t("slideTemplate")} · {choices.length}</summary>
-      {info.items.map((item,i)=><label key={item.number}>
-        <span>{item.number}. {item.label} {item.flagged && t("slideCheck")}</span>
-        <select value={choices[i]} disabled={active||busy} onChange={e=>{
-          const value=Number(e.target.value);
-          setChoices(prev=>prev.map((v,j)=>i===j?value:v));
-        }}>
-          <option value={0}>{t("slidePick")}</option>
-          {info.templates?.map(n=><option key={n} value={n}>{t("slideTemplate")} {n}</option>)}
-        </select>
-      </label>)}
-    </details>}
-    <div role="status" aria-live="polite">
-      {error?t(error==="changed"?"slideChanged":error==="denied"?"slideDenied":error==="review"?"slideReview":"slideFail"):
-        busy?t("slideBusy"):issue&&info?t("slideReview"):!info?t("slideBusy"):null}
-      {job && !blocked && <p>{active?t("slideWait"):job.stage==="stored"?t("slideStored"):t("slideFail")} · {job.count}/{job.total}</p>}
-    </div>
-    {info && !active && <button className={css.primary} disabled={busy||!!issue||blocked}
-      onClick={()=>void act({date:day,revision,action:"start",choices})}><Layers size={17}/>{t("slideStart")} · {choices.length}</button>}
-    {job && !blocked && <div className={ui.output}>
-      {job.copy && <a href={"https://www.miricanvas.com/v2/ko/design2/"+job.copy} target="_blank" rel="noreferrer">{t("slideCopy")}<ExternalLink size={15}/></a>}
-      {job.stage==="stored" && <>
-        <button disabled={busy} onClick={()=>void act({date:day,revision,action:"download",id:job.id})}><Download size={16}/>{t("slideZip")}</button>
-        <details><summary>{t("slideFiles")}</summary>
-          {job.files.map(f=><button key={f.n} disabled={busy}
-            onClick={()=>void act({date:day,revision,action:"download",id:job.id},f.n)}>{f.n}. {f.label}<Download size={15}/></button>)}
-        </details>
-      </>}
+    {stage==="empty"&&<p>{t("slideInfo")}</p>}
+    {board&&!active&&<div className={ui.actions}>
+      {stage==="empty"?<button className={css.primary} disabled={disabled} onClick={()=>submit("start")}><Layers size={16}/>{t("slideStart")} · {total}</button>:
+        dirty>0?<button disabled={disabled} className={css.primary} onClick={()=>submit("change")}><Layers size={16}/>{ko?"변경한 광고만 제작":"Render changes"} · {dirty}</button>:
+        missing>0?<button className={css.primary} disabled={disabled} onClick={()=>submit("retry")}><RotateCcw size={16}/>{ko?"미완료 광고만 재시도":"Retry missing"} · {missing}</button>:null}
+      {dirty>0&&<button disabled={busy} onClick={()=>setChoices(original)}>{ko?"서식 변경 취소":"Reset templates"}</button>}
     </div>}
+    <ol className={ui.grid}>
+      {board?.items?.map((item,i)=>{
+        const n=item.number, f=files.find(x=>x.n===n), proof=board.proofs?.[n];
+        const pending=active&&board.working?.includes(n);
+        return <li key={n}>
+          {proof?<button type="button" className={ui.thumb} aria-label={(ko?"확대 · ":"Preview · ")+item.label}
+            onClick={()=>{setZoom(n);preview.current?.showModal();}}>
+            <Image unoptimized width={480} height={270} src={"data:image/png;base64,"+proof} alt={item.label}/><ZoomIn size={17}/>
+          </button>:<div className={ui.noImage}>{pending?t("slideWait"):f?(ko?"PNG 미리보기 준비 중":"Preview pending"):
+            stage==="empty"?t("slideTemplate")+" "+(choices[i]||"–"):(ko?"미완료":"Incomplete")}</div>}
+          <div className={ui.name}><span>{String(n).padStart(2,"0")}</span><strong>{item.label}</strong>
+            {item.flagged&&<small>{t("slideCheck")}</small>}</div>
+          <select disabled={busy||active} aria-label={item.label+" · "+t("slideTemplate")} value={choices[i]??0}
+            onChange={e=>{const c=Number(e.target.value);setChoices(prev=>prev.map((v,k)=>k===i?c:v));}}>
+            <option value={0}>{t("slidePick")}</option>
+            {Object.entries(board.templates??{}).map(([k,label])=><option key={k} value={k}>{k} · {label}</option>)}
+          </select>
+          {f&&<div className={ui.row}>
+            <button aria-label={item.label+" PNG"} disabled={busy} onClick={()=>void download(n)}><Download size={15}/>PNG</button>
+            {copies.length>1&&<a href={copyLink(f.copy)} target="_blank" rel="noreferrer" aria-label={item.label+" "+t("slideCopy")}><ExternalLink size={16}/></a>}
+            <button disabled={disabled||!!dirty} onClick={()=>submit("render",n)}><RotateCcw size={14}/>{ko?"다시 제작":"Remake"}</button>
+          </div>}
+        </li>;
+      })}
+    </ol>
+    {board&&<p>{ko?"서식을 바꾸면 선택한 광고만 새 사본에서 제작합니다. PNG와 ZIP은 예배 순서로 정리됩니다.":"Changed slides use a fresh copy. Files follow the service order."}</p>}
+    <dialog ref={preview} className={ui.lightbox} aria-label={t("slideHead")}>
+      <div className={ui.head}><strong>{zoom}. {board?.items?.[zoom-1]?.label}</strong>
+        <button aria-label={ko?"닫기":"Close"} onClick={()=>preview.current?.close()}><X size={20}/></button></div>
+      {big&&<Image src={"data:image/png;base64,"+big} unoptimized width={480} height={270} alt={board?.items?.[zoom-1]?.label??""}/>}
+    </dialog>
+    <dialog ref={review} className={ui.ask} aria-label={t("slideStart")}>
+      <strong>{board?.items?.[(confirm?.single??1)-1]?.label}</strong>
+      <p>{ko?"이 광고 하나만 같은 서식으로 다시 제작할까요? 기존 파일은 보존됩니다.":"Render this slide again with the same template? The old file will be preserved."}</p>
+      <div className={ui.actions}><button onClick={()=>review.current?.close()}>{ko?"취소":"Cancel"}</button>
+        <button className={css.primary} disabled={disabled} onClick={()=>{review.current?.close();if(confirm)void run(confirm);}}>{ko?"한 장 다시 제작":"Render one slide"}</button></div>
+    </dialog>
   </section>;
 }

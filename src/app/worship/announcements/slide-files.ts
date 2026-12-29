@@ -1,5 +1,3 @@
-import type { SlideJob } from "./slide-action";
-
 const crc = Uint32Array.from({length:256}, (_, i) => {
   for (let j=0;j<8;j++) i = (i >>> 1) ^ (i & 1 ? 0xedb88320 : 0);
   return i;
@@ -42,15 +40,15 @@ export function pngZip(files: { name:string; data:ArrayBuffer }[]) {
   return new Blob([...body,...index,end.buffer],{type:"application/zip"});
 }
 
-export async function downloadSlides(date:string, job:SlideJob, urls:string[], single?:number) {
-  if(job.stage!=="stored" || urls.length!==job.total || urls.length!==job.files.length) throw Error();
+export async function downloadSlides(date:string, assets:import("./slide-batch").SlideAsset[], urls:string[], single?:number) {
+  if(!assets.length || urls.length!==assets.length || (single!==undefined && assets.length!==1)) throw Error();
   const files=[];
-  for (const f of job.files) {
-    if(single && f.n!==single) continue;
+  for (const [i,f] of assets.entries()) {
+    if(f.n!==(single??i+1)||!Number.isInteger(f.slot)||f.slot<1||f.slot>16)throw Error();
     const n=String(f.n).padStart(2,"0");
-    const url=new URL(urls[f.n-1]);
-    if(url.origin!==process.env.NEXT_PUBLIC_SUPABASE_URL ||
-       url.pathname!=="/storage/v1/object/sign/nw-miri-pv-1227-v3/"+job.id+"/"+n+".png") throw Error();
+    const url=new URL(urls[i]);
+    if(url.origin!==process.env.NEXT_PUBLIC_SUPABASE_URL || url.username || url.password ||
+       url.pathname!=="/storage/v1/object/sign/nw-miri-pv-1227-v3/"+f.job+"/"+String(f.slot).padStart(2,"0")+".png") throw Error();
     const r=await fetch(url,{redirect:"error",credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer"});
     if(!r.ok || !r.headers.get("content-type")?.startsWith("image/png")) throw Error();
     const data=await r.arrayBuffer();

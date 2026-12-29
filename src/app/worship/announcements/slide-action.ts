@@ -8,22 +8,22 @@ import { canUseSlidePreview, slideOrigin } from "./slide-access";
 const base = z.object({
   date: z.string().refine(isSunday), revision: z.number().int().positive(),
 });
+const single = z.number().int().min(1).max(16);
 const request = z.discriminatedUnion("action", [
-  base.extend({ action: z.literal("week") }).strict(),
-  base.extend({ action: z.literal("status") }).strict(),
-  base.extend({ action: z.literal("start"), choices: z.array(z.number().int().min(1).max(53)).min(1).max(16) }).strict(),
-  base.extend({ action: z.literal("download"), id: z.uuid() }).strict(),
+  base.extend({ action: z.literal("board") }).strict(),
+  base.extend({ action: z.literal("tick") }).strict(),
+  base.extend({ action: z.literal("submit"), parent:z.uuid().nullable(),
+    intent:z.enum(["start","change","retry","render"]), single:single.optional(),
+    choices:z.array(z.number().int().min(1).max(53)).min(1).max(16) }).strict(),
+  base.extend({ action: z.literal("files"), parent:z.uuid(), single:single.optional() }).strict(),
 ]);
 export type SlideInput = z.infer<typeof request>;
-export type SlideFile = { n: number; label: string; sha: string; bytes: number };
-export type SlideJob = {
-  id: string; stage: string; count: number; total: number; copy: string | null;
-  files: SlideFile[]; created: string;
-};
 export type SlideResponse = {
+  id?: string|null; stage?: "empty"|"stored"|"failed"|"active"|"uncertain"|"expired";
   items?: {number:number;label:string;templateNumber:number;flagged:boolean}[];
-  templates?: number[]; jobs?: SlideJob[]; job?: SlideJob; urls?: string[];
-  error?: "denied" | "changed" | "review" | "failed";
+  templates?: Record<string,string>; files?: import("./slide-batch").SlideAsset[];
+  working?: number[]; proofs?:Record<string,string>; urls?:string[];
+  error?: "denied" | "changed" | "review" | "failed" | "limit";
 };
 
 export async function slideAction(input: SlideInput): Promise<SlideResponse> {
@@ -44,6 +44,6 @@ export async function slideAction(input: SlideInput): Promise<SlideResponse> {
     if (result.ok) return await result.json();
     if ([401,403].includes(result.status)) return { error: "denied" };
     const code = (await result.json()).error;
-    return { error: code === "SOURCE" ? "changed" : ["REVIEW","LIMIT"].includes(code) ? "review" : "failed" };
+    return { error: code === "SOURCE" ? "changed" : code==="LIMIT" ? "limit" : code==="REVIEW" ? "review" : "failed" };
   } catch { return { error: "failed" }; }
 }
