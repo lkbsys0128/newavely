@@ -181,6 +181,7 @@
   .tools .search { max-width: none; flex-basis: 100%; }
   .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .compose .formActions button { width: 100%; }
+  .review .formActions { justify-content: flex-start; }
   .detail { padding-inline-start: 8px; }
 }
 
