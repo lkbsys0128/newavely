@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { bibleBooks, buildBibleLink } from "./bible-links";
-import { prayerMeetingSchema, type PrayerEntry } from "./prayer-meetings";
+import { prayerEntrySchema, prayerMeetingSchema, type PrayerEntry } from "./prayer-meetings";
 import { safeSourceUrl } from "./prayer-source-search";
 import { isPrayerLyricsUrl } from "./prayer-resource-links";
 import { prayerProgressMessages, type PrayerProgressStage } from "./ai-generation-progress";
@@ -18,7 +18,17 @@ export const prayerGenerationInputSchema = z.object({
   && input.beforeSongs.length + input.afterSongs.length <= maxPrayerSongs, "찬양은 총 1~8곡을 입력해주세요.");
 const prayerReplacementSchema = z.object({ id: z.string().uuid(), version: z.number().int().min(1).max(2147483647) }).strict();
 export type PrayerReplacement = z.infer<typeof prayerReplacementSchema>;
-export const prayerGenerationRequestInputSchema = prayerGenerationInputSchema.safeExtend({ replacement: prayerReplacementSchema.optional() });
+export const prayerReuseSchema = z.record(z.string().regex(/^[0-7]$/), z.object({
+  date: prayerMeetingSchema.shape.eventDate,
+  entry: prayerEntrySchema.strict().extend({ title: z.literal("찬양"), detail: singleLine(120) }),
+}).strict()).refine(value => Object.keys(value).length > 0);
+export type PrayerReuse = z.infer<typeof prayerReuseSchema>;
+export const prayerGenerationRequestInputSchema = prayerGenerationInputSchema.safeExtend({
+  replacement: prayerReplacementSchema.optional(), reuse: prayerReuseSchema.optional(),
+}).refine(input => {
+  const titles = [...input.beforeSongs, ...input.afterSongs];
+  return Object.entries(input.reuse ?? {}).every(([i, pick]) => titles[Number(i)] === pick.entry.detail);
+});
 export const startPrayerGenerationSchema = prayerGenerationRequestInputSchema.safeExtend({ requestId: z.string().uuid() });
 export type PrayerGenerationInput = z.infer<typeof prayerGenerationInputSchema>;
 export const partialPrayerDraftSchema = z.object({
@@ -40,6 +50,7 @@ export type GenerationJob = {
   progressStage?: PrayerProgressStage;
   meetingId?: string;
   replacement?: PrayerReplacement;
+  reuse?: PrayerReuse;
   createdAt: string;
   updatedAt: string;
   draft?: PartialPrayerDraft;
@@ -119,6 +130,12 @@ export const prayerGenerationResultSchema = z.object({
   notes: z.array(z.string().trim().min(1).max(300)).max(8).default([]),
 }).strict();
 export type PrayerGenerationResult = z.infer<typeof prayerGenerationResultSchema>;
+// Only an explicit selection covering every slot permits a devotional-only result.
+export function researchResultSchema(input: PrayerGenerationInput, reuse?: PrayerReuse) {
+  return reuse && Object.keys(reuse).length === input.beforeSongs.length + input.afterSongs.length
+    ? prayerGenerationResultSchema.extend({ songs: z.array(verifiedSongSchema).length(0) })
+    : prayerGenerationResultSchema;
+}
 
 export const generationCapabilitySchema = {
   requestId: z.string().uuid(),
@@ -129,11 +146,13 @@ export const generationCapabilitySchema = {
 export function prepareGeneratedPrayer(
   input: PrayerGenerationInput,
   candidate: unknown,
-  options: { now?: number; createdAt?: string; requestToken?: string } = {},
+  options: { now?: number; createdAt?: string; requestToken?: string; reuse?: PrayerReuse } = {},
 ): { result: PrayerGenerationResult; entries: PrayerEntry[] } {
-  const result = prayerGenerationResultSchema.parse(candidate);
+  const { reuse } = options;
+  const result = researchResultSchema(input, reuse).parse(candidate);
   if (result.songs.some((song) => !song.scoreImageVerified)) throw new Error("악보 이미지 확인이 필요합니다.");
-  const expected = [...input.beforeSongs, ...input.afterSongs];
+  const titles = [...input.beforeSongs, ...input.afterSongs];
+  const expected = titles.filter((_, i) => !reuse?.[i]);
   if (result.devotional.date !== input.eventDate) throw new Error("말씀 자료의 날짜가 기도회 날짜와 다릅니다.");
   if (result.songs.length !== expected.length || result.songs.some((song, index) => song.requestedTitle !== expected[index])) throw new Error("찬양 순서 또는 요청한 곡이 일치하지 않습니다.");
   const now = options.now ?? Date.now();
@@ -148,12 +167,14 @@ export function prepareGeneratedPrayer(
     const serialized = JSON.stringify(result);
     if (serialized.includes(options.requestToken)) throw new Error("요청 인증 정보는 결과에 포함할 수 없습니다.");
   }
-  const songs = result.songs.map((song): PrayerEntry => ({
+  const fresh = result.songs.map((song): PrayerEntry => ({
     title: "찬양", detail: song.title, sourceUrl: song.lyricsUrl,
     additionalSourceUrls: [song.scoreImageUrl, ...(song.additionalScoreImageUrls ?? [])],
     sourceLabels: { [song.lyricsUrl]: "가사", ...Object.fromEntries([song.scoreImageUrl, ...(song.additionalScoreImageUrls ?? [])]
       .map((url, index, pages) => [url, pages.length === 1 ? "악보" : `악보 ${index + 1}`])) },
   }));
+  let next = 0;
+  const songs = titles.map((_, i) => reuse?.[i]?.entry ?? fresh[next++]);
   const devotional = result.devotional;
   const bibleLink = buildBibleLink(devotional.book, devotional.chapter);
   const entries: PrayerEntry[] = [
@@ -173,7 +194,7 @@ const publicJobSchema = z.object({
   meeting_id: z.string().uuid().nullable().optional(), created_at: z.string(), updated_at: z.string(),
   draft: partialPrayerDraftSchema.nullable().optional(),
   result_summary: z.object({
-    songs: z.array(z.object({ title: z.string(), artist: z.string() })).optional(),
+    songs: z.array(z.object({ title: z.string(), artist: z.string() })).nullish().transform(value => value ?? []),
     passage: z.string().optional(), devotionalTitle: z.string().optional(), notes: z.array(z.string()).optional(),
   }).nullable().optional(),
 });
@@ -181,6 +202,13 @@ const publicJobSchema = z.object({
 /** Explicit projection: never forward DB/provider/capability fields to a browser. */
 export function toGenerationJob(value: unknown): GenerationJob {
   const row = publicJobSchema.parse(value);
+  const reuse = row.input.reuse;
+  if (reuse && row.result_summary) {
+    let next = 0;
+    const fresh = row.result_summary.songs;
+    row.result_summary.songs = [...row.input.beforeSongs, ...row.input.afterSongs].map((title, i) =>
+      reuse[i] ? { title, artist: "" } : fresh[next++]);
+  }
   const progressStage = row.status === "queued" ? "queue" : row.status !== "running" ? undefined
     : row.message === prayerProgressMessages.validation ? "validation" : row.message === prayerProgressMessages.save ? "save" : "research";
   return { id: row.id, eventDate: row.event_date, beforeSongs: row.input.beforeSongs, afterSongs: row.input.afterSongs,
@@ -188,6 +216,7 @@ export function toGenerationJob(value: unknown): GenerationJob {
     createdAt: row.created_at, updatedAt: row.updated_at,
     ...(progressStage ? { progressStage } : {}),
     ...(row.input.replacement ? { replacement: row.input.replacement } : {}),
+    ...(reuse ? { reuse } : {}),
     ...(row.draft ? { draft: row.draft } : {}),
     ...(row.result_summary ? { resultSummary: row.result_summary } : {}) };
 }

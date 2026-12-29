@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { getSupabaseEnv } from "./supabase/env";
 import { createPrayerRequestToken, getPrayerAgentConfig } from "./prayer-agent-server";
 import { createPrayerGenerationHandlers } from "./prayer-generation-callback";
-import { prepareGeneratedPrayer, type PrayerGenerationInput } from "./prayer-generation";
+import { prepareGeneratedPrayer, prayerGenerationRequestInputSchema, type PrayerGenerationInput } from "./prayer-generation";
 import { continuePrayerResponse, getPrayerResponse, triggerPrayerResponse, verifyPrayerScoreBatches, verifyPrayerScoreImages } from "./prayer-responses-client";
 import { preparePartialPrayer } from "./prayer-partial-result";
 import { createPrayerUsageObserver } from "./prayer-usage";
@@ -23,6 +23,8 @@ export async function completePrayerResponse(requestId: string, input: PrayerGen
   if (task.error?.code === "P0001") return true;
   if (task.error || !task.data) throw new Error("prayer-task-unavailable");
   if (!["queued", "running"].includes(task.data.status) || task.data.api_trigger_id !== config.triggerId) return true;
+  // Only the capability-bound DB snapshot is authoritative, including after a workflow resume.
+  const reuse = task.data.input?.reuse ? prayerGenerationRequestInputSchema.parse(task.data.input).reuse : undefined;
   const handlers = createPrayerGenerationHandlers(false);
   const report = async (status: "needs_input" | "failed" | "running", message: string) => {
     const result = await handlers.report({ requestId, requestToken, status, message });
@@ -57,7 +59,7 @@ export async function completePrayerResponse(requestId: string, input: PrayerGen
     const context = await client.rpc("get_prayer_resource_research", { p_id: requestId, p_token: requestToken });
     const saved = prayerResearchContextSchema.safeParse(context.data);
     const partial = saved.success ? saved.data.reviewCheckpoint ?? saved.data.checkpoint : null;
-    if (partial) return saveDraft(assemblePrayerResearch(input, partial).draft);
+    if (partial) return saveDraft(assemblePrayerResearch(input, partial, reuse).draft);
     return report("failed", "생성 제한 시간을 초과했습니다. 자료를 확인한 뒤 다시 요청해주세요.");
   }
   const claim = await client.rpc("claim_prayer_response_result", { p_id: requestId, p_token: requestToken });
@@ -79,12 +81,12 @@ export async function completePrayerResponse(requestId: string, input: PrayerGen
     if (review.pending) return false;
     let state = review.checkpoint ?? (response.proposal
       ? await reviewPrayerResources(input, response.proposal, {
-        previous: checkpoint ?? undefined, observedUrls: response.observedUrls, history, archive,
+        previous: checkpoint ?? undefined, observedUrls: response.observedUrls, history, archive, reuse,
         verifyScores: (songs) => review.claimed ? verifyPrayerScoreBatches(config, { songs }, fetch, usage) : Promise.resolve([]),
         onObservation: (details) => console.info("prayer-generation: resource review", { requestId, ...details }),
       })
       : checkpoint ?? await reviewPrayerResources(input, { songs: [], devotional: null }, {
-        observedUrls: [], history: [], verifyScores: async () => [],
+        observedUrls: [], history: [], reuse, verifyScores: async () => [],
       }));
     if (!review.checkpoint) {
       const reviewed = await client.rpc("checkpoint_prayer_resource_review", { ...reviewParams, p_checkpoint: state });
@@ -92,11 +94,11 @@ export async function completePrayerResponse(requestId: string, input: PrayerGen
       if (reviewed.error) throw new Error("prayer-resource-review-unconfirmed");
       state = prayerResourceReviewSchema.parse(reviewed.data).checkpoint ?? state;
     }
-    const { draft, result } = assemblePrayerResearch(input, state);
+    const { draft, result } = assemblePrayerResearch(input, state, reuse);
     if (result) {
       const manualDraft = { ...draft, issues: [{ entryIndex: input.beforeSongs.length + 2, message: "research:save" }] };
       let prepared;
-      try { prepared = prepareGeneratedPrayer(input, result, { createdAt: task.data.created_at, requestToken }); }
+      try { prepared = prepareGeneratedPrayer(input, result, { createdAt: task.data.created_at, requestToken, reuse }); }
       catch { return saveDraft(manualDraft); }
       if (await report("running", prayerProgressMessages.save)) return true;
       const saved = await client.rpc("complete_prayer_generation_request", {
@@ -106,7 +108,7 @@ export async function completePrayerResponse(requestId: string, input: PrayerGen
       if (saved.error || !saved.data) throw new Error("prayer-resource-save-unconfirmed");
       return true;
     }
-    const pendingResources = missingPrayerResources(state);
+    const pendingResources = missingPrayerResources(state, reuse);
     const mayRetry = !checkpoint && !response.failed && (pendingResources.length > 0 || !state.devotional)
       && totals.researchResponses >= 1 && totals.researchResponses < researchBudget.responses
       && totals.searches + 6 <= researchBudget.searches && totals.outputTokens + 2600 <= researchBudget.outputTokens;
@@ -118,7 +120,7 @@ export async function completePrayerResponse(requestId: string, input: PrayerGen
           scoreFailure: song.scoreFailure === "no_search_results" ? "budget_exhausted" : song.scoreFailure,
         })) };
       }
-      return saveDraft(finalState === state ? draft : assemblePrayerResearch(input, finalState).draft);
+      return saveDraft(finalState === state ? draft : assemblePrayerResearch(input, finalState, reuse).draft);
     }
     // The completed review is durable. Leave the paid POST for the next tick when
     // this invocation cannot leave room for a 20-second dispatch and database commit.
@@ -133,10 +135,13 @@ export async function completePrayerResponse(requestId: string, input: PrayerGen
     if (reserved.data !== true) return false;
     let nextId: string;
     try {
-      const run = await triggerPrayerResponse(config, { requestId, resources: "retry", input: prayerResourceSearchInput(input, history, state) });
+      const run = await triggerPrayerResponse(config, { requestId, resources: "retry", input: prayerResourceSearchInput(input, history, state, undefined, reuse) });
       nextId = run.runId;
     } catch { return saveDraft(draft); }
     return commitResearch(previousId, nextId);
+  }
+  if (reuse && ["tools_required", "completed", "needs_input"].includes(response.status)) {
+    return report("needs_input", "보관함 곡을 유지할 수 없는 응답입니다. 직접 보완해주세요.");
   }
   if (response.status === "tools_required") {
     const previousId = claim.data.run_id;
