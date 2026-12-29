@@ -89,6 +89,8 @@ test("Google exchange refreshes the server layout for note fragments and preserv
     ["/bulletin#notes", "/bulletin?date=2026-12-27#notes", ["reload"], "/bulletin#sharing"],
     ["/prayer#notes", "/prayer#notes", ["reload"], "/links"],
     ["/prayer#notes", "/prayer#notes", ["reload"], "unmount"],
+    ["/prayer#notes", "/prayer#notes", ["reload"], "logout-before"],
+    ["/prayer#notes", "/prayer#notes", ["reload"], "logout-during"],
     ["/prayer#prayer-program", "/prayer#notes", ["reload"], "closed"],
     ["/bulletin?date=2026-12-27#notes", "/bulletin?date=2026-12-27#notes", ["reload"]],
     ["/bulletin#notes", "/bulletin?date=2026-12-27#notes", ["replace:/bulletin?date=2026-12-27#notes"]],
@@ -100,10 +102,12 @@ test("Google exchange refreshes the server layout for note fragments and preserv
     location.reload = () => calls.push("reload");
     location.replace = path => calls.push("replace:" + path);
     let receive, cleanup;
+    const document = { cookie: "" };
+    let exchanges = 0;
     const { GoogleSignIn } = appModuleLoader({
       globals: {
         process: { env: { NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID: "test.apps.googleusercontent.com" } },
-        document: {}, AbortController,
+        document, AbortController,
         window: {
           location,
           history: { state, replaceState(data, _, path) { assert.equal(data, state); calls.push("state:" + path); } },
@@ -121,16 +125,19 @@ test("Google exchange refreshes the server layout for note fragments and preserv
           renderGoogleIdentityButton: async options => { receive = options.onCredential; },
         },
         "@/lib/supabase/browser": { createClient: () => ({ auth: {
-          signInWithIdToken: async () => ({ data: { session: {} } }),
+          signInWithIdToken: async () => { exchanges++; return { data: { session: {} } }; },
         } }) },
       },
     })("src/components/google-sign-in.tsx");
     GoogleSignIn({ returnTo });
+    if (move === "logout-before") document.cookie = "newavely-auth-generation=" + "a".repeat(32);
     receive("fixture", "nonce");
+    if (move === "logout-during") document.cookie = "newavely-auth-generation=" + "a".repeat(32);
     if (move === "unmount") cleanup();
     if (move?.startsWith("/")) location.href = new URL(move, location).href;
     await new Promise(resolve => setImmediate(resolve));
-    assert.deepEqual(calls, ["SIGNED_IN", ...expected], current);
+    assert.equal(exchanges, move === "logout-before" ? 0 : 1);
+    assert.deepEqual(calls, move?.startsWith("logout-") ? expected : ["SIGNED_IN", ...expected], current);
   }
 });
 

@@ -8,6 +8,7 @@ function fixture(cookie = "", blocked = false) {
   const document = { cookie };
   const sync = appModuleLoader({ globals: {
     document,
+    process: { env: { NEXT_PUBLIC_SUPABASE_URL: "https://fixture.supabase.co" } },
     localStorage: { setItem(key, value) {
       if (blocked) throw new Error("storage disabled");
       assert.match(value, /^\d+$/);
@@ -40,6 +41,24 @@ test("guest and member tabs re-read the server session once, never navigate to s
     stop();
     assert.equal(listeners.size, 0);
   }
+});
+
+test("a suspended tab reconciles missed auth changes but not token rotation", () => {
+  const tab = fixture("sb-fixture-auth-token.0=one");
+  tab.document.cookie = "sb-fixture-auth-token.0=two";
+  tab.listeners.get("focus")();
+  assert.deepEqual(tab.calls, []);
+  tab.document.cookie += "; newavely-auth-generation=" + "a".repeat(32);
+  tab.listeners.get("popstate")();
+  assert.deepEqual(tab.calls, ["/"]);
+
+  const guest = fixture("newavely-auth-generation=" + "a".repeat(32));
+  guest.document.cookie += "; sb-fixture-auth-token.0=late";
+  guest.listeners.get("focus")();
+  assert.deepEqual(guest.calls, []);
+  guest.document.cookie += "; sb-fixture-auth-token-" + "a".repeat(32) + ".0=fresh";
+  guest.listeners.get("focus")();
+  assert.deepEqual(guest.calls, ["reload"]);
 });
 
 test("restores cached pages, not ordinary pages; blocked storage uses a credential-free signal", () => {
