@@ -19,6 +19,7 @@ import { PrayerTemplateControls } from "@/components/prayer-template-controls";
 import { DndContext, closestCenter, PointerSensor, KeyboardSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { PrayerEditRow } from "@/components/prayer-edit-row";
+import { PrayerSongArchive } from "./prayer-song-archive";
 import { toPrayerEditEntry } from "@/lib/prayer-editor";
 import type { PrayerLeader } from "@/lib/prayer-leaders";
 import { createPrayerGenerationDraft, mergePrayerRegenerationDraft, prayerRegenerationSongs } from "@/lib/prayer-generation-draft";
@@ -104,6 +105,7 @@ export function PrayerMeetingPage({ meeting, viewer, isAdmin = false, leaders = 
       <button type="button" aria-pressed={creationMode === "ai"} disabled={pending} onClick={() => setCreationMode("ai")}><Sparkles size={17} />{t("createAi")}</button>
       <button type="button" aria-pressed={creationMode === "manual"} disabled={pending} onClick={() => setCreationMode("manual")}><Pencil size={17} />{t("createManual")}</button>
     </div> : null}
+    {canEdit && editorActive && <PrayerSongArchive>
     {canEdit && (creating || regeneration) ? <PrayerGenerationPanel today={regeneration && meeting ? meeting.event_date : today}
       generationEnabled={generationEnabled} open={creationMode === "ai" && (creating || !editing)}
       regeneration={regeneration} onEditDraft={(input) => {
@@ -111,13 +113,13 @@ export function PrayerMeetingPage({ meeting, viewer, isAdmin = false, leaders = 
         setMessage(t("prayerRegenerateStale"));
         return;
       }
-      if (dirty && !window.confirm("작성 중인 내용을 AI 초안으로 바꿀까요?")) return;
+      if (dirty && !window.confirm(t("songArchiveReplaceDraft"))) return;
       const draft = createPrayerGenerationDraft({ eventDate: input.eventDate, beforeSongs: input.beforeSongs, afterSongs: input.afterSongs }, input.savedDraft);
       setDraftIssues(input.savedDraft?.issues.map((issue) => issue.message) ?? (regeneration ? ["research:save"] : []));
       setDate(draft.eventDate);
       setEntries((regeneration && meeting ? mergePrayerRegenerationDraft(meeting.entries, draft.entries) : draft.entries).map((entry, index) => toPrayerEditEntry(entry, `generated-draft-${index}`)));
       setGenerationDraft(true); setCreationMode("manual"); setEditing(true); setDirty(true);
-      setMessage(regeneration ? "" : "아직 저장되지 않은 초안입니다. 가사·악보 링크와 말씀을 확인해 보완한 뒤 저장해주세요. 같은 날짜의 기존 기도회는 덮어쓰지 않습니다.");
+      setMessage(input.fromArchive ? t("songArchiveReview") : regeneration ? "" : "아직 저장되지 않은 초안입니다. 가사·악보 링크와 말씀을 확인해 보완한 뒤 저장해주세요. 같은 날짜의 기존 기도회는 덮어쓰지 않습니다.");
     }} /> : null}
     {regeneration && !editing && message ? <p className="prayer-message" role="alert" lang={locale}>{message}</p> : null}
     {editing && (!creating || creationMode === "manual") ? <form className="management-form prayer-editor" onSubmit={(event) => {
@@ -160,6 +162,7 @@ export function PrayerMeetingPage({ meeting, viewer, isAdmin = false, leaders = 
       <div className="prayer-save-bar"><button className="secondary-button" type="button" disabled={pending} onClick={cancel}><X size={16} />{t("editorCancel")}</button>
         <button className="primary-button" disabled={pending} type="submit"><Save size={16} />{t(pending ? "bulletinEditorSaving" : replacement ? "prayerRegeneratePublish" : "editorSavePublic")}</button></div>
     </form> : null}
+    </PrayerSongArchive>}
     {!editorActive ? (
       <PageViews defaultView="prayer-program" views={[
         { id: "prayer-program", label: "viewPrayerOrder" },
