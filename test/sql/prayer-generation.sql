@@ -9,6 +9,7 @@ do $$ begin
 end $$;
 create role anon;
 create role authenticated;
+create role service_role;
 create schema auth;
 -- Match the two JWT settings used by Supabase, including the newer claims JSON.
 create function auth.uid() returns uuid language sql stable as $$
@@ -711,6 +712,23 @@ begin
   perform test_expect_error(format('select save_prayer_meeting(%L,%s,%L,%L)',target,version,day,request->'draft'->'entries'));
   perform test_expect_error(format('select create_prayer_generation_request(gen_random_uuid(),%L::jsonb,%L)',request->'input',test_token_hash(repeat('x',43))));
 end $$;
+reset role;
+\ir ../../db/133_prayer_song_archive.sql
+set local role authenticated;
+select save_prayer_meeting(null,0,'2001-01-01','[
+  {"title":"기도","detail":"목마른 사슴","sourceUrl":"https://music.bugs.co.kr/track/456"},
+  {"title":"찬양","detail":"목마른사슴","sourceUrl":"https://example.com/private.png","additionalSourceUrls":["https://music.bugs.co.kr/track/123"]},
+  {"title":"찬양","detail":"그 사랑 얼마나","sourceUrl":"https://music.bugs.co.kr/track/1"},
+  {"title":"찬양","detail":"그 사랑 얼마나","sourceUrl":"https://music.bugs.co.kr/track/2"},
+  {"title":"찬양","detail":"내 이름 아시죠","sourceUrl":"https://music.bugs.co.kr/track/3?token=secret"}
+]');
+select save_prayer_meeting(null,0,'2000-01-01','[{"title":"찬양","detail":"목마른 사슴","sourceUrl":"https://music.bugs.co.kr/track/9"}]');
+select create_prayer_generation_request('abcdef12-0000-4000-8000-000000000002',test_generation_input('2001-01-02'),test_token_hash(repeat('z',43)));
+select reserve_prayer_response_dispatch('abcdef12-0000-4000-8000-000000000002',repeat('z',43));
+set local role anon;
+select test_expect_error($cmd$select get_prayer_resource_research('abcdef12-0000-4000-8000-000000000002',repeat('x',43))$cmd$);
+select test_assert(get_prayer_resource_research('abcdef12-0000-4000-8000-000000000002',repeat('z',43))->'archive' =
+  '[{"index":0,"url":"https://music.bugs.co.kr/track/123"}]'::jsonb, 'Archive must only include one unambiguous published track');
 reset role;
 rollback;
 \echo 'Prayer generation capability, permissions, state and save integration tests passed'

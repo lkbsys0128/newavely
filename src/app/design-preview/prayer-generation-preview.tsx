@@ -5,11 +5,10 @@ import { PrayerGenerationPanel } from "@/components/prayer-generation-panel";
 import type { GenerationJob } from "@/lib/prayer-generation";
 import { createPrayerGenerationDraft } from "@/lib/prayer-generation-draft";
 import { PrayerEntryLinks } from "@/components/prayer-entry-links";
+import { PrayerSongArchive } from "@/components/prayer-song-archive";
 
 // This fixture is reachable only through the development-only design-preview route.
-export function PrayerGenerationPreview({ today, state }: { today: string; state?: string }) {
-  const [draft, setDraft] = useState<ReturnType<typeof createPrayerGenerationDraft> | null>(null);
-  const actions = useMemo(() => {
+function previewActions(today: string, state?: string) {
     let job: GenerationJob = {
       id: "aaaaaaaa-0000-4000-8000-000000000001", eventDate: today,
       beforeSongs: ["목마른 사슴", "그 사랑 얼마나"], afterSongs: ["내 이름 아시죠", "주의 아름다움은 말로 다"],
@@ -35,7 +34,16 @@ export function PrayerGenerationPreview({ today, state }: { today: string; state
       startPrayerGeneration: async () => result(),
       cancelPrayerGeneration: async () => { job = { ...job, status: "cancelled", message: "생성 요청을 취소했습니다.", updatedAt: new Date().toISOString() }; return result(); },
     };
-  }, [today, state]);
+}
+
+export function PrayerGenerationPreview({ today, state }: { today: string; state?: string }) {
+  const [draft, setDraft] = useState<ReturnType<typeof createPrayerGenerationDraft> | null>(null);
+  const actions = useMemo(() => previewActions(today, state), [today, state]);
   return draft ? <ol className="prayer-program">{draft.entries.map((entry, index) => <li key={index}>{entry.title}: {entry.detail}<PrayerEntryLinks entry={entry} /></li>)}</ol>
-    : <PrayerGenerationPanel today={today} generationEnabled open onClose={() => {}} actions={actions} onEditDraft={(input) => setDraft(createPrayerGenerationDraft({ eventDate: input.eventDate, beforeSongs: input.beforeSongs, afterSongs: input.afterSongs }, input.savedDraft))} />;
+    : <PrayerSongArchive load={async () => ({ next: null, songs: ["샘플 찬양", "두 번째 찬양", "새로운 아침"].map((detail, i) => ({
+      date: "2026-12-0" + (9 - i), entry: { title: "찬양", detail, sourceUrl: "https://example.com/track",
+        additionalSourceUrls: ["https://example.com/sheet"], sourceLabels: { "https://example.com/track": "가사", "https://example.com/sheet": "악보" } },
+    })) })}>
+      <PrayerGenerationPanel today={today} generationEnabled open onClose={() => {}} actions={actions} onEditDraft={(input) => setDraft(createPrayerGenerationDraft({ eventDate: input.eventDate, beforeSongs: input.beforeSongs, afterSongs: input.afterSongs }, input.savedDraft))} />
+    </PrayerSongArchive>;
 }
