@@ -1727,6 +1727,9 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
     <>
       <header className="topbar group-roster-header" lang={locale}>
         <h1>{t("groupSectionTitle")}</h1>
+        {canManageGroups && <Link href="/groups/years" prefetch={false} className="group-years-link">
+          {locale === "ko" ? "연도별 편성" : "Plan groups"}
+        </Link>}
         {canManageGroups && (
           <IconAction label={t("groupSectionAdd")} aria-haspopup="dialog" onClick={() => setGroupDialog("create")}>
             <Plus size={20} aria-hidden />
