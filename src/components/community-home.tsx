@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { NewYearGreeting } from "@/components/new-year-greeting";
 import { useState } from "react";
 import { BookOpen, CalendarDays, ChevronDown, ChevronRight, HandHeart, Link2, Megaphone, UsersRound } from "lucide-react";
 import { DashboardBirthdays, type DashboardBirthdayList } from "@/components/dashboard-birthdays";
@@ -45,6 +46,7 @@ export function CommunityHome({
 
   return (
     <main className={`main-content ${styles.home}`} lang={locale}>
+      <NewYearGreeting />
       <header className={styles.heading}>
         <div>
           <span lang="en">NEWAVE · SEATTLE</span>
