@@ -19,6 +19,13 @@ export const commonWorshipTasks = ["sermon", "script"] as const;
 export type WorshipView = { team?: WorshipTeam; task?: Step };
 export type WorshipPreviewParams = Record<string, string>;
 
+export function cueHref(day?: string, preview?: WorshipPreviewParams) {
+  const params = new URLSearchParams(preview);
+  if (preview) params.set("cue","1");
+  if (day && isSunday(day)) params.set("date", day);
+  return (preview ? "/worship/preview" : "/worship/cue") + (params.size ? "?" + params : "");
+}
+
 export function parseWorshipTeam(value?: string): WorshipTeam | undefined {
   return typeof value === "string" && Object.hasOwn(worshipTeams, value) ? value as WorshipTeam : undefined;
 }

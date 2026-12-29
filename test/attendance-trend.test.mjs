@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { loadTsModule } from "./load-ts-module.mjs";
-const { buildDailyAttendanceTotals, buildDailyGroupAttendance, filterDailyAttendance, inAttendanceRange, attendancePresetRange } = loadTsModule("../src/lib/attendance-trend.ts");
+const { attendanceRangeThroughToday, buildDailyAttendanceTotals, buildDailyGroupAttendance, filterDailyAttendance, inAttendanceRange, attendancePresetRange } = loadTsModule("../src/lib/attendance-trend.ts");
 const events = [
   { id: "w", title: "주일 예배", eventDate: "2026-09-13" },
   { id: "duplicate", title: "주일 예배", eventDate: "2026-09-13" },
@@ -59,7 +59,7 @@ test("attendance detail defaults to all dates while keeping range controls", () 
   const ui = readFileSync(new URL("../src/components/dashboard.tsx", import.meta.url), "utf8");
   assert.match(ui, /useState<AttendanceRange>\(\{ start: "", end: "" \}\)/);
   assert.match(ui, /const \[statsPeriod, setStatsPeriod\] = useState\("all"\)/);
-  assert.match(ui, /attendancePresetRange\(Number\(period\) \|\| 0, \[\.\.\.eventDateOptions\].sort\(\).at\(-1\)/);
+  assert.match(ui, /attendancePresetRange\(Number\(period\) \|\| 0, eventDateOptions\.find\(date => date <= today\)/);
   assert.equal(inAttendanceRange("2020-01-01", { start: "", end: "" }), true);
   const range = attendancePresetRange(4, "2026-09-20");
   for (const date of ["2026-08-30", "2026-09-06", "2026-09-13", "2026-09-20"]) assert.equal(inAttendanceRange(date, range), true);
@@ -123,4 +123,14 @@ test("manual worship counts are date-specific and never added to meeting-only da
   const loader = readFileSync(new URL("../src/lib/app-page-data.ts", import.meta.url), "utf8");
   assert.match(loader, /needsPublicDashboard = page === "attendance"/);
   assert.match(loader, /dailyTotals: buildDailyAttendanceTotals\(statsMembers, needsAttendance \? visibleMembers : \[\], statsEvents, attendanceExtraCounts\)/);
+});
+
+test("scheduled future meetings do not contribute absences to default or custom stats", () => {
+  for (const end of ["", "2026-12-30", "2026-12-20"]) {
+    const range = attendanceRangeThroughToday({ start: "2026-12-01", end }, "2026-12-20");
+    assert.equal(inAttendanceRange("2026-12-27", range), false);
+    assert.equal(inAttendanceRange("2026-12-20", range), true);
+    assert.equal(inAttendanceRange("2026-11-29", range), false);
+  }
+  assert.equal(attendanceRangeThroughToday({ start: "", end: "2026-12-13" }, "2026-12-20").end, "2026-12-13");
 });

@@ -1,0 +1,81 @@
+import type { MessageKey } from "./i18n";
+import type { Notice } from "./worship-materials";
+import { firstSunday } from "./worship-materials";
+import { worshipSongTitle } from "./worship-music";
+
+export type CueSources = {
+  day: string; current: string; early: boolean; team?: "music" | "service";
+  draft?: boolean; publishedOnly?: boolean; time?: string; order?: { title: string; body?: string; person?: string }[];
+  prayer?: string; host?: string; sermon?: { title: string; passage: string; preacher: string };
+  songs?: string[]; canAds: boolean; ads?: Array<Notice & {url?: string}>; script?: boolean;
+  slides?: { sermonSlides: boolean; adSlides: boolean }; sheetFailed?: boolean;
+};
+
+type Cue = {
+  title: MessageKey; seconds: number; owner?: string; team?: MessageKey; mic?: string; screen?: MessageKey;
+  lines?: string[]; note?: MessageKey; waiting?: MessageKey; personPending?: MessageKey; notices?: CueSources["ads"];
+};
+
+function clock(seconds: number) {
+  return new Date(seconds * 1000).toISOString().slice(11,19);
+}
+
+// Service wall time (Seattle), not the browser's local date or DST offset.
+export function worshipCues(source: CueSources) {
+  const row = (pattern: RegExp) => {
+    const matches = source.order?.filter(r => pattern.test(r.title.replace(/\s/g,"")));
+    return matches?.length === 1 ? matches[0] : undefined;
+  };
+  const time = source.time && /^([01]\d|2[0-3]):[0-5]\d$/.test(source.time) ? source.time : "14:00";
+  const [hour, minute] = time.split(":").map(Number);
+  let cursor = hour * 3600 + minute * 60 - 600;
+  const host = row(/^(환영및광고|예배시작광고|사회)$/)?.person || source.host;
+  const prayer = row(/^(대표)?기도$/)?.person || source.prayer;
+  const scripture = row(/^성경봉독$/);
+  const sermon = row(/^(설교|말씀)$/);
+  const speaker = source.sermon?.preacher || sermon?.person;
+  const passage = source.sermon?.passage || scripture?.body;
+  const title = source.sermon?.title || sermon?.body;
+  const leader = row(/^인도$/)?.person;
+  const reader = scripture?.person && scripture.person !== "인도자" ? scripture.person : leader || speaker;
+  // An empty native plan means an unconfirmed revision. Never resurrect its previous song list.
+  const songs = source.songs?.map(s=>s.trim()).filter(Boolean);
+  const praise = songs?.filter(s=>worshipSongTitle(s)===s)
+    ?? row(/^(찬양|경배와찬양|찬양과경배)$/)?.body?.split("\n").filter(Boolean) ?? [];
+  const response = songs?.filter(s=>worshipSongTitle(s)!==s).map(worshipSongTitle).filter(Boolean) ?? [];
+  const responseName = row(/^결단찬양$/)?.body;
+  if (!response.length && responseName && songs?.length !== 0) response.push(responseName);
+  const send = row(/^파송찬양$/);
+  const opening = source.ads?.filter(a=>a.phase==="start");
+  const closing = source.ads?.filter(a=>a.phase==="end");
+  const hasClosing = firstSunday(source.day) || !!closing?.length;
+  const adWait = !source.canAds ? "cueRestricted" : source.sheetFailed ? "cueSheetFailed" : "cueWaitAds";
+  const sermonWait = source.publishedOnly ? "cueWaitPublished" : "cueWaitSermon";
+  const cues: Cue[] = [
+    {title:"cuePrepare", seconds:600, team:"wwOps", screen:"cueLoop", lines:[clock(cursor+300).slice(0,5),clock(cursor+540).slice(0,5)], note:"cuePrepNote"},
+    {title:"cueVideo", seconds:30, team:"wwOps", screen:"cueSound"},
+    {title:"cueWelcome", seconds:30, owner:host, personPending:"cueWaitHost", mic:"W-19", screen:"cueWelcomeScreen", note:"cueWelcomeNote"},
+    {title:"cueAnnouncements", seconds:180, owner:host, team:host ? undefined : "wwMC", mic:"W-19", screen:"wwAdSlides",
+      note:"cueAdsNote", notices:opening, waiting:opening?.length ? undefined : adWait},
+    {title:"cuePraise", seconds:1320, team:"wwBand", mic:"W-20 / W-21~23", screen:"cueLyrics", lines:praise,
+      note:"cuePrayerStandby", waiting:praise.length ? undefined : "cueWaitSongs"},
+    {title:"cuePrayer", seconds:180, owner:prayer, personPending:"cueWaitPrayer", mic:"W-18"},
+    {title:"cueReading", seconds:300, owner:reader, personPending:sermonWait, mic:"W-18", screen:"cueScripture",
+      lines:passage ? [passage] : [], waiting:passage ? undefined : sermonWait},
+    {title:"cueSermon", seconds:2100, owner:speaker, personPending:sermonWait, mic:"W-18", screen:"wwSermonSlides",
+      lines:[title,passage].filter((s):s is string=>!!s), waiting:title && passage ? undefined : sermonWait, note:"cueSermonNote"},
+    {title:"cueResponse", seconds:480, team:"wwBand", mic:"W-18 / W-20 / W-21", screen:"cueLyrics",
+      lines:response, waiting:response.length ? undefined : "cueWaitResponse"},
+    {title:"cueBlessing", seconds:60, owner:row(/^축도$/)?.person || speaker, personPending:sermonWait, mic:"W-18", note:"cueSendNote"},
+    {title:"cueSending", seconds:120, team:"cueTogether", mic:"W-20 / W-21", screen:"cueLyrics", lines:send?.body ? [send.body] : []},
+    {title:"cueEnd", seconds:0},
+    hasClosing ? {title:"cueClosing", seconds:0, owner:row(/^예배후광고$/)?.person || host, personPending:"cueWaitHost",
+      notices:closing, waiting:closing?.length ? undefined : source.ads ? "cueNoClosing" : adWait}
+      : {title:"cueCommunity", seconds:0},
+  ];
+  return cues.map(cue=>{
+    const start = clock(cursor);
+    cursor += cue.seconds;
+    return {...cue,start,runtime:clock(cue.seconds).slice(3)};
+  });
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Check, ChevronLeft, ChevronRight, CircleCheck, Clock3, Copy, ExternalLink, PencilLine, Plus, X } from "lucide-react";
+import { ArrowLeft, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock3, Copy, ExternalLink, Files, PencilLine, Plus, X } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
 import type { AnnouncementRow, AnnouncementTemplate, WeekAnnouncements } from "@/lib/announcements";
 import { announcementWorkspaceHref } from "@/lib/announcements";
@@ -10,18 +10,22 @@ import { isSunday, shiftWeek } from "@/lib/weekly-worship";
 import type { MessageKey } from "@/lib/i18n";
 import { useLanguage } from "@/components/language-provider";
 import { editWeeklyAnnouncements, searchAnnouncementTemplates } from "./actions";
-import { AnnouncementFields, emptyAnnouncement, phaseLabels } from "./announcement-fields";
+import { AnnouncementFields, emptyAnnouncement } from "./announcement-fields";
 import { ApprovedSlides } from "./approved-slides";
+import { AnnouncementListEntry } from "./announcement-list-entry";
+import ui from "./announcement-ui.module.css";
 import css from "./weekly-review.module.css";
 
 type Panel = "approve" | "import" | "edit" | "remove" | "date" | "copy";
 type Props = {
   slides?: boolean;
   initial: WeekAnnouncements; maxDay: string; currentDay: string;
+  back?: { href: string; label: MessageKey };
   preview?: {
     run: typeof editWeeklyAnnouncements;
     search: typeof searchAnnouncementTemplates;
     href: (day:string)=>string;
+    templatesHref: string;
   };
 };
 
@@ -35,7 +39,7 @@ function reviewState(week:WeekAnnouncements, current:string):[MessageKey, Messag
   return [week.approvedAt ? "adsEditAgain" : "adsAwait",week.editor ? "adsPass" : "adsApprovalAccess"];
 }
 
-export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,preview,slides}:Props) {
+export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,preview,slides}:Props) {
   const { t, locale } = useLanguage();
   const [week,setWeek]=useState(initial);
   const [panel,setPanel]=useState<Panel>();
@@ -60,6 +64,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,preview,sli
   const count=rows.length===1?t("adsOne"):t("adsCount").replace("{count}",String(rows.length));
   const source=week.source==="app"?"adsSourceApp":week.source==="sheet"?"adsSheetCopy":"adsSourceLegacy";
   const href=preview?.href ?? announcementWorkspaceHref;
+  const templatesHref = preview?.templatesHref ?? `/worship/announcements/templates?date=${day}`;
   const date=new Intl.DateTimeFormat(locale,{year:"numeric",month:"long",day:"numeric",weekday:locale==="ko"?undefined:"short",timeZone:"UTC"}).format(new Date(day+"T12:00:00Z"))+(locale==="ko"?" 주일":"");
   const adding=index===rows.length;
   const converted=week.source!=="app";
@@ -132,8 +137,8 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,preview,sli
     const icon=step===1?<ChevronRight size={19} aria-hidden/>:<ChevronLeft size={19} aria-hidden/>;
     const name=t(step===1?"wwNext":"wwPrevious");
     return target>maxDay || !isSunday(target)
-      ? <button disabled aria-label={name}>{icon}</button>
-      : <Link href={href(target)} aria-label={name} title={name} prefetch={false}>{icon}</Link>;
+      ? <button type="button" className={ui.iconAction} disabled aria-label={name}>{icon}</button>
+      : <Link className={ui.iconAction} href={href(target)} aria-label={name} title={name} prefetch={false}>{icon}</Link>;
   }
 
   function saveItem() {
@@ -144,80 +149,96 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,preview,sli
 
   const draftWarning=<>
     {converted && <p>{t("adsRevisionHint")}</p>}
-    {approved && <p className={css.warning}>{t("adsRecheck")}</p>}
+    {approved && <p className={ui.error}>{t("adsRecheck")}</p>}
   </>;
-  const cancel=<button type="button" disabled={pending} onClick={()=>dialog.current?.close()}>{t("adsCancel")}</button>;
-  const serviceSummary=<p className={css.meta}>{date} · {count} · {t(source)}</p>;
-  const approveButton=canApprove && <button className={css.primary} onClick={()=>open("approve")}>
-    <Check aria-hidden size={18}/>{t("adsConfirm")}
+  const cancel = <button className={ui.textAction} type="button" disabled={pending}
+    onClick={() => dialog.current?.close()}>{t("adsCancel")}</button>;
+  const serviceSummary = <p className={css.meta}>{date} · {count} · {t(source)}</p>;
+  const approveButton = canApprove && <button type="button" className={ui.action} onClick={() => open("approve")}>
+    <Check aria-hidden size={18} />{t("adsConfirm")}
   </button>;
+  const headerAction = approveButton || (canShare && <button type="button" className={ui.compactAction} onClick={copyReview}>
+    <Copy size={16} aria-hidden />{t("adsShare")}
+  </button>);
 
-  return <div className={css.workspace} lang={locale}
+  return <div className={`${ui.layout} ${css.workspace}`} lang={locale}
     data-help-mode={canApprove ? "approve" : canShare ? "share" : editor ? "edit" : undefined}>
-    {preview && <small>{t("adsDemo")}</small>}
-    <header className={css.header}>
+    {back && <Link className={`${ui.textAction} ${ui.back}`} href={back.href} prefetch={false}>
+      <ArrowLeft size={16} aria-hidden />{t(back.label)}
+    </Link>}
+    {preview && <p className={css.meta}>{t("adsDemo")}</p>}
+    <header className={ui.header}>
       <h1>{t("adsWorkspace")}</h1>
+      <Link className={ui.textAction} href={templatesHref} prefetch={false}>
+        <Files size={17} aria-hidden />{t("adsTemplates")}<ChevronRight size={15} aria-hidden />
+      </Link>
+    </header>
+    <div className={css.week}>
       <nav className={css.date} aria-label={t("adsServiceDate")}>
         {arrow(-1)}
-        <button type="button" aria-label={t("adsServiceDate")+" · "+date} onClick={()=>open("date")}><time dateTime={day}>{date}</time></button>
+        <button type="button" className={`${ui.textAction} ${css.datePicker}`} aria-label={`${t("adsServiceDate")} · ${date}`}
+          onClick={() => open("date")}><CalendarDays size={17} aria-hidden /><time dateTime={day}>{date}</time></button>
         {arrow(1)}
       </nav>
-    </header>
-    <section className={css.summary} aria-labelledby="ads-status">
+      {day !== currentDay && <Link className={ui.textAction} href={href(currentDay)} prefetch={false}>{t("wwCurrent")}</Link>}
+    </div>
+    <section className={css.summary} aria-labelledby="ads-status" data-approved={approved || undefined}>
       <div>
-        <h2 id="ads-status">{approved?<CircleCheck size={20} aria-hidden/>:<Clock3 size={19} aria-hidden/>}{t(status)}</h2>
+        <h2 id="ads-status">{approved ? <CircleCheck size={20} aria-hidden /> : <Clock3 size={19} aria-hidden />}{t(status)}</h2>
         {hint && <p>{t(hint)}</p>}
         {approved && week.approvedAt && <small>{t("adsApprovedTime")} · <time dateTime={week.approvedAt}>
           {new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeStyle:"short",timeZone:"America/Los_Angeles"}).format(new Date(week.approvedAt))} PT
         </time></small>}
       </div>
-      {approveButton}
-      {canShare && <button className={css.primary} onClick={copyReview}><Copy size={16} aria-hidden/>{t("adsShare")}</button>}
-      {canImport && !rows.length && <button className={css.primary} onClick={()=>open("import")}>{t("adsImport")}</button>}
+      {headerAction}
     </section>
     {slides && !preview && approved && week.approvedAt && (
       <ApprovedSlides key={week.day + ":" + week.revision} day={week.day} revision={week.revision} />
     )}
-    {message && <p id="ads-result" role="status" className={css.result}>{t(message)}</p>}
-    {manualLink && <input aria-label={t("adsReviewLink")} readOnly value={manualLink} onFocus={e=>e.target.select()}/>}
-    <div className={css.listHeading}>
-      <h2>{t("adsSection")} <small>{count}</small></h2>
-      {editor && <button onClick={()=>open("edit")} disabled={rows.length>=50}><Plus size={18} aria-hidden/>{t("adsAdd")}</button>}
-    </div>
-    <div className={css.toolbar}>
-      <span>{t("adsSource")} · {t(source)}</span>
-      <details>
-        <summary>{t("adsMore")}</summary>
-        <div className={css.tools}>
-          {week.source && <p>{t("adsNoSync")}</p>}
-          {!preview && <a href={announcementSourceUrl} target="_blank" rel="noreferrer">{t("adsShortSheet")}<ExternalLink size={14} aria-hidden/></a>}
-          {canImport && rows.length>0 && <button onClick={()=>open("import")}>{t("adsImport")}</button>}
-          {editor && week.source==="sheet" && <button onClick={()=>open("copy")}>{t("adsUseApp")}</button>}
-          {!preview && <Link href="/worship/announcements/templates" prefetch={false}>{t("adsTemplates")}</Link>}
-        </div>
-      </details>
-    </div>
-    <ol className={css.rows}>
-      {rows.map((item,i)=><li key={i}>
-        <span className={css.number} aria-hidden>{String(i+1).padStart(2,"0")}</span>
-        <details className={css.adEntry}>
-          <summary><span><small>{t(phaseLabels[item.phase])}{item.category && " · " + item.category}</small><strong>{item.title}</strong></span></summary>
-          <p>{item.body}</p>
-          {item.url && <a href={item.url} target="_blank" rel="noreferrer">{t("adsOpenLink")}<ExternalLink size={14} aria-hidden /></a>}
-        </details>
-        {editor && <button aria-label={t("adsEdit")+" "+(i+1)+" · "+item.title} onClick={()=>open("edit",i)}>
-          <PencilLine size={16} aria-hidden/><span>{t("adsEdit")}</span>
-        </button>}
-      </li>)}
-    </ol>
-    {!rows.length && <p className={css.empty}>{t("adsEmpty")}</p>}
-    {canApprove && rows.length>2 && <div className={css.footer}>{serviceSummary}{approveButton}</div>}
+    {message && <p id="ads-result" role="status" className={ui.feedback}>{t(message)}</p>}
+    {manualLink && <label className={ui.field}>{t("adsReviewLink")}
+      <input readOnly value={manualLink} onFocus={e => e.target.select()} />
+    </label>}
 
-    <dialog ref={dialog} className={css.dialog} aria-labelledby="ads-dialog-title"
+    <section className={css.items} aria-labelledby="ads-list-title">
+      <div className={ui.sectionTitle}>
+        <h2 id="ads-list-title">{t("adsSection")} <small>{count}</small></h2>
+        {editor && <button type="button" className={headerAction ? ui.textAction : ui.compactAction}
+          onClick={() => open("edit")} disabled={rows.length >= 50}>
+          <Plus size={16} aria-hidden />{t("adsAdd")}
+        </button>}
+      </div>
+      <div className={css.toolbar}>
+        <span className={css.meta}>{t("adsSource")} · {t(source)}</span>
+        {(!preview || (canImport && rows.length > 0) || (editor && week.source === "sheet")) && <details className={css.tools}>
+          <summary className={ui.textAction}>{t("adsSheetTools")}<ChevronDown size={16} aria-hidden /></summary>
+          <div>
+            {week.source && <p className={css.meta}>{t("adsNoSync")}</p>}
+            {!preview && <a className={ui.textAction} href={announcementSourceUrl} target="_blank" rel="noreferrer">{t("adsShortSheet")}<ExternalLink size={14} aria-hidden /></a>}
+            {canImport && rows.length > 0 && <button type="button" className={ui.textAction} onClick={() => open("import")}>{t("adsImport")}</button>}
+            {editor && week.source === "sheet" && <button type="button" className={ui.textAction} onClick={() => open("copy")}>{t("adsUseApp")}</button>}
+          </div>
+        </details>}
+      </div>
+      {rows.length ? <ol className={ui.list}>
+        {rows.map((item, i) => <AnnouncementListEntry key={i} row={item} number={i + 1}>
+          {editor && <button type="button" className={ui.iconAction} title={t("adsEdit")}
+            aria-label={`${t("adsEdit")} ${i + 1} · ${item.title}`} onClick={() => open("edit", i)}>
+            <PencilLine size={17} aria-hidden />
+          </button>}
+        </AnnouncementListEntry>)}
+      </ol> : <div className={css.empty}>
+        <p className={ui.empty}>{t("adsEmpty")}</p>
+        {canImport && <button type="button" className={ui.textAction} onClick={() => open("import")}>{t("adsImport")}</button>}
+      </div>}
+      {canApprove && rows.length > 2 && <div className={css.footer}>{serviceSummary}{approveButton}</div>}
+    </section>
+
+    <dialog ref={dialog} className={ui.dialog} aria-labelledby="ads-dialog-title"
       onCancel={e=>{if (running.current) e.preventDefault();}} onClose={()=>setPanel(undefined)}>
       {panel && <>
         <header><h2 id="ads-dialog-title" tabIndex={-1}>{t(label[panel])}</h2>
-          <button aria-label={t("adsClose")} disabled={pending} onClick={()=>dialog.current?.close()}><X size={21} aria-hidden/></button>
+          <button type="button" className={ui.iconAction} aria-label={t("adsClose")} disabled={pending} onClick={()=>dialog.current?.close()}><X size={21} aria-hidden/></button>
         </header>
         {panel==="date" ? <form onSubmit={e=>{
           e.preventDefault();
@@ -226,33 +247,33 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,preview,sli
           window.location.assign(href(selected));
         }}>
           <label>{t("adsPickSunday")}<input name="date" type="date" min="2000-01-02" step={7} max={maxDay} defaultValue={day} required/></label>
-          <div className={css.buttons}><Link href={href(currentDay)} onClick={()=>dialog.current?.close()} prefetch={false}>{t("wwCurrent")}</Link><button type="submit" className={css.primary}>{t("adsDateOpen")}</button></div>
+          <div className={ui.dialogActions}><Link className={ui.textAction} href={href(currentDay)} onClick={()=>dialog.current?.close()} prefetch={false}>{t("wwCurrent")}</Link><button type="submit" className={ui.compactAction}>{t("adsDateOpen")}</button></div>
         </form> : <>
           {serviceSummary}
           {panel==="approve" && canApprove && <>
             <p>{t("adsImpact")}</p>
-            <div className={css.buttons}>{cancel}<button className={css.primary} disabled={pending} onClick={()=>commit("approve")}>{t("adsApprove")}</button></div>
+            <div className={ui.dialogActions}>{cancel}<button className={ui.action} disabled={pending} onClick={()=>commit("approve")}>{t("adsApprove")}</button></div>
           </>}
           {panel==="import" && canImport && <>
             <p>{t(rows.length?"adsImportHint":"adsNoSync")}</p>
-            {approved && <p className={css.warning}>{t("adsRecheck")}</p>}
-            <div className={css.buttons}>{cancel}<button className={css.primary} disabled={pending} onClick={()=>commit("import")}>{t(rows.length?"adsImportConfirm":"adsImport")}</button></div>
+            {approved && <p className={ui.error}>{t("adsRecheck")}</p>}
+            <div className={ui.dialogActions}>{cancel}<button className={ui.action} disabled={pending} onClick={()=>commit("import")}>{t(rows.length?"adsImportConfirm":"adsImport")}</button></div>
           </>}
-          {panel==="copy" && <>{draftWarning}<div className={css.buttons}>{cancel}<button className={css.primary} disabled={pending} onClick={()=>commit("save")}>{t("adsAppCopy")}</button></div></>}
+          {panel==="copy" && <>{draftWarning}<div className={ui.dialogActions}>{cancel}<button className={ui.action} disabled={pending} onClick={()=>commit("save")}>{t("adsAppCopy")}</button></div></>}
           {panel==="remove" && <>
             <strong>{rows[index]?.title}</strong><p>{t("adsRemoveHint")}</p>{draftWarning}
-            <div className={css.buttons}><button disabled={pending} onClick={()=>setPanel("edit")}>{t("adsCancel")}</button>
-              <button className={css.primary} disabled={pending} onClick={()=>commit("save",rows.filter((_,at)=>index!==at))}>{t("adsDeleteNow")}</button></div>
+            <div className={ui.dialogActions}><button type="button" className={ui.textAction} disabled={pending} onClick={()=>setPanel("edit")}>{t("adsCancel")}</button>
+              <button className={ui.action} disabled={pending} onClick={()=>commit("save",rows.filter((_,at)=>index!==at))}>{t("adsDeleteNow")}</button></div>
           </>}
           {panel==="edit" && <>
             {adding && <details className={css.templates}>
-              <summary>{t("adsUseSaved")}</summary>
+              <summary className={ui.textAction}>{t("adsUseSaved")}<ChevronDown size={16} aria-hidden /></summary>
               <form onSubmit={e=>{e.preventDefault();loadTemplates();}}>
                 <input aria-label={t("adsSearch")} placeholder={t("adsSearch")} maxLength={120} value={query} onChange={e=>setQuery(e.target.value)}/>
-                <button disabled={pending} type="submit">{t("adsSearchButton")}</button>
+                <button className={ui.textAction} disabled={pending} type="submit">{t("adsSearchButton")}</button>
               </form>
               {templates?.length===0 && <p>{t("adsNoTemplates")}</p>}
-              {templates?.map(({id,row_data:item})=><button key={id} disabled={pending} onClick={e=>{
+              {templates?.map(({id,row_data:item})=><button type="button" className={ui.textAction} key={id} disabled={pending} onClick={e=>{
                 setRow({...item}); const picker=e.currentTarget.closest("details");
                 picker?.removeAttribute("open"); picker?.querySelector("summary")?.focus();
               }}>{item.title}{item.category && " · "+item.category}</button>)}
@@ -263,15 +284,15 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,preview,sli
                 {Array.from({length:rows.length+Number(adding)},(_,i)=><option key={i} value={i}>{i+1}</option>)}
               </select></label>
               {draftWarning}
-              <div className={css.buttons}>
-                {!adding && <button type="button" className={css.remove} disabled={pending} onClick={()=>{setError(undefined);setPanel("remove");dialog.current?.scrollTo(0,0);}}>{t("adsRemove")}</button>}
-                {cancel}<button type="submit" disabled={pending || !changed} className={css.primary}>{t("adsDraft")}</button>
+              <div className={ui.dialogActions}>
+                {!adding && <button type="button" className={`${ui.textAction} ${ui.error} ${css.remove}`} disabled={pending} onClick={()=>{setError(undefined);setPanel("remove");dialog.current?.scrollTo(0,0);}}>{t("adsRemove")}</button>}
+                {cancel}<button type="submit" disabled={pending || !changed} className={ui.action}>{t("adsDraft")}</button>
               </div>
             </form>
           </>}
         </>}
         {pending && <p role="status">{t("adsBusy")}</p>}
-        {error && <p className={css.warning} ref={feedback} role="alert">{t(error)}</p>}
+        {error && <p className={ui.error} ref={feedback} role="alert">{t(error)}</p>}
       </>}
     </dialog>
   </div>;

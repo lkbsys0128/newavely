@@ -51,7 +51,7 @@ Newavely는 Community Church of Seattle · Newave 공동체 운영을 위한 내
 
 - 성도 경험은 [docs/member-experience.md](docs/member-experience.md) 및 075 참조. `/space`, `/community`, 주보 개인노트는 앱·DB 별도 활성화가 필요합니다. 개인 본문은 공개 주보·기도회·SSR·로그·브라우저 영속 저장에 넣지 않습니다. 순장 행정 출석은 기도제목 읽기 권한이 아닙니다. `test/member-experience.test.mjs`와 `test/member-space-api.test.mjs`로 변경을 검증합니다.
 
-- `/sermons`: 등록된 owner/admin 전용 설교 자료 작성. `068_sermon_materials.sql`의 비공개 원본·버전 이력과 감사 RPC를 사용합니다. 주보 불러오기는 선택한 버전의 스냅샷이며 원본 수정으로 공개본을 자동 변경하지 않습니다. AI 초안은 `agent/newavely-bulletin/SKILL.md`와 12/6 참조를 서버에서 읽고, 영역별 검토·적용 후 기존 주보 저장/게시 RPC를 사용합니다. `BULLETIN_AI_ENABLED`는 Preview 연결 검증 전 활성화하지 않습니다. 자세한 흐름은 `docs/sermon-bulletin-workflow.md`를 따릅니다.
+- `/sermons`: 등록된 owner/admin 또는 개별 sermons 권한으로 설교 작성. `068_sermon_materials.sql`의 비공개 원본·버전 이력과 감사 RPC를 사용합니다. 설교 원고와 순장 나눔자료 확인·제출(각각 PDF 또는 텍스트 붙여넣기)은 열린 주일에만 기존 110 동기화 RPC로 설교·본문·한영 나눔을 초안에 반영합니다. 수동 수정 충돌 시 중단하고, 공개본 변경이나 일반 주보 권한 부여는 금지합니다. 영문 설교는 `agent/newavely-english-sermon/SKILL.md`, 나눔은 `agent/newavely-group-sharing/SKILL.md`만 사용합니다. 광고 생성만 기존 주보 스킬과 12/6 참조를 읽습니다. `BULLETIN_AI_ENABLED`는 Preview 연결 검증 전 활성화하지 않습니다. 자세한 흐름은 `docs/sermon-bulletin-workflow.md`를 따릅니다.
 
 - 웹형 주보는 `065_web_bulletins.sql`의 `content` 공개 스냅샷과 `draft_content` 관리자 초안을 분리합니다. `save_web_bulletin`만 저장하며 게시 전 초안은 공개 RPC에 포함하지 않습니다. 숨긴 영역은 공개 응답에서도 제거합니다. `bulletin-assets`는 비공개이며 `/api/bulletin-image`는 사용자 RLS로 최신 공개 이미지 또는 관리자 접근만 허용합니다. 기존 이미지형 주보는 계속 지원합니다.
 
@@ -240,7 +240,9 @@ npm run build
 
 ### 공식 디자인: Quiet Wave
 
-모든 프론트엔드 변경은 루트 `DESIGN.md`를 먼저 읽고 따릅니다. Wave Line, 실제 공개 주보 날짜 기반 Weekly Edition, 작은 고정 Seasonal Pixel Landscape를 공식 시그니처로 유지합니다. 공통 토큰은 `globals.css`, 화면 표현은 `quiet-wave.css`, 계절 아트는 `christmas-theme.css`가 담당합니다. 계절 테마에서 UI 팔레트를 덮어쓰거나 별도 테마 시스템을 추가하지 않습니다.
+모든 UI 변경은 작업 시작 전 루트 [DESIGN.md](DESIGN.md)를 읽고 해당 화면과 컴포넌트 기준을 적용합니다. 문구·CSS만 수정하는 경우도 포함합니다. PR 전에 [완료 기준](DESIGN.md#15-definition-of-done)을 다시 확인하고 검증한 화면 크기와 미검증 항목을 남깁니다.
+
+Wave Line, 실제 공개 주보 날짜 기반 Weekly Edition, 작은 고정 Seasonal Pixel Landscape를 공식 시그니처로 유지합니다. 공통 토큰은 `globals.css`, 화면 표현은 `quiet-wave.css`, 계절 아트는 `christmas-theme.css`가 담당합니다. 계절 테마에서 UI 팔레트를 덮어쓰거나 별도 테마 시스템을 추가하지 않습니다.
 
 - 콘텐츠, 타이포그래피, 여백, 얇은 구분선을 기본으로 합니다. 페이지 섹션을 카드로 감싸거나 카드 안에 카드를 만들지 않습니다.
 - 픽셀 아트 에셋·시즌 판단·사용자 설정은 보존합니다. 풍경 높이는 모바일 48px, 태블릿 64px, 데스크톱 80px 이하이며 하단 여백을 동기화합니다. 짧은 가로 화면은 32px, 입력 포커스·편집·대화상자는 장식보다 우선합니다.
@@ -271,6 +273,7 @@ npm run build
 - input/select/textarea는 같은 화면 안에서 높이, padding, border, radius, focus ring이 일관되어야 합니다.
 - 버튼은 필드와 붙어 있으면 안 됩니다. 최소한의 gap을 두고, primary/secondary/danger 스타일을 기존 패턴과 맞춥니다.
 - UI를 만들거나 수정할 때 [DESIGN.md의 텍스트 안쪽 여백](DESIGN.md#텍스트-안쪽-여백)을 적용합니다. 읽기 전용 송폼 라벨은 **좌우 7px, 상하 4px**, 구분선 양쪽은 각각 5px입니다. 진행 기호 `›`는 앞 파트와 함께 줄바꿈하고 마지막에는 생략합니다. 촘촘한 목록의 보조 버튼과 편집용 파트는 **좌우 9px, 상하 5px**로 두되 터치 높이는 44px 이상 유지합니다. 일반 버튼과 입력란의 기본 여백은 좌우 12px, 상하 8px입니다.
+- [목록과 구분선 사이 여백](DESIGN.md#목록과-구분선-사이-여백)을 확인합니다. 여러 줄 목록 행의 기본 상하 여백은 16px, 일반 행은 12px, 한 줄짜리 고밀도 행은 최소 8px입니다. 긴 문구와 4건 이상의 예시를 넣고 날짜·이름·상태 등 실제 첫 줄과 마지막 줄에서 선까지의 거리를 잽니다. 고정 높이나 그리드 축소로 마지막 줄이 잘리면 행 높이를 내용에 맞게 조정합니다.
 - PR 전에 브라우저에서 기본·호버·포커스·선택 상태의 계산된 `padding`과 실제 간격을 확인합니다. 상위 `button` 초기화나 모바일 규칙이 여백을 없애면 해당 규칙의 적용 범위를 좁힙니다. 데스크톱과 모바일 320px·390px에서 한국어·영어의 기본·큰 글자로 긴 문구를 점검하고, 공간이 부족하면 용도별 여백을 유지한 채 문구나 버튼 그룹을 줄바꿈합니다.
 - 모바일에서는 폼이 한 칼럼으로 자연스럽게 내려가야 하며, label과 control이 서로 밀리거나 화면 밖으로 넘치지 않아야 합니다.
 - modal 안의 폼은 중앙 정렬만이 아니라 내부 스크롤, 닫기 버튼, 바깥 클릭 닫기, 모바일 높이 제한까지 확인합니다.

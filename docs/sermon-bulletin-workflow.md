@@ -9,7 +9,33 @@ the first date, wrapping at the end. Existing editions retain their assignments
 unless an editor applies the rotation. Change either name directly for a
 one-week exception. Do not send the roster to AI or include it in snapshots.
 
-## PDF intake
+## Paired submission (PDF or pasted text)
+
+In /sermons → 새 설교, verify the upcoming Seattle Sunday and preacher.
+Choose a text PDF or paste Korean text independently for each source. Switching
+modes retains both inputs locally; only the active input is submitted. Pasted
+sources have an empty filename and prompt a Sunday check. Include the title
+and Scripture in both texts. Review the content and
+choose 확인 및 제출. This path requires a matching title and Bible passage,
+introduction, numbered points with answers and explanations, and questions.
+Unknown filename dates require visual review. Only the current Sunday and
+an explicitly opened next Sunday are eligible.
+
+On submission, the authenticated sermon writer saves ready material (existing
+ready notification, not a draft-completion notification). The server uses
+the versioned 110 sync RPCs to reserve a generation and update only the
+sermon, Scripture, English translation and discussion in the private draft.
+An initial new draft may contain just the Korean worship fields if AI fails.
+Existing drafts keep their contents on failure. Conflicting edits stop sync.
+The bulletin team still checks the draft and publishes separately.
+
+One submission runs two parallel provider requests, never in Role Lab.
+Private sync history tracks a three-minute lease, six pairs per Sunday per
+rolling hour and successful output fingerprints. Repeating a completed pair
+does not regenerate it. Explicit retries after failure may incur both charges.
+No PDF storage, polling, new migration, cron, or extra key is required.
+
+## Manual PDF intake
 
 In the sermon editor, import a text manuscript (제목 / 본문) and a group guide
 separately. The manuscript updates title, passage, Bible link and manuscript only.
@@ -30,9 +56,9 @@ PDF.js loads on demand and reads files in the browser (10 MiB, 60 pages,
 requests are required for extraction. Existing save, AI and publish permissions
 still apply. Test with synthetic guides via node --test test/sermon-pdf.test.mjs.
 
-## Available workflow
+## Manual workflow
 
-1. A registered owner/admin opens `/sermons`, writes structured sermon materials,
+1. A registered owner/admin or delegated sermon writer opens `/sermons`, writes structured sermon materials,
    and saves a draft or marks it ready. New dates default to the upcoming Seattle
    Sunday (including today on Sunday). Preacher defaults to 이사야 목사 and remains editable.
 2. In the bulletin editor's basic-information section, search and choose a ready
@@ -57,8 +83,8 @@ is already excluded from sermon routes. Manuscripts and original notes stay priv
 The owner-only role inspector is in `/permissions`. It uses the shared navigation
 rules and describes role scopes. It is not impersonation and never changes the
 session, database role, or access to personal data. A hidden menu is distinguished
-from a forbidden resource. Registered admins can write sermons; ordinary members,
-welcome/staff/leader roles, and pending accounts cannot. Delegation is not yet enabled.
+from a forbidden resource. Delegated sermon access does not grant general
+bulletin editing or publication rights. Pending accounts cannot submit.
 
 ## Deployment
 
@@ -70,13 +96,29 @@ welcome/staff/leader roles, and pending accounts cannot. Delegation is not yet e
   only after Preview verification. Without these, manual sermon editing/import works.
 - Existing `GOOGLE_SERVICE_ACCOUNT_EMAIL` and `GOOGLE_PRIVATE_KEY` must have viewer
   access to the announcements sheet. Preview and Production need separate settings.
-- No `NEXT_PUBLIC_` secrets, new cron, or service-role writes. AI is disabled by default.
+- No `NEXT_PUBLIC_` secrets or new cron. Only the server can invoke the privileged
+  draft sync RPC. AI is disabled by default.
 - Deploy code after the migration. Test complete Preview authoring/import/generation/
   save/publish and public English reading before a separate production decision.
 
-## Reliability and limits
+## Server skill routing
 
-AI requests use the maintained repository skill with strict JSON output and domain
+Both paired submission and the bulletin editor use the same strict schemas and
+server-side generator. Edit the appropriate skill instead of the full weekly prompt:
+
+| Task | Skill in agent/ | Input beyond the shared title and Scripture reference |
+| --- | --- | --- |
+| sermon | [newavely-english-sermon](../agent/newavely-english-sermon/SKILL.md) | Author's manuscript only |
+| sharing | [newavely-group-sharing](../agent/newavely-group-sharing/SKILL.md) | Introduction, numbered reflections with answers and notes, application questions |
+
+Only announcements still load the general bulletin skill and December 6 layout
+reference, with the date and announcement rows instead of either sermon source.
+Keep the dedicated files traced for /sermons, /bulletin and the preparation API.
+Verify routing with `node --test test/bulletin-generation-client.test.mjs`.
+
+## Manual AI reliability and limits
+
+AI requests use the corresponding repository skill with strict JSON output and domain
 validation. The app sends only the requested source section, not member rosters.
 Each request has an idempotent ID and private source snapshot; duplicate submissions
 do not call the provider again. There is one in-flight request per author and a

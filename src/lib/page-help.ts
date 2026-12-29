@@ -103,13 +103,17 @@ const guides = {
   member: guide("멤버 상세", "Member details",
     ["기본 정보", "이름과 소속 순, 교적 상태를 확인하세요.", "Profile", "Check the name, group and membership status."],
     ["출석 기록", "출석 요약에서 기간별 기록을 살펴보세요.", "Attendance", "Review attendance for the selected period."]),
+  "/groups/years": guide("연도별 순 편성", "Group planning",
+    ["편성 초안", "순을 추가하고 이름을 끌거나 눌러 배정하세요. 배정하지 않을 사람은 보류로 두세요.", "Draft", "Add groups and drag or select names. Put anyone staying unassigned on hold."],
+    ["일괄 전환", "순마다 순장 한 명을 정한 뒤 초안을 저장하고 권한 변경을 검토하세요. 연도를 입력하고 전환해야 적용됩니다.", "Apply", "Choose one leader per group, save and review access changes. Type the year and confirm to switch."],
+    ["보관본", "위쪽 연도 목록에서 이전 순과 순장, 순원 명단을 읽을 수 있습니다.", "Archive", "Select an earlier year to see its leaders and rosters."]),
   "/groups": guide("순 관리", "Small groups",
     ["순 찾기", "순 이름과 순장을 확인해 원하는 순을 찾으세요.", "Find a group", "Identify a group by its name and leader."],
     ["배정 확인", "순원 명단을 확인하고 배정이 필요한 멤버를 살펴보세요.", "Assignments", "Review the roster and check who still needs a group."]),
   "/attendance": guide("출석", "Attendance",
     ["회차 선택", "날짜와 출석 종류를 먼저 확인하세요.", "Choose a session", "Check the date and attendance type first."],
     ["출석 체크", "이름이나 순으로 찾고 실제 참석한 멤버의 출석을 표시하세요.", "Check in", "Search by name or group and mark those who attended."],
-    ["다시 확인", "출석 요약에서 미확인 기록과 사유를 살펴보세요.", "Review", "Check unconfirmed entries and reasons in the attendance summary."]),
+    ["다시 확인", "출석이나 사유가 없는 회차는 결석으로 집계됩니다.", "Review", "An event counts as an absence if no attendance or excuse is recorded."]),
   "/new-family": guide("새가족", "Newcomers",
     ["신청 확인", "신청자 이름을 선택해 등록 정보와 진행 상태를 확인하세요.", "Applications", "Select an applicant to review details and progress."],
     ["수료 등록", "수료한 분은 기존 멤버와 중복되지 않는지 확인한 뒤 멤버로 등록하고 순을 배정하세요.", "Graduation", "Check for an existing member before registering a graduate and assigning a group."]),
@@ -124,16 +128,20 @@ const guides = {
     ["변경값", "기록을 열어 변경 전후 값을 비교하세요.", "Changes", "Open a record to compare before and after values."]),
   "/pastoral": guide("목회실", "Pastoral desk",
     ["주간 광고", "이번 주일의 광고를 열어 내용을 검토하세요.", "Announcements", "Open this Sunday’s announcements to review them."],
-    ["성도 돌봄", "돌봄 중, 잦은 결석, 출석 미확인을 구분해 명단을 확인하세요.", "Care", "Review care, repeated absences and unconfirmed attendance separately."]),
+    ["성도 돌봄", "돌봄 중인 성도와 최근 4주간 주일 예배에 두 번 이상 결석한 성도를 확인하세요.", "Care", "Review members in care and those who missed at least two Sunday services in the last four weeks."]),
   "/pastoral/care": guide("연락이 필요한 성도", "Pastoral contacts",
     ["연락 대상", "배정된 명단에서 연락 필요 여부를 확인하세요.", "Review", "Check which of your assigned contacts need a call."],
     ["전화하기", "전화번호가 링크로 표시되면 눌러 통화를 시작할 수 있어요.", "Call", "Select a linked phone number to open the dialer."]),
   "/sermons": guide("설교 자료", "Sermon materials",
-    ["주일 선택", "설교할 날짜를 확인하고 제목과 본문을 작성해 저장하세요.", "Prepare", "Check the Sunday, enter the title and text, then save."],
-    ["주보 반영", "주보에서 저장한 버전을 불러와 검토하세요. 설교를 수정해도 게시된 주보는 그대로예요.", "Bulletin", "Import the saved version in the bulletin editor. Later edits do not change the published bulletin."]),
+    ["자료 찾기", "날짜·제목·설교자로 검색한 뒤 설교를 눌러 여세요.", "Find a sermon", "Search by date, title or preacher, then select a sermon."],
+    ["새 설교", "설교 원고와 순장 나눔자료는 각각 PDF를 선택하거나 텍스트를 붙여넣으세요. 날짜·설교자·본문을 확인하세요.", "New sermon", "Choose a PDF or paste Korean text for each source, then check the date, preacher and Scripture."],
+    ["주보 반영", "확인 및 제출하면 AI가 영문 설교와 한·영 나눔을 준비합니다. 주보 담당자가 초안을 검토하고 게시합니다.", "Bulletin", "Confirm and submit to prepare the English sermon and bilingual discussion. The bulletin editor reviews and publishes the draft."]),
   "/role-lab": guide("역할 체험", "Role preview",
     ["체험 시작", "체험 환경에서 역할과 계정을 선택해 해당 화면을 확인하세요.", "Start", "Select a role and account in the preview environment."],
     ["운영 복귀", "확인을 마치면 운영 사이트로 돌아가는 링크를 누르세요.", "Return", "Use the return link to go back to the live site."]),
+  "/worship/cue": guide("예배 큐시트", "Service cue sheet",
+    ["진행 시간", "시애틀 기준 시작 시각 아래에 소요 시간(분:초)이 표시됩니다. 주보 시간이 없으면 오후 2시를 기준으로 합니다.", "Timing", "Duration (min:sec) appears under the Seattle start time. The default service starts at 2 PM."],
+    ["준비 순서", "준비 순서에서 원본을 확인하세요. 수정은 각 자료에서 하고, 확정된 광고는 광고 상세에서 펼쳐 보세요.", "Sources", "Open Preparation order to check each source. Expand Announcement details for confirmed notices."]),
   "/worship": guide("이번 주 예배 준비", "Worship preparation",
     ["먼저 할 일", "날짜 옆 화살표로 주일을 고르고 ‘먼저 할 일’에서 다음 업무를 여세요.", "Do next", "Choose a Sunday with the date arrows and open the task under Do next."],
     ["팀별 준비", "팀을 선택해 자료와 진행 상태를 확인하세요. ‘전체 진행상황’으로 돌아와도 날짜는 유지돼요.", "Team tasks", "Select a team for materials and progress. All progress returns to the same Sunday."],
@@ -161,7 +169,8 @@ const guides = {
     ["변경점 검토", "주일이 맞는지 확인하고 설교, 찬양, 광고를 주보 초안과 비교하세요.", "Review", "Check the date and compare the sermon, songs and announcements with the draft."],
     ["초안 반영", "유지할 내용과 바꿀 내용을 선택하세요. 초안에 적용한 뒤에는 게시 전 다시 확인하세요.", "Apply", "Choose what to keep or update. Review the draft before publishing."]),
   "/worship/announcements/templates": guide("광고 템플릿", "Announcement templates",
-    ["지난 광고", "지난 광고를 불러와 다시 쓸 내용을 선택하세요.", "Past notices", "Load past announcements and choose a notice to reuse."],
+    ["저장된 템플릿", "제목이나 분류로 검색하고, 항목을 펼쳐 본문을 확인하세요.", "Find a template", "Search by title or category, then expand a template to read it."],
+    ["지난 광고", "검색 아래 ‘지난 광고 검토’를 펼쳐 다시 쓸 항목을 불러오세요.", "Past notices", "Open Review past announcements below search and load a notice to reuse."],
     ["저장 전 검토", "이름과 날짜, 신청 링크를 확인하고 반복해서 쓸 문구만 템플릿으로 저장하세요.", "Review", "Check names, dates and links. Save only the reusable text as a template."]),
 };
 
@@ -233,6 +242,7 @@ export function pageHelp(path: string, query: Query, items: readonly NavItem[], 
     if (view === "web-bulletin" || view === "member-bulletin") return guides["/bulletin"];
   }
   const member = items.some(item => item.href === "/profile");
+  if (path === "/worship/preview" && query.get("cue")==="1") return guides["/worship/cue"];
   if (path.startsWith("/bulletin/sermon/")) return guides.sermonText;
   if (path === "/worship/preview/announcements" || path === "/worship/announcements") return announcementGuide(mode);
   if (path === "/worship/preview/bulletin-sync" || (path === "/bulletin" && member && query.get("worshipSync") === "1")) return guides.sync;

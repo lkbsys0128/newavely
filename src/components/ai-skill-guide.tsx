@@ -6,6 +6,7 @@ import type { MessageKey } from "@/lib/i18n";
 import styles from "./ai-skill-guide.module.css";
 
 const guides = {
+  sermonPair: ["pairGuideTitle", "pairGuideInput", "pairGuideProcess", "pairGuideReview"],
   host: ["aiSkillHostTitle", "aiSkillHostInput", "aiSkillHostProcess", "aiSkillHostReview"],
   prayer: ["aiSkillPrayerTitle", "aiSkillPrayerInput", "aiSkillPrayerProcess", "aiSkillPrayerReview"],
   sermon: ["aiSkillSermonTitle", "aiSkillSermonInput", "aiSkillSermonProcess", "aiSkillSermonReview"],

@@ -34,8 +34,10 @@ function header(text: string) {
 }
 
 export function pdfDate(filename: string) {
-  const ymd = /(?:^|\D)(20\d\d)[년./_ -]+\s*(\d{1,2})[월./_ -]+\s*(\d{1,2})(?!\d)/.exec(filename.normalize("NFC"));
-  const mdy = /(?:^|\D)(\d{1,2})[./_-](\d{1,2})[./_-](20\d\d)(?!\d)/.exec(filename);
+  const ymd = /(?:^|\D)(20\d\d)[년./_ -]+\s*(\d{1,2})[월./_ -]+\s*(\d{1,2})(?!\d)/.exec(filename.normalize("NFC"))
+    ?? /(?:^|\D)(20\d\d)(\d{2})(\d{2})(?!\d)/.exec(filename);
+  const mdy = /(?:^|\D)(\d{1,2})[./_-](\d{1,2})[./_-](20\d\d)(?!\d)/.exec(filename)
+    ?? /(?:^|\D)(\d{2})(\d{2})(20\d\d)(?!\d)/.exec(filename);
   const date = ymd ? ymd.slice(1) : mdy ? [mdy[3], mdy[1], mdy[2]] : [];
   return date.map(x => x.padStart(2, "0")).join("-");
 }

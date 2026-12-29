@@ -1,3 +1,4 @@
+import { YearPlanner } from "../groups/years/year-planner";
 import { GuestCover } from "@/components/member-space/navigation";
 import { AuditLogPageContent } from "@/components/audit-log";
 import { OnboardingPanel } from "@/components/onboarding-panel";
@@ -43,6 +44,18 @@ const sampleCommunityNotes = [
 export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string; session?: string; prayer?: string; eventId?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   const { view, edit, state, image, image2, session, prayer, eventId } = await searchParams;
+  if (view === "group-years") {
+    const groups = ["시애틀 순", "벨뷰 순", "긴 이름으로 편성한 뉴웨이브 순"].map((name, i) => ({
+      id: String(i), name, capacity: 12, leaderId: String(i), leaderName: sampleCommunityNotes[i].memberName, rate: 80,
+    }));
+    const members = sampleCommunityNotes.map(({memberName}, i) => ({
+      name: memberName, id: String(i), groupId: String(i % 3), role: i < 3 ? "staff" as const : "member" as const, status: "active" as const,
+    }));
+    return <main className="main-content management-content"><YearPlanner preview={{ groups, members }} initial={{
+      year: 2026, owner: true, revision: "", basis: "", stale: false, excluded: 0, savedAt: null,
+      members, groups, names: null, draft: null, archives: [{ year: 2026, date: "2026-12-27T22:00:00Z", id: "demo", final: false }],
+    }} /></main>;
+  }
   if (view === "audit") return <main className="main-content management-content">
     <AuditLogPageContent role={state === "denied" ? "member" : "admin"} initial={{ total: 126, page: 1, items: [
       { id: "1", action: "member.role.update", actorName: "김예시", targetTable: "members", targetId: null,
@@ -137,7 +150,19 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
       unavailable={state === "error"} inspector={null} accounts={user.role === "admin" ? <PermissionAccounts
         user={user} members={sampleMembers} groups={sampleGroups} unregistered={null} /> : null} /></main>;
   }
-  if (view === "sermons") return <main className="main-content"><SermonManager today={seattleDate()} initial={[]} /></main>;
+  if (view === "sermons") {
+    const samples = [
+      ["2026-12-27", "시작되는 새로운 삶", "김예시 목사"],
+      ["2026-12-13", "작은 순종으로 들어오는 빛", "박예시 목사"],
+      ["2026-12-06", "어둠 속에서 시작되는 빛", "김예시 목사"],
+      ["2026-11-29", "감사를 배우는 시간", "김예시 목사"],
+    ];
+    if (state === "long") samples.splice(1, 0, ["2026-12-20", "긴 기다림 속에서도 사랑으로 서로를 돌보는 공동체의 소망", "Example Guest Speaker With A Long Name"]);
+    return <main className="main-content"><SermonManager today={seattleDate()} initial={state === "empty" ? [] :
+      samples.map(([date, title, preacher], i) => ({
+        date, title, preacher, id: "sample-" + i, version: 1, updated_at: date, state: i === 1 ? "draft" : "ready",
+      }))} /></main>;
+  }
   if (view === "unregistered") return <main className="main-content"><UnregisteredAccounts accounts={[
     { auth_user_id: "06400000-0000-4000-8000-000000000001", name: "미승인 테스트 계정", email: "pending@example.test", created_at: "2026-11-30T00:00:00Z", legacy_member_id: null },
   ]} /></main>;
