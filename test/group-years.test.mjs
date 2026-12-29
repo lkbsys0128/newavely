@@ -137,3 +137,32 @@ test("manual planning keeps namesakes distinct, saves empty groups and requires 
   assert.equal(review(data,refreshed).missing,1);
   assert.equal(review(data,refreshed).held,1);
 });
+
+test("selecting leaders creates one distinct group each, without changing live members or prior drafts", () => {
+  const {prepareDraft,addLeaderGroups,assignMembers,review,move}=appModuleLoader()("src/lib/group-years.ts");
+  const members = ["김하늘","김하늘","박서준","이예림","윤선우","강유나"].map((name,i) => ({
+    name,id:String(i),role:i===4?"welcome":"member",status:i===5?"new":"active",groupId:null,
+  }));
+  const state = {members,groups:[],owner:true};
+  const empty = prepareDraft(state);
+  const first = addLeaderGroups(empty,members,["1","1","4","5","unknown"]);
+  assert.deepEqual([...first.names],["김하늘 순"]);
+  assert.deepEqual({...first.rows[1]},{id:"1",group:"김하늘 순",duty:"staff"});
+  assert.deepEqual(empty,prepareDraft(state));
+  const placed = assignMembers(first,first.names[0],["0","2","3","3"]);
+  const second = addLeaderGroups(placed,members,["1","0"]);
+  assert.deepEqual([...second.names],["김하늘 순","김하늘 순 2"]);
+  assert.equal(placed.rows[0].group,first.names[0]);
+  assert.equal(second.rows[0].group,second.names[1]);
+  assert.equal(second.rows[0].duty,"staff");
+  assert.equal(members[0].role,"member");
+  const held = move(second,"4","","hold");
+  assert.equal(assignMembers(held,"missing",["5"]),held);
+  const done = assignMembers(held,second.names[1],["0","2","4","5"]);
+  assert.deepEqual(done.rows.slice(0,5),held.rows.slice(0,5));
+  assert.equal(review(state,done).ready,true);
+  assert.deepEqual(structuredClone(prepareDraft({...state,names:done.names,draft:done.rows})),structuredClone(done));
+  const full = addLeaderGroups({...empty,names:Array.from({length:99},(_,i)=>String(i))},members,["0","1"]);
+  assert.equal(full.names.length,100);
+  assert.equal(full.rows[1].duty,"member");
+});
