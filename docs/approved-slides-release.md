@@ -1,0 +1,66 @@
+# 뉴웨이블리 광고 제작 v2 전환 및 복구
+
+## 현재 결정
+
+PR #500의 `68be46924237402f52d890286560b3b87ee835bd`를 기준으로 준비했다. 이 변경을 적용해도 운영 제작은 기본적으로 꺼져 있다. 기존의 Preview v1 자동화, 사본, 버킷, 메일 계정과 데이터에 변경을 가하지 않는다. v2는 별도의 빈 대기열로 시작한다. 이력 이전은 별도 검토 대상이다.
+
+**전환 보류 사유**
+2026년 12월 29일 Preview 확인 당시 v1의 함수 다섯 개가 참조하는 `public.nw_slides_approved_pv` 직접 조회가 42P01로 실패했다. 비공개 버킷 `nw-miri-pv-1227-v3`에는 객체 24개가 집계됐다. 객체 수로 어느 주일의 자료가 완전한지 판단할 수 없다. 재생성이나 DB 초기화를 먼저 하지 않는다.
+
+1. 프로젝트 ID와 스키마, 배포된 v1 함수의 대상, 백업 시점과 DDL 이력을 확인한다. 아래 읽기 전용 쿼리로 현재 상태를 재확인한다.
+2. 필요한 경우 별도 승인 후 백업을 격리된 복구 DB로 복원한다. 작업별 날짜·revision·digest·승인 순서와 저장 경로·크기·해시를 대조한다. 파일 이름만으로 원고나 작업자를 추론하지 않는다.
+3. 복구 결과와 보존 정책을 결정하기 전에는 v1에 시험 메일을 보내거나 v2에서 과거 작업을 대체하지 않는다.
+
+```sql
+select to_regclass('public.nw_slides_approved_pv') as old_jobs,
+       to_regclass('public.nw_slide_jobs_v2') as new_jobs,
+       to_regprocedure('extensions.http_post(character varying,character varying,character varying)') as http_fn;
+select b.id, b.public, count(o.id) as objects
+from storage.buckets b left join storage.objects o on b.id=o.bucket_id
+where b.id in ('nw-miri-pv-1227-v3','nw-slides-preview-v2','nw-slides-prod-v2')
+group by b.id,b.public;
+```
+
+## 코드와 마이그레이션
+
+이 브랜치는 PR #500과 main의 131번까지 통합하도록 준비했다. 검토할 때 현재 브랜치에서 다음 테스트를 실행한다.
+
+```sh
+node --test test/approved-slide*.test.mjs src/app/worship/announcements/*.test.mjs
+```
+
+- DB 130번의 SHA-256은 `12b37d49d57c68f21d34fa724902d5c63cba0d4398ce59ccad0ee179c6202cf1`로 테스트 원장과 같았다. 재검토 시 main, 열린 PR, 테스트 원장의 마지막 번호와 해시를 다시 비교한다. 131번은 main의 순 편성 저장 보호에 사용됐다. 132번도 선점됐다면 적용 전에 이번 신규 파일과 관련 참조만 함께 조정한다.
+- 승인 검토 키는 `132_approved_slides_v2.sql:c1fc0aa757f4f9d28c0a3fff4f918cbbd0fd524071bb4f2ab17cf0b66b9026a2`이다. 보호된 스키마 및 트리거가 포함돼 저장소의 자동 승인 범위를 벗어난다. 담당자가 SQL을 검토한 뒤 기존 역할 체험 DB 승인 절차를 거쳐야 한다. 자동 승인 설정이나 원장을 임의로 바꾸지 않는다.
+- 빈 DB는 `db/schema.sql`만 적용한다. 131번까지 적용된 DB에는 `db/132_approved_slides_v2.sql`만 단일 트랜잭션으로 적용한다. 배포 전에 설치된 http 확장의 위 서명, 실행 권한, HTTP 타임아웃을 확인한다. SQL 적용만으로는 버킷, 발신, 웹훅, 외부 호출이 생기지 않는다.
+- 전체 저장소에서 lint, 타입 검사, 빌드, 접근성 검사와 Deno 환경의 `deno check supabase/functions/nw-ads-v2/index.ts`를 별도로 실행한다. 웹 앱의 TypeScript 대상에서는 Deno 전용 폴더를 제외했다. 로컬 테스트는 PGlite 0.5.15와 Auth 및 Storage 대역을 사용한다. 실제 플랫폼의 세션, SMTP, 네트워크, 썸네일 코덱 및 배포 권한은 격리 Preview에서 다시 확인한다.
+
+## 환경별 설정
+
+| 항목 | Preview | 운영 |
+| --- | --- | --- |
+| Vercel 서버 NW_SLIDES_MODE | preview-v2 | production-v2 |
+| Edge NW_SLIDES_LANE 및 NW_SLIDES_ENABLED | 둘 다 preview | 둘 다 production |
+| Supabase 참조 | xghrctxjtjnnhnpqvzav | 승인된 독립 프로젝트 |
+| 발신 설정 접두사 | NW_SLIDES_PV_ | NW_SLIDES_PROD_ |
+| 비공개 버킷 | nw-slides-preview-v2 | nw-slides-prod-v2 |
+| 메일 제목 뒤에 작업 UUID 추가 | Newavely Slides PREVIEW Approved v2 | Newavely Slides PRODUCTION Approved v2 |
+| 본문 뒤에 같은 UUID 추가 | NEWAVELY-SLIDES-PV-APPROVED-V2 | NEWAVELY-SLIDES-PROD-APPROVED-V2 |
+
+1. 운영에서는 서버와 Edge 양쪽에 `NW_SLIDES_PRODUCTION_REF`를 독립적으로 고정한다. Vercel의 실제 환경과 Supabase URL이 일치해야 한다. 역할 체험은 비활성 상태를 유지한다. v1 Preview는 NW_SLIDES_MODE가 **미설정**일 때만 기존 경로를 사용한다. 명시적인 `off`는 둘 다 차단한다.
+2. 해당 접두사 뒤에 `FROM`, `TO`, `GMAIL_APP_PASSWORD`를 붙인 설정은 각각 고정 발신자, 수신자, 전용 앱 비밀번호다. 비밀번호는 해당 Edge의 비밀 저장소에만 둔다. 작업 요청이나 메일로 주소를 지정하지 않는다. 메일에는 광고 본문, 인증 키, 저장소 주소를 포함하지 않는다.
+3. 새 비공개 버킷의 객체 크기 상한을 5 MiB로 설정하고 PNG와 카탈로그 JSON만 받는다. 일반 사용자와 익명 사용자의 직접 조회 및 쓰기를 차단한다. 기존 승인된 24개 썸네일을 키가 페이지 번호이고 값이 JPEG Base64인 JSON 객체로 내보내 `catalog/templates.json`으로 등록한다. 원본 이미지 및 기존 사본을 패치에 포함하지 않았다. 이 파일의 정확한 바이트 해시를 Edge `NW_SLIDES_CATALOG_SHA256`에 등록한다.
+4. Edge 함수 이름은 `nw-ads-v2`이다. DB 수신 경로가 사용자 JWT를 쓰지 않으므로 해당 함수에만 게이트웨이 JWT 검증 예외 검토가 필요하다. /ui는 직접 사용자 토큰을 검증하고 팀 권한과 승인본을 다시 읽는다. /receive는 DB가 보낸 작업별 일회성 dispatch와 사본 ID, 환경 및 만료를 대조한다. 서비스 키, 비밀키, 암호문, 임시 URL은 로그로 보내지 않는다. 임의의 요청에 공유 키를 전달하지 않는다.
+5. `node scripts/render-slides-webhook.mjs`는 네트워크 호출 없이 채널별 등록 문안을 출력한다. 로컬에서 위 채널 값과 SUPABASE_URL, 고정 주소만 설정한다. 실제 비밀번호는 필요 없다. 출력에는 주소가 있으므로 공유 로그에 남기지 않는다. 각 환경마다 **별도의** Gmail message_added 웹훅에 정확한 발신자, 수신자, 제목 접두사를 설정해 등록한다. v1은 수정하지 않는다. 메일 원문에서 인증과 본문을 확인하기 전에는 어떤 DB 작업도 하지 않는다. 이 템플릿은 앱에 자동 등록되지 않는다.
+6. 해당 프로젝트에만 DB 관리자가 `nw_slides_v2.route` 단일 행의 lane과 project_ref를 검토해 등록한다. enabled 기본값은 false다. 라우팅과 권한 및 비공개 설정 확인 후 Preview 행만 활성화한다. 앱에서 요청을 열기 전에 작업 함수 실행 계정이 허용된 DB 운영자임을 확인한다. 브라우저, anon, authenticated, service_role에 작업 함수 권한을 추가하지 않는다.
+
+## Preview 판정 기준과 장애 대응
+
+- 먼저 권한이 없는 계정, 미확정 주일, 이전 revision, 역할 체험, 잘못된 메일로 제작이 차단되는지 본다. 발송 승인을 받은 뒤 한 장으로 시작한다. 사본 한 개와 검증된 1920×1080 PNG 하나를 확인하고, 동일 메시지 재처리 시 추가 사본이 생기지 않는지 본다. 별도 승인 후 여러 장과 부분 재제작으로 확장한다.
+- `queued`, `uncertain`은 SMTP 응답이 확실하지 않을 수 있다. 자동 재발송을 하지 않는다. 동일 작업의 검증된 수신만 한 번 claim한다. 202는 수신 접수다. 0, 409 또는 응답이 불명확한 경우 다시 전달하지 않는다. 네트워크 호출이 이미 시작된 뒤 DB 연결 자체가 끊기면 SQL 트랜잭션도 롤백될 수 있으므로 작업 ID와 저장 상태를 먼저 대조한다.
+- 작업 식별자로 stage, detail, records만 읽는다. 각 PNG의 순번, 템플릿, 경로, 크기, 1920×1080, SHA-256 및 verified를 대조한다. 부분 재제작 시 해당 작업 내부 순번과 주일 전체 순번이 다르다. `bundle.positions`로 매핑하고 `carry`로 이전 성공 건을 유지한다. 검증된 저장이 끝나도 예배운영팀의 최종 검토를 자동 완료하지 않는다.
+- 6시간 이상 멈춘 건은 운영자가 처리 중인 작업이 없는지 먼저 확인하고 해당 환경과 작업 ID로 `nw_slides_v2.expire_job`을 호출해 남은 작업 키를 정리한다. 자동 정리 cron은 없다. 실패 시 명시적인 새 작업으로 누락된 장만 요청한다. 복원은 과거 원본 PNG를 읽어 해시를 재검증한 뒤 참조만 추가한다.
+- **중단 및 복구** 시 해당 환경의 DB route.enabled를 false로 바꾸고 앱 NW_SLIDES_MODE를 off로 설정해 신규 접수를 차단한다. 진행 중인 사본·파일은 보존하고 저장 상태를 대조한다. Edge 실행을 차단하고 이전 앱 배포를 복원한다. v1 작업 테이블이 확인되기 전에는 Preview를 v1로 되돌리지 않는다. 새 테이블, 기존 파일, 웹훅을 삭제하거나 동일 주문을 자동 재발송하지 않는다. 복구 후 Preview 한 장 검증과 별도 운영 승인 전까지 운영은 꺼 둔다.
+
+## 비용과 검증 범위
+
+Preview 배포에서 실제 메일, 미리캔버스 사본 및 Storage 쓰기는 별도 검증 대상이다. 기존 30초 상태 조회 주기를 유지하며 활성 작업을 보고 있는 탭당 10분 약 20회다. 서식 목록 최초 요청 시 비공개 JSON 읽기 한 번이 추가된다. Edge에서 검증 후 파일을 저장하고 재다운로드한다. Vercel CPU 사용량과 실제 SMTP 지연은 측정하지 않았다.
