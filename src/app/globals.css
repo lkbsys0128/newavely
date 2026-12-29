@@ -46,14 +46,14 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #14161a;
-  --surface: #1c1f24;
+  --surface: #20232a;
   --surface-strong: #25282e;
-  --ink: #eae8e3;
+  --ink: #f4f3ef;
   --text: var(--ink);
-  --secondary-ink: #a5a4a5;
-  --muted: #929397;
-  --line: #33363d;
-  --line-strong: #72757c;
+  --secondary-ink: #c7cad0;
+  --muted: #b6bac2;
+  --line: #424852;
+  --line-strong: #838a96;
   --accent: #d9bb83;
   --accent-dark: #ebcea1;
   --accent-strong: #a7edf4;
@@ -7061,7 +7061,8 @@ button.prayer-source-link::after { display: none; }
 
 :root[data-theme="dark"] input::placeholder,
 :root[data-theme="dark"] textarea::placeholder {
-  color: rgba(168, 188, 193, 0.72);
+  color: var(--muted);
+  opacity: 1;
 }
 
 :root[data-theme="dark"] .primary-button {

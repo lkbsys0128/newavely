@@ -44,7 +44,7 @@
   justify-self: end;
   margin-inline-end: -6px;
   margin-block-end: -4px;
-  font-size: .8125rem;
+  font-size: var(--ui-meta-size);
 }
 
 .settings { display: contents; }
@@ -77,7 +77,7 @@
   align-items: center;
   gap: 6px;
   margin: 0;
-  font-size: .8125rem;
+  font-size: var(--ui-meta-size);
   color: var(--muted);
 }
 .settings h2 {
@@ -223,7 +223,7 @@
   align-items: center;
   gap: 2px 6px;
   color: var(--highlight-ink);
-  font-size: .8125rem;
+  font-size: var(--ui-meta-size);
   font-weight: var(--font-weight-ui);
   line-height: 1.5;
 }
@@ -239,7 +239,7 @@
 
 .edition small {
   color: var(--secondary-ink);
-  font-size: .8125rem;
+  font-size: var(--ui-meta-size);
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
@@ -320,7 +320,7 @@
   min-height: 44px;
   padding-inline: 4px;
   color: var(--muted);
-  font-size: .8125rem;
+  font-size: var(--ui-meta-size);
   text-decoration: none;
 }
 
@@ -356,7 +356,7 @@
   border-radius: 7px;
   background: var(--surface);
   color: var(--ink);
-  font-size: .8125rem;
+  font-size: var(--ui-meta-size);
   font-variant-numeric: tabular-nums;
   line-height: 1.4;
 }
@@ -365,7 +365,7 @@
 .eventText small,
 .empty {
   color: var(--muted);
-  font-size: .8125rem;
+  font-size: var(--ui-meta-size);
 }
 
 .eventText {
@@ -570,7 +570,7 @@
     border-block-start: 1px solid var(--line);
     background: transparent;
     color: var(--ink);
-    font-size: .8125rem;
+    font-size: var(--ui-meta-size);
     cursor: pointer;
   }
   .agendaExpand:hover { background: var(--interaction-hover); }

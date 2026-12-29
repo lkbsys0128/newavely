@@ -42,6 +42,7 @@
 .christmas-star { bottom: calc(64px * var(--pixel-scale) + env(safe-area-inset-bottom)); right: calc(112px * var(--pixel-scale)); width: calc(24px * var(--pixel-scale)); height: calc(30px * var(--pixel-scale)); animation: christmas-star 6s steps(3, end) infinite; }
 .christmas-snow { display: none; position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; contain: strict; }
 :root[data-season="christmas"] .christmas-snow { display: block; }
+:root[data-theme="dark"] .christmas-snow { opacity: .15; }
 .christmas-snow * { pointer-events: none; }
 .christmas-snow i { box-shadow: 0 0 1px 1px var(--winter-snow-shadow, #89a99c55); }
 .christmas-snow i { position: absolute; top: -16px; left: var(--snow-x); width: var(--snow-size); height: var(--snow-size); background: var(--winter-snow); opacity: .65; animation: pixel-snowfall var(--snow-duration) var(--snow-delay) linear infinite; }
