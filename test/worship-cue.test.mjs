@@ -4,7 +4,7 @@ import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { appModuleLoader } from "./helpers/load-app-module.mjs";
 
-const {worshipCues} = appModuleLoader()("src/lib/worship-cue.ts");
+const {worshipCues, worshipCueGaps} = appModuleLoader()("src/lib/worship-cue.ts");
 const base = {day:"2026-12-13", current:"2026-12-13", canAds:true};
 const start = {phase:"start", title:"Welcome", body:"Hello"};
 const end = {phase:"end", title:"After", body:"Closing"};
@@ -42,6 +42,34 @@ test("date-specific overrides, distinct response and sending songs, and explicit
   assert.equal(unconfirmed[4].waiting,"cueWaitSongs");
   assert.equal(unconfirmed[8].waiting,"cueWaitResponse");
   assert.equal(worshipCues({...base,prayer:"roster"})[5].owner,"roster");
+});
+
+test("cue gaps include only missing and authorized running-order information", () => {
+  const complete = { ...base, host:"Host", prayer:"Prayer", ads:[start], songs:["Song"],
+    sermon:{ title:"Light", passage:"John", preacher:"Speaker" }, slides:{ sermonSlides:true, adSlides:true }, script:true };
+  const gaps = source => [...worshipCueGaps(source, worshipCues(source))];
+  assert.deepEqual(gaps(complete), []);
+  assert.deepEqual(gaps({ ...complete, prayer:undefined, slides:{ ...complete.slides, adSlides:false }, script:false }),
+    ["cueMissingPrayer","cueMissingAdSlides","cueMissingScript"]);
+  assert.deepEqual(gaps({ ...base, team:"music", publishedOnly:true, canAds:false, songs:[] }), ["cueMissingSongs"]);
+  assert.deepEqual(gaps({ ...base, team:"service", publishedOnly:true, canAds:true, songs:["Song"], script:false,
+    slides:{ sermonSlides:false, adSlides:false } }), ["cueMissingAds"]);
+});
+
+test("cue does not count a legacy slide review against a missing or replaced file", async () => {
+  const calls = [];
+  const {readCue} = appModuleLoader({mocks:{
+    "@/lib/supabase/request-auth":{getRequestAuth:async()=>({user:{},supabase:{rpc:async(name,args)=>{
+      calls.push([name,args]);
+      if (name === "read_worship_cue") return {data:{...base, team:"service", slides:{sermonSlides:true,adSlides:true}}};
+      return {data:{ ...base, advertisementsConfirmed:true, materials:{sermonZip:"found"}, checked:"2026-12-12",
+        basis:{sermonSlides:"new"}, tasks:{sermonSlides:{state:"done",basis:"old"}, adSlides:{state:"done"}} }};
+    }}})},
+  }})("src/app/worship/cue/actions.ts");
+  const cue = await readCue(base.day);
+  assert.deepEqual({ ...cue.slides }, {sermonSlides:false,adSlides:false});
+  assert.equal(cue.materials, undefined);
+  assert.deepEqual(structuredClone(calls), [["read_worship_cue",{p_day:base.day}],["worship_team_week",{p_day:base.day,p_team:"service"}]]);
 });
 
 test("cue action reads only authorized dates, and rejects changed legacy sheets",async()=>{
