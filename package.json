@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "lint:changed": "node scripts/lint-changed.mjs",
     "test": "node --test",
+    "test:a11y": "node scripts/check-accessibility.mjs",
     "import:attendance:2026": "node scripts/import-attendance-2026.mjs"
   },
   "dependencies": {
@@ -34,9 +35,11 @@
     "@types/node": "25.9.1",
     "@types/react": "19.2.15",
     "@types/react-dom": "19.2.3",
+    "axe-core": "4.11.4",
     "eslint": "9.39.4",
     "eslint-config-next": "16.5.1",
     "libpg-query": "17.8.3",
+    "playwright-core": "1.56.1",
     "typescript": "6.0.3"
   }
 }

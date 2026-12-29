@@ -43,7 +43,7 @@ test("validation workflow is credential-free, pinned and separate from deploymen
   const actions = [...workflow.matchAll(/uses: ([^\s]+)/g)].map(match => match[1]);
   assert.equal(actions.length, 2);
   for (const action of actions) assert.match(action, /^actions\/(?:checkout|setup-node)@[a-f0-9]{40}$/);
-  for (const command of ["npm ci --ignore-scripts --no-audit", "npm run lint:changed", "npm run typecheck", "npm test", "npm run build"]) {
+  for (const command of ["npm ci --ignore-scripts --no-audit", "npm run lint:changed", "npm run typecheck", "npm test", "npm run build", "npm run test:a11y"]) {
     assert.ok(workflow.includes(`run: ${command}`));
   }
   assert.equal(readFileSync(new URL("../.node-version", import.meta.url), "utf8").trim(), "24.23.0");

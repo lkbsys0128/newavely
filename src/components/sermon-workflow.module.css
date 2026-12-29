@@ -87,7 +87,7 @@
 .featured strong { font-size: clamp(1.2rem, 3vw, 1.5rem); line-height: 1.4; }
 .featured .arrow { grid-column: 2; grid-row: 2 / 4; color: var(--highlight-ink); }
 .featured .byline { grid-column: 1; }
-.byline { font-size: .8125rem; color: var(--secondary-ink); font-weight: 400; }
+.byline { font-size: var(--ui-meta-size); color: var(--secondary-ink); font-weight: 400; }
 .status { flex: none; gap: 5px; font-size: .75rem; color: var(--highlight-ink); }
 .status[data-state="ready"] { color: var(--accent-3); }
 .library .archiveTitle { margin: 4px 0; font: inherit; font-weight: var(--font-weight-ui); font-size: .875rem; color: var(--secondary-ink); }
