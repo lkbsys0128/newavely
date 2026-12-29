@@ -65,10 +65,12 @@ export function ChristmasScene({ intensity = "full", paused = false }: { intensi
   </div>
   <div className="christmas-scene christmas-foreground" data-intensity={intensity} data-paused={paused} aria-hidden="true">
     <div className="christmas-mountains" />
-    {asset("village", "christmas-village", 240, 64)}
+    <div className="christmas-village">
+      <div className="christmas-ferry" />
+    </div>
     <div className="christmas-ground" />
-    <div className="christmas-trees christmas-trees-left">{asset("trees", "christmas-sprite", 80, 96)}{asset("tree-lights", "christmas-tree-lights", 80, 96)}</div>
-    <div className="christmas-trees christmas-trees-right">{asset("trees", "christmas-sprite", 80, 96)}{asset("tree-lights", "christmas-tree-lights", 80, 96)}</div>
+    <div className="christmas-trees christmas-trees-left" />
+    <div className="christmas-trees christmas-trees-right" />
     {asset("star", "christmas-star", 32, 40)}
     {asset("snowman", "christmas-snowman", 64, 64)}
     {asset("nativity", "christmas-nativity", 96, 80)}

@@ -30,12 +30,13 @@ const exampleSongs = [
 }));
 
 export default async function Preview({ searchParams }: { searchParams: Promise<{
-  cue?: string;
+  cue?: string; ready?: string;
   view?: string; draft?: string; partial?: string; changed?: string; first?: string; wrongWeek?: string; pending?: string; date?: string; team?: string; task?: string;
 }> }) {
   if (process.env.NODE_ENV !== "development" && process.env.VERCEL_ENV !== "preview") notFound();
   const params=await searchParams;
   const first=params.first==="1";
+  const ready=params.ready==="1";
   const wrongWeek=params.wrongWeek==="1";
   const current = first ? "2027-01-03" : "2026-12-27";
   const day = typeof params.date === "string" && isSunday(params.date) ? params.date : current;
@@ -45,6 +46,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   if ((params.team !== undefined && !team) || (params.task !== undefined && !task) || day > shiftWeek(current, 1)) notFound();
   const previewParams: WorshipPreviewParams = {
     ...(params.draft==="1" && {draft:"1"}),
+    ...(ready && {ready:"1"}),
     ...(params.partial==="1" && {partial:"1"}),
     ...(first && { first: "1" }),
     ...(wrongWeek && { wrongWeek: "1" }),
@@ -80,17 +82,17 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
     day, editor:!assignedTeam && params.view!=="read" && day >= current,
     canManageOpening:!assignedTeam && params.view!=="read" && params.view!=="editor", nextOpen:false,
     canImport:!assignedTeam, canSermon:!assignedTeam, sermon:"ready", sermonInfo:{title:"세상의 빛",passage:"마태복음 5:14-16"},
-    bulletin:"draft", checked:saturday+"T21:00:00-08:00",
-    materials:{tab:"sample",sermonZip:"sample",count:notices.length,digest:"sample",
+    bulletin:ready || day < current ? "published" : "draft", checked:saturday+"T21:00:00-08:00",
+    materials:{tab:"sample",sermonZip:"sample",...(ready && {adsZip:"sample"}),count:notices.length,digest:"sample",
       ...(wrongWeek && {sheetError:true,sheetIssue:"wrong_week" as const})},
-    basis:{ads:"sample",bulletin:"sample",adSlides:"sample",script:"sample"},
+    basis:{ads:"sample",bulletin:"sample",sermonSlides:"sample",adSlides:"sample",script:"sample"},
     tasks:{
       sermon:sample("done","김하늘","14:12"),
-      music:sample("done","이하람","20:32","마지막 곡은 결단찬양으로 진행합니다."),
+      music:{...sample(params.draft==="1" ? "working" : "done","이하람","20:32"),basis:"native-music:1"},
       ads:day >= current && params.pending==="1" ? sample("review","박지안","21:15")
         : {...sample("done","박지안","21:15","이번 주 광고를 확인했습니다."),basis:"sample"},
-      sermonSlides:sample("done","최시온","19:10"),
-      adSlides:day < current ? {...sample("done","최시온","18:28"),basis:"sample"} : sample("working","최시온","18:28"),
+      sermonSlides:ready ? {...sample("done","최시온","19:10"),basis:"sample"} : sample("todo","최시온","19:10"),
+      adSlides:ready || day < current ? {...sample("done","최시온","18:28"),basis:"sample"} : sample("working","최시온","18:28"),
       bulletin:day < current ? {...sample("done","한서준","20:10"),basis:"sample"} : sample("working","한서준","20:10"),
       script:day < current ? {...sample("done","정유진","14:05"),basis:"sample"} : sample("todo","정유진","14:05"),
     },
@@ -145,7 +147,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
       sermon:missing ? undefined : {title:"세상의 빛", passage:"마태복음 5:14-16", preacher:"김하늘 목사"},
       songs:missing ? [] : exampleSongs.map(s=>s.title),
       canAds:scoped!=="music", ads:scoped==="music" || params.pending==="1" ? undefined : notices.filter(n=>first || n.phase==="start"),
-      slides:{sermonSlides:!missing,adSlides:false},script:false,
+      slides:scoped==="music" ? undefined : {sermonSlides:ready,adSlides:ready},script:!scoped && ready,
     }} /></main>;
   }
   if (params.view==="host" && task==="script") {

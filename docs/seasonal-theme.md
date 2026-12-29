@@ -16,37 +16,25 @@ falls back to auto and disables saving. Off removes the scene and scoped palette
 other routes use smaller, quieter decorations behind a transparent page canvas.
 The body and sky share `--bg` in both modes. Cards and form fields retain their
 opaque surfaces. Only the flat sky is behind normal scrolling content (z-index -1).
-Mountains, village, snow ground, trees, star, snowman, nativity and lantern form
-a separate inert foreground (z-index 1). Landscape objects use full opacity so
-text passes behind their solid pixels, while transparent asset cutouts stay clear.
-The village uses 50% opacity and 75% brightness in both scene modes. Mountains
-use 50% brightness. The star uses 120% brightness and a gentle six-second stepped
-twinkle in both modes, respecting reduced-motion and page visibility settings.
-New browsers default to dark mode; an explicit saved light/dark choice is retained.
-Controls and forms are above the characters (z-index 2); page-entry animation is
-disabled to avoid trapping controls in an ancestor stacking context. Interactive
-paint-contained cards with form controls lift as a unit without disabling their rendering optimization.
-Ordinary hyperlinks follow the text layer behind the art; links alone do not lift
-their cards. Decorative layers remain pointer-events:none, so links stay clickable.
-End padding lets the final text scroll clear of characters: 144px on internal pages
-(96px in short landscape), plus the safe-area inset. Full login scenery reserves
-more end padding for larger sprites. No dedicated viewport strip is used.
-On viewports up to 1100px, both art layers use a bottom-anchored 260px canvas
-(plus safe-area inset) and a compositor transform instead of stretching with the
-viewport. This reduces resizing/repainting during browser toolbar transitions;
-it does not override native browser chrome animation or guarantee zero movement
-on every mobile browser. No scroll listeners or per-frame JavaScript are added.
+The inert foreground (z-index 2) covers scrolling text only under solid pixels.
+The 30px mobile landscape sits above the dock and follows its existing slide.
+Tablet and desktop reserve 56px and 68px respectively; short landscape uses
+32px. Safe-area padding and end-of-page space keep the last controls reachable.
+Dialogs and focused fields clear the art. No scroll listeners or per-frame
+JavaScript are added by the scene.
 The development-only `/design-preview/seasonal` route previews the full scene.
 Future seasons can extend the registry/type and supply another scoped scene.
 
 ## Assets and animation
 
-Nine original SVG assets in `public/seasonal/christmas/` total 10,326 bytes.
-They use crisp edges and integer sprite scales. Mountains and ground repeat
-horizontally rather than stretching. Trees, lights, village, snowman, presents,
-lantern, Jesus/manger and star are independent layers. The sky is CSS.
-No usable reference attachment was available; these are original interpretations
-of the written brief, not extracted assets.
+The Seattle harbor uses six local PNGs in `public/seasonal/christmas/` plus
+the original SVG snowman, lantern, star and nativity. The ridge repeats, but
+the 260 x 30 harbor and its two aligned window masks appear just once. Keep
+the water clear for the ferry's 102-pixel crossing. CSS moves the sprite in
+12 seconds each way and reverses its wake at each shore. The windows brighten
+on staggered 6s and 8s cycles. The earlier SVG landscape remains in the repo.
+Run `scripts/audit/measure-seasonal-rendering.mjs` against a local production
+build to check motion, pause and screen bounds.
 
 Snow uses 24 CSS particles (10 mobile, 6 short landscape), with linear movement.
 Lights, star and lantern use restrained opacity animation. Hidden documents pause
@@ -73,5 +61,3 @@ Native OS reduced-motion emulation and real-device safe-area/browser-toolbar
 testing were not available in this browser interface. These remain review checks;
 CSS support is implemented. Full-screen dialogs cover the scenery intentionally.
 Ordinary text can pass behind characters at the lower corners as requested.
-
-This change is for review only: no production deployment or merge was performed.

@@ -30,6 +30,7 @@ test("weekly overview limits reads to permitted sections and rejects partial cou
   const reads = [];
   let nav = { role: "staff", items: [{ href: "/worship", worshipTeams: ["music"] }] };
   let count = 2;
+  let advertisementsConfirmed = true;
   const supabase = {
     from(table) {
       reads.push(table);
@@ -41,7 +42,7 @@ test("weekly overview limits reads to permitted sections and rejects partial cou
     },
     rpc(name, args) {
       reads.push(name);
-      return { data: { day: args.p_day, tasks: { ads: { state: "done" }, sermon: { state: "review" } } } };
+      return { data: { day: args.p_day, advertisementsConfirmed, tasks: { ads: { state: "done" }, sermon: { state: "review" } } } };
     },
   };
   const { readWeeklyOverview } = appModuleLoader({ mocks: {
@@ -66,4 +67,8 @@ test("weekly overview limits reads to permitted sections and rejects partial cou
   assert.equal(service.review, 1);
   assert.equal(service.total, 7);
   assert.equal(reads.at(-1), "worship_week");
+  advertisementsConfirmed = false;
+  const pending = (await readWeeklyOverview()).service;
+  assert.equal(pending.done, 0);
+  assert.equal(pending.review, 2);
 });
