@@ -276,7 +276,7 @@ test("dashboard exposes roster insight sections for operators", () => {
   assert.match(dashboardSource, /upcomingBirthdays/);
   assert.match(dashboardSource, /이번달/);
   assert.match(dashboardSource, /다음달/);
-  assert.match(dashboardSource, /월별 생일자/);
+  assert.doesNotMatch(dashboardSource, /월별 생일자|view="birthday-overview"|id: "birthday-overview"/);
   assert.match(dashboardSource, /순 배정표/);
   assert.match(dashboardSource, /사역자 구성 현황/);
   assert.match(dashboardSource, /직업 분포/);
@@ -380,7 +380,7 @@ test("dashboard metric cards use role-independent server metrics", () => {
   assert.match(appPageDataSource, /globalStats\.groupAttendanceSummary/);
   assert.match(readFileSync(new URL("../src/app/permissions/page.tsx", import.meta.url), "utf8"), /readyData.globalStats.permissions.roleCounts/);
   assert.match(dashboardSource, /metrics\.totalMembers/);
-  assert.match(dashboardSource, /metrics\.attendanceEligibleMembers/);
+  assert.match(dashboardSource, /attendanceCell\(worship, sundays\[index \+ 1\]\?\.worship\)/);
 });
 
 test("app page data avoids avoidable serial fetches", () => {
@@ -438,7 +438,10 @@ test("common aggregate stats use unscoped server data while pages receive scoped
   assert.match(appPageDataSource, /attendance: \{/);
   assert.match(dashboardSource, /globalStats\?\.groupPage/);
   assert.match(dashboardSource, /globalStats\?\.attendance/);
-  assert.match(appPageDataSource, /dashboardInsights: globalStats\.dashboardInsights/);
+  const summary = appPageDataSource.split("export function buildOperationsOverview")[1].split("export type OperationsOverview")[0];
+  assert.match(summary, /dashboardInsights: \{ statisticsSummary, groupRosters, ministryRosters, jobDistribution, ageDistribution \}/);
+  assert.doesNotMatch(summary, /memberStatusMessages|birthdayMonths|upcomingBirthdays/);
+  assert.match(summary, /!member\.attendanceHistoryHidden && member\.status === "care"/);
   assert.match(dashboardSource, /groupAttendanceStats = attendanceStats\?\.groupAttendanceStats \?\?/);
   assert.match(dashboardSource, /displayAggregateGroupStats/);
 });
@@ -903,7 +906,8 @@ test("member status messages are short self-managed dashboard updates", () => {
   assert.match(appPageDataSource, /getMyMemberStatusMessage\(supabase, currentMember\.id\)/);
   assert.match(actionsSource, /export async function updateMyStatusMessage/);
   assert.match(actionsSource, /max\(80/);
-  assert.match(dashboardSource, /<PageView view="member-status-board" activeOnly>\s*<MemberStatusBoard messages=\{memberStatusMessages\}/);
+  assert.doesNotMatch(dashboardSource, /view="member-status-board"|id: "member-status-board"|<MemberStatusBoard/);
+  assert.match(appPageDataSource, /mode !== "operations" && page === "dashboard" \? getMemberStatusMessages/);
   assert.match(homePageSource, /<CommunityHome[\s\S]*?notes=\{data\.memberStatusMessages\}/);
   const memberHome = readFileSync(new URL("../src/components/community-home.tsx", import.meta.url), "utf8");
   assert.match(memberHome, /<MemberStatusBoard messages=\{notes\} recent readOnly/);
