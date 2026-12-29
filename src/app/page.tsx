@@ -1,9 +1,6 @@
-import { Suspense } from "react";
 import { AppPageGate } from "@/components/app-page-gate";
 import { CommunityHome } from "@/components/community-home";
-import { GuestCover } from "@/components/member-space/navigation";
-import { PublicWeeklyEdition, readHomeBulletin } from "@/components/public-weekly-edition";
-import { WeeklyEditionLink } from "@/components/weekly-edition";
+import { readHomeBulletin } from "@/components/public-weekly-edition";
 import { getHomePageData } from "@/lib/app-page-data";
 import { homeAnnouncements, homeUpcomingEvents } from "@/lib/community-home";
 import { spaceEnabled } from "@/lib/supabase/member-space";
@@ -14,8 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function HomePage() {
   const data = await getHomePageData();
   if (data.status !== "member-home") {
-    const edition = <Suspense fallback={<WeeklyEditionLink state="loading" />}><PublicWeeklyEdition /></Suspense>;
-    return <AppPageGate data={data} authPanel={<GuestCover edition={edition} />}>{() => null}</AppPageGate>;
+    return <AppPageGate data={data}>{() => null}</AppPageGate>;
   }
 
   const [{ bulletin, state }, widgets] = await Promise.all([readHomeBulletin(), getHomeWidgets()]);
