@@ -39,7 +39,7 @@ export function SeasonalTheme({ signedIn }: { signedIn: boolean }) {
       const { dataset } = document.documentElement;
       if (dataset.season !== scene.season) dataset.season = scene.season;
       if (dataset.newYear !== scene.newYear) dataset.newYear = scene.newYear;
-      if (dataset.defaultScheme !== scene.defaultScheme) dataset.defaultScheme = scene.defaultScheme;
+      if (dataset.holidayScheme !== scene.holidayScheme) dataset.holidayScheme = scene.holidayScheme;
       setEnabled(scene.season === "christmas");
       setPaused(document.hidden);
     }

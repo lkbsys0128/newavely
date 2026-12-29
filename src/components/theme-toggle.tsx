@@ -8,17 +8,21 @@ type Theme = "light" | "dark";
 
 const storageKey = "newavely-theme";
 
-function getInitialTheme(): Theme {
+function getInitialTheme(sessionChoice: Theme | null = null): Theme {
   if (typeof window === "undefined") {
     return "dark";
   }
+
+  const { holidayScheme } = document.documentElement.dataset;
+  if (holidayScheme === "light" || holidayScheme === "dark") return holidayScheme;
+  if (sessionChoice) return sessionChoice;
 
   try {
     const savedTheme = window.localStorage.getItem(storageKey);
     if (savedTheme === "light" || savedTheme === "dark") return savedTheme;
   } catch {}
 
-  return document.documentElement.dataset.defaultScheme === "light" ? "light" : "dark";
+  return "dark";
 }
 
 function applyTheme(theme: Theme) {
@@ -33,27 +37,30 @@ export function useThemeSetting() {
 
   useEffect(() => {
     function sync() {
-      const next = sessionChoice.current ?? getInitialTheme();
+      const next = getInitialTheme(sessionChoice.current);
       setTheme(next);
       applyTheme(next);
     }
     sync();
     // Reuse the seasonal clock for midnight and resumed tabs.
     const observer = new MutationObserver(sync);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-default-scheme"] });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-holiday-scheme"] });
     return () => observer.disconnect();
   }, []);
 
   function toggleTheme() {
     const nextTheme = theme === "dark" ? "light" : "dark";
     setTheme(nextTheme);
+    applyTheme(nextTheme);
+    // A holiday toggle lasts until reload or midnight. Keep the usual choice intact.
+    const { holidayScheme } = document.documentElement.dataset;
+    if (holidayScheme === "light" || holidayScheme === "dark") return;
     try {
       window.localStorage.setItem(storageKey, nextTheme);
       sessionChoice.current = null;
     } catch {
       sessionChoice.current = nextTheme;
     }
-    applyTheme(nextTheme);
   }
 
   return { theme, toggleTheme };

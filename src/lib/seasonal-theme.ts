@@ -36,12 +36,12 @@ function calendarScene(date: Date, preference: SeasonalPreference, config: typeo
   const today = `${part("year")}-${part("month")}-${part("day")}`;
   const newYear = preview ?? (today === config.newYear.eve ? "eve" : today === config.newYear.dawn ? "dawn" : "none");
   // The daily color scheme is independent of the setting for decorative artwork.
-  const defaultScheme = newYear === "dawn" ? "light" : "dark";
-  if (!preview && preference === "off") return { season: "none", newYear: "none", defaultScheme } as const;
+  const holidayScheme = newYear === "dawn" ? "light" : newYear === "eve" ? "dark" : "none";
+  if (!preview && preference === "off") return { season: "none", newYear: "none", holidayScheme } as const;
   // Both holiday scenes share the winter waterfront, including on January 1.
   const season = preference === "on" || newYear !== "none" ? config.defaultTheme
     : config.themes.find(theme => theme.months.includes(Number(part("month"))))?.id ?? "none";
-  return { season, newYear, defaultScheme } as const;
+  return { season, newYear, holidayScheme } as const;
 }
 
 export function resolveSeasonalScene(date: Date, preference: SeasonalPreference = "auto", preview: "eve" | "dawn" | null = null) {

@@ -50,11 +50,13 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const themeScript = `
     (() => {
       const root = document.documentElement;
-      let theme = root.dataset.defaultScheme === "light" ? "light" : "dark";
-      try {
-        const saved = localStorage.getItem("newavely-theme");
-        if (saved === "light" || saved === "dark") theme = saved;
-      } catch {}
+      let theme = root.dataset.holidayScheme;
+      if (theme !== "light" && theme !== "dark") {
+        theme = "dark";
+        try {
+          if (localStorage.getItem("newavely-theme") === "light") theme = "light";
+        } catch {}
+      }
       root.dataset.theme = theme;
       root.style.colorScheme = theme;
     })();

@@ -22,7 +22,7 @@ test("first paint and active page agree at Seattle midnight on each campaign day
     for (const preference of ["auto", "on", "off"]) {
       const scene = resolveSeasonalScene(new Date(instant), preference);
       assert.equal(scene.newYear, preference === "off" ? "none" : expected, instant);
-      assert.equal(scene.defaultScheme, expected === "dawn" ? "light" : "dark", instant);
+      assert.equal(scene.holidayScheme, expected === "dawn" ? "light" : expected === "eve" ? "dark" : "none", instant);
       const dataset = {};
       vm.runInNewContext(seasonalBootstrapScript(preference), {
         document: { documentElement: { dataset } }, Intl,
@@ -41,7 +41,7 @@ test("a personal opt-out or a sermon reader suppresses the greeting from first p
       Date: class extends Date { constructor() { super("2026-12-31T12:00Z"); } },
       localStorage: { getItem: () => personal },
     });
-    assert.deepEqual(dataset, { season: "none", newYear: "none", defaultScheme: "dark" });
+    assert.deepEqual(dataset, { season: "none", newYear: "none", holidayScheme: "dark" });
   }
 });
 
@@ -79,7 +79,7 @@ test("preview links only pin the two approved scenes on the preview home", () =>
       Date: class extends Date { constructor() { super("2026-12-29T20:00Z"); } },
     });
     assert.equal(dataset.newYear, expected);
-    assert.equal(dataset.defaultScheme, expected === "dawn" ? "light" : "dark");
+    assert.equal(dataset.holidayScheme, expected === "dawn" ? "light" : expected === "eve" ? "dark" : "none");
     const preview = expected === "none" ? null : expected;
     const active = resolveSeasonalScene(new Date("2026-12-29T20:00Z"), "off", preview);
     assert.equal(dataset.newYear, active.newYear);
