@@ -17,6 +17,7 @@ import { AttendanceManager, CalendarPageContent, DashboardOverview, FeedbackPage
 import { CommunityHome } from "@/components/community-home";
 import { MemberDetailPageContent } from "@/components/member-detail";
 import { sampleGroups, sampleMembers } from "@/lib/sample-data";
+import { MemberStatusBoard } from "@/components/member-status-board";
 import { buildGlobalAppStats, buildOperationsOverview } from "@/lib/app-page-data";
 import { seattleDate } from "@/lib/prayer-meetings";
 import { PrayerGenerationPreview } from "./prayer-generation-preview";
@@ -49,7 +50,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     const first = "가온 예림 도윤 소현 은우 서준 하람 지유 선우 민서 하늘 시윤 연우 지훈 준서 유나 현우 수빈 다온 지안 나래".split(" ");
     const members = Array.from({ length: 63 }, (_, i) => ({
       id: String(i).padStart(3,"0")+"abc", name: "강고권김노문박서송오유이임장전정최한허홍황"[Math.floor(i/3)]+first[(i*5)%first.length],
-      groupId: String(i % 6), status: "active" as const, role: i < 6 ? "staff" as const : "member" as const,
+      groupId: String(i % 6), status: "active" as const, role: i < 6 ? "staff" as const : i === 7 ? "welcome" as const : "member" as const,
     }));
     members[34].name = members[33].name;
     const groups = ["사랑순","소망순","믿음순","기쁨순","평안순","은혜순"].map((name,i) => ({
@@ -348,8 +349,10 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
 }
 
 function PreviewOverview({ user, members, groups, memberStatusMessages = [] }: Parameters<typeof CalendarPageContent>[0]) {
+  // Keep the standalone notes fixtures available without putting notes back in the overview.
+  if (memberStatusMessages.length) return <MemberStatusBoard messages={memberStatusMessages} readOnly />;
   return <DashboardOverview {...buildOperationsOverview({
-    currentMemberId: user.id, user, members, groups, attendanceEvents: [], memberStatusMessages,
-    globalStats: buildGlobalAppStats(members, groups, [], undefined, undefined, [], "dashboard"),
+    currentMemberId: user.id, user, members, groups, attendanceEvents: [],
+    globalStats: buildGlobalAppStats(members, groups, [], undefined, undefined, [], "dashboard", true),
   })} />;
 }

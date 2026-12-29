@@ -1,0 +1,34 @@
+.trend {
+  width: 100%;
+  min-width: 0;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+}
+
+.trend th, .trend td {
+  text-align: right;
+  padding: .65rem .25rem;
+  background: transparent;
+  font-size: .92rem;
+  white-space: nowrap;
+}
+
+.trend th:first-child {
+  text-align: left;
+}
+
+.trend tbody tr:first-child > * {
+  font-weight: 750;
+}
+
+.trend small, .note {
+  opacity: .78;
+  font-size: .82rem;
+}
+
+.note {
+  margin: .65rem 0 0;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}

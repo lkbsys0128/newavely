@@ -30,9 +30,15 @@ import { RoleLabBanner } from "@/components/role-lab-banner";
 export const metadata: Metadata = {
   title: "Newavely · 뉴웨이브 공동체",
   description: "시애틀 형제교회 뉴웨이브 공동체의 주보와 소식, 함께하는 신앙생활",
+  applicationName: "Newavely",
+  icons: {
+    icon: { url: "/pwa/icon-192.png", sizes: "192x192", type: "image/png" },
+    apple: { url: "/pwa/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+  },
+  appleWebApp: { capable: true, title: "Newavely", statusBarStyle: "default" },
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#14161a" };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const authEnabled = hasSupabaseEnv();

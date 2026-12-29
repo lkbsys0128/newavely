@@ -231,6 +231,7 @@ export type PermissionPageStats = {
 };
 
 export type GlobalAppStats = {
+  sundays?: ReturnType<typeof communitySundays>;
   dashboardMetrics: DashboardMetrics;
   statisticsSummary: StatisticsSummary;
   dashboardInsights: DashboardInsights;
@@ -290,6 +291,39 @@ export function buildDashboardMetrics(members: Member[], groups: Group[]): Dashb
   };
 }
 
+// Dates are Pacific calendar days. A missing event is distinct from zero recorded check-ins.
+export function communitySundays(members: Member[], events: AttendanceEvent[], today: string) {
+  const anchor = new Date(today + "T12:00:00Z");
+  anchor.setUTCDate(anchor.getUTCDate() - anchor.getUTCDay());
+  const weeks = Array.from({ length: 4 }, (_, index) => {
+    const day = new Date(anchor);
+    day.setUTCDate(day.getUTCDate() - 7 * index);
+    return { date: day.toISOString().slice(0, 10), worship: null as number | null, meeting: null as number | null };
+  });
+  const slots = new Map<string, { index: number; key: "worship" | "meeting" }>();
+  for (const event of events) {
+    const index = weeks.findIndex(week => week.date === event.eventDate);
+    if (index < 0 || (event.title !== "주일 예배" && event.title !== "순모임")) continue;
+    const key = event.title === "주일 예배" ? "worship" : "meeting";
+    weeks[index][key] = 0;
+    slots.set(event.id, { index, key });
+  }
+  for (const member of members) {
+    const seen = new Set<string>();
+    for (const entry of member.attendanceHistory) {
+      if (entry.status !== "present") continue;
+      const slot = slots.get(entry.eventId);
+      if (!slot) continue;
+      const { index, key } = slot;
+      const identity = index + key;
+      if (seen.has(identity)) continue;
+      seen.add(identity);
+      weeks[index][key] = (weeks[index][key] ?? 0) + 1;
+    }
+  }
+  return weeks;
+}
+
 export function buildGlobalAppStats(
   members: Member[],
   groups: Group[],
@@ -298,6 +332,7 @@ export function buildGlobalAppStats(
   permissionRoleCounts?: PermissionRoleCount[],
   attendanceExtraCounts: AttendanceExtraCount[] = [],
   page: AppPageKind | "all" = "all",
+  operations = false,
 ): GlobalAppStats {
   const visibleMembers = members.filter((member) => !isStatsExcludedMember(member));
   const activeMembers = visibleMembers.filter((member) => member.status !== "inactive");
@@ -325,8 +360,9 @@ export function buildGlobalAppStats(
   const statsGroups = needsAttendance ? attendanceGroups : [];
   const attendanceIndex = indexAttendance(statsMembers);
 
-  const dashboardInsights = buildDashboardInsights(needsDashboard || page === "calendar" ? activeMembers : [], needsDashboard ? groups : []);
+  const dashboardInsights = buildDashboardInsights(needsDashboard || page === "calendar" ? activeMembers : [], needsDashboard ? groups : [], !operations);
   return {
+    ...(operations && { sundays: communitySundays(attendanceMembers, attendanceEvents, pacificCalendarToday()) }),
     dashboardMetrics,
     statisticsSummary: needsDashboard ? dashboardInsights.statisticsSummary : buildStatisticsSummary([]),
     dashboardInsights,
@@ -417,13 +453,13 @@ function buildStatisticsSummary(members: Member[]): StatisticsSummary {
   };
 }
 
-function buildDashboardInsights(members: Member[], groups: Group[]): DashboardInsights {
+function buildDashboardInsights(members: Member[], groups: Group[], includeBirthdays = true): DashboardInsights {
   const sortedMembers = [...members].sort((a, b) => a.name.localeCompare(b.name));
-  const birthdayMonths = buildBirthdayMonths(sortedMembers);
+  const birthdayMonths = includeBirthdays ? buildBirthdayMonths(sortedMembers) : [];
 
   return {
     statisticsSummary: buildStatisticsSummary(sortedMembers),
-    upcomingBirthdays: buildUpcomingBirthdayMonths(birthdayMonths),
+    upcomingBirthdays: includeBirthdays ? buildUpcomingBirthdayMonths(birthdayMonths) : [],
     birthdayMonths,
     groupRosters: buildGroupRosters(sortedMembers, groups),
     ministryRosters: buildMinistryRosters(sortedMembers),
@@ -840,12 +876,19 @@ function chooseAttendanceShortcutEvent(events: AttendanceEvent[]) {
 
 // Only this projection crosses the operations RSC boundary. Never serialize the underlying roster or history.
 export function buildOperationsOverview({
-  currentMemberId, user, members, groups, attendanceEvents, memberStatusMessages, globalStats,
-}: Pick<ReadyAppPageData, "currentMemberId" | "user" | "members" | "groups" | "attendanceEvents" | "memberStatusMessages" | "globalStats">) {
+  currentMemberId, user, members, groups, attendanceEvents, globalStats,
+}: Pick<ReadyAppPageData, "currentMemberId" | "user" | "members" | "groups" | "attendanceEvents" | "globalStats">) {
   const viewer = members.find(member => member.id === currentMemberId);
   const ownGroup = viewer && hasPermission(user.role, "attendance:write")
     ? groups.find(group => group.leaderMemberId === viewer.id) ?? groups.find(group => group.id === viewer.groupId)
     : undefined;
+  const allGroups = ["owner", "admin", "leader"].includes(user.role);
+  const myGroup = (user.role === "staff" || user.role === "assistant") && ownGroup;
+  const care = allGroups || myGroup ? members.filter(member =>
+    !member.attendanceHistoryHidden && member.status === "care" && !isStatsExcludedMember(member)
+    && (allGroups || (myGroup && member.groupId === myGroup.id))
+  ).length : null;
+  const { statisticsSummary, groupRosters, ministryRosters, jobDistribution, ageDistribution } = globalStats.dashboardInsights;
   const counts = new Map(globalStats.groupPage.groups.map(group => [group.id, group.memberCount]));
   const rates = new Map(globalStats.groupAttendanceSummary.map(group => [group.id, group]));
   const summaries = groups.map(group => {
@@ -871,9 +914,12 @@ export function buildOperationsOverview({
     ownGroup: ownGroup && { id: ownGroup.id, name: ownGroup.name },
     attendanceShortcutEvent: ownGroup ? chooseAttendanceShortcutEvent(attendanceEvents) : undefined,
     metrics: globalStats.dashboardMetrics,
-    dashboardInsights: globalStats.dashboardInsights,
+    dashboardInsights: { statisticsSummary, groupRosters, ministryRosters, jobDistribution, ageDistribution },
+    sundays: globalStats.sundays ?? [],
+    unassigned: globalStats.groupPage.unassignedMembers,
+    care,
+    careGroup: myGroup ? myGroup.name : null,
     summaries,
-    memberStatusMessages,
   };
 }
 
@@ -1018,7 +1064,7 @@ async function loadAppPageData(options: AppPageDataOptions, mode?: "home" | "ope
         : Promise.resolve([]),
       shouldLoadDeletedAuthUsers && canManageRoles ? getDeletedAuthUsers(supabase) : Promise.resolve([]),
       shouldLoadImportantLinks && hasPermission(currentMember.role, "links:read") ? getImportantLinks(supabase) : Promise.resolve([]),
-      page === "dashboard" ? getMemberStatusMessages(supabase)
+      mode !== "operations" && page === "dashboard" ? getMemberStatusMessages(supabase)
         : page === "profile" ? getMyMemberStatusMessage(supabase, currentMember.id) : Promise.resolve([]),
       canManageRoles ? getFeedbackAlerts(supabase) : Promise.resolve([]),
       shouldLoadLinkRequests ? getMemberLinkRequests(supabase, currentMember.id, canManageRoles) : Promise.resolve([]),
@@ -1073,6 +1119,7 @@ async function loadAppPageData(options: AppPageDataOptions, mode?: "home" | "ope
       permissionRoleCounts,
       attendanceExtraCounts,
       page,
+      mode === "operations",
     );
 
     return {

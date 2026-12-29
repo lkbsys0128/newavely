@@ -2,6 +2,8 @@
 
 
 import Link from "next/link";
+import type { WeeklyOverview } from "@/app/operations/overview/weekly";
+import weekCss from "./community-week.module.css";
 import { CalendarDays, ChevronLeft, ChevronRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2, Pencil, UserPlus, Settings2, Download, RefreshCw } from "lucide-react";
 import { CollectionHeading } from "./collection-heading";
 import { ResourceCopy } from "./resource-copy";
@@ -12,7 +14,7 @@ import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import { ActionOptions, IconAction } from "@/components/action-tools";
 import { MemberProfilePeek } from "@/components/member-avatar";
-import { formatStatusUpdatedAt, MemberStatusBoard } from "@/components/member-status-board";
+import { formatStatusUpdatedAt } from "@/components/member-status-board";
 import { mergeCommunityCalendarEvents, type BulletinCalendarSource } from "@/lib/community-calendar";
 import { pacificCalendarToday } from "@/lib/bulletin-calendar";
 import {
@@ -174,80 +176,121 @@ function getHostname(url: string) {
 }
 
 export function DashboardOverview({
-  user, ownGroup, attendanceShortcutEvent, memberStatusMessages, metrics, dashboardInsights, summaries, birthdays,
-}: OperationsOverview & { birthdays?: ReactNode }) {
-  const attendanceRate = metrics.attendanceEligibleMembers
-    ? Math.round((metrics.presentMembers / metrics.attendanceEligibleMembers) * 100)
-    : 0;
+  user, ownGroup, attendanceShortcutEvent, metrics, dashboardInsights, summaries, weekly, sundays, care, careGroup, unassigned,
+}: OperationsOverview & { weekly?: WeeklyOverview }) {
+  const { t } = useLanguage();
+  const latest = sundays[0];
+  const { applicants, service } = weekly ?? {};
+  const attendanceCell = (value: number | null, prior?: number | null) => {
+    if (value === null) return "—";
+    if (prior == null) return value;
+    const change = value - prior;
+    return <>{value} <small>({change > 0 ? "+" : ""}{change})</small></>;
+  };
   const statisticsSummary = dashboardInsights.statisticsSummary;
-  const canShowAttendanceShortcut = ownGroup && attendanceShortcutEvent;
+  const shortcuts: Array<{ href: string; label: MessageKey; detail: string }> = [];
+  if (ownGroup && attendanceShortcutEvent) {
+    shortcuts.push({
+      href: `/attendance?eventId=${attendanceShortcutEvent.id}&groupId=${ownGroup.id}&mode=group#attendance-checklist`,
+      label: "communityReviewOwnGroup",
+      detail: `${ownGroup.name} · ${attendanceShortcutEvent.eventDate}`,
+    });
+  }
+  if (hasPermission(user.role, "attendance:read")) {
+    shortcuts.push({ href: "/attendance#attendance-stats", label: "communityReviewAttendance", detail: latest?.worship != null ? `${latest.date} · ${t("communityWorshipDelta")} ${latest.worship}` : t("communityReviewAttendanceDetail") });
+  }
+  if (weekly?.family || hasPermission(user.role, "new-family:read")) {
+    shortcuts.push({ href: "/new-family", label: "communityReviewNewcomers", detail: applicants ? [
+      t("newFamilyStateNew") + " " + applicants.fresh, t("newFamilyStateContacted") + " " + applicants.contacted,
+      t("communityTraining") + " " + applicants.attending, t("newFamilyStateCompleted") + " " + applicants.completed,
+    ].join(" · ") : t("communityReviewNewcomersDetail") });
+  }
+  if (weekly?.worship || hasPermission(user.role, "roles:manage") || user.role === "leader") {
+    shortcuts.push({ href: "/worship", label: "communityReviewWorship", detail: service
+      ? `${service.day} · ${t("communityDone")} ${service.done}/${service.total} · ${t("communityReviewCount")} ${service.review}`
+      : t("communityReviewWorshipDetail") });
+  }
   return (
     <>
       <div className="editorial-dashboard">
-      <PageHeader eyebrow="NEWAVE COMMUNITY · SEATTLE" title="운영 현황" user={user} />
+      <PageHeader eyebrow="NEWAVE COMMUNITY · SEATTLE" title={t("operationsOverview")} user={user} />
       <PageViews defaultView="overview-metrics" views={[
         { id: "overview-metrics", label: "viewOverview" },
-        { id: "member-status-board", label: "viewUpdates" },
         { id: "statistics-summary", label: "viewStatistics", aliases: ["job-distribution", "age-distribution"] },
-        { id: "birthday-overview", label: "viewBirthdays" },
         { id: "group-roster", label: "viewGroupRoster", aliases: ["group-summary"] },
         { id: "ministry-roster", label: "viewMinistries" },
       ]}>
 
       <PageView view="overview-metrics">
-      {canShowAttendanceShortcut ? (
-        <section className="mobile-attendance-shortcut panel">
-          <div>
-            <p className="eyebrow">빠른 출석 체크</p>
-            <h2>내 순 출석 바로가기</h2>
-            <p className="meta">
-              {ownGroup.name} · {attendanceShortcutEvent.eventDate}
-            </p>
+      {shortcuts.length > 0 && (
+        <section className="panel">
+          <div className="panel-heading"><h2>{t("communityReviewTitle")}</h2></div>
+          <div className="group-summary">
+            {shortcuts.map(({ href, label, detail }) => (
+              <Link key={href} className="summary-row" href={href} prefetch={false}>
+                <div className="person-block">
+                  <strong>{t(label)}</strong>
+                  <span>{detail}</span>
+                </div>
+                <ChevronRight size={18} aria-hidden="true" />
+              </Link>
+            ))}
           </div>
-          <Link
-            className="primary-button"
-            href={`/attendance?eventId=${attendanceShortcutEvent.id}&groupId=${ownGroup.id}&mode=group#attendance-checklist`}
-          >
-            출석체크 하기
-          </Link>
         </section>
-      ) : null}
+      )}
 
-      {birthdays}
+      <section className="panel">
+        <div className="panel-heading"><h2 id="community-week">{t("communityWeekly")}</h2></div>
+        <table className={weekCss.trend} aria-labelledby="community-week" aria-describedby="community-week-note">
+          <thead><tr>
+            <th scope="col">{t("communityDay")}</th>
+            <th scope="col">{t("communityWorship")}</th>
+            <th scope="col">{t("communityMeeting")}</th>
+          </tr></thead>
+          <tbody>
+            {sundays.map(({ date, worship, meeting }, index) => (
+              <tr key={date}>
+                <th scope="row"><time dateTime={date}>{date.slice(5).replace("-", "/")}</time></th>
+                <td>{attendanceCell(worship, sundays[index + 1]?.worship)}</td>
+                <td>{attendanceCell(meeting, sundays[index + 1]?.meeting)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className={weekCss.note} id="community-week-note">{t("communityWeeklyNote")}</p>
+      </section>
+
       <div className="metric-grid" id="overview-metrics">
         <article className="metric-card">
-          <span>전체 멤버</span>
-          <strong>{metrics.totalMembers}</strong>
-          <small>비활성 멤버 포함</small>
-        </article>
-        <article className="metric-card">
-          <span>활동 멤버</span>
+          <span>{t("communityActiveMembers")}</span>
           <strong>{metrics.activeMembers}</strong>
-          <small>출석/돌봄 기준 인원</small>
+          <small>{t("communityActiveMembersDetail")}</small>
         </article>
+        {care !== null && (
+          <article className="metric-card">
+            <span>{t("communityCare")}</span>
+            <strong>{care}</strong>
+            <small>{careGroup || t("communityCareDetail")}</small>
+          </article>
+        )}
         <article className="metric-card">
-          <span>비활성화</span>
-          <strong>{metrics.inactiveMembers}</strong>
-          <small>기록 보존 중</small>
-        </article>
-        <article className="metric-card">
-          <span>이번 주 출석</span>
-          <strong>{attendanceRate}%</strong>
-          <small>
-            활동 {metrics.presentMembers}/{metrics.attendanceEligibleMembers}명 출석
-          </small>
-        </article>
-        <article className="metric-card">
-          <span>순</span>
+          <span>{t("groups")}</span>
           <strong>{metrics.groups}</strong>
-          <small>리더 배정 완료</small>
+          <small>{t("communityUnassigned")} {unassigned}</small>
+        </article>
+        <article className="metric-card">
+          <span>{t("communityTotalMembers")}</span>
+          <strong>{metrics.totalMembers}</strong>
+          <small>{t("communityTotalMembersDetail")}</small>
+        </article>
+        <article className="metric-card">
+          <span>{t("communityInactiveMembers")}</span>
+          <strong>{metrics.inactiveMembers}</strong>
+          <small>{t("communityInactiveMembersDetail")}</small>
         </article>
       </div>
       </PageView>
 
-      <PageView view="member-status-board" activeOnly>
-      <MemberStatusBoard messages={memberStatusMessages} />
-      </PageView>
       <PageView view="statistics-summary" activeOnly>
       <DashboardStatisticsSummary summary={statisticsSummary} />
       </PageView>
@@ -408,41 +451,9 @@ function StatisticsBarCard({ title, rows }: { title: string; rows: StatSummaryRo
   );
 }
 
-function DashboardRosterInsights({ insights }: { insights: DashboardInsights }) {
+function DashboardRosterInsights({ insights }: { insights: OperationsOverview["dashboardInsights"] }) {
   return (
     <div className="dashboard-insights">
-      <PageView view="birthday-overview" activeOnly>
-      <section className="panel insight-panel" id="birthday-overview">
-        <div className="panel-heading">
-          <div>
-            <h2>월별 생일자</h2>
-            <span>활동 멤버 기준</span>
-          </div>
-        </div>
-        <div className="upcoming-birthday-grid">
-          {insights.upcomingBirthdays.map((month) => (
-            <article className="upcoming-birthday-card" key={`upcoming-${month.month}`}>
-              <div className="mini-roster-heading">
-                <strong>{month.label} 생일자</strong>
-                <span>{month.members.length}명</span>
-              </div>
-              <MemberChipList emptyLabel="생일자 없음" members={month.members} />
-            </article>
-          ))}
-        </div>
-        <div className="birthday-month-grid">
-          {insights.birthdayMonths.map((month) => (
-            <article className="mini-roster-card" key={month.month}>
-              <div className="mini-roster-heading">
-                <strong>{month.label}</strong>
-                <span>{month.members.length}명</span>
-              </div>
-              <MemberChipList emptyLabel="생일자 없음" members={month.members} />
-            </article>
-          ))}
-        </div>
-      </section>
-      </PageView>
 
       <PageView view="group-roster" activeOnly>
       <section className="panel insight-panel" id="group-roster">
