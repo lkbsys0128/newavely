@@ -19,7 +19,7 @@ const pending = { managedAds: true, sheetError: true };
 function render(week = {}, props = {}) {
   return html(renderToStaticMarkup(createElement(WorshipBoard, {
     initial: { day, editor: true, materials: pending, tasks: {}, ...week },
-    team: "service", current: day, task: "ads", ...props,
+    team: "service", current: day, task: "ads", canOpenAds: true, ...props,
   })));
 }
 
@@ -67,4 +67,15 @@ test("service progress counts completed tasks and excludes pending announcements
   assert.equal(bar.find('[data-complete="true"]').length, 1);
   const approved = render({ tasks, advertisementsConfirmed: true, materials: { managedAds: true } });
   assert.equal(approved('[role="progressbar"]').attr("aria-valuenow"), "2");
+});
+
+test("announcement navigation respects the workspace permission and preview scope", () => {
+  const denied = render({ editor: false }, { canOpenAds: false });
+  assert.equal(denied('a[href*="/announcements"],form').length, 0);
+  assert.equal(denied('button[aria-controls="prep-ads"]').length, 1);
+  const scoped = render({ editor: false }, {
+    preview: [], previewParams: { first: "1" }, permittedTeams: ["service"], canOpenAds: false,
+  });
+  assert.equal(scoped("#prep-ads a").attr("href"),
+    "/worship/preview/announcements?date=2027-01-03&role=reader&first=1&teamOnly=1");
 });

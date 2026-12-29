@@ -12,7 +12,7 @@ import { getActiveNavHref, groupNavItems, visibleWorshipTeams, type NavItem } fr
 import { useLanguage } from "@/components/language-provider";
 import { navMessageKeys } from "@/lib/i18n";
 import { labels } from "@/lib/weekly-worship";
-import { cueHref, ministryTeamHref, worshipTaskView, worshipHref, worshipTeamForPath, worshipTeams, type WorshipTeam } from "@/lib/worship-workspaces";
+import { cueHref, ministryTeamHref, tasksForWorshipView, worshipTaskView, worshipHref, worshipTeamHomeHref, worshipTeamForPath, worshipTeams, type WorshipTeam } from "@/lib/worship-workspaces";
 
 const navIcons: Record<string, LucideIcon> = {
   "/": House,
@@ -79,21 +79,21 @@ function NavigationList({ items, onNavigate, date, task }: NavProps & { date?: s
   const activeHref = getActiveNavHref(pathname, items);
   const activeTeam = worshipTeamForPath(pathname);
   const activeHost = pathname === "/worship" && task === "script";
-  const worshipDay = activeHref === "/worship" ? date : undefined;
   const worshipItem = items.find(item => item.href === "/worship");
   const canViewWorshipOverview = Boolean(worshipItem && !worshipItem.worshipTeams);
   const visibleTeams = visibleWorshipTeams(worshipItem);
-  const inMinistryTeam = visibleTeams.some(team => pathname === ministryTeamHref(team));
+  const weeklyTeams = visibleTeams.filter(team => tasksForWorshipView(team).length > 0);
+  const shortcutTeams = visibleTeams.filter(team => tasksForWorshipView(team).length === 0);
+  const inMinistryTeam = shortcutTeams.some(team => pathname === ministryTeamHref(team));
+  const worshipDay = activeHref === "/worship" || inMinistryTeam || activeHref === "/sermons" ? date : undefined;
   const sections = groupNavItems(items);
 
   function renderTeamLink(team: WorshipTeam, destination: "prep" | "page") {
     const Icon = teamIcons[team];
     const title = t(worshipTeams[team].title);
     const prep = destination === "prep";
-    const teamPage = ministryTeamHref(team);
-    const href = prep ? worshipHref({ team }, worshipDay) :
-      worshipDay ? `${teamPage}?${new URLSearchParams({ date: worshipDay })}` : teamPage;
-    const current = prep ? activeTeam === team : pathname === teamPage;
+    const href = worshipTeamHomeHref(team, worshipDay);
+    const current = prep ? activeTeam === team : pathname === ministryTeamHref(team);
     return (
       <Link key={team} href={href} aria-current={current ? "page" : undefined}
         aria-label={prep ? t("wwTeamPrepLink").replace("{team}", title) : undefined}
@@ -126,24 +126,24 @@ function NavigationList({ items, onNavigate, date, task }: NavProps & { date?: s
           <h2 id={`nav-heading-${section.id}`}>{t(section.label)}</h2>
           {section.id === "ministry" && visibleTeams.length > 0 && (
             <div key={pathname}>
-              <MinistryDisclosure className="nav-worship-teams" icon={ListChecks}
+              {(canViewWorshipOverview || weeklyTeams.length > 0) && <MinistryDisclosure className="nav-worship-teams" icon={ListChecks}
                 label={t("wwWeeklyPrep")} active={activeHref === "/worship" && !activeHost}>
                 <div className="nav-worship-team-links">
                   {canViewWorshipOverview && <Link className="nav-worship-overview"
                     href={worshipHref({}, worshipDay)} aria-current={activeHref === "/worship" && !activeTeam && !activeHost && pathname !== "/worship/cue" ? "page" : undefined}
                     prefetch={false} onNavigate={onNavigate}><span>{t("wwOverview")}</span></Link>}
-                  {visibleTeams.some(id => id === "music" || id === "service") &&
+                  {weeklyTeams.length > 0 &&
                     <Link href={cueHref(worshipDay)} aria-current={pathname === "/worship/cue" ? "page" : undefined}
                       prefetch={false} onNavigate={onNavigate}><ClipboardList size={17} aria-hidden /><span>{t("cueTitle")}</span></Link>}
-                  {visibleTeams.map(team => renderTeamLink(team, "prep"))}
+                  {weeklyTeams.map(team => renderTeamLink(team, "prep"))}
                 </div>
-              </MinistryDisclosure>
-              <MinistryDisclosure className="nav-ministry-pages" icon={UsersRound}
+              </MinistryDisclosure>}
+              {shortcutTeams.length > 0 && <MinistryDisclosure className="nav-ministry-pages" icon={UsersRound}
                 label={t("navTeamPages")} active={inMinistryTeam}>
                 <div className="nav-ministry-teams">
-                  {visibleTeams.map(team => renderTeamLink(team, "page"))}
+                  {shortcutTeams.map(team => renderTeamLink(team, "page"))}
                 </div>
-              </MinistryDisclosure>
+              </MinistryDisclosure>}
             </div>
           )}
           <div className="nav-purpose-items">

@@ -1,8 +1,10 @@
+import Link from "next/link";
+import { LocalizedText } from "@/components/language-provider";
 import { draftFromAnnouncements, hostFields } from "@/lib/worship-mc";
 import { prepareScript, reviewScriptReply, assembleScript } from "@/lib/worship-script-ai";
 import { notFound } from "next/navigation";
 import { isSunday, shiftWeek, type Task, type Week } from "@/lib/weekly-worship";
-import { parseWorshipTask, parseWorshipTeam, type WorshipPreviewParams } from "@/lib/worship-workspaces";
+import { parseWorshipTask, parseWorshipTeam, worshipHref, type WorshipPreviewParams } from "@/lib/worship-workspaces";
 import type { Notice } from "@/lib/worship-materials";
 import { DutyReader } from "../duty-reader";
 import { WorshipBoard } from "../worship-board";
@@ -77,7 +79,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   const week:Week = {
     day, editor:!assignedTeam && params.view!=="read" && day >= current,
     canManageOpening:!assignedTeam && params.view!=="read" && params.view!=="editor", nextOpen:false,
-    canImport:!assignedTeam, sermon:"ready", sermonInfo:{title:"세상의 빛",passage:"마태복음 5:14-16"},
+    canImport:!assignedTeam, canSermon:!assignedTeam, sermon:"ready", sermonInfo:{title:"세상의 빛",passage:"마태복음 5:14-16"},
     bulletin:"draft", checked:saturday+"T21:00:00-08:00",
     materials:{tab:"sample",sermonZip:"sample",count:notices.length,digest:"sample",
       ...(wrongWeek && {sheetError:true,sheetIssue:"wrong_week" as const})},
@@ -120,6 +122,18 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   if (params.view==="read" && task==="script" && !wrongWeek && params.pending!=="1") {
     const {text}=draftFromAnnouncements(notices,{...hostFields(day,week.sermonInfo),source:"sample"},"all","",true);
     week.tasks.script={...sample("done","정유진","14:05"),basis:"sample",published:text};
+  }
+  if (params.view === "sermon") {
+    const sermon = week.sermonInfo;
+    return <main className="main-content">
+      <Link href={worshipHref({ task: "sermon" }, day, previewParams)} prefetch={false}>
+        <LocalizedText id="wwStatus" />
+      </Link>
+      <p><LocalizedText id="wwDemo" /></p>
+      <time dateTime={day}>{day}</time>
+      <h1>{sermon?.title}</h1>
+      <p>{sermon?.passage}</p>
+    </main>;
   }
   if (params.cue==="1") {
     const scoped = assignedTeam === "music" || assignedTeam === "service" ? assignedTeam : undefined;
