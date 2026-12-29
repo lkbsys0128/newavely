@@ -427,6 +427,9 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
         .map(r => people.get(r.id)?.name+" ("+dutyLabel[r.duty]+")").join(", ")}</p>)}
       {!!result.held && <p>{dutyLabel.hold} · {draft.rows.filter(r => r.duty === "hold").map(r => people.get(r.id)?.name).join(", ")}</p>}
       <p>{text("권한 변경","Access changes")} · {result.changes.map(r => people.get(r.id)?.name+" → "+dutyLabel[r.duty === "hold" ? "member" : r.duty]).join(", ") || "–"}</p>
+      {draft.rows.some(r => r.duty === "staff" && people.get(r.id)?.role === "welcome") &&
+        <p>{text("웰컴팀원은 순장으로 배정해도 웰컴팀 권한을 유지합니다. 순원 정보 수정과 출석 체크 권한은 추가되지 않습니다.",
+          "Welcome team members keep their existing access when assigned as leaders. They cannot edit group members or mark attendance.")}</p>}
       <p>{text("기존 순은 보관되고 비활성 등 편성 제외 인원의 기존 순 연결이 해제됩니다. 출석 기록과 공동체 리더 그룹은 유지됩니다.",
         "Old groups will be archived. Excluded records will lose their old group link. Attendance and the community leadership group stay intact.")} ({state.excluded})</p>
       <p className={css.warning}>{text("즉시 적용됩니다. 전환 후 명단·권한이 바뀌거나 다음 초안을 저장하면 일괄 복원이 제한됩니다.","Changes apply immediately. Roster or access changes and new drafts can prevent restoring.")}</p>

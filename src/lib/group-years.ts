@@ -27,8 +27,9 @@ export function validName(names: string[], name: string) {
 
 export function canLead(person: Person, duty: Duty) {
   if (duty === "member" || duty === "hold") return true;
-  return person.status !== "new" && person.role !== "welcome" &&
-    (duty === "staff" || !["owner", "admin", "leader"].includes(person.role));
+  if (person.status === "new") return false;
+  // Group leadership is recorded separately. Deputy duties require the assistant account role.
+  return duty === "staff" || !["owner", "admin", "leader", "welcome"].includes(person.role);
 }
 
 export function prepareDraft(data: YearState, source: "saved" | "current" | "empty" = "saved"): Draft {
