@@ -17,6 +17,7 @@ import { AttendanceManager, CalendarPageContent, DashboardOverview, FeedbackPage
 import { CommunityHome } from "@/components/community-home";
 import { MemberDetailPageContent } from "@/components/member-detail";
 import { sampleGroups, sampleMembers } from "@/lib/sample-data";
+import { MemberStatusBoard } from "@/components/member-status-board";
 import { buildGlobalAppStats, buildOperationsOverview } from "@/lib/app-page-data";
 import { seattleDate } from "@/lib/prayer-meetings";
 import { PrayerGenerationPreview } from "./prayer-generation-preview";
@@ -348,8 +349,10 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
 }
 
 function PreviewOverview({ user, members, groups, memberStatusMessages = [] }: Parameters<typeof CalendarPageContent>[0]) {
+  // Keep the standalone notes fixtures available without putting notes back in the overview.
+  if (memberStatusMessages.length) return <MemberStatusBoard messages={memberStatusMessages} readOnly />;
   return <DashboardOverview {...buildOperationsOverview({
-    currentMemberId: user.id, user, members, groups, attendanceEvents: [], memberStatusMessages,
-    globalStats: buildGlobalAppStats(members, groups, [], undefined, undefined, [], "dashboard"),
+    currentMemberId: user.id, user, members, groups, attendanceEvents: [],
+    globalStats: buildGlobalAppStats(members, groups, [], undefined, undefined, [], "dashboard", true),
   })} />;
 }
