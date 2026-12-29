@@ -57,9 +57,10 @@ try {
       const crossing = await page.locator(".christmas-ferry").evaluate(ferry => {
         const trip = ferry.getAnimations().find(animation => animation.animationName === "harbor-crossing");
         const harbor = ferry.parentElement.getBoundingClientRect();
-        // Sample both shores and the return without delaying this audit for a full cycle.
+        // Sample the second cycle: the first starts mid-crossing with a negative delay.
+        const start = trip.effect.getTiming().delay + 24000;
         const positions = [0, 6000, 12000, 18000, 24000].map(time => {
-          trip.currentTime = time + trip.effect.getTiming().delay;
+          trip.currentTime = start + time;
           const bounds = ferry.getBoundingClientRect();
           return { x: Math.round(bounds.x), inside: bounds.left >= harbor.left && bounds.right <= harbor.right };
         });
