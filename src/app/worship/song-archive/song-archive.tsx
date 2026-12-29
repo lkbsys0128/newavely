@@ -42,23 +42,23 @@ export function SongArchive({ archive, day }: { archive?: WorshipArchive; day?: 
       try {
         setStatus(await importWorshipSongArchive(form));
       } catch {
-        setStatus({ error: "songArchiveSaveError" });
+        setStatus({ error: "worshipSongArchiveSaveError" });
       }
     });
   }
 
   return <section className={styles.archive} lang={locale}>
     <Link className={styles.back} href={day ? worshipTeamHomeHref("music", day) : "/worship/teams/music"} prefetch={false}>
-      <ArrowLeft size={17} aria-hidden />{t("songArchiveBack")}
+      <ArrowLeft size={17} aria-hidden />{t("worshipSongArchiveBack")}
     </Link>
     <header className={styles.heading}>
-      <h1>{t("songArchiveTitle")}</h1>
-      <p>{t("songArchiveDescription")}</p>
+      <h1>{t("worshipSongArchiveTitle")}</h1>
+      <p>{t("worshipSongArchiveDescription")}</p>
     </header>
     {archive ? <>
       {songs.length > 0 && <label className={styles.search}>
         <Search size={18} aria-hidden />
-        <input type="search" value={query} placeholder={t("songArchiveSearch")} aria-label={t("songArchiveSearch")}
+        <input type="search" value={query} placeholder={t("worshipSongArchiveSearch")} aria-label={t("worshipSongArchiveSearch")}
           onChange={event => { setQuery(event.target.value); setLimit(pageSize); setSelected(""); }} />
       </label>}
       {visibleSongs.length > 0 ? <ul className={styles.songs}>
@@ -67,7 +67,7 @@ export function SongArchive({ archive, day }: { archive?: WorshipArchive; day?: 
           return <li key={songKey}>
             <button type="button" className={styles.song} aria-expanded={open} onClick={() => setSelected(open ? "" : songKey)}>
               <strong>{versions[0].title}</strong>
-              <span>{t(versions.length === 1 ? "songArchiveVersionOne" : "songArchiveVersionCount").replace("{count}", String(versions.length))}</span>
+              <span>{t(versions.length === 1 ? "worshipSongArchiveVersionOne" : "worshipSongArchiveVersionCount").replace("{count}", String(versions.length))}</span>
               <ChevronDown size={18} aria-hidden />
             </button>
             {open && <ol className={styles.versions}>
@@ -76,31 +76,31 @@ export function SongArchive({ archive, day }: { archive?: WorshipArchive; day?: 
                   <time dateTime={version.day}>{formatter.format(new Date(version.day + "T00:00:00Z"))}</time>
                   {version.musicalKey && <span>{t("worshipMusicKey")} {version.musicalKey}</span>}
                   <a href={worshipArchiveDoc + "?tab=" + encodeURIComponent(version.sourceTab)} target="_blank" rel="noopener noreferrer">
-                    {t("songArchiveSource")} <ArrowUpRight size={15} aria-hidden />
+                    {t("worshipSongArchiveSource")} <ArrowUpRight size={15} aria-hidden />
                   </a>
                 </div>
                 {version.flow ? <ol className={styles.parts} aria-label={t("worshipMusicFlow")}>
                   {version.flow.split("|").map((part, index) => <li key={index}>{part}</li>)}
-                </ol> : <p className={styles.missing}>{t("songArchiveFlowMissing")}</p>}
+                </ol> : <p className={styles.missing}>{t("worshipSongArchiveFlowMissing")}</p>}
               </li>)}
             </ol>}
           </li>;
         })}
-      </ul> : <p className={styles.empty} role="status">{t(songs.length ? "songArchiveNoResults" : "songArchiveEmpty")}</p>}
+      </ul> : <p className={styles.empty} role="status">{t(songs.length ? "worshipSongArchiveNoResults" : "worshipSongArchiveEmpty")}</p>}
       {visibleSongs.length > limit && <button type="button" className={styles.more}
-        onClick={() => setLimit(value => value + pageSize)}>{t("songArchiveMore")}</button>}
+        onClick={() => setLimit(value => value + pageSize)}>{t("worshipSongArchiveMore")}</button>}
       {archive.canImport && <details className={styles.import}>
-        <summary>{t("songArchiveImportTitle")}</summary>
+        <summary>{t("worshipSongArchiveImportTitle")}</summary>
         <div className={styles.importFields}>
-          <p>{t("songArchiveImportHelp")}</p>
-          <label>{t("songArchiveImportTitle")}<input type="file" accept=".json,application/json" disabled={pending}
+          <p>{t("worshipSongArchiveImportHelp")}</p>
+          <label>{t("worshipSongArchiveImportTitle")}<input type="file" accept=".json,application/json" disabled={pending}
             onChange={event => { setFile(event.target.files?.[0]); setStatus(undefined); }} /></label>
-          <button type="button" disabled={pending || !file} onClick={save}>{t(pending ? "songArchiveSaving" : "songArchiveSave")}</button>
+          <button type="button" disabled={pending || !file} onClick={save}>{t(pending ? "worshipSongArchiveSaving" : "worshipSongArchiveSave")}</button>
           {status && <p role={"error" in status ? "alert" : "status"}>
-            {"error" in status ? t(status.error) : t("songArchiveSaved").replace("{count}", String(status.added))}
+            {"error" in status ? t(status.error) : t("worshipSongArchiveSaved").replace("{count}", String(status.added))}
           </p>}
         </div>
       </details>}
-    </> : <p role="status">{t("songArchiveUnavailable")}</p>}
+    </> : <p role="status">{t("worshipSongArchiveUnavailable")}</p>}
   </section>;
 }

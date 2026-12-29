@@ -18,18 +18,18 @@ export async function importWorshipSongArchive(form: FormData) {
   if (!user) return { error: "wwForbidden" } as const;
   const file = form.get("archive");
   if (!(file instanceof File) || file.size === 0 || file.size > worshipArchiveFileLimit)
-    return { error: "songArchiveInvalid" } as const;
+    return { error: "worshipSongArchiveInvalid" } as const;
   let input: unknown;
   try {
     input = JSON.parse(await file.text());
   } catch {
-    return { error: "songArchiveInvalid" } as const;
+    return { error: "worshipSongArchiveInvalid" } as const;
   }
   const parsed = worshipArchiveImport.safeParse(input);
-  if (!parsed.success) return { error: "songArchiveInvalid" } as const;
+  if (!parsed.success) return { error: "worshipSongArchiveInvalid" } as const;
   const { data, error } = await supabase.rpc("import_worship_song_archive", { p_versions: parsed.data.versions });
   if (error?.code === "42501") return { error: "wwForbidden" } as const;
-  if (error || typeof data !== "number") return { error: "songArchiveSaveError" } as const;
+  if (error || typeof data !== "number") return { error: "worshipSongArchiveSaveError" } as const;
   revalidatePath("/worship/song-archive");
   return { added: data };
 }
