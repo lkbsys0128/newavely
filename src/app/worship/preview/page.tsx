@@ -95,6 +95,11 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
       script:day < current ? {...sample("done","정유진","14:05"),basis:"sample"} : sample("todo","정유진","14:05"),
     },
   };
+  if (team === "service" && params.pending === "1" && !wrongWeek && day === current) {
+    week.materials = { managedAds: true, sheetError: true, ...(params.partial === "1" && { driveError: true }) };
+    week.tasks = {};
+    week.basis = {};
+  }
   if (params.view==="editor" && task==="script" && !wrongWeek && day===current &&
       (params.changed==="1" || params.changed==="0")) {
     const changed=params.changed==="1";
