@@ -6,10 +6,16 @@ export type History = { groups: (Group & { rate: number | null })[]; members: Om
 export type Duty = "staff" | "assistant" | "member" | "hold";
 export type Assignment = { id: string; group: string; duty: Duty };
 export type Draft = { names: string[]; rows: Assignment[] };
+type GroupRole = "staff" | "assistant" | "member";
+export type Recovery = {
+  archive: string; excluded: number; unassigned: number; blocked: "draft" | "changed" | null;
+  changes: { name: string; from: GroupRole; to: GroupRole }[];
+};
 export type YearState = {
+  restore?: Recovery | null;
   members: Person[]; groups: Group[]; excluded: number; year: number; revision: string; basis: string;
   draft: Assignment[] | null; names: string[] | null; savedAt: string | null; stale: boolean; owner: boolean;
-  archives: { id: string; year: number; date: string; final: boolean }[];
+  archives: { id: string; year: number; date: string; final: boolean; beforeRestore?: boolean; reversed?: boolean }[];
 };
 
 const normalize = (value: string) => value.replace(/\s/g, "").toLowerCase();

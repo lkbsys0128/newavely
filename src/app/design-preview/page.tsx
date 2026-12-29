@@ -51,9 +51,12 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     const members = sampleCommunityNotes.map(({memberName}, i) => ({
       name: memberName, id: String(i), groupId: String(i % 3), role: i < 3 ? "staff" as const : "member" as const, status: "active" as const,
     }));
+    const recovery = state === "restore" || state === "changed";
     return <main className="main-content management-content"><YearPlanner preview={{ groups, members }} initial={{
-      year: 2026, owner: true, revision: "", basis: "", stale: false, excluded: 0, savedAt: null,
-      members, groups, names: null, draft: null, archives: [{ year: 2026, date: "2026-12-27T22:00:00Z", id: "demo", final: false }],
+      year: recovery ? 2027 : 2026, owner: true, revision: "", basis: "", stale: false, excluded: 0, savedAt: null,
+      members, groups, names: null, draft: null, archives: [{ year: 2026, date: "2026-12-27T22:00:00Z", id: "demo", final: recovery }],
+      restore: recovery ? { archive: "demo", blocked: state === "changed" ? "changed" : null, excluded: 2, unassigned: 1,
+        changes: members.map(m => ({ name: m.name, from: "assistant", to: m.role })) } : null,
     }} /></main>;
   }
   if (view === "audit") return <main className="main-content management-content">

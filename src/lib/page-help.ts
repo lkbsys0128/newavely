@@ -106,7 +106,7 @@ const guides = {
   "/groups/years": guide("연도별 순 편성", "Group planning",
     ["편성 초안", "순을 추가하고 이름을 끌거나 눌러 배정하세요. 배정하지 않을 사람은 보류로 두세요.", "Draft", "Add groups and drag or select names. Put anyone staying unassigned on hold."],
     ["일괄 전환", "순마다 순장 한 명을 정한 뒤 초안을 저장하고 권한 변경을 검토하세요. 연도를 입력하고 전환해야 적용됩니다.", "Apply", "Choose one leader per group, save and review access changes. Type the year and confirm to switch."],
-    ["보관본", "위쪽 연도 목록에서 이전 순과 순장, 순원 명단을 읽을 수 있습니다.", "Archive", "Select an earlier year to see its leaders and rosters."]),
+    ["보관과 복원", "연도 목록에서 과거 명단을 확인하세요. 최고관리자는 직전 편성과 권한 변경을 검토한 뒤 연도를 입력해 복원할 수 있습니다.", "History and restore", "Select a year to see past rosters. Owners can review access changes and type the previous year to undo the last switch."]),
   "/groups": guide("순 관리", "Small groups",
     ["순 찾기", "순 이름과 순장을 확인해 원하는 순을 찾으세요.", "Find a group", "Identify a group by its name and leader."],
     ["배정 확인", "순원 명단을 확인하고 배정이 필요한 멤버를 살펴보세요.", "Assignments", "Review the roster and check who still needs a group."]),
