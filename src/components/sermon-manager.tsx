@@ -80,7 +80,10 @@ export function SermonManager({ initial, today, loadError = false, worshipDate, 
     });
   }
   return <div className={`${styles.workspace} editor-workspace`} data-editor-active="true" lang={locale}>
-    {worshipDate && <Link href={worshipHref({ task: "sermon" }, worshipDate)} prefetch={false} className={styles.back}>
+    {worshipDate && <Link href={worshipHref({ task: "sermon" }, worshipDate)} prefetch={false} className={styles.back}
+      onNavigate={event => {
+        if (dirty && !confirm(t("sermonDiscard"))) event.preventDefault();
+      }}>
       <ArrowLeft size={16} aria-hidden />{t("wwStatus")}
     </Link>}
     <PageViews defaultView={initialSermon ? "sermon-editor" : "sermon-library"} views={[
