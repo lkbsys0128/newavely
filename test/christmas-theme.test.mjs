@@ -193,11 +193,16 @@ test("warm theme text and interactive boundaries retain accessible contrast acro
     const pairs = [["ink", "surface"], ["muted", "surface"], ["ink", "bg"], ["muted", "bg"],
       ["accent-dark", "soft-strong"], ["accent", "bg"], ["accent", "surface"],
       ["accent-3", "positive-surface"], ["action-ink", "accent"]];
+    if (index === 1) {
+      for (const bg of ["bg", "surface", "surface-strong", "soft-strong"]) {
+        pairs.push(["secondary-ink", bg], ["muted", bg]);
+      }
+    }
     for (const [fg, bg] of pairs) {
       const values = [luminance(tokens[fg]), luminance(tokens[bg])].sort((a, b) => b - a);
       assert.ok((values[0] + .05) / (values[1] + .05) >= 4.5, `${fg} on ${bg}`);
     }
-    for (const bg of ["bg", "surface"]) {
+    for (const bg of ["bg", "surface", "surface-strong"]) {
       const values = [luminance(tokens["line-strong"]), luminance(tokens[bg])].sort((a, b) => b - a);
       assert.ok((values[0] + .05) / (values[1] + .05) >= 3, `control border on ${bg}`);
     }

@@ -1,4 +1,4 @@
-.muted { color: var(--muted); font-size: .83rem; margin: 0; }
+.muted { color: var(--muted); font-size: max(.83rem, var(--ui-meta-size)); margin: 0; }
 .pageHeading {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
   gap: 4px 12px; margin-bottom: 4px;

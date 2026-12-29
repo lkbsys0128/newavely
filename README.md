@@ -826,12 +826,15 @@ git checkout -b feature/my-change
 npm test
 npm run typecheck
 npm run build
+npm run test:a11y
 git add .
 git commit -m "Describe the change"
 git push -u origin feature/my-change
 ```
 
 그 다음 GitHub에서 `main`을 base로 PR을 엽니다.
+
+`npm run test:a11y`는 설치된 Chrome과 로컬 개발 서버(127.0.0.1:3477)를 사용합니다. 기존 dev 서버를 종료한 뒤 실행하세요. Validate에서도 같은 명령으로 예시 화면을 다크모드(한국어 390px, 영어 1440px)에서 검사합니다. axe-core WCAG 2.0/2.1 A·AA 자동 위반, 입력 예시 반투명 처리 또는 가로 넘침이 있으면 실패합니다. 자동 판정이 어려운 항목은 별도로 집계하며 수동 검토가 필요합니다.
 
 `main`에 merge하기 전 필수 조건:
 

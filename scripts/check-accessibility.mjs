@@ -1,0 +1,104 @@
+import { chromium } from "playwright-core";
+import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
+import { createInterface } from "node:readline";
+
+const require = createRequire(import.meta.url);
+const host = "127.0.0.1";
+const port = "3477";
+const base = "http://" + host + ":" + port;
+const routes = [
+  ...["home", "member-home", "profile", "member-space", "public-links", "prayer-reader",
+    "prayer", "prayer-generation", "bulletin-december", "bulletin-calendar", "bulletin",
+    "sermons", "attendance", "permissions", "feedback", "audit", "group-years", "members",
+    "new-family", "groups", "calendar", "member-rates", "visits", "member-bulletin",
+    "prayer-usage", "unregistered", "role-views"].map(view => "/design-preview?view=" + view),
+  "/worship/preview", "/worship/preview?cue=1&first=1", "/worship/preview/announcements",
+  "/worship/preview?task=script&view=editor",
+];
+
+// Preview fixtures are deliberately unavailable in production. Never fall back to a deployed site.
+const server = spawn(process.execPath, [require.resolve("next/dist/bin/next"), "dev", "--hostname", host, "--port", port], {
+  env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1" },
+  stdio: ["ignore", "pipe", "inherit"],
+});
+function waitForServer() {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("Preview startup timed out")), 60000);
+    const lines = createInterface({ input: server.stdout });
+    server.once("error", error => {
+      clearTimeout(timer);
+      reject(error);
+    });
+    server.once("exit", code => {
+      clearTimeout(timer);
+      reject(new Error("Preview exited before startup: " + code));
+    });
+    lines.on("line", line => {
+      if (line.includes("Ready in")) {
+        clearTimeout(timer);
+        resolve();
+      }
+    });
+  });
+}
+
+let browser;
+let errors = 0;
+let manual = 0;
+try {
+  await waitForServer();
+  browser = await chromium.launch({ channel: "chrome" });
+  for (const [width, lang] of [[390, "ko"], [1440, "en"]]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme: "dark", reducedMotion: "reduce" });
+    await page.context().addCookies([{ url: base, name: "newavely-locale", value: lang }]);
+    await page.addInitScript(() => localStorage.setItem("newavely-theme", "dark"));
+    await page.route("**/*", route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
+    for (const path of routes) {
+      const label = width + " " + lang + " " + path;
+      const response = await page.goto(base + path, { waitUntil: "domcontentloaded", timeout: 60000 });
+      if (!response?.ok() || page.url() !== base + path) throw new Error("Fixture not available: " + label);
+      await page.locator('html[data-theme="dark"] main').first().waitFor({ state: "visible" });
+      await page.evaluate(() => document.fonts.ready);
+      await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
+      const result = await page.evaluate(async () => {
+        const { violations, incomplete } = await window.axe.run({ exclude: ["nextjs-portal"] }, {
+          runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+        });
+        // Pseudo-elements can escape axe's color-contrast rule. Match the tested muted token.
+        const probe = document.createElement("span");
+        probe.style.color = "var(--muted)";
+        document.body.append(probe);
+        const muted = getComputedStyle(probe).color;
+        probe.remove();
+        const faded = [...document.querySelectorAll("main :is(input, textarea)[placeholder]:enabled")].filter(field => {
+          if (!field.placeholder || !field.getClientRects().length) return false;
+          const style = getComputedStyle(field, "::placeholder");
+          return style.opacity !== "1" || style.color !== muted;
+        });
+        return {
+          issues: violations.map(v => [v.id, v.nodes.length, v.nodes[0].target.join(" "), v.nodes[0].failureSummary]),
+          faded: faded.length,
+          manual: incomplete.map(v => [v.id, v.nodes.map(node => node.target.join(" "))]),
+          overflow: document.documentElement.scrollWidth > innerWidth + 1,
+        };
+      });
+      if (result.faded) result.issues.push(["placeholder", result.faded, "::placeholder", "Use opaque muted text"]);
+      if (result.overflow) result.issues.push(["horizontal-overflow", 1, "html", "Content wider than viewport"]);
+      for (const [rule, targets] of result.manual) {
+        manual += targets.length;
+        console.log("Review:", label, rule, targets.join(", "));
+      }
+      for (const [rule, count, selector, message] of result.issues) {
+        errors += count;
+        console.error(label, rule, count, selector, message.replace(/\s+/g, " "));
+      }
+    }
+    await page.close();
+  }
+} finally {
+  server.kill();
+  await browser?.close();
+}
+console.log("Accessibility:", routes.length * 2, "renders;", errors, "violations;", manual, "manual checks.");
+if (errors) process.exitCode = 1;
