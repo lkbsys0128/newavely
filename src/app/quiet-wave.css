@@ -174,6 +174,47 @@ body { font-weight: 400; line-height: 1.65; }
 
 /* Reading pages have a shared measure; editors keep the wider working canvas. */
 :root .editorial-shell :is(.bulletin-page, .prayer-page):not(:has([data-editor-active="true"])) { max-width: calc(var(--reading-width) + 64px); }
+
+@media (min-width: 761px) {
+  /* A single panel must not inherit the two-track tablet layout. */
+  .content-grid.member-list-layout,
+  .dashboard-layout.single-panel-layout { grid-template-columns: minmax(0, 1fr); }
+  :root .main-content #member-filters { padding-block: 16px; margin-bottom: 0; }
+  :root .main-content #member-list { padding-top: 0; }
+  #member-list .member-list-table { min-width: 0; }
+  #member-list .member-list-table :is(th, td) { padding: 12px 10px; overflow-wrap: anywhere; }
+  #member-list .member-list-table :is(th, td):last-child { text-align: end; }
+  #member-list .member-list-table .member-directory-contact { white-space: nowrap; }
+  #member-list .member-list-table .table-action { min-width: 64px; }
+  #member-list .member-list-table :is(.account-pill, .role-pill, .status-pill) {
+    white-space: normal;
+    word-break: keep-all;
+  }
+  #member-list .table-wrap { margin-top: 0; }
+
+  /* The API report is a data table, not part of the narrow prayer reading column. */
+  .prayer-usage-scroll {
+    --report-width: min(1000px, 100vw - 96px);
+    width: var(--report-width);
+    max-width: none;
+    margin-inline: calc((100% - var(--report-width)) / 2);
+  }
+  .prayer-usage-scroll table { min-width: 0; }
+  .prayer-usage-scroll :is(th, td) { white-space: normal; overflow-wrap: anywhere; word-break: keep-all; }
+  .prayer-usage-scroll td { font-variant-numeric: tabular-nums; }
+  .editorial-dashboard #overview-metrics .metric-card :is(span, small) {
+    font-size: var(--ui-meta-size);
+    line-height: 1.55;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1247px) {
+  /* Keep the trailing column clickable beside the floating help control. */
+  :root .editorial-shell .main-content:has(#member-list, #attendance-checklist, .audit-view, #overview-metrics),
+  :root .editorial-shell .main-content.management-content:not(.prayer-page, .bulletin-page) {
+    padding-inline: 56px;
+  }
+}
 :root .web-bulletin { width: 100%; max-width: var(--reading-width); margin-inline: auto; }
 :root .web-bulletin-title { border-top: 1px solid var(--line); padding-block: 20px 12px; }
 :root .bulletin-page > .web-bulletin:first-child { margin-top: 0; }

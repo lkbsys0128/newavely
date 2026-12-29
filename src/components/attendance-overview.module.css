@@ -213,3 +213,33 @@
 @media (min-width: 461px) {
   .checkToolbar:global(.attendance-check-toolbar) { align-items: end; }
 }
+
+@media (min-width: 761px) {
+  .roster :global(.group-attendance-snapshot-grid.combined-events .snapshot-grid-row) {
+    grid-template-columns: minmax(0, 1fr) repeat(2, minmax(110px, .55fr)) minmax(112px, .42fr);
+    column-gap: 8px;
+  }
+  .roster :global(.snapshot-status) { white-space: normal; overflow-wrap: anywhere; }
+  .checkToolbar:global(.attendance-check-toolbar):has(> .dateField) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 12px 24px;
+  }
+  .dateField { flex: 0 1 340px; }
+  .checkToolbar > label { min-width: 0; }
+  .dateField ~ label { flex: 1 1 180px; max-width: 360px; }
+  .checkToolbar > .extraSection {
+    order: 1;
+    flex: 0 0 100%;
+    margin: 0;
+    border-block: 1px solid var(--line);
+  }
+  .extraInner { max-width: none; padding-bottom: 16px; }
+  .extraInner .extraForm { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; }
+  .extraInner .extraForm :is(.extraTotal, .extraNote, .extraActions) { grid-column: 1 / -1; }
+  .extraInner .extraForm .extraActions { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .extraInner .extraActions button { grid-column: 2; }
+  .rosterSearch:global(.attendance-check-toolbar) { max-width: 520px; }
+  .dateSearch .checkToolbar { grid-template-columns: minmax(0, 340px) auto; justify-content: start; }
+}

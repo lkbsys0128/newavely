@@ -33,6 +33,47 @@ async function checkNamedContent(page, path, issues) {
   }
 }
 
+// A scrollable child or a fixed action can clip content without overflowing the document.
+async function checkDesktopLayout(browser) {
+  const page = await browser.newPage({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.context().addCookies([
+    { url: base, name: "newavely-locale", value: "en" },
+    { url: base, name: "newavely-text-size", value: "large" },
+  ]);
+  await page.route("**/*", localOnly);
+  try {
+    for (const [width, view, selector] of [
+      [1024, "members", "#member-list .table-wrap"],
+      [1024, "attendance&eventId=worship-0", ".combined-events .snapshot-status-button"],
+      [1440, "prayer-usage", ".prayer-usage-scroll"],
+      [1280, "prayer-reader", ".mx-reflection-trigger"],
+    ]) {
+      await page.setViewportSize({ width, height: 720 });
+      await page.goto(base + "/design-preview?view=" + view);
+      if (view === "prayer-usage") await page.locator("#prayer-usage summary").click();
+      const elements = page.locator(selector);
+      await elements.first().waitFor({ state: "visible" });
+      await page.evaluate(() => document.fonts.ready);
+      if (await elements.evaluateAll(nodes => nodes.some(el => el.scrollWidth > el.clientWidth + 1))) {
+        throw new Error("Desktop content clipped: " + view + " " + selector);
+      }
+      if (view === "prayer-reader") {
+        const note = await elements.boundingBox();
+        const order = await page.locator(".prayer-sharing-toggle").first().boundingBox();
+        if (!note || !order || note.x < order.x + order.width || note.x + note.width > width) {
+          throw new Error("Desktop prayer note is outside its gutter");
+        }
+      }
+    }
+  } finally {
+    await page.close();
+  }
+}
+
+function localOnly(route) {
+  return new URL(route.request().url()).origin === base ? route.continue() : route.abort();
+}
+
 // Preview fixtures are deliberately unavailable in production. Never fall back to a deployed site.
 const server = spawn(process.execPath, [require.resolve("next/dist/bin/next"), "dev", "--hostname", host, "--port", port], {
   env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1" },
@@ -69,7 +110,7 @@ try {
     const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme: "dark", reducedMotion: "reduce" });
     await page.context().addCookies([{ url: base, name: "newavely-locale", value: lang }]);
     await page.addInitScript(() => localStorage.setItem("newavely-theme", "dark"));
-    await page.route("**/*", route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
+    await page.route("**/*", localOnly);
     for (const path of routes) {
       const label = width + " " + lang + " " + path;
       const response = await page.goto(base + path, { waitUntil: "domcontentloaded", timeout: 60000 });
@@ -122,6 +163,7 @@ try {
     }
     await page.close();
   }
+  await checkDesktopLayout(browser);
 } finally {
   server.kill();
   await browser?.close();
