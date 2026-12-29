@@ -450,6 +450,20 @@
 .birthdays { grid-area: birthdays; min-width: 0; }
 
 @media (min-width: 761px) {
+  .home {
+    grid-template-areas:
+      "heading heading"
+      "edition agenda"
+      "shortcuts agenda"
+      "ministry ministry"
+      "community birthdays";
+  }
+  .home:not(:has(.agenda)) .shortcuts { grid-column: 1 / -1; }
+  .home .shortcuts { margin: 14px 0 0; }
+  .shortcuts a { flex: 1 1 auto; }
+  .shortcuts a svg:last-child { margin-inline-start: auto; color: var(--muted); }
+  .home :is(.notes, .birthdays) { margin-top: 24px; }
+  .home .ministry { margin-block-start: 24px; }
   .agenda {
     border: 1px solid var(--line);
     border-radius: var(--radius-surface);
@@ -463,7 +477,6 @@
   .home:not(:has(.agenda)) .spotlight,
   .home:not(:has(.notes)) .birthdays,
   .home:not(:has(.birthdays)) .notes { grid-column: 1 / -1; }
-  .home:not(:has(.shortcuts)) :is(.notes, .birthdays) { margin-top: 22px; }
 }
 
 @media (max-width: 760px) {

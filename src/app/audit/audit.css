@@ -40,6 +40,18 @@
 .audit-filter-options > summary { min-height: 44px; align-content: center; cursor: pointer; color: var(--accent-dark); }
 .audit-filter-fields { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); }
 .audit-actions button, .audit-results button { min-height: 44px; min-width: 44px; }
+@media (min-width: 761px) {
+  .audit-view .audit-filters:not(:has(input[type="date"])) {
+    grid-template-columns: minmax(180px, 320px) auto auto;
+    justify-content: start;
+    gap: 12px 20px;
+  }
+  .audit-filters:not(:has(input[type="date"])) .audit-filter-options:not([open]) {
+    grid-area: 1 / 2;
+  }
+  .audit-filters .audit-actions { grid-row: 1; }
+  .audit-view .audit-filters:has(.audit-filter-options[open]) { justify-content: stretch; }
+}
 .audit-results { flex-wrap: wrap; margin: 16px 0; }
 .audit-results h2 { margin: 0; font-size: 1.05rem; }
 .audit-results > span { color: var(--muted); font-size: .875rem; }
