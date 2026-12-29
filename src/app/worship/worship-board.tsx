@@ -75,6 +75,7 @@ export function WorshipBoard({ initial, current, roster, team, task, musicPlan, 
   const scopedTeam = permittedTeams ? team : undefined;
   const availableTeams = (permittedTeams ?? worshipTeamIds).filter(id => tasksForWorshipView(id).length > 0);
   const service = team === "service";
+  const teamMasthead = service || team === "music";
   const allowAdsLink = canOpenAds || !!preview;
   const [week, setWeek] = useState(initial);
   const [open, setOpen] = useState<Step | undefined>(
@@ -371,7 +372,7 @@ export function WorshipBoard({ initial, current, roster, team, task, musicPlan, 
   </div>;
   const teamPicker = team && availableTeams.includes(team) && availableTeams.length > 1 && <label className={css.teamPicker}>
     <span>{t("wwSwitchTeam")}</span>
-    {service && <ChevronDown size={16} aria-hidden/>}
+    {teamMasthead && <ChevronDown size={16} aria-hidden/>}
     <select value={team} disabled={busy} onChange={event => {
       const selected = availableTeams.find(id => id === event.target.value);
       if (selected && canLeave()) router.push(hrefFor({ team: selected }));
@@ -386,36 +387,36 @@ export function WorshipBoard({ initial, current, roster, team, task, musicPlan, 
     data-help-mode={dashboard && week.canManageOpening && day >= current ? "manage" : helpEditable ? "edit" : undefined}
     aria-busy={busy} data-editor-active={editor && open ? "true" : undefined}>
     <header>
-      {!dashboard && (!scopedTeam || (service && teamPicker)) && <nav className={css.workspaceNav} aria-label={t("wwProgressTitle")}>
+      {!dashboard && (!scopedTeam || (teamMasthead && teamPicker)) && <nav className={css.workspaceNav} aria-label={t("wwProgressTitle")}>
         {!scopedTeam && <Link href={hrefFor()} prefetch={false} onNavigate={beforeNavigate}>
           <ArrowLeft size={16} aria-hidden />{t("wwBackToBoard")}
         </Link>}
-        {service && teamPicker}
+        {teamMasthead && teamPicker}
       </nav>}
       <div className={css.workspaceHeader}>
-        <div className={service ? css.teamTitle : undefined}>
+        <div className={teamMasthead ? css.teamTitle : undefined}>
           <h1>{t(heading)}</h1>
-          {team && !service && <p>{t(worshipTeams[team].description)}</p>}
+          {team && !teamMasthead && <p>{t(worshipTeams[team].description)}</p>}
         </div>
         <div className={css.date}>
           {isSunday(previousDay) ? <Link className={css.icon} aria-label={t("wwPrevious")} title={t("wwPrevious")}
             href={hrefFor({ team, task: taskForOtherWeek }, previousDay)} onNavigate={beforeNavigate} prefetch={false}>
             <ChevronLeft size={18} aria-hidden />
-          </Link> : !service && <span className={css.icon} />}
+          </Link> : !teamMasthead && <span className={css.icon} />}
           <time dateTime={day}>{date}</time>
           {canAdvance && isSunday(nextDay) ? <Link className={css.icon} aria-label={t("wwNext")} title={t("wwNext")}
             href={hrefFor({ team, task: taskForOtherWeek }, nextDay)} onNavigate={beforeNavigate} prefetch={false}>
             <ChevronRight size={18} aria-hidden />
-          </Link> : !service && <span className={css.icon} />}
+          </Link> : !teamMasthead && <span className={css.icon} />}
         </div>
-        {service && <ServiceIllustration />}
+        {teamMasthead && <ServiceIllustration />}
       </div>
       <div className={css.workspaceMeta}>
         {(dashboard || service || (!task && team === "music")) &&
           <Link href={cueHref(day, previewParams)} prefetch={false} onNavigate={beforeNavigate}>
-            {service ? <ListMusic size={18} aria-hidden /> : <Clock3 size={16} aria-hidden />}{t("cueTitle")}
+            {teamMasthead ? <ListMusic size={18} aria-hidden /> : <Clock3 size={16} aria-hidden />}{t("cueTitle")}
           </Link>}
-        {!service && teamPicker}
+        {!teamMasthead && teamPicker}
         {service && !!songExports?.songs.length && <a href="#worship-song-files">
           <Music2 size={17} aria-hidden />{t("worshipMusicExports")}
         </a>}
