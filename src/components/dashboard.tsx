@@ -3698,7 +3698,8 @@ export function AttendanceManager({
                   ))}
                   {hasCombinedAttendance && (
                     <button type="button"
-                      className={`snapshot-status snapshot-status-button ${presentCount === statuses.length ? "present" : "absent"}`}
+                      className={`snapshot-status snapshot-status-button ${attendanceCss.statusButton} ${presentCount === statuses.length ? "present" : "absent"}`}
+                      data-attendance-status={presentCount === statuses.length ? "present" : undefined}
                       aria-label={member.displayName + " · " + t(presentCount === statuses.length ? "atUnmarkBoth" : "atMarkBoth")}
                       aria-pressed={presentCount === statuses.length}
                       disabled={!canManageAttendance || pendingAttendanceMembers.has(member.id) || isRefreshingRoster}
