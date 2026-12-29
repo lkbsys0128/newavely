@@ -1,3 +1,4 @@
+import { addLeaderGroups, assignMembers, prepareDraft, type YearState } from "@/lib/group-years";
 import { YearPlanner } from "../groups/years/year-planner";
 import { GuestCover } from "@/components/member-space/navigation";
 import { AuditLogPageContent } from "@/components/audit-log";
@@ -44,6 +45,31 @@ const sampleCommunityNotes = [
 export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string; session?: string; prayer?: string; eventId?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   const { view, edit, state, image, image2, session, prayer, eventId } = await searchParams;
+  if (view === "group-years" && (state === "leaders" || state === "board")) {
+    const first = "가온 예림 도윤 소현 은우 서준 하람 지유 선우 민서 하늘 시윤 연우 지훈 준서 유나 현우 수빈 다온 지안 나래".split(" ");
+    const members = Array.from({ length: 63 }, (_, i) => ({
+      id: String(i).padStart(3,"0")+"abc", name: "강고권김노문박서송오유이임장전정최한허홍황"[Math.floor(i/3)]+first[(i*5)%first.length],
+      groupId: String(i % 6), status: "active" as const, role: i < 6 ? "staff" as const : "member" as const,
+    }));
+    members[34].name = members[33].name;
+    const groups = ["사랑순","소망순","믿음순","기쁨순","평안순","은혜순"].map((name,i) => ({
+      id: String(i), name, leaderId: members[i].id, leaderName: members[i].name, capacity: 12, rate: 80,
+    }));
+    const initial: YearState = {
+      year: 2026, groups, members, names: null, draft: null, owner: true, revision: "", basis: "", stale: false,
+      excluded: 0, savedAt: null, archives: [{ year: 2026, date: "2026-12-27T22:00:00Z", id: "demo", final: false }],
+    };
+    if (state === "board") {
+      const ids = [0,4,7,10,14,19].map(i => members[i].id);
+      let plan = addLeaderGroups(prepareDraft(initial), members, ids);
+      const pool = members.filter(m => !ids.includes(m.id)).map(m => m.id);
+      plan.names.forEach((group,i) => { plan = assignMembers(plan,group,pool.slice(i*6,i*6+6)); });
+      initial.names = plan.names;
+      initial.draft = plan.rows.map(r => r.id === pool[0] ? {...r,duty:"assistant"} : pool.slice(-2).includes(r.id) ? {...r,duty:"hold"} : r);
+      initial.savedAt = "2026-12-28T22:00:00Z";
+    }
+    return <main className="main-content management-content"><YearPlanner preview={{ groups, members }} initial={initial}/></main>;
+  }
   if (view === "group-years") {
     const groups = ["시애틀 순", "벨뷰 순", "긴 이름으로 편성한 뉴웨이브 순"].map((name, i) => ({
       id: String(i), name, capacity: 12, leaderId: String(i), leaderName: sampleCommunityNotes[i].memberName, rate: 80,
