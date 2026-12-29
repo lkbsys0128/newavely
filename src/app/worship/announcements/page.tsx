@@ -6,11 +6,14 @@ import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { seattleDate } from "@/lib/prayer-meetings";
 import { upcomingSunday } from "@/lib/sermons";
 import { isSunday, shiftWeek } from "@/lib/weekly-worship";
+import { visibleWorshipTeams } from "@/lib/navigation";
+import { worshipHref } from "@/lib/worship-workspaces";
 import { WeeklyAnnouncementsEditor } from "./weekly-announcements-editor";
 import css from "./announcements.module.css";
 
 export default async function WeeklyAnnouncementsPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
-  if (!(await getRenderNavigation()).role) redirect("/");
+  const navigation = await getRenderNavigation();
+  if (!navigation.role) redirect("/");
   const current = upcomingSunday(seattleDate());
   const { date } = await searchParams;
   if (date !== undefined && (typeof date !== "string" || !isSunday(date) || date > shiftWeek(current, 1))) {
@@ -24,10 +27,13 @@ export default async function WeeklyAnnouncementsPage({ searchParams }: { search
   const { supabase } = await getRequestAuth();
   const { data, error } = await supabase.rpc("read_weekly_announcements", { p_day: day });
   if (error?.code === "42501") redirect("/");
+  const canViewService = visibleWorshipTeams(navigation.items.find(item => item.href === "/worship")).includes("service");
+  const back = canViewService ? { href: worshipHref({ team: "service" }, day), label: "wwOps" as const }
+    : navigation.items.some(item => item.href === "/pastoral") ? { href: "/pastoral", label: "pastoralTitle" as const } : undefined;
 
   return <main className="main-content">
     <div className={css.page}>
-      {data && !error ? <WeeklyAnnouncementsEditor key={day} initial={data} maxDay={shiftWeek(current, 1)} currentDay={current} />
+      {data && !error ? <WeeklyAnnouncementsEditor key={day} initial={data} maxDay={shiftWeek(current, 1)} currentDay={current} back={back} />
         : <><h1><LocalizedText id="adsWorkspace" /></h1><p role="alert"><LocalizedText id="pastoralUnavailable" /></p></>}
     </div>
   </main>;

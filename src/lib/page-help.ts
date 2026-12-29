@@ -162,7 +162,8 @@ const guides = {
     ["변경점 검토", "주일이 맞는지 확인하고 설교, 찬양, 광고를 주보 초안과 비교하세요.", "Review", "Check the date and compare the sermon, songs and announcements with the draft."],
     ["초안 반영", "유지할 내용과 바꿀 내용을 선택하세요. 초안에 적용한 뒤에는 게시 전 다시 확인하세요.", "Apply", "Choose what to keep or update. Review the draft before publishing."]),
   "/worship/announcements/templates": guide("광고 템플릿", "Announcement templates",
-    ["지난 광고", "지난 광고를 불러와 다시 쓸 내용을 선택하세요.", "Past notices", "Load past announcements and choose a notice to reuse."],
+    ["저장된 템플릿", "제목이나 분류로 검색하고, 항목을 펼쳐 본문을 확인하세요.", "Find a template", "Search by title or category, then expand a template to read it."],
+    ["지난 광고", "검색 아래 ‘지난 광고 검토’를 펼쳐 다시 쓸 항목을 불러오세요.", "Past notices", "Open Review past announcements below search and load a notice to reuse."],
     ["저장 전 검토", "이름과 날짜, 신청 링크를 확인하고 반복해서 쓸 문구만 템플릿으로 저장하세요.", "Review", "Check names, dates and links. Save only the reusable text as a template."]),
 };
 
