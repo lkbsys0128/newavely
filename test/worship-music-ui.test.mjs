@@ -53,6 +53,13 @@ test("music masthead matches team navigation without expanding access", () => {
   assert.match(scoped, /cueTitle/);
 });
 
+test("the music team setlist omits the legacy document link and keeps manual sync", () => {
+  const initial = { day, editor: false, tasks: {}, links: { music: "https://docs.google.com/document/d/example/edit" } };
+  const markup = board({ initial });
+  assert.doesNotMatch(markup, /docs\.google\.com|worshipMusicOriginal/);
+  assert.match(markup, /musicDocSync/);
+});
+
 test("confirmed setlist keeps songs, keys, arrangements, lyrics and actions visible", () => {
   const markup = editor();
   assert.match(markup, /1곡/);
