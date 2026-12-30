@@ -3,17 +3,25 @@ import type { Notice } from "./worship-materials";
 import { firstSunday } from "./worship-materials";
 import { worshipSongTitle } from "./worship-music";
 
+export type CueRowEdit = { seconds?: number; mic?: string; screen?: string; note?: string };
+export type CueEdits = {
+  time?: string;
+  rows?: Record<string, CueRowEdit>;
+  guides?: Record<string, string>;
+};
+export type CueSettings = { version: number; editable: boolean; edits: CueEdits };
+
 export type CueSources = {
   day: string; current: string; early: boolean; team?: "music" | "service";
   draft?: boolean; publishedOnly?: boolean; time?: string; order?: { title: string; body?: string; person?: string }[];
   prayer?: string; host?: string; sermon?: { title: string; passage: string; preacher: string };
   songs?: string[]; canAds: boolean; ads?: Array<Notice & {url?: string}>; script?: boolean;
-  slides?: { sermonSlides: boolean; adSlides: boolean }; sheetFailed?: boolean;
+  slides?: { sermonSlides: boolean; adSlides: boolean }; sheetFailed?: boolean; cueSettings?: CueSettings;
 };
 
 type Cue = {
   title: MessageKey; seconds: number; owner?: string; team?: MessageKey; mic?: string; screen?: MessageKey;
-  lines?: string[]; note?: MessageKey; waiting?: MessageKey; personPending?: MessageKey; notices?: CueSources["ads"];
+  lines?: string[]; note?: MessageKey; screenText?: string; noteText?: string; waiting?: MessageKey; personPending?: MessageKey; notices?: CueSources["ads"];
 };
 
 function clock(seconds: number) {
@@ -26,9 +34,13 @@ export function worshipCues(source: CueSources) {
     const matches = source.order?.filter(r => pattern.test(r.title.replace(/\s/g,"")));
     return matches?.length === 1 ? matches[0] : undefined;
   };
-  const time = source.time && /^([01]\d|2[0-3]):[0-5]\d$/.test(source.time) ? source.time : "14:00";
+  const edits = source.cueSettings?.edits;
+  const serviceTime = edits?.time ?? source.time;
+  const time = serviceTime && /^([01]\d|2[0-3]):[0-5]\d$/.test(serviceTime) ? serviceTime : "14:00";
   const [hour, minute] = time.split(":").map(Number);
-  let cursor = hour * 3600 + minute * 60 - 600;
+  const serviceStart = hour * 3600 + minute * 60;
+  const prepSeconds = edits?.rows?.cuePrepare?.seconds ?? 600;
+  let cursor = serviceStart - prepSeconds;
   const host = row(/^(환영및광고|예배시작광고|사회)$/)?.person || source.host;
   const prayer = row(/^(대표)?기도$/)?.person || source.prayer;
   const scripture = row(/^성경봉독$/);
@@ -52,7 +64,8 @@ export function worshipCues(source: CueSources) {
   const adWait = !source.canAds ? "cueRestricted" : source.sheetFailed ? "cueSheetFailed" : "cueWaitAds";
   const sermonWait = source.publishedOnly ? "cueWaitPublished" : "cueWaitSermon";
   const cues: Cue[] = [
-    {title:"cuePrepare", seconds:600, team:"wwOps", screen:"cueLoop", lines:[clock(cursor+300).slice(0,5),clock(cursor+540).slice(0,5)], note:"cuePrepNote"},
+    {title:"cuePrepare", seconds:600, team:"wwOps", screen:"cueLoop",
+      lines:[clock(Math.max(cursor,serviceStart-300)).slice(0,5),clock(Math.max(cursor,serviceStart-60)).slice(0,5)], note:"cuePrepNote"},
     {title:"cueVideo", seconds:30, team:"wwOps", screen:"cueSound"},
     {title:"cueWelcome", seconds:30, owner:host, personPending:"cueWaitHost", mic:"W-19", screen:"cueWelcomeScreen", note:"cueWelcomeNote"},
     {title:"cueAnnouncements", seconds:180, owner:host, team:host ? undefined : "wwMC", mic:"W-19", screen:"wwAdSlides",
@@ -74,9 +87,12 @@ export function worshipCues(source: CueSources) {
       : {title:"cueCommunity", seconds:0},
   ];
   return cues.map(cue=>{
+    const edit = edits?.rows?.[cue.title];
+    const seconds = edit?.seconds ?? cue.seconds;
     const start = clock(cursor);
-    cursor += cue.seconds;
-    return {...cue,start,runtime:clock(cue.seconds).slice(3)};
+    cursor += seconds;
+    return { ...cue, start, seconds, mic:edit?.mic ?? cue.mic, screenText:edit?.screen, noteText:edit?.note,
+      runtime:seconds === 3600 ? "60:00" : clock(seconds).slice(3) };
   });
 }
 

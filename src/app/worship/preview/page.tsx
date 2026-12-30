@@ -143,6 +143,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
     const missing = params.draft==="1";
     return <main className="main-content"><CueSheet canEditPrayer={week.canBulletin} key={day} preview={previewParams} initial={{
       day, current, early:false, team:scoped, time:"14:00", draft:missing,
+      cueSettings: { version:0, editable:week.editor, edits:{} },
       host:missing ? undefined : "정유진", prayer:missing ? undefined : "이하람",
       order:missing ? undefined : [{title:"축도", person:"김하늘 목사"}],
       sermon:missing ? undefined : {title:"세상의 빛", passage:"마태복음 5:14-16", preacher:"김하늘 목사"},
