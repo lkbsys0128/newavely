@@ -10,6 +10,7 @@ import { noteArchivePath, noteHistoryKinds, type Actor, type Note, type NoteHist
 import type { MessageKey } from "@/lib/i18n";
 import { useLanguage } from "../language-provider";
 import { Heading, Login, Pager, PrivateBoundary, Status, errorKey, invoke, usePrivate } from "./common";
+import { GroupPrayerPanel } from "./group-prayers";
 import { HistoryMonthPicker, HistoryMonthReset } from "./history-month-picker";
 
 type NoteTabs = { answers: boolean; select: (answers: boolean) => void };
@@ -97,6 +98,7 @@ export function BulletinNotes({ viewer, date, active, prayerId, questions, openA
             <PrivateBoundary actor={viewer} key={viewer.account + viewer.member + date}>
               <LoadNote actor={viewer} date={date} edition={prayerId} active={active && opened}
                 questions={questions} tabs={{ answers, select }} />
+              {!prayerId && <GroupPrayerPanel actor={viewer} active={active && opened} title={t("mxNoteGroupPrayers")} />}
             </PrivateBoundary>
           ))}
           {(!prayerId || typeof viewer === "object") && (

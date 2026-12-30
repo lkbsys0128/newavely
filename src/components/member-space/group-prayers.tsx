@@ -29,11 +29,15 @@ export function DeleteGroupPrayer({ actor, ...props }: DeleteProps & { actor: Ac
   );
 }
 
-export function GroupPrayerPanel({ children, ...props }: Props & { children?: ReactNode }) {
+export function GroupPrayerPanel({ children, title, active = true, ...props }: Props & {
+  children?: ReactNode; title?: string; active?: boolean;
+}) {
   const { t } = useLanguage();
   const [draft, setDraft] = useState<Draft>();
+  // Keep the local draft, but stop reads and discard the board when its dialog closes.
+  if (!active) return null;
   return (
-    <PrayerPanel title={t("mxGroupBoard")}>
+    <PrayerPanel title={title ?? t("mxGroupBoard")}>
       <GroupBoard {...props} key={props.version} draft={draft} setDraft={setDraft} />
       {children}
     </PrayerPanel>
