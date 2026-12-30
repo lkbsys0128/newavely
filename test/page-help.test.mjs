@@ -80,13 +80,20 @@ test("editor and approval instructions follow the displayed controls, never URL 
 
 test("one named help dialog links to the first visit guide without linking to itself", () => {
   let path = "/prayer-request";
-  const { PageHelp } = appModuleLoader({ mocks: {
+  const loadApp = appModuleLoader({ mocks: {
     "next/navigation": { usePathname: () => path, useSearchParams: () => new URLSearchParams() },
     "./language-provider": { useLanguage: () => ({ locale: "ko", t: id => id }) },
-  } })("src/components/page-help.tsx");
-  const render = () => load(renderToStaticMarkup(createElement(PageHelp, { items: guest, signedIn: false, closeMenu() {} })));
+  } });
+  const { PageHelp } = loadApp("src/components/page-help.tsx");
+  const { PageHelpProvider, TitleHelp } = loadApp("src/components/page-help-button.tsx");
+  const render = () => load(renderToStaticMarkup(createElement(PageHelpProvider, null,
+    createElement("h1", null, "Title", createElement(TitleHelp)),
+    createElement(PageHelp, { items: guest, signedIn: false, closeMenu() {} }),
+  )));
   const $ = render();
-  assert.equal($("button[aria-controls=page-help]").attr("aria-label"), "사용법");
+  assert.equal($("button[aria-controls=page-help]").length, 1);
+  assert.equal($("h1 button[aria-controls=page-help]").text(), "");
+  assert.equal($("h1 button[aria-controls=page-help]").attr("aria-label"), "사용법");
   assert.equal($("button[aria-controls=page-help] svg[aria-hidden=true]").length, 1);
   assert.equal($("button[aria-controls=page-help]").attr("aria-haspopup"), "dialog");
   assert.equal($("dialog#page-help h2").text(), "중보기도 요청 사용법");

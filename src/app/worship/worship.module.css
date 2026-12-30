@@ -730,6 +730,10 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
     }
     &[data-with-songs] > header > * { grid-column: 1 / -1; }
     &[data-with-songs] .workspaceHeader { display: contents; }
+    &[data-with-songs] > header:has([aria-controls="page-help"]) {
+      position: relative;
+      padding-inline-end: 52px;
+    }
     &[data-with-songs] .workspaceHeader > svg { grid-area: 2 / 3 / 4; }
     &[data-with-songs] .teamTitle { grid-area: 2 / 1 / 3 / 3; }
     &[data-with-songs] .date { grid-area: 3 / 1; align-self: center; max-width: none; white-space: nowrap; }

@@ -401,7 +401,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
         </Link>}
         {teamMasthead && teamPicker}
       </nav>}
-      <div className={css.workspaceHeader}>
+      <div data-help-row className={css.workspaceHeader}>
         <div className={teamMasthead ? css.teamTitle : undefined}>
           <h1>{t(heading)}<TitleHelp /></h1>
           {team && !teamMasthead && <p>{t(worshipTeams[team].description)}</p>}

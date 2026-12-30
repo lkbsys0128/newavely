@@ -25,7 +25,7 @@ export function DutyReader({ initial: entry, preview }: { initial: DutyView; pre
   }, [preview, router]);
   const href = (date:string) => worshipHref(worshipTaskView(task),date,preview ? {view:"host"} : undefined);
   return <div className={css.board} lang={locale} data-help-mode="duty">
-    <header className={styles.reader}>
+    <header data-help-row className={styles.reader}>
       <small>{preview && t("wwDemo")+" · "}{t("wwReadOnly")} · {day}</small>
       <h1>{t(task==="script"?"wwScriptText":labels[task][0])}<TitleHelp /></h1>
       {entry.assigned.filter(d=>d!==day).map(d=><Link href={href(d)} prefetch={false} key={d}>{t("dutyAssigned")} · {d}</Link>)}

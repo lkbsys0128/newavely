@@ -74,7 +74,7 @@ export function CueSheet({ initial, preview, canEditPrayer }: {initial: CueSourc
         {t(team ? worshipTeams[team].title : "wwBackToBoard")}</Link>
       {day!==current && <Link prefetch={false} href={cueHref(current,preview)} onNavigate={beforeNavigate}>{t("wwCurrent")}</Link>}
     </nav>
-    <div className={board.workspaceHeader}>
+    <div data-help-row className={board.workspaceHeader}>
       <h1>{t("cueTitle")}<TitleHelp /></h1>
       <div className={board.date}>
         {isSunday(previous) && <Link className={board.icon} href={cueHref(previous,preview)} aria-label={t("wwPrevious")} prefetch={false} onNavigate={beforeNavigate}><ChevronLeft size={18}/></Link>}
