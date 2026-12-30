@@ -1,5 +1,7 @@
 "use client";
 
+import { PageShare } from "@/components/prayer-share";
+
 import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
@@ -165,7 +167,13 @@ function CalendarEvents({ items, renderActions }: { items: CalendarEventItem[]; 
             {item.href && <Link href={item.href}>{t("calendarOpenRecord")}<ArrowUpRight size={14} aria-hidden="true" /></Link>}
           </div>
         </details> : <div className={styles.eventHeading}>{marker}<EventCopy item={item} /></div>}
-        {renderActions(item)}
+        <div style={{display:"flex",alignItems:"flex-start",gap:4}}>
+          {item.type !== "birthday" && !item.isPlanned && <div className={styles.eventActions}><PageShare title={item.title}
+            description={item.bulletin ? undefined : t("shareTeamText")}
+            text={[item.title,item.dateKey,item.time].filter(Boolean).join("\n")}
+            buildLink={item.bulletin ? origin=>new URL("/bulletin",origin).href : undefined} /></div>}
+          {renderActions(item)}
+        </div>
       </li>;
     })}
   </ul>;

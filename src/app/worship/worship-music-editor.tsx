@@ -1,5 +1,7 @@
 "use client";
 
+import { PageShare } from "@/components/prayer-share";
+
 import { ArrowDown, ArrowUp, Check, Copy, ExternalLink, Pencil, Plus, Save, Trash2 } from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
 import { useLanguage } from "@/components/language-provider";
@@ -7,6 +9,7 @@ import type { MessageKey } from "@/lib/i18n";
 import type { Task } from "@/lib/weekly-worship";
 import { emptyWorshipSong, worshipMusicLink, worshipSongLimit, type WorshipMusicPlan, type WorshipSong } from "@/lib/worship-music";
 import { splitWorshipFlow, worshipPartTone } from "@/lib/worship-song-flow";
+import { worshipHref } from "@/lib/worship-workspaces";
 import { worshipMusicText } from "@/lib/worship-music-text";
 import { SongSequence, TrackTitle } from "./worship-sequence";
 import sequence from "./worship-sequence.module.css";
@@ -176,7 +179,7 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
             {t(plan.ready ? "wwSetlistConfirmed" : plan.version > 0 ? "wwSetlistDraft" : "wwSetlistMissing")}
           </span>}
         </div>
-        {!editing && <CopySetlist day={plan.day} songs={plan.songs} memo={plan.memo} disabled={pending} />}
+        {!editing && (plan.ready && !preview ? <PageShare labelled className={css.textButton} disabled={pending} title={t("worshipMusicTitle")} description={t("shareInternal")} text={worshipMusicText(plan,locale)} buildLink={origin=>new URL(worshipHref({team:"music",task:"music"},plan.day),origin).href} /> : <CopySetlist day={plan.day} songs={plan.songs} memo={plan.memo} disabled={pending} />)}
       </div>
       {plan.editable && !editing && <div className={css.headerActions}>
         <button type="button" disabled={pending} className={`primary-button ${css.textButton} ${css.confirmButton}`} onClick={() => {

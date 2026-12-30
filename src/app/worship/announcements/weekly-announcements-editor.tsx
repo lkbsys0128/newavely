@@ -1,11 +1,14 @@
 "use client";
 
+import { PageShare } from "@/components/prayer-share";
+
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
-import { ArrowLeft, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock3, Copy, ExternalLink, Files, PencilLine, Plus, X } from "lucide-react";
+import { ArrowLeft, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock3, ExternalLink, Files, PencilLine, Plus, X } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
 import type { AnnouncementRow, AnnouncementTemplate, ArchivedAnnouncement, WeekAnnouncements } from "@/lib/announcements";
 import { mergeAnnouncementTemplates, type AnnouncementArchive } from "@/lib/announcement-template-library";
+import { approvedAnnouncementShareText } from "@/lib/content-share-text";
 import { announcementWorkspaceHref } from "@/lib/announcements";
 import { announcementSourceUrl } from "@/lib/bulletin-announcements";
 import { isSunday, shiftWeek } from "@/lib/weekly-worship";
@@ -47,7 +50,6 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
   const [panel,setPanel]=useState<Panel>();
   const [message,setMessage]=useState<MessageKey>();
   const [error,setError]=useState<MessageKey>();
-  const [manualLink,setManualLink]=useState("");
   const [query,setQuery]=useState("");
   const [templates,setTemplates]=useState<AnnouncementTemplate[]>();
   const [appliedQuery,setAppliedQuery]=useState("");
@@ -83,7 +85,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
   };
 
   function open(next:Panel,at=rows.length) {
-    setMessage(undefined); setError(undefined); setManualLink("");
+    setMessage(undefined); setError(undefined);
     setIndex(at); setPosition(at); setRow(rows[at] ?? emptyAnnouncement);
     setQuery(""); setAppliedQuery(""); setTemplates(undefined);
     setSelectedArchive(undefined); setArchiveReviewed(false);
@@ -142,12 +144,6 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
     });
   }
 
-  async function copyReview() {
-    const link=new URL(href(day),window.location.origin).href;
-    try {await navigator.clipboard.writeText(link); setMessage("adsCopied");setManualLink("");}
-    catch {setManualLink(link);setMessage("adsCopyManual");}
-  }
-
   function arrow(step:-1|1) {
     const target=shiftWeek(day,step);
     const icon=step===1?<ChevronRight size={19} aria-hidden/>:<ChevronLeft size={19} aria-hidden/>;
@@ -174,9 +170,11 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
   const approveButton = canApprove && <button type="button" className={ui.action} onClick={() => open("approve")}>
     <Check aria-hidden size={18} /><span className={ui.buttonLabel}>{t("adsConfirm")}</span>
   </button>;
-  const headerAction = approveButton || (canShare && <button type="button" className={ui.compactAction} onClick={copyReview}>
-    <Copy size={16} aria-hidden /><span className={ui.buttonLabel}>{t("adsShare")}</span>
-  </button>);
+  const headerAction = approveButton || ((canShare || approved) && <PageShare labelled title={t("adsWorkspace")}
+    label={canShare ? t("adsShare") : t("share")} className={ui.compactAction}
+    description={t(approved ? "shareInternal" : "shareInternalLink")}
+    text={approved ? approvedAnnouncementShareText(day,rows,t,locale) : undefined}
+    buildLink={origin=>new URL(announcementWorkspaceHref(day),origin).href} />);
 
   return <div className={`${ui.layout} ${css.workspace}`} lang={locale}
     data-help-mode={canApprove ? "approve" : canShare ? "share" : editor ? "edit" : undefined}>
@@ -213,9 +211,6 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
       <ApprovedSlides key={week.day + ":" + week.revision} day={week.day} revision={week.revision} />
     )}
     {message && <p id="ads-result" role="status" className={ui.feedback}>{t(message)}</p>}
-    {manualLink && <label className={ui.field}>{t("adsReviewLink")}
-      <input readOnly value={manualLink} onFocus={e => e.target.select()} />
-    </label>}
 
     <section className={css.items} aria-labelledby="ads-list-title">
       <div className={ui.sectionTitle}>
