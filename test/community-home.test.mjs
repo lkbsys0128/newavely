@@ -194,11 +194,15 @@ test("member home separates the Seattle date, edition and linked priority notice
     ], ...props,
   })));
   const home = render();
-  assert.equal(home("h1 time").text(), "12.25 금요일");
+  const dateParts = $ => $("h1 time span").map((_, el) => $(el).text()).get();
+  assert.deepEqual(dateParts(home), ["12.25", "12월 25일", "금요일"]);
   assert.equal(home("h1 time").attr("aria-label"), "2026년 12월 25일 금요일");
   assert.equal(home('header button[aria-controls="home-options"]').attr("aria-label"), translate("ko", "homeCustomize"));
   const newYear = render({ today: "2027-01-01" });
-  assert.equal(newYear("h1 time").text(), "01.01 금요일");
+  assert.equal(newYear("header time").length, 1);
+  assert.deepEqual(dateParts(newYear), ["01.01", "1월 1일", "금요일"]);
+  assert.deepEqual(newYear("h1").nextAll().find("span").map((_, el) => newYear(el).text()).get(),
+    ["사무엘상 7장 12절", "이사야 43장 19절"]);
   assert.equal(newYear("h1 time").attr("datetime"), "2027-01-01");
   assert.equal(home('a[href="/bulletin"] time').attr("datetime"), "2026-12-27");
   assert.equal(home('a[href="/bulletin"] h2').text(), "빛");
@@ -210,7 +214,7 @@ test("member home separates the Seattle date, edition and linked priority notice
   assert.equal(home("#dashboard-recent-notes").length, 1);
   locale = "en";
   const en = render({ announcements: [{ id: "a", title, status: "today", deadline: "2026-12-25" }] });
-  assert.equal(en("h1 time").text(), "12.25 Friday");
+  assert.deepEqual(dateParts(en), ["12.25", "Dec 25", "Friday"]);
   assert.equal(en("h1 time").attr("aria-label"), "Friday, December 25, 2026");
   assert.equal(en('a[href="/bulletin#news"] time').text(), "Due today");
   assert.equal(en('a[href="/bulletin"] h2').text(), "Light");
