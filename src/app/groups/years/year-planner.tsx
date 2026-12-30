@@ -312,7 +312,7 @@ export function YearPlanner({ initial, preview, practice }: { initial: YearState
   const selectedArchive = state.archives.find(a => a.id === archive?.id);
   const leaderConflict = editing && editing.group && draft.rows.some(row =>
     row.id !== editing.id && row.group === editing.group && row.duty === "staff");
-  return <div className={css.page+" editor-workspace"} lang={locale} data-editor-active={!archive}>
+  return <div className={css.page+" editor-workspace"} lang={locale} data-editor-active={!archive} data-pwa-managed data-pwa-blocked={dirty || busy}>
     <div className={css.topline}>
       <Link href="/groups" prefetch={false} onClick={event => {
         if (dirty && !window.confirm(text("저장하지 않은 변경을 버릴까요?","Discard unsaved changes?"))) event.preventDefault();

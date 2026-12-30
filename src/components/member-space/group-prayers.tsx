@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Trash2 } from "lucide-react";
 import type { Actor, GroupPrayer, GroupPrayers } from "@/lib/member-space";
+import { usePwaUpdateBlocker } from "../pwa-update";
 import { useLanguage } from "../language-provider";
 import { PrayerByline, PrayerPanel, PrayerToolbar } from "./prayer-panel";
 import { Status, useMutation, usePrivate } from "./common";
@@ -34,6 +35,7 @@ export function GroupPrayerPanel({ children, title, active = true, ...props }: P
 }) {
   const { t } = useLanguage();
   const [draft, setDraft] = useState<Draft>();
+  usePwaUpdateBlocker(!!draft);
   // Keep the local draft, but stop reads and discard the board when its dialog closes.
   if (!active) return null;
   return (
@@ -80,7 +82,7 @@ function GroupBoard({ actor, onChange, draft, setDraft }: Props & {
   }
   function form(value: Draft) {
     return (
-      <form className="mx-group-editor" data-editor-active="true" onSubmit={e => {
+      <form className="mx-group-editor" data-pwa-managed data-editor-active="true" onSubmit={e => {
         e.preventDefault();
         if (value.consent && value.body.trim()) void run("group_prayer_share", value, changed);
       }}>

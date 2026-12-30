@@ -27,6 +27,7 @@ import { themeBootstrapScript } from "@/lib/theme-preference";
 import { seasonalBootstrapScript } from "@/lib/seasonal-theme";
 import { getSeasonalSetting } from "@/lib/supabase/seasonal-setting";
 import { SeasonalSettingProvider } from "@/components/seasonal-setting-provider";
+import { PwaUpdate } from "@/components/pwa-update";
 import { RoleLabBanner } from "@/components/role-lab-banner";
 
 export const metadata: Metadata = {
@@ -57,6 +58,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <script dangerouslySetInnerHTML={{ __html: seasonalBootstrapScript(seasonalSetting.preference) }} />
         <script dangerouslySetInnerHTML={{ __html: themeBootstrapScript() }} />
         <LanguageProvider initialLocale={locale}>
+        <PwaUpdate revision={process.env.VERCEL_GIT_COMMIT_SHA} />
         <RoleLabBanner />
         <SeasonalSettingProvider initial={seasonalSetting}>
         <SeasonalTheme signedIn={signedIn} />

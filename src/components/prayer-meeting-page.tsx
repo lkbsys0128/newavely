@@ -95,7 +95,7 @@ export function PrayerMeetingPage({ meeting, shareLatest = false, viewer, isAdmi
           </EditOptions> : null}</> : null}
         {canEdit && editorActive ? <button type="button" className="secondary-button action-icon" aria-label={t("close")} title={t("close")} onClick={cancel} disabled={pending}><X size={20} /></button> : null}
       </div>;
-  return <div className={editorActive ? "editor-workspace" : "prayer-reader"} data-editor-active={editorActive ? "true" : undefined}>
+  return <div className={editorActive ? "editor-workspace" : "prayer-reader"} data-pwa-blocked={editorActive || pending} data-editor-active={editorActive ? "true" : undefined}>
     {meeting && !editorActive ? <PrayerMasthead meeting={meeting} sharing={!!viewer}>{commands}</PrayerMasthead> :
       <header className={`prayer-heading${editorActive ? " editor-toolbar" : ""}`} lang={locale}>
         <h1>{t(regeneration ? (editing ? "prayerRegenerateReview" : "prayerRegenerate") : creating ? "newPrayer" : editing ? "editPrayer" : "prayer")}<TitleHelp /></h1>
