@@ -11,6 +11,8 @@ import { useScrollVisibility } from "./use-scroll-visibility";
 import { HelpButton, useRegisterHelpAction } from "./page-help-button";
 import css from "./page-help.module.css";
 
+const mobileHelp = "(max-width: 760px), (max-width: 950px) and (max-height: 480px) and (orientation: landscape)";
+
 export function PageHelp({ items, signedIn, closeMenu }: {
   items: readonly NavItem[];
   signedIn: boolean;
@@ -21,7 +23,7 @@ export function PageHelp({ items, signedIn, closeMenu }: {
   const query = useSearchParams();
   const register = useRegisterHelpAction();
   const trigger = useRef<HTMLButtonElement>(null);
-  useScrollVisibility(trigger, path + "?" + query.toString(), "(min-width: 761px)");
+  useScrollVisibility(trigger, path + "?" + query.toString(), "(width > 760px) and (height > 480px), (width > 950px)");
   const panel = useRef<HTMLDialogElement>(null);
   const [mode, setMode] = useState<string>();
   const { title, tips } = pageHelp(path, query, items, signedIn, mode)(locale);
@@ -29,7 +31,7 @@ export function PageHelp({ items, signedIn, closeMenu }: {
 
   useEffect(() => {
     const dialog = panel.current;
-    const mobile = window.matchMedia("(max-width: 760px)");
+    const mobile = window.matchMedia(mobileHelp);
     const dismiss = () => dialog?.close();
     function outside(event: Event) {
       if (dialog?.open && !dialog.matches(":modal") && event.target instanceof Node &&
@@ -61,7 +63,7 @@ export function PageHelp({ items, signedIn, closeMenu }: {
     // The page already knows which actions are available for the selected week.
     setMode(document.querySelector<HTMLElement>("main [data-help-mode]")?.dataset.helpMode);
     closeMenu();
-    if (window.matchMedia("(max-width: 760px)").matches) dialog.showModal();
+    if (window.matchMedia(mobileHelp).matches) dialog.showModal();
     else dialog.show();
     dialog.scrollTop = 0;
   }, [closeMenu]);

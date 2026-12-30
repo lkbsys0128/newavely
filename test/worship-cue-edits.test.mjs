@@ -51,7 +51,7 @@ test("a cue edit is week-scoped, version-checked and shares the existing cue acc
     await db.exec(read("test/sql/storage-fixture.sql"));
     const marker = "\n-- 141_worship_cue_edits.sql";
     assert.ok(schema.includes(marker));
-    assert.equal(schema.split(marker)[1].trim(), migration.split("end $newavely_once$;")[1].trim());
+    assert.equal(schema.split(marker)[1].split("-- Web Push devices and delivery")[0].trim(), migration.split("end $newavely_once$;")[1].trim());
     await db.exec(schema.split(marker)[0]);
     await db.exec(migration);
 

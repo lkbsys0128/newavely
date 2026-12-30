@@ -1,4 +1,4 @@
-@media (min-width: 761px), print { .inline { display: none !important; } }
+@media (width > 760px) and (height > 480px), (width > 950px), print { .inline { display: none !important; } }
 .trigger, .dialog {
   --help-edge: max(24px, env(safe-area-inset-right));
   --help-base: calc(var(--mobile-dock-reserve, 0px) + var(--landscape-height, 0px) + env(safe-area-inset-bottom) + 8px);
@@ -152,7 +152,7 @@ html:has(.dialog:modal), body:has(.dialog:modal) {
   text-decoration: none;
 }
 .content a:hover { text-decoration: underline; }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 950px) and (max-height: 480px) and (orientation: landscape) {
   .trigger { display: none; }
   h1:has(> .inline):not(:has(> span)) {
     display: flex;
