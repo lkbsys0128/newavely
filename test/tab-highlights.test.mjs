@@ -90,7 +90,8 @@ test("page views show the configured first task and preserve inactive form field
   const tabs = $("[data-section-tabs] button");
   assert.equal(tabs.filter('[aria-pressed="true"]').text(), "viewRoster");
   assert.equal(tabs.filter('[aria-pressed="false"]').text(), "viewAddMember");
-  assert.equal(tabs.find('svg[aria-hidden="true"]').length, tabs.length);
+  assert.equal(tabs.find("svg").length, 0);
+  assert.equal(tabs.find("span").length, tabs.length);
   assert.match(html, /class="page-view">Roster content/);
   assert.match(html, /class="page-view" hidden=""><input name="draft"/);
 });

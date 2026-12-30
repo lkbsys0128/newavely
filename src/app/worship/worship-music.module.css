@@ -23,6 +23,7 @@
   white-space: normal;
 }
 
+.section .textButton:global(.secondary-button) { border: 1px solid var(--line); }
 .section .confirmButton { min-block-size: 48px; }
 .textButton svg { flex-shrink: 0; }
 

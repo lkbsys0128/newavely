@@ -311,11 +311,9 @@
 
 .agenda {
   min-width: 0;
-  padding: 9px 0 0;
-  border-block-start: 1px solid var(--line-strong);
-}
-
-.agenda {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--control-face);
   grid-area: agenda;
   container-type: inline-size;
   display: grid;
@@ -445,7 +443,10 @@
 
 .shortcuts a {
   display: flex;
+  flex: 1 1 auto;
+  justify-content: center;
   align-items: center;
+  background: var(--control-face);
   gap: 8px;
   min-width: 0;
   min-height: 44px;
@@ -464,8 +465,11 @@
 }
 
 .shortcuts a:hover {
-  background: var(--soft);
+  color: var(--interaction-hover-ink);
+  background: var(--interaction-hover);
+  border-color: var(--interaction-border);
 }
+.shortcuts a:active { background: var(--interaction-selected); }
 
 .notes { grid-area: community; min-width: 0; }
 
@@ -493,7 +497,7 @@
   border: 0;
   border-block-start: 1px solid var(--line);
   border-radius: 0;
-  padding: 12px 0;
+  padding: 16px 0;
   background: transparent;
   box-shadow: none;
 }
@@ -514,19 +518,10 @@
   }
   .home:not(:has(.agenda)) .shortcuts { grid-column: 1 / -1; }
   .home .shortcuts { margin: 14px 0 0; }
-  .shortcuts a { flex: 1 1 auto; }
   .shortcuts a svg:last-child { margin-inline-start: auto; color: var(--muted); }
   .home :is(.notes, .birthdays) { margin-top: 24px; }
   .home .ministry { margin-block-start: 24px; }
-  .agenda:has(.expandTitle[aria-expanded="false"]) { align-self: start; }
-  .agenda {
-    border: 1px solid var(--line);
-    border-radius: var(--radius-surface);
-    background: var(--surface);
-    padding: 6px 16px;
-    align-self: stretch;
-    align-content: start;
-  }
+  .agenda { padding: 0 16px; }
   .edition { padding: 24px; min-height: 148px; }
   .edition h2 { font-size: 1.5rem; }
   .home:not(:has(.agenda)) .spotlight,
@@ -562,13 +557,12 @@
   .agenda {
     grid-template-columns: minmax(0, 1fr);
     padding: 0;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-surface);
-    background: var(--surface);
   }
 
   .agenda .sectionHeading {
     border-block-end: 1px solid var(--line);
+    background: var(--surface);
+    border-radius: var(--radius-control) var(--radius-control) 0 0;
     font-size: .9375rem;
   }
 
@@ -586,6 +580,7 @@
     align-items: baseline;
     align-content: center;
     gap: 3px 4px;
+    padding-block: 16px;
   }
   .eventList li:first-child { border-block-start: 0; }
   .eventDate {
@@ -626,7 +621,7 @@
 }
 
 @media (max-width: 440px) {
-  .shortcuts a { padding-inline: 9px; gap: 5px; }
+  .shortcuts a { padding-inline: 9px; gap: 6px; }
   .shortcuts svg:last-child { display: none; }
   .notes :global(.member-status-card time) { grid-row: 3; grid-column: 1 / -1; justify-self: start; }
 }

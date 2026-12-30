@@ -57,10 +57,25 @@
 .monthControls {
   display: flex;
   margin-inline-start: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--control-face);
 }
 
 .monthControls button {
   min-width: 44px;
+  color: var(--ink);
+  border-radius: 0;
+}
+.monthControls button + button { border-inline-start: 1px solid var(--line); }
+.monthControls button:first-child { border-radius: var(--radius-control) 0 0 var(--radius-control); }
+.monthControls button:last-child { border-radius: 0 var(--radius-control) var(--radius-control) 0; }
+
+.addEvent {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--control-face);
 }
 
 .addEvent:hover,
