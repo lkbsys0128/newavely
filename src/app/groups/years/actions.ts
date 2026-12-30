@@ -6,10 +6,12 @@ import type { History, YearState } from "@/lib/group-years";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 
 const expected = z.object({ year: z.number().int(), revision: z.uuid(), basis: z.string().length(32) });
+const rows = z.array(z.object({ id: z.uuid(), group: z.string().max(60), duty: z.enum(["member","staff","assistant","hold"]) }).strict()).max(1500);
 const operation = z.discriminatedUnion("action", [
   z.object({ action: z.literal("restore"), archive: z.uuid(), revision: z.uuid(), confirm: z.string().regex(/^\d{4}$/) }).strict(),
-  expected.extend({ action: z.literal("save"), names: z.array(z.string().min(1).max(60)).max(100),
-    rows: z.array(z.object({ id: z.uuid(), group: z.string().max(60), duty: z.enum(["member","staff","assistant","hold"]) }).strict()).max(1500) }).strict(),
+  expected.extend({ action: z.literal("save"), names: z.array(z.string().min(1).max(60)).max(100), rows }).strict(),
+  expected.extend({ action: z.literal("revise"), confirm: z.string().regex(/^\d{4}$/), rows,
+    groups: z.array(z.object({ id: z.uuid().nullable(), name: z.string().min(1).max(60) }).strict()).min(1).max(100) }).strict(),
   expected.extend({ action: z.literal("activate"), confirm: z.string().length(4) }).strict(),
 ]);
 
@@ -21,7 +23,10 @@ export async function manageYear(input: z.input<typeof operation>): Promise<Year
   if (!user) return "denied";
   const { data, error } = args.action === "restore"
     ? await supabase.rpc("restore_group_year", { p_archive: args.archive, p_revision: args.revision, p_confirm: args.confirm })
-    : await supabase.rpc("manage_group_year", {
+    : args.action === "revise" ? await supabase.rpc("revise_group_year", {
+      p_year: args.year, p_revision: args.revision, p_basis: args.basis, p_confirm: args.confirm,
+      p_groups: args.groups, p_rows: args.rows,
+    }) : await supabase.rpc("manage_group_year", {
       p_year: args.year, p_revision: args.revision, p_basis: args.basis, p_operation: args.action,
       ...(args.action === "save" ? { p_rows: args.rows, p_names: args.names } : { p_confirm: args.confirm }),
     });
