@@ -178,6 +178,7 @@ test("the registered home uses a shared read-only view and moves role tools to o
 test("member home separates the Seattle date, edition and linked priority notices before the existing widgets", () => {
   let locale = "ko";
   const getModule = appModuleLoader({ mocks: {
+    "next/navigation": { usePathname: () => "/", useRouter: () => ({}) },
     "@/components/language-provider": { useLanguage: () => ({ locale, t: key => translate(locale, key) }) },
   } });
   const { translate } = getModule("src/lib/i18n.ts");
