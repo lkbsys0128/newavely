@@ -1,0 +1,193 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright-core";
+import { base, withRoutingServer } from "./routing-server.mjs";
+import { publicPages, spacePages, gatedPages, redirects, notFoundPages } from "./routing-cases.mjs";
+
+const guest = ".mx-cover-guest #sign-in";
+const dialog = "dialog.mx-notes[open]";
+const tabs = ".web-bulletin-reader-nav button";
+const bulletin = "/bulletin?date=2026-12-27";
+
+async function at(page, path, selector) {
+  await page.waitForURL(base + path);
+  await page.locator(selector).first().waitFor();
+  assert.equal(page.url(), base + path);
+}
+
+async function visit(page, path, selector, destination = path) {
+  const response = await page.goto(base + path);
+  assert.equal(response.status(), 200, path);
+  await at(page, destination, selector);
+  assert.equal(await page.locator(".next-error-h1, main .error-message[role=alert]").count(), 0, path);
+}
+
+async function checkDestinations(page) {
+  for (const [path, selector] of Object.entries(publicPages)) await visit(page, path, selector);
+  for (const path of spacePages) await visit(page, path, "main .mx-login");
+  for (const path of gatedPages) await visit(page, path, guest);
+  for (const [path, destination] of Object.entries(redirects)) await visit(page, path, guest, destination);
+  await visit(page, "/prayer/request", "main h1", "/prayer-request");
+  for (const path of notFoundPages) {
+    const response = await page.goto(base + path);
+    // A streamed App Router 404 may have already sent HTTP 200.
+    assert.ok([200, 404].includes(response.status()), path);
+    await at(page, path, ".next-error-h1");
+    assert.equal(await page.locator(".next-error-h1").textContent(), "404", path);
+  }
+  console.log("Public pages, sign-in gates, redirects and invalid routes passed");
+}
+
+async function checkReader(page, mobile) {
+  await visit(page, "/", guest);
+  await page.locator('.mx-guest-shortcuts a[href="/bulletin#news"]').click();
+  await at(page, "/bulletin#news", tabs + ':nth-child(2)[aria-pressed=true]');
+  await page.goBack();
+  await at(page, "/", guest);
+  await page.locator('.mx-guest-shortcuts a[href="/bulletin#calendar"]').click();
+  await at(page, "/bulletin#calendar", tabs + ':nth-child(4)[aria-pressed=true]');
+
+  await visit(page, bulletin + "#notes", dialog + " .mx-login");
+  assert.equal(await page.locator(".mx-group-prayers").count(), 0);
+  await page.goBack();
+  await at(page, bulletin + "#sharing", ".mx-note-trigger[aria-expanded=false]");
+  await page.goForward();
+  await at(page, bulletin + "#notes", dialog);
+  await page.reload();
+  await at(page, bulletin + "#notes", dialog + " .mx-login");
+  await page.keyboard.press("Escape");
+  await at(page, bulletin + "#sharing", ".mx-note-trigger[aria-expanded=false]");
+
+  // Regression: closing notes used to leave #sharing in the address on all other tabs.
+  for (const [index, fragment] of ["worship", "news", "sharing", "calendar", "info"].entries()) {
+    await page.locator(tabs).nth(index).click();
+    await at(page, bulletin + "#" + fragment, tabs + ":nth-child(" + (index + 1) + ")[aria-pressed=true]");
+  }
+  await page.locator(tabs).first().click();
+  await at(page, bulletin + "#worship", tabs + ":first-child[aria-pressed=true]");
+  await page.reload();
+  await at(page, bulletin + "#worship", tabs + ":first-child[aria-pressed=true]");
+  if (mobile) {
+    const session = await page.context().newCDPSession(page);
+    const heading = page.locator(".web-bulletin-worship h3").first();
+    await heading.scrollIntoViewIfNeeded();
+    const box = await heading.boundingBox();
+    const y = Math.round(box.y + box.height / 2);
+    for (const [type, x] of [["touchStart", 310], ["touchMove", 230], ["touchMove", 80], ["touchEnd", 0]]) {
+      await session.send("Input.dispatchTouchEvent", { type, touchPoints: x ? [{ x, y }] : [] });
+    }
+    await session.detach();
+    await at(page, bulletin + "#news", tabs + ":nth-child(2)[aria-pressed=true]");
+  }
+
+  await page.locator(tabs).nth(2).click();
+  await page.locator(".mx-note-trigger").click();
+  await at(page, bulletin + "#notes", dialog + " .mx-login");
+  await page.locator(dialog + " .mx-note-archive-link").click();
+  await at(page, "/space/notes?kind=sermon", "main .mx-login");
+  await page.goBack();
+  await at(page, bulletin + "#notes", dialog);
+  await visit(page, "/prayer#notes", dialog + " .mx-login");
+  await page.locator(dialog + " header button").click();
+  await at(page, "/prayer#prayer-program", ".mx-reflection-trigger[aria-expanded=false]");
+}
+
+async function checkDock(page) {
+  await visit(page, "/", guest);
+  // The development toolbar overlaps the mobile home link.
+  await page.addStyleTag({ content: "nextjs-portal { display: none !important }" });
+  for (const [path, selector] of [["/bulletin", tabs], ["/community", ".mx-login"], ["/space", ".mx-login"], ["/", guest]]) {
+    await page.locator('.mx-bottom a[href="' + path + '"]').click();
+    await at(page, path, selector);
+    const current = page.locator('.mx-bottom [aria-current="page"]');
+    assert.equal(await current.getAttribute("href"), path);
+  }
+}
+
+async function checkWorkspaceTabs(page) {
+  for (const [view, first, last] of [
+    ["calendar", "calendar-month", "calendar-list"],
+    ["attendance", "attendance-checklist", "attendance-stats"],
+    ["groups", "group-overview", "group-detail"],
+    ["members", "member-list", "duplicate-candidates"],
+    ["new-family", "new-family-roster", "new-family-insights"],
+  ]) {
+    const path = "/design-preview?view=" + view + "#";
+    const firstTab = ".page-view-tabs button:first-child";
+    const lastActive = ".page-view-tabs button:last-child[aria-pressed=true]";
+    const firstActive = firstTab + "[aria-pressed=true]";
+    await visit(page, path + last, lastActive);
+    const panel = page.locator(".page-view:visible").first();
+    const original = await panel.innerText();
+    await page.locator(firstTab).click();
+    await at(page, path + first, firstActive);
+    assert.notEqual(await panel.innerText(), original, view);
+    await page.goBack();
+    await at(page, path + last, lastActive);
+    await page.goForward();
+    await at(page, path + first, firstActive);
+    await page.reload();
+    await at(page, path + first, firstActive);
+  }
+}
+
+async function checkMemberNotes(page) {
+  const calls = [];
+  await page.route(base + "/api/member-space", async route => {
+    const { op } = route.request().postDataJSON();
+    calls.push(op);
+    const json = op === "current"
+      ? { date: "2026-12-13", edition: "fixture", current: true, body: "", applications: [], revision: null }
+      : { groupName: "Fixture", scope: "fixture", items: [] };
+    await route.fulfill({ json });
+  });
+  const path = "/design-preview?view=member-bulletin";
+  await visit(page, path + "#sharing", ".mx-open-answers");
+  await page.locator(".mx-open-answers").click();
+  await at(page, path + "#notes", dialog + " .mx-answer");
+  assert.ok(calls.includes("current"));
+  assert.ok(!calls.includes("group_prayers"));
+  await page.locator(dialog + " .mx-group-prayers summary").click();
+  await at(page, path + "#notes", dialog + " .mx-group-toolbar");
+  assert.ok(calls.includes("group_prayers"));
+  await page.goBack();
+  await at(page, path + "#sharing", ".mx-note-trigger[aria-expanded=false]");
+  assert.equal(await page.locator(".mx-group-toolbar").count(), 0);
+  await page.goForward();
+  await at(page, path + "#notes", dialog + " .mx-group-prayers:not([open])");
+  assert.deepEqual([...new Set(calls)], ["current", "group_prayers"]);
+}
+
+await withRoutingServer(async () => {
+  const browser = await chromium.launch({ channel: "chrome" });
+  try {
+    for (const [width, lang] of [[390, "ko"], [1280, "en"]]) {
+      const mobile = width === 390;
+      const page = await browser.newPage({ viewport: { width, height: 844 }, reducedMotion: "reduce", serviceWorkers: "block" });
+      page.setDefaultTimeout(15000);
+      page.setDefaultNavigationTimeout(45000);
+      await page.context().addCookies([{ url: base, name: "newavely-locale", value: lang }]);
+      const errors = [];
+      page.on("pageerror", e => errors.push(e.message));
+      page.on("response", response => {
+        if (response.status() >= 500) errors.push(response.status() + " " + new URL(response.url()).pathname);
+      });
+      await page.route("**/*", route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
+      try {
+        if (mobile) await checkDestinations(page);
+        await checkReader(page, mobile);
+        if (mobile) await checkDock(page);
+        await checkWorkspaceTabs(page);
+        await checkMemberNotes(page);
+        assert.deepEqual(errors, []);
+        console.log("Routing passed:", width, lang);
+      } catch (error) {
+        console.error("Routing failed:", width, lang, page.url(), errors);
+        throw error;
+      } finally {
+        await page.close();
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+});
