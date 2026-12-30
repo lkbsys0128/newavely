@@ -219,36 +219,12 @@
 .page .attendanceSubmit { border: 1px solid var(--control-border); align-self: end; }
 .attendanceTools > small { margin-top: 8px; }
 .attendanceTools > small:empty { display: none; }
-.page .attendanceMark { display: grid; flex-shrink: 0; gap: 0; margin-inline-start: auto; min-width: 34px; text-align: end; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.page .attendanceMark { display: grid; justify-items: end; flex-shrink: 0; gap: 0; margin-inline-start: auto; min-width: 34px; text-align: end; font-variant-numeric: tabular-nums; line-height: 1.3; }
 .attendanceMark b { font-weight: 600; color: var(--ink); }
 .attendanceMark span { font-weight: 400; font-size: .75rem; color: var(--secondary-ink); }
 .page button.candidate:has(.attendanceMark) { gap: 8px; }
 
-.attendanceViewTabs { margin-block: 12px 18px; }
-.page .attendanceViewTabs button { flex: 1 1 10rem; }
-.planningPanel[hidden] { display: none; }
-.individualPanel { min-width: 0; padding-bottom: 24px; }
-.averagePanel { margin-block: 0 28px; }
-.averagePanel > small { margin-top: 4px; }
-.averageGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 0 20px; margin-top: 12px; }
-.averageItem { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-block-start: 1px solid var(--line); min-height: 60px; padding-block: 10px; min-width: 0; }
-.averageItem > div { min-width: 0; }
-.averageItem > div:last-child { text-align: end; flex-shrink: 0; font-variant-numeric: tabular-nums; }
-.averageItem b { color: var(--accent); font-size: 1.1rem; }
+.picks .attendanceMark + svg { margin-inline-start: 0; }
+.person strong:has(+ .attendanceMark) { flex-shrink: 0; }
 .groupAverage { margin-top: 3px; }
 .groupAverage strong { color: var(--accent); font-variant-numeric: tabular-nums; }
-.individualHead { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
-.individualHead h2 small { display: inline; font-weight: 400; margin-inline-start: 4px; }
-.individualHead .search { flex: 1 1 14rem; max-width: 26rem; }
-.individualTable { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: start; }
-.individualTable :is(th, td) { text-align: start; padding: 8px 10px; border-block-start: 1px solid var(--line); overflow-wrap: anywhere; }
-.individualTable :is(th, td):last-child { width: 26%; text-align: end; }
-.individualTable thead th { color: var(--secondary-ink); font-size: var(--ui-meta-size); font-weight: 600; }
-.individualTable tbody tr { min-height: 44px; }
-.page .individualTable th button { width: 100%; justify-content: flex-start; text-align: start; padding-inline: 0; color: var(--ink); }
-.individualTable .attendanceMark { justify-items: end; }
-@container (max-width: 440px) {
-  .averageGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
-  .individualHead .search { max-width: none; flex-basis: 100%; }
-  .individualTable :is(th, td) { padding-inline: 6px; }
-}
