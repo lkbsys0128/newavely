@@ -73,3 +73,51 @@ test("draft, missing and read-only states retain their original meanings", () =>
   assert.doesNotMatch(empty, /musicDocSync|worshipMusicEdit|worshipMusicReopen/);
   assert.doesNotMatch(editor({ editable: false }), /musicDocSync|worshipMusicReopen/);
 });
+
+test("an archived arrangement becomes a new draft song with repeat labels expanded in order", () => {
+  const { archiveSongSearchKey, songFromArchive } = load("src/lib/worship-archive-setlist.ts");
+  const version = {
+    title: "Practice song", day, musicalKey: "D → E",
+    flow: "Intro (4)|Verse 2|Chorus ×2|KEY UP|Half Chorus", sourceTab: "t.source",
+  };
+  assert.equal(archiveSongSearchKey(" Ｐractice  SONG "), "practicesong");
+  const song = songFromArchive(version);
+  assert.equal(song.title, "Practice song");
+  assert.equal(song.key, "D → E");
+  assert.equal(song.flow, "Intro (4) → Verse 2 → Chorus → Chorus → KEY UP → Half Chorus");
+  assert.equal(song.referenceUrl, "");
+  assert.equal(song.partLyrics, undefined);
+  assert.equal(songFromArchive({ ...version, flow: "" }).flow, "");
+  assert.equal(songFromArchive({ ...version, flow: "Chorus ×99" }), null);
+  assert.equal(songFromArchive({ ...version, musicalKey: "A → B → C → D" }), null);
+});
+
+test("archive file and pasted JSON use the same validated authenticated import", async () => {
+  const calls = [];
+  let user = { id: "test-admin" };
+  const app = appModuleLoader({ globals: { Buffer, File }, mocks: {
+    "next/cache": { revalidatePath() {} },
+    "@/lib/supabase/request-auth": { getRequestAuth: async () => ({
+      user,
+      supabase: { rpc: async (...args) => { calls.push(args); return { data: 1 }; } },
+    }) },
+  } });
+  const { importWorshipSongArchive } = app("src/app/worship/song-archive/actions.ts");
+  const versions = [{ title: "Practice", day, musicalKey: "G", flow: "Verse|Chorus ×2", sourceTab: "t.example" }];
+  const text = JSON.stringify({ versions });
+  const paste = new FormData();
+  paste.set("archiveText", text);
+  const upload = new FormData();
+  upload.set("archive", new File([text], "archive.json"));
+  assert.equal((await importWorshipSongArchive(paste)).added, 1);
+  assert.equal((await importWorshipSongArchive(upload)).added, 1);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0][0], "import_worship_song_archive");
+  assert.equal(JSON.stringify(calls[0]), JSON.stringify(calls[1]));
+  const invalid = new FormData();
+  invalid.set("archiveText", JSON.stringify({ versions: [{ ...versions[0], lyrics: "ignored input" }] }));
+  assert.equal((await importWorshipSongArchive(invalid)).error, "worshipSongArchiveInvalid");
+  user = null;
+  assert.equal((await importWorshipSongArchive(paste)).error, "wwForbidden");
+  assert.equal(calls.length, 2);
+});
