@@ -3,7 +3,6 @@
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
   grid-template-areas:
-    "new-year new-year"
     "heading heading"
     "edition agenda"
     "ministry ministry"
@@ -18,6 +17,7 @@
 
 .heading {
   grid-area: heading;
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -41,11 +41,40 @@
   gap: 4px 10px;
 }
 
-.heading time span {
+.localized { display: none; }
+.weekday {
   color: var(--muted);
   font-size: var(--ui-meta-size);
   font-weight: 400;
   letter-spacing: -.02em;
+}
+
+@media screen {
+  :global(html:is([data-new-year="eve"], [data-new-year="dawn"])) .home .heading {
+    .numeric { display: none; }
+    .localized { display: inline; }
+    h1 {
+      color: color-mix(in srgb, currentColor 88%, transparent);
+      font-size: clamp(.875rem, 3.65cqw, 1rem);
+      font-weight: 400;
+      line-height: 1.35;
+      letter-spacing: -.015em;
+      margin: 0 44px min(2.25cqw, 12px) 0;
+    }
+    time { gap: 0 .38em; }
+    .weekday { color: inherit; font: inherit; letter-spacing: inherit; }
+    .settings > button {
+      position: absolute;
+      inset: 6px 0 auto auto;
+      margin: 0;
+      background: transparent;
+      color: var(--ink);
+    }
+    .settings > button:is(:hover, [aria-expanded="true"]) { background: var(--interaction-hover); }
+    @media (max-width: 520px) {
+      .settings > button { top: calc(6.8vw - 32px); right: -6px; }
+    }
+  }
 }
 
 .settings { display: contents; }
@@ -459,7 +488,6 @@
 @media (min-width: 761px) {
   .home {
     grid-template-areas:
-      "new-year new-year"
       "heading heading"
       "edition agenda"
       "shortcuts agenda"
@@ -491,7 +519,6 @@
   .home {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-areas:
-      "new-year new-year"
       "heading heading"
       "edition edition"
       "ministry ministry"

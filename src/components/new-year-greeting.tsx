@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
 import { useLanguage } from "@/components/language-provider";
 import styles from "./new-year-greeting.module.css";
 
@@ -15,22 +16,26 @@ const messages = {
   },
 };
 
-export function NewYearGreeting() {
+export function NewYearGreeting({ children }: { children?: ReactNode }) {
   const { locale } = useLanguage();
-  // GuestCover is also the sign-in gate for protected routes.
-  if (usePathname() !== "/") return null;
+  const pathname = usePathname();
+  // Only the member home supplies its live date. GuestCover also guards other routes.
+  if (!children && pathname !== "/") return null;
 
   return (
-    <div className={styles.banner} lang={locale}>
-      {(["eve", "dawn"] as const).map(scene => {
-        const [opening, closing, reference] = messages[scene][locale];
-        return (
-          <div className={styles[scene]} key={scene}>
-            <div className={styles.message}>{opening}<br /><strong>{closing}</strong></div>
-            <span className={styles.reference}>{reference}</span>
-          </div>
-        );
-      })}
+    <div className={styles.banner} lang={locale} data-member={children ? "true" : undefined}>
+      <div className={styles.landscape}>
+        {children}
+        {(["eve", "dawn"] as const).map(scene => {
+          const [opening, closing, reference] = messages[scene][locale];
+          return (
+            <div className={styles[scene]} key={scene}>
+              <div className={styles.message}>{opening}<br /><strong>{closing}</strong></div>
+              <span className={styles.reference}>{reference}</span>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

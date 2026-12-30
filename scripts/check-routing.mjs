@@ -157,6 +157,45 @@ async function checkMemberNotes(page) {
   assert.deepEqual([...new Set(calls)], ["current", "group_prayers"]);
 }
 
+async function checkHomeGreeting(page, mobile) {
+  const date = mobile ? "2026-12-31" : "2027-01-01";
+  const initial = mobile ? "dark" : "light";
+  const other = mobile ? "light" : "dark";
+  await page.clock.setFixedTime(new Date(date + "T12:00:00Z"));
+  await page.evaluate(theme => {
+    localStorage.setItem("newavely-seasonal-personal-v1", "on");
+    localStorage.setItem("newavely-theme", theme);
+  }, other);
+  const path = "/design-preview?view=member-home";
+  const today = 'header h1 time[datetime="' + date + '"]';
+  await visit(page, path, today);
+  const check = async theme => {
+    const scene = theme === "light" ? "dawn" : "eve";
+    await at(page, path, 'html[data-theme="' + theme + '"] ' + today);
+    const banner = page.locator("main header [data-member]");
+    const verse = banner.locator("span:visible").filter({ hasText: /사무엘상|이사야|1 Samuel|Isaiah/ });
+    assert.match(await verse.innerText(), theme === "light" ? /이사야|Isaiah/ : /사무엘상|1 Samuel/);
+    const art = await banner.locator(":scope > div").evaluate(el => getComputedStyle(el).backgroundImage);
+    assert.ok(art.includes("/new-year/" + scene + ".webp"), art);
+    assert.deepEqual(await page.locator(today + " span:visible").allTextContents(),
+      mobile ? ["12월 31일", "목요일"] : ["Jan 1", "Friday"]);
+  };
+  await check(initial);
+  await page.locator("#header-menu-button").click();
+  await page.locator('.nav-preferences-toggle[aria-expanded="false"]').click();
+  for (const theme of [other, initial, other]) {
+    await page.locator('[aria-labelledby="nav-theme-label"] button[aria-pressed]').click();
+    await check(theme);
+  }
+  await page.reload();
+  await check(initial);
+  await page.evaluate(() => localStorage.setItem("newavely-seasonal-personal-v1", "off"));
+  await page.reload();
+  await at(page, path, 'html[data-new-year="none"] ' + today);
+  assert.deepEqual(await page.locator(today + " span:visible").allTextContents(),
+    mobile ? ["12.31", "목요일"] : ["01.01", "Friday"]);
+}
+
 await withRoutingServer(async () => {
   const browser = await chromium.launch({ channel: "chrome" });
   try {
@@ -178,6 +217,7 @@ await withRoutingServer(async () => {
         if (mobile) await checkDock(page);
         await checkWorkspaceTabs(page);
         await checkMemberNotes(page);
+        await checkHomeGreeting(page, mobile);
         assert.deepEqual(errors, []);
         console.log("Routing passed:", width, lang);
       } catch (error) {
