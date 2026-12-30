@@ -65,7 +65,7 @@ test("confirmed setlist keeps songs, keys, arrangements, lyrics and actions visi
   assert.match(markup, /1곡/);
   assert.match(markup, /data-state="done".*wwSetlistConfirmed/);
   assert.match(markup, /worshipMusicReopen/);
-  assert.match(markup, /type="button"[^>]*>.*worshipMusicCopy/);
+  assert.match(markup, /aria-haspopup="dialog"[^>]*>.*share/);
   assert.match(markup, /<ol[^>]*>.*Synthetic song/);
   assert.match(markup, /Synthetic song/);
   assert.match(markup, /Key G/);
@@ -81,7 +81,7 @@ test("draft, missing and read-only states retain their original meanings", () =>
   assert.match(empty, /data-state="todo".*wwSetlistMissing/);
   assert.match(empty, /worshipMusicEmpty/);
   assert.doesNotMatch(empty, /musicDocSync|worshipMusicEdit|worshipMusicReopen|worshipMusicCopy/);
-  assert.match(editor({ editable: false }), /worshipMusicCopy/);
+  assert.match(editor({ editable: false }), /shareCopyText/);
   assert.doesNotMatch(editor({ editable: false }), /musicDocSync|worshipMusicReopen/);
 });
 

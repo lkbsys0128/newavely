@@ -205,7 +205,7 @@ function announcementGuide(mode?: string) {
     tips.push(review, ["광고 확정", "이름, 날짜, 장소를 검토한 뒤 ‘광고 확정하기’를 누르세요. 주보 게시는 별도예요.", "Approve", "Verify names, dates and places before confirming. The bulletin is published separately."]);
   } else if (mode === "edit" || mode === "share") {
     tips.push(["초안 저장", "항목과 순서를 확인해 저장하세요. 시트에서 다시 불러오면 기존 광고가 교체돼요.", "Save a draft", "Check the items and order before saving. Importing from the sheet replaces existing announcements."]);
-    if (mode === "share") tips.push(["검토 요청", "‘검토 링크 복사’를 눌러 확정 담당자에게 링크를 전달하세요.", "Request review", "Select Copy review link and send the link to the approver."]);
+    if (mode === "share") tips.push(["검토 요청", "‘검토 링크 공유’에서 링크 복사 또는 앱으로 공유를 선택해 확정 담당자에게 전달하세요.", "Request review", "Select Share review link, then copy the link or share through an app to the approver."]);
   } else tips.push(review);
   return guide("주간 광고", "Weekly announcements", ...tips);
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { PageShare } from "@/components/prayer-share";
+
 import { useEffect, useState } from "react";
 import { Clock3, ExternalLink, Pin } from "lucide-react";
 import { useLanguage } from "./language-provider";
@@ -9,7 +11,7 @@ import { pacificCalendarToday } from "@/lib/bulletin-calendar";
 import styles from "./bulletin-announcements.module.css";
 import { translatedBulletinRow } from "@/lib/bulletin-translation";
 
-export function BulletinAnnouncements({ rows }: { rows: BulletinRow[] }) {
+export function BulletinAnnouncements({ rows, date, sharePublished = false }: { rows: BulletinRow[]; date?: string; sharePublished?: boolean }) {
   const { t, locale } = useLanguage();
   const [today, setToday] = useState("");
   useEffect(() => {
@@ -28,7 +30,7 @@ export function BulletinAnnouncements({ rows }: { rows: BulletinRow[] }) {
     const badge = status === "important" ? "bulletinPriorityImportant" : status === "today" ? "bulletinDueToday" : status === "expired" ? "bulletinDeadlinePassed" : "bulletinPriorityDeadline";
     return <article key={row.id} className={styles.item} data-featured={highlighted}>
       {status !== "normal" ? <span className={styles.badge} lang={locale}>{status === "important" ? <Pin size={13} aria-hidden="true" /> : <Clock3 size={13} aria-hidden="true" />}{t(badge)}</span> : null}
-      <h4>{row.title}</h4>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}><h4>{row.title}</h4>{sharePublished && <PageShare title={row.title} text={[date,row.title,row.body].filter(Boolean).join("\n\n")} buildLink={origin=>new URL("/bulletin#news",origin).href} />}</div>
       {status !== "normal" && status !== "important" && validAnnouncementDate(row.deadlineDate) ? <p className={styles.deadline}><span lang={locale}>{t("bulletinDeadlineDate")}</span><time dateTime={row.deadlineDate}>{new Intl.DateTimeFormat(locale === "ko" ? "ko-KR" : "en-US", { timeZone: "UTC", month: "long", day: "numeric" }).format(new Date(`${row.deadlineDate}T00:00:00Z`))}</time></p> : null}
       {row.person ? <p className={styles.person}>{row.person}</p> : null}
       {row.body ? <p className={styles.body}>{row.body}</p> : null}

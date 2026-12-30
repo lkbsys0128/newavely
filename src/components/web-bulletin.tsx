@@ -21,7 +21,7 @@ import { EditionDate } from "./weekly-edition";
 import { WaveLine } from "./wave-line";
 import { TabTransition } from "./tab-transition";
 
-export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = false, shareAction, management, title, date, content, links = [], linksError = "", editorialPreview = false }: { canEditPrayer?: boolean; mainTitle?: boolean; shareAction?: React.ReactNode; management?: React.ReactNode; viewer?: import("@/lib/member-space").Viewer; today?: string; title: string; date: string; content: BulletinContent; links?: PublicLink[]; linksError?: string; editorialPreview?: boolean }) {
+export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = false, shareAction, sharePublished = false, management, title, date, content, links = [], linksError = "", editorialPreview = false }: { canEditPrayer?: boolean; mainTitle?: boolean; shareAction?: React.ReactNode; sharePublished?: boolean; management?: React.ReactNode; viewer?: import("@/lib/member-space").Viewer; today?: string; title: string; date: string; content: BulletinContent; links?: PublicLink[]; linksError?: string; editorialPreview?: boolean }) {
   const Title = mainTitle ? "h1" : "h2";
   const { t, locale } = useLanguage();
   const sections = bulletinReaderSections(content);
@@ -102,7 +102,7 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
         return <li key={link.id}><a href={link.url} target="_blank" rel="noopener noreferrer"><Icon className="web-bulletin-link-icon" size={22} aria-hidden="true" /><span><strong>{link.title}</strong>{link.description ? <small>{link.description}</small> : null}</span><ExternalLink size={16} aria-hidden="true" /></a></li>;
       })}</ul>}
     </section>
-    {calendar ? <section className="web-bulletin-section" hidden={current !== "캘린더"} aria-label={t("bulletinCalendarTab")}><BulletinCalendar key={date} date={date} rows={calendarRows} /></section> : null}
+    {calendar ? <section className="web-bulletin-section" hidden={current !== "캘린더"} aria-label={t("bulletinCalendarTab")}><BulletinCalendar key={date} date={date} rows={calendarRows} sharePublished={sharePublished && !editorialPreview} /></section> : null}
     {sections.filter(section => section.title !== "캘린더").map(section => <section className={`web-bulletin-section ${section.title === "예배 순서" ? "web-bulletin-worship" : section.title === "섬기는 사람들" ? "web-bulletin-staff" : ""}`} key={section.title} hidden={current !== section.title} aria-label={navigation.find(item => item.title === section.title)?.label}>
       {section.title === "예배 순서" && today === date && typeof viewer === "object" && !editorialPreview && (
         <Link className="mx-meeting-link" href="/community?kind=worship">
@@ -121,7 +121,7 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
           <ExternalLink size={14} aria-hidden="true" />
         </a>
       </div> : null}
-      {section.title === "광고" ? <BulletinAnnouncements rows={section.rows} /> : <>
+      {section.title === "광고" ? <BulletinAnnouncements rows={section.rows} date={date} sharePublished={sharePublished && !editorialPreview} /> : <>
       <h3>{section.title === "말씀노트" ? t("bulletinDiscussion") : section.title === "예배 순서" ? t("bulletinWorshipOrder") : section.title === "섬기는 사람들" ? t("bulletinPeople") : section.title}</h3>
       <div>{section.rows.map((source, rowIndex) => {
         const row = translatedBulletinRow(source, locale);
