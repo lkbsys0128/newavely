@@ -101,7 +101,9 @@ export function PeoplePicker({ state, draft, group, apply, cancel, copy, attenda
         {!count && <p>{t("planNone")}</p>}
         <div className={css.picks}>{ids.map((id,i) => <button key={id} onClick={() => toggle(id)}
           aria-label={t("planClear")+" · "+(batch[i] ?? memberName(id))}>
-          <span>{batch[i] ?? memberName(id)}</span><X size={16} aria-hidden/>
+          <span>{batch[i] ?? memberName(id)}</span>
+          {attendance && <AttendanceMark attendance={attendance} id={id} />}
+          <X size={16} aria-hidden/>
         </button>)}</div>
         {action}
       </aside>

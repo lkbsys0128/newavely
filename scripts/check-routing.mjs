@@ -130,6 +130,24 @@ async function checkWorkspaceTabs(page) {
   }
 }
 
+async function checkPlannerRates(page) {
+  const board = 'main [data-view="groups"]';
+  await visit(page, "/design-preview?view=year-practice", board);
+  const people = page.locator(board).getByRole("button").filter({ hasText: /%/ });
+  await page.getByRole("button", { name: /^(출석률 조회|Show rates)$/ }).click();
+  await people.first().waitFor();
+  const original = await people.allInnerTexts();
+  assert.ok(original.length > 1);
+  assert.ok(original.every(row => /\d+\/\d+/.test(row)));
+  const sort = page.getByRole("combobox", { name: /^(목록 정렬|List order)$/ });
+  for (const order of ["low", "high", "default"]) {
+    await sort.selectOption(order);
+    assert.deepEqual((await people.allInnerTexts()).sort(), [...original].sort());
+  }
+  assert.deepEqual(await people.allInnerTexts(), original);
+  assert.equal(await page.getByRole("button", { name: /^(개인별 출석률|Individual attendance)$/ }).count(), 0);
+}
+
 async function checkMemberNotes(page) {
   const calls = [];
   await page.route(base + "/api/member-space", async route => {
@@ -261,6 +279,7 @@ await withRoutingServer(async () => {
         await checkReader(page, mobile);
         if (mobile) await checkDock(page);
         await checkWorkspaceTabs(page);
+        await checkPlannerRates(page);
         await checkMemberNotes(page);
         await checkHomeGreeting(page, mobile);
         await checkHomeLists(page, mobile);

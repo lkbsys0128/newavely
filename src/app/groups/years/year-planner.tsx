@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, GripVertical, History as HistoryIcon, Pencil, Plus, RotateCcw, Search, Star } from "lucide-react";
 import { CollectionHeading } from "@/components/collection-heading";
 import { useLanguage } from "@/components/language-provider";
-import { canLead, compareIndividualYearAttendance, compareYearAttendance, defaultToLive, liveChanges, liveGroups, move, openLivePlan, prepareDraft, review, validName, validYearAttendanceRange, yearAttendanceRange, yearGroupAttendanceAverages, type Assignment, type Duty, type History, type YearState, type YearAttendance, type YearAttendanceRange, type YearAttendanceSort } from "@/lib/group-years";
+import { canLead, compareYearAttendance, defaultToLive, liveChanges, liveGroups, move, openLivePlan, prepareDraft, review, validName, validYearAttendanceRange, yearAttendanceRange, yearGroupAttendanceAverages, type Assignment, type Duty, type History, type YearState, type YearAttendance, type YearAttendanceRange, type YearAttendanceSort } from "@/lib/group-years";
 import { pacificCalendarToday } from "@/lib/bulletin-calendar";
 import { loadHistory, loadYearAttendance, manageYear } from "./actions";
 import { EditorCloseButton } from "@/components/editor-close-button";
@@ -109,8 +109,7 @@ export function YearPlanner({ initial, preview, practice }: { initial: YearState
   const [attendanceRange, setAttendanceRange] = useState<YearAttendanceRange>(() => yearAttendanceRange(12, today));
   const [attendancePreset, setAttendancePreset] = useState("12");
   const [attendance, setAttendance] = useState<YearAttendance | null>(null);
-  const [attendanceSort, setAttendanceSort] = useState<YearAttendanceSort>("high");
-  const [attendanceView, setAttendanceView] = useState<"board" | "individual">("board");
+  const [attendanceSort, setAttendanceSort] = useState<YearAttendanceSort>("default");
   const [attendanceLoading, setAttendanceLoading] = useState(false);
   const [attendanceError, setAttendanceError] = useState(false);
   const attendanceInFlight = useRef(false);
@@ -133,7 +132,6 @@ export function YearPlanner({ initial, preview, practice }: { initial: YearState
       }
       setAttendance(summary);
       setAttendanceError(!summary);
-      if (summary) setAttendanceView("individual");
     } catch { setAttendance(null); setAttendanceError(true); }
     finally { attendanceInFlight.current = false; setAttendanceLoading(false); }
   }
@@ -271,22 +269,20 @@ export function YearPlanner({ initial, preview, practice }: { initial: YearState
 
   const placed = draft.rows.length - result.missing - result.held;
   const term = query.trim().toLowerCase();
-  const showIndividuals = attendanceView === "individual" && !!attendance;
-  const averages = attendance ? yearGroupAttendanceAverages(draft, attendance) : [];
-  const groupAverages = new Map(averages.map(item => [item.name, item]));
-  const individualRows = showIndividuals ? draft.rows.filter(row => people.has(row.id) &&
-    [people.get(row.id)?.name, current(row.id), label(destination(row))].join(" ").toLowerCase().includes(term))
-    .sort((a,b) => compareIndividualYearAttendance(a.id, b.id, attendance, attendanceSort)) : [];
-  const averageLabel = (rate: number | null | undefined) => rate == null ? "–" : rate + "%";
+  const groupAverages = new Map(attendance ? yearGroupAttendanceAverages(draft, attendance).map(item => [item.name, item]) : []);
   function column(name: string) {
     const all = draft.rows.filter(row => destination(row) === name);
     const group = name !== heldKey && !!name;
+    const average = groupAverages.get(name);
     const visible = all.filter(row => [people.get(row.id)?.name,current(row.id),name].join(" ").toLowerCase().includes(term))
-      .sort((a,b) => compareYearAttendance(a, b, null, "default"));
+      .sort((a,b) => compareYearAttendance(a, b, attendance, attendanceSort));
     return <DropGroup name={name} key={name}>
       <div className={css.bar}>
         <div><h2 tabIndex={-1} id={"planned-"+name}>{label(name)} <span>{all.length}</span></h2>
-          {group && attendance && <small className={css.groupAverage}>{text("평균 출석률", "Average attendance")} <strong>{averageLabel(groupAverages.get(name)?.rate)}</strong></small>}
+          {group && average && <small className={css.groupAverage}>
+            {text("평균 출석률", "Average attendance")} <strong>{average.rate != null ? average.rate + "%" :
+              average.known < average.count && attendance?.weeks ? text("재조회 필요", "Refresh rates") : "–"}</strong>
+          </small>}
         </div>
         {group && <button aria-label={text("순 편집 ","Edit group ")+name} onClick={() => rename(name)}><Pencil size={16}/></button>}
       </div>
@@ -385,8 +381,8 @@ export function YearPlanner({ initial, preview, practice }: { initial: YearState
           <button type="button" className={css.attendanceSubmit} disabled={attendanceLoading || !validYearAttendanceRange(attendanceRange, today)} onClick={() => void showAttendance()}>
             {attendanceLoading ? text("조회 중…", "Loading…") : text("출석률 조회", "Show rates")}
           </button>
-          <label><small>{text("개인별 정렬", "Individual order")}</small>
-            <select value={attendanceSort} disabled={!attendance?.weeks || attendanceLoading} onChange={event => { setAttendanceSort(event.target.value as YearAttendanceSort); setAttendanceView("individual"); }}>
+          <label><small>{text("목록 정렬", "List order")}</small>
+            <select value={attendanceSort} disabled={!attendance?.weeks || attendanceLoading} onChange={event => setAttendanceSort(event.target.value as YearAttendanceSort)}>
               <option value="default">{text("기존 순서", "Default order")}</option>
               <option value="high">{text("출석률 높은 순", "Highest attendance")}</option>
               <option value="low">{text("출석률 낮은 순", "Lowest attendance")}</option>
@@ -400,37 +396,6 @@ export function YearPlanner({ initial, preview, practice }: { initial: YearState
         <small>{text("예배 또는 순모임 중 하나라도 출석한 주일을 1회로 계산합니다. 기록이 있는 주일 기준이며, 정렬은 배정을 변경하지 않습니다.",
           "Worship or small group attendance counts once per recorded Sunday. Sorting does not change assignments.")}</small>
       </section>
-      <div className={css.tabs+" "+css.attendanceViewTabs} aria-label={text("편성 보기", "Planning view")}>
-        <button type="button" aria-pressed={!showIndividuals} onClick={() => setAttendanceView("board")}>{text("순 편성", "Group assignments")}</button>
-        <button type="button" aria-pressed={showIndividuals} disabled={!attendance} onClick={() => setAttendanceView("individual")}>{text("개인별 출석률", "Individual attendance")}</button>
-      </div>
-      {showIndividuals && attendance && <section className={css.individualPanel} aria-label={text("전체 개인 출석률", "All individual attendance rates")}>
-        {averages.length > 0 && <section className={css.averagePanel} aria-label={text("편성 순별 평균 출석률", "Average attendance by planned group")}>
-          <h2>{text("편성 순별 평균 출석률", "Average attendance by planned group")}</h2>
-          <small>{text("순장 포함, 미배정·보류 제외 · 현재 편성 기준", "Includes leaders; excludes unassigned and held members · Current plan")}</small>
-          <div className={css.averageGrid}>{averages.map(group => <div key={group.name} className={css.averageItem}>
-            <div><strong>{group.name}</strong><small>{text(group.count + "명", group.count + " members")}</small></div>
-            <div><b>{averageLabel(group.rate)}</b>{group.rate === null && group.count > 0 && attendance.weeks > 0 && group.known < group.count &&
-              <small>{text("재조회 필요", "Refresh rates")}</small>}</div>
-          </div>)}</div>
-        </section>}
-        <div className={css.individualHead}>
-          <h2>{text("전체 개인별 출석률", "Individual attendance")} <small>{individualRows.length} / {draft.rows.length}</small></h2>
-          <label className={css.search}><Search size={18} aria-hidden/>
-            <input type="search" aria-label={t("planSearch")} placeholder={t("planSearch")} value={query} onChange={event => search(event.target.value)} />
-          </label>
-        </div>
-        <table className={css.individualTable} aria-label={text("편성 대상자 개인별 출석률", "Attendance for all planning candidates")}>
-          <thead><tr><th scope="col">{text("이름", "Name")}</th><th scope="col">{text("배정 순", "Assigned group")}</th><th scope="col" aria-sort={attendanceSort === "high" ? "descending" : attendanceSort === "low" ? "ascending" : "none"}>{text("출석률", "Attendance rate")}</th></tr></thead>
-          <tbody>{individualRows.map(row => { const person = people.get(row.id)!; return <tr key={row.id}>
-            <th scope="row">{picking === null && draft.names.length > 0 ? <button type="button" onClick={() => edit(row)}>{person.name}{(nameCounts.get(person.name) ?? 0) > 1 && <small> · {person.id.slice(0,6)}</small>}</button> : <>{person.name}{(nameCounts.get(person.name) ?? 0) > 1 && <small> · {person.id.slice(0,6)}</small>}</>}</th>
-            <td>{label(destination(row))}{row.group && row.duty !== "member" && row.duty !== "hold" && <small>{dutyLabel[row.duty]}</small>}</td>
-            <td><AttendanceMark attendance={attendance} id={row.id}/></td>
-          </tr>; })}</tbody>
-        </table>
-        {!individualRows.length && <p>{t("planNoResults")}</p>}
-      </section>}
-      <div className={css.planningPanel} hidden={showIndividuals}>
       {picking !== null || !draft.names.length ?
         <PeoplePicker key={picking ?? "start"} state={state} draft={draft} group={picking || undefined}
           attendance={attendance} attendanceSort={attendanceSort}
@@ -490,7 +455,6 @@ export function YearPlanner({ initial, preview, practice }: { initial: YearState
         </DndContext>
         </>
       }
-      </div>
       {live && dirty && picking === null && <div className={"editor-save-bar "+css.save}>
         <button onClick={() => switchPlan(true)}>{t("planDiscard")}</button>
         <button className={css.primary} disabled={!eligible} onClick={() => check(true)}>{t(unchanged ? "planNoEdit" : "planRevise")} <ArrowRight size={16}/></button>
