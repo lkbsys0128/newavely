@@ -44,7 +44,7 @@ test("v2 uses a pinned per-environment endpoint, rejects cross-routing and suppo
   env.NW_SLIDES_MODE="production-v2";
   assert.equal(target(),null);
   env.NW_SLIDES_PRODUCTION_REF=ref;
-  assert.deepEqual(target(),{lane:"production",fn:"nw-ads-v2",origin:env.NEXT_PUBLIC_SUPABASE_URL});
+  assert.deepEqual(target(),{lane:"production",fn:"nw-ads-v2",origin:env.NEXT_PUBLIC_SUPABASE_URL,transport:"http"});
   env.NEXT_PUBLIC_SUPABASE_URL="https://"+pv+".supabase.co";
   assert.equal(target(),null);
   env.NW_SLIDES_PRODUCTION_REF=pv;
@@ -57,6 +57,44 @@ test("v2 uses a pinned per-environment endpoint, rejects cross-routing and suppo
   assert.equal(target(),null);
   delete env.NW_SLIDES_MODE;
   assert.equal(target().fn,"nw-ads-v1-archive-read");
+});
+
+test("queue transport is opt-in and preserves lane, project and role-lab isolation",()=>{
+  const pv="xghrctxjtjnnhnpqvzav", prod="a".repeat(20);
+  const origin=ref=>"https://"+ref+".supabase.co";
+  const env={NW_SLIDES_PRODUCTION_REF:prod};
+  const target=run("slide-access",{cache:f=>f,env}).slideTarget;
+  for(const [lane,ref,otherLane,otherRef] of [
+    ["production",prod,"preview",pv],["preview",pv,"production",prod]
+  ]){
+    Object.assign(env,{VERCEL_ENV:lane,NEXT_PUBLIC_SUPABASE_URL:origin(ref),
+      NW_SLIDES_PRODUCTION_REF:prod,ROLE_LAB_ENABLED:"false",NW_SLIDES_MODE:lane+"-v2"});
+    assert.deepEqual(target(),{lane,origin:origin(ref),transport:"http",fn:"nw-ads-v2"});
+    env.NW_SLIDES_MODE=lane+"-v2-queue";
+    assert.deepEqual(target(),{lane,origin:origin(ref),transport:"queue",fn:"nw-ads-v2"});
+    env.NEXT_PUBLIC_SUPABASE_URL=origin(otherRef);
+    assert.equal(target(),null);
+    env.NEXT_PUBLIC_SUPABASE_URL=origin(ref);
+    env.NW_SLIDES_MODE=otherLane+"-v2-queue";
+    assert.equal(target(),null);
+    env.NW_SLIDES_MODE=lane+"-v2-queue";
+    env.ROLE_LAB_ENABLED="true";
+    assert.equal(target(),null);
+    env.ROLE_LAB_ENABLED="false";
+    env.NW_SLIDES_MODE="off";
+    assert.equal(target(),null);
+    env.NW_SLIDES_MODE="unknown";
+    assert.equal(target(),null);
+  }
+  Object.assign(env,{VERCEL_ENV:"production",NW_SLIDES_MODE:"production-v2-queue",
+    NEXT_PUBLIC_SUPABASE_URL:origin(prod)});
+  delete env.NW_SLIDES_PRODUCTION_REF;
+  assert.equal(target(),null);
+  Object.assign(env,{NW_SLIDES_PRODUCTION_REF:pv,NEXT_PUBLIC_SUPABASE_URL:origin(pv)});
+  assert.equal(target(),null);
+  Object.assign(env,{VERCEL_ENV:"preview",NEXT_PUBLIC_SUPABASE_URL:origin(pv)});
+  delete env.NW_SLIDES_MODE;
+  assert.deepEqual(target(),{lane:"preview",origin:origin(pv),transport:"http",fn:"nw-ads-v1-archive-read"});
 });
 
 test("signed PNG download paths are bound to the exact project, lane, job and slot",async()=>{
