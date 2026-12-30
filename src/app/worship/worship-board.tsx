@@ -395,7 +395,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
   return <div className={`${css.board} ${dashboard ? css.dashboard : ""}`} lang={locale}
     data-team={team} data-with-songs={service && songExports ? true : undefined}
     data-help-mode={dashboard && week.canManageOpening && day >= current ? "manage" : helpEditable ? "edit" : undefined}
-    aria-busy={busy} data-editor-active={editor && open ? "true" : undefined}>
+    aria-busy={busy} data-pwa-blocked={musicDirty || prayerDirty || (editor && !!open)} data-editor-active={editor && open ? "true" : undefined}>
     <header>
       {!dashboard && (!scopedTeam || (teamMasthead && teamPicker)) && <nav className={css.workspaceNav} aria-label={t("wwProgressTitle")}>
         {!scopedTeam && <Link href={hrefFor()} prefetch={false} onNavigate={beforeNavigate}>

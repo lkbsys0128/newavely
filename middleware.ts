@@ -11,13 +11,13 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  // The static web manifest and PNG icons contain no session-dependent data.
-  // Do not invoke Supabase auth just to fetch installation metadata.
+  // The static web manifest, icons and public release snapshot contain no session-dependent data.
+  // Do not invoke Supabase auth just to fetch installation or release metadata.
   // For HTML/API routes, only the exact public allowlist can skip refresh,
   // and only when the request has no cookies.
   // Match any Cookie header so chunked sessions and custom cookie names still work.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|manifest\\.webmanifest$|push-sw\\.js$|\\.well-known/workflow/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$|(?:bulletin|guide|prayer|prayer-request|links|privacy|api/seasonal-setting)?$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest\\.webmanifest$|push-sw\\.js$|api/release-features$|\\.well-known/workflow/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$|(?:bulletin|guide|prayer|prayer-request|links|privacy|api/seasonal-setting)?$).*)",
     { source: "/", has: [{ type: "header", key: "cookie" }] },
     { source: "/:page(bulletin|guide|prayer|prayer-request|links|privacy)", has: [{ type: "header", key: "cookie" }] },
     { source: "/api/seasonal-setting", has: [{ type: "header", key: "cookie" }] },

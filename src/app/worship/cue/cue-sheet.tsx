@@ -71,7 +71,7 @@ export function CueSheet({ initial, preview, canEditPrayer }: {initial: CueSourc
   const date=new Intl.DateTimeFormat(locale==="ko"?"ko-KR":"en-US",{
     month:"long",day:"numeric",weekday:"short",timeZone:"UTC",...(day.slice(0,4)!==current.slice(0,4) && {year:"numeric"}),
   }).format(new Date(day));
-  return <section className={`${board.board} ${css.sheet}`} lang={locale}>
+  return <section data-pwa-managed data-pwa-blocked={editing || dirty} className={`${board.board} ${css.sheet}`} lang={locale}>
     <nav className={board.workspaceNav}>
       <Link href={worshipHref({team},day,preview)} prefetch={false} onNavigate={beforeNavigate}><ArrowLeft size={16} aria-hidden />
         {t(team ? worshipTeams[team].title : "wwBackToBoard")}</Link>
