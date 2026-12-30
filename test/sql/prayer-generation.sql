@@ -730,5 +730,45 @@ select test_expect_error($cmd$select get_prayer_resource_research('abcdef12-0000
 select test_assert(get_prayer_resource_research('abcdef12-0000-4000-8000-000000000002',repeat('z',43))->'archive' =
   '[{"index":0,"url":"https://music.bugs.co.kr/track/123"}]'::jsonb, 'Archive must only include one unambiguous published track');
 reset role;
+\ir ../../db/135_prayer_hybrid.sql
+set local role authenticated;
+do $$
+declare day text := '2001-01-04'; request_id uuid := gen_random_uuid(); token text := repeat('k',43);
+  program jsonb := test_generation_entries(day); source jsonb; payload jsonb; result jsonb := test_generation_result(day);
+  second_id uuid := gen_random_uuid(); draft jsonb;
+begin
+  program := jsonb_set(program,'{1,sourceModes}','{"https://example.com/score-1.png":"external"}');
+  source := jsonb_build_array(program->1, program->6);
+  perform save_prayer_meeting(null,0,'2001-01-03',source);
+  payload := test_generation_input(day) || jsonb_build_object('reuse',jsonb_build_object(
+    '0',jsonb_build_object('date','2001-01-03','entry',program->1),
+    '3',jsonb_build_object('date','2001-01-03','entry',program->6)));
+  perform test_expect_error(format('select create_prayer_generation_request(%L,%L,%L)',request_id,
+    jsonb_set(payload,'{reuse,0,entry,sourceUrl}','"https://example.com/forged"'),test_token_hash(token)));
+  perform test_assert(create_prayer_generation_request(request_id,payload,test_token_hash(token))->'input'=payload,'Missing archive snapshot');
+  result := jsonb_set(result,'{songs}',jsonb_build_array(result#>'{songs,1}',result#>'{songs,2}'));
+  perform test_expect_error(format('select complete_prayer_generation_request(%L,%L,%L,%L)',request_id,token,
+    program #- '{1,sourceModes}',result));
+  perform test_expect_error(format('select complete_prayer_generation_request(%L,%L,%L,%L)',request_id,token,
+    program,jsonb_set(result,'{songs,0,scoreImageVerified}','false')));
+  perform test_assert(complete_prayer_generation_request(request_id,token,program,result)->>'status'='completed','Mixed save failed');
+  perform test_assert(exists(select from prayer_meetings where event_date=day::date and entries=program),'Mixed program changed');
+  day := '2001-01-05';
+  payload := jsonb_set(payload,'{eventDate}',to_jsonb(day));
+  perform create_prayer_generation_request(second_id,payload,test_token_hash(token));
+  draft := jsonb_build_object('eventDate',day,'entries',program,'issues','[{"entryIndex":2,"message":"research:score"}]'::jsonb);
+  perform test_expect_error(format('select save_prayer_generation_draft(%L,%L,%L)',second_id,token,draft #- '{entries,1,sourceModes}'));
+  perform test_assert(save_prayer_generation_draft(second_id,token,draft)->'draft'=draft,'Partial draft lost original modes');
+  day := '2001-01-06';
+  request_id := gen_random_uuid();
+  payload := jsonb_build_object('eventDate',day,'beforeSongs','[]'::jsonb,'afterSongs',jsonb_build_array(program#>>'{1,detail}'),
+    'reuse',jsonb_build_object('0',payload#>'{reuse,0}'));
+  perform create_prayer_generation_request(request_id,payload,test_token_hash(token));
+  result := jsonb_set(test_generation_result(day),'{songs}','[]');
+  program := jsonb_build_array(program->0,program->3,program->4,program->1,program->7);
+  perform test_assert(complete_prayer_generation_request(request_id,token,program,result)->>'status'='completed','All reused save failed');
+end $$;
+reset role;
+select test_assert(valid_prayer_generation_result(test_generation_input('2001-02-01'),test_generation_entries('2001-02-01'),test_generation_result('2001-02-01')), 'Legacy requests should still validate');
 rollback;
 \echo 'Prayer generation capability, permissions, state and save integration tests passed'
