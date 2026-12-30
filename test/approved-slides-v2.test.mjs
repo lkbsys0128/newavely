@@ -23,6 +23,10 @@ const config=o=>channel(k=>o[k]);
 test("two isolated Gmail envelopes reject v1, wrong project, modified or unauthenticated mail",()=>{
   const a=config(env("preview",pv)),b=config(env("production",prod));
   assert.notEqual(a.passwordKey,b.passwordKey);
+  assert.equal(a.transport,"http");
+  assert.throws(()=>config({...env("preview",pv),NW_SLIDES_TRANSPORT:"queue"}),/SETUP/);
+  assert.throws(()=>config({...env("preview",pv),NW_SLIDES_TRANSPORT:"invalid"}),/TRANSPORT/);
+  assert.equal(config({...env("preview",pv),NW_SLIDES_TRANSPORT:"queue",NW_SLIDES_QUEUE_WORKER_SECRET:"a".repeat(64)}).transport,"queue");
   assert.notEqual(a.bucket,b.bucket);
   for (const obj of [env("production",pv),env("preview",prod),env("testing",pv),
     {...env("preview",pv),NW_SLIDES_ENABLED:undefined},{...env("preview",pv),ROLE_LAB_ENABLED:"true"},
@@ -133,6 +137,8 @@ test("132 matches bootstrap, RLS denies clients, retry, copy binding, delivery a
   await db.exec("begin; insert into supabase_migrations.schema_migrations(version,name) values('fixture','137_approved_slides_gateway_jwt');");
   await assert.rejects(db.exec(gatewayMigration),/NEWAVELY_MIGRATION_ALREADY_APPLIED 137/);
   await db.exec("rollback;");
+  await db.exec("begin;"+read("db/140_approved_slides_delivery_queue.sql","utf8")+"commit;");
+  assert.equal(await val("select enabled and transport='http' and callback_anon_jwt=$1 from nw_slides_v2.route",gatewayToken),true);
   await db.exec("delete from nw_slides_v2.route;");
   const job="public.nw_slide_jobs_v2";
   const insert=async(p=plan(),who=actor,lane="preview",restore=false)=>val(`insert into ${job}
@@ -317,4 +323,91 @@ test("rendered worker instructions use one project and one literal lane for ever
     assert.ok(body.includes("where lane='"+lane+"' and id='J'"));
     assert.ok(!body.includes("{{"));
   }
+});
+
+test("140 queue delivers without HTTP types, fences mail and packet, and limits the server RPC",async t=>{
+  const db=new PGlite();t.after(()=>db.close());
+  const q=async(sql,...params)=>(await db.query(sql,params)).rows;
+  const v=async(sql,...params)=>Object.values((await q(sql,...params))[0]??{})[0];
+  // Deliberately omit every extension HTTP type, function and test probe.
+  await db.exec(fixture.split("create table public.http_probe")[0]+
+    "create schema supabase_migrations; create table supabase_migrations.schema_migrations(version text,name text,statements text[]);");
+  await db.exec(migration);
+  await db.exec("begin;"+gatewayMigration+"commit;");
+  const filename="140_approved_slides_delivery_queue.sql",sql=read("db/"+filename,"utf8");
+  assert.ok(sql.startsWith(migrationGuard(filename)));
+  assert.ok(bootstrap.includes(sql.slice(migrationGuard(filename).length)));
+  assert.ok(!bootstrap.includes("NEWAVELY_MIGRATION_ALREADY_APPLIED 140"));
+  await db.exec("begin;"+sql+"commit;");
+  assert.equal(await v("select count(*)::int from nw_slides_v2.route"),0);
+  assert.equal(await v("select count(*)::int from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='extensions' and p.proname like 'http%'"),0);
+  for(const role of ["anon","authenticated","service_role"]){
+    for(const table of ["packet","mail_attempt"]){
+      assert.equal(await v("select has_table_privilege($1,$2,'select')",role,"nw_slides_v2."+table),false);
+      assert.equal(await v("select has_table_privilege($1,$2,'insert')",role,"nw_slides_v2."+table),false);
+    }
+    for(const rpc of ["nw_slides_v2_transport_ready(text,text)","nw_slides_v2_queue_step(text,uuid)"]){
+      assert.equal(await v("select has_function_privilege($1,$2,'execute')",role,"public."+rpc),role==="service_role");
+    }
+    assert.equal(await v("select has_function_privilege($1,'nw_slides_v2.deliver(text,uuid,uuid,text)','execute')",role),false);
+  }
+  await q("insert into nw_slides_v2.route(lane,project_ref,callback_anon_jwt) values('preview',$1,$2)",pv,gatewayToken);
+  assert.equal(await v("select transport from nw_slides_v2.route"),"http");
+  await db.exec("update nw_slides_v2.route set transport='queue';update nw_slides_v2.route set enabled=true;");
+  assert.equal(await v("select public.nw_slides_v2_transport_ready('preview','queue')"),true);
+  assert.equal(await v("select public.nw_slides_v2_transport_ready('preview','http')"),false);
+  await assert.rejects(db.exec("update nw_slides_v2.route set transport='http'"),/NW_SLIDES_TRANSPORT_BUSY/);
+  await q("insert into public.members values ($1,$1,'member','care','{}')",actor);
+  await q("insert into app_private.announcement_weeks values ($1,1,$2,$3,'app')",date,version,JSON.stringify(rows));
+  await db.exec("insert into app_private.announcement_approvals select * from app_private.announcement_weeks");
+  await q("insert into app_private.worship_team_assignments values($1,'service')",actor);
+  const insert=async(parent=null)=>v("insert into public.nw_slide_jobs_v2(lane,service_day,requested_by,plan,fingerprint,pub,priv) values('preview',$1,$2,$3,$4,'fixture_pub','fixture_private') returning id",date,actor,JSON.stringify(plan(parent)),digest("queue"+parent));
+  const step=async(id,lane="preview")=>{await db.exec("set role service_role");try{return await v("select public.nw_slides_v2_queue_step($1,$2)",lane,id)}finally{await db.exec("reset role")}};
+  const j=await insert(), c=randomUUID(), missing=randomUUID();
+  assert.deepEqual(await step(j,"production"),{status:"stop"});
+  assert.deepEqual(await step(missing),{status:"stop"});
+  assert.deepEqual(await step(j),{status:"send"});
+  assert.deepEqual(await step(j),{status:"wait"});
+  assert.equal(await v("select count(*)::int from nw_slides_v2.mail_attempt where job=$1",j),1);
+  await q("select * from nw_slides_v2.claim('preview',$1,$2)",j,msg);
+  assert.equal(await v("select nw_slides_v2.bind_copy('preview',$1,$2)",j,c),c);
+  await db.exec("update nw_slides_v2.route set enabled=false");
+  await assert.rejects(db.exec("update nw_slides_v2.route set transport='http'"),/NW_SLIDES_TRANSPORT_BUSY/);
+  assert.deepEqual(await step(j),{status:"stop"});
+  await db.exec("update nw_slides_v2.route set enabled=true");
+  const deliver=(id,copy,sealed="aGVsbG8=.YWJjZA==.eHl6")=>v("select nw_slides_v2.deliver('preview',$1,$2,$3)",id,copy,sealed);
+  assert.equal(await deliver(j,randomUUID()),403);
+  assert.equal(await deliver(j,c,"bad"),403);
+  assert.equal(await deliver(j,c),202);
+  assert.equal(await deliver(j,c),409);
+  assert.equal(await v("select count(*)::int from nw_slides_v2.packet where job=$1",j),1);
+  await db.exec("update public.members set status='inactive'");
+  assert.deepEqual(await step(j),{status:"stop"});
+  assert.equal(await v("select stage from public.nw_slide_jobs_v2 where id=$1",j),"rendering");
+  await db.exec("update public.members set status='care'");
+  const picked=await step(j);
+  assert.equal(picked.status,"save");assert.equal(picked.job.id,j);
+  assert.equal(picked.job.priv,"fixture_private");
+  assert.equal(picked.sealed,"aGVsbG8=.YWJjZA==.eHl6");
+  assert.equal(await v("select stage='saving' and priv is null and dispatch is null from public.nw_slide_jobs_v2 where id=$1",j),true);
+  assert.equal(await v("select count(*)::int from nw_slides_v2.packet where job=$1",j),0);
+  assert.deepEqual(await step(j),{status:"wait"});
+  assert.equal(await deliver(j,c),403);
+  await q("update public.nw_slide_jobs_v2 set stage='failed',detail='FIXTURE' where id=$1",j);
+  assert.deepEqual(await step(j),{status:"failed"});
+  const j2=await insert(j),c2=randomUUID();
+  assert.deepEqual(await step(j2),{status:"send"});
+  await q("select * from nw_slides_v2.claim('preview',$1,'abcdefabcdef')",j2);
+  await q("select nw_slides_v2.bind_copy('preview',$1,$2)",j2,c2);
+  assert.equal(await deliver(j2,c2),202);
+  await q("update public.nw_slide_jobs_v2 set stage='failed',detail='FIXTURE' where id=$1",j2);
+  assert.equal(await v("select count(*)::int from nw_slides_v2.packet where job=$1",j2),0);
+  assert.deepEqual(await step(j2),{status:"failed"});
+  // No automatic resend or saving after approval revocation/terminal outcome.
+  await db.exec("update nw_slides_v2.route set enabled=false;update nw_slides_v2.route set transport='http'");
+  assert.equal(await v("select transport from nw_slides_v2.route"),"http");
+  assert.deepEqual(await step(j2),{status:"stop"});
+  await db.exec("insert into supabase_migrations.schema_migrations values('fixture','140_approved_slides_delivery_queue',array['fixture'])");
+  await assert.rejects(db.exec("begin;"+sql+"commit;"),/NEWAVELY_MIGRATION_ALREADY_APPLIED 140/);
+  await db.exec("rollback");
 });
