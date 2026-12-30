@@ -68,10 +68,21 @@
 .links a { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; font-size: .875rem; }
 .links a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .form { margin-top: 8px; }
+.copy {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  font-size: .875rem;
+  color: var(--secondary-ink);
+}
+.headerTitle .copy { display: contents; }
+.headerTitle .copy > span { flex-basis: 100%; }
+.copy > span:empty { display: none; }
 .fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 10px; }
 .fieldset > button { justify-self: start; }
 .fieldset label { display: grid; gap: 4px; min-width: 0; font-size: .875rem; }
-.fieldset input, .fieldset textarea {
+.fieldset input, .fieldset textarea, .copy textarea {
   min-width: 0;
   width: 100%;
   color: var(--ink);
