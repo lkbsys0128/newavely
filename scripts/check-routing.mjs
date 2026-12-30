@@ -157,6 +157,35 @@ async function checkMemberNotes(page) {
   assert.deepEqual([...new Set(calls)], ["current", "group_prayers"]);
 }
 
+async function checkHomeLists(page, mobile) {
+  const path = "/design-preview?view=member-home";
+  for (const [id, limit, total] of [["home-events", 1, 3], ["dashboard-recent-notes-list", 3, 5]]) {
+    const controls = page.locator(`button[aria-controls="${id}"]:visible`);
+    const rows = page.locator(`#${id} > :visible`);
+    if (!mobile && id === "home-events") {
+      assert.equal(await controls.count(), 0);
+      assert.equal(await rows.count(), total);
+      continue;
+    }
+    const title = controls.first();
+    const bottom = controls.last();
+    assert.equal(await controls.count(), 2);
+    assert.equal(await rows.count(), limit);
+    for (const button of [title, bottom]) {
+      assert.ok(await button.evaluate(el => el.offsetHeight >= 52 && el.offsetWidth === el.parentElement.clientWidth));
+      await button.click({ position: { x: 6, y: 6 } });
+      await page.locator(`#${id} > :nth-child(${total})`).waitFor();
+      assert.equal(await rows.count(), total);
+      assert.ok(await controls.evaluateAll(items => items.every(item => item.ariaExpanded === "true")));
+      await (button === title ? bottom : title).press("Space");
+      await page.locator(`#${id} > :nth-child(${limit + 1})`).waitFor({ state: "hidden" });
+      assert.equal(await rows.count(), limit);
+      assert.ok(await controls.evaluateAll(items => items.every(item => item.ariaExpanded === "false")));
+      assert.equal(page.url(), base + path);
+    }
+  }
+}
+
 async function checkHomeGreeting(page, mobile) {
   const date = mobile ? "2026-12-31" : "2027-01-01";
   const initial = "light";
@@ -234,6 +263,7 @@ await withRoutingServer(async () => {
         await checkWorkspaceTabs(page);
         await checkMemberNotes(page);
         await checkHomeGreeting(page, mobile);
+        await checkHomeLists(page, mobile);
         assert.deepEqual(errors, []);
         console.log("Routing passed:", width, lang);
       } catch (error) {

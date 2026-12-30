@@ -38,6 +38,13 @@ export function CommunityHome({
 }) {
   const { t, locale } = useLanguage();
   const [allEvents, setAllEvents] = useState(false);
+  const canExpandEvents = events && events.length > 1;
+  const eventToggle = {
+    "aria-controls": "home-events",
+    "aria-expanded": allEvents,
+    onClick: () => setAllEvents(open => !open),
+  };
+  const agendaLabel = <><CalendarDays size={19} aria-hidden="true" />{t("communityHomeUpcoming")}</>;
   const settings = useHomeWidgets(widgets);
   const { visible, activeTeams } = settings;
   const title = edition?.title[locale];
@@ -100,9 +107,12 @@ export function CommunityHome({
       </div>
 
       {visible("agenda") && <section className={styles.agenda} aria-labelledby="home-agenda-title">
-        <div className={styles.sectionHeading}>
-          <h2 id="home-agenda-title"><CalendarDays size={19} aria-hidden="true" />{t("communityHomeUpcoming")}</h2>
-        </div>
+        <h2 id="home-agenda-title" className={styles.sectionHeading}>
+          <span>{agendaLabel}</span>
+          {canExpandEvents && <button type="button" className={styles.expandTitle} {...eventToggle}>
+            {agendaLabel}<ChevronDown size={16} aria-hidden />
+          </button>}
+        </h2>
         {events?.length ? <ul className={styles.eventList} id="home-events" data-expanded={allEvents} role="list">
           {events.map(event => {
             const date = new Date(`${event.date}T12:00:00Z`);
@@ -118,8 +128,7 @@ export function CommunityHome({
             </li>;
           })}
         </ul> : <p className={styles.empty}>{t(events ? "communityHomeNoEvents" : "communityHomeUnavailable")}</p>}
-        {events && events.length > 1 && <button type="button" className={styles.agendaExpand}
-          aria-controls="home-events" aria-expanded={allEvents} onClick={() => setAllEvents(open => !open)}>
+        {canExpandEvents && <button type="button" className={styles.agendaExpand} {...eventToggle}>
           {t(allEvents ? "uiShowFewerEvents" : "uiShowMoreEvents")}<ChevronDown size={16} aria-hidden="true" />
         </button>}
         <Link className={styles.fullSchedule} href="/calendar" prefetch={false}>
