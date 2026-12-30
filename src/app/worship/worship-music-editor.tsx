@@ -63,7 +63,6 @@ const toRows = (songs: WorshipSong[]): Row[] => songs.map((song, index) => ({ id
 type Props = {
   initial: WorshipMusicPlan;
   previous?: Task;
-  original?: string;
   preview?: boolean;
   onChange: (editing: boolean, dirty: boolean) => void;
   onSaved: (task: Task) => void;
@@ -116,7 +115,7 @@ function CopySetlist({ day, songs, memo, disabled }: Pick<WorshipMusicPlan, "day
   </div>;
 }
 
-export function WorshipMusicEditor({ initial, previous, original, preview, onChange, onSaved }: Props) {
+export function WorshipMusicEditor({ initial, previous, preview, onChange, onSaved }: Props) {
   const { locale, t } = useLanguage();
   const [plan, setPlan] = useState(initial);
   const [rows, setRows] = useState(() => toRows(initial.songs));
@@ -327,8 +326,5 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
       {plan.memo && <div className={css.memo}><strong>{t("worshipMusicMemo")}</strong><p>{plan.memo}</p></div>}
       {previous?.note && <div className={css.memo}><strong>{t("wwNote")}</strong><p>{previous.note}</p></div>}
     </>}
-    {original && <div className={css.links}>
-      <a href={original} target="_blank" rel="noopener noreferrer">{t("worshipMusicOriginal")}<ExternalLink size={13} aria-hidden /></a>
-    </div>}
   </section>;
 }
