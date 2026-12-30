@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { buildBibleLink } from "./bible-links";
-import { maxPrayerSongs, prayerGenerationResultSchema, partialPrayerDraftSchema, type PrayerGenerationInput, type PrayerGenerationResult } from "./prayer-generation";
+import { maxPrayerSongs, prayerGenerationResultSchema, partialPrayerDraftSchema, researchResultSchema, type PrayerGenerationInput, type PrayerGenerationResult, type PrayerReuse } from "./prayer-generation";
 import { createPrayerGenerationDraft } from "./prayer-generation-draft";
 import { createPrayerSourceReader } from "./prayer-source-reader";
 import { lyricTrackUrl, publicScoreReference, scoreImageProblem } from "./prayer-resource-links";
@@ -154,15 +154,16 @@ export async function verifiedArchiveTracks(input: PrayerGenerationInput, histor
 /** Discoveries can populate individual slots only after their corresponding validation. */
 export async function reviewPrayerResources(input: PrayerGenerationInput, proposal: ResearchProposal,
   options: {
-    observedUrls: string[]; history: ResearchHint[]; archive?: ArchiveTrack[]; previous?: PrayerResearchCheckpoint; now?: number;
+    observedUrls: string[]; history: ResearchHint[]; archive?: ArchiveTrack[]; previous?: PrayerResearchCheckpoint; now?: number; reuse?: PrayerReuse;
     read?: ReturnType<typeof createPrayerSourceReader>; verifyScores: (songs: ScoreSong[]) => Promise<boolean[]>;
     onObservation?: (event: Record<string, number | string | boolean>) => void;
   }): Promise<PrayerResearchCheckpoint> {
   const verifiedAt = new Date(options.now ?? Date.now()).toISOString();
   const read = options.read ?? createPrayerSourceReader();
   const hints = prayerResearchHints(input, options.history);
-  const archived = !options.previous && options.archive?.length
-    ? await verifiedArchiveTracks(input, options.history, options.archive, read) : undefined;
+  const candidatesToRead = options.archive?.filter(track => !options.reuse?.[track.index]);
+  const archived = !options.previous && candidatesToRead?.length
+    ? await verifiedArchiveTracks(input, options.history, candidatesToRead, read) : undefined;
   const observed = new Set([...options.observedUrls, ...hints.flatMap(({ hints }) => hints.flatMap((hint) => [hint.lyricsUrl, hint.scoreSourceUrl]))].flatMap(evidenceKeys));
   const requested = [...input.beforeSongs, ...input.afterSongs];
   const candidates = new Map<number, ResearchProposal["songs"][number]>();
@@ -176,6 +177,8 @@ export async function reviewPrayerResources(input: PrayerGenerationInput, propos
   const scoreChecks: { index: number; song: ScoreSong }[] = [];
   let pageCount = 0;
   async function inspect(index: number) {
+    // Keep the original slot in checkpoints without treating a copied link as verified.
+    if (options.reuse?.[index]) return { slot: { ...blankSlot, lyricsFailure: null, scoreFailure: null } };
     const started = Date.now();
     const match = archived?.get(index);
     const prior = options.previous?.songs[index] ?? (match ? { ...blankSlot, ...match, lyricsFailure: null } : blankSlot);
@@ -315,8 +318,9 @@ export async function reviewPrayerResources(input: PrayerGenerationInput, propos
   return prayerResearchCheckpointSchema.parse({ songs: slots, devotional, verifiedAt });
 }
 
-export function missingPrayerResources(state: PrayerResearchCheckpoint) {
+export function missingPrayerResources(state: PrayerResearchCheckpoint, reuse?: PrayerReuse) {
   return state.songs.flatMap((song, index) => {
+    if (reuse?.[index]) return [];
     const lyrics = !song.lyrics && song.lyricsFailure !== "ambiguous_song";
     const score = !song.images.length && song.scoreFailure !== "ambiguous_song";
     return lyrics || score ? [{ index, lyrics, score }] : [];
@@ -324,9 +328,10 @@ export function missingPrayerResources(state: PrayerResearchCheckpoint) {
 }
 
 export function prayerResourceSearchInput(input: PrayerGenerationInput, history: ResearchHint[], previous?: PrayerResearchCheckpoint,
-  archive?: Awaited<ReturnType<typeof verifiedArchiveTracks>>) {
-  const missing = previous ? missingPrayerResources(previous) : [];
+  archive?: Awaited<ReturnType<typeof verifiedArchiveTracks>>, reuse?: PrayerReuse) {
+  const missing = previous ? missingPrayerResources(previous, reuse) : [];
   const targets = prayerResearchHints(input, history).flatMap((target) => {
+    if (reuse?.[target.index]) return [];
     if (!previous) {
       const confirmedIdentity = archive?.get(target.index)?.identity;
       return confirmedIdentity ? [{ ...target, artist: confirmedIdentity.artist, confirmedIdentity, resources: ["score"] }]
@@ -341,12 +346,16 @@ export function prayerResourceSearchInput(input: PrayerGenerationInput, history:
   return JSON.stringify({ eventDate: input.eventDate, songs: targets, devotional: !previous?.devotional });
 }
 
-export function assemblePrayerResearch(input: PrayerGenerationInput, state: PrayerResearchCheckpoint) {
+export function assemblePrayerResearch(input: PrayerGenerationInput, state: PrayerResearchCheckpoint, reuse?: PrayerReuse) {
   const draft = createPrayerGenerationDraft(input);
   const original = [...input.beforeSongs, ...input.afterSongs];
   const issues: { entryIndex: number; message: string }[] = [];
   const songs = state.songs.flatMap((song, index) => {
     const entryIndex = index + 1 + (index >= input.beforeSongs.length ? 2 : 0);
+    if (reuse?.[index]) {
+      draft.entries[entryIndex] = reuse[index].entry;
+      return [];
+    }
     const entry = draft.entries[entryIndex];
     const links: [string, string][] = [];
     if (song.lyrics) links.push([song.lyrics, "가사"]);
@@ -373,7 +382,7 @@ export function assemblePrayerResearch(input: PrayerGenerationInput, state: Pray
     const bible = buildBibleLink(book, chapter);
     draft.entries[devotionalIndex] = { title: "묵상/나눔", detail: `${passage}\n생명의삶 — ${title}`, sourceUrl: bible, sourceLabels: { [bible]: "성경 말씀" } };
   } else issues.push({ entryIndex: devotionalIndex, message: "research:devotional" });
-  const candidate = prayerGenerationResultSchema.safeParse({ songs, devotional: state.devotional, notes: [] });
+  const candidate = researchResultSchema(input, reuse).safeParse({ songs, devotional: state.devotional, notes: [] });
   return { draft: partialPrayerDraftSchema.parse({ ...draft, issues }),
-    result: candidate.success && issues.length === 0 && songs.length === original.length ? candidate.data : null };
+    result: candidate.success && issues.length === 0 && songs.length + Object.keys(reuse ?? {}).length === original.length ? candidate.data : null };
 }

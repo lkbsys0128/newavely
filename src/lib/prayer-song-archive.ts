@@ -1,8 +1,23 @@
 import { prayerEntrySchema, serializePrayerEntry, type PrayerEntry } from "./prayer-meetings";
 import { createPrayerGenerationDraft } from "./prayer-generation-draft";
-import type { PrayerGenerationInput } from "./prayer-generation";
+import type { PrayerGenerationInput, PrayerReuse } from "./prayer-generation";
 
 export type ArchivedSong = { date: string; entry: PrayerEntry };
+
+export function selectedSongs(input: PrayerGenerationInput, picks: Record<"beforeSongs" | "afterSongs", (ArchivedSong | undefined)[]>) {
+  const reuse: PrayerReuse = {};
+  let position = 0;
+  for (const group of ["beforeSongs", "afterSongs"] as const) {
+    input[group].forEach((title, index) => {
+      const pick = picks[group][index];
+      if (pick?.entry.title === "찬양" && title === pick.entry.detail) {
+        reuse[position] = { date: pick.date, entry: { ...pick.entry, title: "찬양" } };
+      }
+      position++;
+    });
+  }
+  return reuse;
+}
 
 export function archiveKey(value: string) {
   return value.normalize("NFC").toLowerCase().replace(/\s+/g, "");

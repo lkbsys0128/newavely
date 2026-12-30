@@ -206,6 +206,31 @@ test("Responses reservation losers and failed reservation reads never call the p
   }
 });
 
+test("hybrid dispatch persists selections but sends only fresh indexes to Responses", async () => {
+  const reuse = { 0: { date: "2026-10-28", entry: { title: "찬양", detail: input.beforeSongs[0], sourceUrl: "https://example.com/no-fetch" } },
+    3: { date: "2026-10-21", entry: { title: "찬양", detail: input.afterSongs[1] } } };
+  const posts = [];
+  let persisted;
+  const actions = actionLoader(memberClient(async (name, args) => {
+    if (name === "create_prayer_generation_request") persisted = args.p_input;
+    if (name === "reserve_prayer_response_dispatch") return { data: true };
+    if (name === "get_prayer_resource_research") return { data: { checkpoint: null, history: [],
+      archive: [{ index: 0, url: "https://music.bugs.co.kr/track/1928" }],
+      usage: { searches: 0, researchResponses: 0, outputTokens: 0 } } };
+    return { data: jobRow({ input: persisted }) };
+  }), async (url, options) => {
+    posts.push({ url, body: options.body });
+    return Response.json({ id: "resp_fixture", status: "queued", metadata: { prayer_request_id: requestId, prayer_pipeline: "resource_v2" } });
+  }, { ...configuredEnv, PRAYER_GENERATION_PROVIDER: "responses", OPENAI_API_KEY: "fixture" });
+  const result = await actions.startPrayerGeneration({ requestId, ...input, reuse });
+  assert.equal(result.ok, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(persisted.reuse)), reuse);
+  assert.equal(posts.length, 1);
+  const outbound = JSON.parse(posts[0].body).input;
+  assert.deepEqual(JSON.parse(outbound).songs.map(song => song.index), [1,2]);
+  assert.doesNotMatch(outbound, /no-fetch|목마른 사슴|주의 아름다움은 말로 다/);
+});
+
 test("Responses worker registration failure can recover without another model dispatch", async () => {
   let row = jobRow();
   let posts = 0;
