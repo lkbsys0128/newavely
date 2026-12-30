@@ -33,17 +33,16 @@ function calendarScene(date: Date, preference: SeasonalPreference, config: typeo
     timeZone: config.timeZone, year: "numeric", month: "2-digit", day: "2-digit",
   }).formatToParts(date);
   const part = (name: string) => parts.find(item => item.type === name)?.value;
-  const today = `${part("year")}-${part("month")}-${part("day")}`;
-  // Start the greeting early, keeping the December 31 event date on the banner.
+  const seattleDate = `${part("year")}-${part("month")}-${part("day")}`;
   const { start, eve, dawn } = config.newYear;
-  const newYear = preview ?? (today >= start && today <= eve ? "eve" : today === dawn ? "dawn" : "none");
+  const newYear = preview ?? (seattleDate >= start && seattleDate <= eve ? "eve" : seattleDate === dawn ? "dawn" : "none");
   // The daily color scheme is independent of the setting for decorative artwork.
   const holidayScheme = newYear === "dawn" ? "light" : newYear === "eve" ? "dark" : "none";
-  if (!preview && preference === "off") return { season: "none", newYear: "none", holidayScheme } as const;
+  if (!preview && preference === "off") return { season: "none", newYear: "none", holidayScheme, seattleDate } as const;
   // Both holiday scenes share the winter waterfront, including on January 1.
   const season = preference === "on" || newYear !== "none" ? config.defaultTheme
     : config.themes.find(theme => theme.months.includes(Number(part("month"))))?.id ?? "none";
-  return { season, newYear, holidayScheme } as const;
+  return { season, newYear, holidayScheme, seattleDate } as const;
 }
 
 export function resolveSeasonalScene(date: Date, preference: SeasonalPreference = "auto", preview: "eve" | "dawn" | null = null) {

@@ -36,6 +36,16 @@ test("first paint and active page agree at Seattle midnight on each campaign day
   }
 });
 
+test("the member date follows Seattle midnight within a single night scene", () => {
+  for (const preference of ["auto", "off"]) {
+    const before = resolveSeasonalScene(new Date("2026-12-30T07:59:59Z"), preference);
+    const after = resolveSeasonalScene(new Date("2026-12-30T08:00:00Z"), preference);
+    assert.equal(before.seattleDate, "2026-12-29");
+    assert.equal(after.seattleDate, "2026-12-30");
+    assert.equal(before.newYear, after.newYear);
+  }
+});
+
 test("a personal opt-out or a sermon reader suppresses the greeting from first paint", () => {
   for (const [pathname, personal] of [["/", "off"], ["/bulletin/sermon/2026-12-31", "on"]]) {
     const dataset = {};
@@ -44,11 +54,11 @@ test("a personal opt-out or a sermon reader suppresses the greeting from first p
       Date: class extends Date { constructor() { super("2026-12-31T12:00Z"); } },
       localStorage: { getItem: () => personal },
     });
-    assert.deepEqual(dataset, { season: "none", newYear: "none", holidayScheme: "dark" });
+    assert.deepEqual(dataset, { season: "none", newYear: "none", holidayScheme: "dark", seattleDate: "2026-12-31" });
   }
 });
 
-test("the bilingual home greeting does not appear in other guest sign-in gates", () => {
+test("the bilingual greeting omits dates and stays out of other guest sign-in gates", () => {
   let pathname = "/";
   let locale = "ko";
   const { NewYearGreeting } = appModuleLoader({ mocks: {
@@ -59,8 +69,9 @@ test("the bilingual home greeting does not appear in other guest sign-in gates",
   for (const [lang, eve, dawn] of [["ko", "사무엘상 7장 12절", "이사야 43장 19절"], ["en", "1 Samuel 7:12", "Isaiah 43:19"]]) {
     locale = lang;
     const $ = load(render());
-    assert.equal($('time[datetime="2026-12-31"]').siblings("span").text(), eve);
-    assert.equal($('time[datetime="2027-01-01"]').siblings("span").text(), dawn);
+    assert.equal($("time").length, 0);
+    assert.doesNotMatch($("body").text(), /2026|2027/);
+    assert.deepEqual($("span").map((_, el) => $(el).text()).get(), [eve, dawn]);
   }
   pathname = "/members";
   assert.equal(render(), "");
