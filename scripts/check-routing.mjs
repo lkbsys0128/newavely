@@ -130,6 +130,26 @@ async function checkWorkspaceTabs(page) {
   }
 }
 
+async function checkAttendanceByMember(page) {
+  const path = "/design-preview?view=attendance&eventId=worship-0#attendance-members";
+  await visit(page, path, "section input[type=search]:visible");
+  const search = page.getByRole("searchbox");
+  await search.fill("박예시");
+  const member = page.getByRole("button", { name: /박예시/, expanded: false });
+  await member.click();
+  const status = page.getByRole("button", { name: /박예시 2026-12-06/ });
+  assert.equal(await status.count(), 2);
+  assert.equal(await status.first().getAttribute("aria-pressed"), "true");
+  await page.getByRole("button", { name: /^2026-12-06 ·/ }).click();
+  const modal = page.getByRole("dialog");
+  await modal.locator("footer button").click();
+  assert.equal(await modal.locator("[name=memberId]").inputValue(), "fixture-1");
+  assert.equal(await modal.locator("[name=excuseStartDate]").inputValue(), "2026-12-06");
+  assert.deepEqual(await modal.locator("[name=eventId] option").evaluateAll(items => items.map(o => o.value).sort()), ["group-1", "worship-1"]);
+  await page.keyboard.press("Escape");
+  await modal.waitFor({ state: "hidden" });
+}
+
 async function checkPlannerRates(page) {
   const board = 'main [data-view="groups"]';
   await visit(page, "/design-preview?view=year-practice", board);
@@ -272,6 +292,7 @@ await withRoutingServer(async () => {
         if (mobile) await checkDock(page);
         await checkWorkspaceTabs(page);
         await checkPlannerRates(page);
+        await checkAttendanceByMember(page);
         await checkMemberNotes(page);
         await checkHomeGreeting(page, mobile);
         await checkHomeLists(page);

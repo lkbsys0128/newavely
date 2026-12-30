@@ -1,4 +1,5 @@
 export const attendanceKo = {
+  atByMember: "멤버별", atAllTime: "전체 기간", atMoreDates: "이전 날짜 보기",
   atMemberOverview: "멤버 출석 요약", atRecent4: "최근 4주", atRecent12: "최근 12주",
   atWorship: "주일 예배", atGroup: "순모임", atPresent: "출석", atAbsent: "결석", atExcused: "사유 있음",
   atReason: "사유", atEditReason: "사유 입력", atReasonType: "사유 유형", atReasonOptional: "선택 안 함",
@@ -31,6 +32,7 @@ export const attendanceKo = {
   atDateSearch: "지난 날짜 검색", atDeleteEvent: "회차 삭제", atSearchOptions: "회차 관리", atAllGroups: "전체 순",
 };
 export const attendanceEn: Record<keyof typeof attendanceKo, string> = {
+  atByMember: "By member", atAllTime: "All dates", atMoreDates: "Earlier dates",
   atMemberOverview: "Member attendance overview", atRecent4: "Last 4 weeks", atRecent12: "Last 12 weeks",
   atWorship: "Sunday worship", atGroup: "Small group", atPresent: "Present", atAbsent: "Absent", atExcused: "Excused",
   atReason: "Reason", atEditReason: "Add or edit reason", atReasonType: "Reason category", atReasonOptional: "No category",

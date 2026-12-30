@@ -28,6 +28,7 @@ import { restoreAttendanceEvents } from "@/lib/attendance-optimistic";
 import { useAttendanceReadState } from "@/components/use-attendance-read-state";
 import { AttendanceLineChart } from "@/components/attendance-line-chart";
 import { AttendanceFollowup } from "@/components/attendance-followup";
+import { AttendanceByMember } from "@/components/attendance-by-member";
 import { AttendanceExtraCounts } from "@/components/attendance-extra-counts";
 import { AttendanceMemberDialog, AttendanceMemberTrigger, AttendanceReasonFields, AttendanceStatusButton, attendanceEventLabel, checkStatusLabels } from "@/components/attendance-member-overview";
 import attendanceCss from "@/components/attendance-overview.module.css";
@@ -2735,6 +2736,7 @@ export function AttendanceManager({
   const [eventPendingDelete, setEventPendingDelete] = useState<AttendanceEvent | null>(null);
   const [attendanceMemberModal, setAttendanceMemberModal] = useState<{
     memberId: string; mode: "menu" | "reason"; followup?: AttendanceFollowupDetails; focusEventId?: string;
+    memberDate?: string;
   } | null>(null);
   const today = pacificCalendarToday();
   const statsRange = attendanceRangeThroughToday(selectedRange, today);
@@ -3045,7 +3047,11 @@ export function AttendanceManager({
   });
   const filteredOverviewRows = attendanceOverviewRows.filter(({ statuses }) =>
     attendanceFilter === "all" || statuses.some(({ status }) => status === attendanceFilter));
-  const selectedAttendanceModalMember = attendanceMemberModal
+  const memberDate = attendanceMemberModal?.memberDate;
+  const modalEvents = memberDate ? attendanceEvents.filter(event => event.eventDate === memberDate &&
+    (event.title === "주일 예배" || event.title === "순모임")) : attendanceCheckEvents;
+  const selectedAttendanceModalMember = attendanceMemberModal && (!memberDate ||
+    (canManageAttendance && modalEvents.length && (!fullCheck || memberDate === attendanceDate)))
     ? activeMembers.find((member) => member.id === attendanceMemberModal.memberId) ?? null
     : null;
   const handleToggleAttendanceEvent = (member: Member, event: AttendanceEvent, nextPresent: boolean) => {
@@ -3146,6 +3152,7 @@ export function AttendanceManager({
       {attendanceActionError ? <p role="alert" className="attendance-action-error">{attendanceActionError}</p> : null}
       <PageViews defaultView="attendance-checklist" views={[
         { id: "attendance-checklist", label: "viewAttendance" },
+        ...(canManageAttendance ? [{ id: "attendance-members", label: "atByMember" as const }] : []),
         ...(prayerAttendance ? [{ id: "attendance-prayer", label: "mxPrayerTab" as const }] : []),
         { id: "attendance-stats", label: "viewStatistics" },
         ...(canCreateEvents ? [{ id: "attendance-create", label: "viewAddEvent" as const, navigation: false }] : []),
@@ -3193,8 +3200,8 @@ export function AttendanceManager({
       {selectedAttendanceModalMember && attendanceMemberModal?.mode === "menu" ? (
         <AttendanceMemberDialog
           events={attendanceEvents}
-          selected={attendanceMemberModal.followup ? [] : attendanceCheckEvents}
-          end={recentThrough}
+          selected={attendanceMemberModal.followup ? [] : modalEvents}
+          end={memberDate ?? recentThrough}
           followup={attendanceMemberModal.followup}
           focusEventId={attendanceMemberModal.focusEventId}
           member={selectedAttendanceModalMember}
@@ -3212,8 +3219,8 @@ export function AttendanceManager({
       ) : null}
       {selectedAttendanceModalMember && attendanceMemberModal?.mode === "reason" ? (
         <AttendanceReasonModal
-          attendanceDate={attendanceDate}
-          attendanceEvents={attendanceCheckEvents}
+          attendanceDate={memberDate ?? attendanceDate}
+          attendanceEvents={modalEvents}
           focusEventId={attendanceMemberModal.focusEventId}
           canManageAttendance={canManageAttendance}
           member={selectedAttendanceModalMember}
@@ -3222,6 +3229,18 @@ export function AttendanceManager({
         />
       ) : null}
 
+      {canManageAttendance && <PageView view="attendance-members" activeOnly>
+        <AttendanceByMember members={activeMembers} groups={attendanceGroupOptions} initialGroup={initialAttendanceGroupId}
+          events={attendanceEvents} today={today} pending={pendingAttendanceMembers} refreshing={isRefreshingRoster}
+          onToggle={handleToggleAttendanceEvent}
+          onDetails={(member, event) => {
+            // Delegated readers receive notes for the selected date only.
+            if (fullCheck && attendanceDate !== event.eventDate) {
+              router.replace(buildAttendanceHref(event.id, "#attendance-members"), { scroll: false });
+            }
+            setAttendanceMemberModal({ memberId: member.id, mode: "menu", focusEventId: event.id, memberDate: event.eventDate });
+          }} />
+      </PageView>}
       {prayerAttendance && <PageView view="attendance-prayer" activeOnly>{prayerAttendance}</PageView>}
       <PageView view="attendance-stats">
       <div id="attendance-stats" />
