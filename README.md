@@ -209,6 +209,8 @@ PostgreSQL 17 이상에서 119 다음에 아래 순서로 테스트 DB 검증 �
 20. `db/139_revise_group_year.sql`은 138 이후 적용합니다. [현재 순 편성 수정](docs/group-years.md)은 관리자·최고관리자 전용이며, SQL 적용 자체는 순이나 멤버 권한을 변경하지 않습니다.
 21. `db/140_approved_slides_delivery_queue.sql`은 139 이후 적용합니다. 기존 HTTP 전달은 기본값을 유지합니다. 검토된 queue 경로만 암호문을 저장하고 직무별 durable worker가 처리하며, 운영 활성화와 비밀 설정은 별도 승인 대상입니다. [검증 절차](docs/approved-slides-release.md#선택적-db-pull-방식).
 
+22. `db/141_worship_cue_edits.sql`은 140 이후 적용합니다. 기존 예배 준비 편집 권한으로 열린 주일의 큐시트 시간, 마이크·화면 지시, 진행 메모와 역할별 안내를 별도로 저장합니다. 저장 내용은 큐시트를 열람할 수 있는 사용자에게 표시됩니다. 원본 주보·콘티·예배 담당자, 열람 범위는 기존 경로에서 관리합니다.
+
 137번부터 새 변경 파일은 `node scripts/migration-guard.mjs NNN_name.sql`로 생성합니다. [중복 실행 방지 및 재확인 절차](docs/role-lab.md#migration-replay-prevention)를 따르세요. 운영 자동 적용은 하지 않습니다.
 
 신규 설치는 최신 `db/schema.sql`을 사용합니다. [Database drift](docs/role-lab.md#database-drift)는 기존 GitHub Secrets만 사용하며 앱 환경변수는 추가하지 않습니다.
