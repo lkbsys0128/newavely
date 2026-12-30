@@ -132,15 +132,16 @@ async function checkWorkspaceTabs(page) {
 
 async function checkAttendanceByMember(page) {
   const path = "/design-preview?view=attendance&eventId=worship-0#attendance-members";
-  await visit(page, path, "section input[type=search]:visible");
-  const search = page.getByRole("searchbox");
-  await search.fill("박예시");
-  const member = page.getByRole("button", { name: /박예시/, expanded: false });
+  await visit(page, path, "main");
+  // The server renders the date checklist first. Its search box stays mounted after hydration.
+  const roster = page.getByRole("region", { name: /^(멤버별|By member)$/ });
+  await roster.getByRole("searchbox").fill("박예시");
+  const member = roster.getByRole("button", { name: /박예시/, expanded: false });
   await member.click();
-  const status = page.getByRole("button", { name: /박예시 2026-12-06/ });
+  const status = roster.getByRole("button", { name: /박예시 2026-12-06/ });
   assert.equal(await status.count(), 2);
   assert.equal(await status.first().getAttribute("aria-pressed"), "true");
-  await page.getByRole("button", { name: /^2026-12-06 ·/ }).click();
+  await roster.getByRole("button", { name: /^2026-12-06 ·/ }).click();
   const modal = page.getByRole("dialog");
   await modal.locator("footer button").click();
   assert.equal(await modal.locator("[name=memberId]").inputValue(), "fixture-1");
