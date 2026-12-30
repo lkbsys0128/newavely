@@ -17,9 +17,13 @@ test("push delivery rechecks recipients, preferences, sessions, leases and expir
       grant usage on schema auth to anon,authenticated;`);
     await db.exec(read("test/sql/storage-fixture.sql"));
     const [before, body] = read("db/schema.sql").split("-- Web Push devices and delivery");
-    assert.ok(read("db/142_web_push.sql").endsWith(body.trimStart()));
+    const migration = read("db/142_web_push.sql");
+    assert.ok(body.trimStart().startsWith(migration.split("end $newavely_once$;")[1].trim()));
     await db.exec(before);
-    await db.exec(body);
+    await db.exec("create schema supabase_migrations; create table supabase_migrations.schema_migrations(version text,name text,statements text[]);");
+    await db.exec(migration);
+    await db.query("insert into supabase_migrations.schema_migrations values('20261230100000','142_web_push',array[$1])",[migration]);
+    await assert.rejects(db.exec(migration),/NEWAVELY_MIGRATION_ALREADY_APPLIED/);
     const [admin, member, other, pending] = Array.from({length:4}, () => crypto.randomUUID());
     for (const [i, id] of [admin,member,other,pending].entries()) {
       await db.query("insert into auth.users(id) values($1)",[id]);
@@ -48,6 +52,8 @@ test("push delivery rechecks recipients, preferences, sessions, leases and expir
     await device(other);
     await device(other,"settings");
     await db.exec(`reset role;
+      -- PGlite can timestamp adjacent transactions in the same millisecond.
+      update app_private.push_devices set created_at=now()-interval '1 minute';
       insert into groups(id,name) values ('${admin}','A');
       update members set group_id='${admin}' where id in ('${member}','${other}');
       insert into attendance_events(id,event_date,title) values('${admin}',current_date,'순모임');
