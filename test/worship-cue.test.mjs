@@ -4,7 +4,7 @@ import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { appModuleLoader } from "./helpers/load-app-module.mjs";
 
-const {worshipCues, worshipCueGaps} = appModuleLoader()("src/lib/worship-cue.ts");
+const {worshipCues, worshipCueFocus, worshipCueGaps, worshipCuePeople} = appModuleLoader()("src/lib/worship-cue.ts");
 const base = {day:"2026-12-13", current:"2026-12-13", canAds:true};
 const start = {phase:"start", title:"Welcome", body:"Hello"};
 const end = {phase:"end", title:"After", body:"Closing"};
@@ -54,6 +54,30 @@ test("cue gaps include only missing and authorized running-order information", (
   assert.deepEqual(gaps({ ...base, team:"music", publishedOnly:true, canAds:false, songs:[] }), ["cueMissingSongs"]);
   assert.deepEqual(gaps({ ...base, team:"service", publishedOnly:true, canAds:true, songs:["Song"], script:false,
     slides:{ sermonSlides:false, adSlides:false } }), ["cueMissingAds"]);
+});
+
+test("focus highlights only the chosen person's assignments and the relevant handoffs", () => {
+  const cues = worshipCues({ ...base, host: "Avery", prayer: "Jordan",
+    order: [{ title:"예배 후 광고", person:"Jordan" }, { title:"성경봉독", person:"  Jordan  " }],
+    ads: [start, end] });
+  assert.deepEqual([...worshipCuePeople(cues)], ["Avery", "Jordan"]);
+  const jordan = worshipCueFocus(cues, "person:Jordan");
+  assert.deepEqual([...jordan.primary], ["cuePrayer", "cueReading", "cueClosing"]);
+  assert.ok(jordan.preparation.has("cuePraise"));
+  assert.ok(!jordan.primary.has("cueAnnouncements"));
+  assert.deepEqual([...jordan.guides], ["cueGuideHost", "cueGuidePrayer", "cueGuideReader"]);
+  assert.equal(worshipCueFocus(cues, "person:Unknown"), null);
+});
+
+test("team focus can highlight an unassigned slot and filters only already-visible warnings", () => {
+  const musicWeek = { ...base, team:"music", publishedOnly:true, canAds:false, songs:[] };
+  const cues = worshipCues(musicWeek);
+  const music = worshipCueFocus(cues, "role:music");
+  assert.deepEqual([...music.primary], ["cuePraise", "cueResponse", "cueSending"]);
+  assert.ok(music.preparation.has("cuePrepare"));
+  const operations = worshipCueFocus(cues, "role:service");
+  assert.deepEqual([...worshipCueGaps(musicWeek, cues).filter(gap => operations.gaps.has(gap))], ["cueMissingSongs"]);
+  assert.equal(worshipCueFocus(cues, "role:unknown"), null);
 });
 
 test("cue does not count a legacy slide review against a missing or replaced file", async () => {
