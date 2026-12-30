@@ -147,6 +147,18 @@ async function checkAttendanceByMember(page) {
   assert.equal(await modal.locator("[name=memberId]").inputValue(), "fixture-1");
   assert.equal(await modal.locator("[name=excuseStartDate]").inputValue(), "2026-12-06");
   assert.deepEqual(await modal.locator("[name=eventId] option").evaluateAll(items => items.map(o => o.value).sort()), ["group-1", "worship-1"]);
+  // This fixture has no signed-in session. A rejected save must not clear any field.
+  const draft = {eventId:"group-1", reasonCategory:"work", excuseStartDate:"2026-12-01", excuseEndDate:"2026-12-12", note:"Keep my draft"};
+  for (const [name,value] of Object.entries(draft)) {
+    const input = modal.locator("[name=" + name + "]");
+    if (name === "eventId" || name === "reasonCategory") await input.selectOption(value);
+    else await input.fill(value);
+  }
+  await modal.locator("button[type=submit]").click();
+  await modal.getByRole("alert").waitFor();
+  for (const [name,value] of Object.entries(draft)) {
+    assert.equal(await modal.locator("[name=" + name + "]").inputValue(), value, name);
+  }
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "hidden" });
 }
