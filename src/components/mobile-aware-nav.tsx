@@ -83,8 +83,9 @@ function NavigationList({ items, onNavigate, date, task }: NavProps & { date?: s
   const canViewWorshipOverview = Boolean(worshipItem && !worshipItem.worshipTeams);
   const visibleTeams = visibleWorshipTeams(worshipItem);
   const weeklyTeams = visibleTeams.filter(team => tasksForWorshipView(team).length > 0);
-  const shortcutTeams = visibleTeams.filter(team => tasksForWorshipView(team).length === 0);
-  const inMinistryTeam = shortcutTeams.some(team => pathname === ministryTeamHref(team));
+  // Music shares its existing workspace. Only the weekly entry marks that route as current.
+  const spaceTeams = visibleTeams.filter(team => team === "music" || tasksForWorshipView(team).length === 0);
+  const inMinistryTeam = spaceTeams.some(team => pathname === ministryTeamHref(team));
   const worshipDay = activeHref === "/worship" || inMinistryTeam || activeHref === "/sermons" ? date : undefined;
   const sections = groupNavItems(items);
 
@@ -138,10 +139,10 @@ function NavigationList({ items, onNavigate, date, task }: NavProps & { date?: s
                   {weeklyTeams.map(team => renderTeamLink(team, "prep"))}
                 </div>
               </MinistryDisclosure>}
-              {shortcutTeams.length > 0 && <MinistryDisclosure className="nav-ministry-pages" icon={UsersRound}
+              {spaceTeams.length > 0 && <MinistryDisclosure className="nav-ministry-pages" icon={UsersRound}
                 label={t("navTeamPages")} active={inMinistryTeam}>
                 <div className="nav-ministry-teams">
-                  {shortcutTeams.map(team => renderTeamLink(team, "page"))}
+                  {spaceTeams.map(team => renderTeamLink(team, "page"))}
                 </div>
               </MinistryDisclosure>}
             </div>
