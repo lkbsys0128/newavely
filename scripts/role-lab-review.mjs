@@ -3,6 +3,7 @@ import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { loadModule, parseSync } from "libpg-query";
 import { approvalKey, migrationPlan, migrationsFromDisk } from "./role-lab-migrations.mjs";
+import { migrationGuard } from "./migration-guard.mjs";
 
 // Run only in credential-free jobs. Use PostgreSQL's statement boundaries, including
 // comments, quoted strings and dollar-quoted function bodies, not split(";").
@@ -110,6 +111,22 @@ export function automatic(sql) {
   }
 }
 
+// Only the exact generated prologue can be excluded from automatic classification.
+// The full original file (including its guard) is still hashed and executed.
+function reviewedBody(item) {
+  const guard = migrationGuard(item.filename);
+  if (!guard) return item.sql;
+  if (!item.sql.startsWith(guard)) {
+    throw new Error(item.filename + ": missing or modified migration guard. Use node scripts/migration-guard.mjs NNN_name.sql");
+  }
+  const body = item.sql.slice(guard.length);
+  const { stmts } = parseSync(body);
+  if (!stmts.length || stmts.some(({ stmt }) => stmt.TransactionStmt)) {
+    throw new Error(item.filename + ": migration must have a body without transaction control.");
+  }
+  return body;
+}
+
 export function preflight(plan, changes) {
   if (changes.some(([, file]) => file === "schema.sql") &&
       !changes.some(([status, file]) => status === "A" && file !== "schema.sql")) {
@@ -120,13 +137,13 @@ export function preflight(plan, changes) {
     if (filename === "schema.sql") continue;
     const item = plan.find(m => m.filename === filename);
     if (status !== "A" || !item?.sql) throw new Error("Append a new numbered migration; do not edit migration history.");
-    if (!automatic(item.sql) && !item.approved) failures.push(approvalKey(item));
+    if (!automatic(reviewedBody(item)) && !item.approved) failures.push(approvalKey(item));
   }
   return failures;
 }
 
 export function automaticKeys(entries) {
-  return migrationPlan(entries).filter(item => item.sql && automatic(item.sql)).map(approvalKey).join(" ");
+  return migrationPlan(entries).filter(item => item.sql && automatic(reviewedBody(item))).map(approvalKey).join(" ");
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
