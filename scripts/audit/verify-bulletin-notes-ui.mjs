@@ -60,6 +60,8 @@ try {
     await trigger.waitFor();
     await capture("sharing");
     await page.setViewportSize({ width: 390, height: 360 });
+    // Wait for the landscape layout to settle before recording the return position.
+    await trigger.scrollIntoViewIfNeeded();
     await trigger.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
     const position = await page.evaluate(() => window.scrollY);
     assert.ok(position > 0);
