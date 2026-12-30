@@ -58,6 +58,7 @@ type BoardProps = {
   musicPlan?: WorshipMusicPlan;
   songExports?: WorshipSongExportList;
   previewSongs?: readonly WorshipSongExport[];
+  slidePreview?: boolean;
   canSyncBulletin?: boolean;
   canDiagnose?: boolean;
 };
@@ -71,7 +72,7 @@ function taskFields(week: Week, key: Step) {
 }
 
 export function WorshipBoard({ initial, current, roster, prayer, team, task, musicPlan, songExports, previewSongs,
-  preview, previewParams, scriptSample, permittedTeams, canDiagnose = false, canSyncBulletin = false, canOpenAds = false }: BoardProps) {
+  preview, previewParams, scriptSample, permittedTeams, canDiagnose = false, slidePreview = false, canSyncBulletin = false, canOpenAds = false }: BoardProps) {
   const { locale, t } = useLanguage();
   const [savedTask, setSavedTask] = useState<Step>();
   const taskButtons = useRef<Partial<Record<Step, HTMLButtonElement | null>>>({});
@@ -603,6 +604,8 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
                 {key === "bulletin" && (canSyncBulletin || (preview && editor)) &&
                   <Link href={preview ? "/worship/preview/bulletin-sync" : `/bulletin?date=${day}&worshipSync=1#worship-bulletin-sync`}
                     prefetch={false} onNavigate={beforeNavigate}>{t("worshipSyncOpen")}<RefreshCw size={14} aria-hidden /></Link>}
+                {key === "adSlides" && !preview && slidePreview && adsPage &&
+                  <Link href={adsPage + "#approved-slides"} prefetch={false} onNavigate={beforeNavigate}>{t("slideHead")}</Link>}
                 {key === "ads" && adsPage &&
                   <Link href={adsPage} prefetch={false} onNavigate={beforeNavigate}>{t("adsWorkspace")}</Link>}
                 {link && <a href={link} target="_blank" rel="noopener noreferrer">{t("wwSource")}<ExternalLink size={14} aria-hidden /></a>}

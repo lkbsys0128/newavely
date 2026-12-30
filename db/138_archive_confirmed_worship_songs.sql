@@ -1,27 +1,27 @@
--- Newavely migration 137: 137_archive_confirmed_worship_songs.sql
+-- Newavely migration 138: 138_archive_confirmed_worship_songs.sql
 do $newavely_once$
 begin
   if pg_catalog.current_setting('transaction_isolation') <> 'read committed' then
-    raise exception 'NEWAVELY_MIGRATION_ISOLATION 137';
+    raise exception 'NEWAVELY_MIGRATION_ISOLATION 138';
   end if;
-  if not pg_catalog.pg_try_advisory_xact_lock(1314348374, 137) then
-    raise exception 'NEWAVELY_MIGRATION_BUSY 137';
+  if not pg_catalog.pg_try_advisory_xact_lock(1314348374, 138) then
+    raise exception 'NEWAVELY_MIGRATION_BUSY 138';
   end if;
   if pg_catalog.to_regclass('role_lab_sync.applied') is not null then
-    if exists (select from role_lab_sync.applied a where a.version = 137) then
-      raise exception 'NEWAVELY_MIGRATION_ALREADY_APPLIED 137';
+    if exists (select from role_lab_sync.applied a where a.version = 138) then
+      raise exception 'NEWAVELY_MIGRATION_ALREADY_APPLIED 138';
     end if;
   end if;
   if pg_catalog.row_security_active('supabase_migrations.schema_migrations'::regclass) then
-    raise exception 'NEWAVELY_MIGRATION_HISTORY_RESTRICTED 137';
+    raise exception 'NEWAVELY_MIGRATION_HISTORY_RESTRICTED 138';
   end if;
   if exists (
     select from supabase_migrations.schema_migrations m
-    where pg_catalog.left(m.name, 4) = '137_' or m.version = '137'
+    where pg_catalog.left(m.name, 4) = '138_' or m.version = '138'
       or exists (select from pg_catalog.unnest(m.statements) s(body)
-        where pg_catalog.strpos(s.body, '-- Newavely migration 137: ') > 0)
+        where pg_catalog.strpos(s.body, '-- Newavely migration 138: ') > 0)
   ) then
-    raise exception 'NEWAVELY_MIGRATION_ALREADY_APPLIED 137';
+    raise exception 'NEWAVELY_MIGRATION_ALREADY_APPLIED 138';
   end if;
 end $newavely_once$;
 
