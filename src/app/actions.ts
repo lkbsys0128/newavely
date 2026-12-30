@@ -1684,6 +1684,15 @@ export async function deleteAttendanceEvent(_previousState: ActionState, formDat
   });
 }
 
+export async function staffCanDeleteAttendanceSession(eventId: string): Promise<boolean> {
+  const parsed = deleteAttendanceEventSchema.safeParse({ id: eventId });
+  if (!parsed.success) return false;
+  // The RPC derives the active staff member from auth.uid(), not from the roster.
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("staff_can_delete_attendance_session", { p_event_id: parsed.data.id });
+  return !error && data === true;
+}
+
 export async function updateAttendanceExtraCounts(_previousState: ActionState, formData: FormData) {
   return runAction(async () => {
     const { supabase, currentMember } = await getAuthorizedCurrentMember("attendance:counts");
