@@ -3,7 +3,7 @@
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { isSunday } from "@/lib/weekly-worship";
 import { z } from "zod";
-import type { CueSettings, CueSources } from "@/lib/worship-cue";
+import { cueCustomId, cueItemIds, cueLayoutLimit, type CueSettings, type CueSources } from "@/lib/worship-cue";
 import { announcements } from "@/lib/worship-sources";
 import { worshipTaskProgress } from "@/lib/worship-progress";
 
@@ -41,18 +41,26 @@ export async function readCue(day: string): Promise<CueSources | "denied" | "loc
   } catch { return "failed"; }
 }
 
+const rowEdit = z.object({
+  seconds: z.number().int().min(0).max(3600).optional(),
+  mic: z.string().trim().min(1).max(80).optional(),
+  screen: z.string().trim().min(1).max(120).optional(),
+  note: z.string().trim().min(1).max(500).optional(),
+}).strict();
+const layoutItem = z.union([
+  z.enum(cueItemIds),
+  rowEdit.extend({ id: z.string().regex(cueCustomId), title: z.string().trim().min(1).max(100) }),
+]);
 const editsInput = z.object({
   day: z.string().refine(isSunday),
   version: z.number().int().nonnegative().max(2147483647),
   edits: z.object({
     time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
-    rows: z.record(z.string().max(32), z.object({
-      seconds: z.number().int().min(0).max(3600).optional(),
-      mic: z.string().trim().min(1).max(80).optional(),
-      screen: z.string().trim().min(1).max(120).optional(),
-      note: z.string().trim().min(1).max(500).optional(),
-    }).strict()).optional(),
+    rows: z.record(z.string().max(32), rowEdit).optional(),
     guides: z.record(z.string().max(32), z.string().trim().min(1).max(500)).optional(),
+    layout: z.array(layoutItem).max(cueLayoutLimit)
+      .refine(items => new Set(items.map(item => typeof item === "string" ? item : item.id)).size === items.length)
+      .nullable().optional(),
   }).strict(),
 }).strict();
 

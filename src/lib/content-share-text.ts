@@ -26,7 +26,7 @@ export function cueShareText(data: CueSources, cues: ReturnType<typeof worshipCu
     const note = cue.noteText ?? (cue.note && t(cue.note).replace("{timer}",clock(cue.lines?.[0])).replace("{stage}",clock(cue.lines?.[1])));
     const screen = cue.screenText ?? (cue.screen && t(cue.screen));
     const owner = cue.team ? t(cue.team) : cue.owner;
-    return [`${clock(cue.start)} · ${t(cue.title)}${cue.seconds > 0 ? ` (${cue.runtime})` : ""}`,
+    return [`${clock(cue.start)} · ${cue.label ?? t(cue.title)}${cue.seconds > 0 ? ` (${cue.runtime})` : ""}`,
       owner && `${t("cuePerson")}: ${owner}`,
       ...(cue.title !== "cuePrepare" ? cue.lines ?? [] : []),
       cue.mic && `${t("cueMic")}: ${cue.mic}`, screen && `${t("cueScreen")}: ${screen}`, note,

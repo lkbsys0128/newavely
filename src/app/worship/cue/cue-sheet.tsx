@@ -88,7 +88,7 @@ export function CueSheet({ initial, preview, canEditPrayer }: {initial: CueSourc
       </div>
     </div>
     <div className={css.meta}>
-      <small>{preview && t("wwDemo")+" · "}{t("cuePT")} · {clock(cues[0].start)} – {clock(cues.at(-1)?.start)}
+      <small>{preview && t("wwDemo")+" · "}{t("cuePT")}{cues.length > 0 && " · "+clock(cues[0].start)+" – "+clock(cues.at(-1)?.end)}
         {data.draft && " · "+t("cueDraft")}{!data.time && !cueSettings?.edits.time && " · "+t("cueDefault")}</small>
       {!editing && !preview && <PageShare labelled title={t("cueTitle")} description={t("shareInternal")} text={cueShareText(data,cues,t,clock)} buildLink={origin=>new URL(cueHref(day),origin).href} />}
       {cueSettings?.editable && !editing && <button className="secondary-button" type="button"
@@ -147,14 +147,14 @@ export function CueSheet({ initial, preview, canEditPrayer }: {initial: CueSourc
       {cues.map(cue => {
         const primary = focus?.primary.has(cue.title);
         const preparation = !primary && focus?.preparation.has(cue.title);
-        return <li className={css.row} key={cue.title} id={"worship-" + cue.title} tabIndex={-1}
+        return <li className={css.row} key={cue.id} id={"worship-" + (cue.label === undefined ? cue.title : cue.id)} tabIndex={-1}
           data-focus={primary ? "primary" : preparation ? "preparation" : undefined}>
           <div className={css.time}>
             <time dateTime={cue.start}>{clock(cue.start)}</time>
             {cue.seconds>0 && <small>{cue.runtime}</small>}
           </div>
           <div className={css.content}>
-            <h2>{t(cue.title)}</h2>
+            <h2>{cue.label || t(cue.title)}</h2>
             {(primary || preparation) && <span className={css.focusLabel}>{t(primary ? "cueFocusPrimary" : "cueFocusPreparation")}</span>}
             {cue.title!=="cuePrepare" && cue.lines?.map((line,i)=><div key={i}>{cue.title==="cuePraise" && (i+1)+". "}{line}</div>)}
             {cue.waiting === "cueRestricted" && <small>{t(cue.waiting)}</small>}
@@ -174,6 +174,7 @@ export function CueSheet({ initial, preview, canEditPrayer }: {initial: CueSourc
         </li>;
       })}
     </ol>
+    {cues.length === 0 && <p className={css.emptyCue}>{t("cueEmptyOrder")}</p>}
     <NoticeList rows={data.ads?.filter(a=>a.phase==="other")} other />
     </>}
   </section>;
