@@ -38,13 +38,7 @@ export function CommunityHome({
   showCommunity: boolean;
 }) {
   const { t, locale } = useLanguage();
-  const [allEvents, setAllEvents] = useState(false);
-  const canExpandEvents = events && events.length > 1;
-  const eventToggle = {
-    "aria-controls": "home-events",
-    "aria-expanded": allEvents,
-    onClick: () => setAllEvents(open => !open),
-  };
+  const [allEvents, setAllEvents] = useState(true);
   const agendaLabel = <><CalendarDays size={19} aria-hidden="true" />{t("communityHomeUpcoming")}</>;
   const settings = useHomeWidgets(widgets);
   const { visible, activeTeams } = settings;
@@ -109,13 +103,13 @@ export function CommunityHome({
 
       {visible("agenda") && <section className={styles.agenda} aria-labelledby="home-agenda-title">
         <h2 id="home-agenda-title" className={styles.sectionHeading}>
-          <span>{agendaLabel}</span>
-          {canExpandEvents && <button type="button" className={styles.expandTitle} {...eventToggle}>
+          {events && events.length > 1 ? <button type="button" className={styles.expandTitle}
+            aria-controls="home-events" aria-expanded={allEvents} onClick={() => setAllEvents(open => !open)}>
             {agendaLabel}<ChevronDown size={16} aria-hidden />
-          </button>}
+          </button> : <span>{agendaLabel}</span>}
         </h2>
-        {events?.length ? <ul className={styles.eventList} id="home-events" data-expanded={allEvents} role="list">
-          {events.map(event => {
+        {events?.length ? <ul className={styles.eventList} id="home-events" role="list">
+          {(allEvents ? events : events.slice(0, 1)).map(event => {
             const date = new Date(`${event.date}T12:00:00Z`);
             return <li key={event.id}>
               <time className={styles.eventDate} dateTime={event.date}>
@@ -129,9 +123,6 @@ export function CommunityHome({
             </li>;
           })}
         </ul> : <p className={styles.empty}>{t(events ? "communityHomeNoEvents" : "communityHomeUnavailable")}</p>}
-        {canExpandEvents && <button type="button" className={styles.agendaExpand} {...eventToggle}>
-          {t(allEvents ? "uiShowFewerEvents" : "uiShowMoreEvents")}<ChevronDown size={16} aria-hidden="true" />
-        </button>}
         <Link className={styles.fullSchedule} href="/calendar" prefetch={false}>
           {t("communityHomeAllEvents")}<ChevronRight size={16} aria-hidden="true" />
         </Link>

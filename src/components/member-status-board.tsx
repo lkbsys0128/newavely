@@ -10,7 +10,7 @@ import styles from "./community-home.module.css";
 
 export function MemberStatusBoard({ messages, recent = false, readOnly = false }: { messages: MemberStatusMessage[] | null; recent?: boolean; readOnly?: boolean }) {
   const { t, locale } = useLanguage();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(true);
   const id = recent ? "dashboard-recent-notes" : "member-status-board";
   const headingId = `${id}-title`;
   if (!messages?.length) {
@@ -28,18 +28,14 @@ export function MemberStatusBoard({ messages, recent = false, readOnly = false }
   }
 
   const visibleCount = recent ? 3 : 8;
-  const remaining = recent ? messages.length - visibleCount : 0;
+  const canCollapse = recent && messages.length > visibleCount;
   const listId = `${id}-list`;
-  const toggle = {
-    "aria-controls": listId,
-    "aria-expanded": expanded,
-    onClick: () => setExpanded(open => !open),
-  };
   return (
     <section className="member-status-board" id={id} aria-labelledby={headingId} lang={locale}>
       <div className="member-status-board-heading">
-        <h2 id={headingId}>{remaining > 0 ? (
-          <button type="button" className={styles.expandTitle} {...toggle}>
+        <h2 id={headingId}>{canCollapse ? (
+          <button type="button" className={styles.expandTitle} aria-controls={listId}
+            aria-expanded={expanded} onClick={() => setExpanded(open => !open)}>
             {t("memberNotesTitle")}<ChevronDown size={18} aria-hidden />
           </button>
         ) : t("memberNotesTitle")}</h2>
@@ -48,12 +44,6 @@ export function MemberStatusBoard({ messages, recent = false, readOnly = false }
         </Link> : null}
       </div>
       <MemberStatusList id={listId} messages={expanded && recent ? messages : messages.slice(0, visibleCount)} locale={locale} />
-      {remaining > 0 ? (
-        <button type="button" className={styles.notesExpand} {...toggle}>
-          {expanded ? t("memberNotesShowLess") : t("memberNotesShowMore").replace("{count}", String(remaining))}
-          <ChevronDown size={16} aria-hidden />
-        </button>
-      ) : null}
     </section>
   );
 }
