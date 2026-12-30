@@ -88,3 +88,8 @@ test("monitor runs only on trusted main with read-only checkout and an isolated 
   assert.match(workflow, /!inputs.verify_only[^\n]*\n +env:\n +VERCEL_USAGE_TOKEN: .*secrets.VERCEL_USAGE_TOKEN.*\n +run: node scripts\/hobby-deployments.mjs/);
   assert.match(workflow, /!cancelled\(\) && steps.check.outputs.changed == 'true'/);
 });
+
+test("only explicitly named no-preview branches opt out of automatic Vercel deployments", () => {
+  const config = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8"));
+  assert.deepEqual(config.git.deploymentEnabled, { "no-preview-*": false });
+});

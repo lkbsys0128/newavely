@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { NewYearGreeting } from "@/components/new-year-greeting";
 import { useState, useSyncExternalStore } from "react";
+import { useHomeDayRefresh } from "@/components/use-home-day-refresh";
 import { BookOpen, CalendarDays, ChevronDown, ChevronRight, HandHeart, Link2, Megaphone, UsersRound } from "lucide-react";
 import { DashboardBirthdays, type DashboardBirthdayList } from "@/components/dashboard-birthdays";
 import { MinistryWidgets, useHomeWidgets, WidgetSettings } from "@/components/home-widgets";
@@ -45,6 +46,7 @@ export function CommunityHome({
     () => document.documentElement.dataset.seattleDate ?? initialDate,
     () => initialDate,
   );
+  useHomeDayRefresh(initialDate, today);
   const todayDate = new Date(`${today}T12:00:00Z`);
   const todayLabel = todayDate.toLocaleDateString(locale, { dateStyle: "full", timeZone: "UTC" });
   const todayWeekday = todayDate.toLocaleDateString(locale, { weekday: "long", timeZone: "UTC" });
