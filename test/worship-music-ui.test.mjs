@@ -19,6 +19,7 @@ const load = appModuleLoader({ mocks: {
 } });
 const { WorshipBoard } = load("src/app/worship/worship-board.tsx");
 const { WorshipMusicEditor } = load("src/app/worship/worship-music-editor.tsx");
+const { worshipMusicText } = load("src/lib/worship-music-text.ts");
 const song = {
   title: "Synthetic song", key: "G", flow: "Intro (4) → Verse 1 → Chorus",
   scoreUrl: "https://example.com/score", referenceUrl: "",
@@ -43,6 +44,8 @@ test("music masthead matches team navigation without expanding access", () => {
   const admin = board();
   assert.match(admin, /<nav[^>]*>.*wwBackToBoard.*wwSwitchTeam.*<select/);
   assert.match(admin, /viewBox="0 0 250 136"/);
+  assert.match(admin, /data-scene="music"/);
+  assert.match(board({ team: "service", musicPlan: undefined }), /data-scene="service"/);
   assert.match(admin, /cueTitle/);
   assert.doesNotMatch(admin, /wwMusicTeamInfo|worship-song-files/);
   const scoped = board({ permittedTeams: ["music"] });
@@ -56,6 +59,7 @@ test("confirmed setlist keeps songs, keys, arrangements, lyrics and actions visi
   assert.match(markup, /data-state="done".*wwSetlistConfirmed/);
   assert.match(markup, /musicDocSync/);
   assert.match(markup, /worshipMusicReopen/);
+  assert.match(markup, /type="button"[^>]*>.*worshipMusicCopy/);
   assert.match(markup, /<ol[^>]*>.*Synthetic song/);
   assert.match(markup, /Synthetic song/);
   assert.match(markup, /Key G/);
@@ -70,8 +74,25 @@ test("draft, missing and read-only states retain their original meanings", () =>
   assert.match(empty, /0곡/);
   assert.match(empty, /data-state="todo".*wwSetlistMissing/);
   assert.match(empty, /worshipMusicEmpty/);
-  assert.doesNotMatch(empty, /musicDocSync|worshipMusicEdit|worshipMusicReopen/);
+  assert.doesNotMatch(empty, /musicDocSync|worshipMusicEdit|worshipMusicReopen|worshipMusicCopy/);
+  assert.match(editor({ editable: false }), /worshipMusicCopy/);
   assert.doesNotMatch(editor({ editable: false }), /musicDocSync|worshipMusicReopen/);
+});
+
+test("share text follows the current order, preserves cues and omits lyrics, links and blank rows", () => {
+  const blank = { ...song, title: " ", key: "", flow: "" };
+  const songs = [
+    { ...song, title: "첫 곡 ", key: " D → E ", flow: "Verse 1 -> Chorus → Chorus\r\nKEY UP → KEY UP" },
+    blank,
+    { ...blank, title: "묵상 연주" },
+    { ...song, title: "설교 후 찬양: 첫 곡", referenceUrl: "https://example.com/reference" },
+  ];
+  assert.equal(worshipMusicText(plan({ songs, memo: "  리허설 10시\r\n마이크 확인  " }), "ko"),
+    "[찬양 콘티] 2026년 12월 27일 주일\n\n1. 첫 곡 (D → E)\nVerse 1 → Chorus ×2 → KEY UP → KEY UP" +
+    "\n\n2. 묵상 연주\n\n3. [설교 후 찬양] 첫 곡 (G)\nIntro (4) → Verse 1 → Chorus\n\n[리허설 메모]\n리허설 10시\n마이크 확인");
+  assert.equal(worshipMusicText(plan({ songs: [blank], memo: " " }), "ko"), "");
+  assert.equal(worshipMusicText(plan({ day: "2027-01-03", songs: [{ ...blank, key: "A" }], memo: "Sound check" }), "en"),
+    "[Worship setlist] Sun, January 3, 2027\n\n1. Untitled (A)\n\n[Rehearsal notes]\nSound check");
 });
 
 test("an archived arrangement becomes a new draft song with repeat labels expanded in order", () => {
