@@ -736,6 +736,8 @@ html:has(.mx-notes[open]) { overflow: hidden; }
 .mx .mx-editor .mx-answer textarea { line-height: 1.6; padding: 10px 12px; background: var(--bg); border-radius: var(--radius-control); }
 .mx-note-panel .mx-login { border: 0; padding: 24px 0; }
 .mx-note-panel .mx-editor .mx-tools:empty { display: none; }
+.mx-note-panel .mx-group-prayers { margin-block: 16px 0; }
+.mx-note-panel .mx-group-toolbar { padding-top: 8px; }
 .mx .mx-row + small {
   margin-top: 20px;
 }

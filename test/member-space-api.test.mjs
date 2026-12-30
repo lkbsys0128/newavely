@@ -67,6 +67,21 @@ test("My Space has one notes entrance while editors open their matching archive"
   }
 });
 
+test("the bulletin prayer section starts closed and performs no private read until expanded", () => {
+  const load = appModuleLoader({ mocks: {
+    "../language-provider": { useLanguage: () => ({ t: key => key }) },
+    "./common": { usePrivate: () => assert.fail("a closed board must not fetch prayers") },
+  } });
+  const { GroupPrayerPanel } = load("src/components/member-space/group-prayers.tsx");
+  const actor = { account: "a", member: "m" };
+  const render = props => html(renderToStaticMarkup(createElement(GroupPrayerPanel, { actor, ...props })));
+  assert.equal(render({ active: false })("details").length, 0);
+  const panel = render({ active: true, title: "순모임 기도제목" });
+  assert.equal(panel("details:not([open]) > summary").text(), "순모임 기도제목");
+  assert.equal(panel("form, .mx-topic").length, 0);
+  assert.equal(render({})("summary").text(), "mxGroupBoard");
+});
+
 test("the shared prayer archive starts with a closed board and loads only personal entries", () => {
   const language = { useLanguage: () => ({ locale: "ko", t: key => key }) };
   const calls = [];

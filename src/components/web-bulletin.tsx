@@ -3,6 +3,7 @@ import { BulletinNotes } from "./member-space/notes";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { applicationQuestions } from "@/lib/sermon-applications";
+import { bulletinTabFromHash, bulletinTabHash } from "@/lib/bulletin-tabs";
 import { ChevronDown, ListOrdered, Megaphone, BookOpen, CalendarCheck, CalendarDays, Users, ExternalLink, Globe, SquarePlay, Camera, Network, HandHeart, NotebookPen } from "lucide-react";
 import type { PublicLink } from "@/lib/public-links";
 import { bulletinLinks, bulletinLinkKind } from "@/lib/bulletin-links";
@@ -44,15 +45,20 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
     .filter(row => row.title.trim() === "적용하기" && row.body.trim())
     .map(row => ({ row, questions: applicationQuestions(row.body, translatedBulletinRow(row, "en").body) })) ?? [];
   const prompts = applications.flatMap(item => item.questions);
-  useEffect(()=>{
-    function follow(){
-      const tab = ["#notes", "#sharing"].includes(location.hash)?"말씀노트":location.hash==="#calendar"?"캘린더":location.hash==="#news"?"광고":"";
-      if(tab) setSelected(tab);
+  useEffect(() => {
+    function follow() {
+      setSelected(bulletinTabFromHash(location.hash));
     }
     follow();
-    window.addEventListener("hashchange",follow);
-    return ()=>window.removeEventListener("hashchange",follow);
-  },[]);
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+  }, []);
+  function selectTab(title: string) {
+    setSelected(title);
+    if (!mainTitle || editorialPreview) return;
+    const fragment = bulletinTabHash(title, location.hash);
+    if (fragment && fragment !== location.hash) history.replaceState(null, "", fragment);
+  }
   const current = selected === "섬기는 사람들" || sections.some(section => section.title === selected) ? selected : sections[0]?.title ?? "섬기는 사람들";
   const orderedLinks = bulletinLinks(links);
   const linkIcons = { linktree: Network, youtube: SquarePlay, instagram: Camera, website: Globe };
@@ -84,8 +90,8 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
       </div>
     </header>
     }
-    <nav className="web-bulletin-reader-nav" data-section-tabs={editorialPreview ? undefined : ""} aria-label={t("bulletinTabs")}>{navigation.filter(item => item.title === "섬기는 사람들" || sections.some(section => section.title === item.title)).map(({ title: sectionTitle, label, icon: Icon }) => <button type="button" key={sectionTitle} aria-label={label} aria-pressed={current === sectionTitle} onClick={() => setSelected(sectionTitle)}><Icon size={18} aria-hidden="true" /><span>{label}</span></button>)}</nav>
-    <TabTransition active={current} ids={navigation.filter(item => item.title === "섬기는 사람들" || sections.some(section => section.title === item.title)).map(item => item.title)} onChange={setSelected}>
+    <nav className="web-bulletin-reader-nav" data-section-tabs={editorialPreview ? undefined : ""} aria-label={t("bulletinTabs")}>{navigation.filter(item => item.title === "섬기는 사람들" || sections.some(section => section.title === item.title)).map(({ title: sectionTitle, label, icon: Icon }) => <button type="button" key={sectionTitle} aria-label={label} aria-pressed={current === sectionTitle} onClick={() => selectTab(sectionTitle)}><Icon size={18} aria-hidden="true" /><span>{label}</span></button>)}</nav>
+    <TabTransition active={current} ids={navigation.filter(item => item.title === "섬기는 사람들" || sections.some(section => section.title === item.title)).map(item => item.title)} onChange={selectTab}>
     <section className="web-bulletin-section" hidden={current !== "섬기는 사람들"} aria-label={t("bulletinCommunityLinks")}>
       <h3>{t("bulletinCommunityLinks")}</h3>
       {linksError ? <p role="status">{linksError}</p> : orderedLinks.length === 0 ? <p className="meta">{t("bulletinNoLinks")}</p> : <ul className="web-bulletin-links">{orderedLinks.map(source => {

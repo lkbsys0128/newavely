@@ -9,6 +9,21 @@ const content = () => ({ time: "14:00", sections: Array.from(bulletinSections, t
 const row = () => ({ id: "one", title: "기도", body: "공동체를 위한 기도", person: "인도자", url: "", image: "", standing: false });
 const sql = readFileSync(new URL("../db/065_web_bulletins.sql", import.meta.url), "utf8");
 
+test("switching tabs after sermon notes replaces the sharing fragment and preserves the edition", () => {
+  const { bulletinTabFromHash, bulletinTabHash } = loadTsModule("../src/lib/bulletin-tabs.ts");
+  assert.equal(bulletinTabFromHash("#notes"), "말씀노트");
+  const url = new URL("https://example.org/bulletin?date=2026-12-27#sharing");
+  for (const title of bulletinSections) {
+    url.hash = bulletinTabHash(title, url.hash);
+    assert.equal(bulletinTabFromHash(url.hash), title);
+    assert.equal(url.search, "?date=2026-12-27");
+  }
+  assert.equal(bulletinTabHash("말씀노트", ""), "#sharing");
+  assert.equal(bulletinTabHash("예배 순서", "#notes"), undefined);
+  assert.equal(bulletinTabHash("예배 순서", "#worship-bulletin-sync"), undefined);
+  assert.equal(bulletinTabFromHash("#unknown"), "");
+});
+
 test("web bulletin SQL tests stay isolated from VM-transpiled modules", () => {
   const integration = readFileSync(new URL("./web-bulletin-sql.test.mjs", import.meta.url), "utf8");
   assert.doesNotMatch(integration, /loadTsModule|load-ts-module|node:vm/);
