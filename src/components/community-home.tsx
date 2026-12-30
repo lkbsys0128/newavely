@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { NewYearGreeting } from "@/components/new-year-greeting";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { BookOpen, CalendarDays, ChevronDown, ChevronRight, HandHeart, Link2, Megaphone, UsersRound } from "lucide-react";
 import { DashboardBirthdays, type DashboardBirthdayList } from "@/components/dashboard-birthdays";
 import { MinistryWidgets, useHomeWidgets, WidgetSettings } from "@/components/home-widgets";
@@ -15,8 +15,15 @@ import type { MemberStatusMessage } from "@/lib/types";
 import type { HomeWidgets } from "@/lib/supabase/home-widgets";
 import styles from "./community-home.module.css";
 
+// Follow the same Seattle clock as the artwork, even when decorations are off.
+function subscribeToSeattleDate(onChange: () => void) {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-seattle-date"] });
+  return () => observer.disconnect();
+}
+
 export function CommunityHome({
-  today, edition, editionState, events, announcements, notes, birthdays, showCommunity, widgets,
+  today: initialDate, edition, editionState, events, announcements, notes, birthdays, showCommunity, widgets,
 }: {
   widgets: HomeWidgets;
   today: string;
@@ -33,9 +40,14 @@ export function CommunityHome({
   const settings = useHomeWidgets(widgets);
   const { visible, activeTeams } = settings;
   const title = edition?.title[locale];
-  const todayLabel = new Date(`${today}T12:00:00Z`).toLocaleDateString(locale, {
-    weekday: locale === "ko" ? "long" : "short", month: "short", day: "numeric", timeZone: "UTC",
-  });
+  const today = useSyncExternalStore(
+    subscribeToSeattleDate,
+    () => document.documentElement.dataset.seattleDate ?? initialDate,
+    () => initialDate,
+  );
+  const todayDate = new Date(`${today}T12:00:00Z`);
+  const todayLabel = todayDate.toLocaleDateString(locale, { dateStyle: "full", timeZone: "UTC" });
+  const todayWeekday = todayDate.toLocaleDateString(locale, { weekday: "long", timeZone: "UTC" });
   const dateFormat = new Intl.DateTimeFormat(locale === "ko" ? "ko-KR" : "en-US", {
     month: "short", day: "numeric", timeZone: "UTC",
   });
@@ -48,10 +60,11 @@ export function CommunityHome({
     <main className={`main-content ${styles.home}`} lang={locale}>
       <NewYearGreeting />
       <header className={styles.heading}>
-        <div>
-          <span lang="en">NEWAVE · SEATTLE</span>
-          <h1><time dateTime={today}>{todayLabel}</time></h1>
-        </div>
+        <h1>
+          <time dateTime={today} aria-label={todayLabel}>
+            {today.slice(5).replace("-", ".")} <span>{todayWeekday}</span>
+          </time>
+        </h1>
         <WidgetSettings {...settings} />
       </header>
       <div className={styles.spotlight}>

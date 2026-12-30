@@ -3,7 +3,7 @@
   grid-area: new-year;
   container-type: inline-size;
   min-width: 0;
-  margin-block-end: 20px;
+  margin-block-end: var(--greeting-gap, 20px);
   border-radius: var(--radius-surface);
   overflow: hidden;
   text-align: start;
@@ -16,50 +16,33 @@
   background-size: 100% auto;
   background-position: right bottom;
   background-repeat: no-repeat;
-  padding: 7cqw 6.2cqw 34cqw;
+  padding: 10cqw 6.2cqw 32cqw;
   min-height: 72.68cqw;
+  align-content: start;
   line-height: 1.3;
 }
 
 .eve {
   --sky: #0c192a;
   --landscape: url("/seasonal/new-year/eve.webp");
-  --date: #f7dfb1;
-  --verse: #e5ebf4;
+  --verse: #ffe7bf;
   color: #fcfbf7;
 }
 .dawn {
   --sky: #f9f4eb;
   --landscape: url("/seasonal/new-year/dawn.webp");
-  --date: #80512f;
   --verse: #744528;
   color: #3a3031;
 }
 
 :global(html[data-new-year="eve"]) .banner,
-:global(html[data-new-year="dawn"]) .banner,
+:global(html[data-new-year="dawn"]) .banner { display: block; }
+
 :global(html[data-new-year="eve"]) .eve,
-:global(html[data-new-year="dawn"]) .dawn { display: block; }
-
-.banner time {
-  display: flex;
-  align-items: center;
-  gap: 1em;
-  font-size: max(.6875rem, 2.65cqw);
-  letter-spacing: .16em;
-  font-weight: 600;
-  color: var(--date);
-}
-
-.banner time::before {
-  content: "";
-  width: 2em;
-  height: 1px;
-  background: currentColor;
-}
+:global(html[data-new-year="dawn"]) .dawn { display: grid; }
 
 .message {
-  margin-block: .44em;
+  margin-block-end: .55em;
   font-size: 7.1cqw;
   letter-spacing: -.054em;
   font-weight: 400;
@@ -70,18 +53,33 @@
 
 .message strong { font-weight: 650; }
 .banner:lang(en) .message { font-size: 6.15cqw; letter-spacing: -.04em; }
-.reference { display: block; font-size: max(.75rem, 3.04cqw); color: var(--verse); }
+.reference {
+  display: flex;
+  align-items: center;
+  gap: .8em;
+  color: var(--verse);
+  font-size: max(.75rem, 3.1cqw);
+  font-weight: 500;
+}
+
+.reference::before {
+  content: "";
+  width: 1.8em;
+  height: 1px;
+  background: currentColor;
+  opacity: .75;
+}
 
 @container (min-width: 490px) {
   .eve, .dawn {
     min-height: clamp(220px, 40cqw, 284px);
-    padding: 36px 42% 36px 6%;
+    align-content: center;
+    padding: 32px 42% 32px 6%;
     --art-width: clamp(360px, 56%, 590px);
     background-image: linear-gradient(to right, var(--sky), transparent 56%), var(--landscape);
     background-size: var(--art-width) 100%, var(--art-width) auto;
     background-position: right 32%;
   }
-  .banner time { font-size: .75rem; }
   .banner .message { font-size: clamp(1.65rem, 4.3cqw, 2.25rem); }
   .banner:lang(en) .message { font-size: clamp(1.4rem, 3.8cqw, 2rem); }
   .reference { font-size: .875rem; }
