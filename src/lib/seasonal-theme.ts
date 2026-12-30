@@ -1,5 +1,5 @@
 export type SeasonalPreference = "auto" | "on" | "off";
-export type SeasonalThemeId = "christmas";
+export type SeasonalThemeId = "christmas" | "easter";
 export const seasonalPersonalStorageKey = "newavely-seasonal-personal-v1";
 export function parsePersonalSeasonalPreference(value: unknown): "on" | "off" | null {
   return value === "on" || value === "off" ? value : null;
@@ -7,9 +7,7 @@ export function parsePersonalSeasonalPreference(value: unknown): "on" | "off" | 
 
 export const seasonalConfig = {
   timeZone: "America/Los_Angeles",
-  defaultTheme: "christmas" as SeasonalThemeId,
-  newYear: { start: "2026-12-29", eve: "2026-12-31", dawn: "2027-01-01" },
-  themes: [{ id: "christmas" as SeasonalThemeId, months: [12] }],
+  newYear: { start: "12-29", dawn: "01-01", lightReset: "2027-01-01" },
 };
 
 export function isSeasonalThemeExcluded(pathname: string) {
@@ -34,14 +32,33 @@ function calendarScene(date: Date, preference: SeasonalPreference, config: typeo
   }).formatToParts(date);
   const part = (name: string) => parts.find(item => item.type === name)?.value;
   const seattleDate = `${part("year")}-${part("month")}-${part("day")}`;
-  const { start, eve, dawn } = config.newYear;
-  const newYear = preview ?? (seattleDate >= start && seattleDate <= eve ? "eve" : seattleDate === dawn ? "dawn" : "none");
-  // Only the January 1 reset or an explicit preview can override the saved theme.
-  const holidayScheme = newYear === "dawn" ? "light" : preview === "eve" ? "dark" : "none";
+  const monthDay = seattleDate.slice(5);
+  const { start, dawn, lightReset } = config.newYear;
+  const newYear = preview ?? (monthDay >= start ? "eve" : monthDay === dawn ? "dawn" : "none");
+  // Repeat the art annually, but never repeat the one-time 2027 light-mode reset.
+  const holidayScheme = preview === "eve" ? "dark" : preview === "dawn" || seattleDate === lightReset ? "light" : "none";
   if (!preview && preference === "off") return { season: "none", newYear: "none", holidayScheme, seattleDate } as const;
-  // Both holiday scenes share the winter waterfront, including on January 1.
-  const season = preference === "on" || newYear !== "none" ? config.defaultTheme
-    : config.themes.find(theme => theme.months.includes(Number(part("month"))))?.id ?? "none";
+
+  // Gregorian Easter (Meeus/Jones/Butcher). UTC day numbers compare Seattle
+  // calendar dates only, without depending on the device zone or DST.
+  function easterWeek(year: number, month: number, day: number) {
+    const cycle = year % 19;
+    const century = Math.floor(year / 100);
+    const within = year % 100;
+    const correction = Math.floor((century - Math.floor((century + 8) / 25) + 1) / 3);
+    const epact = (19 * cycle + century - Math.floor(century / 4) - correction + 15) % 30;
+    const weekday = (32 + 2 * (century % 4) + 2 * Math.floor(within / 4) - epact - within % 4) % 7;
+    const exception = Math.floor((cycle + 11 * epact + 22 * weekday) / 451);
+    const offset = epact + weekday - 7 * exception + 114;
+    const sunday = Date.UTC(year, Math.floor(offset / 31) - 1, offset % 31 + 1);
+    const elapsed = Date.UTC(year, month - 1, day) - sunday;
+    return elapsed >= 0 && elapsed < 7 * 86400000;
+  }
+
+  // Both "on" and the site default follow the calendar. The two New Year
+  // scenes retain the winter waterfront without its Christmas overlays.
+  const season: SeasonalThemeId | "none" = newYear !== "none" || part("month") === "12" ? "christmas"
+    : easterWeek(Number(part("year")), Number(part("month")), Number(part("day"))) ? "easter" : "none";
   return { season, newYear, holidayScheme, seattleDate } as const;
 }
 

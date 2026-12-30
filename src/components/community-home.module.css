@@ -55,7 +55,7 @@
 }
 
 @media screen {
-  :global(html:is([data-new-year="eve"], [data-new-year="dawn"])) .home .heading {
+  :global(html:is([data-season="christmas"], [data-season="easter"])) .home .heading {
     .numeric { display: none; }
     .localized { display: inline; }
     h1 {

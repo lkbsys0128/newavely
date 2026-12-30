@@ -20,7 +20,7 @@ function mountDock() {
       react: { useEffect: fn => { effect = fn; }, useRef: () => ({ current: dock }) },
       "react/jsx-runtime": { jsx: () => null, jsxs: () => null },
       "next/navigation": { usePathname: () => "/space" },
-      "@/components/new-year-greeting": {}, "@/components/page-help-button": {},
+      "@/components/seasonal-greeting": {}, "@/components/page-help-button": {},
       "../language-provider": { useLanguage: () => ({ t: key => key }) },
       "next/link": {}, "lucide-react": {}, "./common": {}, "../wave-line": {},
     },
