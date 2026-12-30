@@ -3,7 +3,7 @@
   grid-area: new-year;
   container-type: inline-size;
   min-width: 0;
-  margin-block-end: 20px;
+  margin-block-end: var(--greeting-gap, 20px);
   border-radius: var(--radius-surface);
   overflow: hidden;
   text-align: start;

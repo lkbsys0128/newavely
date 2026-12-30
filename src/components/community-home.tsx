@@ -45,9 +45,9 @@ export function CommunityHome({
     () => document.documentElement.dataset.seattleDate ?? initialDate,
     () => initialDate,
   );
-  const todayLabel = new Date(`${today}T12:00:00Z`).toLocaleDateString(locale, {
-    weekday: locale === "ko" ? "long" : "short", month: "short", day: "numeric", timeZone: "UTC",
-  });
+  const todayDate = new Date(`${today}T12:00:00Z`);
+  const todayLabel = todayDate.toLocaleDateString(locale, { dateStyle: "full", timeZone: "UTC" });
+  const todayWeekday = todayDate.toLocaleDateString(locale, { weekday: "long", timeZone: "UTC" });
   const dateFormat = new Intl.DateTimeFormat(locale === "ko" ? "ko-KR" : "en-US", {
     month: "short", day: "numeric", timeZone: "UTC",
   });
@@ -60,10 +60,11 @@ export function CommunityHome({
     <main className={`main-content ${styles.home}`} lang={locale}>
       <NewYearGreeting />
       <header className={styles.heading}>
-        <div>
-          <span lang="en">NEWAVE · SEATTLE</span>
-          <h1><time dateTime={today}>{todayLabel}</time></h1>
-        </div>
+        <h1>
+          <time dateTime={today} aria-label={todayLabel}>
+            {today.slice(5).replace("-", ".")} <span>{todayWeekday}</span>
+          </time>
+        </h1>
         <WidgetSettings {...settings} />
       </header>
       <div className={styles.spotlight}>

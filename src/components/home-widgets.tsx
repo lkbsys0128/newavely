@@ -88,8 +88,7 @@ export function WidgetSettings({ visible, teams, choices, temporary, save }: Ret
   }}>
     <button ref={trigger} type="button" title={t(open ? "close" : "homeCustomize")} aria-label={t(open ? "close" : "homeCustomize")}
       aria-expanded={open} aria-controls="home-options" onClick={() => setOpen(!open)}>
-      {open ? <X size={18} aria-hidden /> : <LayoutGrid size={17} aria-hidden />}
-      {t(open ? "close" : "homeCustomize")}
+      {open ? <X size={19} aria-hidden /> : <LayoutGrid size={19} strokeWidth={1.6} aria-hidden />}
     </button>
     <section id="home-options" hidden={!open} aria-label={t("homeCustomize")}>
       <p><LockKeyhole size={14} aria-hidden />{t("homePinned")}: {t("editionLatest")} · {t("communityHomeAnnouncements")}</p>

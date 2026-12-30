@@ -1,4 +1,5 @@
 .home {
+  --greeting-gap: 10px;
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
   grid-template-areas:
@@ -19,33 +20,32 @@
   grid-area: heading;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
+  align-items: center;
   gap: 8px;
-  margin-block-end: 20px;
-}
-
-.heading > div:first-child > span {
-  display: block;
-  color: var(--highlight-ink);
-  font-size: .6875rem;
-  line-height: 1.45;
-  font-weight: var(--font-weight-ui);
+  margin-block-end: var(--greeting-gap);
 }
 
 .home .heading h1 {
-  margin: 5px 0 0;
-  font-size: 1.75rem;
-  font-weight: var(--font-weight-ui);
-  line-height: 1.3;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
+  margin: 0;
+  font-size: 1.625rem;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -.045em;
+  font-variant-numeric: tabular-nums;
 }
 
-.settings > button {
-  justify-self: end;
-  margin-inline-end: -6px;
-  margin-block-end: -4px;
+.heading time {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.heading time span {
+  color: var(--muted);
   font-size: var(--ui-meta-size);
+  font-weight: 400;
+  letter-spacing: -.02em;
 }
 
 .settings { display: contents; }
@@ -63,6 +63,12 @@
   font: inherit;
   font-size: .875rem;
   cursor: pointer;
+}
+.settings > button {
+  justify-self: end;
+  justify-content: center;
+  width: 44px;
+  margin-inline-end: -12px;
 }
 .settings button:hover, .settings button[aria-expanded="true"] {
   color: var(--ink);
@@ -569,7 +575,6 @@
 
 @media (max-width: 374px) {
   .home .heading h1 { font-size: 1.375rem; }
-  .settings > button { gap: 4px; font-size: .75rem; }
 }
 
 .agendaExpand { display: none; }
