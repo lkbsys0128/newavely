@@ -1,4 +1,13 @@
 export const worshipMusicKo = {
+  worshipMusicRehearsal: "리허설 모드",
+  worshipMusicSetlistView: "콘티 보기",
+  worshipMusicPreviousSong: "이전 곡",
+  worshipMusicNextSong: "다음 곡",
+  worshipMusicPreviousPart: "이전 파트",
+  worshipMusicNextPart: "다음 파트",
+  worshipMusicLastSaved: "최근 저장",
+  worshipMusicNoFlow: "저장된 진행 순서가 없습니다.",
+  worshipMusicVersion: "버전 {version}",
   worshipSongArchiveFind: "지난 콘티에서 곡 찾기",
   worshipSongArchiveLoading: "지난 콘티 불러오는 중…",
   worshipSongArchivePick: "콘티에 추가",
@@ -100,6 +109,15 @@ export const worshipMusicKo = {
 };
 
 export const worshipMusicEn: Record<keyof typeof worshipMusicKo, string> = {
+  worshipMusicRehearsal: "Rehearsal mode",
+  worshipMusicSetlistView: "Setlist view",
+  worshipMusicPreviousSong: "Previous song",
+  worshipMusicNextSong: "Next song",
+  worshipMusicPreviousPart: "Previous section",
+  worshipMusicNextPart: "Next section",
+  worshipMusicLastSaved: "Last saved",
+  worshipMusicNoFlow: "No arrangement saved.",
+  worshipMusicVersion: "Version {version}",
   worshipSongArchiveFind: "Find songs from past setlists",
   worshipSongArchiveLoading: "Loading past arrangements…",
   worshipSongArchivePick: "Add to setlist",
