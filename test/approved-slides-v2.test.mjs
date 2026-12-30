@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync as read} from "node:fs";
 import {createHash, randomUUID} from "node:crypto";
 import {PGlite} from "@electric-sql/pglite";
+import {migrationGuard} from "../scripts/migration-guard.mjs";
 import {channel,envelope,match} from "../supabase/functions/nw-ads-v2/channel.ts";
 import {build,prepare} from "../supabase/functions/nw-ads-v2/plan.ts";
 import {planBatch,collectFiles} from "../supabase/functions/nw-ads-v2/slide-batch.ts";
@@ -40,7 +41,9 @@ test("two isolated Gmail envelopes reject v1, wrong project, modified or unauthe
 });
 
 const migration=read("db/132_approved_slides_v2.sql","utf8");
-const gatewayMigration=read("db/137_approved_slides_gateway_jwt.sql","utf8");
+const gatewayFilename="137_approved_slides_gateway_jwt.sql";
+const gatewayMigration=read("db/"+gatewayFilename,"utf8");
+const gatewayBody=gatewayMigration.split("execute $gateway_ddl$")[1].split("$gateway_ddl$;")[0];
 const jwt=(patch={},header={alg:"HS256",typ:"JWT"})=>[
   Buffer.from(JSON.stringify(header)).toString("base64url"),
   Buffer.from(JSON.stringify({iss:"supabase",role:"anon",ref:pv,exp:Math.floor(Date.now()/1000)+3600,...patch})).toString("base64url"),
@@ -88,14 +91,49 @@ test("132 matches bootstrap, RLS denies clients, retry, copy binding, delivery a
   // Newer migrations may follow 132. Check its marker and exact bytes once.
   assert.ok(bootstrap.includes("-- 132_approved_slides_v2.sql\n" + migration));
   assert.equal(bootstrap.indexOf(migration), bootstrap.lastIndexOf(migration));
-  assert.ok(bootstrap.includes("-- 137_approved_slides_gateway_jwt.sql\n"+gatewayMigration));
+  assert.ok(gatewayMigration.startsWith(migrationGuard(gatewayFilename)));
+  assert.ok(bootstrap.includes("-- 137_approved_slides_gateway_jwt.sql\n"+gatewayBody));
+  assert.ok(!bootstrap.includes("NEWAVELY_MIGRATION_ALREADY_APPLIED 137"));
   const db=new PGlite();
   t.after(async()=>db.close());
   const query=async(sql,...params)=>(await db.query(sql,params)).rows;
   const val=async(sql,...args)=>Object.values((await query(sql,...args))[0]??{})[0];
-  await db.exec(fixture);
-  await db.exec("begin;"+migration+gatewayMigration+"commit;");
+  await db.exec(fixture+`
+    create schema supabase_migrations;
+    create table supabase_migrations.schema_migrations(version text, name text, statements text[]);
+    create schema role_lab_sync;
+    create table role_lab_sync.applied(version int primary key, filename text,sha256 text);
+  `);
+  await db.exec(migration);
+  // Partial state and active v2 routes must fail closed, with no repair writes.
+  await db.exec("begin; alter table nw_slides_v2.route add column callback_anon_jwt text;");
+  await assert.rejects(db.exec(gatewayMigration),/NW_GATEWAY_137_CATALOG_MISMATCH/);
+  await db.exec("rollback;");
+  await db.exec("begin;");
+  await query("insert into nw_slides_v2.route(lane,project_ref,enabled) values('preview',$1,true)",pv);
+  await assert.rejects(db.exec(gatewayMigration),/NW_GATEWAY_137_ROUTE_ENABLED/);
+  await db.exec("rollback;");
   await db.exec("begin;"+gatewayMigration+"commit;");
+  // Simulate the real previously-installed, enabled Preview, then reconcile
+  // without altering the route or replacing any routine catalog tuple.
+  await query("insert into nw_slides_v2.route(lane,project_ref,enabled,callback_anon_jwt) values('preview',$1,true,$2)",pv,gatewayToken);
+  const catalog=()=>query("select oid, xmin::text,proname,prosrc,proacl::text from pg_proc where pronamespace='nw_slides_v2'::regnamespace order by oid");
+  const before=await catalog();
+  await db.exec("begin;"+gatewayMigration+"commit;");
+  assert.deepEqual(await catalog(),before);
+  assert.equal(await val("select enabled and callback_anon_jwt=$1 from nw_slides_v2.route",gatewayToken),true);
+  // A changed routine attribute is not an acknowledged installation.
+  await db.exec("begin; alter function nw_slides_v2.deliver(text,uuid,uuid,text) stable;");
+  await assert.rejects(db.exec(gatewayMigration),/NW_GATEWAY_137_CATALOG_MISMATCH/);
+  await db.exec("rollback;");
+  // Both independent history checks prevent duplicate execution.
+  await db.exec("begin; insert into role_lab_sync.applied values(137,'137_approved_slides_gateway_jwt.sql','fixture');");
+  await assert.rejects(db.exec(gatewayMigration),/NEWAVELY_MIGRATION_ALREADY_APPLIED 137/);
+  await db.exec("rollback;");
+  await db.exec("begin; insert into supabase_migrations.schema_migrations(version,name) values('fixture','137_approved_slides_gateway_jwt');");
+  await assert.rejects(db.exec(gatewayMigration),/NEWAVELY_MIGRATION_ALREADY_APPLIED 137/);
+  await db.exec("rollback;");
+  await db.exec("delete from nw_slides_v2.route;");
   const job="public.nw_slide_jobs_v2";
   const insert=async(p=plan(),who=actor,lane="preview",restore=false)=>val(`insert into ${job}
     (lane,service_day,requested_by,plan,fingerprint,stage,pub,priv,dispatch,finished_at)

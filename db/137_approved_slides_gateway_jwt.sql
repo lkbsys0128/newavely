@@ -1,4 +1,63 @@
--- Apply after 136, in one transaction, with the v2 route disabled.
+-- Newavely migration 137: 137_approved_slides_gateway_jwt.sql
+do $newavely_once$
+begin
+  if pg_catalog.current_setting('transaction_isolation') <> 'read committed' then
+    raise exception 'NEWAVELY_MIGRATION_ISOLATION 137';
+  end if;
+  if not pg_catalog.pg_try_advisory_xact_lock(1314348374, 137) then
+    raise exception 'NEWAVELY_MIGRATION_BUSY 137';
+  end if;
+  if pg_catalog.to_regclass('role_lab_sync.applied') is not null then
+    if exists (select from role_lab_sync.applied a where a.version = 137) then
+      raise exception 'NEWAVELY_MIGRATION_ALREADY_APPLIED 137';
+    end if;
+  end if;
+  if pg_catalog.row_security_active('supabase_migrations.schema_migrations'::regclass) then
+    raise exception 'NEWAVELY_MIGRATION_HISTORY_RESTRICTED 137';
+  end if;
+  if exists (
+    select from supabase_migrations.schema_migrations m
+    where pg_catalog.left(m.name, 4) = '137_' or m.version = '137'
+      or exists (select from pg_catalog.unnest(m.statements) s(body)
+        where pg_catalog.strpos(s.body, '-- Newavely migration 137: ') > 0)
+  ) then
+    raise exception 'NEWAVELY_MIGRATION_ALREADY_APPLIED 137';
+  end if;
+end $newavely_once$;
+
+-- The Preview smoke test installed the exact gateway DDL before the 137
+-- migration was recorded. Recognize only its complete, unchanged catalog state;
+-- do not replay the DDL or modify any route, job, credential or privilege.
+-- A clean 136 database still receives the original DDL while disabled.
+do $gateway_137$
+declare
+  route_oid oid := 'nw_slides_v2.route'::regclass;
+  route_owner oid;
+  installed boolean;
+begin
+  select relowner into strict route_owner from pg_catalog.pg_class where oid=route_oid;
+  installed := exists(select from pg_catalog.pg_attribute
+    where attrelid=route_oid and attname='callback_anon_jwt' and not attisdropped)
+    or pg_catalog.to_regprocedure('nw_slides_v2.anon_jwt_valid(text,text)') is not null
+    or exists(select from pg_catalog.pg_constraint
+      where conrelid=route_oid and conname='nw_slides_v2_gateway_config');
+
+  if not installed then
+    -- Existing 132 routines must still match; do not overwrite mixed state.
+    if (select encode(sha256(convert_to(prosrc,'UTF8')),'hex') from pg_catalog.pg_proc
+          where oid=pg_catalog.to_regprocedure('nw_slides_v2.valid(public.nw_slide_jobs_v2)'))
+          is distinct from 'de8abe2fc8329c52b2c94fd32b9be4cf25a7bdeec1cbf0b447a2147816cd1179'
+      or (select encode(sha256(convert_to(prosrc,'UTF8')),'hex') from pg_catalog.pg_proc
+          where oid=pg_catalog.to_regprocedure('nw_slides_v2.deliver(text,uuid,uuid,text)'))
+          is distinct from '3477ddd0529e0abba343a9b491ee5408ecf8a531869df6ca7fc9f6862dd639dd' then
+      raise exception 'NW_GATEWAY_137_SOURCE_MISMATCH';
+    end if;
+    -- Serialize the schema change with route writes and reject active routes.
+    lock table nw_slides_v2.route in share row exclusive mode;
+    if exists(select from nw_slides_v2.route where enabled) then
+      raise exception 'NW_GATEWAY_137_ROUTE_ENABLED';
+    end if;
+    execute $gateway_ddl$-- Apply after 136, in one transaction, with the v2 route disabled.
 -- Never use a service-role credential. The anonymous signed JWT is a gateway
 -- token only; the job-specific dispatch and approval checks still authenticate
 -- /receive. No route is enabled or seeded by this migration.
@@ -72,3 +131,45 @@ begin
  update nw_slides_v2.attempt set http_status=coalesce(code,0) where job=j;
  return coalesce(code,0);
 end $$;
+$gateway_ddl$;
+  end if;
+
+  -- Verify the complete end state in both branches. No token or row data read.
+  if not exists(select from pg_catalog.pg_attribute a
+      where a.attrelid=route_oid and a.attname='callback_anon_jwt' and not a.attisdropped
+        and a.atttypid='pg_catalog.text'::regtype and a.atttypmod=-1
+        and not a.attnotnull and not a.atthasdef
+        and a.attidentity='' and a.attgenerated='' and a.attacl is null)
+    or not exists(select from pg_catalog.pg_constraint k
+      where k.conrelid=route_oid and k.conname='nw_slides_v2_gateway_config'
+        and k.contype='c' and k.convalidated and not k.connoinherit
+        and pg_catalog.pg_get_constraintdef(k.oid) =
+          'CHECK (((NOT enabled) OR (callback_anon_jwt IS NOT NULL)))')
+    or exists(
+      select from (values
+        ('nw_slides_v2.anon_jwt_valid(text,text)', 'boolean', 'plpgsql', 's',
+          array['token','ref'], '2b8ecc6d9a5fa378699188d70c7f94a1a68ac0bdf25468d4cee39fca19b6450a'),
+        ('nw_slides_v2.valid(public.nw_slide_jobs_v2)', 'boolean', 'sql', 's',
+          array['j'], '05b28d95630d1ec414362af15e7d66f4e7963e4cc8e8e44489a11522eddf8bb8'),
+        ('nw_slides_v2.deliver(text,uuid,uuid,text)', 'integer', 'plpgsql', 'v',
+          array['l','j','c','sealed'], '4406f07bc35941756e248a446bcf087078330530e93c7a475307415df5f34f07')
+      ) as e(signature,result,lang,volatility,args,body_hash)
+      left join pg_catalog.pg_proc p on p.oid=pg_catalog.to_regprocedure(e.signature)
+      left join pg_catalog.pg_language l on l.oid=p.prolang
+      where p.oid is null or p.proowner<>route_owner or p.prokind<>'f'
+        or p.prorettype<>pg_catalog.to_regtype(e.result) or l.lanname<>e.lang
+        or p.provolatile::text<>e.volatility or p.prosecdef or p.proisstrict
+        or p.proretset or p.proleakproof or p.proparallel<>'u'
+        or p.proargmodes is not null or p.pronargdefaults<>0
+        or p.proargnames is distinct from e.args
+        or p.proconfig is distinct from array['search_path=""']
+        or encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') is distinct from e.body_hash
+        or (select count(*) from pg_catalog.aclexplode(coalesce(p.proacl,
+          pg_catalog.acldefault('f',p.proowner))))<>1
+        or exists(select from pg_catalog.aclexplode(coalesce(p.proacl,
+          pg_catalog.acldefault('f',p.proowner))) a
+          where a.grantee<>p.proowner or a.privilege_type<>'EXECUTE' or a.is_grantable)
+    ) then
+    raise exception 'NW_GATEWAY_137_CATALOG_MISMATCH';
+  end if;
+end $gateway_137$;
