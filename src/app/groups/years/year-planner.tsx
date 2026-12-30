@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, GripVertical, History as HistoryIcon, Pencil, Plus, RotateCcw, Search, Star } from "lucide-react";
 import { CollectionHeading } from "@/components/collection-heading";
 import { useLanguage } from "@/components/language-provider";
-import { canLead, move, prepareDraft, review, validName, type Assignment, type Duty, type History, type YearState } from "@/lib/group-years";
+import { canLead, defaultToLive, liveChanges, liveGroups, move, openLivePlan, prepareDraft, review, validName, type Assignment, type Duty, type History, type YearState } from "@/lib/group-years";
 import { loadHistory, manageYear } from "./actions";
 import { EditorCloseButton } from "@/components/editor-close-button";
 import { PeoplePicker } from "./people-picker";
@@ -86,10 +86,10 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
     returnGroup.current = null;
   }, [picking]);
   const [state, setState] = useState(initial);
-  const [draft, setDraft] = useState(() => prepareDraft(initial));
+  const [draft, setDraft] = useState(() => defaultToLive(initial) ? openLivePlan(initial) : prepareDraft(initial));
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<"" | "stale" | "denied" | "error" | "saved" | "live" | "restored">("");
+  const [notice, setNotice] = useState<"" | "stale" | "denied" | "error" | "saved" | "live" | "restored" | "revised">("");
   const [archive, setArchive] = useState<{ id: string; history: History } | null>(null);
   const [editing, edit] = useState<Assignment | null>(null);
   const [renaming, rename] = useState<string | null>(null);
@@ -99,12 +99,16 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
   const [moving, setMoving] = useState("");
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 5 } }));
   const [query, search] = useState("");
-  const year = state.year + 1;
+  const live = !!draft.liveIds;
+  const year = live ? state.year : state.year + 1;
+  const removed = live ? state.groups.filter(g => !draft.liveIds!.includes(g.id)) : [];
   const recovery = state.owner ? state.restore : null;
   const previous = state.year - 1;
   const source = state.archives.find(a => a.id === recovery?.archive && a.year === previous && a.final && !a.reversed && !a.beforeRestore);
   const reviewing = !!source && archive?.id === source.id;
   const result = review(state, draft);
+  const changes = live && dirty ? liveChanges(state, draft) : null;
+  const unchanged = changes && !changes.groups.length && !changes.moves.length && !removed.length && !result.changes.length;
   const people = new Map(state.members.map(p => [p.id,p]));
   const currentGroups = new Map(state.groups.map(g => [g.id,g.name]));
   const current = (id: string) => currentGroups.get(people.get(id)?.groupId ?? "");
@@ -119,17 +123,18 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
   const messages = { "": "", stale: conflict, error: failure,
     denied: text("전환 권한을 확인해 주세요.","Check your access."),
     saved: text("초안을 저장했습니다.","Draft saved."),
+    revised: t("planLiveDone"),
     restored: text(state.year+"년 순을 복원했습니다. "+year+"년 편성은 초안으로 남겨 두었습니다.",
       "Restored "+state.year+" groups. The "+year+" plan is saved as a draft."),
     live: text(state.year+"년 순으로 전환했습니다.",state.year+" groups are now live.") };
-  const pending = dirty || state.stale || !state.draft;
+  const pending = live ? !dirty : dirty || state.stale || !state.draft;
   const restoreWarning = dirty ? text("저장하지 않은 변경이 있습니다. 변경을 버리고 복원하려면 새로고침하세요.",
     "Unsaved changes. Reload to discard them before restoring.")
     : recovery?.blocked === "draft" ? text("다음 연도 초안이 이미 저장되어 있어 이전 편성으로 복원할 수 없습니다.",
       "A new draft is already saved. Restoring would overwrite it.")
     : recovery?.blocked === "changed" ? text("전환 후 명단이나 권한이 변경되어 일괄 복원이 중단됐습니다. 순 관리에서 현재 배정을 확인하세요.",
       "The roster or access changed after the switch. Check current assignments in Groups.") : "";
-  const eligible = result.ready && !pending && !busy;
+  const eligible = result.ready && !pending && !busy && !unchanged;
   const heldKey = "#hold";
   const choices = ["", ...draft.names, heldKey];
   const label = (name: string) => name === heldKey ? dutyLabel.hold : name || text("미배정","Unassigned");
@@ -150,6 +155,16 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
     setDraft(next);
     setDirty(true);
     setNotice("");
+  }
+  function switchPlan(current: boolean) {
+    if (busy || (dirty && !window.confirm(text("저장하지 않은 변경을 버릴까요?", "Discard unsaved changes?")))) return;
+    setDraft(current ? openLivePlan(state) : prepareDraft(state));
+    setDirty(false);
+    setNotice("");
+    search("");
+    setPicking(null);
+    setView("groups");
+    setConfirm("");
   }
   function apply(row: Assignment) {
     update(move(draft, row.id, row.group, row.duty));
@@ -173,10 +188,11 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
       else setNotice("error");
     } catch { setNotice("error"); } finally { setBusy(false); }
   }
-  async function submit(action: "save" | "activate" | "restore") {
+  async function submit(action: "save" | "activate" | "restore" | "revise") {
     const restoreRequest = source && reviewing && restoring && !restoreWarning && confirm === String(previous) && !preview
       ? { action: "restore" as const, archive: source.id, revision: state.revision, confirm } : null;
-    if (busy || (action === "activate" && (!eligible || confirm !== String(year) || preview))) return;
+    if (busy || (live && (action === "save" || action === "activate")) || (!live && action === "revise") ||
+        ((action === "activate" || action === "revise") && (!eligible || confirm !== String(year) || preview))) return;
     setBusy(true);
     setNotice("");
     try {
@@ -185,10 +201,12 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
       if (action === "restore") {
         if (!restoreRequest) return;
         next = await manageYear(restoreRequest);
+      } else if (action === "revise") {
+        next = await manageYear({ ...expected, action, confirm, groups: liveGroups(draft), rows: draft.rows });
       } else if (preview) {
         next = { ...state, names: draft.names, draft: draft.rows, savedAt: new Date().toISOString() };
       } else {
-        next = await manageYear(action === "save" ? { ...expected, action, ...draft } : { ...expected, action, confirm });
+        next = await manageYear(action === "save" ? { ...expected, action, names: draft.names, rows: draft.rows } : { ...expected, action, confirm });
       }
       if (typeof next === "string") {
         window.scrollTo(0,0);
@@ -197,10 +215,11 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
       }
       if (action !== "save") { setPicking(null); setView("groups"); search(""); }
       setState(next);
-      setDraft(prepareDraft(next));
+      setDraft(action === "activate" || action === "revise" ? openLivePlan(next) : prepareDraft(next));
       setDirty(false);
       if (action === "restore") setArchive(null);
-      setNotice(action === "save" ? "saved" : action === "restore" ? "restored" : "live");
+      setNotice(action === "save" ? "saved" : action === "restore" ? "restored" : action === "revise" ? "revised" : "live");
+      if (action !== "save") window.scrollTo(0,0);
     } catch { window.scrollTo(0,0); setNotice("error"); }
     finally { setBusy(false); setRestoring(false); check(false); setConfirm(""); }
   }
@@ -252,7 +271,7 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
         <HistoryIcon size={16} aria-hidden/>{t("planRecords")}<ChevronDown size={14} aria-hidden/>
         <select aria-label={text("편성 연도와 기록","Plan or archive")} disabled={busy}
           value={archive?.id ?? ""} onChange={event => void showArchive(event.target.value)}>
-          <option value="">{year}{text("년 편성 초안"," draft")}</option>
+          <option value="">{t(live ? "planLiveTab" : "planNextTab").replace("{year}",String(year))}</option>
           {state.archives.map(item => <option key={item.id} value={item.id}>
             {item.year} · {item.beforeRestore ? text("복원 직전","Before restore") : item.reversed ? text("복원 완료","Restored")
             : item.final ? text("전환 직전","At transition") : text("보관본","Snapshot")} · {date(item.date)}
@@ -263,11 +282,19 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
     <CollectionHeading eyebrow={selectedArchive ? "ARCHIVE" : "SMALL GROUPS"}
       title={selectedArchive ? t("planArchiveYear").replace("{year}",String(selectedArchive.year)) : t("planTitle").replace("{year}",String(year))}>
       {archive ? <button onClick={() => void showArchive("")}>{t("planBack")}</button> :
-        <small>{t("planCurrent").replace("{year}",String(state.year))}</small>}
+        !live && <small>{t("planCurrent").replace("{year}",String(state.year))}</small>}
     </CollectionHeading>
+    {!archive && state.groups.length > 0 && <div className={css.tabs+" "+css.years}>
+      <button disabled={busy} aria-pressed={live} onClick={() => !live && switchPlan(true)}>
+        {t("planLiveTab").replace("{year}",String(state.year))}
+      </button>
+      <button disabled={busy} aria-pressed={!live} onClick={() => live && switchPlan(false)}>
+        {t("planNextTab").replace("{year}",String(state.year + 1))}
+      </button>
+    </div>}
     {selectedArchive && <small>{date(selectedArchive.date)}</small>}
     <div role="status">{busy ? text("처리 중…","Working…") : messages[notice]}</div>
-    {source && recovery && <div className={css.recovery}>
+    {source && recovery && (!live || !!archive) && <div className={css.recovery}>
       {reviewing ? <>
         <div>
           <strong>{text(previous+"년 전환 직전 명단",previous+" final roster")}</strong>
@@ -282,12 +309,13 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
     </div>}
     {archive && <Archive history={archive.history}/>}
     <fieldset hidden={!!archive} disabled={busy || !!archive}>
-      {state.stale && <p className={css.warning}>{text("초안 저장 후 명단이 바뀌었습니다. 현재 대상자만 표시합니다. 배정과 역할을 다시 검토하고 저장하세요.",
+      {live && <p className={css.fine}>{t("planLiveHint")}</p>}
+      {!live && state.stale && <p className={css.warning}>{text("초안 저장 후 명단이 바뀌었습니다. 현재 대상자만 표시합니다. 배정과 역할을 다시 검토하고 저장하세요.",
         "Roster changed. Only current candidates are shown. Review placements and roles, then save again.")}</p>}
       {picking !== null || !draft.names.length ?
         <PeoplePicker key={picking ?? "start"} state={state} draft={draft} group={picking || undefined}
           cancel={draft.names.length ? () => openPicker(null) : undefined}
-          copy={!draft.names.length && state.groups.length ? () => start("current") : undefined}
+          copy={!live && !draft.names.length && state.groups.length ? () => start("current") : undefined}
           apply={next => { update(next); openPicker(null); search(""); setView("groups"); }} />
         : <>
         <div className={css.boardHead}>
@@ -302,7 +330,8 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
           </div>
           <div className={css.tools}>
             <button onClick={() => openPicker("")} disabled={draft.names.length >= 100}><Plus size={17}/>{t("planExtra")}</button>
-            <button aria-label={t("planReset")} title={t("planReset")} onClick={() => setResetting(true)}><RotateCcw size={17}/></button>
+            {live ? dirty && <button aria-label={t("planDiscard")} title={t("planDiscard")} onClick={() => switchPlan(true)}><RotateCcw size={17}/></button>
+              : <button aria-label={t("planReset")} title={t("planReset")} onClick={() => setResetting(true)}><RotateCcw size={17}/></button>}
           </div>
         </div>
         <div className={css.boardTools}>
@@ -341,7 +370,11 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
         </DndContext>
         </>
       }
-      {picking === null && draft.names.length > 0 && <div className={"editor-save-bar "+css.save}>
+      {live && dirty && picking === null && <div className={"editor-save-bar "+css.save}>
+        <button onClick={() => switchPlan(true)}>{t("planDiscard")}</button>
+        <button className={css.primary} disabled={!eligible} onClick={() => check(true)}>{t(unchanged ? "planNoEdit" : "planRevise")} <ArrowRight size={16}/></button>
+      </div>}
+      {!live && picking === null && draft.names.length > 0 && <div className={"editor-save-bar "+css.save}>
         <small>{dirty || state.stale ? t("planNotSaved") : state.savedAt ? t("planSaved")+" · "+date(state.savedAt) : t("planNew")}</small>
         <div className={css.tools}>
           {(pending || !eligible) && <button className={pending ? css.primary : ""} onClick={() => void submit("save")} disabled={!dirty && !state.stale}>
@@ -365,15 +398,16 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
         if (!validName(draft.names.filter(n => n !== renaming),name)) {
           window.alert(text("중복되거나 사용할 수 없는 순 이름입니다.","Choose a different, unique group name.")); return;
         }
-        update({ names: draft.names.map(n => n === renaming ? name : n),
+        update({ ...draft, names: draft.names.map(n => n === renaming ? name : n),
           rows: draft.rows.map(row => row.group === renaming ? { ...row, group: name } : row) });
         rename(null);
       }}>
         <label>{text("순 이름","Group name")}<input required maxLength={60} name="name" defaultValue={renaming}/></label>
         <div className={css.bar}>
           <button type="button" className={css.warning} onClick={() => {
-            if (!window.confirm(t("planRemoveHint"))) return;
+            if (!window.confirm(t(live ? "planLiveRemove" : "planRemoveHint"))) return;
             update({ names: draft.names.filter(n => n !== renaming),
+              liveIds: draft.liveIds?.filter((_,i) => draft.names[i] !== renaming),
               rows: draft.rows.map(row => row.group === renaming ? changeDestination(row,"") : row) });
             rename(null);
           }}>{t("planRemove")}</button>
@@ -396,7 +430,7 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
       {!canLead(selected,"assistant") && <p>{text("기존 권한과 교적 상태에 따라 선택할 수 있는 역할이 제한됩니다.",
         "Role options depend on existing access and membership status.")}</p>}
       <button className={css.primary} disabled={!canLead(selected,editing.duty) || (!!leaderConflict && editing.duty === "staff")} onClick={() => apply(editing)}>
-        <Check size={16}/>{text("초안에 적용","Apply to draft")}</button>
+        <Check size={16}/>{live ? t("planLiveApply") : text("초안에 적용","Apply to draft")}</button>
     </Dialog>}
     {restoring && reviewing && recovery && archive && <Dialog title={text("이전 순 편성 복원","Restore previous groups")}
       close={() => { setRestoring(false); setConfirm(""); }}>
@@ -421,23 +455,48 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
         {text(previous+"년 순으로 복원","Restore "+previous+" groups")}
       </button>
     </Dialog>}
-    {checking && <Dialog title={text("일괄 전환 검토","Review transition")} close={() => { check(false); setConfirm(""); }}>
-      <p>{state.year} → {year} · {draft.names.length}{text("개 순"," groups")}</p>
-      {draft.names.map(name => <p key={name}><b>{name}</b> · {draft.rows.filter(r => r.group === name)
-        .map(r => people.get(r.id)?.name+" ("+dutyLabel[r.duty]+")").join(", ")}</p>)}
-      {!!result.held && <p>{dutyLabel.hold} · {draft.rows.filter(r => r.duty === "hold").map(r => people.get(r.id)?.name).join(", ")}</p>}
-      <p>{text("권한 변경","Access changes")} · {result.changes.map(r => people.get(r.id)?.name+" → "+dutyLabel[r.duty === "hold" ? "member" : r.duty]).join(", ") || "–"}</p>
+    {checking && <Dialog title={live ? t("planRevise") : text("일괄 전환 검토","Review transition")} close={() => { check(false); setConfirm(""); }}>
+      <p>{!live && state.year+" → "}{year} · {draft.names.length}{text("개 순"," groups")}</p>
+      {!!removed.length && <p className={css.warning}>{t("planRemoved")} · {removed.map(g => g.name).join(", ")}</p>}
+      {changes?.groups.map(g => <p key={g.name}>{g.id ? currentGroups.get(g.id)+" → " : "+ "}{g.name}</p>)}
+      {changes?.moves.map(row => {
+        const person = people.get(row.id)!;
+        const same = row.group === current(row.id);
+        return <div className={css.roleChange} key={row.id}>
+          <span>{person.name}{(nameCounts.get(person.name) ?? 0) > 1 && " · "+row.id.slice(0,6)}</span>
+          <span>{same ? row.group+" · "+dutyLabel[row.duty] : (current(row.id) ?? dutyLabel.hold)+" → "+(row.group || dutyLabel.hold)}</span>
+        </div>;
+      })}
+      <h3>{text("권한 변경","Access changes")} · {result.changes.length}</h3>
+      <small>{t("planLeaderAccess")}</small>
+      {result.changes.map(r => {
+        const person = people.get(r.id)!;
+        return <div key={r.id} className={css.roleChange}>
+          <span>{person.name}{(nameCounts.get(person.name) ?? 0) > 1 && " · "+r.id.slice(0,6)}</span>
+          <span>{dutyLabel[person.role as "member" | "staff" | "assistant"]} → {dutyLabel[r.duty === "hold" ? "member" : r.duty]}</span>
+        </div>;
+      })}
+      <details open={!live}>
+        <summary>{t("planFullRoster")}</summary>
+        {draft.names.map(name => <p key={name}><b>{name}</b> · {draft.rows.filter(r => r.group === name)
+          .map(r => people.get(r.id)?.name+" ("+dutyLabel[r.duty]+")").join(", ")}</p>)}
+        {!!result.held && <p>{dutyLabel.hold} · {draft.rows.filter(r => r.duty === "hold").map(r => people.get(r.id)?.name).join(", ")}</p>}
+      </details>
       {draft.rows.some(r => r.duty === "staff" && people.get(r.id)?.role === "welcome") &&
         <p>{text("웰컴팀원은 순장으로 배정해도 웰컴팀 권한을 유지합니다. 순원 정보 수정과 출석 체크 권한은 추가되지 않습니다.",
           "Welcome team members keep their existing access when assigned as leaders. They cannot edit group members or mark attendance.")}</p>}
-      <p>{text("기존 순은 보관되고 비활성 등 편성 제외 인원의 기존 순 연결이 해제됩니다. 출석 기록과 공동체 리더 그룹은 유지됩니다.",
+      {live ? <>
+        {state.draft && <p>{t("planFutureWarning")}</p>}
+        <p className={css.warning}>{t("planLiveWarning")}</p>
+      </> : <><p>{text("기존 순은 보관되고 비활성 등 편성 제외 인원의 기존 순 연결이 해제됩니다. 출석 기록과 공동체 리더 그룹은 유지됩니다.",
         "Old groups will be archived. Excluded records will lose their old group link. Attendance and the community leadership group stay intact.")} ({state.excluded})</p>
       <p className={css.warning}>{text("즉시 적용됩니다. 전환 후 명단·권한이 바뀌거나 다음 초안을 저장하면 일괄 복원이 제한됩니다.","Changes apply immediately. Roster or access changes and new drafts can prevent restoring.")}</p>
-      <label>{text("전환하려면 입력하세요","Type to confirm")} · {year}
+      </>}
+      <label>{live ? t("planReviewYear") : text("전환하려면 입력하세요","Type to confirm")} · {year}
         <input value={confirm} onChange={event => setConfirm(event.target.value)} inputMode="numeric" autoComplete="off"/>
       </label>
-      <button className={css.primary} disabled={!eligible || !!preview || confirm !== String(year)} onClick={() => void submit("activate")}>
-        {text("일괄 전환","Switch groups")}</button>
+      <button className={css.primary} disabled={!eligible || !!preview || confirm !== String(year)} onClick={() => void submit(live ? "revise" : "activate")}>
+        {live ? t("planReconfirm") : text("일괄 전환","Switch groups")}</button>
     </Dialog>}
   </div>;
 }

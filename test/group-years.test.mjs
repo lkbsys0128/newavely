@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { appModuleLoader } from "./helpers/load-app-module.mjs";
+import { migrationGuard } from "../scripts/migration-guard.mjs";
 
 const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");
 
@@ -47,6 +48,12 @@ test("year archive, protected roles, stale drafts and atomic transition", {timeo
     assert.equal(schema.indexOf(saveGuard),schema.lastIndexOf(saveGuard));
     const planBefore=await get("to_jsonb(p) from app_private.group_year_plan p");
     await db.transaction(tx=>tx.exec(saveGuard));
+    const revisionFile="139_revise_group_year.sql";
+    const reviseSql=read("db/"+revisionFile);
+    assert.ok(reviseSql.startsWith(migrationGuard(revisionFile)));
+    assert.ok(schema.includes(reviseSql.slice(migrationGuard(revisionFile).length).trim()));
+    await db.exec("create schema supabase_migrations; create table supabase_migrations.schema_migrations(version text primary key,name text,statements text[])");
+    await db.transaction(tx=>tx.exec(reviseSql));
     assert.deepEqual(await get("to_jsonb(p) from app_private.group_year_plan p"),planBefore);
     // PGlite alone accepts an UPDATE without a WHERE clause. Check the installed SQL too.
     const body=await get("prosrc from pg_proc where oid='app_private.manage_group_year(int,uuid,text,text,jsonb,text,text[])'::regprocedure");
@@ -56,7 +63,8 @@ test("year archive, protected roles, stale drafts and atomic transition", {timeo
       assert.equal(await get("has_function_privilege($1,'app_private.manage_group_year(int,uuid,text,text,jsonb,text,text[])','EXECUTE')",[role]),false);
       assert.equal(await get("has_function_privilege($1,'app_private.group_restore_basis(jsonb,jsonb)','EXECUTE')",[role]),false);
     }
-    for (const signature of ["restore_group_year(uuid,uuid,text)","read_group_year(uuid)", "manage_group_year(int,uuid,text,text,jsonb,text,text[])"]) {
+    for (const signature of ["restore_group_year(uuid,uuid,text)","read_group_year(uuid)", "manage_group_year(int,uuid,text,text,jsonb,text,text[])",
+      "revise_group_year(int,uuid,text,text,jsonb,jsonb)"]) {
       for (const role of ["anon","authenticated","service_role"]) {
         assert.equal(await get("has_function_privilege($1,$2,'EXECUTE')",[role,signature]),role==="authenticated");
       }
@@ -200,10 +208,11 @@ test("year archive, protected roles, stale drafts and atomic transition", {timeo
     const second=await undo(again);
     assert.equal(second.archives.length,5);
     // A welcome leader keeps the same account access through activation and rollback.
-    const welcomeRows=rows.map(r=>r.id===student?{...r,duty:"member"}:r.id===other?{...r,duty:"staff"}:r);
+    const welcomeRows=rows.map(r=>r.id===student||r.id===old?{...r,duty:"member"}:r.id===other?{...r,duty:"staff"}:r);
     const welcomeDraft=await save(second,welcomeRows);
     const welcomeYear=await activate(welcomeDraft);
     assert.equal(welcomeYear.groups[0].leaderId,other);
+    assert.equal(welcomeYear.members.find(m=>m.id===old).role,"member");
     assert.equal(welcomeYear.members.find(m=>m.id===other).groupId,welcomeYear.groups[0].id);
     assert.equal(welcomeYear.members.find(m=>m.id===other).role,"welcome");
     assert.equal(welcomeYear.restore.changes.some(c=>c.name==="Person 4"),false);
@@ -212,6 +221,7 @@ test("year archive, protected roles, stale drafts and atomic transition", {timeo
     await login(owner);
     const restored=await undo(welcomeYear);
     assert.equal(restored.groups[0].leaderId,old);
+    assert.equal(restored.members.find(m=>m.id===old).role,"staff");
     assert.equal(restored.members.find(m=>m.id===other).role,"welcome");
     assert.deepEqual(restored.draft,welcomeRows);
     await db.query("update members set status='new' where id=$1",[other]);
@@ -224,6 +234,60 @@ test("year archive, protected roles, stale drafts and atomic transition", {timeo
     await assert.rejects(undo(future),/stale/);
     await assert.rejects(undo(third),/stale/);
     assert.deepEqual((await view()).draft,rows);
+    const {openLivePlan,liveGroups,defaultToLive,review}=appModuleLoader()("src/lib/group-years.ts");
+    assert.equal(defaultToLive(third),true);
+    assert.equal(defaultToLive(future),false);
+    const reopened=openLivePlan(future);
+    const {liveChanges}=appModuleLoader()("src/lib/group-years.ts");
+    assert.equal(liveChanges(future,reopened).moves.length,0);
+    const byId=(a,b)=>a.id.localeCompare(b.id);
+    assert.deepEqual(structuredClone(reopened.rows).sort(byId), [...rows].sort(byId));
+    const live=liveGroups(reopened);
+    const revise=(s,assignments,groups=live,confirm="2027")=>get("revise_group_year($1,$2,$3,$4,$5,$6)",
+      [s.year,s.revision,s.basis,confirm,JSON.stringify(groups),JSON.stringify(assignments)]);
+    const changed=rows.map(r=>r.id===student?{...r,duty:"member"}:r.id===old?{...r,duty:"staff"}:r);
+    assert.equal(liveChanges(future,{...reopened,rows:changed}).moves.length,2);
+    await login(student);
+    await assert.rejects(revise(future,changed),/forbidden/);
+    await login(admin);
+    assert.equal(review({...future,owner:false},{...reopened,rows:changed}).ready,true);
+    await assert.rejects(revise(future,changed.map(r=>r.id===owner?{...r,group:"",duty:"hold"}:r)),/owner required/);
+    await assert.rejects(revise(future,changed,live,"2028"),/invalid/);
+    await assert.rejects(revise(future,changed,[{name:"A",id:oldGroup}]),/invalid/);
+    await assert.rejects(revise(future,changed.slice(1)),/invalid/);
+    await assert.rejects(revise(future,changed.map(r=>r.id===old?{...r,duty:"member"}:r)),/invalid leader/);
+    await assert.rejects(revise({...future,basis:"old"},changed),/stale/);
+    const revised=await revise(future,changed);
+    assert.equal(revised.year,2027);
+    assert.equal(revised.groups[0].id,third.groups[0].id);
+    assert.equal(revised.groups[0].leaderId,old);
+    assert.equal(revised.members.find(m=>m.id===student).role,"member");
+    assert.equal(revised.members.find(m=>m.id===old).role,"staff");
+    assert.equal(revised.members.find(m=>m.id===other).role,"welcome");
+    assert.equal(revised.members.find(m=>m.id===owner).role,"owner");
+    assert.deepEqual(revised.archives,third.archives);
+    assert.deepEqual(revised.draft,rows);
+    assert.equal(revised.stale,true);
+    await assert.rejects(revise(future,rows),/stale/);
+    await login(student);
+    await get("my_group_prayers($1,$1,'group_prayer_share',$2)",[student,{scope:(await prayers()).scope,consent:true,body:"stay private"}]);
+    await login(owner);
+    const split=changed.map(r=>r.id===student?{...r,duty:"staff",group:"B"}:r);
+    const expanded=await revise(revised,split,[...live,{name:"B",id:null}]);
+    assert.equal(expanded.groups.length,2);
+    assert.equal(expanded.groups.find(g=>g.name==="A").leaderId,old);
+    assert.equal(expanded.members.find(m=>m.id===old).role,"staff");
+    await login(student);
+    assert.equal((await prayers()).items.length,0);
+    await login(owner);
+    const united=await revise(expanded,changed);
+    assert.equal(united.groups.length,1);
+    assert.equal(united.groups[0].id,third.groups[0].id);
+    await login(student);
+    assert.equal((await prayers()).items.length,0);
+    await db.exec("reset role");
+    assert.equal(await get("count(*)::int from attendance_records where note='private'"),1);
+    assert.equal(await get("count(*)::int from audit_logs where action='groups.year.revise'"),3);
   } finally {await db.close();}
 });
 
@@ -270,6 +334,14 @@ test("restore posts only the selected closing, plan version and typed year", asy
   result={error:{code:"42501"}};
   assert.equal(await manageYear(input),"denied");
   assert.deepEqual(invalidations,[["/","layout"]]);
+  result={data:{year:2027}};
+  const revision={action:"revise",year:2027,confirm:"2027",basis:"a".repeat(32),revision:crypto.randomUUID(),
+    groups:[{id:crypto.randomUUID(),name:"A"}],rows:[{id:crypto.randomUUID(),group:"A",duty:"staff"}]};
+  assert.equal(await manageYear({...revision,confirm:""}),"error");
+  assert.equal((await manageYear(revision)).year,2027);
+  assert.equal(calls.at(-1)[0],"revise_group_year");
+  assert.deepEqual(structuredClone(calls.at(-1)[1]),{p_year:2027,p_revision:revision.revision,p_basis:revision.basis,
+    p_groups:revision.groups,p_rows:revision.rows,p_confirm:"2027"});
 });
 
 test("selecting leaders creates one distinct group each, without changing live members or prior drafts", () => {

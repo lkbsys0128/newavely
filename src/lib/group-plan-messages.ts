@@ -1,4 +1,13 @@
 export const planKo = {
+  planFullRoster: "전체 편성 명단",
+  planLiveTab: "{year}년 현재 편성", planNextTab: "{year}년 초안", planRevise: "변경 검토", planReconfirm: "변경 확정",
+  planLiveHint: "변경 확정 전까지 현재 순과 권한은 그대로 유지됩니다.",
+  planLiveDone: "현재 순 편성을 업데이트했습니다.", planDiscard: "변경 취소",
+  planLiveWarning: "확정하면 소속과 역할이 즉시 변경됩니다. 이동한 사람은 이전 순의 기도제목을 볼 수 없으며, 전년도 일괄 복원이 제한됩니다.",
+  planFutureWarning: "다음 해 초안은 유지됩니다. 전환 전에 다시 검토하고 저장하세요.",
+  planLeaderAccess: "순장·부순장을 이어 맡지 않으면 일반 멤버로 변경됩니다. 별도 운영 역할과 개별 권한은 유지됩니다.",
+  planRemoved: "해체할 순", planLiveRemove: "이 순을 해체 목록에 넣고 순원을 미배정으로 옮길까요? 변경 확정 전까지는 반영되지 않습니다.",
+  planLiveApply: "수정안에 적용", planReviewYear: "확정할 연도를 입력하세요", planNoEdit: "변경 사항 없음",
   planTitle: "{year}년 순 편성", planCurrent: "{year}년 운영 중", planRecords: "보관 기록",
   planChoose: "순장을 먼저 선택하세요", planExtra: "순장 추가", planPickHint: "순장 한 명당 순이 하나씩 생깁니다. 이름은 나중에 바꿀 수 있어요.",
   planCopy: "현재 순 복사", planReset: "다시 시작", planAll: "전체", planLeaders: "현재 순장",
@@ -19,6 +28,15 @@ export const planKo = {
 } as const;
 
 export const planEn: Record<keyof typeof planKo, string> = {
+  planFullRoster: "Full roster",
+  planLiveTab: "{year} live groups", planNextTab: "{year} draft", planRevise: "Review changes", planReconfirm: "Confirm changes",
+  planLiveHint: "Assignments and access stay unchanged until you confirm.",
+  planLiveDone: "Live groups updated.", planDiscard: "Discard edits",
+  planLiveWarning: "Changes take effect immediately. Members who move lose access to their previous group's prayers. Restoring the previous year may be blocked.",
+  planFutureWarning: "The next draft is preserved. Review and save it again before switching.",
+  planLeaderAccess: "Outgoing leaders and deputies return to member access unless reassigned. Other operational roles and individual grants are preserved.",
+  planRemoved: "Groups to disband", planLiveRemove: "Mark this group for removal and unassign its members? This only takes effect when confirmed.",
+  planLiveApply: "Apply edit", planReviewYear: "Enter the year to confirm", planNoEdit: "No changes",
   planTitle: "{year} groups", planCurrent: "{year} live", planRecords: "Archives",
   planChoose: "Choose your leaders", planExtra: "Add leaders", planPickHint: "Each leader gets a group. You can rename the groups later.",
   planCopy: "Copy live groups", planReset: "Start over", planAll: "All", planLeaders: "Current leaders",

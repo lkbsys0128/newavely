@@ -5,7 +5,7 @@ type Group = { id: string; name: string; leaderId: string | null; leaderName: st
 export type History = { groups: (Group & { rate: number | null })[]; members: Omit<Person, "status">[] };
 export type Duty = "staff" | "assistant" | "member" | "hold";
 export type Assignment = { id: string; group: string; duty: Duty };
-export type Draft = { names: string[]; rows: Assignment[] };
+export type Draft = { names: string[]; rows: Assignment[]; liveIds?: (string | null)[] };
 type GroupRole = "staff" | "assistant" | "member";
 export type Recovery = {
   archive: string; excluded: number; unassigned: number; blocked: "draft" | "changed" | null;
@@ -59,6 +59,35 @@ export function move(draft: Draft, id: string, group: string, duty: Duty): Draft
   return { ...draft, rows: draft.rows.map(row => row.id === id ? { id, group, duty } : row) };
 }
 
+export function openLivePlan(data: YearState): Draft {
+  const draft = prepareDraft(data, "current");
+  return { names: draft.names, liveIds: data.groups.map(g => g.id),
+    rows: draft.rows.map(row => row.group ? row : { ...row, duty: "hold" }) };
+}
+
+export function defaultToLive(data: YearState) {
+  return data.groups.length > 0 && !data.draft &&
+    data.archives.some(a => a.year === data.year - 1 && a.final && !a.reversed && !a.beforeRestore);
+}
+
+export function liveGroups(draft: Draft) {
+  return draft.names.map((name, index) => ({ name, id: draft.liveIds?.[index] ?? null }));
+}
+
+export function liveChanges(data: YearState, draft: Draft) {
+  const before = new Map(data.groups.map(g => [g.id,g]));
+  const after = new Map(liveGroups(draft).map(g => [g.name,g.id]));
+  const members = new Map(data.members.map(m => [m.id,m]));
+  const groups = liveGroups(draft).filter(g => !g.id || g.name !== before.get(g.id)?.name);
+  const moves = draft.rows.filter(row => {
+    const member = members.get(row.id)!;
+    if (!row.group) return !!member.groupId;
+    const id = after.get(row.group);
+    return !id || id !== member.groupId || (before.get(id)?.leaderId === row.id) !== (row.duty === "staff");
+  });
+  return { groups, moves };
+}
+
 export function review(data: YearState, draft: Draft) {
   const people = new Map(data.members.map(person => [person.id, person]));
   const leaders = draft.names.filter(name => draft.rows.filter(a => a.group === name && a.duty === "staff").length !== 1);
@@ -75,6 +104,11 @@ export function review(data: YearState, draft: Draft) {
   });
   const ownerOnly = !data.owner && draft.rows.some(a => {
     const person = people.get(a.id);
+    if (draft.liveIds && person?.role === "owner") {
+      const target = draft.liveIds[draft.names.indexOf(a.group)] ?? null;
+      const leading = data.groups.some(g => g.id === person.groupId && g.leaderId === a.id);
+      return (a.group ? !target || target !== person.groupId : !!person.groupId) || leading !== (a.duty === "staff");
+    }
     return person?.role === "owner" && (person.groupId || a.duty !== "hold");
   });
   return { leaders, missing, held, invalid, ownerOnly, changes,
@@ -98,12 +132,12 @@ export function addLeaderGroups(draft: Draft, members: Person[], ids: string[]):
     names.push(group);
     rows.set(id, { id, group, duty: "staff" });
   }
-  return { names, rows: [...rows.values()] };
+  return { ...draft, names, rows: [...rows.values()] };
 }
 
 export function assignMembers(draft: Draft, group: string, ids: string[]): Draft {
   if (!draft.names.includes(group)) return draft;
   const selected = new Set(ids);
-  return { ...draft, rows: draft.rows.map(row => selected.has(row.id) && !row.group && row.duty === "member"
-    ? { ...row, group } : row) };
+  return { ...draft, rows: draft.rows.map(row => selected.has(row.id) && !row.group && (row.duty === "member" || draft.liveIds)
+    ? { ...row, group, duty: "member" } : row) };
 }
