@@ -2,21 +2,17 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
-import ts from "typescript";
 import { loadTsModule } from "./load-ts-module.mjs";
 import { appModuleLoader } from "./helpers/load-app-module.mjs";
 
 const { seasonalBootstrapScript } = loadTsModule("../src/lib/seasonal-theme.ts");
 
 const layout = readFileSync(new URL("../src/app/layout.tsx", import.meta.url), "utf8");
-const toggle = readFileSync(new URL("../src/components/theme-toggle.tsx", import.meta.url), "utf8");
-const bootstrap = layout.match(/const themeScript = `([\s\S]*?)`;/)[1];
-const initial = ts.transpileModule(toggle.match(/function getInitialTheme\([^)]*\): Theme \{[\s\S]*?\n\}/)[0], {
-  compilerOptions: { target: ts.ScriptTarget.ES2022 },
-}).outputText;
+const { themeBootstrapScript, themeKeys } = loadTsModule("../src/lib/theme-preference.ts");
+const bootstrap = themeBootstrapScript();
 
-test("first paint and toggle override saved modes only during the Seattle New Year period", () => {
-  assert.ok(layout.indexOf("__html: seasonalBootstrapScript") < layout.indexOf("__html: themeScript"));
+test("holiday defaults override older preferences only during the Seattle New Year period", () => {
+  assert.ok(layout.indexOf("__html: seasonalBootstrapScript") < layout.indexOf("__html: themeBootstrapScript()"));
   for (const [instant, holiday] of [
     ["2026-12-29T07:59:59Z", null],
     ["2026-12-29T08:00:00Z", "dark"],
@@ -42,58 +38,108 @@ test("first paint and toggle override saved modes only during the Seattle New Ye
       const expected = holiday ?? (saved === "light" ? "light" : "dark");
       assert.equal(document.documentElement.dataset.theme, expected);
       assert.equal(document.documentElement.style.colorScheme, expected);
-      assert.equal(vm.runInNewContext(`${initial}; getInitialTheme()`, { document, window: { localStorage }, storageKey: "newavely-theme" }), expected);
     }
   }
-  assert.equal(vm.runInNewContext(`${initial}; getInitialTheme()`), "dark");
-  assert.match(toggle, /useState<Theme>\("dark"\)/);
 });
 
-test("holiday toggles are temporary and the original preference returns on January 2", () => {
-  const root = { dataset: { holidayScheme: "dark" }, style: {} };
-  let saved = "light";
-  const writes = [];
-  const localStorage = {
-    getItem: () => saved,
-    setItem(key, value) { writes.push([key, value]); saved = value; },
+function mount(phase, localStorage, preview = "") {
+  const root = { dataset: { holidayScheme: phase, seasonPreview: preview ? "true" : "false" }, style: {} };
+  const listeners = new Map();
+  const globals = {
+    document: { documentElement: root }, localStorage,
+    location: { pathname: "/", search: preview }, URLSearchParams,
+    window: {
+      addEventListener: (name, handler) => listeners.set(name, handler),
+      removeEventListener: name => listeners.delete(name),
+    },
+    MutationObserver: class {
+      constructor(callback) { this.sync = callback; }
+      observe(target, options) {
+        assert.equal(target, root);
+        assert.equal(options.attributeFilter[0], "data-holiday-scheme");
+        listeners.set("phase", this.sync);
+      }
+      disconnect() { listeners.delete("phase"); }
+    },
   };
-  let current, effect, sync;
-  const { useThemeSetting } = appModuleLoader({
+  vm.runInNewContext(bootstrap, globals);
+  const firstPaint = root.dataset.theme;
+  const choice = { current: undefined };
+  let current, effect;
+  const { useThemeSetting: renderHook } = appModuleLoader({
     mocks: {
       react: {
-        useRef: () => ({ current: null }),
+        useRef: () => choice,
         useState: initial => [current ?? initial, next => { current = next; }],
         useEffect: fn => { effect = fn; },
       },
       "@/components/language-provider": {},
     },
-    globals: {
-      document: { documentElement: root }, window: { localStorage },
-      MutationObserver: class {
-        constructor(callback) { sync = callback; }
-        observe(target, options) {
-          assert.equal(target, root);
-          assert.equal(options.attributeFilter[0], "data-holiday-scheme");
-        }
-        disconnect() {}
-      },
-    },
+    globals,
   })("src/components/theme-toggle.tsx");
-  useThemeSetting();
+  renderHook();
   const cleanup = effect();
-  assert.equal(current, "dark");
-  useThemeSetting().toggleTheme();
-  assert.equal(root.dataset.theme, "light");
-  root.dataset.holidayScheme = "light";
-  sync();
-  useThemeSetting().toggleTheme();
-  assert.equal(root.dataset.theme, "dark");
+  assert.equal(current, firstPaint);
+  function expect(theme) {
+    assert.equal(root.dataset.theme, theme);
+    assert.equal(root.style.colorScheme, theme);
+    assert.equal(current, theme);
+  }
+  return {
+    expect,
+    toggle: () => renderHook().toggleTheme(),
+    advance(next) { root.dataset.holidayScheme = next; listeners.get("phase")(); },
+    close() { cleanup(); assert.equal(listeners.size, 0); },
+  };
+}
+
+test("holiday switches survive reload and the next scene starts with its own default", () => {
+  const values = new Map([[themeKeys.preference, "dark"]]);
+  const storage = { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value) };
+  const eve = mount("dark", storage);
+  eve.toggle();
+  eve.expect("light");
+  eve.close();
+  const reopened = mount("dark", storage);
+  reopened.expect("light");
+  reopened.toggle();
+  reopened.expect("dark");
+  reopened.advance("light");
+  reopened.expect("light");
+  assert.equal(values.get(themeKeys.preference), "dark");
+  reopened.toggle();
+  reopened.expect("dark");
+  reopened.close();
+  const dawn = mount("light", storage);
+  dawn.expect("dark");
+  dawn.toggle();
+  dawn.expect("light");
+  dawn.advance("none");
+  dawn.expect("light");
+  dawn.close();
+  mount("none", storage).expect("light");
+});
+
+test("a forced preview never replaces the real preference, and storage errors allow manual changes", () => {
+  const writes = [];
+  const preview = mount("light", {
+    getItem: key => key === themeKeys.preference ? "dark" : "light",
+    setItem: (...args) => writes.push(args),
+  }, "?newYear=dawn");
+  preview.expect("light");
+  preview.toggle();
+  preview.expect("dark");
+  preview.close();
   assert.deepEqual(writes, []);
-  root.dataset.holidayScheme = "none";
-  sync();
-  assert.equal(current, "light");
-  assert.equal(root.style.colorScheme, "light");
-  useThemeSetting().toggleTheme();
-  assert.deepEqual(writes, [["newavely-theme", "dark"]]);
-  cleanup();
+  const blocked = () => { throw new Error("blocked"); };
+  const page = mount("dark", { getItem: blocked, setItem: blocked });
+  page.toggle();
+  page.expect("light");
+  page.toggle();
+  page.advance("light");
+  page.expect("light");
+  page.toggle();
+  page.advance("none");
+  page.expect("dark");
+  page.close();
 });

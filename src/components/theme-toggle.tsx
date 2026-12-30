@@ -3,27 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { Moon, Sun } from "lucide-react";
-
-type Theme = "light" | "dark";
-
-const storageKey = "newavely-theme";
-
-function getInitialTheme(sessionChoice: Theme | null = null): Theme {
-  if (typeof window === "undefined") {
-    return "dark";
-  }
-
-  const { holidayScheme } = document.documentElement.dataset;
-  if (holidayScheme === "light" || holidayScheme === "dark") return holidayScheme;
-  if (sessionChoice) return sessionChoice;
-
-  try {
-    const savedTheme = window.localStorage.getItem(storageKey);
-    if (savedTheme === "light" || savedTheme === "dark") return savedTheme;
-  } catch {}
-
-  return "dark";
-}
+import { readNewYearPreview } from "@/lib/seasonal-theme";
+import { preferredTheme, themeKeys, type Theme } from "@/lib/theme-preference";
 
 function applyTheme(theme: Theme) {
   document.documentElement.dataset.theme = theme;
@@ -33,11 +14,11 @@ function applyTheme(theme: Theme) {
 export function useThemeSetting() {
   const [theme, setTheme] = useState<Theme>("dark");
 
-  const sessionChoice = useRef<Theme | null>(null);
+  const sessionChoice = useRef<{ theme: Theme; phase?: string } | undefined>(undefined);
 
   useEffect(() => {
     function sync() {
-      const next = getInitialTheme(sessionChoice.current);
+      const next = preferredTheme(themeKeys, Boolean(readNewYearPreview()), sessionChoice.current);
       setTheme(next);
       applyTheme(next);
     }
@@ -45,21 +26,31 @@ export function useThemeSetting() {
     // Reuse the seasonal clock for midnight and resumed tabs.
     const observer = new MutationObserver(sync);
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-holiday-scheme"] });
-    return () => observer.disconnect();
+    function onStorage(event: StorageEvent) {
+      if (event.key !== null && event.key !== themeKeys.preference && event.key !== themeKeys.override) return;
+      sessionChoice.current = undefined;
+      sync();
+    }
+    window.addEventListener("storage", onStorage);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("storage", onStorage);
+    };
   }, []);
 
   function toggleTheme() {
     const nextTheme = theme === "dark" ? "light" : "dark";
     setTheme(nextTheme);
     applyTheme(nextTheme);
-    // A holiday toggle lasts until reload or midnight. Keep the usual choice intact.
-    const { holidayScheme } = document.documentElement.dataset;
-    if (holidayScheme === "light" || holidayScheme === "dark") return;
+    if (readNewYearPreview()) return;
+    const phase = document.documentElement.dataset.holidayScheme;
     try {
-      window.localStorage.setItem(storageKey, nextTheme);
-      sessionChoice.current = null;
+      localStorage.setItem(themeKeys.preference, nextTheme);
+      // Only an explicit choice during this phase overrides its first-visit default.
+      if (phase === "light" || phase === "dark") localStorage.setItem(themeKeys.override, phase);
+      sessionChoice.current = undefined;
     } catch {
-      sessionChoice.current = nextTheme;
+      sessionChoice.current = { theme: nextTheme, phase };
     }
   }
 
