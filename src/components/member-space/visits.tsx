@@ -1,5 +1,6 @@
 "use client";
 
+import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Clock3, Minus, X } from "lucide-react";
@@ -52,7 +53,7 @@ export function VisitHistory({ records, newer = false, change, pending }: {
   return <section className={styles.visits} lang={locale}>
     <header>
       <Link href="/space"><ChevronLeft size={16} aria-hidden />{t("mxSpace")}</Link>
-      <h1 ref={heading} tabIndex={-1}>{t("mxVisits")}</h1>
+      <h1 ref={heading} tabIndex={-1}>{t("mxVisits")}<TitleHelp /></h1>
     </header>
     {!page ? pending : !page.size ? <p>{t("mxEmptyVisits")}</p> : <>
       <div className={styles.legend}>

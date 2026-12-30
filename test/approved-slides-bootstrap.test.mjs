@@ -17,6 +17,6 @@ test("complete Newavely bootstrap creates the disabled slides queue without a li
        (select count(*)::int from public.nw_slide_jobs_v2) jobs,
        has_table_privilege('authenticated','public.nw_slide_jobs_v2','select') member_access,
        has_table_privilege('service_role','public.nw_slide_jobs_v2','insert') server_insert`);
-    assert.deepEqual(check.rows,[{routes:0,routines:8,jobs:0,member_access:false,server_insert:true}]);
+    assert.deepEqual(check.rows,[{routes:0,routines:10,jobs:0,member_access:false,server_insert:true}]);
   }finally{await db.close()}
 });

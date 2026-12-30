@@ -1,5 +1,6 @@
 "use client";
 
+import { TitleHelp } from "@/components/page-help-button";
 import { useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { ChevronDown } from "lucide-react";
 import type { Viewer } from "@/lib/member-space";
@@ -32,7 +33,7 @@ export function PrayerMasthead({ meeting, children, sharing = false }: { meeting
   return <header className="web-bulletin-masthead prayer-masthead" lang={locale}>
     <div className="web-bulletin-title">
       <div className="reader-title-bar">
-        <h1>{t("prayer")}</h1>
+        <h1>{t("prayer")}<TitleHelp /></h1>
         {children}
       </div>
       <p className="web-bulletin-date"><EditionDate date={meeting.event_date} inline /></p>

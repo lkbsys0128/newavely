@@ -200,6 +200,8 @@ async function workspace(b:Input,w:Week,version:string,user:string){
  }catch{return fail("REVIEW",409)}
  const fingerprint=await hash(JSON.stringify(["board-v2",lane,date,w.revision,version,id]));
  if(!hasSender())return fail("SETUP",503);
+ const ready=await db.rpc("nw_slides_v2_transport_ready",{p_lane:lane,p_transport:route.transport});
+ if(ready.error||ready.data!==true)return fail("SETUP",503);
  const bucketCheck=await db.storage.getBucket(bucket);if(!bucketCheck.data||bucketCheck.data.public)return fail("BUCKET",503);
  const pair=await crypto.subtle.generateKey({name:"RSA-OAEP",hash:"SHA-256",modulusLength:2048,publicExponent:new Uint8Array([1,0,1])},true,["encrypt","decrypt"]);
  const pub=encB64(await crypto.subtle.exportKey("spki",pair.publicKey)),priv=encB64(await crypto.subtle.exportKey("pkcs8",pair.privateKey));
@@ -208,7 +210,8 @@ async function workspace(b:Input,w:Week,version:string,user:string){
    const msg=insert.error.message;
    return fail(msg==="LIMIT"?"LIMIT":msg==="ACCESS"?"ACCESS":"SOURCE",409);
  }
- EdgeRuntime.waitUntil(sendOnly(insert.data.id));
+ // Queue mode reserves mail only after the durable runner actually starts.
+ if(route.transport==="http")EdgeRuntime.waitUntil(sendOnly(insert.data.id));
  return reply({id:insert.data.id,stage:"active"},202);
 }
 
@@ -293,6 +296,34 @@ async function receiveWeekly(b:Packet){
  return reply({accepted:true},202);
 }
 
+// The gateway checks the signed anon JWT. The independent random worker secret
+// authorizes only this fixed endpoint; it is never stored in workflow history.
+async function queueStep(req:Request){
+ if(route.transport!=="queue")return fail("DENIED",403);
+ const expected=Deno.env.get("NW_SLIDES_QUEUE_WORKER_SECRET")??"";
+ const supplied=req.headers.get("x-nw-slides-worker")??"";
+ if(!/^[a-f0-9]{64}$/.test(expected)||!/^[a-f0-9]{64}$/.test(supplied))return fail("DENIED",403);
+ let diff=0;
+ for(let i=0;i<64;i++)diff|=expected.charCodeAt(i)^supplied.charCodeAt(i);
+ if(diff!==0)return fail("DENIED",403);
+ const b=await req.json();
+ if(!b||Object.keys(b).length!==2||b.lane!==lane||typeof b.id!=="string"||!uuid.test(b.id))return fail("DENIED",403);
+ const r=await db.rpc("nw_slides_v2_queue_step",{p_lane:lane,p_job:b.id});
+ if(r.error||!r.data)return fail("QUEUE",503);
+ const result=r.data;
+ if(result.status==="send"){
+   EdgeRuntime.waitUntil(sendOnly(b.id));
+   return reply({status:"wait"},202);
+ }
+ if(result.status==="save"){
+   const job=result.job as Pending;
+   if(job?.id!==b.id||!job.priv||!job.plan?.rows?.length||typeof result.sealed!=="string")return fail("QUEUE",503);
+   EdgeRuntime.waitUntil(saveFiles(job,result.sealed));
+   return reply({status:"wait"},202);
+ }
+ if(["wait","stored","failed","stop"].includes(result.status))return reply({status:result.status});
+ return fail("QUEUE",503);
+}
 
 Deno.serve(async req=>{
  try{
@@ -300,8 +331,10 @@ Deno.serve(async req=>{
  const size=Number(req.headers.get("content-length"));
  if(!Number.isInteger(size)||size<1||size>105000)return fail("SIZE",413);
  const op=new URL(req.url).pathname.split("/").pop();
- if(op==="receive")return await receiveWeekly(await req.json());
- if(op==="ui" && req.headers.get("x-nw-slides-lane")===lane){
+ if(op==="receive"&&route.transport==="http")return await receiveWeekly(await req.json());
+ if(op==="queue-step")return await queueStep(req);
+ if(op==="ui" && req.headers.get("x-nw-slides-lane")===lane &&
+    (req.headers.get("x-nw-slides-transport")??"http")===route.transport){
  return await ui(await req.json(),req.headers.get("authorization")||"");
  }
  return fail("DENIED",403);

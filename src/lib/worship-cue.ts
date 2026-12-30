@@ -99,3 +99,68 @@ export function worshipCueGaps(source: CueSources, cues: ReturnType<typeof worsh
   if (canSeeSharedDetails && ads && sermonReady && source.script === false) gaps.push("cueMissingScript");
   return gaps;
 }
+
+export const worshipCueRoles = {
+  host: {
+    label: "wwMC", guide: "cueGuideHost",
+    primary: ["cueWelcome", "cueAnnouncements", "cueClosing"], preparation: ["cuePrepare", "cueVideo"],
+    gaps: ["cueMissingHost", "cueMissingAds", "cueMissingScript", "cueMissingAdSlides"],
+  },
+  music: {
+    label: "wwBand", guide: "cueGuideMusic",
+    primary: ["cuePraise", "cueResponse", "cueSending"], preparation: ["cuePrepare", "cueSermon", "cueBlessing"],
+    gaps: ["cueMissingSongs"],
+  },
+  prayer: {
+    label: "cuePrayer", guide: "cueGuidePrayer",
+    primary: ["cuePrayer"], preparation: ["cuePraise"],
+    gaps: ["cueMissingPrayer"],
+  },
+  reader: {
+    label: "cueRoleReader", guide: "cueGuideReader",
+    primary: ["cueReading"], preparation: ["cuePrayer"],
+    gaps: ["cueMissingReading"],
+  },
+  speaker: {
+    label: "cueSermon", guide: "cueGuideSpeaker",
+    primary: ["cueSermon"], preparation: ["cueReading", "cueResponse"],
+    gaps: ["cueMissingReading", "cueMissingSermonSlides"],
+  },
+  blessing: {
+    label: "cueBlessing", guide: "cueGuideBlessing",
+    primary: ["cueBlessing"], preparation: ["cueResponse", "cueSending"],
+    gaps: [],
+  },
+  service: {
+    label: "wwOps", guide: "cueGuideService",
+    primary: ["cuePrepare", "cueVideo", "cueWelcome", "cueAnnouncements", "cuePraise", "cueReading",
+      "cueSermon", "cueResponse", "cueSending"], preparation: ["cuePrayer", "cueBlessing"],
+    gaps: ["cueMissingAds", "cueMissingSongs", "cueMissingReading", "cueMissingAdSlides", "cueMissingSermonSlides"],
+  },
+} satisfies Record<string, { label: MessageKey; guide: MessageKey; primary: MessageKey[]; preparation: MessageKey[]; gaps: MessageKey[] }>;
+
+function cueOwner(cue: Cue) {
+  return cue.owner?.trim().replace(/\s+/g, " ") ?? "";
+}
+
+export function worshipCuePeople(cues: readonly Cue[]) {
+  return [...new Set(cues.map(cueOwner).filter(Boolean))];
+}
+
+export function worshipCueFocus(cues: readonly Cue[], value: string) {
+  const role = value.startsWith("role:") ? value.slice("role:".length) : "";
+  const person = value.startsWith("person:") ? value.slice("person:".length) : "";
+  const direct = person ? cues.filter(cue => cueOwner(cue) === person).map(cue => cue.title) : [];
+  const chosenRoles = Object.entries(worshipCueRoles).filter(([key, rules]) =>
+    role ? key === role : key !== "service" && rules.primary.some(title => direct.includes(title)));
+  if (!chosenRoles.length) return null;
+
+  const rules = chosenRoles.map(([, rule]) => rule);
+  return {
+    value,
+    primary: new Set<MessageKey>(person ? direct : rules.flatMap(rule => rule.primary)),
+    preparation: new Set<MessageKey>(rules.flatMap(rule => rule.preparation)),
+    guides: rules.map(rule => rule.guide),
+    gaps: new Set<MessageKey>(rules.flatMap(rule => rule.gaps)),
+  };
+}

@@ -143,7 +143,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     content.sections[2].rows = [{ id:"demo", title:"적용하기", body:"1. 이번 주에 누군가의 작은 배려를 통해 하나님의 사랑을 느낀 순간은 언제였나요?\n\n2. 이번 주에 내가 먼저 안부를 묻고 싶은 사람은 누구인가요?\n\n3. 그 사람을 위해 구체적으로 어떤 일을 할 수 있을까요?", person:"", url:"", image:"", standing:false }];
     const demo = content.sections[2].rows[0];
     demo.en = { body: { source: demo.body, value: "1. When did you feel God's love through a small act of kindness this week?\n2. Who would you like to reach out to this week?\n3. What could you do for them?" } };
-    return <main className="main-content bulletin-page"><WebBulletinDocument viewer={viewer} title="주일 주보" date="2026-12-13" content={content}/></main>;
+    return <main className="main-content bulletin-page"><WebBulletinDocument mainTitle viewer={viewer} title="주일 주보" date="2026-12-13" content={content}/></main>;
   }
   if (view === "visits") return <main className="main-content mx">
     <VisitHistory records={state === "empty" ? [] : [

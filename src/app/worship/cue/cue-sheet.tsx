@@ -1,5 +1,6 @@
 "use client";
 
+import { TitleHelp } from "@/components/page-help-button";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Mic, Monitor } from "lucide-react";
@@ -8,7 +9,7 @@ import { useLanguage } from "@/components/language-provider";
 import { startVisiblePolling } from "@/lib/visible-polling";
 import { isSunday, shiftWeek } from "@/lib/weekly-worship";
 import { cueHref, worshipHref, worshipTeams, type WorshipPreviewParams } from "@/lib/worship-workspaces";
-import { worshipCues, worshipCueGaps, type CueSources } from "@/lib/worship-cue";
+import { worshipCues, worshipCueFocus, worshipCueGaps, worshipCuePeople, worshipCueRoles, type CueSources } from "@/lib/worship-cue";
 import { PrayerPrepLink } from "@/components/prayer-prep-link";
 import { readCue } from "./actions";
 import board from "../worship.module.css";
@@ -30,6 +31,7 @@ export function CueSheet({ initial, preview, canEditPrayer }: {initial: CueSourc
   const { t, locale } = useLanguage();
   const [data,setData] = useState(initial);
   const [failed,setFailed] = useState(false);
+  const [focusValue,setFocusValue] = useState<string>();
   const {day,current,early,team} = data;
   useEffect(()=>{
     if (preview || day < current) return;
@@ -52,7 +54,10 @@ export function CueSheet({ initial, preview, canEditPrayer }: {initial: CueSourc
   const previous=shiftWeek(day,-1), next=shiftWeek(day,1);
   const cues=worshipCues(data);
   const clock = (value?: string) => formatClockTime(value, locale, "cue");
-  const gaps=worshipCueGaps(data,cues);
+  const focus = worshipCueFocus(cues, focusValue ?? (team ? "role:" + team : ""));
+  const people = worshipCuePeople(cues);
+  const firstCue = focus && cues.find(cue => focus.primary.has(cue.title));
+  const gaps = worshipCueGaps(data, cues).filter(gap => !focus || focus.gaps.has(gap));
   const date=new Intl.DateTimeFormat(locale==="ko"?"ko-KR":"en-US",{
     month:"long",day:"numeric",weekday:"short",timeZone:"UTC",...(day.slice(0,4)!==current.slice(0,4) && {year:"numeric"}),
   }).format(new Date(day));
@@ -63,7 +68,7 @@ export function CueSheet({ initial, preview, canEditPrayer }: {initial: CueSourc
       {day!==current && <Link prefetch={false} href={cueHref(current,preview)}>{t("wwCurrent")}</Link>}
     </nav>
     <div className={board.workspaceHeader}>
-      <h1>{t("cueTitle")}</h1>
+      <h1>{t("cueTitle")}<TitleHelp /></h1>
       <div className={board.date}>
         {isSunday(previous) && <Link className={board.icon} href={cueHref(previous,preview)} aria-label={t("wwPrevious")} prefetch={false}><ChevronLeft size={18}/></Link>}
         <time dateTime={day}>{date}</time>
@@ -76,6 +81,31 @@ export function CueSheet({ initial, preview, canEditPrayer }: {initial: CueSourc
       <small>{preview && t("wwDemo")+" · "}{t("cuePT")} · {clock(cues[0].start)} – {clock(cues.at(-1)?.start)}
         {data.draft && " · "+t("cueDraft")}{!data.time && " · "+t("cueDefault")}</small>
     </div>
+    <section className={css.focus} aria-label={t("cueFocus")}>
+      <div className={css.focusControls}>
+        <label>
+          <span>{t("cueFocus")}</span>
+          <select value={focus?.value ?? ""} onChange={event => setFocusValue(event.target.value)}>
+            <option value="">{t("cueFocusAll")}</option>
+            {people.length > 0 && <optgroup label={t("cueFocusPeople")}>
+              {people.map(person => <option key={person} value={"person:" + person}>{person}</option>)}
+            </optgroup>}
+            <optgroup label={t("cueFocusRoles")}>
+              {Object.entries(worshipCueRoles).map(([key, role]) =>
+                <option key={key} value={"role:" + key}>{t(role.label)}</option>)}
+            </optgroup>
+          </select>
+        </label>
+        {firstCue && <a className={css.focusJump} href={"#worship-" + firstCue.title}>
+          <ChevronDown size={16} aria-hidden />{t("cueFocusFirst")} · {clock(firstCue.start)}
+        </a>}
+      </div>
+      {focus && <div className={css.focusGuide} aria-live="polite">
+        <h2>{t("cueFocusGuide")}</h2>
+        {focus.guides.length === 1 ? <p>{t(focus.guides[0])}</p>
+          : <ul>{focus.guides.map(guide => <li key={guide}>{t(guide)}</li>)}</ul>}
+      </div>}
+    </section>
     {gaps.length > 0 && <section className={css.gaps} aria-labelledby="worship-cue-gaps">
       <h2 id="worship-cue-gaps"><CircleAlert size={16} aria-hidden />{t("cueMissing")}</h2>
       <ul>{gaps.map(gap => <li key={gap}>{t(gap)}</li>)}</ul>
@@ -87,26 +117,32 @@ export function CueSheet({ initial, preview, canEditPrayer }: {initial: CueSourc
       <span>{t("cueMic")}</span><span>{t("cueScreen")}</span><span>{t("cueNote")}</span>
     </div>
     <ol className={css.timeline} aria-label={t("cueRun")}>
-      {cues.map(cue=><li className={css.row} key={cue.title}>
-        <div className={css.time}>
-          <time dateTime={cue.start}>{clock(cue.start)}</time>
-          {cue.seconds>0 && <small>{cue.runtime}</small>}
-        </div>
-        <div className={css.content}>
-          <h2>{t(cue.title)}</h2>
-          {cue.title!=="cuePrepare" && cue.lines?.map((line,i)=><div key={i}>{cue.title==="cuePraise" && (i+1)+". "}{line}</div>)}
-          {cue.waiting === "cueRestricted" && <small>{t(cue.waiting)}</small>}
-        </div>
-        <div className={css.owner}>{cue.title === "cuePrayer" && canEditPrayer && day >= current && !team
-          ? <PrayerPrepLink day={day} preview={preview} name={cue.owner || t("dutyEmpty")} />
-          : cue.team ? t(cue.team) : cue.owner}</div>
-        <div className={css.gear}>
-          {cue.mic && <span><Mic size={14} aria-label={t("cueMic")}/>{cue.mic}</span>}
-          {cue.screen && <span className={css.screen}><Monitor size={14} aria-label={t("cueScreen")}/>{t(cue.screen)}</span>}
-        </div>
-        {cue.note && <div className={css.note}>{t(cue.note).replace("{timer}",clock(cue.lines?.[0])).replace("{stage}",clock(cue.lines?.[1]))}</div>}
-        <NoticeList rows={cue.notices} />
-      </li>)}
+      {cues.map(cue => {
+        const primary = focus?.primary.has(cue.title);
+        const preparation = !primary && focus?.preparation.has(cue.title);
+        return <li className={css.row} key={cue.title} id={"worship-" + cue.title} tabIndex={-1}
+          data-focus={primary ? "primary" : preparation ? "preparation" : undefined}>
+          <div className={css.time}>
+            <time dateTime={cue.start}>{clock(cue.start)}</time>
+            {cue.seconds>0 && <small>{cue.runtime}</small>}
+          </div>
+          <div className={css.content}>
+            <h2>{t(cue.title)}</h2>
+            {(primary || preparation) && <span className={css.focusLabel}>{t(primary ? "cueFocusPrimary" : "cueFocusPreparation")}</span>}
+            {cue.title!=="cuePrepare" && cue.lines?.map((line,i)=><div key={i}>{cue.title==="cuePraise" && (i+1)+". "}{line}</div>)}
+            {cue.waiting === "cueRestricted" && <small>{t(cue.waiting)}</small>}
+          </div>
+          <div className={css.owner}>{cue.title === "cuePrayer" && canEditPrayer && day >= current && !team
+            ? <PrayerPrepLink day={day} preview={preview} name={cue.owner || t("dutyEmpty")} />
+            : cue.team ? t(cue.team) : cue.owner}</div>
+          <div className={css.gear}>
+            {cue.mic && <span><Mic size={14} aria-label={t("cueMic")}/>{cue.mic}</span>}
+            {cue.screen && <span className={css.screen}><Monitor size={14} aria-label={t("cueScreen")}/>{t(cue.screen)}</span>}
+          </div>
+          {cue.note && <div className={css.note}>{t(cue.note).replace("{timer}",clock(cue.lines?.[0])).replace("{stage}",clock(cue.lines?.[1]))}</div>}
+          <NoticeList rows={cue.notices} />
+        </li>;
+      })}
     </ol>
     <NoticeList rows={data.ads?.filter(a=>a.phase==="other")} other />
   </section>;

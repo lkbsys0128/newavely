@@ -197,7 +197,9 @@
   .boardHead .tools { margin-inline-start: auto; }
   .boardTools { margin-bottom: 12px; }
   .boardTools .search { max-width: none; flex-basis: 100%; }
-  .pool { position: static; }
+  .page :global(.collection-heading) { flex-wrap: wrap; }
+  .page :global(.collection-heading) > div { flex-basis: 14rem; }
+  .pool, .page .save, .page .pickFooter { position: static; }
   .pool .column .roster { max-height: none; }
   .page .pickerHead { margin-top: 8px; gap: 4px; }
   .pickerHead h2 { font-size: 1rem; }

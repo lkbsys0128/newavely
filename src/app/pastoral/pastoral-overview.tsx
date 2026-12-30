@@ -1,5 +1,6 @@
 "use client";
 
+import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { useState } from "react";
 import { BookOpen, ChevronDown, ChevronRight, HandHeart, HeartHandshake, Mail, Megaphone, Phone } from "lucide-react";
@@ -80,7 +81,7 @@ export function PastoralOverview({ day, adsHref, sermons, mail, data }: {
   return <main className="main-content" lang={locale}>
     <div className={css.page}>
       <header className={css.heading}>
-        <h1>{t("pastoralTitle")}</h1>
+        <h1>{t("pastoralTitle")}<TitleHelp /></h1>
         <WaveLine />
       </header>
       <section aria-labelledby="pastoral-sunday">

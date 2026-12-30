@@ -7,6 +7,9 @@ type ReadEnv = (key: string) => string | undefined;
 export function channel(env: ReadEnv) {
   const lane = env("NW_SLIDES_LANE");
   if (lane !== "production" && lane !== "preview") throw Error("LANE");
+  const transport = env("NW_SLIDES_TRANSPORT") ?? "http";
+  if (transport !== "http" && transport !== "queue") throw Error("TRANSPORT");
+  if (transport === "queue" && !/^[a-f0-9]{64}$/.test(env("NW_SLIDES_QUEUE_WORKER_SECRET") ?? "")) throw Error("SETUP");
   const live = lane === "production";
   const ref = live ? env("NW_SLIDES_PRODUCTION_REF") : preview;
   if (!ref || !/^[a-z]{20}$/.test(ref) || live === (ref === preview)) throw Error("PROJECT");
@@ -17,7 +20,7 @@ export function channel(env: ReadEnv) {
   const sender = env(prefix + "FROM"), recipient = env(prefix + "TO");
   if (!sender || !recipient || sender === recipient || !mail.test(sender) || !mail.test(recipient))
     throw Error("MAIL");
-  return {lane, endpoint, sender, recipient, passwordKey: prefix + "GMAIL_APP_PASSWORD",
+  return {lane, transport, endpoint, sender, recipient, passwordKey: prefix + "GMAIL_APP_PASSWORD",
     bucket: live ? "nw-slides-prod-v2" : "nw-slides-preview-v2",
     title: "Newavely Slides " + (live ? "PRODUCTION" : "PREVIEW") + " Approved v2 ",
     marker: "NEWAVELY-SLIDES-" + (live ? "PROD" : "PV") + "-APPROVED-V2 "};

@@ -1,5 +1,6 @@
 "use client";
 
+import { TitleHelp } from "@/components/page-help-button";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -58,7 +59,7 @@ export function FirstVisitGuide({ memberExperience }: { memberExperience: boolea
   return (
     <main className="main-content" lang={locale}>
       <article className={styles.guide} aria-labelledby="guide-title">
-        <h1 id="guide-title">{t("firstVisitGuide")}</h1>
+        <h1 id="guide-title">{t("firstVisitGuide")}<TitleHelp /></h1>
 
         <GuideSection icon={UserRound} title={t("registrationLinkTitle")}>
           <p>{t("guideRequestDescription")}</p>

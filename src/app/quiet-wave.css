@@ -410,8 +410,10 @@ body { font-weight: 400; line-height: 1.65; }
 @media (prefers-reduced-motion: reduce) {
   :root .editorial-shell :is(.primary-button, .secondary-button, .danger-button, .table-action, .google-button) { transition: none; }
 }
-@media (max-height: 500px) {
+@media (max-width: 760px), (max-height: 500px) {
   :root .main-content :is(.editor-save-bar, .prayer-save-bar) { position: static; }
+}
+@media (max-height: 500px) {
   :root .main-content :is(input, textarea, select) { scroll-margin-block: 80px; }
 }
 @media print {

@@ -1,3 +1,4 @@
+import { TitleHelp } from "@/components/page-help-button";
 import type { ReactNode, Ref } from "react";
 import { WaveLine } from "./wave-line";
 
@@ -13,7 +14,7 @@ export function CollectionHeading({ title, links, community, eyebrow, children, 
     <header className="collection-heading">
       <div>
         <span lang="en">{eyebrow ?? (links ? "NEWAVE" : community ? "COMMUNITY" : "MY SPACE")}</span>
-        <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>{title}</h1>
+        <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>{title}<TitleHelp /></h1>
       </div>
       {links && <WaveLine />}
       {children}

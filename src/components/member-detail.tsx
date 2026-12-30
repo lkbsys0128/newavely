@@ -1,6 +1,7 @@
 "use client";
 
 
+import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { MemberSelfProfile } from "./member-self-profile";
 import { useActionState, useState } from "react";
@@ -228,7 +229,7 @@ export function MemberDetailPageContent({
           {member.authUserId === user.id ? <ProfileAvatarEditor value={member.customFields.profile_avatar} /> : <MemberAvatar value={member.customFields.profile_avatar} size="large" />}
           <div>
             <p className="eyebrow">{personalProfile ? t("profile") : eyebrow}</p>
-            <h1>{member.displayName}</h1>
+            <h1>{member.displayName}<TitleHelp /></h1>
             <p className="meta">
               {member.groupName} · {statusLabels[member.status]}
               {googleAccountName ? ` · Google 이름 ${googleAccountName}` : ""}

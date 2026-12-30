@@ -1,6 +1,7 @@
 "use client";
 
 
+import { TitleHelp } from "./page-help-button";
 import { useActionState } from "react";
 import { requestDeletedAuthUserRestore, type ActionState } from "@/app/actions";
 import { useLanguage } from "@/components/language-provider";
@@ -23,7 +24,7 @@ export function ErrorPanel({ code, reference }: { code: DataLoadErrorCode; refer
         <div className="panel-heading">
           <div>
             <p className="eyebrow">{t("dataLoadEyebrow")}</p>
-            <h1>{t(isAccountAccessError ? "dataLoadAccountTitle" : "dataLoadTitle")}</h1>
+            <h1>{t(isAccountAccessError ? "dataLoadAccountTitle" : "dataLoadTitle")}<TitleHelp /></h1>
           </div>
         </div>
         <article className="care-item">

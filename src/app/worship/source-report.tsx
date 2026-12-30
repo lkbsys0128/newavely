@@ -1,5 +1,6 @@
 "use client";
 
+import { TitleHelp } from "@/components/page-help-button";
 import { ArrowLeft } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import type { WorshipDiagnostics } from "@/lib/worship-sources";
@@ -16,7 +17,7 @@ export function SourceReport({day,report}:{day:string;report:WorshipDiagnostics}
       <a href={"/worship?date="+day}><ArrowLeft size={16} aria-hidden/>{t("wwWeek")}</a>
       <time dateTime={day}>{day}</time>
     </div>
-    <div className={css.top}><h1>{t("wwDiagnose")}</h1></div>
+    <div className={css.top}><h1>{t("wwDiagnose")}<TitleHelp /></h1></div>
     <small>{t("wwReadSources")}</small>
     <section className={css.report}>
       <h2>{t("wwFolders")}</h2>

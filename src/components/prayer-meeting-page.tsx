@@ -1,6 +1,7 @@
 "use client";
 
 
+import { TitleHelp } from "@/components/page-help-button";
 import { PageViews, PageView } from "./page-views";
 
 import Link from "next/link";
@@ -96,7 +97,7 @@ export function PrayerMeetingPage({ meeting, viewer, isAdmin = false, leaders = 
   return <div className={editorActive ? "editor-workspace" : "prayer-reader"} data-editor-active={editorActive ? "true" : undefined}>
     {meeting && !editorActive ? <PrayerMasthead meeting={meeting} sharing={!!viewer}>{commands}</PrayerMasthead> :
       <header className={`prayer-heading${editorActive ? " editor-toolbar" : ""}`} lang={locale}>
-        <h1>{t(regeneration ? (editing ? "prayerRegenerateReview" : "prayerRegenerate") : creating ? "newPrayer" : editing ? "editPrayer" : "prayer")}</h1>
+        <h1>{t(regeneration ? (editing ? "prayerRegenerateReview" : "prayerRegenerate") : creating ? "newPrayer" : editing ? "editPrayer" : "prayer")}<TitleHelp /></h1>
         {commands}
       </header>}
     {error ? <p className="prayer-message" role="alert">{error}</p> : null}
@@ -170,11 +171,13 @@ export function PrayerMeetingPage({ meeting, viewer, isAdmin = false, leaders = 
       ]}>
         <PageView view="prayer-program">
           <div id="prayer-program">{meeting ? <PrayerProgram meeting={meeting} sharingRef={sharing} viewer={viewer} leaders={canEdit ? leaders : []} /> : !error ? <div className="prayer-empty"><h2>{t("prayerEmpty")}</h2>{canEdit ? <Link className="primary-button" href="/prayer?new=1"><Plus size={16} />{t("prayerFirst")}</Link> : null}</div> : null}</div>
-          {meeting && isAdmin && canEdit && typeof viewer === "object" &&
-            <PrayerAttendanceDialog key={meeting.id} actor={viewer} prayer={meeting.id}
-              onSelfChange={() => sharing.current?.refresh()} onShare={() => sharing.current?.open()} />}
-          {meeting && viewer &&
-            <BulletinNotes viewer={viewer} date={meeting.event_date} prayerId={meeting.id} active />}
+          <div className="mx-reader-actions">
+            {meeting && isAdmin && canEdit && typeof viewer === "object" &&
+              <PrayerAttendanceDialog key={meeting.id} actor={viewer} prayer={meeting.id}
+                onSelfChange={() => sharing.current?.refresh()} onShare={() => sharing.current?.open()} />}
+            {meeting && viewer &&
+              <BulletinNotes viewer={viewer} date={meeting.event_date} prayerId={meeting.id} active />}
+          </div>
         </PageView>
         {canEdit ? (
           <PageView view="prayer-history">

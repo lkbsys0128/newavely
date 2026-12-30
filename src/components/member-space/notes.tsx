@@ -70,7 +70,7 @@ export function BulletinNotes({ viewer, date, active, prayerId, questions, openA
           aria-haspopup="dialog" aria-expanded={opened} aria-controls="sermon-notes" onClick={() => open()}>
           <span role="status">{t("mxUnsaved")}</span>
           <NoteIcon size={23} aria-hidden />
-          {prayerId && <small>{label}</small>}
+          <small>{label}</small>
         </button>
       )}
       <dialog ref={dialog} className="mx mx-notes" id="sermon-notes" aria-labelledby="sermon-notes-title"

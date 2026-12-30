@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { LanguageProvider } from "@/components/language-provider";
+import { PageHelpProvider } from "@/components/page-help-button";
 import { NavigationMenu } from "@/components/navigation-tools";
 import { localeCookie, parseLocale } from "@/lib/i18n";
 import { parseTextSize, textSizeCookie } from "@/lib/text-size";
@@ -60,13 +61,15 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <SeasonalSettingProvider initial={seasonalSetting}>
         <SeasonalTheme signedIn={signedIn} />
         <div className="app-shell editorial-shell">
-          <NavigationMenu items={visibleNavItems} signedIn={signedIn} authEnabled={authEnabled}
-            inboxMember={navRole ? inboxMember : undefined}
-            initialTextSize={textSize} canManageSeasonal={navRole === "owner"} />
+          <PageHelpProvider>
+            <NavigationMenu items={visibleNavItems} signedIn={signedIn} authEnabled={authEnabled}
+              inboxMember={navRole ? inboxMember : undefined}
+              initialTextSize={textSize} canManageSeasonal={navRole === "owner"} />
 
-          <Suspense fallback={null}>
-            <PageTransition>{children}</PageTransition>
-          </Suspense>
+            <Suspense fallback={null}>
+              <PageTransition>{children}</PageTransition>
+            </Suspense>
+          </PageHelpProvider>
         </div>
         {spaceEnabled && <BottomNav/>}
         </SeasonalSettingProvider>

@@ -1,5 +1,6 @@
 "use client";
 
+import { TitleHelp } from "@/components/page-help-button";
 import { Bug, ChevronDown, CircleHelp, Lightbulb, MessageSquare, Search, Send } from "lucide-react";
 import { useActionState, useState } from "react";
 import { createAdminFeedbackMessage, updateAdminFeedbackMessage, type ActionState } from "@/app/actions";
@@ -45,7 +46,7 @@ export function FeedbackPageContent({ user, adminFeedbackMessages, createAction 
   const views = canReview ? [inboxView, composeView] : [composeView, inboxView];
 
   return <section className={css.workspace} lang={locale} aria-labelledby="feedback-title">
-    <header className={css.header}><h1 id="feedback-title">{t("feedback")}</h1></header>
+    <header className={css.header}><h1 id="feedback-title">{t("feedback")}<TitleHelp /></h1></header>
     <PageViews defaultView={views[0].id} views={views} compact>
       <PageView view="feedback-list">
         <FeedbackInbox messages={adminFeedbackMessages} canReview={canReview} updateAction={updateAction} />

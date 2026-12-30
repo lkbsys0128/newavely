@@ -4,6 +4,9 @@ import { z } from "zod";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { isSunday } from "@/lib/weekly-worship";
 import { canUseSlidePreview, slideTarget } from "./slide-access";
+import { queueWorkerConfig } from "./slide-queue-worker";
+import { start } from "workflow/api";
+import { finishApprovedSlideDelivery } from "@/workflows/approved-slide-delivery";
 
 const base = z.object({
   date: z.string().refine(isSunday), revision: z.number().int().positive(),
@@ -39,6 +42,10 @@ export async function slideAction(input: SlideInput): Promise<SlideResponse> {
   if (!target || !target.lane || !parsed.success || !(await canUseSlidePreview())) return { error: "denied" };
   if (target.fn === "nw-ads-v1-archive-read" && (parsed.data.date !== "2026-12-27" ||
       parsed.data.revision !== 2 || !["board","history","compare","files"].includes(parsed.data.action))) return { error:"denied" };
+  const queue = target.transport === "queue";
+  const lane = target.lane;
+  if (queue && (lane !== "preview" && lane !== "production")) return { error:"denied" };
+  if (queue && parsed.data.action === "submit" && !queueWorkerConfig(lane as "preview"|"production")) return { error:"failed" };
   try {
     const { supabase, user } = await getRequestAuth();
     if (!user) return { error: "denied" };
@@ -48,11 +55,17 @@ export async function slideAction(input: SlideInput): Promise<SlideResponse> {
     if (!session || session.user.id !== user.id) return { error: "denied" };
     const result = await fetch(target.origin + "/functions/v1/" + target.fn + "/ui", {
       method: "POST", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(20000),
-      headers: { "x-nw-slides-lane": target.lane, "content-type": "application/json", authorization: "Bearer " + session.access_token },
+      headers: { "x-nw-slides-lane": target.lane, "x-nw-slides-transport":target.transport, "content-type": "application/json", authorization: "Bearer " + session.access_token },
       body: JSON.stringify(parsed.data),
     });
     if (result.ok) {
       const payload:SlideResponse = await result.json();
+      if(queue && parsed.data.action==="submit"){
+        if(result.status!==202||payload.stage!=="active"||!z.uuidv4().safeParse(payload.id).success||!payload.id)return {error:"failed"};
+        // No mail was sent by submit. A start failure is not retried, and the
+        // exact queued job remains visible for operator reconciliation.
+        await start(finishApprovedSlideDelivery,[lane as "preview"|"production",payload.id]);
+      }
       return {...payload, archived:target.fn === "nw-ads-v1-archive-read"};
     }
     if ([401,403].includes(result.status)) return { error: "denied" };

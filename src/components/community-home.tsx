@@ -1,5 +1,6 @@
 "use client";
 
+import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { NewYearGreeting } from "@/components/new-year-greeting";
 import { formatClockTime } from "@/lib/clock-time";
@@ -70,6 +71,7 @@ export function CommunityHome({
               <span className={styles.localized}>{shortDate(today)}</span>
               <span className={styles.weekday}>{todayWeekday}</span>
             </time>
+            <TitleHelp />
           </h1>
         </NewYearGreeting>
         <WidgetSettings {...settings} />
