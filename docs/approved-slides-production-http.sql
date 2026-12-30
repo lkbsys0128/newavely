@@ -10,6 +10,7 @@ declare
   member record;
   member_count integer;
   callback_oid oid;
+  header_oid oid;
 begin
   if current_user <> 'supabase_admin' then
     raise exception 'NW_HTTP_PROVIDER_OWNER_REQUIRED';
@@ -81,13 +82,16 @@ begin
   where d.refclassid='pg_extension'::regclass and d.refobjid=http_oid
     and d.classid='pg_proc'::regclass and d.deptype='e';
   callback_oid := pg_catalog.to_regprocedure('extensions.http(extensions.http_request)');
-  if member_count <> 19 or callback_oid is null
-     or not exists (
-       select from pg_catalog.pg_depend d
-       where d.refclassid='pg_extension'::regclass and d.refobjid=http_oid
-         and d.classid='pg_proc'::regclass and d.objid=callback_oid and d.deptype='e'
-     )
+  header_oid := pg_catalog.to_regprocedure('extensions.http_header(character varying,character varying)');
+  -- Migration 137 needs both functions and access to their schema.
+  if member_count <> 19 or callback_oid is null or header_oid is null
+     or (select count(distinct d.objid) from pg_catalog.pg_depend d
+         where d.refclassid='pg_extension'::regclass and d.refobjid=http_oid
+           and d.classid='pg_proc'::regclass and d.objid in (callback_oid,header_oid)
+           and d.deptype='e') <> 2
+     or not pg_catalog.has_schema_privilege('postgres','extensions','USAGE')
      or not pg_catalog.has_function_privilege('postgres',callback_oid,'EXECUTE')
+     or not pg_catalog.has_function_privilege('postgres',header_oid,'EXECUTE')
      or exists (
        select from pg_catalog.pg_depend d join pg_catalog.pg_proc p on p.oid=d.objid
        where d.refclassid='pg_extension'::regclass and d.refobjid=http_oid
