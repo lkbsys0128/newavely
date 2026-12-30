@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { ArrowLeft, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock3, Copy, ExternalLink, Files, PencilLine, Plus, X } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
-import type { AnnouncementRow, AnnouncementTemplate, WeekAnnouncements } from "@/lib/announcements";
+import type { AnnouncementRow, AnnouncementTemplate, ArchivedAnnouncement, WeekAnnouncements } from "@/lib/announcements";
+import { mergeAnnouncementTemplates, type AnnouncementArchive } from "@/lib/announcement-template-library";
 import { announcementWorkspaceHref } from "@/lib/announcements";
 import { announcementSourceUrl } from "@/lib/bulletin-announcements";
 import { isSunday, shiftWeek } from "@/lib/weekly-worship";
@@ -46,6 +47,11 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
   const [manualLink,setManualLink]=useState("");
   const [query,setQuery]=useState("");
   const [templates,setTemplates]=useState<AnnouncementTemplate[]>();
+  const [appliedQuery,setAppliedQuery]=useState("");
+  const [archive,setArchive]=useState<AnnouncementArchive>();
+  const [archiveError,setArchiveError]=useState(false);
+  const [selectedArchive,setSelectedArchive]=useState<ArchivedAnnouncement>();
+  const [archiveReviewed,setArchiveReviewed]=useState(false);
   const [index,setIndex]=useState(0);
   const [row,setRow]=useState<AnnouncementRow>(emptyAnnouncement);
   const [position,setPosition]=useState(0);
@@ -65,6 +71,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
   const templatesHref = preview?.templatesHref ?? `/worship/announcements/templates?date=${day}`;
   const date=new Intl.DateTimeFormat(locale,{year:"numeric",month:"long",day:"numeric",weekday:locale==="ko"?undefined:"short",timeZone:"UTC"}).format(new Date(day+"T12:00:00Z"))+(locale==="ko"?" 주일":"");
   const adding=index===rows.length;
+  const choices=mergeAnnouncementTemplates(templates ?? [], editor ? archive : undefined, appliedQuery);
   const converted=week.source!=="app";
   const changed=panel==="edit" && (adding || converted || position!==index || JSON.stringify(row)!==JSON.stringify(rows[index]));
   const label:Record<Panel,MessageKey>={
@@ -75,7 +82,8 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
   function open(next:Panel,at=rows.length) {
     setMessage(undefined); setError(undefined); setManualLink("");
     setIndex(at); setPosition(at); setRow(rows[at] ?? emptyAnnouncement);
-    setQuery(""); setTemplates(undefined);
+    setQuery(""); setAppliedQuery(""); setTemplates(undefined);
+    setSelectedArchive(undefined); setArchiveReviewed(false);
     setPanel(next);
     dialog.current?.showModal();
     requestAnimationFrame(()=>{
@@ -116,9 +124,16 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
     setError(undefined);
     start(async()=>{
       try {
-        const result=await (preview?.search ?? searchAnnouncementTemplates)(query);
-        if ("error" in result) handleError(result.error);
-        else setTemplates(result.data.templates);
+        const result=await (preview?.search ?? searchAnnouncementTemplates)(query, !archive);
+        if ("error" in result) {
+          if (result.error === "adsWriteDenied") { setTemplates([]); setArchive(undefined); setArchiveError(false); }
+          handleError(result.error);
+        } else {
+          setTemplates(result.data.templates); setAppliedQuery(query.trim());
+          if (!result.data.editor) { setArchive(undefined); setArchiveError(false); }
+          else if (result.data.archive) { setArchive(result.data.archive); setArchiveError(false); }
+          else if (result.data.archiveError) setArchiveError(true);
+        }
       } catch {handleError("adsOperationFailed");}
       finally {running.current=false;}
     });
@@ -140,6 +155,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
   }
 
   function saveItem() {
+    if (selectedArchive && !archiveReviewed) return;
     const next=rows.filter((_,i)=>i!==index);
     next.splice(position,0,row);
     commit("save",next);
@@ -268,27 +284,40 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
               <button className={ui.action} disabled={pending} onClick={()=>commit("save",rows.filter((_,at)=>index!==at))}><span className={ui.buttonLabel}>{t("adsDeleteNow")}</span></button></div>
           </>}
           {panel==="edit" && <>
-            {adding && <details className={css.templates}>
+            {adding && <details className={css.templates} onToggle={e=>{if(e.currentTarget.open && templates===undefined)loadTemplates();}}>
               <summary className={ui.textAction}>{t("adsUseSaved")}<ChevronDown size={16} aria-hidden /></summary>
               <form onSubmit={e=>{e.preventDefault();loadTemplates();}}>
                 <input aria-label={t("adsSearch")} placeholder={t("adsSearch")} maxLength={120} value={query} onChange={e=>setQuery(e.target.value)}/>
                 <button className={ui.searchAction} disabled={pending} type="submit"><span className={ui.buttonLabel}>{t("adsSearchButton")}</span></button>
               </form>
-              {templates?.length===0 && <p>{t("adsNoTemplates")}</p>}
-              {templates?.map(({id,row_data:item})=><button type="button" className={ui.textAction} key={id} disabled={pending} onClick={e=>{
-                setRow({...item}); const picker=e.currentTarget.closest("details");
-                picker?.removeAttribute("open"); picker?.querySelector("summary")?.focus();
-              }}>{item.title}{item.category && " · "+item.category}</button>)}
+              {archiveError && <p role="alert" className={ui.error}>{t("adsArchiveFailed")}</p>}
+              {archive && archive.omitted > 0 && <p className={css.meta}>{t("adsArchiveSkipped").replace("{count}", String(archive.omitted))}</p>}
+              {templates && choices.length===0 && <p>{t("adsNoTemplates")}</p>}
+              <div className={css.pickerList}>
+                {templates && choices.map(choice=><button type="button" className={`${ui.textAction} ${css.templateChoice}`} key={choice.key} disabled={pending} onClick={e=>{
+                  setRow({...choice.row}); setSelectedArchive(choice.source==="archive" ? choice.original : undefined); setArchiveReviewed(false);
+                  const picker=e.currentTarget.closest("details");
+                  picker?.removeAttribute("open"); picker?.querySelector("summary")?.focus();
+                }}><span>{choice.row.title}</span><small>{[t(choice.source==="saved" ? "adsSavedTemplates" : "adsHistory"), choice.row.category,
+                  choice.source==="archive" ? choice.original.dates.filter(Boolean).join(" – ") : ""].filter(Boolean).join(" · ")}</small></button>)}
+              </div>
             </details>}
             <form className={css.itemForm} onSubmit={e=>{e.preventDefault();if(changed)saveItem();}}>
+              {selectedArchive && <div className={css.meta}>
+                <p>{t("adsArchiveHint")}</p>
+                {(selectedArchive.dates.some(Boolean) || selectedArchive.originalLink) && <p>{t("adsArchiveOriginal")} · {[...selectedArchive.dates, selectedArchive.originalLink].filter(Boolean).join(" · ")}</p>}
+              </div>}
               <AnnouncementFields row={row} disabled={pending} change={setRow}/>
+              {selectedArchive && <label className={css.archiveReviewed}>
+                <input type="checkbox" checked={archiveReviewed} disabled={pending} onChange={e=>setArchiveReviewed(e.target.checked)}/>{t("adsArchiveReview")}
+              </label>}
               <label>{t("adsPosition")}<select disabled={pending} value={position} onChange={e=>setPosition(Number(e.target.value))}>
                 {Array.from({length:rows.length+Number(adding)},(_,i)=><option key={i} value={i}>{i+1}</option>)}
               </select></label>
               {draftWarning}
               <div className={ui.dialogActions}>
                 {!adding && <button type="button" className={`${ui.textAction} ${ui.error} ${css.remove}`} disabled={pending} onClick={()=>{setError(undefined);setPanel("remove");dialog.current?.scrollTo(0,0);}}>{t("adsRemove")}</button>}
-                {cancel}<button type="submit" disabled={pending || !changed} className={ui.action}><span className={ui.buttonLabel}>{t("adsDraft")}</span></button>
+                {cancel}<button type="submit" disabled={pending || !changed || Boolean(selectedArchive && !archiveReviewed)} className={ui.action}><span className={ui.buttonLabel}>{t("adsDraft")}</span></button>
               </div>
             </form>
           </>}

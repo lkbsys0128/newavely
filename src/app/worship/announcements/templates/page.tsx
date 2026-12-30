@@ -9,7 +9,7 @@ import css from "../announcements.module.css";
 
 export default async function AnnouncementTemplatesPage({ searchParams }: { searchParams: Promise<{ date?: string | string[] }> }) {
   if (!(await getRenderNavigation()).role) redirect("/");
-  const [result, { date }] = await Promise.all([searchAnnouncementTemplates(), searchParams]);
+  const [result, { date }] = await Promise.all([searchAnnouncementTemplates("", true), searchParams]);
   const backHref = announcementWorkspaceHref(typeof date === "string" ? date : undefined);
   if ("error" in result && result.error === "adsWriteDenied") redirect("/");
   return <main className="main-content"><div className={css.page}>
