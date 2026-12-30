@@ -8,6 +8,7 @@ import { BookHeart, Check, LockKeyhole, NotebookPen, Search, Trash2, X } from "l
 import { CollectionHeading } from "../collection-heading";
 import { noteArchivePath, noteHistoryKinds, type Actor, type Note, type NoteHistoryKind, type Summary, type Viewer } from "@/lib/member-space";
 import type { MessageKey } from "@/lib/i18n";
+import { usePwaUpdateBlocker } from "../pwa-update";
 import { useLanguage } from "../language-provider";
 import { Heading, Login, Pager, PrivateBoundary, Status, errorKey, invoke, usePrivate } from "./common";
 import { GroupPrayerPanel } from "./group-prayers";
@@ -209,6 +210,7 @@ function NoteEditor({
     blocked: false,
   });
   const dirty = text !== saved;
+  usePwaUpdateBlocker(dirty || busy || removing);
   const blank = !hasContent(text);
   function change(next: typeof text) {
     ref.current.value = next;
@@ -337,7 +339,7 @@ function NoteEditor({
   }
   if (hidden) return <Status error={error} reload={() => requestResume((v) => v + 1)} />;
   return (
-    <div className="mx-editor" data-save-blocked={dirty && (blank || !!error) || undefined}>
+    <div className="mx-editor" data-pwa-managed data-save-blocked={dirty && (blank || !!error) || undefined}>
       {back && (
         <>
           <button type="button" disabled={busy} onClick={() => discard(back)}>

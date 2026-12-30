@@ -80,7 +80,7 @@ export function SermonManager({ initial, today, loadError = false, worshipDate, 
       } catch { setMessage("sermonLoadFailed"); }
     });
   }
-  return <div className={`${styles.workspace} editor-workspace`} data-editor-active="true" lang={locale}>
+  return <div className={`${styles.workspace} editor-workspace`} data-editor-active="true" lang={locale} data-pwa-managed data-pwa-blocked={dirty || pending}>
     {worshipDate && <Link href={worshipHref({ task: "sermon" }, worshipDate)} prefetch={false} className={styles.back}
       onNavigate={event => {
         if (dirty && !confirm(t("sermonDiscard"))) event.preventDefault();

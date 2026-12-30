@@ -134,7 +134,7 @@ export function ApprovedSlides({day,revision}:{day:string;revision:number}){
   const tone={festive:ko?"활기찬":"Festive",warm:ko?"따뜻한":"Warm",formal:ko?"정돈된":"Formal",quiet:ko?"차분한":"Quiet"};
   const pages=Object.keys(board?.templates??{}).map(Number);
   const candidate=manual?pages:recommended?[recommended.page]:[];
-  return <section id="approved-slides" className={ui.panel} aria-labelledby="slides-heading">
+  return <section id="approved-slides" data-pwa-managed data-pwa-blocked={busy || dirty > 0} className={ui.panel} aria-labelledby="slides-heading">
     <header className={ui.head}>
       <h2 id="slides-heading">{t("slideHead")} <small>{process.env.NEXT_PUBLIC_VERCEL_ENV === "production" ? "" : "Preview · "}v{revision}</small></h2>
       <button className={css.textAction} disabled={busy} onClick={()=>void refresh()}><RefreshCw size={15}/>{t("slideRefresh")}</button>

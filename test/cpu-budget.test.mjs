@@ -95,6 +95,14 @@ test("home checks registration before notes and never reuses viewer results", as
   }
 });
 
+test("the static release snapshot alone bypasses auth even with session cookies", () => {
+  const cookies = { "sb-test-auth-token.0": "chunk" };
+  assert.equal(matches("/api/release-features", cookies), false);
+  for (const url of ["/api/release-features/private", "/api/release-features-extra", "/api/member-space"]) {
+    assert.equal(matches(url, cookies), true);
+  }
+});
+
 test("only an empty cookie jar skips refresh on exact public routes", () => {
   for (const url of ["/", "/bulletin", "/guide", "/prayer?id=example", "/prayer-request", "/links", "/privacy", "/api/seasonal-setting"]) {
     assert.equal(matches(url), false, url);

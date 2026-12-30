@@ -8,6 +8,7 @@ import Link from "next/link";
 import { WaveLine } from "../wave-line";
 import type { Actor, GroupMember, Session, Sessions, Topic } from "@/lib/member-space";
 import { MemberAvatar } from "../member-avatar";
+import { usePwaUpdateBlocker } from "../pwa-update";
 import { useLanguage } from "../language-provider";
 import { Heading, Row, Status, useMutation, usePrivate } from "./common";
 import { GroupPrayerPanel } from "./group-prayers";
@@ -586,6 +587,7 @@ function ActivePrayers({ actor, item, title, tools, archiveDate, onMyPrayerChang
   const { busy, error, run } = useMutation(actor);
   const [draft, setDraft] = useState<{ body: string; revision: string | null; member?: string }>();
   const [consent, agree] = useState(false);
+  usePwaUpdateBlocker(!!draft || busy);
   const privacyHintId = useId();
   const deadline = new Date(item.until!);
   const mine = result.data?.find((p) => p.mine);
@@ -604,7 +606,7 @@ function ActivePrayers({ actor, item, title, tools, archiveDate, onMyPrayerChang
   const submit = <button className="mx-primary" disabled={busy || !consent || !edit?.body.trim()}>{t("mxShare")}</button>;
   const editor = edit && (
         <form
-          className={archiveDate ? "mx-group-editor" : undefined}
+          className={archiveDate ? "mx-group-editor" : undefined} data-pwa-managed
           data-editor-active={archiveDate ? "true" : undefined}
           onSubmit={(e) => {
             e.preventDefault();
