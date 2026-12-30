@@ -1,36 +1,47 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { RotateCcw } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { applyPractice, resumePractice } from "@/lib/group-year-practice";
 import { Dialog, YearPlanner } from "./year-planner";
 import css from "./years.module.css";
 
+const subscribe = () => () => {};
+
 export function YearPractice({ scope, owner }: { scope: string; owner: boolean }) {
-  const { t, locale } = useLanguage();
+  // Mount the planner only once the tab's saved roster is available.
+  const ready = useSyncExternalStore(subscribe, () => true, () => false);
   const key = "newavely:group-practice:v1:" + scope + ":" + owner;
-  const [session, setSession] = useState<ReturnType<typeof resumePractice> | null>(null);
+  return ready ? <PracticeSession key={key} storageKey={key} owner={owner} /> : null;
+}
+
+function PracticeSession({ storageKey, owner }: { storageKey: string; owner: boolean }) {
+  const { t, locale } = useLanguage();
+  const [session, setSession] = useState(() => {
+    try { return { ...resumePractice(owner, sessionStorage.getItem(storageKey)), warning: false }; }
+    catch { return { ...resumePractice(owner, null), warning: true }; }
+  });
   const [generation, reset] = useState(0);
   const [confirming, setConfirming] = useState(false);
-  const [warning, setWarning] = useState(false);
-
-  useEffect(() => {
-    try { setSession(resumePractice(owner, sessionStorage.getItem(key))); }
-    catch {
-      setSession(resumePractice(owner, null));
-      setWarning(true);
+  function persist(next: ReturnType<typeof resumePractice>) {
+    try {
+      if (next.edits.length) sessionStorage.setItem(storageKey, JSON.stringify(next.edits));
+      else sessionStorage.removeItem(storageKey);
+      setSession({ ...next, warning: false });
+    } catch {
+      setSession({ ...next, warning: true });
     }
-  }, [key, owner]);
+  }
 
   return <>
     <div className={css.practice} lang={locale}>
       <div>
         <strong>{t("planPractice")}</strong>
         <small>{t("planPracticeNotice")}</small>
-        {warning && <small role="alert">{t("planPracticeStorage")}</small>}
+        {session.warning && <small role="alert">{t("planPracticeStorage")}</small>}
       </div>
-      <button type="button" disabled={!session} onClick={() => setConfirming(true)}>
+      <button type="button" onClick={() => setConfirming(true)}>
         <RotateCcw size={16} aria-hidden />{t("planPracticeReset")}
       </button>
     </div>
@@ -40,26 +51,22 @@ export function YearPractice({ scope, owner }: { scope: string; owner: boolean }
         <div className={css.bar}>
           <button onClick={() => setConfirming(false)}>{t("planCancel")}</button>
           <button className={css.primary} onClick={() => {
-            try { sessionStorage.removeItem(key); setWarning(false); }
-            catch { setWarning(true); }
-            setSession(resumePractice(owner, null));
+            persist(resumePractice(owner, null));
             reset(count => count + 1);
             setConfirming(false);
           }}>{t("planPracticeReset")}</button>
         </div>
       </Dialog>
     </div>}
-    {session && <YearPlanner key={generation} initial={session.practice.state} practice={{
+    <YearPlanner key={generation} initial={session.practice.state} practice={{
       history: id => session.practice.history.get(id) ?? null,
       submit(action, draft) {
         const edit = { action, draft, date: new Date().toISOString() };
         const practice = applyPractice(session.practice, edit);
         const edits = [...session.edits, edit];
-        try { sessionStorage.setItem(key, JSON.stringify(edits)); setWarning(false); }
-        catch { setWarning(true); }
-        setSession({ practice, edits });
+        persist({ practice, edits });
         return practice.state;
       },
-    }} />}
+    }} />
   </>;
 }
