@@ -1,3 +1,4 @@
+import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { LocalizedText } from "@/components/language-provider";
 import { draftFromAnnouncements, hostFields } from "@/lib/worship-mc";
@@ -133,7 +134,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
       </Link>
       <p><LocalizedText id="wwDemo" /></p>
       <time dateTime={day}>{day}</time>
-      <h1>{sermon?.title}</h1>
+      <h1>{sermon?.title}<TitleHelp /></h1>
       <p>{sermon?.passage}</p>
     </main>;
   }

@@ -1,4 +1,5 @@
 "use client";
+import { TitleHelp } from "@/components/page-help-button";
 import { BulletinNotes } from "./member-space/notes";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -81,7 +82,7 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
     <header className="web-bulletin-masthead">
       <div className="web-bulletin-title">
         <div className="reader-title-bar">
-          <Title>{displayTitle}</Title>
+          <Title>{displayTitle}{mainTitle && <TitleHelp />}</Title>
           <div className="web-bulletin-tools"><LanguageToggle />{shareAction}</div>
         </div>
         <p className="web-bulletin-date"><EditionDate date={date} inline /><span>{formatBulletinTime(content.time, locale)}</span></p>

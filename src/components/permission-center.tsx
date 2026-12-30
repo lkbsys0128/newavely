@@ -1,5 +1,6 @@
 "use client";
 
+import { TitleHelp } from "@/components/page-help-button";
 import { Check, ChevronRight, LockKeyhole, Pencil, ShieldCheck, X } from "lucide-react";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { submitPermissionChange } from "@/app/permissions/actions";
@@ -95,7 +96,7 @@ export function PermissionCenter({ access = [], me, members, requests, counts, u
   if (showInspector) views.push({ id: "role-views", label: "roleViews" });
 
   return <div className={styles.center} lang={locale}>
-    <header><h1>{t("permissions")}</h1></header>
+    <header><h1>{t("permissions")}<TitleHelp /></h1></header>
     {unavailable && <p role="alert">{t("pcUnavailable")}</p>}
     {message && <p role="status">{t(message)}</p>}
     <PageViews views={views} defaultView={manager ? "request-center" : "my-access"} compact>

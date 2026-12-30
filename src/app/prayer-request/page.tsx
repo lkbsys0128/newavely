@@ -1,3 +1,4 @@
+import { TitleHelp } from "@/components/page-help-button";
 import { cookies } from "next/headers";
 import { ArrowUpRight } from "lucide-react";
 import { LocalizedText } from "@/components/language-provider";
@@ -46,6 +47,7 @@ export default async function PrayerRequestPage({ searchParams }: { searchParams
       <h1>
         <span className={styles.organisation}><LocalizedText id="pastoralPrayerOrganisation" /></span>{" "}
         <LocalizedText id="pastoralPrayerHeading" />
+        <TitleHelp />
       </h1>
       {showTeamRequests && <p className={styles.intro}><LocalizedText id="pastoralPrayerIntro" /></p>}
     </header>

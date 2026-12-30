@@ -1,3 +1,4 @@
+import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { AppPageGate } from "@/components/app-page-gate";
 import { MemberDetailPageContent } from "@/components/member-detail";
@@ -24,7 +25,7 @@ export default async function MemberDetailPage({ params }: { params: Promise<{ i
               <div className="panel-heading">
                 <div>
                   <p className="eyebrow">멤버 상세</p>
-                  <h1>멤버를 찾을 수 없습니다</h1>
+                  <h1>멤버를 찾을 수 없습니다<TitleHelp /></h1>
                 </div>
                 <Link className="secondary-button" href="/members">
                   목록

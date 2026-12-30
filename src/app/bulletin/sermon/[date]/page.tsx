@@ -1,3 +1,4 @@
+import { TitleHelp } from "@/components/page-help-button";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
@@ -26,7 +27,7 @@ export default async function Page({ params }: { params: Promise<{ date: string 
   }));
   return <main className={`main-content ${styles.page}`}><article className={styles.article} lang="en" id="sermon-top">
     <Link className={styles.back} href="/bulletin">Back to bulletin</Link>
-    <header className={styles.header}><time dateTime={date}>{date}</time><h1>{sermon.title}</h1></header>
+    <header className={styles.header}><time dateTime={date}>{date}</time><h1>{sermon.title}<TitleHelp /></h1></header>
     {niv && <p className={styles.scripture}><a href={niv.href} target="_blank" rel="noopener noreferrer">Read {niv.reference} (NIV) on Bible Gateway</a></p>}
     {sections.size > 1 && <details className={styles.contents}>
       <summary><LocalizedText id="uiContents" /></summary>

@@ -1,5 +1,6 @@
 "use client";
 
+import { TitleHelp } from "@/components/page-help-button";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -99,7 +100,7 @@ export function BulletinPage({ viewer, bulletin, imageUrl, canEdit: manager, acc
   ) : null;
   return <>
     {!webEdit && (!webReader || imageUrl) ? <header className="bulletin-heading bulletin-page-heading" lang={locale}>
-      {!webReader && <div><p className="eyebrow">{t("bulletinCommunity")}</p><h1><Newspaper size={28} />{t("bulletin")}</h1></div>}
+      {!webReader && <div><p className="eyebrow">{t("bulletinCommunity")}</p><h1><Newspaper size={28} />{t("bulletin")}<TitleHelp /></h1></div>}
       {!webEdit && !editing ? <div className="bulletin-actions" lang={locale}>{imageUrl ? <a className="secondary-button action-icon" aria-label={t("viewOriginal")} title={t("viewOriginal")} href={imageUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={19} aria-hidden="true" /></a> : null}
         {!webReader && share}
       </div> : null}

@@ -1,3 +1,4 @@
+import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { LocalizedText } from "@/components/language-provider";
@@ -14,7 +15,7 @@ export default function SermonPage() {
       <header className={styles.header}>
         <span className="newave-logo" aria-hidden="true" />
         <p><time dateTime="2026-12-06">December 6, 2026</time> · English Sermon</p>
-        <h1>{paragraphs[0]}</h1>
+        <h1>{paragraphs[0]}<TitleHelp /></h1>
         <p>{paragraphs[1]}</p><p>{paragraphs[2]}</p>
       </header>
       <details className={styles.contents}><summary><LocalizedText id="sermonContents" /></summary>

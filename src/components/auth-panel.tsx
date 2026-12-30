@@ -1,5 +1,6 @@
 "use client";
 
+import { TitleHelp } from "./page-help-button";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, Newspaper, Link2 } from "lucide-react";
@@ -19,7 +20,7 @@ export function AuthPanel({ edition }: { edition?: ReactNode }) {
             <p>{t("homeChristmas")}</p>
           </div>
           <p className="newave-landing-kicker">Community Church of Seattle</p>
-          <h1>Newave</h1>
+          <h1>Newave<TitleHelp /></h1>
           <div className="community-keyphrase">
             <h2 lang="en"><span>{t("homeMottoLead")}</span><span>{t("homeMottoRevival")}</span></h2>
             <p>{t("homeMottoMeaning")}</p>

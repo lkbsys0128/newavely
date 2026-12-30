@@ -1,6 +1,7 @@
 "use client";
 
 
+import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -402,7 +403,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
       </nav>}
       <div className={css.workspaceHeader}>
         <div className={teamMasthead ? css.teamTitle : undefined}>
-          <h1>{t(heading)}</h1>
+          <h1>{t(heading)}<TitleHelp /></h1>
           {team && !teamMasthead && <p>{t(worshipTeams[team].description)}</p>}
         </div>
         <div className={css.date}>

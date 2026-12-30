@@ -1,5 +1,6 @@
 "use client";
 
+import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { useEffect, useState, useRef, type ReactNode } from "react";
 import { ArrowUpRight, type LucideIcon } from "lucide-react";
@@ -157,7 +158,7 @@ export function Heading({
   return (
     <header className="mx-heading">
       <p className="mx-meta">{eyebrow}</p>
-      <h1>{title}</h1>
+      <h1>{title}<TitleHelp /></h1>
       {subtitle && <p>{subtitle}</p>}
       {wave && <WaveLine />}
     </header>

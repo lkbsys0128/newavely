@@ -1,3 +1,4 @@
+import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { announcementWorkspaceHref } from "@/lib/announcements";
@@ -16,7 +17,7 @@ export default async function AnnouncementTemplatesPage({ searchParams }: { sear
     {"data" in result ? <AnnouncementTemplateLibrary {...result.data} backHref={backHref} />
       : <>
         <Link href={backHref} prefetch={false}><LocalizedText id="adsWorkspace" /></Link>
-        <h1><LocalizedText id="adsTemplates" /></h1>
+        <h1><LocalizedText id="adsTemplates" /><TitleHelp /></h1>
         <p role="alert"><LocalizedText id="pastoralUnavailable" /></p>
       </>}
   </div></main>;
