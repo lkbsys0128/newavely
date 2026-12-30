@@ -49,6 +49,7 @@ export async function loadHistory(id: string): Promise<History | null> {
 }
 
 export async function loadYearAttendance(input: YearAttendanceRange): Promise<YearAttendance | null> {
+  if (process.env.ROLE_LAB_ENABLED === "true") return null;
   const request = z.object({ start: z.string().length(10), end: z.string().length(10) }).strict().safeParse(input);
   if (!request.success || !validYearAttendanceRange(request.data, pacificCalendarToday())) return null;
   const { supabase, user } = await getRequestAuth();

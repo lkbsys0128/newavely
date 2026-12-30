@@ -13,7 +13,7 @@ const routes = [
     "prayer", "prayer-generation", "bulletin-december", "bulletin-calendar", "bulletin",
     "sermons", "attendance", "permissions", "feedback", "audit", "group-years", "members",
     "new-family", "groups", "calendar", "member-rates", "visits", "member-bulletin",
-    "prayer-usage", "unregistered", "role-views"].map(view => "/design-preview?view=" + view),
+    "prayer-usage", "unregistered", "role-views", "year-practice"].map(view => "/design-preview?view=" + view),
   "/worship/preview", "/worship/preview?cue=1&first=1", "/worship/preview/announcements",
   "/worship/preview?task=script&view=editor", "/worship/preview?team=music&view=team",
 ];

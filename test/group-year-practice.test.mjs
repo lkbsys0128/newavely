@@ -84,5 +84,7 @@ test("role lab never runs real year actions, even with a valid payload", async (
   })("src/app/groups/years/actions.ts");
   const id = crypto.randomUUID();
   assert.equal(await actions.loadHistory(id), null);
+  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  assert.equal(await actions.loadYearAttendance({ start: yesterday, end: yesterday }), null);
   assert.equal(await actions.manageYear({ action:"activate", revision:id, year:2027, basis:"a".repeat(32), confirm:"2027" }), "denied");
 });

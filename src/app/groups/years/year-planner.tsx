@@ -121,7 +121,7 @@ export function YearPlanner({ initial, preview, practice }: { initial: YearState
     setAttendanceError(false);
     try {
       let summary: YearAttendance | null;
-      if (preview) {
+      if (preview || practice) {
         // The isolated planner demo uses only fictional summary values.
         let weeks = 0;
         for (const day = new Date(attendanceRange.start + "T12:00:00Z"); day.toISOString().slice(0,10) <= attendanceRange.end; day.setUTCDate(day.getUTCDate()+1)) {
@@ -395,7 +395,7 @@ export function YearPlanner({ initial, preview, practice }: { initial: YearState
         </div>
         <small role="status">{attendanceError ? text("출석률을 불러오지 못했습니다. 기간을 확인하고 다시 조회해 주세요.", "Could not load rates. Check the dates and try again.") :
           !validYearAttendanceRange(attendanceRange, today) ? text("오늘까지 최대 1년의 기간을 선택해 주세요.", "Choose up to one year ending today or earlier.") :
-          attendance ? (preview ? text("예시 · ", "Demo · ") : "") + attendance.range.start + " – " + attendance.range.end + " · " +
+          attendance ? (preview || practice ? text("예시 · ", "Demo · ") : "") + attendance.range.start + " – " + attendance.range.end + " · " +
             (attendance.weeks ? text("기록된 주일 " + attendance.weeks + "회", attendance.weeks + " recorded Sundays") : text("출석 기록 없음", "No attendance records")) : ""}</small>
         <small>{text("예배 또는 순모임 중 하나라도 출석한 주일을 1회로 계산합니다. 기록이 있는 주일 기준이며, 정렬은 배정을 변경하지 않습니다.",
           "Worship or small group attendance counts once per recorded Sunday. Sorting does not change assignments.")}</small>
