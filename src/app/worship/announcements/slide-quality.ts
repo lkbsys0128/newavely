@@ -33,15 +33,27 @@ export function inspectProof(data:Uint8ClampedArray,w:number,h:number,symbols:st
       const height=y-top;
       if(height<4||height>36)continue;
       let start=-1,last=-1,strokes=0,gap=0,bright=0,total=0;
+      // Count distinct runs with ink across at least half the band. A thin
+      // border can extend a central line all the way to the image edge.
+      let tallRuns=0,inTallRun=false,firstInk=-1,lastInk=-1;
       function finish(){
-        if(strokes>=6&&last-start>=Math.max(38,height*4)){
-          lines++;
-          if(top<2||y>h-2||start<3||last>=w-3)flags.add("edge");
+        const width=last-start;
+        const line=strokes>=6&&width>=Math.max(38,height*4);
+        // Small Korean glyphs can touch in the thumbnail. Allow fewer gaps
+        // on long lines only when there are still six separate tall strokes.
+        const dense=strokes>=3&&width>=Math.max(38,height*8);
+        const vertical=top<2||y>h-2;
+        const side=(start<3&&firstInk<=height)||(last>=w-3&&lastInk>=w-1-height);
+        const clipped=(line||dense)&&tallRuns>=6&&(vertical||side);
+        if(clipped)flags.add("edge");
+        if(line||clipped)lines++;
+        if(line){
           if(height<=6&&strokes>=10)flags.add("small");
           if(bright<total*.08&&total>65)flags.add("contrast");
           if(/[·•ㆍ]/.test(symbols)&&gap>=Math.max(9,height*1.15))flags.add("gap");
         }
         start=last=-1;strokes=gap=bright=total=0;
+        tallRuns=0;inTallRun=false;firstInk=lastInk=-1;
       }
       for(let x=0;x<w;x++){
         let pixels=0,high=0;
@@ -53,8 +65,15 @@ export function inspectProof(data:Uint8ClampedArray,w:number,h:number,symbols:st
           const bg=dark?Math.max(lum[i-d],lum[i+d]):Math.min(lum[i-d],lum[i+d]);
           if((dark?(bg+.05)/(lum[i]+.05):(lum[i]+.05)/(bg+.05))>=3)high++;
         }
+        if(pixels*2<height)inTallRun=false;
         if(!pixels)continue;
         if(last>=0&&x-last>Math.max(24,height*2.1))finish();
+        if(pixels*2>=height){
+          if(!inTallRun)tallRuns++;
+          inTallRun=true;
+          if(firstInk<0)firstInk=x;
+          lastInk=x;
+        }
         if(start<0){start=x;strokes++;}
         else if(x-last>1){strokes++;gap=Math.max(gap,x-last-1);}
         total+=pixels;bright+=high;last=x;
