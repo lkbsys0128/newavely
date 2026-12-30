@@ -1,36 +1,41 @@
 "use client";
 
-import { createContext, useContext, useRef, type ReactNode, type Ref, type RefObject } from "react";
+import { createContext, useContext, useState, type ReactNode, type Ref } from "react";
 import { useLanguage } from "./language-provider";
 import css from "./page-help.module.css";
 
-const HelpAction = createContext<RefObject<(() => void) | null> | null>(null);
+type HelpAction = { toggle: () => void };
+const Action = createContext<HelpAction | null | undefined>(undefined);
+const RegisterAction = createContext<((value: HelpAction | null) => void) | null>(null);
 
 export function PageHelpProvider({ children }: { children: ReactNode }) {
-  const action = useRef<(() => void) | null>(null);
-  return <HelpAction.Provider value={action}>{children}</HelpAction.Provider>;
+  const [action, setAction] = useState<HelpAction | null>(null);
+  return <RegisterAction.Provider value={setAction}>
+    <Action.Provider value={action}>{children}</Action.Provider>
+  </RegisterAction.Provider>;
 }
 
-export function useHelpAction() {
-  return useContext(HelpAction);
+export function useRegisterHelpAction() {
+  return useContext(RegisterAction);
 }
 
 // Keep the shared dialog in the layout, outside any form or sticky heading.
 export function TitleHelp() {
-  const action = useHelpAction();
-  if (!action) return null;
-  return <HelpButton inline onClick={() => action.current?.()} />;
+  const action = useContext(Action);
+  if (action === undefined) return null;
+  // The page and navigation hydrate in separate Suspense boundaries.
+  return <HelpButton inline onClick={action?.toggle} />;
 }
 
 export function HelpButton({ inline, onClick, ref }: {
   inline?: boolean;
-  onClick: () => void;
+  onClick?: () => void;
   ref?: Ref<HTMLButtonElement>;
 }) {
   const { locale } = useLanguage();
   const label = locale === "ko" ? "사용법" : "Help";
   return (
-    <button ref={ref} className={inline ? css.inline : css.trigger} type="button" aria-haspopup="dialog"
+    <button ref={ref} className={inline ? css.inline : css.trigger} type="button" disabled={!onClick} aria-haspopup="dialog"
       aria-controls="page-help" aria-label={label} onClick={onClick} lang={locale}>
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
         strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">

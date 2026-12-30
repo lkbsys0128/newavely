@@ -3,12 +3,12 @@
 import { ArrowRight, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useImperativeHandle, useRef, useState } from "react";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { NavItem } from "@/lib/navigation";
 import { pageHelp } from "@/lib/page-help";
 import { useLanguage } from "./language-provider";
 import { useScrollVisibility } from "./use-scroll-visibility";
-import { HelpButton, useHelpAction } from "./page-help-button";
+import { HelpButton, useRegisterHelpAction } from "./page-help-button";
 import css from "./page-help.module.css";
 
 export function PageHelp({ items, signedIn, closeMenu }: {
@@ -19,7 +19,7 @@ export function PageHelp({ items, signedIn, closeMenu }: {
   const { t, locale } = useLanguage();
   const path = usePathname();
   const query = useSearchParams();
-  const action = useHelpAction();
+  const register = useRegisterHelpAction();
   const trigger = useRef<HTMLButtonElement>(null);
   useScrollVisibility(trigger, path + "?" + query.toString(), "(min-width: 761px)");
   const panel = useRef<HTMLDialogElement>(null);
@@ -54,7 +54,7 @@ export function PageHelp({ items, signedIn, closeMenu }: {
     };
   }, [path, query, signedIn]);
 
-  function toggle() {
+  const toggle = useCallback(() => {
     const dialog = panel.current;
     if (!dialog) return;
     if (dialog.open) return dialog.close();
@@ -64,9 +64,9 @@ export function PageHelp({ items, signedIn, closeMenu }: {
     if (window.matchMedia("(max-width: 760px)").matches) dialog.showModal();
     else dialog.show();
     dialog.scrollTop = 0;
-  }
+  }, [closeMenu]);
 
-  useImperativeHandle(action, () => toggle);
+  useImperativeHandle(register, () => ({ toggle }), [toggle]);
 
   return <>
     <HelpButton ref={trigger} onClick={toggle} />

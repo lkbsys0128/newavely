@@ -182,6 +182,7 @@ html:has(.dialog:modal), body:has(.dialog:modal) {
     border: 1.5px solid currentColor;
     border-radius: 50%;
   }
+  .inline:disabled { visibility: hidden; }
   .inline:focus-visible { outline: 2px solid var(--accent); }
   :global(dialog) .inline { display: none !important; }
   .dialog {

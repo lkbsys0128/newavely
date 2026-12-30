@@ -131,11 +131,13 @@ async function checkMobileActions(browser) {
       await page.setViewportSize({ width, height });
       await page.goto(base + "/design-preview?view=" + view);
       await page.evaluate(() => document.fonts.ready);
-      const help = page.locator('button[aria-controls="page-help"]:visible');
+      const help = page.locator('button[aria-controls="page-help"]:visible:enabled');
       await checkTarget(help, view);
       if (!await help.evaluate(el => el.closest("main h1") !== null)) throw new Error("Help outside title: " + view);
       await help.tap();
-      await page.locator("#page-help:modal").waitFor();
+      await page.locator("#page-help:modal").waitFor().catch(error => {
+        throw new Error("Help did not open on " + view, { cause: error });
+      });
       await page.keyboard.press("Escape");
       await page.locator("#page-help").waitFor({ state: "hidden" });
       if (view.startsWith("bulletin")) {
