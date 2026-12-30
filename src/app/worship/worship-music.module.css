@@ -4,7 +4,7 @@
   padding-block: 12px;
 }
 
-.headerTitle, .titleGroup, .headerActions, .track, .actions, .links, .controls {
+.headerTitle, .titleGroup, .headerActions, .actions, .links, .controls {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -46,7 +46,6 @@
 .status[data-state="done"] { color: var(--done); }
 .status[data-state="working"] { color: var(--music-verse); }
 .status:not([data-state="todo"]) { background: color-mix(in srgb, currentColor 11%, transparent); }
-.track small, .track > span { color: var(--muted); }
 @media (max-width: 480px) {
   .headerActions { justify-content: flex-start; }
   .headerActions > button { flex: 1 1 9rem; justify-content: center; }
@@ -61,7 +60,6 @@
 .readSongs > li > span > strong { font-size: 1.0625rem; }
 .songBody { margin-inline-start: 28px; min-width: 0; }
 @media (max-width: 370px) { .songBody { margin-inline-start: 0; } }
-.track strong { min-width: 0; overflow-wrap: anywhere; }
 .memo { margin-block: 16px; padding-inline: 4px; }
 .memo > strong { font-size: .875rem; font-weight: var(--font-weight-ui); color: var(--secondary-ink); }
 .links { margin-top: 8px; }
@@ -107,16 +105,6 @@
   .fields { grid-template-columns: minmax(0, 1fr); }
 }
 
-.section .sync, .section .dismiss {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 44px;
-  padding: 5px 9px; font-size: .875rem; color: var(--interaction-selected-ink);
-}
-.section .sync:hover, .section .dismiss:hover { text-decoration: underline; }
-.review { margin-block: 12px; font-size: .9rem; }
-.review > p { margin-block: 6px; line-height: 1.6; }
-.review .songs > li { padding-block: 14px; }
-.review .songs > li > small, .review summary { color: var(--secondary-ink); }
-.review li [role="alert"] { color: var(--danger); margin-bottom: 0; }
 .detail .lyricToggle {
   min-height: 44px;
   line-height: 1.5;
@@ -125,5 +113,3 @@
   color: var(--secondary-ink);
 }
 .lyricToggle:hover { color: var(--ink); }
-.replace { display: flex; align-items: center; gap: 8px; min-height: 44px; }
-.replace input { width: 18px; height: 18px; accent-color: var(--accent); }
