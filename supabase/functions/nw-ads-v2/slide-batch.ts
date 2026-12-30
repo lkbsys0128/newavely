@@ -48,13 +48,17 @@ export function collectFiles(job:Work, rows:SheetRow[]) {
 }
 export type Intent = "start"|"change"|"retry"|"render";
 export function planBatch(
-  intent:Intent, choices:number[], previous:number[]|null, files:SlideAsset[], single?:number
+  intent:Intent, choices:number[], previous:number[]|null, files:SlideAsset[], single?:number, allowInitialSingle=false
 ){
   if(choices.length<1||choices.length>16||choices.some(n=>!Number.isInteger(n)||n<1)||
      new Set(choices).size!==choices.length) throw Error("REVIEW");
   const all=choices.map((_,i)=>i+1);
   if(!previous){
     if(intent!=="start"||files.length) throw Error("SOURCE");
+    if(single!==undefined){
+      if(!allowInitialSingle||!Number.isInteger(single)||!all.includes(single)) throw Error("REVIEW");
+      return {positions:[single],carry:[] as SlideAsset[]};
+    }
     return {positions:all,carry:[] as SlideAsset[]};
   }
   if(choices.length!==previous.length||intent==="start") throw Error("SOURCE");

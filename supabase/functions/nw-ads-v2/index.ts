@@ -85,7 +85,7 @@ async function workspace(b:Input,w:Week,version:string,user:string){
  try{items=prepare(w.rows,choices)}catch{return fail("REVIEW",409)}
  const files=job?collectFiles(job,items):[];
  const stage=boardState(job?.stage,job?fresh(job):false,files.length,items.length);
- const state={id,stage,restored:job?.plan.bundle?.restoredFrom?job.plan.bundle.positions[0]:undefined,items:items.map(({number,label,templateNumber,flagged,text})=>({number,label,templateNumber,flagged,symbols:[...new Set((label+text).match(/[·•※–—…ㆍ★☆→〈〉“”‘’]/gu)??[])].join("")})),
+ const state={id,stage,previewInitialSingle:lane==="preview"&&!job,restored:job?.plan.bundle?.restoredFrom?job.plan.bundle.positions[0]:undefined,items:items.map(({number,label,templateNumber,flagged,text})=>({number,label,templateNumber,flagged,symbols:[...new Set((label+text).match(/[·•※–—…ㆍ★☆→〈〉“”‘’]/gu)??[])].join("")})),
     files,templates:names,working:job?.plan.bundle?.positions??items.map(i=>i.number)};
  if(b.action==="tick")return reply({id,stage});
  if(b.action==="board"){
@@ -194,7 +194,7 @@ async function workspace(b:Input,w:Week,version:string,user:string){
  let plan;
  try{
    const full=build(date,w.revision,version,w.rows,b.choices);
-   const {positions,carry}=planBatch(b.intent,b.choices,choices??null,files,b.single);
+   const {positions,carry}=planBatch(b.intent,b.choices,choices??null,files,b.single,lane==="preview");
    plan={...full,bundle:{parent:id,positions,carry,choices:b.choices},
      rows:positions.map((n,i)=>({...full.rows[n-1],number:i+1}))};
  }catch{return fail("REVIEW",409)}

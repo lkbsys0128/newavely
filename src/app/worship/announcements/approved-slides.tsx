@@ -104,7 +104,7 @@ export function ApprovedSlides({day,revision}:{day:string;revision:number}){
   }
   function submit(intent:Intent,single?:number){
     const req:Submit={date:day,revision,action:"submit",parent:board?.id??null,choices,intent,single};
-    if(intent==="render"){setConfirm(req);review.current?.showModal();}
+    if(intent==="render"||(intent==="start"&&single!==undefined)){setConfirm(req);review.current?.showModal();}
     else void run(req);
   }
   async function download(single?:number){
@@ -178,6 +178,9 @@ export function ApprovedSlides({day,revision}:{day:string;revision:number}){
           </div>
           </>}
           {choices[i]!==item.templateNumber&&<small className={ui.changed}>{ko?"변경 예정":"Pending"} · {item.templateNumber||"–"} → {choices[i]||"–"}</small>}
+          {stage==="empty"&&board.previewInitialSingle&&!archive&&<div className={ui.row}>
+            <button type="button" className={css.textAction} disabled={disabled} onClick={()=>submit("start",n)}>{ko?"이 광고만 시험 제작":"Test this slide"}</button>
+          </div>}
           {f&&<div className={ui.row}>
             <button className={css.textAction} aria-label={item.label+" PNG"} disabled={busy} onClick={()=>void download(n)}><Download size={15}/>PNG</button>
             {copies.length>1&&<a className={css.iconAction} href={copyLink(f.copy)} target="_blank" rel="noreferrer" aria-label={item.label+" "+t("slideCopy")}><ExternalLink size={16}/></a>}
@@ -228,9 +231,10 @@ export function ApprovedSlides({day,revision}:{day:string;revision:number}){
     </dialog>
     <dialog ref={review} className={ui.ask} aria-label={t("slideStart")}>
       <strong>{board?.items?.[(confirm?.single??1)-1]?.label}</strong>
-      <p>{ko?"같은 배경과 확정 문구로 이 광고 한 장의 줄바꿈과 배치를 다시 검토해 제작합니다. 기존 파일은 보존됩니다.":"Render this slide again with the same template? The old file will be preserved."}</p>
+      <p>{confirm?.intent==="start"?(ko?"Preview에서 이 확정 광고 한 장만 새 사본으로 제작합니다. 다른 광고는 아직 제작하지 않습니다.":"Test only this approved slide in a new Preview copy. No other slides will be rendered."):
+        (ko?"같은 배경과 확정 문구로 이 광고 한 장의 줄바꿈과 배치를 다시 검토해 제작합니다. 기존 파일은 보존됩니다.":"Render this slide again with the same template? The old file will be preserved.")}</p>
       <div className={ui.actions}><button className={css.textAction} onClick={()=>review.current?.close()}>{ko?"취소":"Cancel"}</button>
-        <button className={css.action} disabled={disabled} onClick={()=>{review.current?.close();if(confirm)void run(confirm);}}>{ko?"한 장 다시 제작":"Render one slide"}</button></div>
+        <button className={css.action} disabled={disabled} onClick={()=>{review.current?.close();if(confirm)void run(confirm);}}>{confirm?.intent==="start"?(ko?"한 장 시험 제작":"Test one slide"):(ko?"한 장 다시 제작":"Render one slide")}</button></div>
     </dialog>
   </section>;
 }

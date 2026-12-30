@@ -51,3 +51,18 @@ test("block unchanged submissions, duplicate templates, and retries of a complet
   assert.equal(boardState("saving",false,0,7),"expired");
   assert.equal(boardState("stored",true,6,7),"failed");
 });
+
+
+test("first Preview job may explicitly render one slide; ordinary and production start stay full",()=>{
+  assert.deepEqual(planBatch("start",choices,null,[]).positions,[1,2,3,4,5,6,7]);
+  assert.throws(()=>planBatch("start",choices,null,[],1));
+  assert.throws(()=>planBatch("start",choices,null,[],1,false));
+  for(const invalid of [0,8,1.5,NaN])assert.throws(()=>planBatch("start",choices,null,[],invalid,true));
+  const selected=planBatch("start",choices,null,[],3,true);
+  assert.deepEqual(selected,{positions:[3],carry:[]});
+  const first={...job,plan:{rows:[{...rows[2],number:1}],bundle:selected},records:[{...job.records[2],n:1,path:jobId+"/01.png"}]};
+  const kept=collectFiles(first,rows);
+  assert.deepEqual(kept.map(f=>f.n),[3]);
+  assert.deepEqual(planBatch("retry",choices,choices,kept).positions,[1,2,4,5,6,7]);
+  assert.throws(()=>planBatch("start",choices,choices,kept,1,true));
+});

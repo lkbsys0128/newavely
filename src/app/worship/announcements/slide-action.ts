@@ -25,7 +25,7 @@ export type SlideInput = z.infer<typeof request>;
 export type SlideResponse = {
   id?: string|null; stage?: "empty"|"stored"|"failed"|"active"|"uncertain"|"expired";
   items?: {number:number;label:string;templateNumber:number;flagged:boolean;symbols?:string}[];
-  archived?:boolean; restored?:number; previous?:string;
+  archived?:boolean; previewInitialSingle?:boolean; restored?:number; previous?:string;
   versions?:{id:string;page:number;created:string;current:boolean;same:boolean;occupied:boolean}[];
   thumbs?:Record<string,string>; ranked?:import("./design-match").Suggestion[][];
   templates?: Record<string,string>; files?: import("./slide-batch").SlideAsset[];
