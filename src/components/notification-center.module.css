@@ -75,3 +75,7 @@
   .frame { max-height: min(82dvh, 100dvh - env(safe-area-inset-top) - 8px); padding-bottom: max(10px, env(safe-area-inset-bottom)); }
 }
 @media (forced-colors: active) { .option input[role=switch] { appearance: auto; } }
+
+.push { border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.push p { margin: 0; padding: 4px 12px 10px; color: var(--muted); line-height: 1.55; font-size: .875rem; overflow-wrap: anywhere; }
+.push input { flex-shrink: 0; }

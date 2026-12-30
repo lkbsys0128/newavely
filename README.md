@@ -210,6 +210,7 @@ PostgreSQL 17 이상에서 119 다음에 아래 순서로 테스트 DB 검증 �
 21. `db/140_approved_slides_delivery_queue.sql`은 139 이후 적용합니다. 기존 HTTP 전달은 기본값을 유지합니다. 검토된 queue 경로만 암호문을 저장하고 직무별 durable worker가 처리하며, 운영 활성화와 비밀 설정은 별도 승인 대상입니다. [검증 절차](docs/approved-slides-release.md#선택적-db-pull-방식).
 
 22. `db/141_worship_cue_edits.sql`은 140 이후 적용합니다. 기존 예배 준비 편집 권한으로 열린 주일의 큐시트 시간, 마이크·화면 지시, 진행 메모와 역할별 안내를 별도로 저장합니다. 저장 내용은 큐시트를 열람할 수 있는 사용자에게 표시됩니다. 원본 주보·콘티·예배 담당자, 열람 범위는 기존 경로에서 관리합니다.
+23. `db/142_web_push.sql`은 141 이후 적용합니다. 기기별 선택 구독과 발송 기록은 서버 전용입니다. [운영 키와 발송 주기](docs/pwa-installation.md#웹-푸시)를 확인하세요.
 
 137번부터 새 변경 파일은 `node scripts/migration-guard.mjs NNN_name.sql`로 생성합니다. [중복 실행 방지 및 재확인 절차](docs/role-lab.md#migration-replay-prevention)를 따르세요. 운영 자동 적용은 하지 않습니다.
 

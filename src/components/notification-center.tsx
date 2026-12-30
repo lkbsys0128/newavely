@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLanguage } from "./language-provider";
 import { inboxDestination, inboxTime, inboxOptions, topics, ministryTopics, type Inbox, type InboxItem, type InboxTopic } from "@/lib/inbox";
 import { loadInbox, type InboxChange } from "@/lib/supabase/inbox";
+import { PushSettings } from "./push-settings";
 import styles from "./notification-center.module.css";
 
 const labels = { ...topics, ...ministryTopics };
@@ -115,14 +116,14 @@ export function NotificationCenter({ closeMenu }: { closeMenu: () => void }) {
           {failed ? <div className={styles.state} role="alert">{t("inboxError")}
             <button type="button" onClick={() => refresh()}>{t("inboxRetry")}</button></div>
             : !box ? <p role="status" className={styles.state}>{t("inboxLoading")}</p>
-            : settings ? options.map(key => {
+            : settings ? <><PushSettings/>{options.map(key => {
               const muted = box.muted.includes(key);
               return <label key={key} className={styles.option}>
                 {t(labels[key])}
                 <input type="checkbox" role="switch" checked={!muted} disabled={busy}
                   value={key} onChange={toggleTopic}/>
               </label>;
-            }) : box.items.length === 0 ? <p className={styles.state}>
+            })}</> : box.items.length === 0 ? <p className={styles.state}>
               <Bell size={24} aria-hidden/>{t(options.every(topic => box.muted.includes(topic)) ? "inboxOff" : "inboxEmpty")}
             </p> : <ul>{box.items.map(item => {
               const Icon = item.important ? BellRing : icons[item.kind];

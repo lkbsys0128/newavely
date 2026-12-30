@@ -128,6 +128,9 @@ async function checkMobileActions(browser) {
       [390, 819, "group-years&state=leaders"],
       [390, 819, "group-years&state=board"],
       [430, 904, "member-home"],
+      [844, 390, "public-links"],
+      [844, 390, "audit"],
+      [844, 390, "prayer-reader&edit=1&state=admin"],
     ]) {
       await page.setViewportSize({ width, height });
       await page.goto(base + "/design-preview?view=" + view);
@@ -141,6 +144,8 @@ async function checkMobileActions(browser) {
       });
       await page.keyboard.press("Escape");
       await page.locator("#page-help").waitFor({ state: "hidden" });
+      if (view === "public-links") await checkTarget(page.locator(".resource-copy").nth(1), "copy link");
+      if (view === "audit") await checkTarget(page.getByRole("button", { name: "다음", exact: true }), "next audit page");
       if (view.startsWith("bulletin")) {
         await page.locator(".bulletin-management summary").first().tap();
         const last = page.locator(".web-bulletin-reader-nav > button").last();

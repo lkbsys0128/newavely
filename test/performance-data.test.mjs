@@ -99,10 +99,11 @@ test("heavy page queries can omit history and filter child relations without fil
   await getDashboardData(client,undefined,{historyMemberId:"a"});
   assert.deepEqual(queries.find(q=>q.table==="members").filters,[["attendance_records.member_id","a"],["care_followups.member_id","a"]]);
 });
-test("both cron schedules survive JSON parsing", () => {
+test("all cron schedules survive JSON parsing", () => {
   const source=readFileSync(new URL("../vercel.json",import.meta.url),"utf8");
   assert.equal((source.match(/"crons"\s*:/g)||[]).length,1);
-  assert.deepEqual(JSON.parse(source).crons.map(c=>c.path),["/api/cron/ensure-sunday-attendance","/api/cron/sync-new-family"]);
+  assert.deepEqual(JSON.parse(source).crons.map(c=>c.path),["/api/cron/ensure-sunday-attendance","/api/cron/sync-new-family","/api/cron/web-push"]);
+  assert.equal(JSON.parse(source).crons.at(-1).schedule,"*/5 * * * *");
 });
 
 test("loader keeps common attendance totals for every role and scopes raw member history", async () => {
