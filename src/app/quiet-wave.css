@@ -23,7 +23,11 @@
 }
 
 body { font-weight: 400; line-height: 1.65; }
-:root .editorial-shell .main-content { max-width: var(--content-width); padding: 32px; }
+:root .editorial-shell .main-content {
+  max-width: var(--content-width);
+  padding-block: 32px;
+  padding-inline: max(32px, env(safe-area-inset-left)) max(32px, env(safe-area-inset-right));
+}
 :root .editorial-shell .sidebar { background: var(--bg); }
 :root .editorial-shell .brand-header { max-width: var(--content-width); margin-inline: auto; }
 :root .editorial-shell :is(.topbar, .prayer-heading) { gap: 16px; }
@@ -290,10 +294,10 @@ body { font-weight: 400; line-height: 1.65; }
 }
 
 @media (min-width: 761px) and (max-width: 1247px) {
-  /* Keep the trailing column clickable beside the floating help control. */
+  /* Preserve the wider management gutters, including on notched devices. */
   :root .editorial-shell .main-content:has(#member-list, #attendance-checklist, .audit-view, #overview-metrics),
   :root .editorial-shell .main-content.management-content:not(.prayer-page, .bulletin-page) {
-    padding-inline: 56px;
+    padding-inline: max(56px, env(safe-area-inset-left)) max(56px, env(safe-area-inset-right));
   }
 }
 :root .web-bulletin { width: 100%; max-width: var(--reading-width); margin-inline: auto; }
