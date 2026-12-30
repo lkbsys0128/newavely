@@ -42,15 +42,16 @@
 .mx-record-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .mx .mx-record-links a {
   position: relative; display: flex; flex-direction: column; justify-content: space-between; align-items: start;
-  min-height: 92px; gap: 10px; padding: 15px 16px; border-radius: 8px;
-  background: var(--surface); color: var(--ink); text-align: start; word-break: keep-all;
+  min-height: 92px; gap: 10px; padding: 15px 16px; border-radius: var(--radius-control);
+  border: 1px solid var(--line);
+  background: var(--control-face); color: var(--ink); text-align: start; word-break: keep-all;
   transition: background-color var(--motion-fast);
 }
 .mx-record-links strong { font-size: .9375rem; font-weight: var(--font-weight-ui); line-height: 1.4; }
 .mx-record-links svg { color: var(--tone); }
 .mx .mx-record-links .mx-record-lead {
   grid-column: 1 / -1; min-height: 112px; gap: 3px; padding: 16px 18px; overflow: hidden;
-  isolation: isolate; background: var(--soft);
+  isolation: isolate; background: var(--soft); border-color: transparent;
 }
 .mx .mx-record-lead strong { margin-top: 6px; font-size: 1.1875rem; }
 .mx .mx-record-lead small { font-size: .8125rem; max-width: 70%; }
@@ -58,7 +59,7 @@
   position: absolute; margin: 0; width: 65%; right: -17%; top: 50%; transform: translateY(-50%);
   z-index: -1; mask-image: linear-gradient(to right, transparent, currentColor 55%);
 }
-.mx .mx-record-links a:is(:hover, :active) { background: var(--surface-strong); }
+.mx .mx-record-links a:is(:hover, :active) { background: var(--interaction-hover); border-color: var(--interaction-border); }
 .mx .mx-record-links .mx-record-lead:is(:hover, :active) { background: var(--soft-strong); }
 .mx .mx-recent-title { font-size: .875rem; margin: 26px 0 6px; color: var(--secondary-ink); }
 

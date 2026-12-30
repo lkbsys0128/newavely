@@ -4,7 +4,7 @@
 import Link from "next/link";
 import type { WeeklyOverview } from "@/app/operations/overview/weekly";
 import weekCss from "./community-week.module.css";
-import { CalendarDays, ChevronLeft, ChevronRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2, Pencil, UserPlus, Settings2, Download, RefreshCw } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2, Pencil, UserPlus, Settings2, Download, RefreshCw, Search } from "lucide-react";
 import { CollectionHeading } from "./collection-heading";
 import { ResourceCopy } from "./resource-copy";
 import { GroupWorkspace } from "./group-workspace";
@@ -1241,6 +1241,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
       <section className="panel filter-panel" id="member-filters">
         <label className="search-field member-filter-search" lang={locale}>
           <span>{t("viewMemberSearch")}</span>
+          <Search className="directory-search-icon" size={18} aria-hidden="true" />
           <input
             type="search"
             placeholder={t("viewMemberSearchPlaceholder")}
@@ -2371,6 +2372,7 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
       <section className="new-family-filter-panel" aria-label={t("newFamilyFilters")} data-filtered={statusFilter !== "all" || sortBy !== "latest"} lang={locale}>
         <label className="new-family-control">
           <span>{t("viewMemberSearch")}</span>
+          <Search className="directory-search-icon" size={18} aria-hidden="true" />
           <input
             type="search"
             autoComplete="off"

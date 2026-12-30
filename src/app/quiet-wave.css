@@ -50,18 +50,101 @@ body { font-weight: 400; line-height: 1.65; }
 :root .editorial-shell :is(.group-card, .link-card, .member-status-card, .statistics-chart-card, .statistics-table-card) { box-shadow: none; border-radius: var(--radius-surface); }
 /* The member detail dialog uses its transform to stay centered. */
 :root .editorial-shell :is(.panel, .metric-card, .group-card, .link-card):hover:where(:not(.member-detail-modal)) { transform: none; }
-:root .editorial-shell :is(.primary-button, .secondary-button, .table-action, .google-button) {
+:root .editorial-shell :is(.primary-button, .secondary-button, .danger-button, .table-action, .google-button) {
   min-height: 44px; border-radius: var(--radius-control); transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease; transform: none;
 }
-:root .editorial-shell :is(.primary-button, .secondary-button, .table-action, .google-button):active { transform: none; filter: none; }
-:root .editorial-shell :is(.primary-button, .secondary-button, .table-action, .google-button)::after { content: none; }
+:root .editorial-shell :is(.primary-button, .secondary-button, .danger-button, .table-action, .google-button):active { transform: none; filter: none; }
+:root .editorial-shell :is(.primary-button, .secondary-button, .danger-button, .table-action, .google-button)::after { content: none; }
 :root .editorial-shell :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), textarea, select):not(.nav-tool-seasonal select) { border-color: var(--control-border); border-radius: var(--radius-control); }
+/* Keep label padding independent from icon-only controls and compact table actions. */
+:is(.primary-button, .secondary-button, .danger-button):where(:not(.action-icon, .table-action)) {
+  max-width: 100%;
+  padding: 8px 12px;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:root .editorial-shell :is(.secondary-button, .table-action):not(.primary-button) {
+  font-size: var(--ui-meta-size);
+  font-weight: 550;
+}
+:root .editorial-shell .table-action { padding: 5px 9px; gap: 6px; }
+:root .editorial-shell .danger-button {
+  background: var(--danger);
+  color: var(--interaction-solid-ink);
+  box-shadow: none;
+}
+:root .editorial-shell .danger-button:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 85%, var(--ink)); }
+:root .editorial-shell :is(.primary-button, .danger-button):active:not(:disabled) { box-shadow: inset 0 0 0 2px currentColor; }
+:root .editorial-shell .secondary-button:active:not(:disabled) { background: var(--interaction-selected); }
+:root .editorial-shell .secondary-button[aria-expanded="true"] {
+  background: var(--interaction-selected);
+  color: var(--interaction-ink);
+  border-color: var(--interaction-border);
+}
+
+/* Override the shared field radius only on the search input itself. */
+:root .editorial-shell .main-content input[type="search"] {
+  --radius-control: 999px;
+  min-height: var(--touch-target);
+  min-width: 0;
+  background-color: var(--control-face);
+  padding-block: 8px;
+}
+/* Position the decorative icon relative to the field, below its visible label. */
+:is(.member-filter-search, .new-family-control):has(.directory-search-icon) { position: relative; }
+.directory-search-icon {
+  position: absolute;
+  inset-inline-start: 15px;
+  bottom: calc(var(--touch-target) / 2);
+  transform: translateY(50%);
+  pointer-events: none;
+  color: var(--muted);
+}
+:root .editorial-shell .directory-search-icon + input[type="search"] {
+  width: 100%;
+  padding-inline: 42px 14px;
+  border: 1px solid var(--control-border);
+  color: var(--ink);
+}
 :root .editorial-shell :is(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
 :root .editorial-shell :is(input, textarea, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 :root .editorial-shell :is(p, a, button) { letter-spacing: 0; }
 :root .editorial-shell :is(h1, h2, h3) { letter-spacing: var(--heading-tracking); }
 :root .editorial-shell .topbar .meta { font-size: var(--ui-meta-size); line-height: 1.5; }
-.section-tab-icon { display: none; }
+/* Intrinsic-width tabs keep the marker tied to the label, even on wide screens. */
+:root .main-content .web-bulletin-reader-nav[data-section-tabs] {
+  gap: clamp(14px, 3vw, 28px);
+  border-block: 1px solid var(--line);
+  min-width: 0;
+  overflow-x: auto;
+}
+:root .main-content .web-bulletin-reader-nav[data-section-tabs] > button {
+  flex: 0 0 auto;
+  min-width: var(--touch-target);
+  min-height: 48px;
+  padding: 10px 2px 8px;
+  border-block-end-width: 3px;
+  color: var(--secondary-ink);
+  font-size: var(--ui-text-size);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+:root .main-content .web-bulletin-reader-nav[data-section-tabs] > button[aria-pressed="true"] {
+  color: var(--interaction-ink);
+}
+@media (hover: hover) and (pointer: fine) {
+  :root .main-content .web-bulletin-reader-nav[data-section-tabs] > button:hover:not([aria-pressed="true"]) {
+    color: var(--interaction-hover-ink);
+    border-bottom-color: var(--line);
+  }
+}
+.web-bulletin-reader-nav[data-section-tabs] > button > svg { display: none; }
+:root .main-content .page-view-tabs[data-compact-tabs] > button {
+  flex-shrink: 1;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 
 /* Repeated records use the page surface and a shared divider. */
 :root .main-content .member-status-list { gap: 0; }
@@ -325,7 +408,7 @@ body { font-weight: 400; line-height: 1.65; }
   :root .editorial-shell :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select):not(.nav-tool-seasonal select) { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  :root .editorial-shell :is(.primary-button, .secondary-button, .table-action, .google-button) { transition: none; }
+  :root .editorial-shell :is(.primary-button, .secondary-button, .danger-button, .table-action, .google-button) { transition: none; }
 }
 @media (max-height: 500px) {
   :root .main-content :is(.editor-save-bar, .prayer-save-bar) { position: static; }
