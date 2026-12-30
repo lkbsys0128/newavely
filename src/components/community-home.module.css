@@ -2,6 +2,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
   grid-template-areas:
+    "new-year new-year"
     "heading heading"
     "edition agenda"
     "ministry ministry"
@@ -452,6 +453,7 @@
 @media (min-width: 761px) {
   .home {
     grid-template-areas:
+      "new-year new-year"
       "heading heading"
       "edition agenda"
       "shortcuts agenda"
@@ -483,6 +485,7 @@
   .home {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-areas:
+      "new-year new-year"
       "heading heading"
       "edition edition"
       "ministry ministry"

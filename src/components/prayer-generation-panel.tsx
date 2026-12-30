@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronRight, Music2, Pencil, Plus, Trash2, RefreshCw, X } from "lucide-react";
 import { cancelPrayerGeneration, getPrayerGenerationJob, listOwnPrayerGenerationJobs, startPrayerGeneration } from "@/app/prayer/generation-actions";
 import { maxPrayerSongs, prayerGenerationInputSchema, type GenerationJob, type PrayerReplacement } from "@/lib/prayer-generation";
-import { archiveDraft, type ArchivedSong } from "@/lib/prayer-song-archive";
+import { archiveDraft, selectedSongs, type ArchivedSong } from "@/lib/prayer-song-archive";
 import { ArchiveButton } from "./prayer-song-archive";
 import { EditOptions } from "./action-tools";
 import { useLanguage } from "./language-provider";
@@ -16,7 +16,7 @@ import { prayerProgressStageIndex, prayerProgressSteps, prayerRegenerationProgre
 import { prayerDraftIssueText } from "@/lib/prayer-resource-issues";
 
 type Draft = { eventDate: string; beforeSongs: string[]; afterSongs: string[]; replacement?: PrayerReplacement; savedDraft?: GenerationJob["draft"]; fromArchive?: boolean };
-type Submission = Draft & { requestId: string };
+type Submission = Draft & { requestId: string; reuse?: GenerationJob["reuse"] };
 type Notice = { message: string; error?: boolean };
 const serverActions = { cancelPrayerGeneration, getPrayerGenerationJob, listOwnPrayerGenerationJobs, startPrayerGeneration };
 type Regeneration = { target: PrayerReplacement; beforeSongs: string[]; afterSongs: string[] };
@@ -53,7 +53,10 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
   const targetVersion = regeneration?.target.version;
   const [draft, setDraft] = useState<Draft>(() => emptyDraft(today, regeneration));
   const [picks, setPicks] = useState<Record<"beforeSongs" | "afterSongs", (ArchivedSong | undefined)[]>>({ beforeSongs: [], afterSongs: [] });
-  const hasPicks = picks.beforeSongs.some(Boolean) || picks.afterSongs.some(Boolean);
+  const reuse = selectedSongs(draft, picks);
+  const reusedCount = Object.keys(reuse).length;
+  const hasPicks = reusedCount > 0;
+  const searchCount = [...draft.beforeSongs, ...draft.afterSongs].filter(title => title.trim()).length - reusedCount;
   const [jobs, setJobs] = useState<GenerationJob[]>([]);
   const [job, setJob] = useState<GenerationJob | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -186,8 +189,9 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
 
   async function generate(retryJob?: GenerationJob) {
     if (!generationEnabled || mutationPending.current || loading) return;
-    const attempt = retryJob ? { requestId: retryJob.id, ...jobDraft(retryJob) } : submission.current ?? {
+    const attempt = retryJob ? { requestId: retryJob.id, ...jobDraft(retryJob), reuse: retryJob.reuse } : submission.current ?? {
       requestId: crypto.randomUUID(), eventDate: draft.eventDate,
+      ...(hasPicks ? { reuse } : {}),
       beforeSongs: draft.beforeSongs.map((song) => song.trim()),
       afterSongs: draft.afterSongs.map((song) => song.trim()),
       ...(regeneration ? { replacement: regeneration.target } : {}),
@@ -230,7 +234,10 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
   }
 
   function newRequest(copy?: GenerationJob) {
-    setPicks({ beforeSongs: [], afterSongs: [] });
+    setPicks(copy ? {
+      beforeSongs: copy.beforeSongs.map((_, i) => copy.reuse?.[i]),
+      afterSongs: copy.afterSongs.map((_, i) => copy.reuse?.[copy.beforeSongs.length + i]),
+    } : { beforeSongs: [], afterSongs: [] });
     selectedId.current = null; submission.current = null;
     setJob(null); setDraft(copy ? jobDraft(copy) : emptyDraft(today, regeneration));
     setProgressRequest(null);
@@ -252,6 +259,14 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
     const titles = [...draft.beforeSongs, ...draft.afterSongs];
     onEditDraft?.({ ...parsed.data, replacement: regeneration?.target, fromArchive: true,
       savedDraft: archiveDraft(parsed.data, selected.filter((_, i) => titles[i].trim())) });
+  }
+
+  function recoverDraft(job: GenerationJob) {
+    if (!onEditDraft) return;
+    if (job.draft || !job.reuse) return onEditDraft({ ...jobDraft(job), savedDraft: job.draft });
+    const { eventDate, beforeSongs, afterSongs, reuse } = job;
+    const choices = [...beforeSongs, ...afterSongs].map((_, i) => reuse[i]);
+    onEditDraft({ ...jobDraft(job), savedDraft: archiveDraft({ eventDate, beforeSongs, afterSongs }, choices) });
   }
 
   return <section lang={regeneration ? locale : undefined} className="prayer-generation-panel" id="prayer-generation-panel" hidden={!open} aria-labelledby="prayer-generation-title">
@@ -299,6 +314,8 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
       {hasPicks && onEditDraft && !uncertain && <div className="prayer-archive-actions" lang={locale}>
         <button type="button" className="secondary-button" disabled={fieldsDisabled} onClick={openArchiveDraft}>
           <Pencil size={16} />{t("songArchiveDraft")}</button>
+        <strong aria-live="polite">{t(searchCount ? "songArchiveHybrid" : "songArchiveDevotional")
+          .replace("{reuse}", String(reusedCount)).replace("{new}", String(searchCount))}</strong>
         <small className="meta">{t("songArchiveHint")}</small>
       </div>}
       {!job ? <div className="prayer-generation-actions">
@@ -332,7 +349,7 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
           {pollNotice || notice?.error ? <button className="secondary-button" type="button" disabled={busy || !generationEnabled} onClick={() => { setPollEpoch((current) => current + 1); void generate(job); }}><RefreshCw size={16} />다시 확인</button> : null}
           <button className="secondary-button" type="button" disabled={busy} onClick={() => void cancelJob()}><X size={16} />생성 취소</button>
         </> : <>
-          {onEditDraft && ["needs_input", "failed"].includes(job.status) ? <button className="primary-button" type="button" disabled={busy} onClick={() => onEditDraft({ ...jobDraft(job), savedDraft: job.draft })}><Pencil size={16} />{job.replacement ? t("prayerRegenerateReview") : "직접 보완하기"}</button> : null}
+          {onEditDraft && ["needs_input", "failed"].includes(job.status) ? <button className="primary-button" type="button" disabled={busy} onClick={() => recoverDraft(job)}><Pencil size={16} />{job.replacement ? t("prayerRegenerateReview") : "직접 보완하기"}</button> : null}
           {!saved ? <button className="secondary-button" type="button" disabled={busy || !generationEnabled} onClick={() => newRequest(job)}>{t("prayerGenerationRetryInput")}</button> : null}
           <button className="secondary-button" type="button" disabled={busy || !generationEnabled} onClick={() => newRequest()}>{t("prayerGenerationNewRequest")}</button>
         </>}
