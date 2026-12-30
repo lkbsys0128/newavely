@@ -11,12 +11,14 @@ import type { MessageKey } from "@/lib/i18n";
 import { useLanguage } from "@/components/language-provider";
 import { editWeeklyAnnouncements, searchAnnouncementTemplates } from "./actions";
 import { AnnouncementFields, emptyAnnouncement } from "./announcement-fields";
+import { ApprovedSlides } from "./approved-slides";
 import { AnnouncementListEntry } from "./announcement-list-entry";
 import ui from "./announcement-ui.module.css";
 import css from "./weekly-review.module.css";
 
 type Panel = "approve" | "import" | "edit" | "remove" | "date" | "copy";
 type Props = {
+  slides?: boolean;
   initial: WeekAnnouncements; maxDay: string; currentDay: string;
   back?: { href: string; label: MessageKey };
   preview?: {
@@ -37,7 +39,7 @@ function reviewState(week:WeekAnnouncements, current:string):[MessageKey, Messag
   return [week.approvedAt ? "adsEditAgain" : "adsAwait",week.editor ? "adsPass" : "adsApprovalAccess"];
 }
 
-export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,preview}:Props) {
+export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,preview,slides}:Props) {
   const { t, locale } = useLanguage();
   const [week,setWeek]=useState(initial);
   const [panel,setPanel]=useState<Panel>();
@@ -190,6 +192,9 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
       </div>
       {headerAction}
     </section>
+    {slides && !preview && approved && week.approvedAt && (
+      <ApprovedSlides key={week.day + ":" + week.revision} day={week.day} revision={week.revision} />
+    )}
     {message && <p id="ads-result" role="status" className={ui.feedback}>{t(message)}</p>}
     {manualLink && <label className={ui.field}>{t("adsReviewLink")}
       <input readOnly value={manualLink} onFocus={e => e.target.select()} />
