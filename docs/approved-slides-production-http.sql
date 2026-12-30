@@ -1,114 +1,105 @@
--- Production-only managed extension provisioning proposal, not an app migration.
--- Never run in the role-lab/Preview project, in CI, or as an ordinary operator.
--- A provider-authorized supabase_admin must run this entire single statement
--- on the independently verified production project only, after exact-file approval.
--- No route is inserted or enabled, no HTTP request is made, and no credentials
--- are read. Any failed precondition or effective privilege check rolls it back.
-do $production_http$
-declare
-  http_oid oid;
-  member record;
-  member_count integer;
-  callback_oid oid;
-  header_oid oid;
-begin
-  if current_user <> 'supabase_admin' then
-    raise exception 'NW_HTTP_PROVIDER_OWNER_REQUIRED';
-  end if;
-  perform pg_catalog.set_config('search_path','pg_catalog',true);
-  if pg_catalog.to_regclass('role_lab_sync.applied') is not null
-     or pg_catalog.to_regclass('nw_slides_v2.route') is null
-     or pg_catalog.to_regclass('public.nw_slide_jobs_v2') is null
-     or pg_catalog.to_regclass('supabase_migrations.schema_migrations') is null
-  then
-    raise exception 'NW_HTTP_PRODUCTION_PRECONDITION';
-  end if;
-  if pg_catalog.row_security_active('supabase_migrations.schema_migrations'::regclass)
-     or (select count(*) from supabase_migrations.schema_migrations
-         where name = '137_approved_slides_gateway_jwt') <> 1
-     or not exists (
-       select from supabase_migrations.schema_migrations
-       where name = '137_approved_slides_gateway_jwt'
-         and cardinality(statements) = 1
-         and encode(sha256(convert_to(statements[1],'UTF8')),'hex') =
-             'b33c14455a4513feb437136258a333cab89713d809b9648e457feb470e30ad01'
-     )
-  then
-    raise exception 'NW_HTTP_MIGRATION_137_NOT_EXACT';
-  end if;
-  if not pg_catalog.pg_try_advisory_xact_lock(1314348374, 137) then
-    raise exception 'NW_HTTP_BUSY';
-  end if;
-  lock table nw_slides_v2.route in share row exclusive mode;
-  if exists (select from nw_slides_v2.route)
-     or exists (select from public.nw_slide_jobs_v2)
-     or exists (select from pg_catalog.pg_extension where extname='http')
-  then
-    raise exception 'NW_HTTP_NOT_FRESH_DISABLED';
-  end if;
-
-  -- The managed service is responsible for this extension's ownership.
-  -- Do not try SET ROLE, broad schema USAGE revocations, or default ACL edits.
-  execute 'create extension http with schema extensions version ''1.6''';
-  select e.oid into strict http_oid
+-- Dashboard SQL Editor, as postgres, before/after a separately approved installation.
+-- One read-only snapshot. Only VERIFIED_DISABLED passes this HTTP check.
+-- An error or a missing result also blocks rollout. See approved-slides-release.md.
+with
+target as (
+  select current_user = 'postgres'
+    and pg_catalog.to_regclass('role_lab_sync.applied') is null
+    and not pg_catalog.row_security_active('supabase_migrations.schema_migrations'::regclass)
+    and not pg_catalog.row_security_active('nw_slides_v2.route'::regclass)
+    and not pg_catalog.row_security_active('public.nw_slide_jobs_v2'::regclass)
+    as visible_production,
+    (select count(*) = 1 and bool_and(
+       cardinality(statements) = 1 and
+       encode(sha256(convert_to(statements[1], 'UTF8')), 'hex') =
+         'b33c14455a4513feb437136258a333cab89713d809b9648e457feb470e30ad01'
+     ) from supabase_migrations.schema_migrations
+     where name = '137_approved_slides_gateway_jwt') as exact_137,
+    not exists (select from nw_slides_v2.route)
+      and not exists (select from public.nw_slide_jobs_v2) as empty_setup
+),
+ext as (
+  select e.oid, e.extversion, e.extowner, e.extnamespace, n.nspname,
+         pg_catalog.pg_get_userbyid(e.extowner) as owner_name
   from pg_catalog.pg_extension e
-  join pg_catalog.pg_namespace n on n.oid=e.extnamespace
-  where e.extname='http' and e.extversion='1.6'
-    and n.nspname='extensions' and e.extowner=(select oid from pg_roles where rolname=current_user);
-  if not found then
-    raise exception 'NW_HTTP_UNEXPECTED_EXTENSION';
-  end if;
-  -- Revoke only from functions created by this extension, never from other
-  -- extensions or schemas. The provider owns all of these members.
-  for member in
-    select p.oid, p.prokind, p.proowner, p.oid::regprocedure::text as signature,
-           n.nspname
-    from pg_catalog.pg_depend d
-    join pg_catalog.pg_proc p on p.oid=d.objid
-    join pg_catalog.pg_namespace n on n.oid=p.pronamespace
-    where d.refclassid='pg_extension'::regclass and d.refobjid=http_oid
-      and d.classid='pg_proc'::regclass and d.deptype='e'
-  loop
-    if member.prokind <> 'f' or member.nspname <> 'extensions'
-       or member.proowner <> (select oid from pg_roles where rolname=current_user)
-    then
-      raise exception 'NW_HTTP_UNEXPECTED_MEMBER';
-    end if;
-    execute format('revoke execute on function %s from public, anon, authenticated, service_role', member.signature);
-  end loop;
-
-  select count(*) into member_count
-  from pg_catalog.pg_depend d join pg_catalog.pg_proc p on p.oid=d.objid
-  where d.refclassid='pg_extension'::regclass and d.refobjid=http_oid
-    and d.classid='pg_proc'::regclass and d.deptype='e';
-  callback_oid := pg_catalog.to_regprocedure('extensions.http(extensions.http_request)');
-  header_oid := pg_catalog.to_regprocedure('extensions.http_header(character varying,character varying)');
-  -- Migration 137 needs both functions and access to their schema.
-  if member_count <> 19 or callback_oid is null or header_oid is null
-     or (select count(distinct d.objid) from pg_catalog.pg_depend d
-         where d.refclassid='pg_extension'::regclass and d.refobjid=http_oid
-           and d.classid='pg_proc'::regclass and d.objid in (callback_oid,header_oid)
-           and d.deptype='e') <> 2
-     or not pg_catalog.has_schema_privilege('postgres','extensions','USAGE')
-     or not pg_catalog.has_function_privilege('postgres',callback_oid,'EXECUTE')
-     or not pg_catalog.has_function_privilege('postgres',header_oid,'EXECUTE')
-     or exists (
-       select from pg_catalog.pg_depend d join pg_catalog.pg_proc p on p.oid=d.objid
-       where d.refclassid='pg_extension'::regclass and d.refobjid=http_oid
-         and d.classid='pg_proc'::regclass and d.deptype='e'
-         and (pg_catalog.has_function_privilege('anon',p.oid,'EXECUTE')
-           or pg_catalog.has_function_privilege('authenticated',p.oid,'EXECUTE')
-           or pg_catalog.has_function_privilege('service_role',p.oid,'EXECUTE')
-           or exists (
-             select from pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) a
-             where a.privilege_type='EXECUTE' and a.grantee not in
-               (p.proowner,(select oid from pg_roles where rolname='postgres'))
-           ))
-     )
-  then
-    raise exception 'NW_HTTP_EFFECTIVE_ACL_MISMATCH';
-  end if;
-  if exists (select from nw_slides_v2.route) or exists (select from public.nw_slide_jobs_v2) then
-    raise exception 'NW_HTTP_ROUTE_CHANGED';
-  end if;
-end $production_http$;
+  join pg_catalog.pg_namespace n on n.oid = e.extnamespace
+  where e.extname = 'http'
+),
+-- Identify members by dependency, not by a name prefix or by schema alone.
+members as (
+  select p.oid, p.proname, p.proargtypes, p.pronargs, p.prorettype, p.proowner, p.proacl,
+         p.proowner = e.extowner and p.pronamespace = e.extnamespace
+           and p.prokind = 'f' and not p.prosecdef as expected_member
+  from ext e
+  join pg_catalog.pg_depend d on d.refclassid = 'pg_extension'::regclass
+    and d.refobjid = e.oid and d.classid = 'pg_proc'::regclass and d.deptype = 'e'
+  join pg_catalog.pg_proc p on p.oid = d.objid
+),
+-- Use type OIDs, even when the operator has no USAGE on the schema.
+http_types as (
+  select t.oid, t.typname
+  from ext e
+  join pg_catalog.pg_depend d on d.refclassid = 'pg_extension'::regclass
+    and d.refobjid = e.oid and d.classid = 'pg_type'::regclass and d.deptype = 'e'
+  join pg_catalog.pg_type t on t.oid = d.objid
+  where t.typnamespace = e.extnamespace and t.typowner = e.extowner
+    and ((t.typtype = 'c' and t.typname in ('http_request', 'http_response', 'http_header'))
+         or (t.typtype = 'd' and t.typname = 'http_method'))
+),
+required as (
+  select m.oid
+  from members m
+  where (m.proname = 'http' and m.pronargs = 1
+         and m.proargtypes[0] = (select oid from http_types where typname = 'http_request')
+         and m.prorettype = (select oid from http_types where typname = 'http_response'))
+     or (m.proname = 'http_header' and m.pronargs = 2
+         and m.proargtypes[0] = 'varchar'::regtype and m.proargtypes[1] = 'varchar'::regtype
+         and m.prorettype = (select oid from http_types where typname = 'http_header'))
+),
+inventory as (
+  select count(*) as function_count, bool_and(expected_member) as members_ok,
+    count(*) filter (where pg_catalog.has_function_privilege('anon', oid, 'EXECUTE')) as anon_execute,
+    count(*) filter (where pg_catalog.has_function_privilege('authenticated', oid, 'EXECUTE')) as authenticated_execute,
+    count(*) filter (where pg_catalog.has_function_privilege('service_role', oid, 'EXECUTE')) as service_execute
+  from members
+),
+-- A NULL proacl is the Postgres default, including PUBLIC EXECUTE.
+grants as (
+  select count(distinct m.oid) filter (where a.grantee = 0) as public_execute,
+    count(distinct m.oid) filter (where a.grantee not in
+      (0, m.proowner, 'postgres'::regrole, 'anon'::regrole, 'authenticated'::regrole, 'service_role'::regrole)
+    ) as other_execute
+  from members m
+  cross join lateral pg_catalog.aclexplode(coalesce(m.proacl, pg_catalog.acldefault('f', m.proowner))) a
+  where a.privilege_type = 'EXECUTE'
+),
+operator_access as (
+  select count(*) = 2 and (select count(*) = 4 from http_types)
+    and not exists (
+      select from pg_catalog.pg_proc p join ext e on p.pronamespace = e.extnamespace
+      where p.proname in ('http', 'http_header') and p.oid not in (select oid from required)
+    ) as signatures_ok,
+    count(*) filter (where pg_catalog.has_function_privilege('postgres', oid, 'EXECUTE')) = 2 as calls_ok
+  from required
+)
+select case
+  when visible_production is not true then 'BLOCKED_TARGET'
+  when exact_137 is not true then 'BLOCKED_MIGRATION'
+  when empty_setup is not true then 'BLOCKED_NONEMPTY'
+  when e.oid is null then 'NOT_INSTALLED'
+  when e.extversion <> '1.6' or e.nspname <> 'extensions' or e.owner_name <> 'supabase_admin'
+    or function_count <> 19 or members_ok is not true or signatures_ok is not true
+    then 'BLOCKED_EXTENSION'
+  when public_execute + anon_execute + authenticated_execute + service_execute + other_execute > 0
+    then 'BLOCKED_EXECUTE'
+  when pg_catalog.has_schema_privilege('postgres', e.extnamespace, 'USAGE') is not true
+    or calls_ok is not true then 'BLOCKED_OPERATOR'
+  else 'VERIFIED_DISABLED'
+end as verdict,
+  e.extversion as http_version, e.nspname as http_schema, e.owner_name as http_owner,
+  function_count, members_ok, signatures_ok,
+  pg_catalog.has_schema_privilege('postgres', e.extnamespace, 'USAGE') as postgres_usage,
+  calls_ok as postgres_execute_both,
+  public_execute, anon_execute, authenticated_execute, service_execute, other_execute
+from target cross join inventory cross join grants cross join operator_access
+left join ext e on true;
