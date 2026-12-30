@@ -132,6 +132,10 @@ export function CueEditor({ source, settings, preview, onDirty, onCancel, onSave
   }
   const sameAsDefault = layout.length === cueItemIds.length && layout.every((item,index) => item === cueItemIds[index]);
   const current = worshipCues({ ...source, cueSettings: { ...settings, edits: { time: time || undefined, layout, rows: currentRows } } });
+  const cueName = (id: string | number) => {
+    const row = current.find(cue => cue.id === id);
+    return row?.label || t(row?.title ?? "cueCustom");
+  };
 
   function add(id: string) {
     if (atLimit || order.includes(id)) return;
@@ -209,7 +213,15 @@ export function CueEditor({ source, settings, preview, onDirty, onCancel, onSave
           onClick={() => { add(restoring); setRestoring(""); }}>{t("cueRestoreItem")}</button>
       </div>}
       <DndContext id="cue-order-editor" sensors={sensors} collisionDetection={closestCenter}
-        accessibility={{ screenReaderInstructions: { draggable: t("cueOrderKeyboard") } }}
+        accessibility={{
+          screenReaderInstructions: { draggable: t("cueOrderKeyboard") },
+          announcements: {
+            onDragStart: ({ active }) => t("cueDragPicked").replace("{item}",cueName(active.id)),
+            onDragOver: ({ over }) => over ? t("cueDragOver").replace("{item}",cueName(over.id)) : undefined,
+            onDragEnd: ({ active }) => t("cueDragDropped").replace("{item}",cueName(active.id)),
+            onDragCancel: () => t("cueDragCancelled"),
+          },
+        }}
         onDragEnd={({ active, over }) => {
           if (!over || active.id === over.id) return;
           setOrder(arrayMove(order, order.indexOf(String(active.id)), order.indexOf(String(over.id))));
@@ -221,9 +233,14 @@ export function CueEditor({ source, settings, preview, onDirty, onCancel, onSave
               index={index} focusTitle={added === cue.id} disabled={pending} keyboardHelp="cue-order-instructions"
               update={(field,value) => {
                 setRows(previous => ({ ...previous, [cue.id]: { ...previous[cue.id], [field]: value } }));
+                if ((error === "missingTitle" && field === "title") || (error === "invalid" && field === "seconds")) setError(undefined);
                 onDirty();
               }}
-              remove={() => { setOrder(previous => previous.filter(id => id !== cue.id)); onDirty(); }} />)}
+              remove={() => {
+                setOrder(previous => previous.filter(id => id !== cue.id));
+                if (error === "missingTitle" || error === "invalid") setError(undefined);
+                onDirty();
+              }} />)}
           </ol>
         </SortableContext>
       </DndContext>

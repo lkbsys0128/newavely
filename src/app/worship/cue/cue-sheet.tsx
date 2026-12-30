@@ -119,7 +119,7 @@ export function CueSheet({ initial, preview, canEditPrayer }: {initial: CueSourc
             </optgroup>
           </select>
         </label>
-        {firstCue && <a className={css.focusJump} href={"#worship-" + firstCue.id}>
+        {firstCue && <a className={css.focusJump} href={"#worship-" + firstCue.title}>
           <ChevronDown size={16} aria-hidden />{t("cueFocusFirst")} · {clock(firstCue.start)}
         </a>}
       </div>
@@ -143,7 +143,7 @@ export function CueSheet({ initial, preview, canEditPrayer }: {initial: CueSourc
       {cues.map(cue => {
         const primary = focus?.primary.has(cue.title);
         const preparation = !primary && focus?.preparation.has(cue.title);
-        return <li className={css.row} key={cue.id} id={"worship-" + cue.id} tabIndex={-1}
+        return <li className={css.row} key={cue.id} id={"worship-" + (cue.label === undefined ? cue.title : cue.id)} tabIndex={-1}
           data-focus={primary ? "primary" : preparation ? "preparation" : undefined}>
           <div className={css.time}>
             <time dateTime={cue.start}>{clock(cue.start)}</time>
