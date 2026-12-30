@@ -11,15 +11,15 @@ const layout = readFileSync(new URL("../src/app/layout.tsx", import.meta.url), "
 const { themeBootstrapScript, themeKeys } = loadTsModule("../src/lib/theme-preference.ts");
 const bootstrap = themeBootstrapScript();
 
-test("holiday defaults override older preferences only during the Seattle New Year period", () => {
+test("light is the fallback and only Seattle January 1 overrides a previous dark choice", () => {
   assert.ok(layout.indexOf("__html: seasonalBootstrapScript") < layout.indexOf("__html: themeBootstrapScript()"));
   for (const [instant, holiday] of [
     ["2026-12-29T07:59:59Z", null],
-    ["2026-12-29T08:00:00Z", "dark"],
-    ["2026-12-30T08:00:00Z", "dark"],
-    ["2026-12-31T07:59:59Z", "dark"],
-    ["2026-12-31T08:00:00Z", "dark"],
-    ["2027-01-01T07:59:59Z", "dark"],
+    ["2026-12-29T08:00:00Z", null],
+    ["2026-12-30T08:00:00Z", null],
+    ["2026-12-31T07:59:59Z", null],
+    ["2026-12-31T08:00:00Z", null],
+    ["2027-01-01T07:59:59Z", null],
     ["2027-01-01T08:00:00Z", "light"],
     ["2027-01-02T07:59:59Z", "light"],
     ["2027-01-02T08:00:00Z", null],
@@ -35,7 +35,7 @@ test("holiday defaults override older preferences only during the Seattle New Ye
         document, localStorage, Date: class extends Date { constructor() { super(instant); } },
       });
       vm.runInNewContext(bootstrap, { localStorage, document });
-      const expected = holiday ?? (saved === "light" ? "light" : "dark");
+      const expected = holiday ?? (saved === "dark" ? "dark" : "light");
       assert.equal(document.documentElement.dataset.theme, expected);
       assert.equal(document.documentElement.style.colorScheme, expected);
     }
@@ -96,11 +96,12 @@ function mount(phase, localStorage, preview = "") {
 test("holiday switches survive reload and the next scene starts with its own default", () => {
   const values = new Map([[themeKeys.preference, "dark"]]);
   const storage = { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value) };
-  const eve = mount("dark", storage);
+  const eve = mount("none", storage);
+  eve.expect("dark");
   eve.toggle();
   eve.expect("light");
   eve.close();
-  const reopened = mount("dark", storage);
+  const reopened = mount("none", storage);
   reopened.expect("light");
   reopened.toggle();
   reopened.expect("dark");
@@ -132,10 +133,10 @@ test("a forced preview never replaces the real preference, and storage errors al
   preview.close();
   assert.deepEqual(writes, []);
   const blocked = () => { throw new Error("blocked"); };
-  const page = mount("dark", { getItem: blocked, setItem: blocked });
-  page.toggle();
+  const page = mount("none", { getItem: blocked, setItem: blocked });
   page.expect("light");
   page.toggle();
+  page.expect("dark");
   page.advance("light");
   page.expect("light");
   page.toggle();

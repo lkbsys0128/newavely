@@ -227,6 +227,7 @@ test("help floats outside the header while notifications stay before the account
       signedIn, items: [], inboxMember, authEnabled: false,
       initialTextSize: "default", canManageSeasonal: false,
     })));
+    assert.equal($('head meta[name="theme-color"]').attr("content"), "#faf9f6");
     const left = $(".brand-header .header-menu-tools .nav-tool");
     assert.deepEqual(left.map((_, node) => $(node).attr("aria-controls")).get(), ["navigation-panel"]);
     assert.equal($('.brand-header [aria-controls="page-help"]').length, 0);
