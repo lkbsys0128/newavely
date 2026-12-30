@@ -29,7 +29,7 @@ test("winter waterfront covers December and the Seattle New Year holiday", () =>
     ["2027-01-02T08:00:00Z", "none"],
     ["2026-07-01T12:00:00Z", "none"],
   ]) assert.equal(resolveSeasonalTheme(new Date(date)), expected, date);
-  assert.equal(resolveSeasonalTheme(new Date("2026-07-01"), "on"), "christmas");
+  assert.equal(resolveSeasonalTheme(new Date("2026-07-01"), "on"), "none");
   assert.equal(resolveSeasonalTheme(new Date("2026-12-15"), "off"), "none");
   assert.equal(parseSeasonalPreference("invalid"), "auto");
 });
@@ -45,13 +45,14 @@ test("first-paint bootstrap follows the site default until a personal choice is 
   }
   const document = { documentElement: { dataset: {} } };
   vm.runInNewContext(seasonalBootstrapScript(), { document, Date, Intl, localStorage: { getItem: () => { throw new Error("blocked"); } } });
-  assert.ok(["none", "christmas"].includes(document.documentElement.dataset.season));
+  assert.equal(document.documentElement.dataset.season, resolveSeasonalTheme(new Date()));
 });
 
 test("personal theme choices override defaults without granting global write access", () => {
+  const December = class extends Date { constructor() { super("2026-12-12T12:00:00Z"); } };
   for (const personal of ["on", "off", "invalid", null]) {
     const document = { documentElement: { dataset: {} } };
-    vm.runInNewContext(seasonalBootstrapScript("off"), { document, Date, Intl, localStorage: { getItem: () => personal } });
+    vm.runInNewContext(seasonalBootstrapScript("off"), { document, Date: December, Intl, localStorage: { getItem: () => personal } });
     assert.equal(document.documentElement.dataset.season, personal === "on" ? "christmas" : "none");
     vm.runInNewContext(seasonalBootstrapScript("on"), { document, location: { pathname: "/bulletin/sermon/2026-12-06" }, Date, Intl, localStorage: { getItem: () => personal } });
     assert.equal(document.documentElement.dataset.season, "none");
@@ -85,7 +86,8 @@ test("decorations are inert, paused when hidden, and disabled for reduced motion
   assert.match(component, /length: 24/);
   assert.doesNotMatch(component, /Math.random|requestAnimationFrame/);
   assert.match(component, /visibilitychange/);
-  assert.match(component, /clearInterval/);
+  assert.match(component, /clearTimeout/);
+  assert.doesNotMatch(component, /setInterval/);
   assert.match(css, /pointer-events: none/);
   assert.match(css, /prefers-reduced-motion: reduce/);
   assert.match(css, /animation: none !important/);

@@ -202,7 +202,7 @@ test("member home separates the Seattle date, edition and linked priority notice
   assert.equal(newYear("header time").length, 1);
   assert.deepEqual(dateParts(newYear), ["01.01", "1월 1일", "금요일"]);
   assert.deepEqual(newYear("h1").nextAll().find("span").map((_, el) => newYear(el).text()).get(),
-    ["사무엘상 7장 12절", "이사야 43장 19절"]);
+    ["누가복음 2장 11절", "마태복음 28장 6절", "사무엘상 7장 12절", "이사야 43장 19절"]);
   assert.equal(newYear("h1 time").attr("datetime"), "2027-01-01");
   assert.equal(home('a[href="/bulletin"] time').attr("datetime"), "2026-12-27");
   assert.equal(home('a[href="/bulletin"] h2').text(), "빛");

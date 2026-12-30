@@ -2,7 +2,7 @@
 
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
-import { NewYearGreeting } from "@/components/new-year-greeting";
+import { SeasonalGreeting } from "@/components/seasonal-greeting";
 import { formatClockTime } from "@/lib/clock-time";
 import { useState, useSyncExternalStore } from "react";
 import { useHomeDayRefresh } from "@/components/use-home-day-refresh";
@@ -64,7 +64,7 @@ export function CommunityHome({
   return (
     <main className={`main-content ${styles.home}`} lang={locale}>
       <header className={styles.heading}>
-        <NewYearGreeting>
+        <SeasonalGreeting>
           <h1>
             <time dateTime={today} aria-label={todayLabel}>
               <span className={styles.numeric}>{today.slice(5).replace("-", ".")}</span>
@@ -73,7 +73,7 @@ export function CommunityHome({
             </time>
             <TitleHelp />
           </h1>
-        </NewYearGreeting>
+        </SeasonalGreeting>
         <WidgetSettings {...settings} />
       </header>
       <div className={styles.spotlight}>

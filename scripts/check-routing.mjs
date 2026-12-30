@@ -248,6 +248,38 @@ async function checkHomeLists(page) {
   }
 }
 
+async function checkSeasonalBrand(page) {
+  const metadata = () => page.locator('head link[rel="manifest"], head link[rel="apple-touch-icon"], head meta[name="apple-mobile-web-app-title"]')
+    .evaluateAll(nodes => nodes.map(node => node.href || node.content));
+  const installed = await metadata();
+  assert.ok(installed.includes("Newavely"));
+  assert.ok(installed.some(value => value.endsWith("/pwa/newavely-v2-apple-180.png")));
+  const symbols = new Set();
+  for (const [date, file] of [
+    ["2027-12-25", "chapel.svg"], ["2027-12-31", "dawn.webp"],
+    ["2028-04-16", "garden.svg"], ["2028-04-23", null],
+  ]) {
+    // Simulate a suspended app returning after a boundary without a navigation.
+    await page.clock.setFixedTime(new Date(date + "T12:00:00Z"));
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    await page.locator('header h1 time[datetime="' + date + '"]').waitFor();
+    const symbol = await page.locator(".brand-header .brand:visible").evaluate(el =>
+      getComputedStyle(el, "::after").maskImage);
+    const banner = page.locator("main header [data-member] > div");
+    const art = await banner.evaluate(el => getComputedStyle(el).backgroundImage);
+    if (file) {
+      assert.ok(art.includes(file), art);
+      assert.notEqual(symbol, "none");
+      symbols.add(symbol);
+    } else {
+      assert.equal(art, "none");
+      assert.equal(symbol, "none");
+    }
+    assert.deepEqual(await metadata(), installed);
+  }
+  assert.equal(symbols.size, 3);
+}
+
 async function checkHomeGreeting(page, mobile) {
   const date = mobile ? "2026-12-31" : "2027-01-01";
   const initial = "light";
@@ -295,6 +327,8 @@ async function checkHomeGreeting(page, mobile) {
   } finally {
     await reopened.close();
   }
+  await checkSeasonalBrand(page);
+  await page.clock.setFixedTime(new Date(date + "T12:00:00Z"));
   await page.evaluate(() => localStorage.setItem("newavely-seasonal-personal-v1", "off"));
   await page.reload();
   await at(page, path, 'html[data-new-year="none"] ' + today);
