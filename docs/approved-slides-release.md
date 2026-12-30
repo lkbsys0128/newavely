@@ -71,3 +71,31 @@ Preview 배포에서 실제 메일, 미리캔버스 사본 및 Storage 쓰기는
 
 - PR의 모든 검사와 Preview 배포가 성공하더라도, `Validate` 로그의 `LAB_PR_BASE`가 머지 직전 main의 실제 HEAD와 정확히 일치할 때만 머지한다. 실행 도중 main이 갱신되면 최신 main과 제안된 머지 결과를 대상으로 새 검사를 실행한다. 오래된 성공 상태를 재사용하지 않는다.
 - 코드 배포 성공은 운영 DB의 137번 적용 또는 운영 광고 제작 활성화 승인이 아니다. 운영 DB와 라우트는 별도 검토 전까지 변경·활성화하지 않는다.
+
+## 선택적 DB pull 방식
+
+140번은 기존 HTTP 확장의 설치·권한을 바꾸지 않는다. 새 route.transport 기본값은 http이며 기존 lane, 설정 및 기록은 그대로 유지한다. queue는 확장 없는 환경에서 선택하는 별도 전송 방식이다. 운영 설치 제안(#554)은 이 방식에 필요하지 않다.
+
+### 흐름 및 권한
+
+1. 승인된 앱 요청의 202는 신규 job 등록만 뜻한다. queue 모드에서는 Edge가 submit에서 SMTP 발송하지 않는다.
+2. 서버 액션은 그 UUID와 lane만 Vercel Workflow에 전달한다. Workflow step 내부에서만 비밀과 프로젝트 설정을 읽는다. 브라우저가 닫혀도 durable sleep이 요청별 검사를 계속한다.
+3. Edge queue-step은 동일 프로젝트의 서명된 익명 JWT 게이트웨이와 독립된 worker 비밀을 검증한다. service_role 전용 RPC가 정확한 job의 mail_attempt를 원자적으로 예약하고 해당 요청만 발송하도록 한다.
+4. Gmail 인증·claim·사본 생성·bind·export는 기존 webhook 계약을 그대로 사용한다. 동일 deliver 함수는 queue route에서 URL 암호문만 RLS 비공개 packet 테이블에 원자적으로 넣고 202를 반환한다. 외부 URL이나 private key를 Vercel, 브라우저, webhook, 로그에 전달하지 않는다.
+5. Edge RPC가 승인본, 작업자, 사본, lane, 만료, stage를 다시 검사하고 saving으로 전환하면서 한 번만 암호문과 private key를 Edge에 반환한다. DB의 private key와 dispatch는 기존 guard로 소거하고 packet은 같은 트랜잭션에서 삭제한다. 다운로드·PNG 검증·비공개 저장·해시·저장본 proof는 기존 saveFiles가 담당한다.
+6. Workflow에는 wait/stored/failed/stop 상태만 돌아온다. 상태 조회는 재개해도 이미 예약한 SMTP나 소비한 packet을 재실행하지 않는다. SMTP/packet 인수 결과가 불명확할 경우 자동 발송·재전달하지 않는다. 실제 전송 권한이 없거나 승인이 변경되거나 만료되면 중단한다.
+
+### 별도 승인 및 격리 배포
+
+- 최신 main, 139번까지의 원장 및 140번 해시를 확인한 뒤 지정된 격리 DB approval을 별도로 받는다. 운영 마이그레이션은 별도 승인 없이 실행하지 않는다. 기존 테스트 DB나 운영 DB의 확장, 권한, 승인 기록을 덮어쓰지 않는다.
+- Preview에만 DB 140을 적용하고, 해당 lane을 비활성화한 상태에서 compatible Edge와 앱 Preview를 검증한다. transport 전환은 비활성 상태이고 모든 기존 job이 terminal인 경우만 허용된다. 진행 중인 job을 삭제하거나 강제로 완료시키지 않는다. 원래 HTTP route를 변경하지 않는 별도 격리 대상부터 검증한다.
+- Vercel 서버 NW_SLIDES_MODE=preview-v2-queue, Edge NW_SLIDES_TRANSPORT=queue. production-v2-queue는 운영이 독립적으로 승인된 뒤에만 사용한다. 기존 NW_SLIDES_ENABLED, lane, project, role-lab 제한, private bucket, SMTP 고정 주소, 승인된 카탈로그 및 verify_jwt=true 유지.
+- 각 lane별 독립된 32-byte 랜덤 hex worker secret을 Vercel 서버와 해당 프로젝트 Edge secret에 NW_SLIDES_QUEUE_WORKER_SECRET으로 설정한다. 공개 env, workflow 인자, Git, 메일, SQL에 기록하지 않는다. 서버 NEXT_PUBLIC_SUPABASE_ANON_KEY는 해당 프로젝트의 만료되지 않은 legacy anon JWT여야 한다. secret 및 설정 생성·변경은 별도 승인 대상이다. service-role key를 콜백 인증으로 보내지 않는다.
+- 모든 대상 앱/Edge/DB의 transport 일치 확인, DB route.enabled=false 확인, 기존 진행 작업 0건 확인과 권한 테스트 후에만 queue로 전환·활성화한다. 다른 기존 Preview webhook과 route는 수정하지 않는다. 승인 받은 실제 Preview 시험 제작 1건을 수행하고 PNG hash/시각 proof까지 확인하여야 운영 검토 가능하다.
+
+### 실패와 비용
+
+- 앱 submit 성공 후 Workflow 시작 응답이 끊기면 메일을 자동 발송/재시작하지 않는다. 정확한 job의 상태와 Workflow 실행을 조회하고 보내지 않았음이 확인되어도 명시적으로 복구·만료 후 신규 요청만 만든다.
+- SMTP 예약 또는 packet 소비 후 Edge가 종료되면 상태는 queued/saving에 머무를 수 있다. 중복 부작용 방지를 위해 같은 작업을 자동 재시도하지 않는다. 기존 expire_job 및 검증된 기록 대조 절차를 따른다. 보관된 기존 PNG 및 미리캔버스 사본은 삭제하지 않는다.
+- 첫 15분은 30초, 이후 최대 60초 간격으로 요청당 최대 375회, 기존 6시간 만료 조건까지 상태를 조회한다. 신규 요청이 없을 때에는 0회이며 전역 cron/상시 폴링을 추가하지 않는다. Workflow sleep은 대기 중 CPU를 점유하지 않지만 실행·DB·네트워크 사용량은 실제 Preview에서 측정해야 한다. 임시 PNG 링크 수명, 다중 PNG Edge 처리 시간, Workflow cold starts/실행 한도/비용은 실험 전에는 확인되지 않았다.
+- 실제 운영 에러가 발생하면 route.enabled=false로 신규 접수·인수를 막는다. 앱 모드를 off로 변경하고 기존 데이터는 보존한다. 모든 활성 작업이 terminal임을 확인하고 별도 승인 후 route transport를 변경할 수 있다. 140을 되돌리기 위해 DB 테이블·기록을 삭제하거나 기존 http 확장 권한을 변경하지 않는다.
