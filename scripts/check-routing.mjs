@@ -39,11 +39,12 @@ async function checkDestinations(page) {
 
 async function checkReader(page, mobile) {
   await visit(page, "/", guest);
-  await page.locator('.mx-guest-shortcuts a[href="/bulletin#news"]').click();
+  // Streamed markup may include a hidden copy. Still require exactly one visible shortcut.
+  await page.locator('.mx-guest-shortcuts a[href="/bulletin#news"]:visible').click();
   await at(page, "/bulletin#news", tabs + ':nth-child(2)[aria-pressed=true]');
   await page.goBack();
   await at(page, "/", guest);
-  await page.locator('.mx-guest-shortcuts a[href="/bulletin#calendar"]').click();
+  await page.locator('.mx-guest-shortcuts a[href="/bulletin#calendar"]:visible').click();
   await at(page, "/bulletin#calendar", tabs + ':nth-child(4)[aria-pressed=true]');
 
   await visit(page, bulletin + "#notes", dialog + " .mx-login");
