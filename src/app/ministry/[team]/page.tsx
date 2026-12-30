@@ -16,16 +16,17 @@ import { readDutyRoster } from "../../worship/duty-actions";
 import { SongSequence, TrackTitle } from "../../worship/worship-sequence";
 import { WorshipTeamShortcuts } from "../../worship/worship-overview";
 import css from "../../worship/worship.module.css";
+import { MusicTeamOperations, type MusicTeamView } from "./music-team-operations";
 
-async function MusicTeamSpace({ day, view, query, limit, manager }: {
-  day: string; view: string; query: string; limit: number; manager: boolean;
+async function MusicTeamSpace({ day, view, query, limit, manager, status }: {
+  day: string; view: string; query: string; limit: number; manager: boolean; status?: string;
 }) {
   const current = upcomingSunday(seattleDate());
   const teamHref = ministryTeamHref("music", day);
   const archiveHref = teamHref + "&view=archive";
   const prepHref = worshipHref({ team: "music" }, day);
   const archive = view === "archive" ? await readWorshipSongArchive() : null;
-  const [result, roster] = view === "archive" ? [null, null] as const : await Promise.all([
+  const [result, roster] = view !== "overview" ? [null, null] as const : await Promise.all([
     readWorshipMusicPlan(day), manager ? readDutyRoster() : null,
   ]);
   const plan = result && "plan" in result ? result.plan : null;
@@ -40,11 +41,13 @@ async function MusicTeamSpace({ day, view, query, limit, manager }: {
       <p><LocalizedText id="wwMusicTeamInfo" /></p>
     </header>
     <nav className={css.workspaceNav} style={{ marginBlock: 20, display: "flex", flexWrap: "wrap", gap: 16 }}>
-      <Link href={teamHref} prefetch={false} aria-current={view !== "archive" ? "page" : undefined}><LocalizedText id="wwCurrent" /></Link>
-      <Link href={archiveHref} prefetch={false} aria-current={view === "archive" ? "page" : undefined}><LocalizedText id="worshipSongArchiveFind" /></Link>
+      <Link href={teamHref} prefetch={false} aria-current={view === "overview" ? "page" : undefined}><LocalizedText id="musicTeamOverview" /></Link>
+      {([["rotation", "musicTeamRotation"], ["practice", "musicTeamPractice"], ["retrospective", "musicTeamRetrospective"]] as const).map(([tab, label]) => <Link key={tab}
+        href={teamHref + "&view=" + tab} prefetch={false} aria-current={view === tab ? "page" : undefined}><LocalizedText id={label} /></Link>)}
+      <Link href={archiveHref} prefetch={false} aria-current={view === "archive" ? "page" : undefined}><LocalizedText id="musicTeamArchive" /></Link>
       <Link href={prepHref} prefetch={false}><LocalizedText id="wwWeeklyPrep" /><ArrowRight size={16} aria-hidden /></Link>
     </nav>
-    {view === "archive" ? <section className={css.report} aria-labelledby="music-archive-title">
+    {view !== "overview" && view !== "archive" ? <MusicTeamOperations day={day} view={view as MusicTeamView} status={status} /> : view === "archive" ? <section className={css.report} aria-labelledby="music-archive-title">
       <h2 id="music-archive-title"><LocalizedText id="worshipSongArchiveFind" /></h2>
       {archive && "versions" in archive ? <>
         <form action="/ministry/music" method="get" style={{ display: "flex", flexWrap: "wrap", alignItems: "end", gap: 10 }}>
@@ -93,18 +96,18 @@ async function MusicTeamSpace({ day, view, query, limit, manager }: {
 }
 
 export default async function MinistryTeamPage({ params, searchParams }: {
-  params: Promise<{ team: string }>; searchParams: Promise<{ date?: string | string[]; view?: string; q?: string; limit?: string }>;
+  params: Promise<{ team: string }>; searchParams: Promise<{ date?: string | string[]; view?: string; q?: string; limit?: string; status?: string }>;
 }) {
-  const [{ team: rawTeam }, { date, view, q, limit }] = await Promise.all([params, searchParams]);
+  const [{ team: rawTeam }, { date, view, q, limit, status }] = await Promise.all([params, searchParams]);
   const team = parseWorshipTeam(rawTeam);
   const day = typeof date === "string" && isSunday(date) ? date : undefined;
   if (!team) notFound();
   const navigation = await getRenderNavigation();
   const worship = navigation.items.find(item => item.href === "/worship");
   if (!visibleWorshipTeams(worship).includes(team)) redirect("/");
-  if (team === "music") return <MusicTeamSpace day={day ?? upcomingSunday(seattleDate())} view={view === "archive" ? "archive" : "overview"}
+  if (team === "music") return <MusicTeamSpace day={day ?? upcomingSunday(seattleDate())} view={typeof view === "string" && ["archive", "rotation", "practice", "retrospective"].includes(view) ? view : "overview"}
     query={typeof q === "string" ? q.slice(0, 120) : ""} limit={Math.max(20, Math.min(1000, Math.floor(Number(limit) || 20)))}
-    manager={navigation.role === "owner" || navigation.role === "admin"} />;
+    manager={navigation.role === "owner" || navigation.role === "admin"} status={typeof status === "string" ? status : undefined} />;
   if (tasksForWorshipView(team).length > 0) redirect(worshipHref({ team }, day));
   const { title, description } = worshipTeams[team];
   const shortcuts = worshipTeamShortcutPaths(team, navigation);
