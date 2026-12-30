@@ -73,8 +73,18 @@ test("a stalled sign-out aborts and releases the confirmation lock", async () =>
 
 test("only same-origin requests can end the cookie session; server errors are not success", async () => {
   const calls = [];
+  const cleared = [], rotations = [];
+  const names = ["sb-fixture-auth-token.0", "sb-fixture-auth-token.1",
+    "sb-fixture-auth-token-" + "a".repeat(32) + "-code-verifier", "newavely-return", "newavely-auth-complete",
+    "newavely-role-lab-controller", "sb-other-auth-token", "newavely-locale", "sb-fixture-auth-token-unrelated"];
   let error = null;
-  const { POST } = appModuleLoader({ mocks: {
+  const { POST } = appModuleLoader({ globals: { crypto }, mocks: {
+    "next/headers": { cookies: async () => ({
+      getAll: () => names.map(name => ({ name })),
+      delete: name => cleared.push(name),
+      set: (...args) => rotations.push(args),
+    }) },
+    "@/lib/supabase/env": { getSupabaseEnv: () => ({ supabaseUrl: "https://fixture.supabase.co" }) },
     "@/lib/supabase/server": { createClient: async ({ signal, requireCookieWrites }) => {
       assert.ok(signal instanceof AbortSignal);
       assert.equal(requireCookieWrites, true);
@@ -91,11 +101,17 @@ test("only same-origin requests can end the cookie session; server errors are no
   assert.deepEqual(calls, []);
   const ok = await send();
   assert.equal(ok.status, 204);
+  assert.deepEqual(cleared, names.slice(0, 6));
+  assert.equal(rotations[0][0], "newavely-auth-generation");
+  assert.match(rotations[0][1], /^[a-f0-9]{32}$/);
+  assert.equal(rotations[0][2].secure, true);
   assert.match(ok.headers.get("cache-control"), /no-store/);
   error = new Error("private provider detail");
   const failed = await send();
   assert.equal(failed.status, 503);
   assert.equal(await failed.text(), "");
+  assert.equal(rotations.length, 1);
+  assert.equal(cleared.length, 6);
   assert.deepEqual(calls, ["global","global"]);
 });
 

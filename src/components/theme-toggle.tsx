@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { Moon, Sun } from "lucide-react";
 
@@ -8,10 +8,14 @@ type Theme = "light" | "dark";
 
 const storageKey = "newavely-theme";
 
-function getInitialTheme(): Theme {
+function getInitialTheme(sessionChoice: Theme | null = null): Theme {
   if (typeof window === "undefined") {
     return "dark";
   }
+
+  const { holidayScheme } = document.documentElement.dataset;
+  if (holidayScheme === "light" || holidayScheme === "dark") return holidayScheme;
+  if (sessionChoice) return sessionChoice;
 
   try {
     const savedTheme = window.localStorage.getItem(storageKey);
@@ -29,19 +33,34 @@ function applyTheme(theme: Theme) {
 export function useThemeSetting() {
   const [theme, setTheme] = useState<Theme>("dark");
 
+  const sessionChoice = useRef<Theme | null>(null);
+
   useEffect(() => {
-    const initialTheme = getInitialTheme();
-    // Match the pre-hydration theme script after the server's stable initial render.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setTheme(initialTheme);
-    applyTheme(initialTheme);
+    function sync() {
+      const next = getInitialTheme(sessionChoice.current);
+      setTheme(next);
+      applyTheme(next);
+    }
+    sync();
+    // Reuse the seasonal clock for midnight and resumed tabs.
+    const observer = new MutationObserver(sync);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-holiday-scheme"] });
+    return () => observer.disconnect();
   }, []);
 
   function toggleTheme() {
     const nextTheme = theme === "dark" ? "light" : "dark";
     setTheme(nextTheme);
-    try { window.localStorage.setItem(storageKey, nextTheme); } catch {}
     applyTheme(nextTheme);
+    // A holiday toggle lasts until reload or midnight. Keep the usual choice intact.
+    const { holidayScheme } = document.documentElement.dataset;
+    if (holidayScheme === "light" || holidayScheme === "dark") return;
+    try {
+      window.localStorage.setItem(storageKey, nextTheme);
+      sessionChoice.current = null;
+    } catch {
+      sessionChoice.current = nextTheme;
+    }
   }
 
   return { theme, toggleTheme };

@@ -30,7 +30,7 @@ test("sermon sections keep inputs mounted and reveal invalid fields before focus
 
 test("shared editing styles cover each form family while preserving modal boundaries", () => {
   const css = read("../src/app/editor-design.css");
-  for (const form of ["management-form", "member-form", "calendar-event-form", "new-family-side-form", "feedback-admin-form", "reason-form", "status-composer-form"]) assert.ok(css.includes(`.${form}`));
+  for (const form of ["management-form", "member-form", "calendar-event-form", "new-family-side-form", "reason-form", "status-composer-form"]) assert.ok(css.includes(`.${form}`));
   assert.match(css, /not\(\[role="dialog"\]\)/);
   assert.match(css, /100dvh/);
   assert.match(css, /safe-area-inset-bottom/);

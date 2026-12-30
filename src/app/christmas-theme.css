@@ -149,3 +149,9 @@
   .christmas-scene, .christmas-snow, .seasonal-theme-control { display: none !important; }
   :root[data-season="christmas"] .page-transition { padding-bottom: 0; }
 }
+
+/* Keep Seattle's shoreline for the turn of the year without Christmas overlays. */
+:root:is([data-new-year="eve"], [data-new-year="dawn"])
+  :is(.christmas-snow, .christmas-star, .christmas-nativity, .christmas-snowman, .christmas-lantern, .newave-christmas-greeting) {
+  display: none;
+}

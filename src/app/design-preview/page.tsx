@@ -13,7 +13,7 @@ import { BulletinPage } from "@/components/bulletin-page";
 import { emptyBulletinContent } from "@/lib/bulletin-content";
 import { buildBibleLink } from "@/lib/bible-links";
 import { PrayerMeetingPage } from "@/components/prayer-meeting-page";
-import { AttendanceManager, CalendarPageContent, DashboardOverview, FeedbackPageContent, GroupsPageContent, LinksPageContent, MembersManager, NewFamilyPageContent, PermissionAccounts } from "@/components/dashboard";
+import { AttendanceManager, CalendarPageContent, DashboardOverview, GroupsPageContent, LinksPageContent, MembersManager, NewFamilyPageContent, PermissionAccounts } from "@/components/dashboard";
 import { CommunityHome } from "@/components/community-home";
 import { MemberDetailPageContent } from "@/components/member-detail";
 import { sampleGroups, sampleMembers } from "@/lib/sample-data";
@@ -34,6 +34,7 @@ import { AiSkillGuide } from "@/components/ai-skill-guide";
 import { publicBulletinCalendarSource } from "@/lib/community-calendar";
 import { makeAttendanceDesignFixture } from "./attendance-fixture";
 import { makeGroupFixture } from "./group-fixture";
+import { FeedbackPreview } from "./feedback-preview";
 
 const sampleCommunityNotes = [
   { memberId: "demo-1", memberName: "한지우", groupName: "시애틀 순", message: "이번 주도 함께 예배할 수 있어 감사해요.", updatedAt: "2026-12-24T18:00:00Z" },
@@ -46,6 +47,9 @@ const sampleCommunityNotes = [
 export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string; session?: string; prayer?: string; eventId?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   const { view, edit, state, image, image2, session, prayer, eventId } = await searchParams;
+  if (view === "feedback") return <main className="main-content management-content">
+    <FeedbackPreview member={state === "member" || state === "member-empty"} empty={state === "empty" || state === "member-empty"} />
+  </main>;
   if (view === "group-years" && (state === "leaders" || state === "board")) {
     const first = "가온 예림 도윤 소현 은우 서준 하람 지유 선우 민서 하늘 시윤 연우 지훈 준서 유나 현우 수빈 다온 지안 나래".split(" ");
     const members = Array.from({ length: 63 }, (_, i) => ({
@@ -164,13 +168,6 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     member={{ ...sampleMembers[0], authUserId: "design-preview", email: "preview@example.test", attendanceHistory: ["2026-11-08", "2026-11-15", "2026-11-22", "2026-11-29", "2026-12-06"].flatMap((date, index) => ["주일 예배", "순모임"].map((title, kind) => ({ eventId: `${date}-${kind}`, eventDate: date, title, status: index === 2 ? "excused" as const : index === 3 && kind === 1 ? "absent" as const : "present" as const, note: index === 2 ? "개인 일정" : "", excuseStartDate: "", excuseEndDate: "" }))) }}
     attendanceEvents={["2026-11-08", "2026-11-15", "2026-11-22", "2026-11-29", "2026-12-06"].flatMap((date) => ["주일 예배", "순모임"].map((title, kind) => ({ id: `${date}-${kind}`, eventDate: date, title })))}
     personalProfile backHref={null} members={sampleMembers} groups={sampleGroups} customFieldDefinitions={[]} /></main>;
-  if (view === "feedback") return <main className="main-content"><FeedbackPageContent
-    user={{ id: "design-preview", name: "미리보기", email: "preview@example.test", role: "admin" }}
-    adminFeedbackMessages={[{
-      id: "preview-feedback", reporterMemberId: "preview-member", reporterName: "테스트 멤버", reporterGroupName: "테스트 순",
-      category: "feature", title: "모바일 편집 화면 확인", message: "실제 저장 없이 화면 배치만 확인하는 테스트 항목입니다.",
-      status: "open", adminNote: "", createdAt: "2026-12-10T00:00:00Z", updatedAt: "2026-12-10T00:00:00Z", resolvedAt: null,
-    }]} /></main>;
   if (view === "role-views") return <main className="main-content"><RoleViewInspector /></main>;
   if (view === "permissions") {
     const user = { id: "fixture-admin", name: "미리보기", role: state === "member" ? "member" : "admin", email: "preview@example.test" } as const;

@@ -1,0 +1,88 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import vm from "node:vm";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { load } from "cheerio";
+import { appModuleLoader } from "./helpers/load-app-module.mjs";
+import { loadTsModule } from "./load-ts-module.mjs";
+
+const { resolveSeasonalScene, seasonalBootstrapScript } = loadTsModule("../src/lib/seasonal-theme.ts");
+
+test("first paint and active page agree at Seattle midnight on each campaign day", () => {
+  for (const [instant, expected] of [
+    ["2026-12-31T07:59:59Z", "none"],
+    ["2026-12-31T08:00:00Z", "eve"],
+    ["2027-01-01T07:59:59Z", "eve"],
+    ["2027-01-01T08:00:00Z", "dawn"],
+    ["2027-01-02T07:59:59Z", "dawn"],
+    ["2027-01-02T08:00:00Z", "none"],
+    ["2027-12-31T08:00:00Z", "none"],
+  ]) {
+    for (const preference of ["auto", "on", "off"]) {
+      const scene = resolveSeasonalScene(new Date(instant), preference);
+      assert.equal(scene.newYear, preference === "off" ? "none" : expected, instant);
+      assert.equal(scene.holidayScheme, expected === "dawn" ? "light" : expected === "eve" ? "dark" : "none", instant);
+      const dataset = {};
+      vm.runInNewContext(seasonalBootstrapScript(preference), {
+        document: { documentElement: { dataset } }, Intl,
+        Date: class extends Date { constructor() { super(instant); } },
+      });
+      assert.deepEqual(dataset, { ...scene });
+    }
+  }
+});
+
+test("a personal opt-out or a sermon reader suppresses the greeting from first paint", () => {
+  for (const [pathname, personal] of [["/", "off"], ["/bulletin/sermon/2026-12-31", "on"]]) {
+    const dataset = {};
+    vm.runInNewContext(seasonalBootstrapScript("on"), {
+      document: { documentElement: { dataset } }, Intl, location: { pathname },
+      Date: class extends Date { constructor() { super("2026-12-31T12:00Z"); } },
+      localStorage: { getItem: () => personal },
+    });
+    assert.deepEqual(dataset, { season: "none", newYear: "none", holidayScheme: "dark" });
+  }
+});
+
+test("the bilingual home greeting does not appear in other guest sign-in gates", () => {
+  let pathname = "/";
+  let locale = "ko";
+  const { NewYearGreeting } = appModuleLoader({ mocks: {
+    "next/navigation": { usePathname: () => pathname },
+    "@/components/language-provider": { useLanguage: () => ({ locale }) },
+  } })("src/components/new-year-greeting.tsx");
+  const render = () => renderToStaticMarkup(createElement(NewYearGreeting));
+  for (const [lang, eve, dawn] of [["ko", "사무엘상 7장 12절", "이사야 43장 19절"], ["en", "1 Samuel 7:12", "Isaiah 43:19"]]) {
+    locale = lang;
+    const $ = load(render());
+    assert.equal($('time[datetime="2026-12-31"]').siblings("span").text(), eve);
+    assert.equal($('time[datetime="2027-01-01"]').siblings("span").text(), dawn);
+  }
+  pathname = "/members";
+  assert.equal(render(), "");
+});
+
+test("preview links only pin the two approved scenes on the preview home", () => {
+  for (const [enabled, pathname, search, expected] of [
+    [true, "/", "?newYear=eve", "eve"],
+    [true, "/", "?newYear=dawn", "dawn"],
+    [false, "/", "?newYear=eve", "none"],
+    [true, "/members", "?newYear=dawn", "none"],
+    [true, "/bulletin/sermon", "?newYear=eve", "none"],
+    [true, "/", "?newYear=other", "none"],
+    [true, "/", "", "none"],
+  ]) {
+    const dataset = enabled ? { seasonPreview: "true" } : {};
+    vm.runInNewContext(seasonalBootstrapScript("off"), {
+      document: { documentElement: { dataset } }, location: { pathname, search }, URLSearchParams, Intl,
+      Date: class extends Date { constructor() { super("2026-12-29T20:00Z"); } },
+    });
+    assert.equal(dataset.newYear, expected);
+    assert.equal(dataset.holidayScheme, expected === "dawn" ? "light" : expected === "eve" ? "dark" : "none");
+    const preview = expected === "none" ? null : expected;
+    const active = resolveSeasonalScene(new Date("2026-12-29T20:00Z"), "off", preview);
+    assert.equal(dataset.newYear, active.newYear);
+    assert.equal(dataset.season, active.season);
+  }
+});

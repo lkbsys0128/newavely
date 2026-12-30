@@ -14,10 +14,12 @@ export function AppPageGate<T extends PageHeaderData>({
   data,
   children,
   authPanel,
+  showFeedbackAlerts = true,
 }: {
   data: AppPageData<T>;
   children: (data: T) => ReactNode;
   authPanel?: ReactNode;
+  showFeedbackAlerts?: boolean;
 }) {
   if (data.status === "setup") {
     return <SetupPanel />;
@@ -48,19 +50,19 @@ export function AppPageGate<T extends PageHeaderData>({
 
   return (
     <main className="main-content management-content">
-      <AdminNotificationBar data={data} />
+      <AdminNotificationBar data={data} showFeedbackAlerts={showFeedbackAlerts} />
       {children(data)}
     </main>
   );
 }
 
-function AdminNotificationBar({ data }: { data: PageHeaderData }) {
+function AdminNotificationBar({ data, showFeedbackAlerts }: { data: PageHeaderData; showFeedbackAlerts: boolean }) {
   if (!hasPermission(data.user.role, "roles:manage")) return null;
 
   const pendingLinkRequests = data.memberLinkRequests.filter(isActionableLinkRequest);
-  const activeFeedbackMessages = data.adminFeedbackMessages.filter(
+  const activeFeedbackMessages = showFeedbackAlerts ? data.adminFeedbackMessages.filter(
     (message) => message.status === "open" || message.status === "reviewing",
-  );
+  ) : [];
   if (pendingLinkRequests.length === 0 && activeFeedbackMessages.length === 0) return null;
 
   return (
