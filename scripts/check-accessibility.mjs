@@ -111,18 +111,19 @@ async function checkMobileActions(browser) {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   page.setDefaultTimeout(10000);
-  async function checkTarget(target, label) {
+  const client = await page.context().newCDPSession(page);
+  async function checkTarget(target, label, inset = 0) {
     await target.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
-    const reachable = await target.evaluate(el => {
+    const reachable = await target.evaluate((el, edge) => {
       const r = el.getBoundingClientRect();
-      return r.width >= 44 && r.height >= 44 && r.x >= 0 && r.right <= innerWidth + 1 &&
+      return r.width >= 44 && r.height >= 44 && r.x >= edge && r.right <= innerWidth - edge + 0.5 &&
         el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
-    });
-    if (!reachable) throw new Error("Mobile target obscured or too small: " + label);
+    }, inset);
+    if (!reachable) throw new Error("Target obscured, too small or outside safe area: " + label);
   }
-  async function checkHelp(view) {
+  async function checkHelp(view, inset = 0) {
     const help = page.locator('button[aria-controls="page-help"]:visible:enabled');
-    await checkTarget(help, view);
+    await checkTarget(help, view + " help", inset);
     const aligned = await help.evaluate(button => {
       const heading = button.closest("main h1");
       if (!heading || button.textContent.trim() || !button.getAttribute("aria-label")) return false;
@@ -137,26 +138,34 @@ async function checkMobileActions(browser) {
     return help;
   }
   try {
-    for (const [width, height, view] of [
+    for (const [width, height, view, inset = 0] of [
       [320, 568, "bulletin-december&edit=1"],
       [320, 568, "prayer-reader&edit=1&state=admin"],
       [360, 740, "attendance&eventId=worship-0"],
       [390, 819, "group-years&state=leaders"],
       [390, 819, "group-years&state=board"],
       [430, 904, "member-home"],
-      [844, 390, "public-links"],
-      [844, 390, "audit"],
+      [667, 375, "public-links", 44],
+      [844, 390, "public-links", 47],
+      [844, 390, "member-home", 47],
+      [844, 390, "audit", 47],
+      [932, 430, "calendar", 59],
+      [932, 430, "audit", 59],
       [844, 390, "prayer-reader&edit=1&state=admin"],
     ]) {
       await page.setViewportSize({ width, height });
+      await client.send("Emulation.setSafeAreaInsetsOverride", { insets: { left: inset, right: inset } });
       await page.goto(base + "/design-preview?view=" + view);
       await page.evaluate(() => document.fonts.ready);
-      const help = await checkHelp(view);
+      const help = await checkHelp(view, inset);
       await help.tap();
       await page.locator("#page-help:modal").waitFor().catch(error => {
         throw new Error("Help did not open on " + view, { cause: error });
       });
-      await page.keyboard.press("Escape");
+      const close = page.locator("#page-help header button");
+      await checkTarget(close, view + " close", inset);
+      if (width > height) await close.tap();
+      else await page.keyboard.press("Escape");
       await page.locator("#page-help").waitFor({ state: "hidden" });
       if (view === "public-links") await checkTarget(page.locator(".resource-copy").nth(1), "copy link");
       if (view === "audit") await checkTarget(page.getByRole("button", { name: "다음", exact: true }), "next audit page");

@@ -142,4 +142,8 @@ html:has(.dialog:modal), body:has(.dialog:modal) {
     border-radius: 18px 18px 0 0;
   }
   .content { padding: 0 max(20px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
+  @media (orientation: landscape) {
+    /* Keep the full close target inside the sheet's safe padding. */
+    .content button { margin-inline-end: 0; }
+  }
 }
