@@ -12904,43 +12904,6 @@ revoke all on function public.save_attendance_reason(uuid,uuid[],text,date,date)
 grant execute on function public.save_attendance_reason(uuid,uuid[],text,date,date),
   public.delete_attendance_session(uuid) to authenticated;
 
--- 146_staff_attendance_delete_visibility.sql
--- Only return the staff member's own eligibility, never other groups' data.
--- delete_attendance_session (143) rechecks under lock, even after a positive result.
-create function public.staff_can_delete_attendance_session(p_event_id uuid)
-returns boolean language plpgsql stable security definer set search_path='' as $$
-declare
-  actor public.members%rowtype;
-  pair uuid[];
-  lab boolean := to_regclass('role_lab_sync.applied') is not null;
-begin
-  select * into actor from public.members where auth_user_id=auth.uid()
-    and role='staff' and status in ('active','care');
-  if actor.id is null or exists(select from public.deleted_auth_users where auth_user_id=auth.uid())
-    or (lab and actor.custom_fields->>'role_lab' is distinct from 'true')
-  then return false; end if;
-
-  select array_agg(e.id) into pair
-  from public.attendance_events chosen
-  join public.attendance_events e on e.event_date=chosen.event_date
-  where chosen.id=p_event_id and chosen.title in ('주일 예배','순모임')
-    and e.title in ('주일 예배','순모임')
-  having bool_and(e.created_by_member_id is not distinct from actor.id);
-
-  return pair is not null
-    and not exists(select from app_private.gatherings where event_id=any(pair))
-    and not exists(
-      select from public.attendance_records r join public.members m on m.id=r.member_id
-      where r.event_id=any(pair) and (
-        (lab and m.custom_fields->>'role_lab' is distinct from 'true') or
-        not (coalesce(m.group_id=actor.group_id,false)
-          or exists(select from public.groups where id=m.group_id and leader_member_id=actor.id))
-      )
-    );
-end $$;
-revoke all on function public.staff_can_delete_attendance_session(uuid) from public,anon,authenticated,service_role;
-grant execute on function public.staff_can_delete_attendance_session(uuid) to authenticated;
-
 -- 144_worship_cue_order.sql
 -- Validate the optional running order without giving clients direct table access.
 create function app_private.valid_worship_cue_layout(p_layout jsonb)
@@ -13056,3 +13019,136 @@ begin
 end $$;
 revoke all on function public.save_worship_cue_edits(date,integer,jsonb) from public,anon,authenticated,service_role;
 grant execute on function public.save_worship_cue_edits(date,integer,jsonb) to authenticated;
+
+-- 145_worship_cue_restore.sql
+create or replace function public.save_worship_cue_edits(p_day date,p_version integer,p_edits jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  actor uuid:=app_private.worship_cue_editor();
+  saved app_private.worship_cue_edits;
+  cue record;
+  field record;
+  guide record;
+  next_version integer;
+  positions integer[]:=array[]::integer[];
+  position_count integer;
+begin
+  if actor is null then raise exception 'forbidden' using errcode='42501'; end if;
+  if p_day is null or p_day not between date '2000-01-01' and date '2099-12-31'
+    or extract(isodow from p_day)<>7 or p_version is null or p_version<0
+    or jsonb_typeof(p_edits) is distinct from 'object' or octet_length(p_edits::text)>48000
+    then raise exception 'invalid_cue' using errcode='22023'; end if;
+  if p_edits - array['time','rows','guides','layout','removed'] <> '{}'::jsonb
+    or (p_edits ? 'time' and (jsonb_typeof(p_edits->'time')<>'string' or p_edits->>'time' !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'))
+    or coalesce(jsonb_typeof(p_edits->'rows'),'object')<>'object'
+    or coalesce(jsonb_typeof(p_edits->'guides'),'object')<>'object'
+    or (p_edits ? 'layout' and p_edits->'layout' <> 'null'::jsonb
+        and not app_private.valid_worship_cue_layout(p_edits->'layout'))
+    then raise exception 'invalid_cue' using errcode='22023'; end if;
+  -- Zero-based positions in the full list, including hidden standard cues.
+  if p_edits ? 'removed' then
+    if jsonb_typeof(p_edits->'removed') is distinct from 'object'
+      or jsonb_typeof(p_edits->'layout') is distinct from 'array'
+      then raise exception 'invalid_cue' using errcode='22023'; end if;
+    position_count:=jsonb_array_length(p_edits->'layout')+(select count(*) from jsonb_object_keys(p_edits->'removed'));
+    for field in select key,value from jsonb_each(p_edits->'removed') loop
+      if field.key not in ('cuePrepare','cueVideo','cueWelcome','cueAnnouncements','cuePraise','cuePrayer',
+          'cueReading','cueSermon','cueResponse','cueBlessing','cueSending','cueEnd','cueAfter')
+        or (p_edits->'layout') ? field.key or jsonb_typeof(field.value)<>'number'
+        or field.value::text !~ '^[0-9]{1,2}$'
+        then raise exception 'invalid_cue' using errcode='22023'; end if;
+      if field.value::integer>=position_count or field.value::integer=any(positions)
+        then raise exception 'invalid_cue' using errcode='22023'; end if;
+      positions:=array_append(positions,field.value::integer);
+    end loop;
+  end if;
+  for cue in select key,value from jsonb_each(coalesce(p_edits->'rows','{}'::jsonb)) loop
+    if cue.key not in ('cuePrepare','cueVideo','cueWelcome','cueAnnouncements','cuePraise','cuePrayer','cueReading',
+         'cueSermon','cueResponse','cueBlessing','cueSending','cueEnd','cueCommunity','cueClosing')
+      or jsonb_typeof(cue.value)<>'object'
+      then raise exception 'invalid_cue' using errcode='22023'; end if;
+    for field in select key,value from jsonb_each(cue.value) loop
+      if not (case field.key
+        when 'seconds' then case
+          when jsonb_typeof(field.value)='number' and field.value::text ~ '^[0-9]{1,4}$'
+          then field.value::text::integer<=3600 and cue.key not in ('cueEnd','cueCommunity','cueClosing')
+          else false end
+        when 'mic' then jsonb_typeof(field.value)='string' and char_length(field.value#>>'{}') between 1 and 80
+        when 'screen' then jsonb_typeof(field.value)='string' and char_length(field.value#>>'{}') between 1 and 120
+        when 'note' then jsonb_typeof(field.value)='string' and char_length(field.value#>>'{}') between 1 and 500
+        else false end) then raise exception 'invalid_cue' using errcode='22023'; end if;
+    end loop;
+  end loop;
+  for guide in select key,value from jsonb_each(coalesce(p_edits->'guides','{}'::jsonb)) loop
+    if guide.key not in ('cueGuideHost','cueGuideMusic','cueGuidePrayer','cueGuideReader','cueGuideSpeaker','cueGuideBlessing','cueGuideService')
+      or jsonb_typeof(guide.value)<>'string' or char_length(guide.value#>>'{}') not between 1 and 500
+      then raise exception 'invalid_cue' using errcode='22023'; end if;
+  end loop;
+
+  perform pg_advisory_xact_lock(84001,p_day-date '2000-01-01');
+  perform 1 from public.members where id=actor for share;
+  if app_private.worship_cue_editor() is distinct from actor then raise exception 'forbidden' using errcode='42501'; end if;
+  if not app_private.bulletin_worship_sync_open(p_day) then raise exception 'week_read_only'; end if;
+  select * into saved from app_private.worship_cue_edits where sunday=p_day;
+  if p_version<>coalesce(saved.revision,0) then raise exception 'changed' using errcode='40001'; end if;
+  -- Clients with the original editor keep the saved order when they omit layout.
+  if p_edits->'layout' = 'null'::jsonb then
+    p_edits:=p_edits-'layout';
+  elsif not (p_edits ? 'layout') and saved.edits ? 'layout' then
+    p_edits:=p_edits || jsonb_build_object('layout',saved.edits->'layout');
+  end if;
+  -- Retain positions for older editors when the running order is unchanged.
+  if not (p_edits ? 'removed') and saved.edits ? 'removed' and p_edits->'layout'=saved.edits->'layout' then
+    p_edits:=p_edits || jsonb_build_object('removed',saved.edits->'removed');
+  end if;
+  if octet_length(p_edits::text)>48000 then raise exception 'invalid_cue' using errcode='22023'; end if;
+  if p_edits=coalesce(saved.edits,'{}'::jsonb) then
+    return jsonb_build_object('version',p_version,'edits',p_edits,'editable',true);
+  end if;
+
+  next_version:=p_version+1;
+  insert into app_private.worship_cue_edits(sunday,revision,edits) values(p_day,next_version,p_edits)
+  on conflict(sunday) do update set revision=excluded.revision,edits=excluded.edits;
+  perform public.record_audit_log('worship.cue.save','worship_cue_edits',null,null,null,
+    jsonb_build_object('sunday',p_day,'revision',next_version));
+  return jsonb_build_object('version',next_version,'edits',p_edits,'editable',true);
+end $$;
+revoke all on function public.save_worship_cue_edits(date,integer,jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.save_worship_cue_edits(date,integer,jsonb) to authenticated;
+
+-- 146_staff_attendance_delete_visibility.sql
+-- Only return the staff member's own eligibility, never other groups' data.
+-- delete_attendance_session (143) rechecks under lock, even after a positive result.
+create function public.staff_can_delete_attendance_session(p_event_id uuid)
+returns boolean language plpgsql stable security definer set search_path='' as $$
+declare
+  actor public.members%rowtype;
+  pair uuid[];
+  lab boolean := to_regclass('role_lab_sync.applied') is not null;
+begin
+  select * into actor from public.members where auth_user_id=auth.uid()
+    and role='staff' and status in ('active','care');
+  if actor.id is null or exists(select from public.deleted_auth_users where auth_user_id=auth.uid())
+    or (lab and actor.custom_fields->>'role_lab' is distinct from 'true')
+  then return false; end if;
+
+  select array_agg(e.id) into pair
+  from public.attendance_events chosen
+  join public.attendance_events e on e.event_date=chosen.event_date
+  where chosen.id=p_event_id and chosen.title in ('주일 예배','순모임')
+    and e.title in ('주일 예배','순모임')
+  having bool_and(e.created_by_member_id is not distinct from actor.id);
+
+  return pair is not null
+    and not exists(select from app_private.gatherings where event_id=any(pair))
+    and not exists(
+      select from public.attendance_records r join public.members m on m.id=r.member_id
+      where r.event_id=any(pair) and (
+        (lab and m.custom_fields->>'role_lab' is distinct from 'true') or
+        not (coalesce(m.group_id=actor.group_id,false)
+          or exists(select from public.groups where id=m.group_id and leader_member_id=actor.id))
+      )
+    );
+end $$;
+revoke all on function public.staff_can_delete_attendance_session(uuid) from public,anon,authenticated,service_role;
+grant execute on function public.staff_can_delete_attendance_session(uuid) to authenticated;
