@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { DndContext, closestCenter, PointerSensor, KeyboardSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { BulletinSortableRow } from "@/components/bulletin-sortable-row";
+import { BulletinTimeField } from "./bulletin-time-field";
 import { useRouter } from "next/navigation";
 import { ArrowUp, ArrowDown, Plus, Trash2, X, Eye, Pencil, Save, Send } from "lucide-react";
 import type { PublicLink } from "@/lib/public-links";
@@ -118,7 +119,8 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
         <label>날짜<input type="date" value={date} disabled={generating} readOnly={Boolean(bulletin) && !copy} onChange={e => { setModified(true); const day = e.target.value;
           if (roster?.names.length) setContent(old => applyPrayerRoster(old, day, roster, date));
           setDate(day); }} /></label>
-        <label>예배 시간<input type="time" value={content.time} onChange={e => update(next => { next.time = e.target.value; })} /></label></div>
+        <BulletinTimeField label={locale === "ko" ? "예배 시간" : "Worship time"} value={content.time}
+          onChange={time => update(next => { next.time = time; })} /></div>
       {responseSong && <label className={editorStyles.responseSong}>{t("bulletinResponseSongTitle")}
         <textarea rows={2} maxLength={10000} disabled={generating} value={responseSong.body} onChange={event => {
           const body = event.target.value;
@@ -191,9 +193,10 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
             {row.announcementPriority === "deadline" ? <label>{t("bulletinDeadlineDate")}<input type="date" required min="2000-01-01" max="2099-12-31" value={row.deadlineDate ?? ""} onChange={e => update(next => { next.sections[si].rows[ri].deadlineDate = e.target.value; })} /></label> : null}
           </div> : null}
           {si !== 4 && slot !== "next" ? <><label>{si === 0 && isResponseSongRow(row) ? t("bulletinResponseSongTitle") : si === 3 ? "날짜 · 시간 / 내용" : "내용"}<textarea rows={si === 0 ? 2 : 4} value={row.body} maxLength={10000} onChange={e => update(next => { next.sections[si].rows[ri].body = e.target.value; })} /></label>
-            {si === 3 ? <div className="bulletin-upload-fields">
+            {si === 3 && expandedRow === row.id ? <div className="bulletin-upload-fields">
               <label>{t("sermonScheduleDate")}<input type="date" value={row.schedule?.date ?? ""} onChange={e => update(next => { const item = next.sections[si].rows[ri]; if (!e.target.value) { delete item.schedule; return; } item.schedule = { date: e.target.value, time: item.schedule?.time ?? "", allDay: item.schedule?.allDay ?? false, sourceId: item.schedule?.sourceId ?? "" }; })} /></label>
-              <label>{t("sermonTime")}<input type="time" disabled={!row.schedule || row.schedule.allDay} value={row.schedule?.time ?? ""} onChange={e => update(next => { next.sections[si].rows[ri].schedule!.time = e.target.value; })} /></label>
+              <BulletinTimeField label={t("sermonTime")} optional disabled={!row.schedule || row.schedule.allDay}
+                value={row.schedule?.time ?? ""} onChange={time => update(next => { next.sections[si].rows[ri].schedule!.time = time; })} />
               <label className="web-bulletin-toggle"><input type="checkbox" disabled={!row.schedule} checked={row.schedule?.allDay ?? false} onChange={e => update(next => { const schedule = next.sections[si].rows[ri].schedule!; schedule.allDay = e.target.checked; if (schedule.allDay) schedule.time = ""; })} />{t("sermonAllDay")}</label>
             </div> : null}
             {si === 2 && row.title === "묵상하기" ? <details className="web-bulletin-attachments">

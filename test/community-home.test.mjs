@@ -212,8 +212,27 @@ test("member home separates the Seattle date, edition and linked priority notice
     ["/bulletin", "/bulletin#news", "/bulletin#news"]);
   assert.equal(home("#home-agenda-title").length, 1);
   assert.equal(home("#dashboard-recent-notes").length, 1);
+  const event = { id: "one", date: "2026-12-27", title, time: "14:00" };
+  const notes = [1, 2, 3].map(n => ({ memberId: String(n), memberName: "이름 " + n, message: "안녕하세요", updatedAt: "2026-12-25T12:00:00Z" }));
+  const short = render({ events: [event], notes });
+  assert.equal(short("#home-events small").text(), "오후 2시");
+  assert.equal(short('#home-agenda-title button, #dashboard-recent-notes button, button[aria-controls="home-events"]').length, 0);
+  assert.equal(short('a[href="/calendar"]').length, 1);
+  const longer = render({
+    events: [event, { ...event, id: "two" }, { ...event, id: "three" }],
+    notes: Array.from({ length: 24 }, (_, index) => ({ ...notes[0], memberId: String(index) })),
+  });
+  assert.equal(longer("#home-events li").length, 3);
+  assert.equal(longer("#dashboard-recent-notes-list article").length, 24);
+  for (const id of ["home-events", "dashboard-recent-notes-list"]) {
+    const toggle = longer(`button[aria-controls="${id}"]`);
+    assert.equal(toggle.length, 1);
+    assert.ok(toggle.parent().is("h2"));
+    assert.equal(toggle.attr("aria-expanded"), "true");
+  }
   locale = "en";
   const en = render({ announcements: [{ id: "a", title, status: "today", deadline: "2026-12-25" }] });
+  assert.equal(render({ events: [event] })("#home-events small").text(), "2 PM");
   assert.deepEqual(dateParts(en), ["12.25", "Dec 25", "Friday"]);
   assert.equal(en("h1 time").attr("aria-label"), "Friday, December 25, 2026");
   assert.equal(en('a[href="/bulletin#news"] time').text(), "Due today");
@@ -384,14 +403,14 @@ test("community check-in is separate from the disclosure and has no action once 
   assert.equal(open('.lucide-arrow-up-right').length, 0);
   assert.deepEqual(open('.mx-record-links a').map((_, a) => open(a).attr("href")).get(),
     ["/community?kind=group", "/community?kind=prayer", "/calendar", "/links"]);
-  assert.match(open(".mx-agenda").text(), /기도회.*7:30.*본당/);
+  assert.match(open(".mx-agenda").text(), /기도회.*오후 7시 30분.*본당/);
   state = "confirmed";
   locale = "en";
   const done = render("worship");
   assert.equal(done('.mx-service-lead .mx-primary').length, 0);
   assert.equal(done('.mx-service [role="status"]').text(), "mxWorshipConfirmed");
   assert.equal(done('.mx-worship-panel a[href="/space/attendance"]').length, 1);
-  assert.match(done(".mx-agenda").text(), /Prayer.*7:30.*Chapel/);
+  assert.match(done(".mx-agenda").text(), /Prayer.*7:30 PM.*Chapel/);
   for (state of ["closed", "correction", "unavailable"]) assert.equal(render()(".mx-service-lead .mx-primary").length, 0);
 });
 

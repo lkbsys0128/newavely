@@ -3,12 +3,22 @@
 import { useState } from "react";
 import { ArrowRight, Check, Search, X } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
-import { addLeaderGroups, assignMembers, canLead, type Draft, type YearState } from "@/lib/group-years";
+import { addLeaderGroups, assignMembers, canLead, compareYearAttendance, yearAttendanceRate, type Draft, type YearState, type YearAttendance, type YearAttendanceSort } from "@/lib/group-years";
 import css from "./years.module.css";
 
-export function PeoplePicker({ state, draft, group, apply, cancel, copy }: {
+export function AttendanceMark({ attendance, id }: { attendance: YearAttendance; id: string }) {
+  const { locale } = useLanguage();
+  const rate = yearAttendanceRate(attendance, id);
+  const label = rate === null ? (locale === "ko" ? "기록 없음" : "No records") : (locale === "ko" ? "출석률" : "Attendance rate");
+  return <small className={css.attendanceMark} title={label}>
+    {rate === null ? "–" : <><b>{rate}%</b><span>{attendance.present[id]}/{attendance.weeks}</span></>}
+  </small>;
+}
+
+export function PeoplePicker({ state, draft, group, apply, cancel, copy, attendance = null, attendanceSort = "default" }: {
   state: YearState; draft: Draft; group?: string; apply: (draft: Draft) => void;
   cancel?: () => void; copy?: () => void;
+  attendance?: YearAttendance | null; attendanceSort?: YearAttendanceSort;
 }) {
   const { t } = useLanguage();
   const [query, search] = useState("");
@@ -34,7 +44,7 @@ export function PeoplePicker({ state, draft, group, apply, cancel, copy }: {
     if (tab === "chosen" && !ids.includes(m.id)) return false;
     if (tab === "current" && !leaders.has(m.id)) return false;
     return [m.name, groups.get(m.groupId ?? "")?.name].join(" ").toLowerCase().includes(query.trim().toLowerCase());
-  });
+  }).sort((a,b) => compareYearAttendance({ id: a.id, duty: "member", group: "" }, { id: b.id, duty: "member", group: "" }, attendance, attendanceSort));
   const limit = !group && next.names.length >= 100;
   const count = ids.length;
   const title = group ? t("planAddMembers") : draft.names.length ? t("planExtra") : t("planChoose");
@@ -77,6 +87,7 @@ export function PeoplePicker({ state, draft, group, apply, cancel, copy }: {
               <span className={css.tick} aria-hidden>{checked && <Check size={15}/>}</span>
               <span>{person.name}{duplicate && <small> · {person.id.slice(0,6)}</small>}</span>
               <small>{selectedName ? "→ "+selectedName : from ? t("planAlready")+" · "+from : current}</small>
+              {attendance && <AttendanceMark attendance={attendance} id={person.id} />}
             </button>;
           })}
         </div>
@@ -90,7 +101,9 @@ export function PeoplePicker({ state, draft, group, apply, cancel, copy }: {
         {!count && <p>{t("planNone")}</p>}
         <div className={css.picks}>{ids.map((id,i) => <button key={id} onClick={() => toggle(id)}
           aria-label={t("planClear")+" · "+(batch[i] ?? memberName(id))}>
-          <span>{batch[i] ?? memberName(id)}</span><X size={16} aria-hidden/>
+          <span>{batch[i] ?? memberName(id)}</span>
+          {attendance && <AttendanceMark attendance={attendance} id={id} />}
+          <X size={16} aria-hidden/>
         </button>)}</div>
         {action}
       </aside>

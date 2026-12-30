@@ -79,7 +79,6 @@
   outline: 2px solid var(--accent); outline-offset: 2px; border-color: var(--accent);
 }
 :root .main-content :is(.management-form, .member-form, .calendar-event-form, .new-family-side-form, .reason-form, .status-composer-form) :is(input, select, textarea):disabled { opacity: .65; cursor: not-allowed; }
-:root:not([data-theme="dark"]) .main-content :is(.management-form, .member-form, .calendar-event-form, .new-family-side-form, .reason-form, .status-composer-form) :is(input, textarea)::placeholder { color: var(--muted); opacity: .8; }
 :root .main-content :is(.ministry-label-editor, .group-modal-admin-tools .management-form, .new-family-side-form) { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 20px 0 0; background: transparent; box-shadow: none; }
 :root .main-content .ministry-label-heading strong { font-size: 14px; }
 :root .main-content :is(.form-actions, .calendar-editor-actions) { gap: 12px; padding-top: 16px; margin-top: 4px; }
@@ -349,7 +348,6 @@
   padding: 6px 8px;
   white-space: normal;
 }
-:root .main-content .page-view-tabs[data-compact-tabs] > button > svg { display: none; }
 
 #member-filters {
   grid-template-columns: minmax(0, 520px) auto;
@@ -358,11 +356,21 @@
   gap: 8px 12px;
   margin-block-end: 8px;
 }
+@media (max-width: 380px) {
+  #member-filters { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 500px) {
+  #member-filters:has(.member-filter-search:lang(en)) { grid-template-columns: minmax(0, 1fr); }
+  #member-filters .member-filter-search:lang(en) input::placeholder { font-size: .875rem; }
+}
 #member-filters:has(.member-extra-filters[open]) { grid-template-columns: minmax(0, 1fr); }
 #member-filters .member-extra-filters > summary {
   width: fit-content;
+  border: 1px solid var(--line);
   border-radius: var(--radius-control);
-  padding: 6px 8px;
+  background: var(--control-face);
+  font-size: var(--ui-meta-size);
+  padding: 8px 12px;
   color: var(--secondary-ink);
   overflow-wrap: anywhere;
 }

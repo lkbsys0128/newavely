@@ -6,10 +6,11 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, GripVertical, History as HistoryIcon, Pencil, Plus, RotateCcw, Search, Star } from "lucide-react";
 import { CollectionHeading } from "@/components/collection-heading";
 import { useLanguage } from "@/components/language-provider";
-import { canLead, defaultToLive, liveChanges, liveGroups, move, openLivePlan, prepareDraft, review, validName, type Assignment, type Duty, type History, type YearState } from "@/lib/group-years";
-import { loadHistory, manageYear } from "./actions";
+import { canLead, compareYearAttendance, defaultToLive, liveChanges, liveGroups, move, openLivePlan, prepareDraft, review, validName, validYearAttendanceRange, yearAttendanceRange, yearGroupAttendanceAverages, type Assignment, type Duty, type History, type YearState, type YearAttendance, type YearAttendanceRange, type YearAttendanceSort } from "@/lib/group-years";
+import { pacificCalendarToday } from "@/lib/bulletin-calendar";
+import { loadHistory, loadYearAttendance, manageYear } from "./actions";
 import { EditorCloseButton } from "@/components/editor-close-button";
-import { PeoplePicker } from "./people-picker";
+import { AttendanceMark, PeoplePicker } from "./people-picker";
 import css from "./years.module.css";
 
 function useCopy() {
@@ -17,7 +18,7 @@ function useCopy() {
   return (ko: string, en: string) => locale === "ko" ? ko : en;
 }
 
-function Dialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+export function Dialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current!;
@@ -66,7 +67,12 @@ function Archive({ history }: { history: History }) {
   </>;
 }
 
-export function YearPlanner({ initial, preview }: { initial: YearState; preview?: History }) {
+type Practice = {
+  history: (id: string) => History | null;
+  submit: (action: "save" | "activate" | "revise", draft: ReturnType<typeof prepareDraft>) => YearState;
+};
+
+export function YearPlanner({ initial, preview, practice }: { initial: YearState; preview?: History; practice?: Practice }) {
   const { locale, t } = useLanguage();
   const text = useCopy();
   const [picking, setPicking] = useState<string | null>(null);
@@ -99,6 +105,40 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
   const [moving, setMoving] = useState("");
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 5 } }));
   const [query, search] = useState("");
+  const [today] = useState(() => pacificCalendarToday());
+  const [attendanceRange, setAttendanceRange] = useState<YearAttendanceRange>(() => yearAttendanceRange(12, today));
+  const [attendancePreset, setAttendancePreset] = useState("12");
+  const [attendance, setAttendance] = useState<YearAttendance | null>(null);
+  const [attendanceSort, setAttendanceSort] = useState<YearAttendanceSort>("default");
+  const [attendanceLoading, setAttendanceLoading] = useState(false);
+  const [attendanceError, setAttendanceError] = useState(false);
+  const attendanceInFlight = useRef(false);
+  async function showAttendance() {
+    if (attendanceInFlight.current || !validYearAttendanceRange(attendanceRange, today)) return;
+    attendanceInFlight.current = true;
+    setAttendanceLoading(true);
+    setAttendanceError(false);
+    try {
+      let summary: YearAttendance | null;
+      if (preview || practice) {
+        // The isolated planner demo uses only fictional summary values.
+        let weeks = 0;
+        for (const day = new Date(attendanceRange.start + "T12:00:00Z"); day.toISOString().slice(0,10) <= attendanceRange.end; day.setUTCDate(day.getUTCDate()+1)) {
+          if (day.getUTCDay() === 0) weeks++;
+        }
+        summary = { range: attendanceRange, weeks, present: Object.fromEntries(state.members.map((person, index) => [person.id, Math.round(weeks * (index % 6) / 5)])) };
+      } else {
+        summary = await loadYearAttendance(attendanceRange);
+      }
+      setAttendance(summary);
+      setAttendanceError(!summary);
+    } catch { setAttendance(null); setAttendanceError(true); }
+    finally { attendanceInFlight.current = false; setAttendanceLoading(false); }
+  }
+  function changeAttendanceRange(key: keyof YearAttendanceRange, value: string) {
+    setAttendancePreset("custom");
+    setAttendanceRange(previous => ({ ...previous, [key]: value }));
+  }
   const live = !!draft.liveIds;
   const year = live ? state.year : state.year + 1;
   const removed = live ? state.groups.filter(g => !draft.liveIds!.includes(g.id)) : [];
@@ -119,7 +159,7 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
   const failure = text("처리하지 못했습니다. 새로고침 후 저장 상태를 확인해 주세요.","Refresh and check the saved state before retrying.");
   const conflict = text("명단이나 다른 관리자의 초안이 변경됐습니다. 새로고침 후 다시 검토해 주세요.","Roster or draft changed. Refresh to review the latest version.");
   const date = (value: string) => new Date(value).toLocaleString(locale === "ko" ? "ko-KR" : "en-US",
-    { timeZone: "America/Los_Angeles", dateStyle: "medium", timeStyle: "short" });
+    { timeZone: "America/Los_Angeles", dateStyle: "medium", timeStyle: "short", hour12: true });
   const messages = { "": "", stale: conflict, error: failure,
     denied: text("전환 권한을 확인해 주세요.","Check your access."),
     saved: text("초안을 저장했습니다.","Draft saved."),
@@ -183,7 +223,7 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
     if (!id) { setArchive(null); return; }
     setBusy(true);
     try {
-      const history = preview ?? await loadHistory(id);
+      const history = practice ? practice.history(id) : preview ?? await loadHistory(id);
       if (history) { setArchive({ id, history }); setNotice(""); }
       else setNotice("error");
     } catch { setNotice("error"); } finally { setBusy(false); }
@@ -198,7 +238,10 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
     try {
       const expected = { year, revision: state.revision, basis: state.basis };
       let next: Awaited<ReturnType<typeof manageYear>>;
-      if (action === "restore") {
+      if (practice) {
+        if (action === "restore") return;
+        next = practice.submit(action, draft);
+      } else if (action === "restore") {
         if (!restoreRequest) return;
         next = await manageYear(restoreRequest);
       } else if (action === "revise") {
@@ -226,15 +269,21 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
 
   const placed = draft.rows.length - result.missing - result.held;
   const term = query.trim().toLowerCase();
+  const groupAverages = new Map(attendance ? yearGroupAttendanceAverages(draft, attendance).map(item => [item.name, item]) : []);
   function column(name: string) {
     const all = draft.rows.filter(row => destination(row) === name);
     const group = name !== heldKey && !!name;
-    const rank = { staff: 0, assistant: 1, member: 2, hold: 2 };
+    const average = groupAverages.get(name);
     const visible = all.filter(row => [people.get(row.id)?.name,current(row.id),name].join(" ").toLowerCase().includes(term))
-      .sort((a,b) => rank[a.duty] - rank[b.duty]);
+      .sort((a,b) => compareYearAttendance(a, b, attendance, attendanceSort));
     return <DropGroup name={name} key={name}>
       <div className={css.bar}>
-        <h2 tabIndex={-1} id={"planned-"+name}>{label(name)} <span>{all.length}</span></h2>
+        <div><h2 tabIndex={-1} id={"planned-"+name}>{label(name)} <span>{all.length}</span></h2>
+          {group && average && <small className={css.groupAverage}>
+            {text("평균 출석률", "Average attendance")} <strong>{average.rate != null ? average.rate + "%" :
+              average.known < average.count && attendance?.weeks ? text("재조회 필요", "Refresh rates") : "–"}</strong>
+          </small>}
+        </div>
         {group && <button aria-label={text("순 편집 ","Edit group ")+name} onClick={() => rename(name)}><Pencil size={16}/></button>}
       </div>
       {group && result.leaders.includes(name) && <small className={css.warning}>
@@ -250,6 +299,7 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
           <span>{person.name}{duplicate && <small> · {person.id.slice(0,6)}</small>}</span>
           {!group && <small>{current(row.id) ?? label("")}</small>}
           {group && row.duty !== "member" && <strong data-duty={row.duty}>{dutyLabel[row.duty]}</strong>}
+          {attendance && <AttendanceMark attendance={attendance} id={row.id} />}
         </DraggablePerson>;
       })}</div>
       {group && !term && !!result.missing && <button className={css.addPeople}
@@ -312,8 +362,43 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
       {live && <p className={css.fine}>{t("planLiveHint")}</p>}
       {!live && state.stale && <p className={css.warning}>{text("초안 저장 후 명단이 바뀌었습니다. 현재 대상자만 표시합니다. 배정과 역할을 다시 검토하고 저장하세요.",
         "Roster changed. Only current candidates are shown. Review placements and roles, then save again.")}</p>}
+      <section className={css.attendanceTools} aria-label={text("출석률 조회", "Attendance rates")}>
+        <div className={css.attendanceFilters}>
+          <label><small>{text("출석 기간", "Attendance period")}</small>
+            <select disabled={attendanceLoading} value={attendancePreset} onChange={event => {
+              const value = event.target.value;
+              setAttendancePreset(value);
+              if (value !== "custom") setAttendanceRange(yearAttendanceRange(Number(value), today));
+            }}>
+              {[4, 12, 26, 52].map(weeks => <option key={weeks} value={weeks}>{text("최근 " + weeks + "주", "Last " + weeks + " weeks")}</option>)}
+              <option value="custom">{text("직접 지정", "Custom dates")}</option>
+            </select>
+          </label>
+          <label><small>{text("시작일", "Start date")}</small><input type="date" max={today} value={attendanceRange.start} disabled={attendanceLoading}
+            onChange={event => changeAttendanceRange("start", event.target.value)} /></label>
+          <label><small>{text("종료일", "End date")}</small><input type="date" max={today} value={attendanceRange.end} disabled={attendanceLoading}
+            onChange={event => changeAttendanceRange("end", event.target.value)} /></label>
+          <button type="button" className={css.attendanceSubmit} disabled={attendanceLoading || !validYearAttendanceRange(attendanceRange, today)} onClick={() => void showAttendance()}>
+            {attendanceLoading ? text("조회 중…", "Loading…") : text("출석률 조회", "Show rates")}
+          </button>
+          <label><small>{text("목록 정렬", "List order")}</small>
+            <select value={attendanceSort} disabled={!attendance?.weeks || attendanceLoading} onChange={event => setAttendanceSort(event.target.value as YearAttendanceSort)}>
+              <option value="default">{text("기존 순서", "Default order")}</option>
+              <option value="high">{text("출석률 높은 순", "Highest attendance")}</option>
+              <option value="low">{text("출석률 낮은 순", "Lowest attendance")}</option>
+            </select>
+          </label>
+        </div>
+        <small role="status">{attendanceError ? text("출석률을 불러오지 못했습니다. 기간을 확인하고 다시 조회해 주세요.", "Could not load rates. Check the dates and try again.") :
+          !validYearAttendanceRange(attendanceRange, today) ? text("오늘까지 최대 1년의 기간을 선택해 주세요.", "Choose up to one year ending today or earlier.") :
+          attendance ? (preview || practice ? text("예시 · ", "Demo · ") : "") + attendance.range.start + " – " + attendance.range.end + " · " +
+            (attendance.weeks ? text("기록된 주일 " + attendance.weeks + "회", attendance.weeks + " recorded Sundays") : text("출석 기록 없음", "No attendance records")) : ""}</small>
+        <small>{text("예배 또는 순모임 중 하나라도 출석한 주일을 1회로 계산합니다. 기록이 있는 주일 기준이며, 정렬은 배정을 변경하지 않습니다.",
+          "Worship or small group attendance counts once per recorded Sunday. Sorting does not change assignments.")}</small>
+      </section>
       {picking !== null || !draft.names.length ?
         <PeoplePicker key={picking ?? "start"} state={state} draft={draft} group={picking || undefined}
+          attendance={attendance} attendanceSort={attendanceSort}
           cancel={draft.names.length ? () => openPicker(null) : undefined}
           copy={!live && !draft.names.length && state.groups.length ? () => start("current") : undefined}
           apply={next => { update(next); openPicker(null); search(""); setView("groups"); }} />
@@ -485,7 +570,7 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
       {draft.rows.some(r => r.duty === "staff" && people.get(r.id)?.role === "welcome") &&
         <p>{text("웰컴팀원은 순장으로 배정해도 웰컴팀 권한을 유지합니다. 순원 정보 수정과 출석 체크 권한은 추가되지 않습니다.",
           "Welcome team members keep their existing access when assigned as leaders. They cannot edit group members or mark attendance.")}</p>}
-      {live ? <>
+      {practice ? <p className={css.warning}>{t("planPracticeNotice")}</p> : live ? <>
         {state.draft && <p>{t("planFutureWarning")}</p>}
         <p className={css.warning}>{t("planLiveWarning")}</p>
       </> : <><p>{text("기존 순은 보관되고 비활성 등 편성 제외 인원의 기존 순 연결이 해제됩니다. 출석 기록과 공동체 리더 그룹은 유지됩니다.",

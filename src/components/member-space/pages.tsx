@@ -5,6 +5,7 @@ import { noteArchivePath, type Actor, type NoteHistoryKind, type Viewer } from "
 import Link from "next/link";
 import { CalendarCheck, CalendarDays, CircleUserRound, HandHeart, Link2, NotebookTabs, UsersRound } from "lucide-react";
 import type { HomeEvent } from "@/lib/community-home";
+import { formatClockTime } from "@/lib/clock-time";
 import { CollectionHeading } from "../collection-heading";
 import { WaveLine } from "../wave-line";
 import { Gate, Heading } from "./common";
@@ -115,12 +116,9 @@ function CommunityHub({ actor, initialWorshipOpen, overview }: { actor: Actor; i
   const { t, locale } = useLanguage();
   const { today, worshipTime, events } = overview ?? {};
   const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
-  const time = (hhmm: string) => new Date("2000-01-01T" + hhmm + ":00Z").toLocaleTimeString(locale, {
-    hour: "numeric", minute: hhmm.endsWith(":00") ? undefined : "2-digit", timeZone: "UTC",
-  });
   const service = today ? [
     new Date(today + "T12:00:00Z").toLocaleDateString(locale, { month: "short", day: "numeric", weekday: "short", timeZone: "UTC" }),
-    worshipTime && time(worshipTime),
+    formatClockTime(worshipTime, locale),
   ].filter(Boolean).join(" · ") : undefined;
   return (
     <>
@@ -134,7 +132,7 @@ function CommunityHub({ actor, initialWorshipOpen, overview }: { actor: Actor; i
         {events?.length ? <ul role="list">{events.map(event => {
           const [Icon, tone] = /기도회|prayer/i.test(event.title.ko) ? [HandHeart, "rose"]
             : /순모임|small group/i.test(event.title.ko) ? [UsersRound, "blue"] : [CalendarDays, "mint"];
-          const detail = [event.allDay ? t("sermonAllDay") : event.time && time(event.time), event.location?.[locale]].filter(Boolean).join(" · ");
+          const detail = [event.allDay ? t("sermonAllDay") : formatClockTime(event.time, locale), event.location?.[locale]].filter(Boolean).join(" · ");
           return <li key={event.id} data-tone={tone}>
             <time dateTime={event.date}>{event.date.slice(5).replace("-", ".")} <span>{weekday.format(new Date(event.date + "T12:00:00Z"))}</span></time>
             <div><strong>{event.title[locale]}</strong>{detail && <small>{detail}</small>}</div>

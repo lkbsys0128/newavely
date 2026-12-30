@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { NewYearGreeting } from "@/components/new-year-greeting";
+import { formatClockTime } from "@/lib/clock-time";
 import { useState, useSyncExternalStore } from "react";
 import { useHomeDayRefresh } from "@/components/use-home-day-refresh";
 import { BookOpen, CalendarDays, ChevronDown, ChevronRight, HandHeart, Link2, Megaphone, UsersRound } from "lucide-react";
@@ -37,7 +38,8 @@ export function CommunityHome({
   showCommunity: boolean;
 }) {
   const { t, locale } = useLanguage();
-  const [allEvents, setAllEvents] = useState(false);
+  const [allEvents, setAllEvents] = useState(true);
+  const agendaLabel = <><CalendarDays size={19} aria-hidden="true" />{t("communityHomeUpcoming")}</>;
   const settings = useHomeWidgets(widgets);
   const { visible, activeTeams } = settings;
   const title = edition?.title[locale];
@@ -100,11 +102,14 @@ export function CommunityHome({
       </div>
 
       {visible("agenda") && <section className={styles.agenda} aria-labelledby="home-agenda-title">
-        <div className={styles.sectionHeading}>
-          <h2 id="home-agenda-title"><CalendarDays size={19} aria-hidden="true" />{t("communityHomeUpcoming")}</h2>
-        </div>
-        {events?.length ? <ul className={styles.eventList} id="home-events" data-expanded={allEvents} role="list">
-          {events.map(event => {
+        <h2 id="home-agenda-title" className={styles.sectionHeading}>
+          {events && events.length > 1 ? <button type="button" className={styles.expandTitle}
+            aria-controls="home-events" aria-expanded={allEvents} onClick={() => setAllEvents(open => !open)}>
+            {agendaLabel}<ChevronDown size={16} aria-hidden />
+          </button> : <span>{agendaLabel}</span>}
+        </h2>
+        {events?.length ? <ul className={styles.eventList} id="home-events" role="list">
+          {(allEvents ? events : events.slice(0, 1)).map(event => {
             const date = new Date(`${event.date}T12:00:00Z`);
             return <li key={event.id}>
               <time className={styles.eventDate} dateTime={event.date}>
@@ -113,15 +118,11 @@ export function CommunityHome({
               </time>
               <div className={styles.eventText}>
                 <strong>{event.title[locale]}</strong>
-                {event.time || event.allDay ? <small>{event.time || t("sermonAllDay")}</small> : null}
+                {event.time || event.allDay ? <small>{event.allDay ? t("sermonAllDay") : formatClockTime(event.time, locale)}</small> : null}
               </div>
             </li>;
           })}
         </ul> : <p className={styles.empty}>{t(events ? "communityHomeNoEvents" : "communityHomeUnavailable")}</p>}
-        {events && events.length > 1 && <button type="button" className={styles.agendaExpand}
-          aria-controls="home-events" aria-expanded={allEvents} onClick={() => setAllEvents(open => !open)}>
-          {t(allEvents ? "uiShowFewerEvents" : "uiShowMoreEvents")}<ChevronDown size={16} aria-hidden="true" />
-        </button>}
         <Link className={styles.fullSchedule} href="/calendar" prefetch={false}>
           {t("communityHomeAllEvents")}<ChevronRight size={16} aria-hidden="true" />
         </Link>

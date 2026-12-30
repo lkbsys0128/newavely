@@ -46,7 +46,7 @@ export function PrayerByline({ name, avatar, until, busy, edit, remove }: {
       <div>
         <h3>{name}</h3>
         <small><time dateTime={until}>{t("mxGroupUntil")} {new Date(until).toLocaleString(locale, {
-          timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+          timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", hour12: true, minute: "2-digit",
         })}</time></small>
       </div>
       {edit && (remove ? (

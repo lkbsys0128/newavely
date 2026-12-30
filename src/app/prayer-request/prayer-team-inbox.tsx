@@ -20,7 +20,7 @@ export async function PrayerTeamInbox({ locale, before }: { locale: Locale; befo
   const parsed = rowsSchema.safeParse(data);
   const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
   const date = new Intl.DateTimeFormat(locale === "ko" ? "ko-KR" : "en-US", {
-    dateStyle: "medium", timeStyle: "short", timeZone: "America/Los_Angeles",
+    dateStyle: "medium", timeStyle: "short", hour12: true, timeZone: "America/Los_Angeles",
   });
   const rows = parsed.success ? parsed.data.slice(0, pageSize) : [];
   const next = parsed.success && parsed.data.length > pageSize ? rows.at(-1)?.id : undefined;

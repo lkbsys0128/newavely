@@ -1,4 +1,5 @@
 import { parseBibleLink } from "./bible-links";
+import { formatClockTime } from "./clock-time";
 import { validAnnouncementDate } from "./bulletin-announcement-priority";
 import { validReflectionNotes, type ReflectionNote } from "./bulletin-reflection";
 import { validBulletinEnglish, validTranslatedText, translatedBulletinRow, type BulletinEnglish, type TranslatedText, type BulletinLinkEnglish } from "./bulletin-translation";
@@ -65,11 +66,9 @@ export function bulletinNextPrayerPerson(content: BulletinContent, locale: "ko" 
   return "";
 }
 export function formatBulletinTime(time: string, locale: "ko" | "en" = "ko") {
-  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time);
-  if (!match) return time;
-  const hour = Number(match[1]);
-  const minute = match[2] === "00" ? "" : locale === "ko" ? ` ${Number(match[2])}분` : `:${match[2]}`;
-  return locale === "ko" ? `${hour < 12 ? "오전" : "오후"} ${hour % 12 || 12}시${minute} 예배` : `${hour % 12 || 12}${minute} ${hour < 12 ? "AM" : "PM"} Worship`;
+  const label = formatClockTime(time, locale);
+  if (label === time) return time;
+  return label + (locale === "ko" ? " 예배" : " Worship");
 }
 export function newBulletinRow(title = ""): BulletinRow {
   return { id: crypto.randomUUID(), title, body: "", person: "", url: "", image: "", standing: false };

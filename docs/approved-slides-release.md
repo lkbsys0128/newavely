@@ -16,7 +16,7 @@ NW_SLIDES_MODE가 설정되지 않은 Preview에서는 2026-12-27 확정본 2판
 ```sql
 select to_regclass('public.nw_slides_approved_pv') as old_jobs,
        to_regclass('public.nw_slide_jobs_v2') as new_jobs,
-       to_regprocedure('extensions.http_post(character varying,character varying,character varying)') as http_fn;
+       (select extversion from pg_catalog.pg_extension where extname='http') as http_version;
 select b.id, b.public, count(o.id) as objects
 from storage.buckets b left join storage.objects o on b.id=o.bucket_id
 where b.id in ('nw-miri-pv-1227-v3','nw-slides-preview-v2','nw-slides-prod-v2')
@@ -33,8 +33,41 @@ node --test test/approved-slide*.test.mjs src/app/worship/announcements/*.test.m
 
 - `132_approved_slides_v2.sql`은 #537을 통해 main에 포함됐다. 테스트 DB의 132번 이력과 동일한 파일이다. 기존 설치에 다시 실행하거나 번호를 바꾸지 않는다.
 - 132번 파일의 SHA-256은 `c1fc0aa757f4f9d28c0a3fff4f918cbbd0fd524071bb4f2ab17cf0b66b9026a2`이다. 신규 SQL이 필요하면 기존 승인 및 이력 검토 절차를 따른다.
-- 빈 DB는 `db/schema.sql`만 적용한다. 131번까지 적용된 DB에는 `db/132_approved_slides_v2.sql`을 단일 트랜잭션으로 적용한다. 133~136을 순서대로 적용한 뒤 137번을 별도로 검토한다. 137번은 main의 번호별 잠금·이력 검사 구문을 포함한다. 신규 설치에서는 v2 라우트가 반드시 비활성 상태여야 한다. 기존 Preview 시험 설치처럼 이력 없이 게이트웨이 DDL이 이미 있는 환경에서는 세 함수의 정확한 본문 해시·인자·실행 속성·소유자/ACL과 열·제약 조건이 모두 일치할 때만 DDL을 건너뛴다. 이 경우 기존 동기화 작업이 정규 이력을 기록하며 라우트·인증값·작업 또는 권한은 수정하지 않는다. 일부만 설치되었거나 정의가 다르면 중단한다. 이미 기록된 137번은 재실행하지 않는다. `db/schema.sql`에는 신규 설치용 원래 DDL만 두고 이력 검사/조정 구문은 복사하지 않는다. 배포 전에 설치된 http 확장의 위 서명, 실행 권한, HTTP 타임아웃을 확인한다. SQL 적용만으로는 버킷, 발신, 웹훅, 외부 호출이 생기지 않는다.
+- 빈 DB는 `db/schema.sql`만 적용한다. 131번까지 적용된 DB에는 `db/132_approved_slides_v2.sql`을 단일 트랜잭션으로 적용한다. 133~136을 순서대로 적용한 뒤 137번을 별도로 검토한다. 137번은 main의 번호별 잠금·이력 검사 구문을 포함한다. 신규 설치에서는 v2 라우트가 반드시 비활성 상태여야 한다. 기존 Preview 시험 설치처럼 이력 없이 게이트웨이 DDL이 이미 있는 환경에서는 세 함수의 정확한 본문 해시·인자·실행 속성·소유자/ACL과 열·제약 조건이 모두 일치할 때만 DDL을 건너뛴다. 이 경우 기존 동기화 작업이 정규 이력을 기록하며 라우트·인증값·작업 또는 권한은 수정하지 않는다. 일부만 설치되었거나 정의가 다르면 중단한다. 이미 기록된 137번은 재실행하지 않는다. `db/schema.sql`에는 신규 설치용 원래 DDL만 두고 이력 검사/조정 구문은 복사하지 않는다. 배포 전에 아래 검사로 HTTP 확장의 함수 서명과 실행 권한을 확인하고 HTTP 타임아웃은 별도로 검토한다. SQL 적용만으로는 버킷, 발신, 웹훅, 외부 호출이 생기지 않는다.
 - 전체 저장소에서 lint, 타입 검사, 빌드, 접근성 검사와 Deno 환경의 `deno check supabase/functions/nw-ads-v2/index.ts`를 별도로 실행한다. 웹 앱의 TypeScript 대상에서는 Deno 전용 폴더를 제외했다. 로컬 테스트는 PGlite 0.5.15와 Auth 및 Storage 대역을 사용한다. 실제 플랫폼의 세션, SMTP, 네트워크, 썸네일 코덱 및 배포 권한은 격리 Preview에서 다시 확인한다.
+
+## 운영 HTTP 확장 설치 전후 검사
+
+[검사 SQL](approved-slides-production-http.sql)은 Dashboard의 `postgres` 계정으로 실행하는 읽기 전용 쿼리다. 확장 설치, 권한 수정, 외부 요청, 메일 발송과 운영 활성화는 수행하지 않는다. 이 검사는 관리자가 결과를 확인하는 절차다. 앱에서 자동으로 실행되거나 다른 관리자의 설정 변경을 차단하지 않는다.
+
+### 설치 순서
+
+1. Supabase Dashboard에서 운영 프로젝트 이름과 프로젝트 참조값을 운영 배포 설정과 대조한다. SQL Editor에서 검사 SQL 전체를 실행한다. 새 설치 전에는 `NOT_INSTALLED`를 확인한다. 다른 결과나 오류가 나오면 설치를 중단하고 아래 표를 확인한다.
+2. 설치 직후부터 함수 권한이 열릴 수 있다. 운영 설치 승인과 권한 회수 방안을 먼저 확보한다. 특히 Supabase가 소유하는 함수라면 [Supabase 지원팀](https://supabase.com/dashboard/support)에 설치 시점부터 아래 실행 권한을 제한할 수 있는지 확인한다. 제한할 방법이 없으면 설치를 보류한다.
+3. 승인된 설치 시 [Database → Extensions](https://supabase.com/docs/guides/database/extensions/http)에서 정확히 `http`를 선택한다. 이 절차의 기준은 `extensions` 스키마의 1.6 버전이다. [Supabase의 신규 설치 스키마 정책](https://supabase.com/changelog/http-extension-install-extensions-schema)을 참고한다.
+4. 설치 직후와 권한 조치 후에 같은 SQL을 다시 실행한다. 결과가 정확히 한 행이고 `verdict`가 `VERIFIED_DISABLED`일 때만 이 단계가 완료된다. 설치는 별도 작업이므로 검사 실패가 설치를 자동으로 취소하지 않는다.
+5. 통과 후에도 운영 자동화는 꺼 둔다. 결과는 검사 시점에만 유효하다. 운영 라우트를 처음 등록하기 직전에 다시 확인한다. 실제 제작, 발송 및 라우트 설정은 별도 승인 대상이다.
+
+### 판정과 조치
+
+| verdict | 확인할 사항 |
+|---|---|
+| `NOT_INSTALLED` | 확장이 없다. 권한 건수가 0이어도 통과가 아니다. |
+| `BLOCKED_TARGET` | 환경, 실행 계정 또는 행 접근 범위를 확인한다. 역할 체험 프로젝트의 결과를 운영 검증으로 사용하지 않는다. |
+| `BLOCKED_MIGRATION` | 137번 원본과 적용 이력을 대조한다. 이력을 수정하거나 SQL을 재적용하지 않는다. |
+| `BLOCKED_NONEMPTY` | 비활성 행을 포함해 라우트나 작업 이력이 있다. 삭제하지 말고 담당자와 기존 설정을 검토한다. |
+| `BLOCKED_EXTENSION` | 버전, 스키마, 소유자, 소속 함수 19개, 관련 타입과 137번 호출 서명을 확인한다. 다른 버전은 별도 검토한다. |
+| `BLOCKED_EXECUTE` | 아래 실행 권한 건수를 확인하고 소유자에게 제한을 요청한다. 자동화가 꺼져 있어도 함수 실행 권한 문제는 남는다. |
+| `BLOCKED_OPERATOR` | `postgres_usage`와 `postgres_execute_both`를 확인한다. 운영자에게 스키마 접근 또는 필요한 함수 실행 권한이 빠져 있다. |
+| `VERIFIED_DISABLED` | 현재 권한 기준을 충족하며 라우트와 작업이 비어 있다. 실제 네트워크 통신이나 JWT, 메일, 제작 동작을 검증한 결과는 아니다. |
+
+오류, 빈 결과 또는 알 수 없는 값은 모두 중단 사유다. 여러 문제가 겹치면 표에 해당하는 항목을 확인한 뒤 다시 검사한다.
+
+`public_execute`는 PUBLIC에 열린 함수 수다. `anon_execute`, `authenticated_execute`, `service_execute`는 각 역할이 실제 실행 가능한 함수 수이며 PUBLIC과 상속 권한을 포함한다. `other_execute`는 허용된 소유자와 운영자, 이미 집계한 역할 외에 실행 권한이 직접 부여된 함수 수다. 한 함수가 여러 열에 집계될 수 있다. 다섯 열 모두 0이어야 한다.
+
+### 권한 조치 요청
+
+지원팀에 판정 코드와 위 건수만 전달한다. 요청 범위는 `http` 확장 소속 함수로 한정한다. 소유자는 `supabase_admin`으로 유지하고 PUBLIC, `anon`, `authenticated`, `service_role` 및 기타 비허용 역할의 실행 권한을 회수하도록 요청한다. `postgres`에는 `extensions` 스키마 USAGE와 `extensions.http(extensions.http_request)`, `extensions.http_header(varchar,varchar)` 실행 권한이 필요하다. [관리형 역할](https://supabase.com/docs/guides/database/postgres/roles) 전환을 시도하거나 스키마 전체 권한을 변경하지 않는다. 키, JWT, 광고 원문과 작업 데이터는 보내지 않는다.
 
 ## 환경별 설정
 

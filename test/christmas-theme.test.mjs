@@ -193,6 +193,21 @@ test("pixel assets are small local transparent SVGs without external references 
   assert.ok(bytes < 25000, `SVG budget: ${bytes} bytes`);
 });
 
+test("daylight waterfront fits the night scene's tracks and uses only local pixel shapes", () => {
+  let bytes = 0;
+  for (const [layer, asset, width] of [["mountains","ridge",390], ["village","harbor",260], ["trees","grove",54]]) {
+    const path = "/seasonal/christmas/day/" + asset + ".svg";
+    const rule = css.split(':root[data-theme="light"] .christmas-' + layer + ' {')[1]?.split("}")[0];
+    assert.ok(rule?.includes(path));
+    const svg = readFileSync(new URL("../public" + path, import.meta.url), "utf8");
+    assert.ok(svg.includes('viewBox="0 0 ' + width + ' 30"'));
+    assert.match(svg, /shape-rendering="crispEdges"/);
+    assert.doesNotMatch(svg, /<script|<foreignObject|<image|href=|onload=/);
+    bytes += Buffer.byteLength(svg);
+  }
+  assert.ok(bytes < 12288, "Daylight sprite budget: " + bytes);
+});
+
 test("warm theme text and interactive boundaries retain accessible contrast across seasons", () => {
   const luminance = hex => {
     const rgb = hex.match(/\w\w/g).map(v => parseInt(v, 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
@@ -205,15 +220,14 @@ test("warm theme text and interactive boundaries retain accessible contrast acro
   for (const [, block] of winter) assert.doesNotMatch(block, /--(?:bg|surface|ink|accent|control-border):/);
   for (const [index, block] of blocks.entries()) {
     const tokens = Object.fromEntries([...block.split("}")[0].matchAll(/--([\w-]+):\s*#([0-9a-f]{6})/g)].map(m => [m[1], m[2]]));
-    assert.equal(tokens.accent, index === 0 ? "866332" : "d9bb83");
+    assert.equal(tokens.accent, index === 0 ? "765423" : "d9bb83");
+    if (index === 0) assert.equal(tokens["logo-ink"], "866332");
     tokens["action-ink"] = index === 0 ? "ffffff" : tokens.bg;
     const pairs = [["ink", "surface"], ["muted", "surface"], ["ink", "bg"], ["muted", "bg"],
       ["accent-dark", "soft-strong"], ["accent", "bg"], ["accent", "surface"],
       ["accent-3", "positive-surface"], ["action-ink", "accent"]];
-    if (index === 1) {
-      for (const bg of ["bg", "surface", "surface-strong", "soft-strong"]) {
-        pairs.push(["secondary-ink", bg], ["muted", bg]);
-      }
+    for (const bg of ["bg", "surface", "surface-strong", "soft-strong"]) {
+      pairs.push(["secondary-ink", bg], ["muted", bg], ["accent", bg]);
     }
     for (const [fg, bg] of pairs) {
       const values = [luminance(tokens[fg]), luminance(tokens[bg])].sort((a, b) => b - a);

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createElement } from "react";
+import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { load } from "cheerio";
 import { loadTsModule } from "./load-ts-module.mjs";
@@ -116,7 +116,7 @@ test("home is first and ministry links and weekly disclosure follow current acce
   })));
   const hrefs = (menu, selector) => menu(selector).map((_, link) => menu(link).attr("href")).get();
   const weeklyTeams = ["music", "service"];
-  const shortcutTeams = ["welcome", "groups", "admin"];
+  const spaces = ["/worship/teams/music", "/ministry/welcome", "/ministry/groups", "/ministry/admin"];
   for (const role of [null, "member", "admin"]) {
     const menu = menuFor(role);
     const quickLinks = role ? ["/", "/bulletin", "/prayer", "/calendar"] : ["/", "/bulletin", "/prayer"];
@@ -137,27 +137,31 @@ test("home is first and ministry links and weekly disclosure follow current acce
     [operationsOverview, "/attendance", "/groups", "/members", "/new-family", "/permissions", "/audit"]);
   assert.equal(admin('nav a[href="/permissions"]').text(), "권한 관리");
   assert.equal(admin('nav a[href="/permissions"]').length, 1);
-  assert.deepEqual(hrefs(admin, ".nav-ministry-teams a"), shortcutTeams.map(team => `/ministry/${team}`));
+  assert.deepEqual(hrefs(admin, ".nav-ministry-teams a"), spaces);
   assert.deepEqual(hrefs(admin, ".nav-worship-teams a"), ["/worship", "/worship/cue", ...weeklyTeams.map(team => `/worship/teams/${team}`)]);
   assert.deepEqual(admin(".nav-ministry-disclosure summary").map((_, summary) => admin(summary).text()).get(),
-    ["이번 주 예배 준비", "팀별 업무 바로가기"]);
+    ["이번 주 예배 준비", "팀별 공간"]);
   assert.equal(admin(".nav-ministry-disclosure[open]").length, 0);
   for (const team of weeklyTeams) {
     const link = admin(`.nav-worship-teams a[href="/worship/teams/${team}"]`);
     assert.equal(link.attr("aria-label"), `${link.text()} 준비`);
     assert.equal(link.find('svg.nav-icon[aria-hidden="true"]').length, 1);
   }
+  assert.equal(admin('.nav-ministry-pages a[href="/worship/teams/music"]').text(), "찬양팀");
   assert.equal(admin('.nav-ministry-pages a[href="/ministry/music"]').length, 0);
+  assert.equal(member(".nav-ministry-pages").length, 0);
   assert.deepEqual(hrefs(admin, '[aria-labelledby="nav-heading-ministry"] > .nav-purpose-items a'), ["/worship?task=script", "/sermons"]);
   assert.equal(admin('a[href="/worship?task=script"]').text(), "사회자 대본");
   assert.equal(menuFor("member", ["ministryLead"])('a[href="/worship?task=script"]').length, 1);
   const duties = [{day:"2027-01-03",task:"script"},{day:"2027-01-10",task:"music"}];
   const temporary = menuFor("member", [], [], duties);
   assert.deepEqual(hrefs(temporary, 'a[href^="/worship"]'), ["/worship?date=2027-01-03&task=script","/worship/teams/music?date=2027-01-10&task=music"]);
-  assert.equal(temporary('a[href^="/ministry/"]').length,0);
+  assert.equal(temporary(".nav-ministry-pages").length, 0);
   assert.equal(menuFor(null,[],[],duties)('a[href^="/worship"]').length,0);
   const assigned = menuFor("member", [], ["music", "welcome"]);
-  assert.deepEqual(hrefs(assigned, ".nav-ministry-teams a"), ["/ministry/welcome"]);
+  assert.deepEqual(hrefs(assigned, ".nav-ministry-teams a"), ["/worship/teams/music", "/ministry/welcome"]);
+  assert.deepEqual(hrefs(menuFor("member", [], ["music"]), ".nav-ministry-teams a"), ["/worship/teams/music"]);
+  assert.deepEqual(hrefs(menuFor("member", [], ["welcome"]), ".nav-ministry-teams a"), ["/ministry/welcome"]);
   assert.deepEqual(hrefs(assigned, ".nav-worship-teams a"), ["/worship/cue", "/worship/teams/music"]);
   assert.equal(menuFor("member", [], ["welcome"])(".nav-worship-teams").length, 0);
   const service = menuFor("member", [], ["service"]);
@@ -165,18 +169,21 @@ test("home is first and ministry links and weekly disclosure follow current acce
   assert.equal(service(".nav-ministry-pages").length, 0);
   assert.equal(assigned('a[href="/worship?task=script"]').length, 0);
   assert.equal(menuFor(null, ["ministryLead"], ["music"])(".nav-worship-teams").length, 0);
-  assert.equal(menuFor("member", ["ministryLead"], ["music"])(".nav-ministry-teams a").length, 3);
+  assert.deepEqual(hrefs(menuFor("member", ["ministryLead"], ["music"]), ".nav-ministry-teams a"), spaces);
 
   pathname = "/worship/teams/music";
   const prep = menuFor("member", [], ["music", "welcome"]);
   assert.equal(prep(".nav-worship-teams[open]").length, 1);
   assert.equal(prep(".nav-ministry-pages[open]").length, 0);
   assert.deepEqual(hrefs(prep, 'nav [aria-current="page"]'), ["/worship/teams/music?date=2027-01-03"]);
-  assert.deepEqual(hrefs(prep, ".nav-ministry-pages a"), ["/ministry/welcome?date=2027-01-03"]);
+  assert.deepEqual(hrefs(prep, ".nav-ministry-pages a"), [
+    "/worship/teams/music?date=2027-01-03", "/ministry/welcome?date=2027-01-03",
+  ]);
   pathname = "/ministry/welcome";
   const teamPage = menuFor("member", [], ["music", "welcome"]);
   assert.equal(teamPage(".nav-worship-teams[open]").length, 0);
   assert.equal(teamPage(".nav-ministry-pages[open]").length, 1);
+  assert.equal(teamPage(".nav-ministry-teams a").first().attr("href"), "/worship/teams/music?date=2027-01-03");
   assert.deepEqual(hrefs(teamPage, 'nav [aria-current="page"]'), ["/ministry/welcome?date=2027-01-03"]);
   assert.deepEqual(hrefs(teamPage, ".nav-worship-teams a"), [
     "/worship/cue?date=2027-01-03", "/worship/teams/music?date=2027-01-03",
@@ -239,6 +246,19 @@ test("help floats outside the header while notifications stay before the account
     assert.equal($('button[aria-controls="page-help"]').length, 1);
   }
   assert.doesNotMatch(menu, /\.nav-tool-inbox\s*\{[^}]*position:\s*absolute/);
+});
+
+test("signed-in menu links stay mounted during a background access refresh", () => {
+  const app = appModuleLoader({ mocks: {
+    react: { ...React, useTransition: () => [true, () => {}] },
+    "next/navigation": { usePathname: () => "/guide", useRouter: () => ({}), useSearchParams: () => new URLSearchParams() },
+  } });
+  const { NavigationMenu } = app("src/components/navigation-tools.tsx");
+  const $ = load(renderToStaticMarkup(createElement(NavigationMenu, {
+    signedIn: true, items: getVisibleNavItems("admin"), authEnabled: false,
+    initialTextSize: "default", canManageSeasonal: false,
+  })));
+  assert.equal($('#navigation-panel nav a[href="/members"]').length, 1);
 });
 
 test("menu keeps the current account and preference controls", () => {

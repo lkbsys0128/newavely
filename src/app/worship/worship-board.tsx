@@ -249,7 +249,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
     weekday:locale==="ko"?undefined:"short",
   }).format(new Date(day+"T12:00:00Z"))+(locale==="ko"?" 주일":"");
   const stamp=(task:Pick<Task,"at">)=>new Intl.DateTimeFormat(locale==="ko"?"ko-KR":"en-US",{
-    timeZone:"America/Los_Angeles",month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit",
+    timeZone:"America/Los_Angeles",month:"numeric",day:"numeric",hour:"numeric", hour12: true,minute:"2-digit",
   }).format(new Date(task.at));
 
   function canLeave(navigating = true) {
@@ -416,7 +416,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
             <ChevronRight size={18} aria-hidden />
           </Link> : !teamMasthead && <span className={css.icon} />}
         </div>
-        {teamMasthead && <ServiceIllustration />}
+        {teamMasthead && <ServiceIllustration team={team} />}
       </div>
       <div className={css.workspaceMeta}>
         {(dashboard || service || (!task && team === "music")) &&
@@ -475,7 +475,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
       <DutyManager current={current} day={day} initial={roster ?? null} preview={!!preview} />}
     {dashboard && <WorshipOverview week={week} current={current} hrefFor={hrefFor} taskHrefFor={taskHrefFor} beforeNavigate={beforeNavigate} />}
     {preview && team && !teamTasks.length && <WorshipTeamShortcuts team={team} shortcuts={[]} day={day} preview />}
-    {musicPlan && <WorshipMusicEditor initial={musicPlan} previous={tasks.music} original={week.links?.music}
+    {musicPlan && <WorshipMusicEditor initial={musicPlan} previous={tasks.music}
       preview={!!preview} onChange={(editing, dirty) => { setMusicEditing(editing); setMusicDirty(dirty); }}
       onSaved={music => {
         if (preview) updateWeek({ ...week, tasks: { ...week.tasks, music } });
@@ -537,7 +537,8 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
         const task = tasks[key];
         const managedAds = key === "ads" && !!materials?.managedAds;
         const label = early && key === "ads" ? "wwAdsLater" : materialLabel(week, key);
-        const link = key === "ads" && (!isCurrent || managedAds) ? undefined : week.links?.[key];
+        const hideLink = (team === "music" && key === "music") || (key === "ads" && (!isCurrent || managedAds));
+        const link = hideLink ? undefined : week.links?.[key];
         const waitingForAds = worshipWaitsForAds(week, key, current);
         const slide = isSlideTask(key);
         const { state: shownState, label: statusKey, file } = worshipTaskStatus(week, key, current);
