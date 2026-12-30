@@ -33,7 +33,7 @@ node --test test/approved-slide*.test.mjs src/app/worship/announcements/*.test.m
 
 - `132_approved_slides_v2.sql`은 #537을 통해 main에 포함됐다. 테스트 DB의 132번 이력과 동일한 파일이다. 기존 설치에 다시 실행하거나 번호를 바꾸지 않는다.
 - 132번 파일의 SHA-256은 `c1fc0aa757f4f9d28c0a3fff4f918cbbd0fd524071bb4f2ab17cf0b66b9026a2`이다. 신규 SQL이 필요하면 기존 승인 및 이력 검토 절차를 따른다.
-- 빈 DB는 `db/schema.sql`만 적용한다. 131번까지 적용된 DB에는 `db/132_approved_slides_v2.sql`만 단일 트랜잭션으로 적용한다. 배포 전에 설치된 http 확장의 위 서명, 실행 권한, HTTP 타임아웃을 확인한다. SQL 적용만으로는 버킷, 발신, 웹훅, 외부 호출이 생기지 않는다.
+- 빈 DB는 `db/schema.sql`만 적용한다. 131번까지 적용된 DB에는 `db/132_approved_slides_v2.sql`을 단일 트랜잭션으로 적용한다. 133~136을 순서대로 적용한 뒤 137번을 별도로 검토한다. 137번 적용 시 v2 라우트는 비활성 상태여야 한다. 137번에는 설정값이나 새로운 작업이 없으며, 재적용해도 기존 설정과 자료를 변경하지 않는다. 배포 전에 설치된 http 확장의 위 서명, 실행 권한, HTTP 타임아웃을 확인한다. SQL 적용만으로는 버킷, 발신, 웹훅, 외부 호출이 생기지 않는다.
 - 전체 저장소에서 lint, 타입 검사, 빌드, 접근성 검사와 Deno 환경의 `deno check supabase/functions/nw-ads-v2/index.ts`를 별도로 실행한다. 웹 앱의 TypeScript 대상에서는 Deno 전용 폴더를 제외했다. 로컬 테스트는 PGlite 0.5.15와 Auth 및 Storage 대역을 사용한다. 실제 플랫폼의 세션, SMTP, 네트워크, 썸네일 코덱 및 배포 권한은 격리 Preview에서 다시 확인한다.
 
 ## 환경별 설정
@@ -51,9 +51,9 @@ node --test test/approved-slide*.test.mjs src/app/worship/announcements/*.test.m
 1. 운영에서는 서버와 Edge 양쪽에 `NW_SLIDES_PRODUCTION_REF`를 독립적으로 고정한다. Vercel의 실제 환경과 Supabase URL이 일치해야 한다. 역할 체험은 비활성 상태를 유지한다. Preview의 NW_SLIDES_MODE가 미설정이면 보관본만 조회한다. 명시적인 `off`는 둘 다 차단한다.
 2. 해당 접두사 뒤에 `FROM`, `TO`, `GMAIL_APP_PASSWORD`를 붙인 설정은 각각 고정 발신자, 수신자, 전용 앱 비밀번호다. 비밀번호는 해당 Edge의 비밀 저장소에만 둔다. 작업 요청이나 메일로 주소를 지정하지 않는다. 메일에는 광고 본문, 인증 키, 저장소 주소를 포함하지 않는다.
 3. 새 비공개 버킷의 객체 크기 상한을 5 MiB로 설정하고 PNG와 카탈로그 JSON만 받는다. 일반 사용자와 익명 사용자의 직접 조회 및 쓰기를 차단한다. 기존 승인된 24개 썸네일을 키가 페이지 번호이고 값이 JPEG Base64인 JSON 객체로 내보내 `catalog/templates.json`으로 등록한다. 원본 이미지 및 기존 사본을 패치에 포함하지 않았다. 이 파일의 정확한 바이트 해시를 Edge `NW_SLIDES_CATALOG_SHA256`에 등록한다.
-4. Edge 함수 이름은 `nw-ads-v2`이다. DB 수신 경로가 사용자 JWT를 쓰지 않으므로 해당 함수에만 게이트웨이 JWT 검증 예외 검토가 필요하다. /ui는 직접 사용자 토큰을 검증하고 팀 권한과 승인본을 다시 읽는다. /receive는 DB가 보낸 작업별 일회성 dispatch와 사본 ID, 환경 및 만료를 대조한다. 서비스 키, 비밀키, 암호문, 임시 URL은 로그로 보내지 않는다. 임의의 요청에 공유 키를 전달하지 않는다.
+4. Edge 함수 이름은 `nw-ads-v2`이며 반드시 `verify_jwt=true`로 배포한다. 137번은 DB 수신 호출에 해당 프로젝트의 활성 legacy anon 서명 JWT를 Authorization 헤더와 apikey 헤더로 붙인다. `nw_slides_v2.route.callback_anon_jwt`에는 프로젝트가 발급한 **익명** JWT만 등록하며 서비스 역할 키, 서명 비밀, 사용자 세션, 공개 문서 및 Git에는 저장하지 않는다. 로컬 검사는 issuer, role, ref 및 만료를 점검하고 실제 서명은 게이트웨이에서 검증한다. /ui는 별도의 실제 사용자 토큰과 팀 권한 및 승인본을 검증하며 /receive는 작업별 일회성 dispatch, 사본 ID, 환경 및 만료를 다시 검사한다. 유효하지 않은 JWT는 작업 생성·claim·전달을 차단한다. 키나 암호문, 임시 URL은 로그에 남기지 않는다.
 5. `node scripts/render-slides-webhook.mjs`는 네트워크 호출 없이 채널별 등록 문안을 출력한다. 로컬에서 위 채널 값과 SUPABASE_URL, 고정 주소만 설정한다. 실제 비밀번호는 필요 없다. 출력에는 주소가 있으므로 공유 로그에 남기지 않는다. 각 환경마다 **별도의** Gmail message_added 웹훅에 정확한 발신자, 수신자, 제목 접두사를 설정해 등록한다. v1은 수정하지 않는다. 메일 원문에서 인증과 본문을 확인하기 전에는 어떤 DB 작업도 하지 않는다. 이 템플릿은 앱에 자동 등록되지 않는다.
-6. 해당 프로젝트에만 DB 관리자가 `nw_slides_v2.route` 단일 행의 lane과 project_ref를 검토해 등록한다. enabled 기본값은 false다. 라우팅과 권한 및 비공개 설정 확인 후 Preview 행만 활성화한다. 앱에서 요청을 열기 전에 작업 함수 실행 계정이 허용된 DB 운영자임을 확인한다. 브라우저, anon, authenticated, service_role에 작업 함수 권한을 추가하지 않는다.
+6. 해당 프로젝트에만 DB 관리자가 `nw_slides_v2.route` 단일 행의 lane, project_ref 및 callback_anon_jwt를 검토해 등록한다. JWT 값은 절대 로그나 결과에 출력하지 않는다. enabled 기본값은 false다. 라우팅과 권한 및 비공개 설정 확인 후 Preview 행만 활성화한다. 앱에서 요청을 열기 전에 작업 함수 실행 계정이 허용된 DB 운영자임을 확인한다. 브라우저, anon, authenticated, service_role에 작업 함수 권한을 추가하지 않는다.
 
 ## Preview 판정 기준과 장애 대응
 

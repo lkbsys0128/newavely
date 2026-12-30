@@ -40,6 +40,13 @@ test("two isolated Gmail envelopes reject v1, wrong project, modified or unauthe
 });
 
 const migration=read("db/132_approved_slides_v2.sql","utf8");
+const gatewayMigration=read("db/137_approved_slides_gateway_jwt.sql","utf8");
+const jwt=(patch={},header={alg:"HS256",typ:"JWT"})=>[
+  Buffer.from(JSON.stringify(header)).toString("base64url"),
+  Buffer.from(JSON.stringify({iss:"supabase",role:"anon",ref:pv,exp:Math.floor(Date.now()/1000)+3600,...patch})).toString("base64url"),
+  "a".repeat(43)
+].join(".");
+const gatewayToken=jwt();
 const bootstrap=read("db/schema.sql","utf8");
 const date="2026-12-27", version="a".repeat(64), actor=randomUUID();
 const rows=[{title:"환영",body:"함께 예배합니다",phase:"start",url:"",category:""},
@@ -62,10 +69,18 @@ create table app_private.announcement_weeks(sunday date,revision int,digest text
 create table app_private.announcement_approvals(like app_private.announcement_weeks);
 create table public.http_probe(calls int);
 insert into public.http_probe values(0);
-create function extensions.http_post(varchar,varchar,varchar) returns table(status int) language plpgsql as $$
+create type extensions.http_method as enum ('POST');
+create type extensions.http_header as (field varchar,value varchar);
+create type extensions.http_request as (method extensions.http_method,uri varchar,headers extensions.http_header[],content_type varchar,content varchar);
+create function extensions.http_header(varchar,varchar) returns extensions.http_header language sql
+as $$select row($1,$2)::extensions.http_header$$;
+create function extensions.http(req extensions.http_request) returns table(status int) language plpgsql as $$
 begin
- if $1 <> 'https://xghrctxjtjnnhnpqvzav.supabase.co/functions/v1/nw-ads-v2/receive' or
-    $2::jsonb->>'lane'<>'preview' then raise exception 'wrong route'; end if;
+ if req.method<>'POST' or req.uri<>'https://xghrctxjtjnnhnpqvzav.supabase.co/functions/v1/nw-ads-v2/receive' or
+    req.content_type<>'application/json' or req.content::jsonb->>'lane'<>'preview' or
+    req.headers is distinct from array[
+      extensions.http_header('Authorization','Bearer ${gatewayToken}'),
+      extensions.http_header('apikey','${gatewayToken}')] then raise exception 'wrong gateway request'; end if;
  update public.http_probe set calls=calls+1;
  return query select 202;
 end $$;`;
@@ -73,12 +88,14 @@ test("132 matches bootstrap, RLS denies clients, retry, copy binding, delivery a
   // Newer migrations may follow 132. Check its marker and exact bytes once.
   assert.ok(bootstrap.includes("-- 132_approved_slides_v2.sql\n" + migration));
   assert.equal(bootstrap.indexOf(migration), bootstrap.lastIndexOf(migration));
+  assert.ok(bootstrap.includes("-- 137_approved_slides_gateway_jwt.sql\n"+gatewayMigration));
   const db=new PGlite();
   t.after(async()=>db.close());
   const query=async(sql,...params)=>(await db.query(sql,params)).rows;
   const val=async(sql,...args)=>Object.values((await query(sql,...args))[0]??{})[0];
   await db.exec(fixture);
-  await db.exec("begin;"+migration+"commit;");
+  await db.exec("begin;"+migration+gatewayMigration+"commit;");
+  await db.exec("begin;"+gatewayMigration+"commit;");
   const job="public.nw_slide_jobs_v2";
   const insert=async(p=plan(),who=actor,lane="preview",restore=false)=>val(`insert into ${job}
     (lane,service_day,requested_by,plan,fingerprint,stage,pub,priv,dispatch,finished_at)
@@ -99,7 +116,16 @@ test("132 matches bootstrap, RLS denies clients, retry, copy binding, delivery a
     assert.equal(await val("select has_column_privilege('service_role','public.nw_slide_jobs_v2','plan','update')"),false);
     assert.equal(await val("select relrowsecurity from pg_class where oid='public.nw_slide_jobs_v2'::regclass"),true);
     await assert.rejects(query("insert into nw_slides_v2.route(lane,project_ref) values('production',$1)",pv));
-    await query("insert into nw_slides_v2.route(lane,project_ref,enabled) values('preview',$1,true)",pv);
+    await assert.rejects(query("insert into nw_slides_v2.route(lane,project_ref,enabled) values('preview',$1,true)",pv));
+    await query("insert into nw_slides_v2.route(lane,project_ref,enabled,callback_anon_jwt) values('preview',$1,true,$2)",pv,gatewayToken);
+    assert.equal(await val("select nw_slides_v2.anon_jwt_valid($1,$2)",gatewayToken,pv),true);
+    for(const bad of [null,"bad",jwt({role:"service_role"}),jwt({ref:prod}),jwt({iss:"other"}),
+      jwt({exp:0}),jwt({exp:"999999999999"}),jwt({}, {alg:"none"}),jwt({role:null})]){
+      assert.equal(await val("select nw_slides_v2.anon_jwt_valid($1,$2)",bad,pv),false);
+      await query("update nw_slides_v2.route set callback_anon_jwt=$1 where singleton",bad??"invalid");
+      await assert.rejects(insert(),/SOURCE/);
+    }
+    await query("update nw_slides_v2.route set callback_anon_jwt=$1 where singleton",gatewayToken);
   });
   await t.test("denies other project, missing permissions, tampered labels and template IDs",async()=>{
     await assert.rejects(insert(plan(),actor,"production"),/SOURCE/);
@@ -136,6 +162,11 @@ test("132 matches bootstrap, RLS denies clients, retry, copy binding, delivery a
     assert.equal(await bind(j,c),c);
     assert.equal(await bind(j,randomUUID()),null);
     assert.equal(await deliver(j,c,"invalid"),403);
+    await query("update nw_slides_v2.route set callback_anon_jwt=$1 where singleton",jwt({role:"service_role"}));
+    assert.equal(await deliver(j,c),403);
+    assert.equal(await val("select count(*)::int from nw_slides_v2.attempt"),0);
+    assert.equal(await val("select calls from public.http_probe"),0);
+    await query("update nw_slides_v2.route set callback_anon_jwt=$1 where singleton",gatewayToken);
     assert.equal(await deliver(j,c),202);
     assert.equal(await deliver(j,c),409);
     assert.equal(await stop(j,msg),null);
@@ -193,7 +224,7 @@ test("132 matches bootstrap, RLS denies clients, retry, copy binding, delivery a
     assert.equal(await claim(j6,msg+"5"),j6);
     const copy=randomUUID();
     await bind(j6,copy);
-    await db.exec("drop function extensions.http_post(varchar,varchar,varchar)");
+    await db.exec("drop function extensions.http(extensions.http_request)");
     assert.equal(await deliver(j6,copy),0);
     assert.equal(await deliver(j6,copy),409);
     assert.equal(await stop(j6,msg+"5"),null);
