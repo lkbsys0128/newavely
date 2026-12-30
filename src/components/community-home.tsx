@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { NewYearGreeting } from "@/components/new-year-greeting";
+import { formatClockTime } from "@/lib/clock-time";
 import { useState, useSyncExternalStore } from "react";
 import { useHomeDayRefresh } from "@/components/use-home-day-refresh";
 import { BookOpen, CalendarDays, ChevronDown, ChevronRight, HandHeart, Link2, Megaphone, UsersRound } from "lucide-react";
@@ -123,7 +124,7 @@ export function CommunityHome({
               </time>
               <div className={styles.eventText}>
                 <strong>{event.title[locale]}</strong>
-                {event.time || event.allDay ? <small>{event.time || t("sermonAllDay")}</small> : null}
+                {event.time || event.allDay ? <small>{event.allDay ? t("sermonAllDay") : formatClockTime(event.time, locale)}</small> : null}
               </div>
             </li>;
           })}

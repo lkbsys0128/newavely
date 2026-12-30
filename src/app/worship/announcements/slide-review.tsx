@@ -15,7 +15,7 @@ type Props={
 type Version=NonNullable<SlideResponse["versions"]>[number];
 function when(date:string,ko:boolean){
   return new Intl.DateTimeFormat(ko?"ko-KR":"en-US",{
-    timeZone:"America/Los_Angeles",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",second:"2-digit"
+    timeZone:"America/Los_Angeles",month:"short",day:"numeric",hour:"numeric", hour12: true,minute:"2-digit",second:"2-digit"
   }).format(new Date(date))+" PT";
 }
 export function SlideReview({archive,ko,day,revision,parent,n,label,page,proof,symbols,disabled,refresh}:Props){

@@ -88,7 +88,7 @@ export function formatStatusUpdatedAt(value: string, noteLocale?: Locale) {
     timeZoneName: noteLocale ? undefined : "short",
     month: "numeric",
     day: "numeric",
-    hour: "numeric",
+    hour: "numeric", hour12: true,
     minute: "2-digit",
   }));
   const formatted = statusFormatters.get(key)!.format(date);

@@ -3,6 +3,7 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 import { useLanguage } from "./language-provider";
+import { formatClockTime } from "@/lib/clock-time";
 import { safeBulletinUrl, type BulletinRow } from "@/lib/bulletin-content";
 import { bulletinEventDates, calendarDays, calendarMonth, pacificCalendarToday, sortBulletinEvents } from "@/lib/bulletin-calendar";
 import styles from "./bulletin-calendar.module.css";
@@ -29,7 +30,7 @@ export function BulletinCalendar({ rows, date }: { rows: BulletinRow[]; date: st
   const format = (value: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale === "ko" ? "ko-KR" : "en-US", { timeZone: "UTC", ...options }).format(new Date(`${value}T00:00:00Z`));
   const move = (offset: number) => { const next = calendarMonth(month, offset); setSelection({ month: next, day: next }); };
   const details = (items: BulletinRow[]) => items.map(original => { const row = translatedBulletinRow(original, locale); return <article key={row.id} className={styles.event}>
-    <h4>{row.title}</h4><p className={styles.person}>{row.schedule?.time || t(row.schedule?.allDay ? "sermonAllDay" : "sermonUnknownTime")}</p>{row.person ? <p className={styles.person}>{row.person}</p> : null}
+    <h4>{row.title}</h4><p className={styles.person}>{row.schedule?.allDay ? t("sermonAllDay") : formatClockTime(row.schedule?.time, locale) || t("sermonUnknownTime")}</p>{row.person ? <p className={styles.person}>{row.person}</p> : null}
     {row.body ? <p>{row.body}</p> : null}
     {safeBulletinUrl(row.url) ? <a href={safeBulletinUrl(row.url)} target="_blank" rel="noopener noreferrer">{t("bulletinCalendarLink")}<ExternalLink size={14} aria-hidden="true" /></a> : null}
     {safeBulletinUrl(row.image, true) ? <img src={safeBulletinUrl(row.image, true)} alt={row.title} loading="lazy" referrerPolicy="no-referrer" /> : null}

@@ -692,7 +692,7 @@ function ActivePrayers({ actor, item, title, tools, archiveDate, onMyPrayerChang
           {deadline.toLocaleString(locale, {
             timeZone: "America/Los_Angeles",
             dateStyle: "medium",
-            timeStyle: "short",
+            timeStyle: "short", hour12: true,
           })}
         </small>
       </div>}

@@ -56,6 +56,6 @@ export function inboxDestination(item: InboxItem) {
 
 export function inboxTime(value: string, locale: "ko" | "en") {
   return new Intl.DateTimeFormat(locale === "ko" ? "ko-KR" : "en-US", {
-    timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+    timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", hour12: true, minute: "2-digit",
   }).format(new Date(value));
 }
