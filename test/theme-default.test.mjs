@@ -15,10 +15,13 @@ const initial = ts.transpileModule(toggle.match(/function getInitialTheme\([^)]*
   compilerOptions: { target: ts.ScriptTarget.ES2022 },
 }).outputText;
 
-test("first paint and toggle override saved modes only on the two Seattle holidays", () => {
+test("first paint and toggle override saved modes only during the Seattle New Year period", () => {
   assert.ok(layout.indexOf("__html: seasonalBootstrapScript") < layout.indexOf("__html: themeScript"));
   for (const [instant, holiday] of [
-    ["2026-12-31T07:59:59Z", null],
+    ["2026-12-29T07:59:59Z", null],
+    ["2026-12-29T08:00:00Z", "dark"],
+    ["2026-12-30T08:00:00Z", "dark"],
+    ["2026-12-31T07:59:59Z", "dark"],
     ["2026-12-31T08:00:00Z", "dark"],
     ["2027-01-01T07:59:59Z", "dark"],
     ["2027-01-01T08:00:00Z", "light"],

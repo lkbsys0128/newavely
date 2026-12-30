@@ -11,7 +11,10 @@ const { resolveSeasonalScene, seasonalBootstrapScript } = loadTsModule("../src/l
 
 test("first paint and active page agree at Seattle midnight on each campaign day", () => {
   for (const [instant, expected] of [
-    ["2026-12-31T07:59:59Z", "none"],
+    ["2026-12-29T07:59:59Z", "none"],
+    ["2026-12-29T08:00:00Z", "eve"],
+    ["2026-12-30T08:00:00Z", "eve"],
+    ["2026-12-31T07:59:59Z", "eve"],
     ["2026-12-31T08:00:00Z", "eve"],
     ["2027-01-01T07:59:59Z", "eve"],
     ["2027-01-01T08:00:00Z", "dawn"],
@@ -76,12 +79,12 @@ test("preview links only pin the two approved scenes on the preview home", () =>
     const dataset = enabled ? { seasonPreview: "true" } : {};
     vm.runInNewContext(seasonalBootstrapScript("off"), {
       document: { documentElement: { dataset } }, location: { pathname, search }, URLSearchParams, Intl,
-      Date: class extends Date { constructor() { super("2026-12-29T20:00Z"); } },
+      Date: class extends Date { constructor() { super("2026-12-28T20:00Z"); } },
     });
     assert.equal(dataset.newYear, expected);
     assert.equal(dataset.holidayScheme, expected === "dawn" ? "light" : expected === "eve" ? "dark" : "none");
     const preview = expected === "none" ? null : expected;
-    const active = resolveSeasonalScene(new Date("2026-12-29T20:00Z"), "off", preview);
+    const active = resolveSeasonalScene(new Date("2026-12-28T20:00Z"), "off", preview);
     assert.equal(dataset.newYear, active.newYear);
     assert.equal(dataset.season, active.season);
   }

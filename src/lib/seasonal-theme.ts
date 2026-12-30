@@ -8,7 +8,7 @@ export function parsePersonalSeasonalPreference(value: unknown): "on" | "off" | 
 export const seasonalConfig = {
   timeZone: "America/Los_Angeles",
   defaultTheme: "christmas" as SeasonalThemeId,
-  newYear: { eve: "2026-12-31", dawn: "2027-01-01" },
+  newYear: { start: "2026-12-29", eve: "2026-12-31", dawn: "2027-01-01" },
   themes: [{ id: "christmas" as SeasonalThemeId, months: [12] }],
 };
 
@@ -34,7 +34,9 @@ function calendarScene(date: Date, preference: SeasonalPreference, config: typeo
   }).formatToParts(date);
   const part = (name: string) => parts.find(item => item.type === name)?.value;
   const today = `${part("year")}-${part("month")}-${part("day")}`;
-  const newYear = preview ?? (today === config.newYear.eve ? "eve" : today === config.newYear.dawn ? "dawn" : "none");
+  // Start the greeting early, keeping the December 31 event date on the banner.
+  const { start, eve, dawn } = config.newYear;
+  const newYear = preview ?? (today >= start && today <= eve ? "eve" : today === dawn ? "dawn" : "none");
   // The daily color scheme is independent of the setting for decorative artwork.
   const holidayScheme = newYear === "dawn" ? "light" : newYear === "eve" ? "dark" : "none";
   if (!preview && preference === "off") return { season: "none", newYear: "none", holidayScheme } as const;
