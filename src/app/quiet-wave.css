@@ -4,13 +4,11 @@
   --section-title-size: 1.1875rem;
   --heading-tracking: -.02em;
   --ui-text-size: .9375rem;
-  --ui-meta-size: .8125rem;
+  --ui-meta-size: .875rem;
 }
 
-:root[data-theme="dark"] { --ui-meta-size: .875rem; }
-
 /* Lift secondary reading text without resizing compact tabs, badges or calendar cells. */
-:root[data-theme="dark"] .main-content :is(
+:root[data-theme] .main-content :is(
   .meta, .person-block > span, .member-status-person > span, .member-status-card time,
   .mx-record-lead small, .resource-body small, .new-family-mobile-meta,
   .web-bulletin-date time, .web-bulletin-date span, .web-bulletin-person,
