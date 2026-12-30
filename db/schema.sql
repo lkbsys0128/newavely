@@ -12624,6 +12624,7 @@ end $$;
 revoke all on function public.save_worship_cue_edits(date,integer,jsonb) from public,anon,authenticated,service_role;
 grant execute on function public.save_worship_cue_edits(date,integer,jsonb) to authenticated;
 
+-- 142_attendance_reason_delete.sql
 -- Mutations use caller identity, never a client-supplied actor or role.
 create function public.save_attendance_reason(
   p_member_id uuid, p_event_ids uuid[], p_note text, p_start date, p_end date
