@@ -8,7 +8,7 @@
   text-align: start;
 }
 
-.banner:not([data-member]), .eve, .dawn { display: none; }
+.banner:not([data-member]), .christmas, .easter, .eve, .dawn { display: none; }
 .banner[data-member] {
   position: relative;
   grid-column: 1 / -1;
@@ -40,13 +40,42 @@
   --greeting-ink: #3a3031;
 }
 
-/* The calendar controls visibility and the initial mode. The live switch picks the artwork and verse. */
+/* Only the active home illustration is downloaded. Its SVG follows color-scheme. */
+:global(html[data-season="christmas"][data-new-year="none"]) .landscape {
+  --landscape: url("/seasonal/home/chapel.svg");
+  --sky: #f8f3e8;
+  --verse: #73502e;
+  --greeting-ink: #233f40;
+}
+:global(html[data-season="easter"]) .landscape {
+  --landscape: url("/seasonal/home/garden.svg");
+  --sky: #fff5e4;
+  --verse: #695131;
+  --greeting-ink: #344838;
+}
+:global(html[data-season="christmas"][data-new-year="none"][data-theme="dark"]) .landscape {
+  --sky: #112438;
+  --verse: #ffda9a;
+  --greeting-ink: #fff8ea;
+}
+:global(html[data-season="easter"][data-theme="dark"]) .landscape {
+  --sky: #25263f;
+  --verse: #ffd6b7;
+  --greeting-ink: #fffbef;
+}
+:global(html:is([data-season="christmas"][data-new-year="none"], [data-season="easter"])) .landscape {
+  background-position: right bottom;
+  --max-art-width: 496px;
+}
+
 @media screen {
-  :global(html:is([data-new-year="eve"], [data-new-year="dawn"])) .banner { display: block; }
-  :global(html:is([data-new-year="eve"], [data-new-year="dawn"])) .landscape {
+  :global(html:is([data-season="christmas"], [data-season="easter"])) .banner { display: block; }
+  :global(html:is([data-season="christmas"], [data-season="easter"])) .landscape {
     display: grid;
     color: var(--greeting-ink);
   }
+  :global(html[data-season="christmas"][data-new-year="none"]) .christmas,
+  :global(html[data-season="easter"]) .easter,
   :global(html:is([data-new-year="eve"], [data-new-year="dawn"])[data-theme="dark"]) .eve,
   :global(html:is([data-new-year="eve"], [data-new-year="dawn"])[data-theme="light"]) .dawn { display: block; }
 }
@@ -95,7 +124,7 @@
     min-height: clamp(220px, 40cqw, 284px);
     align-content: center;
     padding: 32px 42% 32px 6%;
-    --art-width: clamp(360px, 56%, 590px);
+    --art-width: clamp(360px, 56%, var(--max-art-width, 590px));
     background-image: linear-gradient(to right, var(--sky), transparent 56%), var(--landscape);
     background-size: var(--art-width) 100%, var(--art-width) auto;
     background-position: right 32%;

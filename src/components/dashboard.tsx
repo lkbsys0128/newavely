@@ -59,6 +59,7 @@ import {
   renameGroup,
   restoreDeletedAuthUser,
   syncNewFamilyApplicants,
+  staffCanDeleteAttendanceSession,
   toggleAttendance,
   toggleBothAttendance,
   toggleLeaderExtraAttendance,
@@ -2661,6 +2662,19 @@ function NewFamilyBreakdownCard({
   );
 }
 
+function StaffDeleteGate({ eventId, children }: { eventId: string; children: ReactNode }) {
+  const [allowed, setAllowed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void staffCanDeleteAttendanceSession(eventId).then(
+      result => { if (active) setAllowed(result); },
+      () => { if (active) setAllowed(false); },
+    );
+    return () => { active = false; };
+  }, [eventId]);
+  return allowed ? children : null;
+}
+
 export function AttendanceManager({
   user,
   prayerAttendance,
@@ -2727,6 +2741,7 @@ export function AttendanceManager({
   const isWelcomeAttendanceOnly = !canManageAttendance && canManageAttendanceExtraCounts;
   const ExtraAttendanceSection = isWelcomeAttendanceOnly ? "section" : "details";
   const canDeleteAttendanceEvents = canUseDeleteActions(user.role);
+  const [sessionMenuOpen, setSessionMenuOpen] = useState(false);
   const [attendanceSearchQuery, setAttendanceSearchQuery] = useState("");
   const [attendanceGroupId, setAttendanceGroupId] = useState(initialAttendanceGroupId);
   const [eventSearchQuery, setEventSearchQuery] = useState("");
@@ -2802,6 +2817,16 @@ export function AttendanceManager({
     if (event) window.location.assign(buildAttendanceHref(event.id, "#attendance-checklist"));
   }
   const selectedAttendanceEvent = attendanceEvents.find((event) => event.id === attendanceEventId) ?? null;
+  const deleteButton = canDeleteAttendanceEvents && selectedAttendanceEvent &&
+    selectedAttendanceEvent.id === explicitAttendanceEventId ? (
+      <button className="danger-text-button attendance-event-delete-inline" type="button"
+        disabled={!canManageAttendance || isDeletingEvent} onClick={() => {
+          setDeleteAttempted(false);
+          setEventPendingDelete(selectedAttendanceEvent);
+        }}>
+        {t("atDeleteEvent")}
+      </button>
+    ) : null;
   const unreadAttendanceEventIds = new Set(attendanceEvents.filter((event) => !readAttendanceEventIds.has(event.id)).map((event) => event.id));
   const currentAttendanceMember = localMembers.find((member) => member.authUserId === user.id) ?? localMembers.find((member) => member.email === user.email);
   const attendanceStats = user.role === "member" && !fullCheck && !manageEvents ? undefined : globalStats?.attendance;
@@ -3501,21 +3526,19 @@ export function AttendanceManager({
               onChange={(event) => setAttendanceSearchQuery(event.target.value)} placeholder={t("atMemberSearchHint")} />
           </div>
         )}
-        {!isWelcomeAttendanceOnly && attendanceEvents.length > 0 && <details className={attendanceCss.dateSearch}>
+        {!isWelcomeAttendanceOnly && attendanceEvents.length > 0 && <details className={attendanceCss.dateSearch}
+          onToggle={event => setSessionMenuOpen(event.currentTarget.open)}>
           <summary>{t(hasExplicitAttendanceSelection ? "atSearchOptions" : "atDateSearch")}</summary>
           <div className={`attendance-check-toolbar ${attendanceCss.checkToolbar}`}>
             <label>{t("atDateSearch")}
               <input type="search" placeholder={today.slice(0, 7)} value={eventSearchQuery} onChange={(event) => setEventSearchQuery(event.target.value)} />
             </label>
-            {canDeleteAttendanceEvents && hasExplicitAttendanceSelection && selectedAttendanceEvent && (
-              <button className="danger-text-button attendance-event-delete-inline" type="button"
-                disabled={!canManageAttendance || isDeletingEvent} onClick={() => {
-                  setDeleteAttempted(false);
-                  setEventPendingDelete(selectedAttendanceEvent);
-                }}>
-                {t("atDeleteEvent")}
-              </button>
-            )}
+            {user.role !== "staff" ? deleteButton :
+              sessionMenuOpen && deleteButton && selectedAttendanceEvent && !eventPendingDelete && !isRefreshingRoster && (
+                <StaffDeleteGate key={selectedAttendanceEvent.id} eventId={selectedAttendanceEvent.id}>
+                  {deleteButton}
+                </StaffDeleteGate>
+              )}
           </div>
         </details>}
         {!isWelcomeAttendanceOnly && hasExplicitAttendanceSelection ? (
