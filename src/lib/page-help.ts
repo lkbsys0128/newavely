@@ -33,7 +33,7 @@ const pending = guide("교적 연결", "Membership",
 const guides = {
   "/": guide("홈", "Home",
     ["이번 주 소식", "주보를 열어 예배 순서와 광고를 읽고, 다가오는 일정과 이번 달 생일을 살펴보세요.", "This week", "Open the bulletin for the service order and news. Check upcoming events and birthdays on Home."],
-    ["오늘의 한마디", "최근 글 아래 ‘더 보기’를 누르면 이전 글도 볼 수 있어요.", "Daily messages", "Use Show more below the latest messages to read earlier posts."],
+    ["목록 접기", "다가오는 일정과 오늘의 한마디는 처음에 펼쳐져 있어요. 화살표가 있는 제목을 누르면 접거나 다시 펼칠 수 있어요.", "Collapse a list", "Upcoming events and Community notes start expanded. Select a heading with an arrow to collapse or reopen the list."],
     preferences),
   "/guide": guide("처음 이용 안내", "Getting started",
     ["주제별로 보기", "궁금한 항목을 펼쳐 설명과 예시 화면을 확인하세요.", "Browse topics", "Expand a topic for instructions and examples."],
