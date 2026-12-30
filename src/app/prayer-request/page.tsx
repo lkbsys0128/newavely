@@ -45,8 +45,10 @@ export default async function PrayerRequestPage({ searchParams }: { searchParams
   return <main className="main-content"><div className={styles.page}>
     <header className={styles.header}>
       <h1>
-        <span className={styles.organisation}><LocalizedText id="pastoralPrayerOrganisation" /></span>{" "}
-        <LocalizedText id="pastoralPrayerHeading" />
+        <span>
+          <span className={styles.organisation}><LocalizedText id="pastoralPrayerOrganisation" /></span>{" "}
+          <LocalizedText id="pastoralPrayerHeading" />
+        </span>
         <TitleHelp />
       </h1>
       {showTeamRequests && <p className={styles.intro}><LocalizedText id="pastoralPrayerIntro" /></p>}

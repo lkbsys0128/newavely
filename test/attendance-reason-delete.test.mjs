@@ -5,7 +5,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { migrationGuard } from "../scripts/migration-guard.mjs";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
-const file = "142_attendance_reason_delete.sql";
+const file = "143_attendance_reason_delete.sql";
 const migration = read("db/" + file);
 const schema = read("db/schema.sql");
 

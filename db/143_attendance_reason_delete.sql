@@ -1,27 +1,27 @@
--- Newavely migration 142: 142_attendance_reason_delete.sql
+-- Newavely migration 143: 143_attendance_reason_delete.sql
 do $newavely_once$
 begin
   if pg_catalog.current_setting('transaction_isolation') <> 'read committed' then
-    raise exception 'NEWAVELY_MIGRATION_ISOLATION 142';
+    raise exception 'NEWAVELY_MIGRATION_ISOLATION 143';
   end if;
-  if not pg_catalog.pg_try_advisory_xact_lock(1314348374, 142) then
-    raise exception 'NEWAVELY_MIGRATION_BUSY 142';
+  if not pg_catalog.pg_try_advisory_xact_lock(1314348374, 143) then
+    raise exception 'NEWAVELY_MIGRATION_BUSY 143';
   end if;
   if pg_catalog.to_regclass('role_lab_sync.applied') is not null then
-    if exists (select from role_lab_sync.applied a where a.version = 142) then
-      raise exception 'NEWAVELY_MIGRATION_ALREADY_APPLIED 142';
+    if exists (select from role_lab_sync.applied a where a.version = 143) then
+      raise exception 'NEWAVELY_MIGRATION_ALREADY_APPLIED 143';
     end if;
   end if;
   if pg_catalog.row_security_active('supabase_migrations.schema_migrations'::regclass) then
-    raise exception 'NEWAVELY_MIGRATION_HISTORY_RESTRICTED 142';
+    raise exception 'NEWAVELY_MIGRATION_HISTORY_RESTRICTED 143';
   end if;
   if exists (
     select from supabase_migrations.schema_migrations m
-    where pg_catalog.left(m.name, 4) = '142_' or m.version = '142'
+    where pg_catalog.left(m.name, 4) = '143_' or m.version = '143'
       or exists (select from pg_catalog.unnest(m.statements) s(body)
-        where pg_catalog.strpos(s.body, '-- Newavely migration 142: ') > 0)
+        where pg_catalog.strpos(s.body, '-- Newavely migration 143: ') > 0)
   ) then
-    raise exception 'NEWAVELY_MIGRATION_ALREADY_APPLIED 142';
+    raise exception 'NEWAVELY_MIGRATION_ALREADY_APPLIED 143';
   end if;
 end $newavely_once$;
 

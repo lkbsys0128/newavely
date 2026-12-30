@@ -1,4 +1,11 @@
 export const inboxKo = {
+  pushDevice: "이 기기에서 푸시 알림 받기",
+  pushHint: "주보·기도회·담당 일정·관리자 승인 요청은 아래 알림 설정을 따릅니다. 로그아웃하면 수신이 중단됩니다.",
+  pushGroup: "내 순모임 출석 시작",
+  pushMusic: "찬양팀 콘티 확정",
+  pushUnsupported: "푸시 알림은 지원되는 브라우저에서 사용할 수 있어요. iPhone은 iOS 16.4 이상에서 홈 화면에 추가한 앱으로 열어 주세요.",
+  pushDenied: "기기 또는 브라우저 설정에서 뉴웨이블리 알림을 허용해 주세요.",
+  pushError: "기기 알림을 설정하지 못했어요. 알림 설정을 다시 열어 주세요.",
   inboxTitle: "알림",
   inboxCount: "읽지 않은 알림 {count}개",
   inboxHistory: "최근 30일",
@@ -50,6 +57,13 @@ export const inboxKo = {
 };
 
 export const inboxEn: Record<keyof typeof inboxKo, string> = {
+  pushDevice: "Push notifications on this device",
+  pushHint: "Bulletins, prayer meetings, duties and admin requests follow your settings below. Signing out stops delivery.",
+  pushGroup: "My group check-in opens",
+  pushMusic: "Music team set list confirmed",
+  pushUnsupported: "Use a browser that supports push. On iOS 16.4 or later, open the app from your Home Screen.",
+  pushDenied: "Allow Newavely notifications in your device or browser settings.",
+  pushError: "Could not update push notifications. Reopen settings to try again.",
   inboxTitle: "Notifications",
   inboxCount: "{count} unread",
   inboxHistory: "Last 30 days",
