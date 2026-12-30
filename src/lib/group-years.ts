@@ -180,11 +180,31 @@ export function yearAttendanceRate(attendance: YearAttendance | null, id: string
   return Math.round(attendance.present[id] * 100 / attendance.weeks);
 }
 
-export function compareYearAttendance(a: Assignment, b: Assignment, attendance: YearAttendance | null, sort: YearAttendanceSort) {
-  const rank = { staff: 0, assistant: 1, member: 2, hold: 2 };
-  const duty = rank[a.duty] - rank[b.duty];
-  if (duty || sort === "default" || !attendance?.weeks) return duty;
-  const x = attendance.present[a.id], y = attendance.present[b.id];
+// A global person comparison ignores groups and leadership duties entirely.
+export function compareIndividualYearAttendance(a: string, b: string, attendance: YearAttendance | null, sort: YearAttendanceSort) {
+  if (sort === "default" || !attendance?.weeks) return 0;
+  const x = Object.hasOwn(attendance.present, a) ? attendance.present[a] : undefined;
+  const y = Object.hasOwn(attendance.present, b) ? attendance.present[b] : undefined;
   if (x === undefined || y === undefined) return x === undefined ? (y === undefined ? 0 : 1) : -1;
   return sort === "high" ? y - x : x - y;
+}
+
+export function compareYearAttendance(a: Assignment, b: Assignment, attendance: YearAttendance | null, sort: YearAttendanceSort) {
+  const rank = { staff: 0, assistant: 1, member: 2, hold: 2 };
+  return rank[a.duty] - rank[b.duty] || compareIndividualYearAttendance(a.id, b.id, attendance, sort);
+}
+
+// Calculate against the working draft, not the old group memberships or rounded percentages.
+// Leaders and deputies count equally; unassigned and held members do not belong to any group.
+export function yearGroupAttendanceAverages(draft: Draft, attendance: YearAttendance | null) {
+  const groups = new Map(draft.names.map(name => [name, new Set<string>()]));
+  for (const row of draft.rows) {
+    if (row.duty !== "hold") groups.get(row.group)?.add(row.id);
+  }
+  return [...groups].map(([name, ids]) => {
+    const known = attendance?.weeks ? [...ids].filter(id => Object.hasOwn(attendance.present, id)) : [];
+    const rate = attendance && attendance.weeks > 0 && ids.size > 0 && known.length === ids.size
+      ? Math.round(known.reduce((sum, id) => sum + attendance.present[id], 0) * 100 / (attendance.weeks * ids.size)) : null;
+    return { name, count: ids.size, known: known.length, rate };
+  });
 }
