@@ -14,7 +14,7 @@ const routes = [
     "new-family", "groups", "calendar", "member-rates", "visits", "member-bulletin",
     "prayer-usage", "unregistered", "role-views"].map(view => "/design-preview?view=" + view),
   "/worship/preview", "/worship/preview?cue=1&first=1", "/worship/preview/announcements",
-  "/worship/preview?task=script&view=editor",
+  "/worship/preview?task=script&view=editor", "/worship/preview?team=music&view=team",
 ];
 
 // A generic div/span with aria-label can land in axe's "incomplete" results.

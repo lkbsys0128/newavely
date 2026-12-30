@@ -416,7 +416,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
             <ChevronRight size={18} aria-hidden />
           </Link> : !teamMasthead && <span className={css.icon} />}
         </div>
-        {teamMasthead && <ServiceIllustration />}
+        {teamMasthead && <ServiceIllustration team={team} />}
       </div>
       <div className={css.workspaceMeta}>
         {(dashboard || service || (!task && team === "music")) &&

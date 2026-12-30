@@ -1,12 +1,13 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Check, ExternalLink, Pencil, Plus, RefreshCw, Save, Trash2 } from "lucide-react";
-import { useState, useTransition } from "react";
+import { ArrowDown, ArrowUp, Check, Copy, ExternalLink, Pencil, Plus, RefreshCw, Save, Trash2 } from "lucide-react";
+import { useEffect, useState, useTransition } from "react";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import type { Task } from "@/lib/weekly-worship";
 import { emptyWorshipSong, worshipMusicLink, worshipSongLimit, type WorshipMusicPlan, type WorshipSong } from "@/lib/worship-music";
 import { splitWorshipFlow, worshipPartTone } from "@/lib/worship-song-flow";
+import { worshipMusicText } from "@/lib/worship-music-text";
 import { SongSequence, TrackTitle } from "./worship-sequence";
 import sequence from "./worship-sequence.module.css";
 import { MusicImportReview } from "./worship-music-import";
@@ -82,6 +83,37 @@ function WorshipSongLyrics({ song }: { song: WorshipSong }) {
       </div>)}
     </dl>
   </details>;
+}
+
+function CopySetlist({ day, songs, memo, disabled }: Pick<WorshipMusicPlan, "day" | "songs" | "memo"> & { disabled: boolean }) {
+  const { locale, t } = useLanguage();
+  const [result, setResult] = useState<{ text: string; manual: boolean }>();
+  useEffect(() => {
+    if (!result || result.manual) return;
+    const timer = window.setTimeout(() => setResult(undefined), 2500);
+    return () => window.clearTimeout(timer);
+  }, [result]);
+
+  const text = worshipMusicText({ day, songs, memo }, locale);
+  if (!text) return null;
+  const current = result?.text === text ? result : undefined;
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setResult({ text, manual: false });
+    } catch {
+      setResult({ text, manual: true });
+    }
+  }
+
+  return <div className={css.copy}>
+    <button type="button" className={`secondary-button ${css.textButton}`} disabled={disabled} onClick={copy}>
+      <Copy size={15} aria-hidden />{t("worshipMusicCopy")}
+    </button>
+    <span role="status">{current && t(current.manual ? "worshipMusicManualCopy" : "worshipMusicCopied")}</span>
+    {current?.manual && <textarea readOnly rows={6} aria-label={t("worshipMusicTitle")}
+      value={current.text} onFocus={event => event.currentTarget.select()} />}
+  </div>;
 }
 
 export function WorshipMusicEditor({ initial, previous, original, preview, onChange, onSaved }: Props) {
@@ -192,11 +224,12 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
         <div className={css.titleGroup}>
           <h2 id="worship-music-heading">{t("worshipMusicTitle")}</h2>
           <span className={css.count}>{t(songCount === 1 ? "worshipMusicSongCountOne" : "worshipMusicSongCount").replace("{count}", String(songCount))}</span>
+          {!editing && <span className={css.status} data-state={state}>
+            {plan.ready && <Check size={14} aria-hidden />}
+            {t(plan.ready ? "wwSetlistConfirmed" : plan.version > 0 ? "wwSetlistDraft" : "wwSetlistMissing")}
+          </span>}
         </div>
-        {!editing && <span className={css.status} data-state={state}>
-          {plan.ready && <Check size={14} aria-hidden />}
-          {t(plan.ready ? "wwSetlistConfirmed" : plan.version > 0 ? "wwSetlistDraft" : "wwSetlistMissing")}
-        </span>}
+        {!editing && !source && <CopySetlist day={plan.day} songs={plan.songs} memo={plan.memo} disabled={pending} />}
       </div>
       {plan.editable && !editing && !source && <div className={css.headerActions}>
         <button type="button" className={`secondary-button ${css.textButton}`} disabled={pending} onClick={sync}>
@@ -267,6 +300,7 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
         <label>{t("worshipMusicMemo")}<textarea rows={2} value={memo} maxLength={1000} onChange={event => {
           setMemo(event.target.value); onChange(true, true);
         }} /></label>
+        <CopySetlist day={plan.day} songs={rows.map(row => row.song)} memo={memo} disabled={pending} />
         <div className={css.actions}>
           <button type="button" className={`secondary-button ${css.textButton}`} onClick={() => {
             if (JSON.stringify(rows.map(row => row.song)) === JSON.stringify(plan.songs) && memo === plan.memo
