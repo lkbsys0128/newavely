@@ -122,7 +122,7 @@ export function NavigationMenu({ items, signedIn, authEnabled, initialTextSize, 
   const [sessionEnded, setSessionEnded] = useState(false);
   const [checkingAccess, refreshAccess] = useTransition();
   const accountSignedIn = signedIn && !sessionEnded;
-  const visibleItems = sessionEnded || checkingAccess ? items.filter(item => item.public) : items;
+  const visibleItems = sessionEnded ? items.filter(item => item.public) : items;
 
   function closeMenu() {
     dialog.current?.close();
@@ -176,33 +176,31 @@ export function NavigationMenu({ items, signedIn, authEnabled, initialTextSize, 
   }, [authEnabled]);
 
   useEffect(() => {
-    if (!signedIn || !authEnabled) return;
-    let wasAway = false;
-    const markAway = () => { wasAway = true; };
-    const refreshOnReturn = () => {
-      if (!wasAway || document.visibilityState !== "visible") return;
-      wasAway = false;
-      if (dialog.current?.open) refreshAccess(() => router.refresh());
-    };
+    if (!accountSignedIn || !authEnabled || checkingAccess) return;
+    let wasHidden = document.hidden;
+    let refreshStarted = false;
     const visibilityChanged = () => {
-      if (document.visibilityState === "hidden") markAway();
-      else refreshOnReturn();
+      const hidden = document.hidden;
+      const returned = wasHidden && !hidden;
+      wasHidden = hidden;
+      if (!returned || refreshStarted || !dialog.current?.open || !navigator.onLine) return;
+      // Keep the current menu mounted until fresh permissions arrive.
+      refreshStarted = true;
+      refreshAccess(() => router.refresh());
     };
-    window.addEventListener("blur", markAway);
-    window.addEventListener("focus", refreshOnReturn);
     document.addEventListener("visibilitychange", visibilityChanged);
+    return () => document.removeEventListener("visibilitychange", visibilityChanged);
+  }, [accountSignedIn, authEnabled, checkingAccess, router]);
+
+  useEffect(() => {
+    if (!signedIn || !authEnabled) return;
     const { data: { subscription } } = createClient().auth.onAuthStateChange(event => {
       if (event !== "SIGNED_OUT") return;
       setSessionEnded(true);
       closeMenu();
       router.refresh();
     });
-    return () => {
-      window.removeEventListener("blur", markAway);
-      window.removeEventListener("focus", refreshOnReturn);
-      document.removeEventListener("visibilitychange", visibilityChanged);
-      subscription.unsubscribe();
-    };
+    return () => subscription.unsubscribe();
   }, [signedIn, authEnabled, router]);
 
   const account = <NavigationAccount signedIn={accountSignedIn} authEnabled={authEnabled} onNavigate={closeMenu} />;
@@ -235,7 +233,7 @@ export function NavigationMenu({ items, signedIn, authEnabled, initialTextSize, 
         </header>
         <MobileAwareNav items={visibleItems} onNavigate={closeMenu} />
         <NavigationTools initialTextSize={initialTextSize}
-          canManageSeasonal={canManageSeasonal && accountSignedIn && !checkingAccess}
+          canManageSeasonal={canManageSeasonal && accountSignedIn}
           expanded={preferencesOpen} onToggle={() => setPreferencesOpen(value => !value)} />
       </dialog>
     </NavigationRegion>
