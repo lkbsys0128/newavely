@@ -18,7 +18,7 @@ function useCopy() {
   return (ko: string, en: string) => locale === "ko" ? ko : en;
 }
 
-function Dialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+export function Dialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current!;
@@ -67,7 +67,12 @@ function Archive({ history }: { history: History }) {
   </>;
 }
 
-export function YearPlanner({ initial, preview }: { initial: YearState; preview?: History }) {
+type Practice = {
+  history: (id: string) => History | null;
+  submit: (action: "save" | "activate" | "revise", draft: ReturnType<typeof prepareDraft>) => YearState;
+};
+
+export function YearPlanner({ initial, preview, practice }: { initial: YearState; preview?: History; practice?: Practice }) {
   const { locale, t } = useLanguage();
   const text = useCopy();
   const [picking, setPicking] = useState<string | null>(null);
@@ -220,7 +225,7 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
     if (!id) { setArchive(null); return; }
     setBusy(true);
     try {
-      const history = preview ?? await loadHistory(id);
+      const history = practice ? practice.history(id) : preview ?? await loadHistory(id);
       if (history) { setArchive({ id, history }); setNotice(""); }
       else setNotice("error");
     } catch { setNotice("error"); } finally { setBusy(false); }
@@ -235,7 +240,10 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
     try {
       const expected = { year, revision: state.revision, basis: state.basis };
       let next: Awaited<ReturnType<typeof manageYear>>;
-      if (action === "restore") {
+      if (practice) {
+        if (action === "restore") return;
+        next = practice.submit(action, draft);
+      } else if (action === "restore") {
         if (!restoreRequest) return;
         next = await manageYear(restoreRequest);
       } else if (action === "revise") {
@@ -598,7 +606,7 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
       {draft.rows.some(r => r.duty === "staff" && people.get(r.id)?.role === "welcome") &&
         <p>{text("웰컴팀원은 순장으로 배정해도 웰컴팀 권한을 유지합니다. 순원 정보 수정과 출석 체크 권한은 추가되지 않습니다.",
           "Welcome team members keep their existing access when assigned as leaders. They cannot edit group members or mark attendance.")}</p>}
-      {live ? <>
+      {practice ? <p className={css.warning}>{t("planPracticeNotice")}</p> : live ? <>
         {state.draft && <p>{t("planFutureWarning")}</p>}
         <p className={css.warning}>{t("planLiveWarning")}</p>
       </> : <><p>{text("기존 순은 보관되고 비활성 등 편성 제외 인원의 기존 순 연결이 해제됩니다. 출석 기록과 공동체 리더 그룹은 유지됩니다.",

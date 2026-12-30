@@ -47,6 +47,10 @@ const sampleCommunityNotes = [
 export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string; session?: string; prayer?: string; eventId?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   const { view, edit, state, image, image2, session, prayer, eventId } = await searchParams;
+  if (view === "year-practice") {
+    const { YearPractice } = await import("../groups/years/year-practice");
+    return <main className="main-content management-content"><YearPractice scope="preview" owner /></main>;
+  }
   if (view === "feedback") return <main className="main-content management-content">
     <FeedbackPreview member={state === "member" || state === "member-empty"} empty={state === "empty" || state === "member-empty"} />
   </main>;
