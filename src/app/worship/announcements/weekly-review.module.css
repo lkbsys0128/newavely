@@ -47,6 +47,12 @@
 .templates { margin-block: 8px; }
 .templates form { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; margin: 6px 0; }
 .templates button { text-align: start; }
+.pickerList { max-block-size: 18rem; overflow-y: auto; }
+.pickerList .templateChoice { display: grid; width: 100%; justify-content: stretch; justify-items: start; gap: 3px; padding-block: 8px; }
+.templateChoice small { color: var(--secondary-ink); font-weight: normal; overflow-wrap: anywhere; }
+.workspace .archiveReviewed { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-block-start: 8px; }
+.archiveReviewed input { inline-size: 1rem; block-size: 1rem; flex: none; }
+.itemForm .meta { overflow-wrap: anywhere; margin-block-end: 8px; }
 .itemForm { margin-block-start: 12px; }
 .remove { margin-inline-end: auto; }
 @media (max-width: 520px) {

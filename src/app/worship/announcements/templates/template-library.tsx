@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, ChevronDown, History, PencilLine, Plus, Search, X } from "lucide-react";
+import { ArrowLeft, PencilLine, Plus, Search, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import type { AnnouncementRow, AnnouncementTemplate, ArchivedAnnouncement } from "@/lib/announcements";
+import { mergeAnnouncementTemplates, type AnnouncementArchive } from "@/lib/announcement-template-library";
 import type { MessageKey } from "@/lib/i18n";
 import { useLanguage } from "@/components/language-provider";
-import { readArchivedAnnouncements, saveAnnouncementTemplate, searchAnnouncementTemplates } from "../actions";
+import { saveAnnouncementTemplate, searchAnnouncementTemplates } from "../actions";
 import { AnnouncementFields, emptyAnnouncement } from "../announcement-fields";
 import { AnnouncementListEntry } from "../announcement-list-entry";
 import ui from "../announcement-ui.module.css";
@@ -17,21 +18,23 @@ type Feedback = { label: MessageKey; error?: boolean };
 type Props = {
   templates: AnnouncementTemplate[];
   editor: boolean;
+  archive?: AnnouncementArchive;
+  archiveError?: boolean;
   backHref: string;
   preview?: {
     search: typeof searchAnnouncementTemplates;
-    archive: typeof readArchivedAnnouncements;
     save: typeof saveAnnouncementTemplate;
   };
 };
 
-export function AnnouncementTemplateLibrary({ templates: initial, editor, backHref, preview }: Props) {
+export function AnnouncementTemplateLibrary({ templates: initial, editor, archive: initialArchive, archiveError: initialArchiveError, backHref, preview }: Props) {
   const { t, locale } = useLanguage();
   const [templates, setTemplates] = useState(initial);
   const [query, setQuery] = useState("");
   const [appliedQuery, setAppliedQuery] = useState("");
-  const [archive, setArchive] = useState<{ candidates: ArchivedAnnouncement[]; omitted: number }>();
-  const [archiveQuery, setArchiveQuery] = useState("");
+  const [canEdit, setCanEdit] = useState(editor);
+  const [archive, setArchive] = useState(initialArchive);
+  const [archiveError, setArchiveError] = useState(Boolean(initialArchiveError));
   const [edit, setEdit] = useState<Edit>();
   const [reviewed, setReviewed] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>();
@@ -46,20 +49,14 @@ export function AnnouncementTemplateLibrary({ templates: initial, editor, backHr
     if (editOpen) dialogHeading.current?.focus({ preventScroll: true });
   }, [editOpen]);
 
-  function run(action: "search" | "archive" | "save", term = query) {
-    if (running.current || (action !== "search" && !editor) || (action === "save" && !edit)) return;
+  function run(action: "search" | "save", term = query) {
+    if (running.current || (action === "save" && (!canEdit || !edit))) return;
     running.current = true;
     setFeedback(undefined);
     setEditError(undefined);
     start(async () => {
       let saved = false;
       try {
-        if (action === "archive") {
-          const result = await (preview?.archive ?? readArchivedAnnouncements)();
-          if ("data" in result) setArchive(result.data);
-          else setFeedback({ label: result.error, error: true });
-          return;
-        }
         if (action === "save" && edit) {
           const result = await (preview?.save ?? saveAnnouncementTemplate)({
             row: edit.row, revision: edit.revision, id: edit.id, archiveRow: edit.original?.row, reviewed,
@@ -72,11 +69,18 @@ export function AnnouncementTemplateLibrary({ templates: initial, editor, backHr
           setFeedback({ label: "adsSaved" });
         }
         const filter = action === "save" ? appliedQuery : term.trim();
-        const result = await (preview?.search ?? searchAnnouncementTemplates)(filter);
+        const result = await (preview?.search ?? searchAnnouncementTemplates)(filter, canEdit && !archive);
         if ("data" in result) {
           setTemplates(result.data.templates);
           setAppliedQuery(filter);
-        } else setFeedback(saved ? { label: "adsTemplateRefresh" } : { label: result.error, error: true });
+          setCanEdit(result.data.editor);
+          if (!result.data.editor) { setArchive(undefined); setArchiveError(false); }
+          else if (result.data.archive) { setArchive(result.data.archive); setArchiveError(false); }
+          else if (result.data.archiveError) setArchiveError(true);
+        } else {
+          if (result.error === "adsWriteDenied") { setTemplates([]); setCanEdit(false); setArchive(undefined); setArchiveError(false); }
+          setFeedback(saved ? { label: "adsTemplateRefresh" } : { label: result.error, error: true });
+        }
       } catch {
         if (action === "save" && !saved) setEditError("adsOperationFailed");
         else setFeedback(saved ? { label: "adsTemplateRefresh" } : { label: "adsOperationFailed", error: true });
@@ -92,9 +96,8 @@ export function AnnouncementTemplateLibrary({ templates: initial, editor, backHr
     dialog.current?.showModal();
   }
 
-  const archived = archive?.candidates.filter(candidate =>
-    `${candidate.draft.title} ${candidate.draft.category}`.toLocaleLowerCase(locale).includes(archiveQuery.trim().toLocaleLowerCase(locale)));
-  const count = templates.length === 1 ? t("adsOne") : t("adsCount").replace("{count}", String(templates.length));
+  const choices = mergeAnnouncementTemplates(templates, canEdit ? archive : undefined, appliedQuery);
+  const count = choices.length === 1 ? t("adsOne") : t("adsCount").replace("{count}", String(choices.length));
 
   return <div className={`${ui.layout} ${css.library}`} lang={locale}>
     <Link className={`${ui.textAction} ${ui.back}`} href={backHref} prefetch={false}><ArrowLeft size={16} aria-hidden />{t("adsWorkspace")}</Link>
@@ -117,40 +120,29 @@ export function AnnouncementTemplateLibrary({ templates: initial, editor, backHr
     {pending && <p role="status" className={ui.feedback}>{t("adsBusy")}</p>}
     {feedback && <p role={feedback.error ? "alert" : "status"} className={`${ui.feedback} ${feedback.error ? ui.error : ""}`}>{t(feedback.label)}</p>}
 
-    {editor && <details className={css.archive}>
-      <summary className={ui.textAction}><History size={17} aria-hidden />{t("adsHistory")}<ChevronDown size={16} aria-hidden /></summary>
-      <p className={css.muted}>{t("adsArchiveHint")}</p>
-      <button type="button" className={ui.textAction} disabled={pending} onClick={() => run("archive")}>{t("adsArchiveRead")}</button>
-      {archive && <div className={css.archiveBody}>
-        {archive.omitted > 0 && <p className={css.muted}>{t("adsArchiveSkipped").replace("{count}", String(archive.omitted))}</p>}
-        <label className={ui.field}>{t("adsSearch")}
-          <input type="search" value={archiveQuery} onChange={e => setArchiveQuery(e.target.value)} maxLength={120} />
-        </label>
-        {!archived?.length ? <p className={ui.empty}>{t("adsNoTemplates")}</p> : <ul className={`${ui.list} ${css.archiveList}`}>
-          {archived.map(original => <AnnouncementListEntry row={original.draft} key={original.row}
-            meta={[original.draft.category, original.dates.filter(Boolean).join(" – ")].filter(Boolean).join(" · ")}>
-            <button type="button" className={ui.textAction} disabled={pending}
-              onClick={() => select({ row: { ...original.draft }, revision: 0, original })}>{t("adsArchiveReviewAction")}</button>
-          </AnnouncementListEntry>)}
-        </ul>}
-      </div>}
-    </details>}
-
-    <section className={css.saved} aria-label={t("adsSavedTemplates")}>
+    {canEdit && archiveError && <div role="alert" className={ui.feedback}>
+      <p>{t("adsArchiveFailed")}</p>
+      <button type="button" className={ui.textAction} disabled={pending} onClick={() => run("search", appliedQuery)}>{t("prepPrayerRetry")}</button>
+    </div>}
+    {canEdit && archive && archive.omitted > 0 && <p className={css.muted}>{t("adsArchiveSkipped").replace("{count}", String(archive.omitted))}</p>}
+    <section className={css.saved} aria-label={t("adsAllTemplates")}>
       <div className={`${ui.sectionTitle} ${css.savedHeader}`}>
-        <h2>{t("adsSavedTemplates")} <small>{count}</small></h2>
-        {editor && <button type="button" className={ui.textAction} disabled={pending}
+        <h2>{t("adsAllTemplates")} <small>{count}</small></h2>
+        {canEdit && <button type="button" className={ui.textAction} disabled={pending}
           onClick={() => select({ row: { ...emptyAnnouncement }, revision: 0 })}>
           <Plus size={16} aria-hidden /><span className={ui.buttonLabel}>{t("adsNewTemplate")}</span>
         </button>}
       </div>
-      {templates.length === 0 ? <p className={ui.empty}>{t("adsNoTemplates")}</p> : <ul className={ui.list}>
-        {templates.map(template => <AnnouncementListEntry key={template.id} row={template.row_data}>
-          {editor && <button type="button" className={ui.iconAction} disabled={pending} title={t("adsEdit")}
-            aria-label={`${t("adsEdit")} · ${template.row_data.title}`}
-            onClick={() => select({ row: { ...template.row_data }, id: template.id, revision: template.revision })}>
+      {choices.length === 0 ? <p className={ui.empty}>{t("adsNoTemplates")}</p> : <ul className={ui.list}>
+        {choices.map(choice => <AnnouncementListEntry key={choice.key} row={choice.row}
+          meta={[t(choice.source === "saved" ? "adsSavedTemplates" : "adsHistory"), choice.row.category,
+            choice.source === "archive" ? choice.original.dates.filter(Boolean).join(" – ") : ""].filter(Boolean).join(" · ")}>
+          {canEdit && (choice.source === "saved" ? <button type="button" className={ui.iconAction} disabled={pending} title={t("adsEdit")}
+            aria-label={`${t("adsEdit")} · ${choice.row.title}`}
+            onClick={() => select({ row: { ...choice.row }, id: choice.template.id, revision: choice.template.revision })}>
             <PencilLine size={17} aria-hidden />
-          </button>}
+          </button> : <button type="button" className={ui.textAction} disabled={pending}
+            onClick={() => select({ row: { ...choice.row }, revision: 0, original: choice.original })}>{t("adsArchiveReviewAction")}</button>)}
         </AnnouncementListEntry>)}
       </ul>}
     </section>

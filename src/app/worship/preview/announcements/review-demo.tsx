@@ -16,6 +16,7 @@ const sample = [
   example("순모임", "각 순별로 모여 주세요.", "end"),
 ];
 const savedTemplates = sample.slice(1).map((row_data, i) => ({ id: `example-${i}`, revision: 1, archive_row: null, row_data }));
+const sampleArchive = { candidates: [{ row: 2, draft: example("봄 공동체 모임 안내", "모임 시간과 장소를 확인해 주세요.", "other", "공동체 행사"), dates: ["2025-12-21"], originalLink: "" }], omitted: 0 };
 
 export function ReviewDemo({ day, current, view, templateView, teamOnly }: {
   day: string; current: string; view: string; templateView: boolean; teamOnly: boolean;
@@ -29,14 +30,13 @@ export function ReviewDemo({ day, current, view, templateView, teamOnly }: {
   const weeklyHref = (date: string) => `/worship/preview/announcements?${new URLSearchParams({
     role: view, date, ...first, ...(teamOnly && { teamOnly: "1" }),
   })}`;
-  async function search(query = "") {
+  async function search(query = "", includeArchive = false) {
     const key = query.trim().toLowerCase();
-    return { data: { editor, templates: templates.current.filter(({ row_data }) => `${row_data.title} ${row_data.category}`.toLowerCase().includes(key)) } };
+    return { data: { editor, templates: templates.current.filter(({ row_data }) => row_data.title.toLowerCase().includes(key) || row_data.category.toLowerCase().includes(key)), ...(editor && includeArchive ? { archive: sampleArchive } : {}) } };
   }
   return <div className={css.page}>
-    {templateView ? <AnnouncementTemplateLibrary templates={savedTemplates} editor={editor} backHref={weeklyHref(day)} preview={{
+    {templateView ? <AnnouncementTemplateLibrary templates={savedTemplates} editor={editor} archive={editor ? sampleArchive : undefined} backHref={weeklyHref(day)} preview={{
       search,
-      archive: async () => ({ data: { candidates: [{ row: 2, draft: sample[2], dates: ["2025-12-21"], originalLink: "" }], omitted: 0 } }),
       save: async ({ id, row, revision, archiveRow }) => {
         const next = id ?? `example-${templates.current.length}`;
         const item = { id: next, row_data: row, revision: revision + 1, archive_row: archiveRow ?? null };

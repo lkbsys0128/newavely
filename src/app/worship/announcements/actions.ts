@@ -61,25 +61,34 @@ export async function editWeeklyAnnouncements(input: z.input<typeof operation>):
   } catch { return { error: "adsOperationFailed" }; }
 }
 
-type Templates = { editor: boolean; templates: AnnouncementTemplate[] };
+type Archive = { candidates: ArchivedAnnouncement[]; omitted: number };
+type Templates = { editor: boolean; templates: AnnouncementTemplate[]; archive?: Archive; archiveError?: boolean };
 
-export async function searchAnnouncementTemplates(query = ""): Promise<Result<Templates>> {
-  if (typeof query !== "string" || query.length > 120) return { error: "adsInvalid" };
-  try {
-    const { supabase, user } = await getRequestAuth();
-    if (!user) return { error: "adsWriteDenied" };
-    const { data, error } = await supabase.rpc("read_announcement_templates", { p_query: query.trim() });
-    return data && !error ? { data } : { error: errorKey(error?.code) };
-  } catch { return { error: "adsOperationFailed" }; }
-}
-
-export async function readArchivedAnnouncements(): Promise<Result<{ candidates: ArchivedAnnouncement[]; omitted: number }>> {
-  const access = await searchAnnouncementTemplates();
-  if ("error" in access || !access.data.editor) return { error: "adsWriteDenied" };
+async function readArchiveSource(): Promise<Result<Archive>> {
   try {
     const sheet = await readGoogleSheetTabCells(announcementSpreadsheetId, "지난 광고", "F");
     return { data: reviewAnnouncementArchive(sheet.cells) };
   } catch { return { error: "adsArchiveFailed" }; }
+}
+
+export async function searchAnnouncementTemplates(query = "", includeArchive = false): Promise<Result<Templates>> {
+  if (typeof query !== "string" || query.length > 120 || typeof includeArchive !== "boolean") return { error: "adsInvalid" };
+  try {
+    const { supabase, user } = await getRequestAuth();
+    if (!user) return { error: "adsWriteDenied" };
+    const { data, error } = await supabase.rpc("read_announcement_templates", { p_query: query.trim() });
+    if (!data || error) return { error: errorKey(error?.code) };
+    // Keep the existing archive edit-access boundary. No extra RPC or sheet read on ordinary searches.
+    if (!includeArchive || !data.editor) return { data };
+    const archive = await readArchiveSource();
+    return { data: { ...data, ...("data" in archive ? { archive: archive.data } : { archiveError: true }) } };
+  } catch { return { error: "adsOperationFailed" }; }
+}
+
+export async function readArchivedAnnouncements(): Promise<Result<Archive>> {
+  const access = await searchAnnouncementTemplates();
+  if ("error" in access || !access.data.editor) return { error: "adsWriteDenied" };
+  return readArchiveSource();
 }
 
 const templateInput = z.object({ row: announcementRow, id: z.uuid().optional(), revision,
