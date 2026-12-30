@@ -17,6 +17,13 @@ Production launches the stable branch URL `https://newavehub-git-feature-role-la
 - For a new app setting classify it in `test/role-lab-env.test.mjs` as platform, isolated or external. Only reviewed, non-sensitive boolean features belong in `sharedFlags` in `src/lib/release-features.mjs`; update the declaration, tests and `.env.example`, and use `releaseFeatures(process.env)` on the server. Never mirror credentials, accounts, endpoints, infrastructure settings or external integrations. An unclassified key fails validation.
 - Recovery: review a failed run before retrying. For transient errors, re-run **Sync role lab** for the latest successful main push. If the branch already points to that version, the job checks deployment status without duplicating the commit. If Vercel failed, fix the Preview and redeploy that commit first. If the branch diverged, preserve and review its changes before restoring the mirror; do not force-push.
 
+## Migration replay prevention
+
+- 137번부터 `node scripts/migration-guard.mjs NNN_name.sql`로 생성합니다. 검사 구문은 이력의 일부이므로 수정하지 않습니다. 본문에서 트랜잭션을 시작하거나 종료하지 않습니다. PR 검사는 수동 승인 여부와 관계없이 이 규칙을 확인합니다. 역할 체험 자동 분류는 정확히 일치하는 검사 구문만 제외하고 본문을 심사하며, 승인 해시와 실제 실행은 파일 전체 기준입니다.
+- 적용 전 대상 프로젝트, 최신 번호, 승인한 파일의 SHA-256과 동일 번호의 기존 기록을 확인합니다. 운영은 명시적으로 승인한 경우에만 Supabase `apply_migration`에 확장자를 뺀 파일명과 전체 SQL을 한 번 보냅니다. 번호별 잠금, 본문, 플랫폼 이력 기록이 같은 READ COMMITTED 트랜잭션에 있어야 합니다. SQL Editor, 개별 문장 실행, 자동 재시도는 사용하지 않습니다. 역할 체험은 기존 동기화 작업으로만 적용합니다.
+- 타임아웃, `NEWAVELY_MIGRATION_BUSY`, `NEWAVELY_MIGRATION_ALREADY_APPLIED`는 재시도 신호가 아닙니다. 기존 실행 종료 후 `supabase_migrations.schema_migrations`의 번호·이름·버전·저장된 SQL을 확인합니다. 단일 원문이면 SHA-256을 비교하고, 분할 저장이면 전체 문장을 대조합니다. 역할 체험은 `role_lab_sync.applied`의 번호·파일명·해시도 확인합니다. 실제 함수 정의·권한·스키마까지 일치하면 완료입니다. 충돌이나 불명확한 결과는 중단하고 조사합니다. 반영되지 않았고 롤백이 확인된 경우에만 다시 적용합니다.
+- 과거 136번까지는 소급 변경하지 않습니다. 과거 SQL이나 보호 구문을 우회한 실행은 차단되지 않습니다. 시스템 이력과 인덱스를 수정하지 않습니다. 이력 조회 권한이 없거나 격리 수준이 맞지 않으면 실행하지 않습니다. 빈 로컬 테스트 DB에서는 플랫폼 이력 테이블(version text, name text, statements text[])을 테스트 픽스처로 준비합니다. 신규 설치용 `db/schema.sql`에는 이 구문을 복사하지 않습니다.
+
 ## Test database migrations
 
 The isolated psql process uses `verify-full` with [Supabase's public CA](https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt) in `scripts/supabase-prod-ca-2021.crt`. Before rotation or expiry (April 26, 2031), verify the replacement via **Database Settings > SSL configuration** on the test project, update the CA and its test together, and confirm a read-only connection from Actions. Do not disable hostname verification.
