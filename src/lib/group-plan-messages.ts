@@ -1,5 +1,9 @@
 export const planKo = {
   planFullRoster: "전체 편성 명단",
+  planPractice: "순 편성 연습", planPracticeReset: "연습 초기화",
+  planPracticeNotice: "이 탭의 가상 명단만 바뀝니다. 실제 계정과 체험 계정은 변경되지 않습니다.",
+  planPracticeConfirm: "연습 내용을 지우고 2027년 예시 초안으로 돌아갈까요?",
+  planPracticeStorage: "연습 기록을 저장하거나 불러오지 못했습니다. 새로고침하면 변경이 사라질 수 있습니다.",
   planLiveTab: "{year}년 현재 편성", planNextTab: "{year}년 초안", planRevise: "변경 검토", planReconfirm: "변경 확정",
   planLiveHint: "변경 확정 전까지 현재 순과 권한은 그대로 유지됩니다.",
   planLiveDone: "현재 순 편성을 업데이트했습니다.", planDiscard: "변경 취소",
@@ -29,6 +33,10 @@ export const planKo = {
 
 export const planEn: Record<keyof typeof planKo, string> = {
   planFullRoster: "Full roster",
+  planPractice: "Group planning practice", planPracticeReset: "Reset practice",
+  planPracticeNotice: "Only the sample roster in this tab changes. Real and test accounts are unaffected.",
+  planPracticeConfirm: "Clear all practice changes and return to the sample 2027 draft?",
+  planPracticeStorage: "Practice history could not be saved or loaded. Refreshing may lose changes.",
   planLiveTab: "{year} live groups", planNextTab: "{year} draft", planRevise: "Review changes", planReconfirm: "Confirm changes",
   planLiveHint: "Assignments and access stay unchanged until you confirm.",
   planLiveDone: "Live groups updated.", planDiscard: "Discard edits",

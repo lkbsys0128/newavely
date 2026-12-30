@@ -1,3 +1,25 @@
+.practice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  max-width: 1120px;
+  margin: 0 auto 16px;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.practice small { display: block; color: var(--muted); line-height: 1.55; }
+.practice button {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent);
+  background: transparent;
+  border: 0;
+}
+.practice button:hover { background: var(--interaction-hover); }
 .page {
   width: 100%;
   max-width: 1120px;

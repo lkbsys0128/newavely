@@ -17,6 +17,7 @@ const operation = z.discriminatedUnion("action", [
 ]);
 
 export async function manageYear(input: z.input<typeof operation>): Promise<YearState | "stale" | "denied" | "error"> {
+  if (process.env.ROLE_LAB_ENABLED === "true") return "denied";
   const request = operation.safeParse(input);
   if (!request.success) return "error";
   const args = request.data;
@@ -39,6 +40,7 @@ export async function manageYear(input: z.input<typeof operation>): Promise<Year
 }
 
 export async function loadHistory(id: string): Promise<History | null> {
+  if (process.env.ROLE_LAB_ENABLED === "true") return null;
   if (!z.uuid().safeParse(id).success) return null;
   const { supabase, user } = await getRequestAuth();
   if (!user) return null;
@@ -47,6 +49,7 @@ export async function loadHistory(id: string): Promise<History | null> {
 }
 
 export async function loadYearAttendance(input: YearAttendanceRange): Promise<YearAttendance | null> {
+  if (process.env.ROLE_LAB_ENABLED === "true") return null;
   const request = z.object({ start: z.string().length(10), end: z.string().length(10) }).strict().safeParse(input);
   if (!request.success || !validYearAttendanceRange(request.data, pacificCalendarToday())) return null;
   const { supabase, user } = await getRequestAuth();
