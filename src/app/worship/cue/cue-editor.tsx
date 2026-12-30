@@ -1,10 +1,16 @@
 "use client";
 
-import { ChevronDown, Save } from "lucide-react";
-import { useState, useTransition, type FormEvent } from "react";
+import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
+import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { ChevronDown, GripVertical, Plus, Save, X } from "lucide-react";
+import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { formatClockTime } from "@/lib/clock-time";
-import { worshipCues, worshipCueRoles, type CueEdits, type CueRowEdit, type CueSettings, type CueSources } from "@/lib/worship-cue";
+import {
+  cueItemIds, cueLayoutLimit, worshipCues, worshipCueRoles,
+  type CueEdits, type CueLayoutItem, type CueRowEdit, type CueSettings, type CueSources,
+} from "@/lib/worship-cue";
 import { saveCueSettings } from "./actions";
 import css from "./cue.module.css";
 
@@ -14,9 +20,78 @@ const errors = {
   denied: "cueEditDenied",
   failed: "wwError",
 } as const;
+const instructionFields = [["mic", "cueMic", 80], ["screen", "cueScreen", 120], ["note", "cueNote", 500]] as const;
+type CueFields = Record<"title" | "seconds" | "mic" | "screen" | "note", string>;
+type Cue = ReturnType<typeof worshipCues>[number];
 
 function duration(seconds: number) {
   return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+}
+
+function fields(edit?: CueRowEdit & { title?: string }): CueFields {
+  return {
+    title: edit?.title ?? "", seconds: edit?.seconds === undefined ? "" : duration(edit.seconds),
+    mic: edit?.mic ?? "", screen: edit?.screen ?? "", note: edit?.note ?? "",
+  };
+}
+
+function rowEdit(row: CueFields): CueRowEdit {
+  const edit: CueRowEdit = {};
+  if (/^(?:[0-5]?[0-9]:[0-5][0-9]|60:00)$/.test(row.seconds.trim())) {
+    const [minutes, seconds] = row.seconds.split(":").map(Number);
+    edit.seconds = minutes * 60 + seconds;
+  }
+  for (const [field] of instructionFields) {
+    const value = row[field].trim();
+    if (value) edit[field] = value;
+  }
+  return edit;
+}
+
+function SortableCue({ cue, original, row, index, focusTitle, disabled, keyboardHelp, update, remove }: {
+  cue: Cue;
+  original?: Cue;
+  row: CueFields;
+  index: number;
+  focusTitle: boolean;
+  disabled: boolean;
+  keyboardHelp: string;
+  update: (field: keyof CueFields, value: string) => void;
+  remove: () => void;
+}) {
+  const { t, locale } = useLanguage();
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: cue.id, disabled });
+  const titleInput = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (focusTitle) titleInput.current?.focus(); }, [focusTitle]);
+  const label = cue.label || t(cue.title);
+
+  return <li ref={setNodeRef} className={css.sortableCue} data-dragging={isDragging || undefined}
+    style={{ transform: CSS.Translate.toString(transform), transition }}>
+    <button ref={setActivatorNodeRef} {...attributes} {...listeners} type="button" className={css.cueGrip} disabled={disabled}
+      aria-describedby={attributes["aria-describedby"]+" "+keyboardHelp} aria-label={t("cueMoveItem").replace("{item}", (index+1)+". "+label)}>
+      <GripVertical size={20} aria-hidden />
+    </button>
+    <details className={css.cueItemDetails} open={focusTitle || undefined}>
+      <summary><span>{label}</span><time dateTime={cue.start}>{formatClockTime(cue.start, locale, "cue")}</time><ChevronDown size={16} aria-hidden /></summary>
+      <div className={css.editFields}>
+        {!original && <label className={css.editWide}>{t("cueItemTitle")}
+          <input ref={titleInput} value={row.title} maxLength={100} onChange={event => update("title",event.target.value)} />
+        </label>}
+        {(!original || original.seconds > 0) && <label>{t("cueEditDuration")}
+          <input value={row.seconds} maxLength={5} placeholder={duration(original?.seconds ?? 0)}
+            onChange={event => update("seconds",event.target.value)} />
+        </label>}
+        {instructionFields.map(([field, labelKey, maxLength]) => {
+          const props = { value: row[field], maxLength, onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => update(field,event.target.value) };
+          if (field === "note") return <label className={css.editWide} key={field}>{t(labelKey)}<textarea {...props} rows={2} /></label>;
+          const placeholder = field === "mic" ? original?.mic : original?.screen && t(original.screen);
+          return <label key={field}>{t(labelKey)}<input {...props} placeholder={placeholder} /></label>;
+        })}
+      </div>
+    </details>
+    <button type="button" className={css.cueRemove} disabled={disabled}
+      aria-label={t("cueRemoveItem").replace("{item}",label)} onClick={remove}><X size={18} aria-hidden /></button>
+  </li>;
 }
 
 export function CueEditor({ source, settings, preview, onDirty, onCancel, onSave }: {
@@ -29,42 +104,62 @@ export function CueEditor({ source, settings, preview, onDirty, onCancel, onSave
 }) {
   const { t, locale } = useLanguage();
   const [pending, start] = useTransition();
-  const [error, setError] = useState<keyof typeof errors>();
-  const defaults = worshipCues({ ...source, cueSettings: undefined });
-  const current = worshipCues(source);
+  const [error, setError] = useState<keyof typeof errors | "missingTitle">();
   const { edits } = settings;
+  const defaults = worshipCues({ ...source, cueSettings: undefined });
+  const original = new Map(defaults.map(cue => [cue.id, cue]));
+  const initialLayout = edits.layout ?? cueItemIds;
+  const [order, setOrder] = useState(() => initialLayout.map(item => typeof item === "string" ? item : item.id));
+  const [rows, setRows] = useState<Record<string,CueFields>>(() => Object.fromEntries([
+    ...defaults.map(cue => [cue.id, fields(edits.rows?.[cue.title])] as const),
+    ...initialLayout.flatMap(item => typeof item === "string" ? [] : [[item.id, fields(item)] as const]),
+  ]));
+  const [time, setTime] = useState(edits.time ?? "");
+  const [restoring, setRestoring] = useState("");
+  const [added, setAdded] = useState<string>();
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 7 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const hidden = defaults.filter(cue => !order.includes(cue.id));
+  const atLimit = order.length >= cueLayoutLimit;
+  const layout = order.map((id): CueLayoutItem => original.has(id)
+    ? id as typeof cueItemIds[number]
+    : { id, title: rows[id].title.trim(), ...rowEdit(rows[id]) });
+  const currentRows: Record<string,CueRowEdit> = { ...edits.rows };
+  for (const cue of defaults) {
+    const entry = rowEdit(rows[cue.id]);
+    if (Object.keys(entry).length) currentRows[cue.title] = entry;
+    else delete currentRows[cue.title];
+  }
+  const sameAsDefault = layout.length === cueItemIds.length && layout.every((item,index) => item === cueItemIds[index]);
+  const current = worshipCues({ ...source, cueSettings: { ...settings, edits: { time: time || undefined, layout, rows: currentRows } } });
+
+  function add(id: string) {
+    if (atLimit || order.includes(id)) return;
+    const end = order.indexOf("cueEnd");
+    const position = end === -1 ? order.length : end;
+    setOrder([...order.slice(0,position), id, ...order.slice(position)]);
+    onDirty();
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    const form = new FormData(event.currentTarget);
-    const value = (key: string) => String(form.get(key) ?? "").trim();
-    const draft: CueEdits = {};
-    const time = value("time");
-    if (time) draft.time = time;
-    const rows: Record<string, CueRowEdit> = { ...edits.rows };
-    for (const cue of defaults) {
-      const entry: CueRowEdit = {};
-      const rawDuration = value(cue.title + ":seconds");
-      if (rawDuration) {
-        if (!/^(?:[0-5]?[0-9]:[0-5][0-9]|60:00)$/.test(rawDuration)) {
-          setError("invalid");
-          return;
-        }
-        const [minutes, seconds] = rawDuration.split(":").map(Number);
-        entry.seconds = minutes * 60 + seconds;
-      }
-      for (const field of ["mic", "screen", "note"] as const) {
-        const text = value(cue.title + ":" + field);
-        if (text) entry[field] = text;
-      }
-      if (Object.keys(entry).length) rows[cue.title] = entry;
-      else delete rows[cue.title];
+    if (layout.some(item => typeof item !== "string" && !item.title)) {
+      setError("missingTitle");
+      return;
     }
-    if (Object.keys(rows).length) draft.rows = rows;
+    if (order.some(id => rows[id].seconds.trim() && rowEdit(rows[id]).seconds === undefined)) {
+      setError("invalid");
+      return;
+    }
+    const form = new FormData(event.currentTarget);
+    const draft: CueEdits = {};
+    if (time) draft.time = time;
+    if (Object.keys(currentRows).length) draft.rows = currentRows;
+    if (!sameAsDefault) draft.layout = layout;
     const guides: Record<string, string> = {};
     for (const { guide } of Object.values(worshipCueRoles)) {
-      const text = value(guide);
+      const text = String(form.get(guide) ?? "").trim();
       if (text) guides[guide] = text;
     }
     if (Object.keys(guides).length) draft.guides = guides;
@@ -74,7 +169,9 @@ export function CueEditor({ source, settings, preview, onDirty, onCancel, onSave
       try {
         const result = preview
           ? { version: settings.version + 1, edits: draft, editable: true }
-          : await saveCueSettings({ day: source.day, version: settings.version, edits: draft });
+          : await saveCueSettings({ day: source.day, version: settings.version, edits: {
+            ...draft, ...(settings.edits.layout && sameAsDefault ? { layout: null } : {}),
+          } });
         if (typeof result === "string") setError(result);
         else onSave(result);
       } catch {
@@ -83,51 +180,64 @@ export function CueEditor({ source, settings, preview, onDirty, onCancel, onSave
     });
   }
 
-  return <form className={css.editor} onChange={onDirty} onSubmit={submit} aria-labelledby="cue-editor-title">
+  return <form className={css.editor} onSubmit={submit} aria-labelledby="cue-editor-title" data-editor-active="true">
     <h2 id="cue-editor-title">{t("cueEdit")}</h2>
     <p>{t("cueEditScope")}</p>
     <fieldset disabled={pending}>
       <label className={css.editStart}>
         <span>{t("cueEditStart")}</span>
-        <input name="time" type="time" defaultValue={edits.time ?? ""} />
+        <input type="time" value={time} onChange={event => { setTime(event.target.value); onDirty(); }} />
         <small>{t("cueEditDefault").replace("{value}", formatClockTime(source.time || "14:00", locale, "cue"))}</small>
       </label>
-      {defaults.map((cue, index) => {
-        const row = edits.rows?.[cue.title];
-        return <details className={css.editRow} key={cue.title}>
-          <summary>
-            <span>{t(cue.title)}</span>
-            <time dateTime={current[index].start}>{formatClockTime(current[index].start, locale, "cue")}</time>
-            <ChevronDown size={16} aria-hidden />
-          </summary>
-          <div className={css.editFields}>
-            {cue.seconds > 0 && <label>
-              {t("cueEditDuration")}
-              <input name={cue.title + ":seconds"} placeholder={duration(cue.seconds)} maxLength={5}
-                defaultValue={row?.seconds === undefined ? "" : duration(row.seconds)} />
-            </label>}
-            <label>{t("cueMic")}
-              <input name={cue.title + ":mic"} maxLength={80} placeholder={cue.mic} defaultValue={row?.mic} />
-            </label>
-            <label>{t("cueScreen")}
-              <input name={cue.title + ":screen"} maxLength={120} placeholder={cue.screen && t(cue.screen)} defaultValue={row?.screen} />
-            </label>
-            <label className={css.editWide}>{t("cueNote")}
-              <textarea name={cue.title + ":note"} rows={2} maxLength={500} defaultValue={row?.note} />
-            </label>
-          </div>
-        </details>;
-      })}
+      <div className={css.cueOrderBar}>
+        <h3>{t("cueRun")}</h3>
+        <button type="button" className="secondary-button" disabled={atLimit} onClick={() => {
+          const id = "custom-"+crypto.randomUUID();
+          setRows(previous => ({ ...previous, [id]: fields() }));
+          setAdded(id);
+          add(id);
+        }}><Plus size={16} aria-hidden />{t("cueAddItem")}</button>
+      </div>
+      <p id="cue-order-instructions" className={css.cueOrderHint}>{t("cueOrderHint")}</p>
+      {atLimit && <p className={css.cueOrderHint}>{t("cueOrderLimit").replace("{count}",String(cueLayoutLimit))}</p>}
+      {hidden.length > 0 && <div className={css.restoreRow}>
+        <select aria-label={t("cueRestoreItem")} value={restoring} onChange={event => setRestoring(event.target.value)}>
+          <option value="">{t("cueHiddenItems")}</option>
+          {hidden.map(cue => <option value={cue.id} key={cue.id}>{t(cue.title)}</option>)}
+        </select>
+        <button type="button" className="secondary-button" disabled={!restoring || atLimit}
+          onClick={() => { add(restoring); setRestoring(""); }}>{t("cueRestoreItem")}</button>
+      </div>}
+      <DndContext id="cue-order-editor" sensors={sensors} collisionDetection={closestCenter}
+        accessibility={{ screenReaderInstructions: { draggable: t("cueOrderKeyboard") } }}
+        onDragEnd={({ active, over }) => {
+          if (!over || active.id === over.id) return;
+          setOrder(arrayMove(order, order.indexOf(String(active.id)), order.indexOf(String(over.id))));
+          onDirty();
+        }}>
+        <SortableContext items={order} strategy={verticalListSortingStrategy}>
+          <ol className={css.cueOrderList} aria-label={t("cueRun")}>
+            {current.map((cue,index) => <SortableCue key={cue.id} cue={cue} original={original.get(cue.id)} row={rows[cue.id]}
+              index={index} focusTitle={added === cue.id} disabled={pending} keyboardHelp="cue-order-instructions"
+              update={(field,value) => {
+                setRows(previous => ({ ...previous, [cue.id]: { ...previous[cue.id], [field]: value } }));
+                onDirty();
+              }}
+              remove={() => { setOrder(previous => previous.filter(id => id !== cue.id)); onDirty(); }} />)}
+          </ol>
+        </SortableContext>
+      </DndContext>
+      {current.length === 0 && <p className={css.emptyCue}>{t("cueEmptyOrder")}</p>}
       <details className={css.editRow}>
         <summary><span>{t("cueFocusGuide")}</span><ChevronDown size={16} aria-hidden /></summary>
         <div className={css.editFields}>
           {Object.values(worshipCueRoles).map(({ guide, label }) => <label className={css.editWide} key={guide}>
             {t(label)}
-            <textarea name={guide} rows={2} maxLength={500} placeholder={t(guide)} defaultValue={edits.guides?.[guide]} />
+            <textarea name={guide} rows={2} maxLength={500} placeholder={t(guide)} defaultValue={edits.guides?.[guide]} onChange={onDirty} />
           </label>)}
         </div>
       </details>
-      {error && <p role="alert">{t(errors[error])}</p>}
+      {error && <p role="alert">{t(error === "missingTitle" ? "cueItemTitleRequired" : errors[error])}</p>}
       <div className={css.editActions}>
         <button type="button" className="secondary-button" onClick={onCancel}>{t("worshipMusicCancel")}</button>
         <button type="submit" className="primary-button"><Save size={16} aria-hidden />{t(pending ? "cueEditSaving" : "cueEditSave")}</button>
