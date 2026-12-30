@@ -2,7 +2,7 @@ import type { AttendanceManager } from "@/components/dashboard";
 
 type AttendanceProps = Parameters<typeof AttendanceManager>[0];
 
-export function makeAttendanceDesignFixture(welcome: boolean, eventId?: string): AttendanceProps {
+export function makeAttendanceDesignFixture(welcome: boolean, eventId?: string, staff = false): AttendanceProps {
   const latestDate = "2026-12-13";
   const attendanceEvents = [latestDate, "2026-12-06", "2026-11-29"].flatMap((eventDate, week) => [
     { id: `worship-${week}`, title: "주일 예배", eventDate },
@@ -22,7 +22,7 @@ export function makeAttendanceDesignFixture(welcome: boolean, eventId?: string):
     })),
   }));
   return {
-    user: { id: "fixture-viewer", name: "미리보기 계정", email: "", role: welcome ? "welcome" : "admin" },
+    user: { id: "fixture-viewer", name: "미리보기 계정", email: "", role: welcome ? "welcome" : staff ? "staff" : "admin" },
     members, groups: [group], attendanceDate: selected?.eventDate ?? latestDate,
     attendanceTitle: selected?.title ?? "주일 예배", attendanceEventId: selected?.id,
     attendanceEvents,

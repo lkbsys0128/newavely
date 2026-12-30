@@ -12904,6 +12904,43 @@ revoke all on function public.save_attendance_reason(uuid,uuid[],text,date,date)
 grant execute on function public.save_attendance_reason(uuid,uuid[],text,date,date),
   public.delete_attendance_session(uuid) to authenticated;
 
+-- 146_staff_attendance_delete_visibility.sql
+-- Only return the staff member's own eligibility, never other groups' data.
+-- delete_attendance_session (143) rechecks under lock, even after a positive result.
+create function public.staff_can_delete_attendance_session(p_event_id uuid)
+returns boolean language plpgsql stable security definer set search_path='' as $$
+declare
+  actor public.members%rowtype;
+  pair uuid[];
+  lab boolean := to_regclass('role_lab_sync.applied') is not null;
+begin
+  select * into actor from public.members where auth_user_id=auth.uid()
+    and role='staff' and status in ('active','care');
+  if actor.id is null or exists(select from public.deleted_auth_users where auth_user_id=auth.uid())
+    or (lab and actor.custom_fields->>'role_lab' is distinct from 'true')
+  then return false; end if;
+
+  select array_agg(e.id) into pair
+  from public.attendance_events chosen
+  join public.attendance_events e on e.event_date=chosen.event_date
+  where chosen.id=p_event_id and chosen.title in ('주일 예배','순모임')
+    and e.title in ('주일 예배','순모임')
+  having bool_and(e.created_by_member_id is not distinct from actor.id);
+
+  return pair is not null
+    and not exists(select from app_private.gatherings where event_id=any(pair))
+    and not exists(
+      select from public.attendance_records r join public.members m on m.id=r.member_id
+      where r.event_id=any(pair) and (
+        (lab and m.custom_fields->>'role_lab' is distinct from 'true') or
+        not (coalesce(m.group_id=actor.group_id,false)
+          or exists(select from public.groups where id=m.group_id and leader_member_id=actor.id))
+      )
+    );
+end $$;
+revoke all on function public.staff_can_delete_attendance_session(uuid) from public,anon,authenticated,service_role;
+grant execute on function public.staff_can_delete_attendance_session(uuid) to authenticated;
+
 -- 144_worship_cue_order.sql
 -- Validate the optional running order without giving clients direct table access.
 create function app_private.valid_worship_cue_layout(p_layout jsonb)

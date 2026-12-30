@@ -309,7 +309,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
       { id: "instagram", title: "뉴웨이브 인스타그램", description: "함께하는 일상의 순간들", url: "https://instagram.com/ccsnewave", iconKey: "instagram" },
     ]} /></main>;
   if (view === "attendance") return <main className="main-content management-content"><AttendanceManager
-    {...makeAttendanceDesignFixture(state === "welcome", eventId)} /></main>;
+    {...makeAttendanceDesignFixture(state === "welcome", eventId, state === "staff")} /></main>;
   if (view === "groups") return <main className="main-content management-content"><GroupsPageContent
     user={{ id: "design-preview", name: "미리보기", email: "preview@example.com", role: state === "staff" ? "staff" : "admin" }}
     {...makeGroupFixture(state === "staff")} /></main>;

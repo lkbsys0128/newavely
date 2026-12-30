@@ -7,6 +7,8 @@ import { migrationGuard } from "../scripts/migration-guard.mjs";
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const file = "143_attendance_reason_delete.sql";
 const migration = read("db/" + file);
+const visibilityFile = "146_staff_attendance_delete_visibility.sql";
+const visibility = read("db/" + visibilityFile);
 const schema = read("db/schema.sql");
 
 test("attendance RPCs enforce scope, preserve paired records and audit atomically without client writes", {timeout:90000}, async () => {
@@ -16,6 +18,7 @@ test("attendance RPCs enforce scope, preserve paired records and audit atomicall
   const reason = (target,events,note="test",start=null,end=null) =>
     db.query("select public.save_attendance_reason($1,$2::uuid[],$3,$4,$5)",[target,events,note,start,end]);
   const remove = event => db.query("select public.delete_attendance_session($1)",[event]);
+  const visible = async event => (await db.query("select public.staff_can_delete_attendance_session($1) as ok",[event])).rows[0].ok;
   try {
     assert.ok(schema.includes(migration.slice(migrationGuard(file).length).trim()));
     await db.exec(`
@@ -28,6 +31,8 @@ test("attendance RPCs enforce scope, preserve paired records and audit atomicall
     await db.exec(read("test/sql/storage-fixture.sql"));
     await db.exec(schema.slice(0,schema.indexOf(read("db/127_group_years.sql"))));
     await db.transaction(tx=>tx.exec(migration));
+    assert.ok(schema.includes(visibility.slice(migrationGuard(visibilityFile).length).trim()));
+    await db.transaction(tx=>tx.exec(visibility));
     await db.query("insert into groups(id,name) values ($1,'A'),($2,'B')",[a,b]);
     for (const [id,role,gid] of [[admin,"admin",a],[staff,"staff",a],[assistant,"assistant",a],[student,"member",a],[other,"member",b]]) {
       await db.query("insert into auth.users(id) values ($1)",[id]);
@@ -36,16 +41,18 @@ test("attendance RPCs enforce scope, preserve paired records and audit atomicall
     await db.query(`insert into attendance_events(id,title,event_date,created_by_member_id) values
       ($1,'주일 예배','2026-12-06',$4),($2,'순모임','2026-12-06',$4),($3,'순모임','2026-12-13',$4)`,[worship,group,next,staff]);
     await db.exec("revoke insert,update,delete on attendance_records,attendance_events from authenticated");
-    for (const fn of ["save_attendance_reason(uuid,uuid[],text,date,date)","delete_attendance_session(uuid)"]) {
+    for (const fn of ["save_attendance_reason(uuid,uuid[],text,date,date)","delete_attendance_session(uuid)","staff_can_delete_attendance_session(uuid)"]) {
       for (const role of ["anon","authenticated","service_role"]) {
         assert.equal((await db.query("select has_function_privilege($1::name,$2::text,'execute') as ok",[role,fn])).rows[0].ok,role==="authenticated");
       }
     }
     await as(student);
+    assert.equal(await visible(worship),false);
     await assert.rejects(reason(student,[group]),/attendance_denied/);
     await assert.rejects(remove(group),/attendance_denied/);
     for (const id of [staff,assistant]) {
       await as(id);
+      assert.equal(await visible(worship),id===staff);
       await assert.rejects(reason(other,[group]),/attendance_denied/);
       await reason(student,[group],"first");
       await reason(student,[group,next],"edited","2026-12-06","2026-12-13");
@@ -53,15 +60,37 @@ test("attendance RPCs enforce scope, preserve paired records and audit atomicall
       await assert.rejects(reason(student,[next],"bad","2026-12-06","2026-12-06"),/invalid_attendance/);
     }
     await assert.rejects(remove(group),/attendance_denied/);
+    await as(staff);
+    assert.equal(await visible(worship),true);
+    assert.equal(await visible(group),true);
+    assert.equal(await visible(crypto.randomUUID()),false);
+    await db.exec("reset role");
+    await db.query("update attendance_events set created_by_member_id=$1 where id=$2",[admin,group]);
+    await as(staff);
+    assert.equal(await visible(worship),false);
+    await assert.rejects(remove(worship),/attendance_denied/);
+    await db.exec("reset role");
+    await db.query("update attendance_events set created_by_member_id=$1 where id=$2",[staff,group]);
     await as(admin);
     await reason(other,[worship],"other");
     await as(staff);
+    assert.equal(await visible(group),false);
+    assert.equal(await visible(worship),false);
+    assert.equal(await visible(next),true);
     await assert.rejects(remove(group),/attendance_denied/);
     await db.exec("reset role");
     const records=async()=> (await db.query("select status,note from attendance_records order by note")).rows;
     const expected=["edited","edited","other"].map(note=>({status:"excused",note}));
     assert.deepEqual(await records(),expected);
     await db.exec("create schema role_lab_sync; create table role_lab_sync.applied(version int)");
+    await as(staff);
+    assert.equal(await visible(next),false);
+    await db.exec("reset role; update members set custom_fields=jsonb_build_object('role_lab',true) where role='staff'");
+    await as(staff);
+    assert.equal(await visible(next),false);
+    await db.exec("reset role; update members set custom_fields=jsonb_build_object('role_lab',true) where role='member'");
+    await as(staff);
+    assert.equal(await visible(next),true);
     await as(admin);
     await assert.rejects(reason(student,[group]),/attendance_denied/);
     await assert.rejects(remove(group),/attendance_denied/);
@@ -85,5 +114,15 @@ test("attendance RPCs enforce scope, preserve paired records and audit atomicall
     assert.deepEqual(await records(),expected.slice(0,1));
     assert.equal((await db.query("select count(*)::int n from audit_logs where action='attendance.reason.update'")).rows[0].n,7);
     assert.equal((await db.query("select metadata from audit_logs where action='attendance_event.delete'")).rows[0].metadata.deletedEventIds.length,2);
+    await db.query(`insert into app_private.gatherings(event_id,group_id,event_date,closes_at,expires_at,code_hash)
+      values($1,$2,'2026-12-13',now(),now()+interval '7 days','test')`,[next,a]);
+    await as(staff);
+    assert.equal(await visible(next),false);
+    await assert.rejects(remove(next),/attendance_linked_gathering/);
+    await db.exec("reset role; delete from app_private.gatherings");
+    await as(staff);
+    assert.equal(await visible(next),true);
+    await remove(next);
+    assert.equal(await visible(next),false);
   } finally { await db.close(); }
 });
