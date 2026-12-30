@@ -11,6 +11,8 @@ test("install metadata uses the current origin and launches the existing home", 
   assert.equal(manifest.start_url, "/");
   assert.equal(manifest.scope, "/");
   assert.equal(manifest.display, "standalone");
+  assert.equal(manifest.background_color, "#faf9f6");
+  assert.equal(manifest.theme_color, manifest.background_color);
   assert.equal(manifest.prefer_related_applications, false);
   assert.equal(manifest.name, "Newavely");
   assert.equal(manifest.short_name, "Newavely");

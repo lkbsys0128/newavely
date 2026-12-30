@@ -19,7 +19,7 @@ export function preferredTheme(keys: typeof themeKeys, preview: boolean, session
       if (!holiday || localStorage.getItem(keys.override) === phase) return saved;
     }
   } catch { /* Storage can be disabled by the browser. */ }
-  return holiday ? phase : "dark";
+  return holiday ? phase : "light";
 }
 
 export function themeBootstrapScript() {

@@ -36,8 +36,8 @@ function calendarScene(date: Date, preference: SeasonalPreference, config: typeo
   const seattleDate = `${part("year")}-${part("month")}-${part("day")}`;
   const { start, eve, dawn } = config.newYear;
   const newYear = preview ?? (seattleDate >= start && seattleDate <= eve ? "eve" : seattleDate === dawn ? "dawn" : "none");
-  // The daily color scheme is independent of the setting for decorative artwork.
-  const holidayScheme = newYear === "dawn" ? "light" : newYear === "eve" ? "dark" : "none";
+  // Only the January 1 reset or an explicit preview can override the saved theme.
+  const holidayScheme = newYear === "dawn" ? "light" : preview === "eve" ? "dark" : "none";
   if (!preview && preference === "off") return { season: "none", newYear: "none", holidayScheme, seattleDate } as const;
   // Both holiday scenes share the winter waterfront, including on January 1.
   const season = preference === "on" || newYear !== "none" ? config.defaultTheme

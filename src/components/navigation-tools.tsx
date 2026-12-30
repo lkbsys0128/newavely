@@ -44,6 +44,8 @@ function NavigationTools({ initialTextSize, canManageSeasonal, expanded, onToggl
 
   return (
     <section className="nav-preferences" aria-labelledby="nav-preferences-title" lang={locale}>
+      {/* React hoists the active color into the document head across navigation. */}
+      <meta name="theme-color" content={theme === "dark" ? "#14161a" : "#faf9f6"} />
       <button className="nav-preferences-toggle" type="button" onClick={onToggle} aria-expanded={expanded}
         aria-controls="nav-preferences-controls" aria-labelledby="nav-preferences-title" aria-describedby="nav-preferences-summary">
         <Settings2 size={18} aria-hidden="true" />

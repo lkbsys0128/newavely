@@ -12,7 +12,7 @@ function applyTheme(theme: Theme) {
 }
 
 export function useThemeSetting() {
-  const [theme, setTheme] = useState<Theme>("dark");
+  const [theme, setTheme] = useState<Theme>("light");
 
   const sessionChoice = useRef<{ theme: Theme; phase?: string } | undefined>(undefined);
 
