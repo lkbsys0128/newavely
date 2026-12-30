@@ -66,3 +66,8 @@ node --test test/approved-slide*.test.mjs src/app/worship/announcements/*.test.m
 ## 비용과 검증 범위
 
 Preview 배포에서 실제 메일, 미리캔버스 사본 및 Storage 쓰기는 별도 검증 대상이다. 기존 30초 상태 조회 주기를 유지하며 활성 작업을 보고 있는 탭당 10분 약 20회다. 서식 목록 최초 요청 시 비공개 JSON 읽기 한 번이 추가된다. Edge에서 검증 후 파일을 저장하고 재다운로드한다. Vercel CPU 사용량과 실제 SMTP 지연은 측정하지 않았다.
+
+## 머지 및 배포 확인
+
+- PR의 모든 검사와 Preview 배포가 성공하더라도, `Validate` 로그의 `LAB_PR_BASE`가 머지 직전 main의 실제 HEAD와 정확히 일치할 때만 머지한다. 실행 도중 main이 갱신되면 최신 main과 제안된 머지 결과를 대상으로 새 검사를 실행한다. 오래된 성공 상태를 재사용하지 않는다.
+- 코드 배포 성공은 운영 DB의 137번 적용 또는 운영 광고 제작 활성화 승인이 아니다. 운영 DB와 라우트는 별도 검토 전까지 변경·활성화하지 않는다.
