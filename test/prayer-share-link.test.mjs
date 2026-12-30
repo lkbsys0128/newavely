@@ -15,8 +15,8 @@ test("bulletin sharing uses the stable public page, not an expiring image URL", 
   const share = readFileSync(new URL("../src/components/prayer-share.tsx", import.meta.url), "utf8");
   const bulletin = readFileSync(new URL("../src/components/bulletin-page.tsx", import.meta.url), "utf8");
   assert.equal(BulletinShare().props.buildLink("https://preview.example.org"), "https://preview.example.org/bulletin");
-  assert.match(bulletin, /bulletin && \(imageUrl \|\| bulletin.content\) && bulletin.event_date === latestDate \? <BulletinShare \/>/);
-  assert.match(share, /setUrl\(buildLink\(window.location.origin\)\)/);
+  assert.match(bulletin, /bulletin.published !== false.*bulletin.event_date === latestDate \? <BulletinShare text=/);
+  assert.match(share, /buildLink\?\.\(window.location.origin\)/);
 });
 
 test("prayer sharing always targets the canonical latest page, even from history or preview", () => {
@@ -34,7 +34,7 @@ test("copy control handles success and denied clipboard access without changing 
   assert.match(ui, /meeting && !editorActive && !error/);
   assert.match(ui, /editorActive = editing \|\| creating \|\| regenerating/);
   const share = read("../src/components/prayer-share.tsx");
-  assert.match(share, /await navigator.clipboard.writeText\(url\)/);
+  assert.match(share, /await navigator.clipboard.writeText\(copyValue\)/);
   assert.match(share, /setCopyState\("failed"\)/);
   assert.match(share, /readOnly value=\{url\}/);
   assert.match(share, /aria-haspopup="dialog"/);

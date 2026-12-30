@@ -1,5 +1,7 @@
 "use client";
 
+import { PageShare } from "@/components/prayer-share";
+
 
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
@@ -495,7 +497,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
       {finalScript && (!editor || !open) && <div className={css.finalReader}>
         <div className={css.hostToolbar}>
           <span>{t("mcLive")}</span>
-          <CopyScript text={finalScript}/>
+          {preview ? <CopyScript text={finalScript}/> : <PageShare labelled title={t("wwScriptText")} description={t("shareInternal")} text={finalScript} buildLink={origin=>new URL(worshipHref(worshipTaskView("script"),day),origin).href} />}
           {editor && isCurrent && <button type="button" className={css.hostAction} disabled={busy}
             onClick={()=>toggle("script")}>{t("mcEdit")}</button>}
           <ScriptReader text={finalScript}/>

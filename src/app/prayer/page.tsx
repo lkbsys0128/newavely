@@ -82,7 +82,7 @@ export default async function PrayerPage({ searchParams }: { searchParams: Promi
   return <main className="main-content prayer-page">
     <PrayerMeetingPage key={`${meeting?.id ?? (creating ? "new" : "empty")}:${meeting?.version ?? 0}:${editingRequested}:${regenerating}:${params.mode}`}
     initialCreationMode={params.mode === "manual" ? "manual" : params.mode === "ai" && generationEnabled ? "ai" : undefined}
-    meeting={meeting} viewer={spaceEnabled && !error ? viewer : undefined} isAdmin={isAdmin} leaders={leaders} history={history} canEdit={canEdit && !error} creating={creating} today={today}
+    meeting={meeting} shareLatest={!canEdit || typeof params.id !== "string"} viewer={spaceEnabled && !error ? viewer : undefined} isAdmin={isAdmin} leaders={leaders} history={history} canEdit={canEdit && !error} creating={creating} today={today}
     page={page} count={count} error={error} generationEnabled={generationEnabled} editingRequested={editingRequested} regenerating={regenerating} />
     {isAdmin && !creating && !editingRequested && !regenerating ? <PrayerApiUsage /> : null}</main>;
 }

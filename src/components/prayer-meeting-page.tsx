@@ -9,6 +9,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Plus, Pencil, Sparkles, RefreshCw, Save, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { prayerShareText } from "@/lib/content-share-text";
 import { PrayerShare } from "@/components/prayer-share";
 import { ActionOptions, EditOptions } from "@/components/action-tools";
 import { PrayerMasthead, PrayerProgram, type SharingHandle } from "@/components/prayer-program";
@@ -31,9 +32,9 @@ import { formatPrayerDate, serializePrayerEntry, type PrayerMeeting, type Prayer
 
 const PrayerGenerationPanel = dynamic(() => import("@/components/prayer-generation-panel").then((module) => module.PrayerGenerationPanel));
 
-type Props = { meeting: PrayerMeeting | null; history: PrayerSummary[]; canEdit: boolean; creating: boolean; today: string; page: number; count: number; error: string; generationEnabled?: boolean; editingRequested?: boolean; regenerating?: boolean; initialCreationMode?: "ai" | "manual" };
+type Props = { shareLatest?: boolean; meeting: PrayerMeeting | null; history: PrayerSummary[]; canEdit: boolean; creating: boolean; today: string; page: number; count: number; error: string; generationEnabled?: boolean; editingRequested?: boolean; regenerating?: boolean; initialCreationMode?: "ai" | "manual" };
 
-export function PrayerMeetingPage({ meeting, viewer, isAdmin = false, leaders = [], history, canEdit, creating, today, page, count, error, generationEnabled = false, editingRequested = false, regenerating = false, initialCreationMode }: Props & { leaders?: PrayerLeader[]; viewer?: Viewer; isAdmin?: boolean }) {
+export function PrayerMeetingPage({ meeting, shareLatest = false, viewer, isAdmin = false, leaders = [], history, canEdit, creating, today, page, count, error, generationEnabled = false, editingRequested = false, regenerating = false, initialCreationMode }: Props & { leaders?: PrayerLeader[]; viewer?: Viewer; isAdmin?: boolean }) {
   const { t, locale } = useLanguage();
   const router = useRouter();
   const sharing = useRef<SharingHandle>(null);
@@ -81,7 +82,7 @@ export function PrayerMeetingPage({ meeting, viewer, isAdmin = false, leaders = 
     }
   }
   const commands = <div className="prayer-commands">
-        {meeting && !editorActive && !error ? <PrayerShare /> : null}
+        {meeting && !editorActive && !error ? <PrayerShare text={shareLatest ? prayerShareText(meeting.event_date,meeting.entries,t("prayer")) : undefined} /> : null}
         {canEdit && !editorActive ? <>
           <ActionOptions label={t("newPrayer")} icon={<Plus size={20} aria-hidden="true" />}>
             {generationEnabled ? <Link href="/prayer?new=1&mode=ai"><Sparkles size={17} />{t("createAi")}</Link> : null}
