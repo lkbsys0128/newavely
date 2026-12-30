@@ -25,7 +25,7 @@ test("first paint and active page agree at Seattle midnight on each campaign day
     for (const preference of ["auto", "on", "off"]) {
       const scene = resolveSeasonalScene(new Date(instant), preference);
       assert.equal(scene.newYear, preference === "off" ? "none" : expected, instant);
-      assert.equal(scene.holidayScheme, expected === "dawn" ? "light" : expected === "eve" ? "dark" : "none", instant);
+      assert.equal(scene.holidayScheme, expected === "dawn" ? "light" : "none", instant);
       const dataset = {};
       vm.runInNewContext(seasonalBootstrapScript(preference), {
         document: { documentElement: { dataset } }, Intl,
@@ -36,7 +36,7 @@ test("first paint and active page agree at Seattle midnight on each campaign day
   }
 });
 
-test("the member date follows Seattle midnight within a single night scene", () => {
+test("the member date follows Seattle midnight within the year-end period", () => {
   for (const preference of ["auto", "off"]) {
     const before = resolveSeasonalScene(new Date("2026-12-30T07:59:59Z"), preference);
     const after = resolveSeasonalScene(new Date("2026-12-30T08:00:00Z"), preference);
@@ -54,7 +54,7 @@ test("a personal opt-out or a sermon reader suppresses the greeting from first p
       Date: class extends Date { constructor() { super("2026-12-31T12:00Z"); } },
       localStorage: { getItem: () => personal },
     });
-    assert.deepEqual(dataset, { season: "none", newYear: "none", holidayScheme: "dark", seattleDate: "2026-12-31" });
+    assert.deepEqual(dataset, { season: "none", newYear: "none", holidayScheme: "none", seattleDate: "2026-12-31" });
   }
 });
 
