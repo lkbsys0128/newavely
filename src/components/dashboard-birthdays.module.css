@@ -1,9 +1,7 @@
 .section {
-  --birthday-wash: color-mix(in srgb, var(--highlight-ink) 8%, var(--surface));
-  --birthday-date: color-mix(in srgb, var(--highlight-ink) 11%, var(--surface));
   border: 1px solid var(--line);
-  border-radius: var(--radius-surface);
-  background: var(--surface);
+  border-radius: var(--radius-control);
+  background: var(--control-face);
   color: var(--ink);
 }
 
@@ -16,7 +14,7 @@
   border-block-end: 1px solid var(--line);
   border-start-start-radius: inherit;
   border-start-end-radius: inherit;
-  background: linear-gradient(110deg, var(--birthday-wash), var(--surface));
+  background: var(--surface);
 }
 
 .section .header h2 {
@@ -69,8 +67,8 @@
   align-content: center;
   gap: 1px;
   min-height: 54px;
-  border-radius: 8px;
-  background: var(--birthday-date);
+  border-radius: var(--radius-control);
+  background: var(--soft);
   color: var(--highlight-ink);
 }
 
@@ -125,7 +123,7 @@
     flex-wrap: wrap;
     column-gap: 6px;
     row-gap: 2px;
-    min-height: 49px;
+    min-height: 53px;
     padding: 8px 10px;
   }
 
@@ -140,7 +138,7 @@
   .compact .header h2 svg { width: 16px; height: 16px; }
   .compact .count { border: 0; padding: 0; font-size: .75rem; }
   .compact .list { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 10px; }
-  .compact .list > li { grid-template-columns: 38px minmax(0, 1fr); gap: 8px; padding-block: 8px; }
+  .compact .list > li { grid-template-columns: 38px minmax(0, 1fr); gap: 8px; padding-block: 12px; }
   .compact .list > li + li { border-block-start: 1px solid var(--line); }
   .compact .date { min-height: 39px; }
   .compact .day { font-size: 1rem; }

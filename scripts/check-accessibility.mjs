@@ -2,12 +2,24 @@ import { chromium } from "playwright-core";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { createInterface } from "node:readline";
+import { appModuleLoader } from "../test/helpers/load-app-module.mjs";
 
 const require = createRequire(import.meta.url);
 const host = "127.0.0.1";
 const port = "3477";
 const base = "http://" + host + ":" + port;
 const theme = process.argv.includes("--light") ? "light" : "dark";
+const { themeKeys } = appModuleLoader()("src/lib/theme-preference.ts");
+
+// Use the same clock as the server for date-based reports. Opt in to the
+// requested theme even on the day the New Year light default takes effect.
+function setAuditTheme(page) {
+  return page.addInitScript(({ keys, value }) => {
+    localStorage.setItem(keys.preference, value);
+    localStorage.setItem(keys.override, "light");
+  }, { keys: themeKeys, value: theme });
+}
+
 const routes = [
   ...["home", "member-home", "profile", "member-space", "public-links", "prayer-reader",
     "prayer", "prayer-generation", "bulletin-december", "bulletin-calendar", "bulletin",
@@ -35,10 +47,9 @@ async function checkNamedContent(page, path, issues) {
 }
 
 // A scrollable child or a fixed action can clip content without overflowing the document.
-async function checkDesktopLayout(browser) {
+async function checkLargeTextLayout(browser) {
   const page = await browser.newPage({ colorScheme: theme, reducedMotion: "reduce" });
-  await page.clock.setFixedTime(new Date("2026-12-25T20:00:00Z"));
-  await page.addInitScript(value => localStorage.setItem("newavely-theme", value), theme);
+  await setAuditTheme(page);
   await page.context().addCookies([
     { url: base, name: "newavely-locale", value: "en" },
     { url: base, name: "newavely-text-size", value: "large" },
@@ -46,6 +57,8 @@ async function checkDesktopLayout(browser) {
   await page.route("**/*", localOnly);
   try {
     for (const [width, view, selector] of [
+      [320, "bulletin-december", ".web-bulletin-reader-nav[data-section-tabs] > button"],
+      [320, "members", ".member-filter-search input"],
       [1024, "members", "#member-list .table-wrap"],
       [1024, "attendance&eventId=worship-0", ".combined-events .snapshot-status-button"],
       [1440, "prayer-usage", ".prayer-usage-scroll"],
@@ -58,7 +71,23 @@ async function checkDesktopLayout(browser) {
       await elements.first().waitFor({ state: "visible" });
       await page.evaluate(() => document.fonts.ready);
       if (await elements.evaluateAll(nodes => nodes.some(el => el.scrollWidth > el.clientWidth + 1))) {
-        throw new Error("Desktop content clipped: " + view + " " + selector);
+        throw new Error("Content clipped at " + width + "px: " + view + " " + selector);
+      }
+      if (view === "bulletin-december") {
+        const broken = await elements.evaluateAll(tabs => tabs.some(tab => {
+          const label = tab.querySelector("span");
+          const rect = tab.getBoundingClientRect();
+          return !label || label.offsetHeight > parseFloat(getComputedStyle(label).lineHeight) + 1 ||
+            rect.height < 44 || rect.width < 44 || rect.left < 0 || rect.right > innerWidth;
+        }));
+        if (broken) throw new Error("Bulletin tab label split or touch target unavailable");
+      }
+      if (width === 320 && view === "members") {
+        const search = await elements.boundingBox();
+        const filters = await page.locator(".member-extra-filters summary").boundingBox();
+        if (!search || !filters || search.height < 44 || filters.y < search.y + search.height) {
+          throw new Error("Member search needs its own row for long labels");
+        }
       }
       if (view === "prayer-reader") {
         const note = await elements.boundingBox();
@@ -111,10 +140,8 @@ try {
   browser = await chromium.launch({ channel: "chrome" });
   for (const [width, lang] of [[390, "ko"], [1440, "en"]]) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme: theme, reducedMotion: "reduce" });
-    // Keep both audits on the fixture date, even when January 1 defaults to light.
-    await page.clock.setFixedTime(new Date("2026-12-25T20:00:00Z"));
     await page.context().addCookies([{ url: base, name: "newavely-locale", value: lang }]);
-    await page.addInitScript(value => localStorage.setItem("newavely-theme", value), theme);
+    await setAuditTheme(page);
     await page.route("**/*", localOnly);
     for (const path of routes) {
       const label = width + " " + lang + " " + path;
@@ -168,7 +195,7 @@ try {
     }
     await page.close();
   }
-  await checkDesktopLayout(browser);
+  await checkLargeTextLayout(browser);
 } finally {
   server.kill();
   await browser?.close();

@@ -32,7 +32,8 @@
   --content-width: 1200px;
   --reading-width: 720px;
   --row-inset: 12px;
-  --radius-control: 10px;
+  --radius-control: 6px;
+  --control-face: #fff;
   --radius-surface: 12px;
   --space-page: 32px;
   --shadow: 0 12px 26px rgb(37 37 37 / 10%);
@@ -46,6 +47,7 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #14161a;
+  --control-face: var(--surface);
   --surface: #20232a;
   --surface-strong: #25282e;
   --ink: #f4f3ef;
@@ -1299,18 +1301,13 @@ h3 {
 }
 
 .primary-button {
-  background: linear-gradient(180deg, var(--accent), var(--accent-dark));
-  color: #ffffff;
-  box-shadow:
-    0 8px 18px rgba(47, 154, 187, 0.2),
-    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  background: var(--interaction-solid);
+  color: var(--interaction-solid-ink);
 }
 
 .secondary-button {
   border: 1px solid var(--line);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(233, 247, 246, 0.78)),
-    var(--surface-strong);
+  background: var(--control-face);
   color: var(--ink);
 }
 
