@@ -5,7 +5,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { appModuleLoader } from "./helpers/load-app-module.mjs";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
-const { worshipCues, worshipCueGaps } = appModuleLoader()("src/lib/worship-cue.ts");
+const { worshipCues, worshipCueGaps, cueEditorOrder, cueItemIds } = appModuleLoader()("src/lib/worship-cue.ts");
 
 const custom = { id: "custom-75d13618-a241-4628-9e7f-5470e87d368c", title: "Synthetic handoff",
   seconds: 75, mic: "Mic A", screen: "Test slide", note: "Temporary cue" };
@@ -54,6 +54,22 @@ test("the saved cue order recalculates timing and omits warnings for excluded so
     assert.equal(after.id,"cueAfter");
     assert.equal(after.title,day === "2027-01-03" ? "cueClosing" : "cueCommunity");
   }
+});
+
+test("hidden cues keep their own slots across reordered rows, insertions and reverse restores", () => {
+  const slots = ["cueWelcome",custom.id,"cuePrayer","cueVideo",...cueItemIds.filter(id=>!layout.includes(id) && id !== "cueVideo"),"cuePraise"];
+  const removed = { cuePrayer:2, cueVideo:3 };
+  const saved = slots.filter(id=>!(id in removed)).map(id=>id===custom.id ? custom : id);
+  const editor = cueEditorOrder({ layout:saved, removed });
+  assert.deepEqual([...editor.slots],slots);
+  const visible = () => [...editor.slots].filter(id=>!editor.hidden.has(id));
+  editor.hidden.delete("cueVideo");
+  assert.deepEqual(visible().slice(0,3),["cueWelcome",custom.id,"cueVideo"]);
+  editor.hidden.delete("cuePrayer");
+  assert.deepEqual(visible(),slots);
+  assert.deepEqual([...cueEditorOrder({layout:cueItemIds.filter(id=>!["cueVideo","cuePrayer","cueAfter"].includes(id))}).slots],[...cueItemIds]);
+  assert.deepEqual([...cueEditorOrder({layout:[]}).slots],[...cueItemIds]);
+  assert.equal(cueEditorOrder({layout:[]}).hidden.size,13);
 });
 
 test("a cue edit is week-scoped, version-checked and shares the existing cue access boundary", { timeout: 90000 }, async () => {
@@ -166,6 +182,30 @@ test("a cue edit is week-scoped, version-checked and shares the existing cue acc
     assert.deepEqual(await save(5, { layout:null }), { edits:{}, version:6, editable:true });
     const reopened = await cue();
     assert.deepEqual({ ...source, cueSettings:undefined }, { ...reopened, cueSettings:undefined });
+    await db.exec("reset role");
+    const restoreMigration = read("db/145_worship_cue_restore.sql");
+    assert.ok(schema.includes("\n-- 145_worship_cue_restore.sql\n"+restoreMigration.split("end $newavely_once$;")[1].trim()));
+    await db.exec(restoreMigration);
+    await login(admin);
+    for (const removed of [{cueWelcome:0}, {cueVideo:5}, {cueVideo:-1}, {cueVideo:"2"}, {cueVideo:1, cueEnd:1},
+      {cueVideo:1.5}, {cueVideo:null}, {custom:1}, ["cueVideo"]]) {
+      await assert.rejects(save(6,{layout,removed}),/invalid_cue/);
+    }
+    await assert.rejects(save(6,{removed:{cueVideo:0}}),/invalid_cue/);
+    const positions = { layout, removed:{cueVideo:2, cuePrepare:0} };
+    assert.equal((await save(6,positions)).version,7);
+    const beforeRestore = (await cue()).cueSettings.edits;
+    assert.deepEqual(beforeRestore,positions);
+    assert.deepEqual([...cueEditorOrder(beforeRestore).slots].filter(id=>id==="cueVideo" || id==="cuePrepare" || layout.includes(id) || id===custom.id),
+      ["cuePrepare","cueWelcome","cueVideo",custom.id,"cuePraise","cuePrayer"]);
+    await assert.rejects(save(6,positions),/changed/);
+    await login(music);
+    await assert.rejects(save(7,positions),/forbidden/);
+    await login(admin);
+    assert.equal((await save(7,{layout})).version,7);
+    assert.deepEqual((await save(7,{time:"15:15"})).edits,{...positions,time:"15:15"});
+    assert.deepEqual((await save(8,{layout:null})).edits,{});
+    assert.deepEqual({...await cue(),cueSettings:undefined},{...source,cueSettings:undefined});
     const allAudits = await scalar("(select jsonb_agg(metadata) from public.audit_logs where action='worship.cue.save')");
     assert.doesNotMatch(JSON.stringify(allAudits), /Synthetic handoff|Temporary cue/);
   } finally {

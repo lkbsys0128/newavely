@@ -17,8 +17,30 @@ export type CueEdits = {
   rows?: Record<string, CueRowEdit>;
   guides?: Record<string, string>;
   layout?: CueLayoutItem[];
+  removed?: Partial<Record<CueItemId, number>>;
 };
 export type CueSettings = { version: number; editable: boolean; edits: CueEdits };
+
+// Keep a slot for each excluded standard cue. Only visible items affect timing.
+export function cueEditorOrder(edits: CueEdits) {
+  const visible = (edits.layout ?? cueItemIds).map(item => typeof item === "string" ? item : item.id);
+  const hidden = cueItemIds.filter(id => !visible.includes(id));
+  const slots = [...visible];
+  const removed = edits.removed ?? {};
+  for (const id of hidden.filter(id => removed[id] !== undefined).sort((a,b) => removed[a]! - removed[b]!)) {
+    slots.splice(removed[id]!, 0, id);
+  }
+  // Older sheets only stored visible rows. Fill gaps using the nearest standard
+  // neighbour without changing the order of any existing rows.
+  for (const id of hidden) {
+    if (slots.includes(id)) continue;
+    const index = cueItemIds.indexOf(id);
+    const next = cueItemIds.slice(index + 1).find(key => slots.includes(key));
+    const prev = cueItemIds.slice(0, index).reverse().find(key => slots.includes(key));
+    slots.splice(next ? slots.indexOf(next) : prev ? slots.indexOf(prev) + 1 : slots.length, 0, id);
+  }
+  return { slots, hidden: new Set<string>(hidden) };
+}
 
 export type CueSources = {
   day: string; current: string; early: boolean; team?: "music" | "service";
