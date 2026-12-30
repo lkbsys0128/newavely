@@ -13,6 +13,7 @@ import { MusicImportReview } from "./worship-music-import";
 import { parseMusicDocument, type MusicImport } from "@/lib/worship-music-import";
 import { importMusicDocument, readWorshipMusicPlan, saveWorshipMusicPlan } from "./music-actions";
 import { WorshipFlowEditor } from "./worship-flow-editor";
+import { WorshipArchivePicker } from "./worship-archive-picker";
 import css from "./worship-music.module.css";
 
 // Synthetic fixture only. Preview never contacts Google or saves a plan.
@@ -108,6 +109,13 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
 
   function update<K extends keyof WorshipSong>(id: string, field: K, value: WorshipSong[K]) {
     setRows(current => current.map(row => row.id === id ? { ...row, song: { ...row.song, [field]: value } } : row));
+    onChange(true, true);
+  }
+
+  function appendSong(song: WorshipSong) {
+    if (rows.length >= worshipSongLimit) return;
+    const id = crypto.randomUUID();
+    setRows(current => current.length < worshipSongLimit ? [...current, { id, song }] : current);
     onChange(true, true);
   }
 
@@ -218,6 +226,7 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
       save(button instanceof HTMLButtonElement && button.value === "ready");
     }}>
       <fieldset disabled={pending} className={css.fieldset}>
+        <WorshipArchivePicker preview={preview} canAdd={rows.length < worshipSongLimit} onPick={appendSong} />
         <ol className={css.songs}>
           {rows.map(({ id, song }, index) => <li key={id}>
             <div className={css.songHeader}>
@@ -254,10 +263,7 @@ export function WorshipMusicEditor({ initial, previous, original, preview, onCha
             </details>
           </li>)}
         </ol>
-        <button type="button" className={`secondary-button ${css.textButton}`} disabled={rows.length >= worshipSongLimit} onClick={() => {
-          setRows(current => [...current, { id: crypto.randomUUID(), song: emptyWorshipSong() }]);
-          onChange(true, true);
-        }}><Plus size={15} aria-hidden />{t("worshipMusicAdd")}</button>
+        <button type="button" className={`secondary-button ${css.textButton}`} disabled={rows.length >= worshipSongLimit} onClick={() => appendSong(emptyWorshipSong())}><Plus size={15} aria-hidden />{t("worshipMusicAdd")}</button>
         <label>{t("worshipMusicMemo")}<textarea rows={2} value={memo} maxLength={1000} onChange={event => {
           setMemo(event.target.value); onChange(true, true);
         }} /></label>

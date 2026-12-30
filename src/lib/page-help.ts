@@ -139,9 +139,6 @@ const guides = {
   "/role-lab": guide("역할 체험", "Role preview",
     ["체험 시작", "체험 환경에서 역할과 계정을 선택해 해당 화면을 확인하세요.", "Start", "Select a role and account in the preview environment."],
     ["운영 복귀", "확인을 마치면 운영 사이트로 돌아가는 링크를 누르세요.", "Return", "Use the return link to go back to the live site."]),
-  "/worship/song-archive": guide("찬양 아카이브", "Song archive",
-    ["곡 찾기", "곡 제목을 검색하고 곡을 선택해 예배 날짜별 송폼을 펼치세요.", "Find a song", "Search by title and select a song to expand its forms by service date."],
-    ["원본 확인", "각 버전의 ‘원본 탭’을 눌러 Google 문서에서 전체 콘티를 확인하세요.", "Check the source", "Open the source tab for any version to check the full setlist in Google Docs."]),
   "/worship/cue": guide("예배 큐시트", "Service cue sheet",
     ["진행 시간", "시애틀 기준 시작 시각 아래에 소요 시간(분:초)이 표시됩니다. 주보 시간이 없으면 오후 2시를 기준으로 합니다.", "Timing", "Duration (min:sec) appears under the Seattle start time. The default service starts at 2 PM."],
     ["준비 순서", "준비 순서에서 원본을 확인하세요. 수정은 각 자료에서 하고, 확정된 광고는 광고 상세에서 펼쳐 보세요.", "Sources", "Open Preparation order to check each source. Expand Announcement details for confirmed notices."]),
@@ -198,7 +195,7 @@ function teamGuide(team: WorshipTeam, ministry: boolean) {
 
 const scriptEditorTip: Tip = ["대본 작성", "광고 확정 후 ‘직접 작성’ 또는 ‘대본 편집’으로 문구와 순서를 바꿀 수 있어요. 광고 원본은 유지돼요. 초안을 저장한 뒤 공개하세요.", "For editors", "After approval, use Write manually or Edit script to change the wording and order without changing announcements. Save the draft, then publish."];
 
-const musicEditorTip: Tip = ["콘티 편집", "동기화한 곡과 순서를 확인해 편집기에 적용하세요. 초안을 저장한 뒤 확정할 수 있어요.", "For editors", "When syncing a document, review the order, apply it to the editor, save the draft and confirm."];
+const musicEditorTip: Tip = ["콘티 편집", "지난 콘티에서 곡을 검색하고 날짜별 송폼을 골라 추가하세요. 초안을 저장한 뒤 확정할 수 있어요.", "For editors", "Find a song from past setlists and add the version you want. Save the draft before confirming."];
 
 function announcementGuide(mode?: string) {
   const check: Tip = ["주일 선택", "날짜 옆 화살표로 주일을 고르고 광고의 확정 상태를 확인하세요.", "Service date", "Use the arrows to select a Sunday and check approval status."];
@@ -251,6 +248,7 @@ export function pageHelp(path: string, query: Query, items: readonly NavItem[], 
   }
   if (path === "/feedback/preview") return guides["/feedback"];
   const member = items.some(item => item.href === "/profile");
+  if (path === "/worship/song-archive") return guides.music;
   if (path === "/worship/preview" && query.get("cue")==="1") return guides["/worship/cue"];
   if (path.startsWith("/bulletin/sermon/")) return guides.sermonText;
   if (path === "/worship/preview/announcements" || path === "/worship/announcements") return announcementGuide(mode);
