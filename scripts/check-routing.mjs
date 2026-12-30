@@ -188,7 +188,18 @@ async function checkHomeGreeting(page, mobile) {
     await check(theme);
   }
   await page.reload();
-  await check(initial);
+  await check(other);
+  const reopened = await page.context().newPage();
+  try {
+    await visit(reopened, path, 'html[data-theme="' + other + '"] ' + today);
+    await reopened.locator("#header-menu-button").click();
+    await reopened.locator(".nav-preferences-toggle").click();
+    await reopened.locator('[aria-labelledby="nav-theme-label"] button[aria-pressed]').click();
+    await check(initial);
+    assert.equal(await page.evaluate(() => localStorage.getItem("newavely-theme")), initial);
+  } finally {
+    await reopened.close();
+  }
   await page.evaluate(() => localStorage.setItem("newavely-seasonal-personal-v1", "off"));
   await page.reload();
   await at(page, path, 'html[data-new-year="none"] ' + today);
@@ -201,16 +212,17 @@ await withRoutingServer(async () => {
   try {
     for (const [width, lang] of [[390, "ko"], [1280, "en"]]) {
       const mobile = width === 390;
-      const page = await browser.newPage({ viewport: { width, height: 844 }, reducedMotion: "reduce", serviceWorkers: "block" });
-      page.setDefaultTimeout(15000);
-      page.setDefaultNavigationTimeout(45000);
-      await page.context().addCookies([{ url: base, name: "newavely-locale", value: lang }]);
+      const context = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: "reduce", serviceWorkers: "block" });
+      const page = await context.newPage();
+      context.setDefaultTimeout(15000);
+      context.setDefaultNavigationTimeout(45000);
+      await context.addCookies([{ url: base, name: "newavely-locale", value: lang }]);
       const errors = [];
       page.on("pageerror", e => errors.push(e.message));
       page.on("response", response => {
         if (response.status() >= 500) errors.push(response.status() + " " + new URL(response.url()).pathname);
       });
-      await page.route("**/*", route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
+      await context.route("**/*", route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
       try {
         if (mobile) await checkDestinations(page);
         await checkReader(page, mobile);
@@ -224,7 +236,7 @@ await withRoutingServer(async () => {
         console.error("Routing failed:", width, lang, page.url(), errors);
         throw error;
       } finally {
-        await page.close();
+        await context.close();
       }
     }
   } finally {

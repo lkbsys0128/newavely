@@ -22,6 +22,7 @@ import "./mobile-first.css";
 import "./mobile-menu.css";
 import "./collections.css";
 import { SeasonalTheme } from "@/components/seasonal-theme";
+import { themeBootstrapScript } from "@/lib/theme-preference";
 import { seasonalBootstrapScript } from "@/lib/seasonal-theme";
 import { getSeasonalSetting } from "@/lib/supabase/seasonal-setting";
 import { SeasonalSettingProvider } from "@/components/seasonal-setting-provider";
@@ -47,27 +48,13 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   ]);
   const locale = parseLocale(cookieStore.get(localeCookie)?.value);
   const textSize = parseTextSize(cookieStore.get(textSizeCookie)?.value);
-  const themeScript = `
-    (() => {
-      const root = document.documentElement;
-      let theme = root.dataset.holidayScheme;
-      if (theme !== "light" && theme !== "dark") {
-        theme = "dark";
-        try {
-          if (localStorage.getItem("newavely-theme") === "light") theme = "light";
-        } catch {}
-      }
-      root.dataset.theme = theme;
-      root.style.colorScheme = theme;
-    })();
-  `;
 
   return (
     <html lang="ko" data-text-size={textSize} suppressHydrationWarning
       data-season-preview={process.env.VERCEL_ENV === "preview" ? "true" : undefined}>
       <body data-role-lab={process.env.ROLE_LAB_ENABLED === "true" ? "true" : undefined}>
         <script dangerouslySetInnerHTML={{ __html: seasonalBootstrapScript(seasonalSetting.preference) }} />
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: themeBootstrapScript() }} />
         <LanguageProvider initialLocale={locale}>
         <RoleLabBanner />
         <SeasonalSettingProvider initial={seasonalSetting}>

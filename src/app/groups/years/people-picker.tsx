@@ -19,7 +19,7 @@ export function PeoplePicker({ state, draft, group, apply, cancel, copy }: {
   const leaders = new Set(state.groups.map(g => g.leaderId));
   const candidates = state.members.filter(m => {
     const row = rows.get(m.id);
-    return row && (group ? !row.group && row.duty === "member" : row.duty !== "staff" && canLead(m,"staff"));
+    return row && (group ? !row.group && (row.duty === "member" || draft.liveIds) : row.duty !== "staff" && canLead(m,"staff"));
   });
   const next = group ? assignMembers(draft, group, ids) : addLeaderGroups(draft, state.members, ids);
   const batch = next.names.slice(draft.names.length);

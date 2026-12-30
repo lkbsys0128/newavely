@@ -210,6 +210,8 @@ PostgreSQL 17 이상에서 119 다음에 아래 순서로 테스트 DB 검증 �
 18. `db/137_approved_slides_gateway_jwt.sql`은 136 이후 적용합니다. v2 전용 DB→Edge 콜백에 같은 프로젝트의 유효한 서명된 익명 JWT를 붙이고 JWT 게이트웨이 검증을 유지합니다. 새 경로는 비활성 상태로 유지하며 기존 작업·권한·자동화·버킷과 운영 환경은 변경하지 않습니다. [분리 검증 및 복구 절차](docs/approved-slides-release.md)를 따릅니다.
 19. `db/138_archive_confirmed_worship_songs.sql`은 137 이후 적용합니다. 콘티 확정과 같은 트랜잭션에서 곡 제목, 키와 송폼을 해당 예배 주일 날짜로 자동 보관합니다. 초안과 기존 확정 콘티는 가져오지 않으며 과거 보관본을 유지합니다. 같은 곡·날짜·키·파트 순서는 중복 저장하지 않습니다. 운영 적용 전 격리 DB 검토가 필요합니다.
 
+20. `db/139_revise_group_year.sql`은 138 이후 적용합니다. [현재 순 편성 수정](docs/group-years.md)은 관리자·최고관리자 전용이며, SQL 적용 자체는 순이나 멤버 권한을 변경하지 않습니다.
+
 137번부터 새 변경 파일은 `node scripts/migration-guard.mjs NNN_name.sql`로 생성합니다. [중복 실행 방지 및 재확인 절차](docs/role-lab.md#migration-replay-prevention)를 따르세요. 운영 자동 적용은 하지 않습니다.
 
 신규 설치는 최신 `db/schema.sql`을 사용합니다. [Database drift](docs/role-lab.md#database-drift)는 기존 GitHub Secrets만 사용하며 앱 환경변수는 추가하지 않습니다.
