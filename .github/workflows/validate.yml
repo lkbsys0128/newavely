@@ -70,3 +70,7 @@ jobs:
       - name: Check dark mode accessibility in Chrome
         timeout-minutes: 8
         run: npm run test:a11y
+
+      - name: Check application routes and browser history in Chrome
+        timeout-minutes: 7
+        run: npm run test:routing

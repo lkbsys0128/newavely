@@ -837,12 +837,17 @@ npm test
 npm run typecheck
 npm run build
 npm run test:a11y
+npm run test:routing
 git add .
 git commit -m "Describe the change"
 git push -u origin feature/my-change
 ```
 
 그 다음 GitHub에서 `main`을 base로 PR을 엽니다.
+
+`npm test`는 내부 링크와 역할별 메뉴를 검사합니다. 일반 앱 페이지를 추가할 때는 `scripts/routing-cases.mjs`에 비로그인으로 열었을 때 기대하는 화면이나 이동할 주소를 등록하세요. 누락된 페이지가 있으면 테스트가 실패합니다.
+
+`npm run test:routing`은 기존 개발 서버를 종료한 뒤 실행하세요. Validate에서도 로컬 개발 서버(127.0.0.1:3478)와 설치된 Chrome으로 직접 접속, 로그인 안내, 리다이렉트와 404를 확인합니다. 한국어 모바일과 영어 데스크톱에서 주보·기도회 노트와 관리 화면 탭의 방문 기록도 검사합니다. 데이터는 로컬 예시를 사용하며 실제 계정 로그인과 운영 DB 권한은 검사 범위에서 제외합니다.
 
 `npm run test:a11y`는 설치된 Chrome과 로컬 개발 서버(127.0.0.1:3477)를 사용합니다. 기존 dev 서버를 종료한 뒤 실행하세요. Validate에서도 같은 명령으로 예시 화면을 다크모드(한국어 390px, 영어 1440px)에서 검사합니다. axe-core WCAG 2.0/2.1 A·AA 자동 위반, 입력 예시 반투명 처리 또는 가로 넘침이 있으면 실패합니다. 자동 판정이 어려운 항목은 별도로 집계하며 수동 검토가 필요합니다.
 

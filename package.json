@@ -10,6 +10,7 @@
     "lint:changed": "node scripts/lint-changed.mjs",
     "test": "node --test",
     "test:a11y": "node scripts/check-accessibility.mjs",
+    "test:routing": "node scripts/check-routing.mjs",
     "import:attendance:2026": "node scripts/import-attendance-2026.mjs"
   },
   "dependencies": {
