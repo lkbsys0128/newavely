@@ -5,7 +5,11 @@ import { PGlite } from "@electric-sql/pglite";
 import { appModuleLoader } from "./helpers/load-app-module.mjs";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
-const { worshipCues } = appModuleLoader()("src/lib/worship-cue.ts");
+const { worshipCues, worshipCueGaps } = appModuleLoader()("src/lib/worship-cue.ts");
+
+const custom = { id: "custom-75d13618-a241-4628-9e7f-5470e87d368c", title: "Synthetic handoff",
+  seconds: 75, mic: "Mic A", screen: "Test slide", note: "Temporary cue" };
+const layout = ["cueWelcome", custom, "cuePraise", "cuePrayer"];
 
 test("one week of cue adjustments changes timing and instructions without replacing source details", () => {
   const input = {
@@ -28,6 +32,28 @@ test("one week of cue adjustments changes timing and instructions without replac
   assert.equal(get("cuePraise").screenText, "Sample screen");
   assert.equal(get("cuePraise").noteText, "Sample handoff");
   assert.equal(input.time, "14:00");
+});
+
+test("the saved cue order recalculates timing and omits warnings for excluded source rows", () => {
+  const base = { day: "2027-01-03", current: "2027-01-03", time: "14:00", canAds: true,
+    host: "Synthetic host", prayer: "Synthetic reader", songs: ["Synthetic song"], slides: { sermonSlides: false, adSlides: false } };
+  const withLayout = { ...base, cueSettings: { editable: true, version: 2, edits: { layout } } };
+  const cues = worshipCues(withLayout);
+  assert.deepEqual(cues.map(cue => cue.id), ["cueWelcome", custom.id, "cuePraise", "cuePrayer"]);
+  assert.deepEqual(cues.map(cue => cue.start), ["14:00:00","14:00:30","14:01:45","14:23:45"]);
+  assert.equal(cues[1].label, custom.title);
+  assert.equal(cues[1].noteText, custom.note);
+  assert.equal(cues[2].lines[0], "Synthetic song");
+  assert.deepEqual([...worshipCueGaps(withLayout, cues)], []);
+  assert.equal(worshipCues(base).find(cue => cue.title === "cueVideo").start, "14:00:00");
+  assert.equal(worshipCues({ ...withLayout, cueSettings:{ ...withLayout.cueSettings, edits:{ layout:[] } } }).length, 0);
+
+  for (const day of ["2027-01-03", "2027-01-10"]) {
+    const withClosing = { ...withLayout, day, cueSettings:{ ...withLayout.cueSettings, edits:{ layout:["cueAfter"] } } };
+    const [after] = worshipCues(withClosing);
+    assert.equal(after.id,"cueAfter");
+    assert.equal(after.title,day === "2027-01-03" ? "cueClosing" : "cueCommunity");
+  }
 });
 
 test("a cue edit is week-scoped, version-checked and shares the existing cue access boundary", { timeout: 90000 }, async () => {
@@ -111,6 +137,37 @@ test("a cue edit is week-scoped, version-checked and shares the existing cue acc
     await db.exec("reset role; update public.individual_permissions set status='revoked' where capability='ministryLead'");
     await login(coordinator);
     await assert.rejects(save(2), /forbidden/);
+
+    await db.exec("reset role");
+    const orderMigration = read("db/144_worship_cue_order.sql");
+    assert.ok(schema.includes("\n-- 144_worship_cue_order.sql\n"+orderMigration.split("end $newavely_once$;")[1].trim()));
+    await db.exec(orderMigration);
+    for (const role of ["anon", "authenticated", "service_role"]) {
+      assert.equal(await scalar("has_function_privilege($1,'public.save_worship_cue_edits(date,integer,jsonb)','execute')", [role]), role === "authenticated");
+      assert.equal(await scalar("has_function_privilege($1,'app_private.valid_worship_cue_layout(jsonb)','execute')", [role]), false);
+    }
+    await login(admin);
+    assert.deepEqual((await cue()).cueSettings, { edits: {}, version: 2, editable: true });
+    for (const invalid of [{}, ["cuePrayer","cuePrayer"], ["cueAfter","cueClosing"], [custom,custom],
+      [{ ...custom, title:" " }], [{ ...custom, seconds:3601 }], [{ ...custom, owner:"No raw owner override" }],
+      [...Array(33)].map((_,i) => ({ ...custom, id:"custom-75d13618-a241-4628-9e7f-"+String(i).padStart(12,"0") }))]) {
+      await assert.rejects(save(2, { layout:invalid }), /invalid_cue/);
+    }
+    const source = await cue();
+    assert.deepEqual(await save(2, { layout }), { edits:{ layout }, version:3, editable:true });
+    assert.deepEqual((await cue()).cueSettings.edits.layout, layout);
+    await assert.rejects(save(2, { layout:[] }), /changed/);
+    await login(music);
+    assert.deepEqual((await cue()).cueSettings, { edits:{ layout }, version:3, editable:false });
+    await assert.rejects(save(3, { layout:[] }), /forbidden/);
+    await login(admin);
+    assert.deepEqual(await save(3, { time:"15:15" }), { edits:{ time:"15:15", layout }, version:4, editable:true });
+    assert.deepEqual(await save(4, { layout:[] }), { edits:{ layout:[] }, version:5, editable:true });
+    assert.deepEqual(await save(5, { layout:null }), { edits:{}, version:6, editable:true });
+    const reopened = await cue();
+    assert.deepEqual({ ...source, cueSettings:undefined }, { ...reopened, cueSettings:undefined });
+    const allAudits = await scalar("(select jsonb_agg(metadata) from public.audit_logs where action='worship.cue.save')");
+    assert.doesNotMatch(JSON.stringify(allAudits), /Synthetic handoff|Temporary cue/);
   } finally {
     await db.close();
   }

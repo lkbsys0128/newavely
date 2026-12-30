@@ -69,3 +69,12 @@ test("cue text excludes unpermitted notices and preserves draft status and timin
   assert.doesNotMatch(text,/Restricted|Private body|example\.org/);
   assert.match(cueShareText({day:"2026-12-27",canAds:true},cues,k=>k,v=>v||""),/Restricted/);
 });
+test("cue text follows the edited order and uses custom item titles",()=>{
+  const cues=[
+    {title:"cueCustom",label:"Testimony",start:"14:00",seconds:75,runtime:"01:15"},
+    {title:"cuePrayer",start:"14:01:15",seconds:60,runtime:"01:00"},
+  ];
+  const text=cueShareText({day:"2027-01-03",canAds:true},cues,k=>k,v=>v||"");
+  assert.match(text,/14:00 · Testimony \(01:15\)\n\n14:01:15 · cuePrayer/);
+  assert.doesNotMatch(text,/cueCustom/);
+});

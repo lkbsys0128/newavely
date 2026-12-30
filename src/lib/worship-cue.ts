@@ -4,10 +4,19 @@ import { firstSunday } from "./worship-materials";
 import { worshipSongTitle } from "./worship-music";
 
 export type CueRowEdit = { seconds?: number; mic?: string; screen?: string; note?: string };
+export const cueItemIds = [
+  "cuePrepare", "cueVideo", "cueWelcome", "cueAnnouncements", "cuePraise", "cuePrayer",
+  "cueReading", "cueSermon", "cueResponse", "cueBlessing", "cueSending", "cueEnd", "cueAfter",
+] as const;
+export type CueItemId = typeof cueItemIds[number];
+export const cueLayoutLimit = 32;
+export const cueCustomId = /^custom-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+export type CueLayoutItem = CueItemId | (CueRowEdit & { id: string; title: string });
 export type CueEdits = {
   time?: string;
   rows?: Record<string, CueRowEdit>;
   guides?: Record<string, string>;
+  layout?: CueLayoutItem[];
 };
 export type CueSettings = { version: number; editable: boolean; edits: CueEdits };
 
@@ -20,7 +29,7 @@ export type CueSources = {
 };
 
 type Cue = {
-  title: MessageKey; seconds: number; owner?: string; team?: MessageKey; mic?: string; screen?: MessageKey;
+  title: MessageKey; seconds: number; label?: string; owner?: string; team?: MessageKey; mic?: string; screen?: MessageKey;
   lines?: string[]; note?: MessageKey; screenText?: string; noteText?: string; waiting?: MessageKey; personPending?: MessageKey; notices?: CueSources["ads"];
 };
 
@@ -39,8 +48,6 @@ export function worshipCues(source: CueSources) {
   const time = serviceTime && /^([01]\d|2[0-3]):[0-5]\d$/.test(serviceTime) ? serviceTime : "14:00";
   const [hour, minute] = time.split(":").map(Number);
   const serviceStart = hour * 3600 + minute * 60;
-  const prepSeconds = edits?.rows?.cuePrepare?.seconds ?? 600;
-  let cursor = serviceStart - prepSeconds;
   const host = row(/^(환영및광고|예배시작광고|사회)$/)?.person || source.host;
   const prayer = row(/^(대표)?기도$/)?.person || source.prayer;
   const scripture = row(/^성경봉독$/);
@@ -64,8 +71,7 @@ export function worshipCues(source: CueSources) {
   const adWait = !source.canAds ? "cueRestricted" : source.sheetFailed ? "cueSheetFailed" : "cueWaitAds";
   const sermonWait = source.publishedOnly ? "cueWaitPublished" : "cueWaitSermon";
   const cues: Cue[] = [
-    {title:"cuePrepare", seconds:600, team:"wwOps", screen:"cueLoop",
-      lines:[clock(Math.max(cursor,serviceStart-300)).slice(0,5),clock(Math.max(cursor,serviceStart-60)).slice(0,5)], note:"cuePrepNote"},
+    {title:"cuePrepare", seconds:600, team:"wwOps", screen:"cueLoop", note:"cuePrepNote"},
     {title:"cueVideo", seconds:30, team:"wwOps", screen:"cueSound"},
     {title:"cueWelcome", seconds:30, owner:host, personPending:"cueWaitHost", mic:"W-19", screen:"cueWelcomeScreen", note:"cueWelcomeNote"},
     {title:"cueAnnouncements", seconds:180, owner:host, team:host ? undefined : "wwMC", mic:"W-19", screen:"wwAdSlides",
@@ -86,12 +92,20 @@ export function worshipCues(source: CueSources) {
       notices:closing, waiting:closing?.length ? undefined : source.ads ? "cueNoClosing" : adWait}
       : {title:"cueCommunity", seconds:0},
   ];
-  return cues.map(cue=>{
-    const edit = edits?.rows?.[cue.title];
+  const defaults = new Map(cueItemIds.map((id, index) => [id, cues[index]]));
+  const layout = edits?.layout ?? cueItemIds;
+  let cursor = serviceStart - (layout[0] === "cuePrepare" ? (edits?.rows?.cuePrepare?.seconds ?? 600) : 0);
+  return layout.map(item=>{
+    const id = typeof item === "string" ? item : item.id;
+    const cue: Cue = typeof item === "string" ? defaults.get(item)! : { title: "cueCustom", label: item.title, seconds: 0 };
+    const edit = typeof item === "string" ? edits?.rows?.[cue.title] : item;
     const seconds = edit?.seconds ?? cue.seconds;
     const start = clock(cursor);
     cursor += seconds;
-    return { ...cue, start, seconds, mic:edit?.mic ?? cue.mic, screenText:edit?.screen, noteText:edit?.note,
+    const lines = cue.title === "cuePrepare"
+      ? [clock(cursor-Math.min(seconds,300)).slice(0,5),clock(cursor-Math.min(seconds,60)).slice(0,5)]
+      : cue.lines;
+    return { ...cue, id, start, end: clock(cursor), seconds, lines, mic:edit?.mic ?? cue.mic, screenText:edit?.screen, noteText:edit?.note,
       runtime:seconds === 3600 ? "60:00" : clock(seconds).slice(3) };
   });
 }
@@ -102,17 +116,21 @@ export function worshipCueGaps(source: CueSources, cues: ReturnType<typeof worsh
   const find = (title: MessageKey) => cues.find(cue => cue.title === title);
   const sermon = find("cueSermon");
   const reading = find("cueReading");
-  const ads = source.canAds && Boolean(find("cueAnnouncements")?.notices?.length);
+  const opening = find("cueAnnouncements");
+  const welcome = find("cueWelcome");
+  const prayer = find("cuePrayer");
+  const ads = source.canAds && Boolean(opening?.notices?.length);
   const canSeeSharedDetails = !source.team && !source.publishedOnly;
-  if (canSeeSharedDetails && !find("cueWelcome")?.owner) gaps.push("cueMissingHost");
-  if (source.team !== "music" && source.canAds && !ads) gaps.push("cueMissingAds");
+  if (canSeeSharedDetails && welcome && !welcome.owner) gaps.push("cueMissingHost");
+  if (source.team !== "music" && source.canAds && opening && !ads) gaps.push("cueMissingAds");
   if ((source.team || !source.publishedOnly || source.order) && find("cuePraise")?.waiting) gaps.push("cueMissingSongs");
-  if (canSeeSharedDetails && !find("cuePrayer")?.owner) gaps.push("cueMissingPrayer");
-  const sermonReady = Boolean(sermon?.owner && !sermon.waiting && reading?.owner && !reading.waiting);
-  if (canSeeSharedDetails && !sermonReady) gaps.push("cueMissingReading");
-  if (sermonReady && source.slides?.sermonSlides === false) gaps.push("cueMissingSermonSlides");
+  if (canSeeSharedDetails && prayer && !prayer.owner) gaps.push("cueMissingPrayer");
+  const sermonReady = Boolean(sermon?.owner && !sermon.waiting);
+  const readingReady = Boolean(reading?.owner && !reading.waiting);
+  if (canSeeSharedDetails && ((sermon && !sermonReady) || (reading && !readingReady))) gaps.push("cueMissingReading");
+  if (sermonReady && (!reading || readingReady) && source.slides?.sermonSlides === false) gaps.push("cueMissingSermonSlides");
   if (ads && source.slides?.adSlides === false) gaps.push("cueMissingAdSlides");
-  if (canSeeSharedDetails && ads && sermonReady && source.script === false) gaps.push("cueMissingScript");
+  if (canSeeSharedDetails && ads && sermonReady && readingReady && source.script === false) gaps.push("cueMissingScript");
   return gaps;
 }
 
