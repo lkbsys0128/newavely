@@ -90,6 +90,10 @@ test("an archived arrangement becomes a new draft song with repeat labels expand
   assert.equal(songFromArchive({ ...version, flow: "" }).flow, "");
   assert.equal(songFromArchive({ ...version, flow: "Chorus ×99" }), null);
   assert.equal(songFromArchive({ ...version, musicalKey: "A → B → C → D" }), null);
+  const nativeSong = songFromArchive({ ...version, sourceTab: null,
+    flow: "기도 | 쉼 → Verse 2→Chorus→Chorus", musicalKey: "D/F#" });
+  assert.equal(nativeSong.key, "D/F#");
+  assert.equal(nativeSong.flow, "기도 | 쉼 → Verse 2 → Chorus → Chorus");
 });
 
 test("archive file and pasted JSON use the same validated authenticated import", async () => {
