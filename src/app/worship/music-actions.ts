@@ -1,7 +1,5 @@
 "use server";
 
-import { musicDocumentText } from "@/lib/worship-sources";
-import { parseMusicDocument, type MusicImport } from "@/lib/worship-music-import";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { MessageKey } from "@/lib/i18n";
@@ -77,22 +75,5 @@ export async function saveWorshipMusicPlan(input: unknown): Promise<MusicResult>
     return { plan: data as WorshipMusicPlan, bulletinNotice };
   } catch {
     return { error: "worshipMusicError" };
-  }
-}
-
-// No writes here. The existing version-checked save is the only way to persist.
-export async function importMusicDocument(day: string, version: number): Promise<MusicImport | {error: MessageKey}> {
-  if (typeof day !== "string" || !isSunday(day) || !Number.isSafeInteger(version) || version < 0)
-    return { error: "worshipMusicInvalid" };
-  const access = await readWorshipMusicPlan(day);
-  if ("error" in access) return access;
-  if (!access.plan.editable) return { error: "wwPast" };
-  if (access.plan.version !== version) return { error: "worshipMusicChanged" };
-  try {
-    const text = await musicDocumentText(day);
-    if (text === null) return { error: "musicDocDate" };
-    return parseMusicDocument(text) ?? { error: "musicDocFormat" };
-  } catch {
-    return { error: "musicDocUnavailable" };
   }
 }
