@@ -120,6 +120,22 @@ async function checkMobileActions(browser) {
     });
     if (!reachable) throw new Error("Mobile target obscured or too small: " + label);
   }
+  async function checkHelp(view) {
+    const help = page.locator('button[aria-controls="page-help"]:visible:enabled');
+    await checkTarget(help, view);
+    const aligned = await help.evaluate(button => {
+      const heading = button.closest("main h1");
+      if (!heading || button.textContent.trim() || !button.getAttribute("aria-label")) return false;
+      const row = heading.closest("[data-help-row], .collection-heading, .topbar, .reader-title-bar, .prayer-heading")
+        ?? heading.closest("header") ?? heading;
+      const icon = button.getBoundingClientRect();
+      const title = heading.getBoundingClientRect();
+      return Math.abs(icon.right - row.getBoundingClientRect().right) <= 1 &&
+        Math.abs(icon.top + icon.height / 2 - title.top - title.height / 2) <= 1;
+    });
+    if (!aligned) throw new Error("Help must be at the right end of the title row: " + view);
+    return help;
+  }
   try {
     for (const [width, height, view] of [
       [320, 568, "bulletin-december&edit=1"],
@@ -135,9 +151,7 @@ async function checkMobileActions(browser) {
       await page.setViewportSize({ width, height });
       await page.goto(base + "/design-preview?view=" + view);
       await page.evaluate(() => document.fonts.ready);
-      const help = page.locator('button[aria-controls="page-help"]:visible:enabled');
-      await checkTarget(help, view);
-      if (!await help.evaluate(el => el.closest("main h1") !== null)) throw new Error("Help outside title: " + view);
+      const help = await checkHelp(view);
       await help.tap();
       await page.locator("#page-help:modal").waitFor().catch(error => {
         throw new Error("Help did not open on " + view, { cause: error });
@@ -166,7 +180,12 @@ async function checkMobileActions(browser) {
       }
     }
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.locator('button[aria-controls="page-help"]:visible:not(h1 *)').waitFor();
+    const desktopHelp = await checkHelp("desktop");
+    await desktopHelp.focus();
+    await page.keyboard.press("Enter");
+    await page.locator("#page-help:modal").waitFor();
+    await page.keyboard.press("Escape");
+    if (!await desktopHelp.evaluate(button => document.activeElement === button)) throw new Error("Help lost focus on close");
     if (errors.length) throw new Error(errors.join("\n"));
   } finally {
     await page.close();

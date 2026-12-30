@@ -912,7 +912,7 @@ export function CalendarPageContent({
 
   return (
     <div className={calendarStyles.workspace} lang={locale}>
-      <header className={calendarStyles.titleBar}>
+      <header data-help-row className={calendarStyles.titleBar}>
         <h1>{t("calendar")}<TitleHelp /></h1>
         {canManageCalendar && <a href="#calendar-edit" className={calendarStyles.addEvent} onClick={() => {
           setEditingCalendarEvent(null);
@@ -3141,7 +3141,7 @@ export function AttendanceManager({
 
   return (
     <>
-      <header className={attendanceCss.pageHeading} lang={locale}>
+      <header data-help-row className={attendanceCss.pageHeading} lang={locale}>
         <div className={attendanceCss.pageHeadingTitle}>
           <h1>{t("attendance")}<TitleHelp /></h1>
           <span>{user.name}</span>
