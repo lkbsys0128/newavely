@@ -4,7 +4,7 @@ import { useMemo, useRef, useState, useTransition } from "react";
 import { ArrowUpRight, ChevronDown, Plus, Search } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
-import { archiveSongSearchKey, songFromArchive } from "@/lib/worship-archive-setlist";
+import { archiveSongParts, archiveSongSearchKey, songFromArchive } from "@/lib/worship-archive-setlist";
 import type { WorshipSong } from "@/lib/worship-music";
 import { worshipArchiveDoc, worshipArchiveFileLimit, type WorshipArchive, type WorshipArchiveVersion } from "@/lib/worship-song-archive";
 import { importWorshipSongArchive, readWorshipSongArchive } from "./song-archive/actions";
@@ -13,7 +13,7 @@ import styles from "./worship-archive-picker.module.css";
 const pageSize = 8;
 const previewArchive: WorshipArchive = { canImport: false, versions: [
   { songKey: "예시곡a", title: "예시 곡 A", day: "2026-12-27", musicalKey: "D", flow: "Intro (4)|Verse 1|Chorus ×2", sourceTab: "t.demo" },
-  { songKey: "예시곡a", title: "예시 곡 A", day: "2026-12-13", musicalKey: "E", flow: "Verse 1|Interlude|Bridge|Chorus", sourceTab: "t.demo" },
+  { songKey: "예시곡a", title: "예시 곡 A", day: "2026-12-13", musicalKey: "E", flow: "Verse 1 → Interlude → Bridge → Chorus", sourceTab: null },
   { songKey: "예시곡b", title: "예시 곡 B", day: "2026-12-20", musicalKey: "G", flow: "Intro (4)|Verse|Chorus", sourceTab: "t.demo" },
 ] };
 
@@ -59,7 +59,7 @@ export function WorshipArchivePicker({ preview, canAdd, onPick }: {
       onClick={() => {
         setOpen(!open);
         setStatus(undefined);
-        if (!open && !archive) start(load);
+        if (!open) start(load);
       }}><Search size={16} aria-hidden />{t("worshipSongArchiveFind")}</button>
     {status && <p className={styles.message} role="status">{t(status)}</p>}
     {open && <div className={styles.results}>
@@ -83,12 +83,13 @@ export function WorshipArchivePicker({ preview, canAdd, onPick }: {
             </button>
             {songKey === selected && <ol className={styles.versions}>
               {versions.map(version => {
+                const parts = archiveSongParts(version);
                 const song = songFromArchive(version);
                 return <li key={JSON.stringify([version.day, version.musicalKey, version.flow])}>
                   <div className={styles.versionHeading}>
                     <time dateTime={version.day}>{format.format(new Date(version.day + "T00:00:00Z"))}</time>
                     {version.musicalKey && <span>{t("worshipMusicKey")} {version.musicalKey}</span>}
-                    {!preview && <a className={styles.source} href={worshipArchiveDoc + "?tab=" + encodeURIComponent(version.sourceTab)}
+                    {!preview && version.sourceTab && <a className={styles.source} href={worshipArchiveDoc + "?tab=" + encodeURIComponent(version.sourceTab)}
                       target="_blank" rel="noopener noreferrer" aria-label={t("worshipSongArchiveSource")}><ArrowUpRight size={15} aria-hidden /></a>}
                     <button type="button" className={styles.pick} disabled={!song || !canAdd} onClick={() => {
                       if (!song || !canAdd) return;
@@ -99,8 +100,8 @@ export function WorshipArchivePicker({ preview, canAdd, onPick }: {
                       trigger.current?.focus();
                     }}><Plus size={15} aria-hidden />{t("worshipSongArchivePick")}</button>
                   </div>
-                  {version.flow ? <ol className={styles.parts} aria-label={t("worshipMusicFlow")}>
-                    {version.flow.split("|").map((part, index) => <li key={index}>{part}</li>)}
+                  {parts.length ? <ol className={styles.parts} aria-label={t("worshipMusicFlow")}>
+                    {parts.map((part, index) => <li key={index}>{part}</li>)}
                   </ol> : <p className={styles.message}>{t("worshipSongArchiveFlowMissing")}</p>}
                   {!song && <p className={styles.message}>{t("worshipSongArchiveTooLong")}</p>}
                 </li>;

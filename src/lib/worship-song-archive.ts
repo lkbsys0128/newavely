@@ -17,5 +17,5 @@ export const worshipArchiveImport = z.object({
   versions: z.array(version).min(1).max(500),
 }).strict();
 
-export type WorshipArchiveVersion = z.infer<typeof version> & { songKey: string };
+export type WorshipArchiveVersion = Omit<z.infer<typeof version>, "sourceTab"> & { songKey: string; sourceTab: string | null };
 export type WorshipArchive = { versions: WorshipArchiveVersion[]; canImport: boolean };
