@@ -60,13 +60,16 @@ export function CommunityHome({
 
   return (
     <main className={`main-content ${styles.home}`} lang={locale}>
-      <NewYearGreeting />
       <header className={styles.heading}>
-        <h1>
-          <time dateTime={today} aria-label={todayLabel}>
-            {today.slice(5).replace("-", ".")} <span>{todayWeekday}</span>
-          </time>
-        </h1>
+        <NewYearGreeting>
+          <h1>
+            <time dateTime={today} aria-label={todayLabel}>
+              <span className={styles.numeric}>{today.slice(5).replace("-", ".")}</span>
+              <span className={styles.localized}>{shortDate(today)}</span>
+              <span className={styles.weekday}>{todayWeekday}</span>
+            </time>
+          </h1>
+        </NewYearGreeting>
         <WidgetSettings {...settings} />
       </header>
       <div className={styles.spotlight}>

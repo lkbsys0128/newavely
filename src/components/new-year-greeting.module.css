@@ -1,6 +1,5 @@
 .banner {
-  display: none;
-  grid-area: new-year;
+  display: contents;
   container-type: inline-size;
   min-width: 0;
   margin-block-end: var(--greeting-gap, 20px);
@@ -9,8 +8,13 @@
   text-align: start;
 }
 
-.eve, .dawn {
-  display: none;
+.banner:not([data-member]), .eve, .dawn { display: none; }
+.banner[data-member] {
+  grid-column: 1 / -1;
+}
+
+.landscape {
+  display: contents;
   background-color: var(--sky);
   background-image: var(--landscape);
   background-size: 100% auto;
@@ -22,24 +26,29 @@
   line-height: 1.3;
 }
 
-.eve {
+:global(html:is([data-new-year="eve"], [data-new-year="dawn"])[data-theme="dark"]) .landscape {
   --sky: #0c192a;
   --landscape: url("/seasonal/new-year/eve.webp");
   --verse: #ffe7bf;
-  color: #fcfbf7;
+  --greeting-ink: #fcfbf7;
 }
-.dawn {
+:global(html:is([data-new-year="eve"], [data-new-year="dawn"])[data-theme="light"]) .landscape {
   --sky: #f9f4eb;
   --landscape: url("/seasonal/new-year/dawn.webp");
   --verse: #744528;
-  color: #3a3031;
+  --greeting-ink: #3a3031;
 }
 
-:global(html[data-new-year="eve"]) .banner,
-:global(html[data-new-year="dawn"]) .banner { display: block; }
-
-:global(html[data-new-year="eve"]) .eve,
-:global(html[data-new-year="dawn"]) .dawn { display: grid; }
+/* The calendar controls visibility and the initial mode. The live switch picks the artwork and verse. */
+@media screen {
+  :global(html:is([data-new-year="eve"], [data-new-year="dawn"])) .banner { display: block; }
+  :global(html:is([data-new-year="eve"], [data-new-year="dawn"])) .landscape {
+    display: grid;
+    color: var(--greeting-ink);
+  }
+  :global(html:is([data-new-year="eve"], [data-new-year="dawn"])[data-theme="dark"]) .eve,
+  :global(html:is([data-new-year="eve"], [data-new-year="dawn"])[data-theme="light"]) .dawn { display: block; }
+}
 
 .message {
   margin-block-end: .55em;
@@ -70,8 +79,18 @@
   opacity: .75;
 }
 
+@container (max-width: 489.99px) {
+  .banner[data-member] .landscape {
+    min-height: 82.93cqw;
+    padding-block-start: 6.8cqw;
+    background-image: linear-gradient(to bottom, var(--sky), transparent 35%), var(--landscape);
+    background-size: 100% 100%, 100% auto;
+  }
+  .banner[data-member] .message { margin-block-end: 3.1cqw; }
+}
+
 @container (min-width: 490px) {
-  .eve, .dawn {
+  .landscape {
     min-height: clamp(220px, 40cqw, 284px);
     align-content: center;
     padding: 32px 42% 32px 6%;
@@ -91,8 +110,4 @@
     margin-block-start: -20px;
     border-radius: 0;
   }
-}
-
-@media print {
-  .banner { display: none !important; }
 }

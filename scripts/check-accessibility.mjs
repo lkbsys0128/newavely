@@ -108,6 +108,8 @@ try {
   browser = await chromium.launch({ channel: "chrome" });
   for (const [width, lang] of [[390, "ko"], [1440, "en"]]) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme: "dark", reducedMotion: "reduce" });
+    // Keep dark-mode audits on the fixture date, even when January 1 defaults to light.
+    await page.clock.setFixedTime(new Date("2026-12-25T20:00:00Z"));
     await page.context().addCookies([{ url: base, name: "newavely-locale", value: lang }]);
     await page.addInitScript(() => localStorage.setItem("newavely-theme", "dark"));
     await page.route("**/*", localOnly);
