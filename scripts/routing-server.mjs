@@ -1,0 +1,88 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import { createRequire } from "node:module";
+import { createInterface } from "node:readline";
+
+const host = "127.0.0.1";
+const port = "3478";
+export const base = "http://" + host + ":" + port;
+const date = "2026-12-27";
+const row = (title, body) => ({ id: title, title, body, person: "", url: "", image: "", standing: false });
+const section = (title, ...rows) => ({ title, visible: true, rows });
+
+// Only public snapshots. No credentials, account cookies or writes to a real database.
+const replies = {
+  get_seasonal_setting: { preference: "off", version: 1 },
+  get_public_important_links: [{ id: "test-link", title: "Fixture", url: "https://example.org/", icon_key: "website" }],
+  get_public_bulletin: {
+    event_date: date, title: "Routing bulletin", version: 1, published: true, image_path: "",
+    content: {
+      time: "14:00", englishSermon: { title: "Routing sermon", text: "Introduction\n\nA test message." },
+      sections: [
+        section("예배 순서", row("말씀", "Routing sermon")),
+        section("광고", row("소식", "Test news")),
+        section("말씀노트", row("적용하기", "1. Test question?")),
+        section("캘린더"), section("섬기는 사람들"),
+      ],
+    },
+  },
+  get_latest_prayer_meeting: {
+    id: "11111111-1111-4111-8111-111111111111", event_date: date, version: 1,
+    created_at: date + "T18:00:00Z", updated_at: date + "T18:00:00Z",
+    entries: [{ title: "묵상/나눔", detail: "Routing reflection" }],
+  },
+};
+
+export async function withRoutingServer(check) {
+  const unexpected = new Set();
+  const api = createServer((req, res) => {
+    const path = new URL(req.url, base).pathname;
+    const name = path.match(/^\/rest\/v1\/rpc\/(\w+)$/)?.[1];
+    req.resume();
+    if (!Object.hasOwn(replies, name)) {
+      unexpected.add(path);
+      res.writeHead(404).end();
+      return;
+    }
+    res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(replies[name]));
+  });
+  api.listen(0, host);
+  await once(api, "listening");
+  const next = createRequire(import.meta.url).resolve("next/dist/bin/next");
+  const server = spawn(process.execPath, [next, "dev", "--hostname", host, "--port", port], {
+    stdio: ["ignore", "pipe", "inherit"],
+    env: {
+      ...process.env, NEXT_TELEMETRY_DISABLED: "1", MEMBER_EXPERIENCE_ENABLED: "true",
+      NEXT_PUBLIC_SUPABASE_URL: "http://" + host + ":" + api.address().port,
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: "routing-fixture", SUPABASE_SERVICE_ROLE_KEY: "",
+      ROLE_LAB_ENABLED: "false", VERCEL_GIT_COMMIT_REF: "", NEXT_PUBLIC_GOOGLE_CLIENT_ID: "", PASTORAL_PRAYER_EMAIL: "",
+    },
+  });
+  try {
+    await new Promise((resolve, reject) => {
+      const lines = createInterface({ input: server.stdout });
+      const timer = setTimeout(() => reject(new Error("Routing server startup timed out")), 60000);
+      server.once("error", error => {
+        clearTimeout(timer);
+        reject(error);
+      });
+      server.once("exit", code => {
+        clearTimeout(timer);
+        reject(new Error("Routing server exited: " + code));
+      });
+      lines.on("line", line => {
+        if (line.includes("Ready in")) {
+          clearTimeout(timer);
+          resolve();
+        }
+      });
+    });
+    await check();
+    if (unexpected.size) throw new Error("Unexpected fixture requests: " + [...unexpected].join(", "));
+  } finally {
+    server.kill("SIGTERM");
+    api.close();
+    api.closeAllConnections();
+  }
+}
