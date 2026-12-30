@@ -9,6 +9,7 @@ import { BulletinSyncReview } from "./bulletin-sync-review";
 import type { GenerationCandidate } from "@/lib/bulletin-generation";
 import type { MessageKey } from "@/lib/i18n";
 import { useLanguage } from "./language-provider";
+import { formatClockTime } from "@/lib/clock-time";
 import { AiSkillGuide } from "./ai-skill-guide";
 import { AiGenerationProgress } from "./ai-generation-progress";
 import { useBulletinProgress } from "./use-bulletin-progress";
@@ -99,7 +100,7 @@ export function BulletinAnnouncementSync({ disabled, date, onBusy, draft, onAppl
           onApply(next); dismiss(); setMessage("bulletinSyncDone");
         }} /> : <>
         <ol>{previewRows.map(row => <li key={row.id}><strong>{row.title}</strong><p>{row.body}</p>{row.en?.title ? <strong lang="en">{row.en.title.value}</strong> : null}{row.en?.body ? <p lang="en">{row.en.body.value}</p> : null}{row.url ? <a href={row.url} target="_blank" rel="noopener noreferrer">{t("bulletinSyncLink")}</a> : null}</li>)}</ol>
-        <section><h4>{t("bulletinSyncCalendar")} · {previewDates.length}</h4><ul>{previewDates.map(row => <li key={row.id}>{row.schedule?.date} {row.schedule?.time} {row.title}</li>)}</ul></section>
+        <section><h4>{t("bulletinSyncCalendar")} · {previewDates.length}</h4><ul>{previewDates.map(row => <li key={row.id}>{row.schedule?.date} {row.schedule?.allDay ? t("sermonAllDay") : formatClockTime(row.schedule?.time, locale)} {row.title}</li>)}</ul></section>
         <button type="button" className="secondary-button" disabled={disabled || Boolean(busy)} onClick={dismiss}><X size={16} />{t("bulletinSyncCancel")}</button>
       </>}
     </div> : null}

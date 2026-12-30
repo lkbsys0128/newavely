@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { RefreshCw, Sparkles } from "lucide-react";
 import { useLanguage } from "./language-provider";
+import { formatClockTime } from "@/lib/clock-time";
 import { AiSkillGuide } from "./ai-skill-guide";
 import { getSermon, listSermons, getPreparedBulletinParts, type SermonSummary } from "@/app/sermons/actions";
 import { applySermon, type Sermon } from "@/lib/sermons";
@@ -128,10 +129,10 @@ export function BulletinSermonSource({ content, date, onChange, onBusy, ai = tru
     {kinds.map(({ kind, label }) => { const result = results[kind]; if (!result || result.context?.date !== date || result.context.sermonId !== selected?.id || result.context.version !== selected?.version) return null;
       return <details key={`${context}-${kind}`} open><summary>{t("sermonReview")} · {t(label)}</summary>
         <div className={styles.result}>
-          {result.preparedAt ? <time>{new Date(result.preparedAt).toLocaleString(locale === "ko" ? "ko-KR" : "en-US", { timeZone: "America/Los_Angeles" })}</time> : null}
+          {result.preparedAt ? <time>{new Date(result.preparedAt).toLocaleString(locale === "ko" ? "ko-KR" : "en-US", { timeZone: "America/Los_Angeles", hour12: true })}</time> : null}
           {result.englishSermon ? <><h3>{result.englishSermon.title}</h3><p>{result.scriptureEnglish}</p><p>{result.englishSermon.text}</p></> : null}
           {result.rows?.map(row => <article key={row.id}><h3>{row.title} / {row.en?.title?.value}</h3><p>{row.body}</p><p lang="en">{row.en?.body?.value}</p>{row.reflectionNotes?.map(note => <p key={note.text}>{note.note}</p>)}</article>)}
-          {result.events?.map(row => <p key={row.id}>{row.schedule?.date} · {row.schedule?.time || t(row.schedule?.allDay ? "sermonAllDay" : "sermonUnknownTime")} · {row.title}</p>)}
+          {result.events?.map(row => <p key={row.id}>{row.schedule?.date} · {row.schedule?.allDay ? t("sermonAllDay") : formatClockTime(row.schedule?.time, locale) || t("sermonUnknownTime")} · {row.title}</p>)}
           {result.warnings.length ? <><h3>{t("sermonWarnings")}</h3><ul>{result.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></> : null}
         </div>
         {kind === "sharing" && date === selected?.data.date && <button type="button" className="secondary-button" disabled={Boolean(busy)} onClick={() => void applySelected(true, result)}>{t("sermonReflectionOnly")}</button>}

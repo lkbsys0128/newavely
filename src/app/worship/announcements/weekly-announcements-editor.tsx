@@ -203,7 +203,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
         <h2 id="ads-status">{approved ? <CircleCheck size={20} aria-hidden /> : <Clock3 size={19} aria-hidden />}{t(status)}</h2>
         {hint && <p>{t(hint)}</p>}
         {approved && week.approvedAt && <small>{t("adsApprovedTime")} · <time dateTime={week.approvedAt}>
-          {new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeStyle:"short",timeZone:"America/Los_Angeles"}).format(new Date(week.approvedAt))} PT
+          {new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeStyle:"short", hour12: true,timeZone:"America/Los_Angeles"}).format(new Date(week.approvedAt))} PT
         </time></small>}
       </div>
       {headerAction}

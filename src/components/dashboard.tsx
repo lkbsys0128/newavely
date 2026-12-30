@@ -16,6 +16,7 @@ import { ActionOptions, IconAction } from "@/components/action-tools";
 import { MemberProfilePeek } from "@/components/member-avatar";
 import { mergeCommunityCalendarEvents, type BulletinCalendarSource } from "@/lib/community-calendar";
 import { pacificCalendarToday } from "@/lib/bulletin-calendar";
+import { formatClockTime } from "@/lib/clock-time";
 import {
   CalendarDayAgenda, CalendarMonthAgenda, CalendarMonthDates, CalendarMonthHeading,
   calendarDate, calendarDateKey, type CalendarDay, type CalendarEventItem,
@@ -322,7 +323,7 @@ function formatShortDateTime(value: string) {
     timeZoneName: "short",
     month: "numeric",
     day: "numeric",
-    hour: "numeric",
+    hour: "numeric", hour12: true,
     minute: "2-digit",
   }).format(date);
 }
@@ -859,9 +860,11 @@ export function CalendarPageContent({
           dateKey: event.eventDate,
           type: "custom",
           title: event.title,
-          meta: [event.time || (event.allDay ? t("sermonAllDay") : ""), source].filter(Boolean).join(" · "),
+          meta: [event.allDay ? t("sermonAllDay") : formatClockTime(event.time, locale), source].filter(Boolean).join(" · "),
           sourceEvent: event.manual,
-          description: event.description,
+          // A manual event may start with the same time that now appears in its heading.
+          description: event.manual && event.time && event.description.startsWith(event.time)
+            ? event.description.replace(/^\d{2}:\d{2}(?:\s*·\s*|\s*\n|\s*$)/, "") : event.description,
           time: event.allDay ? "00:00" : event.time,
           bulletin: event.bulletin,
           externalUrl: event.url,
@@ -873,7 +876,7 @@ export function CalendarPageContent({
       events.sort((first, second) => (first.time || "99:99").localeCompare(second.time || "99:99") || calendarEventSortOrder(first) - calendarEventSortOrder(second));
     }
     return nextMap;
-  }, [birthdaysByDay, calendarDays, communityEvents, canFollowAdminLinks, worshipEventsByDate, t]);
+  }, [birthdaysByDay, calendarDays, communityEvents, canFollowAdminLinks, worshipEventsByDate, locale, t]);
   const selectedEvents = eventsByDate.get(selectedCalendarDateKey) ?? [];
   const nextEventDate = [...eventsByDate.keys()].find((date) => date > selectedCalendarDateKey);
 
@@ -4000,7 +4003,7 @@ export function PermissionAccounts({ user, members, groups, memberLinkRequests =
                   <span className="status-pill">요청자</span>
                   <strong>{request.requesterName}</strong>
                   <span>{request.requesterEmail || "이메일 없음"}</span>
-                  <time dateTime={request.createdAt}>{new Date(request.createdAt).toLocaleString("ko-KR")}</time>
+                  <time dateTime={request.createdAt}>{new Date(request.createdAt).toLocaleString("ko-KR", { hour12: true })}</time>
                   {request.note ? <p>메모: {request.note}</p> : null}
                 </div>
                 <div className="link-request-workspace">
@@ -4129,7 +4132,7 @@ export function PermissionAccounts({ user, members, groups, memberLinkRequests =
                     <strong>{request.requesterName}</strong>
                     <span>
                       {request.requesterEmail || "이메일 없음"} · 거절일{" "}
-                      {request.resolvedAt ? new Date(request.resolvedAt).toLocaleString("ko-KR") : "기록 없음"}
+                      {request.resolvedAt ? new Date(request.resolvedAt).toLocaleString("ko-KR", { hour12: true }) : "기록 없음"}
                     </span>
                     <span>
                       연결 대상 · {request.targetName}
@@ -4168,10 +4171,10 @@ export function PermissionAccounts({ user, members, groups, memberLinkRequests =
                 <strong>{deletedUser.deletedMemberName}</strong>
                 <span>
                   {deletedUser.deletedMemberEmail || "이메일 없음"} · 삭제일{" "}
-                  {deletedUser.deletedAt ? new Date(deletedUser.deletedAt).toLocaleString("ko-KR") : "기록 없음"}
+                  {deletedUser.deletedAt ? new Date(deletedUser.deletedAt).toLocaleString("ko-KR", { hour12: true }) : "기록 없음"}
                 </span>
                 <span>
-                  요청일 · {deletedUser.restoreRequestedAt ? new Date(deletedUser.restoreRequestedAt).toLocaleString("ko-KR") : "기록 없음"}
+                  요청일 · {deletedUser.restoreRequestedAt ? new Date(deletedUser.restoreRequestedAt).toLocaleString("ko-KR", { hour12: true }) : "기록 없음"}
                 </span>
                 {deletedUser.restoreRequestNote ? <span>메모: {deletedUser.restoreRequestNote}</span> : null}
                 <span>

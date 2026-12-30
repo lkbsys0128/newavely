@@ -249,7 +249,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
     weekday:locale==="ko"?undefined:"short",
   }).format(new Date(day+"T12:00:00Z"))+(locale==="ko"?" 주일":"");
   const stamp=(task:Pick<Task,"at">)=>new Intl.DateTimeFormat(locale==="ko"?"ko-KR":"en-US",{
-    timeZone:"America/Los_Angeles",month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit",
+    timeZone:"America/Los_Angeles",month:"numeric",day:"numeric",hour:"numeric", hour12: true,minute:"2-digit",
   }).format(new Date(task.at));
 
   function canLeave(navigating = true) {

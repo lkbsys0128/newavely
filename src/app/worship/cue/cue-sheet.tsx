@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Mic, Monitor } from "lucide-react";
+import { formatClockTime } from "@/lib/clock-time";
 import { useLanguage } from "@/components/language-provider";
 import { startVisiblePolling } from "@/lib/visible-polling";
 import { isSunday, shiftWeek } from "@/lib/weekly-worship";
@@ -50,6 +51,7 @@ export function CueSheet({ initial, preview, canEditPrayer }: {initial: CueSourc
   },[day,current,preview]);
   const previous=shiftWeek(day,-1), next=shiftWeek(day,1);
   const cues=worshipCues(data);
+  const clock = (value?: string) => formatClockTime(value, locale, "cue");
   const gaps=worshipCueGaps(data,cues);
   const date=new Intl.DateTimeFormat(locale==="ko"?"ko-KR":"en-US",{
     month:"long",day:"numeric",weekday:"short",timeZone:"UTC",...(day.slice(0,4)!==current.slice(0,4) && {year:"numeric"}),
@@ -71,7 +73,7 @@ export function CueSheet({ initial, preview, canEditPrayer }: {initial: CueSourc
       </div>
     </div>
     <div className={css.meta}>
-      <small>{preview && t("wwDemo")+" · "}{t("cuePT")} · {cues[0].start.slice(0,5)} – {cues.at(-1)?.start.slice(0,5)}
+      <small>{preview && t("wwDemo")+" · "}{t("cuePT")} · {clock(cues[0].start)} – {clock(cues.at(-1)?.start)}
         {data.draft && " · "+t("cueDraft")}{!data.time && " · "+t("cueDefault")}</small>
     </div>
     {gaps.length > 0 && <section className={css.gaps} aria-labelledby="worship-cue-gaps">
@@ -87,7 +89,7 @@ export function CueSheet({ initial, preview, canEditPrayer }: {initial: CueSourc
     <ol className={css.timeline} aria-label={t("cueRun")}>
       {cues.map(cue=><li className={css.row} key={cue.title}>
         <div className={css.time}>
-          <time dateTime={cue.start}>{cue.start.slice(0,5)}{!cue.start.endsWith(":00") && <sup>{cue.start.slice(5)}</sup>}</time>
+          <time dateTime={cue.start}>{clock(cue.start)}</time>
           {cue.seconds>0 && <small>{cue.runtime}</small>}
         </div>
         <div className={css.content}>
@@ -102,7 +104,7 @@ export function CueSheet({ initial, preview, canEditPrayer }: {initial: CueSourc
           {cue.mic && <span><Mic size={14} aria-label={t("cueMic")}/>{cue.mic}</span>}
           {cue.screen && <span className={css.screen}><Monitor size={14} aria-label={t("cueScreen")}/>{t(cue.screen)}</span>}
         </div>
-        {cue.note && <div className={css.note}>{t(cue.note).replace("{timer}",cue.lines?.[0] ?? "").replace("{stage}",cue.lines?.[1] ?? "")}</div>}
+        {cue.note && <div className={css.note}>{t(cue.note).replace("{timer}",clock(cue.lines?.[0])).replace("{stage}",clock(cue.lines?.[1]))}</div>}
         <NoticeList rows={cue.notices} />
       </li>)}
     </ol>

@@ -27,7 +27,7 @@ type Props={
 
 export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOverwrite,refreshBasis,
   setBusy,setDraft,publish,save,sync,reload,error,position,closePublished}:Props) {
-  const {t}=useLanguage();
+  const {t,locale}=useLanguage();
   const {day,materials,sermonInfo}=week;
   const host=hostSchema.safeParse(draft.host).data ?? hostFields(day,sermonInfo);
   const text=draft.script ?? "";
@@ -174,7 +174,7 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
       <summary>{t("mcHistory")}</summary>
       {historyError && <p role="alert">{t("wwError")}</p>}
       {versions?.map(v=><details key={v.revision}>
-        <summary>v{v.revision} · {v.who} · {new Date(v.at).toLocaleString("en-US",{timeZone:"America/Los_Angeles"})} PT {v.state==="done" && t("wwPublished")}</summary>
+        <summary>v{v.revision} · {v.who} · {new Date(v.at).toLocaleString(locale === "ko" ? "ko-KR" : "en-US", { timeZone: "America/Los_Angeles", hour12: true })} PT {v.state==="done" && t("wwPublished")}</summary>
         <p lang="ko">{v.script}</p>
         <button type="button" className={css.hostAction} onClick={()=>{
           if (window.confirm(t("mcRestoreAsk"))) edit(v.script ?? "",v.host ?? hostFields(day,sermonInfo));

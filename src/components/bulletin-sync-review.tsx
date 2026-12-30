@@ -7,15 +7,16 @@ import { bulletinEventDates } from "@/lib/bulletin-calendar";
 import { validAnnouncementDate } from "@/lib/bulletin-announcement-priority";
 import { applyAnnouncementChanges, reviewAnnouncements, syncTranslation, type AnnouncementChange, type AnnouncementDraft } from "@/lib/bulletin-sync-review";
 import { useLanguage } from "./language-provider";
+import { formatClockTime } from "@/lib/clock-time";
 import styles from "./bulletin-sync-review.module.css";
 
 function Differences({ change, date }: { change: AnnouncementChange; date: string }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const { before, after, previousDates, nextDates } = change;
   function linkedText(dates: BulletinRow[], parent: BulletinRow) {
     return dates.map(row => {
       const when = row.schedule
-        ? [row.schedule.date, row.schedule.allDay ? t("sermonAllDay") : row.schedule.time || t("sermonUnknownTime")].join(" ")
+        ? [row.schedule.date, row.schedule.allDay ? t("sermonAllDay") : formatClockTime(row.schedule.time, locale) || t("sermonUnknownTime")].join(" ")
         : (validAnnouncementDate(date) && bulletinEventDates(row, date, date).join(", ")) || row.title;
       const custom = (["title", "body", "url"] as const).map(key => row[key] !== parent[key] && (row[key] || t("syncNoValue")));
       const english = (["title", "body"] as const).map(key =>
