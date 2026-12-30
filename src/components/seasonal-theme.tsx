@@ -37,6 +37,7 @@ export function SeasonalTheme({ signedIn }: { signedIn: boolean }) {
     function sync() {
       const scene = resolveSeasonalScene(new Date(), excluded ? "off" : preference, readNewYearPreview());
       const { dataset } = document.documentElement;
+      if (dataset.seattleDate !== scene.seattleDate) dataset.seattleDate = scene.seattleDate;
       if (dataset.season !== scene.season) dataset.season = scene.season;
       if (dataset.newYear !== scene.newYear) dataset.newYear = scene.newYear;
       if (dataset.holidayScheme !== scene.holidayScheme) dataset.holidayScheme = scene.holidayScheme;

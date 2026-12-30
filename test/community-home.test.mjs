@@ -193,7 +193,12 @@ test("member home separates the Seattle date, edition and linked priority notice
     ], ...props,
   })));
   const home = render();
-  assert.equal(home("h1 time").text(), "12월 25일 금요일");
+  assert.equal(home("h1 time").text(), "12.25 금요일");
+  assert.equal(home("h1 time").attr("aria-label"), "2026년 12월 25일 금요일");
+  assert.equal(home('header button[aria-controls="home-options"]').attr("aria-label"), translate("ko", "homeCustomize"));
+  const newYear = render({ today: "2027-01-01" });
+  assert.equal(newYear("h1 time").text(), "01.01 금요일");
+  assert.equal(newYear("h1 time").attr("datetime"), "2027-01-01");
   assert.equal(home('a[href="/bulletin"] time').attr("datetime"), "2026-12-27");
   assert.equal(home('a[href="/bulletin"] h2').text(), "빛");
   assert.equal(home('a[href="/bulletin#news"]').length, 2);
@@ -204,7 +209,8 @@ test("member home separates the Seattle date, edition and linked priority notice
   assert.equal(home("#dashboard-recent-notes").length, 1);
   locale = "en";
   const en = render({ announcements: [{ id: "a", title, status: "today", deadline: "2026-12-25" }] });
-  assert.equal(en("h1 time").text(), "Fri, Dec 25");
+  assert.equal(en("h1 time").text(), "12.25 Friday");
+  assert.equal(en("h1 time").attr("aria-label"), "Friday, December 25, 2026");
   assert.equal(en('a[href="/bulletin#news"] time').text(), "Due today");
   assert.equal(en('a[href="/bulletin"] h2').text(), "Light");
   const empty = render({ edition: null, editionState: "empty", announcements: [] });

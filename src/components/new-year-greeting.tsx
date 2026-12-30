@@ -2,7 +2,6 @@
 
 import { usePathname } from "next/navigation";
 import { useLanguage } from "@/components/language-provider";
-import { seasonalConfig } from "@/lib/seasonal-theme";
 import styles from "./new-year-greeting.module.css";
 
 const messages = {
@@ -25,10 +24,8 @@ export function NewYearGreeting() {
     <div className={styles.banner} lang={locale}>
       {(["eve", "dawn"] as const).map(scene => {
         const [opening, closing, reference] = messages[scene][locale];
-        const date = seasonalConfig.newYear[scene];
         return (
           <div className={styles[scene]} key={scene}>
-            <time dateTime={date}>{date.replaceAll("-", ". ")}</time>
             <div className={styles.message}>{opening}<br /><strong>{closing}</strong></div>
             <span className={styles.reference}>{reference}</span>
           </div>
