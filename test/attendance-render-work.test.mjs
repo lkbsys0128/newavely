@@ -14,6 +14,18 @@ for (const role of roles) test(`attendance renderer keeps role ${role} views wit
   }
 });
 
+test("the on-demand member tab requires check-in access, not event management or extra counts", () => {
+  for (const role of roles) {
+    const props = attendanceFixture({ role, selected: false });
+    assert.equal(render(props).includes("<span>멤버별</span>"), !["welcome", "member"].includes(role), role);
+    props.user.individualAccess = ["attendanceCheck"];
+    assert.match(render(props), />멤버별</);
+  }
+  const eventsOnly = attendanceFixture({ role: "member" });
+  eventsOnly.user.individualAccess = ["attendanceManage"];
+  assert.doesNotMatch(render(eventsOnly), />멤버별</);
+});
+
 test("empty attendance data still renders without an index or invented attendance", () => {
   const html=render(attendanceFixture({size:0,weeks:0,global:false,selected:false}));
   assert.match(html,/아직 출석 이벤트가 없습니다/);
