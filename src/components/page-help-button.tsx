@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode, type Ref } from "react";
+import { createContext, startTransition, useCallback, useContext, useState, type ReactNode, type Ref } from "react";
 import { useLanguage } from "./language-provider";
 import css from "./page-help.module.css";
 
@@ -10,7 +10,11 @@ const RegisterAction = createContext<((value: HelpAction | null) => void) | null
 
 export function PageHelpProvider({ children }: { children: ReactNode }) {
   const [action, setAction] = useState<HelpAction | null>(null);
-  return <RegisterAction.Provider value={setAction}>
+  // Registering help must not interrupt hydration of the page's Suspense boundary.
+  const register = useCallback((next: HelpAction | null) => {
+    startTransition(() => setAction(next));
+  }, []);
+  return <RegisterAction.Provider value={register}>
     <Action.Provider value={action}>{children}</Action.Provider>
   </RegisterAction.Provider>;
 }

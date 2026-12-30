@@ -39,10 +39,11 @@ async function checkNamedContent(page, path, issues) {
   const selector = links ? "#link-list" : ".web-bulletin-standing";
   const role = links ? "region" : "img";
   const elements = page.locator(selector);
+  await elements.first().waitFor({ state: "attached" });
   const count = await elements.count();
   const named = await elements.and(page.getByRole(role, { name: /\S/ })).count();
   if (!count || named !== count) {
-    issues.push(["accessible-name", count - named || 1, selector, "Expected a named " + role]);
+    issues.push(["accessible-name", Math.abs(count - named) || 1, selector, "Expected a named " + role]);
   }
 }
 
@@ -213,6 +214,9 @@ try {
       const response = await page.goto(base + path, { waitUntil: "domcontentloaded", timeout: 60000 });
       if (!response?.ok() || page.url() !== base + path) throw new Error("Fixture not available: " + label);
       await page.locator('html[data-theme="' + theme + '"] main').first().waitFor({ state: "visible" });
+      // The server-rendered title is visible before its client controls are ready.
+      const titleHelp = page.locator('main h1 button[aria-controls="page-help"]');
+      if (await titleHelp.count()) await titleHelp.and(page.locator(":enabled")).first().waitFor({ state: "attached" });
       await page.evaluate(() => document.fonts.ready);
       await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
       const result = await page.evaluate(async () => {
