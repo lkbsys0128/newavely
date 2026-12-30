@@ -1,5 +1,6 @@
 "use client";
 
+import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { ArrowLeft, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock3, Copy, ExternalLink, Files, PencilLine, Plus, X } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
@@ -184,7 +185,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
     </Link>}
     {preview && <p className={css.meta}>{t("adsDemo")}</p>}
     <header className={ui.header}>
-      <h1>{t("adsWorkspace")}</h1>
+      <h1>{t("adsWorkspace")}<TitleHelp /></h1>
       <Link className={ui.textAction} href={templatesHref} prefetch={false}>
         <Files size={17} aria-hidden />{t("adsTemplates")}<ChevronRight size={15} aria-hidden />
       </Link>

@@ -1,5 +1,6 @@
 "use client";
 
+import { TitleHelp } from "@/components/page-help-button";
 import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { CalendarCheck, Check, ChevronDown, ChevronRight, Church, CircleCheck, Ellipsis, Heart, LockKeyhole, Plus, RefreshCw, Trash2, Users } from "lucide-react";
@@ -67,7 +68,7 @@ export function SundayWorship({ actor, initiallyExpanded, service }: { actor: Ac
   if (!inline) {
     return (
       <>
-        {state !== "legacy" && <h1>{t("mxWorship")}</h1>}
+        {state !== "legacy" && <h1>{t("mxWorship")}<TitleHelp /></h1>}
         {content}
       </>
     );

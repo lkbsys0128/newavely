@@ -611,9 +611,11 @@ details.mx-prayer-records {
 .mx-topic-pending[open] > summary svg { transform: rotate(180deg); }
 .mx .mx-topic-pending .mx-topic { padding: 6px 0; }
 .prayer-sharing-panel .mx-topic-line, .mx-prayer-attendance .mx-tools { scroll-margin-bottom: 150px; }
-.page-view:has(> .mx-note-trigger),
-.web-bulletin:has(.mx-note-trigger) {
-  padding-bottom: 72px;
+.mx-reader-actions { display: contents; }
+@media (min-width: 761px) {
+  .page-view:has(> .mx-reader-actions .mx-note-trigger), .web-bulletin:has(.mx-note-trigger) { padding-bottom: 72px; }
+  .page-view:has(.mx-attendance-trigger) { padding-bottom: 132px; }
+  .mx-note-trigger:not(.mx-reflection-trigger) small { display: none; }
 }
 .mx-note-trigger {
   position: fixed;
@@ -632,10 +634,8 @@ details.mx-prayer-records {
   color: var(--interaction-solid-ink);
   cursor: pointer;
 }
-.page-view:has(> .mx-attendance-trigger) { padding-bottom: 132px; }
 .mx-note-trigger.mx-attendance-trigger {
-  --trigger-offset: -62px;
-  translate: 0 var(--trigger-offset);
+  translate: 0 -62px;
   background: var(--surface);
   border: 1px solid var(--line);
   color: var(--accent);
@@ -657,11 +657,6 @@ details.mx-prayer-records {
 .mx-note-trigger:active { transform: scale(.96); }
 .mx-note-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 body:has(#navigation-panel[open]) .mx-note-trigger { visibility: hidden; }
-@media (max-width: 760px) and (min-height: 501px) {
-  body:has(.mx-bottom) .mx-note-trigger {
-    bottom: calc(var(--mobile-dock-height) + 16px + var(--landscape-height, 0px) + env(safe-area-inset-bottom));
-  }
-}
 html:has(.mx-notes[open]) { overflow: hidden; }
 .mx-notes {
   width: min(540px, 100% - 32px);
@@ -1173,8 +1168,41 @@ html:has(.mx-notes[open]) { overflow: hidden; }
   border-radius: var(--radius-surface);
   padding-inline: 12px;
 }
-.mx-reflection-trigger svg { flex: none; }
-.mx-reflection-trigger small { font-weight: var(--font-weight-ui); line-height: 1.25; }
+.mx-note-trigger svg { flex: none; }
+.mx-note-trigger small { font-weight: var(--font-weight-ui); line-height: 1.25; }
+@media (max-width: 760px) {
+  .mx-reader-actions:not(:empty) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    border-top: 1px solid var(--line);
+    padding-top: 16px;
+  }
+  .mx-reader-actions .mx-note-trigger, .web-bulletin .mx-note-trigger {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    gap: 8px;
+    position: static;
+    z-index: auto;
+    translate: none;
+    width: auto;
+    max-width: 100%;
+    min-height: 48px;
+    height: auto;
+    padding: 8px 12px;
+    border-radius: var(--radius-control);
+    box-shadow: none;
+    overflow-wrap: anywhere;
+  }
+  .web-bulletin .mx-note-trigger { margin-top: 16px; width: 100%; }
+  .mx-note-trigger:has(+ .mx-notes:not([open]) [data-save-blocked]) span {
+    position: static;
+    white-space: normal;
+  }
+}
 
 /* Reserve the reading column for the order of service, including its rightmost actions. */
 @media (min-width: 761px) and (max-width: 880px) {

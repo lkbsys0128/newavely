@@ -1,3 +1,4 @@
+import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LocalizedText } from "@/components/language-provider";
@@ -19,7 +20,7 @@ export default async function WeeklyAnnouncementsPage({ searchParams }: { search
   const { date } = await searchParams;
   if (date !== undefined && (typeof date !== "string" || !isSunday(date) || date > shiftWeek(current, 1))) {
     return <main className="main-content"><div className={css.page}>
-      <h1><LocalizedText id="adsWorkspace" /></h1>
+      <h1><LocalizedText id="adsWorkspace" /><TitleHelp /></h1>
       <p role="alert"><LocalizedText id="adsBadDate" /></p>
       <Link href="/worship/announcements" prefetch={false}><LocalizedText id="wwCurrent" /></Link>
     </div></main>;
@@ -35,7 +36,7 @@ export default async function WeeklyAnnouncementsPage({ searchParams }: { search
   return <main className="main-content">
     <div className={css.page}>
       {data && !error ? <WeeklyAnnouncementsEditor slides={await canUseSlidePreview() && (slideTarget()?.fn !== "nw-ads-v1-archive-read" || (day === "2026-12-27" && data.revision === 2))} key={day} initial={data} maxDay={shiftWeek(current, 1)} currentDay={current} back={back} />
-        : <><h1><LocalizedText id="adsWorkspace" /></h1><p role="alert"><LocalizedText id="pastoralUnavailable" /></p></>}
+        : <><h1><LocalizedText id="adsWorkspace" /><TitleHelp /></h1><p role="alert"><LocalizedText id="pastoralUnavailable" /></p></>}
     </div>
   </main>;
 }

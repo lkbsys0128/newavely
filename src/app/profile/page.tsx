@@ -1,3 +1,4 @@
+import { TitleHelp } from "@/components/page-help-button";
 import { AppPageGate } from "@/components/app-page-gate";
 import { AccountWithdrawalPanel } from "@/components/account-withdrawal";
 import { MemberDetailPageContent } from "@/components/member-detail";
@@ -31,7 +32,7 @@ export default async function ProfilePage() {
                 <div className="panel-heading">
                   <div>
                     <p className="eyebrow">내 프로필</p>
-                    <h1>연결된 멤버를 찾을 수 없습니다</h1>
+                    <h1>연결된 멤버를 찾을 수 없습니다<TitleHelp /></h1>
                     <p className="meta">관리자에게 Google 계정과 멤버 교적 연결을 요청해주세요.</p>
                   </div>
                 </div>

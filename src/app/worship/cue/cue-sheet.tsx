@@ -1,5 +1,6 @@
 "use client";
 
+import { TitleHelp } from "@/components/page-help-button";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Mic, Monitor } from "lucide-react";
@@ -63,7 +64,7 @@ export function CueSheet({ initial, preview, canEditPrayer }: {initial: CueSourc
       {day!==current && <Link prefetch={false} href={cueHref(current,preview)}>{t("wwCurrent")}</Link>}
     </nav>
     <div className={board.workspaceHeader}>
-      <h1>{t("cueTitle")}</h1>
+      <h1>{t("cueTitle")}<TitleHelp /></h1>
       <div className={board.date}>
         {isSunday(previous) && <Link className={board.icon} href={cueHref(previous,preview)} aria-label={t("wwPrevious")} prefetch={false}><ChevronLeft size={18}/></Link>}
         <time dateTime={day}>{date}</time>

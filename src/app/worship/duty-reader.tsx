@@ -1,5 +1,6 @@
 "use client";
 
+import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -26,7 +27,7 @@ export function DutyReader({ initial: entry, preview }: { initial: DutyView; pre
   return <div className={css.board} lang={locale} data-help-mode="duty">
     <header className={styles.reader}>
       <small>{preview && t("wwDemo")+" · "}{t("wwReadOnly")} · {day}</small>
-      <h1>{t(task==="script"?"wwScriptText":labels[task][0])}</h1>
+      <h1>{t(task==="script"?"wwScriptText":labels[task][0])}<TitleHelp /></h1>
       {entry.assigned.filter(d=>d!==day).map(d=><Link href={href(d)} prefetch={false} key={d}>{t("dutyAssigned")} · {d}</Link>)}
       {entry.task==="script" && <details className={styles.upcoming}>
         <summary>{t("dutyPast")} · {entry.history.length}</summary>

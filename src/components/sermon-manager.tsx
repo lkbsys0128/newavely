@@ -1,5 +1,6 @@
 "use client";
 
+import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { ArrowLeft, PencilLine, Plus, Save, Check, Trash2 } from "lucide-react";
@@ -107,7 +108,7 @@ export function SermonManager({ initial, today, loadError = false, worshipDate, 
     </PageView>
     <PageView view="sermon-editor">
     <header id="sermon-editor" className="editor-toolbar">
-      <h1>{t(selected ? "viewSermonEditor" : "sermonNew")}</h1>
+      <h1>{t(selected ? "viewSermonEditor" : "sermonNew")}<TitleHelp /></h1>
       <a href="#sermon-library" className={styles.back}><ArrowLeft size={16} aria-hidden />{t("sermonList")}</a>
     </header>
     {message && <p role="status">{t(message)}</p>}

@@ -43,6 +43,7 @@ export function PrayerAttendanceDialog({ actor, prayer, onShare, onSelfChange }:
         setOpened(true);
       }}>
       <CalendarCheck size={22} aria-hidden />
+      <small>{label}</small>
     </button>
     <dialog ref={dialog} id={id} className="mx mx-notes" aria-label={label}
       onClose={() => setOpened(false)}

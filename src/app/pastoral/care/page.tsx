@@ -1,3 +1,4 @@
+import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LocalizedText } from "@/components/language-provider";
@@ -22,7 +23,7 @@ export default async function PastoralCarePage({ searchParams }: {
   if (page > 1 && list?.length === 0) redirect("/pastoral/care");
   return <main className="main-content"><div className={css.page}>
     <Link href="/pastoral" prefetch={false}><LocalizedText id="pastoralTitle" /></Link>
-    <h1><LocalizedText id="pastoralCare" /></h1>
+    <h1><LocalizedText id="pastoralCare" /><TitleHelp /></h1>
     {!list ? <p role="alert"><LocalizedText id="pastoralUnavailable" /></p>
       : list.length === 0 ? <p><LocalizedText id="pastoralCareEmpty" /></p>
       : <ul className={css.list}>{list.map(person => {

@@ -335,11 +335,8 @@
   body:has(.mx-bottom[data-scroll-hidden]) .christmas-scene {
     translate: 0 var(--mobile-dock-reserve, 0px);
   }
-  body:has(.mx-bottom[data-scroll-hidden]) .mx-note-trigger {
-    translate: 0 calc(var(--mobile-dock-height) + var(--trigger-offset, 0px));
-  }
   @media (prefers-reduced-motion: no-preference) {
-    .mx-bottom, body:has(.mx-bottom) :is(.christmas-scene, .mx-note-trigger) {
+    .mx-bottom, body:has(.mx-bottom) .christmas-scene {
       transition: translate 200ms ease-out;
     }
   }

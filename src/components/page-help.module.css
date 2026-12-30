@@ -1,3 +1,4 @@
+@media (min-width: 761px), print { .inline { display: none !important; } }
 .trigger, .dialog {
   --help-edge: max(24px, env(safe-area-inset-right));
   --help-base: calc(var(--mobile-dock-reserve, 0px) + var(--landscape-height, 0px) + env(safe-area-inset-bottom) + 8px);
@@ -57,7 +58,7 @@
 @media (min-width: 761px) and (max-width: 1247px) {
   .trigger { --help-edge: max(8px, env(safe-area-inset-right)); }
 }
-@media (max-width: 1024px) {
+@media (min-width: 761px) and (max-width: 1024px) {
   /* Leave a clear tap target above the existing notes and attendance buttons. */
   :global(body:has(.mx-note-trigger:not([hidden], [hidden] *))) :is(.trigger, .dialog) { --help-stack: 66px; }
   :global(body:has(.mx-attendance-trigger:not([hidden], [hidden] *))) :is(.trigger, .dialog) { --help-stack: 128px; }
@@ -152,7 +153,37 @@ html:has(.dialog:modal), body:has(.dialog:modal) {
 }
 .content a:hover { text-decoration: underline; }
 @media (max-width: 760px) {
-  .trigger { --help-edge: max(16px, env(safe-area-inset-right)); }
+  .trigger { display: none; }
+  h1:has(> .inline):not(:has(> span)) {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  :global(.editorial-shell) h1 > button.inline {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    vertical-align: middle;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--secondary-ink);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  :global(.editorial-shell) h1 > button.inline svg {
+    width: 24px;
+    height: 24px;
+    padding: 2px;
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
+  }
+  .inline:focus-visible { outline: 2px solid var(--accent); }
+  :global(dialog) .inline { display: none !important; }
   .dialog {
     inset: auto 0 0;
     max-height: calc(100dvh - 24px - env(safe-area-inset-top));

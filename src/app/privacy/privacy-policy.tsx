@@ -1,5 +1,6 @@
 "use client";
 
+import { TitleHelp } from "@/components/page-help-button";
 import type { ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
@@ -51,7 +52,7 @@ export function PrivacyPolicy() {
     <main className="main-content" lang={locale}>
       <article className={styles.policy} aria-labelledby="privacy-title">
         <header className={styles.header}>
-          <h1 id="privacy-title">{t("privacyTitle")}</h1>
+          <h1 id="privacy-title">{t("privacyTitle")}<TitleHelp /></h1>
           <dl className={styles.metadata}>
             <div><dt>{t("privacyOperator")}</dt><dd>{t("privacyOperatorName")}</dd></div>
             <div><dt>{t("privacyContact")}</dt><dd><a href={`mailto:${contactEmail}`}>{contactEmail}</a></dd></div>

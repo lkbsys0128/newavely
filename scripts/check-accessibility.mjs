@@ -102,6 +102,69 @@ async function checkLargeTextLayout(browser) {
   }
 }
 
+async function checkMobileActions(browser) {
+  const page = await browser.newPage({ colorScheme: theme, reducedMotion: "reduce", hasTouch: true });
+  await setAuditTheme(page);
+  await page.route("**/*", localOnly);
+  await page.context().addCookies([{ url: base, name: "newavely-locale", value: "ko" }]);
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  page.setDefaultTimeout(10000);
+  async function checkTarget(target, label) {
+    await target.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const reachable = await target.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return r.width >= 44 && r.height >= 44 && r.x >= 0 && r.right <= innerWidth + 1 &&
+        el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    });
+    if (!reachable) throw new Error("Mobile target obscured or too small: " + label);
+  }
+  try {
+    for (const [width, height, view] of [
+      [320, 568, "bulletin-december&edit=1"],
+      [320, 568, "prayer-reader&edit=1&state=admin"],
+      [360, 740, "attendance&eventId=worship-0"],
+      [390, 819, "group-years&state=leaders"],
+      [390, 819, "group-years&state=board"],
+      [430, 904, "member-home"],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(base + "/design-preview?view=" + view);
+      await page.evaluate(() => document.fonts.ready);
+      const help = page.locator('button[aria-controls="page-help"]:visible');
+      await checkTarget(help, view);
+      if (!await help.evaluate(el => el.closest("main h1") !== null)) throw new Error("Help outside title: " + view);
+      await help.tap();
+      await page.locator("#page-help:modal").waitFor();
+      await page.keyboard.press("Escape");
+      await page.locator("#page-help").waitFor({ state: "hidden" });
+      if (view.startsWith("bulletin")) {
+        await page.locator(".bulletin-management summary").first().tap();
+        const last = page.locator(".web-bulletin-reader-nav > button").last();
+        await checkTarget(last, "bulletin last tab");
+        await last.tap();
+        if (await last.getAttribute("aria-pressed") !== "true") throw new Error("Bulletin tab did not open");
+      }
+      if (view.startsWith("group-years") || view.startsWith("prayer-reader")) {
+        const bar = page.locator(".editor-save-bar:visible, .mx-note-trigger:visible");
+        const count = view.startsWith("group-years") ? 1 : 2;
+        if (await bar.count() !== count) throw new Error("Missing mobile actions: " + view);
+        for (const action of await bar.all()) {
+          if (await action.evaluate(el => ["sticky", "fixed"].includes(getComputedStyle(el).position))) {
+            throw new Error("Action covers reading area: " + view);
+          }
+          await checkTarget(view.startsWith("group-years") ? action.locator("button").first() : action, view);
+        }
+      }
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.locator('button[aria-controls="page-help"]:visible:not(h1 *)').waitFor();
+    if (errors.length) throw new Error(errors.join("\n"));
+  } finally {
+    await page.close();
+  }
+}
+
 function localOnly(route) {
   return new URL(route.request().url()).origin === base ? route.continue() : route.abort();
 }
@@ -195,6 +258,7 @@ try {
     }
     await page.close();
   }
+  await checkMobileActions(browser);
   await checkLargeTextLayout(browser);
 } finally {
   server.kill();

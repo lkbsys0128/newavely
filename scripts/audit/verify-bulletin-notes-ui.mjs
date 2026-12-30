@@ -60,11 +60,14 @@ try {
     await trigger.waitFor();
     await capture("sharing");
     await page.setViewportSize({ width: 390, height: 360 });
-    const before = await trigger.boundingBox();
-    await page.evaluate(() => window.scrollTo({ top: 140, behavior: "instant" }));
+    await trigger.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
     const position = await page.evaluate(() => window.scrollY);
     assert.ok(position > 0);
-    assert.equal((await trigger.boundingBox()).y, before.y);
+    assert.ok(await trigger.evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      return !["fixed", "sticky"].includes(getComputedStyle(el).position) &&
+        el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+    }));
     await trigger.tap();
     await panel.locator("header button").tap();
     await panel.waitFor({ state: "hidden" });

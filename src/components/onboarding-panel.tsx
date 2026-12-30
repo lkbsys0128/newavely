@@ -1,6 +1,7 @@
 "use client";
 
 
+import { TitleHelp } from "./page-help-button";
 import Link from "next/link";
 import { useActionState, useId, useState } from "react";
 import { CircleAlert, Clock, Send } from "lucide-react";
@@ -29,7 +30,7 @@ export function OnboardingPanel({ user, memberLinkRequests }: {
       <section className="panel onboarding-panel" aria-labelledby="onboarding-title">
         <header className="onboarding-hero">
           <div className="onboarding-hero-copy">
-            <h1 id="onboarding-title">{t("registrationLinkTitle")}</h1>
+            <h1 id="onboarding-title">{t("registrationLinkTitle")}<TitleHelp /></h1>
             <p className="meta">{user.name}{user.email ? ` · ${user.email}` : ""}</p>
           </div>
         </header>

@@ -1,4 +1,5 @@
 "use client";
+import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { NewYearGreeting } from "@/components/new-year-greeting";
 import Image from "next/image";
@@ -109,7 +110,7 @@ export function GuestCover({ edition }: { edition: ReactNode }) {
       <NewYearGreeting />
       <header className="mx-guest-intro">
         <p lang="en">NEWAVE · SEATTLE</p>
-        <h1 className="mx-guest-title">{t("mxWeekly")}</h1>
+        <h1 className="mx-guest-title">{t("mxWeekly")}<TitleHelp /></h1>
         <WaveLine />
       </header>
       {edition}

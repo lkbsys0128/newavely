@@ -1,3 +1,4 @@
+import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { beginRoleLab } from "./actions";
@@ -26,7 +27,7 @@ export default async function RoleLabPage() {
     }
   } catch { configured = false; }
   return <main className={`main-content ${styles.page}`} lang={locale}>
-    <h1>{t("roleLabTitle")}</h1><p>{t("roleLabNotice")}</p><p>{t("roleLabExternal")}</p>
+    <h1>{t("roleLabTitle")}<TitleHelp /></h1><p>{t("roleLabNotice")}</p><p>{t("roleLabExternal")}</p>
     {!configured ? <p role="status">{t("roleLabSetup")}</p> : authorized ? <p>{t("roleLabChoose")}</p> : canBegin
       ? <form action={beginRoleLab}><button className="primary-button" type="submit">{t("roleLabBegin")}</button></form>
       : <><p>{t("roleLabOwnerLogin")}</p><Link href="/#sign-in">{t("signIn")}</Link></>}

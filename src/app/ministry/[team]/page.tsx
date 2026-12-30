@@ -1,3 +1,4 @@
+import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -33,7 +34,7 @@ export default async function MinistryTeamPage({ params, searchParams }: {
       </nav>}
       <header>
         <small><LocalizedText id="navMinistry" /></small>
-        <h1><LocalizedText id={title} /></h1>
+        <h1><LocalizedText id={title} /><TitleHelp /></h1>
         <p><LocalizedText id={description} /></p>
       </header>
       <WorshipTeamShortcuts team={team} shortcuts={shortcuts} day={day} />

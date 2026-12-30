@@ -1,6 +1,7 @@
 "use client";
 
 
+import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import type { WeeklyOverview } from "@/app/operations/overview/weekly";
 import weekCss from "./community-week.module.css";
@@ -912,7 +913,7 @@ export function CalendarPageContent({
   return (
     <div className={calendarStyles.workspace} lang={locale}>
       <header className={calendarStyles.titleBar}>
-        <h1>{t("calendar")}</h1>
+        <h1>{t("calendar")}<TitleHelp /></h1>
         {canManageCalendar && <a href="#calendar-edit" className={calendarStyles.addEvent} onClick={() => {
           setEditingCalendarEvent(null);
           setNewEventDate(selectedCalendarDateKey);
@@ -1737,7 +1738,7 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
   return (
     <>
       <header className="topbar group-roster-header" lang={locale}>
-        <h1>{t("groupSectionTitle")}</h1>
+        <h1>{t("groupSectionTitle")}<TitleHelp /></h1>
         {canManageGroups && <Link href="/groups/years" prefetch={false} className="group-years-link">
           {locale === "ko" ? "연도별 편성" : "Plan groups"}
         </Link>}
@@ -3142,7 +3143,7 @@ export function AttendanceManager({
     <>
       <header className={attendanceCss.pageHeading} lang={locale}>
         <div className={attendanceCss.pageHeadingTitle}>
-          <h1>{t("attendance")}</h1>
+          <h1>{t("attendance")}<TitleHelp /></h1>
           <span>{user.name}</span>
         </div>
         {canCreateEvents && <a className="secondary-button" href="#attendance-create">
@@ -4343,7 +4344,7 @@ function PageHeader({
         </span>
         <div>
           <p className="eyebrow">{eyebrow}</p>
-          <h1>{title}</h1>
+          <h1>{title}<TitleHelp /></h1>
           {user ? <p className="meta">
             {user.name} · {roleLabels[user.role]} 권한
           </p> : null}

@@ -1,5 +1,6 @@
 "use client";
 
+import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { useState, useTransition, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, IdCard, Pencil, ShieldCheck } from "lucide-react";
@@ -81,7 +82,7 @@ export function MemberSelfProfile({ member, loginEmail, canManageRecord, ministr
     <div className="editor-workspace profile-workspace self-profile" lang={locale} data-editor-active="true">
       <header className="self-profile-identity">
         <ProfileAvatarEditor value={member.customFields.profile_avatar} />
-        <h1>{member.displayName}</h1>
+        <h1>{member.displayName}<TitleHelp /></h1>
         <p>{[member.groupName, ...ministries].filter(Boolean).join(" · ")}</p>
       </header>
       <PageViews defaultView="basic-info" views={[

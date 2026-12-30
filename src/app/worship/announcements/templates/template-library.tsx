@@ -1,5 +1,6 @@
 "use client";
 
+import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { ArrowLeft, PencilLine, Plus, Search, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
@@ -102,7 +103,7 @@ export function AnnouncementTemplateLibrary({ templates: initial, editor, archiv
   return <div className={`${ui.layout} ${css.library}`} lang={locale}>
     <Link className={`${ui.textAction} ${ui.back}`} href={backHref} prefetch={false}><ArrowLeft size={16} aria-hidden />{t("adsWorkspace")}</Link>
     {preview && <p className={css.muted}>{t("adsDemo")}</p>}
-    <header className={ui.header}><h1>{t("adsTemplates")}</h1></header>
+    <header className={ui.header}><h1>{t("adsTemplates")}<TitleHelp /></h1></header>
     <form className={css.search} onSubmit={e => { e.preventDefault(); run("search"); }}>
       <label className={ui.field}>{t("adsSearch")}
         <input type="search" value={query} onChange={e => setQuery(e.target.value)} maxLength={120} />

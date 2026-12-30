@@ -1,5 +1,6 @@
 "use client";
 
+import { TitleHelp } from "@/components/page-help-button";
 import { useRef } from "react";
 import { BulletinWorshipSyncPanel } from "@/components/bulletin-worship-sync-panel";
 import { emptyBulletinContent, isScriptureRow, isWorshipPraiseRow, newBulletinRow } from "@/lib/bulletin-content";
@@ -34,7 +35,7 @@ export function BulletinSyncDemo() {
   const state = useRef<ReturnType<typeof sample> | null>(null);
   const { t } = useLanguage();
   return <div style={{ maxWidth: "48rem", marginInline: "auto" }}>
-    <header className="bulletin-heading"><h1>{t("bulletin")}</h1></header>
+    <header className="bulletin-heading"><h1>{t("bulletin")}<TitleHelp /></h1></header>
     <BulletinWorshipSyncPanel date={date} previewRun={async ({ review }) => {
       const { draft, entries } = state.current ?? sample();
       const next = reconcileBulletinWorship(draft, entries, {

@@ -3,11 +3,12 @@
 import { ArrowRight, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { NavItem } from "@/lib/navigation";
 import { pageHelp } from "@/lib/page-help";
 import { useLanguage } from "./language-provider";
 import { useScrollVisibility } from "./use-scroll-visibility";
+import { HelpButton, useHelpAction } from "./page-help-button";
 import css from "./page-help.module.css";
 
 export function PageHelp({ items, signedIn, closeMenu }: {
@@ -18,8 +19,9 @@ export function PageHelp({ items, signedIn, closeMenu }: {
   const { t, locale } = useLanguage();
   const path = usePathname();
   const query = useSearchParams();
+  const action = useHelpAction();
   const trigger = useRef<HTMLButtonElement>(null);
-  useScrollVisibility(trigger, path + "?" + query.toString());
+  useScrollVisibility(trigger, path + "?" + query.toString(), "(min-width: 761px)");
   const panel = useRef<HTMLDialogElement>(null);
   const [mode, setMode] = useState<string>();
   const { title, tips } = pageHelp(path, query, items, signedIn, mode)(locale);
@@ -64,16 +66,10 @@ export function PageHelp({ items, signedIn, closeMenu }: {
     dialog.scrollTop = 0;
   }
 
+  useImperativeHandle(action, () => toggle);
+
   return <>
-    <button ref={trigger} className={css.trigger} type="button" aria-haspopup="dialog"
-      aria-controls="page-help" aria-label={label} onClick={toggle} lang={locale}>
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
-        strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
-        <path d="M7.6 8a4.4 4.1 0 1 1 7.1 3.2C13 12.4 12 12.6 12 15"/>
-        <circle cx="12" cy="19.5" r="1.25" fill="currentColor" stroke="none"/>
-      </svg>
-      <span aria-hidden="true">{label}</span>
-    </button>
+    <HelpButton ref={trigger} onClick={toggle} />
     <dialog id="page-help" className={css.dialog} ref={panel} lang={locale}
       aria-labelledby="page-help-title" onClick={event => {
         if (event.target === event.currentTarget) event.currentTarget.close();

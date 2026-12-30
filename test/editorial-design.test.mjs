@@ -38,7 +38,7 @@ test("landing and prayer pages use only the shared navigation logo", () => {
     const source = readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
     if (file === "components/navigation-tools.tsx") assert.match(source, /<BrandLink[^>]*>\s*<span className="newave-logo" aria-hidden="true" \/>\s*<\/BrandLink>/);
     else assert.doesNotMatch(source, /newave-logo|newave-icon\.png/, `${file} should not duplicate the shared navigation logo`);
-    if (file === "components/auth-panel.tsx") assert.match(source, /<h1>Newave<\/h1>/);
+    if (file === "components/auth-panel.tsx") assert.match(source, /<h1>Newave<TitleHelp \/><\/h1>/);
   }
 });
 

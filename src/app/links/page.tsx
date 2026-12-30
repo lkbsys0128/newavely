@@ -1,3 +1,4 @@
+import { TitleHelp } from "@/components/page-help-button";
 import { renderAccess } from "@/lib/supabase/individual-access";
 import { LinksPageContent } from "@/components/dashboard";
 import { isRegisteredMember } from "@/lib/registration-access";
@@ -29,7 +30,7 @@ export default async function LinksPage() {
     error = "링크를 불러오지 못했습니다. 잠시 후 다시 확인해주세요.";
   }
   return <main className="main-content">
-    {error ? <section className="panel"><h1>링크</h1><p role="alert" className="error-message">{error}</p></section>
+    {error ? <section className="panel"><h1>링크<TitleHelp /></h1><p role="alert" className="error-message">{error}</p></section>
       : <LinksPageContent delegated={Boolean(user && (await renderAccess()).includes("linkManage"))} user={user} importantLinks={importantLinks} />}
   </main>;
 }

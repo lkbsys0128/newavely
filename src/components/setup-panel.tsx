@@ -1,3 +1,4 @@
+import { TitleHelp } from "./page-help-button";
 export function SetupPanel() {
   return (
     <main className="main-content">
@@ -5,7 +6,7 @@ export function SetupPanel() {
         <div className="panel-heading">
           <div>
             <p className="eyebrow">Supabase 설정 필요</p>
-            <h1>환경 변수를 추가해주세요</h1>
+            <h1>환경 변수를 추가해주세요<TitleHelp /></h1>
           </div>
           <span>Vercel Project Settings</span>
         </div>
