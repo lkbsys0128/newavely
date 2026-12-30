@@ -83,7 +83,7 @@ function NavigationList({ items, onNavigate, date, task }: NavProps & { date?: s
   const canViewWorshipOverview = Boolean(worshipItem && !worshipItem.worshipTeams);
   const visibleTeams = visibleWorshipTeams(worshipItem);
   const weeklyTeams = visibleTeams.filter(team => tasksForWorshipView(team).length > 0);
-  // Music shares its existing workspace. Only the weekly entry marks that route as current.
+  // Music has separate weekly preparation and team-space destinations.
   const spaceTeams = visibleTeams.filter(team => team === "music" || tasksForWorshipView(team).length === 0);
   const inMinistryTeam = spaceTeams.some(team => pathname === ministryTeamHref(team));
   const worshipDay = activeHref === "/worship" || inMinistryTeam || activeHref === "/sermons" ? date : undefined;
@@ -93,7 +93,7 @@ function NavigationList({ items, onNavigate, date, task }: NavProps & { date?: s
     const Icon = teamIcons[team];
     const title = t(worshipTeams[team].title);
     const prep = destination === "prep";
-    const href = worshipTeamHomeHref(team, worshipDay);
+    const href = prep ? worshipTeamHomeHref(team, worshipDay) : ministryTeamHref(team, worshipDay);
     const current = prep ? activeTeam === team : pathname === ministryTeamHref(team);
     return (
       <Link key={team} href={href} aria-current={current ? "page" : undefined}
