@@ -211,6 +211,8 @@ PostgreSQL 17 이상에서 119 다음에 아래 순서로 테스트 DB 검증 �
 
 22. `db/141_worship_cue_edits.sql`은 140 이후 적용합니다. 기존 예배 준비 편집 권한으로 열린 주일의 큐시트 시간, 마이크·화면 지시, 진행 메모와 역할별 안내를 별도로 저장합니다. 저장 내용은 큐시트를 열람할 수 있는 사용자에게 표시됩니다. 원본 주보·콘티·예배 담당자, 열람 범위는 기존 경로에서 관리합니다.
 
+23. `db/142_attendance_reason_delete.sql`은 141 이후 앱 배포 전에 적용합니다. 출석 사유와 날짜별 회차 삭제는 로그인 사용자 전용 RPC에서 권한 확인과 감사 기록을 함께 처리합니다. 개별 출석 권한은 기존 위임 RPC를 사용합니다. 연결된 모임이 있으면 삭제를 차단하고, 순장은 직접 만든 회차에 다른 순 기록이 없을 때만 삭제할 수 있습니다. 직접 쓰기 권한은 추가하지 않습니다.
+
 137번부터 새 변경 파일은 `node scripts/migration-guard.mjs NNN_name.sql`로 생성합니다. [중복 실행 방지 및 재확인 절차](docs/role-lab.md#migration-replay-prevention)를 따르세요. 운영 자동 적용은 하지 않습니다.
 
 신규 설치는 최신 `db/schema.sql`을 사용합니다. [Database drift](docs/role-lab.md#database-drift)는 기존 GitHub Secrets만 사용하며 앱 환경변수는 추가하지 않습니다.

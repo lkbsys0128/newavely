@@ -2735,6 +2735,7 @@ export function AttendanceManager({
   const [statsPeriod, setStatsPeriod] = useState("all");
   const [statsGroupId, setStatsGroupId] = useState("all");
   const [eventPendingDelete, setEventPendingDelete] = useState<AttendanceEvent | null>(null);
+  const [deleteAttempted, setDeleteAttempted] = useState(false);
   const [attendanceMemberModal, setAttendanceMemberModal] = useState<{
     memberId: string; mode: "menu" | "reason"; followup?: AttendanceFollowupDetails; focusEventId?: string;
     memberDate?: string;
@@ -3163,7 +3164,7 @@ export function AttendanceManager({
         <div
           className="confirm-modal-backdrop"
           role="presentation"
-          onClick={() => setEventPendingDelete(null)}
+          onClick={() => { if (!isDeletingEvent) setEventPendingDelete(null); }}
         >
           <div
             aria-labelledby="attendance-event-delete-title"
@@ -3173,25 +3174,29 @@ export function AttendanceManager({
             onClick={(event) => event.stopPropagation()}
           >
             <div className="confirm-modal-copy">
-              <span className="status-pill inactive">삭제 확인</span>
-              <h2 id="attendance-event-delete-title">이 날짜의 출석 이벤트를 지울까요?</h2>
+              <span className="status-pill inactive">{t("atDeleteEvent")}</span>
+              <h2 id="attendance-event-delete-title">{t("atDeleteDay")}</h2>
               <p>
-                <strong>{eventPendingDelete.eventDate}</strong> 날짜의 주일 예배와 순모임 이벤트를 함께 삭제합니다. 연결된
-                멤버별 출석 기록도 같이 정리됩니다.
+                <strong>{eventPendingDelete.eventDate}</strong> · {t("atDeleteDayScope")}
               </p>
+              {deleteAttempted && !isDeletingEvent && !deleteEventState.ok && deleteEventState.message &&
+                <p role="alert" className="action-message error">{t(
+                  deleteEventState.message === "attendance_linked_gathering" ? "atLinkedGathering" :
+                  deleteEventState.message === "attendance_denied" ? "atDeleteDenied" : "atDeleteFailed"
+                )}</p>}
             </div>
             <div className="confirm-modal-actions">
-              <button className="secondary-button" type="button" onClick={() => setEventPendingDelete(null)}>
-                취소
+              <button className="secondary-button" type="button" disabled={isDeletingEvent} onClick={() => setEventPendingDelete(null)}>
+                {t("atCancelDelete")}
               </button>
-              <form action={deleteEventAction}>
+              <form action={deleteEventAction} onSubmit={() => setDeleteAttempted(true)}>
                 <input name="id" type="hidden" value={eventPendingDelete.id} />
                 <button
                   className="danger-button"
                   type="submit"
                   disabled={!canManageAttendance || !canDeleteAttendanceEvents || isDeletingEvent}
                 >
-                  삭제
+                  {t("atDeleteConfirm")}
                 </button>
               </form>
             </div>
@@ -3504,7 +3509,10 @@ export function AttendanceManager({
             </label>
             {canDeleteAttendanceEvents && hasExplicitAttendanceSelection && selectedAttendanceEvent && (
               <button className="danger-text-button attendance-event-delete-inline" type="button"
-                disabled={!canManageAttendance || isDeletingEvent} onClick={() => setEventPendingDelete(selectedAttendanceEvent)}>
+                disabled={!canManageAttendance || isDeletingEvent} onClick={() => {
+                  setDeleteAttempted(false);
+                  setEventPendingDelete(selectedAttendanceEvent);
+                }}>
                 {t("atDeleteEvent")}
               </button>
             )}
@@ -3528,7 +3536,6 @@ export function AttendanceManager({
             {rosterRefresh}
           </div>
         ) : null}
-        <ActionMessage state={deleteEventState} />
         {attendanceEvents.length === 0 ? (
           <article className="empty-table-state attendance-empty-state">
             <strong>아직 출석 이벤트가 없습니다</strong>
@@ -3656,7 +3663,14 @@ function AttendanceReasonModal({
   onBack: () => void;
   onClose: () => void;
 }) {
-  const [reasonState, reasonAction, isSavingReason] = useActionState(updateAttendanceReason, initialActionState);
+  const [reasonState, reasonAction, isSavingReason] = useActionState(async (previous: ActionState, data: FormData) => {
+    try {
+      return await updateAttendanceReason(previous, data);
+    } catch {
+      return { ok: false, message: "network" };
+    }
+  }, initialActionState);
+  const [, submitReason] = useTransition();
   const { t, locale } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
 
@@ -3680,12 +3694,21 @@ function AttendanceReasonModal({
           </button>
         </div>
         {attendanceEvents.length > 0 ? (
-          <form action={reasonAction} className="reason-form attendance-modal-reason-form">
+          <form className="reason-form attendance-modal-reason-form" onSubmit={(event) => {
+            // React form actions reset uncontrolled fields even for a returned { ok: false }.
+            event.preventDefault();
+            if (isSavingReason || !canManageAttendance) return;
+            const data = new FormData(event.currentTarget);
+            submitReason(() => reasonAction(data));
+          }}>
             <fieldset disabled={!canManageAttendance || isSavingReason} className={attendanceCss.reasonFields}>
               <AttendanceReasonFields key={member.id + attendanceDate} member={member} attendanceDate={attendanceDate} events={attendanceEvents}
                 focusEventId={focusEventId} />
             </fieldset>
-            <ActionMessage state={reasonState} />
+            {!isSavingReason && !reasonState.ok && reasonState.message &&
+              <p role="alert" className="action-message error">{t(
+                reasonState.message === "attendance_denied" ? "atReasonDenied" : "atReasonFailed"
+              )}</p>}
             <div className="attendance-member-modal-actions">
               <button className="secondary-button" type="button" onClick={onBack}>
                 {t("atBack")}

@@ -28,7 +28,6 @@ const memberId = id(5);
 
 function setup({ delegated = false, denied = false } = {}) {
   const writes = [];
-  const audits = [];
   const supabase = {
     from(table) {
       if (table === "attendance_events") {
@@ -43,17 +42,13 @@ function setup({ delegated = false, denied = false } = {}) {
         };
         return query;
       }
-      assert.equal(table, "attendance_records");
-      const query = {
-        select() { return query; }, eq() { return query; }, in() { return query; },
-        upsert(rows) { writes.push(...Array.from(rows, ({ event_id }) => event_id)); return query; },
-        then(resolve) { resolve({ data: [], error: null }); },
-      };
-      return query;
+      assert.fail("Unexpected direct table access: " + table);
     },
     async rpc(name, args) {
-      assert.equal(name, "set_delegated_attendance");
-      assert.match(args.p_note, /\[출석 사유: 직장·학업\]/);
+      assert.equal(name, delegated ? "set_delegated_attendance" : "save_attendance_reason");
+      assert.equal(args.p_member_id, memberId);
+      assert.equal(args.p_present, delegated ? null : undefined);
+      if (args.p_note !== "예시") assert.match(args.p_note, /\[출석 사유: 직장·학업\]/);
       writes.push(...args.p_event_ids);
       return { error: null };
     },
@@ -69,7 +64,6 @@ function setup({ delegated = false, denied = false } = {}) {
       assert.equal(targetMemberId, memberId);
       if (denied) throw new Error("member out of scope");
     },
-    writeAuditLog: async (entry) => audits.push(...entry.metadata.eventIds),
     revalidateAttendanceData() {},
     revalidateAppData() {},
   });
@@ -80,7 +74,7 @@ function setup({ delegated = false, denied = false } = {}) {
       note: "예시", excuseStartDate: start, excuseEndDate: end })) form.set(key, value);
     return context.exports.updateAttendanceReason({}, form);
   };
-  return { run, writes, audits };
+  return { run, writes };
 }
 
 test("a same-day reason changes only the selected event for scoped and delegated editors", async () => {
@@ -88,7 +82,6 @@ test("a same-day reason changes only the selected event for scoped and delegated
     const app = setup({ delegated });
     await app.run();
     assert.deepEqual(app.writes, [id(2)]);
-    assert.deepEqual(app.audits, delegated ? [] : [id(2)]);
   }
 });
 
@@ -96,7 +89,6 @@ test("a range applies to the selected event type only", async () => {
   const app = setup();
   await app.run(date, "2026-12-13");
   assert.deepEqual(app.writes, [id(2), id(3)]);
-  assert.deepEqual(app.audits, app.writes);
 });
 
 test("no date range still updates only the chosen event", async () => {

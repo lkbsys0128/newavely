@@ -1677,38 +1677,8 @@ export async function deleteAttendanceEvent(_previousState: ActionState, formDat
       id: formData.get("id"),
     });
 
-    const { data: beforeData, error: beforeError } = await supabase
-      .from("attendance_events")
-      .select("*")
-      .eq("id", parsed.id)
-      .single();
-
-    if (beforeError) throw beforeError;
-
-    const { data: pairedEvents, error: pairedEventsError } = await supabase
-      .from("attendance_events")
-      .select("*")
-      .eq("event_date", beforeData.event_date)
-      .in("title", attendanceEventTitles);
-    if (pairedEventsError) throw pairedEventsError;
-
-    const pairedEventIds = (pairedEvents ?? []).map((event) => event.id as string);
-    const deleteIds = pairedEventIds.length > 0 ? pairedEventIds : [parsed.id];
-    const { error } = await supabase.from("attendance_events").delete().in("id", deleteIds);
+    const { error } = await supabase.rpc("delete_attendance_session", { p_event_id: parsed.id });
     if (error) throw error;
-
-    await writeAuditLog({
-      supabase,
-      action: "attendance_event.delete",
-      targetTable: "attendance_events",
-      targetId: parsed.id,
-      beforeData: beforeData as Record<string, unknown>,
-      metadata: {
-        eventDate: beforeData.event_date,
-        deletedEventIds: deleteIds,
-        deletedEventTitles: (pairedEvents ?? []).map((event) => event.title),
-      },
-    });
     revalidateAppData();
     return "선택한 날짜의 주일 예배와 순모임 출석 이벤트를 함께 삭제했습니다.";
   });
@@ -2737,54 +2707,15 @@ export async function updateAttendanceReason(_previousState: ActionState, formDa
         if (!targetEventIds.length) throw new Error("선택한 기간에 해당하는 출석 회차가 없습니다.");
       }
     }
-
-    if (delegated) {
-      const { error } = await supabase.rpc("set_delegated_attendance", {
-        p_present:null,
-        p_member_id:parsed.memberId, p_event_ids:targetEventIds, p_note:note,
-        p_start:parsed.excuseStartDate || null, p_end:parsed.excuseEndDate || null,
-      });
-      if (error) throw error;
-      revalidateAttendanceData(parsed.memberId);
-      return `${targetEventIds.length}개 이벤트에 출석 사유를 저장했습니다.`;
-    }
-
-    const { data: beforeData, error: beforeError } = await supabase
-      .from("attendance_records")
-      .select("*")
-      .eq("member_id", parsed.memberId)
-      .in("event_id", targetEventIds);
-
-    if (beforeError) throw beforeError;
-
-    const { data: afterData, error } = await supabase
-      .from("attendance_records")
-      .upsert(
-        targetEventIds.map((eventId) => ({
-          event_id: eventId,
-          member_id: parsed.memberId,
-          status: "excused",
-          note,
-          excuse_start_date: parsed.excuseStartDate,
-          excuse_end_date: parsed.excuseEndDate,
-          checked_by_member_id: currentMember.id,
-          checked_at: new Date().toISOString(),
-        })),
-        { onConflict: "event_id,member_id" },
-      )
-      .select("*");
-
+    const args = {
+      p_member_id: parsed.memberId, p_event_ids: targetEventIds, p_note: note,
+      p_start: parsed.excuseStartDate || null, p_end: parsed.excuseEndDate || null,
+    };
+    const { error } = delegated
+      ? await supabase.rpc("set_delegated_attendance", { ...args, p_present: null })
+      : await supabase.rpc("save_attendance_reason", args);
     if (error) throw error;
-    await writeAuditLog({
-      supabase,
-      action: "attendance.reason.update",
-      targetTable: "attendance_records",
-      targetId: ((afterData as Array<{ id: string }> | null)?.[0]?.id ?? parsed.memberId),
-      beforeData: { records: beforeData ?? [] },
-      afterData: { records: afterData ?? [] },
-      metadata: { eventIds: targetEventIds, memberId: parsed.memberId },
-    });
-    revalidateAppData();
+    revalidateAttendanceData(parsed.memberId);
     return `${targetEventIds.length}개 이벤트에 출석 사유를 저장했습니다.`;
   });
 }
