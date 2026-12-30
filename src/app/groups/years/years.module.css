@@ -189,3 +189,15 @@
   .groups { gap: 12px; }
   .board .person svg:not(.star) { display: none; }
 }
+
+.attendanceTools { padding-block: 12px; margin-block: 8px 16px; border-block: 1px solid var(--line); }
+.attendanceFilters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr)); align-items: end; gap: 8px 12px; }
+.attendanceFilters label { min-width: 0; display: grid; gap: 4px; }
+.page .attendanceFilters input, .page .attendanceFilters select { font-size: .9rem; padding-inline: 8px; }
+.page .attendanceSubmit { border: 1px solid var(--control-border); align-self: end; }
+.attendanceTools > small { margin-top: 8px; }
+.attendanceTools > small:empty { display: none; }
+.page .attendanceMark { display: grid; flex-shrink: 0; gap: 0; margin-inline-start: auto; min-width: 34px; text-align: end; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.attendanceMark b { font-weight: 600; color: var(--ink); }
+.attendanceMark span { font-weight: 400; font-size: .75rem; color: var(--secondary-ink); }
+.page button.candidate:has(.attendanceMark) { gap: 8px; }

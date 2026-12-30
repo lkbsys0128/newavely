@@ -141,3 +141,50 @@ export function assignMembers(draft: Draft, group: string, ids: string[]): Draft
   return { ...draft, rows: draft.rows.map(row => selected.has(row.id) && !row.group && (row.duty === "member" || draft.liveIds)
     ? { ...row, group, duty: "member" } : row) };
 }
+
+export type YearAttendanceRange = { start: string; end: string };
+export type YearAttendance = { range: YearAttendanceRange; weeks: number; present: Record<string, number> };
+export type YearAttendanceSort = "default" | "high" | "low";
+type YearAttendanceRecord = { memberId: string; date: string; title: string; status: string };
+
+export function yearAttendanceRange(weeks: number, end: string): YearAttendanceRange {
+  const start = new Date(end + "T12:00:00Z");
+  start.setUTCDate(start.getUTCDate() - weeks * 7 + 1);
+  return { start: start.toISOString().slice(0, 10), end };
+}
+
+export function validYearAttendanceRange(range: YearAttendanceRange, today: string) {
+  const valid = (date: string) => /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+    Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date;
+  return valid(range.start) && valid(range.end) && range.start <= range.end && range.end <= today &&
+    Date.parse(range.end) - Date.parse(range.start) <= 365 * 86400000;
+}
+
+// Current planning roster, not historical group membership. Count a recorded Sunday once.
+export function buildYearAttendance(ids: string[], records: YearAttendanceRecord[], range: YearAttendanceRange): YearAttendance {
+  const members = new Map(ids.map(id => [id, new Set<string>()]));
+  const dates = new Set<string>();
+  for (const record of records) {
+    const present = members.get(record.memberId);
+    if (!present || record.date < range.start || record.date > range.end ||
+        new Date(record.date + "T12:00:00Z").getUTCDay() !== 0 ||
+        (record.title !== "주일 예배" && record.title !== "순모임")) continue;
+    dates.add(record.date);
+    if (record.status === "present") present.add(record.date);
+  }
+  return { range, weeks: dates.size, present: Object.fromEntries([...members].map(([id, days]) => [id, days.size])) };
+}
+
+export function yearAttendanceRate(attendance: YearAttendance | null, id: string): number | null {
+  if (!attendance?.weeks || !Object.hasOwn(attendance.present, id)) return null;
+  return Math.round(attendance.present[id] * 100 / attendance.weeks);
+}
+
+export function compareYearAttendance(a: Assignment, b: Assignment, attendance: YearAttendance | null, sort: YearAttendanceSort) {
+  const rank = { staff: 0, assistant: 1, member: 2, hold: 2 };
+  const duty = rank[a.duty] - rank[b.duty];
+  if (duty || sort === "default" || !attendance?.weeks) return duty;
+  const x = attendance.present[a.id], y = attendance.present[b.id];
+  if (x === undefined || y === undefined) return x === undefined ? (y === undefined ? 0 : 1) : -1;
+  return sort === "high" ? y - x : x - y;
+}
