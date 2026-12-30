@@ -3,12 +3,12 @@
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ChevronDown, GripVertical, Plus, Save, X } from "lucide-react";
+import { ChevronDown, GripVertical, Plus, Save, Undo2, X } from "lucide-react";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { formatClockTime } from "@/lib/clock-time";
 import {
-  cueItemIds, cueLayoutLimit, worshipCues, worshipCueRoles,
+  cueEditorOrder, cueItemIds, cueLayoutLimit, worshipCues, worshipCueRoles,
   type CueEdits, type CueLayoutItem, type CueRowEdit, type CueSettings, type CueSources,
 } from "@/lib/worship-cue";
 import { saveCueSettings } from "./actions";
@@ -48,12 +48,14 @@ function rowEdit(row: CueFields): CueRowEdit {
   return edit;
 }
 
-function SortableCue({ cue, original, row, index, focusTitle, disabled, keyboardHelp, update, remove }: {
+function SortableCue({ cue, original, row, index, focusTitle, restored, disabled, keyboardHelp, update, remove, insertAfter }: {
   cue: Cue;
   original?: Cue;
   row: CueFields;
   index: number;
   focusTitle: boolean;
+  restored: boolean;
+  insertAfter?: () => void;
   disabled: boolean;
   keyboardHelp: string;
   update: (field: keyof CueFields, value: string) => void;
@@ -62,7 +64,12 @@ function SortableCue({ cue, original, row, index, focusTitle, disabled, keyboard
   const { t, locale } = useLanguage();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: cue.id, disabled });
   const titleInput = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (focusTitle) titleInput.current?.focus(); }, [focusTitle]);
+  const summary = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!focusTitle && !restored) return;
+    summary.current?.scrollIntoView({ block: "center" });
+    (focusTitle ? titleInput : summary).current?.focus({ preventScroll: true });
+  }, [focusTitle, restored]);
   const label = cue.label || t(cue.title);
 
   return <li ref={setNodeRef} className={css.sortableCue} data-dragging={isDragging || undefined}
@@ -72,7 +79,7 @@ function SortableCue({ cue, original, row, index, focusTitle, disabled, keyboard
       <GripVertical size={20} aria-hidden />
     </button>
     <details className={css.cueItemDetails} open={focusTitle || undefined}>
-      <summary><span>{label}</span><time dateTime={cue.start}>{formatClockTime(cue.start, locale, "cue")}</time><ChevronDown size={16} aria-hidden /></summary>
+      <summary ref={summary}><span>{label}</span><time dateTime={cue.start}>{formatClockTime(cue.start, locale, "cue")}</time><ChevronDown size={16} aria-hidden /></summary>
       <div className={css.editFields}>
         {!original && <label className={css.editWide}>{t("cueItemTitle")}
           <input ref={titleInput} value={row.title} maxLength={100} onChange={event => update("title",event.target.value)} />
@@ -87,6 +94,9 @@ function SortableCue({ cue, original, row, index, focusTitle, disabled, keyboard
           const placeholder = field === "mic" ? original?.mic : original?.screen && t(original.screen);
           return <label key={field}>{t(labelKey)}<input {...props} placeholder={placeholder} /></label>;
         })}
+        {insertAfter && <button type="button" className={css.addAfter} onClick={insertAfter}>
+          <Plus size={16} aria-hidden />{t("cueInsertHere")}
+        </button>}
       </div>
     </details>
     <button type="button" className={css.cueRemove} disabled={disabled}
@@ -109,7 +119,10 @@ export function CueEditor({ source, settings, preview, onDirty, onCancel, onSave
   const defaults = worshipCues({ ...source, cueSettings: undefined });
   const original = new Map(defaults.map(cue => [cue.id, cue]));
   const initialLayout = edits.layout ?? cueItemIds;
-  const [order, setOrder] = useState(() => initialLayout.map(item => typeof item === "string" ? item : item.id));
+  const [sequence, setSequence] = useState(() => cueEditorOrder(edits));
+  const { slots, hidden: excluded } = sequence;
+  const order = slots.filter(id => !excluded.has(id));
+  const picker = useRef<HTMLDialogElement>(null);
   const [rows, setRows] = useState<Record<string,CueFields>>(() => Object.fromEntries([
     ...defaults.map(cue => [cue.id, fields(edits.rows?.[cue.title])] as const),
     ...initialLayout.flatMap(item => typeof item === "string" ? [] : [[item.id, fields(item)] as const]),
@@ -117,9 +130,12 @@ export function CueEditor({ source, settings, preview, onDirty, onCancel, onSave
   const [time, setTime] = useState(edits.time ?? "");
   const [restoring, setRestoring] = useState("");
   const [added, setAdded] = useState<string>();
+  const [restored, setRestored] = useState<string>();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 7 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
-  const hidden = defaults.filter(cue => !order.includes(cue.id));
+  const hidden = defaults.filter(cue => excluded.has(cue.id));
+  const restoreId = excluded.has(restoring) ? restoring : hidden[0]?.id;
+  const restorePosition = restoreId ? slots.slice(0, slots.indexOf(restoreId)).filter(id => !excluded.has(id)).length + 1 : 0;
   const atLimit = order.length >= cueLayoutLimit;
   const layout = order.map((id): CueLayoutItem => original.has(id)
     ? id as typeof cueItemIds[number]
@@ -137,11 +153,24 @@ export function CueEditor({ source, settings, preview, onDirty, onCancel, onSave
     return row?.label || t(row?.title ?? "cueCustom");
   };
 
-  function add(id: string) {
-    if (atLimit || order.includes(id)) return;
-    const end = order.indexOf("cueEnd");
-    const position = end === -1 ? order.length : end;
-    setOrder([...order.slice(0,position), id, ...order.slice(position)]);
+  function insert(after?: string) {
+    if (atLimit) return;
+    picker.current?.close();
+    const id = "custom-"+crypto.randomUUID();
+    const position = after ? slots.indexOf(after) + 1 : 0;
+    setRows(previous => ({ ...previous, [id]: fields() }));
+    setAdded(id);
+    setSequence({ slots: [...slots.slice(0,position), id, ...slots.slice(position)], hidden: excluded });
+    onDirty();
+  }
+
+  function restore() {
+    if (atLimit || !restoreId) return;
+    const remaining = new Set(excluded);
+    remaining.delete(restoreId);
+    setSequence({ slots, hidden: remaining });
+    setRestored(restoreId);
+    setRestoring("");
     onDirty();
   }
 
@@ -161,6 +190,7 @@ export function CueEditor({ source, settings, preview, onDirty, onCancel, onSave
     if (time) draft.time = time;
     if (Object.keys(currentRows).length) draft.rows = currentRows;
     if (!sameAsDefault) draft.layout = layout;
+    if (excluded.size) draft.removed = Object.fromEntries([...excluded].map(id => [id, slots.indexOf(id)]));
     const guides: Record<string, string> = {};
     for (const { guide } of Object.values(worshipCueRoles)) {
       const text = String(form.get(guide) ?? "").trim();
@@ -195,22 +225,35 @@ export function CueEditor({ source, settings, preview, onDirty, onCancel, onSave
       </label>
       <div className={css.cueOrderBar}>
         <h3>{t("cueRun")}</h3>
-        <button type="button" className="secondary-button" disabled={atLimit} onClick={() => {
-          const id = "custom-"+crypto.randomUUID();
-          setRows(previous => ({ ...previous, [id]: fields() }));
-          setAdded(id);
-          add(id);
-        }}><Plus size={16} aria-hidden />{t("cueAddItem")}</button>
+        <button type="button" className="secondary-button" disabled={atLimit} aria-haspopup="dialog"
+          onClick={() => order.length ? picker.current?.showModal() : insert()}>
+          <Plus size={16} aria-hidden />{t("cueAddItem")}
+        </button>
       </div>
+      <dialog ref={picker} className={css.positionPicker} aria-labelledby="cue-position-title">
+        <div className={css.pickerTop}>
+          <h3 id="cue-position-title">{t("cueInsertTitle")}</h3>
+          <button type="button" aria-label={t("close")} onClick={() => picker.current?.close()}><X size={20} aria-hidden /></button>
+        </div>
+        <div className={css.positions}>
+          <button type="button" onClick={() => insert()}><Plus size={17} aria-hidden />{t("cueInsertFirst")}</button>
+          {current.map(cue => <button type="button" key={cue.id} onClick={() => insert(cue.id)}>
+            <Plus size={17} aria-hidden />
+            <span>{t("cueInsertAfter").replace("{item}", () => cue.label || t(cue.title))}</span>
+            <time dateTime={cue.end}>{formatClockTime(cue.end, locale, "cue")}</time>
+          </button>)}
+        </div>
+      </dialog>
       <p id="cue-order-instructions" className={css.cueOrderHint}>{t("cueOrderHint")}</p>
       {atLimit && <p className={css.cueOrderHint}>{t("cueOrderLimit").replace("{count}",String(cueLayoutLimit))}</p>}
-      {hidden.length > 0 && <div className={css.restoreRow}>
-        <select aria-label={t("cueRestoreItem")} value={restoring} onChange={event => setRestoring(event.target.value)}>
-          <option value="">{t("cueHiddenItems")}</option>
+      {restoreId && <div className={css.restoreRow}>
+        <span>{t("cueRestoreHint")}</span>
+        <select aria-label={t("cueHiddenItems")} value={restoreId} onChange={event => setRestoring(event.target.value)}>
           {hidden.map(cue => <option value={cue.id} key={cue.id}>{t(cue.title)}</option>)}
         </select>
-        <button type="button" className="secondary-button" disabled={!restoring || atLimit}
-          onClick={() => { add(restoring); setRestoring(""); }}>{t("cueRestoreItem")}</button>
+        <button type="button" className="secondary-button" disabled={atLimit} onClick={restore}>
+          <Undo2 size={16} aria-hidden />{t("cueRestoreAt").replace("{number}", String(restorePosition))}
+        </button>
       </div>}
       <DndContext id="cue-order-editor" sensors={sensors} collisionDetection={closestCenter}
         accessibility={{
@@ -224,20 +267,31 @@ export function CueEditor({ source, settings, preview, onDirty, onCancel, onSave
         }}
         onDragEnd={({ active, over }) => {
           if (!over || active.id === over.id) return;
-          setOrder(arrayMove(order, order.indexOf(String(active.id)), order.indexOf(String(over.id))));
+          setSequence({ slots: arrayMove(slots, slots.indexOf(String(active.id)), slots.indexOf(String(over.id))), hidden: excluded });
           onDirty();
         }}>
         <SortableContext items={order} strategy={verticalListSortingStrategy}>
           <ol className={css.cueOrderList} aria-label={t("cueRun")}>
             {current.map((cue,index) => <SortableCue key={cue.id} cue={cue} original={original.get(cue.id)} row={rows[cue.id]}
-              index={index} focusTitle={added === cue.id} disabled={pending} keyboardHelp="cue-order-instructions"
+              index={index} focusTitle={added === cue.id} restored={restored === cue.id}
+              insertAfter={atLimit ? undefined : () => insert(cue.id)} disabled={pending} keyboardHelp="cue-order-instructions"
               update={(field,value) => {
                 setRows(previous => ({ ...previous, [cue.id]: { ...previous[cue.id], [field]: value } }));
                 if ((error === "missingTitle" && field === "title") || (error === "invalid" && field === "seconds")) setError(undefined);
                 onDirty();
               }}
               remove={() => {
-                setOrder(previous => previous.filter(id => id !== cue.id));
+                if (original.has(cue.id)) {
+                  setRestoring(cue.id);
+                  setSequence({ slots, hidden: new Set(excluded).add(cue.id) });
+                } else {
+                  setSequence({ slots: slots.filter(id => id !== cue.id), hidden: excluded });
+                  setRows(previous => {
+                    const remaining = { ...previous };
+                    delete remaining[cue.id];
+                    return remaining;
+                  });
+                }
                 if (error === "missingTitle" || error === "invalid") setError(undefined);
                 onDirty();
               }} />)}

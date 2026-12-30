@@ -146,11 +146,50 @@
 .editActions > button[type="submit"] { min-height:48px; }
 .cueOrderBar { display:flex; justify-content:space-between; align-items:center; gap:8px; }
 .cueOrderBar h3 { margin:0; font-size:1rem; font-weight:var(--font-weight-ui); }
-.cueOrderBar button, .restoreRow button { min-block-size:44px; padding-inline:12px; }
+.sheet .cueOrderBar button, .sheet .restoreRow button, .sheet .addAfter {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  min-block-size:44px; padding:8px 12px; font-size:.875rem;
+}
+.sheet .addAfter {
+  grid-column:1 / -1; justify-self:start; color:var(--accent); cursor:pointer;
+  background:transparent; border:0; border-radius:var(--radius-control);
+}
+.sheet .addAfter:hover, .positionPicker button:hover { background:var(--interaction-hover); }
+.positionPicker {
+  width:min(100%,30rem); max-width:100%; max-height:80dvh; margin:auto;
+  border:none; padding:0; border-radius:16px; background:var(--bg); color:var(--ink);
+  box-shadow:0 12px 42px #0002;
+}
+.positionPicker[open] { display:flex; flex-direction:column; }
+.positionPicker::backdrop { background:rgb(0 0 0 / .42); }
+.pickerTop {
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  padding:8px 8px 8px 20px; border-bottom:1px solid var(--line);
+}
+.pickerTop h3 { margin:0; font-size:1.125rem; }
+.positionPicker button {
+  display:flex; align-items:center; gap:10px; border:none; background:transparent;
+  font:inherit; text-align:start; cursor:pointer; color:var(--ink);
+}
+.pickerTop button { justify-content:center; min-width:44px; min-height:44px; }
+.positions { overflow-y:auto; overscroll-behavior:contain; padding:0 0 max(12px,env(safe-area-inset-bottom)); }
+.positionPicker .positions button { border-radius:0; font-weight:500; width:100%; min-height:50px; padding:10px 20px; overflow-wrap:anywhere; }
+.positions button + button { border-top:1px solid var(--line); }
+.positions button svg { color:var(--accent); flex:none; }
+.positions time { margin-inline-start:auto; flex:none; color:var(--muted); font-size:.875rem; font-variant-numeric:tabular-nums; }
+.editor .positions button:focus-visible { outline-offset:-3px; }
+@media (max-width:600px) {
+  .positionPicker { margin:auto auto 0; border-radius:16px 16px 0 0; }
+}
 .cueOrderHint, .emptyCue { margin:6px 0 12px; color:var(--secondary-ink); font-size:.875rem; line-height:1.55; }
 .restoreRow {
   display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px;
-  margin-block:8px 12px; max-inline-size:27rem;
+  margin-block:8px 12px; max-inline-size:32rem; align-items:center;
+}
+.restoreRow > span { grid-column:1/-1; color:var(--secondary-ink); font-size:.875rem; }
+.sheet .restoreRow button { color:var(--accent); }
+@container (max-width:21rem) {
+  .restoreRow { grid-template-columns:minmax(0,1fr); }
 }
 .sortableCue {
   position:relative; display:grid; grid-template-columns:44px minmax(0,1fr) 44px;
