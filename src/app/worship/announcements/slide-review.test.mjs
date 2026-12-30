@@ -55,3 +55,42 @@ test("image check distinguishes risky gaps, unreadable strokes, borders and no e
   assert.deepEqual(check({fg:0}),["unknown"]);
   assert.deepEqual(inspectProof(new Uint8ClampedArray(),0,0,""),["unknown"]);
 });
+
+function edgeBand(top,height,runs,invert=false){
+  const data=new Uint8ClampedArray(480*270*4);
+  for(const [x,width,depth] of runs){
+    for(let y=top+height-depth;y<top+height;y++)
+      data.fill(255,4*(y*480+x),4*(y*480+x+width));
+  }
+  if(invert)for(let i=0;i<data.length;i++)data[i]=255-data[i];
+  return inspectProof(data,480,270,"");
+}
+
+test("a decorative border or a few strong outlines do not imply clipped lettering",()=>{
+  const center=Array.from({length:15},(_,i)=>[43+i*7,3,14]);
+  const fringe=[[0,4,2],[20,4,2]];
+  assert.ok(!edgeBand(80,14,[...fringe,...center]).includes("edge"));
+  const scenery=[1,2,1,10,15,11,15,7,1,2].map((d,i)=>[220+i*9,3,d]);
+  assert.ok(!edgeBand(255,15,scenery,true).includes("edge"));
+  const illustration=[[337,1,4],[348,6,3],[370,22,4],[401,1,1],[410,3,1],[416,3,4]];
+  assert.ok(!edgeBand(266,4,illustration).includes("edge"));
+});
+
+test("repeated text strokes near all four edges remain flagged in either polarity",()=>{
+  for(const invert of [false,true]){
+    for(const [left,top,height] of [[0,70,12],[358,70,12],[80,0,12],[80,266,4]]){
+      const text=Array.from({length:18},(_,i)=>[left+i*7,3,height]);
+      assert.ok(edgeBand(top,height,text,invert).includes("edge"),JSON.stringify({left,top,height,invert}));
+    }
+  }
+});
+
+test("thin joins between strokes of small glyphs still allow a clipping warning",()=>{
+  const runs=[];
+  for(const x of [70,105,140]){
+    runs.push([x,24,2]);
+    for(let i=0;i<4;i++)runs.push([x+i*6,3,10]);
+  }
+  assert.ok(edgeBand(0,10,runs).includes("edge"));
+  assert.ok(!edgeBand(100,10,runs).includes("edge"));
+});

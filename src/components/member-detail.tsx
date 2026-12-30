@@ -471,8 +471,8 @@ export function MemberDetailPageContent({
                 <div className="person-block">
                   <strong>{careFollowupStatusLabels[followup.status]}</strong>
                   <span>
-                    담당 {followup.assignedToName} · {new Date(followup.createdAt).toLocaleString("ko-KR")}
-                    {followup.completedAt ? ` · 완료 ${new Date(followup.completedAt).toLocaleString("ko-KR")}` : ""}
+                    담당 {followup.assignedToName} · {new Date(followup.createdAt).toLocaleString("ko-KR", { hour12: true })}
+                    {followup.completedAt ? ` · 완료 ${new Date(followup.completedAt).toLocaleString("ko-KR", { hour12: true })}` : ""}
                   </span>
                 </div>
                 <div className="form-actions">

@@ -591,25 +591,25 @@
   .agenda .sectionHeading svg { width: 16px; height: 16px; }
   .eventList, .agenda .empty { margin-inline: 10px; }
   .eventList li {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
     align-content: center;
     gap: 3px 4px;
   }
   .eventList li:first-child { border-block-start: 0; }
   .eventDate {
-    grid-area: 1 / 1 / 2 / 2;
     display: flex;
     flex-wrap: wrap;
+    flex-grow: 1;
     gap: 0 4px;
     min-width: 0;
     padding: 0;
     background: transparent;
   }
   .eventText { display: contents; font-size: .875rem; }
-  .eventText strong { grid-area: 2 / 1 / 3 / -1; }
+  .eventText strong { order: 1; flex-basis: 100%; }
   .eventText small {
-    grid-area: 1 / 2 / 2 / 3;
     font-size: .75rem;
     white-space: nowrap;
   }

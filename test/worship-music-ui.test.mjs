@@ -13,8 +13,8 @@ const load = appModuleLoader({ mocks: {
   "./worship-task-status-form": {}, "./worship-overview": {},
   "./script-writer": {}, "./script-reader": {}, "./script-editor": {},
   "./script-publication": {}, "./worship-song-downloads": {}, "./duty-manager": {},
-  "./worship-music-import": {}, "./worship-flow-editor": {},
-  "@/lib/worship-music-import": {}, "@/lib/worship-mc": {}, "./worship-mc": {},
+  "./worship-flow-editor": {},
+  "@/lib/worship-mc": {}, "./worship-mc": {},
   "@/lib/announcements": {},
 } });
 const { WorshipBoard } = load("src/app/worship/worship-board.tsx");
@@ -53,18 +53,17 @@ test("music masthead matches team navigation without expanding access", () => {
   assert.match(scoped, /cueTitle/);
 });
 
-test("the music team setlist omits the legacy document link and keeps manual sync", () => {
+test("the music team setlist keeps editing available without legacy document controls", () => {
   const initial = { day, editor: false, tasks: {}, links: { music: "https://docs.google.com/document/d/example/edit" } };
   const markup = board({ initial });
-  assert.doesNotMatch(markup, /docs\.google\.com|worshipMusicOriginal/);
-  assert.match(markup, /musicDocSync/);
+  assert.doesNotMatch(markup, /docs\.google\.com|worshipMusicOriginal|musicDocSync/);
+  assert.match(markup, /worshipMusicReopen/);
 });
 
 test("confirmed setlist keeps songs, keys, arrangements, lyrics and actions visible", () => {
   const markup = editor();
   assert.match(markup, /1곡/);
   assert.match(markup, /data-state="done".*wwSetlistConfirmed/);
-  assert.match(markup, /musicDocSync/);
   assert.match(markup, /worshipMusicReopen/);
   assert.match(markup, /type="button"[^>]*>.*worshipMusicCopy/);
   assert.match(markup, /<ol[^>]*>.*Synthetic song/);

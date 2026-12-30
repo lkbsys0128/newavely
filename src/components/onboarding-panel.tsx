@@ -54,7 +54,7 @@ export function OnboardingPanel({ user, memberLinkRequests }: {
               <p>{t("registrationRejectedDescription")}</p>
               {rejectedRequest.resolvedAt ? (
                 <time className="meta" dateTime={rejectedRequest.resolvedAt}>
-                  {new Date(rejectedRequest.resolvedAt).toLocaleString(locale === "ko" ? "ko-KR" : "en-US")}
+                  {new Date(rejectedRequest.resolvedAt).toLocaleString(locale === "ko" ? "ko-KR" : "en-US", { hour12: true })}
                 </time>
               ) : null}
             </div>

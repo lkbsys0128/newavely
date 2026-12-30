@@ -161,7 +161,7 @@ export function YearPlanner({ initial, preview, practice }: { initial: YearState
   const failure = text("처리하지 못했습니다. 새로고침 후 저장 상태를 확인해 주세요.","Refresh and check the saved state before retrying.");
   const conflict = text("명단이나 다른 관리자의 초안이 변경됐습니다. 새로고침 후 다시 검토해 주세요.","Roster or draft changed. Refresh to review the latest version.");
   const date = (value: string) => new Date(value).toLocaleString(locale === "ko" ? "ko-KR" : "en-US",
-    { timeZone: "America/Los_Angeles", dateStyle: "medium", timeStyle: "short" });
+    { timeZone: "America/Los_Angeles", dateStyle: "medium", timeStyle: "short", hour12: true });
   const messages = { "": "", stale: conflict, error: failure,
     denied: text("전환 권한을 확인해 주세요.","Check your access."),
     saved: text("초안을 저장했습니다.","Draft saved."),
