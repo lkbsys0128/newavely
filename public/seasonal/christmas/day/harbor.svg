@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="30" viewBox="0 0 260 30" shape-rendering="crispEdges">
+  <!-- Winter sun, mist and Rainier -->
+  <path fill="#f4b568" d="M94 3h5v1h2v2h1v5h-1v2h-2v1h-5v-1h-2v-2h-1V6h1V4h2Z"/>
+  <path fill="#ffda86" d="M94 4h5v1h1v2h1v3h-9V7h1V5h1Z"/>
+  <path fill="#f9e0c9" d="M81 11h15v1H81zM98 9h12v1H98zM67 8h7V7h6v1h4v1H67zM213 7h9V6h5v1h5v1h-19z"/>
+  <path fill="#acc7df" d="M130 20h5v-2h6v-2h5v-2h6v-2h4v-1h4V9h3V7h4V5h5V3h10v2h4v2h3v2h3v2h5v2h3v1h4v2h6v2h7v3h-87Z"/>
+  <path fill="#fff" d="M147 16h6v-2h5v-2h4v-2h3V8h4V6h4V4h8v2h4v2h3v2h3v2h4v2h4v2h-6v-2h-5v-2h-4V9h-3v3h-3v-2h-3v2h-5v-2h-2v2h-3v2h-6v2h-5v1h-7Z"/>
+  <path fill="#f8dcbe" d="M159 13h4v-2h3V9h4V7h4V5h4v2h-2v2h-4v1h-4v2h-5v2h-4Z"/>
+  <path fill="#7398b7" d="M181 8h2v3h3v2h2v3h4v2h-7v-3h-2v-2h-2zM173 13h3v2h-3v2h-5v-2h5z"/>
+  <!-- Cedar headlands and snow -->
+  <path fill="#427e7e" d="M0 22h8v-2h5v-3h3v3h4v-6h2v-3h1v3h2v5h5v-3h3v-3h1v3h2v3h4v-5h3v5h6v2h7v-4h5v3h6v-2h6v3h8v-2h2v5H0zM183 24v-5h8v2h5v-5h2v-3h1v3h2v3h3v-4h2v-3h1v3h2v4h8v-3h3v3h4v-6h2v-3h1v3h1v3h2v3h5v-2h5v3h7v-2h4v3h9v3Z"/>
+  <path fill="#f5fbfc" d="M0 23h74v2H0zM186 23h74v2h-74z"/>
+  <!-- Chapel and waterfront houses -->
+  <path fill="#49637a" d="M42 23V12h2v-2h2V8h2V6h1v2h2v2h2v2h2v2h11v2h2v2h2v5z"/>
+  <path fill="#fff9e8" d="M44 23V13h2v-2h2V9h1v2h2v2h2v10zM55 19h13v4H55z"/>
+  <path fill="#bb6652" d="M45 12h2v-2h1V8h1v2h2v2h2v2h-2v-1h-2v-1h-1v1h-2v1h-2v-2zM55 16h11v1h2v1H55zM47 19h3v4h-3z"/>
+  <path fill="#a76a32" d="M48 1h1v6h-1zM46 3h5v1h-5z"/>
+  <path fill="#6598ac" d="M47 14h3v3h-3zM57 20h2v2h-2zM61 20h2v2h-2zM65 20h2v2h-2z"/>
+  <path fill="#db8462" d="M28 20h9v3h-9zM213 19h9v4h-9zM235 21h8v2h-8z"/>
+  <path fill="#fff" d="M27 19h2v-2h6v1h2v1h1v1H27zM212 18h2v-2h6v1h2v1h1v1h-11zM234 20h2v-2h5v1h2v1h1v1h-10z"/>
+  <path fill="#fff4ce" d="M30 21h2v2h-2zM34 21h1v1h-1zM215 20h2v2h-2zM219 21h1v2h-1zM238 21h2v2h-2z"/>
+  <!-- Seattle skyline and Space Needle -->
+  <path fill="#7798b1" d="M72 23v-4h5v-3h5v3h5v-4h5v3h7v-6h5v4h8v-4h6v2h5V9h5v3h8v-2h5v4h7V9h4v6h6v-4h5v7h7v-2h8v4h9v3Z"/>
+  <path fill="#46647d" d="M80 23v-3h10v-2h7v5h16v-6h7v-5h4v9h3v-6h6V7h2V5h4v2h1v14h3V11h6v8h3v-4h5v8h5v-6h5v6h16v-3h9v3zM73 23h120v1H73z"/>
+  <path fill="#f1bf88" d="M80 17h1v4h-1zM120 12h2v9h-2zM134 8h2v12h-2zM143 12h2v9h-2zM154 16h1v5h-1zM128 16h1v3h-1zM90 19h4v1h-4z"/>
+  <path fill="#d6edf2" d="M99 13h3v1h-3zM115 14h1v2h-1zM137 9h1v2h-1zM137 13h1v2h-1zM147 13h1v2h-1zM147 17h1v2h-1zM123 10h4v1h-4z"/>
+  <path fill="#385676" d="M107 1h1v6h3v1h3v1h-2v1h-2v1h-1v6h1v3h1v3h-2v-3h-1v-7h-1v7h-1v3h-2v-3h1v-3h1v-6h-1v-1h-2V9h-2V8h3V7h3Z"/>
+  <path fill="#e77b48" d="M107 1h1v2h-1zM104 9h7v1h-7z"/>
+  <path fill="#f9fcfa" d="M102 8h11v1h-11zM106 11h3v1h-3z"/>
+  <path fill="none" stroke="#b35c48" d="M172 22.5h6v-1h2v-2h1v-6h-1v-2h-2v-1h-6v1h-2v2h-1v6h1v2h2z"/>
+  <path fill="#fffaf2" d="M174 11h1v11h-1zM169 16h12v1h-12zM171 12h2v2h-2zM177 12h2v2h-2zM171 19h2v2h-2zM177 19h2v2h-2z"/>
+  <path fill="#546b81" d="M174 16h2v3h1v2h1v2h-2v-3h-2v3h-2v-2h1v-2h1Z"/>
+  <path fill="#fff3bd" d="M88 25h13v1H88zM96 27h8v1h-8zM89 29h8v1h-8zM166 26h10v1h-10zM171 28h4v1h-4zM46 26h6v1h-6z"/>
+</svg>

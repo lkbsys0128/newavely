@@ -7,12 +7,13 @@ const require = createRequire(import.meta.url);
 const host = "127.0.0.1";
 const port = "3477";
 const base = "http://" + host + ":" + port;
+const theme = process.argv.includes("--light") ? "light" : "dark";
 const routes = [
   ...["home", "member-home", "profile", "member-space", "public-links", "prayer-reader",
     "prayer", "prayer-generation", "bulletin-december", "bulletin-calendar", "bulletin",
     "sermons", "attendance", "permissions", "feedback", "audit", "group-years", "members",
     "new-family", "groups", "calendar", "member-rates", "visits", "member-bulletin",
-    "prayer-usage", "unregistered", "role-views"].map(view => "/design-preview?view=" + view),
+    "prayer-usage", "unregistered", "role-views", "year-practice"].map(view => "/design-preview?view=" + view),
   "/worship/preview", "/worship/preview?cue=1&first=1", "/worship/preview/announcements",
   "/worship/preview?task=script&view=editor", "/worship/preview?team=music&view=team",
 ];
@@ -35,7 +36,9 @@ async function checkNamedContent(page, path, issues) {
 
 // A scrollable child or a fixed action can clip content without overflowing the document.
 async function checkDesktopLayout(browser) {
-  const page = await browser.newPage({ colorScheme: "dark", reducedMotion: "reduce" });
+  const page = await browser.newPage({ colorScheme: theme, reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date("2026-12-25T20:00:00Z"));
+  await page.addInitScript(value => localStorage.setItem("newavely-theme", value), theme);
   await page.context().addCookies([
     { url: base, name: "newavely-locale", value: "en" },
     { url: base, name: "newavely-text-size", value: "large" },
@@ -107,17 +110,17 @@ try {
   await waitForServer();
   browser = await chromium.launch({ channel: "chrome" });
   for (const [width, lang] of [[390, "ko"], [1440, "en"]]) {
-    const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme: "dark", reducedMotion: "reduce" });
-    // Keep dark-mode audits on the fixture date, even when January 1 defaults to light.
+    const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme: theme, reducedMotion: "reduce" });
+    // Keep both audits on the fixture date, even when January 1 defaults to light.
     await page.clock.setFixedTime(new Date("2026-12-25T20:00:00Z"));
     await page.context().addCookies([{ url: base, name: "newavely-locale", value: lang }]);
-    await page.addInitScript(() => localStorage.setItem("newavely-theme", "dark"));
+    await page.addInitScript(value => localStorage.setItem("newavely-theme", value), theme);
     await page.route("**/*", localOnly);
     for (const path of routes) {
       const label = width + " " + lang + " " + path;
       const response = await page.goto(base + path, { waitUntil: "domcontentloaded", timeout: 60000 });
       if (!response?.ok() || page.url() !== base + path) throw new Error("Fixture not available: " + label);
-      await page.locator('html[data-theme="dark"] main').first().waitFor({ state: "visible" });
+      await page.locator('html[data-theme="' + theme + '"] main').first().waitFor({ state: "visible" });
       await page.evaluate(() => document.fonts.ready);
       await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
       const result = await page.evaluate(async () => {

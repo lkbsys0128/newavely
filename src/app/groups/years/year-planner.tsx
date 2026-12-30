@@ -18,7 +18,7 @@ function useCopy() {
   return (ko: string, en: string) => locale === "ko" ? ko : en;
 }
 
-function Dialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+export function Dialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current!;
@@ -67,7 +67,12 @@ function Archive({ history }: { history: History }) {
   </>;
 }
 
-export function YearPlanner({ initial, preview }: { initial: YearState; preview?: History }) {
+type Practice = {
+  history: (id: string) => History | null;
+  submit: (action: "save" | "activate" | "revise", draft: ReturnType<typeof prepareDraft>) => YearState;
+};
+
+export function YearPlanner({ initial, preview, practice }: { initial: YearState; preview?: History; practice?: Practice }) {
   const { locale, t } = useLanguage();
   const text = useCopy();
   const [picking, setPicking] = useState<string | null>(null);
@@ -116,7 +121,7 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
     setAttendanceError(false);
     try {
       let summary: YearAttendance | null;
-      if (preview) {
+      if (preview || practice) {
         // The isolated planner demo uses only fictional summary values.
         let weeks = 0;
         for (const day = new Date(attendanceRange.start + "T12:00:00Z"); day.toISOString().slice(0,10) <= attendanceRange.end; day.setUTCDate(day.getUTCDate()+1)) {
@@ -220,7 +225,7 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
     if (!id) { setArchive(null); return; }
     setBusy(true);
     try {
-      const history = preview ?? await loadHistory(id);
+      const history = practice ? practice.history(id) : preview ?? await loadHistory(id);
       if (history) { setArchive({ id, history }); setNotice(""); }
       else setNotice("error");
     } catch { setNotice("error"); } finally { setBusy(false); }
@@ -235,7 +240,10 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
     try {
       const expected = { year, revision: state.revision, basis: state.basis };
       let next: Awaited<ReturnType<typeof manageYear>>;
-      if (action === "restore") {
+      if (practice) {
+        if (action === "restore") return;
+        next = practice.submit(action, draft);
+      } else if (action === "restore") {
         if (!restoreRequest) return;
         next = await manageYear(restoreRequest);
       } else if (action === "revise") {
@@ -387,7 +395,7 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
         </div>
         <small role="status">{attendanceError ? text("출석률을 불러오지 못했습니다. 기간을 확인하고 다시 조회해 주세요.", "Could not load rates. Check the dates and try again.") :
           !validYearAttendanceRange(attendanceRange, today) ? text("오늘까지 최대 1년의 기간을 선택해 주세요.", "Choose up to one year ending today or earlier.") :
-          attendance ? (preview ? text("예시 · ", "Demo · ") : "") + attendance.range.start + " – " + attendance.range.end + " · " +
+          attendance ? (preview || practice ? text("예시 · ", "Demo · ") : "") + attendance.range.start + " – " + attendance.range.end + " · " +
             (attendance.weeks ? text("기록된 주일 " + attendance.weeks + "회", attendance.weeks + " recorded Sundays") : text("출석 기록 없음", "No attendance records")) : ""}</small>
         <small>{text("예배 또는 순모임 중 하나라도 출석한 주일을 1회로 계산합니다. 기록이 있는 주일 기준이며, 정렬은 배정을 변경하지 않습니다.",
           "Worship or small group attendance counts once per recorded Sunday. Sorting does not change assignments.")}</small>
@@ -598,7 +606,7 @@ export function YearPlanner({ initial, preview }: { initial: YearState; preview?
       {draft.rows.some(r => r.duty === "staff" && people.get(r.id)?.role === "welcome") &&
         <p>{text("웰컴팀원은 순장으로 배정해도 웰컴팀 권한을 유지합니다. 순원 정보 수정과 출석 체크 권한은 추가되지 않습니다.",
           "Welcome team members keep their existing access when assigned as leaders. They cannot edit group members or mark attendance.")}</p>}
-      {live ? <>
+      {practice ? <p className={css.warning}>{t("planPracticeNotice")}</p> : live ? <>
         {state.draft && <p>{t("planFutureWarning")}</p>}
         <p className={css.warning}>{t("planLiveWarning")}</p>
       </> : <><p>{text("기존 순은 보관되고 비활성 등 편성 제외 인원의 기존 순 연결이 해제됩니다. 출석 기록과 공동체 리더 그룹은 유지됩니다.",

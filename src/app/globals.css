@@ -5,14 +5,14 @@
   --surface-strong: #eae7e1;
   --ink: #252525;
   --text: var(--ink);
-  --secondary-ink: #64615d;
-  --muted: #6d6963;
-  --line: #dcd8d0;
-  --line-strong: #827c73;
-  --accent: #866332;
-  --accent-dark: #6e4e24;
+  --secondary-ink: #454440;
+  --muted: #585650;
+  --line: #d2cfc7;
+  --line-strong: #767168;
+  --accent: #765423;
+  --accent-dark: #60401c;
   --highlight-ink: var(--accent);
-  --logo-ink: var(--highlight-ink);
+  --logo-ink: #866332;
   --accent-strong: #63c7db;
   --accent-2: #c85b55;
   --danger: #a43232;
@@ -55,6 +55,7 @@
   --line: #424852;
   --line-strong: #838a96;
   --accent: #d9bb83;
+  --logo-ink: var(--highlight-ink);
   --accent-dark: #ebcea1;
   --accent-strong: #a7edf4;
   --accent-2: #ee857b;
@@ -6906,8 +6907,8 @@ button.prayer-source-link::after { display: none; }
   border-color: var(--line);
 }
 
-:root[data-theme="dark"] input::placeholder,
-:root[data-theme="dark"] textarea::placeholder {
+:root[data-theme] input::placeholder,
+:root[data-theme] textarea::placeholder {
   color: var(--muted);
   opacity: 1;
 }
