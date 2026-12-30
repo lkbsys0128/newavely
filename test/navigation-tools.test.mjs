@@ -224,7 +224,7 @@ test("ministry shortcuts and legacy prep links preserve team access and the sele
   ]);
 });
 
-test("help floats outside the header while notifications stay before the account action", () => {
+test("navigation owns only the shared help dialog while notifications stay before the account action", () => {
   const app = appModuleLoader({ mocks: {
     "next/navigation": { usePathname: () => "/guide", useRouter: () => ({}), useSearchParams: () => new URLSearchParams() },
   } });
@@ -238,12 +238,12 @@ test("help floats outside the header while notifications stay before the account
     const left = $(".brand-header .header-menu-tools .nav-tool");
     assert.deepEqual(left.map((_, node) => $(node).attr("aria-controls")).get(), ["navigation-panel"]);
     assert.equal($('.brand-header [aria-controls="page-help"]').length, 0);
-    assert.equal($('button[aria-controls="page-help"]').length, 1);
+    assert.equal($('dialog#page-help').length, 1);
     const actions = $(".brand-header .header-actions .nav-tool");
     assert.equal(actions.length, inboxMember ? 2 : 1);
     if (inboxMember) assert.ok(actions.first().hasClass("nav-tool-inbox"));
     assert.ok(actions.last().hasClass("nav-tool-account"));
-    assert.equal($('button[aria-controls="page-help"]').length, 1);
+    assert.equal($('button[aria-controls="page-help"]').length, 0);
   }
   assert.doesNotMatch(menu, /\.nav-tool-inbox\s*\{[^}]*position:\s*absolute/);
 });

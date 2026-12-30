@@ -10,6 +10,7 @@
 
 .banner:not([data-member]), .eve, .dawn { display: none; }
 .banner[data-member] {
+  position: relative;
   grid-column: 1 / -1;
 }
 

@@ -184,7 +184,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
       <ArrowLeft size={16} aria-hidden />{t(back.label)}
     </Link>}
     {preview && <p className={css.meta}>{t("adsDemo")}</p>}
-    <header className={ui.header}>
+    <header data-help-row className={ui.header}>
       <h1>{t("adsWorkspace")}<TitleHelp /></h1>
       <Link className={ui.textAction} href={templatesHref} prefetch={false}>
         <Files size={17} aria-hidden />{t("adsTemplates")}<ChevronRight size={15} aria-hidden />
