@@ -212,6 +212,16 @@ test("member home separates the Seattle date, edition and linked priority notice
     ["/bulletin", "/bulletin#news", "/bulletin#news"]);
   assert.equal(home("#home-agenda-title").length, 1);
   assert.equal(home("#dashboard-recent-notes").length, 1);
+  const event = { id: "one", date: "2026-12-27", title, time: "14:00" };
+  const notes = [1, 2, 3].map(n => ({ memberId: String(n), memberName: "이름 " + n, message: "안녕하세요", updatedAt: "2026-12-25T12:00:00Z" }));
+  const short = render({ events: [event], notes });
+  assert.equal(short('#home-agenda-title button, #dashboard-recent-notes button, button[aria-controls="home-events"]').length, 0);
+  assert.equal(short('a[href="/calendar"]').length, 1);
+  const longer = render({ events: [event, { ...event, id: "two" }], notes: [...notes, { ...notes[0], memberId: "4" }] });
+  assert.equal(longer('#dashboard-recent-notes-list article').length, 3);
+  for (const id of ["home-events", "dashboard-recent-notes-list"]) {
+    assert.equal(longer(`button[aria-controls="${id}"][aria-expanded="false"]`).length, 2);
+  }
   locale = "en";
   const en = render({ announcements: [{ id: "a", title, status: "today", deadline: "2026-12-25" }] });
   assert.deepEqual(dateParts(en), ["12.25", "Dec 25", "Friday"]);

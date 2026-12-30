@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createElement } from "react";
+import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { load } from "cheerio";
 import { loadTsModule } from "./load-ts-module.mjs";
@@ -246,6 +246,19 @@ test("help floats outside the header while notifications stay before the account
     assert.equal($('button[aria-controls="page-help"]').length, 1);
   }
   assert.doesNotMatch(menu, /\.nav-tool-inbox\s*\{[^}]*position:\s*absolute/);
+});
+
+test("signed-in menu links stay mounted during a background access refresh", () => {
+  const app = appModuleLoader({ mocks: {
+    react: { ...React, useTransition: () => [true, () => {}] },
+    "next/navigation": { usePathname: () => "/guide", useRouter: () => ({}), useSearchParams: () => new URLSearchParams() },
+  } });
+  const { NavigationMenu } = app("src/components/navigation-tools.tsx");
+  const $ = load(renderToStaticMarkup(createElement(NavigationMenu, {
+    signedIn: true, items: getVisibleNavItems("admin"), authEnabled: false,
+    initialTextSize: "default", canManageSeasonal: false,
+  })));
+  assert.equal($('#navigation-panel nav a[href="/members"]').length, 1);
 });
 
 test("menu keeps the current account and preference controls", () => {

@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { ChevronDown, Pencil } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import type { Locale } from "@/lib/i18n";
 import type { MemberStatusMessage } from "@/lib/types";
+import styles from "./community-home.module.css";
 
 export function MemberStatusBoard({ messages, recent = false, readOnly = false }: { messages: MemberStatusMessage[] | null; recent?: boolean; readOnly?: boolean }) {
   const { t, locale } = useLanguage();
+  const [expanded, setExpanded] = useState(false);
   const id = recent ? "dashboard-recent-notes" : "member-status-board";
   const headingId = `${id}-title`;
   if (!messages?.length) {
@@ -25,33 +28,39 @@ export function MemberStatusBoard({ messages, recent = false, readOnly = false }
   }
 
   const visibleCount = recent ? 3 : 8;
-  const remaining = recent ? messages.slice(visibleCount) : [];
+  const remaining = recent ? messages.length - visibleCount : 0;
+  const listId = `${id}-list`;
+  const toggle = {
+    "aria-controls": listId,
+    "aria-expanded": expanded,
+    onClick: () => setExpanded(open => !open),
+  };
   return (
     <section className="member-status-board" id={id} aria-labelledby={headingId} lang={locale}>
       <div className="member-status-board-heading">
-        <h2 id={headingId}>{t("memberNotesTitle")}</h2>
+        <h2 id={headingId}>{remaining > 0 ? (
+          <button type="button" className={styles.expandTitle} {...toggle}>
+            {t("memberNotesTitle")}<ChevronDown size={18} aria-hidden />
+          </button>
+        ) : t("memberNotesTitle")}</h2>
         {!readOnly ? <Link className="secondary-button action-icon" href="/profile#today-message" prefetch={false} aria-label={t("writeMyNote")} title={t("writeMyNote")}>
           <Pencil size={17} aria-hidden="true" />
         </Link> : null}
       </div>
-      <MemberStatusList messages={messages.slice(0, visibleCount)} locale={locale} />
-      {remaining.length > 0 ? (
-        <details className="member-status-more">
-          <summary>
-            <span className="member-status-expand">{t("memberNotesShowMore").replace("{count}", String(remaining.length))}</span>
-            <span className="member-status-collapse">{t("memberNotesShowLess")}</span>
-            <ChevronDown size={16} aria-hidden="true" />
-          </summary>
-          <MemberStatusList messages={remaining} locale={locale} />
-        </details>
+      <MemberStatusList id={listId} messages={expanded && recent ? messages : messages.slice(0, visibleCount)} locale={locale} />
+      {remaining > 0 ? (
+        <button type="button" className={styles.notesExpand} {...toggle}>
+          {expanded ? t("memberNotesShowLess") : t("memberNotesShowMore").replace("{count}", String(remaining))}
+          <ChevronDown size={16} aria-hidden />
+        </button>
       ) : null}
     </section>
   );
 }
 
-function MemberStatusList({ messages, locale }: { messages: MemberStatusMessage[]; locale: Locale }) {
+function MemberStatusList({ id, messages, locale }: { id: string; messages: MemberStatusMessage[]; locale: Locale }) {
   return (
-    <div className="member-status-list">
+    <div className="member-status-list" id={id}>
       {messages.map((message) => (
         <article className="member-status-card" key={message.memberId}>
           <div className="member-status-person">
