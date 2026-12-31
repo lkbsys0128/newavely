@@ -26,6 +26,9 @@
 }
 
 .home .heading h1 {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
   margin: 0;
   font-size: 1.625rem;
   font-weight: 500;
