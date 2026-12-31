@@ -21,6 +21,7 @@ import { readAnnouncementGraduates } from "./graduation-action";
 import { AnnouncementFields, emptyAnnouncement, phaseLabels } from "./announcement-fields";
 import { ApprovedSlides } from "./approved-slides";
 import { AnnouncementListEntry } from "./announcement-list-entry";
+import { useEditorViewport } from "./use-editor-viewport";
 import ui from "./announcement-ui.module.css";
 import css from "./weekly-review.module.css";
 
@@ -67,6 +68,8 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
   const [pending,start]=useTransition();
   const running=useRef(false);
   const dialog=useRef<HTMLDialogElement>(null);
+  const editBody=useRef<HTMLDivElement>(null);
+  useEditorViewport(dialog,editBody,panel==="edit");
   const feedback=useRef<HTMLParagraphElement>(null);
   const {day,rows,editor,approved}=week;
   const [status,hint]=reviewState(week,currentDay);
@@ -341,7 +344,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
               <button className={ui.action} disabled={pending} onClick={()=>commit("save",rows.filter((_,at)=>index!==at))}><span className={ui.buttonLabel}>{t("adsDeleteNow")}</span></button></div>
           </>}
           {panel==="edit" && <>
-            <div className={css.editBody}>
+            <div ref={editBody} className={css.editBody}>
               {serviceSummary}
               {adding && <details className={css.templates} onToggle={e=>{if(e.currentTarget.open && templates===undefined)loadTemplates();}}>
                 <summary className={ui.textAction}>{t("adsUseSaved")}<ChevronDown size={16} aria-hidden /></summary>

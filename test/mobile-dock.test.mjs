@@ -11,7 +11,11 @@ function mountDock() {
     offsetHeight: 52,
     setAttribute: name => attrs.add(name),
     removeAttribute: name => attrs.delete(name),
-    matches: () => false,
+    matches: selector => {
+      assert.ok(!selector.includes(":has("), "Chrome 91 rejects :has()");
+      return false;
+    },
+    querySelector: () => null,
   });
   let effect;
   const { BottomNav } = appModuleLoader({
@@ -66,4 +70,13 @@ test("dock returns for keyboard focus and stops tracking outside its mobile layo
   assert.equal(scroll(270), false);
   dispose();
   assert.equal(scroll(500), false);
+});
+
+test("keyboard focus inside the dock keeps it visible on browsers without :has()", () => {
+  const { dock, scroll, dispose } = mountDock();
+  dock.querySelector = selector => selector === ":focus-visible" ? {} : null;
+  assert.equal(scroll(50), false);
+  dock.querySelector = () => null;
+  assert.equal(scroll(90), true);
+  dispose();
 });

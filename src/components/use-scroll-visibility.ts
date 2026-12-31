@@ -28,7 +28,7 @@ export function useScrollVisibility(ref: RefObject<HTMLElement | null>, route: s
         if (y <= 8 || anchor - y >= 10) show();
       } else {
         anchor = Math.min(anchor, y);
-        if (y - anchor < 32 || !control?.offsetHeight || control.matches(":focus-visible, :has(:focus-visible)")) return;
+        if (y - anchor < 32 || !control?.offsetHeight || control.matches(":focus-visible") || control.querySelector(":focus-visible")) return;
         hidden = true;
         anchor = y;
         control.setAttribute("data-scroll-hidden", "");

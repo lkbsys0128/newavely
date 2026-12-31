@@ -103,6 +103,59 @@ async function checkLargeTextLayout(browser) {
   }
 }
 
+async function checkAnnouncementKeyboard(page) {
+  // Android can resize the entire layout. Other browsers only shrink or pan the visual viewport.
+  for (const [width, height, keyboardHeight] of [[320, 568, 311], [782, 363, 200], [520, 290, 196]]) {
+    await page.setViewportSize({ width, height });
+    await page.locator("#ads-list-title + button:visible").tap();
+    const dialog = page.locator('dialog[open][data-editing]');
+    const body = dialog.locator("textarea");
+    await body.fill("Test notice");
+    await page.setViewportSize({ width, height: height - keyboardHeight });
+    await checkFieldAndSave(body);
+    await page.setViewportSize({ width, height });
+    const link = dialog.locator('input[type="url"]');
+    await link.focus();
+    try {
+      await page.evaluate(remaining => {
+        Object.defineProperties(window.visualViewport, {
+          height: { configurable: true, value: remaining },
+          offsetTop: { configurable: true, value: 64 },
+        });
+        window.visualViewport.dispatchEvent(new Event("resize"));
+        window.visualViewport.dispatchEvent(new Event("scroll"));
+      }, height - keyboardHeight);
+      await checkFieldAndSave(link);
+    } finally {
+      await page.evaluate(() => {
+        delete window.visualViewport.height;
+        delete window.visualViewport.offsetTop;
+        window.visualViewport.dispatchEvent(new Event("resize"));
+      });
+    }
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+  }
+}
+
+async function checkFieldAndSave(field) {
+  await field.page().waitForFunction(input => {
+    const save = input.closest("dialog").querySelector("button[form]");
+    const area = input.form.parentElement.getBoundingClientRect();
+    const viewport = window.visualViewport;
+    const r = input.getBoundingClientRect();
+    return document.activeElement === input && r.top >= area.top - 1 && r.bottom <= area.bottom + 1 &&
+      [input, save].every(el => {
+        const box = el.getBoundingClientRect();
+        return box.top >= viewport.offsetTop && box.bottom <= viewport.offsetTop + viewport.height &&
+          box.left >= 0 && box.right <= innerWidth && box.height >= 44 &&
+          el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      });
+  }, await field.elementHandle(), { timeout: 3000 }).catch(error => {
+    throw new Error("Keyboard obscures announcement field or save button: " + field, { cause: error });
+  });
+}
+
 async function checkMobileActions(browser) {
   const page = await browser.newPage({ colorScheme: theme, reducedMotion: "reduce", hasTouch: true });
   await setAuditTheme(page);
@@ -233,6 +286,7 @@ async function checkMobileActions(browser) {
         await dialog.waitFor({ state: "hidden" });
       }
     }
+    await checkAnnouncementKeyboard(page);
     if (errors.length) throw new Error(errors.join("\n"));
   } finally {
     await page.close();
