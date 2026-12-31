@@ -2,9 +2,16 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadTsModule } from "./load-ts-module.mjs";
 
-const { canChangeMemberRole, canDeleteMemberRole, canUseDeleteActions, getRoleChangeBlockReason } = loadTsModule(
+const { attendanceDeleteScope, canChangeMemberRole, canDeleteMemberRole, canUseDeleteActions, getRoleChangeBlockReason } = loadTsModule(
   "../src/lib/role-policy.ts",
 );
+
+test("assistant deletion is specific to owned attendance sessions", () => {
+  for (const role of ["staff", "assistant"]) assert.equal(attendanceDeleteScope(role), "own");
+  for (const role of ["owner", "admin", "leader"]) assert.equal(attendanceDeleteScope(role), "all");
+  for (const role of ["member", "welcome"]) assert.equal(attendanceDeleteScope(role), null);
+  assert.equal(canUseDeleteActions("assistant"), false);
+});
 
 test("role policy blocks demoting the final active admin", () => {
   assert.equal(

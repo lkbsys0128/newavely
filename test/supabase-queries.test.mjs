@@ -645,7 +645,9 @@ test("attendance checklist uses roster members and exposes search filters", () =
   assert.doesNotMatch(actionsSource, /from\("attendance_events"\)\.delete/);
   assert.match(schemaSource, /record_audit_log\('attendance_event\.delete'/);
   assert.match(actionsSource, /선택한 날짜의 주일 예배와 순모임 출석 이벤트를 함께 삭제했습니다/);
-  assert.match(actionsSource, /canUseDeleteActions\(currentMember\.role\)/);
+  assert.match(actionsSource, /attendanceDeleteScope\(currentMember\.role\)/);
+  assert.match(dashboardSource, /const deleteScope = attendanceDeleteScope\(user\.role\)/);
+  assert.match(dashboardSource, /deleteScope !== "own" \? deleteButton :\s+sessionMenuOpen[\s\S]*?<StaffDeleteGate/);
   assert.match(dashboardSource, /eventPendingDelete/);
   assert.match(dashboardSource, /t\("atDeleteDay"\)/);
   assert.match(dashboardSource, /t\("atDeleteDayScope"\)/);
