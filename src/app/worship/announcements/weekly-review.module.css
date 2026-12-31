@@ -32,6 +32,25 @@
 .summary[data-approved] h2 svg { color: var(--accent-3); }
 .summary p, .summary small { display: block; margin-block-start: 6px; color: var(--secondary-ink); }
 .summary p { font-size: .9rem; line-height: 1.55; }
+.workspace .churchEvents {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  margin-block-start: 16px;
+  padding: 10px 14px;
+  border-radius: var(--radius-surface);
+  background: var(--soft);
+  color: var(--accent-dark);
+  font-size: .9375rem;
+  font-weight: var(--font-weight-ui);
+  line-height: 1.5;
+  text-decoration: none;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.churchEvents svg:last-child { margin-inline-start: auto; }
+.workspace .churchEvents:is(:hover, :active) { background: var(--soft-strong); }
 .items { margin-block-start: 14px; }
 .toolbar { position: relative; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 8px; border-bottom: 1px solid var(--line); }
 .toolbar > span { padding-block: 12px; }
