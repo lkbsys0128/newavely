@@ -54,6 +54,8 @@ export function maskMemberToDirectoryEntry(member: Member): Member {
     present: false,
     attendanceHistory: [],
     attendanceHistoryHidden: true,
+    participationHistory: undefined,
+    participationNotExpectedDates: undefined,
     careFollowups: [],
   };
 }

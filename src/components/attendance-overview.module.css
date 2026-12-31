@@ -298,3 +298,5 @@
   .rosterSearch:global(.attendance-check-toolbar) { max-width: 520px; }
   .dateSearch .checkToolbar { grid-template-columns: minmax(0, 340px) auto; justify-content: start; }
 }
+
+.statusButton[data-participation-optional="true"] { color: var(--muted); background: var(--surface); }

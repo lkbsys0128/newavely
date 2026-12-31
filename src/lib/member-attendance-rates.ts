@@ -1,3 +1,4 @@
+import { expectsAttendance } from "./member-participation";
 import type { AttendanceEvent, Member } from "./types";
 
 export type MemberAttendanceRate = { title: string; total: number; present: number; excused: number; absent: number; rate: number | null };
@@ -13,7 +14,7 @@ export function memberAttendanceRates(member: Member, events: AttendanceEvent[],
     const dates = new Map<string, Set<string>>();
     for (const event of events) {
       if (event.title !== title || !/^\d{4}-\d{2}-\d{2}$/.test(event.eventDate)
-        || event.eventDate < start || event.eventDate > end) continue;
+        || event.eventDate < start || event.eventDate > end || !expectsAttendance(member, event.eventDate)) continue;
       const parsedDate = new Date(`${event.eventDate}T12:00:00Z`);
       if (Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== event.eventDate) continue;
       const statuses = dates.get(event.eventDate) ?? new Set<string>();

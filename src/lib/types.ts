@@ -1,3 +1,4 @@
+import type { ParticipationRevision } from "./member-participation";
 import type { Role } from "@/lib/rbac";
 
 export type Group = {
@@ -25,6 +26,8 @@ export type Member = {
   present: boolean;
   attendanceHistory: AttendanceRecordSummary[];
   attendanceHistoryHidden?: boolean;
+  participationHistory?: ParticipationRevision[];
+  participationNotExpectedDates?: string[];
   careFollowups: CareFollowup[];
 };
 

@@ -1,3 +1,4 @@
+import { participationKindAt, type ParticipationKind } from "./member-participation";
 import type { Role } from "@/lib/rbac";
 import type { Member } from "@/lib/types";
 
@@ -7,6 +8,8 @@ export type MemberFilters = {
   role: Role | "all";
   status: Member["status"] | "all";
   account: "all" | "connected" | "unconnected";
+  participation?: ParticipationKind | "all";
+  participationDate?: string;
 };
 
 export type DuplicateMemberCandidate = {
@@ -21,6 +24,7 @@ export const defaultMemberFilters: MemberFilters = {
   role: "all",
   status: "all",
   account: "all",
+  participation: "all",
 };
 
 export function isMergedPlaceholderMember(member: Pick<Member, "email">) {
@@ -53,6 +57,8 @@ export function filterMembers(members: Member[], filters: MemberFilters) {
 
     if (filters.role !== "all" && member.role !== filters.role) return false;
     if (filters.status !== "all" && member.status !== filters.status) return false;
+    if (filters.participation && filters.participation !== "all" &&
+      (!member.participationHistory || !filters.participationDate || participationKindAt(member, filters.participationDate) !== filters.participation)) return false;
     if (filters.account === "connected" && !member.authUserId) return false;
     if (filters.account === "unconnected" && member.authUserId) return false;
 

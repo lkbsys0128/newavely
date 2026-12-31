@@ -1483,6 +1483,25 @@ export async function reopenMemberLinkRequest(_previousState: ActionState, formD
 }
 
 
+export async function updateMemberParticipation(_previousState: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const { supabase, currentMember } = await getAuthorizedCurrentMember("members:write");
+    const id = z.string().uuid().parse(formData.get("memberId"));
+    const kind = z.enum(["regular", "occasional", "seasonal", "away"]).parse(formData.get("kind"));
+    const revision = String(formData.get("revision") ?? "");
+    const expectedRevision = revision ? z.coerce.number().int().positive().safe().parse(revision) : null;
+    const start = kind === "seasonal" ? z.iso.date().parse(formData.get("seasonStart")) : null;
+    const end = kind === "seasonal" ? z.iso.date().parse(formData.get("seasonEnd")) : null;
+    await assertStaffCanManageMember({ supabase, currentMember, targetMemberId: id });
+    const { error } = await supabase.rpc("save_member_participation", {
+      p_member_id: id, p_kind: kind, p_start: start, p_end: end, p_expected_revision: expectedRevision,
+    });
+    if (error) throw error;
+    revalidateAttendanceData(id);
+    return "participationSaved";
+  });
+}
+
 export async function updateMemberCustomFields(_previousState: ActionState, formData: FormData) {
   return runAction(async () => {
     const { supabase, currentMember } = await getAuthorizedCurrentMember("members:read");
