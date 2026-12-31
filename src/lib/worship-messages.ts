@@ -1,6 +1,6 @@
 export const worshipKo = {
-  slideStart: "광고 슬라이드 제작",
-  slideHead: "광고 슬라이드",
+  slideStart: "전체 시안 만들기",
+  slideHead: "포스터 제작 스튜디오",
   slideTemplate: "서식",
   slideChanged: "확정본이 변경됐습니다. 화면을 다시 열어 주세요.",
   slideDenied: "로그인과 예배운영팀 권한을 확인하세요.",
@@ -348,8 +348,8 @@ export const worshipKo = {
   wwDemo:"미리보기", wwRefreshed:"최신 현황을 불러왔습니다.", wwName:"이름", wwMemoPrompt:"다음 담당자에게 전할 내용",
 };
 export const worshipEn: Record<keyof typeof worshipKo, string> = {
-  slideStart: "Create announcement slides",
-  slideHead: "Announcement slides",
+  slideStart: "Create all designs",
+  slideHead: "Poster studio",
   slideTemplate: "Template",
   slideChanged: "Approval changed. Reopen the page.",
   slideDenied: "Check your sign-in and service team access.",

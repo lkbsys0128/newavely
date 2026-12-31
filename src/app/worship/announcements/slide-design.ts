@@ -1,3 +1,4 @@
+import { alternateRegions, paintAlternate, type Composition } from "./slide-variants";
 import { posterRegions, posterFaces, paintPoster } from "./slide-posters";
 import type { AnnouncementRow } from "@/lib/announcements";
 
@@ -14,7 +15,7 @@ export const themes = {
 export type Theme = keyof typeof themes;
 export type Slide = {
   title: string; body: string; theme: Theme; url: string;
-  posterDay?: string;
+  posterDay?: string; composition?: Composition; photo?: string;
   phase: "start" | "end"; review: boolean; checked: boolean;
 };
 
@@ -366,7 +367,8 @@ function fit(ctx: Context, box: Region) {
 export function layout(ctx: Context, slide: Slide, sanctuary = false) {
   const { title, body } = slide;
   if (!title.trim() || !body.trim() || title.length > 120 || body.length > 600) return null;
-  const { boxes, qr } = usesPoster(slide, sanctuary) ? posterRegions(slide)
+  const { boxes, qr } = slide.composition && slide.composition !== "print" ? alternateRegions(slide, sanctuary)
+    : usesPoster(slide, sanctuary) ? posterRegions(slide)
     : sanctuary ? sanctuaryRegions(slide) : regions(slide);
   const parts = [];
   for (const box of boxes) {
@@ -397,10 +399,12 @@ export function drawSlide(ctx: Context, slide: Slide, art?: HTMLImageElement, qr
   if (!block) return false;
   if ((needsArt(slide.theme) && !art) || (slide.url && !qr)) throw Error("asset");
   ctx.save();
-  if (art && usesPoster(slide, sanctuary)) paintPoster(ctx, slide, art);
+  const alternate = slide.composition && slide.composition !== "print";
+  if (alternate) paintAlternate(ctx, slide, art);
+  else if (art && usesPoster(slide, sanctuary)) paintPoster(ctx, slide, art);
   else if (art) ctx.drawImage(art, 0, 0, 1920, 1080);
   else wave(ctx);
-  if (sanctuary) projectionContrast(ctx, slide.theme, art);
+  if (sanctuary && !alternate) projectionContrast(ctx, slide.theme, art);
   ctx.textBaseline = "alphabetic";
   ctx.textAlign = "left";
   for (const part of block.parts) {

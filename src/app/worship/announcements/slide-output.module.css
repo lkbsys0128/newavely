@@ -31,3 +31,35 @@
 .source { border-block-end: 1px solid var(--line); }
 .source summary { cursor: pointer; padding-block: 12px; min-height: 44px; box-sizing: border-box; font-weight: var(--font-weight-ui); }
 .source p { white-space: pre-wrap; padding-block: 8px 16px; }
+
+.summary, .handoff { display: grid; min-width: 0; gap: 10px; padding: 16px 0; border-top: 1px solid var(--line); }
+.summary progress { width: 100%; height: 6px; accent-color: var(--interaction-solid); }
+.summary p, .handoff p, .candidate small { margin: 0; font-size: .88rem; line-height: 1.65; }
+.designs, .compare { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
+.designs button, .candidate {
+  display: grid; min-width: 0; gap: 6px; padding: 4px; font: inherit; font-size: .875rem;
+  color: var(--ink); background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius-control); cursor: pointer; align-content: start; overflow-wrap: anywhere;
+}
+.designs button[aria-pressed="true"], .candidate:has(input:checked) {
+  border-color: var(--interaction-ink); box-shadow: inset 0 0 0 1px var(--interaction-ink);
+  color: var(--interaction-ink); background: var(--interaction-hover); font-weight: var(--font-weight-ui);
+}
+.thumb { position: relative; display: block; aspect-ratio: 16/9; min-width: 0; }
+.thumb canvas { width: 100%; display: block; height: auto; }
+.thumb > span:not([hidden]) { position: absolute; inset: 0; display: grid; place-items: center; background: var(--surface); }
+.files, .handoff details { min-width: 0; }
+.files input, .handoff input { min-width: 0; max-width: 100%; min-height: 44px; }
+.files input::file-selector-button, .handoff input::file-selector-button { padding: 10px; font: inherit; border-radius: 6px; border: 1px solid var(--line); color: var(--ink); background: var(--surface); }
+.compare { padding: 0; border: none; min-width: 0; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.compare legend { margin-bottom: 10px; }
+.compare > button { grid-column: 1/-1; }
+.candidate { padding: 8px; }
+.candidate > span:not(.thumb) { display: flex; gap: 8px; align-items: center; min-height: 44px; font-weight: var(--font-weight-ui); }
+.candidate input[type="checkbox"] { min-height: 20px; width: 20px; height: 20px; flex-shrink: 0; }
+.candidate small { white-space: pre-line; }
+@media (max-width: 640px) {
+  .designs { gap: 5px; }
+  .designs button { font-size: .78rem; }
+  .compare { grid-template-columns: 1fr; }
+}

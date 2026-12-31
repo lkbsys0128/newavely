@@ -13,6 +13,7 @@ import { prayerSlot, isResponseSongRow, responseSongRow, isScriptureRow, emptyBu
 import type { Bulletin } from "@/lib/bulletin";
 import { PrayerBiblePicker } from "./prayer-bible-picker";
 import { BulletinAnnouncementSync } from "./bulletin-announcement-sync";
+import { customPoster } from "@/lib/poster-plan";
 import { editAnnouncementLink, isSheetAnnouncement, resetCopiedSheetLinks } from "@/lib/bulletin-sync-review";
 import { saveWebBulletin, uploadBulletinAsset } from "@/app/bulletin/actions";
 import { useLanguage } from "./language-provider";
@@ -43,6 +44,10 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
     const next = structuredClone(bulletin?.draft_content || bulletin?.content || emptyBulletinContent());
     next.sections[0].rows = next.sections[0].rows.map(row => prayerSlot(0, row) ? row : withCongregationLabel(row));
     if (copy) {
+      for (const row of next.sections[1].rows) {
+        if (customPoster(row)) row.image = "";
+        delete row.poster;
+      }
       resetCopiedSheetLinks(next);
       setPrayerName(next, "current", "");
       setPrayerName(next, "next", "");
@@ -226,6 +231,11 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
                 });
               }} /></label>
               {section.title === "광고" ? <label>{t("bulletinAnnouncementLinkLabel")}<input value={row.linkLabel ?? ""} maxLength={80} placeholder={t("bulletinAnnouncementDetails")} onChange={e => update(next => { next.sections[si].rows[ri].linkLabel = e.target.value; })} /></label> : null}
+              {row.poster && <button type="button" className="secondary-button" onClick={() => update(next => {
+                const item = next.sections[si].rows[ri];
+                if (customPoster(item)) item.image = "";
+                delete item.poster;
+              })}><X size={16} />{locale === "ko" ? "지정한 포스터 서식 해제" : "Remove poster design"}</button>}
               <label>이미지 주소 (HTTPS)<input type="url" value={row.image} maxLength={2000} onChange={e => update(next => { next.sections[si].rows[ri].image = e.target.value; })} /></label>
               {manager && <label>이미지 업로드 · JPEG / PNG · 3MB<input type="file" accept="image/jpeg,image/png" onChange={e => {
                 const file = e.target.files?.[0]; if (!file) return;

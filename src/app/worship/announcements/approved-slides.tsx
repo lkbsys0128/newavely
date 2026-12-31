@@ -20,7 +20,7 @@ export function ApprovedSlides(props: SlideProps) {
       {!opened && <button className={ui.action} type="button" onClick={() => setOpened(true)}>{t("slideStart")}</button>}
     </div>
     {opened ? <Studio {...props} /> : <p>{locale === "ko"
-      ? "확정된 예배 시작·예배 후 광고로 PNG를 만듭니다. 기타 광고는 제외됩니다."
-      : "Create PNGs from approved opening and closing announcements. Other items are excluded."}</p>}
+      ? "확정된 예배 시작·예배 후 광고마다 시안 3개를 만듭니다. 기타 광고는 제외됩니다."
+      : "Create three designs per approved opening and closing announcement. Other items are excluded."}</p>}
   </section>;
 }

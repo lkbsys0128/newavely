@@ -7,6 +7,7 @@ import { useLanguage } from "./language-provider";
 import { safeBulletinUrl, type BulletinRow } from "@/lib/bulletin-content";
 import { announcementStatus, groupAnnouncements, validAnnouncementDate } from "@/lib/bulletin-announcement-priority";
 import { pacificCalendarToday } from "@/lib/bulletin-calendar";
+import { validPlan, customPoster } from "@/lib/poster-plan";
 import { bulletinCard } from "@/lib/bulletin-poster";
 import styles from "./bulletin-announcements.module.css";
 
@@ -36,7 +37,9 @@ function Artwork({ card, day, large = false }: { card: Card; day: string; large?
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
   const { art: { title, body }, subject, row } = card;
-  const image = safeBulletinUrl(row.image, true);
+  const plan = validPlan(row.poster) && row.poster.day === day &&
+    (!row.poster.background || customPoster(row)) ? row.poster : undefined;
+  const image = !customPoster(row) && safeBulletinUrl(row.image, true);
   useEffect(() => {
     const node = canvas.current;
     if (!node || failed || image) return;
@@ -45,7 +48,7 @@ function Artwork({ card, day, large = false }: { card: Card; day: string; large?
       try {
         const { paintBulletin } = await import("./bulletin-poster");
         if (stale) return;
-        const ok = await paintBulletin(target, subject, title, body, day);
+        const ok = await paintBulletin(target, subject, title, body, day, plan);
         if (!stale) { setReady(ok); setFailed(!ok); }
       } catch { if (!stale) setFailed(true); }
     }
@@ -58,7 +61,7 @@ function Artwork({ card, day, large = false }: { card: Card; day: string; large?
     }, { rootMargin: "160px" });
     observer.observe(node);
     return () => { stale = true; observer.disconnect(); };
-  }, [subject, title, body, day, image, failed]);
+  }, [subject, title, body, day, image, failed, plan]);
   if (image && !failed) return <BulletinImage src={image} title={row.title} onError={() => setFailed(true)} />;
   return <span className={styles.art} aria-hidden="true">
     {!ready && <span>{title}</span>}
@@ -121,7 +124,7 @@ function Status({ row, today }: { row: BulletinRow; today: string }) {
 function FullText({ row, inline = false }: { row: BulletinRow; inline?: boolean }) {
   const { t } = useLanguage();
   const url = safeBulletinUrl(row.url);
-  const image = inline && safeBulletinUrl(row.image, true);
+  const image = inline && !customPoster(row) && safeBulletinUrl(row.image, true);
   return <>
     {row.person && <p className={styles.person}>{row.person}</p>}
     {row.body && <p className={styles.body}>{row.body}</p>}
@@ -175,7 +178,7 @@ export function BulletinAnnouncements({ rows, date, sharePublished = false, acti
   }, [active, index, selected]);
   const day = validAnnouncementDate(date) ? date : "";
   function artKey(item: Card) {
-    return JSON.stringify([item.row.id, item.art, item.row.image, day, locale]);
+    return JSON.stringify([item.row.id, item.art, item.row.image, item.row.poster, day, locale]);
   }
   function share(item: BulletinRow) {
     return sharePublished && <PageShare key={item.id} title={item.title}

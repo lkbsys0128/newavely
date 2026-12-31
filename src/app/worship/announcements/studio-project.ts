@@ -1,0 +1,34 @@
+import { needsReview, themes, type Slide } from "./slide-design";
+import { compositions, type Composition } from "./slide-variants";
+
+export function projectFile(day: string, revision: number, slides: Slide[], large: boolean) {
+  return JSON.stringify({ format: "newave-posters-v1", day, revision, large,
+    slides: slides.map(({ title, body, theme, composition, photo }) =>
+      ({ title, body, theme, composition: composition ?? "print", photo })) });
+}
+
+// A project file isn't proof of authorization. Use the live ordered rows for all
+// links, phases and permission checks and always require review after import.
+export function readProject(raw: string, day: string, revision: number, drafts: Slide[]) {
+  const input = JSON.parse(raw);
+  if (input?.format !== "newave-posters-v1" || input.day !== day || input.revision !== revision ||
+    typeof input.large !== "boolean" || !Array.isArray(input.slides) || input.slides.length !== drafts.length)
+    throw Error("edition");
+  const slides = drafts.map((seed, i) => {
+    const row = input.slides[i];
+    if (!row || typeof row.title !== "string" || !row.title.trim() || row.title.length > 120 ||
+      typeof row.body !== "string" || !row.body.trim() || row.body.length > 600 ||
+      typeof row.theme !== "string" || !Object.hasOwn(themes, row.theme) || !compositions.includes(row.composition) ||
+      (row.photo !== undefined && (typeof row.photo !== "string" || row.photo.length > 3000000 ||
+        !/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(row.photo) || row.composition === "print"))) throw Error("project");
+    return { ...seed, title: row.title, body: row.body, theme: row.theme, photo: row.photo,
+      composition: row.composition as Composition, review: true, checked: false };
+  });
+  return { slides, large: input.large as boolean };
+}
+
+export function changeSlide(slide: Slide, patch: Partial<Slide>, seed: Slide): Slide {
+  const next = { ...slide, checked: false, ...patch };
+  return { ...next, review: seed.review || !!next.photo || !!next.url || next.theme === "flowers" ||
+    needsReview(next.title, next.body) };
+}
