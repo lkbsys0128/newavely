@@ -1,5 +1,6 @@
 "use client";
 
+import { useAnnouncementUpdate } from "./announcement-updates";
 import { PageShare } from "@/components/prayer-share";
 
 
@@ -108,6 +109,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
   const dashboard = !team && !task;
   const showPrayer = prayer && (dashboard || service) && day >= current && week.canBulletin && week.basis?.bulletin;
   const hostPage = task === "script";
+  const [newAds, clearUpdate] = useAnnouncementUpdate(day, hostPage && editor && !preview);
   const script = tasks.script;
   const scriptClean = hostPage && JSON.stringify(draft) === JSON.stringify(fields(script));
   const finalScript = hostPage && !needsReview(week, "script") && adsConfirmed(week) ? script?.published : undefined;
@@ -184,6 +186,8 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
       ...(scopedTeam && { teamOnly: "1" }),
     })
     : canOpenAds ? announcementWorkspaceHref(day) : undefined;
+  const studioHref = service && !preview && slidePreview && adsPage
+    ? adsPage + "&studio=1#approved-slides" : undefined;
   function taskHrefFor(key: Step) {
     if (key === "ads" && adsPage && (day >= current || materials?.managedAds)) return adsPage;
     if (key === "sermon" && week.canSermon && week.sermon) {
@@ -352,6 +356,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
       setRefreshFailed(false);
       setVerified(false);
       if (hostPage && !publish) {
+        clearUpdate();
         setDraft(fields(next.tasks.script));
         setOpen(next.tasks.script?.state==="done" && next.tasks.script.published &&
           !needsReview(next,"script") && adsConfirmed(next) ? undefined : "script");
@@ -426,6 +431,9 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
           <Link href={cueHref(day, previewParams)} prefetch={false} onNavigate={beforeNavigate}>
             {teamMasthead ? <ListMusic size={18} aria-hidden /> : <Clock3 size={16} aria-hidden />}{t("cueTitle")}
           </Link>}
+        {studioHref && <Link className={css.studioLink} href={studioHref} prefetch={false} onNavigate={beforeNavigate}>
+          <GalleryHorizontalEnd size={18} aria-hidden />{t("slideHead")}
+        </Link>}
         {!teamMasthead && teamPicker}
         {service && !!songExports?.songs.length && <a href="#worship-song-files">
           <Music2 size={17} aria-hidden />{t("worshipMusicExports")}
@@ -485,6 +493,13 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
         else setWeek(current => ({ ...current, tasks: { ...current.tasks, music } }));
       }} />}
     {hostPage && <section className={`${css.panel} ${css.hostPage}`}>
+      {editor && isCurrent && open==="script" && <div className={css.hostToolbar}>
+        <span role="status">{newAds ? t("wwSheetChanged") : adsConfirmed(week) ? t("wwApproved") : t(week.canImport ? "mcParallel" : "mcDraftOnly")}</span>
+        <button type="button" className={css.hostAction} disabled={busy || !scriptClean} onClick={()=>change()}>
+          {t("mcRefreshAds")}
+        </button>
+        {!scriptClean && <small>{t("mcSaveFirst")}</small>}
+      </div>}
       {notice==="mcOverwriteSaved" && <>
         {fallbacks.length>0 && <aside className={css.warning}>
           <strong>{t("mcFallbackSaved")}</strong>
@@ -517,7 +532,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
         {script?.note && <><strong>{t("wwNote")}</strong><p>{script.note}</p></>}
       </> : open==="script" ? <form onSubmit={event=>event.preventDefault()}>
         <fieldset disabled={busy}>
-          <ScriptEditor position={error?position:undefined} closePublished={()=>toggle("script")} onOverwrite={onOverwrite} sample={scriptSample} key={JSON.stringify([script?.revision,checked,week.basis?.script,materials?.digest,adsConfirmed(week)])}
+          <ScriptEditor position={error?position:undefined} closePublished={()=>toggle("script")} onOverwrite={onOverwrite} sample={scriptSample} key={JSON.stringify([script?.revision,week.sourceRevision,checked,week.basis?.script,materials?.digest,adsConfirmed(week)])}
             week={week} current={isCurrent} preview={preview} refreshBasis={updateWeek} draft={draft} busy={busy} setBusy={setBusy}
             setDraft={value=>{setDraft(value);setError(undefined);setNotice(undefined);}}
             clean={scriptClean}
@@ -608,8 +623,8 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
                 {key === "bulletin" && (canSyncBulletin || (preview && editor)) &&
                   <Link href={preview ? "/worship/preview/bulletin-sync" : `/bulletin?date=${day}&worshipSync=1#worship-bulletin-sync`}
                     prefetch={false} onNavigate={beforeNavigate}>{t("worshipSyncOpen")}<RefreshCw size={14} aria-hidden /></Link>}
-                {key === "adSlides" && !preview && slidePreview && adsPage &&
-                  <Link href={adsPage + "#approved-slides"} prefetch={false} onNavigate={beforeNavigate}>{t("slideHead")}</Link>}
+                {key === "adSlides" && studioHref &&
+                  <Link href={studioHref} prefetch={false} onNavigate={beforeNavigate}>{t("slideHead")}</Link>}
                 {key === "ads" && adsPage &&
                   <Link href={adsPage} prefetch={false} onNavigate={beforeNavigate}>{t("adsWorkspace")}</Link>}
                 {link && <a href={link} target="_blank" rel="noopener noreferrer">{t("wwSource")}<ExternalLink size={14} aria-hidden /></a>}

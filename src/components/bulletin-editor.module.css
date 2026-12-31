@@ -38,3 +38,5 @@
   .header h1 { font-size: 20px; }
   .editor .fields { gap: 18px; }
 }
+
+:global(html[data-keyboard]) .saveBar { position: static; }

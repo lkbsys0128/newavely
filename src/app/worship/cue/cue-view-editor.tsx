@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, Save, Undo2 } from "lucide-react";
+import { Eye, History, Save, Undo2 } from "lucide-react";
 import { useState, useTransition, type FormEvent } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { formatClockTime } from "@/lib/clock-time";
@@ -8,6 +8,8 @@ import {
   cueFocusKey, worshipCueFocus, worshipCuePeople, worshipCues,
   type CueSettings, type CueSources, type CueView, type CueViews,
 } from "@/lib/worship-cue";
+import { carryIntoDraft, type CarryOption } from "@/lib/cue-carryover";
+import { CueCarryDialog } from "./cue-carry-dialog";
 import { saveCueSettings } from "./actions";
 import { CueAssigneeOptions } from "./cue-assignee-options";
 import { CueDraftPreview } from "./cue-draft-preview";
@@ -25,6 +27,7 @@ export function CueViewEditor({ source, settings, myNames, initialFocus, preview
   const [views, setViews] = useState<CueViews>(settings.edits.views ?? {});
   const [guides, setGuides] = useState(settings.edits.guides ?? {});
   const [changed, setChanged] = useState<Set<string>>(new Set());
+  const [importing, setImporting] = useState(false);
   const [show, setShow] = useState(false);
   const [error, setError] = useState<keyof typeof errors>();
   const [pending, start] = useTransition();
@@ -69,6 +72,18 @@ export function CueViewEditor({ source, settings, myNames, initialFocus, preview
     update({});
   }
 
+  function importViews(options: CarryOption[]) {
+    if (!options.length) return;
+    const next = carryIntoDraft({views, guides}, options);
+    setViews(next.views);
+    setGuides(next.guides);
+    setChanged(prev => new Set([...prev, ...options.map(option => option.key)]));
+    if (!options.some(option => option.key === key)) setSelected(options[0].value);
+    setError(undefined);
+    onDirty();
+    setImporting(false);
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault();
     if (pending || !changed.size) return;
@@ -98,6 +113,8 @@ export function CueViewEditor({ source, settings, myNames, initialFocus, preview
               <CueAssigneeOptions people={worshipCuePeople(cues)} myNames={myNames} />
             </select>
           </label>
+          <button type="button" className={css.previewButton} aria-haspopup="dialog"
+            onClick={() => setImporting(true)}><History size={16} aria-hidden />{t("cueCarry")}</button>
           <button className={css.previewButton} type="button" disabled={!guide && !Object.keys(marks).length}
             onClick={reset}><Undo2 size={15} aria-hidden />{t("cueViewReset")}</button>
         </div>
@@ -133,6 +150,8 @@ export function CueViewEditor({ source, settings, myNames, initialFocus, preview
         </div>
       </fieldset>
     </form>
+    {importing && <CueCarryDialog day={source.day} preview={preview} cues={cues} myNames={myNames}
+      current={{views, guides}} active={key} onApply={importViews} onClose={() => setImporting(false)} />}
     {show && <CueDraftPreview source={{ ...source, cueSettings: { ...settings, edits } }} myNames={myNames}
       cues={cues} start={{ value:selected, guides: edits.guides }} onClose={() => setShow(false)} />}
   </>;

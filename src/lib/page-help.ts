@@ -140,7 +140,7 @@ const guides = {
     ["체험 시작", "체험 환경에서 역할과 계정을 선택해 해당 화면을 확인하세요.", "Start", "Select a role and account in the preview environment."],
     ["운영 복귀", "확인을 마치면 운영 사이트로 돌아가는 링크를 누르세요.", "Return", "Use the return link to go back to the live site."]),
   "/worship/cue": guide("예배 큐시트", "Service cue sheet",
-    ["담당자별 보기", "교적 이름이 한 명과 일치하면 내 순서가 자동으로 강조돼요. 이전·다음으로 이동하고 제목을 누르면 해당 순서로 돌아가요. 편집 권한이 있으면 ‘보기 편집’에서 안내와 강조를 조정하고 저장 전에 미리 볼 수 있어요.", "View by assignment", "Your cues are highlighted when your name matches uniquely. Use Previous and Next or tap the title to jump back. Editors can adjust guidance and highlights in Edit view and preview before saving."],
+    ["담당자별 보기", "교적 이름이 한 명과 일치하면 내 순서가 자동으로 강조돼요. 이전·다음으로 이동하고 제목을 누르면 해당 순서로 돌아가요. ‘보기 편집’에서 지난주 안내와 강조를 불러오고 저장 전에 미리 볼 수 있어요.", "View by assignment", "Your cues are highlighted when your name matches uniquely. Use Previous and Next or tap the title to jump back. Editors can load last week’s guidance and highlights in Edit view and preview before saving."],
     ["진행 시간", "시애틀 기준 시작 시각 아래에 소요 시간(분:초)이 표시됩니다. 주보 시간이 없으면 오후 2시를 기준으로 합니다.", "Timing", "Duration (min:sec) appears under the Seattle start time. The default service starts at 2 PM."],
     ["준비 순서", "준비 순서에서 원본을 확인하세요. 수정은 각 자료에서 하고, 확정된 광고는 광고 상세에서 펼쳐 보세요.", "Sources", "Open Preparation order to check each source. Expand Announcement details for confirmed notices."]),
   "/worship": guide("이번 주 예배 준비", "Worship preparation",
@@ -194,7 +194,7 @@ function teamGuide(team: WorshipTeam, ministry: boolean) {
     : ["주일 선택", "날짜 옆 화살표로 확인할 주일을 고르세요.", "Select Sunday", "Use the arrows beside the date to choose a Sunday."], shortcuts[team]);
 }
 
-const scriptEditorTip: Tip = ["대본 작성", "광고 확정 후 ‘직접 작성’ 또는 ‘대본 편집’으로 문구와 순서를 바꿀 수 있어요. 광고 원본은 유지돼요. 초안을 저장한 뒤 공개하세요.", "For editors", "After approval, use Write manually or Edit script to change the wording and order without changing announcements. Save the draft, then publish."];
+const scriptEditorTip: Tip = ["대본 작성", "광고 초안으로 대본을 만들거나 직접 작성할 수 있어요. 수정한 대본을 저장하고 ‘최신 광고 확인’에서 바뀐 문단을 비교하세요. 공개는 광고 확정 후 가능합니다.", "For editors", "Start a script from draft announcements or write manually. Save before checking for changes. Compare paragraphs and publish after approval."];
 
 const musicEditorTip: Tip = ["콘티 편집", "지난 콘티에서 곡을 검색하고 날짜별 송폼을 골라 추가하세요. 초안을 저장한 뒤 확정할 수 있어요.", "For editors", "Find a song from past setlists and add the version you want. Save the draft before confirming."];
 

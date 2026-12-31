@@ -1116,8 +1116,6 @@ html:has(.mx-notes[open]) { overflow: hidden; }
   }
   body:has(
       [data-editor-active="true"],
-      input:focus,
-      textarea:focus,
       select:focus,
       dialog[open],
       [aria-modal="true"]

@@ -37,7 +37,7 @@ export function worshipTaskStatus(week: Week, key: Step, current: string): { sta
   if (isSlideTask(key)) {
     return { state, label: slideReviewLabels[state], file: worshipSlideFile(week, key) };
   }
-  const waiting = state === "todo" && worshipWaitsForAds(week, key, current);
+  const waiting = state === "todo" && week.day > current && worshipWaitsForAds(week, key, current);
   return { state: waiting ? "review" : state, label: waiting ? "wwAdsWaiting" : stateLabels[state] };
 }
 

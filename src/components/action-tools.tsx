@@ -10,17 +10,28 @@ export function IconAction({ label, children, className = "", ...props }: Button
 
 export function ActionOptions({ label, icon, children, disabled = false }: { label: string; icon: ReactNode; children: ReactNode; disabled?: boolean }) {
   const id = useId();
-  const panel = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDialogElement>(null);
   return <div className="action-options">
-    <IconAction label={label} disabled={disabled} popoverTarget={id} aria-haspopup="dialog">{icon}</IconAction>
-    <div ref={panel} id={id} popover="auto" role="dialog" aria-label={label} className="action-options-panel"
+    <IconAction label={label} disabled={disabled} popoverTarget={id} aria-haspopup="dialog"
+      onClick={() => {
+        // Browsers without the Popover API still support native modal dialogs.
+        if (typeof panel.current?.showPopover !== "function") panel.current?.showModal();
+      }}>{icon}</IconAction>
+    <dialog ref={panel} id={id} popover="auto" aria-label={label} className="action-options-panel"
       onClick={(event) => {
         const action = (event.target as Element).closest("button, a");
-        if (action && !action.matches(":disabled, [aria-disabled='true']")) panel.current?.hidePopover();
+        const dialog = event.currentTarget;
+        if (action && !action.matches(":disabled, [aria-disabled='true']")) {
+          if (dialog.open) dialog.close();
+          else dialog.hidePopover();
+        } else if (event.target === dialog && dialog.open) {
+          const r = dialog.getBoundingClientRect();
+          if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) dialog.close();
+        }
       }}>
       <strong className="action-options-title">{label}</strong>
       {children}
-    </div>
+    </dialog>
   </div>;
 }
 

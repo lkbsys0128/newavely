@@ -111,3 +111,17 @@ export function materialLabel(week: Week, key: Step) {
   if (key === "ads") return m.sheetError ? "wwRetrySheet" : adsConfirmed(week) ? "wwApproved" : "wwSheet";
   return m.driveError ? "wwUnavailable" : (key==="sermonSlides" ? m.sermonZip : m.adsZip) ? "wwZip" : "wwMissing";
 }
+
+// A managed draft has no approved digest. The materials revision advances on
+// every announcement save, including edits between two unapproved drafts.
+export function scriptSource(week: Week) {
+  const basis = week.basis?.script;
+  if (!basis || adsConfirmed(week)) return basis;
+  return `draft:${week.sourceRevision ?? 0}:${basis}`;
+}
+
+export function canPrepareScript(week: Week) {
+  if (!week.editor || !week.basis?.script || week.materials?.sheetPending) return false;
+  if (week.materials?.managedAds && !adsConfirmed(week)) return (week.sourceRevision ?? 0) > 0;
+  return canDraftFromSheet(week);
+}

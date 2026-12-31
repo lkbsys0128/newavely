@@ -42,6 +42,14 @@ async function checkReader(page, mobile) {
   // Streamed markup may include a hidden copy. Still require exactly one visible shortcut.
   await page.locator('.mx-guest-shortcuts a[href="/bulletin#news"]:visible').click();
   await at(page, "/bulletin#news", tabs + ':nth-child(2)[aria-pressed=true]');
+  const views = page.getByRole("group", { name: mobile ? "광고 보기 방식" : "News view" }).getByRole("button");
+  await views.first().waitFor();
+  assert.deepEqual(await views.allTextContents(), mobile ? ["포스터", "목록"] : ["Posters", "List"]);
+  assert.equal(await views.first().getAttribute("aria-pressed"), "true");
+  await views.last().click();
+  await page.reload();
+  await views.last().and(page.locator('[aria-pressed="true"]')).waitFor();
+  await views.first().click();
   await page.goBack();
   await at(page, "/", guest);
   await page.locator('.mx-guest-shortcuts a[href="/bulletin#calendar"]:visible').click();
@@ -297,7 +305,126 @@ async function checkPlannerRates(page) {
   assert.equal(await page.getByRole("button", { name: /^(개인별 출석률|Individual attendance)$/ }).count(), 0);
 }
 
-async function checkMemberNotes(page) {
+// Hit-test both edges. A visible bounding box can still sit under the header or dock.
+async function checkAnnouncementOrder(page) {
+  const start = '[aria-labelledby="ads-phase-start"]';
+  await visit(page, "/worship/preview/announcements?role=owner", start);
+  const trigger = page.locator(start + ' button[aria-haspopup="dialog"]');
+  const titles = page.locator(start + " summary strong");
+  const after = page.locator('[aria-labelledby="ads-phase-end"] summary strong');
+  const before = await titles.allTextContents();
+  const other = await after.allTextContents();
+  const panel = page.locator("dialog[open][data-ordering]");
+  const handles = panel.locator("li > button:first-child");
+  const save = panel.getByRole("button", { name: /^(순서 저장|Save order)$/ });
+
+  await trigger.click();
+  await handles.first().waitFor();
+  assert.ok(await save.isDisabled());
+  await panel.locator("li > button:last-child").first().click();
+  assert.ok(await save.isEnabled());
+  await panel.getByRole("button", { name: /^(취소|Cancel)$/ }).click();
+  await panel.waitFor({ state: "hidden" });
+  assert.deepEqual(await titles.allTextContents(), before);
+
+  await trigger.click();
+  await handles.first().focus();
+  await page.keyboard.press("Space");
+  // Wait for the drag sensor to measure the list and announce each target.
+  const live = panel.locator("[aria-live]");
+  await live.filter({ hasText: before[0] }).waitFor({ state: "attached" });
+  await page.keyboard.press("ArrowDown");
+  await live.filter({ hasText: before[1] }).waitFor({ state: "attached" });
+  await page.keyboard.press("Space");
+  await save.click();
+  await panel.waitFor({ state: "hidden" });
+  assert.deepEqual(await titles.allTextContents(), [before[1], before[0], ...before.slice(2)]);
+  assert.deepEqual(await after.allTextContents(), other);
+}
+
+async function checkKeyboardWindow(page, field, action, width, height, overlay = false) {
+  const previous = page.viewportSize();
+  const settle = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await field.focus();
+  await settle();
+  if (overlay) {
+    // Like an iOS keyboard, leave the layout viewport at its original size.
+    await page.evaluate(h => {
+      Object.defineProperty(visualViewport, "height", { configurable: true, value: h });
+      visualViewport.dispatchEvent(new Event("resize"));
+    }, height);
+  } else {
+    await page.setViewportSize({ width, height });
+  }
+  await page.waitForFunction(h => document.documentElement.style.getPropertyValue("--visible-height") === h + "px", height);
+  const uncovered = el => {
+    const r = el.getBoundingClientRect();
+    return r.height >= 40 && [r.top + 2, r.bottom - 2].every(y =>
+      y < visualViewport.height && el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+  };
+  await settle();
+  assert.ok(await field.evaluate(uncovered), "Field clipped at " + width + "×" + height);
+  assert.equal(await page.locator(".mx-bottom:visible").count(), 0);
+  await action.evaluate(button => button.scrollIntoView({ block: "center" }));
+  await settle();
+  assert.ok(await action.evaluate(uncovered), "Action clipped at " + width + "×" + height);
+  assert.ok(await field.evaluate(el => el === document.activeElement));
+  // Dismiss without blur, as with Android Back or the iOS keyboard control.
+  if (overlay) {
+    await page.evaluate(() => {
+      delete visualViewport.height;
+      visualViewport.dispatchEvent(new Event("resize"));
+    });
+  } else {
+    await page.setViewportSize(previous);
+  }
+  await page.waitForSelector("html[data-keyboard]", { state: "detached" });
+  await settle();
+  assert.ok(await field.evaluate(el => el === document.activeElement));
+  assert.ok(await action.evaluate(uncovered), "Action covered after keyboard dismissal");
+  await field.blur();
+}
+
+async function checkKeyboardReturn(page) {
+  const previous = page.viewportSize();
+  const search = page.locator("main input[type=search]:visible").first();
+  await visit(page, "/design-preview?view=members", "main input[type=search]");
+  const options = page.locator("main .action-options").first();
+  const panel = options.locator(".action-options-panel");
+  const trigger = options.locator(":scope > button");
+  for (const legacy of [false, true]) {
+    if (legacy) {
+      // Reproduce Chrome 91 without native popover support.
+      await trigger.evaluate(el => el.removeAttribute("popovertarget"));
+      await panel.evaluate(el => Object.defineProperty(el, "showPopover", { value: undefined }));
+    }
+    assert.equal(await panel.isVisible(), false);
+    await trigger.click();
+    await panel.waitFor();
+    if (legacy) await page.mouse.click(10, 200);
+    else await page.keyboard.press("Escape");
+    await panel.waitFor({ state: "hidden" });
+    const heading = await page.locator("main h1").first().boundingBox();
+    assert.ok(heading.width > 50 && heading.height <= 60, "Member title wrapped beside settings");
+  }
+  await search.focus();
+  for (const height of [502, 340]) {
+    await page.setViewportSize({ ...previous, height });
+    await page.waitForSelector("html[data-keyboard]");
+    assert.equal(await page.locator(".mx-bottom:visible").count(), 0);
+    await page.setViewportSize(previous);
+    await page.waitForFunction(() => {
+      const dock = document.querySelector(".mx-bottom").getBoundingClientRect();
+      return !document.documentElement.hasAttribute("data-keyboard") &&
+        getComputedStyle(document.querySelector(".sidebar")).position === "sticky" &&
+        dock.height > 0 && Math.abs(dock.bottom - innerHeight) < 1;
+    });
+    assert.ok(await search.evaluate(el => el === document.activeElement));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
+}
+
+async function checkMemberNotes(page, mobile) {
   const calls = [];
   await page.route(base + "/api/member-space", async route => {
     const { op } = route.request().postDataJSON();
@@ -316,6 +443,12 @@ async function checkMemberNotes(page) {
   await page.locator(dialog + " .mx-group-prayers summary").click();
   await at(page, path + "#notes", dialog + " .mx-group-toolbar");
   assert.ok(calls.includes("group_prayers"));
+  if (mobile) {
+    await page.locator(dialog + " .mx-group-toolbar .mx-primary").click();
+    const form = page.locator(dialog + " .mx-group-editor");
+    await checkKeyboardWindow(page, form.locator("textarea"), form.locator(".mx-primary"), 520, 94);
+    await form.locator("button[type=button]").click();
+  }
   await page.goBack();
   await at(page, path + "#sharing", ".mx-note-trigger[aria-expanded=false]");
   assert.equal(await page.locator(".mx-group-toolbar").count(), 0);
@@ -528,10 +661,21 @@ await withRoutingServer(async () => {
         await checkWorkspaceTabs(page);
         await checkMyCues(page);
         await checkCueDraftPreview(page, mobile);
+        await checkAnnouncementOrder(page);
         await checkPlannerRates(page);
         await checkAttendanceDeleteVisibility(page);
         await checkAttendanceByMember(page);
-        await checkMemberNotes(page);
+        await checkMemberNotes(page, mobile);
+        if (mobile) {
+          await checkKeyboardReturn(page);
+          await visit(page, "/design-preview?view=profile", ".self-profile-heading button");
+          await page.locator(".self-profile-heading button").first().click();
+          const form = page.locator(".self-profile-info .management-form").first();
+          const memo = form.locator("textarea[name=notes]");
+          const save = form.locator("button[type=submit]");
+          await checkKeyboardWindow(page, memo, save, 390, 502);
+          await checkKeyboardWindow(page, memo, save, 390, 360, true);
+        }
         await checkHomeGreeting(page, mobile);
         await checkHomeLists(page);
         await checkAttendanceHomeWidget(page);

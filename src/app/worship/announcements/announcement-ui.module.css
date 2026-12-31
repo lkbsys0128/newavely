@@ -150,3 +150,5 @@
 }
 
 .entryText .audioLabel { color: var(--accent); font-weight: var(--font-weight-ui); }
+
+:global(html[data-keyboard]) .dialog form > .dialogActions { position: static; }

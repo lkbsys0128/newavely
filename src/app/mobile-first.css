@@ -345,10 +345,20 @@
 
 @media (max-width: 760px) and (min-height: 501px) {
   /* Use the same visibility conditions for the dock, its reserve, and the scene. */
-  body:has(.mx-bottom):not(:has([data-editor-active="true"], input:focus, textarea:focus, select:focus, dialog[open], [aria-modal="true"])) {
+  :root:not([data-keyboard]) body:has(.mx-bottom):not(:has([data-editor-active="true"], select:focus, dialog[open], [aria-modal="true"])) {
     --mobile-dock-reserve: calc(var(--mobile-dock-height) + env(safe-area-inset-bottom));
   }
   body:has(.mx-bottom) .app-shell { padding-bottom: var(--mobile-dock-reserve, 0px); }
+  /* Pre-:has browsers get the same end clearance from the dock's wrapper.
+     Keep the space stable as scrolling hides and reveals the navigation. */
+  @supports not selector(:has(*)) {
+    :root:not([data-keyboard]) .mx-dock-space {
+      height: calc(var(--mobile-dock-height) + env(safe-area-inset-bottom));
+    }
+  }
+  @supports not (translate: 0 100%) {
+    .mx-bottom[data-scroll-hidden] { transform: translateY(100%); }
+  }
   /* Slide only the fixed layers. Changing the document height here feeds back into scrolling. */
   .mx-bottom[data-scroll-hidden] {
     translate: 0 100%;
@@ -385,3 +395,59 @@
   :root .main-content .new-family-stage-panel .new-family-stage-chip:not([data-stage="all"], [data-stage="new"], [aria-pressed="true"]) { display: none; }
 }
 :is(#attendance-extra-entry, #attendance-stats) { scroll-margin-top: calc(84px + env(safe-area-inset-top, 0px)); }
+
+/* Visual viewport while typing. Chrome 91 has neither :has() nor dvh. */
+:root[data-keyboard] {
+  --keyboard-bottom: max(0px, calc(100% - var(--visible-top) - var(--visible-height)));
+  scroll-behavior: auto;
+  scroll-padding-top: calc(var(--visible-top) + 6px);
+  scroll-padding-bottom: calc(var(--keyboard-bottom) + 6px);
+}
+:root[data-keyboard] :is(.mx-bottom, .christmas-scene, .christmas-snow, .mx-note-trigger) {
+  display: none;
+}
+:root[data-keyboard] .editorial-shell .sidebar,
+:root[data-keyboard] .main-content :is(.section-nav, .editor-save-bar, .prayer-save-bar,
+  .web-bulletin-save, .prayer-sharing-bar, .group-modal-heading, .mx-note-panel > header) {
+  position: static;
+}
+/* Allow the last action to scroll above overlay keyboards, even when the layout did not resize. */
+:root[data-keyboard] body::after {
+  content: "";
+  display: block;
+  height: max(0px, calc(100vh - var(--visible-height)));
+  pointer-events: none;
+}
+:root[data-keyboard] .main-content textarea[data-keyboard-field] {
+  min-height: 44px;
+  max-height: max(44px, calc(var(--visible-height) - 56px));
+  overflow-y: auto;
+}
+:root[data-keyboard] dialog[open]:not([data-editing]),
+:root[data-keyboard] .confirm-modal-backdrop {
+  top: var(--visible-top);
+  bottom: var(--keyboard-bottom);
+}
+:root[data-keyboard] dialog[open]:not([data-editing]),
+:root[data-keyboard] .main-content .confirm-modal-backdrop .confirm-modal,
+:root[data-keyboard] .main-content .member-detail-modal.open {
+  max-height: calc(var(--visible-height) - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+:root[data-keyboard] .main-content .member-detail-modal.open {
+  top: calc(var(--visible-top) + var(--visible-height) / 2);
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  transition: none;
+  left: 50%;
+  right: auto;
+  width: min(760px, calc(100% - 24px));
+}
+:root[data-keyboard="short"] .confirm-modal-backdrop { padding-block: 6px; }
+:root[data-keyboard="short"] dialog[open]:not([data-editing]),
+:root[data-keyboard="short"] .main-content .confirm-modal-backdrop .confirm-modal,
+:root[data-keyboard="short"] .main-content .member-detail-modal.open {
+  max-height: calc(var(--visible-height) - 12px);
+  padding-block: 4px;
+}

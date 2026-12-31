@@ -1,0 +1,53 @@
+/* Local, canvas-only font names. SlideStudio explicitly loads the faces it uses. */
+@font-face {
+  font-family: NWBody;
+  src: url("pretendard/dist/web/variable/woff2/PretendardVariable.woff2") format("woff2");
+  font-weight: 100 900;
+}
+@font-face {
+  font-family: NWSerif;
+  src: url("@fontsource/nanum-myeongjo/files/nanum-myeongjo-korean-800-normal.woff2") format("woff2");
+  font-weight: 800;
+}
+@font-face {
+  font-family: NWRound;
+  src: url("@fontsource/bagel-fat-one/files/bagel-fat-one-korean-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: NWItalic;
+  src: url("@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2") format("woff2");
+  font-style: italic;
+}
+@font-face {
+  font-family: NWPoster;
+  src: url("@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2") format("woff2");
+  font-variation-settings: "wdth" 83, "wght" 890;
+  font-weight: 900;
+}
+
+/* Only the selected poster's display faces are requested. */
+@font-face {
+  font-family: NWHalla;
+  src: url("@noonnu/jeju-hallasan/fonts/jeju-hallasan-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: NWDohyeon;
+  src: url("@fontsource/do-hyeon/files/do-hyeon-korean-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: NWGowun;
+  src: url("@fontsource/gowun-batang/files/gowun-batang-korean-700-normal.woff2") format("woff2");
+  font-weight: 700;
+}
+@font-face {
+  font-family: NWDate;
+  src: url("@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: NWJalnan;
+  src: url("@noonnu/yg-jalnan/fonts/yg-jalnan-normal.woff") format("woff");
+}
+@font-face {
+  font-family: NWBrush;
+  src: url("@fontsource/nanum-brush-script/files/nanum-brush-script-korean-400-normal.woff2") format("woff2");
+}

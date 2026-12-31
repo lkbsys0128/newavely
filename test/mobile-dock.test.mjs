@@ -11,7 +11,11 @@ function mountDock() {
     offsetHeight: 52,
     setAttribute: name => attrs.add(name),
     removeAttribute: name => attrs.delete(name),
-    matches: () => false,
+    matches: selector => {
+      assert.ok(!selector.includes(":has("), "Chrome 91 rejects :has()");
+      return false;
+    },
+    querySelector: () => null,
   });
   let effect;
   const { BottomNav } = appModuleLoader({
@@ -28,6 +32,10 @@ function mountDock() {
   BottomNav();
   return {
     dock, media, dispose: effect(),
+    dismissKeyboard() {
+      window.dispatchEvent(new Event("newavely:keyboard-closed"));
+      return attrs.has("data-scroll-hidden");
+    },
     scroll(y) {
       window.scrollY = y;
       window.dispatchEvent(new Event("scroll"));
@@ -66,4 +74,23 @@ test("dock returns for keyboard focus and stops tracking outside its mobile layo
   assert.equal(scroll(270), false);
   dispose();
   assert.equal(scroll(500), false);
+});
+
+test("keyboard focus inside the dock keeps it visible on browsers without :has()", () => {
+  const { dock, scroll, dispose } = mountDock();
+  dock.querySelector = selector => selector === ":focus-visible" ? {} : null;
+  assert.equal(scroll(50), false);
+  dock.querySelector = () => null;
+  assert.equal(scroll(90), true);
+  dispose();
+});
+
+test("keyboard dismissal restores the dock and restarts scroll tracking at the current position", () => {
+  const { scroll, dismissKeyboard, dispose } = mountDock();
+  assert.equal(scroll(75), true);
+  assert.equal(dismissKeyboard(), false);
+  assert.equal(scroll(80), false);
+  assert.equal(scroll(115), true);
+  dispose();
+  assert.equal(dismissKeyboard(), true);
 });

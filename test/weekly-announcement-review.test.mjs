@@ -63,7 +63,10 @@ test("weekly announcements group mixed rows by phase, retain category and restar
   assert.deepEqual(sections.find("summary > span[aria-hidden]").map((_, el) => page(el).text()).get(),
     ["01","02","01","02","01"]);
   assert.equal(sections.find("summary small").text(), "모임");
-  assert.equal(sections.eq(1).find("button").first().attr("aria-label"), "adsEdit · adsPhaseEnd 1 · 0");
+  assert.deepEqual(sections.find('button[aria-haspopup="dialog"]').map((_, el) => page(el).attr("aria-label")).get(),
+    ["adsReorder · adsPhaseStart", "adsReorder · adsPhaseEnd"]);
+  assert.equal(render({ rows, editor: false })('section[aria-labelledby^="ads-phase-"] button').length, 0);
+  assert.equal(sections.eq(1).find("li button").first().attr("aria-label"), "adsEdit · adsPhaseEnd 1 · 0");
   assert.equal(render({ rows: [] })("h3").length, 0);
   assert.equal(render({ rows: [rows[0]], editor: false })("h3").text(), "adsPhaseEnd adsOne");
 });
@@ -135,4 +138,14 @@ test("after approval a bulletin sync failure does not report a failed approval o
   assert.deepEqual(calls,[["manage_weekly_announcements",2,"approve"]]);
   assert.equal(result.data.approved,true);
   assert.equal(result.message,"adsApprovalDeferred");
+});
+
+test("authorized studio opens for a saved draft but stays off the public demo and unauthorized views",()=>{
+  for(const [slides,preview,visible] of [[true,false,true],[false,false,false],[true,true,false]]){
+    const $=parse(renderToStaticMarkup(createElement(WeeklyAnnouncementsEditor,{
+      initial:week,currentDay:day,maxDay:day,slides,preview,
+    })));
+    assert.equal($("#approved-slides").length,Number(visible));
+    if(visible) assert.match($("#approved-slides").text(),/광고 초안.*v2/);
+  }
 });

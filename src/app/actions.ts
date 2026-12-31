@@ -13,6 +13,7 @@ import { replaceGoogleSheetValues } from "@/lib/google-sheets";
 import { syncNewFamilyApplicantsFromSheet } from "@/lib/new-family-sync";
 import { readNewFamilyField, getNewFamilyAge } from "@/lib/new-family-fields";
 import {
+  baptismStatusOptions,
   calculateKoreanAge,
   normalizeBaptismStatus,
   normalizeJobValue,
@@ -2411,6 +2412,33 @@ export async function createGroup(_previousState: ActionState, formData: FormDat
     revalidateAppData();
     return "순을 추가했습니다.";
   });
+}
+
+export async function bulkEditMembers(members: unknown, patch: unknown) {
+  try {
+    const { supabase } = await getAuthorizedCurrentMember("roles:manage");
+    const selected = z.array(z.strictObject({
+      id: z.uuid(), name: z.string(), authUserId: z.uuid().nullable(), role: z.string(),
+      status: memberSchema.shape.status, groupId: z.uuid().nullable(), baptismStatus: z.string(),
+    })).min(1).max(200).parse(members);
+    const changes = z.strictObject({
+      status: memberSchema.shape.status.optional(),
+      groupId: z.uuid().nullable().optional(),
+      baptismStatus: z.enum(baptismStatusOptions).optional(),
+    }).parse(patch);
+    if (!Object.keys(changes).length || new Set(selected.map(row => row.id)).size !== selected.length) {
+      return { error: "invalid" } as const;
+    }
+    const { data, error } = await supabase.rpc("bulk_edit_members", { p_members: selected, p_patch: changes });
+    if (error?.message === "bulk_changed") return { error: "changed" } as const;
+    if (error?.message === "bulk_leader") return { error: "leader" } as const;
+    if (error?.message === "bulk_activation") return { error: "activation" } as const;
+    if (error || typeof data !== "number") return { error: "failed" } as const;
+    if (data > 0) revalidateAppData();
+    return { count: data } as const;
+  } catch {
+    return { error: "failed" } as const;
+  }
 }
 
 export async function bulkAssignGroupMembers(_previousState: ActionState, formData: FormData) {
