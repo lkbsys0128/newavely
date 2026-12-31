@@ -1,3 +1,4 @@
+import { miriLink } from "./miri-link";
 import type { Slide } from "./slide-design";
 import { projectFile, readProject } from "./studio-project";
 
@@ -40,7 +41,8 @@ function reconcile(keys: RecordKey[], slides: Slide[], next: Edition, old?: Edit
     affected.push(i);
     if (meta.customTitle || meta.customBody) conflicts.push(i);
     return {
-      ...seed, theme: prior.theme, composition: prior.composition, photo: prior.photo,
+      ...seed, theme: prior.theme, artId: prior.artId, composition: prior.composition, photo: prior.photo,
+      frame: prior.frame, finished: prior.finished, miri: prior.miri,
       title: meta.customTitle ? prior.title : seed.title, body: meta.customBody ? prior.body : seed.body,
       checked: false, review: true,
     };
@@ -56,7 +58,7 @@ export function updateSlides(old: Edition, slides: Slide[], next: Edition, pendi
 // original bodies or extra roster fields are added to the local file.
 export function workingFile(day: string, revision: number, edition: Edition, slides: Slide[], large: boolean) {
   return JSON.stringify({ ...JSON.parse(projectFile(day, revision, slides, large)),
-    format: "newave-posters-v2", keys: sourceKeys(edition, slides) });
+    format: "newave-posters-v2", links: slides.map(s => s.miri ?? ""), keys: sourceKeys(edition, slides) });
 }
 
 export function openWorkingFile(raw: string, day: string, revision: number, edition: Edition) {
@@ -74,6 +76,10 @@ export function openWorkingFile(raw: string, day: string, revision: number, edit
     input.keys.some((k: RecordKey, i: number) => key(k) !== key(edition.original[i])))) throw Error("edition");
   const seeds = same ? edition.drafts : input.keys.map(() => edition.drafts[0]);
   const checked = readProject(JSON.stringify({ ...input, format: "newave-posters-v1" }), day, input.revision, seeds, true);
+  if (Array.isArray(input.links)) checked.slides.forEach((slide: Slide,i: number) => {
+    const link = input.links[i];
+    if (typeof link === "string" && link.length <= 2000) slide.miri = miriLink(link);
+  });
   if (same) return { ...checked, unmatched: 0, conflicts: [] as number[] };
   const result = reconcile(input.keys, checked.slides, edition);
   if (result.unmatched === input.keys.length) throw Error("no-match");

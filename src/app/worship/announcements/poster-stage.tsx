@@ -18,12 +18,12 @@ function Candidate({ target, slide, checked, toggle }: {
 }) {
   const { locale } = useLanguage();
   const [fits, setFits] = useState(false);
-  const restricted = !!slide.photo && target.personal;
+  const restricted = !!slide.finished || (!!slide.photo && target.personal);
   const ko = locale === "ko";
   return <label className={css.candidate}>
-    <PosterPreview slide={{ ...slide, url: "", title: target.title, body: target.body, photo: restricted ? undefined : slide.photo }} onFit={setFits} />
+    {!slide.finished && <PosterPreview slide={{ ...slide, frame:undefined, url: "", title: target.title, body: target.body, photo: restricted ? undefined : slide.photo }} onFit={setFits} />}
     <span><input type="checkbox" checked={checked} disabled={!fits || restricted} onChange={toggle} /> {target.title}</span>
-    {restricted && <small>{ko ? "개인 인사에는 기본 배경을 선택하세요." : "Choose built-in artwork for personal greetings."}</small>}
+    {slide.finished ? <small>{ko ? "완성 PNG는 예배용입니다. 주보에는 별도로 올려 주세요." : "Finished PNGs are for projection. Upload separately in the bulletin."}</small> : restricted && <small>{ko ? "개인 인사에는 기본 배경을 선택하세요." : "Choose built-in artwork for personal greetings."}</small>}
     {slide.photo && !restricted && <small>{ko ? "업로드한 배경 전체가 게시됩니다." : "Publishing includes the entire uploaded background."}</small>}
     <small>{target.body}</small>
   </label>;
@@ -52,6 +52,7 @@ export function PosterStage({ day, revision, slides, busy, onBusy: setBusy, disa
       for (const { id, index } of batch.targets.filter(target => ids.includes(target.id))) {
         const slide = slides[index];
         let background: string | undefined;
+        if (slide.finished) throw Error("finished");
         if (slide.photo) {
           const form = new FormData();
           const blob = await (await fetch(slide.photo)).blob();
@@ -60,7 +61,7 @@ export function PosterStage({ day, revision, slides, busy, onBusy: setBusy, disa
           if (!upload.url) throw Error("upload");
           background = upload.url;
         }
-        selected.push({ id, index, theme: slide.theme, composition: slide.composition ?? "print", background });
+        selected.push({ id, index, theme: slide.theme, artId:slide.artId, composition: slide.composition ?? "print", background });
       }
       if (!await stagePosterDesigns(day, revision, batch.version, selected)) throw Error("stale");
       setDone(true);
@@ -73,8 +74,8 @@ export function PosterStage({ day, revision, slides, busy, onBusy: setBusy, disa
   }
   return <div className={css.handoff}>
     <strong>{ko ? "주보 포스터" : "Bulletin posters"}</strong>
-    <p>{ko ? "같은 주일의 주보 문구에 디자인만 적용합니다. 중복 제목과 직접 올린 이미지는 건너뜁니다." :
-      "Use the bulletin’s own text. Duplicate titles and manually supplied images are skipped."}</p>
+    <p>{ko ? "주보 원문에는 기본 디자인만 적용합니다. 자유 배치·완성 PNG는 예배용입니다. 중복 제목과 직접 올린 이미지는 건너뜁니다." :
+      "Only template designs transfer. Free layouts and PNGs stay in the projection deck. Duplicate titles and manually supplied images are skipped."}</p>
     {!batch && <button className={ui.compactAction} type="button" disabled={busy || disabled} onClick={review}>{ko ? "주보 대조하기 · 관리자" : "Compare bulletin · Admin"}</button>}
     {batch && !done && <fieldset disabled={busy || disabled} className={css.compare}>
       <legend>{ko ? "주보에 사용할 시안을 선택하세요" : "Select designs for the bulletin"} · {batch.targets.length} / {slides.length}</legend>
