@@ -541,6 +541,7 @@ Sections 1-16 preserve the adopted source guide. This section records how it map
 | Mobile section navigation | `PageViews` and `WebBulletinDocument` share the icon strip defined by `data-section-tabs`. Visible labels and underlines show the active section. Larger type and longer collections may scroll within the strip. |
 | Editors | `src/app/editor-design.css`, `EditorSectionNav`, `EditorCloseButton`, existing save bars |
 | Weekly announcements | `src/app/worship/announcements/weekly-announcements-editor.tsx` and `weekly-review.module.css` group notices before worship, after worship and under Other. Each populated section has a heading, count and independent numbering. Weekly music cues use independent checkboxes. Keep confirmed team instructions visible above collapsed notice details on the cue sheet. |
+| Cue sheet | The assignment view editor uses the same Sunday, running order and role labels as the timeline. A single status selector per cue distinguishes primary, standby and normal rows. |
 | Tab motion | `TabTransition`: 180ms directional entrance, frame-synchronized touch dragging, short-drag snapback and boundary resistance; mounted panels and reduced-motion opt-out; shared by `PageViews`, bulletin reader and section editors |
 | Wave Line | `src/components/wave-line.tsx`: six static, decorative SVG paths using currentColor |
 | Edition typography | `src/components/weekly-edition.tsx`, `src/lib/weekly-edition.ts` |

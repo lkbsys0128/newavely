@@ -11,10 +11,10 @@ type Focus = ReturnType<typeof worshipCueFocus>;
 
 export function CueGuidance({ focus, guides }: { focus: Focus; guides?: CueEdits["guides"] }) {
   const { t } = useLanguage();
-  if (!focus?.guides.length) return null;
+  if (!focus?.guides.length && !focus?.guideText) return null;
   return <div className={css.focusGuide} aria-live="polite">
     <h2>{t("cueFocusGuide")}</h2>
-    {focus.guides.length === 1 ? <p>{guides?.[focus.guides[0]] ?? t(focus.guides[0])}</p>
+    {focus.guideText ? <p>{focus.guideText}</p> : focus.guides.length === 1 ? <p>{guides?.[focus.guides[0]] ?? t(focus.guides[0])}</p>
       : <ul>{focus.guides.map(guide => <li key={guide}>{guides?.[guide] ?? t(guide)}</li>)}</ul>}
   </div>;
 }
@@ -67,7 +67,7 @@ export function CueTimeline({ data, cues, focus, preview, canEditPrayer, draft }
     <ol className={css.timeline} aria-label={t("cueRun")}>
       {cues.map(cue => {
         const primary = focus?.primary.has(cueFocusKey(cue));
-        const preparation = !primary && focus?.preparation.has(cue.title);
+        const preparation = !primary && focus?.preparation.has(cueFocusKey(cue));
         return <li className={css.row} key={cue.id} id={(draft ? "draft-" : "worship-") + cueFocusKey(cue)} tabIndex={-1}
           data-focus={primary ? "primary" : preparation ? "preparation" : undefined}>
           <div className={css.time}>

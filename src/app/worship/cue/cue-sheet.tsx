@@ -17,6 +17,7 @@ import { CueGuidance, CueTimeline } from "./cue-timeline";
 import { readCue } from "./actions";
 import { CueAssigneeOptions } from "./cue-assignee-options";
 import { MyCueNavigation } from "./my-cue-navigation";
+import { CueViewEditor } from "./cue-view-editor";
 import { CueEditor } from "./cue-editor";
 import board from "../worship.module.css";
 import css from "./cue.module.css";
@@ -26,7 +27,7 @@ export function CueSheet({ initial, preview, canEditPrayer, myNames = [] }: {ini
   const [data,setData] = useState(initial);
   const [failed,setFailed] = useState(false);
   const [focusValue,setFocusValue] = useState<string>();
-  const [editing,setEditing] = useState(false);
+  const [editing,setEditing] = useState<"order" | "view" | false>(false);
   const [dirty,setDirty] = useState(false);
   const [saved,setSaved] = useState(false);
   const {day,current,early,team,cueSettings} = data;
@@ -54,20 +55,22 @@ export function CueSheet({ initial, preview, canEditPrayer, myNames = [] }: {ini
   const previous=shiftWeek(day,-1), next=shiftWeek(day,1);
   const cues=worshipCues(data);
   const clock = (value?: string) => formatClockTime(value, locale, "cue");
-  const mine = worshipCueFocus(cues, "mine", myNames);
+  const view = (value: string) => worshipCueFocus(cues, value, myNames, cueSettings?.edits.views);
+  const mine = view("mine");
   // An explicit choice, including the empty "all" value, survives background refreshes.
   const focus = focusValue === undefined || focusValue === "mine"
-    ? mine ?? worshipCueFocus(cues, team ? "role:" + team : "")
-    : worshipCueFocus(cues, focusValue);
+    ? mine ?? view(team ? "role:" + team : "")
+    : view(focusValue);
   const people = worshipCuePeople(cues);
   const assigned = focus ? cues.filter(cue => focus.primary.has(cueFocusKey(cue))) : [];
   const firstCue = assigned[0];
   const navigateMine = focus?.value === "mine" && assigned.length > 1;
   const gaps = worshipCueGaps(data, cues).filter(gap => !focus || focus.gaps.has(gap));
+  const Editor = editing === "view" ? CueViewEditor : CueEditor;
   const date=new Intl.DateTimeFormat(locale==="ko"?"ko-KR":"en-US",{
     month:"long",day:"numeric",weekday:"short",timeZone:"UTC",...(day.slice(0,4)!==current.slice(0,4) && {year:"numeric"}),
   }).format(new Date(day));
-  return <section data-pwa-managed data-pwa-blocked={editing || dirty} className={`${board.board} ${css.sheet}`} lang={locale}>
+  return <section data-pwa-managed data-pwa-blocked={!!editing || dirty} className={`${board.board} ${css.sheet}`} lang={locale}>
     <nav className={board.workspaceNav}>
       <Link href={worshipHref({team},day,preview)} prefetch={false} onNavigate={beforeNavigate}><ArrowLeft size={16} aria-hidden />
         {t(team ? worshipTeams[team].title : "wwBackToBoard")}</Link>
@@ -88,17 +91,18 @@ export function CueSheet({ initial, preview, canEditPrayer, myNames = [] }: {ini
         {data.draft && " · "+t("cueDraft")}{!data.time && !cueSettings?.edits.time && " · "+t("cueDefault")}</small>
       {!editing && !preview && <PageShare labelled title={t("cueTitle")} description={t("shareInternal")} text={cueShareText(data,cues,t,clock)} buildLink={origin=>new URL(cueHref(day),origin).href} />}
       {cueSettings?.editable && !editing && <button className="secondary-button" type="button"
-        onClick={() => { setSaved(false); setEditing(true); }}><Pencil size={16} aria-hidden />{t("cueEdit")}</button>}
+        onClick={() => { setSaved(false); setEditing("order"); }}><Pencil size={16} aria-hidden />{t("cueEdit")}</button>}
     </div>
     {saved && <p role="status">{t("cueEditSaved")}</p>}
-    {editing && cueSettings ? <CueEditor source={data} myNames={myNames} initialFocus={focus?.value} settings={cueSettings} preview={!!preview}
+    {editing && cueSettings ? <Editor source={data} myNames={myNames} initialFocus={focus?.value} settings={cueSettings} preview={!!preview}
       onDirty={() => setDirty(true)}
       onCancel={() => {
         if (dirty && !window.confirm(t("wwDiscard"))) return;
         setDirty(false);
         setEditing(false);
       }}
-      onSave={next => {
+      onSave={(next, selected?: string) => {
+        if (selected) setFocusValue(selected);
         setData(previous => ({ ...previous, cueSettings: next }));
         setDirty(false);
         setEditing(false);
@@ -113,6 +117,10 @@ export function CueSheet({ initial, preview, canEditPrayer, myNames = [] }: {ini
             <CueAssigneeOptions people={people} myNames={myNames} />
           </select>
         </label>
+        {cueSettings?.editable && <button type="button" className={css.previewButton}
+          aria-label={t("cueViewEdit")} onClick={() => { setSaved(false); setEditing("view"); }}>
+          <Pencil size={15} aria-hidden />{t("cueViewShort")}
+        </button>}
         {firstCue && !navigateMine && <a className={css.focusJump} href={"#worship-" + cueFocusKey(firstCue)}>
           <ChevronDown size={16} aria-hidden />{t("cueFocusFirst")} · {clock(firstCue.start)}
         </a>}

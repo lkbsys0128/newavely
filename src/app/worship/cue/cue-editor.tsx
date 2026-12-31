@@ -237,6 +237,16 @@ export function CueEditor({ source, settings, preview, myNames, initialFocus, on
       return;
     }
     const draft: CueEdits = {};
+    if (edits.views) {
+      // Keep excluded built-in slots for restoration but discard deleted custom items.
+      const live = new Set(slots);
+      draft.views = {};
+      for (const [key, view] of Object.entries(edits.views)) {
+        if (key.startsWith("lead:") && !live.has(key.slice(5))) continue;
+        const marks = Object.fromEntries(Object.entries(view.marks ?? {}).filter(([id]) => live.has(id)));
+        if (view.guide || Object.keys(marks).length) draft.views[key] = { ...view, marks };
+      }
+    }
     if (time) draft.time = time;
     if (Object.keys(currentRows).length) draft.rows = currentRows;
     if (!sameAsDefault) draft.layout = layout;

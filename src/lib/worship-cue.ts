@@ -13,7 +13,11 @@ export type CueItemId = typeof cueItemIds[number];
 export const cueLayoutLimit = 32;
 export const cueCustomId = /^custom-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 export type CueLayoutItem = CueItemId | (CueRowEdit & { id: string; title: string; assignee?: string });
+export const cueMarks = ["primary", "preparation", "none"] as const;
+export type CueView = { marks?: Record<string, typeof cueMarks[number]>; guide?: string };
+export type CueViews = Record<string, CueView>;
 export type CueEdits = {
+  views?: CueViews;
   time?: string;
   rows?: Record<string, CueRowEdit>;
   guides?: Record<string, string>;
@@ -249,25 +253,50 @@ export function worshipCuePeople(cues: readonly Cue[]) {
   return [...new Set(cues.map(cueOwner).filter(Boolean))];
 }
 
-export function worshipCueFocus(cues: readonly (Cue & { id: string })[], value: string, myNames: readonly string[] = []) {
+export function validCueSlot(id: string) {
+  return cueItemIds.some(item => item === id) || cueCustomId.test(id);
+}
+
+export function validCueViewKey(value: string) {
+  return value.startsWith("role:") ? isCueRole(value.slice(5))
+    : value.startsWith("lead:") && validCueSlot(value.slice(5));
+}
+
+// A named view follows the person's duty, not a directory ID or a private
+// display name. Reordering the timeline must not change the chosen duty.
+export function worshipCueFocus(cues: readonly (Cue & { id: string })[], value: string, myNames: readonly string[] = [], views?: CueViews) {
   const role = value.startsWith("role:") ? value.slice("role:".length) : "";
   const person = value.startsWith("person:") ? value.slice("person:".length) : "";
-  const direct = cues.filter(cue => {
+  const matched = cues.filter(cue => {
     if (value === "mine") return myNames.includes(cueOwner(cue));
     if (person) return cueOwner(cue) === person;
     if (role === "music" && cue.audio?.some(item => item.piano)) return true;
     if (role === "service" && cue.audio?.some(item => item.playback)) return true;
     return cue.assignedRole === role;
-  }).map(cueFocusKey);
+  });
+  const direct = matched.map(cueFocusKey);
   const chosenRoles = Object.entries(worshipCueRoles).filter(([key, rules]) =>
     role ? key === role : key !== "service" && rules.primary.some(title => direct.includes(title)));
   if (!chosenRoles.length && !direct.length) return null;
 
   const rules = chosenRoles.map(([, rule]) => rule);
+  const ids = matched.map(cue => cue.id);
+  const anchor = cueItemIds.find(id => ids.includes(id)) ?? ids.sort()[0];
+  const viewKey = role ? value : "lead:" + anchor;
+  const view = views?.[viewKey];
+  const primary = new Set<string>(!role ? direct : [...rules.flatMap(rule => rule.primary), ...direct]);
+  const preparation = new Set<string>(rules.flatMap(rule => rule.preparation));
+  for (const cue of cues) {
+    const mark = view?.marks?.[cue.id];
+    if (!mark) continue;
+    const key = cueFocusKey(cue);
+    primary.delete(key);
+    preparation.delete(key);
+    if (mark === "primary") primary.add(key);
+    if (mark === "preparation") preparation.add(key);
+  }
   return {
-    value,
-    primary: new Set(!role ? direct : [...rules.flatMap(rule => rule.primary), ...direct]),
-    preparation: new Set<MessageKey>(rules.flatMap(rule => rule.preparation)),
+    value, viewKey, primary, preparation, guideText: view?.guide,
     guides: rules.map(rule => rule.guide),
     gaps: new Set<MessageKey>(rules.flatMap(rule => rule.gaps)),
   };
