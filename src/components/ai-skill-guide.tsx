@@ -33,8 +33,8 @@ export function AiSkillGuide({ kind }: { kind: keyof typeof guides }) {
         </dl>
         <div className={styles.feedback}>
           <p>{t("aiSkillContact")}</p>
-          <a href="/feedback#feedback-create" target="_blank" rel="noopener noreferrer">
-            <MessageSquare size={16} aria-hidden="true" />{t("aiSkillFeedback")}
+          <a href={kind==="host"?"/feedback?skill=host#feedback-create":"/feedback#feedback-create"} target="_blank" rel="noopener noreferrer">
+            <MessageSquare size={16} aria-hidden="true" />{t(kind==="host"?"aiSkillHostRequest":"aiSkillFeedback")}
           </a>
         </div>
       </div>

@@ -26,7 +26,7 @@ test("skill help is read-only, collapsed by default, keyboard accessible and pre
   assert.match(component, /<p[^>]*>\{t\("aiSkillPrivacy"\)\}<\/p>\s*<details\b/);
   assert.match(component, /<summary/);
   assert.doesNotMatch(component, /<details[^>]*\bopen[=>\s]/);
-  assert.match(component, /href="\/feedback#feedback-create" target="_blank" rel="noopener noreferrer"/);
+  assert.match(component, /"\/feedback\?skill=host#feedback-create".*"\/feedback#feedback-create".*target="_blank" rel="noopener noreferrer"/);
   assert.doesNotMatch(component, /fetch\(|useEffect|@\/app\/|server-only|process\.env|readFile|dangerouslySetInnerHTML/);
   const css = read("src/components/ai-skill-guide.module.css");
   assert.match(css, /min-height: 44px/);
@@ -35,7 +35,7 @@ test("skill help is read-only, collapsed by default, keyboard accessible and pre
 });
 
 test("guides are attached to every existing generation entry point", () => {
-  assert.match(read("src/app/worship/script-editor.tsx"), /<AiSkillGuide kind="host"/);
+  assert.match(read("src/app/worship/script-writer.tsx"), /<AiSkillGuide kind="host"/);
   assert.match(read("src/components/prayer-generation-panel.tsx"), /<AiSkillGuide kind="prayer"/);
   assert.match(read("src/components/bulletin-announcement-sync.tsx"), /<AiSkillGuide kind="announcements"/);
   const sermons = read("src/components/bulletin-sermon-source.tsx");
@@ -49,4 +49,13 @@ test("guides distinguish public prayer saves from explicit bulletin publication"
   assert.match(aiSkillKo.aiSkillPrayerReview, /덮어쓰지/);
   for (const kind of ["Sermon", "Sharing", "Announcements"]) assert.match(aiSkillKo[`aiSkill${kind}Review`], /게시/);
   assert.match(aiSkillKo.aiSkillAnnouncementsInput, /AI 기능이 아닙니다/);
+});
+
+test("host skill change requests go through the existing feedback composer", () => {
+  const page=read("src/app/feedback/page.tsx");
+  const form=read("src/components/feedback-workspace.tsx");
+  assert.match(page,/hostSkillRequest=\{skill==="host"\}/);
+  assert.match(form,/title:t\("aiSkillHostRequestSubject"\)/);
+  assert.match(form,/createAdminFeedbackMessage/);
+  assert.match(aiSkillKo.aiSkillHostReview,/광고 확정 후/);
 });

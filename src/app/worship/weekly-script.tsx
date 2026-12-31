@@ -52,7 +52,8 @@ export function WeeklyScript({week,draft,current,preview,reload,edit,compare,ai}
     {current && week.canImport && <button type="button" className={css.hostAction} onClick={reload}>{t("wwReload")}</button>}
   </div>;
   if (!confirmed && !result) return <div className={css.intro}>
-    <button type="button" className={css.save} disabled={loading} onClick={async()=>{
+    {ai}
+    <button type="button" className={css.hostAction} disabled={loading} onClick={async()=>{
       if (!source || loading) return;
       setLoading(true);
       try {
@@ -61,7 +62,7 @@ export function WeeklyScript({week,draft,current,preview,reload,edit,compare,ai}
       } catch {setResult({error:"wwError"});}
       finally {setLoading(false);}
     }}>{loading ? t("mcPreparing") : previous ? (ko?"변경된 광고 비교":"Compare announcements")
-      : (ko?"광고 초안으로 대본 만들기":"Use draft announcements")}</button>
+      : t("mcBasicDraft")}</button>
   </div>;
   const reading=preview && confirmed
     ? draftFromAnnouncements(preview,fields,"all",previous,true) : result;

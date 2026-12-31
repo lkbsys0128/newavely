@@ -32,10 +32,11 @@ type FeedbackAction = (previous: ActionState, form: FormData) => Promise<ActionS
 const emptyState: ActionState = { ok: false, message: "" };
 const emptyDraft = { category: "feature" as Category, title: "", message: "" };
 
-export function FeedbackPageContent({ user, adminFeedbackMessages, createAction = createAdminFeedbackMessage,
+export function FeedbackPageContent({ user, adminFeedbackMessages, hostSkillRequest=false, createAction = createAdminFeedbackMessage,
   updateAction = updateAdminFeedbackMessage }: {
   user: Pick<AppUser, "role">;
   adminFeedbackMessages: AdminFeedbackMessage[];
+  hostSkillRequest?:boolean;
   createAction?: FeedbackAction;
   updateAction?: FeedbackAction;
 }) {
@@ -47,20 +48,20 @@ export function FeedbackPageContent({ user, adminFeedbackMessages, createAction 
 
   return <section className={css.workspace} lang={locale} aria-labelledby="feedback-title">
     <header className={css.header}><h1 id="feedback-title">{t("feedback")}<TitleHelp /></h1></header>
-    <PageViews defaultView={views[0].id} views={views} compact>
+    <PageViews defaultView={hostSkillRequest?composeView.id:views[0].id} views={views} compact>
       <PageView view="feedback-list">
         <FeedbackInbox messages={adminFeedbackMessages} canReview={canReview} updateAction={updateAction} />
       </PageView>
       <PageView view="feedback-create">
-        <FeedbackComposer createAction={createAction} canReview={canReview} />
+        <FeedbackComposer createAction={createAction} canReview={canReview} hostSkillRequest={hostSkillRequest} />
       </PageView>
     </PageViews>
   </section>;
 }
 
-function FeedbackComposer({ createAction, canReview }: { createAction: FeedbackAction; canReview: boolean }) {
+function FeedbackComposer({ createAction, canReview, hostSkillRequest }: { createAction: FeedbackAction; canReview: boolean; hostSkillRequest:boolean }) {
   const { t } = useLanguage();
-  const [draft, setDraft] = useState(emptyDraft);
+  const [draft, setDraft] = useState(()=>hostSkillRequest?{...emptyDraft,title:t("aiSkillHostRequestSubject")}:emptyDraft);
   const [result, submit, pending] = useActionState(async (previous: ActionState, data: FormData) => {
     const next = await createAction(previous, data);
     if (next.ok) setDraft(emptyDraft);
