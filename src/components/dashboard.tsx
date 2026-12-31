@@ -1,6 +1,7 @@
 "use client";
 
 
+import { expectsAttendance, participationKindAt, participationKinds, participationLabels } from "@/lib/member-participation";
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import type { WeeklyOverview } from "@/app/operations/overview/weekly";
@@ -175,7 +176,7 @@ function getHostname(url: string) {
 }
 
 export function DashboardOverview({
-  user, ownGroup, attendanceShortcutEvent, metrics, dashboardInsights, summaries, weekly, sundays, care, careGroup, unassigned,
+  user, ownGroup, attendanceShortcutEvent, metrics, dashboardInsights, summaries, weekly, sundays, care, careGroup, unassigned, participation,
 }: OperationsOverview & { weekly?: WeeklyOverview }) {
   const { t } = useLanguage();
   const latest = sundays[0];
@@ -257,6 +258,9 @@ export function DashboardOverview({
           </tbody>
         </table>
         <p className={weekCss.note} id="community-week-note">{t("communityWeeklyNote")}</p>
+        {participation && <p className={weekCss.note}>
+          {participation.date} · {attendanceEventLabel(participation.title, t)} · {t("participationRegistered")} {participation.registered} / {t("participationExpected")} {participation.expected} / {t("participationActual")} {participation.actual} · {t("participationRate")} {participation.rate === null ? "—" : participation.rate + "%"}
+        </p>}
       </section>
 
       <div className="metric-grid" id="overview-metrics">
@@ -1067,15 +1071,15 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
     ? canDeleteMemberRole({ actorRole: user.role, targetRole: selectedMember.role })
     : false;
   const filteredMembers = useMemo(() => {
-    return filterMembers(visibleMembers, filters);
+    return filterMembers(visibleMembers, { ...filters, participationDate: pacificCalendarToday() });
   }, [visibleMembers, filters]);
-  const activeDetailFilterCount = [filters.groupId, filters.role, filters.status, filters.account].filter(value => value !== "all").length;
+  const activeDetailFilterCount = [filters.groupId, filters.role, filters.status, filters.account, filters.participation ?? "all"].filter(value => value !== "all").length;
   const hasActiveFilters =
     filters.query !== "" ||
     filters.groupId !== "all" ||
     filters.role !== "all" ||
     filters.status !== "all" ||
-    filters.account !== "all";
+    filters.account !== "all" || (filters.participation ?? "all") !== "all";
   const exportedSheetUrl =
     typeof exportMembersState.data?.spreadsheetUrl === "string" ? exportMembersState.data.spreadsheetUrl : "";
 
@@ -1297,6 +1301,12 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
               <option value="unconnected">미연결</option>
             </select>
           </label>
+          {visibleMembers.some(member => member.participationHistory) && <label>{t("participationTitle")}
+            <select value={filters.participation ?? "all"} onChange={event => updateFilters({ participation: event.target.value as MemberFilters["participation"] })}>
+              <option value="all">{t("participationAll")}</option>
+              {participationKinds.map(kind => <option key={kind} value={kind}>{t(participationLabels[kind])}</option>)}
+            </select>
+          </label>}
           <button
             className="secondary-button"
             disabled={!hasActiveFilters}
@@ -1338,6 +1348,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
                     <td>
                       <div className="member-identity"><MemberProfilePeek member={member} onOpen={() => openMemberDetail(member.id)} /><div className="member-name-cell">
                         <strong>{member.displayName}</strong>
+                        {member.participationHistory && participationKindAt(member, pacificCalendarToday()) !== "regular" && <small>{t(participationLabels[participationKindAt(member, pacificCalendarToday())])}</small>}
                         {member.groupName && <small className="member-directory-group-inline">{member.groupName}</small>}
                         <MemberMinistryLabels member={member} compact />
                       </div></div>
@@ -2877,7 +2888,7 @@ export function AttendanceManager({
       (statsEventTypeFilter === "all" || event.title === statsEventTypeFilter) &&
       inAttendanceRange(event.eventDate, statsRange),
   );
-  const aggregateEventIds = new Set(aggregateStatsEvents.map((event) => event.id));
+  const aggregateEventIds = new Map(aggregateStatsEvents.map(event => [event.id, event.eventDate]));
   const aggregateGroupStats = attendanceStats ? [] : [
     ...attendanceVisibleGroups.map((group) => {
       const groupMembers = activeMembers.filter((member) => member.groupId === group.id);
@@ -2887,7 +2898,6 @@ export function AttendanceManager({
         group.name,
         groupMembers,
         aggregateEventIds,
-        aggregateStatsEvents.length,
       );
     }),
     buildAggregateAttendanceStat(
@@ -2896,7 +2906,6 @@ export function AttendanceManager({
       "미배정",
       activeMembers.filter((member) => !member.groupId),
       aggregateEventIds,
-      aggregateStatsEvents.length,
     ),
   ].filter((group) => group.memberCount > 0 && (statsGroupId === "all" || group.id === statsGroupId));
   const selectedExtraCounts = attendanceExtraCounts.find((row) => row.eventDate === attendanceDate);
@@ -2957,7 +2966,11 @@ export function AttendanceManager({
           })(),
         ]
       : [];
-  const attendanceGroupTotalRows = (combinedGroupTotalRows.length > 0 ? combinedGroupTotalRows : groupAttendanceStats)
+  const actualGroupStats = groupAttendanceStats.map(group => ({ ...group,
+    presentCount: "actualPresentCount" in group && typeof group.actualPresentCount === "number" ? group.actualPresentCount : group.presentCount,
+    totalCount: "registeredCount" in group && typeof group.registeredCount === "number" ? group.registeredCount : group.totalCount,
+  }));
+  const attendanceGroupTotalRows = (combinedGroupTotalRows.length > 0 ? combinedGroupTotalRows : actualGroupStats)
     .filter((group) => group.totalCount > 0)
     .map((group) => ({
       ...group,
@@ -3041,7 +3054,7 @@ export function AttendanceManager({
       attendanceGroupId === "all" ||
       (attendanceGroupId === "unassigned" ? !member.groupId : member.groupId === attendanceGroupId);
     if (attendanceFilter === "present") return matchesQuery && matchesGroup && status === "present";
-    if (attendanceFilter === "absent") return matchesQuery && matchesGroup && status === "absent";
+    if (attendanceFilter === "absent") return matchesQuery && matchesGroup && status === "absent" && expectsAttendance(member, attendanceDate);
     if (attendanceFilter === "excused") return matchesQuery && matchesGroup && status === "excused";
     return matchesQuery && matchesGroup;
   });
@@ -3084,7 +3097,9 @@ export function AttendanceManager({
   };
   const attendanceOverviewStats = attendanceOverviewEvents.map((event) => {
     const presentCount = attendanceOverviewMembers.filter((member) => getMemberAttendanceStatus(member, event.id) === "present").length;
-    return { event, presentCount };
+    const expected = attendanceOverviewMembers.filter(member => expectsAttendance(member, event.eventDate));
+    const expectedPresent = expected.filter(member => getMemberAttendanceStatus(member, event.id) === "present").length;
+    return { event, presentCount, expectedCount: expected.length, expectedPresent };
   });
   const attendanceCheckEvents = attendanceOverviewEvents.length > 0 ? attendanceOverviewEvents : sameDateEvents;
   const attendanceOverviewRows = attendanceOverviewMembers.map((member) => {
@@ -3092,12 +3107,12 @@ export function AttendanceManager({
       event,
       status: getMemberAttendanceStatus(member, event.id),
     }));
-    const missedCount = statuses.filter((item) => item.status === "absent").length;
+    const missedCount = statuses.filter((item) => item.status === "absent" && expectsAttendance(member, item.event.eventDate)).length;
     const presentCount = statuses.filter((item) => item.status === "present").length;
     return { member, missedCount, presentCount, statuses };
   });
-  const filteredOverviewRows = attendanceOverviewRows.filter(({ statuses }) =>
-    attendanceFilter === "all" || statuses.some(({ status }) => status === attendanceFilter));
+  const filteredOverviewRows = attendanceOverviewRows.filter(({ member, statuses }) =>
+    attendanceFilter === "all" || statuses.some(({ status, event }) => status === attendanceFilter && (status !== "absent" || expectsAttendance(member, event.eventDate))));
   const memberDate = attendanceMemberModal?.memberDate;
   const modalEvents = memberDate ? attendanceEvents.filter(event => event.eventDate === memberDate &&
     (event.title === "주일 예배" || event.title === "순모임")) : attendanceCheckEvents;
@@ -3437,10 +3452,13 @@ export function AttendanceManager({
             </label>
           </div>
 
+          {attendanceStats?.registeredRosterCount !== undefined && <p className="meta">
+            {t("participationRegistered")} {attendanceStats.registeredRosterCount} · {t("participationExpected")} {attendanceStats.activeMemberCount} · {t("participationActual")} {attendanceStats.actualPresentCount} ({attendanceDate})
+          </p>}
           <div className="attendance-kpi-strip">
             <article>
-              <span>출석률</span>
-              <strong>{displayAggregateRate}%</strong>
+              <span>{t("participationRate")}</span>
+              <strong>{displayAggregateTotals.possibleCount ? `${displayAggregateRate}%` : "—"}</strong>
               <small>{displayAggregateTotals.presentCount}/{displayAggregateTotals.possibleCount}회</small>
             </article>
             <article>
@@ -3620,8 +3638,8 @@ export function AttendanceManager({
           <section className={attendanceCss.roster} aria-label={overviewGroupName + " · " + t("attendance")} lang={locale}>
             <p className={attendanceCss.rosterHeading}>
               <strong>{overviewGroupName}</strong>
-              {attendanceOverviewStats.map(({ event, presentCount }) => (
-                <span key={event.id}>{attendanceEventLabel(event.title, t)} {presentCount}/{attendanceOverviewMembers.length}</span>
+              {attendanceOverviewStats.map(({ event, presentCount, expectedCount, expectedPresent }) => (
+                <span key={event.id}>{attendanceEventLabel(event.title, t)} · {t("participationActual")} {presentCount} · {t("participationExpected")} {expectedPresent}/{expectedCount}</span>
               ))}
             </p>
             <div
@@ -3646,7 +3664,7 @@ export function AttendanceManager({
                     onOpen={() => setAttendanceMemberModal({ memberId: member.id, mode: "menu" })} />
                   {statuses.map(({ event, status }) => (
                     <AttendanceStatusButton key={event.id} memberName={member.displayName} event={event} status={status}
-                      className={`snapshot-status snapshot-status-button ${status}`} canChange={canManageAttendance}
+                      className={`snapshot-status snapshot-status-button ${status}`} expected={expectsAttendance(member, event.eventDate)} canChange={canManageAttendance}
                       pending={pendingAttendanceMembers.has(member.id) || isRefreshingRoster}
                       onOpenReason={() => setAttendanceMemberModal({ memberId: member.id, mode: "menu", focusEventId: event.id })}
                       onToggle={() => handleToggleAttendanceEvent(member, event, status !== "present")} />
@@ -3971,7 +3989,7 @@ function AttendanceRow({
           return (
             <div className={`attendance-type-action ${eventStatus}`} key={event.id}>
               <div className="attendance-type-action-main">
-                <AttendanceStatusButton memberName={member.displayName} event={event} status={eventStatus} showEvent
+                <AttendanceStatusButton memberName={member.displayName} event={event} status={eventStatus} expected={expectsAttendance(member, event.eventDate)} showEvent
                   className={`attendance-toggle ${eventStatus}`} canChange={canManageAttendance} pending={isPending}
                   onOpenReason={() => onOpen(event.id)} onToggle={() => onToggleEvent(event, eventStatus !== "present")} />
               </div>
@@ -4011,16 +4029,15 @@ function buildAggregateAttendanceStat(
   id: string,
   name: string,
   members: Member[],
-  eventIds: Set<string>,
-  eventCount: number,
+  eventIds: Map<string, string>,
 ) {
-  const possibleCount = members.length * eventCount;
+  const possibleCount = [...eventIds.values()].reduce((sum,date) => sum + members.filter(member => expectsAttendance(member, date)).length, 0);
   let presentCount = 0;
   let excusedCount = 0;
 
   for (const member of members) {
     for (const record of member.attendanceHistory) {
-      if (!eventIds.has(record.eventId)) continue;
+      if (!eventIds.has(record.eventId) || !expectsAttendance(member, eventIds.get(record.eventId))) continue;
       if (record.status === "present") presentCount += 1;
       if (record.status === "excused") excusedCount += 1;
     }

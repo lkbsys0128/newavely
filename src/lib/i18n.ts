@@ -20,6 +20,25 @@ export const localeCookie = "newavely-locale";
 export function parseLocale(value: unknown): Locale { return value === "en" ? "en" : "ko"; }
 
 const ko = {
+  participationTitle: "참여 유형",
+  participationRegular: "정기 참여",
+  participationOccasional: "비정기 참여",
+  participationSeasonal: "시즌 참여",
+  participationAway: "장기 부재",
+  participationStart: "참여 시작일",
+  participationEnd: "참여 종료일",
+  participationSave: "참여 유형 저장",
+  participationSaved: "참여 유형을 저장했습니다.",
+  participationError: "저장하지 못했습니다. 날짜와 권한을 확인하거나 새로고침 후 다시 시도해주세요.",
+  participationNote: "오늘부터 적용됩니다. 이전 출석과 순 소속은 변경하지 않습니다. 시즌 기간 밖의 출석은 실제 참석으로만 기록합니다.",
+  participationNotExpected: "참여 대상 아님",
+  participationHistory: "참여 유형 변경 이력",
+  participationRate: "정기 출석률",
+  participationActual: "실제 출석",
+  participationExpected: "출석 대상",
+  participationRegistered: "출석 명단",
+  participationAll: "전체 참여 유형",
+
   bulletinManage: "주보 관리",
   pcReviewQueue: "처리할 요청",
   uiContents: "목차",
@@ -481,6 +500,25 @@ const ko = {
 };
 export type MessageKey = keyof typeof ko;
 const en: Record<MessageKey, string> = {
+  participationTitle: "Participation",
+  participationRegular: "Regular",
+  participationOccasional: "Occasional",
+  participationSeasonal: "Seasonal",
+  participationAway: "Extended absence",
+  participationStart: "Season start",
+  participationEnd: "Season end",
+  participationSave: "Save participation",
+  participationSaved: "Participation saved.",
+  participationError: "Could not save. Check dates and permissions, or refresh and try again.",
+  participationNote: "Effective today. Previous attendance and group membership stay unchanged. Visits outside the season count as actual attendance only.",
+  participationNotExpected: "Not expected",
+  participationHistory: "Participation history",
+  participationRate: "Expected attendance rate",
+  participationActual: "Actual attendance",
+  participationExpected: "Expected attendees",
+  participationRegistered: "Attendance roster",
+  participationAll: "All participation types",
+
   bulletinManage: "Manage bulletin",
   pcReviewQueue: "Requests",
   uiContents: "Contents",

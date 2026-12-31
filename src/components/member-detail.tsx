@@ -6,6 +6,7 @@ import Link from "next/link";
 import { MemberSelfProfile } from "./member-self-profile";
 import { useActionState, useState } from "react";
 import { PageView, PageViews } from "@/components/page-views";
+import { MemberParticipation } from "@/components/member-participation";
 import { MemberLastAttendance } from "@/components/member-last-attendance";
 import { PersonalAttendance } from "@/components/personal-attendance";
 import { MemberAvatar, ProfileAvatarEditor } from "@/components/member-avatar";
@@ -389,6 +390,7 @@ export function MemberDetailPageContent({
             </div>
           </EditableForm>
         </section>
+        <MemberParticipation member={member} canEdit={canManageMembers} />
       </PageView>
 
       <PageView view="custom-fields">

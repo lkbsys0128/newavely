@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { expectsAttendance } from "@/lib/member-participation";
 import { attendanceReasonCategories, buildAttendanceFollowup, completedAttendanceRange, makeAttendanceFollowupUnits, type AttendanceFollowupDetails, type AttendanceReasonFilter } from "@/lib/attendance-followup";
 import type { AttendanceEvent, Group, Member } from "@/lib/types";
 import type { MessageKey } from "@/lib/i18n";
@@ -42,7 +43,7 @@ export function AttendanceFollowup({ members, events, groups, today, onOpenMembe
     (eventType === "all" || eventType === title))),
   [events, start, end, eventType]);
   const rows = useMemo(() => buildAttendanceFollowup(members.filter((member) =>
-    group === "all" || (group === "unassigned" ? !member.groupId : member.groupId === group)), units), [members, group, units]);
+    expectsAttendance(member, today) && (group === "all" || (group === "unassigned" ? !member.groupId : member.groupId === group))), units), [members, group, units, today]);
   const categoryCounts = new Map<AttendanceReasonFilter, number>();
   for (const { excuses } of rows) {
     for (const excuse of excuses) categoryCounts.set(excuse.category, (categoryCounts.get(excuse.category) ?? 0) + 1);

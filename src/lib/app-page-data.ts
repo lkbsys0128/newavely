@@ -1,3 +1,5 @@
+import { attendanceExpectationExceptions, expectsAttendance } from "@/lib/member-participation";
+import { attachParticipation, getParticipationHistory } from "@/lib/supabase/member-participation";
 import { renderAccess } from "@/lib/supabase/individual-access";
 import type { IndividualKey } from "@/lib/permission-center";
 import { hasPermission, roles, type Role } from "@/lib/rbac";
@@ -173,6 +175,8 @@ export type AttendanceGroupStat = {
   name: string;
   presentCount: number;
   totalCount: number;
+  actualPresentCount?: number;
+  registeredCount?: number;
   rate: number;
 };
 
@@ -208,6 +212,8 @@ export type AttendancePageStats = {
   dailyTotals: DailyAttendanceTotal[];
   dailyGroupTrend: DailyGroupAttendancePoint[];
   activeMemberCount: number;
+  registeredRosterCount?: number;
+  actualPresentCount?: number;
   currentPresentCount: number;
   currentExcusedCount: number;
   currentAbsentCount: number;
@@ -349,9 +355,10 @@ export function buildGlobalAppStats(
     }));
   const dashboardMetrics = buildDashboardMetrics(members, groups);
   const selectedEvent = attendanceEvents.find((event) => event.id === selectedEventId) ?? attendanceEvents[0];
-  const currentPresentCount = attendanceMembers.filter((member) => isPresentForEvent(member, selectedEvent?.id)).length;
-  const currentExcusedCount = attendanceMembers.filter((member) => getAttendanceStatusForEvent(member, selectedEvent?.id) === "excused").length;
-  const currentAbsentCount = Math.max(attendanceMembers.length - currentPresentCount - currentExcusedCount, 0);
+  const expectedMembers = attendanceMembers.filter(member => expectsAttendance(member, selectedEvent?.eventDate));
+  const currentPresentCount = expectedMembers.filter((member) => isPresentForEvent(member, selectedEvent?.id)).length;
+  const currentExcusedCount = expectedMembers.filter((member) => getAttendanceStatusForEvent(member, selectedEvent?.id) === "excused").length;
+  const currentAbsentCount = Math.max(expectedMembers.length - currentPresentCount - currentExcusedCount, 0);
   const needsDashboard = page === "all" || page === "dashboard";
   const needsAttendance = page === "all" || page === "attendance";
   const needsGroups = needsDashboard || page === "groups";
@@ -377,17 +384,20 @@ export function buildGlobalAppStats(
     attendance: {
       dailyTotals: buildDailyAttendanceTotals(statsMembers, needsAttendance ? visibleMembers : [], statsEvents, attendanceExtraCounts),
       dailyGroupTrend: buildDailyGroupAttendance(statsMembers, statsEvents),
-      activeMemberCount: attendanceMembers.length,
+      activeMemberCount: expectedMembers.length,
+      registeredRosterCount: attendanceMembers.length,
+      actualPresentCount: attendanceMembers.filter(member => isPresentForEvent(member, selectedEvent?.id)).length,
       currentPresentCount,
       currentExcusedCount,
       currentAbsentCount,
-      currentAttendanceRate: attendanceMembers.length ? Math.round((currentPresentCount / attendanceMembers.length) * 100) : 0,
-      groupAttendanceStats: buildCurrentGroupAttendanceStats(statsMembers, statsGroups, selectedEvent?.id),
+      currentAttendanceRate: expectedMembers.length ? Math.round((currentPresentCount / expectedMembers.length) * 100) : 0,
+      groupAttendanceStats: buildCurrentGroupAttendanceStats(statsMembers, statsGroups, selectedEvent?.id, selectedEvent?.eventDate),
       unassigned: buildCurrentAttendanceGroupStat(
         "unassigned",
         "미배정",
         statsMembers.filter((member) => !member.groupId),
         selectedEvent?.id,
+        selectedEvent?.eventDate,
       ),
       eventTrend: buildEventTrendStats(statsMembers, statsEvents, selectedEvent?.id, currentPresentCount, attendanceIndex),
       aggregateGroupStats: buildAggregateAttendanceGroupStats(statsMembers, statsGroups, statsEvents),
@@ -611,38 +621,42 @@ function buildDashboardGroupAttendanceSummary(members: Member[], groups: Group[]
 
 function buildGroupAttendanceRates(members: Member[], events: AttendanceEvent[]) {
   const latestEvent = events[0];
-  const latestRate = latestEvent ? calculateEventAttendanceRate(members, latestEvent.id) : null;
-  const possibleCount = members.length * events.length;
+  const latestRate = latestEvent ? calculateEventAttendanceRate(members.filter(member => expectsAttendance(member, latestEvent.eventDate)), latestEvent.id) : null;
+  const possibleCount = events.reduce((sum, event) => sum + members.filter(member => expectsAttendance(member, event.eventDate)).length, 0);
   if (!possibleCount) return { latestRate, averageRate: null };
-  const eventIds = new Set(events.map((event) => event.id));
+  const eventDates = new Map(events.map(event => [event.id, event.eventDate]));
   let presentCount = 0;
   for (const member of members) {
     for (const record of member.attendanceHistory) {
-      if (eventIds.has(record.eventId) && record.status === "present") presentCount += 1;
+      if (eventDates.has(record.eventId) && expectsAttendance(member, eventDates.get(record.eventId)) && record.status === "present") presentCount += 1;
     }
   }
   return { latestRate, averageRate: Math.round((presentCount / possibleCount) * 100) };
 }
 
-function buildCurrentGroupAttendanceStats(members: Member[], groups: Group[], eventId?: string): AttendanceGroupStat[] {
+function buildCurrentGroupAttendanceStats(members: Member[], groups: Group[], eventId?: string, date?: string): AttendanceGroupStat[] {
   return groups.map((group) =>
     buildCurrentAttendanceGroupStat(
       group.id,
       group.name,
       members.filter((member) => member.groupId === group.id),
       eventId,
+      date,
     ),
   );
 }
 
-function buildCurrentAttendanceGroupStat(id: string, name: string, members: Member[], eventId?: string): AttendanceGroupStat {
-  const presentCount = members.filter((member) => isPresentForEvent(member, eventId)).length;
+function buildCurrentAttendanceGroupStat(id: string, name: string, members: Member[], eventId?: string, date?: string): AttendanceGroupStat {
+  const expected = members.filter(member => expectsAttendance(member, date));
+  const presentCount = expected.filter((member) => isPresentForEvent(member, eventId)).length;
   return {
     id,
     name,
     presentCount,
-    totalCount: members.length,
-    rate: members.length ? Math.round((presentCount / members.length) * 100) : 0,
+    totalCount: expected.length,
+    actualPresentCount: members.filter(member => isPresentForEvent(member, eventId)).length,
+    registeredCount: members.length,
+    rate: expected.length ? Math.round((presentCount / expected.length) * 100) : 0,
   };
 }
 
@@ -654,14 +668,15 @@ function buildEventTrendStats(
   index = indexAttendance(members),
 ): AttendanceEventTrendStat[] {
   return attendanceEvents.map((event) => {
+    const expected = members.filter(member => expectsAttendance(member, event.eventDate));
     const presentCount =
       event.id === selectedEventId
         ? currentPresentCount
-        : members.filter((member) => index.get(member.id)?.get(event.id)?.status === "present").length;
+        : expected.filter((member) => index.get(member.id)?.get(event.id)?.status === "present").length;
     return {
       ...event,
       presentCount,
-      rate: members.length ? Math.round((presentCount / members.length) * 100) : 0,
+      rate: expected.length ? Math.round((presentCount / expected.length) * 100) : 0,
     };
   });
 }
@@ -670,7 +685,7 @@ function buildAggregateAttendanceGroupStats(members: Member[], groups: Group[], 
   const eventTypes = ["all", ...new Set(attendanceEvents.map((event) => event.title))];
   return eventTypes.flatMap((eventType) => {
     const filteredEvents = eventType === "all" ? attendanceEvents : attendanceEvents.filter((event) => event.title === eventType);
-    const eventIds = new Set(filteredEvents.map((event) => event.id));
+    const eventDates = new Map(filteredEvents.map(event => [event.id, event.eventDate]));
     return [
       ...groups.map((group) =>
         buildAggregateAttendanceStat(
@@ -678,8 +693,7 @@ function buildAggregateAttendanceGroupStats(members: Member[], groups: Group[], 
           group.id,
           group.name,
           members.filter((member) => member.groupId === group.id),
-          eventIds,
-          filteredEvents.length,
+          eventDates,
         ),
       ),
       buildAggregateAttendanceStat(
@@ -687,8 +701,7 @@ function buildAggregateAttendanceGroupStats(members: Member[], groups: Group[], 
         "unassigned",
         "미배정",
         members.filter((member) => !member.groupId),
-        eventIds,
-        filteredEvents.length,
+        eventDates,
       ),
     ];
   });
@@ -712,18 +725,19 @@ function buildEventGroupTrendStats(members: Member[], groups: Group[], attendanc
     groupEntries
       .filter((group) => group.members.length > 0)
       .map((group) => {
-        const presentCount = group.members.filter((member) => index.get(member.id)?.get(event.id)?.status === "present").length;
-        const excusedCount = group.members.filter((member) => index.get(member.id)?.get(event.id)?.status === "excused").length;
+        const expected = group.members.filter(member => expectsAttendance(member, event.eventDate));
+        const presentCount = expected.filter((member) => index.get(member.id)?.get(event.id)?.status === "present").length;
+        const excusedCount = expected.filter((member) => index.get(member.id)?.get(event.id)?.status === "excused").length;
         return {
           eventId: event.id,
           eventDate: event.eventDate,
           eventType: event.title,
           groupId: group.id,
           groupName: group.name,
-          totalCount: group.members.length,
+          totalCount: expected.length,
           presentCount,
           excusedCount,
-          rate: group.members.length ? Math.round((presentCount / group.members.length) * 100) : 0,
+          rate: expected.length ? Math.round((presentCount / expected.length) * 100) : 0,
         };
       }),
   );
@@ -734,15 +748,14 @@ function buildAggregateAttendanceStat(
   id: string,
   name: string,
   members: Member[],
-  eventIds: Set<string>,
-  eventCount: number,
+  eventDates: Map<string, string>,
 ): AttendanceAggregateGroupStat {
-  const possibleCount = members.length * eventCount;
+  const possibleCount = [...eventDates.values()].reduce((sum, date) => sum + members.filter(member => expectsAttendance(member, date)).length, 0);
   let presentCount = 0;
   let excusedCount = 0;
   for (const member of members) {
     for (const record of member.attendanceHistory) {
-      if (!eventIds.has(record.eventId)) continue;
+      if (!eventDates.has(record.eventId) || !expectsAttendance(member, eventDates.get(record.eventId))) continue;
       if (record.status === "present") presentCount += 1;
       if (record.status === "excused") excusedCount += 1;
     }
@@ -769,7 +782,7 @@ function getAttendanceStatusForEvent(member: Member, eventId?: string) {
 }
 
 function calculateEventAttendanceRate(members: Member[], eventId: string) {
-  if (!members.length) return 0;
+  if (!members.length) return null;
   const presentCount = members.filter((member) => isPresentForEvent(member, eventId)).length;
   return Math.round((presentCount / members.length) * 100);
 }
@@ -893,20 +906,19 @@ export function buildOperationsOverview({
   const rates = new Map(globalStats.groupAttendanceSummary.map(group => [group.id, group]));
   const summaries = groups.map(group => {
     const shared = rates.get(group.id);
-    // Keep the existing scoped fallback for groups outside the attendance roster.
-    const scoped = !shared || shared.averageWorshipRate === null || shared.averageGroupMeetingRate === null
-      ? members.filter(member => member.groupName === group.name && member.status !== "inactive" && !isStatsExcludedMember(member))
+    // Only use the scoped fallback for groups outside the attendance roster.
+    // A shared null rate is authoritative: no expected appearances, not missing data.
+    const scoped = !shared
+      ? members.filter(member => member.groupName === group.name && member.status !== "inactive" && !member.attendanceHistoryHidden && !isStatsExcludedMember(member))
       : [];
-    const worship = !shared || shared.averageWorshipRate === null
-      ? buildGroupAttendanceRates(scoped, attendanceEvents.filter(event => event.title === "주일 예배")) : undefined;
-    const meeting = !shared || shared.averageGroupMeetingRate === null
-      ? buildGroupAttendanceRates(scoped, attendanceEvents.filter(event => event.title === "순모임")) : undefined;
+    const worship = !shared ? buildGroupAttendanceRates(scoped, attendanceEvents.filter(event => event.title === "주일 예배")) : undefined;
+    const meeting = !shared ? buildGroupAttendanceRates(scoped, attendanceEvents.filter(event => event.title === "순모임")) : undefined;
     return {
       id: group.id, name: group.name, leaderName: group.leaderName, memberCount: counts.get(group.id) ?? 0,
-      latestWorshipRate: shared?.latestWorshipRate ?? worship?.latestRate ?? null,
-      averageWorshipRate: shared?.averageWorshipRate ?? worship?.averageRate ?? null,
-      latestGroupMeetingRate: shared?.latestGroupMeetingRate ?? meeting?.latestRate ?? null,
-      averageGroupMeetingRate: shared?.averageGroupMeetingRate ?? meeting?.averageRate ?? null,
+      latestWorshipRate: shared ? shared.latestWorshipRate : worship?.latestRate ?? null,
+      averageWorshipRate: shared ? shared.averageWorshipRate : worship?.averageRate ?? null,
+      latestGroupMeetingRate: shared ? shared.latestGroupMeetingRate : meeting?.latestRate ?? null,
+      averageGroupMeetingRate: shared ? shared.averageGroupMeetingRate : meeting?.averageRate ?? null,
     };
   });
   return {
@@ -916,6 +928,7 @@ export function buildOperationsOverview({
     metrics: globalStats.dashboardMetrics,
     dashboardInsights: { statisticsSummary, groupRosters, ministryRosters, jobDistribution, ageDistribution },
     sundays: globalStats.sundays ?? [],
+    participation: attendanceEvents[0] ? { date: attendanceEvents[0].eventDate, title: attendanceEvents[0].title, expected: globalStats.attendance.activeMemberCount, actual: globalStats.attendance.actualPresentCount ?? 0, registered: globalStats.attendance.registeredRosterCount ?? 0, rate: globalStats.attendance.activeMemberCount ? globalStats.attendance.currentAttendanceRate : null } : null,
     unassigned: globalStats.groupPage.unassignedMembers,
     care,
     careGroup: myGroup ? myGroup.name : null,
@@ -1043,6 +1056,18 @@ async function loadAppPageData(options: AppPageDataOptions, mode?: "home" | "ope
     };
 
     const publicDashboardData = sharedDashboardData ?? dashboardData;
+    const needsParticipation = ["dashboard", "attendance", "members", "groups", "member-detail", "profile"].includes(page);
+    const scopedParticipation = needsParticipation ? await getParticipationHistory(supabase, page === "member-detail" ? options.memberId : page === "profile" ? currentMember.id : undefined) : null;
+    if (scopedParticipation) dashboardData.members = attachParticipation(dashboardData.members, scopedParticipation);
+    // The common dashboard RPC deliberately does not return private participation history.
+    // Use the server-only credential for aggregate calculations, not the client roster.
+    let statisticsMembers = publicDashboardData.members;
+    if (scopedParticipation && ["dashboard", "attendance"].includes(page)) {
+      const allParticipation = ["owner", "admin", "leader"].includes(currentMember.role)
+        ? scopedParticipation : await getParticipationHistory(createServiceRoleClient());
+      if (!allParticipation) throw new Error("Participation statistics unavailable");
+      statisticsMembers = attachParticipation(statisticsMembers, allParticipation);
+    }
     const shouldLoadCustomFields = page === "profile" || page === "member-detail";
     const shouldLoadDeletedAuthUsers = page === "permissions";
     const shouldLoadImportantLinks = page === "links";
@@ -1086,6 +1111,19 @@ async function loadAppPageData(options: AppPageDataOptions, mode?: "home" | "ope
           members: dashboardData.members,
         });
     if (fullCheck && dashboardData.attendanceEventId) {
+      // Delegated check-in already exposes historical attendance, including its rates and follow-up.
+      // Send only exceptions on displayed historical event dates and the explicitly selected date,
+      // never private participation revisions or unselected future plans.
+      if (scopedParticipation) {
+        const dates = [...new Set(dashboardData.attendanceEvents.map(event => event.eventDate))];
+        const today = pacificCalendarToday();
+        const exceptions = new Map(statisticsMembers.map(member => [member.id,
+          attendanceExpectationExceptions(member, dates, today, dashboardData.attendanceDate)]));
+        scopedMembers = scopedMembers.map(member => ({
+          ...member, participationHistory: undefined,
+          participationNotExpectedDates: exceptions.get(member.id) ?? [],
+        }));
+      }
       // Use the shared roster, not private member rows. Only load notes for the displayed date.
       const { data: notes, error } = await supabase.rpc("delegated_attendance_notes", {
         p_event_id: dashboardData.attendanceEventId,
@@ -1112,7 +1150,7 @@ async function loadAppPageData(options: AppPageDataOptions, mode?: "home" | "ope
       ? (await getServiceRolePermissionCounts()) ?? publicPermissionRoleCounts
       : undefined;
     const globalStats = buildGlobalAppStats(
-      publicDashboardData.members,
+      statisticsMembers,
       publicDashboardData.groups,
       publicDashboardData.attendanceEvents,
       publicDashboardData.attendanceEventId,

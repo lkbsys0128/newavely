@@ -1,6 +1,7 @@
+import { expectsAttendance } from "./member-participation";
 import type { AttendanceEvent, AttendanceRecordSummary, Member } from "./types";
 
-export type AttendanceDay = { key: string; date: string; title: string; status: AttendanceRecordSummary["status"]; records: AttendanceRecordSummary[] };
+export type AttendanceDay = { key: string; date: string; title: string; status: AttendanceRecordSummary["status"] | "not-expected"; records: AttendanceRecordSummary[] };
 
 export function personalAttendanceDays(member: Member, events: AttendanceEvent[], start: string, end: string): AttendanceDay[] {
   if (member.attendanceHistoryHidden) return [];
@@ -15,7 +16,7 @@ export function personalAttendanceDays(member: Member, events: AttendanceEvent[]
     for (const record of byEvent.get(event.id) ?? []) {
       if (!day.records.some((item) => item.eventId === record.eventId && item.status === record.status)) day.records.push(record);
     }
-    day.status = day.records.some((r) => r.status === "present") ? "present" : day.records.some((r) => r.status === "excused") ? "excused" : "absent";
+    day.status = day.records.some((r) => r.status === "present") ? "present" : !expectsAttendance(member, event.eventDate) ? "not-expected" : day.records.some((r) => r.status === "excused") ? "excused" : "absent";
     days.set(key, day);
   }
   return [...days.values()].sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title));
