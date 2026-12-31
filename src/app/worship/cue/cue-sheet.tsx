@@ -5,7 +5,7 @@ import { PageShare } from "@/components/prayer-share";
 import { TitleHelp } from "@/components/page-help-button";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Mic, Monitor, Pencil } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Mic, Pencil } from "lucide-react";
 import { formatClockTime } from "@/lib/clock-time";
 import { useLanguage } from "@/components/language-provider";
 import { startVisiblePolling } from "@/lib/visible-polling";
@@ -13,24 +13,12 @@ import { isSunday, shiftWeek } from "@/lib/weekly-worship";
 import { cueHref, worshipHref, worshipTeams, type WorshipPreviewParams } from "@/lib/worship-workspaces";
 import { cueFocusKey, worshipCues, worshipCueFocus, worshipCueGaps, worshipCuePeople, type CueSources } from "@/lib/worship-cue";
 import { cueShareText } from "@/lib/content-share-text";
-import { PrayerPrepLink } from "@/components/prayer-prep-link";
+import { CueGuidance, CueTimeline } from "./cue-timeline";
 import { readCue } from "./actions";
 import { CueAssigneeOptions } from "./cue-assignee-options";
 import { CueEditor } from "./cue-editor";
 import board from "../worship.module.css";
 import css from "./cue.module.css";
-
-function NoticeList({ rows, other=false }: {rows: CueSources["ads"]; other?: boolean}) {
-  const { t } = useLanguage();
-  if (!rows?.length) return null;
-  return <details className={css.notices}>
-    <summary>{t(other ? "cueOther" : "cueAdsList")} · {rows.length}<ChevronDown size={16} aria-hidden /></summary>
-    <ol>{rows.map((notice,i)=><li key={i}>
-      <strong>{notice.title}</strong><p>{notice.body}</p>
-      {notice.url?.startsWith("https://") && <a href={notice.url} target="_blank" rel="noopener noreferrer">{t("bulletinCalendarLink")}</a>}
-    </li>)}</ol>
-  </details>;
-}
 
 export function CueSheet({ initial, preview, canEditPrayer }: {initial: CueSources; canEditPrayer?: boolean; preview?: WorshipPreviewParams}) {
   const { t, locale } = useLanguage();
@@ -96,7 +84,7 @@ export function CueSheet({ initial, preview, canEditPrayer }: {initial: CueSourc
         onClick={() => { setSaved(false); setEditing(true); }}><Pencil size={16} aria-hidden />{t("cueEdit")}</button>}
     </div>
     {saved && <p role="status">{t("cueEditSaved")}</p>}
-    {editing && cueSettings ? <CueEditor source={data} settings={cueSettings} preview={!!preview}
+    {editing && cueSettings ? <CueEditor source={data} initialFocus={focus?.value} settings={cueSettings} preview={!!preview}
       onDirty={() => setDirty(true)}
       onCancel={() => {
         if (dirty && !window.confirm(t("wwDiscard"))) return;
@@ -122,11 +110,7 @@ export function CueSheet({ initial, preview, canEditPrayer }: {initial: CueSourc
           <ChevronDown size={16} aria-hidden />{t("cueFocusFirst")} · {clock(firstCue.start)}
         </a>}
       </div>
-      {focus && focus.guides.length > 0 && <div className={css.focusGuide} aria-live="polite">
-        <h2>{t("cueFocusGuide")}</h2>
-        {focus.guides.length === 1 ? <p>{cueSettings?.edits.guides?.[focus.guides[0]] ?? t(focus.guides[0])}</p>
-          : <ul>{focus.guides.map(guide => <li key={guide}>{cueSettings?.edits.guides?.[guide] ?? t(guide)}</li>)}</ul>}
-      </div>}
+      <CueGuidance focus={focus} guides={cueSettings?.edits.guides} />
     </section>
     {gaps.length > 0 && <section className={css.gaps} aria-labelledby="worship-cue-gaps">
       <h2 id="worship-cue-gaps"><CircleAlert size={16} aria-hidden />{t("cueMissing")}</h2>
@@ -134,43 +118,7 @@ export function CueSheet({ initial, preview, canEditPrayer }: {initial: CueSourc
     </section>}
     {failed && <p role="status">{t("wwRefreshFailed")}</p>}
     <p className={css.legend}><Mic aria-hidden size={15}/>{t("cueMicRoles")}</p>
-    <div className={css.columns} aria-hidden>
-      <span>{t("cueTime")}</span><span>{t("cueRun")}</span><span>{t("cuePerson")}</span>
-      <span>{t("cueMic")}</span><span>{t("cueScreen")}</span><span>{t("cueNote")}</span>
-    </div>
-    <ol className={css.timeline} aria-label={t("cueRun")}>
-      {cues.map(cue => {
-        const primary = focus?.primary.has(cueFocusKey(cue));
-        const preparation = !primary && focus?.preparation.has(cue.title);
-        return <li className={css.row} key={cue.id} id={"worship-" + cueFocusKey(cue)} tabIndex={-1}
-          data-focus={primary ? "primary" : preparation ? "preparation" : undefined}>
-          <div className={css.time}>
-            <time dateTime={cue.start}>{clock(cue.start)}</time>
-            {cue.seconds>0 && <small>{cue.runtime}</small>}
-          </div>
-          <div className={css.content}>
-            <h2>{cue.label || t(cue.title)}</h2>
-            {(primary || preparation) && <span className={css.focusLabel}>{t(primary ? "cueFocusPrimary" : "cueFocusPreparation")}</span>}
-            {cue.title!=="cuePrepare" && cue.lines?.map((line,i)=><div key={i}>{cue.title==="cuePraise" && (i+1)+". "}{line}</div>)}
-            {cue.waiting === "cueRestricted" && <small>{t(cue.waiting)}</small>}
-          </div>
-          <div className={css.owner}>{cue.title === "cuePrayer" && canEditPrayer && day >= current && !team
-            ? <PrayerPrepLink day={day} preview={preview} name={cue.owner || t("dutyEmpty")} />
-            : cue.team ? t(cue.team) : cue.owner}</div>
-          <div className={css.gear}>
-            {cue.mic && <span><Mic size={14} aria-label={t("cueMic")}/>{cue.mic}</span>}
-            {(cue.screenText || cue.screen) && <span className={css.screen}><Monitor size={14} aria-label={t("cueScreen")}/>
-              {cue.screenText ?? (cue.screen && t(cue.screen))}</span>}
-          </div>
-          {(cue.noteText || cue.note) && <div className={css.note}>
-            {cue.noteText ?? (cue.note && t(cue.note).replace("{timer}",clock(cue.lines?.[0])).replace("{stage}",clock(cue.lines?.[1])))}
-          </div>}
-          <NoticeList rows={cue.notices} />
-        </li>;
-      })}
-    </ol>
-    {cues.length === 0 && <p className={css.emptyCue}>{t("cueEmptyOrder")}</p>}
-    <NoticeList rows={data.ads?.filter(a=>a.phase==="other")} other />
+    <CueTimeline data={data} cues={cues} focus={focus} preview={preview} canEditPrayer={canEditPrayer} />
     </>}
   </section>;
 }
