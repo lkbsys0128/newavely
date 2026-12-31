@@ -52,3 +52,18 @@ test("ordinary events keep the original message, image and registration link", (
     assert.equal(card.caption, "일정 변경 안내.");
   }
 });
+
+test("ticket and group poster details are shown only when the bulletin supplies them", () => {
+  const title = "새가족 등록";
+  const body = "처음 오셨거나 등록하신 새가족분들은 예배 후 로비 웰컴팀으로 와 주세요.";
+  const visit = bulletinCard({ ...base, title, body }, "ko");
+  assert.equal(visit.art.body, "예배 후 로비 웰컴팀으로 와 주세요.");
+  const meeting = bulletinCard({ ...base, title, body: body + " 처음 오신 분들은 목사님과 새가족 만남을 가져 주시기 바랍니다." }, "ko");
+  assert.equal(meeting.art.body.split("\n").length, 3);
+  assert.match(meeting.art.body, /목사님/);
+  const group = { ...base, title: "순배정", body: "다음 주일에 새로운 순배정이 발표될 예정입니다." };
+  assert.doesNotMatch(bulletinCard(group, "ko").art.body, /마지막/);
+  const closing = { ...group, body: group.body + " 오늘은 마지막 순원들과 함께 즐거운 순모임 되시기 바랍니다." };
+  assert.match(bulletinCard(closing, "ko").art.body, /마지막/);
+  assert.equal(bulletinCard(closing, "ko").row.body, closing.body);
+});

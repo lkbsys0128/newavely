@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Clock3, ExternalLink, LayoutGrid, List, Pin, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock3, ExternalLink, LayoutGrid, List, Pin, X, ZoomIn, ZoomOut } from "lucide-react";
 import { PageShare } from "@/components/prayer-share";
 import { useLanguage } from "./language-provider";
 import { safeBulletinUrl, type BulletinRow } from "@/lib/bulletin-content";
@@ -12,7 +12,7 @@ import styles from "./bulletin-announcements.module.css";
 
 type Card = ReturnType<typeof bulletinCard>;
 
-function Artwork({ card, day }: { card: Card; day: string }) {
+function Artwork({ card, day, large = false }: { card: Card; day: string; large?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
@@ -44,8 +44,47 @@ function Artwork({ card, day }: { card: Card; day: string }) {
     referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
   return <span className={styles.art} aria-hidden="true">
     {!ready && <span>{title}</span>}
-    {!failed && <canvas width={1088} height={612} ref={canvas} />}
+    {!failed && <canvas width={large ? 1920 : 1088} height={large ? 1080 : 612} ref={canvas} />}
   </span>;
+}
+
+function PosterViewer({ card, day, index, count, close }: {
+  card: Card; day: string; index: number; count: number; close: () => void;
+}) {
+  const { t, locale } = useLanguage();
+  const ko = locale === "ko";
+  const [zoom, setZoom] = useState(false);
+  const frame = useRef<HTMLDivElement>(null);
+  const label = zoom ? (ko ? "축소" : "Zoom out") : (ko ? "확대" : "Zoom in");
+  function toggle(center = .5) {
+    setZoom(!zoom);
+    requestAnimationFrame(() => {
+      const el = frame.current;
+      if (el) el.scrollLeft = zoom ? 0 : center * el.scrollWidth - el.clientWidth / 2;
+    });
+  }
+  return <>
+    <div className={styles.tools}>
+      <span aria-live="polite">{t("bulletinNewsTab")}　{index+1} / {count}</span>
+      <button type="button" onClick={() => toggle()}>
+        {zoom ? <ZoomOut size={18} aria-hidden /> : <ZoomIn size={18} aria-hidden />}{label}
+      </button>
+      <button type="button" aria-label={ko ? "닫기" : "Close"} onClick={close}><X size={21} aria-hidden /></button>
+    </div>
+    <div className={styles.frame} ref={frame} tabIndex={zoom ? 0 : -1}
+      role="group" aria-label={card.row.title}
+      onKeyDown={e => {
+        if (zoom && (e.key === "ArrowLeft" || e.key === "ArrowRight")) e.stopPropagation();
+      }}>
+      <button type="button" tabIndex={-1} className={styles.picture} aria-label={label}
+        data-zoom={zoom} onClick={e => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          toggle(e.detail ? (e.clientX - rect.left) / rect.width : .5);
+        }}>
+        <Artwork card={card} day={day} large />
+      </button>
+    </div>
+  </>;
 }
 
 function Status({ row, today }: { row: BulletinRow; today: string }) {
@@ -105,20 +144,20 @@ export function BulletinAnnouncements({ rows, date, sharePublished = false, acti
     } else if (node.open) node.close();
   }, [active, index, selected]);
   const day = validAnnouncementDate(date) ? date : "";
-  function art(item: Card) {
-    return <Artwork card={item} day={day} key={JSON.stringify([item.row.id, item.art, item.row.image, day, locale])} />;
+  function artKey(item: Card) {
+    return JSON.stringify([item.row.id, item.art, item.row.image, day, locale]);
   }
   function group(items: BulletinRow[], title: string) {
     if (!items.length) return null;
     return <section className={styles.group} aria-label={title}>
-      <h3>{title} <span>{items.length}</span></h3>
+      {!posters && <h3>{title} <span>{items.length}</span></h3>}
       <div className={posters ? styles.grid : styles.list}>
         {items.map(source => {
           const item = bulletinCard(source, locale);
           return <article key={source.id} className={styles.item}>
             <button type="button" className={styles.open} aria-haspopup="dialog" data-tab-swipe=""
               onClick={() => setSelected(source.id)}>
-              {posters && active && art(item)}
+              {posters && active && <Artwork key={artKey(item)} card={item} day={day} />}
               <span className={styles.caption}>
                 <span className={styles.copy}>
                   <Status row={item.row} today={today} />
@@ -142,8 +181,10 @@ export function BulletinAnnouncements({ rows, date, sharePublished = false, acti
         <button type="button" aria-pressed={!posters} onClick={() => setPosters(false)}><List size={17} aria-hidden />{ko ? "목록" : "List"}</button>
       </div>
     </div>
-    {group(featured, t("bulletinFeaturedAnnouncements"))}
-    {group(regular, t("bulletinCommunityNews"))}
+    {posters ? group(ordered, t("bulletinNewsTab")) : <>
+      {group(featured, t("bulletinFeaturedAnnouncements"))}
+      {group(regular, t("bulletinCommunityNews"))}
+    </>}
     <dialog ref={dialog} data-no-tab-swipe="" aria-labelledby={heading} className={styles.detail} onClose={e => { if (e.target === e.currentTarget) setSelected(null); }}
       onKeyDown={e => {
         if (e.target instanceof Element && e.target.closest("dialog") !== dialog.current) return;
@@ -151,11 +192,8 @@ export function BulletinAnnouncements({ rows, date, sharePublished = false, acti
         if (ordered[next]) { e.preventDefault(); setSelected(ordered[next].id); }
       }}>
       {row && card && <>
-        <div className={styles.tools}>
-          <span aria-live="polite">{t("bulletinNewsTab")}　{index+1} / {rows.length}</span>
-          <button type="button" aria-label={ko ? "닫기" : "Close"} onClick={() => dialog.current?.close()}><X size={21} aria-hidden /></button>
-        </div>
-        {art(card)}
+        <PosterViewer key={artKey(card)} card={card} day={day} index={index} count={rows.length}
+          close={() => dialog.current?.close()} />
         <div className={styles.content} aria-live="polite">
           <Status row={row} today={today} />
           <h4 id={heading}>{row.title}</h4>

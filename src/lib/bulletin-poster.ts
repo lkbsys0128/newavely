@@ -46,13 +46,24 @@ export function bulletinCard(source: BulletinRow, locale: "ko" | "en") {
   }
   if (/새가족\s*등록/.test(title)) {
     const visit = copy.match(/예배\s*후\s*(뒤쪽|앞쪽|로비|입구)\s*웰컴팀/);
-    if (visit) return result({ title, body: "예배 후 " + visit[1] + " 웰컴팀으로 와 주세요.", caption: visit[0] });
+    if (visit) {
+      const direction = "예배 후 " + visit[1] + " 웰컴팀으로 와 주세요.";
+      const meeting = /처음 오셨거나 등록하신 새가족/.test(copy) &&
+        /처음 오신 분들은 목사님과 새가족 만남을 가져 주시기 바랍니다[.]/.test(copy);
+      return result({
+        title: title.trim() === "새가족 등록" ? "새가족 등록 안내" : title,
+        body: meeting ? [direction, "처음 오셨거나 새가족으로 등록하셨다면", "처음 오신 분은 목사님과 인사를 나눠요."].join("\n") : direction,
+        caption: visit[0],
+      });
+    }
   }
   if (/순\s*(배정|편성)/.test(title)) {
     const next = copy.match(/^((?:다음|이번)\s*주일)(?:\s*(\d{1,2}\/\d{1,2})일?)?에\s*새로운 순\s*(?:배정|편성)이 발표될 예정입니다[.]/);
     if (next) {
       const when = next[2] ? next[1] + " (" + next[2] + ")" : next[1];
-      return result({ title: title.replace(/순(배정|편성)/, "순 $1"), body: when + "에 발표합니다.", caption: when + " 발표" });
+      const closing = /오늘은 마지막 순원들과 함께 즐거운 순모임/.test(copy)
+        ? "\n오늘은 지금의 순원들과 마지막 모임을 함께해요." : "";
+      return result({ title: title.replace(/순(배정|편성)/, "순 $1"), body: when + "에 발표합니다." + closing, caption: when + " 발표" });
     }
   }
   return result(plain);
