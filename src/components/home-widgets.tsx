@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRef, useState, useSyncExternalStore } from "react";
-import { CalendarDays, CakeSlice, ChevronRight, ClipboardList, HandHeart, LayoutGrid, LockKeyhole,
+import { CalendarDays, CakeSlice, ChevronRight, ClipboardCheck, ClipboardList, HandHeart, LayoutGrid, LockKeyhole,
   MessageCircle, Minus, Music2, Plus, Presentation, RotateCcw, UsersRound, X } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { navMessageKeys } from "@/lib/i18n";
@@ -12,6 +12,7 @@ import { tasksForWorshipView, worshipHref, worshipTeamHomeHref, worshipTeams, ty
 import styles from "./community-home.module.css";
 
 const optional = {
+  attendance: "attendance",
   agenda: "communityHomeUpcoming",
   birthdays: "dashboardBirthdaysTitle",
   shortcuts: "navQuickLinks",
@@ -20,7 +21,7 @@ const optional = {
 type WidgetId = keyof typeof optional | WorshipTeam;
 type Preferences = Partial<Record<WidgetId, boolean>>;
 const widgetIcons = {
-  agenda: CalendarDays, birthdays: CakeSlice, shortcuts: LayoutGrid, notes: MessageCircle,
+  attendance: ClipboardCheck, agenda: CalendarDays, birthdays: CakeSlice, shortcuts: LayoutGrid, notes: MessageCircle,
   music: Music2, service: Presentation, welcome: HandHeart, groups: UsersRound, admin: ClipboardList,
 };
 
@@ -42,7 +43,7 @@ function readPreferences(raw: string | null): Preferences {
   return {};
 }
 
-export function useHomeWidgets({ memberId, teams }: HomeWidgets) {
+export function useHomeWidgets({ memberId, teams, attendance }: HomeWidgets) {
   const key = memberId && `newavely:home-widgets:${memberId}`;
   const [local, setLocal] = useState<Preferences | null>(null);
   const raw = useSyncExternalStore(subscribe, () => {
@@ -63,10 +64,10 @@ export function useHomeWidgets({ memberId, teams }: HomeWidgets) {
   // Only iterate server-authorized teams, never keys read from storage.
   const visible = (id: WidgetId, fallback = true) => typeof choices[id] === "boolean" ? choices[id] : fallback;
   const activeTeams = teams.filter(({ team, assigned }) => visible(team, assigned));
-  return { visible, activeTeams, teams, choices, temporary: !key || local !== null, save };
+  return { visible, activeTeams, teams, attendance, activeAttendance: visible("attendance") ? attendance : null, choices, temporary: !key || local !== null, save };
 }
 
-export function WidgetSettings({ visible, teams, choices, temporary, save }: ReturnType<typeof useHomeWidgets>) {
+export function WidgetSettings({ visible, teams, attendance, choices, temporary, save }: ReturnType<typeof useHomeWidgets>) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -93,7 +94,7 @@ export function WidgetSettings({ visible, teams, choices, temporary, save }: Ret
     <section id="home-options" hidden={!open} aria-label={t("homeCustomize")}>
       <p><LockKeyhole size={14} aria-hidden />{t("homePinned")}: {t("editionLatest")} · {t("communityHomeAnnouncements")}</p>
       <div className={styles.options}>
-        {Object.entries(optional).map(([id, label]) => option(id as keyof typeof optional, t(label)))}
+        {Object.entries(optional).filter(([id]) => id !== "attendance" || attendance).map(([id, label]) => option(id as keyof typeof optional, t(label)))}
       </div>
       {teams.length > 0 && <>
         <h2>{t("navMinistry")}</h2>
@@ -109,10 +110,22 @@ export function WidgetSettings({ visible, teams, choices, temporary, save }: Ret
   </div>;
 }
 
-export function MinistryWidgets({ teams }: Pick<HomeWidgets, "teams">) {
+export function MinistryWidgets({ teams, attendance }: Pick<HomeWidgets, "teams"> & Partial<Pick<HomeWidgets, "attendance">>) {
   const { t } = useLanguage();
-  if (!teams.length) return null;
-  return <section className={styles.ministry} aria-label={t("homeMyTeams")}>
+  if (!teams.length && !attendance) return null;
+  return <div className={styles.ministry}>
+    {attendance && <nav aria-label={t("attendance")}>
+      <h2><Link href="/attendance" prefetch={false}>
+        <ClipboardCheck size={18} aria-hidden /><span>{t("attendance")}</span><ChevronRight size={16} aria-hidden />
+      </Link></h2>
+      <div>
+        {attendance.canCheck ? <>
+          <Link href="/attendance#attendance-checklist" prefetch={false}>{t("viewAttendance")}</Link>
+          <Link href="/attendance#attendance-members" prefetch={false}>{t("atByMember")}</Link>
+        </> : attendance.canManageExtraCounts ? <Link href="/attendance#attendance-checklist" prefetch={false}>{t("atExtra")}</Link> : null}
+        <Link href="/attendance#attendance-stats" prefetch={false}>{t("viewStatistics")}</Link>
+      </div>
+    </nav>}
     {teams.map(({ team, shortcuts }) => {
       const title = t(worshipTeams[team].title);
       const tasks = tasksForWorshipView(team);
@@ -131,5 +144,5 @@ export function MinistryWidgets({ teams }: Pick<HomeWidgets, "teams">) {
         </div>
       </nav>;
     })}
-  </section>;
+  </div>;
 }

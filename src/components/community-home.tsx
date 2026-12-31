@@ -42,7 +42,7 @@ export function CommunityHome({
   const [allEvents, setAllEvents] = useState(true);
   const agendaLabel = <><CalendarDays size={19} aria-hidden="true" />{t("communityHomeUpcoming")}</>;
   const settings = useHomeWidgets(widgets);
-  const { visible, activeTeams } = settings;
+  const { visible, activeTeams, activeAttendance } = settings;
   const title = edition?.title[locale];
   const today = useSyncExternalStore(
     subscribeToSeattleDate,
@@ -130,7 +130,7 @@ export function CommunityHome({
         </Link>
       </section>}
 
-      <MinistryWidgets teams={activeTeams} />
+      <MinistryWidgets teams={activeTeams} attendance={activeAttendance} />
       {visible("birthdays") && <div className={styles.birthdays}><DashboardBirthdays data={birthdays} compactOnMobile /></div>}
 
       {visible("shortcuts") && <nav className={styles.shortcuts} aria-label={t("navQuickLinks")}>
