@@ -54,8 +54,12 @@ export function TeamArchive({ day, revision, disabled, approved, onBusy, seriali
         if (body.size > 32_000_000) throw Error("size");
         const target = await prepareTeamUpload(day, revision);
         if (target.status !== "ok") return failure(target.status);
-        const response = await fetch(target.value.url, { method: "PUT", body, credentials: "omit",
-          referrerPolicy: "no-referrer", headers: { "x-upsert": "false", "cache-control": "max-age=0" } });
+        // Use Storage's multipart upload format so JSON stays a file, including its MIME type.
+        const upload = new FormData();
+        upload.append("cacheControl", "0");
+        upload.append("", body, target.value.file);
+        const response = await fetch(target.value.url, { method: "PUT", body: upload, credentials: "omit",
+          referrerPolicy: "no-referrer", headers: { "x-upsert": "false" } });
         if (!response.ok) throw Error("upload");
         uploaded = target.value.file;
       }
