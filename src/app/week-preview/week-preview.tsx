@@ -6,6 +6,7 @@ import { BulletinLandscape } from "@/components/bulletin-landscape";
 import { BulletinSongList } from "@/components/bulletin-song-list";
 import { HomeRecommendation } from "@/components/home-recommendation";
 import { useLanguage } from "@/components/language-provider";
+import { TitleHelp } from "@/components/page-help-button";
 import { WaveLine } from "@/components/wave-line";
 import { homeRecommendation } from "@/lib/home-recommendation";
 import { bulletinApplications } from "@/lib/bulletin-week";
@@ -48,7 +49,7 @@ export function WeekPreview({ initialDay }: { initialDay: number }) {
 
   return <main className={`main-content ${home.home} ${styles.preview}`} lang={locale}>
     <header>
-      <h1>{t("weekPreviewTitle")}</h1>
+      <h1>{t("weekPreviewTitle")}<TitleHelp /></h1>
       <p>{t("weekPreviewHint")}</p>
     </header>
     <div className={styles.days} role="group" aria-label={t("weekPreviewDay")}>
