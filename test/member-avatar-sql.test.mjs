@@ -11,7 +11,7 @@ test("preset avatars enforce self writes, registration, version checks and atomi
   const a = "11111111-1111-4111-8111-111111111111", b = "22222222-2222-4222-8222-222222222222";
   const value = preset => JSON.stringify({kind:"preset",preset});
   try {
-    await db.exec(`create role anon; create role authenticated; create schema auth;
+    await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth;
       create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid',true),'')::uuid $$;
       grant usage on schema auth to anon,authenticated;
       create table groups(id uuid primary key,name text);
@@ -60,13 +60,15 @@ test("preset avatars enforce self writes, registration, version checks and atomi
     assert.equal((await db.query("select count(*)::int as n from audit")).rows[0].n,9);
     await db.exec("set role authenticated");
     let previous = "sprout";
-    for (const { preset } of [...bibleAvatars, ...newaveAvatars]) {
+    const originalBible = bibleAvatars.slice(0, 20);
+    const stories = bibleAvatars.slice(20);
+    for (const { preset } of [...originalBible, ...newaveAvatars]) {
       if (preset === newaveAvatars[0].preset) {
         const expansion = readFileSync(new URL("../db/095_newave_avatar_presets.sql", import.meta.url), "utf8");
         assert.ok(readFileSync(new URL("../db/schema.sql", import.meta.url), "utf8").includes(expansion.trimEnd()));
         await db.exec("reset role");
         await db.exec(expansion);
-        for (const old of [...legacyAvatarPresets, ...bibleAvatars.map(item => item.preset)]) {
+        for (const old of [...legacyAvatarPresets, ...originalBible.map(item => item.preset)]) {
           assert.equal((await db.query("select app_private.is_member_avatar_preset($1) as ok", [old])).rows[0].ok, true);
         }
         await db.exec("set role authenticated");
@@ -86,11 +88,23 @@ test("preset avatars enforce self writes, registration, version checks and atomi
     const appearance = readFileSync(new URL("../db/096_member_avatar_appearance.sql", import.meta.url), "utf8");
     assert.ok(readFileSync(new URL("../db/schema.sql", import.meta.url), "utf8").includes(appearance.trimEnd()));
     await db.exec(appearance);
+    const migration = readFileSync(new URL("../db/160_bible_story_avatars.sql", import.meta.url), "utf8");
+    const schema = readFileSync(new URL("../db/schema.sql", import.meta.url), "utf8");
+    assert.ok(schema.includes(migration.split("end $newavely_once$;")[1].trim()));
+    await db.exec("create schema supabase_migrations; create table supabase_migrations.schema_migrations(version text,name text,statements text[])");
+    await db.exec(migration);
+    for (const role of ["anon", "authenticated", "service_role"]) {
+      const { rows } = await db.query("select has_function_privilege($1::name,'app_private.is_member_avatar_preset(text)','execute') as allowed", [role]);
+      assert.equal(rows[0].allowed, false);
+    }
+    const catalog = [...legacyAvatarPresets, ...[...bibleAvatars, ...newaveAvatars, ...creationAvatars, ...everydayAvatars].map(a => a.preset)];
+    const valid = catalog.flatMap(id => [id, ...avatarFrames.map(frame => id + ":" + frame)]);
+    assert.equal((await db.query("select bool_and(app_private.is_member_avatar_preset(id)) as ok from unnest($1::text[]) as id", [valid])).rows[0].ok, true);
     await db.exec("set role authenticated");
     await assert.rejects(db.query("select app_private.is_member_avatar_preset('cross:bold')"), /permission denied/);
     const storedAvatar = async () => (await db.query("select profile_avatar from get_member_profile_directory() where id=$1", [a])).rows[0].profile_avatar;
     assert.deepEqual(await storedAvatar(), { kind: "preset", preset: previous });
-    const newPresets = [...creationAvatars, ...everydayAvatars];
+    const newPresets = [...creationAvatars, ...everydayAvatars, ...stories];
     for (const { preset } of newPresets) {
       await db.query("select save_my_member_avatar($1::jsonb,$2::jsonb)", [value(preset), value(previous)]);
       assert.deepEqual(await storedAvatar(), { kind: "preset", preset });

@@ -6,7 +6,7 @@ import { appModuleLoader } from "./helpers/load-app-module.mjs";
 
 const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");
 const uuid = n => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
-const avatar = { kind: "preset", preset: "bible-noah:double" };
+const avatar = { kind: "preset", preset: "bible-hannah:double" };
 const profile = { name: "김하늘", group: "믿음순", avatar, ministries: ["찬양팀", "새가족팀"], message: "감사해요" };
 
 test("profile lookup restricts both caller and target, rejects namesakes and projects only shared fields", { timeout: 90000 }, async () => {
@@ -19,9 +19,9 @@ test("profile lookup restricts both caller and target, rejects namesakes and pro
       create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
       grant usage on schema auth to anon,authenticated;`);
     await db.exec(read("test/sql/storage-fixture.sql"));
-    const [schema, body] = read("db/schema.sql").split("-- 160_member_profile_card.sql\n");
-    const migration = read("db/160_member_profile_card.sql");
-    assert.equal(body.trim(), migration.split("end $newavely_once$;")[1].trim());
+    const [schema, body] = read("db/schema.sql").split("-- 161_member_profile_card.sql\n");
+    const migration = read("db/161_member_profile_card.sql");
+    assert.equal(body.split(/^-- \d{3}_\w+\.sql$/m)[0].trim(), migration.split("end $newavely_once$;")[1].trim());
     await db.exec(schema);
     await db.exec("create schema supabase_migrations; create table supabase_migrations.schema_migrations(version text,name text,statements text[]);");
     await db.exec(migration);

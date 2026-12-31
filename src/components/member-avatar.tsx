@@ -28,6 +28,7 @@ const legacyPresets: Record<LegacyAvatarPreset, { icon: LucideIcon; label: Messa
 const collections = {
   bible: { label: "profileAvatarBible", groups: [
     { category: "person", label: "profileAvatarBiblePeople" },
+    { category: "scene", label: "profileAvatarBibleScenes" },
     { category: "symbol", label: "profileAvatarBibleSymbols" },
   ] },
   newave: { label: "profileAvatarNewave", groups: [

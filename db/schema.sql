@@ -14965,7 +14965,39 @@ end $$;
 revoke all on function public.claim_worship_draft_edit(date,text,integer) from public,anon,authenticated,service_role;
 grant execute on function public.claim_worship_draft_edit(date,text,integer) to authenticated;
 
--- 160_member_profile_card.sql
+-- 160_bible_story_avatars.sql
+create or replace function app_private.is_member_avatar_preset(p_preset text)
+returns boolean language sql immutable set search_path = '' as $$
+  select base_preset in (
+    'default', 'cross', 'church', 'bible', 'fish', 'wheat', 'grapes',
+    'heart', 'prayer', 'flame', 'sunrise', 'rainbow', 'anchor', 'crown',
+    'star', 'gift', 'praise', 'shield', 'footsteps', 'lamp', 'sprout',
+    'bible-noah', 'bible-moses', 'bible-david', 'bible-daniel', 'bible-esther',
+    'bible-ruth', 'bible-jonah', 'bible-peter', 'bible-mary', 'bible-joseph',
+    'bible-lamb', 'bible-dove', 'bible-lion', 'bible-fish', 'bible-ark',
+    'bible-bible', 'bible-lamp', 'bible-crown', 'bible-cross', 'bible-anchor',
+    'bible-shepherd', 'bible-abraham', 'bible-miriam', 'bible-samuel', 'bible-joshua',
+    'bible-deborah', 'bible-hannah', 'bible-elijah', 'bible-lydia', 'bible-paul',
+    'bible-nativity', 'bible-redsea', 'bible-burningbush', 'bible-ladder', 'bible-loaves',
+    'bible-zacchaeus', 'bible-water', 'bible-homecoming', 'bible-tomb', 'bible-covenant',
+    'newave-vocal', 'newave-guitar', 'newave-keys', 'newave-drums', 'newave-violin',
+    'newave-prayer', 'newave-scripture', 'newave-message', 'newave-worship', 'newave-sound',
+    'newave-welcome', 'newave-camera', 'newave-journal', 'newave-coffee', 'newave-bread',
+    'newave-seedling', 'newave-heart', 'newave-cross', 'newave-flowers', 'newave-lantern',
+    'creation-corgi', 'creation-cat', 'creation-rabbit', 'creation-fox', 'creation-bear',
+    'creation-penguin', 'creation-otter', 'creation-owl', 'creation-deer', 'creation-turtle',
+    'creation-sunflower', 'creation-maple', 'creation-cactus', 'creation-mushroom', 'creation-mountain',
+    'creation-wave', 'creation-moon', 'creation-cloud', 'creation-snowflake', 'creation-blossom',
+    'everyday-paint', 'everyday-headphones', 'everyday-soccer', 'everyday-basketball', 'everyday-bicycle',
+    'everyday-backpack', 'everyday-telescope', 'everyday-film', 'everyday-chess', 'everyday-origami',
+    'everyday-teapot', 'everyday-strawberry', 'everyday-bento', 'everyday-donut', 'everyday-icecream',
+    'everyday-clock', 'everyday-umbrella', 'everyday-puzzle', 'everyday-letter', 'everyday-popcorn'
+  ) and p_preset in (base_preset, base_preset || ':thin', base_preset || ':bold', base_preset || ':double')
+  from (select split_part(p_preset, ':', 1) as base_preset) as avatar;
+$$;
+revoke all on function app_private.is_member_avatar_preset(text) from public, anon, authenticated, service_role;
+
+-- 161_member_profile_card.sql
 -- Return one small public-to-members projection, never a list or arbitrary custom fields.
 create function public.member_profile_card(p_id uuid default null, p_name text default null)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
