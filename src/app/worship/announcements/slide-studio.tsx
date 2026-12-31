@@ -5,12 +5,13 @@ import { useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { useLanguage } from "@/components/language-provider";
 import type { SlideProps } from "./approved-slides";
-import { checkSlideApproval } from "./slide-action";
+import { openWorkingFile, updateSlides, workingFile } from "./slide-reconcile";
+import { checkSlideApproval, readSlideSource } from "./slide-action";
 import { prepareSlides, screenSlide, themes, type Slide, type Theme } from "./slide-design";
 import { render, photoBackground } from "./studio-render";
 import { isEdition } from "./slide-series";
 import { choices, compositions, compositionLabels } from "./slide-variants";
-import { changeSlide, projectFile, readProject } from "./studio-project";
+import { changeSlide, projectFile } from "./studio-project";
 import { PosterPreview } from "./poster-preview";
 import { PosterStage } from "./poster-stage";
 import { TeamArchive } from "./team-archive";
@@ -68,13 +69,22 @@ const hints: Record<Theme, [string, string]> = {
   notice: ["제목과 안내를 짧게 적으세요.", "Use a short heading and message."],
 };
 
-export default function SlideStudio({ day, revision, rows, teamArchive }: SlideProps) {
+function prepareEdition(rows: SlideProps["rows"], day: string, revision: number) {
+  const original = prepareSlides(rows, day);
+  const orders = original.map(s => recommended(day, s.theme));
+  const drafts: Slide[] = original.map(screenSlide).map(summarizeSlide)
+    .map((s, i) => ({ ...s, composition: orders[i][0] }));
+  return { original, drafts, orders, revision };
+}
+
+export default function SlideStudio({ day, revision, rows, teamArchive, confirmed, refreshing }: SlideProps) {
   const { t, locale } = useLanguage();
   const ko = locale === "ko";
-  const [original] = useState(() => prepareSlides(rows, day));
-  const [drafts] = useState(() => original.map(screenSlide).map(summarizeSlide));
-  const [orders] = useState(() => drafts.map(s => recommended(day, s.theme)));
-  const [slides, setSlides] = useState<Slide[]>(() => drafts.map((s, i) => ({ ...s, composition: orders[i][0] })));
+  const [edition, setEdition] = useState(() => prepareEdition(rows, day, revision));
+  const { original, drafts, orders } = edition;
+  const [slides, setSlides] = useState<Slide[]>(drafts);
+  const [changes, setChanges] = useState<{ affected: number[]; conflicts: number[]; unmatched: number }>();
+  const [backup, setBackup] = useState<string>();
   const [approved, setApproved] = useState(false);
   const [staging, setStaging] = useState(false);
   const checked = slides.filter(s => s.checked).length;
@@ -88,6 +98,21 @@ export default function SlideStudio({ day, revision, rows, teamArchive }: SlideP
   const preview = useRef<HTMLCanvasElement>(null);
   const codes = useRef<HTMLDivElement>(null);
   const exporting = useRef(false);
+  // Keep the working deck across saves on this page. Wait for in-flight file
+  // operations before switching editions so late results cannot replace it.
+  if (edition.revision !== revision && !busy && !staging) {
+    const next = prepareEdition(rows, day, revision);
+    const { slides: merged, ...diff } = updateSlides(edition, slides, next, changes);
+    if (diff.unmatched) setBackup(workingFile(day, edition.revision, edition, slides, sanctuary));
+    setChanges(diff);
+    setEdition(next);
+    setSlides(merged);
+    setPosition(diff.affected[0] ?? 0);
+    setApproved(false);
+    setFault("");
+    setStatus("");
+  }
+  const locked = refreshing || busy || staging || revision !== edition.revision;
   const current = slides[position];
   const source = original[position];
   const draft = drafts[position];
@@ -117,7 +142,24 @@ export default function SlideStudio({ day, revision, rows, teamArchive }: SlideP
     return () => { stale = true; };
   }, [current, position, retry, sanctuary]);
 
-  if (!current) return <p>{ko ? "제작할 시작·예배 후 광고가 없습니다." : "No opening or closing announcements."}</p>;
+  const recovery = backup && <button type="button" className={ui.textAction} onClick={() =>
+    save(new Blob([backup], {type:"application/json"}), "Newave-"+day+"-previous.json")}>
+    {ko ? "변경 전 작업 파일 받기" : "Download previous work"}
+  </button>;
+  if (!current) return <><p>{ko ? "시작·예배 후 광고를 한 건 이상 저장해 주세요." : "Save an opening or closing announcement to begin."}</p>{recovery}</>;
+
+  async function saveDraft() {
+    setBusy(true);
+    try {
+      const latest = await readSlideSource(day);
+      if (!latest) { setStatus(t("slideDenied")); return; }
+      const file = new Blob([workingFile(day, revision, edition, slides, sanctuary)], { type:"application/json" });
+      if (file.size > 32000000) { setStatus(ko ? "사진을 줄여 32MB 이내로 저장하세요." : "Reduce photos to stay under 32 MB."); return; }
+      save(file, "Newave-"+day+"-r"+revision+"-draft.json");
+      setStatus(latest.revision !== revision ? t("slideChanged") : ko ? "이 기기에 초안을 저장했습니다." : "Draft saved to this device.");
+    } catch {setStatus(failure);}
+    finally {setBusy(false);}
+  }
 
   function edit(patch: Partial<Slide>) {
     setStatus("");
@@ -132,19 +174,21 @@ export default function SlideStudio({ day, revision, rows, teamArchive }: SlideP
         edit({ photo: await photoBackground(file), composition: current.composition === "paper" ? "paper" : "arch" });
       } else {
         if (file.size > 32000000) throw Error("size");
-        const project = readProject(await file.text(), day, revision, drafts);
-        if (await checkSlideApproval(day, revision) !== "ok") { setStatus(t("slideChanged")); return; }
+        const project = openWorkingFile(await file.text(), day, revision, edition);
+        const latest = await readSlideSource(day);
+        if (latest?.revision !== revision) { setStatus(t("slideChanged")); return; }
+        setChanges({ affected: project.slides.map((_,i)=>i), conflicts: project.conflicts, unmatched: project.unmatched });
         setSlides(project.slides); setSanctuary(project.large); setApproved(false); setPosition(0);
         setStatus(ko ? "저장본을 열었습니다. 출력 전 내용을 확인하세요." : "Project loaded. Review before export.");
       }
     } catch {
       setStatus(photo ? (ko ? "8MB 이하 JPG·PNG·WebP 사진을 선택하세요." : "Choose a JPG, PNG or WebP up to 8 MB.")
-        : (ko ? "같은 주일과 확정 버전의 프로젝트를 선택하세요." : "Choose a matching Sunday and approved revision."));
+        : (ko ? "같은 주일의 호환되는 작업 파일을 선택하세요." : "Choose a compatible project for this Sunday."));
     } finally { setBusy(false); }
   }
 
   async function download(all: boolean, approve = false) {
-    if (exporting.current) return;
+    if (!confirmed || locked || exporting.current) return;
     exporting.current = true;
     setBusy(true);
     const mount = preview.current;
@@ -158,6 +202,11 @@ export default function SlideStudio({ day, revision, rows, teamArchive }: SlideP
         if (!mount?.isConnected) return;
         const number = String(i+1).padStart(2,"0");
         setStatus(number + " / " + slides.length);
+        if (!slide.title.trim() || !slide.body.trim()) {
+          setPosition(i);
+          setStatus(ko ? "화면 제목과 본문을 입력해 주세요." : "Enter a slide title and copy.");
+          return;
+        }
         if ((approve || slide.review) && !slide.checked) {
           setPosition(i);
           setStatus(number + " · " + t("slideCheck"));
@@ -178,7 +227,7 @@ export default function SlideStudio({ day, revision, rows, teamArchive }: SlideP
       if (!mount?.isConnected) return;
       const prefix = "Newave-" + day + "-r" + revision + (sanctuary ? "-screen" : "") + (!approve && !approved ? "-proof" : "");
       if (approve) {
-        const json = new Blob([projectFile(day, revision, slides, sanctuary)], { type: "application/json" });
+        const json = new Blob([workingFile(day, revision, edition, slides, sanctuary)], { type: "application/json" });
         if (json.size > 32000000) { setStatus(ko ? "배경 사진을 줄여 32MB 이내로 저장하세요." : "Reduce photos to keep the project under 32 MB."); return; }
         save(json, prefix + ".json");
         setApproved(true);
@@ -211,10 +260,19 @@ export default function SlideStudio({ day, revision, rows, teamArchive }: SlideP
     <div className={css.summary}>
       <strong>{day}　·　{ko ? "검수" : "Reviewed"} {checked} / {slides.length}</strong>
       <progress max={slides.length} value={checked} aria-label={ko ? "검수 진행률" : "Review progress"} />
-      <p>{ko ? "확정 원문은 유지됩니다. 각 광고에서 디자인과 화면 문구를 확인하세요." :
-        "Choose a design and review each slide. The approved source stays unchanged."}</p>
+      {!confirmed && <p>{ko ? "광고 확정 전입니다. 먼저 디자인과 문구를 준비하고 초안을 저장하세요." :
+        "Design and save drafts now. Approval unlocks export."}</p>}
+      {changes && <div role="status">
+        <p>{ko ? "변경된 광고 " + changes.affected.length + "건" : changes.affected.length + " changed announcements"}
+          {!!changes.unmatched && (ko ? " · 삭제 또는 연결되지 않은 이전 광고 " + changes.unmatched + "건" : " · " + changes.unmatched + " unmatched")}</p>
+        <div className={css.actions}>{changes.affected.map(i=>
+          <button key={i} type="button" className={ui.textAction} disabled={locked} onClick={()=>setPosition(i)}>
+            {i+1}. {original[i].title}{slides[i].checked ? " ✓" : ""}
+          </button>)}</div>
+      </div>}
+      {recovery}
     </div>
-    <fieldset disabled={busy || staging} className={css.controls}>
+    <fieldset disabled={locked} className={css.controls}>
       <legend>{ko ? "슬라이드 편집" : "Edit slides"}</legend>
       <label className={css.wide + " " + css.check}>
         <input type="checkbox" checked={sanctuary} onChange={event => {
@@ -237,6 +295,9 @@ export default function SlideStudio({ day, revision, rows, teamArchive }: SlideP
           {fault==="load" && <button className={ui.textAction} type="button" onClick={() => setRetry(n=>n+1)}>{ko?"다시 시도":"Retry"}</button>}</p>}
       </div>
       <div className={css.wide}>
+        {changes?.conflicts.includes(position) && !current.checked &&
+          (current.title !== draft.title || current.body !== draft.body) &&
+          <p role="status">{ko ? "직접 편집한 문구를 유지했어요. 최신 원문과 비교해 주세요." : "Your edited wording was kept. Compare it with the new source."}</p>}
         <div className={css.designs} role="group" aria-label={ko ? "디자인 시안" : "Design options"}>
           {styles.map((composition, i) => {
             const alt = { ...current, composition, photo: composition === "print" ? undefined : current.photo };
@@ -268,15 +329,15 @@ export default function SlideStudio({ day, revision, rows, teamArchive }: SlideP
         </div>
         <details className={css.source} key={position}>
           <summary>{summarized && current.body === draft.body
-            ? (ko ? "자동 요약 · 확정 원문과 비교" : "Auto summary · Compare approved copy")
-            : (ko ? "확정 원문 보기" : "View approved copy")}</summary>
+            ? (ko ? "자동 요약 · 광고 원문과 비교" : "Auto summary · Compare source copy")
+            : (ko ? "광고 원문 보기" : "View source copy")}</summary>
           <strong>{source.title}</strong>
           <p>{source.body}</p>
         </details>
-        {summarized && (current.body !== draft.body || current.title !== draft.title) &&
+        {(current.body !== draft.body || current.title !== draft.title) &&
           <button type="button" className={ui.textAction}
             onClick={() => edit({ title: draft.title, body: draft.body })}>
-            {ko ? "자동 요약 다시 적용" : "Reapply auto summary"}
+            {ko ? "최신 광고 문구 적용" : "Apply latest copy"}
           </button>}
       </div>
       <label>{t("slideTemplate")}
@@ -289,7 +350,7 @@ export default function SlideStudio({ day, revision, rows, teamArchive }: SlideP
       </label>
       <p className={css.wide}>{hints[current.theme][ko ? 0 : 1]}</p>
       <label className={css.wide}>{ko ? "화면 본문" : "Slide copy"}
-        <textarea rows={3} value={current.body} onChange={e => edit({ body: e.target.value })} />
+        <textarea rows={3} maxLength={10000} value={current.body} onChange={e => edit({ body: e.target.value })} />
       </label>
       <div className={css.wide + " " + css.files}>
         <label>{ko ? "내 배경 사진 · JPG, PNG, WebP" : "Background · JPG, PNG, WebP"}
@@ -302,43 +363,50 @@ export default function SlideStudio({ day, revision, rows, teamArchive }: SlideP
       </div>
       <div className={css.wide}>
         {current.url && <p>QR · {current.url}</p>}
-        {!current.url && original[position].review && <p>{ko ? "QR은 확정된 짧은 HTTPS 링크가 있을 때만 표시됩니다." : "QR requires a short, approved HTTPS URL."}</p>}
+        {!current.url && original[position].review && <p>{ko ? "QR은 짧은 HTTPS 링크가 있을 때만 표시됩니다." : "QR requires a short HTTPS URL."}</p>}
         <label className={css.check}>
           <input type="checkbox" disabled={!!fault} checked={current.checked} onChange={e => edit({ checked: e.target.checked })} />
-          {ko ? "원문과 대조해 일정, 개인정보와 QR 표시 여부를 확인했습니다." : "I checked the schedule, personal details and QR against the approved copy."}
+          {ko ? "원문과 대조해 일정, 개인정보와 QR 표시 여부를 확인했습니다." : "I checked the schedule, personal details and QR against the source copy."}
         </label>
       </div>
       <div className={css.actions}>
         <button type="button" className={ui.textAction} onClick={() => edit({ ...original[position], composition: "print", photo: undefined })}>{ko ? "원문과 서식 복원" : "Reset slide"}</button>
-        <button type="button" className={ui.compactAction} onClick={() => download(false)}>{ko ? "이 장 PNG" : "This PNG"}</button>
+        {confirmed && <button type="button" className={ui.compactAction} onClick={() => download(false)}>{ko ? "이 장 PNG" : "This PNG"}</button>}
         {position < slides.length-1 && <button type="button" className={ui.textAction} onClick={() => {
           setPosition(position + 1); setStatus("");
         }}>{ko ? "다음 광고 →" : "Next →"}</button>}
       </div>
     </fieldset>
     <div className={css.handoff}>
+      <strong>{ko ? "작업 파일" : "Project file"}</strong>
+      <p>{ko ? "문구와 사진이 포함됩니다. 운영팀 안에서만 보관하세요." : "Keep this file and its photos within the service team."}</p>
+      <button type="button" className={ui.compactAction} disabled={locked} onClick={saveDraft}>
+        {ko ? "이 기기에 초안 저장" : "Save draft to device"}
+      </button>
+      {confirmed && <>
       <strong>{ko ? "최종 승인 및 저장" : "Approve and save"}</strong>
       <p>{ko ? "승인하면 이 기기에 편집용 JSON을 저장합니다. 문구와 사진이 포함되므로 운영팀 안에서만 보관하세요." :
         "Approval saves an editable JSON project on this device. Keep its text and photos within the service team."}</p>
       <div className={css.actions}>
-        <button type="button" className={ui.compactAction} disabled={busy || staging} onClick={() => download(true, true)}>
+        <button type="button" className={ui.compactAction} disabled={locked} onClick={() => download(true, true)}>
           {approved ? (ko ? "승인본 다시 저장" : "Save again") : (ko ? "최종 승인 · 저장" : "Approve and save")}
         </button>
-        <button type="button" className={ui.action} disabled={busy || staging} onClick={() => download(true)}>{!approved && (ko ? "검토용 · " : "Proof · ")}{t("slideZip")}</button>
+        <button type="button" className={ui.action} disabled={locked} onClick={() => download(true)}>{!approved && (ko ? "검토용 · " : "Proof · ")}{t("slideZip")}</button>
       </div>
+      </>}
       <details className={css.source}>
         <summary>{ko ? "저장한 프로젝트 열기" : "Open saved project"}</summary>
-        <p>{ko ? "현재 작업을 교체합니다. 동일한 주일과 확정 버전만 열 수 있습니다." : "Replaces current edits. Sunday and revision must match."}</p>
-        <input disabled={busy || staging} type="file" aria-label={ko ? "프로젝트 파일" : "Project file"} accept=".json" onChange={event => {
+        <p>{ko ? "현재 작업을 교체합니다. 같은 주일의 이전 작업은 예배 순서 구분과 제목이 일치하는 광고에 연결됩니다. 구형 파일은 같은 버전에서만 열립니다." : "Replaces current edits. Earlier projects for this Sunday match by section and title. Legacy files require the same revision."}</p>
+        <input disabled={locked} type="file" aria-label={ko ? "프로젝트 파일" : "Project file"} accept=".json" onChange={event => {
           const file = event.target.files?.[0]; event.target.value = "";
           if (file) void importFile(file, false);
         }} />
       </details>
-      {teamArchive && <TeamArchive day={day} revision={revision} approved={approved} disabled={busy || staging}
+      {confirmed && teamArchive && <TeamArchive key={revision} day={day} revision={revision} approved={approved} disabled={locked}
         onBusy={setBusy} onStatus={setStatus} onOpen={file => importFile(file, false)}
         serialize={() => projectFile(day, revision, slides, sanctuary)} />}
       <p role="status">{status}</p>
     </div>
-    {approved && <PosterStage day={day} revision={revision} slides={slides} busy={staging} onBusy={setStaging} disabled={busy} />}
+    {confirmed && approved && <PosterStage day={day} revision={revision} slides={slides} busy={staging} onBusy={setStaging} disabled={busy} />}
   </div>;
 }

@@ -139,3 +139,13 @@ test("after approval a bulletin sync failure does not report a failed approval o
   assert.equal(result.data.approved,true);
   assert.equal(result.message,"adsApprovalDeferred");
 });
+
+test("authorized studio opens for a saved draft but stays off the public demo and unauthorized views",()=>{
+  for(const [slides,preview,visible] of [[true,false,true],[false,false,false],[true,true,false]]){
+    const $=parse(renderToStaticMarkup(createElement(WeeklyAnnouncementsEditor,{
+      initial:week,currentDay:day,maxDay:day,slides,preview,
+    })));
+    assert.equal($("#approved-slides").length,Number(visible));
+    if(visible) assert.match($("#approved-slides").text(),/광고 초안.*v2/);
+  }
+});

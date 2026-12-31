@@ -144,7 +144,8 @@ test("manual editing keeps the whole script together and separates drafting from
   const blank=editor({draft:{state:"todo",note:"",assignee:""}});
   assert.equal(blank("button:contains('mcManualStart')").length,1);
   const pending=editor({week:{...week,advertisementsConfirmed:false},draft:manual});
-  assert.doesNotMatch(pending("button").text(),/mcManualStart|mcEdit|mcPublish/);
+  assert.match(pending("button").text(),/mcEditAgain/);
+  assert.doesNotMatch(pending("button").text(),/mcPublish|mcRewrite|mcWrite/);
 });
 
 test("editing a published script offers a confirmed save and publish only to current publishers",()=>{
@@ -157,5 +158,18 @@ test("editing a published script offers a confirmed save and publish only to cur
     {draft:{...edited,script:"다른 인사"}},{draft:{...edited,script:"할렐루야! [확인 필요]"}}]) {
     const view=editor({draft:edited,clean:false,...props});
     assert.equal(view("button:contains('mcSaveAndPublish')").length,Object.keys(props).length?0:1);
+  }
+});
+
+test("managed drafts offer private preparation and comparison without the sheet or release controls",()=>{
+  const pending={...week,advertisementsConfirmed:false,sourceRevision:5,materials:{managedAds:true,sheetError:true}};
+  for (const canImport of [true,false]){
+    const props={initial:{...pending,canImport},current:day,task:"script",preview:[{phase:"start",title:"비공개 모임",body:"오늘 오후 5시"}]};
+    const first=render(WorshipBoard,props);
+    assert.match(first("form").text(),/광고 초안으로 대본 만들기/);
+    assert.doesNotMatch(first("form").text(),/mcPublish|mcWrite|mcCopy|비공개 모임/);
+    const saved=editor({week:props.initial,draft:{...draft,host:{...host,source:"draft:5:v1"}}});
+    assert.match(saved("body").text(),/변경된 광고 비교/);
+    assert.doesNotMatch(saved("body").text(),/mcPublish|mcWrite|mcCopy/);
   }
 });

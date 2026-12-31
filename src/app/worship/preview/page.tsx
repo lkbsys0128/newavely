@@ -81,7 +81,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
     state, assignee, revision:1, at:saturday+"T"+time+":00-08:00", who:assignee, note,
   });
   const week:Week = {
-    day, editor:!assignedTeam && params.view!=="read" && day >= current,
+    day, sourceRevision:1, editor:!assignedTeam && params.view!=="read" && day >= current,
     canManageOpening:!assignedTeam && params.view!=="read" && params.view!=="editor", nextOpen:false,
     canBulletin: !assignedTeam && params.view !== "read", canImport:!assignedTeam, canSermon:!assignedTeam, sermon:"ready", sermonInfo:{title:"세상의 빛",passage:"마태복음 5:14-16"},
     bulletin:ready || day < current ? "published" : "draft", checked:saturday+"T21:00:00-08:00",

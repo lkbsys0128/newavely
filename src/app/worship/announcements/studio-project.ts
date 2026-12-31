@@ -9,15 +9,15 @@ export function projectFile(day: string, revision: number, slides: Slide[], larg
 
 // A project file isn't proof of authorization. Use the live ordered rows for all
 // links, phases and permission checks and always require review after import.
-export function readProject(raw: string, day: string, revision: number, drafts: Slide[]) {
+export function readProject(raw: string, day: string, revision: number, drafts: Slide[], working = false) {
   const input = JSON.parse(raw);
   if (input?.format !== "newave-posters-v1" || input.day !== day || input.revision !== revision ||
     typeof input.large !== "boolean" || !Array.isArray(input.slides) || input.slides.length !== drafts.length)
     throw Error("edition");
   const slides = drafts.map((seed, i) => {
     const row = input.slides[i];
-    if (!row || typeof row.title !== "string" || !row.title.trim() || row.title.length > 120 ||
-      typeof row.body !== "string" || !row.body.trim() || row.body.length > 600 ||
+    if (!row || typeof row.title !== "string" || (!working && !row.title.trim()) || row.title.length > 120 ||
+      typeof row.body !== "string" || (!working && !row.body.trim()) || row.body.length > (working ? 10000 : 600) ||
       typeof row.theme !== "string" || !Object.hasOwn(themes, row.theme) || !compositions.includes(row.composition) ||
       (row.photo !== undefined && (typeof row.photo !== "string" || row.photo.length > 3000000 ||
         !/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(row.photo) || row.composition === "print"))) throw Error("project");
