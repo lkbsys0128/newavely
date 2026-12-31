@@ -1,7 +1,8 @@
 "use server";
 
 import { getRequestAuth } from "@/lib/supabase/request-auth";
-import { isSunday } from "@/lib/weekly-worship";
+import { previousViewSettings } from "@/lib/cue-carryover";
+import { isSunday, shiftWeek } from "@/lib/weekly-worship";
 import { z } from "zod";
 import { cueMarks, validCueSlot, validCueViewKey, cueCustomId, cueItemIds, cueLayoutLimit, validCueAssignee, type CueSettings, type CueSources } from "@/lib/worship-cue";
 import { announcements } from "@/lib/worship-sources";
@@ -39,6 +40,26 @@ export async function readCue(day: string): Promise<CueSources | "denied" | "loc
     }
     return cue;
   } catch { return "failed"; }
+}
+
+// Only invoked by the editor. Recheck the target Sunday before reading the
+// previous one, using the signed-in user's existing cue permissions for both.
+export async function readPreviousCueViews(day: string) {
+  if (typeof day !== "string" || !isSunday(day)) return "denied" as const;
+  try {
+    const { supabase, user } = await getRequestAuth();
+    if (!user) return "denied" as const;
+    const { data: target, error } = await supabase.rpc("read_worship_cue", { p_day:day });
+    if (error?.code === "42501" || error?.message === "week_locked") return "denied" as const;
+    if (error || target?.day !== day) return "failed" as const;
+    if (target.cueSettings?.editable !== true) return "denied" as const;
+    const prior = shiftWeek(day, -1);
+    if (!isSunday(prior)) return {};
+    const { data, error: previousError } = await supabase.rpc("read_worship_cue", { p_day:prior });
+    if (previousError?.code === "42501") return "denied" as const;
+    if (previousError || data?.day !== prior || !data.cueSettings?.edits) return "failed" as const;
+    return previousViewSettings(data, target);
+  } catch { return "failed" as const; }
 }
 
 const rowEdit = z.object({
