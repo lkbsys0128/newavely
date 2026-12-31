@@ -6,22 +6,24 @@ import { QRCodeSVG } from "qrcode.react";
 import { useLanguage } from "@/components/language-provider";
 import type { SlideProps } from "./approved-slides";
 import { checkSlideApproval } from "./slide-action";
-import { drawSlide, needsArt, needsReview, prepareSlides, screenSlide, slideFonts, themes, type Slide, type Theme } from "./slide-design";
+import { drawSlide, needsArt, needsReview, prepareSlides, screenSlide, slideFonts, usesPoster, themes, type Slide, type Theme } from "./slide-design";
+import { posterNames } from "./slide-posters";
 import { summarizeSlide } from "./slide-summary";
 import { pngZip } from "./slide-files";
 import ui from "./announcement-ui.module.css";
 import css from "./slide-output.module.css";
 
-const artwork = new Map<Theme, Promise<HTMLImageElement>>();
-function background(theme: Theme) {
+const artwork = new Map<string, Promise<HTMLImageElement>>();
+function background(theme: Theme, print: boolean) {
+  const key = (print ? "print/" : "") + theme;
   if (!needsArt(theme)) return;
-  if (!artwork.has(theme)) {
-    artwork.set(theme, loadImage("/newave/slides/" + theme + ".webp").catch(error => {
-      artwork.delete(theme);
+  if (!artwork.has(key)) {
+    artwork.set(key, loadImage("/newave/slides/" + key + ".webp").catch(error => {
+      artwork.delete(key);
       throw error;
     }));
   }
-  return artwork.get(theme);
+  return artwork.get(key);
 }
 function loadImage(source: string) {
   const image = new Image();
@@ -32,9 +34,10 @@ function loadImage(source: string) {
 async function render(canvas: HTMLCanvasElement, slide: Slide, sanctuary: boolean, symbol?: SVGSVGElement | null) {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw Error("canvas");
+  const print = usesPoster(slide, sanctuary);
   const [sheet, ...fonts] = await Promise.all([
-    background(slide.theme),
-    ...slideFonts(slide.theme).map(face => document.fonts.load(face)),
+    background(slide.theme, print),
+    ...slideFonts(slide.theme, print).map(face => document.fonts.load(face)),
   ]);
   if (fonts.some(loaded => !loaded.length)) throw Error("font");
   const code = symbol && slide.url ? await loadImage("data:image/svg+xml;charset=utf-8," +
@@ -69,7 +72,7 @@ const hints: Record<Theme, [string, string]> = {
 export default function SlideStudio({ day, revision, rows }: SlideProps) {
   const { t, locale } = useLanguage();
   const ko = locale === "ko";
-  const [original] = useState(() => prepareSlides(rows));
+  const [original] = useState(() => prepareSlides(rows, day));
   const [drafts] = useState(() => original.map(screenSlide).map(summarizeSlide));
   const [slides, setSlides] = useState(drafts);
   const [sanctuary, setSanctuary] = useState(false);
@@ -84,6 +87,7 @@ export default function SlideStudio({ day, revision, rows }: SlideProps) {
   const current = slides[position];
   const source = original[position];
   const draft = drafts[position];
+  const menu = current && !current.url && !sanctuary ? posterNames : themes;
   const summarized = draft && source.body !== draft.body;
   const tooLong = sanctuary
     ? (ko ? "큰 글씨로 읽을 수 있게 화면 문구를 줄여 주세요." : "Shorten the copy to keep it legible on the big screen.")
@@ -210,7 +214,7 @@ export default function SlideStudio({ day, revision, rows }: SlideProps) {
       </div>
       <label>{t("slideTemplate")}
         <select value={current.theme} onChange={e => edit({ theme: e.target.value as Theme })}>
-          {Object.entries(themes).map(([key, names]) => <option key={key} value={key}>{names[ko ? 0 : 1]}</option>)}
+          {Object.entries(menu).map(([key, names]) => <option key={key} value={key}>{names[ko ? 0 : 1]}</option>)}
         </select>
       </label>
       <label>{ko ? "화면 제목" : "Slide title"}

@@ -1,3 +1,4 @@
+import { posterRegions, posterFaces, paintPoster } from "./slide-posters";
 import type { AnnouncementRow } from "@/lib/announcements";
 
 export const themes = {
@@ -13,6 +14,7 @@ export const themes = {
 export type Theme = keyof typeof themes;
 export type Slide = {
   title: string; body: string; theme: Theme; url: string;
+  posterDay?: string;
   phase: "start" | "end"; review: boolean; checked: boolean;
 };
 
@@ -44,12 +46,12 @@ export function needsReview(title: string, body: string) {
   return /교적부|내부용|구두\s*전용|개인적|이번\s*주\s*없음|https?:|QR|@|\d{3}[- ]?\d{3,4}[- ]?\d{4}/i.test(title + " " + body);
 }
 
-export function prepareSlides(rows: AnnouncementRow[]): Slide[] {
+export function prepareSlides(rows: AnnouncementRow[], posterDay?: string): Slide[] {
   return (["start", "end"] as const).flatMap(phase =>
     rows.filter(row => row.phase === phase).map(row => {
       const theme = suggest(row.title, row.category);
       return {
-        phase, title: row.title, body: row.body, theme,
+        phase, posterDay, title: row.title, body: row.body, theme,
         url: qrTarget(row.url),
         review: !!row.url || needsReview(row.title, row.body) || theme === "flowers",
         checked: false,
@@ -86,31 +88,44 @@ type Context = CanvasRenderingContext2D;
 
 // The template follows the subject, never the position in a particular week's list.
 const faces = {
+  halla: "400", dohy: "400", gowun: "700", date: "400", jalnan: "400", brush: "400",
   body: "600", bold: "800", serif: "800", round: "400", italic: "italic 400", poster: "900",
 };
 const families = {
+  halla: "NWHalla", dohy: "NWDohyeon", gowun: "NWGowun", date: "NWDate", jalnan: "NWJalnan", brush: "NWBrush",
   body: "NWBody", bold: "NWBody", serif: "NWSerif", round: "NWRound", italic: "NWItalic", poster: "NWPoster",
 };
-type Face = keyof typeof faces;
+export type Face = keyof typeof faces;
 const font = (face: Face, size: number) => faces[face] + " " + size + "px " + families[face];
 const extraFace: Partial<Record<Theme, Face[]>> = {
   sky: ["italic"], desk: ["round"], night: ["italic", "serif"],
   trip: ["poster"], group: ["italic","serif"], letter: ["italic","serif"],
 };
-export function slideFonts(theme: Theme) {
+// QR and large text use their dedicated high-contrast layouts and artwork.
+export function usesPoster(slide: Slide, sanctuary: boolean) {
+  return !!slide.posterDay && !sanctuary && !slide.url && slide.theme !== "notice";
+}
+export function slideFonts(theme: Theme, print = false) {
+  if (print) return ["body" as const, ...posterFaces[theme]].map(face => font(face, 64));
   return ["body" as const, ...(extraFace[theme] ?? [])].map(face => font(face, 64));
 }
 export function needsArt(theme: Theme) { return theme !== "notice"; }
 
 export function screenSlide(slide: Slide): Slide {
   const title = slide.title.trim();
+  if (usesPoster(slide, false)) {
+    if (slide.theme === "sky" && /^예배\s*환영$/.test(title)) return { ...slide, title: "뉴웨이브 주일예배" };
+    if (slide.theme === "desk" && /^새가족\s*등록$/.test(title)) return { ...slide, title: "새가족 등록 안내" };
+    if (slide.theme === "trip" && /^MT$/i.test(title)) return { ...slide, title: "뉴웨이브 MT" };
+    return slide;
+  }
   if (slide.theme === "sky" && /^예배\s*환영$/.test(title)) return { ...slide, title: "Welcome" };
   if (slide.theme === "trip" && /^뉴웨이브\s*MT$/i.test(title)) return { ...slide, title: "NEWAVE MT" };
   return slide;
 }
 
 const cream = "#fffbee", pine = "#104938", navy = "#0b1a59";
-type Region = {
+export type Region = {
   text: string; x: number; y: number; width: number; height: number;
   max: number; min: number; face: Face; color: string; tracking: number; centered: boolean;
 };
@@ -351,7 +366,8 @@ function fit(ctx: Context, box: Region) {
 export function layout(ctx: Context, slide: Slide, sanctuary = false) {
   const { title, body } = slide;
   if (!title.trim() || !body.trim() || title.length > 120 || body.length > 600) return null;
-  const { boxes, qr } = sanctuary ? sanctuaryRegions(slide) : regions(slide);
+  const { boxes, qr } = usesPoster(slide, sanctuary) ? posterRegions(slide)
+    : sanctuary ? sanctuaryRegions(slide) : regions(slide);
   const parts = [];
   for (const box of boxes) {
     const fitted = fit(ctx, box);
@@ -381,7 +397,8 @@ export function drawSlide(ctx: Context, slide: Slide, art?: HTMLImageElement, qr
   if (!block) return false;
   if ((needsArt(slide.theme) && !art) || (slide.url && !qr)) throw Error("asset");
   ctx.save();
-  if (art) ctx.drawImage(art, 0, 0, 1920, 1080);
+  if (art && usesPoster(slide, sanctuary)) paintPoster(ctx, slide, art);
+  else if (art) ctx.drawImage(art, 0, 0, 1920, 1080);
   else wave(ctx);
   if (sanctuary) projectionContrast(ctx, slide.theme, art);
   ctx.textBaseline = "alphabetic";

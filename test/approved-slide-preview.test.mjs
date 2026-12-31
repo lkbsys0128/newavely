@@ -212,3 +212,47 @@ test("screen drafts preserve names and omit private reasons from farewell copy",
   assert.doesNotMatch(ending.body,/개인적/);
   assert.equal(ending.review,true);
 });
+
+test("print templates use the selected Sunday and event data, with separate QR and large-text paths", () => {
+  const posters = run("slide-posters", {});
+  const { prepareSlides, screenSlide, layout, usesPoster, slideFonts } = run("slide-design", posters);
+  const { summarizeSlide } = run("slide-summary", {});
+  const ctx = { font:"", measureText(text) {
+    const size = Number(this.font.match(/(\d+)px/)[1]);
+    const width = Array.from(text).reduce((w,c) => w + (/[가-힣]/u.test(c) ? .98 : .54) * size, 0);
+    return { width, actualBoundingBoxLeft:0, actualBoundingBoxRight:width,
+      actualBoundingBoxAscent:.76*size, actualBoundingBoxDescent:.16*size };
+  }};
+  const row = (title,body) => ({ title, body, phase:"start", url:"", category:"" });
+  const day = "2028-05-14";
+  const deck = prepareSlides([
+    row("예배 환영","모두 환영합니다"), row("새가족 등록","예배 후 뒤쪽 웰컴팀으로 와 주세요.\n처음 오신 분은\n목사님과 인사를 나눠 주세요."),
+    row("새가족 환영","가나다, 라마바, 사아자"),row("기도회","6월 12일\n오후 8시   ·   본당"),
+    row("순 모임","이번 주일\n예배 후에 함께해요."),row("MT","- 4월 3일 오전 9시반에 빌딩3에서 MT를 진행합니다.\n- RSVP 신청해 주시기 바랍니다."),
+    row("감사 인사","섬겨 주셔서 감사합니다.")
+  ],day).map(screenSlide).map(summarizeSlide);
+  const words = s => layout(ctx,s).parts.flatMap(p=>p.positions.map(p=>p.line));
+  for (const slide of deck) {
+    assert.ok(usesPoster(slide,false));
+    assert.ok(!usesPoster(slide,true));
+    assert.ok(!usesPoster({...slide,url:"https://example.org/"},false));
+    assert.ok(slideFonts(slide.theme,true).length>1);
+    assert.ok(layout(ctx,slide), JSON.stringify(slide));
+    assert.ok(words(slide).length >= 2);
+    assert.equal(layout(ctx,{...slide,body:"가".repeat(600)}),null);
+    const file = readFileSync("public/newave/slides/print/" + slide.theme + ".webp");
+    assert.equal(file.toString("ascii",8,12),"WEBP");
+  }
+  assert.ok(words(deck[0]).includes("2028. 05. 14"));
+  assert.ok(words(deck[1]).includes("예배 후"));
+  assert.deepEqual(words(deck[3]),["6","12","기도회","오후 8시","본당"]);
+  assert.deepEqual(words(deck[5]),["뉴웨이브 MT","4월 3일","오전 9시 30분","빌딩 3","미리 신청해 주세요"]);
+  const changed = { ...deck[5],body:"5월 9일 오후 6시\n빌딩 1\n추가 안내\n신청 마감" };
+  assert.equal(layout(ctx,changed),null);
+  for (const n of [1,2,3,4,5]) {
+    const names = ["가나","라마바","사아자차","카타","파하"].slice(0,n);
+    const rows = layout(ctx,{...deck[2],body:names.join(", ")}).parts.slice(-n);
+    assert.equal(new Set(rows.map(r=>r.family)).size,1);
+    assert.deepEqual(rows.map(r=>r.positions[0].line),names);
+  }
+});

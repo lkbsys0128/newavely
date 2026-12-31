@@ -42,7 +42,7 @@ function schedule(title: string, lines: string[], theme: Slide["theme"]): Copy |
   if (theme !== "trip") return;
   let action = actions[0] ?? "";
   if (/^RSVP\s*(?:아직\s*안\s*하신\s*분들은?\s*)?신청해\s*주시기\s*바랍니다[.!]?$/i.test(action)) {
-    action = "참여 신청을 부탁드려요 (RSVP)";
+    action = title === "뉴웨이브 MT" ? "미리 신청해 주세요" : "참여 신청을 부탁드려요 (RSVP)";
   }
   return {
     title: /^MT$/i.test(title) ? "NEWAVE MT" : title,
@@ -57,13 +57,13 @@ function themed(slide: Slide, lines: string[]): Copy | undefined {
   if (theme === "sky" && lines.every(s => /환영/.test(s)) && /나오신|현장/.test(text) &&
     /온라인|유[튜투]브/.test(text) && !/신청|등록|예배\s*후/.test(text)) {
     const channel = /유[튜투]브/.test(text) ? "유튜브" : "온라인";
-    return { title, body: "현장과 " + channel + "로 함께 예배하는 여러분을 환영합니다" };
+    return { title, body: "현장과 " + channel + "로 함께하시는 모든 분을 환영합니다." };
   }
   if (theme === "desk" && lines.length <= 2 && /등록/.test(text) && /처음/.test(text) && /새가족/.test(text) && /예배\s*후/.test(text) &&
     /웰컴팀/.test(text) && /목사님과/.test(text) && !/팀장|순장|담당|문의|예약|신청|등록비/.test(text)) {
     const where = text.match(/(뒤쪽|앞쪽|로비|입구)\s*웰컴팀/);
     if (!where) return;
-    return { title, body: "예배 후 " + where[1] + " 웰컴팀으로 와 주세요\n처음 오신 분과 등록하신 새가족은\n목사님과 인사를 나눠 주세요." };
+    return { title, body: "예배 후 " + where[1] + " 웰컴팀으로 와 주세요.\n처음 오셨거나 새가족으로 등록하셨다면\n목사님과 인사를 나눠 주세요." };
   }
   if (theme === "flowers" && /새가족/.test(title)) {
     const names = text.match(/^(지난\s*주|이번\s*주|오늘)\s*[^()]*등록[^()]*\(([가-힣]{2,4}(?:\s*[,·、]\s*[가-힣]{2,4})*)\)$/);
@@ -75,7 +75,7 @@ function themed(slide: Slide, lines: string[]): Copy | undefined {
     /^(다음|이번)\s*주일.*순\s*(배정|편성).*발표/.test(lines[0]) &&
     /^오늘.*마지막.*순\s*모임/.test(lines[1]) && !/장소|예배\s*후|신청|문의|[가-힣]관|본당/.test(text)) {
     return { title: title.replace(/순(배정|편성)/, "순 $1"),
-      body: lines[0].slice(0, 2) + " 주일에 발표합니다\n오늘은 지금의 순원들과 함께\n마지막 순 모임을 즐겨 주세요." };
+      body: lines[0].slice(0, 2) + " 주일에 발표합니다.\n오늘은 지금의 순원들과 마지막 모임을 해요." };
   }
   if (theme === "letter" && lines.length === 1 && /님\s*인사$/.test(title) && /마지막\s*인사/.test(text) &&
     /수고|섬겨/.test(text) && text.includes(title.replace(/\s*인사$/, ""))) {
