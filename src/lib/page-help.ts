@@ -81,7 +81,7 @@ const guides = {
   "/space/rotations": guide("내 순서", "My rotations",
     ["담당자 확인", "이번·다음 주일의 대표기도와 현재·다음 큐티 담당자를 확인하세요. 홈 위젯에도 추가할 수 있어요.", "Who’s next", "See this Sunday and next, or the current and next QT lead. Pin either list with Edit widgets on Home."],
     ["변경 요청", "상대방과 합의한 뒤 달력이나 순서표에서 변경을 요청하세요. 승인 후 두 사람에게 알림이 가요.", "Request a change", "Agree with the other person first, then request a change from the calendar or list. Approval notifies you both."],
-    ["명단 관리", "관리자가 처음 명단을 만들고, 이후 명단에 있는 관리자만 요청과 명단을 관리해요.", "Roster", "An admin starts each list. Only listed admins can then review requests and manage the roster."]),
+    ["명단 관리", "관리자가 처음 명단을 만들고, 이후 명단에 있는 관리자만 요청과 명단을 관리해요. ‘명단만’으로 등록한 분은 차례만 표시되고 열람·교환·알림은 이용할 수 없어요.", "Roster", "Only listed admins can manage an existing roster. Roster-only participants have a turn but cannot view the list, swap turns or receive alerts."]),
   "/space/prayers": guide("함께 나눈 기도제목", "Shared prayers",
     ["내가 쓴 글", "모임 종류와 월을 선택해 내가 작성한 기도제목을 찾으세요.", "My posts", "Choose the gathering type and month to find your requests."],
     ["함께 나누기", "탭 아래 기도제목을 펼치세요. 기도회는 참석자끼리, 우리 순은 출석과 관계없이 순원끼리 나눠요.", "Sharing", "Expand the requests below each tab. Prayer meetings are for confirmed attendees. Your group can share regardless of attendance."]),

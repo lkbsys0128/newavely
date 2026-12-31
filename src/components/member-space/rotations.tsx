@@ -78,7 +78,8 @@ function Schedule({ list, today, run, busy }: { list: Rotation; today: string; r
   const pending = list.requests.some(q => q.requester === list.mine);
   const reserved = new Set(list.requests.flatMap(q => [q.original, q.proposed]));
   const available = !list.canRequest || pending ? [] : list.turns.filter(turn =>
-    turn.day >= today && days(turn.day, today) <= 364 && list.people[turn.pos-1].name && !reserved.has(turn.day));
+    turn.day >= today && days(turn.day, today) <= 364 && list.people[turn.pos-1].name &&
+    !list.people[turn.pos-1].rosterOnly && !reserved.has(turn.day));
   const mine = available.filter(turn => turn.pos === list.mine);
   const others = available.filter(turn => turn.pos !== list.mine);
   const diff = days(list.next, today);
@@ -284,12 +285,15 @@ function Roster({ kind, today, list, close, run, busy }: {
   const [people, setPeople] = useState<Participant[]>(list?.people ?? []);
   const sunday = new Date(Date.parse(today) + ((7 - new Date(today).getUTCDay()) % 7) * 86400000).toISOString().slice(0,10);
   const initialStart = list?.turns.find(turn => turn.day >= today)?.day ?? (kind === "prayer" ? sunday : today);
+  const earliest = !list && kind === "qt" ? new Date(Date.parse(today) - 6 * 86400000).toISOString().slice(0,10) : today;
   const [start, setStart] = useState(initialStart);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Participant[]>();
   const [error, setError] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const badDate = !start || start < today || days(start, today)>365 || (kind === "prayer" && new Date(start).getUTCDay()!==0);
+  const badDate = !start || start < earliest || days(start, today)>365 || (kind === "prayer" && new Date(start).getUTCDay()!==0);
+  const participantTag = (person: Participant) => person.rosterOnly ? (ko ? " · 명단만" : " · Roster only")
+    : person.manager ? (ko ? " · 관리자" : " · Admin") : "";
   const unchanged = list && start === initialStart && people.length === list.people.length && people.every((p,i) => p.id === list.people[i].id);
   const valid = !badDate && !unchanged && people.length>=2 && people.length<=100 && people.every(p => p.name) && people.some(p => p.manager);
 
@@ -319,7 +323,7 @@ function Roster({ kind, today, list, close, run, busy }: {
     </div>
     <p>{ko ? "위에서부터 한 주씩 반복해요. 명단에 있는 관리자만 변경 요청을 승인하고 명단을 관리할 수 있어요."
       : "The order repeats weekly. Only listed admins can review requests and manage the roster."}</p>
-    <label>{ko ? "첫 날짜" : "Start date"}<input type="date" min={today} value={start} onChange={e => setStart(e.target.value)} /></label>
+    <label>{ko ? "첫 날짜" : "Start date"}<input type="date" min={earliest} value={start} onChange={e => setStart(e.target.value)} /></label>
     {badDate && <p role="alert">{ko ? "1년 이내의 날짜를 선택해 주세요. 대표기도는 주일만 가능해요." : "Choose a date within one year. Prayer must start on Sunday."}</p>}
     <label>{ko ? "참여자 추가" : "Add participants"}
       <span className={styles.search}><Search size={18} aria-hidden /><input type="search" value={query} maxLength={60}
@@ -331,18 +335,21 @@ function Roster({ kind, today, list, close, run, busy }: {
       const included = people.some(person => p.id === person.id);
       return <button className={styles.soft} key={p.id} disabled={included || people.length>=100}
         onClick={() => {setPeople([...people,p]); setResults(undefined); setQuery("");}}>
-        {included ? <Check size={16} /> : <Plus size={16} />}{p.name}{p.manager && (ko ? " · 관리자" : " · Admin")}{p.group && " · " + p.group}
+        {included ? <Check size={16} /> : <Plus size={16} />}{p.name}{participantTag(p)}{p.group && " · " + p.group}
       </button>;
     })}
     <ol className={styles.rows}>
       {people.map((p,i) => <li key={p.id}>
-        <small>{i+1}</small><strong>{p.name || (ko ? "연결 해제" : "Unlinked")}{p.manager && (ko ? " · 관리자" : " · Admin")}</strong>
+        <small>{i+1}</small><strong>{p.name || (ko ? "연결 해제" : "Unlinked")}{participantTag(p)}</strong>
         <div className={styles.spacer} />
         <button disabled={!i} aria-label={p.name + (ko ? " 위로" : " up")} onClick={() => move(i,-1)}><ArrowUp size={16}/></button>
         <button disabled={i === people.length-1} aria-label={p.name + (ko ? " 아래로" : " down")} onClick={() => move(i,1)}><ArrowDown size={16}/></button>
         <button aria-label={p.name + (ko ? " 제외" : " remove")} onClick={() => setPeople(people.filter(person => person !== p))}><X size={16}/></button>
       </li>)}
     </ol>
+    {people.some(p => p.rosterOnly) && <p className={styles.note}>{ko
+      ? "‘명단만’ 참여자는 순서표에 이름만 표시되며 열람·교환·알림은 제공되지 않아요."
+      : "Roster-only participants are listed by name without access, exchanges or alerts."}</p>}
     <p className={styles.note}>{ko ? "관리자 또는 최고관리자 1명을 포함해 2명 이상 선택해 주세요." : "Select at least two members, including an admin or owner."}</p>
     <button className={styles.primary} disabled={!valid} onClick={() => setConfirm(true)}>{ko ? "명단 저장" : "Save roster"}</button>
     {confirm && <Confirm title={ko ? "이 순서로 시작할까요?" : "Start this rotation?"}
