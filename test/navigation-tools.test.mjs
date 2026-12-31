@@ -138,7 +138,7 @@ test("home is first and ministry links and weekly disclosure follow current acce
   assert.equal(admin('nav a[href="/permissions"]').text(), "권한 관리");
   assert.equal(admin('nav a[href="/permissions"]').length, 1);
   assert.deepEqual(hrefs(admin, ".nav-ministry-teams a"), spaces);
-  assert.deepEqual(hrefs(admin, ".nav-worship-teams a"), ["/worship", "/worship/cue", ...weeklyTeams.map(team => `/worship/teams/${team}`)]);
+  assert.deepEqual(hrefs(admin, ".nav-worship-teams a"), ["/worship", "/worship/cue", "/worship?task=script", ...weeklyTeams.map(team => `/worship/teams/${team}`)]);
   assert.deepEqual(admin(".nav-ministry-disclosure summary").map((_, summary) => admin(summary).text()).get(),
     ["이번 주 예배 준비", "팀별 공간"]);
   assert.equal(admin(".nav-ministry-disclosure[open]").length, 0);
@@ -150,11 +150,14 @@ test("home is first and ministry links and weekly disclosure follow current acce
   assert.equal(admin('.nav-ministry-pages a[href="/worship/teams/music"]').text(), "찬양팀");
   assert.equal(admin('.nav-ministry-pages a[href="/ministry/music"]').length, 0);
   assert.equal(member(".nav-ministry-pages").length, 0);
-  assert.deepEqual(hrefs(admin, '[aria-labelledby="nav-heading-ministry"] > .nav-purpose-items a'), ["/worship?task=script", "/sermons"]);
+  assert.deepEqual(hrefs(admin, '[aria-labelledby="nav-heading-ministry"] > .nav-purpose-items a'), ["/sermons"]);
   assert.equal(admin('a[href="/worship?task=script"]').text(), "사회자 대본");
-  assert.equal(menuFor("member", ["ministryLead"])('a[href="/worship?task=script"]').length, 1);
+  assert.equal(menuFor("member", ["ministryLead"])('.nav-worship-teams a[href="/worship?task=script"]').length, 1);
   const duties = [{day:"2027-01-03",task:"script"},{day:"2027-01-10",task:"music"}];
   const temporary = menuFor("member", [], [], duties);
+  assert.deepEqual(hrefs(temporary, ".nav-worship-teams a"), ["/worship?date=2027-01-03&task=script"]);
+  assert.equal(temporary(".nav-worship-teams a").text(), "사회자 대본 · 01/03");
+  assert.equal(menuFor("member", [], [], [duties[1]])(".nav-worship-teams").length, 0);
   assert.deepEqual(hrefs(temporary, 'a[href^="/worship"]'), ["/worship?date=2027-01-03&task=script","/worship/teams/music?date=2027-01-10&task=music"]);
   assert.equal(temporary(".nav-ministry-pages").length, 0);
   assert.equal(menuFor(null,[],[],duties)('a[href^="/worship"]').length,0);
@@ -193,7 +196,12 @@ test("home is first and ministry links and weekly disclosure follow current acce
   search = "date=2027-01-03&task=script";
   const host = menuFor("admin");
   assert.deepEqual(hrefs(host, 'nav [aria-current="page"]'), ["/worship?date=2027-01-03&task=script"]);
-  assert.equal(host(".nav-worship-teams[open]").length, 0);
+  assert.equal(host(".nav-worship-teams[open]").length, 1);
+  const datedHost = menuFor("member", [], [], [duties[0], {day:"2027-01-10",task:"script"}]);
+  assert.deepEqual(hrefs(datedHost, ".nav-worship-teams[open] a"), [
+    "/worship?date=2027-01-03&task=script", "/worship?date=2027-01-10&task=script",
+  ]);
+  assert.deepEqual(hrefs(datedHost, 'nav [aria-current="page"]'), ["/worship?date=2027-01-03&task=script"]);
 });
 
 test("ministry shortcuts and legacy prep links preserve team access and the selected week", async () => {
