@@ -69,6 +69,13 @@ function Artwork({ card, day, large = false }: { card: Card; day: string; large?
   </span>;
 }
 
+function onBackdrop(event: React.MouseEvent<HTMLDialogElement>) {
+  if (event.target !== event.currentTarget) return false;
+  // The dialog itself also receives clicks on the margins beside the text.
+  const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+  return event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom;
+}
+
 function PosterViewer({ card, day, index, count, close }: {
   card: Card; day: string; index: number; count: number; close: () => void;
 }) {
@@ -154,6 +161,7 @@ export function BulletinAnnouncements({ rows, date, sharePublished = false, acti
   }
   const [selected, setSelected] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const pressedBackdrop = useRef(false);
   const heading = useId();
   useEffect(() => {
     if (!active) return;
@@ -232,6 +240,12 @@ export function BulletinAnnouncements({ rows, date, sharePublished = false, acti
       {group(regular, t("bulletinCommunityNews"))}
     </>}
     <dialog ref={dialog} data-no-tab-swipe="" aria-labelledby={heading} className={styles.detail} onClose={e => { if (e.target === e.currentTarget) setSelected(null); }}
+      onPointerDown={e => { pressedBackdrop.current = e.isPrimary && e.button === 0 && onBackdrop(e); }}
+      onPointerCancel={() => { pressedBackdrop.current = false; }}
+      onClick={e => {
+        if (pressedBackdrop.current && onBackdrop(e)) e.currentTarget.close();
+        pressedBackdrop.current = false;
+      }}
       onKeyDown={e => {
         if (e.target instanceof Element && e.target.closest("dialog") !== dialog.current) return;
         const next = e.key === "ArrowLeft" ? index - 1 : e.key === "ArrowRight" ? index + 1 : -1;
