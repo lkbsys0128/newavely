@@ -17,7 +17,8 @@ export function validFrame(value: Frame) {
     const block = value[key];
     return block && typeof block.centered === "boolean" && typeof block.face === "string" &&
       Object.hasOwn(typefaces,block.face) && typeof block.color === "string" && /^#[0-9a-f]{6}$/i.test(block.color) &&
-      [block.x,block.y,block.size,block.width].every(Number.isInteger) &&
+      [block.size,block.width].every(Number.isInteger) &&
+      [block.x,block.y].every(v => Number.isFinite(v) && Number.isInteger(v*10)) &&
       block.x >= 2 && block.x <= 98 && block.y >= 2 && block.y <= 98 &&
       block.size >= 20 && block.size <= 210 && block.width >= 10 && block.width <= 98;
   });

@@ -305,6 +305,40 @@ async function checkPlannerRates(page) {
   assert.equal(await page.getByRole("button", { name: /^(개인별 출석률|Individual attendance)$/ }).count(), 0);
 }
 
+// Measure while the pointer is still down. The global button press effect
+// used to move the text handle away from its anchor until pointerup.
+async function checkSlideDrag(page) {
+  await visit(page, "/worship/preview/announcements?view=studio", "#approved-slides");
+  const studio = page.locator("#approved-slides");
+  const button = name => studio.getByRole("button", { name });
+  await button(/^(서체·배치|Type)$/).click();
+  await button(/^(자유 배치 시작|Start free layout)$/).click();
+  const handle = button(/^(제목 이동|Move title)$/);
+  await handle.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  const center = () => handle.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return [r.x + r.width / 2, r.y + r.height / 2];
+  });
+  const [x, y] = await center();
+  const check = async (dx, dy) => {
+    const [left, top] = await center();
+    assert.ok(Math.abs(left-x-dx) < 0.6 && Math.abs(top-y-dy) < 0.6,
+      `Expected slide movement (${dx}, ${dy}), got (${left-x}, ${top-y})`);
+  };
+  await page.mouse.move(Math.round(x)-23, Math.round(y)+3);
+  await page.mouse.down();
+  try {
+    await handle.evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)));
+    await check(0, 0);
+    await page.mouse.move(Math.round(x)-6, Math.round(y)+12);
+    await page.waitForFunction(el => parseFloat(el.style.left) > 50, await handle.elementHandle());
+    await check(17, 9);
+  } finally {
+    await page.mouse.up();
+  }
+  await check(17, 9);
+}
+
 // Hit-test both edges. A visible bounding box can still sit under the header or dock.
 async function checkAnnouncementOrder(page) {
   const start = '[aria-labelledby="ads-phase-start"]';
@@ -662,6 +696,7 @@ await withRoutingServer(async () => {
         await checkMyCues(page);
         await checkCueDraftPreview(page, mobile);
         await checkAnnouncementOrder(page);
+        await checkSlideDrag(page);
         await checkPlannerRates(page);
         await checkAttendanceDeleteVisibility(page);
         await checkAttendanceByMember(page);

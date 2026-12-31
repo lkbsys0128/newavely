@@ -51,7 +51,10 @@ test("projects reject external images and invalid typography and load legacy lay
   assert.equal(open({}).slides[0].body,row.body);
   assert.throws(()=>open({finished:"https://example.org/art.png"}));
   assert.throws(()=>open({finished:"data:image/png;base64,AAA"}));
-  for(const patch of [{size:221},{x:-20},{color:"black"},{face:"__proto__"},{face:"unknown"}])
+  const moved = {...frame,title:{...frame.title,x:54.3,y:33.4}};
+  assert.equal(open({frame:moved}).slides[0].frame.title.x,54.3);
+  assert.equal(open({frame:moved}).slides[0].frame.title.y,33.4);
+  for(const patch of [{size:221},{size:98.2},{x:-20},{x:"34"},{y:29.123},{color:"black"},{face:"__proto__"},{face:"unknown"}])
     assert.throws(()=>open({frame:{...frame,title:{...frame.title,...patch}}}));
 });
 

@@ -13,7 +13,7 @@ import ui from "./announcement-ui.module.css";
 
 type Edit = (patch:Partial<Slide>)=>void;
 type Tools = { slide:Slide; edit:Edit; layer:Layer; choose:(value:Layer)=>void };
-const clamp=(v:number,max:number)=>Math.max(2,Math.min(max,Math.round(v)));
+const clamp=(v:number,max:number)=>Math.max(2,Math.min(max,Math.round(v*10)/10));
 
 function shift(slide:Slide, key:Layer, x:number, y:number):Frame {
   return {...slide.frame!, [key]:{...slide.frame![key], x:clamp(x,slide.url ? 75 : 98),y:clamp(y,98)}};
@@ -21,7 +21,7 @@ function shift(slide:Slide, key:Layer, x:number, y:number):Frame {
 
 export function Handles({slide,edit,layer,choose}:Tools) {
   const ko=useLanguage().locale==="ko";
-  const drag=useRef<{id:number; x:number; y:number; left:number; top:number} | null>(null);
+  const drag=useRef<{id:number; offsetX:number; offsetY:number} | null>(null);
   if (!slide.frame) return null;
   return layers.map(key=>{
     const block=slide.frame![key];
@@ -32,14 +32,20 @@ export function Handles({slide,edit,layer,choose}:Tools) {
       onPointerDown={e=>{
         if (!e.isPrimary || e.button!==0) return;
         e.currentTarget.setPointerCapture(e.pointerId);
-        drag.current={id:e.pointerId,x:e.clientX,y:e.clientY,left:block.x,top:block.y};
+        const rect=e.currentTarget.parentElement!.getBoundingClientRect();
+        drag.current={id:e.pointerId,
+          offsetX:100*(e.clientX-rect.left)/rect.width-block.x,
+          offsetY:100*(e.clientY-rect.top)/rect.height-block.y};
+
         choose(key);
       }}
       onPointerMove={e=>{
         const start=drag.current;
         if (!start || start.id!==e.pointerId || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
         const rect=e.currentTarget.parentElement!.getBoundingClientRect();
-        edit({frame:shift(slide,key,start.left+100*(e.clientX-start.x)/rect.width,start.top+100*(e.clientY-start.y)/rect.height)});
+        const frame=shift(slide,key,100*(e.clientX-rect.left)/rect.width-start.offsetX,
+          100*(e.clientY-rect.top)/rect.height-start.offsetY);
+        if (frame[key].x!==block.x || frame[key].y!==block.y) edit({frame});
       }}
       onLostPointerCapture={()=>{drag.current=null;}}
       onClick={()=>choose(key)}
@@ -68,7 +74,7 @@ export function TypeTools({slide,edit,layer,choose,large}:Tools & {large:boolean
   }
   function slider(field:"size"|"width"|"x"|"y",label:string,min:number,max:number) {
     return <label className={css.slider}><span>{label} <b>{block[field]}{field==="size"?" px":"%"}</b></span>
-      <input aria-label={label} type="range" min={min} max={max} value={block[field]}
+      <input aria-label={label} type="range" min={min} max={max} step={field==="x" || field==="y" ? 0.1 : 1} value={block[field]}
         onChange={e=>patch({[field]:Number(e.target.value)})}/></label>;
   }
   return <div className={css.tool}>

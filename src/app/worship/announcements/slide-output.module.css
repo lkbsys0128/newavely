@@ -91,8 +91,10 @@
 .preview .actions > span { margin-inline-end: auto; font-size: .86rem; color: var(--secondary-ink); }
 .preview .actions button { flex: none; }
 .controls .image { overflow: hidden; border-radius: var(--radius-control); background: var(--surface); }
-.controls .handle {
+/* Keep the centre anchor stronger than the shared button:active transform. */
+.controls .image .handle {
   position: absolute;
+  transition: none;
   transform: translate(-50%, -50%);
   height: 23%;
   border: 1px dashed currentColor;
@@ -102,9 +104,11 @@
   background: transparent;
   touch-action: none;
   overflow: visible;
-  cursor: move;
+  cursor: grab;
   user-select: none;
 }
+.controls .handle:active { cursor: grabbing; }
+.controls .handle::after { content: none; }
 .handle span {
   position: absolute;
   left: 0;
