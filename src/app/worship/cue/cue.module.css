@@ -142,7 +142,12 @@
 }
 .editWide { grid-column:1 / -1; }
 .editActions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; padding-top:12px; border-top:1px solid var(--line); }
-.editActions > button { min-height:44px; }
+.sheet .editActions > button {
+  min-height:44px; padding:8px 12px; font-size:.875rem; line-height:1.35;
+}
+@container (max-width:540px) {
+  .sheet .editActions > button { flex:1 0 auto; }
+}
 .editActions > button[type="submit"] { min-height:48px; }
 .cueOrderBar { display:flex; justify-content:space-between; align-items:center; gap:8px; }
 .cueOrderBar h3 { margin:0; font-size:1rem; font-weight:var(--font-weight-ui); }
@@ -215,4 +220,51 @@
 }
 @media print {
   .sheet .editor, .meta > button { display:none; }
+}
+
+.editHeading, .draftTop, .draftLabel, .draftControls {
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+}
+.editHeading { flex-wrap:wrap; }
+.sheet .previewButton, .sheet .previewLead {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  padding:8px 12px; min-height:44px; color:var(--accent); font-size:.875rem; font-weight:var(--font-weight-ui);
+}
+.sheet .previewLead { grid-column:1/-1; justify-self:start; background:var(--interaction-hover); }
+.previewButton svg, .previewLead svg, .draftTop svg { flex:none; }
+.draftDialog {
+  margin:auto; width:min(100%,1160px); max-width:100%; max-height:100dvh;
+  border:0; padding:0; border-radius:16px; color:var(--ink); background:var(--bg);
+  overscroll-behavior:contain;
+}
+.draftDialog::backdrop { background:rgb(0 0 0 / .42); }
+.draftPanel {
+  height:min(90dvh,960px); display:flex; flex-direction:column; container-type:inline-size;
+  padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+}
+.draftTop { padding:8px 12px 4px 20px; }
+.draftTop h2 { display:flex; align-items:center; gap:8px; font-size:1.125rem; margin:0; font-weight:var(--font-weight-ui); }
+.draftTop h2 svg { color:var(--accent); }
+.draftFilters {
+  padding:4px 20px 12px; border-bottom:1px solid var(--line); flex:none; max-height:40dvh;
+  overflow-y:auto; overscroll-behavior:contain;
+}
+.draftLabel { flex-wrap:wrap; margin-bottom:6px; font-size:.875rem; color:var(--secondary-ink); }
+.draftLabel span { font-weight:var(--font-weight-ui); color:var(--accent); }
+.draftControls select {
+  flex:1; min-width:0; min-height:44px; padding:8px 12px; color:var(--ink);
+  background:var(--control-face); border:1px solid var(--control-border); border-radius:var(--radius-control);
+  font:inherit; font-size:1rem;
+}
+.draftControls select:focus-visible { outline:2px solid var(--interaction-border); outline-offset:2px; }
+.draftControls button { display:grid; place-items:center; flex:0 0 44px; min-height:44px; }
+.draftScroll {
+  flex:1; min-height:0; position:relative; overflow-y:auto; overscroll-behavior:contain;
+  padding:0 20px 24px; outline-offset:-2px;
+}
+.draftScroll .columns { position:sticky; top:0; z-index:1; background:var(--bg); border:0; border-bottom:1px solid var(--line); }
+.draftScroll .row:first-child { border-top:0; }
+@media (max-width:640px) {
+  .draftDialog { border-radius:0; }
+  .draftPanel { height:100dvh; }
 }

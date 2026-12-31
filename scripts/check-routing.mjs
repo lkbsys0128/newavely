@@ -104,6 +104,53 @@ async function checkDock(page) {
   }
 }
 
+async function checkCueDraftPreview(page, mobile) {
+  const path = "/worship/preview?cue=1&ready=1&first=1&assignee=1";
+  await visit(page, path, "#worship-cueWelcome");
+  const writes = [];
+  const record = request => { if (request.method() === "POST") writes.push(request.url()); };
+  page.on("request", record);
+  try {
+    const button = name => page.getByRole("button", { name, exact: true });
+    await button(mobile ? "큐시트 편집" : "Edit cue sheet").click();
+    const form = page.getByRole("form");
+    await form.locator("summary").filter({ hasText: "새가족 간증" }).click();
+    const lead = form.getByRole("combobox", { name: mobile ? "담당자" : "Lead", exact: true });
+    await lead.selectOption("manual");
+    const input = form.getByRole("textbox", { name: mobile ? "담당자 이름" : "Lead name", exact: true });
+    await input.fill("Guest");
+    const open = button(mobile ? "담당 순서 미리보기" : "Preview assigned cues");
+    await open.scrollIntoViewIfNeeded();
+    const position = await page.evaluate(() => scrollY);
+    await open.click();
+    const modal = page.getByRole("dialog", { name: mobile ? "저장 전 미리보기" : "Draft preview" });
+    const focus = modal.getByRole("combobox");
+    assert.equal(await focus.inputValue(), "person:Guest");
+    const primary = modal.locator('li[data-focus="primary"]');
+    assert.match(await primary.innerText(), /Guest/);
+    await focus.selectOption("role:host");
+    assert.equal(await primary.count(), 3);
+    await button(mobile ? "다음 담당 순서" : "Next assigned cue").click();
+    await focus.selectOption("role:prayer");
+    assert.equal(await primary.getAttribute("id"), "draft-cuePrayer");
+    assert.equal(await modal.locator('[data-focus="preparation"]').count(), 1);
+    assert.equal(await modal.locator('a,button[type="submit"]').count(), 0);
+    await page.keyboard.press("Escape");
+    await modal.waitFor({ state: "hidden" });
+    assert.equal(page.url(), base + path);
+    assert.ok(Math.abs(await page.evaluate(() => scrollY) - position) < 3);
+    assert.equal(await input.inputValue(), "Guest");
+    assert.deepEqual(writes, []);
+    page.once("dialog", dialog => dialog.accept());
+    await button(mobile ? "편집 취소" : "Cancel editing").click();
+    await form.waitFor({ state: "hidden" });
+    assert.equal(await page.getByRole("combobox").inputValue(), "");
+    assert.equal(await page.getByText("Guest", { exact: true }).count(), 0);
+  } finally {
+    page.off("request", record);
+  }
+}
+
 async function checkWorkspaceTabs(page) {
   for (const [view, first, last] of [
     ["calendar", "calendar-month", "calendar-list"],
@@ -372,6 +419,7 @@ await withRoutingServer(async () => {
         await checkReader(page, mobile);
         if (mobile) await checkDock(page);
         await checkWorkspaceTabs(page);
+        await checkCueDraftPreview(page, mobile);
         await checkPlannerRates(page);
         await checkAttendanceDeleteVisibility(page);
         await checkAttendanceByMember(page);
