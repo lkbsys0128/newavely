@@ -2,10 +2,10 @@
 import { TitleHelp } from "@/components/page-help-button";
 import { BulletinNotes } from "./member-space/notes";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { applicationQuestions } from "@/lib/sermon-applications";
 import { bulletinTabFromHash, bulletinTabHash } from "@/lib/bulletin-tabs";
-import { ChevronDown, ListOrdered, Megaphone, BookOpen, CalendarCheck, CalendarDays, Users, ExternalLink, Globe, SquarePlay, Camera, Network, HandHeart, NotebookPen } from "lucide-react";
+import { ChevronDown, ListOrdered, Megaphone, BookOpen, CalendarCheck, CalendarDays, Users, ExternalLink, Globe, SquarePlay, Camera, Network, HandHeart } from "lucide-react";
 import type { PublicLink } from "@/lib/public-links";
 import { bulletinLinks, bulletinLinkKind } from "@/lib/bulletin-links";
 import { PrayerPrepLink } from "./prayer-prep-link";
@@ -41,7 +41,6 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
   const englishSermonUrl = content.englishSermon?.text ? `/bulletin/sermon/${date}` : bulletinEnglishSermonUrl(content);
   const nextPrayerPerson = bulletinNextPrayerPerson(content, locale);
   const [selected, setSelected] = useState("");
-  const openApplications = useRef<(() => void) | null>(null);
   const applications = sections.find(section => section.title === "말씀노트")?.rows
     .filter(row => row.title.trim() === "적용하기" && row.body.trim())
     .map(row => ({ row, questions: applicationQuestions(row.body, translatedBulletinRow(row, "en").body) })) ?? [];
@@ -168,10 +167,7 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
           </details>;
         }
         return <div data-emphasis={editorialPreview && (isScripture || isSermon) ? "scripture" : undefined} className={`web-bulletin-row ${worshipRow || section.title === "섬기는 사람들" ? "web-bulletin-order" : ""}`} key={row.id}>
-          <div className="web-bulletin-row-heading"><h4>{rowTitle}</h4>{person}
-            {questions?.length ? <button type="button" className="mx-open-answers" aria-haspopup="dialog" aria-controls="sermon-notes"
-              onClick={() => openApplications.current?.()}><NotebookPen size={16} aria-hidden />{t("mxOpenNotes")}</button> : null}
-          </div>
+          <div className="web-bulletin-row-heading"><h4>{rowTitle}</h4>{person}</div>
           {contentBlock}
         </div>;
       })}</div>
@@ -182,7 +178,7 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
     </TabTransition>
     {viewer && sections.some(section => section.title === "말씀노트") && (
       <BulletinNotes key={date} viewer={viewer} date={date} active={current === "말씀노트"}
-        openApplications={openApplications} questions={prompts} sermon={sermon?.body} />
+        questions={prompts} sermon={sermon?.body} />
     )}
   </article>;
 }

@@ -1,8 +1,8 @@
 .announcements { min-width: 0; container-type: inline-size; }
 .bar, .bar > div, .tools, .actions, .caption { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .bar { flex-wrap: wrap; margin-bottom: 10px; }
-.bar strong { font-size: 21px; letter-spacing: -.035em; }
-.bar strong span { font-size: 15px; margin-left: 4px; color: var(--interaction-ink); }
+.bar strong { font-size: 18px; font-weight: 600; }
+.bar strong span { font-size: .8125rem; margin-left: 4px; color: var(--interaction-ink); }
 .bar > div { gap: 2px; flex-wrap: wrap; background: var(--interaction-hover); padding: 3px; border-radius: 11px; }
 .bar button, .tools button, .actions > button {
   display: inline-flex; align-items: center; justify-content: center; gap: 5px;
@@ -20,7 +20,7 @@
   .bar button { flex: 1 0 auto; }
 }
 .group + .group { margin-top: 28px; }
-.announcements .group h3 { font-size: 16px; margin: 0; }
+.announcements .group h3 { font-size: var(--bulletin-row-title, 1rem); font-weight: var(--font-weight-ui); margin: 0; }
 /* The opening poster spans the page. Finish an unpaired row at full width. */
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; gap: clamp(5px, 1.35cqi, 10px); }
 .grid .item:first-child, .grid .item:last-child:nth-child(even) { grid-column: 1/-1; }
@@ -45,9 +45,9 @@
 .upload { object-fit: contain; background: var(--interaction-hover); }
 .caption { gap: 14px; padding-top: 10px; }
 .caption > svg { color: var(--secondary-ink); flex: none; }
-.copy { display: grid; gap: 4px; }
-.copy strong { font-size: 18px; line-height: 1.45; letter-spacing: -.026em; }
-.lead { color: var(--secondary-ink); font-size: 15px; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.copy { display: grid; gap: 8px; }
+.copy strong { font-size: var(--bulletin-row-title, 1rem); font-weight: var(--font-weight-ui); line-height: 1.5; }
+.lead { color: var(--secondary-ink); font-size: var(--bulletin-row-body, .9375rem); font-weight: 400; line-height: 1.8; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .badge { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--interaction-ink); font-size: 13px; font-weight: var(--font-weight-ui); }
 .list .caption { padding: 16px 0; }
 .list .item + .item { border-top: 1px solid var(--line); }

@@ -5,6 +5,7 @@ import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { getRenderMemberRow } from "@/lib/supabase/current-member-row";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { bulletinBucket, bulletinSummary, canManageBulletin, validBulletinDate, type Bulletin } from "@/lib/bulletin";
+import { bulletinStaffForDate } from "@/lib/bulletin-content";
 import { BulletinPage } from "@/components/bulletin-page";
 import { seattleDate } from "@/lib/prayer-meetings";
 import { getPublicLinks, type PublicLink } from "@/lib/public-links";
@@ -56,6 +57,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       if (params.date && validBulletinDate(params.date)) {
         bulletin = history.find((item) => item.event_date === params.date)
           ?? (syncDate && (canEdit || access.includes("bulletin")) ? null : bulletin);
+      }
+      // Preview and edit the same proposed defaults. Published snapshots stay intact.
+      if (bulletin?.draft_content && bulletin.event_date.startsWith("2027-")) {
+        const { event_date, draft_content } = bulletin;
+        const sections = draft_content.sections.map(section => section.title === "섬기는 사람들"
+          ? { ...section, rows: bulletinStaffForDate(section.rows, event_date) } : section);
+        bulletin = { ...bulletin, draft_content: { ...draft_content, sections } };
       }
     }
     if (bulletin?.image_path && (canEdit || bulletin.event_date === latestDate)) {

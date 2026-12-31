@@ -71,8 +71,8 @@ export function formatBulletinTime(time: string, locale: "ko" | "en" = "ko") {
   if (label === time) return time;
   return label + (locale === "ko" ? " 예배" : " Worship");
 }
-export function newBulletinRow(title = ""): BulletinRow {
-  return { id: crypto.randomUUID(), title, body: "", person: "", url: "", image: "", standing: false };
+export function newBulletinRow(title = "", id: string = crypto.randomUUID()): BulletinRow {
+  return { id, title, body: "", person: "", url: "", image: "", standing: false };
 }
 export const congregationLabel = "다 함께";
 export function withCongregationLabel(row: BulletinRow): BulletinRow {
@@ -99,14 +99,49 @@ export function withWorshipLabels(row: BulletinRow): BulletinRow {
     ...(person ? { person: { source: row.person, value: person } } : {}),
   } });
 }
-export function emptyBulletinContent(): BulletinContent {
+
+// Snapshot of the six assigned small-group leaders for the 2027 edition.
+// No member lookup on the public reader. A saved roster remains editable.
+const leaderTitle = "청년 리더 · 순장";
+const leaders2027 = "김도현, 김우영, 김한솔\n이준혁, 이진혁, 최영민";
+const isLeaderRow = (row: BulletinRow) => row.title.replace(/[\s·]/g, "") === "청년리더순장";
+const isOldRoster = (person: string) =>
+  person.replace(/[\s/]/g, "") === "임주환,이진혁,이준혁,김도현형제안은지,강주은자매";
+
+export function bulletinStaffForDate(rows: BulletinRow[], date: string, creating = false) {
+  if (!date.startsWith("2027-")) {
+    // Changing the date of a new issue must not carry the 2027 default into another year.
+    return creating && date ? rows.filter(row => !(isLeaderRow(row) && row.person === leaders2027 && !row.body && !row.image && !row.url)) : rows;
+  }
+  const teamIndex = rows.findIndex(row => row.title.trim() === "팀장");
+  const leaders = rows.find(isLeaderRow);
+  const updated = rows.filter(row => row.title.trim() !== "팀장");
+  // Existing drafts are seeded only when the previous default is still present.
+  if (!leaders && (creating || teamIndex >= 0) && updated.length < 50) {
+    const row = newBulletinRow(leaderTitle, rows[teamIndex]?.id);
+    row.person = leaders2027;
+    row.en = { title: { source: leaderTitle, value: "Young Adult Leaders · Small Groups" } };
+    updated.splice(teamIndex >= 0 ? teamIndex : updated.length, 0, row);
+  } else if (leaders && isOldRoster(leaders.person)) {
+    // The translation helper ignores old text, but also remove it from the editor.
+    const en = { ...leaders.en };
+    delete en.person;
+    en.title ??= { source: leaders.title, value: "Young Adult Leaders · Small Groups" };
+    updated[updated.indexOf(leaders)] = { ...leaders, person: leaders2027, en };
+  }
+  return updated;
+}
+
+export function emptyBulletinContent(date = ""): BulletinContent {
   const people: Record<string, string> = {
     "인도": "이사야 목사", "말씀": "이사야 목사", "축도": "이사야 목사", "교회소식": "이사야 목사",
     "결단 찬양": congregationLabel, "파송 찬양": congregationLabel, "경배와 찬양": "뉴웨이브 찬양팀", "성경 봉독": "인도자",
-    "담당 교역자": "이사야 목사", "부장": "박덕우 장로, 이봉준 장로", "팀장": "김승환 집사",
+    "담당 교역자": "이사야 목사", "부장": "박덕우 장로, 이봉준 장로",
   };
-  return { time: "14:00", sections: bulletinSections.map((title, i) => ({ title, visible: true, rows:
-    (i === 0 ? ["환영 및 광고", "경배와 찬양", "기도", "성경 봉독", "말씀", "결단 찬양", "축도", "파송 찬양", "예배 후 광고"] : i === 4 ? ["담당 교역자", "부장", "팀장"] : []).map(name => withWorshipLabels({ ...newBulletinRow(name), person: people[name] ?? "", standing: ["경배와 찬양", "결단 찬양", "축도"].includes(name) })) })) };
+  const content = { time: "14:00", sections: bulletinSections.map((title, i) => ({ title, visible: true, rows:
+    (i === 0 ? ["환영 및 광고", "경배와 찬양", "기도", "성경 봉독", "말씀", "결단 찬양", "축도", "파송 찬양", "예배 후 광고"] : i === 4 ? ["담당 교역자", "부장"] : []).map(name => withWorshipLabels({ ...newBulletinRow(name), person: people[name] ?? "", standing: ["경배와 찬양", "결단 찬양", "축도"].includes(name) })) })) };
+  content.sections[4].rows = bulletinStaffForDate(content.sections[4].rows, date, true);
+  return content;
 }
 export function safeBulletinUrl(value: string, image = false) {
   if (!value) return "";
