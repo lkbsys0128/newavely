@@ -156,6 +156,11 @@ async function checkFieldAndSave(field) {
   });
 }
 
+// Read geometry after Chrome has applied the viewport and compact dialog styles.
+async function settleDialog(page) {
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
 async function checkOrderRotation(page, client) {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('[aria-labelledby="ads-phase-start"] button[aria-haspopup="dialog"]').tap();
@@ -172,8 +177,7 @@ async function checkOrderRotation(page, client) {
   ]) {
     await page.setViewportSize({ width, height });
     await client.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, bottom, left: side, right: side } });
-    // Chrome applies the new viewport and safe-area values on successive frames.
-    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await settleDialog(page);
     await rows.last().evaluate(el => el.scrollIntoView({ block: "nearest", behavior: "instant" }));
     const fits = await dialog.evaluate((el, edges) => {
       const bounds = el.getBoundingClientRect();
@@ -311,6 +315,7 @@ async function checkMobileActions(browser) {
         const dialog = page.locator('dialog[open][aria-labelledby="ads-dialog-title"]');
         const phase = dialog.locator("fieldset select");
         await phase.waitFor();
+        await settleDialog(page);
         // The footer must stay reachable without covering the scrolling fields.
         const save = dialog.locator('button[type="submit"][form]');
         const top = await save.evaluate(el => el.getBoundingClientRect().top);
