@@ -173,6 +173,10 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
   </>;
   const cancel = <button className={ui.textAction} type="button" disabled={pending}
     onClick={() => dialog.current?.close()}>{t("adsCancel")}</button>;
+  const panelFeedback = <>
+    {pending && <p role="status">{t("adsBusy")}</p>}
+    {error && <p className={ui.error} ref={feedback} role="alert">{t(error)}</p>}
+  </>;
   const serviceSummary = <p className={css.meta}>{date} · {count} · {t(source)}</p>;
   const approveButton = canApprove && <button type="button" className={ui.action} onClick={() => open("approve")}>
     <Check aria-hidden size={18} /><span className={ui.buttonLabel}>{t("adsConfirm")}</span>
@@ -267,7 +271,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
       {canApprove && rows.length > 2 && <div className={css.footer}>{serviceSummary}{approveButton}</div>}
     </section>
 
-    <dialog ref={dialog} className={ui.dialog} aria-labelledby="ads-dialog-title"
+    <dialog ref={dialog} className={ui.dialog} data-editing={panel==="edit" || undefined} aria-labelledby="ads-dialog-title"
       onCancel={e=>{if (running.current) e.preventDefault();}} onClose={()=>setPanel(undefined)}>
       {panel && <>
         <header><h2 id="ads-dialog-title" tabIndex={-1}>{t(label[panel])}</h2>
@@ -285,7 +289,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
             <button type="submit" className={ui.compactAction}><span className={ui.buttonLabel}>{t("adsDateOpen")}</span></button>
           </div>
         </form> : <>
-          {serviceSummary}
+          {panel!=="edit" && serviceSummary}
           {panel==="approve" && canApprove && <>
             <p>{t("adsImpact")}</p>
             <div className={ui.dialogActions}>{cancel}<button className={ui.action} disabled={pending} onClick={()=>commit("approve")}><span className={ui.buttonLabel}>{t("adsApprove")}</span></button></div>
@@ -306,46 +310,49 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
               <button className={ui.action} disabled={pending} onClick={()=>commit("save",rows.filter((_,at)=>index!==at))}><span className={ui.buttonLabel}>{t("adsDeleteNow")}</span></button></div>
           </>}
           {panel==="edit" && <>
-            {adding && <details className={css.templates} onToggle={e=>{if(e.currentTarget.open && templates===undefined)loadTemplates();}}>
-              <summary className={ui.textAction}>{t("adsUseSaved")}<ChevronDown size={16} aria-hidden /></summary>
-              <form onSubmit={e=>{e.preventDefault();loadTemplates();}}>
-                <input aria-label={t("adsSearch")} placeholder={t("adsSearch")} maxLength={120} value={query} onChange={e=>setQuery(e.target.value)}/>
-                <button className={ui.searchAction} disabled={pending} type="submit"><span className={ui.buttonLabel}>{t("adsSearchButton")}</span></button>
+            <div className={css.editBody}>
+              {serviceSummary}
+              {adding && <details className={css.templates} onToggle={e=>{if(e.currentTarget.open && templates===undefined)loadTemplates();}}>
+                <summary className={ui.textAction}>{t("adsUseSaved")}<ChevronDown size={16} aria-hidden /></summary>
+                <form onSubmit={e=>{e.preventDefault();loadTemplates();}}>
+                  <input aria-label={t("adsSearch")} placeholder={t("adsSearch")} maxLength={120} value={query} onChange={e=>setQuery(e.target.value)}/>
+                  <button className={ui.searchAction} disabled={pending} type="submit"><span className={ui.buttonLabel}>{t("adsSearchButton")}</span></button>
+                </form>
+                {archiveError && <p role="alert" className={ui.error}>{t("adsArchiveFailed")}</p>}
+                {archive && archive.omitted > 0 && <p className={css.meta}>{t("adsArchiveSkipped").replace("{count}", String(archive.omitted))}</p>}
+                {templates && choices.length===0 && <p>{t("adsNoTemplates")}</p>}
+                <div className={css.pickerList}>
+                  {templates && choices.map(choice=><button type="button" className={`${ui.textAction} ${css.templateChoice}`} key={choice.key} disabled={pending} onClick={e=>{
+                    changeRow({...choice.row}); setSelectedArchive(choice.source==="archive" ? choice.original : undefined); setArchiveReviewed(false);
+                    const picker=e.currentTarget.closest("details");
+                    picker?.removeAttribute("open"); picker?.querySelector("summary")?.focus();
+                  }}><span>{choice.row.title}</span><small>{[t(choice.source==="saved" ? "adsSavedTemplates" : "adsHistory"), choice.row.category,
+                    choice.source==="archive" ? choice.original.dates.filter(Boolean).join(" – ") : ""].filter(Boolean).join(" · ")}</small></button>)}
+                </div>
+              </details>}
+              <form id="ads-item-form" className={css.itemForm} onSubmit={e=>{e.preventDefault();if(changed)saveItem();}}>
+                {selectedArchive && <div className={css.meta}>
+                  <p>{t("adsArchiveHint")}</p>
+                  {(selectedArchive.dates.some(Boolean) || selectedArchive.originalLink) && <p>{t("adsArchiveOriginal")} · {[...selectedArchive.dates, selectedArchive.originalLink].filter(Boolean).join(" · ")}</p>}
+                </div>}
+                <AnnouncementFields row={row} disabled={pending} change={changeRow}/>
+                {selectedArchive && <label className={css.archiveReviewed}>
+                  <input type="checkbox" checked={archiveReviewed} disabled={pending} onChange={e=>setArchiveReviewed(e.target.checked)}/>{t("adsArchiveReview")}
+                </label>}
+                <label>{t("adsPosition")}<select disabled={pending} value={position} onChange={e=>setSelectedPosition(Number(e.target.value))}>
+                  {positions.map((slot,i)=><option key={slot} value={slot}>{i+1}</option>)}
+                </select></label>
+                {draftWarning}
               </form>
-              {archiveError && <p role="alert" className={ui.error}>{t("adsArchiveFailed")}</p>}
-              {archive && archive.omitted > 0 && <p className={css.meta}>{t("adsArchiveSkipped").replace("{count}", String(archive.omitted))}</p>}
-              {templates && choices.length===0 && <p>{t("adsNoTemplates")}</p>}
-              <div className={css.pickerList}>
-                {templates && choices.map(choice=><button type="button" className={`${ui.textAction} ${css.templateChoice}`} key={choice.key} disabled={pending} onClick={e=>{
-                  changeRow({...choice.row}); setSelectedArchive(choice.source==="archive" ? choice.original : undefined); setArchiveReviewed(false);
-                  const picker=e.currentTarget.closest("details");
-                  picker?.removeAttribute("open"); picker?.querySelector("summary")?.focus();
-                }}><span>{choice.row.title}</span><small>{[t(choice.source==="saved" ? "adsSavedTemplates" : "adsHistory"), choice.row.category,
-                  choice.source==="archive" ? choice.original.dates.filter(Boolean).join(" – ") : ""].filter(Boolean).join(" · ")}</small></button>)}
-              </div>
-            </details>}
-            <form className={css.itemForm} onSubmit={e=>{e.preventDefault();if(changed)saveItem();}}>
-              {selectedArchive && <div className={css.meta}>
-                <p>{t("adsArchiveHint")}</p>
-                {(selectedArchive.dates.some(Boolean) || selectedArchive.originalLink) && <p>{t("adsArchiveOriginal")} · {[...selectedArchive.dates, selectedArchive.originalLink].filter(Boolean).join(" · ")}</p>}
-              </div>}
-              <AnnouncementFields row={row} disabled={pending} change={changeRow}/>
-              {selectedArchive && <label className={css.archiveReviewed}>
-                <input type="checkbox" checked={archiveReviewed} disabled={pending} onChange={e=>setArchiveReviewed(e.target.checked)}/>{t("adsArchiveReview")}
-              </label>}
-              <label>{t("adsPosition")}<select disabled={pending} value={position} onChange={e=>setSelectedPosition(Number(e.target.value))}>
-                {positions.map((slot,i)=><option key={slot} value={slot}>{i+1}</option>)}
-              </select></label>
-              {draftWarning}
-              <div className={ui.dialogActions}>
-                {!adding && <button type="button" className={`${ui.textAction} ${ui.error} ${css.remove}`} disabled={pending} onClick={()=>{setError(undefined);setPanel("remove");dialog.current?.scrollTo(0,0);}}>{t("adsRemove")}</button>}
-                {cancel}<button type="submit" disabled={pending || !changed || Boolean(selectedArchive && !archiveReviewed)} className={ui.action}><span className={ui.buttonLabel}>{t("adsDraft")}</span></button>
-              </div>
-            </form>
+              {panelFeedback}
+            </div>
+            <div className={`${ui.dialogActions} ${css.editActions}`}>
+              {!adding && <button type="button" className={`${ui.textAction} ${ui.error} ${css.remove}`} disabled={pending} onClick={()=>{setError(undefined);setPanel("remove");dialog.current?.scrollTo(0,0);}}>{t("adsRemove")}</button>}
+              {cancel}<button type="submit" form="ads-item-form" disabled={pending || !changed || Boolean(selectedArchive && !archiveReviewed)} className={ui.action}><span className={ui.buttonLabel}>{t("adsDraft")}</span></button>
+            </div>
           </>}
         </>}
-        {pending && <p role="status">{t("adsBusy")}</p>}
-        {error && <p className={ui.error} ref={feedback} role="alert">{t(error)}</p>}
+        {panel!=="edit" && panelFeedback}
       </>}
     </dialog>
   </div>;
