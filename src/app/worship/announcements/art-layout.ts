@@ -15,7 +15,11 @@ export function artRegions(slide: Slide, art: Artwork, large: boolean) {
   const titleH = tall ? 270 : 175;
   const titleY = y - (large ? 55 : 12);
   const bodyTop = titleY + titleH / 2 + 22;
-  const bodyH = Math.min(large ? 364 : high ? 190 : 264, 995 - bodyTop);
+  // Keep short copy close to the heading, especially above the hands and
+  // walking figures in 039 and 058. Longer copy retains its wrapping room.
+  const short = !/[\r\n]/.test(slide.body) && slide.body.length * 54 <= width;
+  const compact = art.y <= 25 ? 90 : high ? 120 : 158;
+  const bodyH = Math.min(large ? 364 : short ? compact : high ? 190 : 264, 995 - bodyTop);
   // The ticket has two preprinted fields. Neither text nor the decoration
   // can cross the perforation or the rules at 45% and 82% of the image.
   if (art.id === 86) {

@@ -115,3 +115,13 @@ test("concurrent canvases share a decode and recently used art survives eviction
   await renderId(6);
   assert.equal(seen.length,8);
 });
+
+test("short captions stay above the raised hands and walking figures",()=>{
+  const { artRegions }=load(root+"art-layout.ts");
+  for(const id of [39,58]) {
+    const art=getArt(id);
+    const {boxes}=artRegions({...seed,title:art.subject,body:"함께할 수 있는 사역을 알려주세요"},art,false);
+    const body=boxes.at(-1);
+    assert(body.y+body.height/2 < 470);
+  }
+});
