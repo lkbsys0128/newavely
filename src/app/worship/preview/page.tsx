@@ -9,6 +9,7 @@ import { parseWorshipTask, parseWorshipTeam, worshipHref, type WorshipPreviewPar
 import type { Notice } from "@/lib/worship-materials";
 import { DutyReader } from "../duty-reader";
 import { WorshipBoard } from "../worship-board";
+import { cueItemIds } from "@/lib/worship-cue";
 import { CueSheet } from "../cue/cue-sheet";
 import { emptyWorshipSong, type WorshipMusicPlan } from "@/lib/worship-music";
 import { splitWorshipFlow, worshipPartTone } from "@/lib/worship-song-flow";
@@ -31,7 +32,7 @@ const exampleSongs = [
 }));
 
 export default async function Preview({ searchParams }: { searchParams: Promise<{
-  cue?: string; ready?: string;
+  cue?: string; ready?: string; assignee?: string;
   view?: string; draft?: string; partial?: string; changed?: string; first?: string; wrongWeek?: string; pending?: string; date?: string; team?: string; task?: string;
 }> }) {
   if (process.env.NODE_ENV !== "development" && process.env.VERCEL_ENV !== "preview") notFound();
@@ -143,7 +144,12 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
     const missing = params.draft==="1";
     return <main className="main-content"><CueSheet canEditPrayer={week.canBulletin} key={day} preview={previewParams} initial={{
       day, current, early:false, team:scoped, time:"14:00", draft:missing,
-      cueSettings: { version:0, editable:week.editor, edits:{} },
+      cueSettings: { version:0, editable:week.editor, edits:params.assignee==="1" ? {
+        layout: [...cueItemIds.slice(0,3), {
+          id:"custom-f438fd8e-2e89-434c-a46d-16212d4d16f5", title:"새가족 간증", assignee:"person:김은서",
+          seconds:180, mic:"W-18", note:"사회자 소개 후 무대로 올라와 주세요.",
+        }, ...cueItemIds.slice(3)],
+      } : {} },
       host:missing ? undefined : "정유진", prayer:missing ? undefined : "이하람",
       order:missing ? undefined : [{title:"축도", person:"김하늘 목사"}],
       sermon:missing ? undefined : {title:"세상의 빛", passage:"마태복음 5:14-16", preacher:"김하늘 목사"},

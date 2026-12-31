@@ -3,7 +3,7 @@
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { isSunday } from "@/lib/weekly-worship";
 import { z } from "zod";
-import { cueCustomId, cueItemIds, cueLayoutLimit, type CueSettings, type CueSources } from "@/lib/worship-cue";
+import { cueCustomId, cueItemIds, cueLayoutLimit, validCueAssignee, type CueSettings, type CueSources } from "@/lib/worship-cue";
 import { announcements } from "@/lib/worship-sources";
 import { worshipTaskProgress } from "@/lib/worship-progress";
 
@@ -49,7 +49,8 @@ const rowEdit = z.object({
 }).strict();
 const layoutItem = z.union([
   z.enum(cueItemIds),
-  rowEdit.extend({ id: z.string().regex(cueCustomId), title: z.string().trim().min(1).max(100) }),
+  rowEdit.extend({ id: z.string().regex(cueCustomId), title: z.string().trim().min(1).max(100),
+    assignee: z.string().refine(validCueAssignee).optional() }),
 ]);
 const editsInput = z.object({
   day: z.string().refine(isSunday),
