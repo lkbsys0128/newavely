@@ -136,3 +136,26 @@
 .audio small { font-size: .8125rem; line-height: 1.5; color: var(--secondary-ink); }
 .audio label small { margin-inline-start: auto; }
 .audio > small { display: block; margin-block-start: 4px; }
+
+/* Only the add/edit panel needs a persistent action row. */
+.workspace dialog[open][data-editing] {
+  --inset: max(18px, env(safe-area-inset-top), env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  max-height: calc(100vh - 2 * var(--inset));
+  max-height: calc(100dvh - 2 * var(--inset));
+  overflow: hidden;
+}
+.editBody {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-inline: -4px;
+  padding: 4px;
+  scroll-padding-block: 4px;
+}
+.workspace .editBody :is(input, select, textarea) { scroll-margin-block-end: 4px; }
+.workspace .editActions { margin-block-start: 8px; }
+@media (max-height: 500px) {
+  .workspace dialog[open][data-editing] { padding-block: 8px 12px; }
+}
