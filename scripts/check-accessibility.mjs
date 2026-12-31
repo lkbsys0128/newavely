@@ -199,6 +199,40 @@ async function checkMobileActions(browser) {
     await page.locator("#page-help:modal").waitFor();
     await page.keyboard.press("Escape");
     if (!await desktopHelp.evaluate(button => document.activeElement === button)) throw new Error("Help lost focus on close");
+
+    await client.send("Emulation.setSafeAreaInsetsOverride", { insets: {} });
+    await page.goto(base + "/worship/preview/announcements");
+    await page.locator("#ads-phase-end:visible").waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    for (const [width, height] of [[320, 568], [375, 667], [568, 320]]) {
+      await page.setViewportSize({ width, height });
+      for (const trigger of ["#ads-list-title + button", 'section[aria-labelledby="ads-phase-end"] li > button']) {
+        await page.locator(trigger + ":visible").tap();
+        const dialog = page.locator('dialog[open][aria-labelledby="ads-dialog-title"]');
+        const phase = dialog.locator("fieldset select");
+        await phase.waitFor();
+        // The footer must stay reachable without covering the scrolling fields.
+        const save = dialog.locator('button[type="submit"][form]');
+        const top = await save.evaluate(el => el.getBoundingClientRect().top);
+        const separated = await save.evaluate(button => {
+          const body = button.form?.parentElement;
+          return body && body.scrollWidth <= body.clientWidth &&
+            body.getBoundingClientRect().bottom <= button.parentElement.getBoundingClientRect().top;
+        });
+        if (!separated) throw new Error("No separate scrolling area for announcement fields at " + width);
+        for (const field of [dialog.locator("fieldset input").first(), phase, dialog.locator("select").last(), dialog.locator("fieldset label:has(input[type=checkbox])").last()]) {
+          await checkTarget(field, "announcement field");
+          const fixed = await save.evaluate((el, y) => {
+            const rect = el.getBoundingClientRect();
+            return Math.abs(rect.top - y) < 1 && rect.bottom <= innerHeight &&
+              el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+          }, top);
+          if (!fixed) throw new Error("Announcement actions obscure fields at " + width);
+        }
+        await page.keyboard.press("Escape");
+        await dialog.waitFor({ state: "hidden" });
+      }
+    }
     if (errors.length) throw new Error(errors.join("\n"));
   } finally {
     await page.close();
