@@ -63,7 +63,7 @@ test("canvas layout keeps manual line breaks and blocks overflow instead of hidi
   assert.deepEqual(wrap("가나다라마바사",4,s=>s.length,2),["가나다라","마바사"]);
   for (const theme of Object.keys(themes)) {
     const slide = { title:"환영합니다", body:"첫 줄\n둘째 줄", theme, url:"" };
-    assert.deepEqual(layout(ctx,slide).copy.lines,["첫 줄","둘째 줄"]);
+    assert.deepEqual(layout(ctx,slide).parts.flatMap(p=>p.positions.map(v=>v.line)).slice(-2),["첫 줄","둘째 줄"]);
     assert.equal(drawSlide(ctx,{ ...slide,body:"가".repeat(600) }),false);
     assert.equal(layout(ctx,{ ...slide,title:" " }),null);
     assert.throws(()=>drawSlide(ctx,{ ...slide, url:"https://example.org" }),/asset/);
@@ -90,4 +90,47 @@ test("export checks the current user's permission and exact approved Sunday edit
   assert.equal(await check(day,3),"denied");
   assert.equal(await check("bad",3),"denied");
   assert.equal(reads,3);
+});
+
+test("design follows the subject across weeks, not phase or index", () => {
+  const { prepareSlides, screenSlide, themes, slideFonts } = run("slide-design", {});
+  const rows = ["예배팀의 마지막 인사", "새로운 순 배정", "뉴웨이브 MT", "송구영신예배",
+    "새가족 환영", "새가족 등록 안내", "예배 환영"].map(title => Object.freeze({
+    title, category: "", phase: "start", body: "안내", url: "",
+  }));
+  const originals = prepareSlides(rows);
+  const deck = originals.map(screenSlide);
+  assert.deepEqual(deck.map(s=>themes[s.theme][0].slice(0,2)), ["7A","6A","5C","4A","3C","2B","1A"]);
+  assert.equal(deck[6].title, "Welcome");
+  assert.equal(deck[2].title, "NEWAVE MT");
+  assert.equal(originals[6].title, "예배 환영");
+  assert.equal(originals[2].title, "뉴웨이브 MT");
+  assert.equal(originals[4].review, true);
+  assert.equal(screenSlide({...originals[6], title:"우리의 예배 환영"}).title, "우리의 예배 환영");
+  assert.deepEqual(slideFonts("notice"), ["600 64px NWBody"]);
+  for (const theme of deck.map(s=>s.theme)) {
+    const file = readFileSync("public/newave/slides/" + theme + ".webp");
+    assert.equal(file.toString("ascii",8,12), "WEBP");
+  }
+});
+
+test("the same type size is used for every guest and event facts come from the input", () => {
+  const { layout } = run("slide-design", {});
+  const ctx = { font:"", measureText(s) { return {width:Array.from(s).length * parseInt(this.font.match(/(\d+)px/)[1])}; } };
+  const slide = {title:"새가족 환영",body:"등록 명단\n(가나다, 라마바, 사아자)",theme:"flowers",url:""};
+  const parts = layout(ctx,slide).parts;
+  assert.deepEqual(parts.at(-1).positions.map(p=>p.line), ["가나다","라마바","사아자"]);
+  assert.deepEqual(parts[0].positions.map(p=>p.line), ["새가족 환영","등록 명단"]);
+  const night = layout(ctx,{...slide,title:"특별 기도회",theme:"night",body:"3월 4일 저녁 8시"});
+  assert.deepEqual(night.parts.flatMap(p=>p.positions.map(v=>v.line)), ["Prayer","특별 기도회","3월 4일","저녁 8시"]);
+  const trip = layout(ctx,{...slide,title:"봄 캠프",theme:"trip",body:"5월 1일\n신청 안내",url:"https://example.org/"});
+  assert.ok(trip.parts.at(-1).positions[0].x < trip.qr[0]);
+  assert.equal(layout(ctx,{...slide,body:Array(30).fill("가나다").join(",")}),null);
+});
+
+test("a two-line farewell keeps the closing phrase together", () => {
+  const { layout } = run("slide-design", {});
+  const ctx = { font:"", measureText(s) { return {width: Array.from(s).length * parseInt(this.font.match(/(\d+)px/)[1]) * .85}; } };
+  const block = layout(ctx, { theme:"letter", title:"예배팀의 마지막 인사", body:"감사합니다", url:"" });
+  assert.deepEqual(block.parts[1].positions.map(p=>p.line), ["예배팀의","마지막 인사"]);
 });

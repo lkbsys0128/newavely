@@ -1,16 +1,27 @@
 "use client";
+import "./slide-fonts.module.css";
 
 import { useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { useLanguage } from "@/components/language-provider";
 import type { SlideProps } from "./approved-slides";
 import { checkSlideApproval } from "./slide-action";
-import { drawSlide, needsArt, needsReview, prepareSlides, themes, type Slide, type Theme } from "./slide-design";
+import { drawSlide, needsArt, needsReview, prepareSlides, screenSlide, slideFonts, themes, type Slide, type Theme } from "./slide-design";
 import { pngZip } from "./slide-files";
 import ui from "./announcement-ui.module.css";
 import css from "./slide-output.module.css";
 
-let art: Promise<HTMLImageElement> | undefined;
+const artwork = new Map<Theme, Promise<HTMLImageElement>>();
+function background(theme: Theme) {
+  if (!needsArt(theme)) return;
+  if (!artwork.has(theme)) {
+    artwork.set(theme, loadImage("/newave/slides/" + theme + ".webp").catch(error => {
+      artwork.delete(theme);
+      throw error;
+    }));
+  }
+  return artwork.get(theme);
+}
 function loadImage(source: string) {
   const image = new Image();
   image.src = source;
@@ -20,12 +31,13 @@ function loadImage(source: string) {
 async function render(canvas: HTMLCanvasElement, slide: Slide, symbol?: SVGSVGElement | null) {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw Error("canvas");
-  const sheet = needsArt(slide.theme)
-    ? await (art ??= loadImage("/newave/community.webp").catch(error => { art = undefined; throw error; }))
-    : undefined;
+  const [sheet, ...fonts] = await Promise.all([
+    background(slide.theme),
+    ...slideFonts(slide.theme).map(face => document.fonts.load(face)),
+  ]);
+  if (fonts.some(loaded => !loaded.length)) throw Error("font");
   const code = symbol && slide.url ? await loadImage("data:image/svg+xml;charset=utf-8," +
     encodeURIComponent(new XMLSerializer().serializeToString(symbol))) : undefined;
-  await document.fonts.ready;
   return drawSlide(ctx, slide, sheet, code);
 }
 
@@ -42,11 +54,22 @@ function save(file: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 60000);
 }
 
+const hints: Record<Theme, [string, string]> = {
+  sky: ["짧은 환영 인사를 중앙에 배치합니다.", "Keep the centered welcome short."],
+  desk: ["첫 줄에 이동할 장소를, 다음 줄에 세부 안내를 적으세요.", "Put directions first and details on the following lines."],
+  flowers: ["이름을 쉼표나 줄바꿈으로 구분하면 같은 크기로 표시합니다.", "Separate Korean names with commas or line breaks for equal sizing."],
+  night: ["첫 줄에는 날짜를, 다음 줄에는 시간과 장소를 적으세요.", "Put the date first, then time and venue on the next line."],
+  trip: ["첫 줄에 일정과 장소를, 다음 줄에 신청 방법을 적으세요.", "Put dates and venue first, then sign-up details on a new line."],
+  group: ["첫 줄에 가장 중요한 변경 사항을 적으세요.", "Put the most important change on the first line."],
+  letter: ["개인 사정은 빼고 감사 인사를 짧게 적으세요.", "Keep the thank-you short and omit private details."],
+  notice: ["제목과 안내를 짧게 적으세요.", "Use a short heading and message."],
+};
+
 export default function SlideStudio({ day, revision, rows }: SlideProps) {
   const { t, locale } = useLanguage();
   const ko = locale === "ko";
   const [original] = useState(() => prepareSlides(rows));
-  const [slides, setSlides] = useState(original);
+  const [slides, setSlides] = useState(() => original.map(screenSlide));
   const [position, setPosition] = useState(0);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
@@ -84,7 +107,7 @@ export default function SlideStudio({ day, revision, rows }: SlideProps) {
     setSlides(previous => previous.map((slide,i) => {
       if (i !== position) return slide;
       const next = { ...slide, checked: false, ...patch };
-      return { ...next, review: original[i].review || needsReview(next.title, next.body) };
+      return { ...next, review: original[i].review || next.theme === "flowers" || needsReview(next.title, next.body) };
     }));
   }
 
@@ -163,6 +186,7 @@ export default function SlideStudio({ day, revision, rows }: SlideProps) {
       <label>{ko ? "화면 제목" : "Slide title"}
         <input value={current.title} maxLength={120} onChange={e => edit({ title: e.target.value })} />
       </label>
+      <p className={css.wide}>{hints[current.theme][ko ? 0 : 1]}</p>
       <label className={css.wide}>{ko ? "화면 본문" : "Slide copy"}
         <textarea rows={3} value={current.body} onChange={e => edit({ body: e.target.value })} />
       </label>

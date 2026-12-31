@@ -1,13 +1,13 @@
 import type { AnnouncementRow } from "@/lib/announcements";
 
 export const themes = {
-  sky: ["예배 환영 · 하늘", "Welcome · Sky"],
-  desk: ["새가족 안내 · 웰컴팀", "Information · Welcome team"],
-  flowers: ["새가족 환영 · 꽃다발", "Greeting · Flowers"],
-  night: ["예배 · 십자가", "Worship · Cross"],
-  group: ["순 모임 · 테이블", "Groups · Table"],
-  trip: ["MT · 캠프", "Retreat · Camp"],
-  letter: ["감사 · 편지", "Thanks · Letter"],
+  sky: ["1A · 예배 환영 · 하늘", "1A · Welcome · Sky"],
+  desk: ["2B · 새가족 안내 · 웰컴팀", "2B · Information · Welcome team"],
+  flowers: ["3C · 새가족 환영 · 입체 꽃", "3C · Greeting · Flowers"],
+  night: ["4A · 예배 · 노을", "4A · Worship · Cross"],
+  trip: ["5C · MT · 여행 가방", "5C · Retreat · Duffel"],
+  group: ["6A · 순 모임 · 식탁", "6A · Groups · Table"],
+  letter: ["7A · 감사 · 바다", "7A · Thanks · Sea"],
   notice: ["일반 안내 · 파도", "Notice · Wave"],
 } as const;
 export type Theme = keyof typeof themes;
@@ -22,11 +22,11 @@ export function suggest(title: string, category = ""): Theme {
     if (/만찬/.test(s)) return "group";
     return /환영|소개|수료|welcome/.test(s) ? "flowers" : "desk";
   }
-  if (/송별|인사드|팀장.*인사|감사인사|축복|farewell/.test(s)) return "letter";
+  if (/송별|마지막인사|인사드|팀장.*인사|감사인사|축복|farewell/.test(s)) return "letter";
   if (/예배환영|환영인사|welcometo|^환영|^welcome/.test(s)) return "sky";
-  if (/기도회|예배|송구영신|성찬|부활절|worship|prayer/.test(s)) return "night";
   if (/순배정|순편성|순모임|친교|소그룹|smallgroup/.test(s)) return "group";
   if (/mt|수련회|수양회|캠프|아웃팅|retreat/.test(s)) return "trip";
+  if (/기도회|예배|송구영신|성찬|부활절|worship|prayer/.test(s)) return "night";
   if (/생일|축하|결혼|birthday/.test(s)) return "flowers";
   if (/감사|간식|thanks/.test(s)) return "letter";
   return "notice";
@@ -46,12 +46,15 @@ export function needsReview(title: string, body: string) {
 
 export function prepareSlides(rows: AnnouncementRow[]): Slide[] {
   return (["start", "end"] as const).flatMap(phase =>
-    rows.filter(row => row.phase === phase).map(row => ({
-      phase, title: row.title, body: row.body, theme: suggest(row.title, row.category),
-      url: qrTarget(row.url),
-      review: !!row.url || needsReview(row.title, row.body),
-      checked: false,
-    })));
+    rows.filter(row => row.phase === phase).map(row => {
+      const theme = suggest(row.title, row.category);
+      return {
+        phase, title: row.title, body: row.body, theme,
+        url: qrTarget(row.url),
+        review: !!row.url || needsReview(row.title, row.body) || theme === "flowers",
+        checked: false,
+      };
+    }));
 }
 
 export function wrap(text: string, width: number, measure: (value: string) => number, limit: number) {
@@ -80,139 +83,222 @@ export function wrap(text: string, width: number, measure: (value: string) => nu
 }
 
 type Context = CanvasRenderingContext2D;
-const sans = '"Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", sans-serif';
-const serif = '"Nanum Myeongjo", "AppleMyungjo", "Batang", "Noto Serif CJK KR", serif';
 
-function fit(ctx: Context, text: string, width: number, height: number, max: number, min: number, count: number, family: string, weight: number) {
-  for (let size = max; size >= min; size -= 4) {
-    const font = weight + " " + size + "px " + family;
-    ctx.font = font;
-    const lines = wrap(text, width, value => ctx.measureText(value).width, count);
-    const step = Math.round(size * 1.38);
-    if (lines && step * lines.length <= height) return { lines, font, step, height: step * lines.length };
+// The template follows the subject, never the position in a particular week's list.
+const faces = {
+  body: "600", bold: "800", serif: "800", round: "400", italic: "italic 400", poster: "900",
+};
+const families = {
+  body: "NWBody", bold: "NWBody", serif: "NWSerif", round: "NWRound", italic: "NWItalic", poster: "NWPoster",
+};
+type Face = keyof typeof faces;
+const font = (face: Face, size: number) => faces[face] + " " + size + "px " + families[face];
+const extraFace: Partial<Record<Theme, Face[]>> = {
+  sky: ["italic"], desk: ["round"], night: ["italic", "serif"],
+  trip: ["poster"], group: ["italic","serif"], letter: ["italic","serif"],
+};
+export function slideFonts(theme: Theme) {
+  return ["body" as const, ...(extraFace[theme] ?? [])].map(face => font(face, 64));
+}
+export function needsArt(theme: Theme) { return theme !== "notice"; }
+
+export function screenSlide(slide: Slide): Slide {
+  const title = slide.title.trim();
+  if (slide.theme === "sky" && /^예배\s*환영$/.test(title)) return { ...slide, title: "Welcome" };
+  if (slide.theme === "trip" && /^뉴웨이브\s*MT$/i.test(title)) return { ...slide, title: "NEWAVE MT" };
+  return slide;
+}
+
+const cream = "#fffbee", pine = "#104938", navy = "#0b1a59";
+type Region = {
+  text: string; x: number; y: number; width: number; height: number;
+  max: number; min: number; face: Face; color: string; tracking: number; centered: boolean;
+};
+
+// Coordinates are optical centers on a 1920 × 1080 artboard. Use separate boxes for
+// the key fact and supporting details so one long line cannot displace the other.
+function regions({ theme, title, body, url }: Slide) {
+  const boxes: Region[] = [];
+  function add(text: string, x: number, y: number, width: number, height: number,
+    max: number, min: number, face: Face, color: string, tracking = -.035, centered = false) {
+    if (text) boxes.push({ text, x, y, width, height, max, min, face, color, tracking, centered });
   }
-  return null;
+  const [first, ...rest] = body.trim().split(/\r?\n/);
+  const detail = rest.join("\n").trim();
+  let qr = [1536, 701, 282];
+  switch (theme) {
+    case "sky": {
+      const x = url ? 795 : 960, w = url ? 1320 : 1700;
+      add("NEWAVE   SUNDAY   SERVICE", x, 132, w, 72, 38, 36, "body", cream, .16, true);
+      const latin = /^[a-z '!]+$/i.test(title);
+      add(title, x, 396, w, 425, latin ? 355 : 182, 72, latin ? "italic" : "bold", "#fff3d2", -.047, true);
+      add(body, x, 677, w, 133, 66, 48, "body", cream, -.024, true);
+      break;
+    }
+    case "desk": {
+      qr = [110, 690, 288];
+      const greeting = /^(?:새가족|새신자)(?:등록)?(?:안내)?$/.test(title.replace(/\s/g, ""));
+      if (greeting) add(title, 881, 148, 935, 135, 66, 48, "bold", pine);
+      add(greeting ? "처음 오셨나요?" : title, 875, greeting ? 342 : 277, 963,
+        greeting ? 220 : 348, 151, 72, "round", pine, -.027);
+      add(first, 882, detail ? 567 : 704, 934, detail ? 205 : 474, 68, 48, "bold", "#9d2515");
+      add(detail, 882, 835, 934, 300, 61, 48, "body", pine);
+      break;
+    }
+    case "flowers": {
+      qr = [108, 701, 280];
+      const parts = body.trim().match(/^([\s\S]*?)\s*[(（]([가-힣,、·\s]+)[)）]$/);
+      const names = (parts?.[2] ?? body).trim().split(/[,、·\n]/).map(v => v.trim());
+      const list = names.every(n => /^[가-힣]{2,4}$/.test(n));
+      const intro = list && parts?.[1] ? title + "\n" + parts[1] : title;
+      add(intro, 1020, list ? 153 : 255, 811, list ? 188 : 360,
+        list ? 55 : 122, list ? 48 : 72, "bold", "#ffcae5", -.022);
+      add(list ? names.join("\n") : body, 1016, list ? 613 : 723, 813, list ? 716 : 517,
+        list ? 222 : 86, 48, "bold", "#ffefca", list ? .039 : -.032);
+      break;
+    }
+    case "night": {
+      const date = detail ? null : body.match(/^(\d{1,2}월\s*\d{1,2}일)\s+(.+)$/);
+      const sub = detail || date?.[2] || "";
+      add(/송구영신/.test(title) ? "New Year’s Eve" : /기도/.test(title) ? "Prayer" : "Worship",
+        115, 163, 1170, 140, 105, 72, "italic", "#ffcb95", -.015);
+      add(title, 103, 397, 1200, 292, 188, 72, "serif", cream, -.058);
+      add(date?.[1] ?? first, 115, sub ? 634 : 724, 1220, sub ? 158 : 333, 96, 48, "bold", "#ffe1ab");
+      add(sub, 115, 807, 1220, 183, 79, 48, "body", cream, -.022);
+      qr = [1350, 105, 282];
+      break;
+    }
+    case "trip": {
+      if (/^newave mt$/i.test(title.trim())) {
+        add("NEWAVE", 84, 210, 858, 269, 256, 96, "poster", navy, -.028);
+        add("MT", 84, 526, 784, 357, 432, 96, "poster", navy, -.033);
+      } else {
+        add(title, 90, 394, 855, 630, 226, 72, "bold", navy, -.05);
+      }
+      const end = url ? 1480 : 1820;
+      add(first, 96, 929, detail ? 810 : end - 96, 225, 94, 48, "bold", "#eeff9d", -.028);
+      add(detail, 953, 929, end - 953, 225, 61, 48, "body", cream);
+      qr = [1544, 739, 280];
+      break;
+    }
+    case "group": {
+      qr = [108, 700, 282];
+      const year = (title + " " + body).match(/\b20\d{2}(?=년)/)?.[0];
+      add(year || "Newave", 910, 155, 900, 154, 116, 72, "italic", "#455d3b", .005);
+      add(title, 905, 355, 906, 227, 130, 72, "serif", "#163e2b", -.061);
+      add(first, 911, detail ? 574 : 720, 913, detail ? 201 : 440, 82, 48, "bold", "#113b31", -.041);
+      add(detail, 912, 839, 910, 302, 61, 48, "body", "#183c2b");
+      break;
+    }
+    case "letter":
+      add("With gratitude", 113, 189, 1190, 180, 136, 72, "italic", "#ffe2ad", -.024);
+      add(title, 108, 515, 1090, 412, 145, 72, "serif", cream, -.055);
+      add(body, 117, 866, 1325, 250, 62, 48, "body", cream, -.028);
+      break;
+    case "notice":
+      add("Newave", 128, 144, 1100, 99, 60, 48, "bold", "#265294");
+      add(title, 128, 359, url ? 1290 : 1640, 302, 154, 72, "bold", "#163370");
+      add(body, 128, 686, url ? 1290 : 1640, 318, 76, 48, "body", "#265294");
+      break;
+  }
+  return { boxes, qr };
+}
+
+// Balance two-line display titles without moving a manual line break.
+function balance(text: string, lines: string[], measure: (s: string) => number) {
+  if (lines.length !== 2 || /[\r\n]/.test(text)) return lines;
+  let best = lines;
+  let widest = Math.max(...lines.map(measure));
+  for (const match of text.matchAll(/\s+/g)) {
+    const pair = [text.slice(0, match.index).trim(), text.slice(match.index).trim()];
+    const width = Math.max(...pair.map(measure));
+    if (pair.every(Boolean) && width < widest) {
+      best = pair;
+      widest = width;
+    }
+  }
+  return best;
+}
+
+function fit(ctx: Context, box: Region) {
+  const { text, width, height, face, min, tracking } = box;
+  for (let size = box.max; ; size = Math.max(min, size - 3)) {
+    const family = font(face, size) + ", NWBody, sans-serif";
+    const spacing = size * tracking + "px";
+    ctx.font = family;
+    ctx.letterSpacing = spacing;
+    const measure = (s: string) => {
+      const m = ctx.measureText(s);
+      return Math.max(m.width, (m.actualBoundingBoxLeft + m.actualBoundingBoxRight) || 0);
+    };
+    const step = Math.round(size * (tracking > 0 ? 1.15 : 1.34));
+    const wrapped = wrap(text, width, measure, 1 + Math.floor(height / step));
+    const lines = wrapped && face === "serif" ? balance(text, wrapped, measure) : wrapped;
+    if (lines && lines.every(line => measure(line) <= width)) {
+      const positions = lines.map((line, i) => {
+        const m = ctx.measureText(line);
+        const ink = m.actualBoundingBoxLeft + m.actualBoundingBoxRight || m.width;
+        const h = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent || size;
+        const dy = (i - (lines.length - 1) / 2) * step;
+        return {
+          line, fits: Math.abs(dy) * 2 + h <= height,
+          x: box.x + (m.actualBoundingBoxLeft || 0) - (box.centered ? ink / 2 : 0),
+          y: box.y + dy + ((m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) || 0) / 2,
+        };
+      });
+      if (positions.every(p => p.fits)) return { family, spacing, color: box.color, positions };
+    }
+    if (size === min) return null;
+  }
 }
 
 export function layout(ctx: Context, slide: Slide) {
-  const { title, body, theme, url } = slide;
+  const { title, body } = slide;
   if (!title.trim() || !body.trim() || title.length > 120 || body.length > 600) return null;
-  const centered = (theme === "sky" || theme === "letter") && !url;
-  const width = centered ? 1460 : url ? 1010 : theme === "night" ? 1210 : 1020;
-  const x = centered ? 960 : 128;
-  const height = centered || theme === "sky" || theme === "letter" ? 612 : 692;
-  const family = theme === "night" || theme === "letter" || theme === "sky" ? serif : sans;
-  const highlight = theme === "flowers" || theme === "letter";
-  for (let scale = 0; scale <= 6; scale++) {
-    const headline = fit(ctx, title, width, height - 120, (highlight ? 128 : 168) - scale * 12, 72, 3, family, 700);
-    if (!headline) continue;
-    const copy = fit(ctx, body, width, height - headline.height - 46, highlight ? 100 : 72, 48, 8, sans, highlight ? 700 : 500);
-    if (copy) {
-      const y = (theme === "sky" ? 474 : 535) - (headline.height + copy.height + 46) / 2;
-      return { headline, copy, x, y, centered };
-    }
+  const { boxes, qr } = regions(slide);
+  const parts = [];
+  for (const box of boxes) {
+    const fitted = fit(ctx, box);
+    if (!fitted) return null;
+    parts.push(fitted);
   }
-  return null;
+  return { parts, qr };
 }
 
-const palettes = {
-  desk: ["#fff1c4","#432812","#905219"], flowers: ["#ffebe9","#8e263a","#4b1c2b"],
-  group: ["#e6f8ee","#092f2b","#146954"], trip: ["#dfff5f","#101e40","#154794"],
-  sky: ["#215fb5","#ffffff","#ffffff"], night: ["#191d40","#fff5de","#ffdda8"],
-  letter: ["#efe6d6","#443224","#874634"], notice: ["#e5efff","#163370","#265294"],
-};
-const art = { desk:0, flowers:1, group:2, trip:3 };
-export function needsArt(theme: Theme) { return Object.prototype.hasOwnProperty.call(art, theme); }
-
-function background(ctx: Context, theme: Theme, withQR: boolean, sheet?: HTMLImageElement) {
-  const [base,,accent] = palettes[theme];
-  ctx.fillStyle = base;
+function wave(ctx: Context) {
+  ctx.fillStyle = "#e5efff";
   ctx.fillRect(0, 0, 1920, 1080);
-  function disc(x: number, y: number, radius: number, color: string) {
+  ["#adcbfc", "#5788de", "#224a9d"].forEach((color, i) => {
     ctx.fillStyle = color;
-    ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI*2); ctx.fill();
-  }
-  if (theme === "sky" || theme === "night") {
-    const sky = theme === "sky";
-    const g = ctx.createLinearGradient(0, 0, 0, 1080);
-    g.addColorStop(0, base); g.addColorStop(.72, sky ? "#3479c1" : "#323967");
-    g.addColorStop(1, sky ? "#abddfa" : "#ffb477");
-    ctx.fillStyle = g; ctx.fillRect(0,0,1920,1080);
-    if (sky) {
-      for (let i=0; i<3; i++) {
-        for (let k=0; k<17; k++) {
-          disc(k*135-90, 1030+i*85+Math.sin(k*1.7+i)*38,
-            124+Math.abs(k-8)*10, ["#a3cdf4","#d1e8ff","#fffaf0"][i]);
-        }
-      }
-    } else {
-      for (let i=1; i<82; i++) disc((i*113)%1920, (i*i*13)%810, i%3+1, "#ffefca66");
-      const glow=ctx.createRadialGradient(1550,580,0,1550,580,393);
-      glow.addColorStop(0,"#ffbb6655"); glow.addColorStop(1,"#ffbb6600");
-      ctx.fillStyle=glow; ctx.fillRect(1140,180,780,810);
-      ctx.fillStyle="#ffe7b5"; ctx.fillRect(1534,withQR ? 122 : 249,32,withQR ? 430 : 674); ctx.fillRect(1383,withQR ? 271 : 411,334,31);
-    }
-  }
-  if (theme === "night" || theme === "notice") {
-    for (let i=0;i<3;i++) {
-      ctx.fillStyle = (theme==="night"?["#434468","#2e3158","#151c39"]:["#adcbfc","#5788de","#224a9d"])[i];
-      ctx.beginPath(); ctx.moveTo(0,1000+i*36);
-      ctx.bezierCurveTo(900,1140-i*48,1360,672+i*100,1920,876+i*68);
-      ctx.lineTo(1920,1080); ctx.lineTo(0,1080); ctx.fill();
-    }
-  }
-  if (theme === "letter") {
-    ctx.fillStyle="#fffaf0"; ctx.fillRect(74,66,1772,948);
-    ctx.strokeStyle="#c3a985";ctx.lineWidth=2;ctx.strokeRect(94,86,1732,908);
-    for (const [x,y] of [[150,160],[1770,920]]) {
-      for (let k=0;k<6;k++) disc(x+Math.cos(k*Math.PI/3)*45,y+Math.sin(k*Math.PI/3)*45,34,"#da8c71");
-      disc(x,y,21,"#ffda86");
-    }
-  }
-  if (sheet && needsArt(theme)) {
-    const n=art[theme as keyof typeof art];
-    const s=sheet.width/2;
-    ctx.save();
-    const size=withQR ? 520 : 708;
-    const left=(withQR ? 1540 : 1525)-size/2;
-    const top=withQR ? 90 : 186;
-    if (theme === "trip") {
-      ctx.fillStyle="#ffffff";
-      ctx.beginPath();
-      ctx.roundRect(left-14,top-14,size+28,size+28,54);
-      ctx.fill();
-      ctx.clip();
-    } else {
-      ctx.globalCompositeOperation="multiply";
-    }
-    ctx.drawImage(sheet,(n%2)*s,Math.floor(n/2)*s,s,s,left,top,size,size);
-    ctx.restore();
-  }
-  ctx.fillStyle=accent;ctx.font="700 38px "+sans;ctx.textAlign="left";
-  if (theme==="letter") ctx.textAlign="center";
-  ctx.fillText("Newave",theme==="letter"?960:128,theme==="letter"?155:126);
+    ctx.beginPath();
+    ctx.moveTo(0, 1000 + i * 36);
+    ctx.bezierCurveTo(900, 1140 - i * 48, 1360, 752 + i * 100, 1920, 896 + i * 68);
+    ctx.lineTo(1920, 1080);
+    ctx.lineTo(0, 1080);
+    ctx.fill();
+  });
 }
 
 // The preview and PNG share this exact 1920 × 1080 drawing pass.
-export function drawSlide(ctx: Context, slide: Slide, sheet?: HTMLImageElement, qr?: CanvasImageSource) {
-  const block=layout(ctx,slide);
+export function drawSlide(ctx: Context, slide: Slide, art?: HTMLImageElement, qr?: CanvasImageSource) {
+  const block = layout(ctx, slide);
   if (!block) return false;
-  if ((needsArt(slide.theme) && !sheet) || (slide.url && !qr)) throw Error("asset");
-  const { headline,copy,x,y,centered }=block;
-  const [,ink,accent]=palettes[slide.theme];
+  if ((needsArt(slide.theme) && !art) || (slide.url && !qr)) throw Error("asset");
   ctx.save();
-  ctx.textBaseline="middle";
-  background(ctx,slide.theme,!!qr,sheet);
-  ctx.textAlign=centered?"center":"left";
-  function paint(part: typeof headline, top: number, color: string) {
-    ctx.font=part.font;ctx.fillStyle=color;
-    part.lines.forEach((line,i)=>ctx.fillText(line,x,top+(i+.5)*part.step));
+  if (art) ctx.drawImage(art, 0, 0, 1920, 1080);
+  else wave(ctx);
+  ctx.textBaseline = "alphabetic";
+  ctx.textAlign = "left";
+  for (const part of block.parts) {
+    ctx.font = part.family;
+    ctx.letterSpacing = part.spacing;
+    ctx.fillStyle = part.color;
+    for (const { line, x, y } of part.positions) ctx.fillText(line, x, y);
   }
-  paint(headline,y,ink);
-  paint(copy,y+headline.height+46,accent);
-  if (qr) {
-    ctx.imageSmoothingEnabled=false;
-    ctx.drawImage(qr,1380,670,320,320);
+  if (qr && slide.url) {
+    const [x, y, size] = block.qr;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(qr, x, y, size, size);
   }
   ctx.restore();
   return true;
