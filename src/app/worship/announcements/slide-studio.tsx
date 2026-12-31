@@ -28,7 +28,7 @@ function loadImage(source: string) {
   return image.decode().then(() => image);
 }
 
-async function render(canvas: HTMLCanvasElement, slide: Slide, symbol?: SVGSVGElement | null) {
+async function render(canvas: HTMLCanvasElement, slide: Slide, sanctuary: boolean, symbol?: SVGSVGElement | null) {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw Error("canvas");
   const [sheet, ...fonts] = await Promise.all([
@@ -38,7 +38,7 @@ async function render(canvas: HTMLCanvasElement, slide: Slide, symbol?: SVGSVGEl
   if (fonts.some(loaded => !loaded.length)) throw Error("font");
   const code = symbol && slide.url ? await loadImage("data:image/svg+xml;charset=utf-8," +
     encodeURIComponent(new XMLSerializer().serializeToString(symbol))) : undefined;
-  return drawSlide(ctx, slide, sheet, code);
+  return drawSlide(ctx, slide, sheet, code, sanctuary);
 }
 
 function png(canvas: HTMLCanvasElement) {
@@ -70,6 +70,7 @@ export default function SlideStudio({ day, revision, rows }: SlideProps) {
   const ko = locale === "ko";
   const [original] = useState(() => prepareSlides(rows));
   const [slides, setSlides] = useState(() => original.map(screenSlide));
+  const [sanctuary, setSanctuary] = useState(true);
   const [position, setPosition] = useState(0);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
@@ -79,7 +80,9 @@ export default function SlideStudio({ day, revision, rows }: SlideProps) {
   const codes = useRef<HTMLDivElement>(null);
   const exporting = useRef(false);
   const current = slides[position];
-  const tooLong = ko ? "화면에 맞도록 제목 또는 본문을 줄여 주세요." : "Shorten the title or body to fit the slide.";
+  const tooLong = sanctuary
+    ? (ko ? "큰 글씨로 읽을 수 있게 화면 문구를 줄여 주세요." : "Shorten the copy to keep it legible on the big screen.")
+    : ko ? "화면에 맞도록 제목 또는 본문을 줄여 주세요." : "Shorten the title or body to fit the slide.";
   const failure = ko ? "슬라이드를 만들 수 없어요. 연결을 확인하고 다시 시도하세요." : "Could not render. Check your connection and try again.";
 
   useEffect(() => {
@@ -90,7 +93,7 @@ export default function SlideStudio({ day, revision, rows }: SlideProps) {
     buffer.width = 1920;
     buffer.height = 1080;
     canvas.getContext("2d")?.clearRect(0, 0, 1920, 1080);
-    render(buffer, current, codes.current?.querySelector<SVGSVGElement>('[data-qr="'+position+'"] svg'))
+    render(buffer, current, sanctuary, codes.current?.querySelector<SVGSVGElement>('[data-qr="'+position+'"] svg'))
       .then(ok => {
         if (stale) return;
         if (ok) canvas.getContext("2d")?.drawImage(buffer, 0, 0);
@@ -98,7 +101,7 @@ export default function SlideStudio({ day, revision, rows }: SlideProps) {
       })
       .catch(() => { if (!stale) setFault("load"); });
     return () => { stale = true; };
-  }, [current, position, retry]);
+  }, [current, position, retry, sanctuary]);
 
   if (!current) return <p>{ko ? "제작할 시작·예배 후 광고가 없습니다." : "No opening or closing announcements."}</p>;
 
@@ -131,7 +134,7 @@ export default function SlideStudio({ day, revision, rows }: SlideProps) {
           setStatus(number + " · " + t("slideCheck"));
           return;
         }
-        const ok = await render(canvas, slide, codes.current?.querySelector<SVGSVGElement>('[data-qr="'+i+'"] svg'));
+        const ok = await render(canvas, slide, sanctuary, codes.current?.querySelector<SVGSVGElement>('[data-qr="'+i+'"] svg'));
         if (!ok) { setPosition(i); setStatus(number + " · " + tooLong); return; }
         const data = await (await png(canvas)).arrayBuffer();
         files.push({ name: number + "_" + slide.phase + ".png", data });
@@ -143,7 +146,7 @@ export default function SlideStudio({ day, revision, rows }: SlideProps) {
         return;
       }
       if (!mount?.isConnected) return;
-      const prefix = "Newave-" + day + "-r" + revision;
+      const prefix = "Newave-" + day + "-r" + revision + (sanctuary ? "-screen" : "");
       if (all) save(pngZip(files), prefix + ".zip");
       else save(new Blob([files[0].data], { type: "image/png" }), prefix + "-" + files[0].name);
       setStatus(ko ? "다운로드를 요청했어요." : "Download requested.");
@@ -166,6 +169,14 @@ export default function SlideStudio({ day, revision, rows }: SlideProps) {
       : "Slide edits last until you leave this page. Approved copy stays intact."}</p>
     <fieldset disabled={busy} className={css.controls}>
       <legend>{ko ? "슬라이드 편집" : "Edit slides"}</legend>
+      <label className={css.wide + " " + css.check}>
+        <input type="checkbox" checked={sanctuary} onChange={event => {
+          setSanctuary(event.target.checked);
+          setSlides(deck => deck.map(s => ({ ...s, checked: false })));
+          setStatus("");
+        }} />
+        {ko ? "예배당 큰 글씨 · 전체 슬라이드에 적용" : "Large text for projection · All slides"}
+      </label>
       <select aria-label={ko ? "광고 선택" : "Select announcement"} value={position}
         onChange={e => { setPosition(Number(e.target.value)); setStatus(""); }}>
         {slides.map((s,i) => <option key={i} value={i}>

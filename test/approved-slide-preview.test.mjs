@@ -134,3 +134,32 @@ test("a two-line farewell keeps the closing phrase together", () => {
   const block = layout(ctx, { theme:"letter", title:"예배팀의 마지막 인사", body:"감사합니다", url:"" });
   assert.deepEqual(block.parts[1].positions.map(p=>p.line), ["예배팀의","마지막 인사"]);
 });
+
+test("projection keeps all text and QR codes inside the screen and rejects oversized scripts", () => {
+  const { layout, themes } = run("slide-design", {});
+  const ctx = { font:"", measureText(s) {
+    const size = parseInt(this.font.match(/(\d+)px/)[1]);
+    const width = Array.from(s).length * size * .65;
+    return { width, actualBoundingBoxAscent: size * .7, actualBoundingBoxDescent: size * .2,
+      actualBoundingBoxLeft: 0, actualBoundingBoxRight: width };
+  } };
+  for (const theme of Object.keys(themes)) {
+    const slide = { theme, title:"안내", body:"첫 줄\n다음 줄", url:"https://example.org" };
+    const block = layout(ctx, slide, true);
+    assert.ok(block, theme);
+    const [x,y,size] = block.qr;
+    assert.ok(size >= 336 && x >= 115 && x+size <= 1805 && y >= 65 && y+size <= 990);
+    for (const part of block.parts) {
+      ctx.font = part.family;
+      assert.ok(parseInt(part.family.match(/(\d+)px/)[1]) >= 84);
+      for (const line of part.positions) {
+        const m = ctx.measureText(line.line);
+        const right = line.x+m.width, top = line.y-m.actualBoundingBoxAscent;
+        const bottom = line.y+m.actualBoundingBoxDescent;
+        assert.ok(line.x >= 115 && right <= 1805 && top >= 65 && bottom <= 990, theme);
+        assert.ok(right <= x || line.x >= x+size || top >= y+size || bottom <= y, theme);
+      }
+    }
+    assert.equal(layout(ctx,{...slide, body:"가".repeat(500)},true), null);
+  }
+});

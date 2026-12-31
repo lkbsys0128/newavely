@@ -115,6 +115,105 @@ type Region = {
   max: number; min: number; face: Face; color: string; tracking: number; centered: boolean;
 };
 
+function flowerCopy(title: string, body: string) {
+  const parts = body.trim().match(/^([\s\S]*?)\s*[(（]([가-힣,、·\s]+)[)）]$/);
+  const names = (parts?.[2] ?? body).trim().split(/[,、·\n]/).map(v => v.trim());
+  const list = names.every(n => /^[가-힣]{2,4}$/.test(n));
+  const intro = list && parts?.[1] ? title + "\n" + parts[1] : title;
+  return { intro, list, copy: list ? names.join("\n") : body };
+}
+
+// Large-screen output uses the same 16:9 artwork but reserves a clear border.
+// Never reduce a line below 84 px to squeeze a speaking script into the frame.
+function sanctuaryRegions({ theme, title, body, url }: Slide) {
+  const boxes: Region[] = [];
+  const [first, ...rest] = body.trim().split(/\r?\n/);
+  const detail = rest.join("\n").trim();
+  const white = "#ffffff";
+  let qr = [1460, 633, 336];
+  function add(text: string, x: number, y: number, width: number, height: number,
+    max: number, face: Face, color: string, min = 84, centered = false) {
+    if (text) boxes.push({ text, x, y, width, height, max, min, face, color, tracking: -.025, centered });
+  }
+  switch (theme) {
+    case "sky": {
+      const x = url ? 763 : 960, w = url ? 1260 : 1650;
+      const latin = /^[a-z '!]+$/i.test(title);
+      add(title, x, 333, w, 405, latin ? 365 : 186, latin ? "italic" : "bold", "#fff2c9", 110, true);
+      add(body, x, 679, w, 312, 112, "bold", white, 84, true);
+      break;
+    }
+    case "desk":
+    case "group": {
+      const desk = theme === "desk";
+      const x = desk ? 830 : 857, w = 1798 - x;
+      qr = [132, 628, 340];
+      add(title, x, 248, w, 297, desk ? 174 : 150, desk ? "round" : "serif", "#0b382a", 110);
+      add(first, x, detail ? 516 : 669, w, detail ? 250 : 480, desk ? 96 : 114, "bold", desk ? "#87200b" : "#10392c");
+      add(detail, x, 822, w, 287, 96, "bold", "#10392c");
+      break;
+    }
+    case "flowers": {
+      qr = [125, 628, 340];
+      const { intro, copy, list } = flowerCopy(title, body);
+      add(intro, 1040, 194, 755, 218, 120, "bold", "#ffdaec");
+      add(copy, 1040, 648, 755, 654, list ? 208 : 118, "bold", "#fff3cf");
+      if (list) boxes[boxes.length - 1].tracking = .025;
+      break;
+    }
+    case "night": {
+      qr = [1452, 100, 340];
+      const date = detail ? null : body.match(/^(\d{1,2}월\s*\d{1,2}일)\s+(.+)$/);
+      const sub = detail || date?.[2] || "";
+      add(title, 140, 283, 1270, 355, 204, "serif", white, 110);
+      add(date?.[1] ?? first, 140, sub ? 596 : 700, 1270, sub ? 202 : 409, 145, "bold", "#ffe09d");
+      add(sub, 140, 816, 1270, 218, 115, "bold", white);
+      break;
+    }
+    case "trip": {
+      qr = [1450, 621, 340];
+      if (/^newave mt$/i.test(title.trim())) {
+        add("NEWAVE", 124, 204, 829, 230, 232, "poster", navy, 110);
+        add("MT", 124, 510, 805, 365, 433, "poster", navy, 110);
+      } else {
+        add(title, 124, 396, 837, 587, 220, "bold", navy, 110);
+      }
+      const end = url ? 1400 : 1795;
+      const split = url ? 811 : 966;
+      add(first, 124, 869, detail ? split - 169 : end - 124, 232, 116, "bold", "#eeff9d");
+      add(detail, split, 869, end - split, 232, 102, "bold", white);
+      break;
+    }
+    case "letter":
+      add("With gratitude", 137, 165, 1200, 167, 132, "italic", "#ffe2ad");
+      add(title, 137, 473, 1240, 399, 160, "serif", white, 110);
+      add(body, 137, 836, 1255, 258, 105, "bold", white);
+      break;
+    case "notice":
+      add(title, 138, 274, url ? 1260 : 1644, 329, 176, "bold", "#102c62", 110);
+      add(body, 138, 648, url ? 1260 : 1644, 384, 114, "bold", "#163370");
+      break;
+  }
+  return { boxes, qr };
+}
+
+function projectionContrast(ctx: Context, theme: Theme, art?: HTMLImageElement) {
+  if (theme === "trip" && art) {
+    // Lift the artwork with its band so the bag stays clear of the information.
+    ctx.drawImage(art, 0, 0, 1920, 780, 0, 0, 1920, 716);
+    ctx.fillStyle = navy;
+    ctx.fillRect(0, 716, 1920, 364);
+  } else if (theme === "sky" || theme === "night" || theme === "letter") {
+    const sky = theme === "sky";
+    const shade = ctx.createLinearGradient(0, 0, sky ? 0 : 1850, sky ? 1080 : 0);
+    shade.addColorStop(0, sky ? "#051e4938" : "#04132796");
+    shade.addColorStop(.70, sky ? "#051e4999" : "#04132780");
+    shade.addColorStop(1, "#04132700");
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 0, 1920, 1080);
+  }
+}
+
 // Coordinates are optical centers on a 1920 × 1080 artboard. Use separate boxes for
 // the key fact and supporting details so one long line cannot displace the other.
 function regions({ theme, title, body, url }: Slide) {
@@ -147,13 +246,10 @@ function regions({ theme, title, body, url }: Slide) {
     }
     case "flowers": {
       qr = [108, 701, 280];
-      const parts = body.trim().match(/^([\s\S]*?)\s*[(（]([가-힣,、·\s]+)[)）]$/);
-      const names = (parts?.[2] ?? body).trim().split(/[,、·\n]/).map(v => v.trim());
-      const list = names.every(n => /^[가-힣]{2,4}$/.test(n));
-      const intro = list && parts?.[1] ? title + "\n" + parts[1] : title;
+      const { intro, copy, list } = flowerCopy(title, body);
       add(intro, 1020, list ? 153 : 255, 811, list ? 188 : 360,
         list ? 55 : 122, list ? 48 : 72, "bold", "#ffcae5", -.022);
-      add(list ? names.join("\n") : body, 1016, list ? 613 : 723, 813, list ? 716 : 517,
+      add(copy, 1016, list ? 613 : 723, 813, list ? 716 : 517,
         list ? 222 : 86, 48, "bold", "#ffefca", list ? .039 : -.032);
       break;
     }
@@ -233,7 +329,7 @@ function fit(ctx: Context, box: Region) {
     };
     const step = Math.round(size * (tracking > 0 ? 1.15 : 1.34));
     const wrapped = wrap(text, width, measure, 1 + Math.floor(height / step));
-    const lines = wrapped && face === "serif" ? balance(text, wrapped, measure) : wrapped;
+    const lines = wrapped && (face === "serif" || box.min >= 84) ? balance(text, wrapped, measure) : wrapped;
     if (lines && lines.every(line => measure(line) <= width)) {
       const positions = lines.map((line, i) => {
         const m = ctx.measureText(line);
@@ -252,10 +348,10 @@ function fit(ctx: Context, box: Region) {
   }
 }
 
-export function layout(ctx: Context, slide: Slide) {
+export function layout(ctx: Context, slide: Slide, sanctuary = false) {
   const { title, body } = slide;
   if (!title.trim() || !body.trim() || title.length > 120 || body.length > 600) return null;
-  const { boxes, qr } = regions(slide);
+  const { boxes, qr } = sanctuary ? sanctuaryRegions(slide) : regions(slide);
   const parts = [];
   for (const box of boxes) {
     const fitted = fit(ctx, box);
@@ -280,13 +376,14 @@ function wave(ctx: Context) {
 }
 
 // The preview and PNG share this exact 1920 × 1080 drawing pass.
-export function drawSlide(ctx: Context, slide: Slide, art?: HTMLImageElement, qr?: CanvasImageSource) {
-  const block = layout(ctx, slide);
+export function drawSlide(ctx: Context, slide: Slide, art?: HTMLImageElement, qr?: CanvasImageSource, sanctuary = false) {
+  const block = layout(ctx, slide, sanctuary);
   if (!block) return false;
   if ((needsArt(slide.theme) && !art) || (slide.url && !qr)) throw Error("asset");
   ctx.save();
   if (art) ctx.drawImage(art, 0, 0, 1920, 1080);
   else wave(ctx);
+  if (sanctuary) projectionContrast(ctx, slide.theme, art);
   ctx.textBaseline = "alphabetic";
   ctx.textAlign = "left";
   for (const part of block.parts) {
