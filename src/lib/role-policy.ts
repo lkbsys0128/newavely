@@ -14,6 +14,11 @@ export function canUseDeleteActions(role: Role) {
   return roleRank[role] >= roleRank.leader;
 }
 
+export function attendanceDeleteScope(role: Role) {
+  if (role === "staff" || role === "assistant") return "own";
+  return canUseDeleteActions(role) ? "all" : null;
+}
+
 export function canDeleteMemberRole({ actorRole, targetRole }: { actorRole: Role; targetRole: Role }) {
   return canUseDeleteActions(actorRole) && roleRank[actorRole] > roleRank[targetRole];
 }

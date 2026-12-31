@@ -72,7 +72,7 @@ import {
   type ActionState,
 } from "@/app/actions";
 import { hasPermission, type Role } from "@/lib/rbac";
-import { canDeleteMemberRole, canUseDeleteActions } from "@/lib/role-policy";
+import { attendanceDeleteScope, canDeleteMemberRole, canUseDeleteActions } from "@/lib/role-policy";
 import { canManageMemberDetail } from "@/lib/member-management";
 import type { AppUser, GlobalAppStats, OperationsOverview } from "@/lib/app-page-data";
 import type {
@@ -2740,7 +2740,8 @@ export function AttendanceManager({
   const canManageAttendanceExtraCounts = manageEvents || canCheckLeaders;
   const isWelcomeAttendanceOnly = !canManageAttendance && canManageAttendanceExtraCounts;
   const ExtraAttendanceSection = isWelcomeAttendanceOnly ? "section" : "details";
-  const canDeleteAttendanceEvents = canUseDeleteActions(user.role);
+  const deleteScope = attendanceDeleteScope(user.role);
+  const canDeleteAttendanceEvents = deleteScope !== null;
   const [sessionMenuOpen, setSessionMenuOpen] = useState(false);
   const [attendanceSearchQuery, setAttendanceSearchQuery] = useState("");
   const [attendanceGroupId, setAttendanceGroupId] = useState(initialAttendanceGroupId);
@@ -3533,7 +3534,7 @@ export function AttendanceManager({
             <label>{t("atDateSearch")}
               <input type="search" placeholder={today.slice(0, 7)} value={eventSearchQuery} onChange={(event) => setEventSearchQuery(event.target.value)} />
             </label>
-            {user.role !== "staff" ? deleteButton :
+            {deleteScope !== "own" ? deleteButton :
               sessionMenuOpen && deleteButton && selectedAttendanceEvent && !eventPendingDelete && !isRefreshingRoster && (
                 <StaffDeleteGate key={selectedAttendanceEvent.id} eventId={selectedAttendanceEvent.id}>
                   {deleteButton}

@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { hasPermission, type Role } from "@/lib/rbac";
 import { createAttendanceEvents, getOrCreateCurrentMember } from "@/lib/supabase/data";
-import { canDeleteMemberRole, canUseDeleteActions, getRoleChangeBlockReason } from "@/lib/role-policy";
+import { attendanceDeleteScope, canDeleteMemberRole, getRoleChangeBlockReason } from "@/lib/role-policy";
 import { replaceGoogleSheetValues } from "@/lib/google-sheets";
 import { syncNewFamilyApplicantsFromSheet } from "@/lib/new-family-sync";
 import { readNewFamilyField, getNewFamilyAge } from "@/lib/new-family-fields";
@@ -1669,7 +1669,7 @@ export async function createAttendanceEvent(_previousState: ActionState, formDat
 export async function deleteAttendanceEvent(_previousState: ActionState, formData: FormData) {
   return runAction(async () => {
     const { supabase, currentMember } = await getAuthorizedCurrentMember("attendance:write");
-    if (!canUseDeleteActions(currentMember.role)) {
+    if (!attendanceDeleteScope(currentMember.role)) {
       throw new Error("삭제 권한이 없습니다.");
     }
 
