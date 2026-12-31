@@ -3,15 +3,30 @@
 .bar { flex-wrap: wrap; margin-bottom: 10px; }
 .bar strong { font-size: 21px; letter-spacing: -.035em; }
 .bar strong span { font-size: 15px; margin-left: 4px; color: var(--interaction-ink); }
-.bar > div { gap: 4px; flex-wrap: wrap; }
+.bar > div { gap: 2px; flex-wrap: wrap; background: var(--interaction-hover); padding: 3px; border-radius: 11px; }
+.bar button span { font-size: 11px; font-weight: 600; }
 .bar button, .tools button, .actions > button {
   display: inline-flex; align-items: center; justify-content: center; gap: 5px;
   font: inherit; font-size: 14px; padding: 8px 10px; background: transparent;
   border: none; border-radius: var(--radius-control); cursor: pointer;
   min-height: 44px; min-width: 44px; color: var(--secondary-ink);
 }
-.bar button[aria-pressed="true"], .bar button:hover, .tools button:hover, .actions > button:hover:not(:disabled) {
+.bar button { padding-inline: 9px; border-radius: 8px; }
+.bar button[aria-pressed="true"] { background: var(--ink); color: var(--surface); font-weight: var(--font-weight-ui); }
+.bar button[aria-pressed="false"]:hover, .tools button:hover, .actions > button:hover:not(:disabled) {
   background: var(--interaction-hover); color: var(--interaction-ink); font-weight: var(--font-weight-ui);
+}
+.standard .item { padding: 16px 0; }
+.standard .item + .item { border-top: 1px solid var(--line); }
+.standard .item[data-featured="true"] { padding: 4px 0 4px 14px; margin-top: 16px; border-left: 3px solid var(--highlight-ink, var(--accent)); border-top: 0; }
+.title { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.title h4 { margin: 0; font-size: 17px; line-height: 1.5; color: var(--ink); }
+.standard .body { font-size: 15px; white-space: pre-wrap; margin-top: 4px; }
+.standard img { display: block; max-width: 100%; max-height: 480px; object-fit: contain; margin-top: 12px; }
+.standard .cta { width: auto; padding: 0; margin-top: 8px; background: none; color: var(--interaction-ink); text-decoration: underline; text-underline-offset: 3px; }
+@container (max-width: 308px) {
+  .bar > div { width: 100%; }
+  .bar button { flex: 1 0 auto; }
 }
 .group + .group { margin-top: 28px; }
 .announcements .group h3 { font-size: 16px; margin: 0; }
@@ -84,7 +99,7 @@
 .print { display: none; }
 @media print {
   .print { display: block; }
-  .bar, .open, .detail { display: none; }
+  .bar, .open, .detail, .title button { display: none; }
   .grid { display: block; }
   .item { break-inside: avoid; }
 }

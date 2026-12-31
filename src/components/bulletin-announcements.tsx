@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Clock3, ExternalLink, LayoutGrid, List, Pin, X, ZoomIn, ZoomOut } from "lucide-react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { ChevronLeft, ChevronRight, Clock3, ExternalLink, Pin, X, ZoomIn, ZoomOut } from "lucide-react";
 import { PageShare } from "@/components/prayer-share";
 import { useLanguage } from "./language-provider";
 import { safeBulletinUrl, type BulletinRow } from "@/lib/bulletin-content";
@@ -10,7 +10,26 @@ import { pacificCalendarToday } from "@/lib/bulletin-calendar";
 import { bulletinCard } from "@/lib/bulletin-poster";
 import styles from "./bulletin-announcements.module.css";
 
+type View = "standard" | "list" | "posters";
+const viewKey = "newavely:bulletin:news-view";
+function subscribeView(notify: () => void) {
+  window.addEventListener(viewKey, notify);
+  return () => window.removeEventListener(viewKey, notify);
+}
+function savedView(): View {
+  try {
+    const value = sessionStorage.getItem(viewKey);
+    if (value === "list" || value === "posters") return value;
+  } catch { /* Browser storage may be blocked. */ }
+  return "standard";
+}
+
 type Card = ReturnType<typeof bulletinCard>;
+
+function BulletinImage({ src, title, onError }: { src: string; title: string; onError?: () => void }) {
+  return <img className={onError ? styles.upload : undefined} src={src} alt={title} loading="lazy"
+    referrerPolicy="no-referrer" onError={onError} />;
+}
 
 function Artwork({ card, day, large = false }: { card: Card; day: string; large?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -40,8 +59,7 @@ function Artwork({ card, day, large = false }: { card: Card; day: string; large?
     observer.observe(node);
     return () => { stale = true; observer.disconnect(); };
   }, [subject, title, body, day, image, failed]);
-  if (image && !failed) return <img className={styles.upload} src={image} alt={row.title} loading="lazy"
-    referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
+  if (image && !failed) return <BulletinImage src={image} title={row.title} onError={() => setFailed(true)} />;
   return <span className={styles.art} aria-hidden="true">
     {!ready && <span>{title}</span>}
     {!failed && <canvas width={large ? 1920 : 1088} height={large ? 1080 : 612} ref={canvas} />}
@@ -100,12 +118,14 @@ function Status({ row, today }: { row: BulletinRow; today: string }) {
   </span>;
 }
 
-function FullText({ row }: { row: BulletinRow }) {
+function FullText({ row, inline = false }: { row: BulletinRow; inline?: boolean }) {
   const { t } = useLanguage();
   const url = safeBulletinUrl(row.url);
+  const image = inline && safeBulletinUrl(row.image, true);
   return <>
     {row.person && <p className={styles.person}>{row.person}</p>}
     {row.body && <p className={styles.body}>{row.body}</p>}
+    {image && <BulletinImage src={image} title={row.title} />}
     {url && <a className={styles.cta} href={url} target="_blank" rel="noopener noreferrer">
       {row.linkLabel?.trim() || t("bulletinAnnouncementDetails")}<ExternalLink size={16} aria-hidden />
     </a>}
@@ -118,7 +138,17 @@ export function BulletinAnnouncements({ rows, date, sharePublished = false, acti
   const { t, locale } = useLanguage();
   const ko = locale === "ko";
   const [today, setToday] = useState("");
-  const [posters, setPosters] = useState(true);
+  const stored = useSyncExternalStore(subscribeView, savedView, () => "standard" as const);
+  const [temporary, setTemporary] = useState<View | null>(null);
+  const view = temporary ?? stored;
+  const posters = view === "posters";
+  function chooseView(next: View) {
+    try {
+      sessionStorage.setItem(viewKey, next);
+      setTemporary(null);
+      window.dispatchEvent(new Event(viewKey));
+    } catch { setTemporary(next); }
+  }
   const [selected, setSelected] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
@@ -147,13 +177,23 @@ export function BulletinAnnouncements({ rows, date, sharePublished = false, acti
   function artKey(item: Card) {
     return JSON.stringify([item.row.id, item.art, item.row.image, day, locale]);
   }
-  function group(items: BulletinRow[], title: string) {
+  function share(item: BulletinRow) {
+    return sharePublished && <PageShare key={item.id} title={item.title}
+      text={[date, item.title, item.body].filter(Boolean).join("\n\n")}
+      buildLink={origin => new URL("/bulletin#news", origin).href} />;
+  }
+  function group(items: BulletinRow[], title: string, highlighted = false) {
     if (!items.length) return null;
     return <section className={styles.group} aria-label={title}>
       {!posters && <h3>{title} <span>{items.length}</span></h3>}
-      <div className={posters ? styles.grid : styles.list}>
+      <div className={posters ? styles.grid : view === "list" ? styles.list : styles.standard}>
         {items.map(source => {
           const item = bulletinCard(source, locale);
+          if (view === "standard") return <article key={source.id} className={styles.item} data-featured={highlighted}>
+            <Status row={item.row} today={today} />
+            <div className={styles.title}><h4>{item.row.title}</h4>{share(item.row)}</div>
+            <FullText row={item.row} inline />
+          </article>;
           return <article key={source.id} className={styles.item}>
             <button type="button" className={styles.open} aria-haspopup="dialog" data-tab-swipe=""
               onClick={() => setSelected(source.id)}>
@@ -176,13 +216,16 @@ export function BulletinAnnouncements({ rows, date, sharePublished = false, acti
   return <div className={styles.announcements}>
     <div className={styles.bar}>
       <strong>{t("bulletinNewsTab")} <span>{rows.length}</span></strong>
-      <div role="group" aria-label={ko ? "광고 보기 방식" : "News view"}>
-        <button type="button" aria-pressed={posters} onClick={() => setPosters(true)}><LayoutGrid size={16} aria-hidden />{ko ? "포스터" : "Posters"}</button>
-        <button type="button" aria-pressed={!posters} onClick={() => setPosters(false)}><List size={17} aria-hidden />{ko ? "목록" : "List"}</button>
+      <div role="group" aria-label={t("bulletinNewsView")}>
+        <button type="button" aria-pressed={view === "standard"} onClick={() => chooseView("standard")}>{t("bulletinNewsStandard")}</button>
+        <button type="button" aria-pressed={view === "list"} onClick={() => chooseView("list")}>{t("bulletinNewsList")}</button>
+        <button type="button" aria-pressed={posters} onClick={() => chooseView("posters")}>
+          {t("bulletinNewsPosters")} <span>{t("bulletinNewsBeta")}</span>
+        </button>
       </div>
     </div>
     {posters ? group(ordered, t("bulletinNewsTab")) : <>
-      {group(featured, t("bulletinFeaturedAnnouncements"))}
+      {group(featured, t("bulletinFeaturedAnnouncements"), true)}
       {group(regular, t("bulletinCommunityNews"))}
     </>}
     <dialog ref={dialog} data-no-tab-swipe="" aria-labelledby={heading} className={styles.detail} onClose={e => { if (e.target === e.currentTarget) setSelected(null); }}
@@ -199,7 +242,7 @@ export function BulletinAnnouncements({ rows, date, sharePublished = false, acti
           <h4 id={heading}>{row.title}</h4>
           <FullText row={row} />
           <div className={styles.actions}>
-            {sharePublished && <PageShare key={row.id} title={row.title} text={[date,row.title,row.body].filter(Boolean).join("\n\n")} buildLink={origin=>new URL("/bulletin#news",origin).href} />}
+            {share(row)}
             <button type="button" aria-label={ko ? "이전 광고" : "Previous announcement"} disabled={!index} onClick={() => setSelected(ordered[index-1].id)}><ChevronLeft size={20} aria-hidden /></button>
             <button type="button" aria-label={ko ? "다음 광고" : "Next announcement"} disabled={index === rows.length-1} onClick={() => setSelected(ordered[index+1].id)}><ChevronRight size={20} aria-hidden /></button>
           </div>
