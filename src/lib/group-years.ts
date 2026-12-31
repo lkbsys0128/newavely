@@ -13,6 +13,7 @@ export type Recovery = {
 };
 export type YearState = {
   restore?: Recovery | null;
+  draftOnly?: boolean;
   members: Person[]; groups: Group[]; excluded: number; year: number; revision: string; basis: string;
   draft: Assignment[] | null; names: string[] | null; savedAt: string | null; stale: boolean; owner: boolean;
   archives: { id: string; year: number; date: string; final: boolean; beforeRestore?: boolean; reversed?: boolean }[];

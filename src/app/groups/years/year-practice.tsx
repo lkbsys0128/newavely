@@ -9,14 +9,14 @@ import css from "./years.module.css";
 
 const subscribe = () => () => {};
 
-export function YearPractice({ scope, owner }: { scope: string; owner: boolean }) {
+export function YearPractice({ scope, owner, draftOnly = false }: { scope: string; owner: boolean; draftOnly?: boolean }) {
   // Mount the planner only once the tab's saved roster is available.
   const ready = useSyncExternalStore(subscribe, () => true, () => false);
-  const key = "newavely:group-practice:v1:" + scope + ":" + owner;
-  return ready ? <PracticeSession key={key} storageKey={key} owner={owner} /> : null;
+  const key = "newavely:group-practice:v1:" + scope + ":" + owner + (draftOnly ? ":draft" : "");
+  return ready ? <PracticeSession key={key} storageKey={key} owner={owner} draftOnly={draftOnly} /> : null;
 }
 
-function PracticeSession({ storageKey, owner }: { storageKey: string; owner: boolean }) {
+function PracticeSession({ storageKey, owner, draftOnly }: { storageKey: string; owner: boolean; draftOnly: boolean }) {
   const { t, locale } = useLanguage();
   const [session, setSession] = useState(() => {
     try { return { ...resumePractice(owner, sessionStorage.getItem(storageKey)), warning: false }; }
@@ -58,9 +58,10 @@ function PracticeSession({ storageKey, owner }: { storageKey: string; owner: boo
         </div>
       </Dialog>
     </div>}
-    <YearPlanner key={generation} initial={session.practice.state} practice={{
+    <YearPlanner key={generation} initial={session.practice.state} draftOnly={draftOnly} practice={{
       history: id => session.practice.history.get(id) ?? null,
       submit(action, draft) {
+        if (draftOnly && action !== "save") throw new Error("Draft only");
         const edit = { action, draft, date: new Date().toISOString() };
         const practice = applyPractice(session.practice, edit);
         const edits = [...session.edits, edit];

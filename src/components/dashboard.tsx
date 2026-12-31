@@ -1740,7 +1740,7 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
     <>
       <header className="topbar group-roster-header" lang={locale}>
         <h1>{t("groupSectionTitle")}<TitleHelp /></h1>
-        {canManageGroups && <Link href="/groups/years" prefetch={false} className="group-years-link">
+        {(canManageGroups || user.role === "staff") && <Link href="/groups/years" prefetch={false} className="group-years-link">
           {locale === "ko" ? "연도별 편성" : "Plan groups"}
         </Link>}
         {canManageGroups && (
