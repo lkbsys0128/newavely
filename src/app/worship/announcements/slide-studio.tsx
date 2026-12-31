@@ -8,7 +8,9 @@ import type { SlideProps } from "./approved-slides";
 import { openWorkingFile, updateSlides, workingFile } from "./slide-reconcile";
 import { checkSlideApproval, readSlideSource } from "./slide-action";
 import { prepareSlides, screenSlide, themes, type Slide, type Theme } from "./slide-design";
-import { render, photoBackground } from "./studio-render";
+import { CopyAssist, Handles, MiriTools, TypeTools } from "./studio-tools";
+import type { Layer } from "./free-layout";
+import { render, photoBackground, importFinished, fitCopy } from "./studio-render";
 import { isEdition } from "./slide-series";
 import { choices, compositions, compositionLabels } from "./slide-variants";
 import { changeSlide, projectFile } from "./studio-project";
@@ -77,7 +79,7 @@ function prepareEdition(rows: SlideProps["rows"], day: string, revision: number)
   return { original, drafts, orders, revision };
 }
 
-export default function SlideStudio({ day, revision, rows, teamArchive, confirmed, refreshing }: SlideProps) {
+export default function SlideStudio({ demo, day, revision, rows, teamArchive, confirmed, refreshing }: SlideProps) {
   const { t, locale } = useLanguage();
   const ko = locale === "ko";
   const [edition, setEdition] = useState(() => prepareEdition(rows, day, revision));
@@ -89,7 +91,9 @@ export default function SlideStudio({ day, revision, rows, teamArchive, confirme
   const [staging, setStaging] = useState(false);
   const checked = slides.filter(s => s.checked).length;
   const [sanctuary, setSanctuary] = useState(false);
-  const [gallery, setGallery] = useState(false);
+  const [tool,setTool] = useState<"copy"|"type"|"design"|"miri">("copy");
+  const [layer,choose] = useState<Layer>("title");
+  const [undo,setUndo] = useState<{index:number;slide:Slide}>();
   const [position, setPosition] = useState(0);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
@@ -106,6 +110,7 @@ export default function SlideStudio({ day, revision, rows, teamArchive, confirme
     if (diff.unmatched) setBackup(workingFile(day, edition.revision, edition, slides, sanctuary));
     setChanges(diff);
     setEdition(next);
+    setUndo(undefined);
     setSlides(merged);
     setPosition(diff.affected[0] ?? 0);
     setApproved(false);
@@ -118,6 +123,7 @@ export default function SlideStudio({ day, revision, rows, teamArchive, confirme
   const draft = drafts[position];
   const menu = current && ((!current.url && !sanctuary) || (current.composition && current.composition !== "print")) ? posterNames : themes;
   const styles = current && current.theme !== original[position].theme ? compositions : orders[position];
+  const panel = current?.finished ? "miri" : tool;
   const summarized = draft && source.body !== draft.body;
   const tooLong = sanctuary
     ? (ko ? "큰 글씨로 읽을 수 있게 화면 문구를 줄여 주세요." : "Shorten the copy to keep it legible on the big screen.")
@@ -131,14 +137,16 @@ export default function SlideStudio({ day, revision, rows, teamArchive, confirme
     const buffer = document.createElement("canvas");
     buffer.width = 1920;
     buffer.height = 1080;
-    canvas.getContext("2d")?.clearRect(0, 0, 1920, 1080);
-    render(buffer, current, sanctuary, codes.current?.querySelector<SVGSVGElement>('[data-qr="'+position+'"] svg'))
+
+    render(buffer, current, sanctuary, codes.current?.querySelector<SVGSVGElement>('[data-qr="'+position+'"] svg'), true)
       .then(ok => {
         if (stale) return;
-        if (ok) canvas.getContext("2d")?.drawImage(buffer, 0, 0);
+        const ctx = canvas.getContext("2d");
+        ctx?.clearRect(0,0,1920,1080);
+        ctx?.drawImage(buffer, 0, 0);
         setFault(ok ? "" : "size");
       })
-      .catch(() => { if (!stale) setFault("load"); });
+      .catch(() => { if (!stale) {canvas.getContext("2d")?.clearRect(0,0,1920,1080);setFault("load");} });
     return () => { stale = true; };
   }, [current, position, retry, sanctuary]);
 
@@ -162,9 +170,30 @@ export default function SlideStudio({ day, revision, rows, teamArchive, confirme
   }
 
   function edit(patch: Partial<Slide>) {
+    if (patch.checked === undefined) setUndo({index:position,slide:current});
     setStatus("");
     setApproved(false);
     setSlides(previous => previous.map((slide,i) => i === position ? changeSlide(slide, patch, drafts[i]) : slide));
+  }
+
+  async function autoFit() {
+    setBusy(true);
+    try {
+      const frame = await fitCopy(current,sanctuary);
+      if (frame) { edit({frame}); setTool("type"); }
+      else setStatus(ko?"문구를 더 줄이거나 두 영역 사이 간격을 늘려 주세요.":"Shorten the copy or move the blocks further apart.");
+    } catch {setStatus(failure);}
+    finally {setBusy(false);}
+  }
+
+  async function uploadFinished(file:File) {
+    setBusy(true);
+    try {
+      const finished = await importFinished(file);
+      edit({finished});
+      setStatus(ko?"이 장에 완성 PNG를 넣었습니다. 일정과 QR을 직접 확인해 주세요.":"PNG added. Verify all details and QR codes.");
+    } catch {setStatus(ko?"8 MB 이하, 1,677만 픽셀 이하의 PNG 파일을 선택하세요.":"Choose a PNG up to 8 MB and 16 megapixels.");}
+    finally {setBusy(false);}
   }
 
   async function importFile(file: File, photo: boolean) {
@@ -178,7 +207,7 @@ export default function SlideStudio({ day, revision, rows, teamArchive, confirme
         const latest = await readSlideSource(day);
         if (latest?.revision !== revision) { setStatus(t("slideChanged")); return; }
         setChanges({ affected: project.slides.map((_,i)=>i), conflicts: project.conflicts, unmatched: project.unmatched });
-        setSlides(project.slides); setSanctuary(project.large); setApproved(false); setPosition(0);
+        setUndo(undefined);setSlides(project.slides); setSanctuary(project.large); setApproved(false); setPosition(0);
         setStatus(ko ? "저장본을 열었습니다. 출력 전 내용을 확인하세요." : "Project loaded. Review before export.");
       }
     } catch {
@@ -202,12 +231,12 @@ export default function SlideStudio({ day, revision, rows, teamArchive, confirme
         if (!mount?.isConnected) return;
         const number = String(i+1).padStart(2,"0");
         setStatus(number + " / " + slides.length);
-        if (!slide.title.trim() || !slide.body.trim()) {
+        if (!slide.finished && (slide.frame ? !(slide.title.trim() || slide.body.trim()) : !slide.title.trim() || !slide.body.trim())) {
           setPosition(i);
           setStatus(ko ? "화면 제목과 본문을 입력해 주세요." : "Enter a slide title and copy.");
           return;
         }
-        if ((approve || slide.review) && !slide.checked) {
+        if ((approve || slide.review || slide.finished || slide.frame) && !slide.checked) {
           setPosition(i);
           setStatus(number + " · " + t("slideCheck"));
           return;
@@ -260,7 +289,7 @@ export default function SlideStudio({ day, revision, rows, teamArchive, confirme
     <div className={css.summary}>
       <strong>{day}　·　{ko ? "검수" : "Reviewed"} {checked} / {slides.length}</strong>
       <progress max={slides.length} value={checked} aria-label={ko ? "검수 진행률" : "Review progress"} />
-      {!confirmed && <p>{ko ? "광고 확정 전입니다. 먼저 디자인과 문구를 준비하고 초안을 저장하세요." :
+      {!confirmed && !demo && <p>{ko ? "광고 확정 전입니다. 먼저 디자인과 문구를 준비하고 초안을 저장하세요." :
         "Design and save drafts now. Approval unlocks export."}</p>}
       {changes && <div role="status">
         <p>{ko ? "변경된 광고 " + changes.affected.length + "건" : changes.affected.length + " changed announcements"}
@@ -274,14 +303,6 @@ export default function SlideStudio({ day, revision, rows, teamArchive, confirme
     </div>
     <fieldset disabled={locked} className={css.controls}>
       <legend>{ko ? "슬라이드 편집" : "Edit slides"}</legend>
-      <label className={css.wide + " " + css.check}>
-        <input type="checkbox" checked={sanctuary} onChange={event => {
-          setSanctuary(event.target.checked); setApproved(false);
-          setSlides(deck => deck.map(s => ({ ...s, checked: false })));
-          setStatus("");
-        }} />
-        {ko ? "큰 글씨로 보기 · 전체 슬라이드에 적용" : "Large text · All slides"}
-      </label>
       <select aria-label={ko ? "광고 선택" : "Select announcement"} value={position}
         onChange={e => { setPosition(Number(e.target.value)); setStatus(""); }}>
         {slides.map((s,i) => <option key={i} value={i}>
@@ -289,70 +310,80 @@ export default function SlideStudio({ day, revision, rows, teamArchive, confirme
           {s.checked ? " ✓" : " · "+t("slideCheck")}
         </option>)}
       </select>
-      <div className={css.image}>
-        <canvas ref={preview} tabIndex={-1} width={1920} height={1080} aria-label={current.title + " · " + current.body} role="img" />
-        {fault && <p role="alert">{fault==="size" ? tooLong : failure}
-          {fault==="load" && <button className={ui.textAction} type="button" onClick={() => setRetry(n=>n+1)}>{ko?"다시 시도":"Retry"}</button>}</p>}
+      <div className={css.preview}>
+        <div className={css.image}>
+          <canvas ref={preview} tabIndex={-1} width={1920} height={1080}
+            aria-label={current.finished ? source.title+" · PNG" : current.title + " · " + current.body} role="img" />
+          {panel==="type" && !current.finished && <Handles slide={current} edit={edit} layer={layer} choose={choose}/>}
+        </div>
+        {fault && <div className={css.alert} role="alert">
+          {fault==="size" ? (ko?"비어 있거나 넘치는 문구는 표시되지 않아요. 내용을 확인하거나 글자 자동 맞춤을 눌러 주세요.":
+            "Empty or oversized text is hidden. Check the copy or use Auto-fit.") : failure}
+          {fault==="load" && <button type="button" className={ui.textAction} onClick={()=>setRetry(n=>n+1)}>{ko?"다시 시도":"Retry"}</button>}
+        </div>}
+        <div className={css.actions}>
+          <span>{current.finished?"PNG":current.frame?ko?"자유 배치":"Free layout":menu[current.theme][ko?0:1]}</span>
+          {undo?.index===position && <button type="button" className={ui.textAction} onClick={()=>{
+            setApproved(false);setUndo(undefined);setStatus("");
+            setSlides(slides.map((s,i)=>i===position?{...undo.slide,checked:false}:s));
+          }}>{ko?"한 단계 취소":"Undo"}</button>}
+          {!current.finished && <button type="button" className={ui.textAction} onClick={autoFit}>{ko?"글자 자동 맞춤":"Auto-fit"}</button>}
+        </div>
       </div>
-      <div className={css.wide}>
-        {changes?.conflicts.includes(position) && !current.checked &&
-          (current.title !== draft.title || current.body !== draft.body) &&
-          <p role="status">{ko ? "직접 편집한 문구를 유지했어요. 최신 원문과 비교해 주세요." : "Your edited wording was kept. Compare it with the new source."}</p>}
+      {status && <p role="status" className={css.wide}>{status}</p>}
+      {changes?.conflicts.includes(position) && !current.checked &&
+        <p className={css.wide} role="status">{ko?"수정한 문구를 유지했어요. 바뀐 광고와 비교하세요.":"Your edits were kept. Compare the latest copy."}</p>}
+      <div className={css.wide + " " + css.switcher} role="group" aria-label={ko?"편집 도구":"Tools"}>
+        {(["copy","type","design","miri"] as const).map((id,i)=><button type="button" key={id}
+          disabled={!!current.finished && id!=="miri"} aria-pressed={panel===id} onClick={()=>setTool(id)}>
+          {(ko?["문구·AI","서체·배치","디자인","미리캔버스"]:["Copy · AI","Type","Design","MiriCanvas"])[i]}
+        </button>)}
+      </div>
+      {panel==="copy" && <div className={css.tool}>
+      <label>{ko ? "화면 제목" : "Slide title"}
+        <textarea rows={2} value={current.title} maxLength={120} onChange={e => edit({ title: e.target.value })} />
+      </label>
+      {!current.frame && <p className={css.wide}>{hints[current.theme][ko ? 0 : 1]}</p>}
+      <label className={css.wide}>{ko ? "화면 본문" : "Slide copy"}
+        <textarea rows={4} maxLength={10000} value={current.body} onChange={e => edit({ body: e.target.value })} />
+      </label>
+        {(current.body !== draft.body || current.title !== draft.title) &&
+          <button type="button" className={ui.textAction}
+            onClick={() => edit({ title: draft.title, body: draft.body })}>
+            {ko ? "최신 광고 문구 적용" : "Apply latest copy"}
+          </button>}
+        <CopyAssist key={revision+"-"+position} day={day} revision={revision} position={position}
+          confirmed={confirmed} slide={current} edit={edit} large={sanctuary}/>
+      </div>}
+      {panel==="type" && <TypeTools slide={current} edit={edit} large={sanctuary} layer={layer} choose={choose}/>}
+      {panel==="design" && <div className={css.tool}>
+        {current.frame && <small>{ko?"새 서식을 고르면 자유 배치가 기본 배치로 바뀝니다.":"Choosing a template resets custom text placement."}</small>}
         <div className={css.designs} role="group" aria-label={ko ? "디자인 시안" : "Design options"}>
           {styles.map((composition, i) => {
-            const alt = { ...current, composition, photo: composition === "print" ? undefined : current.photo };
+            const alt = { ...current, frame:undefined, composition, photo: composition === "print" ? undefined : current.photo };
             return <button type="button" key={composition} aria-pressed={(current.composition ?? "print") === composition}
-              onClick={() => edit({ composition, photo: alt.photo })}>
+              onClick={() => edit({ composition, photo: alt.photo, frame:undefined })}>
               <PosterPreview slide={alt} large={sanctuary} />
               <span>{i === 0 && (ko ? "추천 · " : "Pick · ")}{compositionLabels[composition][ko ? 0 : 1]}</span>
             </button>;
           })}
         </div>
-        <button type="button" className={ui.textAction} aria-expanded={gallery} aria-controls="slide-gallery"
-          onClick={() => setGallery(!gallery)}>
-          {gallery ? (ko ? "디자인 목록 닫기" : "Close designs")
-            : (ko ? "디자인 " + swatches.length + "종 둘러보기" : "Browse " + swatches.length + " designs")}
-        </button>
-        <div id="slide-gallery" hidden={!gallery}>
-          {gallery && <div className={css.gallery} role="group" aria-label={t("slideTemplate")}>
+        <details className={css.source}>
+          <summary>{ko?"디자인 전체 보기":"All templates"} · {swatches.length}</summary>
+           <div className={css.gallery} role="group" aria-label={t("slideTemplate")}>
             {swatches.map((theme, i) => <button key={theme} type="button"
               aria-pressed={current.theme === theme} onClick={() => {
-                edit({ theme, composition: "print", photo: undefined });
-                setGallery(false);
+                edit({ theme, composition: "print", photo: undefined, frame:undefined });
+
                 preview.current?.focus({ preventScroll: true });
                 preview.current?.scrollIntoView({ block: "center" });
               }}>
               <span aria-hidden style={{ backgroundPosition: (i % 4) * 100 / 3 + "% " + Math.floor(i / 4) * 100 / 3 + "%" }} />
               {menu[theme][ko ? 0 : 1]}
             </button>)}
-          </div>}
-        </div>
-        <details className={css.source} key={position}>
-          <summary>{summarized && current.body === draft.body
-            ? (ko ? "자동 요약 · 광고 원문과 비교" : "Auto summary · Compare source copy")
-            : (ko ? "광고 원문 보기" : "View source copy")}</summary>
-          <strong>{source.title}</strong>
-          <p>{source.body}</p>
+          </div>
         </details>
-        {(current.body !== draft.body || current.title !== draft.title) &&
-          <button type="button" className={ui.textAction}
-            onClick={() => edit({ title: draft.title, body: draft.body })}>
-            {ko ? "최신 광고 문구 적용" : "Apply latest copy"}
-          </button>}
-      </div>
-      <label>{t("slideTemplate")}
-        <select value={current.theme} onChange={e => edit({ theme: e.target.value as Theme, photo: undefined, composition: "print" })}>
-          {Object.entries(menu).map(([key, names]) => <option key={key} value={key}>{names[ko ? 0 : 1]}</option>)}
-        </select>
-      </label>
-      <label>{ko ? "화면 제목" : "Slide title"}
-        <input value={current.title} maxLength={120} onChange={e => edit({ title: e.target.value })} />
-      </label>
-      <p className={css.wide}>{hints[current.theme][ko ? 0 : 1]}</p>
-      <label className={css.wide}>{ko ? "화면 본문" : "Slide copy"}
-        <textarea rows={3} maxLength={10000} value={current.body} onChange={e => edit({ body: e.target.value })} />
-      </label>
-      <div className={css.wide + " " + css.files}>
+      <div className={css.files}>
         <label>{ko ? "내 배경 사진 · JPG, PNG, WebP" : "Background · JPG, PNG, WebP"}
           <input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => {
             const file = event.target.files?.[0]; event.target.value = "";
@@ -361,32 +392,53 @@ export default function SlideStudio({ day, revision, rows, teamArchive, confirme
         </label>
         {current.photo && <button type="button" className={ui.textAction} onClick={() => edit({ photo: undefined })}>{ko ? "사진 제거" : "Remove photo"}</button>}
       </div>
+      <label className={css.wide + " " + css.check}>
+        <input type="checkbox" checked={sanctuary} onChange={event => {
+          setSanctuary(event.target.checked); setApproved(false);
+          setSlides(deck => deck.map(s => s.frame || s.finished ? s : ({ ...s, checked: false })));
+          setStatus("");
+        }} />
+        {ko ? "모든 기본 서식의 글자 확대 · 자유 배치와 PNG 제외" : "Enlarge all template text · Excludes free layouts and PNGs"}
+      </label>
+      </div>}
+      {panel==="miri" && <MiriTools key={revision+"-"+position+"-"+current.miri} slide={current} edit={edit} upload={uploadFinished}/>}
       <div className={css.wide}>
-        {current.url && <p>QR · {current.url}</p>}
-        {!current.url && original[position].review && <p>{ko ? "QR은 짧은 HTTPS 링크가 있을 때만 표시됩니다." : "QR requires a short HTTPS URL."}</p>}
+        <details className={css.source} key={position}>
+          <summary>{summarized && current.body === draft.body
+            ? (ko ? "자동 요약 · 광고 원문과 비교" : "Auto summary · Compare source copy")
+            : (ko ? "광고 원문 보기" : "View source copy")}</summary>
+          <strong>{source.title}</strong>
+          <p>{source.body}</p>
+        </details>
+      </div>
+      <div className={css.wide}>
+        {current.finished && <p>{ko?"원문이 바뀌면 PNG를 직접 다시 확인하고 교체하세요.":"Check and replace the PNG when the source changes."}</p>}
+        {!current.finished && current.url && <p>QR · {current.url}</p>}
+        {!current.finished && !current.url && original[position].review && <p>{ko ? "QR은 짧은 HTTPS 링크가 있을 때만 표시됩니다." : "QR requires a short HTTPS URL."}</p>}
         <label className={css.check}>
           <input type="checkbox" disabled={!!fault} checked={current.checked} onChange={e => edit({ checked: e.target.checked })} />
           {ko ? "원문과 대조해 일정, 개인정보와 QR 표시 여부를 확인했습니다." : "I checked the schedule, personal details and QR against the source copy."}
         </label>
       </div>
       <div className={css.actions}>
-        <button type="button" className={ui.textAction} onClick={() => edit({ ...original[position], composition: "print", photo: undefined })}>{ko ? "원문과 서식 복원" : "Reset slide"}</button>
+        {!current.finished && <button type="button" className={ui.textAction} onClick={() => edit({ ...draft, frame:undefined, photo:undefined })}>
+          {ko ? "이 장 초기화" : "Reset slide"}</button>}
         {confirmed && <button type="button" className={ui.compactAction} onClick={() => download(false)}>{ko ? "이 장 PNG" : "This PNG"}</button>}
         {position < slides.length-1 && <button type="button" className={ui.textAction} onClick={() => {
           setPosition(position + 1); setStatus("");
         }}>{ko ? "다음 광고 →" : "Next →"}</button>}
       </div>
     </fieldset>
-    <div className={css.handoff}>
-      <strong>{ko ? "작업 파일" : "Project file"}</strong>
+    {!demo && <div className={css.handoff}>
+      <strong>{ko ? "저장 및 내보내기" : "Save and export"}</strong>
       <p>{ko ? "문구와 사진이 포함됩니다. 운영팀 안에서만 보관하세요." : "Keep this file and its photos within the service team."}</p>
       <button type="button" className={ui.compactAction} disabled={locked} onClick={saveDraft}>
         {ko ? "이 기기에 초안 저장" : "Save draft to device"}
       </button>
       {confirmed && <>
-      <strong>{ko ? "최종 승인 및 저장" : "Approve and save"}</strong>
-      <p>{ko ? "승인하면 이 기기에 편집용 JSON을 저장합니다. 문구와 사진이 포함되므로 운영팀 안에서만 보관하세요." :
-        "Approval saves an editable JSON project on this device. Keep its text and photos within the service team."}</p>
+
+      <p>{ko ? "모든 장을 검수하면 최종 승인본을 이 기기에 저장할 수 있어요." :
+        "Review every slide before saving the approved project."}</p>
       <div className={css.actions}>
         <button type="button" className={ui.compactAction} disabled={locked} onClick={() => download(true, true)}>
           {approved ? (ko ? "승인본 다시 저장" : "Save again") : (ko ? "최종 승인 · 저장" : "Approve and save")}
@@ -405,8 +457,8 @@ export default function SlideStudio({ day, revision, rows, teamArchive, confirme
       {confirmed && teamArchive && <TeamArchive key={revision} day={day} revision={revision} approved={approved} disabled={locked}
         onBusy={setBusy} onStatus={setStatus} onOpen={file => importFile(file, false)}
         serialize={() => projectFile(day, revision, slides, sanctuary)} />}
-      <p role="status">{status}</p>
-    </div>
+
+    </div>}
     {confirmed && approved && <PosterStage day={day} revision={revision} slides={slides} busy={staging} onBusy={setStaging} disabled={busy} />}
   </div>;
 }

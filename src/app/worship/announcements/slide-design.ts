@@ -1,3 +1,4 @@
+import { freeRegions, type Frame } from "./free-layout";
 import { editions, editionFor, editionNames, editionRegions, isEdition } from "./slide-series";
 import { alternateRegions, paintAlternate, type Composition } from "./slide-variants";
 import { posterRegions, posterFaces, paintPoster } from "./slide-posters";
@@ -16,6 +17,7 @@ export const themes = {
 } as const;
 export type Theme = keyof typeof themes;
 export type Slide = {
+  frame?: Frame; finished?: string; miri?: string;
   title: string; body: string; theme: Theme; url: string;
   posterDay?: string; composition?: Composition; photo?: string;
   phase: "start" | "end"; review: boolean; checked: boolean;
@@ -101,7 +103,7 @@ const families = {
   body: "NWBody", bold: "NWBody", serif: "NWSerif", round: "NWRound", italic: "NWItalic", poster: "NWPoster",
 };
 export type Face = keyof typeof faces;
-const font = (face: Face, size: number) => faces[face] + " " + size + "px " + families[face];
+export const font = (face: Face, size: number) => faces[face] + " " + size + "px " + families[face];
 const extraFace: Partial<Record<Theme, Face[]>> = {
   sky: ["italic"], desk: ["round"], night: ["italic", "serif"],
   trip: ["poster"], group: ["italic","serif"], letter: ["italic","serif"],
@@ -372,15 +374,22 @@ function fit(ctx: Context, box: Region) {
   }
 }
 
-export function layout(ctx: Context, slide: Slide, sanctuary = false) {
-  const { title, body } = slide;
-  if (!title.trim() || !body.trim() || title.length > 120 || body.length > 600) return null;
-  const { boxes, qr } = slide.composition && slide.composition !== "print" ? alternateRegions(slide, sanctuary)
+function textRegions(slide:Slide,sanctuary:boolean) {
+  if (slide.frame) return freeRegions(slide);
+  return slide.composition && slide.composition !== "print" ? alternateRegions(slide, sanctuary)
     : isEdition(slide.theme) ? editionRegions(slide, slide.theme, sanctuary)
     : usesPoster(slide, sanctuary) ? posterRegions(slide)
     : sanctuary ? sanctuaryRegions(slide) : regions(slide);
+}
+
+export function layout(ctx: Context, slide: Slide, sanctuary = false) {
+  const { title, body } = slide;
+  if (title.length > 120 || body.length > (slide.frame ? 10000 : 600)) return null;
+  if (slide.frame ? !(title.trim() || body.trim()) : !title.trim() || !body.trim()) return null;
+  const { boxes, qr } = textRegions(slide,sanctuary);
   const parts = [];
   for (const box of boxes) {
+    if (box.width <= 0 || box.height <= 0) return null;
     const fitted = fit(ctx, box);
     if (!fitted) return null;
     parts.push(fitted);
@@ -403,30 +412,45 @@ function wave(ctx: Context) {
 }
 
 // The preview and PNG share this exact 1920 × 1080 drawing pass.
-export function drawSlide(ctx: Context, slide: Slide, art?: HTMLImageElement, qr?: CanvasImageSource, sanctuary = false) {
+export function drawSlide(ctx: Context, slide: Slide, art?: HTMLImageElement, qr?: CanvasImageSource, sanctuary = false, preview = false) {
   const block = layout(ctx, slide, sanctuary);
-  if (!block) return false;
+  if (!block && !preview) return false;
   if ((needsArt(slide.theme) && !art) || (slide.url && !qr)) throw Error("asset");
   ctx.save();
   const alternate = slide.composition && slide.composition !== "print";
   if (alternate) paintAlternate(ctx, slide, art);
-  else if (art && usesPoster(slide, sanctuary)) paintPoster(ctx, slide, art);
+  else if (art && !slide.frame && usesPoster(slide, sanctuary)) paintPoster(ctx, slide, art);
   else if (art) ctx.drawImage(art, 0, 0, 1920, 1080);
   else wave(ctx);
-  if (sanctuary && !alternate && !isEdition(slide.theme)) projectionContrast(ctx, slide.theme, art);
+  if (slide.frame?.light) {
+    ctx.save();
+    ctx.globalAlpha = Math.abs(slide.frame.light) / 100;
+    ctx.fillStyle = slide.frame.light < 0 ? "#081425" : "#fffcf5";
+    ctx.fillRect(0,0,1920,1080);
+    ctx.restore();
+  } else if (!slide.frame && sanctuary && !alternate && !isEdition(slide.theme)) projectionContrast(ctx, slide.theme, art);
+  // Show the blocks that still fit while editing. Never export a partial slide.
+  const visible = block ?? (() => {
+    const { boxes, qr } = textRegions(slide,sanctuary);
+    const parts = boxes.flatMap(box => {
+      const part = box.width > 0 && box.height > 0 && fit(ctx,box);
+      return part ? [part] : [];
+    });
+    return {parts,qr};
+  })();
   ctx.textBaseline = "alphabetic";
   ctx.textAlign = "left";
-  for (const part of block.parts) {
+  for (const part of visible.parts) {
     ctx.font = part.family;
     ctx.letterSpacing = part.spacing;
     ctx.fillStyle = part.color;
     for (const { line, x, y } of part.positions) ctx.fillText(line, x, y);
   }
   if (qr && slide.url) {
-    const [x, y, size] = block.qr;
+    const [x, y, size] = visible.qr;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(qr, x, y, size, size);
   }
   ctx.restore();
-  return true;
+  return !!block;
 }
