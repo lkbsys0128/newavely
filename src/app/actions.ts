@@ -6,7 +6,6 @@ import { revalidatePath, updateTag } from "next/cache";
 import { publicLinksTag } from "@/lib/supabase/cached-public-read";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { hasPermission, type Role } from "@/lib/rbac";
 import { createAttendanceEvents, getOrCreateCurrentMember } from "@/lib/supabase/data";
 import { attendanceDeleteScope, canDeleteMemberRole, getRoleChangeBlockReason } from "@/lib/role-policy";
@@ -126,12 +125,6 @@ const leaderExtraAttendanceSchema = z.object({
   nextPresent: z.boolean(),
 });
 
-function getCommunityLeaderRoleValue(customFields: unknown) {
-  if (!customFields || typeof customFields !== "object" || Array.isArray(customFields)) return "";
-  const value = (customFields as Record<string, unknown>).community_leader_role;
-  return value === "clergy" || value === "team_leader" || value === "elder" || value === "deaconess" ? value : "";
-}
-
 const updateAdminFeedbackSchema = z.object({
   id: z.string().uuid(),
   status: z.enum(["open", "reviewing", "resolved", "closed"]),
@@ -190,7 +183,6 @@ const deleteGroupSchema = z.object({
 });
 
 const attendanceEventTitles = ["주일 예배", "순모임"] as const;
-const communityLeaderGroupName = "공동체 리더";
 
 const attendanceEventSchema = z.object({
   eventDate: z.string().min(1, "날짜를 선택해주세요."),
@@ -1764,77 +1756,14 @@ export async function updateAttendanceExtraCounts(_previousState: ActionState, f
 }
 
 export async function toggleLeaderExtraAttendance(memberId: string, eventId: string, nextPresent: boolean) {
-  const { supabase, currentMember } = await getAuthorizedCurrentMember("attendance:extras:write");
+  const { supabase } = await getAuthorizedCurrentMember("attendance:extras:write");
   const parsed = leaderExtraAttendanceSchema.parse({ memberId, eventId, nextPresent });
-  // Welcome cannot read private member rows or write general attendance through RLS.
-  // Keep this privileged client local to the validated extra-attendance operation.
-  const attendanceClient = createServiceRoleClient();
-
-  const [
-    { data: targetEvent, error: targetEventError },
-    { data: targetMember, error: targetMemberError },
-  ] = await Promise.all([
-    attendanceClient.from("attendance_events").select("id, title, event_date").eq("id", parsed.eventId).single(),
-    attendanceClient
-      .from("members")
-      .select("id, group_id, custom_fields, groups!members_group_id_fkey(name)")
-      .eq("id", parsed.memberId)
-      .neq("status", "inactive")
-      .single(),
-  ]);
-
-  if (targetEventError) throw targetEventError;
-  if (targetMemberError) throw targetMemberError;
-  if (targetEvent.title !== "주일 예배") {
-    throw new Error("교역자/팀장 이상 출석은 주일 예배에만 체크할 수 있습니다.");
-  }
-
-  const group = Array.isArray(targetMember.groups) ? targetMember.groups[0] : targetMember.groups;
-  const communityLeaderRole = getCommunityLeaderRoleValue(targetMember.custom_fields);
-  if (!communityLeaderRole && !String(group?.name ?? "").includes(communityLeaderGroupName)) {
-    throw new Error("공동체 리더 구분이 있거나 공동체 리더 순에 속한 멤버만 예배 추가 출석으로 체크할 수 있습니다.");
-  }
-  if (!communityLeaderRole) {
-    throw new Error("먼저 멤버 상세에서 공동체 리더 구분을 지정해주세요.");
-  }
-
-  const { data: beforeData, error: beforeError } = await attendanceClient
-    .from("attendance_records")
-    .select("*")
-    .eq("event_id", parsed.eventId)
-    .eq("member_id", parsed.memberId)
-    .maybeSingle();
-
-  if (beforeError) throw beforeError;
-
-  const { data: afterData, error } = await attendanceClient
-    .from("attendance_records")
-    .upsert(
-      {
-        event_id: parsed.eventId,
-        member_id: parsed.memberId,
-        status: parsed.nextPresent ? "present" : "absent",
-        note: beforeData?.note ?? null,
-        excuse_start_date: beforeData?.excuse_start_date ?? null,
-        excuse_end_date: beforeData?.excuse_end_date ?? null,
-        checked_by_member_id: currentMember.id,
-        checked_at: new Date().toISOString(),
-      },
-      { onConflict: "event_id,member_id" },
-    )
-    .select("*")
-    .single();
-
-  if (error) throw error;
-  await writeAuditLog({
-    supabase,
-    action: "attendance.extra_leader.toggle",
-    targetTable: "attendance_records",
-    targetId: afterData.id as string,
-    beforeData: beforeData as Record<string, unknown> | null,
-    afterData: afterData as Record<string, unknown>,
-    metadata: { eventId: parsed.eventId, memberId: parsed.memberId, nextPresent: parsed.nextPresent },
+  const { error } = await supabase.rpc("set_leader_attendance", {
+    p_member_id: parsed.memberId,
+    p_event_id: parsed.eventId,
+    p_present: parsed.nextPresent,
   });
+  if (error) throw new Error("Leader attendance save failed", { cause: error });
   revalidateAppData();
 }
 

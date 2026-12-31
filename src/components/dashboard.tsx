@@ -3142,13 +3142,13 @@ export function AttendanceManager({
       }));
       try {
         await save();
-      } catch (error) {
+      } catch {
         startTransition(() => {
           setLocalMembers((current) => restoreAttendanceEvents(current, member, events.map((event) => event.id), attendanceEventId));
           // Reconcile even when a write succeeded but a later audit/revalidation failed.
           router.refresh();
         });
-        setAttendanceActionError(`${member.displayName}: ${error instanceof Error ? error.message : "출석 저장에 실패했습니다."}`);
+        setAttendanceActionError(`${member.displayName}: ${t("atCheckFailed")}`);
       }
     });
   }

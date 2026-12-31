@@ -326,10 +326,9 @@ test("attendance check screen summarizes selected group worship and group attend
   assert.match(dashboardSource, /className=\{attendanceCss\.leaderRow\}/);
   assert.match(dashboardSource, /leaderRole \|\| \(communityLeaderGroup && member\.groupId === communityLeaderGroup\.id\)/);
   assert.match(dashboardSource, /t\("atNeedRole"\)/);
-  assert.match(actionsSource, /attendance\.extra_leader\.toggle/);
+  assert.match(actionsSource, /supabase\.rpc\("set_leader_attendance"/);
   assert.match(actionsSource, /attendance:extras:write/);
-  assert.match(actionsSource, /getCommunityLeaderRoleValue/);
-  assert.match(actionsSource, /공동체 리더 구분이 있거나 공동체 리더 순에 속한 멤버만 예배 추가 출석으로 체크할 수 있습니다/);
+  assert.match(dashboardSource, /t\("atCheckFailed"\)/);
   assert.match(communityLeaderAttendanceRolesSource, /community_leader_role/);
   assert.match(dashboardSource, /!isWelcomeAttendanceOnly && hasExplicitAttendanceSelection/);
   assert.match(dashboardSource, /<AttendanceMemberTrigger/);

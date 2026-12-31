@@ -1,4 +1,5 @@
 export const attendanceKo = {
+  atCheckFailed: "출석 저장을 확인하지 못했습니다. 명단을 새로고침하고 다시 확인해 주세요.",
   atByMember: "멤버별", atAllTime: "전체 기간", atMoreDates: "이전 날짜 보기",
   atMemberOverview: "멤버 출석 요약", atRecent4: "최근 4주", atRecent12: "최근 12주",
   atWorship: "주일 예배", atGroup: "순모임", atPresent: "출석", atAbsent: "결석", atExcused: "사유 있음",
@@ -51,6 +52,7 @@ export const attendanceEn: Record<keyof typeof attendanceKo, string> = {
   atReasonChooseAgain: "Choose a reason again.",
   atReasonScope: "A date range applies only to the selected event type.", atThroughYesterday: "Through yesterday",
   atReasonDenied: "You do not have permission to edit this member’s attendance reason.",
+  atCheckFailed: "Could not confirm attendance. Refresh the roster and check again.",
   atReasonFailed: "Could not confirm the save. Your entries are still here. Check the event and dates, then try again.",
   atDeleteDay: "Delete attendance for this date?",
   atDeleteDayScope: "This deletes both Sunday worship and small group events and all linked attendance records.",
