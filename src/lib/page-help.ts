@@ -200,12 +200,12 @@ const musicEditorTip: Tip = ["콘티 편집", "지난 콘티에서 곡을 검색
 
 function announcementGuide(mode?: string) {
   const check: Tip = ["주일 선택", "날짜 옆 화살표로 주일을 고르고 광고의 확정 상태를 확인하세요.", "Service date", "Use the arrows to select a Sunday and check approval status."];
-  const review: Tip = ["내용 확인", "예배 시작과 예배 후 광고를 구분해 순서와 내용을 살펴보세요.", "Review", "Check the order and wording of the opening and closing announcements."];
+  const review: Tip = ["내용 확인", "예배 전·후와 기타 광고를 구역별로 확인하세요. 번호는 구역마다 1번부터 시작해요.", "Review", "Review each section separately. Numbering starts at 1 in each section."];
   const tips: Tip[] = [check];
   if (mode === "approve") {
     tips.push(review, ["광고 확정", "이름, 날짜, 장소를 검토한 뒤 ‘광고 확정하기’를 누르세요. 주보 게시는 별도예요.", "Approve", "Verify names, dates and places before confirming. The bulletin is published separately."]);
   } else if (mode === "edit" || mode === "share") {
-    tips.push(["초안 저장", "항목과 순서를 확인해 저장하세요. 시트에서 다시 불러오면 기존 광고가 교체돼요.", "Save a draft", "Check the items and order before saving. Importing from the sheet replaces existing announcements."]);
+    tips.push(["초안 저장", "예배 순서와 구역 내 순서를 정해 저장하세요. 시트에서 다시 불러오면 기존 광고가 교체돼요.", "Save a draft", "Choose a section and a position within it before saving. Importing from the sheet replaces existing announcements."]);
     if (mode === "share") tips.push(["검토 요청", "‘검토 링크 공유’에서 링크 복사 또는 앱으로 공유를 선택해 확정 담당자에게 전달하세요.", "Request review", "Select Share review link, then copy the link or share through an app to the approver."]);
   } else tips.push(review);
   return guide("주간 광고", "Weekly announcements", ...tips);

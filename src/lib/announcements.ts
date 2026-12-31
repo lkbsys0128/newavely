@@ -31,6 +31,33 @@ export function announcementWorkspaceHref(day?: string) {
   return day && isSunday(day) ? `/worship/announcements?date=${day}` : "/worship/announcements";
 }
 
+// Keep existing slots for reordering a phase. For a new or moved item, offer
+// insertion points in the remaining list, including the end of its new phase.
+export function announcementPositions(rows: readonly AnnouncementRow[], index: number, phase: AnnouncementRow["phase"]) {
+  const samePhase = rows[index]?.phase === phase;
+  const target = samePhase ? rows : rows.filter((_, i) => i !== index);
+  const positions = target.flatMap((item, i) => item.phase === phase ? [i] : []);
+  if (samePhase) return positions;
+  if (positions.length) return [...positions, positions[positions.length - 1] + 1];
+  const nextPhase = target.findIndex(item => announcementPhases.indexOf(item.phase) > announcementPhases.indexOf(phase));
+  return [nextPhase < 0 ? target.length : nextPhase];
+}
+
+export function placeAnnouncement(rows: readonly AnnouncementRow[], index: number, row: AnnouncementRow, position: number) {
+  if (rows[index]?.phase !== row.phase) {
+    const next = rows.filter((_, i) => i !== index);
+    next.splice(position, 0, row);
+    return next;
+  }
+  // A sheet can interleave phases. Leave every other phase in its original slots.
+  const slots = announcementPositions(rows, index, row.phase);
+  const items = slots.filter(i => i !== index).map(i => rows[i]);
+  items.splice(slots.indexOf(position), 0, row);
+  const next = [...rows];
+  slots.forEach((slot, i) => { next[slot] = items[i]; });
+  return next;
+}
+
 export function rowsFromAnnouncementSheet(data: AnnouncementImport): AnnouncementRow[] {
   return data.sections.flatMap(({ name, rows }) => {
     const label = name.normalize("NFKC").replace(/\s/g, "").replace(/^에배/, "예배");
