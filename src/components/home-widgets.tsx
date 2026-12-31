@@ -138,7 +138,8 @@ export function MinistryWidgets({ teams, attendance }: Pick<HomeWidgets, "teams"
           {tasks.map(task => <Link key={task} href={worshipHref({ team, task })} prefetch={false}>
             {t(labels[task][0])}
           </Link>)}
-          {shortcuts.map(path => <Link key={path} href={path} prefetch={false}>
+          {shortcuts.map(path => <Link key={path}
+            href={team === "welcome" && path === "/attendance" ? "/attendance?focus=extras" : path} prefetch={false}>
             {t(navMessageKeys[path])}
           </Link>)}
         </div>

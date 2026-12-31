@@ -67,7 +67,7 @@ test("navigation and filter selections expose accessible state", () => {
   for (const condition of ['statusFilter === "all"', "statusFilter === status", "attendanceFilter === filter"]) {
     assert.ok(ui.includes(`aria-pressed={${condition}}`));
   }
-  assert.match(ui, /<label>\{t\("atGroupFilter"\)\}\s*<select value=\{attendanceGroupId\}/);
+  assert.match(ui, /<label>\s*<span className=\{attendanceCss\.filterLabel\}>\{t\("atGroupFilter"\)\}<\/span>\s*<select value=\{attendanceGroupId\}/);
 });
 
 test("design uses the shared warm accent on the original Newave silhouette", () => {

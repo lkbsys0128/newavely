@@ -274,7 +274,7 @@ test("home defaults to assigned teams and limits task and operational links to v
     "/worship/teams/music", "/worship/teams/music?task=music", "/ministry/welcome",
   ]);
   assert.deepEqual((await render("member", ["welcome"], ["newFamily"])).links, ["/ministry/welcome", "/new-family"]);
-  assert.deepEqual((await render("welcome", ["welcome"])).links, ["/ministry/welcome", "/attendance", "/new-family"]);
+  assert.deepEqual((await render("welcome", ["welcome"])).links, ["/ministry/welcome", "/attendance?focus=extras", "/new-family"]);
   assert.deepEqual((await render("admin", ["service"])).links, [
     "/worship/teams/service", "/worship/teams/service?task=ads", "/worship/teams/service?task=sermonSlides", "/worship/teams/service?task=adSlides", "/worship/teams/service?task=bulletin",
   ]);
