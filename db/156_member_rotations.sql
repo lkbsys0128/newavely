@@ -41,7 +41,21 @@ create table app_private.rotation_exceptions (
   kind text, day date, pos integer not null,
   primary key(kind,day), foreign key(kind,pos) references app_private.rotation_seats on delete cascade
 );
+-- Only pending requests are actionable. A decision consumes the request under the roster lock.
+create table app_private.rotation_requests (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null, requester integer not null, partner integer not null,
+  original date not null, proposed date not null, created_at timestamptz not null default now(),
+  foreign key(kind,requester) references app_private.rotation_seats on delete cascade,
+  foreign key(kind,partner) references app_private.rotation_seats on delete cascade,
+  check (requester<>partner and original<>proposed)
+);
+create index rotation_pending on app_private.rotation_requests(kind,requester);
+alter table app_private.rotation_requests enable row level security;
+revoke all on app_private.rotation_requests from public,anon,authenticated,service_role;
+
 create table app_private.rotation_updates (
+  declined boolean not null default false,
   event_id uuid primary key default gen_random_uuid(), kind text not null,
   member uuid not null, account uuid not null, day date, occurred_at timestamptz not null default now(),
   foreign key(kind,member) references app_private.rotation_seats(kind,member) on delete cascade
@@ -69,14 +83,12 @@ language sql stable set search_path='' as $$
 $$;
 revoke all on function app_private.rotation_people() from public,anon,authenticated,service_role;
 
--- Admins can only seed an absent list. Its first active participant maintains membership.
+-- After setup, even admins must have an active seat to manage or review this list.
 create function app_private.rotation_editor(p_kind text)
 returns boolean language sql stable set search_path='' as $$
-  select case when exists(select from app_private.rotations where kind=p_kind) then
-    (select s.account=auth.uid() from app_private.rotation_seats s
-      join app_private.rotation_people() p using(member,account)
-      where s.kind=p_kind order by s.pos limit 1)
-  else (select manager from app_private.rotation_people() where account=auth.uid()) end
+  select exists(select from app_private.rotation_people() p where p.account=auth.uid() and p.manager and (
+    not exists(select from app_private.rotations where kind=p_kind) or
+    exists(select from app_private.rotation_seats s where s.kind=p_kind and s.member=p.member and s.account=p.account)))
 $$;
 revoke all on function app_private.rotation_editor(text) from public,anon,authenticated,service_role;
 
@@ -88,7 +100,7 @@ begin
     raise exception 'forbidden' using errcode='42501';
   end if;
   return (select coalesce(jsonb_agg(row_to_json(t)),'[]') from (
-    select p.member as id,p.label as name,g.name as "group"
+    select p.member as id,p.label as name,p.manager,g.name as "group"
     from app_private.rotation_people() p join public.members m on m.id=p.member
     left join public.groups g on g.id=m.group_id
     where p.scope=(select scope from app_private.rotation_people() where account=auth.uid())
@@ -112,18 +124,20 @@ language plpgsql stable security definer set search_path='' as $$
 declare
   today date := (now() at time zone 'America/Los_Angeles')::date;
   actor uuid;
-  manager boolean;
+  viewer_manager boolean;
   r app_private.rotations;
   start_day date;
+  focus_day date;
+  summary jsonb;
   mine integer;
   turns jsonb;
   next_day date;
   result jsonb := '[]';
   setup jsonb := '[]';
 begin
-  select p.member,p.manager into actor,manager from app_private.rotation_people() p where p.account=auth.uid();
+  select p.member,p.manager into actor,viewer_manager from app_private.rotation_people() p where p.account=auth.uid();
   if actor is null then raise exception 'forbidden' using errcode='42501'; end if;
-  if manager and not p_summary then
+  if viewer_manager and not p_summary then
     select coalesce(jsonb_agg(k),'[]') into setup from unnest(array['prayer','qt']) k
       where not exists(select from app_private.rotations a where a.kind=k);
   end if;
@@ -137,17 +151,35 @@ begin
       select start_day+7*i d from generate_series(0,52+r.size) i
       where app_private.rotation_position(r,start_day+7*i)=mine order by i limit 1
     ) days;
+    -- Prayer changes after Sunday. A QT turn runs through the day before the next handoff.
+    focus_day := case when r.kind='qt' and start_day>today and start_day>r.starts
+      then start_day-7 else start_day end;
+    select jsonb_build_object('kind',r.kind,'next',next_day,
+      'upcoming',focus_day>today+(case when r.kind='prayer' then 6 else 0 end),
+      'pair',jsonb_agg(jsonb_build_object('day',focus_day+7*i,'name',p.label) order by i))
+      into summary
+    from generate_series(0,1) i
+    join app_private.rotation_seats s on s.kind=r.kind and s.pos=app_private.rotation_position(r,focus_day+7*i)
+    left join app_private.rotation_people() p using(member,account);
     if p_summary then
-      result := result || jsonb_build_object('kind',r.kind,'next',next_day);
+      result := result || summary;
     else
       select jsonb_agg(jsonb_build_object('day',start_day+7*i,'pos',
         app_private.rotation_position(r,start_day+7*i)) order by i) into turns
-      from generate_series(0,greatest(52,r.size,(next_day-start_day)/7)) i;
-      result := result || jsonb_build_object('kind',r.kind,'next',next_day,'mine',mine,
+      from generate_series(case when r.kind='qt' then -least(52,(start_day-r.starts)/7) else 0 end,
+        greatest(52,r.size,(next_day-start_day)/7)) i;
+      result := result || (summary || jsonb_build_object('mine',mine,
         'revision',r.revision,'turns',turns,'editor',app_private.rotation_editor(r.kind),
-        'people',(select jsonb_agg(jsonb_build_object('id',s.member,'name',p.label) order by s.pos)
+        'canRequest',exists(select from app_private.rotation_seats s join app_private.rotation_people() p using(member,account)
+          where s.kind=r.kind and s.pos<>mine and p.manager),
+        'requests',(select coalesce(jsonb_agg(jsonb_build_object('id',q.id,'requester',q.requester,
+          'partner',q.partner,'original',q.original,'proposed',q.proposed) order by q.created_at),'[]')
+          from app_private.rotation_requests q where q.kind=r.kind and least(q.original,q.proposed)>=today
+          and (viewer_manager or q.requester=mine)),
+        'people',(select jsonb_agg(jsonb_build_object('id',s.member,'name',p.label,
+          'manager',viewer_manager and p.manager) order by s.pos)
           from app_private.rotation_seats s left join app_private.rotation_people() p using(member,account)
-          where s.kind=r.kind));
+          where s.kind=r.kind)));
     end if;
   end loop;
   return jsonb_build_object('today',today,'lists',result,'setup',setup);
@@ -176,6 +208,8 @@ begin
     insert into app_private.rotations values(p_kind,p_start,1,n);
   else
     if p_consent is not true then raise exception 'consent required'; end if;
+    if exists(select from app_private.rotation_requests where kind=p_kind and least(original,proposed)>=today)
+      then raise exception 'pending'; end if;
     update app_private.rotations set starts=p_start,size=n,revision=revision+1 where kind=p_kind;
     delete from app_private.rotation_seats where kind=p_kind;
   end if;
@@ -183,6 +217,8 @@ begin
     select p_kind,x.i,p.member,p.account from unnest(p_members) with ordinality x(id,i)
     join app_private.rotation_people() p on p.member=x.id and p.scope=actor_scope;
   if (select count(*) from app_private.rotation_seats where kind=p_kind)<>n then raise exception 'invalid participant'; end if;
+  if not exists(select from app_private.rotation_seats s join app_private.rotation_people() p using(member,account)
+    where s.kind=p_kind and p.manager) then raise exception 'manager required'; end if;
   insert into app_private.rotation_updates(kind,member,account,day)
     select kind,member,account,p_start+7*(pos-1) from app_private.rotation_seats where kind=p_kind;
   perform public.record_audit_log('rotation.save','rotations',null,null,null,'{}');
@@ -190,7 +226,7 @@ end $$;
 revoke all on function public.save_rotation(text,integer,date,uuid[],boolean) from public,anon,authenticated,service_role;
 grant execute on function public.save_rotation(text,integer,date,uuid[],boolean) to authenticated;
 
-create function public.exchange_rotation(p_kind text,p_revision integer,p_mine date,p_other date,p_consent boolean)
+create function public.request_rotation_exchange(p_kind text,p_revision integer,p_mine date,p_other date,p_consent boolean)
 returns void language plpgsql security definer set search_path='' as $$
 declare
   today date := (now() at time zone 'America/Los_Angeles')::date;
@@ -211,28 +247,78 @@ begin
     or p_mine not between today and today+364 or p_other not between today and today+364
     or not exists(select from app_private.rotation_seats s join app_private.rotation_people() p using(member,account)
       where s.kind=p_kind and s.pos=other_pos) then raise exception 'invalid turn'; end if;
-  delete from app_private.rotation_exceptions where kind=p_kind and day<today;
-  insert into app_private.rotation_exceptions(kind,day,pos) values(p_kind,p_mine,other_pos),(p_kind,p_other,mine)
-    on conflict(kind,day) do update set pos=excluded.pos;
-  update app_private.rotations set revision=revision+1 where kind=p_kind;
-  delete from app_private.rotation_updates where occurred_at<now()-interval '30 days';
-  insert into app_private.rotation_updates(kind,member,account,day)
-    select kind,member,account,case when pos=mine then p_other else p_mine end
-    from app_private.rotation_seats where kind=p_kind and pos in (mine,other_pos);
-  perform public.record_audit_log('rotation.exchange','rotations',null,null,null,'{}');
+  if not exists(select from app_private.rotation_seats s join app_private.rotation_people() p using(member,account)
+    where s.kind=p_kind and s.pos<>mine and p.manager) then raise exception 'reviewer required'; end if;
+  delete from app_private.rotation_requests where kind=p_kind and least(original,proposed)<today;
+  if exists(select from app_private.rotation_requests where kind=p_kind and
+      (requester=mine or original in (p_mine,p_other) or proposed in (p_mine,p_other))) then raise exception 'pending'; end if;
+  insert into app_private.rotation_requests(kind,requester,partner,original,proposed)
+    values(p_kind,mine,other_pos,p_mine,p_other);
+  perform public.record_audit_log('rotation.request','rotation_requests',null,null,null,'{}');
 end $$;
-revoke all on function public.exchange_rotation(text,integer,date,date,boolean) from public,anon,authenticated,service_role;
-grant execute on function public.exchange_rotation(text,integer,date,date,boolean) to authenticated;
+revoke all on function public.request_rotation_exchange(text,integer,date,date,boolean) from public,anon,authenticated,service_role;
+grant execute on function public.request_rotation_exchange(text,integer,date,date,boolean) to authenticated;
+
+create function public.review_rotation_exchange(p_kind text,p_revision integer,p_request uuid,p_decision text)
+returns void language plpgsql security definer set search_path='' as $$
+declare
+  today date := (now() at time zone 'America/Los_Angeles')::date;
+  r app_private.rotations;
+  q app_private.rotation_requests;
+  mine integer;
+begin
+  if p_decision is null or p_decision not in ('approve','decline','cancel') then raise exception 'invalid decision'; end if;
+  if not exists(select from app_private.rotation_seats where kind=p_kind and account=auth.uid())
+    then raise exception 'forbidden' using errcode='42501'; end if;
+  select * into r from app_private.rotations where kind=p_kind for update;
+  select s.pos into mine from app_private.rotation_seats s join app_private.rotation_people() p using(member,account)
+    where s.kind=p_kind and s.account=auth.uid();
+  select * into q from app_private.rotation_requests where kind=p_kind and id=p_request;
+  if mine is null or (p_decision='cancel' and q.requester is distinct from mine)
+    or (p_decision<>'cancel' and (q.requester=mine or not app_private.rotation_editor(p_kind)))
+    then raise exception 'forbidden' using errcode='42501'; end if;
+  if q.id is null or r.revision is distinct from p_revision or least(q.original,q.proposed)<today
+    then raise exception 'stale'; end if;
+  if p_decision='approve' then
+    if app_private.rotation_position(r,q.original) is distinct from q.requester
+      or app_private.rotation_position(r,q.proposed) is distinct from q.partner
+      or (select count(*) from app_private.rotation_seats s join app_private.rotation_people() p using(member,account)
+          where s.kind=p_kind and s.pos in (q.requester,q.partner))<>2 then raise exception 'stale'; end if;
+    -- Keep the previous 52 QT handoffs accurate even after another approval.
+    delete from app_private.rotation_exceptions where kind=p_kind and day<today-(case when p_kind='qt' then 364 else 0 end);
+    insert into app_private.rotation_exceptions(kind,day,pos)
+      values(p_kind,q.original,q.partner),(p_kind,q.proposed,q.requester)
+      on conflict(kind,day) do update set pos=excluded.pos;
+    update app_private.rotations set revision=revision+1 where kind=p_kind;
+    insert into app_private.rotation_updates(kind,member,account,day)
+      select kind,member,account,case when pos=q.requester then q.proposed else q.original end
+      from app_private.rotation_seats where kind=p_kind and pos in (q.requester,q.partner);
+  elsif p_decision='decline' then
+    insert into app_private.rotation_updates(kind,member,account,day,declined)
+      select kind,member,account,q.original,true from app_private.rotation_seats where kind=p_kind and pos=q.requester;
+  end if;
+  delete from app_private.rotation_requests where id=q.id;
+  delete from app_private.rotation_updates where occurred_at<now()-interval '30 days';
+  perform public.record_audit_log('rotation.'||p_decision,'rotation_requests',null,null,null,'{}');
+end $$;
+revoke all on function public.review_rotation_exchange(text,integer,uuid,text) from public,anon,authenticated,service_role;
+grant execute on function public.review_rotation_exchange(text,integer,uuid,text) to authenticated;
 
 create function app_private.rotation_notices(p_member uuid,p_account uuid,p_now timestamptz)
 returns table(event_key text,kind text,at_time timestamptz,event_date date)
 language sql stable set search_path='' as $$
   with local as (select (p_now at time zone 'America/Los_Angeles')::date as today),
   mine as materialized (
-    select s.kind,s.pos from app_private.rotation_seats s join app_private.rotation_people() p using(member,account)
+    select s.kind,s.pos,p.manager from app_private.rotation_seats s join app_private.rotation_people() p using(member,account)
       where s.member=p_member and s.account=p_account
   )
-  select 'turn:'||u.event_id,case when u.kind='prayer' then 'prayerTurnChanged' else 'qtTurnChanged' end,
+  select 'turnRequest:'||q.id,case when q.kind='prayer' then 'prayerTurnRequest' else 'qtTurnRequest' end,
+    q.created_at,q.original from app_private.rotation_requests q join mine s using(kind) cross join local
+    where s.manager and s.pos<>q.requester and least(q.original,q.proposed)>=today
+  union all
+  select 'turn:'||u.event_id,case
+    when u.declined then case when u.kind='prayer' then 'prayerTurnDeclined' else 'qtTurnDeclined' end
+    when u.kind='prayer' then 'prayerTurnChanged' else 'qtTurnChanged' end,
     u.occurred_at,u.day from app_private.rotation_updates u join mine using(kind)
     where u.member=p_member and u.account=p_account and u.occurred_at between p_now-interval '30 days' and p_now
   union all

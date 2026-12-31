@@ -5,7 +5,7 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import { BookOpen, CalendarDays, CakeSlice, ChevronRight, ClipboardCheck, ClipboardList, HandHeart, LayoutGrid, LockKeyhole,
   MessageCircle, Minus, Music2, Plus, Presentation, RotateCcw, UsersRound, X } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
-import { formatTurn, rotationLabels, useRotations, type RotationSummary } from "@/lib/rotations";
+import { formatTurn, rotationCaption, rotationLabels, useRotations, type RotationSummary } from "@/lib/rotations";
 import { navMessageKeys } from "@/lib/i18n";
 import type { HomeWidgets } from "@/lib/supabase/home-widgets";
 import { labels } from "@/lib/weekly-worship";
@@ -125,16 +125,21 @@ export function MinistryWidgets({ teams, attendance, rotations = [] }: { rotatio
   const { t, locale } = useLanguage();
   if (!teams.length && !attendance && !rotations.length) return null;
   return <div className={styles.ministry}>
-    {rotations.map(({kind,next}) => {
+    {rotations.map(list => {
+      const { kind, next } = list;
       const title = t(rotationLabels[kind]);
       const Icon = widgetIcons[rotationLabels[kind]];
       return <nav key={kind} aria-label={title}>
         <h2><Link href={"/space/rotations?kind=" + kind} prefetch={false}>
           <Icon size={18} aria-hidden /><span>{title}</span><ChevronRight size={16} aria-hidden />
         </Link></h2>
-        <div><Link href={"/space/rotations?kind=" + kind} prefetch={false}>
-          {t("mxRotations")} · <time dateTime={next}>{formatTurn(next, locale)}</time>
-        </Link></div>
+        <Link className={styles.rotation} href={"/space/rotations?kind=" + kind} prefetch={false}>
+          {list.pair.map(({day,name},i) => <span key={day}>
+            <small>{rotationCaption(list,i,locale)} · <time dateTime={day}>{day.slice(5).replace("-", "/")}</time></small>
+            <strong>{name ?? (locale === "ko" ? "연결 해제" : "Unlinked")}</strong>
+          </span>)}
+          <small>{t("mxRotations")} · <time dateTime={next}>{formatTurn(next, locale)}</time></small>
+        </Link>
       </nav>;
     })}
     {attendance && <nav aria-label={t("attendance")}>

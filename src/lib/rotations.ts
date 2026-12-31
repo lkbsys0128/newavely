@@ -6,13 +6,27 @@ import { startVisibleRead } from "./visible-read";
 
 export const rotationLabels = { prayer: "prayerRotation", qt: "qtRotation" } as const;
 export type RotationKind = keyof typeof rotationLabels;
-export type RotationSummary = { kind: RotationKind; next: string };
-export type Participant = { id: string; name: string | null; group?: string };
+export type RotationSummary = {
+  kind: RotationKind;
+  next: string;
+  upcoming: boolean;
+  pair: { day: string; name: string | null }[];
+};
+export type Participant = { id: string; name: string | null; group?: string; manager?: boolean };
 export type Turn = { day: string; pos: number };
 export type Rotation = RotationSummary & {
+  canRequest: boolean;
+  requests: { id: string; requester: number; partner: number; original: string; proposed: string }[];
   revision: number; editor: boolean; people: Participant[]; mine: number; turns: Turn[];
 };
 type Board = { today: string; lists: Rotation[]; setup: RotationKind[] };
+
+export function rotationCaption(list: RotationSummary, index: number, locale: string) {
+  const ko = locale === "ko";
+  if (list.upcoming) return (ko ? ["첫 순서", "다음 순서"] : ["First", "Following"])[index];
+  if (list.kind === "prayer") return (ko ? ["이번 주일", "다음 주일"] : ["This Sunday", "Next Sunday"])[index];
+  return (ko ? ["현재 담당", "다음 담당"] : ["Current", "Next"])[index];
+}
 
 export function formatTurn(day: string, locale: string) {
   return new Intl.DateTimeFormat(locale === "ko" ? "ko-KR" : "en-US", {

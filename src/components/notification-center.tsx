@@ -12,7 +12,9 @@ import { PushSettings } from "./push-settings";
 import styles from "./notification-center.module.css";
 
 const labels = { ...topics, ...ministryTopics };
-const icons = { bulletin: Newspaper, prayer: ClipboardList, worshipDuty: CalendarCheck,
+const icons = {
+  prayerTurnRequest: CalendarCheck, qtTurnRequest: BookOpen, prayerTurnDeclined: CalendarCheck, qtTurnDeclined: BookOpen,
+  bulletin: Newspaper, prayer: ClipboardList, worshipDuty: CalendarCheck,
   groupArrival: Users, familyArrival: UserPlus, sermonReady: BookOpen, musicNeeded: Music,
   adsReady: Megaphone, scriptReady: Mic, sourceError: CircleAlert, prayerFailed: CircleAlert,
   bulletinFailed: CircleAlert, prayerUsage: ChartNoAxesCombined,

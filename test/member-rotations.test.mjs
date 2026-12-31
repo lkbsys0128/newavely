@@ -27,14 +27,17 @@ test("weekly rotations protect list privacy and atomically change the next remin
       await db.query("insert into auth.users(id) values($1)",[id]);
       await db.query("insert into auth.sessions values($1,$1,null)",[id]);
       await db.query("insert into members(id,auth_user_id,name,role,status) values($1,$1,$2,$3,$4)",
-        [id,"사용자"+i,i ? "member":"admin",i===4?"new":"active"]);
+        [id,"사용자"+i,i===0 || i===2 ? "admin" : "member",i===4?"new":"active"]);
     }
     const login = id => db.exec("reset role; set role authenticated; set request.jwt.claim.sub='"+id+"'");
     const call = async (sql,...args) => (await db.query("select (select "+sql+") as value",args)).rows[0].value;
     const view = () => call("member_rotations()");
     const roster = (kind,start,people,rev=0,consent=false) =>
       call("save_rotation($1,$2,$3,$4,$5)",kind,rev,start,people,consent);
-    const swap = (x,y,rev=1,yes=true) => call("exchange_rotation('prayer',$1,$2,$3,$4)",rev,x,y,yes);
+    const swap = (x,y,rev=1,yes=true) => call("request_rotation_exchange('prayer',$1,$2,$3,$4)",rev,x,y,yes);
+    const review = (request,decision,kind="prayer",revision=1) =>
+      call("review_rotation_exchange($1,$2,$3,$4)",kind,revision,request,decision);
+    const pendingId = async () => (await view()).lists[0].requests[0].id;
     const notice = (id,when) => call("jsonb_agg(n) from app_private.rotation_notices($1,$1,$2) n",id,when);
     const inbox = (read=[],muted=null) => call("member_inbox_v2($1,$2)",read,muted);
     const sunday = await call("t::text from (select (now() at time zone 'America/Los_Angeles')::date + (14-extract(isodow from now() at time zone 'America/Los_Angeles')::int) t) v");
@@ -49,7 +52,7 @@ test("weekly rotations protect list privacy and atomically change the next remin
     await db.exec("reset role; update app_private.space_policy set enabled=true");
     await login(pending);
     await assert.rejects(view(),/forbidden/);
-    await login(b);
+    await login(c);
     await assert.rejects(roster("qt",sunday,[b,c]),/forbidden/);
     await login(admin);
     assert.deepEqual((await view()).setup,["prayer","qt"]);
@@ -57,6 +60,7 @@ test("weekly rotations protect list privacy and atomically change the next remin
     await assert.rejects(roster("prayer",sunday,[a,a]),/invalid list/);
     await assert.rejects(roster("prayer",sunday,[a,pending]),/invalid participant/);
     await assert.rejects(roster("prayer",offset(1),[a,b]),/invalid list/);
+    await assert.rejects(roster("prayer",sunday,[a,c]),/manager required/);
     await roster("prayer",sunday,[a,b]);
     await roster("qt",offset(3),[b,c]);
     assert.deepEqual((await view()).lists,[]);
@@ -66,7 +70,9 @@ test("weekly rotations protect list privacy and atomically change the next remin
     assert.deepEqual((await view()).lists.map(l=>l.kind),["qt"]);
     await assert.rejects(swap(sunday,offset(7)),/forbidden/);
     await login(a);
-    assert.deepEqual((await call("member_rotations(true)")).lists,[{kind:"prayer",next:sunday}]);
+    const summaries = async () => (await call("member_rotations(true)")).lists;
+    assert.deepEqual(await summaries(),[{kind:"prayer",next:sunday,upcoming:true,
+      pair:[{day:sunday,name:"사용자1"},{day:offset(7),name:"사용자2"}]}]);
     await assert.rejects(swap(sunday,offset(7),1,false),/consent/);
     for (const [x,y] of [[sunday,offset(8)],[offset(7),sunday],[sunday,offset(14)],[sunday,offset(371)]])
       await assert.rejects(swap(x,y),/invalid turn/);
@@ -83,8 +89,42 @@ test("weekly rotations protect list privacy and atomically change the next remin
     assert.equal(await notice(c,offset(2)+" 09:00 America/Los_Angeles"),null);
     assert.equal((await notice(a,nine))[0].kind,"prayerTurn");
     await login(a);
+    assert.equal(await call("to_regprocedure('public.exchange_rotation(text,integer,date,date,boolean)')"),null);
+    await assert.rejects(roster("prayer",sunday,[a,b],1,true),/forbidden/);
     await swap(sunday,offset(7));
+    const withdraw = await pendingId();
+    await assert.rejects(review(withdraw,"approve"),/forbidden/);
+    await review(withdraw,"cancel");
+    await swap(sunday,offset(7));
+    const declined = await pendingId();
+    await login(b);
+    await review(declined,"decline");
+    await login(a);
+    assert.equal((await inbox()).items[0].kind,"prayerTurnDeclined");
+    assert.equal((await view()).lists[0].next,sunday);
+    await db.exec("reset role; delete from app_private.rotation_updates");
+    await login(a);
+    await swap(sunday,offset(7));
+    const request=await pendingId();
+    await assert.rejects(swap(sunday,offset(7)),/pending/);
+    assert.equal((await summaries())[0].next,sunday);
+    await login(admin);
+    assert.deepEqual((await inbox()).items,[]);
+    await assert.rejects(review(request,"approve"),/forbidden/);
+    await db.exec("reset role; update members set role='admin' where id='"+a+"'");
+    await login(a);
+    await assert.rejects(review(request,"approve"),/forbidden/);
+    await db.exec("reset role; update members set role='member' where id='"+a+"'");
+    await login(b);
+    assert.equal((await inbox()).items[0].kind,"prayerTurnRequest");
+    await assert.rejects(review(request,"cancel"),/forbidden/);
+    await assert.rejects(review(request,"approve","prayer",0),/stale/);
+    await assert.rejects(roster("prayer",sunday,[b,c],1,true),/pending/);
+    await review(request,"approve");
+    await assert.rejects(review(request,"approve"),/stale/);
+    await login(a);
     assert.equal((await view()).lists[0].next,offset(7));
+    assert.deepEqual((await summaries())[0].pair, [{day:sunday,name:"사용자2"},{day:offset(7),name:"사용자1"}]);
     assert.equal((await view()).lists[0].turns[2].pos,1);
     await assert.rejects(swap(offset(7),sunday),/stale/);
     await db.exec("reset role");
@@ -99,9 +139,10 @@ test("weekly rotations protect list privacy and atomically change the next remin
     assert.equal(item.date,sunday);
     assert.equal((await inbox([item.id])).items[0].read,true);
     assert.equal((await inbox([],["duty"])).items.length,0);
-    await assert.rejects(roster("prayer",sunday,[b,c],2,true),/forbidden/);
-    await login(a);
+    await assert.rejects(swap(sunday,offset(7),2),/reviewer required/);
     await assert.rejects(roster("prayer",sunday,[a,c],2),/consent/);
+    await db.exec("reset role; update members set role='admin' where id='"+a+"'");
+    await login(b);
     await roster("prayer",sunday,[a,c],2,true);
     await login(b);
     assert.deepEqual((await view()).lists.map(l=>l.kind),["qt"]);
@@ -110,6 +151,34 @@ test("weekly rotations protect list privacy and atomically change the next remin
     await login(a);
     await assert.rejects(view(),/forbidden/);
     await login(c);
-    assert.equal((await view()).lists[0].editor,true);
+    assert.equal((await view()).lists[0].editor,false);
+
+    // Seed an ongoing schedule in the isolated fixture, including a past swap.
+    const today = (await view()).today;
+    const day = n => new Date(Date.parse(today)+86400000*n).toISOString().slice(0,10);
+    await db.exec("reset role");
+    await db.query("update app_private.rotations set starts=$1 where kind='prayer'", [offset(-7)]);
+    await db.query("update app_private.rotations set starts=$1 where kind='qt'", [day(-20)]);
+    await db.query("insert into app_private.rotation_exceptions values ('qt',$1,2),('qt',$2,1)",[day(-6),day(1)]);
+    await login(c);
+    const [prayer,qt] = await summaries();
+    assert.equal(prayer.upcoming,false);
+    assert.deepEqual(prayer.pair,[{day:offset(-7),name:null},{day:sunday,name:"사용자3"}]);
+    assert.equal(qt.upcoming,false);
+    assert.deepEqual(qt.pair,[{day:day(-6),name:"사용자3"},{day:day(1),name:"사용자2"}]);
+    assert.deepEqual((await view()).lists[1].pair,qt.pair);
+    const exchange = (x,y) => call("request_rotation_exchange('qt',1,$1,$2,true)",day(x),day(y));
+    await assert.rejects(exchange(-6,1),/invalid turn/);
+    await exchange(15,1);
+    const qtRequest = (await view()).lists[1].requests[0].id;
+    await login(b);
+    await review(qtRequest,"approve","qt");
+    await login(c);
+    assert.deepEqual((await view()).lists[1].turns.find(t=>t.day===day(-6)),{day:day(-6),pos:2});
+    assert.deepEqual((await summaries())[1].pair,[{day:day(-6),name:"사용자3"},{day:day(1),name:"사용자3"}]);
+    await db.exec("reset role; delete from app_private.rotation_exceptions where kind='qt'");
+    await db.query("update app_private.rotations set starts=$1 where kind='qt'",[day(-7)]);
+    await login(c);
+    assert.deepEqual((await summaries())[1].pair,[{day:today,name:"사용자3"},{day:day(7),name:"사용자2"}]);
   } finally { await db.close(); }
 });

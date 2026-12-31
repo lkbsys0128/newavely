@@ -1,5 +1,7 @@
 // Push only. Never intercept requests or store member data.
 const destinations = {
+  prayerTurnRequest: "/space/rotations?kind=prayer", qtTurnRequest: "/space/rotations?kind=qt",
+  prayerTurnDeclined: "/space/rotations?kind=prayer", qtTurnDeclined: "/space/rotations?kind=qt",
   bulletin: "/bulletin", worshipDuty: "/bulletin", prayer: "/prayer", prayerDuty: "/prayer",
   prayerTurn: "/space/rotations?kind=prayer", prayerTurnChanged: "/space/rotations?kind=prayer",
   qtTurn: "/space/rotations?kind=qt", qtTurnChanged: "/space/rotations?kind=qt",

@@ -51,13 +51,13 @@
 .hero {
   justify-content: space-between;
   gap: 14px;
-  padding: 15px 16px;
+  padding: 10px 14px;
   border-radius: var(--radius-surface);
   background: linear-gradient(108deg, color-mix(in srgb,var(--accent-3) 13%, var(--surface)), var(--surface));
 }
 .hero p, .note { display: flex; align-items: center; gap: 7px; }
 .hero p b { color: var(--highlight-ink); font-variant-numeric: tabular-nums; font-size: .875rem; }
-.hero strong { display: block; font-size: 1.25rem; letter-spacing: -.03em; margin-top: 5px; }
+.hero strong { display: block; font-size: 1.125rem; letter-spacing: -.03em; margin-top: 2px; }
 .board .note { font-size: .8125rem; padding-block: 10px; }
 .heading { margin-top: 4px; }
 .heading h2, .spacer { flex: 1; }
@@ -130,3 +130,85 @@
   .sheet { width: 100%; max-width: none; margin: auto 0 0; border-radius: 22px 22px 0 0; }
   .sheet > div { padding: 18px 16px calc(16px + env(safe-area-inset-bottom)); }
 }
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 0 0 14px;
+}
+.pair > div { min-width: 0; padding: 0 6px; }
+.pair > div + div { border-inline-start: 1px solid var(--line); padding-inline-start: 18px; }
+.pair dt { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 7px; font-size: .875rem; }
+.pair dt time { color: var(--secondary-ink); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.pair dd { margin: 4px 0 0; font-size: 1.18rem; font-weight: var(--font-weight-ui); }
+.pair > div:first-child dd { color: var(--highlight-ink); }
+.weekdays, .month {
+  display: grid;
+  grid-template-columns: repeat(7,minmax(0,1fr));
+  text-align: center;
+}
+.weekdays { padding-block: 5px; color: var(--secondary-ink); font-size: .8125rem; }
+.month {
+  align-items: start;
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+  border-top: 1px solid var(--line);
+  padding-bottom: 4px;
+}
+.month > div, .month > button {
+  justify-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: 0;
+  padding: 5px 0;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.month > button { min-height: 44px; }
+.month time {
+  display: grid;
+  place-items: center;
+  min-width: 1.9em;
+  min-height: 1.9em;
+  border-radius: 50%;
+}
+.month time[aria-current] { outline: 1px solid var(--highlight-ink); outline-offset: 1px; }
+.month [data-turn="true"] time {
+  color: var(--highlight-ink);
+  background: color-mix(in srgb, var(--highlight-ink) 11%, transparent);
+  font-weight: var(--font-weight-ui);
+}
+.month [data-mine="true"] time { color: var(--surface); background: var(--highlight-ink); }
+/* There is one weekly handoff per row. Let names use the empty space below adjacent dates. */
+.month span {
+  width: max-content;
+  max-width: 270%;
+  font-size: .8125rem;
+  font-weight: var(--font-weight-ui);
+}
+.month [data-mine="true"] span { color: var(--highlight-ink); }
+.month [data-edge="0"] span { align-self: flex-start; }
+.month [data-edge="6"] span { align-self: flex-end; }
+.queue { margin-block: 14px; }
+.queue h2 { font-size: .94rem; color: var(--highlight-ink); }
+.queue > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.requestDates {
+  display: grid;
+  gap: 3px;
+  flex: 1 1 160px;
+  font-size: .875rem;
+}
+.requestDates span { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; }
+.requestDates strong { font-weight: var(--font-weight-ui); }
+.requestDates small { color: var(--secondary-ink); font-size: .8125rem; }

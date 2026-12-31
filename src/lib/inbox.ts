@@ -12,6 +12,10 @@ export type MinistryTopic = keyof typeof ministryTopics;
 export type InboxTopic = Topic | MinistryTopic;
 
 const destinations = {
+  prayerTurnRequest: ["inboxPrayerTurnRequest", "/space/rotations?kind=prayer"],
+  qtTurnRequest: ["inboxQtTurnRequest", "/space/rotations?kind=qt"],
+  prayerTurnDeclined: ["inboxPrayerTurnDeclined", "/space/rotations?kind=prayer"],
+  qtTurnDeclined: ["inboxQtTurnDeclined", "/space/rotations?kind=qt"],
   bulletin: ["inboxBulletin", "/bulletin"],
   prayerTurn: ["inboxPrayerTurn", "/space/rotations?kind=prayer"],
   prayerTurnChanged: ["inboxPrayerTurnChanged", "/space/rotations?kind=prayer"],

@@ -186,7 +186,7 @@ test("notification and widget deep links select only a known rotation tab", asyn
   const space = app("src/app/space/[[...page]]/page.tsx").default;
   const { inboxDestination } = app("src/lib/inbox.ts");
   for (const kind of ["qt", "prayer"]) {
-    for (const suffix of ["Turn", "TurnChanged"]) {
+    for (const suffix of ["Turn", "TurnChanged", "TurnRequest", "TurnDeclined"]) {
       const { href } = inboxDestination({ kind: kind + suffix });
       assert.equal(href, "/space/rotations?kind=" + kind);
       const element = await space({ params: { page: ["rotations"] }, searchParams: { kind } });

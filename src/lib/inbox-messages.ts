@@ -1,4 +1,8 @@
 export const inboxKo = {
+  inboxPrayerTurnRequest: "대표기도 순서 변경 요청이 왔어요",
+  inboxQtTurnRequest: "큐티나눔 순서 변경 요청이 왔어요",
+  inboxPrayerTurnDeclined: "대표기도 순서 변경 요청이 반려됐어요",
+  inboxQtTurnDeclined: "큐티나눔 순서 변경 요청이 반려됐어요",
   inboxPrayerTurn: "내일은 대표기도 순서예요",
   inboxQtTurn: "내일은 큐티나눔 순서예요",
   inboxPrayerTurnChanged: "내 대표기도 일정이 업데이트됐어요",
@@ -61,6 +65,10 @@ export const inboxKo = {
 };
 
 export const inboxEn: Record<keyof typeof inboxKo, string> = {
+  inboxPrayerTurnRequest: "Prayer schedule change requested",
+  inboxQtTurnRequest: "QT schedule change requested",
+  inboxPrayerTurnDeclined: "Your prayer change request was declined",
+  inboxQtTurnDeclined: "Your QT change request was declined",
   inboxPrayerTurn: "You’re leading prayer tomorrow",
   inboxQtTurn: "You’re sharing QT tomorrow",
   inboxPrayerTurnChanged: "Your prayer schedule has been updated",
