@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { appModuleLoader } from "./helpers/load-app-module.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url));
 const manifest = JSON.parse(read("src/app/manifest.webmanifest").toString());
@@ -14,6 +15,9 @@ test("install metadata uses the current origin and launches the existing home", 
   assert.equal(manifest.background_color, "#faf9f6");
   assert.equal(manifest.theme_color, manifest.background_color);
   assert.equal(manifest.prefer_related_applications, false);
+  assert.deepEqual(manifest.related_applications, [
+    { platform: "webapp", url: "/manifest.webmanifest", id: "https://newavely.com/" },
+  ]);
   assert.equal(manifest.name, "Newavely");
   assert.equal(manifest.short_name, "Newavely");
   assert.deepEqual(manifest.icons.map(({ src, sizes, purpose }) => [src, sizes, purpose]), [
@@ -70,10 +74,10 @@ test("home screen installation guide shows the actual branded icon to both home 
   assert.match(navigation, /src="\/pwa\/newavely-v2-192\.png"[^>]+unoptimized/);
   assert.match(navigation, /iPhone · Safari/);
   assert.match(navigation, /Android · Chrome/);
-  assert.match(navigation, /<HomeScreenInstallGuide \/>/);
-  assert.match(home, /<HomeScreenInstallGuide \/>/);
+  assert.match(navigation, /\{edition\}\s*<HomeScreenInstallGuide \/>/);
+  assert.match(home, /<\/Link>\s*<HomeScreenInstallGuide \/>\s*\{edition && announcements/);
   assert.match(styles, /@media \(display-mode: standalone\)[\s\S]*?\.home-screen-install-guide \{ display: none; \}/);
-  for (const key of ["pwaIconAlt", "pwaInstallTitle", "pwaInstallSubtitle", "pwaIosShare", "pwaIosAdd", "pwaAndroidMenu", "pwaAndroidAdd", "pwaBrowserNote"]) {
+  for (const key of ["pwaIconAlt", "pwaInstallTitle", "pwaInstallSubtitle", "pwaIosShare", "pwaIosAdd", "pwaAndroidMenu", "pwaAndroidAdd", "pwaBrowserNote", "pwaAlreadyInstalled"]) {
     assert.equal(i18n.split(key + ":").length - 1, 2, key);
     assert.ok(navigation.includes('t("' + key + '")'), key);
   }
@@ -87,4 +91,81 @@ test("browser favicon has rounded transparent corners without replacing the inst
   assert.match(favicon, /clip-path="url\(#rounded\)"/);
   const embedded = favicon.match(/href="data:image\/png;base64,([A-Za-z0-9+/=]+)"/)[1];
   assert.deepEqual(Buffer.from(embedded, "base64"), read("public/pwa/icon-192.png"));
+});
+
+function installFixture({ standalone = false, ios = false, lookup, blocked = false } = {}) {
+  const values = new Map();
+  const media = Object.assign(new EventTarget(), { matches: standalone });
+  const window = Object.assign(new EventTarget(), {
+    matchMedia: query => query === "(display-mode: standalone)" ? media : { matches: false },
+    localStorage: {
+      getItem: key => values.get(key),
+      setItem: (key, value) => values.set(key, value),
+      removeItem: key => values.delete(key),
+    },
+  });
+  if (blocked) Object.defineProperty(window, "localStorage", { get() { throw Error("blocked"); } });
+  const api = appModuleLoader({globals: {window, navigator: {standalone: ios, getInstalledRelatedApps: lookup},
+    location: {origin: "https://newavely.com"}}})("src/lib/pwa-install.ts");
+  const stop = api.trackHomeInstall();
+  const changes = [];
+  const mount = () => api.watchInstallGuide(visible => changes.push(visible));
+  return {window, values, changes, mount, stop, confirm: api.confirmHomeInstall};
+}
+
+const settled = () => new Promise(resolve => setImmediate(resolve));
+
+test("install guide hides in app windows and for the matching installed web app only", async () => {
+  for (const [options, visible] of [
+    [{standalone:true}, false], [{ios:true}, false],
+    [{lookup:async()=>[{platform:"webapp",url:"/manifest.webmanifest"}]}, false],
+    [{lookup:async()=>[{platform:"webapp",id:"https://newavely.com/"}]}, false],
+    [{lookup:async()=>[{platform:"play",id:"other"},{platform:"webapp",url:"https://elsewhere.example/manifest.webmanifest"}]}, true],
+    [{lookup:async()=>[]}, true], [{lookup:async()=>{throw Error("unsupported");}}, true],
+    [{}, true],
+  ]) {
+    const f = installFixture(options);
+    const unmount = f.mount();
+    await settled();
+    assert.deepEqual(f.changes,[visible]);
+    unmount();
+    f.stop();
+  }
+});
+
+test("install beats a late lookup, stays hidden on navigation and resets if installable again", async () => {
+  let release;
+  const pending = new Promise(resolve=>{release=resolve;});
+  const f = installFixture({lookup:()=>pending});
+  const unmount = f.mount();
+  f.window.dispatchEvent(new Event("appinstalled"));
+  release([]);
+  await settled();
+  assert.deepEqual(f.changes,[false]);
+  unmount();
+  const stop = f.mount();
+  assert.equal(f.changes.at(-1),false);
+  f.window.dispatchEvent(new Event("beforeinstallprompt"));
+  await settled();
+  assert.equal(f.changes.at(-1),true);
+  assert.equal(f.values.size,0);
+  stop();
+  f.stop();
+});
+
+test("a manual confirmation hides the guide even with storage disabled and cleans up on leave", async () => {
+  for (const blocked of [true,false]) {
+    const f = installFixture({blocked});
+    const unmount = f.mount();
+    await settled();
+    f.confirm();
+    assert.deepEqual(f.changes,[true,false]);
+    assert.equal(f.values.size,blocked ? 0 : 1);
+    unmount();
+    f.window.dispatchEvent(new Event("pageshow"));
+    f.window.dispatchEvent(new Event("beforeinstallprompt"));
+    await settled();
+    assert.deepEqual(f.changes,[true,false]);
+    f.stop();
+  }
 });
