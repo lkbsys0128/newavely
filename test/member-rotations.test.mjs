@@ -21,6 +21,9 @@ test("weekly rotations protect list privacy and atomically change the next remin
     await db.exec(before);
     await db.exec("create schema supabase_migrations; create table supabase_migrations.schema_migrations(version text,name text,statements text[]);");
     await db.exec(migration);
+    const rosterOnly = read("db/158_rotation_roster_only.sql");
+    assert.ok(body.trim().endsWith(rosterOnly.split("end $newavely_once$;")[1].trim()));
+    await db.exec(rosterOnly);
     await db.exec(read("db/003_audit_logs.sql").split("create or replace function record_audit_log")[0]);
     const ids = Array.from({length:5}, () => crypto.randomUUID());
     const [admin,a,b,c,pending] = ids;
@@ -46,6 +49,7 @@ test("weekly rotations protect list privacy and atomically change the next remin
     for (const role of ["anon","authenticated","service_role"]) {
       await db.exec("reset role; set role "+role);
       await assert.rejects(db.exec("select * from app_private.rotation_seats"),/permission denied/);
+      await assert.rejects(db.exec("select * from app_private.rotation_roster_people()"),/permission denied/);
       if(role!=="authenticated") await assert.rejects(view(),/permission denied/);
     }
     await login(admin);
@@ -58,6 +62,64 @@ test("weekly rotations protect list privacy and atomically change the next remin
     await login(admin);
     assert.deepEqual((await view()).setup,["prayer","qt"]);
     assert.equal((await call("rotation_candidates('qt','사용자')")).length,4);
+    const unlinked = crypto.randomUUID();
+    const newAccount = crypto.randomUUID();
+    await db.exec("reset role");
+    await db.query("insert into members(id,name,role,status) values($1,'명단참여','admin','active')",[unlinked]);
+    await db.query("insert into auth.users(id) values($1)",[newAccount]);
+    await login(admin);
+    assert.equal((await call("rotation_candidates('qt','명단')"))[0].rosterOnly,true);
+    await assert.rejects(roster("prayer",sunday,[a,unlinked]),/manager required/);
+    await db.exec("begin");
+    const thisWeek = (await view()).today;
+    const start = n => new Date(Date.parse(thisWeek)-n*86400000).toISOString().slice(0,10);
+    await db.exec("savepoint too_early");
+    await assert.rejects(roster("qt",start(7),[admin,unlinked]),/invalid list/);
+    await db.exec("rollback to too_early");
+    await roster("qt",start(6),[unlinked,admin]);
+    await roster("prayer",sunday,[unlinked,a,admin]);
+    await login(a);
+    const prayerList = (await view()).lists[0];
+    assert.equal(prayerList.pair[0].name,"명단참여");
+    assert.equal(prayerList.people[0].rosterOnly,true);
+    await db.exec("savepoint invalid_swap");
+    await assert.rejects(swap(offset(7),sunday),/invalid turn/);
+    await db.exec("rollback to invalid_swap");
+    await login(admin);
+    assert.equal((await view()).lists[1].pair[0].name,"명단참여");
+    await db.exec("reset role");
+    assert.equal(await call("count(*)::integer from app_private.rotation_updates where member=$1",unlinked),0);
+    await db.query("update members set auth_user_id=$1 where id=$2",[newAccount,unlinked]);
+    await login(newAccount);
+    assert.deepEqual((await view()).lists,[]);
+    await db.exec("reset role");
+    assert.equal(await call("count(*)::integer from app_private.rotation_notices($1,$2,$3)",unlinked,newAccount,offset(-1)+" 10:00 America/Los_Angeles"),0);
+    await db.exec("rollback");
+    // Exercise complete weekly cycles with several name-only seats and one linked admin.
+    await db.exec("begin; reset role");
+    const rotationIds = Array.from({length:14}, () => crypto.randomUUID());
+    rotationIds[12] = admin;
+    for (const [i,id] of rotationIds.entries()) {
+      if (id === admin) continue;
+      const linked = ![0,1,7,9].includes(i);
+      if (linked) await db.query("insert into auth.users(id) values($1)",[id]);
+      await db.query("insert into members(id,auth_user_id,name,role,status) values($1,$2,$3,'member','active')",
+        [id,linked ? id : null,"테스트"+i]);
+    }
+    await login(admin);
+    await roster("prayer",sunday,rotationIds.slice(0,13));
+    await roster("qt",sunday,[...rotationIds].reverse());
+    for (const list of (await view()).lists) {
+      const ordered = list.kind === "prayer" ? rotationIds.slice(0,13) : [...rotationIds].reverse();
+      assert.deepEqual(list.people.map(p => p.id),ordered);
+      assert.equal(list.people.filter(p => p.rosterOnly).length,4);
+      assert.equal(list.people.filter(p => p.manager).length,1);
+      for (const [i,turn] of list.turns.slice(0,ordered.length*2+1).entries()) {
+        assert.deepEqual(turn,{day:offset(i*7),pos:1+i%ordered.length});
+      }
+    }
+    await db.exec("rollback");
+    await login(admin);
     await assert.rejects(roster("prayer",sunday,[a,a]),/invalid list/);
     await assert.rejects(roster("prayer",sunday,[a,pending]),/invalid participant/);
     await assert.rejects(roster("prayer",offset(1),[a,b]),/invalid list/);

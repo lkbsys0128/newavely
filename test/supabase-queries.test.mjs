@@ -564,7 +564,8 @@ test("member detail opens as a centered modal from the roster", () => {
   assert.match(dashboardSource, /member-list-table/);
   assert.match(dashboardSource, /member-detail-backdrop/);
   assert.match(dashboardSource, /member-detail-modal/);
-  assert.match(dashboardSource, /role=\{selectedMember \? "dialog" : undefined\}/);
+  assert.match(dashboardSource, /<ManagementDialog id="member-detail"/);
+  assert.match(dashboardSource, /dialog\.showModal\(\)/);
   assert.match(dashboardSource, /member-detail-actions/);
   assert.match(dashboardSource, /member-delete-zone/);
   assert.match(dashboardSource, /member-delete-actions/);

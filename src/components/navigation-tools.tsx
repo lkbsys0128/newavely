@@ -152,10 +152,10 @@ export function NavigationMenu({ items, signedIn, authEnabled, initialTextSize, 
   useEffect(() => {
     const media = window.matchMedia(mobileMenuQuery);
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && dialog.current?.open && !dialog.current.matches(":modal")) closeMenu();
+      if (event.key === "Escape" && dialog.current?.open && dialog.current.dataset.mode === "desktop") closeMenu();
     };
     const closeOutside = (event: PointerEvent) => {
-      if (dialog.current?.open && !dialog.current.matches(":modal") && event.target instanceof Element && !event.target.closest(".sidebar")) closeMenu();
+      if (dialog.current?.open && dialog.current.dataset.mode === "desktop" && event.target instanceof Element && !event.target.closest(".sidebar")) closeMenu();
     };
     media.addEventListener("change", closeMenu);
     document.addEventListener("keydown", closeOnEscape);
@@ -220,7 +220,7 @@ export function NavigationMenu({ items, signedIn, authEnabled, initialTextSize, 
           {mode !== "mobile" && account}
         </div>
       </div>
-      <dialog ref={dialog} className="sidebar-menu" id="navigation-panel" aria-label={t("mainMenu")} onClose={() => setMode("closed")}>
+      <dialog ref={dialog} className="sidebar-menu" id="navigation-panel" data-mode={mode} aria-label={t("mainMenu")} onClose={() => setMode("closed")}>
         <header className="nav-overlay-header">
           <NavigationBrand onNavigate={closeMenu} />
           {mode === "mobile" && <span className="nav-overlay-title" lang={locale}>{t("menu")}</span>}

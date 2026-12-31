@@ -95,6 +95,8 @@ export function CommunityHome({
           <small>{t(edition ? "communityHomeContents" : "communityHomeReadBulletin")}</small>
         </Link>
 
+        <HomeScreenInstallGuide />
+
         {edition && announcements.length > 0 && <WeeklyWave day={edition.date} items={announcements} bulletinHref={bulletinHref} />}
 
         {(showAgenda || showBirthdays) && <div className={styles.dates} data-pair={showAgenda && showBirthdays}>
@@ -140,7 +142,6 @@ export function CommunityHome({
       {visible("notes") && <div className={styles.notes}>
         <MemberStatusBoard messages={notes} recent readOnly />
       </div>}
-      <HomeScreenInstallGuide />
     </main>
   );
 }

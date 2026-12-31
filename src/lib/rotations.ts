@@ -12,7 +12,7 @@ export type RotationSummary = {
   upcoming: boolean;
   pair: { day: string; name: string | null }[];
 };
-export type Participant = { id: string; name: string | null; group?: string; manager?: boolean };
+export type Participant = { id: string; name: string | null; group?: string; manager?: boolean; rosterOnly?: boolean };
 export type Turn = { day: string; pos: number };
 export type Rotation = RotationSummary & {
   canRequest: boolean;

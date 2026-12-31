@@ -5,7 +5,8 @@ import { SeasonalGreeting } from "@/components/seasonal-greeting";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { ArrowUpRight, Bell, BookOpen, CalendarDays, ChevronDown, ChevronRight, Compass, House, Link2, ShieldCheck, UserRound, Users } from "lucide-react";
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { confirmHomeInstall, watchInstallGuide } from "@/lib/pwa-install";
 import { useScrollVisibility } from "../use-scroll-visibility";
 import type { Actor, Sessions } from "@/lib/member-space";
 import { useLanguage } from "../language-provider";
@@ -74,6 +75,9 @@ const guestShortcuts = [
 
 export function HomeScreenInstallGuide() {
   const { t, locale } = useLanguage();
+  const [visible, setVisible] = useState(false);
+  useEffect(() => watchInstallGuide(setVisible), []);
+  if (!visible) return null;
   return (
     <details className="home-screen-install-guide" lang={locale}>
       <summary>
@@ -100,6 +104,7 @@ export function HomeScreenInstallGuide() {
           </ol>
         </div>
         <p>{t("pwaBrowserNote")}</p>
+        <button type="button" onClick={confirmHomeInstall}>{t("pwaAlreadyInstalled")}</button>
       </div>
     </details>
   );
@@ -116,6 +121,7 @@ export function GuestCover({ edition }: { edition: ReactNode }) {
         <WaveLine />
       </header>
       {edition}
+      <HomeScreenInstallGuide />
       <div className="mx-guest-access">
         <div className="mx-guest-sign-in">
           <Login viewer="guest" path="/" />
@@ -141,7 +147,6 @@ export function GuestCover({ edition }: { edition: ReactNode }) {
           ))}
         </nav>
       </div>
-      <HomeScreenInstallGuide />
     </section>
   );
 }

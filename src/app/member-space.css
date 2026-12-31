@@ -1299,6 +1299,19 @@ html:has(.mx-notes[open]) { overflow: hidden; }
 }
 .home-screen-install-steps li + li { margin-block-start: 5px; }
 .home-screen-install-steps p { grid-column: 1 / -1; margin: 0; }
+.home-screen-install-steps button {
+  grid-column: 1 / -1;
+  justify-self: start;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  color: var(--interaction-ink);
+  background: var(--control-face);
+  font-weight: var(--font-weight-ui);
+  cursor: pointer;
+}
+.home-screen-install-steps button:hover { background: var(--interaction-hover); }
 @media (display-mode: standalone), (display-mode: fullscreen) {
   .home-screen-install-guide { display: none; }
 }

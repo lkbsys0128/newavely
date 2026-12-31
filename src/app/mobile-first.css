@@ -435,19 +435,50 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-:root[data-keyboard] .main-content .member-detail-modal.open {
-  top: calc(var(--visible-top) + var(--visible-height) / 2);
-  bottom: auto;
-  transform: translate(-50%, -50%);
-  transition: none;
-  left: 50%;
-  right: auto;
-  width: min(760px, calc(100% - 24px));
-}
 :root[data-keyboard="short"] .confirm-modal-backdrop { padding-block: 6px; }
 :root[data-keyboard="short"] dialog[open]:not([data-editing]),
 :root[data-keyboard="short"] .main-content .confirm-modal-backdrop .confirm-modal,
 :root[data-keyboard="short"] .main-content .member-detail-modal.open {
   max-height: calc(var(--visible-height) - 12px);
   padding-block: 4px;
+}
+
+/* Native dialogs sit above the header and dock. Only the inner panel scrolls. */
+dialog.management-overlay:not([open]) { display: none; }
+dialog.management-overlay::backdrop { background: transparent; }
+:root .main-content dialog.management-overlay[open] {
+  --edge: 12px;
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  width: 100%;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  padding: max(var(--edge), env(safe-area-inset-top)) max(var(--edge), env(safe-area-inset-right))
+           max(var(--edge), env(safe-area-inset-bottom)) max(var(--edge), env(safe-area-inset-left));
+  color: var(--ink);
+  overflow: hidden;
+}
+:root .main-content dialog.management-overlay[open] > section {
+  min-width: 0;
+  max-width: 100%;
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+:root[data-keyboard] .main-content dialog.management-overlay[open] {
+  top: var(--visible-top);
+  height: var(--visible-height);
+  padding-block: var(--edge);
+}
+:root[data-keyboard="short"] .main-content dialog.management-overlay[open] { --edge: 6px; }
+@media (max-width: 640px) {
+  :root .main-content dialog.management-overlay[open] { align-items: end; }
+  :root .main-content dialog.management-overlay[open] > section { width: 100%; }
 }
