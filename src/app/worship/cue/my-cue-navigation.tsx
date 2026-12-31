@@ -35,8 +35,16 @@ export function MyCueNavigation({ items }: { items: ReturnType<typeof worshipCue
       jumpedTo.current = null;
       const edge = bar.current.getBoundingClientRect().bottom + 12;
       const end = window.scrollY > 0 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1;
-      const visible = rows.findLastIndex(row => row && row.getBoundingClientRect().top <= (end ? window.innerHeight : edge));
-      setTarget(items[Math.max(0, visible)].id);
+      // Android Chrome 91 lacks Array.prototype.findLastIndex.
+      const limit = end ? window.innerHeight : edge;
+      for (let i = rows.length - 1; i > 0; i--) {
+        const row = rows[i];
+        if (row && row.getBoundingClientRect().top <= limit) {
+          setTarget(items[i].id);
+          return;
+        }
+      }
+      setTarget(items[0].id);
     }
     function schedule() {
       if (!frame) frame = requestAnimationFrame(sync);
