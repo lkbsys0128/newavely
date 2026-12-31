@@ -9,6 +9,7 @@ import { useRef, useState, useTransition } from "react";
 import type { AnnouncementRow, AnnouncementTemplate, ArchivedAnnouncement, WeekAnnouncements } from "@/lib/announcements";
 import { mergeAnnouncementTemplates, type AnnouncementArchive } from "@/lib/announcement-template-library";
 import { approvedAnnouncementShareText } from "@/lib/content-share-text";
+import { announcementAudio } from "@/lib/announcement-audio";
 import { announcementPhases, announcementPositions, announcementWorkspaceHref, placeAnnouncement } from "@/lib/announcements";
 import { announcementSourceUrl } from "@/lib/bulletin-announcements";
 import { isSunday, shiftWeek } from "@/lib/weekly-worship";
@@ -336,6 +337,19 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
               <label>{t("adsPosition")}<select disabled={pending} value={position} onChange={e=>setSelectedPosition(Number(e.target.value))}>
                 {positions.map((slot,i)=><option key={slot} value={slot}>{i+1}</option>)}
               </select></label>
+              <fieldset className={css.audio} disabled={pending}>
+                <legend>{t("adsAudio")}</legend>
+                {announcementAudio.map(({key, team, label}) => <label key={key}>
+                  <input type="checkbox" checked={!!row[key]} onChange={e => {
+                    const next = { ...row };
+                    if (e.target.checked) next[key] = true;
+                    else delete next[key];
+                    changeRow(next);
+                  }} />
+                  <span>{t(label)}</span><small>{t(team)}</small>
+                </label>)}
+                <small>{t("adsAudioHint")}</small>
+              </fieldset>
               {draftWarning}
               <div className={ui.dialogActions}>
                 {!adding && <button type="button" className={`${ui.textAction} ${ui.error} ${css.remove}`} disabled={pending} onClick={()=>{setError(undefined);setPanel("remove");dialog.current?.scrollTo(0,0);}}>{t("adsRemove")}</button>}
