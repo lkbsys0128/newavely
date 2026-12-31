@@ -65,7 +65,26 @@ test("year archive, protected roles, stale drafts and atomic transition", {timeo
       assert.equal(await get("has_function_privilege($1,'app_private.year_editor()','EXECUTE')",[role]),false);
     }
 
+    const transitionFile="150_group_year_transition_guard.sql";
+    const transitionSql=read("db/"+transitionFile);
+    assert.ok(transitionSql.startsWith(migrationGuard(transitionFile)));
+    assert.ok(schema.includes(transitionSql.slice(migrationGuard(transitionFile).length).trim()));
+    await db.transaction(tx=>tx.exec(transitionSql));
+    assert.deepEqual(await get("to_jsonb(p) from app_private.group_year_plan p"),planBefore);
+
     // PGlite alone accepts an UPDATE without a WHERE clause. Check the installed SQL too.
+    for (const [signature, count] of [
+      ["app_private.manage_group_year(int,uuid,text,text,jsonb,text,text[])", 2],
+      ["public.manage_group_year(int,uuid,text,text,jsonb,text,text[])", 1],
+      ["public.restore_group_year(uuid,uuid,text)", 1],
+    ]) {
+      const source=await get("prosrc from pg_proc where oid=$1::regprocedure",[signature]);
+      const writes=source.match(/update\s+app_private\.group_year_plan\s+set\s+[^;]+;/gi) ?? [];
+      assert.equal(writes.length,count,signature);
+      for (const write of writes) {
+        assert.match(write,/\bwhere\s+singleton\s*=\s*true\b[^;]*\brevision\s*=/i,signature);
+      }
+    }
     const body=await get("prosrc from pg_proc where oid='app_private.manage_group_year(int,uuid,text,text,jsonb,text,text[])'::regprocedure");
     assert.match(body,/update\s+app_private\.group_year_plan\s+set\s+draft\s*=\s*p_rows[^;]*\bwhere\s+singleton\s*=\s*true\s+and\s+revision\s*=\s*p_revision\s*;/i);
     await db.exec("update app_private.space_policy set enabled=true");
@@ -172,6 +191,13 @@ test("year archive, protected roles, stale drafts and atomic transition", {timeo
     assert.equal((await view()).archives.length,1);
     assert.equal(await get("group_id from members where id=$1",[student]),oldGroup);
     await db.exec("reset role; drop trigger fail_switch on app_private.group_year_plan");
+    // Even a silently skipped recovery write must roll back the activation.
+    await db.exec(`create function skip_recovery() returns trigger language plpgsql as $$begin return null; end$$;
+      create trigger skip_recovery before update of recovery on app_private.group_year_plan for each row execute function skip_recovery()`);
+    await login(owner);
+    await assert.rejects(activate(approved),{code:"40001"});
+    assert.deepEqual(await view(),approved);
+    await db.exec("reset role; drop trigger skip_recovery on app_private.group_year_plan");
     await login(owner);
     const next=await activate(approved);
     await assert.rejects(activate(approved),/stale/);
@@ -379,6 +405,10 @@ test("restore posts only the selected closing, plan version and typed year", asy
   assert.equal(await manageYear(input),"stale");
   result={error:{code:"42501"}};
   assert.equal(await manageYear(input),"denied");
+  result={error:{code:"21000",message:"UPDATE requires a WHERE clause"}};
+  assert.equal(await manageYear(input),"blocked");
+  result={error:{code:"21000",message:"cardinality violation"}};
+  assert.equal(await manageYear(input),"error");
   assert.deepEqual(invalidations,[["/","layout"]]);
   result={data:{year:2027}};
   const revision={action:"revise",year:2027,confirm:"2027",basis:"a".repeat(32),revision:crypto.randomUUID(),

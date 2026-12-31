@@ -16,7 +16,7 @@ const operation = z.discriminatedUnion("action", [
   expected.extend({ action: z.literal("activate"), confirm: z.string().length(4) }).strict(),
 ]);
 
-export async function manageYear(input: z.input<typeof operation>): Promise<YearState | "stale" | "denied" | "error"> {
+export async function manageYear(input: z.input<typeof operation>): Promise<YearState | "stale" | "denied" | "blocked" | "error"> {
   if (process.env.ROLE_LAB_ENABLED === "true") return "denied";
   const request = operation.safeParse(input);
   if (!request.success) return "error";
@@ -34,6 +34,7 @@ export async function manageYear(input: z.input<typeof operation>): Promise<Year
     });
   if (error?.code === "40001") return "stale";
   if (error?.code === "42501") return "denied";
+  if (error?.code === "21000" && error.message === "UPDATE requires a WHERE clause") return "blocked";
   if (error || !data) return "error";
   if (args.action !== "save") revalidatePath("/", "layout");
   return data;
