@@ -9,6 +9,8 @@ const file = "143_attendance_reason_delete.sql";
 const migration = read("db/" + file);
 const visibilityFile = "146_staff_attendance_delete_visibility.sql";
 const visibility = read("db/" + visibilityFile);
+const assistantFile = "148_assistant_attendance_delete.sql";
+const assistantMigration = read("db/" + assistantFile);
 const schema = read("db/schema.sql");
 
 test("attendance RPCs enforce scope, preserve paired records and audit atomically without client writes", {timeout:90000}, async () => {
@@ -33,6 +35,8 @@ test("attendance RPCs enforce scope, preserve paired records and audit atomicall
     await db.transaction(tx=>tx.exec(migration));
     assert.ok(schema.includes(visibility.slice(migrationGuard(visibilityFile).length).trim()));
     await db.transaction(tx=>tx.exec(visibility));
+    assert.ok(schema.includes(assistantMigration.slice(migrationGuard(assistantFile).length).trim()));
+    await db.transaction(tx=>tx.exec(assistantMigration));
     await db.query("insert into groups(id,name) values ($1,'A'),($2,'B')",[a,b]);
     for (const [id,role,gid] of [[admin,"admin",a],[staff,"staff",a],[assistant,"assistant",a],[student,"member",a],[other,"member",b]]) {
       await db.query("insert into auth.users(id) values ($1)",[id]);
@@ -124,5 +128,55 @@ test("attendance RPCs enforce scope, preserve paired records and audit atomicall
     assert.equal(await visible(next),true);
     await remove(next);
     assert.equal(await visible(next),false);
+
+    // Exercise real creation, without giving the assistant general delete rights.
+    // The invoker RPC needs INSERT + RLS; the earlier deletion fixture revoked INSERT too.
+    await db.exec("reset role; grant insert on attendance_events to authenticated");
+    const provision = () => db.query("select ensure_attendance_events('2026-12-27',array['주일 예배','순모임'],false)");
+    await as(assistant);
+    await assert.rejects(provision(), /creation is not permitted/);
+    await as(admin);
+    await db.query("select manage_individual_permission('grant',$1,'attendanceManage','assistant')",[assistant]);
+    await as(assistant);
+    await provision();
+    await db.exec("reset role; revoke insert on attendance_events from authenticated");
+    const owned = (await db.query("select id from attendance_events where created_by_member_id=$1 and event_date='2026-12-27'",[assistant])).rows;
+    assert.equal(owned.length,2);
+    const [{id:first},{id:second}] = owned;
+    await as(assistant);
+    await reason(student,[first],"own");
+    assert.equal(await visible(first),true);
+    await as(staff);
+    assert.equal(await visible(first),false);
+    await assert.rejects(remove(first),/attendance_denied/);
+    await as(admin);
+    await reason(other,[second],"late update");
+    await as(assistant);
+    await assert.rejects(remove(first),/attendance_denied/);
+    assert.equal(await visible(first),false);
+    await db.exec("reset role");
+    await db.query("delete from attendance_records where event_id=$1",[second]);
+    await db.query("update attendance_events set created_by_member_id=$1 where id=$2",[staff,second]);
+    await as(assistant);
+    assert.equal(await visible(first),false);
+    await assert.rejects(remove(first),/attendance_denied/);
+    await db.exec("reset role");
+    await db.query("update attendance_events set created_by_member_id=$1 where id=$2",[assistant,second]);
+    await db.query(`insert into app_private.gatherings(event_id,group_id,event_date,closes_at,expires_at,code_hash)
+      values($1,$2,'2026-12-27',now(),now()+interval '7 days','test')`,[second,a]);
+    await as(assistant);
+    assert.equal(await visible(first),false);
+    await assert.rejects(remove(first),/attendance_linked_gathering/);
+    await db.exec("reset role; delete from app_private.gatherings; create table role_lab_sync.applied(version int)");
+    await as(assistant);
+    assert.equal(await visible(first),false);
+    await assert.rejects(remove(first),/attendance_denied/);
+    await db.exec("reset role; update members set custom_fields=jsonb_build_object('role_lab',true) where role='assistant'");
+    await as(assistant);
+    assert.equal(await visible(second),true);
+    await remove(second);
+    await db.exec("reset role");
+    assert.equal((await db.query("select id from attendance_events")).rows.length,0);
+    assert.equal((await db.query("select id from audit_logs where actor_member_id=$1 and action='attendance_event.delete'",[assistant])).rows.length,1);
   } finally { await db.close(); }
 });

@@ -138,15 +138,17 @@ async function checkAttendanceDeleteVisibility(page) {
   await visit(page, path, "#attendance-checklist");
   await menu.click();
   await remove.waitFor();
-  // No authenticated session or valid event UUID: the staff lookup must fail closed.
-  await visit(page, path + "&state=staff", "#attendance-checklist");
-  assert.equal(await remove.count(), 0);
-  const response = page.waitForResponse(res => res.request().method() === "POST" && res.url().includes("view=attendance"));
-  await menu.click();
-  assert.equal(await remove.count(), 0);
-  await (await response).finished();
-  await page.getByRole("searchbox", { name: /지난 날짜 검색|Find a past date/ }).fill("2026-12");
-  assert.equal(await remove.count(), 0);
+  // No authenticated session or valid event UUID: both scoped roles must fail closed.
+  for (const role of ["staff", "assistant"]) {
+    await visit(page, path + "&state=" + role, "#attendance-checklist");
+    assert.equal(await remove.count(), 0);
+    const response = page.waitForResponse(res => res.request().method() === "POST" && res.url().includes("view=attendance"));
+    await menu.click();
+    assert.equal(await remove.count(), 0);
+    await (await response).finished();
+    await page.getByRole("searchbox", { name: /지난 날짜 검색|Find a past date/ }).fill("2026-12");
+    assert.equal(await remove.count(), 0);
+  }
 }
 
 async function checkAttendanceByMember(page) {
