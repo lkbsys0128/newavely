@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useRef, useState, useSyncExternalStore } from "react";
-import { CalendarDays, CakeSlice, ChevronRight, ClipboardCheck, ClipboardList, HandHeart, LayoutGrid, LockKeyhole,
+import { BookOpen, CalendarDays, CakeSlice, ChevronRight, ClipboardCheck, ClipboardList, HandHeart, LayoutGrid, LockKeyhole,
   MessageCircle, Minus, Music2, Plus, Presentation, RotateCcw, UsersRound, X } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
+import { formatTurn, rotationCaption, rotationLabels, useRotations, type RotationSummary } from "@/lib/rotations";
 import { navMessageKeys } from "@/lib/i18n";
 import type { HomeWidgets } from "@/lib/supabase/home-widgets";
 import { labels } from "@/lib/weekly-worship";
@@ -18,9 +19,10 @@ const optional = {
   shortcuts: "navQuickLinks",
   notes: "memberNotesTitle",
 } as const;
-type WidgetId = keyof typeof optional | WorshipTeam;
+type WidgetId = keyof typeof optional | (typeof rotationLabels)[keyof typeof rotationLabels] | WorshipTeam;
 type Preferences = Partial<Record<WidgetId, boolean>>;
 const widgetIcons = {
+  prayerRotation: HandHeart, qtRotation: BookOpen,
   attendance: ClipboardCheck, agenda: CalendarDays, birthdays: CakeSlice, shortcuts: LayoutGrid, notes: MessageCircle,
   music: Music2, service: Presentation, welcome: HandHeart, groups: UsersRound, admin: ClipboardList,
 };
@@ -43,7 +45,7 @@ function readPreferences(raw: string | null): Preferences {
   return {};
 }
 
-export function useHomeWidgets({ memberId, teams, attendance }: HomeWidgets) {
+export function useHomeWidgets({ memberId, teams, attendance }: HomeWidgets, rotationsEnabled = false) {
   const key = memberId && `newavely:home-widgets:${memberId}`;
   const [local, setLocal] = useState<Preferences | null>(null);
   const raw = useSyncExternalStore(subscribe, () => {
@@ -64,12 +66,15 @@ export function useHomeWidgets({ memberId, teams, attendance }: HomeWidgets) {
   // Only iterate server-authorized teams, never keys read from storage.
   const visible = (id: WidgetId, fallback = true) => typeof choices[id] === "boolean" ? choices[id] : fallback;
   const activeTeams = teams.filter(({ team, assigned }) => visible(team, assigned));
-  return { visible, activeTeams, teams, attendance, activeAttendance: visible("attendance") ? attendance : null, choices, temporary: !key || local !== null, save };
+  const [open, setOpen] = useState(false);
+  const rotations = useRotations(true, !!memberId && rotationsEnabled &&
+    (open || visible("prayerRotation", false) || visible("qtRotation", false)));
+  const activeRotations = rotations?.lists.filter(({ kind }) => visible(rotationLabels[kind], false));
+  return { open, setOpen, rotations, activeRotations, visible, activeTeams, teams, attendance, activeAttendance: visible("attendance") ? attendance : null, choices, temporary: !key || local !== null, save };
 }
 
-export function WidgetSettings({ visible, teams, attendance, choices, temporary, save }: ReturnType<typeof useHomeWidgets>) {
+export function WidgetSettings({ open, setOpen, rotations, visible, teams, attendance, choices, temporary, save }: ReturnType<typeof useHomeWidgets>) {
   const { t } = useLanguage();
-  const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   function option(id: WidgetId, label: string, fallback = true) {
     const active = visible(id, fallback);
@@ -96,6 +101,12 @@ export function WidgetSettings({ visible, teams, attendance, choices, temporary,
       <div className={styles.options}>
         {Object.entries(optional).filter(([id]) => id !== "attendance" || attendance).map(([id, label]) => option(id as keyof typeof optional, t(label)))}
       </div>
+      {rotations && rotations.lists.length > 0 && <>
+        <h2>{t("mxRotations")}</h2>
+        <div className={styles.options}>
+          {rotations.lists.map(({kind}) => option(rotationLabels[kind], t(rotationLabels[kind]), false))}
+        </div>
+      </>}
       {teams.length > 0 && <>
         <h2>{t("navMinistry")}</h2>
         <div className={styles.options}>
@@ -110,10 +121,27 @@ export function WidgetSettings({ visible, teams, attendance, choices, temporary,
   </div>;
 }
 
-export function MinistryWidgets({ teams, attendance }: Pick<HomeWidgets, "teams"> & Partial<Pick<HomeWidgets, "attendance">>) {
-  const { t } = useLanguage();
-  if (!teams.length && !attendance) return null;
+export function MinistryWidgets({ teams, attendance, rotations = [] }: { rotations?: RotationSummary[] } & Pick<HomeWidgets, "teams"> & Partial<Pick<HomeWidgets, "attendance">>) {
+  const { t, locale } = useLanguage();
+  if (!teams.length && !attendance && !rotations.length) return null;
   return <div className={styles.ministry}>
+    {rotations.map(list => {
+      const { kind, next } = list;
+      const title = t(rotationLabels[kind]);
+      const Icon = widgetIcons[rotationLabels[kind]];
+      return <nav key={kind} aria-label={title}>
+        <h2><Link href={"/space/rotations?kind=" + kind} prefetch={false}>
+          <Icon size={18} aria-hidden /><span>{title}</span><ChevronRight size={16} aria-hidden />
+        </Link></h2>
+        <Link className={styles.rotation} href={"/space/rotations?kind=" + kind} prefetch={false}>
+          {list.pair.map(({day,name},i) => <span key={day}>
+            <small>{rotationCaption(list,i,locale)} · <time dateTime={day}>{day.slice(5).replace("-", "/")}</time></small>
+            <strong>{name ?? (locale === "ko" ? "연결 해제" : "Unlinked")}</strong>
+          </span>)}
+          <small>{t("mxRotations")} · <time dateTime={next}>{formatTurn(next, locale)}</time></small>
+        </Link>
+      </nav>;
+    })}
     {attendance && <nav aria-label={t("attendance")}>
       <h2><Link href="/attendance" prefetch={false}>
         <ClipboardCheck size={18} aria-hidden /><span>{t("attendance")}</span><ChevronRight size={16} aria-hidden />

@@ -43,7 +43,7 @@ export function CommunityHome({
   const { t, locale } = useLanguage();
   const [allEvents, setAllEvents] = useState(true);
   const agendaLabel = <><CalendarDays size={19} aria-hidden="true" />{t("communityHomeUpcoming")}</>;
-  const settings = useHomeWidgets(widgets);
+  const settings = useHomeWidgets(widgets, showCommunity);
   const { visible, activeTeams, activeAttendance } = settings;
   const title = edition?.title[locale];
   const today = useSyncExternalStore(
@@ -119,7 +119,7 @@ export function CommunityHome({
         </Link>
       </section>}
 
-      <MinistryWidgets teams={activeTeams} attendance={activeAttendance} />
+      <MinistryWidgets rotations={settings.activeRotations} teams={activeTeams} attendance={activeAttendance} />
       {visible("birthdays") && <div className={styles.birthdays}><DashboardBirthdays data={birthdays} compactOnMobile /></div>}
 
       {edition && announcements.length > 0 && <WeeklyWave day={edition.date} items={announcements} bulletinHref={bulletinHref} />}
