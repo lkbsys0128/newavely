@@ -4,7 +4,7 @@ import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { appModuleLoader } from "./helpers/load-app-module.mjs";
 
-const {worshipCues, worshipCueFocus, worshipCueGaps, worshipCuePeople} = appModuleLoader()("src/lib/worship-cue.ts");
+const {cueFocusKey, validCueAssignee, worshipCues, worshipCueFocus, worshipCueGaps, worshipCuePeople} = appModuleLoader()("src/lib/worship-cue.ts");
 const base = {day:"2026-12-13", current:"2026-12-13", canAds:true};
 const start = {phase:"start", title:"Welcome", body:"Hello"};
 const end = {phase:"end", title:"After", body:"Closing"};
@@ -185,4 +185,29 @@ test("cue sheet projects one open Sunday, enforcing team, source, version and pu
     await login(ops);
     await assert.rejects(cue(),/forbidden/);
   } finally { await db.close(); }
+});
+
+test("individual custom assignments focus by row identity even for duplicate titles and guest names", () => {
+  const layout = [
+    { id:"custom-a", title:"Story", assignee:"person:Alex Lee" },
+    { id:"custom-b", title:"Story", assignee:"person:Jordan" },
+    "cuePrayer", { id:"custom-c", title:"Story", assignee:"role:service" },
+    { id:"custom-d", title:"Story" }, { id:"custom-e", title:"Closing", assignee:"person:Alex  Lee" },
+  ];
+  const cues = worshipCues({ ...base, prayer:"Jordan", cueSettings:{edits:{layout}} });
+  assert.deepEqual([...worshipCuePeople(cues)],["Alex Lee","Jordan"]);
+  const selected = value => {
+    const focus = worshipCueFocus(cues, value);
+    return [...cues.filter(cue => focus.primary.has(cueFocusKey(cue))).map(cue => cue.id)];
+  };
+  assert.deepEqual(selected("person:Alex Lee"),["custom-a","custom-e"]);
+  assert.equal(worshipCueFocus(cues,"person:Alex Lee").guides.length,0);
+  assert.deepEqual(selected("person:Jordan"),["custom-b","cuePrayer"]);
+  assert.deepEqual(selected("role:prayer"),["cuePrayer"]);
+  assert.deepEqual(selected("role:service"),["custom-c"]);
+  assert.equal(cues[3].team,"wwOps");
+  assert.equal(cues[4].owner,undefined);
+  assert.equal(worshipCueFocus(cues.slice(1,-1),"person:Alex Lee"),null);
+  for (const value of ["role:service","person:Alex Lee","person:"+"a".repeat(60)]) assert.ok(validCueAssignee(value));
+  for (const value of ["person:  ","person:x\ny","person:"+"a".repeat(61),"role:constructor","role:admin","manual"]) assert.ok(!validCueAssignee(value));
 });

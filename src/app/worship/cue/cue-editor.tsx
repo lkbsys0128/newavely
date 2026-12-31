@@ -8,28 +8,31 @@ import { useEffect, useRef, useState, useTransition, type FormEvent } from "reac
 import { useLanguage } from "@/components/language-provider";
 import { formatClockTime } from "@/lib/clock-time";
 import {
-  cueEditorOrder, cueItemIds, cueLayoutLimit, worshipCues, worshipCueRoles,
+  cueEditorOrder, cueItemIds, cueLayoutLimit, cueNameLimit, validCueAssignee, worshipCues, worshipCuePeople, worshipCueRoles,
   type CueEdits, type CueLayoutItem, type CueRowEdit, type CueSettings, type CueSources,
 } from "@/lib/worship-cue";
+import { CueAssigneeOptions } from "./cue-assignee-options";
 import { saveCueSettings } from "./actions";
 import css from "./cue.module.css";
 
 const errors = {
   invalid: "cueEditInvalid",
+  missingName: "cueNameRequired",
   conflict: "cueEditConflict",
   denied: "cueEditDenied",
   failed: "wwError",
 } as const;
 const instructionFields = [["mic", "cueMic", 80], ["screen", "cueScreen", 120], ["note", "cueNote", 500]] as const;
-type CueFields = Record<"title" | "seconds" | "mic" | "screen" | "note", string>;
+type CueFields = Record<"title" | "assignee" | "name" | "seconds" | "mic" | "screen" | "note", string>;
 type Cue = ReturnType<typeof worshipCues>[number];
 
 function duration(seconds: number) {
   return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
 }
 
-function fields(edit?: CueRowEdit & { title?: string }): CueFields {
+function fields(edit?: CueRowEdit & { title?: string; assignee?: string }): CueFields {
   return {
+    assignee: edit?.assignee ?? "", name: "",
     title: edit?.title ?? "", seconds: edit?.seconds === undefined ? "" : duration(edit.seconds),
     mic: edit?.mic ?? "", screen: edit?.screen ?? "", note: edit?.note ?? "",
   };
@@ -48,9 +51,10 @@ function rowEdit(row: CueFields): CueRowEdit {
   return edit;
 }
 
-function SortableCue({ cue, original, row, index, focusTitle, restored, disabled, keyboardHelp, update, remove, insertAfter }: {
+function SortableCue({ cue, original, people, row, index, focusTitle, restored, disabled, keyboardHelp, update, remove, insertAfter }: {
   cue: Cue;
   original?: Cue;
+  people: string[];
   row: CueFields;
   index: number;
   focusTitle: boolean;
@@ -83,6 +87,16 @@ function SortableCue({ cue, original, row, index, focusTitle, restored, disabled
       <div className={css.editFields}>
         {!original && <label className={css.editWide}>{t("cueItemTitle")}
           <input ref={titleInput} value={row.title} maxLength={100} onChange={event => update("title",event.target.value)} />
+        </label>}
+        {!original && <label className={css.editWide}>{t("cuePerson")}
+          <select value={row.assignee} onChange={event => update("assignee", event.target.value)}>
+            <option value="">{t("cueUnassigned")}</option>
+            <option value="manual">{t("cueEnterName")}</option>
+            <CueAssigneeOptions people={people} />
+          </select>
+        </label>}
+        {!original && row.assignee === "manual" && <label className={css.editWide}>{t("cueLeadName")}
+          <input value={row.name} maxLength={cueNameLimit} autoComplete="off" onChange={event => update("name", event.target.value)} />
         </label>}
         {(!original || original.seconds > 0) && <label>{t("cueEditDuration")}
           <input value={row.seconds} maxLength={5} placeholder={duration(original?.seconds ?? 0)}
@@ -137,9 +151,12 @@ export function CueEditor({ source, settings, preview, onDirty, onCancel, onSave
   const restoreId = excluded.has(restoring) ? restoring : hidden[0]?.id;
   const restorePosition = restoreId ? slots.slice(0, slots.indexOf(restoreId)).filter(id => !excluded.has(id)).length + 1 : 0;
   const atLimit = order.length >= cueLayoutLimit;
-  const layout = order.map((id): CueLayoutItem => original.has(id)
-    ? id as typeof cueItemIds[number]
-    : { id, title: rows[id].title.trim(), ...rowEdit(rows[id]) });
+  const layout = order.map((id): CueLayoutItem => {
+    if (original.has(id)) return id as typeof cueItemIds[number];
+    const row = rows[id];
+    const assignee = row.assignee === "manual" ? "person:" + row.name.trim().replace(/\s+/g, " ") : row.assignee;
+    return { id, title: row.title.trim(), ...rowEdit(row), ...(assignee && { assignee }) };
+  });
   const currentRows: Record<string,CueRowEdit> = { ...edits.rows };
   for (const cue of defaults) {
     const entry = rowEdit(rows[cue.id]);
@@ -148,6 +165,7 @@ export function CueEditor({ source, settings, preview, onDirty, onCancel, onSave
   }
   const sameAsDefault = layout.length === cueItemIds.length && layout.every((item,index) => item === cueItemIds[index]);
   const current = worshipCues({ ...source, cueSettings: { ...settings, edits: { time: time || undefined, layout, rows: currentRows } } });
+  const people = worshipCuePeople([...defaults, ...current]).filter(name => validCueAssignee("person:" + name));
   const cueName = (id: string | number) => {
     const row = current.find(cue => cue.id === id);
     return row?.label || t(row?.title ?? "cueCustom");
@@ -179,6 +197,10 @@ export function CueEditor({ source, settings, preview, onDirty, onCancel, onSave
     if (pending) return;
     if (layout.some(item => typeof item !== "string" && !item.title)) {
       setError("missingTitle");
+      return;
+    }
+    if (layout.some(item => typeof item !== "string" && item.assignee && !validCueAssignee(item.assignee))) {
+      setError("missingName");
       return;
     }
     if (order.some(id => rows[id].seconds.trim() && rowEdit(rows[id]).seconds === undefined)) {
@@ -272,11 +294,12 @@ export function CueEditor({ source, settings, preview, onDirty, onCancel, onSave
         }}>
         <SortableContext items={order} strategy={verticalListSortingStrategy}>
           <ol className={css.cueOrderList} aria-label={t("cueRun")}>
-            {current.map((cue,index) => <SortableCue key={cue.id} cue={cue} original={original.get(cue.id)} row={rows[cue.id]}
+            {current.map((cue,index) => <SortableCue key={cue.id} cue={cue} people={people} original={original.get(cue.id)} row={rows[cue.id]}
               index={index} focusTitle={added === cue.id} restored={restored === cue.id}
               insertAfter={atLimit ? undefined : () => insert(cue.id)} disabled={pending} keyboardHelp="cue-order-instructions"
               update={(field,value) => {
                 setRows(previous => ({ ...previous, [cue.id]: { ...previous[cue.id], [field]: value } }));
+                if (error === "missingName" && (field === "assignee" || field === "name")) setError(undefined);
                 if ((error === "missingTitle" && field === "title") || (error === "invalid" && field === "seconds")) setError(undefined);
                 onDirty();
               }}
@@ -292,7 +315,7 @@ export function CueEditor({ source, settings, preview, onDirty, onCancel, onSave
                     return remaining;
                   });
                 }
-                if (error === "missingTitle" || error === "invalid") setError(undefined);
+                if (error === "missingTitle" || error === "missingName" || error === "invalid") setError(undefined);
                 onDirty();
               }} />)}
           </ol>

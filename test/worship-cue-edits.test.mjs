@@ -206,9 +206,55 @@ test("a cue edit is week-scoped, version-checked and shares the existing cue acc
     assert.deepEqual((await save(7,{time:"15:15"})).edits,{...positions,time:"15:15"});
     assert.deepEqual((await save(8,{layout:null})).edits,{});
     assert.deepEqual({...await cue(),cueSettings:undefined},{...source,cueSettings:undefined});
+    await db.exec("reset role");
+    const assignment = read("db/147_worship_cue_assignee.sql");
+    assert.ok(schema.includes("\n-- 147_worship_cue_assignee.sql\n"+assignment.split("end $newavely_once$;")[1].trim()));
+    await db.exec(assignment);
+    for (const role of ["anon", "authenticated", "service_role"]) {
+      assert.equal(await scalar("has_function_privilege($1,'app_private.valid_worship_cue_layout(jsonb)','execute')", [role]), false);
+    }
+    await login(admin);
+    for (const assignee of ["", "person:  ", "person:a\nb", "person:"+"a".repeat(61), "role:admin", "role:constructor", "uid:abc", null, {}]) {
+      await assert.rejects(save(9,{layout:[{...custom,assignee}]}),/invalid_cue/);
+    }
+    await assert.rejects(save(9,{rows:{cuePrayer:{assignee:"person:Synthetic guest"}}}),/invalid_cue/);
+    const assigned = {layout:[{...custom,assignee:"person:Synthetic guest"}, "cuePrayer",
+      {...custom,id:custom.id.slice(0,-1)+"d",assignee:"role:music"}], removed:{cueVideo:1}};
+    assert.equal((await save(9,assigned)).version,10);
+    assert.deepEqual((await cue()).cueSettings.edits,assigned);
+    await login(music);
+    assert.deepEqual((await cue()).cueSettings,{edits:assigned,version:10,editable:false});
+    await assert.rejects(save(10,{layout}),/forbidden/);
+    await login(admin);
+    assert.equal((await save(10,{layout})).version,11);
+    assert.deepEqual((await cue()).cueSettings.edits,{layout});
+    assert.deepEqual({...await cue(),cueSettings:undefined},{...source,cueSettings:undefined});
     const allAudits = await scalar("(select jsonb_agg(metadata) from public.audit_logs where action='worship.cue.save')");
-    assert.doesNotMatch(JSON.stringify(allAudits), /Synthetic handoff|Temporary cue/);
+    assert.doesNotMatch(JSON.stringify(allAudits), /Synthetic handoff|Temporary cue|Synthetic guest|role:music/);
   } finally {
     await db.close();
+  }
+});
+
+test("the save action only sends valid, optional custom assignments through the existing RPC", async () => {
+  const calls = [];
+  const { saveCueSettings } = appModuleLoader({ mocks: {
+    "@/lib/supabase/request-auth": { getRequestAuth: async () => ({ user:{}, supabase:{ rpc:async (name,args) => {
+      calls.push([name,args]);
+      return { data:{ edits:args.p_edits, version:2, editable:true } };
+    } } }) },
+  } })("src/app/worship/cue/actions.ts");
+  const input = { day:"2026-12-13", version:1 };
+  for (const edits of [
+    { layout:[{ ...custom, assignee:"role:admin" }] },
+    { layout:[{ ...custom, assignee:"person: " }] },
+    { rows:{ cuePrayer:{ assignee:"person:Guest" } } },
+    { layout:[{ ...custom, owner:"Guest" }] },
+  ]) assert.equal(await saveCueSettings({ ...input, edits }),"invalid");
+  assert.equal(calls.length,0);
+  for (const entry of [custom,{ ...custom, assignee:"role:music" },{ ...custom, assignee:"person:Guest" }]) {
+    const edits = { layout:["cuePrayer",entry] };
+    assert.equal((await saveCueSettings({ ...input, edits })).version,2);
+    assert.deepEqual(structuredClone(calls.pop()),["save_worship_cue_edits",{ p_day:input.day,p_version:1,p_edits:edits }]);
   }
 });

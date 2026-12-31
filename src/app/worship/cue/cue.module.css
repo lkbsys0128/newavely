@@ -209,7 +209,7 @@
 .cueItemDetails summary span { margin-inline-end:auto; min-inline-size:0; overflow-wrap:anywhere; }
 .cueItemDetails summary time { color:var(--muted); font-size:.8125rem; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .cueItemDetails summary svg { flex:none; }
-.content h2 { overflow-wrap:anywhere; }
+.content h2, .owner { overflow-wrap:anywhere; }
 @container (max-width:540px) {
   .editFields { grid-template-columns:minmax(0,1fr); }
 }
