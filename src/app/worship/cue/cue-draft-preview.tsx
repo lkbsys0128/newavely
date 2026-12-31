@@ -22,7 +22,7 @@ export function CueDraftPreview({ source, cues, start, myNames, onClose }: {
   const [value, setValue] = useState(start.value);
   const [target, setTarget] = useState(start.rowId);
   const selected = value.startsWith("person:") && myNames.includes(value.slice(7)) ? "mine" : value;
-  const focus = worshipCueFocus(cues, selected, myNames);
+  const focus = worshipCueFocus(cues, selected, myNames, source.cueSettings?.edits.views);
   const matches = cues.filter(cue => focus?.primary.has(cueFocusKey(cue)));
   const index = Math.max(0, matches.findIndex(cue => cue.id === target));
   const active = matches[index];

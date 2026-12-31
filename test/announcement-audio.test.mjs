@@ -62,7 +62,7 @@ test("152 persists audio on the approved version only and redacts music-only ass
     await db.exec(read("test/sql/storage-fixture.sql"));
     const migration = read("db/152_announcement_audio.sql");
     const [base,body] = read("db/schema.sql").split("\n-- 152_announcement_audio.sql\n");
-    assert.equal(body.trim(),migration.split("end $newavely_once$;")[1].trim());
+    assert.equal(body.split("\n-- 153_monthly_new_family_graduates.sql\n")[0].trim(),migration.split("end $newavely_once$;")[1].trim());
     await db.exec(base);
     await db.transaction(tx=>tx.exec(migration));
     for (const role of ["anon","authenticated","service_role"]) {

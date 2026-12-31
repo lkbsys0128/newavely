@@ -109,6 +109,7 @@ import {
 } from "@/lib/member-field-options";
 import { getPageEmoji } from "@/lib/ui-emojis";
 import { PageView, PageViews } from "@/components/page-views";
+import { NewFamilyGraduates } from "@/components/new-family-graduates";
 import { DisclosurePanel } from "@/components/disclosure-panel";
 import { MemberLastAttendance } from "@/components/member-last-attendance";
 import { MemberAttendanceRates } from "@/components/member-attendance-rates";
@@ -2290,10 +2291,12 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
 
       <PageViews defaultView="new-family-roster" views={[
         { id: "new-family-roster", label: "viewApplications" },
+        ...(canManageNewFamily ? [{ id: "new-family-graduates", label: "viewGraduates" as const }] : []),
         { id: "new-family-insights", label: "viewStatistics" },
         { id: "new-family-sync", label: "viewSync", navigation: false },
       ]}>
 
+      {canManageNewFamily && <PageView view="new-family-graduates" activeOnly><NewFamilyGraduates applicants={newFamilyApplicants} /></PageView>}
       <PageView view="new-family-insights">
       <section className="panel new-family-quick-summary" aria-label="새가족 신청 핵심 요약">
         <span>

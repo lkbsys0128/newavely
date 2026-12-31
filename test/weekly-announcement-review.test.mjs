@@ -24,6 +24,7 @@ test("the editor can hand off a saved draft, and an owner or pastoral approver c
   assert.match(editor("section").text(),/adsAwait.*adsPass.*adsShare/);
   assert.doesNotMatch(editor("section").text(),/adsConfirm/);
   assert.equal(editor("textarea").length,0);
+  assert.equal(editor("button").filter((_,button)=>editor(button).text()==="adsImportGraduates").length,1);
   assert.equal(editor("ol li summary strong").text(), "안내");
   assert.equal(editor("ol li details p").text(), "공지 사항");
   assert.equal(editor("ol li details[open]").length, 0);

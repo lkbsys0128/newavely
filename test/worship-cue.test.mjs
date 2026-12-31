@@ -256,3 +256,31 @@ test("only a unique directory match for the linked member enables personal cues"
   result = {data:rows,count:2,error:{message:"unavailable"}};
   assert.deepEqual([...await myCueNames(source,"me")],[]);
 });
+
+test("view overrides follow duty slots through reorder, preserve automatic cues and stay separate by role", () => {
+  const id = "custom-75d13618-a241-4628-9e7f-5470e87d368c";
+  const custom = { id, title:"Guest" };
+  const data = { ...base, host:"Host", prayer:"Prayer", ads:[{ ...start, piano:true }], cueSettings:{
+    edits:{ layout:["cueWelcome","cueAnnouncements","cuePrayer",custom,"cuePraise"] },
+  }};
+  const views = {
+    "role:music":{marks:{ cuePrayer:"primary", cuePraise:"none", [id]:"preparation" }},
+    "lead:cueWelcome":{marks:{ cueWelcome:"preparation", cuePrayer:"primary", cueAnnouncements:"none" }, guide:"Stand by"},
+  };
+  const cues = worshipCues(data);
+  const music = worshipCueFocus(cues, "role:music", [], views);
+  assert.ok(music.primary.has("cueAnnouncements"));
+  assert.ok(music.primary.has("cuePrayer"));
+  assert.ok(!music.primary.has("cuePraise"));
+  assert.ok(music.preparation.has(id));
+  assert.ok(worshipCueFocus(cues,"role:host",[],views).primary.has("cueWelcome"));
+  for (const selected of ["mine","person:Host"]) {
+    const personal = worshipCueFocus(cues.slice().reverse(),selected,["Host"],views);
+    assert.deepEqual([...personal.primary],["cuePrayer"]);
+    assert.ok(personal.preparation.has("cueWelcome"));
+    assert.equal(personal.guideText,"Stand by");
+  }
+  assert.equal(worshipCueFocus(cues,"person:Prayer",[],views).guideText,undefined);
+  assert.equal(worshipCueFocus(cues,"mine",["Other"],views), null);
+  assert.deepEqual([...worshipCueFocus(cues,"mine",["Host"],{}).primary],["cueWelcome","cueAnnouncements"]);
+});

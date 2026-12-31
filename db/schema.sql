@@ -13886,3 +13886,223 @@ begin
        from unnest(array['sermonSlides','adSlides']) k) end));
 end $$;
 revoke all on function app_private.read_worship_cue_materials(date) from public,anon,authenticated,service_role;
+
+-- 153_monthly_new_family_graduates.sql
+-- The announcement list is independent of the applicant's course/conversion status.
+create table app_private.new_family_graduation_months (
+  month date primary key check (month between date '2000-01-01' and date '2099-12-01' and extract(day from month)=1),
+  revision integer not null check (revision>0)
+);
+create table app_private.new_family_graduates (
+  applicant_id uuid primary key references public.new_family_applicants(id) on delete cascade,
+  month date not null references app_private.new_family_graduation_months(month) on delete cascade
+);
+create index new_family_graduates_month_idx on app_private.new_family_graduates(month);
+alter table app_private.new_family_graduation_months enable row level security;
+alter table app_private.new_family_graduates enable row level security;
+revoke all on app_private.new_family_graduation_months,app_private.new_family_graduates from public,anon,authenticated,service_role;
+
+create function app_private.can_manage_new_family_graduates()
+returns boolean language plpgsql stable security definer set search_path='' as $$
+declare actor public.members := app_private.worship_assignment_actor();
+begin
+  return coalesce(actor.id is not null and
+    (actor.role in ('owner','admin','welcome') or 'newFamily'=any(public.my_individual_permissions())), false);
+end $$;
+revoke all on function app_private.can_manage_new_family_graduates() from public,anon,authenticated,service_role;
+
+create function public.read_new_family_graduation_month(p_month date)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+begin
+  if not app_private.can_manage_new_family_graduates() then raise exception 'forbidden' using errcode='42501'; end if;
+  if p_month is null or p_month not between date '2000-01-01' and date '2099-12-01' or extract(day from p_month)<>1
+    then raise exception 'invalid' using errcode='22023'; end if;
+  return jsonb_build_object('month',to_char(p_month,'YYYY-MM'),
+    'revision',coalesce((select revision from app_private.new_family_graduation_months where month=p_month),0),
+    'ids',coalesce((select jsonb_agg(applicant_id order by applicant_id) from app_private.new_family_graduates where month=p_month),'[]'::jsonb),
+    'elsewhere',coalesce((select jsonb_object_agg(applicant_id,to_char(month,'YYYY-MM')) from app_private.new_family_graduates where month<>p_month),'{}'::jsonb));
+end $$;
+revoke all on function public.read_new_family_graduation_month(date) from public,anon,authenticated,service_role;
+grant execute on function public.read_new_family_graduation_month(date) to authenticated;
+
+create function public.save_new_family_graduation_month(p_month date,p_expected integer,p_ids uuid[])
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  current_revision integer;
+  previous_ids uuid[];
+  selected_ids uuid[];
+begin
+  if not app_private.can_manage_new_family_graduates() then raise exception 'forbidden' using errcode='42501'; end if;
+  if p_month is null or p_month not between date '2000-01-01' and date '2099-12-01' or extract(day from p_month)<>1
+    or p_expected is null or p_expected<0 or p_ids is null or cardinality(p_ids)>100
+    or exists(select from unnest(p_ids) id where id is null)
+    or cardinality(p_ids)<>(select count(distinct id) from unnest(p_ids) id)
+    then raise exception 'invalid' using errcode='22023'; end if;
+  -- Serialize saves across months as each applicant can graduate only once.
+  perform pg_advisory_xact_lock(84002,153);
+  select revision into current_revision from app_private.new_family_graduation_months where month=p_month;
+  if p_expected is distinct from coalesce(current_revision,0) then raise exception 'changed' using errcode='40001'; end if;
+  if exists(select from unnest(p_ids) input(applicant_id) where not exists(select from public.new_family_applicants a where a.id=input.applicant_id))
+    then raise exception 'invalid' using errcode='22023'; end if;
+  if exists(select from app_private.new_family_graduates where applicant_id=any(p_ids) and month<>p_month)
+    then raise exception 'already assigned' using errcode='23505'; end if;
+  select coalesce(array_agg(applicant_id order by applicant_id),'{}') into previous_ids
+    from app_private.new_family_graduates where month=p_month;
+  select coalesce(array_agg(id order by id),'{}') into selected_ids from unnest(p_ids) id;
+  if previous_ids=selected_ids then return public.read_new_family_graduation_month(p_month); end if;
+  insert into app_private.new_family_graduation_months(month,revision) values(p_month,1)
+    on conflict(month) do update set revision=coalesce(current_revision,0)+1;
+  delete from app_private.new_family_graduates where month=p_month and not (applicant_id=any(selected_ids));
+  insert into app_private.new_family_graduates(applicant_id,month)
+    select id,p_month from unnest(selected_ids) id on conflict(applicant_id) do nothing;
+  perform public.record_audit_log('new_family.graduation_month.save','new_family_graduates',null,
+    jsonb_build_object('count',cardinality(previous_ids)),jsonb_build_object('count',cardinality(selected_ids)),
+    jsonb_build_object('month',p_month,'revision',coalesce(current_revision,0)+1));
+  return public.read_new_family_graduation_month(p_month);
+end $$;
+revoke all on function public.save_new_family_graduation_month(date,integer,uuid[]) from public,anon,authenticated,service_role;
+grant execute on function public.save_new_family_graduation_month(date,integer,uuid[]) to authenticated;
+
+-- Only an editor of the selected, open announcement week may import. The result
+-- contains names only, never applicant IDs, contact details, or unselected applicants.
+create function public.read_announcement_graduates(p_day date)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare
+  week jsonb := public.read_weekly_announcements(p_day);
+  month_start date := date_trunc('month',p_day)::date;
+begin
+  if coalesce((week->>'editor')::boolean,false) is not true then raise exception 'forbidden' using errcode='42501'; end if;
+  return jsonb_build_object('month',to_char(month_start,'YYYY-MM'),'names',
+    coalesce((select jsonb_agg(btrim(regexp_replace(a.name,'[[:space:]]+',' ','g')) order by a.name,a.id)
+      from app_private.new_family_graduates g join public.new_family_applicants a on a.id=g.applicant_id
+      where g.month=month_start),'[]'::jsonb));
+end $$;
+revoke all on function public.read_announcement_graduates(date) from public,anon,authenticated,service_role;
+grant execute on function public.read_announcement_graduates(date) to authenticated;
+
+-- 154_worship_cue_views.sql
+create or replace function public.save_worship_cue_edits(p_day date,p_version integer,p_edits jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  actor uuid:=app_private.worship_cue_editor();
+  saved app_private.worship_cue_edits;
+  cue record;
+  field record;
+  guide record;
+  next_version integer;
+  target record;
+  mark record;
+  slot_pattern constant text := '^(cue(Prepare|Video|Welcome|Announcements|Praise|Prayer|Reading|Sermon|Response|Blessing|Sending|End|After)|custom-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$';
+  positions integer[]:=array[]::integer[];
+  position_count integer;
+begin
+  if actor is null then raise exception 'forbidden' using errcode='42501'; end if;
+  if p_day is null or p_day not between date '2000-01-01' and date '2099-12-31'
+    or extract(isodow from p_day)<>7 or p_version is null or p_version<0
+    or jsonb_typeof(p_edits) is distinct from 'object' or octet_length(p_edits::text)>48000
+    then raise exception 'invalid_cue' using errcode='22023'; end if;
+  if p_edits - array['time','rows','guides','layout','removed','views'] <> '{}'::jsonb
+    or (p_edits ? 'time' and (jsonb_typeof(p_edits->'time')<>'string' or p_edits->>'time' !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'))
+    or coalesce(jsonb_typeof(p_edits->'rows'),'object')<>'object'
+    or coalesce(jsonb_typeof(p_edits->'guides'),'object')<>'object'
+    or (p_edits ? 'layout' and p_edits->'layout' <> 'null'::jsonb
+        and not app_private.valid_worship_cue_layout(p_edits->'layout'))
+    then raise exception 'invalid_cue' using errcode='22023'; end if;
+  -- Only role codes and duty slot IDs. Never persist a directory identifier or
+  -- a person's label as the key to an assignment view. Role guides stay in guides.
+  if p_edits ? 'views' then
+    if jsonb_typeof(p_edits->'views') is distinct from 'object'
+      then raise exception 'invalid_cue' using errcode='22023'; end if;
+    for target in select key,value from jsonb_each(p_edits->'views') loop
+      if not (target.key in ('role:host','role:music','role:prayer','role:reader','role:speaker','role:blessing','role:service')
+        or (left(target.key,5)='lead:' and substr(target.key,6) ~ slot_pattern))
+        or jsonb_typeof(target.value) is distinct from 'object'
+        then raise exception 'invalid_cue' using errcode='22023'; end if;
+      if target.value - array['marks','guide'] <> '{}'::jsonb
+        or (target.value ? 'guide' and (left(target.key,5)<>'lead:'
+          or jsonb_typeof(target.value->'guide') is distinct from 'string'
+          or char_length(btrim(target.value->>'guide'))=0 or char_length(target.value->>'guide')>500))
+        or (target.value ? 'marks' and jsonb_typeof(target.value->'marks') is distinct from 'object')
+        then raise exception 'invalid_cue' using errcode='22023'; end if;
+      for mark in select key,value from jsonb_each(target.value->'marks') loop
+        if mark.key !~ slot_pattern or mark.value not in ('"primary"'::jsonb,'"preparation"'::jsonb,'"none"'::jsonb)
+          then raise exception 'invalid_cue' using errcode='22023'; end if;
+      end loop;
+    end loop;
+  end if;
+  -- Zero-based positions in the full list, including hidden standard cues.
+  if p_edits ? 'removed' then
+    if jsonb_typeof(p_edits->'removed') is distinct from 'object'
+      or jsonb_typeof(p_edits->'layout') is distinct from 'array'
+      then raise exception 'invalid_cue' using errcode='22023'; end if;
+    position_count:=jsonb_array_length(p_edits->'layout')+(select count(*) from jsonb_object_keys(p_edits->'removed'));
+    for field in select key,value from jsonb_each(p_edits->'removed') loop
+      if field.key not in ('cuePrepare','cueVideo','cueWelcome','cueAnnouncements','cuePraise','cuePrayer',
+          'cueReading','cueSermon','cueResponse','cueBlessing','cueSending','cueEnd','cueAfter')
+        or (p_edits->'layout') ? field.key or jsonb_typeof(field.value)<>'number'
+        or field.value::text !~ '^[0-9]{1,2}$'
+        then raise exception 'invalid_cue' using errcode='22023'; end if;
+      if field.value::integer>=position_count or field.value::integer=any(positions)
+        then raise exception 'invalid_cue' using errcode='22023'; end if;
+      positions:=array_append(positions,field.value::integer);
+    end loop;
+  end if;
+  for cue in select key,value from jsonb_each(coalesce(p_edits->'rows','{}'::jsonb)) loop
+    if cue.key not in ('cuePrepare','cueVideo','cueWelcome','cueAnnouncements','cuePraise','cuePrayer','cueReading',
+         'cueSermon','cueResponse','cueBlessing','cueSending','cueEnd','cueCommunity','cueClosing')
+      or jsonb_typeof(cue.value)<>'object'
+      then raise exception 'invalid_cue' using errcode='22023'; end if;
+    for field in select key,value from jsonb_each(cue.value) loop
+      if not (case field.key
+        when 'seconds' then case
+          when jsonb_typeof(field.value)='number' and field.value::text ~ '^[0-9]{1,4}$'
+          then field.value::text::integer<=3600 and cue.key not in ('cueEnd','cueCommunity','cueClosing')
+          else false end
+        when 'mic' then jsonb_typeof(field.value)='string' and char_length(field.value#>>'{}') between 1 and 80
+        when 'screen' then jsonb_typeof(field.value)='string' and char_length(field.value#>>'{}') between 1 and 120
+        when 'note' then jsonb_typeof(field.value)='string' and char_length(field.value#>>'{}') between 1 and 500
+        else false end) then raise exception 'invalid_cue' using errcode='22023'; end if;
+    end loop;
+  end loop;
+  for guide in select key,value from jsonb_each(coalesce(p_edits->'guides','{}'::jsonb)) loop
+    if guide.key not in ('cueGuideHost','cueGuideMusic','cueGuidePrayer','cueGuideReader','cueGuideSpeaker','cueGuideBlessing','cueGuideService')
+      or jsonb_typeof(guide.value)<>'string' or char_length(guide.value#>>'{}') not between 1 and 500
+      then raise exception 'invalid_cue' using errcode='22023'; end if;
+  end loop;
+
+  perform pg_advisory_xact_lock(84001,p_day-date '2000-01-01');
+  perform 1 from public.members where id=actor for share;
+  if app_private.worship_cue_editor() is distinct from actor then raise exception 'forbidden' using errcode='42501'; end if;
+  if not app_private.bulletin_worship_sync_open(p_day) then raise exception 'week_read_only'; end if;
+  select * into saved from app_private.worship_cue_edits where sunday=p_day;
+  if p_version<>coalesce(saved.revision,0) then raise exception 'changed' using errcode='40001'; end if;
+  -- Older clients never send views. An explicit empty object resets all views.
+  if not (p_edits ? 'views') and saved.edits ? 'views' then
+    p_edits:=p_edits || jsonb_build_object('views',saved.edits->'views');
+  elsif p_edits->'views'='{}'::jsonb then
+    p_edits:=p_edits-'views';
+  end if;
+  -- Clients with the original editor keep the saved order when they omit layout.
+  if p_edits->'layout' = 'null'::jsonb then
+    p_edits:=p_edits-'layout';
+  elsif not (p_edits ? 'layout') and saved.edits ? 'layout' then
+    p_edits:=p_edits || jsonb_build_object('layout',saved.edits->'layout');
+  end if;
+  -- Retain positions for older editors when the running order is unchanged.
+  if not (p_edits ? 'removed') and saved.edits ? 'removed' and p_edits->'layout'=saved.edits->'layout' then
+    p_edits:=p_edits || jsonb_build_object('removed',saved.edits->'removed');
+  end if;
+  if octet_length(p_edits::text)>48000 then raise exception 'invalid_cue' using errcode='22023'; end if;
+  if p_edits=coalesce(saved.edits,'{}'::jsonb) then
+    return jsonb_build_object('version',p_version,'edits',p_edits,'editable',true);
+  end if;
+
+  next_version:=p_version+1;
+  insert into app_private.worship_cue_edits(sunday,revision,edits) values(p_day,next_version,p_edits)
+  on conflict(sunday) do update set revision=excluded.revision,edits=excluded.edits;
+  perform public.record_audit_log('worship.cue.save','worship_cue_edits',null,null,null,
+    jsonb_build_object('sunday',p_day,'revision',next_version));
+  return jsonb_build_object('version',next_version,'edits',p_edits,'editable',true);
+end $$;
+revoke all on function public.save_worship_cue_edits(date,integer,jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.save_worship_cue_edits(date,integer,jsonb) to authenticated;
