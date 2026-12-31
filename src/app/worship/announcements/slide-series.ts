@@ -1,4 +1,4 @@
-import type { Face, Region, Slide } from "./slide-design";
+import type { Face, Region, Slide, Theme } from "./slide-design";
 
 // Each poster has its own type pairing, artwork focal point and spot colours.
 // Coordinates are on the 1920 × 1080 master, including the phone thumbnails.
@@ -83,4 +83,22 @@ export function editionRegions(slide: Slide, theme: Edition, large: boolean) {
       "body", mission ? "#ffffff" : ink, false);
   }
   return { boxes, qr };
+}
+
+export function suggest(title: string, category = ""): Theme {
+  const edition = editionFor(title);
+  if (edition) return edition;
+  const s = (title + " " + category).normalize("NFKC").replace(/\s+/g, "").toLowerCase();
+  if (/새가족|새신자|newcomer/.test(s)) {
+    if (/만찬/.test(s)) return "group";
+    return /환영|소개|수료|welcome/.test(s) ? "flowers" : "desk";
+  }
+  if (/송별|전출|타주이주|마지막인사|인사드|팀장.*인사|감사인사|축복|farewell/.test(s)) return "letter";
+  if (/예배환영|환영인사|welcometo|^환영|^welcome/.test(s)) return "sky";
+  if (/순개편|순배정|순편성|순모임|친교|소그룹|smallgroup/.test(s)) return "group";
+  if (/mt|수련회|수양회|캠프|아웃팅|retreat/.test(s)) return "trip";
+  if (/기도회|예배|송구영신|성찬|부활절|worship|prayer/.test(s)) return "night";
+  if (/생일|축하|결혼|birthday/.test(s)) return "flowers";
+  if (/감사|간식|thanks/.test(s)) return "letter";
+  return "notice";
 }

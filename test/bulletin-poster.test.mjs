@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { loadTsModule } from "./load-ts-module.mjs";
 
-const { bulletinCard } = loadTsModule("../src/lib/bulletin-poster.ts");
+const { bulletinCard, bulletinPrint } = loadTsModule("../src/lib/bulletin-poster.ts");
 const base = { id: "item", person: "", url: "", image: "", standing: false };
 
 test("service poster uses the actual schedule and preserves both times and the complete text", () => {
@@ -66,4 +66,20 @@ test("ticket and group poster details are shown only when the bulletin supplies 
   const closing = { ...group, body: group.body + " 오늘은 마지막 순원들과 함께 즐거운 순모임 되시기 바랍니다." };
   assert.match(bulletinCard(closing, "ko").art.body, /마지막/);
   assert.equal(bulletinCard(closing, "ko").row.body, closing.body);
+});
+
+test("the bulletin alternates unequal print pairs and a single remaining print always spans the page", () => {
+  const sequence = ["wide", "snapshot", "portrait", "wide", "portrait", "snapshot"];
+  for (let count = 1; count <= 14; count++) {
+    const layouts = Array.from({ length: count }, (_, i) => bulletinPrint(i, count, "공지").layout);
+    const expected = Array.from({ length: count }, (_, i) => sequence[i % sequence.length]);
+    if (count % 3 === 2) expected[count - 1] = "wide";
+    assert.deepEqual(layouts, expected);
+  }
+});
+
+test("poster art follows the announcement studio theme, without using titles as file paths", () => {
+  for (const [subject, asset] of [["겨울 수련회", "print/trip"], ["수요 기도회", "print/dawn"], ["../untrusted", "sky"]]) {
+    assert.equal(bulletinPrint(0, 3, subject).asset, asset);
+  }
 });

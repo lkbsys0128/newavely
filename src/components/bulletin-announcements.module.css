@@ -1,9 +1,9 @@
 .announcements { min-width: 0; container-type: inline-size; }
 .bar, .bar > div, .tools, .actions, .caption { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .bar { flex-wrap: wrap; margin-bottom: 10px; }
-.bar strong { font-size: 18px; font-weight: 600; }
+.bar strong { font: 700 1.25rem/1.4 var(--book-face, serif); }
 .bar strong span { font-size: .8125rem; margin-left: 4px; color: var(--interaction-ink); }
-.bar > div { gap: 2px; flex-wrap: wrap; background: var(--interaction-hover); padding: 3px; border-radius: 11px; }
+.bar > div { gap: 4px; flex-wrap: wrap; }
 .bar button, .tools button, .actions > button {
   display: inline-flex; align-items: center; justify-content: center; gap: 5px;
   font: inherit; font-size: 14px; padding: 8px 10px; background: transparent;
@@ -11,33 +11,72 @@
   min-height: 44px; min-width: 44px; color: var(--secondary-ink);
 }
 .bar button { padding-inline: 9px; border-radius: 8px; }
-.bar button[aria-pressed="true"] { background: var(--ink); color: var(--surface); font-weight: var(--font-weight-ui); }
+.bar button[aria-pressed="true"] { color: var(--ink); text-decoration: underline; text-underline-offset: 6px; font-weight: var(--font-weight-ui); }
 .bar button[aria-pressed="false"]:hover, .tools button:hover, .actions > button:hover:not(:disabled) {
   background: var(--interaction-hover); color: var(--interaction-ink); font-weight: var(--font-weight-ui);
 }
-@container (max-width: 308px) {
+@container (max-width: 249px) {
   .bar > div { width: 100%; }
   .bar button { flex: 1 0 auto; }
 }
 .group + .group { margin-top: 28px; }
 .announcements .group h3 { font-size: var(--bulletin-row-title, 1rem); font-weight: var(--font-weight-ui); margin: 0; }
-/* The opening poster spans the page. Finish an unpaired row at full width. */
-.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; gap: clamp(5px, 1.35cqi, 10px); }
-.grid .item:first-child, .grid .item:last-child:nth-child(even) { grid-column: 1/-1; }
-.grid .caption {
-  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
-  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+/* Pair prints of different heights, keeping the DOM and keyboard order intact. */
+@media screen {
+  .grid { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 18px 0; padding: 0 2px 10px; }
+  .grid .item { width: 100%; }
+  .grid .open { position: relative; isolation: isolate; cursor: zoom-in; }
+  .grid .open:hover { filter: brightness(1.06); }
+  .grid .art, .grid .upload { border-radius: 0; }
+  .grid .scene { display: block; overflow: hidden; width: 100%; }
+  .scene img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  /* This split photograph has blank space for slide copy on the right. */
+  .scene[data-photo] img { width: 244%; max-width: none; }
+  .grid .caption { position: relative; padding: 12px; }
+  .grid .caption > svg { display: none; }
+  .grid .copy { gap: 6px; }
+  .grid .copy strong {
+    font: 700 clamp(1.05rem, 4.6cqi, 1.6rem)/1.35 var(--book-face, serif);
+    letter-spacing: -.03em; text-wrap: balance; word-break: keep-all;
+  }
+  .grid .lead { font-size: .875rem; line-height: 1.5; }
+  .grid :is(.lead, .badge) { color: inherit; }
+
+  .item[data-layout="wide"] .copy strong { font-size: clamp(1.4rem, 6cqi, 2rem); }
+  .item[data-layout="wide"] .scene { position: absolute; inset: 0; height: 100%; z-index: -1; background: #243954; }
+  .item[data-layout="wide"] .scene + .caption {
+    min-height: clamp(154px, 51cqi, 310px); color: white;
+    align-items: end; padding: 18% 5% 5%;
+    background: linear-gradient(0deg, rgb(8 19 38 / .88), rgb(8 19 38 / .6) calc(100% - 15cqi), transparent);
+  }
+  .item[data-layout="wide"] .caption { padding-inline: 0; }
+  .grid [data-layout="snapshot"] { width: 44%; transform: rotate(-2deg); margin: 4px 1% 0; }
+  .grid [data-layout="snapshot"]:nth-child(even) { transform: rotate(2deg); }
+  .item[data-layout="snapshot"] .open {
+    padding: 6px; background: #fffcf4; color: #282623;
+    box-shadow: 0 3px 10px rgb(33 29 19 / .18), 0 0 1px rgb(33 29 19 / .32);
+  }
+  .item[data-layout="snapshot"] .open::before {
+    content: ""; position: absolute; inset: -6px 32% auto; height: 15px;
+    background: rgb(214 190 144 / .72); transform: rotate(-6deg); z-index: 1;
+  }
+  .item[data-layout="snapshot"] .scene { aspect-ratio: 1.14; }
+  .item[data-layout="snapshot"] .caption { justify-content: center; padding: 12px 3px; text-align: center; }
+  .grid [data-layout="portrait"] { width: 51%; margin-top: 16px; }
+  .item[data-layout="portrait"] .open { background: var(--book-paper, var(--surface)); color: var(--book-ink, var(--ink)); }
+  .item[data-layout="portrait"] .scene { aspect-ratio: .97; }
+  .item[data-layout="snapshot"] .lead, .item[data-layout="portrait"] .lead { display: none; }
+  @container (max-width: 265px) {
+    .grid [data-layout] { width: 96%; margin: 0 auto; }
+    .grid [data-layout] .scene { aspect-ratio: 16/9; }
+  }
 }
-.grid .open { cursor: zoom-in; }
-.grid .open:hover { filter: brightness(1.055); }
-.grid .art span { padding: 4%; font-size: clamp(13px, 3.4cqi, 23px); line-height: 1.22; }
-.grid .art, .grid .upload { border-radius: 3px; }
 .item, .copy { min-width: 0; overflow-wrap: anywhere; }
 .open {
   display: block; width: 100%; padding: 0; border: none; cursor: pointer;
   background: transparent; text-align: left; color: var(--ink); font: inherit; letter-spacing: inherit;
 }
-.open:hover strong { color: var(--interaction-ink); }
+.list .open:hover strong { color: var(--interaction-ink); }
 .art, .upload { display: grid; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; }
 .art { place-items: center; position: relative; background: #e7f0f5; color: #173b51; }
 .art span { padding: 12px 9%; font-size: clamp(18px, 5cqi, 28px); font-weight: 700; text-align: center; text-wrap: balance; }
@@ -75,7 +114,7 @@
 .person { color: var(--secondary-ink); font-size: 14px; }
 .cta { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 18px; min-height: 46px;
   padding: 10px 22px; border-radius: var(--radius-control); text-decoration: none;
-  background: var(--ink); color: var(--surface); font-weight: var(--font-weight-ui); }
+  color: var(--ink); text-decoration: underline; text-underline-offset: 6px; font-weight: var(--font-weight-ui); }
 .cta svg { flex: none; }
 .actions { justify-content: flex-end; border-top: 1px solid var(--line); margin-top: 20px; padding-top: 10px; }
 .actions > button[aria-haspopup] { margin-right: auto; }

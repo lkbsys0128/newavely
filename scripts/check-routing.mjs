@@ -82,6 +82,13 @@ async function checkReader(page, mobile) {
     await page.locator(tabs).nth(index).click();
     await at(page, bulletin + "#" + fragment, tabs + ":nth-child(" + (index + 1) + ")[aria-pressed=true]");
   }
+  const pages = page.getByRole("navigation", { name: mobile ? "주보 페이지 이동" : "Bulletin pages" });
+  await pages.getByRole("button").first().click();
+  await at(page, bulletin + "#calendar", tabs + ":nth-child(4)[aria-pressed=true]");
+  assert.equal(await pages.locator("span").textContent(), "04 / 05");
+  await pages.getByRole("button").last().click();
+  await at(page, bulletin + "#info", tabs + ":nth-child(5)[aria-pressed=true]");
+  assert.equal(await pages.getByRole("button").count(), 1);
   await page.locator(tabs).first().click();
   await at(page, bulletin + "#worship", tabs + ":first-child[aria-pressed=true]");
   await page.reload();
