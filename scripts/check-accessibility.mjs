@@ -145,6 +145,7 @@ async function checkMobileActions(browser) {
       [390, 819, "group-years&state=leaders"],
       [390, 819, "group-years&state=board"],
       [430, 904, "member-home"],
+      [320, 568, "member-home"],
       [667, 375, "public-links", 44],
       [844, 390, "public-links", 47],
       [844, 390, "member-home", 47],
@@ -155,7 +156,10 @@ async function checkMobileActions(browser) {
     ]) {
       await page.setViewportSize({ width, height });
       await client.send("Emulation.setSafeAreaInsetsOverride", { insets: { left: inset, right: inset } });
-      await page.goto(base + "/design-preview?view=" + view);
+      const url = base + "/design-preview?view=" + view;
+      // Reload at the narrower width so the heading and dialog hydrate again.
+      if (page.url() === url) await page.reload();
+      else await page.goto(url);
       await page.evaluate(() => document.fonts.ready);
       const help = await checkHelp(view, inset);
       await help.tap();
