@@ -173,25 +173,3 @@
   :is(.christmas-snow, .christmas-star, .christmas-nativity, .christmas-snowman, .christmas-lantern, .newave-christmas-greeting) {
   display: none;
 }
-
-/* 빛의 풍경. Paint only behind the unmodified two-dot mark. */
-@media screen and (forced-colors: none) {
-  :root[data-season="christmas"] .brand {
-    background-image: url("/seasonal/brand/starlight.svg");
-  }
-  :root:is([data-new-year="eve"], [data-new-year="dawn"]) .brand {
-    background-image: url("/seasonal/brand/sunrise.svg");
-  }
-  :root[data-season="easter"] .brand {
-    background-image: url("/seasonal/brand/sprout.svg");
-  }
-  :root:is([data-season="christmas"], [data-season="easter"]) .brand {
-    background-position: center;
-    background-repeat: no-repeat;
-    background-size: 44px 44px;
-    justify-content: center;
-  }
-  :root:is([data-season="christmas"], [data-season="easter"]) .brand .newave-logo {
-    margin-top: 0;
-  }
-}

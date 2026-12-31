@@ -4,26 +4,31 @@ import { PageShare } from "@/components/prayer-share";
 
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
-import { ArrowLeft, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock3, ExternalLink, Files, PencilLine, Plus, X } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, CalendarCheck, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock3, ExternalLink, Files, PencilLine, Plus, X } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
 import type { AnnouncementRow, AnnouncementTemplate, ArchivedAnnouncement, WeekAnnouncements } from "@/lib/announcements";
 import { mergeAnnouncementTemplates, type AnnouncementArchive } from "@/lib/announcement-template-library";
 import { approvedAnnouncementShareText } from "@/lib/content-share-text";
-import { announcementWorkspaceHref } from "@/lib/announcements";
+import { announcementAudio } from "@/lib/announcement-audio";
+import { announcementRow, announcementPhases, announcementPositions, announcementWorkspaceHref, placeAnnouncement } from "@/lib/announcements";
 import { announcementSourceUrl } from "@/lib/bulletin-announcements";
 import { isSunday, shiftWeek } from "@/lib/weekly-worship";
 import type { MessageKey } from "@/lib/i18n";
 import { useLanguage } from "@/components/language-provider";
 import { editWeeklyAnnouncements, searchAnnouncementTemplates } from "./actions";
-import { AnnouncementFields, emptyAnnouncement } from "./announcement-fields";
+import { isGraduationTitle, withGraduationNames } from "@/lib/new-family-graduates";
+import { readAnnouncementGraduates } from "./graduation-action";
+import { AnnouncementFields, emptyAnnouncement, phaseLabels } from "./announcement-fields";
 import { ApprovedSlides } from "./approved-slides";
 import { AnnouncementListEntry } from "./announcement-list-entry";
+import { useEditorViewport } from "./use-editor-viewport";
 import ui from "./announcement-ui.module.css";
 import css from "./weekly-review.module.css";
 
 type Panel = "approve" | "import" | "edit" | "remove" | "date" | "copy";
 type Props = {
   slides?: boolean;
+  teamArchive?: boolean;
   initial: WeekAnnouncements; maxDay: string; currentDay: string;
   back?: { href: string; label: MessageKey };
   preview?: {
@@ -44,7 +49,7 @@ function reviewState(week:WeekAnnouncements, current:string):[MessageKey, Messag
   return [week.approvedAt ? "adsEditAgain" : "adsAwait",week.editor ? "adsPass" : "adsApprovalAccess"];
 }
 
-export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,preview,slides}:Props) {
+export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,preview,slides,teamArchive}:Props) {
   const { t, locale } = useLanguage();
   const [week,setWeek]=useState(initial);
   const [panel,setPanel]=useState<Panel>();
@@ -57,12 +62,15 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
   const [archiveError,setArchiveError]=useState(false);
   const [selectedArchive,setSelectedArchive]=useState<ArchivedAnnouncement>();
   const [archiveReviewed,setArchiveReviewed]=useState(false);
+  const [graduatesLoaded,setGraduatesLoaded]=useState(false);
   const [index,setIndex]=useState(0);
   const [row,setRow]=useState<AnnouncementRow>(emptyAnnouncement);
-  const [position,setPosition]=useState(0);
+  const [selectedPosition,setSelectedPosition]=useState<number>();
   const [pending,start]=useTransition();
   const running=useRef(false);
   const dialog=useRef<HTMLDialogElement>(null);
+  const editBody=useRef<HTMLDivElement>(null);
+  useEditorViewport(dialog,editBody,panel==="edit");
   const feedback=useRef<HTMLParagraphElement>(null);
   const {day,rows,editor,approved}=week;
   const [status,hint]=reviewState(week,currentDay);
@@ -70,12 +78,17 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
   const canApprove=ready && week.approver;
   const canShare=ready && !week.approver;
   const canImport=editor && day===currentDay;
-  const count=rows.length===1?t("adsOne"):t("adsCount").replace("{count}",String(rows.length));
+  const itemCount=(n:number)=>n===1?t("adsOne"):t("adsCount").replace("{count}",String(n));
+  const count=itemCount(rows.length);
+  const indexedRows=rows.map((item,sourceIndex)=>({item,sourceIndex}));
+  const positions=announcementPositions(rows,index,row.phase);
+  const position=selectedPosition ?? (rows[index]?.phase===row.phase ? index : positions[positions.length-1]);
   const source=week.source==="app"?"adsSourceApp":week.source==="sheet"?"adsSheetCopy":"adsSourceLegacy";
   const href=preview?.href ?? announcementWorkspaceHref;
   const templatesHref = preview?.templatesHref ?? `/worship/announcements/templates?date=${day}`;
   const date=new Intl.DateTimeFormat(locale,{year:"numeric",month:"long",day:"numeric",weekday:locale==="ko"?undefined:"short",timeZone:"UTC"}).format(new Date(day+"T12:00:00Z"))+(locale==="ko"?" 주일":"");
   const adding=index===rows.length;
+  const graduationIndex=rows.findIndex(item=>isGraduationTitle(item.title));
   const choices=mergeAnnouncementTemplates(templates ?? [], editor ? archive : undefined, appliedQuery);
   const converted=week.source!=="app";
   const changed=panel==="edit" && (adding || converted || position!==index || JSON.stringify(row)!==JSON.stringify(rows[index]));
@@ -84,11 +97,16 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
     edit:adding?"adsNew":"adsNoticeEdit",remove:"adsDeleteQuestion",copy:"adsUseApp",
   };
 
+  function changeRow(next: AnnouncementRow) {
+    if (next.phase !== row.phase) setSelectedPosition(undefined);
+    setRow(next);
+  }
+
   function open(next:Panel,at=rows.length) {
     setMessage(undefined); setError(undefined);
-    setIndex(at); setPosition(at); setRow(rows[at] ?? emptyAnnouncement);
+    setIndex(at); setSelectedPosition(undefined); setRow(rows[at] ?? emptyAnnouncement);
     setQuery(""); setAppliedQuery(""); setTemplates(undefined);
-    setSelectedArchive(undefined); setArchiveReviewed(false);
+    setSelectedArchive(undefined); setArchiveReviewed(false); setGraduatesLoaded(false);
     setPanel(next);
     dialog.current?.showModal();
     requestAnimationFrame(()=>{
@@ -123,6 +141,28 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
     });
   }
 
+  function loadGraduates(draft: AnnouncementRow) {
+    if (running.current || !editor || preview || (draft.title.trim() && !isGraduationTitle(draft.title))) return;
+    running.current=true; setError(undefined); setGraduatesLoaded(false);
+    start(async()=>{
+      try {
+        const result=await readAnnouncementGraduates(day);
+        if ("error" in result) {handleError(result.error);return;}
+        if (!result.names.length) {handleError("adsGraduatesEmpty");return;}
+        const next=announcementRow.safeParse(withGraduationNames(draft,result.names));
+        if (!next.success) {handleError("adsInvalid");return;}
+        setRow(next.data); setSelectedPosition(undefined); setGraduatesLoaded(true);
+      } catch {handleError("adsOperationFailed");}
+      finally {running.current=false;}
+    });
+  }
+
+  function openGraduates() {
+    const at=graduationIndex<0?rows.length:graduationIndex;
+    open("edit",at);
+    loadGraduates(rows[at]??emptyAnnouncement);
+  }
+
   function loadTemplates() {
     if (running.current) return;
     running.current=true;
@@ -155,9 +195,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
 
   function saveItem() {
     if (selectedArchive && !archiveReviewed) return;
-    const next=rows.filter((_,i)=>i!==index);
-    next.splice(position,0,row);
-    commit("save",next);
+    commit("save",placeAnnouncement(rows,index,row,position));
   }
 
   const draftWarning=<>
@@ -166,6 +204,10 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
   </>;
   const cancel = <button className={ui.textAction} type="button" disabled={pending}
     onClick={() => dialog.current?.close()}>{t("adsCancel")}</button>;
+  const panelFeedback = <>
+    {pending && <p role="status">{t("adsBusy")}</p>}
+    {error && <p className={ui.error} ref={feedback} role="alert">{t(error)}</p>}
+  </>;
   const serviceSummary = <p className={css.meta}>{date} · {count} · {t(source)}</p>;
   const approveButton = canApprove && <button type="button" className={ui.action} onClick={() => open("approve")}>
     <Check aria-hidden size={18} /><span className={ui.buttonLabel}>{t("adsConfirm")}</span>
@@ -207,8 +249,14 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
       </div>
       {headerAction}
     </section>
+    <a className={css.churchEvents} href="https://hyungjae.org/event/" target="_blank" rel="noopener noreferrer"
+      aria-label={`${t("adsChurchEvents")} · ${t("linksOpen")}`}>
+      <CalendarCheck size={19} aria-hidden />
+      <span>{t("adsChurchEvents")}</span>
+      <ArrowUpRight size={18} aria-hidden />
+    </a>
     {slides && !preview && approved && week.approvedAt && (
-      <ApprovedSlides key={week.day + ":" + week.revision} day={week.day} revision={week.revision} rows={week.rows} />
+      <ApprovedSlides teamArchive={teamArchive} key={week.day + ":" + week.revision} day={week.day} revision={week.revision} rows={week.rows} />
     )}
     {message && <p id="ads-result" role="status" className={ui.feedback}>{t(message)}</p>}
 
@@ -222,6 +270,10 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
       </div>
       <div className={css.toolbar}>
         <span className={css.meta}>{t("adsSource")} · {t(source)}</span>
+        {editor && !preview && <button type="button" className={ui.textAction}
+          disabled={graduationIndex<0 && rows.length>=50} onClick={openGraduates}>
+          {t("adsImportGraduates")}
+        </button>}
         {(!preview || (canImport && rows.length > 0) || (editor && week.source === "sheet")) && <details className={css.tools}>
           <summary className={ui.textAction}>{t("adsSheetTools")}<ChevronDown size={16} aria-hidden /></summary>
           <div>
@@ -232,21 +284,29 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
           </div>
         </details>}
       </div>
-      {rows.length ? <ol className={ui.list}>
-        {rows.map((item, i) => <AnnouncementListEntry key={i} row={item} number={i + 1}>
-          {editor && <button type="button" className={ui.iconAction} title={t("adsEdit")}
-            aria-label={`${t("adsEdit")} ${i + 1} · ${item.title}`} onClick={() => open("edit", i)}>
-            <PencilLine size={17} aria-hidden />
-          </button>}
-        </AnnouncementListEntry>)}
-      </ol> : <div className={css.empty}>
+      {rows.length ? announcementPhases.map(phase => {
+        const items = indexedRows.filter(({item}) => item.phase === phase);
+        if (!items.length) return null;
+        const title = t(phaseLabels[phase]);
+        return <section key={phase} className={css.phase} aria-labelledby={`ads-phase-${phase}`}>
+          <h3 id={`ads-phase-${phase}`}>{title} <small>{itemCount(items.length)}</small></h3>
+          <ol className={ui.list}>
+            {items.map(({item,sourceIndex}, i) => <AnnouncementListEntry key={sourceIndex} row={item} number={i + 1} meta={item.category}>
+              {editor && <button type="button" className={ui.iconAction} title={t("adsEdit")}
+                aria-label={`${t("adsEdit")} · ${title} ${i + 1} · ${item.title}`} onClick={() => open("edit", sourceIndex)}>
+                <PencilLine size={17} aria-hidden />
+              </button>}
+            </AnnouncementListEntry>)}
+          </ol>
+        </section>;
+      }) : <div className={css.empty}>
         <p className={ui.empty}>{t("adsEmpty")}</p>
         {canImport && <button type="button" className={ui.textAction} onClick={() => open("import")}>{t("adsImport")}</button>}
       </div>}
       {canApprove && rows.length > 2 && <div className={css.footer}>{serviceSummary}{approveButton}</div>}
     </section>
 
-    <dialog ref={dialog} className={ui.dialog} aria-labelledby="ads-dialog-title"
+    <dialog ref={dialog} className={ui.dialog} data-editing={panel==="edit" || undefined} aria-labelledby="ads-dialog-title"
       onCancel={e=>{if (running.current) e.preventDefault();}} onClose={()=>setPanel(undefined)}>
       {panel && <>
         <header><h2 id="ads-dialog-title" tabIndex={-1}>{t(label[panel])}</h2>
@@ -264,7 +324,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
             <button type="submit" className={ui.compactAction}><span className={ui.buttonLabel}>{t("adsDateOpen")}</span></button>
           </div>
         </form> : <>
-          {serviceSummary}
+          {panel!=="edit" && serviceSummary}
           {panel==="approve" && canApprove && <>
             <p>{t("adsImpact")}</p>
             <div className={ui.dialogActions}>{cancel}<button className={ui.action} disabled={pending} onClick={()=>commit("approve")}><span className={ui.buttonLabel}>{t("adsApprove")}</span></button></div>
@@ -285,46 +345,68 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
               <button className={ui.action} disabled={pending} onClick={()=>commit("save",rows.filter((_,at)=>index!==at))}><span className={ui.buttonLabel}>{t("adsDeleteNow")}</span></button></div>
           </>}
           {panel==="edit" && <>
-            {adding && <details className={css.templates} onToggle={e=>{if(e.currentTarget.open && templates===undefined)loadTemplates();}}>
-              <summary className={ui.textAction}>{t("adsUseSaved")}<ChevronDown size={16} aria-hidden /></summary>
-              <form onSubmit={e=>{e.preventDefault();loadTemplates();}}>
-                <input aria-label={t("adsSearch")} placeholder={t("adsSearch")} maxLength={120} value={query} onChange={e=>setQuery(e.target.value)}/>
-                <button className={ui.searchAction} disabled={pending} type="submit"><span className={ui.buttonLabel}>{t("adsSearchButton")}</span></button>
+            <div ref={editBody} className={css.editBody}>
+              {serviceSummary}
+              {adding && <details className={css.templates} onToggle={e=>{if(e.currentTarget.open && templates===undefined)loadTemplates();}}>
+                <summary className={ui.textAction}>{t("adsUseSaved")}<ChevronDown size={16} aria-hidden /></summary>
+                <form onSubmit={e=>{e.preventDefault();loadTemplates();}}>
+                  <input aria-label={t("adsSearch")} placeholder={t("adsSearch")} maxLength={120} value={query} onChange={e=>setQuery(e.target.value)}/>
+                  <button className={ui.searchAction} disabled={pending} type="submit"><span className={ui.buttonLabel}>{t("adsSearchButton")}</span></button>
+                </form>
+                {archiveError && <p role="alert" className={ui.error}>{t("adsArchiveFailed")}</p>}
+                {archive && archive.omitted > 0 && <p className={css.meta}>{t("adsArchiveSkipped").replace("{count}", String(archive.omitted))}</p>}
+                {templates && choices.length===0 && <p>{t("adsNoTemplates")}</p>}
+                <div className={css.pickerList}>
+                  {templates && choices.map(choice=><button type="button" className={`${ui.textAction} ${css.templateChoice}`} key={choice.key} disabled={pending} onClick={e=>{
+                    changeRow({...choice.row}); setGraduatesLoaded(false); setSelectedArchive(choice.source==="archive" ? choice.original : undefined); setArchiveReviewed(false);
+                    const picker=e.currentTarget.closest("details");
+                    picker?.removeAttribute("open"); picker?.querySelector("summary")?.focus();
+                  }}><span>{choice.row.title}</span><small>{[t(choice.source==="saved" ? "adsSavedTemplates" : "adsHistory"), choice.row.category,
+                    choice.source==="archive" ? choice.original.dates.filter(Boolean).join(" – ") : ""].filter(Boolean).join(" · ")}</small></button>)}
+                </div>
+              </details>}
+              <form id="ads-item-form" className={css.itemForm} onSubmit={e=>{e.preventDefault();if(changed)saveItem();}}>
+                {selectedArchive && <div className={css.meta}>
+                  <p>{t("adsArchiveHint")}</p>
+                  {(selectedArchive.dates.some(Boolean) || selectedArchive.originalLink) && <p>{t("adsArchiveOriginal")} · {[...selectedArchive.dates, selectedArchive.originalLink].filter(Boolean).join(" · ")}</p>}
+                </div>}
+                {!preview && editor && (!row.title.trim() || isGraduationTitle(row.title)) && <div>
+                  <button type="button" className={ui.textAction} disabled={pending} onClick={()=>loadGraduates(row)}>
+                    {t("adsImportGraduates")} · {day.slice(0,7)}
+                  </button>
+                  {graduatesLoaded && <p className={css.meta} role="status">{t("adsGraduatesReview")}</p>}
+                </div>}
+                <AnnouncementFields row={row} disabled={pending} change={changeRow}/>
+                {selectedArchive && <label className={css.archiveReviewed}>
+                  <input type="checkbox" checked={archiveReviewed} disabled={pending} onChange={e=>setArchiveReviewed(e.target.checked)}/>{t("adsArchiveReview")}
+                </label>}
+                <label>{t("adsPosition")}<select disabled={pending} value={position} onChange={e=>setSelectedPosition(Number(e.target.value))}>
+                  {positions.map((slot,i)=><option key={slot} value={slot}>{i+1}</option>)}
+                </select></label>
+                <fieldset className={css.audio} disabled={pending}>
+                  <legend>{t("adsAudio")}</legend>
+                  {announcementAudio.map(({key, team, label}) => <label key={key}>
+                    <input type="checkbox" checked={!!row[key]} onChange={e => {
+                      const next = { ...row };
+                      if (e.target.checked) next[key] = true;
+                      else delete next[key];
+                      changeRow(next);
+                    }} />
+                    <span>{t(label)}</span><small>{t(team)}</small>
+                  </label>)}
+                  <small>{t("adsAudioHint")}</small>
+                </fieldset>
+                {draftWarning}
               </form>
-              {archiveError && <p role="alert" className={ui.error}>{t("adsArchiveFailed")}</p>}
-              {archive && archive.omitted > 0 && <p className={css.meta}>{t("adsArchiveSkipped").replace("{count}", String(archive.omitted))}</p>}
-              {templates && choices.length===0 && <p>{t("adsNoTemplates")}</p>}
-              <div className={css.pickerList}>
-                {templates && choices.map(choice=><button type="button" className={`${ui.textAction} ${css.templateChoice}`} key={choice.key} disabled={pending} onClick={e=>{
-                  setRow({...choice.row}); setSelectedArchive(choice.source==="archive" ? choice.original : undefined); setArchiveReviewed(false);
-                  const picker=e.currentTarget.closest("details");
-                  picker?.removeAttribute("open"); picker?.querySelector("summary")?.focus();
-                }}><span>{choice.row.title}</span><small>{[t(choice.source==="saved" ? "adsSavedTemplates" : "adsHistory"), choice.row.category,
-                  choice.source==="archive" ? choice.original.dates.filter(Boolean).join(" – ") : ""].filter(Boolean).join(" · ")}</small></button>)}
-              </div>
-            </details>}
-            <form className={css.itemForm} onSubmit={e=>{e.preventDefault();if(changed)saveItem();}}>
-              {selectedArchive && <div className={css.meta}>
-                <p>{t("adsArchiveHint")}</p>
-                {(selectedArchive.dates.some(Boolean) || selectedArchive.originalLink) && <p>{t("adsArchiveOriginal")} · {[...selectedArchive.dates, selectedArchive.originalLink].filter(Boolean).join(" · ")}</p>}
-              </div>}
-              <AnnouncementFields row={row} disabled={pending} change={setRow}/>
-              {selectedArchive && <label className={css.archiveReviewed}>
-                <input type="checkbox" checked={archiveReviewed} disabled={pending} onChange={e=>setArchiveReviewed(e.target.checked)}/>{t("adsArchiveReview")}
-              </label>}
-              <label>{t("adsPosition")}<select disabled={pending} value={position} onChange={e=>setPosition(Number(e.target.value))}>
-                {Array.from({length:rows.length+Number(adding)},(_,i)=><option key={i} value={i}>{i+1}</option>)}
-              </select></label>
-              {draftWarning}
-              <div className={ui.dialogActions}>
-                {!adding && <button type="button" className={`${ui.textAction} ${ui.error} ${css.remove}`} disabled={pending} onClick={()=>{setError(undefined);setPanel("remove");dialog.current?.scrollTo(0,0);}}>{t("adsRemove")}</button>}
-                {cancel}<button type="submit" disabled={pending || !changed || Boolean(selectedArchive && !archiveReviewed)} className={ui.action}><span className={ui.buttonLabel}>{t("adsDraft")}</span></button>
-              </div>
-            </form>
+              {panelFeedback}
+            </div>
+            <div className={`${ui.dialogActions} ${css.editActions}`}>
+              {!adding && <button type="button" className={`${ui.textAction} ${ui.error} ${css.remove}`} disabled={pending} onClick={()=>{setError(undefined);setPanel("remove");dialog.current?.scrollTo(0,0);}}>{t("adsRemove")}</button>}
+              {cancel}<button type="submit" form="ads-item-form" disabled={pending || !changed || Boolean(selectedArchive && !archiveReviewed)} className={ui.action}><span className={ui.buttonLabel}>{t("adsDraft")}</span></button>
+            </div>
           </>}
         </>}
-        {pending && <p role="status">{t("adsBusy")}</p>}
-        {error && <p className={ui.error} ref={feedback} role="alert">{t(error)}</p>}
+        {panel!=="edit" && panelFeedback}
       </>}
     </dialog>
   </div>;

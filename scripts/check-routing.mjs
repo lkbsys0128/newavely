@@ -104,6 +104,99 @@ async function checkDock(page) {
   }
 }
 
+async function checkMyCues(page) {
+  const path = "/worship/preview?cue=1&ready=1&first=1&mine=host";
+  await visit(page, path, "#worship-cueWelcome");
+  const choice = page.locator("main select");
+  const assigned = page.locator('li[data-focus="primary"]');
+  assert.equal(await choice.inputValue(), "mine");
+  assert.equal(await assigned.count(), 3);
+  assert.equal(await assigned.first().getAttribute("id"), "worship-cueWelcome");
+  const bar = page.getByRole("navigation", { name: /^(내 순서|My cues)$/ });
+  const prev = bar.getByRole("button", { name: /^(이전 담당 순서|Previous assigned cue)$/ });
+  const next = bar.getByRole("button", { name: /^(다음 담당 순서|Next assigned cue)$/ });
+  const current = bar.getByRole("button", { name: /순서로 이동$|^Go to / });
+  const check = async index => {
+    assert.match(await current.innerText(), new RegExp((index + 1) + " / 3"));
+    assert.equal(await prev.isDisabled(), index === 0);
+    assert.equal(await next.isDisabled(), index === 2);
+    const row = assigned.nth(index);
+    assert.ok((await current.innerText()).includes(await row.getByRole("heading").innerText()));
+    const bounds = await bar.boundingBox();
+    const heading = await row.getByRole("heading").boundingBox();
+    assert.ok(heading.y >= bounds.y + bounds.height - 1 && heading.y + heading.height < page.viewportSize().height - 60);
+  };
+  await current.click();
+  await check(0);
+  await next.click();
+  await check(1);
+  await next.click();
+  await check(2);
+  await prev.click();
+  await check(1);
+  await prev.click();
+  await check(0);
+  await choice.selectOption("role:prayer");
+  assert.equal(await bar.count(), 0);
+  assert.equal(await assigned.getAttribute("id"), "worship-cuePrayer");
+  await choice.selectOption("");
+  assert.equal(await assigned.count(), 0);
+  await choice.selectOption("mine");
+  assert.equal(await assigned.count(), 3);
+  assert.equal(page.url(), base + path);
+  await visit(page, path.replace("mine=host", "mine=prayer"), "#worship-cuePrayer");
+  assert.equal(await choice.inputValue(), "mine");
+  assert.equal(await bar.count(), 0);
+  assert.equal(await page.locator('a[href="#worship-cuePrayer"]').count(), 1);
+}
+
+async function checkCueDraftPreview(page, mobile) {
+  const path = "/worship/preview?cue=1&ready=1&first=1&assignee=1";
+  await visit(page, path, "#worship-cueWelcome");
+  const writes = [];
+  const record = request => { if (request.method() === "POST") writes.push(request.url()); };
+  page.on("request", record);
+  try {
+    const button = name => page.getByRole("button", { name, exact: true });
+    await button(mobile ? "큐시트 편집" : "Edit cue sheet").click();
+    const form = page.getByRole("form");
+    await form.locator("summary").filter({ hasText: "새가족 간증" }).click();
+    const lead = form.getByRole("combobox", { name: mobile ? "담당자" : "Lead", exact: true });
+    await lead.selectOption("manual");
+    const input = form.getByRole("textbox", { name: mobile ? "담당자 이름" : "Lead name", exact: true });
+    await input.fill("Guest");
+    const open = button(mobile ? "담당 순서 미리보기" : "Preview assigned cues");
+    await open.scrollIntoViewIfNeeded();
+    const position = await page.evaluate(() => scrollY);
+    await open.click();
+    const modal = page.getByRole("dialog", { name: mobile ? "저장 전 미리보기" : "Draft preview" });
+    const focus = modal.getByRole("combobox");
+    assert.equal(await focus.inputValue(), "person:Guest");
+    const primary = modal.locator('li[data-focus="primary"]');
+    assert.match(await primary.innerText(), /Guest/);
+    await focus.selectOption("role:host");
+    assert.equal(await primary.count(), 3);
+    await button(mobile ? "다음 담당 순서" : "Next assigned cue").click();
+    await focus.selectOption("role:prayer");
+    assert.equal(await primary.getAttribute("id"), "draft-cuePrayer");
+    assert.equal(await modal.locator('[data-focus="preparation"]').count(), 1);
+    assert.equal(await modal.locator('a,button[type="submit"]').count(), 0);
+    await page.keyboard.press("Escape");
+    await modal.waitFor({ state: "hidden" });
+    assert.equal(page.url(), base + path);
+    assert.ok(Math.abs(await page.evaluate(() => scrollY) - position) < 3);
+    assert.equal(await input.inputValue(), "Guest");
+    assert.deepEqual(writes, []);
+    page.once("dialog", dialog => dialog.accept());
+    await button(mobile ? "편집 취소" : "Cancel editing").click();
+    await form.waitFor({ state: "hidden" });
+    assert.equal(await page.getByRole("combobox").inputValue(), "");
+    assert.equal(await page.getByText("Guest", { exact: true }).count(), 0);
+  } finally {
+    page.off("request", record);
+  }
+}
+
 async function checkWorkspaceTabs(page) {
   for (const [view, first, last] of [
     ["calendar", "calendar-month", "calendar-list"],
@@ -136,6 +229,8 @@ async function checkAttendanceDeleteVisibility(page) {
   const menu = page.locator("#attendance-checklist summary").filter({ hasText: /회차 관리|Event options/ });
   const remove = page.locator(".attendance-event-delete-inline");
   await visit(page, path, "#attendance-checklist");
+  const groupFilter = page.locator("#attendance-checklist").getByRole("combobox", { name: /^(순|Group)$/ });
+  assert.equal(await groupFilter.count(), 1, "Group filter must retain its accessible name");
   await menu.click();
   await remove.waitFor();
   // No authenticated session or valid event UUID: both scoped roles must fail closed.
@@ -202,7 +297,41 @@ async function checkPlannerRates(page) {
   assert.equal(await page.getByRole("button", { name: /^(개인별 출석률|Individual attendance)$/ }).count(), 0);
 }
 
-async function checkMemberNotes(page) {
+// Hit-test both edges. A visible bounding box can still sit under the header or dock.
+async function checkKeyboardWindow(page, field, action, width, height, overlay = false) {
+  const previous = page.viewportSize();
+  const settle = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await field.focus();
+  await settle();
+  if (overlay) {
+    // Like an iOS keyboard, leave the layout viewport at its original size.
+    await page.evaluate(h => {
+      Object.defineProperty(visualViewport, "height", { configurable: true, value: h });
+      visualViewport.dispatchEvent(new Event("resize"));
+    }, height);
+  } else {
+    await page.setViewportSize({ width, height });
+  }
+  await page.waitForFunction(h => document.documentElement.style.getPropertyValue("--visible-height") === h + "px", height);
+  const uncovered = el => {
+    const r = el.getBoundingClientRect();
+    return r.height >= 40 && [r.top + 2, r.bottom - 2].every(y =>
+      y < visualViewport.height && el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+  };
+  await settle();
+  assert.ok(await field.evaluate(uncovered), "Field clipped at " + width + "×" + height);
+  assert.equal(await page.locator(".mx-bottom:visible").count(), 0);
+  await action.evaluate(button => button.scrollIntoView({ block: "center" }));
+  await settle();
+  assert.ok(await action.evaluate(uncovered), "Action clipped at " + width + "×" + height);
+  assert.ok(await field.evaluate(el => el === document.activeElement));
+  await field.blur();
+  await page.waitForSelector("html[data-keyboard]", { state: "detached" });
+  if (overlay) await page.evaluate(() => { delete visualViewport.height; });
+  else await page.setViewportSize(previous);
+}
+
+async function checkMemberNotes(page, mobile) {
   const calls = [];
   await page.route(base + "/api/member-space", async route => {
     const { op } = route.request().postDataJSON();
@@ -221,12 +350,45 @@ async function checkMemberNotes(page) {
   await page.locator(dialog + " .mx-group-prayers summary").click();
   await at(page, path + "#notes", dialog + " .mx-group-toolbar");
   assert.ok(calls.includes("group_prayers"));
+  if (mobile) {
+    await page.locator(dialog + " .mx-group-toolbar .mx-primary").click();
+    const form = page.locator(dialog + " .mx-group-editor");
+    await checkKeyboardWindow(page, form.locator("textarea"), form.locator(".mx-primary"), 520, 94);
+    await form.locator("button[type=button]").click();
+  }
   await page.goBack();
   await at(page, path + "#sharing", ".mx-note-trigger[aria-expanded=false]");
   assert.equal(await page.locator(".mx-group-toolbar").count(), 0);
   await page.goForward();
   await at(page, path + "#notes", dialog + " .mx-group-prayers:not([open])");
   assert.deepEqual([...new Set(calls)], ["current", "group_prayers"]);
+}
+
+async function checkAttendanceHomeWidget(page) {
+  const path = "/design-preview?view=member-home";
+  const card = page.locator('main nav:has(a[href="/attendance#attendance-stats"])');
+  const edit = page.locator('button[aria-controls="home-options"]');
+  const toggle = page.locator("#home-options button").filter({ hasText: /^(출석|Attendance)$/ });
+  await visit(page, path + "&state=attendance", 'main nav a[href="/attendance#attendance-members"]');
+  assert.equal(await card.locator("a").count(), 4);
+  assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  await edit.click();
+  assert.equal(await toggle.getAttribute("aria-pressed"), "true");
+  await toggle.click();
+  await card.waitFor({ state: "hidden" });
+  await page.reload();
+  await edit.click();
+  await page.locator('#home-options button[aria-pressed="false"]').filter({ hasText: /^(출석|Attendance)$/ }).waitFor();
+  assert.equal(await card.count(), 0);
+  await toggle.click();
+  await card.waitFor();
+  await visit(page, path + "&state=attendance-welcome", 'main nav a[href="/attendance#attendance-stats"]');
+  assert.equal(await card.locator('a[href="/attendance#attendance-members"]').count(), 0);
+  assert.equal(await card.locator('a[href="/attendance#attendance-checklist"]').count(), 1);
+  await visit(page, path, 'button[aria-controls="home-options"]');
+  assert.equal(await card.count(), 0);
+  await edit.click();
+  assert.equal(await toggle.count(), 0);
 }
 
 async function checkHomeLists(page) {
@@ -250,12 +412,15 @@ async function checkHomeLists(page) {
   }
 }
 
-async function checkBrandMark(logo, landscape) {
-  const mark = await logo.evaluate(el => {
+async function checkBrandMark(logo) {
+  const mark = await logo.evaluate(async el => {
+    // Reduced motion still applies a 1ms transition on theme changes.
+    await Promise.all(el.getAnimations().filter(a => a.transitionProperty === "background-color").map(a => a.finished));
     const style = getComputedStyle(el);
     const link = el.parentElement;
     return {
       original: style.maskImage, size: [style.width, style.height],
+      ink: style.backgroundColor, theme: document.documentElement.dataset.theme,
       background: getComputedStyle(link).backgroundImage,
       badge: getComputedStyle(link, "::after").maskImage,
     };
@@ -263,8 +428,8 @@ async function checkBrandMark(logo, landscape) {
   assert.match(mark.original, /newave-icon\.png/);
   assert.deepEqual(mark.size, ["28px", "38px"]);
   assert.equal(mark.badge, "none");
-  if (landscape) assert.ok(mark.background.includes("/seasonal/brand/" + landscape), mark.background);
-  else assert.equal(mark.background, "none");
+  assert.equal(mark.background, "none");
+  assert.equal(mark.ink, mark.theme === "dark" ? "rgb(217, 187, 131)" : "rgb(134, 99, 50)");
 }
 
 async function checkSeasonalBrand(page) {
@@ -273,15 +438,15 @@ async function checkSeasonalBrand(page) {
   const installed = await metadata();
   assert.ok(installed.includes("Newavely"));
   assert.ok(installed.some(value => value.endsWith("/pwa/newavely-v2-apple-180.png")));
-  for (const [date, file, landscape] of [
-    ["2027-12-25", "chapel.svg", "starlight.svg"], ["2027-12-31", "dawn.webp", "sunrise.svg"],
-    ["2028-04-16", "garden.svg", "sprout.svg"], ["2028-04-23", null, null],
+  for (const [date, file] of [
+    ["2027-12-25", "chapel.svg"], ["2027-12-31", "dawn.webp"],
+    ["2028-04-16", "garden.svg"], ["2028-04-23", null],
   ]) {
     // Simulate a suspended app returning after a boundary without a navigation.
     await page.clock.setFixedTime(new Date(date + "T12:00:00Z"));
     await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
     await page.locator('header h1 time[datetime="' + date + '"]').waitFor();
-    await checkBrandMark(page.locator(".brand-header .newave-logo:visible"), landscape);
+    await checkBrandMark(page.locator(".brand-header .newave-logo:visible"));
     const banner = page.locator("main header [data-member] > div");
     const art = await banner.evaluate(el => getComputedStyle(el).backgroundImage);
     if (file) assert.ok(art.includes(file), art);
@@ -319,14 +484,14 @@ async function checkHomeGreeting(page, mobile) {
   };
   await check(initial);
   const logo = page.locator(".brand-header .newave-logo");
-  await checkBrandMark(logo, "sunrise.svg");
+  await checkBrandMark(logo);
   await page.locator("#header-menu-button").click();
   await page.locator('.nav-preferences-toggle[aria-expanded="false"]').click();
   for (const theme of [other, initial, other]) {
     await page.locator('[aria-labelledby="nav-theme-label"] button[aria-pressed]').click();
     await check(theme);
-    await checkBrandMark(logo, "sunrise.svg");
-    if (mobile) await checkBrandMark(page.locator(".nav-overlay-header .newave-logo"), "sunrise.svg");
+    await checkBrandMark(logo);
+    if (mobile) await checkBrandMark(page.locator(".nav-overlay-header .newave-logo"));
   }
   await page.reload();
   await check(other);
@@ -346,9 +511,38 @@ async function checkHomeGreeting(page, mobile) {
   await page.evaluate(() => localStorage.setItem("newavely-seasonal-personal-v1", "off"));
   await page.reload();
   await at(page, path, 'html[data-new-year="none"] ' + today);
-  await checkBrandMark(logo, null);
+  await checkBrandMark(logo);
   assert.deepEqual(await page.locator(today + " span:visible").allTextContents(),
     mobile ? ["12.31", "목요일"] : ["01.01", "Friday"]);
+}
+
+async function checkGuestLandscapeHelp(page) {
+  await page.clock.setFixedTime(new Date("2027-12-31T12:00:00Z"));
+  const help = page.locator('.mx-guest-title button[aria-controls="page-help"]:enabled');
+  const verse = page.locator(".mx-cover-guest span:visible").filter({ hasText: /사무엘상|이사야|1 Samuel|Isaiah/ });
+  for (const [width, height, season] of [[844, 390, "on"], [568, 320, "on"], [781, 362, "off"]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(value => localStorage.setItem("newavely-seasonal-personal-v1", value), season);
+    await visit(page, "/", guest);
+    await help.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    assert.equal(await verse.count(), season === "on" ? 1 : 0);
+    // A locator click scrolls automatically. Check the initial viewport before interacting.
+    const reachable = await help.evaluate(button => {
+      const r = button.getBoundingClientRect();
+      const title = button.closest("h1").getBoundingClientRect();
+      return scrollY === 0 && r.width >= 44 && r.height >= 44 &&
+        Math.abs(title.right - r.right) <= 1 && title.top >= 0 && title.bottom <= innerHeight &&
+        r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight &&
+        button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    });
+    assert.ok(reachable, `Guest help needs scrolling at ${width}×${height} with season ${season}`);
+    await help.click();
+    await page.locator("#page-help:modal").waitFor();
+    await page.locator("#page-help header button").click();
+    await page.locator("#page-help").waitFor({ state: "hidden" });
+    assert.equal(await page.evaluate(() => scrollY), 0);
+  }
 }
 
 await withRoutingServer(async () => {
@@ -372,12 +566,25 @@ await withRoutingServer(async () => {
         await checkReader(page, mobile);
         if (mobile) await checkDock(page);
         await checkWorkspaceTabs(page);
+        await checkMyCues(page);
+        await checkCueDraftPreview(page, mobile);
         await checkPlannerRates(page);
         await checkAttendanceDeleteVisibility(page);
         await checkAttendanceByMember(page);
-        await checkMemberNotes(page);
+        await checkMemberNotes(page, mobile);
+        if (mobile) {
+          await visit(page, "/design-preview?view=profile", ".self-profile-heading button");
+          await page.locator(".self-profile-heading button").first().click();
+          const form = page.locator(".self-profile-info .management-form").first();
+          const memo = form.locator("textarea[name=notes]");
+          const save = form.locator("button[type=submit]");
+          await checkKeyboardWindow(page, memo, save, 390, 502);
+          await checkKeyboardWindow(page, memo, save, 390, 360, true);
+        }
         await checkHomeGreeting(page, mobile);
         await checkHomeLists(page);
+        await checkAttendanceHomeWidget(page);
+        await checkGuestLandscapeHelp(page);
         assert.deepEqual(errors, []);
         console.log("Routing passed:", width, lang);
       } catch (error) {

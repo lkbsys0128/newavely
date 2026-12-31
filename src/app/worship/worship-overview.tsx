@@ -91,6 +91,7 @@ const teamShortcuts = {
   ],
   welcome: [
     { path: "/new-family", label: "newcomers", icon: HandHeart },
+    { path: "/new-family#new-family-graduates", label: "viewGraduates", icon: UsersRound },
     { path: "/attendance", label: "wwWelcomeAttendance", icon: ClipboardCheck },
   ],
   groups: [
@@ -109,7 +110,7 @@ export function WorshipTeamShortcuts({ team, shortcuts, day, preview = false, be
 }) {
   const { t } = useLanguage();
   if (team !== "welcome" && team !== "groups" && team !== "admin") return null;
-  const links = teamShortcuts[team].filter(item => preview || shortcuts.includes(item.path));
+  const links = teamShortcuts[team].filter(item => preview || shortcuts.includes(item.path.split("#")[0]));
   return <section className={`${css.workspaceSection} ${css.shortcutSection}`}>
     <h2>{t("wwTeamResources")}</h2>
     {preview && <p className={css.empty}>{t("wwPreviewShortcut")}</p>}

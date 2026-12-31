@@ -857,6 +857,9 @@ html:has(.mx-notes[open]) { overflow: hidden; }
   font-weight: var(--font-weight-ui);
 }
 .mx-guest-title {
+  /* Keep the title action aligned even without h1:has(). */
+  display: flex;
+  align-items: center;
   margin: 0;
   font-size: 34px;
   font-weight: var(--font-weight-ui);

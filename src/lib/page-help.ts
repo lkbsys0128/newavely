@@ -140,7 +140,7 @@ const guides = {
     ["체험 시작", "체험 환경에서 역할과 계정을 선택해 해당 화면을 확인하세요.", "Start", "Select a role and account in the preview environment."],
     ["운영 복귀", "확인을 마치면 운영 사이트로 돌아가는 링크를 누르세요.", "Return", "Use the return link to go back to the live site."]),
   "/worship/cue": guide("예배 큐시트", "Service cue sheet",
-    ["담당자별 보기", "이름이나 역할을 선택하면 담당 순서가 강조돼요. 편집 시 새 항목의 담당자를 고르거나 이름을 직접 입력할 수 있어요.", "View by assignment", "Select a person or role to highlight their cues. When adding an item, choose a lead or enter a name."],
+    ["담당자별 보기", "교적 이름이 한 명과 일치하면 내 순서가 자동으로 강조돼요. 이전·다음으로 이동하고 제목을 누르면 해당 순서로 돌아가요. 편집 권한이 있으면 ‘보기 편집’에서 안내와 강조를 조정하고 저장 전에 미리 볼 수 있어요.", "View by assignment", "Your cues are highlighted when your name matches uniquely. Use Previous and Next or tap the title to jump back. Editors can adjust guidance and highlights in Edit view and preview before saving."],
     ["진행 시간", "시애틀 기준 시작 시각 아래에 소요 시간(분:초)이 표시됩니다. 주보 시간이 없으면 오후 2시를 기준으로 합니다.", "Timing", "Duration (min:sec) appears under the Seattle start time. The default service starts at 2 PM."],
     ["준비 순서", "준비 순서에서 원본을 확인하세요. 수정은 각 자료에서 하고, 확정된 광고는 광고 상세에서 펼쳐 보세요.", "Sources", "Open Preparation order to check each source. Expand Announcement details for confirmed notices."]),
   "/worship": guide("이번 주 예배 준비", "Worship preparation",
@@ -200,12 +200,15 @@ const musicEditorTip: Tip = ["콘티 편집", "지난 콘티에서 곡을 검색
 
 function announcementGuide(mode?: string) {
   const check: Tip = ["주일 선택", "날짜 옆 화살표로 주일을 고르고 광고의 확정 상태를 확인하세요.", "Service date", "Use the arrows to select a Sunday and check approval status."];
-  const review: Tip = ["내용 확인", "예배 시작과 예배 후 광고를 구분해 순서와 내용을 살펴보세요.", "Review", "Check the order and wording of the opening and closing announcements."];
+  const review: Tip = ["내용 확인", "예배 전·후와 기타 광고를 구역별로 확인하세요. 번호는 구역마다 1번부터 시작해요.", "Review", "Review each section separately. Numbering starts at 1 in each section."];
   const tips: Tip[] = [check];
+  if (mode === "approve" || mode === "edit" || mode === "share") {
+    tips.push(["광고 음악", "광고마다 피아노 연주와 음악 재생을 따로 선택할 수 있어요. 확정 후 큐시트에서 확인하세요.", "Music", "Choose live piano, music playback or both for each notice. Approved cues appear on the cue sheet."]);
+  }
   if (mode === "approve") {
     tips.push(review, ["광고 확정", "이름, 날짜, 장소를 검토한 뒤 ‘광고 확정하기’를 누르세요. 주보 게시는 별도예요.", "Approve", "Verify names, dates and places before confirming. The bulletin is published separately."]);
   } else if (mode === "edit" || mode === "share") {
-    tips.push(["초안 저장", "항목과 순서를 확인해 저장하세요. 시트에서 다시 불러오면 기존 광고가 교체돼요.", "Save a draft", "Check the items and order before saving. Importing from the sheet replaces existing announcements."]);
+    tips.push(["초안 저장", "예배 순서와 구역 내 순서를 정해 저장하세요. 시트에서 다시 불러오면 기존 광고가 교체돼요.", "Save a draft", "Choose a section and a position within it before saving. Importing from the sheet replaces existing announcements."]);
     if (mode === "share") tips.push(["검토 요청", "‘검토 링크 공유’에서 링크 복사 또는 앱으로 공유를 선택해 확정 담당자에게 전달하세요.", "Request review", "Select Share review link, then copy the link or share through an app to the approver."]);
   } else tips.push(review);
   return guide("주간 광고", "Weekly announcements", ...tips);

@@ -3,23 +3,23 @@
 The existing seasonal calendar in `src/lib/seasonal-theme.ts` uses America/Los_Angeles
 for both the first paint and the live screen. It updates on minute boundaries and on resume.
 
-| Local dates, inclusive | In-app mark | Guest and member home |
-| --- | --- | --- |
-| December 1–28 | Star over hills | Snowy chapel, Luke 2:11 |
-| December 29–January 1 | Sunrise | Waterfront, 1 Samuel 7:12 in dark mode or Isaiah 43:19 in light mode |
-| Western Easter Sunday through the following Saturday | Hills and a sprout | Garden, Matthew 28:6 |
-| Other dates or decorations disabled | Original | Standard layout |
+| Local dates, inclusive | Guest and member home |
+| --- | --- |
+| December 1–28 | Snowy chapel, Luke 2:11 |
+| December 29–January 1 | Waterfront, 1 Samuel 7:12 in dark mode or Isaiah 43:19 in light mode |
+| Western Easter Sunday through the following Saturday | Garden, Matthew 28:6 |
+| Other dates or decorations disabled | Standard layout |
 
 The [Western Gregorian calendar](https://aa.usno.navy.mil/faq/easter) determines Easter.
 Only January 1, 2027 has the original light-mode reset. Later seasons preserve the user's mode.
-The “빛의 풍경” illustrations in `public/seasonal/brand` sit behind the original two-dot
-Newave logo in the header and menu. They follow the app color scheme like the home illustrations
-in `public/seasonal/home`. Print and forced colors omit the decorative background.
+The header and menu use the original two-dot Newave logo year-round.
+Its color follows the app's light or dark mode. Seasonal home illustrations
+live in `public/seasonal/home`.
 Keep the install guide, manifest, Apple touch metadata, favicon and push icons fixed.
 
 Migration 066 stores the global preference. Active/care owners alone can edit it.
 The browser's personal on/off choice takes precedence. On and auto follow the calendar.
-Off and English sermon readers suppress both the mark decoration and the art.
+Turning decorations off or opening an English sermon reader hides seasonal art.
 The browser checks the global setting every five minutes while visible and keeps the last
 confirmed setting on failure. The local clock needs no network request.
 

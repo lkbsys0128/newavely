@@ -109,6 +109,26 @@
   opacity: .75;
 }
 
+/* Reserve space for the artwork above the guest title on older Android. */
+@supports not (width: 1cqw) {
+  .landscape {
+    padding: 8% 6% 36%;
+    background-image: linear-gradient(var(--sky), transparent 60%), var(--landscape);
+    background-size: 100% 100%, 100% auto;
+  }
+  .message { font-size: clamp(1.25rem, 7vw, 2rem); }
+  .banner:lang(en) .message { font-size: clamp(1.125rem, 6vw, 1.75rem); }
+  .reference { font-size: .75rem; }
+  @media (min-width: 540px) and (orientation: landscape) {
+    .landscape {
+      padding: 24px 42% 24px 6%;
+      background-image: linear-gradient(to right, var(--sky), transparent 56%), var(--landscape);
+      background-size: 56% 100%, 56% auto;
+      background-position: right 32%;
+    }
+  }
+}
+
 @container (max-width: 489.99px) {
   .banner[data-member] .landscape {
     min-height: 82.93cqw;
@@ -139,5 +159,17 @@
     margin-inline: calc(-1 * var(--mobile-gutter));
     margin-block-start: -20px;
     border-radius: 0;
+  }
+}
+
+/* The guest heading now precedes the artwork. Keep the verse above the fixed scenery. */
+@media screen and (orientation: landscape) and (max-height: 600px) {
+  .banner:not([data-member]) { margin-block-start: 0; }
+  .banner:not([data-member]) .landscape { padding-block-start: 12px; }
+  @container (min-width: 490px) {
+    .banner:not([data-member]) .landscape {
+      min-height: min(40cqw, 48svh);
+      padding-block-end: 12px;
+    }
   }
 }

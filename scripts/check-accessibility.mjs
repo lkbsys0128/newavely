@@ -103,6 +103,59 @@ async function checkLargeTextLayout(browser) {
   }
 }
 
+async function checkAnnouncementKeyboard(page) {
+  // Android can resize the entire layout. Other browsers only shrink or pan the visual viewport.
+  for (const [width, height, keyboardHeight] of [[320, 568, 311], [782, 363, 200], [520, 290, 196]]) {
+    await page.setViewportSize({ width, height });
+    await page.locator("#ads-list-title + button:visible").tap();
+    const dialog = page.locator('dialog[open][data-editing]');
+    const body = dialog.locator("textarea");
+    await body.fill("Test notice");
+    await page.setViewportSize({ width, height: height - keyboardHeight });
+    await checkFieldAndSave(body);
+    await page.setViewportSize({ width, height });
+    const link = dialog.locator('input[type="url"]');
+    await link.focus();
+    try {
+      await page.evaluate(remaining => {
+        Object.defineProperties(window.visualViewport, {
+          height: { configurable: true, value: remaining },
+          offsetTop: { configurable: true, value: 64 },
+        });
+        window.visualViewport.dispatchEvent(new Event("resize"));
+        window.visualViewport.dispatchEvent(new Event("scroll"));
+      }, height - keyboardHeight);
+      await checkFieldAndSave(link);
+    } finally {
+      await page.evaluate(() => {
+        delete window.visualViewport.height;
+        delete window.visualViewport.offsetTop;
+        window.visualViewport.dispatchEvent(new Event("resize"));
+      });
+    }
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+  }
+}
+
+async function checkFieldAndSave(field) {
+  await field.page().waitForFunction(input => {
+    const save = input.closest("dialog").querySelector("button[form]");
+    const area = input.form.parentElement.getBoundingClientRect();
+    const viewport = window.visualViewport;
+    const r = input.getBoundingClientRect();
+    return document.activeElement === input && r.top >= area.top - 1 && r.bottom <= area.bottom + 1 &&
+      [input, save].every(el => {
+        const box = el.getBoundingClientRect();
+        return box.top >= viewport.offsetTop && box.bottom <= viewport.offsetTop + viewport.height &&
+          box.left >= 0 && box.right <= innerWidth && box.height >= 44 &&
+          el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      });
+  }, await field.elementHandle(), { timeout: 3000 }).catch(error => {
+    throw new Error("Keyboard obscures announcement field or save button: " + field, { cause: error });
+  });
+}
+
 async function checkMobileActions(browser) {
   const page = await browser.newPage({ colorScheme: theme, reducedMotion: "reduce", hasTouch: true });
   await setAuditTheme(page);
@@ -145,6 +198,7 @@ async function checkMobileActions(browser) {
       [390, 819, "group-years&state=leaders"],
       [390, 819, "group-years&state=board"],
       [430, 904, "member-home"],
+      [320, 568, "member-home"],
       [667, 375, "public-links", 44],
       [844, 390, "public-links", 47],
       [844, 390, "member-home", 47],
@@ -155,7 +209,10 @@ async function checkMobileActions(browser) {
     ]) {
       await page.setViewportSize({ width, height });
       await client.send("Emulation.setSafeAreaInsetsOverride", { insets: { left: inset, right: inset } });
-      await page.goto(base + "/design-preview?view=" + view);
+      const url = base + "/design-preview?view=" + view;
+      // Reload at the narrower width so the heading and dialog hydrate again.
+      if (page.url() === url) await page.reload();
+      else await page.goto(url);
       await page.evaluate(() => document.fonts.ready);
       const help = await checkHelp(view, inset);
       await help.tap();
@@ -195,6 +252,41 @@ async function checkMobileActions(browser) {
     await page.locator("#page-help:modal").waitFor();
     await page.keyboard.press("Escape");
     if (!await desktopHelp.evaluate(button => document.activeElement === button)) throw new Error("Help lost focus on close");
+
+    await client.send("Emulation.setSafeAreaInsetsOverride", { insets: {} });
+    await page.goto(base + "/worship/preview/announcements");
+    await page.locator("#ads-phase-end:visible").waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    for (const [width, height] of [[320, 568], [375, 667], [568, 320]]) {
+      await page.setViewportSize({ width, height });
+      for (const trigger of ["#ads-list-title + button", 'section[aria-labelledby="ads-phase-end"] li > button']) {
+        await page.locator(trigger + ":visible").tap();
+        const dialog = page.locator('dialog[open][aria-labelledby="ads-dialog-title"]');
+        const phase = dialog.locator("fieldset select");
+        await phase.waitFor();
+        // The footer must stay reachable without covering the scrolling fields.
+        const save = dialog.locator('button[type="submit"][form]');
+        const top = await save.evaluate(el => el.getBoundingClientRect().top);
+        const separated = await save.evaluate(button => {
+          const body = button.form?.parentElement;
+          return body && body.scrollWidth <= body.clientWidth &&
+            body.getBoundingClientRect().bottom <= button.parentElement.getBoundingClientRect().top;
+        });
+        if (!separated) throw new Error("No separate scrolling area for announcement fields at " + width);
+        for (const field of [dialog.locator("fieldset input").first(), phase, dialog.locator("select").last(), dialog.locator("fieldset label:has(input[type=checkbox])").last()]) {
+          await checkTarget(field, "announcement field");
+          const fixed = await save.evaluate((el, y) => {
+            const rect = el.getBoundingClientRect();
+            return Math.abs(rect.top - y) < 1 && rect.bottom <= innerHeight &&
+              el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+          }, top);
+          if (!fixed) throw new Error("Announcement actions obscure fields at " + width);
+        }
+        await page.keyboard.press("Escape");
+        await dialog.waitFor({ state: "hidden" });
+      }
+    }
+    await checkAnnouncementKeyboard(page);
     if (errors.length) throw new Error(errors.join("\n"));
   } finally {
     await page.close();

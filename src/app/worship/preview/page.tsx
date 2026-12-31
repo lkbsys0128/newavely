@@ -32,7 +32,7 @@ const exampleSongs = [
 }));
 
 export default async function Preview({ searchParams }: { searchParams: Promise<{
-  cue?: string; ready?: string; assignee?: string;
+  cue?: string; ready?: string; assignee?: string; mine?: string;
   view?: string; draft?: string; partial?: string; changed?: string; first?: string; wrongWeek?: string; pending?: string; date?: string; team?: string; task?: string;
 }> }) {
   if (process.env.NODE_ENV !== "development" && process.env.VERCEL_ENV !== "preview") notFound();
@@ -142,7 +142,10 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   if (params.cue==="1") {
     const scoped = assignedTeam === "music" || assignedTeam === "service" ? assignedTeam : undefined;
     const missing = params.draft==="1";
-    return <main className="main-content"><CueSheet canEditPrayer={week.canBulletin} key={day} preview={previewParams} initial={{
+    const mine = params.mine === "host" ? ["정유진"] : params.mine === "prayer" ? ["이하람"]
+      : params.mine === "guest" ? ["김은서"] : [];
+    return <main className="main-content"><CueSheet canEditPrayer={week.canBulletin} key={day} myNames={mine}
+      preview={{...previewParams, ...(mine.length && {mine:params.mine!}), ...(params.assignee==="1" && {assignee:"1"})}} initial={{
       day, current, early:false, team:scoped, time:"14:00", draft:missing,
       cueSettings: { version:0, editable:week.editor, edits:params.assignee==="1" ? {
         layout: [...cueItemIds.slice(0,3), {
@@ -154,7 +157,9 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
       order:missing ? undefined : [{title:"축도", person:"김하늘 목사"}],
       sermon:missing ? undefined : {title:"세상의 빛", passage:"마태복음 5:14-16", preacher:"김하늘 목사"},
       songs:missing ? [] : exampleSongs.map(s=>s.title),
-      canAds:scoped!=="music", ads:scoped==="music" || params.pending==="1" ? undefined : notices.filter(n=>first || n.phase==="start"),
+      canAds:scoped!=="music", ads:scoped==="music" || params.pending==="1" ? undefined : notices.filter(n=>first || n.phase==="start")
+        .map((n, i) => ({ ...n, ...(i === 1 && { piano:true }), ...(i === 2 && { playback:true }) })),
+      pianoSlots:scoped==="music" && params.pending!=="1" ? [{ phase:"start", number:2 }] : undefined,
       slides:scoped==="music" ? undefined : {sermonSlides:ready,adSlides:ready},script:!scoped && ready,
     }} /></main>;
   }

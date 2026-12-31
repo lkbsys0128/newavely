@@ -211,3 +211,76 @@ test("individual custom assignments focus by row identity even for duplicate tit
   for (const value of ["role:service","person:Alex Lee","person:"+"a".repeat(60)]) assert.ok(validCueAssignee(value));
   for (const value of ["person:  ","person:x\ny","person:"+"a".repeat(61),"role:constructor","role:admin","manual"]) assert.ok(!validCueAssignee(value));
 });
+
+test("only a unique directory match for the linked member enables personal cues", async () => {
+  const source = { ...base, host:"정유진", prayer:"이하람 장로님",
+    cueSettings:{ edits:{ layout:["cueWelcome","cuePrayer","cueAnnouncements",
+      {id:"custom-a",title:"간증",assignee:"person:정유진 집사"}, {id:"custom-b",title:"간증",assignee:"person:유진"}] } } };
+  const rows = [{id:"me",name:"정유진"},{id:"other",name:"이하람"}];
+  let calls = 0, result = {data:rows, count:2};
+  const supabase = { rpc(name, args, options) {
+    calls++;
+    assert.equal(name, "get_member_profile_directory");
+    assert.equal(options.count, "exact");
+    return {select(columns) {
+      assert.equal(columns,"id,name");
+      return {in(column, list) {
+        assert.equal(column,"name");
+        assert.ok(list.includes("이하람") && list.includes("정유진"));
+        return result;
+      }};
+    }};
+  }};
+  const {myCueNames} = appModuleLoader({mocks:{
+    "@/lib/supabase/request-auth": {getRequestAuth:async()=>({supabase,user:{id:"auth"}})},
+  }})("src/app/worship/cue/my-assignments.ts");
+  assert.deepEqual([...await myCueNames(source)],[]);
+  assert.deepEqual([...await myCueNames(base,"me")],[]);
+  assert.equal(calls,0);
+  const mine = await myCueNames(source,"me");
+  assert.deepEqual([...mine],["정유진","정유진 집사"]);
+  const cues = worshipCues(source);
+  const focus = worshipCueFocus(cues,"mine",mine);
+  assert.deepEqual([...focus.primary],["cueWelcome","cueAnnouncements","custom-a"]);
+  assert.deepEqual([...focus.guides],["cueGuideHost"]);
+  assert.ok(focus.preparation.has("cueVideo"));
+  assert.deepEqual([...await myCueNames(source,"other")],["이하람 장로님"]);
+  assert.equal(worshipCueFocus(cues,"",mine),null);
+  assert.equal(worshipCueFocus(cues,"mine",[]),null);
+  assert.deepEqual([...worshipCueFocus(cues,"role:prayer",mine).primary],["cuePrayer"]);
+  assert.equal(worshipCueFocus(cues.filter(cue=>cue.title==="cuePrayer"),"mine",mine),null);
+  result = {data:[...rows,{id:"second",name:"정유진"}],count:3};
+  assert.deepEqual([...await myCueNames(source,"me")],[]);
+  result = {data:rows,count:3};
+  assert.deepEqual([...await myCueNames(source,"me")],[]);
+  result = {data:rows,count:2,error:{message:"unavailable"}};
+  assert.deepEqual([...await myCueNames(source,"me")],[]);
+});
+
+test("view overrides follow duty slots through reorder, preserve automatic cues and stay separate by role", () => {
+  const id = "custom-75d13618-a241-4628-9e7f-5470e87d368c";
+  const custom = { id, title:"Guest" };
+  const data = { ...base, host:"Host", prayer:"Prayer", ads:[{ ...start, piano:true }], cueSettings:{
+    edits:{ layout:["cueWelcome","cueAnnouncements","cuePrayer",custom,"cuePraise"] },
+  }};
+  const views = {
+    "role:music":{marks:{ cuePrayer:"primary", cuePraise:"none", [id]:"preparation" }},
+    "lead:cueWelcome":{marks:{ cueWelcome:"preparation", cuePrayer:"primary", cueAnnouncements:"none" }, guide:"Stand by"},
+  };
+  const cues = worshipCues(data);
+  const music = worshipCueFocus(cues, "role:music", [], views);
+  assert.ok(music.primary.has("cueAnnouncements"));
+  assert.ok(music.primary.has("cuePrayer"));
+  assert.ok(!music.primary.has("cuePraise"));
+  assert.ok(music.preparation.has(id));
+  assert.ok(worshipCueFocus(cues,"role:host",[],views).primary.has("cueWelcome"));
+  for (const selected of ["mine","person:Host"]) {
+    const personal = worshipCueFocus(cues.slice().reverse(),selected,["Host"],views);
+    assert.deepEqual([...personal.primary],["cuePrayer"]);
+    assert.ok(personal.preparation.has("cueWelcome"));
+    assert.equal(personal.guideText,"Stand by");
+  }
+  assert.equal(worshipCueFocus(cues,"person:Prayer",[],views).guideText,undefined);
+  assert.equal(worshipCueFocus(cues,"mine",["Other"],views), null);
+  assert.deepEqual([...worshipCueFocus(cues,"mine",["Host"],{}).primary],["cueWelcome","cueAnnouncements"]);
+});

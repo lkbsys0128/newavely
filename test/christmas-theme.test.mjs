@@ -81,16 +81,8 @@ test("theme is opt-in scoped and preserves logo, typography and semantic status 
   assert.doesNotMatch(css, /(?:^|\n):root\s*\{/);
 });
 
-test("seasonal brand landscapes are local, mode-aware backgrounds for the original mark", () => {
-  for (const file of ["starlight", "sunrise", "sprout"]) {
-    const path = "/seasonal/brand/" + file + ".svg";
-    assert.ok(css.includes('background-image: url("' + path + '")'));
-    const svg = readFileSync(new URL("../public" + path, import.meta.url), "utf8");
-    assert.match(svg, /viewBox="0 0 176 176"/);
-    assert.match(svg, /prefers-color-scheme:\s*dark/);
-    assert.doesNotMatch(svg, /<script|<foreignObject|<image|href=|onload=/i);
-  }
-  assert.doesNotMatch(css, /--logo-image:|\.brand::after/);
+test("seasonal styles leave the shared Newave logo and its link undecorated", () => {
+  assert.doesNotMatch(css, /\.(?:brand|newave-logo)\b|--logo-(?:image|ink)\s*:|\/seasonal\/brand\//);
 });
 
 test("decorations are inert, paused when hidden, and disabled for reduced motion and print", () => {

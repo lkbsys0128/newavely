@@ -1,14 +1,14 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Check, X, Clock3 } from "lucide-react";
+import { Check, X, Clock3, Minus } from "lucide-react";
 import { useLanguage } from "./language-provider";
 import { attendancePeriodStart, memberAttendanceRates } from "@/lib/member-attendance-rates";
 import { personalAttendanceDays } from "@/lib/personal-attendance";
 import { seattleDate } from "@/lib/prayer-meetings";
 import type { AttendanceEvent, Member } from "@/lib/types";
 
-const statuses = { present: { icon: Check, label: "profilePresent" }, absent: { icon: X, label: "profileAbsent" }, excused: { icon: Clock3, label: "profileExcused" } } as const;
+const statuses = { "not-expected": { icon: Minus, label: "participationNotExpected" }, present: { icon: Check, label: "profilePresent" }, absent: { icon: X, label: "profileAbsent" }, excused: { icon: Clock3, label: "profileExcused" } } as const;
 
 export function PersonalAttendance({ member, events }: { member: Member; events: AttendanceEvent[] }) {
   const { t, locale } = useLanguage();

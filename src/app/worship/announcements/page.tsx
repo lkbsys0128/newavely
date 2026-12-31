@@ -10,6 +10,7 @@ import { isSunday, shiftWeek } from "@/lib/weekly-worship";
 import { visibleWorshipTeams } from "@/lib/navigation";
 import { worshipHref } from "@/lib/worship-workspaces";
 import { WeeklyAnnouncementsEditor } from "./weekly-announcements-editor";
+import { archiveEnabled } from "./archive-settings";
 import { canUseSlidePreview } from "./slide-access";
 import css from "./announcements.module.css";
 
@@ -35,7 +36,7 @@ export default async function WeeklyAnnouncementsPage({ searchParams }: { search
 
   return <main className="main-content">
     <div className={css.page}>
-      {data && !error ? <WeeklyAnnouncementsEditor slides={await canUseSlidePreview()} key={day} initial={data} maxDay={shiftWeek(current, 1)} currentDay={current} back={back} />
+      {data && !error ? <WeeklyAnnouncementsEditor teamArchive={archiveEnabled()} slides={await canUseSlidePreview()} key={day} initial={data} maxDay={shiftWeek(current, 1)} currentDay={current} back={back} />
         : <><h1><LocalizedText id="adsWorkspace" /><TitleHelp /></h1><p role="alert"><LocalizedText id="pastoralUnavailable" /></p></>}
     </div>
   </main>;

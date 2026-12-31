@@ -6,9 +6,9 @@
 
 ## 역할 체험 환경
 
-`main` 검사와 운영 배포 성공 후 `Sync role lab`이 해당 버전의 공개 기능 상태와 테스트 DB 마이그레이션·정책을 확인하고 동일한 코드를 역할 체험 Preview로 배포합니다. 현재 `MEMBER_EXPERIENCE_ENABLED`의 켜짐·꺼짐만 자동 반영합니다. 운영 DB·인증 정보·외부 API 설정은 복사하지 않습니다. [동기화와 새 환경변수 분류](docs/role-lab.md#automatic-sync-after-merge)
+`Validate` CI와 일반 Vercel Preview는 운영 배포 검증만 수행합니다. 머지 후 역할 체험 환경은 자동 동기화하지 않습니다. 필요할 때만 운영 배포와 main push CI 통과를 확인하고 `Sync role lab`을 main에서 수동 실행하세요. 기존 체험 환경은 마지막 동기화 상태로 유지되며 운영 DB·인증 정보·외부 API 설정은 복사하지 않습니다. [동기화와 새 환경변수 분류](docs/role-lab.md#automatic-sync-after-merge)
 
-GitHub Actions 전용 Secret `ROLE_LAB_DB_URL`에는 테스트 프로젝트 Session pooler(5432) 주소만 등록합니다. Vercel이나 클라이언트에는 설정하지 않습니다. PR에서 SQL을 먼저 검사하며 열·인덱스 추가, RLS를 켜는 새 테이블, 제한된 호출자 권한 함수는 머지 후 테스트 DB에 자동 적용합니다. 삭제·권한 변경 등은 머지 전에 검토한 파일만 Actions 변수 `ROLE_LAB_SQL_APPROVALS`로 승인합니다. 운영 DB는 자동 적용 대상이 아닙니다. [적용 범위 및 재실행](docs/role-lab.md#test-database-migrations)
+운영 PR은 번호 연속성, 기존 SQL 이력 불변, migration guard 및 트랜잭션 경계를 검사합니다. 운영 DB에 SQL을 자동 적용하지 않습니다. 역할 체험을 수동 동기화할 때에만 테스트 프로젝트의 GitHub Actions Secret `ROLE_LAB_DB_URL`(Session pooler 5432)과 `ROLE_LAB_SQL_APPROVALS`를 사용합니다. 위험 SQL은 테스트 DB 실행 전 정확한 파일 해시로 승인해야 하며 기존 동기화의 보호 정책을 유지합니다. [적용 범위 및 재실행](docs/role-lab.md#test-database-migrations)
 
 자동 정리는 전용 GitHub App과 저장소 Actions Secret `ROLE_LAB_APP_PRIVATE_KEY`를 사용합니다. 역할 체험 배포 검증 후 필요할 때만 설치 토큰을 발급해 이번 변경에 추가되고 테스트 DB 이력까지 일치하는 임시 승인만 제거합니다. 인증 실패 시 승인을 유지하며 개인 토큰으로 대체하지 않습니다. Vercel 환경변수는 필요 없습니다. [설정과 재시도](docs/role-lab.md#temporary-approval-cleanup)
 
@@ -217,6 +217,13 @@ PostgreSQL 17 이상에서 119 다음에 아래 순서로 테스트 DB 검증 �
 27. `db/146_staff_attendance_delete_visibility.sql`은 145 이후 적용합니다. 순장이 회차 관리를 열면 본인 생성 여부, 담당 범위 밖 기록과 연결된 모임 유무를 종합한 삭제 가능 여부만 조회합니다. 삭제 시에는 143 RPC가 다시 검사합니다.
 28. `db/147_worship_cue_assignee.sql`은 146 이후 적용합니다. 큐시트에 직접 추가한 항목만 담당자 이름 또는 역할·팀을 선택할 수 있습니다. 교적이나 팀 권한은 변경하지 않습니다.
 29. `db/148_assistant_attendance_delete.sql`은 147 이후 적용합니다. 부순장도 같은 날짜의 예배·순모임 회차를 모두 직접 만들었고 다른 순 기록이나 연결된 모임이 없을 때만 삭제할 수 있습니다. 회차 생성은 여전히 별도 출석 관리 권한이 필요합니다.
+30. `db/149_staff_group_year_drafts.sql`은 148 이후 적용합니다. 등록된 순장이 다음 연도 공동 초안만 읽고 저장할 수 있습니다. 운영 전환·현재 편성 변경·복원 및 과거 기록·전체 출석률 조회 권한은 그대로 유지합니다. 운영 적용 전 별도 SQL 승인 및 격리 검증이 필요합니다.
+31. `db/150_group_year_transition_guard.sql`은 149 이후 적용합니다. 연도 전환·복원 정보 저장·이전 연도 복원 시 대상 연도와 편성 버전이 일치하는 한 행만 변경합니다. 적용 자체로 초안이나 현재 편성이 바뀌지 않습니다.
+32. `db/151_member_participation.sql`은 150 이후 적용합니다.
+33. `db/152_announcement_audio.sql`은 151 이후 앱 배포 전에 적용합니다. 주간 광고에 피아노 연주와 음악 재생을 선택하고 확정하면 큐시트에 반영합니다. 광고 열람 권한이 없는 찬양팀에는 연주가 필요한 구역과 구역 내 번호만 제공합니다. 기존 주간 광고와 템플릿은 변경하지 않습니다.
+34. `db/153_monthly_new_family_graduates.sql`은 152 이후 적용합니다. 웰컴팀의 새가족 월별 수료 광고 명단을 저장합니다. 기존 멤버 전환 상태는 변경하지 않으며, 열린 주일의 광고 편집자만 해당 월 이름을 불러와 초안으로 저장할 수 있습니다. 운영 DB 적용은 별도 승인 후 진행합니다.
+35. `db/154_worship_cue_views.sql`은 153 이후에 적용합니다. 주일별 담당자 보기의 강조와 안내를 기존 큐시트 편집 권한과 버전 검사로 저장합니다. 이름별 설정은 이름 대신 기준 순서에 연결되어 해당 순서의 담당자가 바뀌면 함께 이동합니다.
+36. `db/155_leader_attendance.sql`은 154 이후 적용합니다. 웰컴팀·관리자·최고관리자가 주일 예배의 지정된 교역자 및 리더 출석만 변경합니다. 변경과 감사 기록은 한 트랜잭션으로 저장하며 테이블 권한은 추가하지 않습니다.
 
 137번부터 새 변경 파일은 `node scripts/migration-guard.mjs NNN_name.sql`로 생성합니다. [중복 실행 방지 및 재확인 절차](docs/role-lab.md#migration-replay-prevention)를 따르세요. 운영 자동 적용은 하지 않습니다.
 

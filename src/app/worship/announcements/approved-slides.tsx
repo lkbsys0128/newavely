@@ -9,7 +9,7 @@ import css from "./slide-output.module.css";
 
 const Studio = dynamic(() => import("./slide-studio"), { ssr: false });
 
-export type SlideProps = { day: string; revision: number; rows: AnnouncementRow[] };
+export type SlideProps = { day: string; revision: number; rows: AnnouncementRow[]; teamArchive?: boolean };
 
 export function ApprovedSlides(props: SlideProps) {
   const { t, locale } = useLanguage();

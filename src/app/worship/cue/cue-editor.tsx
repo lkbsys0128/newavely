@@ -3,7 +3,7 @@
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ChevronDown, GripVertical, Plus, Save, Undo2, X } from "lucide-react";
+import { ChevronDown, Eye, GripVertical, Plus, Save, Undo2, X } from "lucide-react";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { formatClockTime } from "@/lib/clock-time";
@@ -11,6 +11,7 @@ import {
   cueEditorOrder, cueItemIds, cueLayoutLimit, cueNameLimit, validCueAssignee, worshipCues, worshipCuePeople, worshipCueRoles,
   type CueEdits, type CueLayoutItem, type CueRowEdit, type CueSettings, type CueSources,
 } from "@/lib/worship-cue";
+import { CueDraftPreview, type DraftView } from "./cue-draft-preview";
 import { CueAssigneeOptions } from "./cue-assignee-options";
 import { saveCueSettings } from "./actions";
 import css from "./cue.module.css";
@@ -51,7 +52,17 @@ function rowEdit(row: CueFields): CueRowEdit {
   return edit;
 }
 
-function SortableCue({ cue, original, people, row, index, focusTitle, restored, disabled, keyboardHelp, update, remove, insertAfter }: {
+function readGuides(form: HTMLFormElement) {
+  const values = new FormData(form);
+  const guides: Record<string, string> = {};
+  for (const { guide } of Object.values(worshipCueRoles)) {
+    const text = String(values.get(guide) ?? "").trim();
+    if (text) guides[guide] = text;
+  }
+  return guides;
+}
+
+function SortableCue({ cue, original, people, row, index, focusTitle, restored, disabled, keyboardHelp, update, remove, previewLead, insertAfter }: {
   cue: Cue;
   original?: Cue;
   people: string[];
@@ -59,6 +70,7 @@ function SortableCue({ cue, original, people, row, index, focusTitle, restored, 
   index: number;
   focusTitle: boolean;
   restored: boolean;
+  previewLead: () => void;
   insertAfter?: () => void;
   disabled: boolean;
   keyboardHelp: string;
@@ -98,6 +110,8 @@ function SortableCue({ cue, original, people, row, index, focusTitle, restored, 
         {!original && row.assignee === "manual" && <label className={css.editWide}>{t("cueLeadName")}
           <input value={row.name} maxLength={cueNameLimit} autoComplete="off" onChange={event => update("name", event.target.value)} />
         </label>}
+        {!original && (cue.owner || cue.assignedRole) && <button className={css.previewLead} type="button"
+          aria-haspopup="dialog" onClick={previewLead}><Eye size={16} aria-hidden />{t("cuePreviewLead")}</button>}
         {(!original || original.seconds > 0) && <label>{t("cueEditDuration")}
           <input value={row.seconds} maxLength={5} placeholder={duration(original?.seconds ?? 0)}
             onChange={event => update("seconds",event.target.value)} />
@@ -118,10 +132,12 @@ function SortableCue({ cue, original, people, row, index, focusTitle, restored, 
   </li>;
 }
 
-export function CueEditor({ source, settings, preview, onDirty, onCancel, onSave }: {
+export function CueEditor({ source, settings, preview, myNames, initialFocus, onDirty, onCancel, onSave }: {
   source: CueSources;
   settings: CueSettings;
   preview: boolean;
+  myNames: string[];
+  initialFocus?: string;
   onDirty: () => void;
   onCancel: () => void;
   onSave: (result: CueSettings) => void;
@@ -136,6 +152,9 @@ export function CueEditor({ source, settings, preview, onDirty, onCancel, onSave
   const [sequence, setSequence] = useState(() => cueEditorOrder(edits));
   const { slots, hidden: excluded } = sequence;
   const order = slots.filter(id => !excluded.has(id));
+  const editor = useRef<HTMLFormElement>(null);
+  const [draftView, setDraftView] = useState<DraftView>();
+  const lastAssigned = useRef<string>(undefined);
   const picker = useRef<HTMLDialogElement>(null);
   const [rows, setRows] = useState<Record<string,CueFields>>(() => Object.fromEntries([
     ...defaults.map(cue => [cue.id, fields(edits.rows?.[cue.title])] as const),
@@ -192,6 +211,16 @@ export function CueEditor({ source, settings, preview, onDirty, onCancel, onSave
     onDirty();
   }
 
+  function showDraft(rowId = lastAssigned.current) {
+    if (pending || !editor.current) return;
+    const fromRow = layout.find(item => typeof item !== "string" && item.id === rowId);
+    const value = fromRow && typeof fromRow !== "string" ? fromRow.assignee : undefined;
+    setDraftView({ value: value ?? initialFocus ?? "", rowId, guides: readGuides(editor.current) });
+  }
+
+  const previewButton = <button type="button" className={css.previewButton} disabled={pending}
+    aria-haspopup="dialog" onClick={() => showDraft()}><Eye size={16} aria-hidden />{t("cuePreview")}</button>;
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
@@ -207,17 +236,22 @@ export function CueEditor({ source, settings, preview, onDirty, onCancel, onSave
       setError("invalid");
       return;
     }
-    const form = new FormData(event.currentTarget);
     const draft: CueEdits = {};
+    if (edits.views) {
+      // Keep excluded built-in slots for restoration but discard deleted custom items.
+      const live = new Set(slots);
+      draft.views = {};
+      for (const [key, view] of Object.entries(edits.views)) {
+        if (key.startsWith("lead:") && !live.has(key.slice(5))) continue;
+        const marks = Object.fromEntries(Object.entries(view.marks ?? {}).filter(([id]) => live.has(id)));
+        if (view.guide || Object.keys(marks).length) draft.views[key] = { ...view, marks };
+      }
+    }
     if (time) draft.time = time;
     if (Object.keys(currentRows).length) draft.rows = currentRows;
     if (!sameAsDefault) draft.layout = layout;
     if (excluded.size) draft.removed = Object.fromEntries([...excluded].map(id => [id, slots.indexOf(id)]));
-    const guides: Record<string, string> = {};
-    for (const { guide } of Object.values(worshipCueRoles)) {
-      const text = String(form.get(guide) ?? "").trim();
-      if (text) guides[guide] = text;
-    }
+    const guides = readGuides(event.currentTarget);
     if (Object.keys(guides).length) draft.guides = guides;
 
     setError(undefined);
@@ -236,8 +270,9 @@ export function CueEditor({ source, settings, preview, onDirty, onCancel, onSave
     });
   }
 
-  return <form className={css.editor} onSubmit={submit} aria-labelledby="cue-editor-title" data-editor-active="true">
-    <h2 id="cue-editor-title">{t("cueEdit")}</h2>
+  return <>
+  <form ref={editor} className={css.editor} onSubmit={submit} aria-labelledby="cue-editor-title" data-editor-active="true">
+    <div className={css.editHeading}><h2 id="cue-editor-title">{t("cueEdit")}</h2>{previewButton}</div>
     <p>{t("cueEditScope")}</p>
     <fieldset disabled={pending}>
       <label className={css.editStart}>
@@ -297,7 +332,9 @@ export function CueEditor({ source, settings, preview, onDirty, onCancel, onSave
             {current.map((cue,index) => <SortableCue key={cue.id} cue={cue} people={people} original={original.get(cue.id)} row={rows[cue.id]}
               index={index} focusTitle={added === cue.id} restored={restored === cue.id}
               insertAfter={atLimit ? undefined : () => insert(cue.id)} disabled={pending} keyboardHelp="cue-order-instructions"
+              previewLead={() => showDraft(cue.id)}
               update={(field,value) => {
+                if (field === "name" || field === "assignee") lastAssigned.current = cue.id;
                 setRows(previous => ({ ...previous, [cue.id]: { ...previous[cue.id], [field]: value } }));
                 if (error === "missingName" && (field === "assignee" || field === "name")) setError(undefined);
                 if ((error === "missingTitle" && field === "title") || (error === "invalid" && field === "seconds")) setError(undefined);
@@ -334,8 +371,11 @@ export function CueEditor({ source, settings, preview, onDirty, onCancel, onSave
       {error && <p role="alert">{t(error === "missingTitle" ? "cueItemTitleRequired" : errors[error])}</p>}
       <div className={css.editActions}>
         <button type="button" className="secondary-button" onClick={onCancel}>{t("worshipMusicCancel")}</button>
+        {previewButton}
         <button type="submit" className="primary-button"><Save size={16} aria-hidden />{t(pending ? "cueEditSaving" : "cueEditSave")}</button>
       </div>
     </fieldset>
-  </form>;
+  </form>
+  {draftView && <CueDraftPreview source={source} myNames={myNames} cues={current} start={draftView} onClose={() => setDraftView(undefined)} />}
+  </>;
 }

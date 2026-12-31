@@ -12,6 +12,7 @@ import { choices, compositionLabels } from "./slide-variants";
 import { changeSlide, projectFile, readProject } from "./studio-project";
 import { PosterPreview } from "./poster-preview";
 import { PosterStage } from "./poster-stage";
+import { TeamArchive } from "./team-archive";
 import { posterNames } from "./slide-posters";
 import { summarizeSlide } from "./slide-summary";
 import { pngZip } from "./slide-files";
@@ -51,7 +52,7 @@ const hints: Record<Theme, [string, string]> = {
   notice: ["제목과 안내를 짧게 적으세요.", "Use a short heading and message."],
 };
 
-export default function SlideStudio({ day, revision, rows }: SlideProps) {
+export default function SlideStudio({ day, revision, rows, teamArchive }: SlideProps) {
   const { t, locale } = useLanguage();
   const ko = locale === "ko";
   const [original] = useState(() => prepareSlides(rows, day));
@@ -296,6 +297,9 @@ export default function SlideStudio({ day, revision, rows }: SlideProps) {
           if (file) void importFile(file, false);
         }} />
       </details>
+      {teamArchive && <TeamArchive day={day} revision={revision} approved={approved} disabled={busy || staging}
+        onBusy={setBusy} onStatus={setStatus} onOpen={file => importFile(file, false)}
+        serialize={() => projectFile(day, revision, slides, sanctuary)} />}
       <p role="status">{status}</p>
     </div>
     {approved && <PosterStage day={day} revision={revision} slides={slides} busy={staging} onBusy={setStaging} disabled={busy} />}

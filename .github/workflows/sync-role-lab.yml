@@ -1,23 +1,37 @@
 name: Sync role lab
 
 on:
-  workflow_run:
-    workflows: [Validate]
-    types: [completed]
-    branches: [main]
+  workflow_dispatch:
 
 permissions: {}
 
 jobs:
-  review:
-    name: Classify isolated DB migrations
+  gate:
+    name: Verify successful main push validation
     if: >-
       github.repository == 'lkbsys0128/newavely' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      github.event.workflow_run.path == '.github/workflows/validate.yml' &&
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_branch == 'main' &&
-      github.event.workflow_run.conclusion == 'success'
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Verify exact current main commit and successful push validation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VALIDATED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$VALIDATED_SHA"
+          gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/validate.yml/runs" \
+            -f branch=main -f event=push -f head_sha="$VALIDATED_SHA" -f per_page=100 \
+            --jq '.workflow_runs[] | select(.head_repository.full_name == "'"$GITHUB_REPOSITORY"'" and .head_sha == "'"$VALIDATED_SHA"'" and .head_branch == "main" and .event == "push" and .path == ".github/workflows/validate.yml" and .status == "completed" and .conclusion == "success") | .id' | grep '^[0-9][0-9]*$' >/dev/null
+
+  review:
+    name: Classify isolated DB migrations
+    needs: gate
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -27,7 +41,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -52,7 +66,7 @@ jobs:
       # Only load the trusted default-branch script. Never use PR artifacts or caches.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
           sparse-checkout: |
             /scripts/sync-role-lab.mjs
@@ -71,7 +85,7 @@ jobs:
           ROLE_LAB_DB_URL: ${{ secrets.ROLE_LAB_DB_URL }}
           ROLE_LAB_AUTO_APPROVALS: ${{ needs.review.outputs.approved }}
           ROLE_LAB_SQL_APPROVALS: ${{ vars.ROLE_LAB_SQL_APPROVALS }}
-          VALIDATED_SHA: ${{ github.event.workflow_run.head_sha }}
+          VALIDATED_SHA: ${{ github.sha }}
         run: node scripts/sync-role-lab.mjs
       - name: Report role lab drift
         if: failure()

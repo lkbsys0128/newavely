@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import test from "node:test";
-import { createElement } from "react";
+import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { load } from "cheerio";
 import { appModuleLoader } from "./helpers/load-app-module.mjs";
@@ -76,6 +76,17 @@ test("editor and approval instructions follow the displayed controls, never URL 
   assert.doesNotMatch(tips(ads, "edit"), /광고 확정/);
   assert.match(tips(ads, "share"), /검토 요청/);
   assert.match(tips(ads, "approve"), /광고 확정/);
+});
+
+test("a late heading keeps the server button disabled for hydration even when help registered first", () => {
+  const action = { toggle() {} };
+  const loadApp = appModuleLoader({ mocks: {
+    react: { ...React, useContext: () => action },
+    "./language-provider": { useLanguage: () => ({ locale: "ko" }) },
+  } });
+  const { TitleHelp } = loadApp("src/components/page-help-button.tsx");
+  const $ = load(renderToStaticMarkup(createElement(TitleHelp)));
+  assert.equal($("button[aria-controls=page-help]:disabled").length, 1);
 });
 
 test("one named help dialog links to the first visit guide without linking to itself", () => {

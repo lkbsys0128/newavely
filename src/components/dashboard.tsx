@@ -1,11 +1,12 @@
 "use client";
 
 
+import { expectsAttendance, participationKindAt, participationKinds, participationLabels } from "@/lib/member-participation";
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import type { WeeklyOverview } from "@/app/operations/overview/weekly";
 import weekCss from "./community-week.module.css";
-import { CalendarDays, ChevronLeft, ChevronRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2, Pencil, UserPlus, Settings2, Download, RefreshCw, Search } from "lucide-react";
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2, Pencil, UserPlus, Settings2, Download, RefreshCw, Search } from "lucide-react";
 import { CollectionHeading } from "./collection-heading";
 import { ResourceCopy } from "./resource-copy";
 import { GroupWorkspace } from "./group-workspace";
@@ -108,6 +109,7 @@ import {
 } from "@/lib/member-field-options";
 import { getPageEmoji } from "@/lib/ui-emojis";
 import { PageView, PageViews } from "@/components/page-views";
+import { NewFamilyGraduates } from "@/components/new-family-graduates";
 import { DisclosurePanel } from "@/components/disclosure-panel";
 import { MemberLastAttendance } from "@/components/member-last-attendance";
 import { MemberAttendanceRates } from "@/components/member-attendance-rates";
@@ -175,7 +177,7 @@ function getHostname(url: string) {
 }
 
 export function DashboardOverview({
-  user, ownGroup, attendanceShortcutEvent, metrics, dashboardInsights, summaries, weekly, sundays, care, careGroup, unassigned,
+  user, ownGroup, attendanceShortcutEvent, metrics, dashboardInsights, summaries, weekly, sundays, care, careGroup, unassigned, participation,
 }: OperationsOverview & { weekly?: WeeklyOverview }) {
   const { t } = useLanguage();
   const latest = sundays[0];
@@ -257,6 +259,9 @@ export function DashboardOverview({
           </tbody>
         </table>
         <p className={weekCss.note} id="community-week-note">{t("communityWeeklyNote")}</p>
+        {participation && <p className={weekCss.note}>
+          {participation.date} · {attendanceEventLabel(participation.title, t)} · {t("participationRegistered")} {participation.registered} / {t("participationExpected")} {participation.expected} / {t("participationActual")} {participation.actual} · {t("participationRate")} {participation.rate === null ? "—" : participation.rate + "%"}
+        </p>}
       </section>
 
       <div className="metric-grid" id="overview-metrics">
@@ -1067,15 +1072,15 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
     ? canDeleteMemberRole({ actorRole: user.role, targetRole: selectedMember.role })
     : false;
   const filteredMembers = useMemo(() => {
-    return filterMembers(visibleMembers, filters);
+    return filterMembers(visibleMembers, { ...filters, participationDate: pacificCalendarToday() });
   }, [visibleMembers, filters]);
-  const activeDetailFilterCount = [filters.groupId, filters.role, filters.status, filters.account].filter(value => value !== "all").length;
+  const activeDetailFilterCount = [filters.groupId, filters.role, filters.status, filters.account, filters.participation ?? "all"].filter(value => value !== "all").length;
   const hasActiveFilters =
     filters.query !== "" ||
     filters.groupId !== "all" ||
     filters.role !== "all" ||
     filters.status !== "all" ||
-    filters.account !== "all";
+    filters.account !== "all" || (filters.participation ?? "all") !== "all";
   const exportedSheetUrl =
     typeof exportMembersState.data?.spreadsheetUrl === "string" ? exportMembersState.data.spreadsheetUrl : "";
 
@@ -1297,6 +1302,12 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
               <option value="unconnected">미연결</option>
             </select>
           </label>
+          {visibleMembers.some(member => member.participationHistory) && <label>{t("participationTitle")}
+            <select value={filters.participation ?? "all"} onChange={event => updateFilters({ participation: event.target.value as MemberFilters["participation"] })}>
+              <option value="all">{t("participationAll")}</option>
+              {participationKinds.map(kind => <option key={kind} value={kind}>{t(participationLabels[kind])}</option>)}
+            </select>
+          </label>}
           <button
             className="secondary-button"
             disabled={!hasActiveFilters}
@@ -1338,6 +1349,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
                     <td>
                       <div className="member-identity"><MemberProfilePeek member={member} onOpen={() => openMemberDetail(member.id)} /><div className="member-name-cell">
                         <strong>{member.displayName}</strong>
+                        {member.participationHistory && participationKindAt(member, pacificCalendarToday()) !== "regular" && <small>{t(participationLabels[participationKindAt(member, pacificCalendarToday())])}</small>}
                         {member.groupName && <small className="member-directory-group-inline">{member.groupName}</small>}
                         <MemberMinistryLabels member={member} compact />
                       </div></div>
@@ -1740,7 +1752,7 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
     <>
       <header className="topbar group-roster-header" lang={locale}>
         <h1>{t("groupSectionTitle")}<TitleHelp /></h1>
-        {canManageGroups && <Link href="/groups/years" prefetch={false} className="group-years-link">
+        {(canManageGroups || user.role === "staff") && <Link href="/groups/years" prefetch={false} className="group-years-link">
           {locale === "ko" ? "연도별 편성" : "Plan groups"}
         </Link>}
         {canManageGroups && (
@@ -2279,10 +2291,12 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
 
       <PageViews defaultView="new-family-roster" views={[
         { id: "new-family-roster", label: "viewApplications" },
+        ...(canManageNewFamily ? [{ id: "new-family-graduates", label: "viewGraduates" as const }] : []),
         { id: "new-family-insights", label: "viewStatistics" },
         { id: "new-family-sync", label: "viewSync", navigation: false },
       ]}>
 
+      {canManageNewFamily && <PageView view="new-family-graduates" activeOnly><NewFamilyGraduates applicants={newFamilyApplicants} /></PageView>}
       <PageView view="new-family-insights">
       <section className="panel new-family-quick-summary" aria-label="새가족 신청 핵심 요약">
         <span>
@@ -2678,9 +2692,8 @@ function StaffDeleteGate({ eventId, children }: { eventId: string; children: Rea
 export function AttendanceManager({
   user,
   prayerAttendance,
-  attendanceDate,
-  attendanceTitle,
-  attendanceEventId,
+  attendanceDate: suppliedDate,
+  attendanceEventId: suppliedEventId,
   attendanceEvents,
   attendanceExtraCounts = [],
   members,
@@ -2731,6 +2744,7 @@ export function AttendanceManager({
   const [createEventState, createEventAction, isCreatingEvent] = useActionState(createAttendanceEvent, initialActionState);
   const [deleteEventState, deleteEventAction, isDeletingEvent] = useActionState(deleteAttendanceEvent, initialActionState);
   const [extraCountState, extraCountAction, isSavingExtraCounts] = useActionState(updateAttendanceExtraCounts, initialActionState);
+  const [countsDirty, setCountsDirty] = useState(false);
   const [isPending, startTransition] = useTransition();
   const pendingAttendanceMembers = isPending ? pendingAttendanceSnapshot : new Set<string>();
   const canManageAttendance = fullCheck || hasPermission(user.role, "attendance:write");
@@ -2739,7 +2753,9 @@ export function AttendanceManager({
   const canCheckLeaders = hasPermission(user.role, "attendance:extras:write");
   const canManageAttendanceExtraCounts = manageEvents || canCheckLeaders;
   const isWelcomeAttendanceOnly = !canManageAttendance && canManageAttendanceExtraCounts;
-  const ExtraAttendanceSection = isWelcomeAttendanceOnly ? "section" : "details";
+  const welcomeDesk = user.role === "welcome" || (canManageAttendanceExtraCounts && searchParams.get("focus") === "extras");
+  const expandExtras = isWelcomeAttendanceOnly || welcomeDesk;
+  const ExtraAttendanceSection = expandExtras ? "section" : "details";
   const deleteScope = attendanceDeleteScope(user.role);
   const canDeleteAttendanceEvents = deleteScope !== null;
   const [sessionMenuOpen, setSessionMenuOpen] = useState(false);
@@ -2757,12 +2773,22 @@ export function AttendanceManager({
     memberDate?: string;
   } | null>(null);
   const today = pacificCalendarToday();
+  // Never silently redirect a stale event link or preselect a future service.
+  const defaultWorship = welcomeDesk && !explicitAttendanceEventId
+    ? attendanceEvents.reduce<AttendanceEvent | undefined>((latest, event) =>
+        event.title === "주일 예배" && event.eventDate <= today && (!latest || event.eventDate > latest.eventDate)
+          ? event : latest, undefined)
+    : undefined;
+  const attendanceDate = defaultWorship?.eventDate ?? suppliedDate;
+  const attendanceEventId = defaultWorship?.id ?? suppliedEventId;
   const statsRange = attendanceRangeThroughToday(selectedRange, today);
   const recentThrough = attendanceDate && attendanceDate < today ? attendanceDate : completedAttendanceRange(today, 4).end;
   const readAttendanceEventIds = useAttendanceReadState(user.id, attendanceEvents, explicitAttendanceEventId);
-  const hasExplicitAttendanceSelection = Boolean(explicitAttendanceEventId);
+  const hasExplicitAttendanceSelection = Boolean(defaultWorship || (explicitAttendanceEventId &&
+    attendanceEvents.some(event => event.id === explicitAttendanceEventId && event.eventDate === attendanceDate)));
   const buildAttendanceHref = (eventId: string, hash = "") => {
     const params = new URLSearchParams({ eventId });
+    if (welcomeDesk && hash === "#attendance-checklist") params.set("focus", "extras");
     if (!isWelcomeAttendanceOnly && attendanceGroupId !== "all") {
       params.set("groupId", attendanceGroupId);
       params.set("mode", "group");
@@ -2797,23 +2823,34 @@ export function AttendanceManager({
   const sameDateEvents = attendanceEvents
     .filter((event) => event.eventDate === attendanceDate)
     .sort((a, b) => attendanceEventTypes.indexOf(a.title) - attendanceEventTypes.indexOf(b.title));
-  const eventDateOptions = [...new Set(attendanceEvents.map((event) => event.eventDate))].sort((a, b) => b.localeCompare(a));
-  const filteredEventDateOptions = eventDateOptions.filter((eventDate) => {
-    const normalizedQuery = eventSearchQuery.trim().toLowerCase();
-    if (!normalizedQuery) return true;
-    const dateEvents = attendanceEvents.filter((event) => event.eventDate === eventDate);
-    return [eventDate, ...dateEvents.map((event) => event.title)].some((value) => value.toLowerCase().includes(normalizedQuery));
-  });
+  const eventsByDate = useMemo(() => {
+    const index = new Map<string, AttendanceEvent[]>();
+    for (const event of attendanceEvents) {
+      const list = index.get(event.eventDate);
+      if (list) list.push(event);
+      else index.set(event.eventDate, [event]);
+    }
+    return index;
+  }, [attendanceEvents]);
+  const eventDateOptions = [...eventsByDate.keys()].sort((a, b) => b.localeCompare(a));
+  const selectableDates = isWelcomeAttendanceOnly && welcomeDesk
+    ? eventDateOptions.filter(date => eventsByDate.get(date)?.some(event => event.title === "주일 예배"))
+    : eventDateOptions;
+  const dateQuery = eventSearchQuery.trim().toLowerCase();
+  const filteredEventDateOptions = selectableDates.filter(date => !dateQuery || date.includes(dateQuery) ||
+    eventsByDate.get(date)?.some(event => attendanceEventLabel(event.title,t).toLowerCase().includes(dateQuery)));
+  const formatSessionDate = (date: string) => date.slice(0, 4) === today.slice(0, 4) ? editionDayLabel(date, locale) || date : date;
   const selectedDateMatchesFilter = filteredEventDateOptions.includes(attendanceDate);
   const datePickerOptions = hasExplicitAttendanceSelection && !selectedDateMatchesFilter
     ? [attendanceDate, ...filteredEventDateOptions] : filteredEventDateOptions;
-  const attendanceDateIndex = hasExplicitAttendanceSelection ? eventDateOptions.indexOf(attendanceDate) : -1;
-  const previousAttendanceDate = attendanceDateIndex >= 0 ? eventDateOptions[attendanceDateIndex + 1] : undefined;
-  const nextAttendanceDate = attendanceDateIndex > 0 ? eventDateOptions[attendanceDateIndex - 1] : undefined;
+  const attendanceDateIndex = hasExplicitAttendanceSelection ? selectableDates.indexOf(attendanceDate) : -1;
+  const previousAttendanceDate = attendanceDateIndex >= 0 ? selectableDates[attendanceDateIndex + 1] : undefined;
+  const nextAttendanceDate = attendanceDateIndex > 0 ? selectableDates[attendanceDateIndex - 1] : undefined;
   function selectAttendanceDate(date: string | undefined) {
-    if (!date || (hasExplicitAttendanceSelection && date === attendanceDate)) return;
-    const event = attendanceEvents.find((item) => item.eventDate === date && item.title === "주일 예배") ??
-      attendanceEvents.find((item) => item.eventDate === date);
+    if (!date || isSavingExtraCounts || (hasExplicitAttendanceSelection && date === attendanceDate)) return;
+    if (countsDirty && !window.confirm(t("atDiscardCounts"))) return;
+    const events = eventsByDate.get(date);
+    const event = events?.find(item => item.title === "주일 예배") ?? events?.[0];
     // Reload the date so saved and unsaved form state cannot carry into a different event.
     if (event) window.location.assign(buildAttendanceHref(event.id, "#attendance-checklist"));
   }
@@ -2854,7 +2891,7 @@ export function AttendanceManager({
       (statsEventTypeFilter === "all" || event.title === statsEventTypeFilter) &&
       inAttendanceRange(event.eventDate, statsRange),
   );
-  const aggregateEventIds = new Set(aggregateStatsEvents.map((event) => event.id));
+  const aggregateEventIds = new Map(aggregateStatsEvents.map(event => [event.id, event.eventDate]));
   const aggregateGroupStats = attendanceStats ? [] : [
     ...attendanceVisibleGroups.map((group) => {
       const groupMembers = activeMembers.filter((member) => member.groupId === group.id);
@@ -2864,7 +2901,6 @@ export function AttendanceManager({
         group.name,
         groupMembers,
         aggregateEventIds,
-        aggregateStatsEvents.length,
       );
     }),
     buildAggregateAttendanceStat(
@@ -2873,7 +2909,6 @@ export function AttendanceManager({
       "미배정",
       activeMembers.filter((member) => !member.groupId),
       aggregateEventIds,
-      aggregateStatsEvents.length,
     ),
   ].filter((group) => group.memberCount > 0 && (statsGroupId === "all" || group.id === statsGroupId));
   const selectedExtraCounts = attendanceExtraCounts.find((row) => row.eventDate === attendanceDate);
@@ -2934,7 +2969,11 @@ export function AttendanceManager({
           })(),
         ]
       : [];
-  const attendanceGroupTotalRows = (combinedGroupTotalRows.length > 0 ? combinedGroupTotalRows : groupAttendanceStats)
+  const actualGroupStats = groupAttendanceStats.map(group => ({ ...group,
+    presentCount: "actualPresentCount" in group && typeof group.actualPresentCount === "number" ? group.actualPresentCount : group.presentCount,
+    totalCount: "registeredCount" in group && typeof group.registeredCount === "number" ? group.registeredCount : group.totalCount,
+  }));
+  const attendanceGroupTotalRows = (combinedGroupTotalRows.length > 0 ? combinedGroupTotalRows : actualGroupStats)
     .filter((group) => group.totalCount > 0)
     .map((group) => ({
       ...group,
@@ -3018,7 +3057,7 @@ export function AttendanceManager({
       attendanceGroupId === "all" ||
       (attendanceGroupId === "unassigned" ? !member.groupId : member.groupId === attendanceGroupId);
     if (attendanceFilter === "present") return matchesQuery && matchesGroup && status === "present";
-    if (attendanceFilter === "absent") return matchesQuery && matchesGroup && status === "absent";
+    if (attendanceFilter === "absent") return matchesQuery && matchesGroup && status === "absent" && expectsAttendance(member, attendanceDate);
     if (attendanceFilter === "excused") return matchesQuery && matchesGroup && status === "excused";
     return matchesQuery && matchesGroup;
   });
@@ -3061,7 +3100,9 @@ export function AttendanceManager({
   };
   const attendanceOverviewStats = attendanceOverviewEvents.map((event) => {
     const presentCount = attendanceOverviewMembers.filter((member) => getMemberAttendanceStatus(member, event.id) === "present").length;
-    return { event, presentCount };
+    const expected = attendanceOverviewMembers.filter(member => expectsAttendance(member, event.eventDate));
+    const expectedPresent = expected.filter(member => getMemberAttendanceStatus(member, event.id) === "present").length;
+    return { event, presentCount, expectedCount: expected.length, expectedPresent };
   });
   const attendanceCheckEvents = attendanceOverviewEvents.length > 0 ? attendanceOverviewEvents : sameDateEvents;
   const attendanceOverviewRows = attendanceOverviewMembers.map((member) => {
@@ -3069,12 +3110,12 @@ export function AttendanceManager({
       event,
       status: getMemberAttendanceStatus(member, event.id),
     }));
-    const missedCount = statuses.filter((item) => item.status === "absent").length;
+    const missedCount = statuses.filter((item) => item.status === "absent" && expectsAttendance(member, item.event.eventDate)).length;
     const presentCount = statuses.filter((item) => item.status === "present").length;
     return { member, missedCount, presentCount, statuses };
   });
-  const filteredOverviewRows = attendanceOverviewRows.filter(({ statuses }) =>
-    attendanceFilter === "all" || statuses.some(({ status }) => status === attendanceFilter));
+  const filteredOverviewRows = attendanceOverviewRows.filter(({ member, statuses }) =>
+    attendanceFilter === "all" || statuses.some(({ status, event }) => status === attendanceFilter && (status !== "absent" || expectsAttendance(member, event.eventDate))));
   const memberDate = attendanceMemberModal?.memberDate;
   const modalEvents = memberDate ? attendanceEvents.filter(event => event.eventDate === memberDate &&
     (event.title === "주일 예배" || event.title === "순모임")) : attendanceCheckEvents;
@@ -3101,13 +3142,13 @@ export function AttendanceManager({
       }));
       try {
         await save();
-      } catch (error) {
+      } catch {
         startTransition(() => {
           setLocalMembers((current) => restoreAttendanceEvents(current, member, events.map((event) => event.id), attendanceEventId));
           // Reconcile even when a write succeeded but a later audit/revalidation failed.
           router.refresh();
         });
-        setAttendanceActionError(`${member.displayName}: ${error instanceof Error ? error.message : "출석 저장에 실패했습니다."}`);
+        setAttendanceActionError(`${member.displayName}: ${t("atCheckFailed")}`);
       }
     });
   }
@@ -3121,26 +3162,29 @@ export function AttendanceManager({
     aria-label={t(isRefreshingRoster ? "atRefreshingRoster" : "atRefreshRoster")}
     aria-busy={isRefreshingRoster}
     onClick={() => startRosterRefresh(() => router.refresh())}>
-    <span aria-hidden="true" className="attendance-refresh-icon">↻</span>
+    <RefreshCw aria-hidden size={16} className="attendance-refresh-icon" />
     <span className="attendance-refresh-label">{t(isRefreshingRoster ? "atRefreshingRoster" : "atRefreshRoster")}</span>
   </button>;
   const extraCountsSection = canManageAttendanceExtraCounts && (
     <ExtraAttendanceSection id="attendance-extra-entry" className={attendanceCss.extraSection} lang={locale}
-      open={isWelcomeAttendanceOnly ? undefined : searchParams.get("focus") === "extras" || undefined}>
-      {isWelcomeAttendanceOnly ? <h2>{t("atExtra")}</h2> : <summary>{t("atExtra")}</summary>}
+      data-welcome={welcomeDesk || undefined}>
+      {!welcomeDesk && (expandExtras ? <h2>{t("atExtra")}</h2> : <summary>{t("atExtra")}<ChevronRight size={17} aria-hidden /></summary>)}
       <div className={attendanceCss.extraInner}>
-        {hasExplicitAttendanceSelection ? <>
+        {hasExplicitAttendanceSelection && (!welcomeDesk || worshipEventForDate) ? <>
           <AttendanceExtraCounts key={attendanceDate + ":" + (selectedExtraCounts?.updatedAt ?? "")}
             date={attendanceDate} values={attendanceExtraValues} action={extraCountAction} pending={isSavingExtraCounts}
+            welcomeDesk={welcomeDesk} onDirtyChange={setCountsDirty}
             hasSavedCount={Boolean(selectedExtraCounts) || extraCountState.ok}
             feedback={extraCountState.ok ? null : <ActionMessage state={extraCountState} />} />
-          {canCheckLeaders && <details className={attendanceCss.leaderDetails}>
+          {canCheckLeaders && <details className={attendanceCss.leaderDetails} open={welcomeDesk || undefined}>
             <summary>
               <ChevronRight size={17} aria-hidden />
               <span>{t("atLeaders")}</span>
               <small>{t("atClergy")} {clergyAttendanceCount} · {t("atTeamLeaders")} {teamLeaderPlusAttendanceCount}</small>
             </summary>
-            {isWelcomeAttendanceOnly && rosterRefresh}
+            {welcomeDesk && <div className={attendanceCss.leaderTools}>
+              <small>{t("atInstantCheck")}</small>{rosterRefresh}
+            </div>}
             {worshipEventForDate ? (
               communityLeaderMembers.length > 0 ? (
                 <div className={attendanceCss.leaderList}>
@@ -3153,7 +3197,8 @@ export function AttendanceManager({
                         aria-pressed={isPresent}
                         onClick={() => handleToggleLeaderExtraAttendance(member, !isPresent)}>
                         <span>{member.displayName}<small>{t(leaderRole ? attendanceLeaderLabels[leaderRole] : "atNeedRole")}</small></span>
-                        <strong>{leaderRole ? t(isPresent ? "atPresent" : "atAbsent") : t("atNeedRole")}</strong>
+                        <strong>{leaderRole && isPresent && <Check size={16} aria-hidden />}
+                          {leaderRole ? t(isPresent ? "atPresent" : "atAbsent") : t("atNeedRole")}</strong>
                       </button>
                     );
                   })}
@@ -3161,7 +3206,7 @@ export function AttendanceManager({
               ) : <p className={attendanceCss.muted}>{t("atNoLeaders")}</p>
             ) : <p className={attendanceCss.muted}>{t("atNoWorship")}</p>}
           </details>}
-        </> : <p className={attendanceCss.muted}>{t("atMissingEvent")}</p>}
+        </> : <p className={attendanceCss.muted}>{t(welcomeDesk && (hasExplicitAttendanceSelection || !selectableDates.length) ? "atNoWorship" : "atMissingEvent")}</p>}
       </div>
     </ExtraAttendanceSection>
   );
@@ -3171,7 +3216,7 @@ export function AttendanceManager({
       <header data-help-row className={attendanceCss.pageHeading} lang={locale}>
         <div className={attendanceCss.pageHeadingTitle}>
           <h1>{t("attendance")}<TitleHelp /></h1>
-          <span>{user.name}</span>
+          <span>{user.role === "welcome" ? t("atWelcomeDesk") : user.name}</span>
         </div>
         {canCreateEvents && <a className="secondary-button" href="#attendance-create">
           <Plus size={16} aria-hidden />{t("viewAddEvent")}
@@ -3410,10 +3455,13 @@ export function AttendanceManager({
             </label>
           </div>
 
+          {attendanceStats?.registeredRosterCount !== undefined && <p className="meta">
+            {t("participationRegistered")} {attendanceStats.registeredRosterCount} · {t("participationExpected")} {attendanceStats.activeMemberCount} · {t("participationActual")} {attendanceStats.actualPresentCount} ({attendanceDate})
+          </p>}
           <div className="attendance-kpi-strip">
             <article>
-              <span>출석률</span>
-              <strong>{displayAggregateRate}%</strong>
+              <span>{t("participationRate")}</span>
+              <strong>{displayAggregateTotals.possibleCount ? `${displayAggregateRate}%` : "—"}</strong>
               <small>{displayAggregateTotals.presentCount}/{displayAggregateTotals.possibleCount}회</small>
             </article>
             <article>
@@ -3497,8 +3545,8 @@ export function AttendanceManager({
                   onChange={(event) => selectAttendanceDate(event.target.value)}>
                   <option value="">{t("atChooseDate")}</option>
                   {datePickerOptions.map((date) => {
-                    const hasUnread = attendanceEvents.some((event) => event.eventDate === date && unreadAttendanceEventIds.has(event.id));
-                    return <option key={date} value={date}>{hasUnread ? "● " : ""}{editionDayLabel(date, locale) || date}</option>;
+                    const hasUnread = eventsByDate.get(date)?.some(event => unreadAttendanceEventIds.has(event.id));
+                    return <option key={date} value={date}>{hasUnread ? "● " : ""}{formatSessionDate(date)}</option>;
                   })}
                 </select>
               </label>
@@ -3512,24 +3560,15 @@ export function AttendanceManager({
               </button>
             </div>
           </div>
-          {extraCountsSection}
-          {!isWelcomeAttendanceOnly && attendanceGroupOptions.length > 1 && (
-            <label>{t("atGroupFilter")}
-              <select value={attendanceGroupId} onChange={(event) => setAttendanceGroupId(event.target.value)}>
-                {attendanceGroupOptions.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-              </select>
-            </label>
-          )}
+          {canManageAttendanceExtraCounts && !hasExplicitAttendanceSelection && !expandExtras
+            ? <Link prefetch={false} className={attendanceCss.welcomeShortcut} href="/attendance?focus=extras">
+                <UserPlus size={18} aria-hidden />{t("atExtra")}<ChevronRight size={17} aria-hidden />
+              </Link>
+            : extraCountsSection}
         </div>
-        {!isWelcomeAttendanceOnly && hasExplicitAttendanceSelection && (
-          <div className={`attendance-check-toolbar ${attendanceCss.rosterSearch}`}>
-            <input type="search" aria-label={t("atMemberSearch")} value={attendanceSearchQuery}
-              onChange={(event) => setAttendanceSearchQuery(event.target.value)} placeholder={t("atMemberSearchHint")} />
-          </div>
-        )}
         {!isWelcomeAttendanceOnly && attendanceEvents.length > 0 && <details className={attendanceCss.dateSearch}
           onToggle={event => setSessionMenuOpen(event.currentTarget.open)}>
-          <summary>{t(hasExplicitAttendanceSelection ? "atSearchOptions" : "atDateSearch")}</summary>
+          <summary>{t(hasExplicitAttendanceSelection ? "atSearchOptions" : "atDateSearch")}<ChevronRight size={17} aria-hidden /></summary>
           <div className={`attendance-check-toolbar ${attendanceCss.checkToolbar}`}>
             <label>{t("atDateSearch")}
               <input type="search" placeholder={today.slice(0, 7)} value={eventSearchQuery} onChange={(event) => setEventSearchQuery(event.target.value)} />
@@ -3542,6 +3581,20 @@ export function AttendanceManager({
               )}
           </div>
         </details>}
+        {!isWelcomeAttendanceOnly && hasExplicitAttendanceSelection && (
+          <div className={`attendance-check-toolbar ${attendanceCss.rosterSearch}`} lang={locale}>
+            {attendanceGroupOptions.length > 1 && (
+              <label>
+                <span className={attendanceCss.filterLabel}>{t("atGroupFilter")}</span>
+                <select value={attendanceGroupId} onChange={(event) => setAttendanceGroupId(event.target.value)}>
+                  {attendanceGroupOptions.map(({ id, name }) => <option key={id} value={id}>{id === "all" ? t("atAllGroups") : name}</option>)}
+                </select>
+              </label>
+            )}
+            <input type="search" aria-label={t("atMemberSearch")} value={attendanceSearchQuery}
+              onChange={(event) => setAttendanceSearchQuery(event.target.value)} placeholder={t("atMemberSearchHint")} />
+          </div>
+        )}
         {!isWelcomeAttendanceOnly && hasExplicitAttendanceSelection ? (
           <div className="attendance-check-controls">
             <div className="segmented">
@@ -3560,30 +3613,36 @@ export function AttendanceManager({
             {rosterRefresh}
           </div>
         ) : null}
-        {attendanceEvents.length === 0 ? (
+        {!welcomeDesk && attendanceEvents.length === 0 ? (
           <article className="empty-table-state attendance-empty-state">
             <strong>아직 출석 이벤트가 없습니다</strong>
             <span>새 출석 이벤트를 만들면 멤버별 출석을 체크할 수 있습니다.</span>
           </article>
         ) : null}
-        {attendanceEvents.length > 0 && filteredEventDateOptions.length === 0 ? (
+        {selectableDates.length > 0 && filteredEventDateOptions.length === 0 ? (
           <article className="empty-table-state attendance-empty-state">
             <strong>조건에 맞는 날짜가 없습니다</strong>
             <span>날짜 검색어를 조정해보세요.</span>
           </article>
         ) : null}
         {!isWelcomeAttendanceOnly && !hasExplicitAttendanceSelection && filteredEventDateOptions.length > 0 ? (
-          <article className="empty-table-state attendance-empty-state">
-            <strong>출석 체크할 날짜를 선택해주세요</strong>
-            <span>위에서 날짜를 고르면 주일 예배와 순모임 출석을 한 화면에서 체크할 수 있습니다.</span>
-          </article>
+          <section className={attendanceCss.sessionList} lang={locale}>
+            <h2>{t(dateQuery ? "atDateResults" : "atSessions")}</h2>
+            {filteredEventDateOptions.slice(0, 5).map(date => (
+              <button key={date} type="button" onClick={() => selectAttendanceDate(date)}>
+                <time dateTime={date}>{formatSessionDate(date)}</time>
+                <span>{eventsByDate.get(date)?.map(event => attendanceEventLabel(event.title,t)).join(" · ")}</span>
+                <ChevronRight size={17} aria-hidden />
+              </button>
+            ))}
+          </section>
         ) : null}
         {!isWelcomeAttendanceOnly && hasExplicitAttendanceSelection && attendanceOverviewEvents.length > 0 ? (
           <section className={attendanceCss.roster} aria-label={overviewGroupName + " · " + t("attendance")} lang={locale}>
             <p className={attendanceCss.rosterHeading}>
               <strong>{overviewGroupName}</strong>
-              {attendanceOverviewStats.map(({ event, presentCount }) => (
-                <span key={event.id}>{attendanceEventLabel(event.title, t)} {presentCount}/{attendanceOverviewMembers.length}</span>
+              {attendanceOverviewStats.map(({ event, presentCount, expectedCount, expectedPresent }) => (
+                <span key={event.id}>{attendanceEventLabel(event.title, t)} · {t("participationActual")} {presentCount} · {t("participationExpected")} {expectedPresent}/{expectedCount}</span>
               ))}
             </p>
             <div
@@ -3608,7 +3667,7 @@ export function AttendanceManager({
                     onOpen={() => setAttendanceMemberModal({ memberId: member.id, mode: "menu" })} />
                   {statuses.map(({ event, status }) => (
                     <AttendanceStatusButton key={event.id} memberName={member.displayName} event={event} status={status}
-                      className={`snapshot-status snapshot-status-button ${status}`} canChange={canManageAttendance}
+                      className={`snapshot-status snapshot-status-button ${status}`} expected={expectsAttendance(member, event.eventDate)} canChange={canManageAttendance}
                       pending={pendingAttendanceMembers.has(member.id) || isRefreshingRoster}
                       onOpenReason={() => setAttendanceMemberModal({ memberId: member.id, mode: "menu", focusEventId: event.id })}
                       onToggle={() => handleToggleAttendanceEvent(member, event, status !== "present")} />
@@ -3933,7 +3992,7 @@ function AttendanceRow({
           return (
             <div className={`attendance-type-action ${eventStatus}`} key={event.id}>
               <div className="attendance-type-action-main">
-                <AttendanceStatusButton memberName={member.displayName} event={event} status={eventStatus} showEvent
+                <AttendanceStatusButton memberName={member.displayName} event={event} status={eventStatus} expected={expectsAttendance(member, event.eventDate)} showEvent
                   className={`attendance-toggle ${eventStatus}`} canChange={canManageAttendance} pending={isPending}
                   onOpenReason={() => onOpen(event.id)} onToggle={() => onToggleEvent(event, eventStatus !== "present")} />
               </div>
@@ -3973,16 +4032,15 @@ function buildAggregateAttendanceStat(
   id: string,
   name: string,
   members: Member[],
-  eventIds: Set<string>,
-  eventCount: number,
+  eventIds: Map<string, string>,
 ) {
-  const possibleCount = members.length * eventCount;
+  const possibleCount = [...eventIds.values()].reduce((sum,date) => sum + members.filter(member => expectsAttendance(member, date)).length, 0);
   let presentCount = 0;
   let excusedCount = 0;
 
   for (const member of members) {
     for (const record of member.attendanceHistory) {
-      if (!eventIds.has(record.eventId)) continue;
+      if (!eventIds.has(record.eventId) || !expectsAttendance(member, eventIds.get(record.eventId))) continue;
       if (record.status === "present") presentCount += 1;
       if (record.status === "excused") excusedCount += 1;
     }
