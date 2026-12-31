@@ -148,3 +148,5 @@
   .entrySummary { padding-inline: 6px; gap: 8px; }
   .entry > .textAction { padding-inline: 9px; }
 }
+
+.entryText .audioLabel { color: var(--accent); font-weight: var(--font-weight-ui); }
