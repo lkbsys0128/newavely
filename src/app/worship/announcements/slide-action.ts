@@ -19,3 +19,15 @@ export async function checkSlideApproval(day: string, revision: number) {
     return "denied";
   }
 }
+
+// This check only allows refreshing a private workspace. Export and staging
+// always use checkSlideApproval, even if the local project says it was approved.
+export async function readSlideSource(day: string) {
+  try {
+    if (typeof day !== "string" || !isSunday(day) || !(await canUseSlidePreview())) return null;
+    const { supabase } = await getRequestAuth();
+    const { data, error } = await supabase.rpc("read_weekly_announcements", { p_day: day });
+    return !error && data?.day === day && Number.isSafeInteger(data.revision) && Array.isArray(data.rows)
+      ? data as import("@/lib/announcements").WeekAnnouncements : null;
+  } catch { return null; }
+}

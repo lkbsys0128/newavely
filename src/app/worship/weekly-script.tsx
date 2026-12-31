@@ -4,8 +4,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import type { Update, Week } from "@/lib/weekly-worship";
-import { adsConfirmed, canDraftFromSheet, type Notice } from "@/lib/worship-materials";
+import { adsConfirmed, canDraftFromSheet, canPrepareScript, scriptSource, type Notice } from "@/lib/worship-materials";
 import { draftFromAnnouncements, hostFields, incomplete, type Host } from "@/lib/worship-mc";
+import { preparePendingScript } from "./prepare-script";
 import { hostDraft } from "./actions";
 import { ScriptText } from "./script-reader";
 import css from "./worship.module.css";
@@ -17,11 +18,14 @@ export function WeeklyScript({week,draft,current,preview,reload,edit,compare,ai}
   week:Week; draft:Update; current:boolean; preview?:Notice[]; reload:()=>void;
   ai:ReactNode; edit:(reading:Reading)=>void; compare:(reading:Reading)=>void;
 }) {
-  const {t}=useLanguage();
-  const {day,materials,sermonInfo,basis}=week;
-  const source=basis?.script;
+  const {t,locale}=useLanguage();
+  const ko=locale==="ko";
+  const {day,materials,sermonInfo}=week;
+  const source=scriptSource(week);
   const digest=materials?.digest;
-  const ready=current && canDraftFromSheet(week) && adsConfirmed(week);
+  const confirmed=adsConfirmed(week);
+  const ready=current && canPrepareScript(week);
+  const [loading,setLoading]=useState(false);
   const previous=draft.script ?? "";
   const [result,setResult]=useState<Result>();
   const [attempt,retry]=useState(0);
@@ -30,7 +34,7 @@ export function WeeklyScript({week,draft,current,preview,reload,edit,compare,ai}
   // Keep this read separate from the editor. Viewing the page never dirties a
   // draft, spends AI credits, saves a revision or publishes to the team.
   useEffect(()=>{
-    if (!ready || preview || !digest || !source) return;
+    if (!confirmed || !ready || preview || !digest || !source) return;
     let active=true;
     const timer=window.setTimeout(()=>{
       void hostDraft(day,digest,{...hostFields(day),source},"all",previous,undefined,true)
@@ -41,13 +45,25 @@ export function WeeklyScript({week,draft,current,preview,reload,edit,compare,ai}
         }).catch(()=>{if (active) setResult({error:"wwError"});});
     },0);
     return ()=>{active=false;window.clearTimeout(timer);};
-  },[day,digest,source,ready,preview,previous,attempt]);
+  },[day,digest,source,confirmed,ready,preview,previous,attempt]);
 
   if (!ready) return <div className={css.intro}>
-    <p role="status">{t(!current?"mcFuture":!week.canImport && adsConfirmed(week)?"mcDraftOnly":previous && materials?.managedAds && !adsConfirmed(week)?"mcWaitReapproval":!canDraftFromSheet(week)?"mcSourceNeed":"mcUnconfirmed")}</p>
+    <p role="status">{t(!current?"mcFuture":!week.canImport && adsConfirmed(week)?"mcDraftOnly":previous && materials?.managedAds && !confirmed?"mcWaitReapproval":!canDraftFromSheet(week)?"mcSourceNeed":"mcUnconfirmed")}</p>
     {current && week.canImport && <button type="button" className={css.hostAction} onClick={reload}>{t("wwReload")}</button>}
   </div>;
-  const reading=preview
+  if (!confirmed && !result) return <div className={css.intro}>
+    <button type="button" className={css.save} disabled={loading} onClick={async()=>{
+      if (!source || loading) return;
+      setLoading(true);
+      try {
+        setResult(preview ? draftFromAnnouncements(preview,fields,"all",previous,false)
+          : await preparePendingScript(day,source,previous));
+      } catch {setResult({error:"wwError"});}
+      finally {setLoading(false);}
+    }}>{loading ? t("mcPreparing") : previous ? (ko?"변경된 광고 비교":"Compare announcements")
+      : (ko?"광고 초안으로 대본 만들기":"Use draft announcements")}</button>
+  </div>;
+  const reading=preview && confirmed
     ? draftFromAnnouncements(preview,fields,"all",previous,true) : result;
   if (!reading) return <>{ai}<p role="status">{t("mcPreparing")}</p></>;
   if ("error" in reading || !reading.text) return <div className={css.intro}>
@@ -59,11 +75,11 @@ export function WeeklyScript({week,draft,current,preview,reload,edit,compare,ai}
   const changed=!!previous && previous!==reading.text;
   return <div>
     {ai}
-    <details className={css.materialTools}>
+    <details className={css.materialTools} open={!confirmed || !!previous}>
       <summary>{t("mcBasic")}</summary>
-      {incomplete.test(reading.text) ? <p role="alert">{t("mcCheckOriginal")}</p> :
+      {confirmed && incomplete.test(reading.text) ? <p role="alert">{t("mcCheckOriginal")}</p> :
         <button type="button" className={css.hostAction} onClick={()=>changed ? compare(reading) : edit(reading)}>
-          {t(changed?"mcCompare":"mcUseBasic")}
+          {changed ? t("mcCompare") : previous ? (ko?"현재 문구로 최신 광고 확인":"Confirm matching copy") : t("mcUseBasic")}
         </button>}
       <ScriptText text={reading.text}/>
     </details>

@@ -19,6 +19,8 @@ import { editWeeklyAnnouncements, searchAnnouncementTemplates } from "./actions"
 import { isGraduationTitle, withGraduationNames } from "@/lib/new-family-graduates";
 import { readAnnouncementGraduates } from "./graduation-action";
 import { AnnouncementFields, emptyAnnouncement, phaseLabels } from "./announcement-fields";
+import { notifyAnnouncementUpdate, useAnnouncementUpdate } from "../announcement-updates";
+import { readSlideSource } from "./slide-action";
 import { ApprovedSlides } from "./approved-slides";
 import { AnnouncementOrder } from "./announcement-order";
 import { AnnouncementListEntry } from "./announcement-list-entry";
@@ -76,6 +78,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
   useEditorViewport(dialog,editBody,panel==="edit");
   const feedback=useRef<HTMLParagraphElement>(null);
   const {day,rows,editor,approved}=week;
+  const [newAds, clearUpdate]=useAnnouncementUpdate(day, !!slides && !preview);
   const [status,hint]=reviewState(week,currentDay);
   const ready=editor && day===currentDay && !approved && !!week.revision && rows.some(item=>item.phase==="start");
   const canApprove=ready && week.approver;
@@ -137,6 +140,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
         const result=await run(action==="save"?{...base,action,rows:next}:{...base,action});
         if ("error" in result) {handleError(result.error);return;}
         setWeek(result.data);
+        if (!preview) {clearUpdate();notifyAnnouncementUpdate(day);}
         setMessage(result.message==="adsApprovalRecorded"?undefined:result.message);
         dialog.current?.close();
         requestAnimationFrame(()=>document.getElementById("ads-status")?.scrollIntoView({block:"nearest"}));
@@ -266,12 +270,25 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
       <span>{t("adsChurchEvents")}</span>
       <ArrowUpRight size={18} aria-hidden />
     </a>
-    {slides && !preview && openStudio && !(approved && week.approvedAt) &&
-      <p id="approved-slides" role="status" className={ui.feedback}>{locale === "ko"
-        ? "이 주일의 광고가 확정되면 포스터 제작 스튜디오가 열립니다."
-        : "The poster studio opens once this Sunday’s announcements are approved."}</p>}
-    {slides && !preview && approved && week.approvedAt && (
-      <ApprovedSlides initiallyOpen={openStudio} teamArchive={teamArchive} key={week.day + ":" + week.revision} day={week.day} revision={week.revision} rows={week.rows} />
+    {newAds && <p role="status" className={ui.feedback}>{t("wwSheetChanged")}</p>}
+    {!panel && error && <p role="alert" className={ui.error}>{t(error)}</p>}
+    {slides && !preview && (week.revision > 0 || openStudio || newAds) && (
+      <ApprovedSlides initiallyOpen={openStudio} teamArchive={teamArchive} key={week.day}
+        day={day} revision={week.revision} rows={week.rows} confirmed={approved && !!week.approvedAt}
+        refreshing={pending} refresh={() => {
+          if (running.current || panel) return;
+          running.current=true;
+          start(async()=>{
+            try {
+              const latest=await readSlideSource(day);
+              if (!latest || latest.revision < week.revision) {handleError("adsOperationFailed");return;}
+              setError(undefined);
+              setMessage(latest.revision===week.revision ? "wwRefreshed" : undefined);
+              setWeek(latest);
+              clearUpdate();
+            } catch {handleError("adsOperationFailed");} finally { running.current=false; }
+          });
+        }} />
     )}
     {message && <p id="ads-result" role="status" className={ui.feedback}>{t(message)}</p>}
 

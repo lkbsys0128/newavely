@@ -194,7 +194,7 @@ function teamGuide(team: WorshipTeam, ministry: boolean) {
     : ["주일 선택", "날짜 옆 화살표로 확인할 주일을 고르세요.", "Select Sunday", "Use the arrows beside the date to choose a Sunday."], shortcuts[team]);
 }
 
-const scriptEditorTip: Tip = ["대본 작성", "광고 확정 후 ‘직접 작성’ 또는 ‘대본 편집’으로 문구와 순서를 바꿀 수 있어요. 광고 원본은 유지돼요. 초안을 저장한 뒤 공개하세요.", "For editors", "After approval, use Write manually or Edit script to change the wording and order without changing announcements. Save the draft, then publish."];
+const scriptEditorTip: Tip = ["대본 작성", "광고 초안으로 대본을 만들거나 직접 작성할 수 있어요. 수정한 대본을 저장하고 ‘최신 광고 확인’에서 바뀐 문단을 비교하세요. 공개는 광고 확정 후 가능합니다.", "For editors", "Start a script from draft announcements or write manually. Save before checking for changes. Compare paragraphs and publish after approval."];
 
 const musicEditorTip: Tip = ["콘티 편집", "지난 콘티에서 곡을 검색하고 날짜별 송폼을 골라 추가하세요. 초안을 저장한 뒤 확정할 수 있어요.", "For editors", "Find a song from past setlists and add the version you want. Save the draft before confirming."];
 
