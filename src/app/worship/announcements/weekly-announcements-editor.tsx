@@ -4,7 +4,7 @@ import { PageShare } from "@/components/prayer-share";
 
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
-import { ArrowLeft, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock3, ExternalLink, Files, PencilLine, Plus, X } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, CalendarCheck, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock3, ExternalLink, Files, PencilLine, Plus, X } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
 import type { AnnouncementRow, AnnouncementTemplate, ArchivedAnnouncement, WeekAnnouncements } from "@/lib/announcements";
 import { mergeAnnouncementTemplates, type AnnouncementArchive } from "@/lib/announcement-template-library";
@@ -207,6 +207,12 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
       </div>
       {headerAction}
     </section>
+    <a className={css.churchEvents} href="https://hyungjae.org/event/" target="_blank" rel="noopener noreferrer"
+      aria-label={`${t("adsChurchEvents")} · ${t("linksOpen")}`}>
+      <CalendarCheck size={19} aria-hidden />
+      <span>{t("adsChurchEvents")}</span>
+      <ArrowUpRight size={18} aria-hidden />
+    </a>
     {slides && !preview && approved && week.approvedAt && (
       <ApprovedSlides key={week.day + ":" + week.revision} day={week.day} revision={week.revision} />
     )}

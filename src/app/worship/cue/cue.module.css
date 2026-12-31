@@ -269,3 +269,58 @@
   .draftDialog { border-radius:0; }
   .draftPanel { height:100dvh; }
 }
+
+.focus:has(+ .mineNav) { margin-block-end:0; border-block-end:0; }
+.mineNav {
+  position:sticky;
+  top:61px;
+  z-index:5;
+  display:flex;
+  gap:4px;
+  align-items:center;
+  background:var(--bg);
+  /* Cover the timeline’s 7px side markers as they scroll past. */
+  margin-inline:-8px;
+  padding:6px 8px;
+  border-block:1px solid var(--line);
+}
+.mineNav + .legend { border-block-start:0; }
+.mineNav ~ .timeline .row { scroll-margin-top:calc(140px + env(safe-area-inset-top, 0px)); }
+.mineNav + .gaps { margin-block-start:12px; }
+.sheet .mineNav button {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-inline-size:44px;
+  min-block-size:44px;
+  padding:8px;
+  gap:3px;
+  font-size:.875rem;
+  font-weight:var(--font-weight-ui);
+  color:var(--ink);
+  white-space:nowrap;
+}
+.sheet .mineNav button:disabled { opacity:.44; }
+.sheet .mineNav .mineCurrent {
+  flex:1;
+  min-inline-size:0;
+  justify-content:flex-start;
+  gap:9px;
+  padding:4px 4px 4px 0;
+  text-align:start;
+  color:var(--gold);
+}
+.mineCurrent svg { flex:none; }
+.mineCurrent span { min-inline-size:0; }
+.mineCurrent small, .mineCurrent strong { display:block; overflow:hidden; text-overflow:ellipsis; }
+.mineCurrent small { color:var(--gold); font-weight:500; font-variant-numeric:tabular-nums; }
+.mineCurrent strong { color:var(--ink); font-size:.9375rem; line-height:1.45; font-weight:var(--font-weight-ui); }
+@media (max-width:760px) {
+  .mineNav { top:calc(var(--mobile-app-bar-height) + env(safe-area-inset-top, 0px)); }
+}
+@container (max-width: 330px) {
+  .mineNav button:not(.mineCurrent) span { display:none; }
+}
+@container (max-width: 440px) {
+  .mineNav:lang(en) button:not(.mineCurrent) span { display:none; }
+}

@@ -49,6 +49,18 @@ test("approval is unavailable outside the current service, for empty or incomple
   assert.doesNotMatch(recheck("section").text(),/adsShare/);
 });
 
+test("church events open separately from the weekly announcements and stay out of the list", () => {
+  for (const changes of [{}, { rows: [], revision: 0 }, { editor: false, approved: true }]) {
+    const page = render(changes);
+    const link = page('a[href="https://hyungjae.org/event/"]');
+    assert.equal(link.length, 1);
+    assert.equal(link.text(), "adsChurchEvents");
+    assert.equal(link.attr("target"), "_blank");
+    assert.equal(link.attr("rel"), "noopener noreferrer");
+    assert.equal(link.closest("ol, dialog, details").length, 0);
+  }
+});
+
 test("the weekly list links to templates with the selected Sunday", () => {
   const page = render({ day: "2026-12-20", editor: false });
   assert.equal(page('header a[href="/worship/announcements/templates?date=2026-12-20"]').text(), "adsTemplates");
