@@ -229,8 +229,34 @@ test("a cue edit is week-scoped, version-checked and shares the existing cue acc
     assert.equal((await save(10,{layout})).version,11);
     assert.deepEqual((await cue()).cueSettings.edits,{layout});
     assert.deepEqual({...await cue(),cueSettings:undefined},{...source,cueSettings:undefined});
+    await db.exec("reset role");
+    const viewMigration = read("db/154_worship_cue_views.sql");
+    assert.ok(schema.includes("\n-- 154_worship_cue_views.sql\n"+viewMigration.split("end $newavely_once$;")[1].trim()));
+    await db.exec(viewMigration);
+    for (const role of ["anon","authenticated","service_role"])
+      assert.equal(await scalar("has_function_privilege($1,'public.save_worship_cue_edits(date,integer,jsonb)','execute')",[role]),role==="authenticated");
+    await login(admin);
+    for (const views of [
+      {"person:Synthetic guest":{}}, {"role:admin":{}}, {"lead:unknown":{}}, {"role:music":{ guide:"Use guides instead" }},
+      {"role:host":{ marks:{cuePrayer:"other"} }}, {"lead:cuePrayer":{guide:"X".repeat(501)}},
+      {"role:host":{ marks:{unknown:"primary"} }}, {"role:host":{ marks:null }}, {"role:host":{admin:true}}
+    ]) await assert.rejects(save(11,{views}),/invalid_cue/);
+    const views = {
+      "role:music":{marks:{[custom.id]:"preparation",cuePraise:"none",cuePrayer:"primary"}},
+      "lead:cueWelcome":{guide:"Synthetic view note",marks:{cuePrayer:"preparation"}},
+    };
+    const edited = {layout, views};
+    assert.equal((await save(11,edited)).version,12);
+    assert.deepEqual((await cue()).cueSettings.edits,edited);
+    await assert.rejects(save(11,{views:{}}),/changed/);
+    await login(music);
+    assert.deepEqual((await cue()).cueSettings.edits,edited);
+    await assert.rejects(save(12,{views:{}}),/forbidden/);
+    await login(admin);
+    assert.deepEqual((await save(12,{layout})).edits,edited);
+    assert.deepEqual((await save(12,{layout,views:{}})).edits,{layout});
     const allAudits = await scalar("(select jsonb_agg(metadata) from public.audit_logs where action='worship.cue.save')");
-    assert.doesNotMatch(JSON.stringify(allAudits), /Synthetic handoff|Temporary cue|Synthetic guest|role:music/);
+    assert.doesNotMatch(JSON.stringify(allAudits), /Synthetic handoff|Temporary cue|Synthetic guest|role:music|Synthetic view note/);
   } finally {
     await db.close();
   }
@@ -246,6 +272,8 @@ test("the save action only sends valid, optional custom assignments through the 
   } })("src/app/worship/cue/actions.ts");
   const input = { day:"2026-12-13", version:1 };
   for (const edits of [
+    { views:{"role:admin":{}} }, { views:{"lead:cueWelcome":{marks:{ cuePraise:"anything" }}} },
+    { views:{"person:Guest":{}} }, { views:{"role:host":{marks:{ other:"primary" }}} },
     { layout:[{ ...custom, assignee:"role:admin" }] },
     { layout:[{ ...custom, assignee:"person: " }] },
     { rows:{ cuePrayer:{ assignee:"person:Guest" } } },

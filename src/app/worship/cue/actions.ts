@@ -3,7 +3,7 @@
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { isSunday } from "@/lib/weekly-worship";
 import { z } from "zod";
-import { cueCustomId, cueItemIds, cueLayoutLimit, validCueAssignee, type CueSettings, type CueSources } from "@/lib/worship-cue";
+import { cueMarks, validCueSlot, validCueViewKey, cueCustomId, cueItemIds, cueLayoutLimit, validCueAssignee, type CueSettings, type CueSources } from "@/lib/worship-cue";
 import { announcements } from "@/lib/worship-sources";
 import { worshipTaskProgress } from "@/lib/worship-progress";
 
@@ -59,6 +59,10 @@ const editsInput = z.object({
     time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
     rows: z.record(z.string().max(32), rowEdit).optional(),
     guides: z.record(z.string().max(32), z.string().trim().min(1).max(500)).optional(),
+    views: z.record(z.string().refine(validCueViewKey), z.object({
+      marks: z.record(z.string().refine(validCueSlot), z.enum(cueMarks)).optional(),
+      guide: z.string().trim().min(1).max(500).optional(),
+    }).strict()).optional(),
     removed: z.partialRecord(z.enum(cueItemIds), z.number().int().min(0).max(cueLayoutLimit + cueItemIds.length - 1)).optional(),
     layout: z.array(layoutItem).max(cueLayoutLimit)
       .refine(items => new Set(items.map(item => typeof item === "string" ? item : item.id)).size === items.length)

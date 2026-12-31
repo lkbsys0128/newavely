@@ -350,3 +350,23 @@
   .audio > div { grid-template-columns: minmax(0, 1fr); }
   .audio > div > :not(:first-child) { grid-column: 1; }
 }
+
+.viewChoice { display:flex; align-items:end; gap:8px; flex-wrap:wrap; }
+.viewChoice label { flex:1 1 12rem; }
+.viewChoice button:disabled { opacity:.55; cursor:default; }
+.viewGuide { margin-block:14px 16px; }
+.viewNote { font-size:.875rem; line-height:1.55; margin-block:8px 12px; color:var(--secondary-ink); }
+.editor .viewRow {
+  grid-template-columns:minmax(0,1fr) minmax(10rem, 44%);
+  align-items:center; column-gap:12px; padding-block:14px; border-top:1px solid var(--line);
+}
+.viewRow span { font-size:.9375rem; line-height:1.5; color:var(--ink); overflow-wrap:anywhere; }
+.viewRow time { display:block; font-size:.8125rem; color:var(--secondary-ink); font-variant-numeric:tabular-nums; }
+.viewRow[data-mark="primary"] span { color:var(--accent); font-weight:var(--font-weight-ui); }
+.editor .viewRow select { font-size:.875rem; }
+@container (max-width: 21rem) {
+  .editor .viewRow { grid-template-columns:minmax(0,1fr); }
+}
+@container (max-width: 36rem) {
+  .editor:lang(en) .viewRow { grid-template-columns:minmax(0,1fr); }
+}
