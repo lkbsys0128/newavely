@@ -23,6 +23,7 @@ export default async function HomePage() {
     today={data.today}
     edition={bulletin ? { date: bulletin.date, title: bulletin.title } : null}
     editionState={state}
+    recommendationSource={bulletin?.recommendation ?? null}
     events={events.length > 0 || (data.calendarEvents && state !== "unavailable") ? events : null}
     announcements={homeAnnouncements(bulletin, data.today)}
     notes={data.memberStatusMessages}

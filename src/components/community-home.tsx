@@ -12,6 +12,8 @@ import { MinistryWidgets, useHomeWidgets, WidgetSettings } from "@/components/ho
 import { useLanguage } from "@/components/language-provider";
 import { MemberStatusBoard } from "@/components/member-status-board";
 import { HomeScreenInstallGuide } from "@/components/member-space/navigation";
+import { HomeRecommendation } from "./home-recommendation";
+import { homeRecommendation, type RecommendationSource } from "@/lib/home-recommendation";
 import { WeeklyWave } from "./weekly-wave";
 import { BulletinLandscape } from "./bulletin-landscape";
 import { WaveLine } from "@/components/wave-line";
@@ -28,9 +30,10 @@ function subscribeToSeattleDate(onChange: () => void) {
 }
 
 export function CommunityHome({
-  today: initialDate, edition, editionState, events, announcements, notes, birthdays, showCommunity, widgets, bulletinHref = "/bulletin",
+  today: initialDate, edition, editionState, recommendationSource, events, announcements, notes, birthdays, showCommunity, widgets, bulletinHref = "/bulletin",
 }: {
   widgets: HomeWidgets;
+  recommendationSource?: RecommendationSource | null;
   bulletinHref?: string;
   today: string;
   edition: Pick<HomeBulletin, "date" | "title"> | null;
@@ -55,6 +58,9 @@ export function CommunityHome({
     () => initialDate,
   );
   useHomeDayRefresh(initialDate, today);
+  const recommendation = visible("recommendation") && today === initialDate && recommendationSource !== undefined
+    ? homeRecommendation(today, recommendationSource, showCommunity)
+    : null;
   const todayDate = new Date(`${today}T12:00:00Z`);
   const todayLabel = todayDate.toLocaleDateString(locale, { dateStyle: "full", timeZone: "UTC" });
   const todayWeekday = todayDate.toLocaleDateString(locale, { weekday: "long", timeZone: "UTC" });
@@ -98,6 +104,8 @@ export function CommunityHome({
         <HomeScreenInstallGuide />
 
         {edition && announcements.length > 0 && <WeeklyWave day={edition.date} items={announcements} bulletinHref={bulletinHref} />}
+
+        {recommendation && <HomeRecommendation item={recommendation} />}
 
         {(showAgenda || showBirthdays) && <div className={styles.dates} data-pair={showAgenda && showBirthdays}>
           {showAgenda && <section className={styles.agenda} aria-labelledby="home-agenda-title">

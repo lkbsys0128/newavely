@@ -1,0 +1,101 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { load } from "cheerio";
+import { appModuleLoader } from "./helpers/load-app-module.mjs";
+
+const app = appModuleLoader({ globals: { crypto: globalThis.crypto } });
+const { homeRecommendation } = app("src/lib/home-recommendation.ts");
+const { pacificCalendarToday } = app("src/lib/bulletin-calendar.ts");
+const source = { date: "2026-12-27", sharing: true, songs: true, apply: true, reflect: true };
+
+test("one suggestion follows Seattle calendar days, including year and daylight saving boundaries", () => {
+  for (const [date, kind, href] of [
+    ["2026-12-27", "worship", "/community?kind=worship"],
+    ["2026-12-28", "word", "/bulletin#sharing"],
+    ["2026-12-29", "songs", "/bulletin#songs"],
+    ["2026-12-30", "prayer", "/prayer"],
+    ["2026-12-31", "apply", "/bulletin#apply"],
+    ["2027-01-01", "reflect", "/bulletin#sharing"],
+    ["2027-01-02", "songs", "/bulletin#songs"],
+  ]) {
+    assert.deepEqual({ ...homeRecommendation(date, source, true) }, { kind, href });
+  }
+  for (const [date, midnight] of [["2027-03-14", "2027-03-15T07:00:00Z"], ["2027-11-07", "2027-11-08T08:00:00Z"]]) {
+    const at = time => homeRecommendation(pacificCalendarToday(new Date(time)), { ...source, date }, true);
+    assert.equal(at(Date.parse(midnight) - 1).kind, "worship");
+    assert.equal(at(midnight).kind, "word");
+  }
+});
+
+test("no stale, future, empty or disabled destinations and no meeting inferred from a bulletin", () => {
+  for (const date of ["2026-12-28", "2026-12-29", "2026-12-31", "2027-01-01", "2027-01-02"]) {
+    for (const input of [null, { ...source, date: "2026-12-20" }, { ...source, date: "2027-01-03" },
+      { date: source.date, sharing: false, songs: false, apply: false, reflect: false }]) {
+      assert.equal(homeRecommendation(date, input, true), null);
+    }
+  }
+  assert.equal(homeRecommendation("2026-12-27", source, false), null);
+  assert.equal(homeRecommendation("2026-12-31", source, false), null);
+  assert.equal(homeRecommendation("2026-12-30", null, false).href, "/prayer");
+  assert.equal(homeRecommendation("2026-12-32", source, true), null);
+});
+
+test("home eligibility is a public projection of reader-visible content, never copied text", () => {
+  const { projectHomeBulletin } = app("src/lib/community-home.ts");
+  const { emptyBulletinContent, newBulletinRow } = app("src/lib/bulletin-content.ts");
+  const content = emptyBulletinContent();
+  const snapshot = { published: true, event_date: source.date, content };
+  const worship = content.sections.find(section => section.title === "예배 순서");
+  const notes = content.sections.find(section => section.title === "말씀노트");
+  worship.rows.find(row => row.title === "경배와 찬양").body = "song marker";
+  notes.rows.push({ ...newBulletinRow("묵상하기"), body: "reflection marker" },
+    { ...newBulletinRow("적용하기"), body: "prompt marker" });
+  const draft = structuredClone(content);
+  const project = () => projectHomeBulletin({ ...snapshot, draft_content: draft });
+  assert.deepEqual({ ...project().recommendation }, source);
+  assert.doesNotMatch(JSON.stringify(project()), /marker/);
+  assert.equal(projectHomeBulletin({ ...snapshot, published: false }), null);
+  assert.equal(projectHomeBulletin({ ...snapshot, content: null, draft_content: draft }).recommendation, null);
+  worship.visible = false;
+  notes.visible = false;
+  const hidden = { date: source.date, sharing: false, songs: false, apply: false, reflect: false };
+  assert.deepEqual({ ...project().recommendation }, hidden);
+  notes.visible = true;
+  notes.rows = [{ ...newBulletinRow("English Sermon"), url: "https://example.com/", body: "link marker" },
+    { ...newBulletinRow("적용하기"), body: "  " }];
+  assert.deepEqual({ ...project().recommendation }, hidden);
+});
+
+test("the registered home offers one optional, localized link between news and the agenda", () => {
+  let locale = "ko";
+  const read = appModuleLoader({ mocks: {
+    "@/components/page-help-button": { TitleHelp: () => null },
+    "@/components/seasonal-greeting": { SeasonalGreeting: ({ children }) => children },
+    "@/components/dashboard-birthdays": { DashboardBirthdays: () => null },
+    "@/components/member-status-board": { MemberStatusBoard: () => null },
+    "@/components/member-space/navigation": { HomeScreenInstallGuide: () => createElement("div", { id: "install-test" }) },
+    "@/lib/rotations": { useRotations: () => null },
+    "next/navigation": { usePathname: () => "/", useRouter: () => ({}) },
+    "@/components/language-provider": { useLanguage: () => ({ locale, t: key => translate(locale, key) }) },
+  } });
+  const { translate } = read("src/lib/i18n.ts");
+  const { CommunityHome } = read("src/components/community-home.tsx");
+  const title = { ko: "예배", en: "Worship" };
+  const render = props => load(renderToStaticMarkup(createElement(CommunityHome, {
+    widgets: { memberId: "fixture", teams: [] }, today: "2026-12-31", edition: { date: source.date, title },
+    recommendationSource: source, editionState: "ready", notes: [], events: [], birthdays: null,
+    announcements: [{ id: "a", title, theme: "trip", status: "important" }], showCommunity: true, ...props,
+  })));
+  for (locale of ["ko", "en"]) {
+    const $ = render({});
+    const items = $('#install-test, main a[href="/bulletin#news"], main a[href="/bulletin#apply"], #home-agenda-title');
+    assert.deepEqual(items.map((_, el) => $(el).attr("id") || $(el).attr("href")).get(),
+      ["install-test", "/bulletin#news", "/bulletin#apply", "home-agenda-title"]);
+    assert.equal(items.eq(2).find("strong").text(), translate(locale, "homeRecommendationApply"));
+    assert.equal($("#home-options button[aria-pressed=true] span").filter((_, el) =>
+      $(el).text() === translate(locale, "homeRecommendation")).length, 1);
+    assert.equal(render({ showCommunity: false })('a[href="/bulletin#apply"]').length, 0);
+  }
+});
