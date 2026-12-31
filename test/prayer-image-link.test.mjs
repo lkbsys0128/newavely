@@ -6,7 +6,7 @@ const { isPrayerImageLink } = createPrayerModuleLoader()("src/lib/prayer-image-l
 
 test("mobile score viewer uses full viewport width and a separately scrolling image stage", () => {
   const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
-  assert.match(css, /\.prayer-score-dialog \{ inset: 0; margin: 0; width: 100%; height: 100dvh;/);
+  assert.match(css, /\.prayer-score-dialog \{ inset: 0; margin: 0; width: 100%; height: 100vh; height: 100dvh;/);
   assert.match(css, /grid-template-rows: auto auto minmax\(0, 1fr\)/);
   assert.match(css, /\.prayer-score-stage \{ min-width: 0; min-height: 0; height: 100%; \}/);
 });

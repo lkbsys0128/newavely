@@ -40,7 +40,7 @@ import { GroupBulkAssignment } from "@/components/group-bulk-assignment";
 import { PageActionDialog } from "./page-action-dialog";
 import { MemberBulkEdit } from "./member-bulk-edit";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useActionState, useEffect, useMemo, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
+import { useActionState, useEffect, useLayoutEffect, useMemo, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
 import {
   createAttendanceEvent,
   createCalendarEvent,
@@ -1031,6 +1031,30 @@ function calendarEventSortOrder(event: CalendarEventItem) {
   return 2;
 }
 
+// Keep roster editors in the browser's top layer, above the sticky header and dock.
+function ManagementDialog({ children, backdrop, panel, id, labelledBy, onDismiss }: {
+  children: ReactNode;
+  backdrop: string;
+  panel: string;
+  id?: string;
+  labelledBy: string;
+  onDismiss: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+
+  return <dialog ref={ref} className={`management-overlay ${backdrop}`} aria-labelledby={labelledBy}
+    onCancel={onDismiss} onClick={event => {
+      if (event.target === event.currentTarget) onDismiss();
+    }}>
+    <section id={id} className={panel}>{children}</section>
+  </dialog>;
+}
+
 export function MembersManager({ user, members, groups, attendanceEvents = [] }: AppDataProps) {
   const [memberDeleteOpen, setMemberDeleteOpen] = useState(false);
   const deleteMemberForm = useRef<HTMLFormElement>(null);
@@ -1413,25 +1437,13 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
           </div>
         </section>
 
-        {selectedMember ? (
-          <button
-            aria-label="멤버 상세 닫기"
-            className="member-detail-backdrop"
-            onClick={closeMemberDetail}
-            type="button"
-          />
-        ) : null}
-        <aside
-          aria-modal={selectedMember ? "true" : undefined}
-          className={`panel member-detail-modal ${selectedMember ? "open" : ""}`}
-          id="member-detail"
-          role={selectedMember ? "dialog" : undefined}
-        >
-          <div className="panel-heading">
-            <h2>멤버 상세</h2>
-            <EditorCloseButton onClick={closeMemberDetail} />
-          </div>
-          {selectedMember ? (
+        {selectedMember && (
+          <ManagementDialog id="member-detail" panel="panel member-detail-modal open" backdrop="member-detail-backdrop"
+            labelledBy="member-detail-title" onDismiss={closeMemberDetail}>
+            <div className="panel-heading">
+              <h2 id="member-detail-title">멤버 상세</h2>
+              <EditorCloseButton onClick={closeMemberDetail} />
+            </div>
             <div className="member-detail-ministry-summary">
               <span className="field-note">사역팀</span>
               <MemberMinistryLabels member={selectedMember} showEmpty />
@@ -1440,8 +1452,6 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
               {currentMember && <DeputyRoleControl key={selectedMember.id}
                 me={{ id: currentMember.id, role: user.role, name: user.name }} member={selectedMember} groups={groups}/>}
             </div>
-          ) : null}
-          {selectedMember ? (
             <EditableForm canEdit={canManageSelectedMember} busy={isUpdatingMember || isDeletingMember}
               menuActions={canDeleteSelectedMember ? <button type="button" className="danger-text-button" onClick={() => {
                 setMemberDeleteOpen(true);
@@ -1556,8 +1566,6 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
                 </button>
               </div>
             </EditableForm>
-          ) : null}
-          {selectedMember ? (
             <form
               action={deactivateMemberAction}
               className="single-action-form member-detail-actions"
@@ -1573,45 +1581,45 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
                 비활성화
               </button>
             </form>
-          ) : null}
-          {selectedMember?.status === "inactive" ? (
-            <form
-              action={reactivateMemberAction}
-              className="single-action-form member-detail-actions"
-              onSubmit={() => setMemberDetailMessageMemberId(selectedMember.id)}
-            >
-              <input name="id" type="hidden" value={selectedMember.id} />
-              {memberDetailMessageMemberId === selectedMember.id ? <ActionMessage state={reactivateMemberState} /> : null}
-              <button className="primary-button" type="submit" disabled={!canManageSelectedMember || isReactivatingMember}>
-                다시 활성화
-              </button>
-            </form>
-          ) : null}
-          {selectedMember && canDeleteSelectedMember && memberDeleteOpen ? (
-            <form
-              ref={deleteMemberForm}
-              action={deleteMemberAction}
-              className="danger-zone-form member-delete-zone"
-              onSubmit={() => setMemberDetailMessageMemberId(selectedMember.id)}
-            >
-              <input name="id" type="hidden" value={selectedMember.id} />
-              <div className="person-block">
-                <strong>완전 삭제</strong>
-                <span>삭제하면 이메일과 Google 연결 충돌은 사라지지만, 출석/돌봄/연결 요청 기록도 함께 정리됩니다.</span>
-              </div>
-              <label>
-                확인을 위해 멤버 이름 입력
-                <input name="confirmName" placeholder="예: 홍길동" />
-              </label>
-              <div className="member-delete-actions">
-                {memberDetailMessageMemberId === selectedMember.id ? <ActionMessage state={deleteMemberState} /> : null}
-                <button className="danger-button" type="submit" disabled={!canDeleteSelectedMember || isDeletingMember}>
-                  완전히 삭제
+            {selectedMember.status === "inactive" ? (
+              <form
+                action={reactivateMemberAction}
+                className="single-action-form member-detail-actions"
+                onSubmit={() => setMemberDetailMessageMemberId(selectedMember.id)}
+              >
+                <input name="id" type="hidden" value={selectedMember.id} />
+                {memberDetailMessageMemberId === selectedMember.id ? <ActionMessage state={reactivateMemberState} /> : null}
+                <button className="primary-button" type="submit" disabled={!canManageSelectedMember || isReactivatingMember}>
+                  다시 활성화
                 </button>
-              </div>
-            </form>
-          ) : null}
-        </aside>
+              </form>
+            ) : null}
+            {canDeleteSelectedMember && memberDeleteOpen ? (
+              <form
+                ref={deleteMemberForm}
+                action={deleteMemberAction}
+                className="danger-zone-form member-delete-zone"
+                onSubmit={() => setMemberDetailMessageMemberId(selectedMember.id)}
+              >
+                <input name="id" type="hidden" value={selectedMember.id} />
+                <div className="person-block">
+                  <strong>완전 삭제</strong>
+                  <span>삭제하면 이메일과 Google 연결 충돌은 사라지지만, 출석/돌봄/연결 요청 기록도 함께 정리됩니다.</span>
+                </div>
+                <label>
+                  확인을 위해 멤버 이름 입력
+                  <input name="confirmName" placeholder="예: 홍길동" />
+                </label>
+                <div className="member-delete-actions">
+                  {memberDetailMessageMemberId === selectedMember.id ? <ActionMessage state={deleteMemberState} /> : null}
+                  <button className="danger-button" type="submit" disabled={!canDeleteSelectedMember || isDeletingMember}>
+                    완전히 삭제
+                  </button>
+                </div>
+              </form>
+            ) : null}
+          </ManagementDialog>
+        )}
       </section>
       </PageView>
 
@@ -2480,118 +2488,111 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
       </PageView>
       </PageViews>
       {selectedApplicant ? (
-        <div className="confirm-modal-backdrop" role="presentation" onClick={() => setSelectedApplicantId(null)}>
-          <section
-            aria-labelledby="new-family-modal-title"
-            aria-modal="true"
-            className="confirm-modal new-family-management-modal"
-            role="dialog"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="panel-heading">
-              <div>
-                <p className="eyebrow">새가족 관리</p>
-                <h2 id="new-family-modal-title">{selectedApplicant.name}</h2>
-                {selectedSubmittedDate ? <p className="meta">{selectedSubmittedDate}</p> : null}
-              </div>
-              <EditorCloseButton onClick={() => setSelectedApplicantId(null)} />
+        <ManagementDialog backdrop="confirm-modal-backdrop" panel="confirm-modal new-family-management-modal"
+          labelledBy="new-family-modal-title" onDismiss={() => setSelectedApplicantId(null)}>
+          <div className="panel-heading">
+            <div>
+              <p className="eyebrow">새가족 관리</p>
+              <h2 id="new-family-modal-title">{selectedApplicant.name}</h2>
+              {selectedSubmittedDate ? <p className="meta">{selectedSubmittedDate}</p> : null}
             </div>
+            <EditorCloseButton onClick={() => setSelectedApplicantId(null)} />
+          </div>
 
-            <NewFamilyApplicantDetails applicant={selectedApplicant} expectedGroup={selectedExpectedGroup} />
+          <NewFamilyApplicantDetails applicant={selectedApplicant} expectedGroup={selectedExpectedGroup} />
 
-            <EditableForm busy={isUpdating} action={updateAction} className="new-family-side-form" key={`update-${selectedApplicant.id}`}>
-              <input name="id" type="hidden" value={selectedApplicant.id} />
-              <label>
-                상태
-                <select
-                  name="status"
-                  value={selectedStatusDraft}
-                  onChange={(event) => setStatusDraft({ source: statusDraftSource, value: event.target.value as NewFamilyApplicant["status"] })}
-                >
-                  {newFamilyStatusOrder.map((status) => (
-                    <option key={status} value={status}>
-                      {t(newFamilyStatusLabels[status])}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                예정 순
-                <select name="expectedGroup" defaultValue={selectedApplicant.expectedGroup}>
-                  <option value="">
-                    {selectedExpectedGroup ? `시트 값 사용 (${selectedExpectedGroup})` : "미입력"}
+          <EditableForm busy={isUpdating} action={updateAction} className="new-family-side-form" key={`update-${selectedApplicant.id}`}>
+            <input name="id" type="hidden" value={selectedApplicant.id} />
+            <label>
+              상태
+              <select
+                name="status"
+                value={selectedStatusDraft}
+                onChange={(event) => setStatusDraft({ source: statusDraftSource, value: event.target.value as NewFamilyApplicant["status"] })}
+              >
+                {newFamilyStatusOrder.map((status) => (
+                  <option key={status} value={status}>
+                    {t(newFamilyStatusLabels[status])}
                   </option>
-                  {selectedApplicant.expectedGroup && !selectedManualExpectedGroupIsExisting ? (
-                    <option value={selectedApplicant.expectedGroup}>{selectedApplicant.expectedGroup}</option>
-                  ) : null}
-                  {groups.map((group) => (
-                    <option key={group.id} value={group.name}>
-                      {group.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                메모
-                <textarea name="memo" defaultValue={selectedApplicant.memo} placeholder="연락/수료 진행 메모" rows={4} />
-              </label>
-              {shouldGuideToMemberCreation ? (
-                <div className="inline-help-panel success">
-                  <strong>수료/등록은 멤버 로스터 등록으로 완료됩니다</strong>
-                  <span>아래 정보를 확인하고 멤버로 등록하면 새가족 상태도 자동으로 수료/등록 처리됩니다.</span>
-                </div>
-              ) : null}
-              <button className="secondary-button" type="submit" disabled={isUpdating || Boolean(shouldGuideToMemberCreation)}>
-                {shouldGuideToMemberCreation ? "아래에서 멤버로 등록" : "상태 저장"}
-              </button>
-            </EditableForm>
-
-            <form
-              action={convertAction}
-              className={`new-family-side-form new-family-conversion-form ${shouldGuideToMemberCreation ? "is-suggested" : ""}`}
-              key={`convert-${selectedApplicant.id}-${defaultConvertGroupId}`}
-            >
-              <input name="id" type="hidden" value={selectedApplicant.id} />
-              <div className="conversion-preview">
-                <strong>멤버 로스터 등록</strong>
-                <span>
-                  이름, 이메일, 연락처, 주소, 세례/등록, 예정 순 정보가 가능한 만큼 자동 기입됩니다.
-                </span>
+                ))}
+              </select>
+            </label>
+            <label>
+              예정 순
+              <select name="expectedGroup" defaultValue={selectedApplicant.expectedGroup}>
+                <option value="">
+                  {selectedExpectedGroup ? `시트 값 사용 (${selectedExpectedGroup})` : "미입력"}
+                </option>
+                {selectedApplicant.expectedGroup && !selectedManualExpectedGroupIsExisting ? (
+                  <option value={selectedApplicant.expectedGroup}>{selectedApplicant.expectedGroup}</option>
+                ) : null}
+                {groups.map((group) => (
+                  <option key={group.id} value={group.name}>
+                    {group.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              메모
+              <textarea name="memo" defaultValue={selectedApplicant.memo} placeholder="연락/수료 진행 메모" rows={4} />
+            </label>
+            {shouldGuideToMemberCreation ? (
+              <div className="inline-help-panel success">
+                <strong>수료/등록은 멤버 로스터 등록으로 완료됩니다</strong>
+                <span>아래 정보를 확인하고 멤버로 등록하면 새가족 상태도 자동으로 수료/등록 처리됩니다.</span>
               </div>
-              <label>
-                등록할 순
-                <select name="groupId" defaultValue={defaultConvertGroupId}>
-                  <option value="">미배정</option>
-                  {groups.map((group) => (
-                    <option key={group.id} value={group.id}>
-                      {group.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <p className="meta">등록할 순을 선택하면 활동 상태로 등록됩니다. 미배정으로 등록하면 첫 순 배정 때 활동으로 전환됩니다.</p>
-              <button className="primary-button" type="submit" disabled={isConverting || Boolean(selectedApplicant.convertedMemberId)}>
-                {selectedApplicant.convertedMemberId ? "등록 완료" : "멤버로 등록"}
-              </button>
-            </form>
-
-            {Object.entries(selectedApplicant.sourceData).filter(([, value]) => String(value ?? "").trim()).length > 0 ? (
-              <details className="new-family-raw">
-                <summary>원본 응답 보기</summary>
-                <dl>
-                  {Object.entries(selectedApplicant.sourceData)
-                    .filter(([, value]) => String(value ?? "").trim())
-                    .map(([key, value]) => (
-                      <div key={key}>
-                        <dt>{key}</dt>
-                        <dd>{String(value)}</dd>
-                      </div>
-                    ))}
-                </dl>
-              </details>
             ) : null}
-          </section>
-        </div>
+            <button className="secondary-button" type="submit" disabled={isUpdating || Boolean(shouldGuideToMemberCreation)}>
+              {shouldGuideToMemberCreation ? "아래에서 멤버로 등록" : "상태 저장"}
+            </button>
+          </EditableForm>
+
+          <form
+            action={convertAction}
+            className={`new-family-side-form new-family-conversion-form ${shouldGuideToMemberCreation ? "is-suggested" : ""}`}
+            key={`convert-${selectedApplicant.id}-${defaultConvertGroupId}`}
+          >
+            <input name="id" type="hidden" value={selectedApplicant.id} />
+            <div className="conversion-preview">
+              <strong>멤버 로스터 등록</strong>
+              <span>
+                이름, 이메일, 연락처, 주소, 세례/등록, 예정 순 정보가 가능한 만큼 자동 기입됩니다.
+              </span>
+            </div>
+            <label>
+              등록할 순
+              <select name="groupId" defaultValue={defaultConvertGroupId}>
+                <option value="">미배정</option>
+                {groups.map((group) => (
+                  <option key={group.id} value={group.id}>
+                    {group.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="meta">등록할 순을 선택하면 활동 상태로 등록됩니다. 미배정으로 등록하면 첫 순 배정 때 활동으로 전환됩니다.</p>
+            <button className="primary-button" type="submit" disabled={isConverting || Boolean(selectedApplicant.convertedMemberId)}>
+              {selectedApplicant.convertedMemberId ? "등록 완료" : "멤버로 등록"}
+            </button>
+          </form>
+
+          {Object.entries(selectedApplicant.sourceData).filter(([, value]) => String(value ?? "").trim()).length > 0 ? (
+            <details className="new-family-raw">
+              <summary>원본 응답 보기</summary>
+              <dl>
+                {Object.entries(selectedApplicant.sourceData)
+                  .filter(([, value]) => String(value ?? "").trim())
+                  .map(([key, value]) => (
+                    <div key={key}>
+                      <dt>{key}</dt>
+                      <dd>{String(value)}</dd>
+                    </div>
+                  ))}
+              </dl>
+            </details>
+          ) : null}
+        </ManagementDialog>
       ) : null}
       <ActionMessage state={updateState} />
       <ActionMessage state={convertState} />
