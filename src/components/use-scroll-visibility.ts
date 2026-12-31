@@ -42,11 +42,13 @@ export function useScrollVisibility(ref: RefObject<HTMLElement | null>, route: s
     configure();
     media.addEventListener("change", configure);
     window.addEventListener("pageshow", show);
+    window.addEventListener("newavely:keyboard-closed", show);
     control.addEventListener("focusin", show);
     return () => {
       media.removeEventListener("change", configure);
       window.removeEventListener("scroll", scroll);
       window.removeEventListener("pageshow", show);
+      window.removeEventListener("newavely:keyboard-closed", show);
       control.removeEventListener("focusin", show);
     };
   }, [ref, route, query]);

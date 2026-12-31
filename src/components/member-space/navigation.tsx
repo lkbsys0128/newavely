@@ -19,29 +19,31 @@ export function BottomNav() {
   useScrollVisibility(dockRef, path, "(max-width: 760px) and (min-height: 501px)");
   if (path === "/role-lab" || path === "/worship/preview") return null;
   return (
-    <nav ref={dockRef} lang={locale} className="mx-bottom" aria-label={t("mxCommunity")}>
-      {(
-        [
-          ["/", "mxHome", House],
-          ["/bulletin", "mxBulletin", BookOpen],
-          ["/community", "mxCommunity", Users],
-          ["/space", "mxSpace", UserRound],
-        ] as const
-      ).map(([href, label, Icon]) => (
-        <Link
-          key={href}
-          href={href}
-          prefetch={false}
-          aria-label={t(label)}
-          aria-current={
-            path === href || (href !== "/" && path.startsWith(href + "/")) ? "page" : undefined
-          }
-        >
-          <Icon size={20} aria-hidden />
-          <span>{t(label)}</span>
-        </Link>
-      ))}
-    </nav>
+    <div className="mx-dock-space">
+      <nav ref={dockRef} lang={locale} className="mx-bottom" aria-label={t("mxCommunity")}>
+        {(
+          [
+            ["/", "mxHome", House],
+            ["/bulletin", "mxBulletin", BookOpen],
+            ["/community", "mxCommunity", Users],
+            ["/space", "mxSpace", UserRound],
+          ] as const
+        ).map(([href, label, Icon]) => (
+          <Link
+            key={href}
+            href={href}
+            prefetch={false}
+            aria-label={t(label)}
+            aria-current={
+              path === href || (href !== "/" && path.startsWith(href + "/")) ? "page" : undefined
+            }
+          >
+            <Icon size={20} aria-hidden />
+            <span>{t(label)}</span>
+          </Link>
+        ))}
+      </nav>
+    </div>
   );
 }
 
