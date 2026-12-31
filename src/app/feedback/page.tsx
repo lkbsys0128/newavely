@@ -4,7 +4,8 @@ import { getAppPageData } from "@/lib/app-page-data";
 
 export const dynamic = "force-dynamic";
 
-export default async function FeedbackPage() {
+export default async function FeedbackPage({searchParams}: {searchParams:Promise<{skill?:string}>}) {
+  const {skill}=await searchParams;
   const data = await getAppPageData({ page: "feedback" });
 
   return (
@@ -12,6 +13,7 @@ export default async function FeedbackPage() {
       {(readyData) => (
         <FeedbackPageContent
           user={readyData.user}
+          hostSkillRequest={skill==="host"}
           adminFeedbackMessages={readyData.feedbackInbox}
         />
       )}

@@ -217,7 +217,7 @@ export function draftFromAnnouncements(rows:Notice[], host:Host, scope:Scope, pr
   // A partial opening refresh must not alter the closing text or its metadata.
   const fields=scope==="start" ? host : {...host,range:"",prayer:confirmed && host.closing && rows.some(isPrayerCue),...(host.closing ? roster :
     {birthdays:"",guests:"",graduates:"",readers:""})};
-  const text=composeScript(notices,fields,scope,previous);
+  const text=composeScript(confirmed ? notices : notices.filter(row=>!isPrayerCue(row)),fields,scope,previous);
   const canRetain=scope==="all" && !!previous && !scriptIssue(fields,previous,rows);
   return {text,host:fields,canRetain};
 }

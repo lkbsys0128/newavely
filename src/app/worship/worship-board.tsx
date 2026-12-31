@@ -493,7 +493,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
         else setWeek(current => ({ ...current, tasks: { ...current.tasks, music } }));
       }} />}
     {hostPage && <section className={`${css.panel} ${css.hostPage}`}>
-      {editor && isCurrent && open==="script" && <div className={css.hostToolbar}>
+      {editor && isCurrent && open==="script" && <div className={css.scriptSourceBar}>
         <span role="status">{newAds ? t("wwSheetChanged") : adsConfirmed(week) ? t("wwApproved") : t(week.canImport ? "mcParallel" : "mcDraftOnly")}</span>
         <button type="button" className={css.hostAction} disabled={busy || !scriptClean} onClick={()=>change()}>
           {t("mcRefreshAds")}

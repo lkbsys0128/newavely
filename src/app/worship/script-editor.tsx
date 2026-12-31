@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
-import { AiSkillGuide } from "@/components/ai-skill-guide";
+import { FilePenLine, Save, Send, ClipboardCheck } from "lucide-react";
 import type { MessageKey } from "@/lib/i18n";
 import type { Revision, Update, Week } from "@/lib/weekly-worship";
 import { adsConfirmed, canDraftFromSheet, canPrepareScript, scriptSource, type Notice } from "@/lib/worship-materials";
@@ -60,7 +60,7 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
     if (window.confirm(t(manualReview?"mcReviewRelease":host.manual?"mcManualRelease":"mcRelease"))) {
       publish(manualReview?"manualReview":"standard");
     }
-  }}>{t(manualReview?(editing?"mcReviewPublish":"mcPublishAsIs"):clean && draft.state==="review"?"mcPublish":"mcSaveAndPublish")}</button>;
+  }}><Send size={16} aria-hidden/>{t(manualReview?(editing?"mcReviewPublish":"mcPublishAsIs"):clean && draft.state==="review"?"mcPublish":"mcSaveAndPublish")}</button>;
   const problem=position && splitScript(text)[position.phase].filter(isItem)[position.number-1]?.split("\n")[0];
   useEffect(()=>{
     if (error) feedbackRef.current?.scrollIntoView({block:"nearest"});
@@ -102,7 +102,7 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
     finally {setBusy(false);}
   }
 
-  const writer=approved && <ScriptWriter dirty={!clean} onOverwrite={onOverwrite} sample={sample}
+  const writer=editable && week.canImport && canPrepareScript(week) && <ScriptWriter dirty={!clean} onOverwrite={onOverwrite} sample={sample}
     week={week} preview={rows} busy={busy} setBusy={setBusy} previous={text} stale={stale}
     apply={(next,value,fields)=>{refreshBasis(next);edit(value,fields);setEditing(false);}}/>;
   const refreshNeeded=error && ["wwChanged","wwCheckAds","wwSheetChanged","wwConflict"].includes(error);
@@ -156,21 +156,25 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
   </div>;
 
   return <div className={css.hostEditor} ref={top} tabIndex={-1}>
-    <div className={css.hostToolbar}>
-      <span>{t(clean?"mcSavedDraft":"mcUnsaved")}</span>
+    <div className={css.scriptDocumentToolbar}>
+      <div className={css.scriptDocumentStatus}>
+        <ClipboardCheck size={19} aria-hidden/><div><strong>{t(clean?"mcSavedDraft":"mcUnsaved")}</strong>
+          <small>{t(approved?"mcReadyToReview":"mcDraftAiStatus")}</small></div>
+      </div>
+      <div className={css.scriptDocumentActions}>
       {approved && <CopyScript text={text}/>}
-      <button type="button" className={css.hostAction} onClick={begin}>{t("mcEdit")}</button>
-      {!clean && <button type="button" className={ready?css.hostAction:css.save} onClick={save}>{t("mcSave")}</button>}
+      <button type="button" className={css.hostAction} onClick={begin}><FilePenLine size={16} aria-hidden/>{t("mcEdit")}</button>
+      {!clean && <button type="button" className={ready?css.hostAction:css.save} onClick={save}><Save size={16} aria-hidden/>{t("mcSave")}</button>}
       {publishButton}
+      </div>
     </div>
     {feedback}
     {!week.canImport && <p>{t("mcDraftOnly")}</p>}
-    {!approved && clean && canPrepareScript(week) && <WeeklyScript ai={null} week={week} draft={draft} current={current} preview={rows}
+    {!approved && clean && canPrepareScript(week) && <WeeklyScript ai={writer} week={week} draft={draft} current={current} preview={rows}
       reload={reload} edit={reading=>edit(reading.text,reading.host)} compare={setProposal}/>}
-    {approved && <details className={css.regenerate}>
+    {(approved || (!approved && !clean && writer)) && <details className={css.regenerate}>
       <summary>{t("mcRegenerate")}</summary>
       {writer}
-      <AiSkillGuide kind="host"/>
     </details>}
     <ScriptText text={text}/>
     {week.tasks.script?.script && <details className={css.materialTools}

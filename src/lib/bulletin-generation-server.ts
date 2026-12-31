@@ -59,7 +59,7 @@ export async function rewriteWorshipItem(input: unknown) {
   return schema.parse(result.raw);
 }
 
-export async function generateWorshipScript(input:ScriptInput,retry?:"items"|"greeting") {
+export async function generateWorshipScript(input:ScriptInput,retry?:"items"|"greeting",stage:"confirmed"|"draft"="confirmed") {
   const config=credentials();
   const skill=await readFile(join(process.cwd(),"agent/newavely-worship-host/SKILL.md"),"utf8");
   const schema=z.object({
@@ -74,7 +74,8 @@ export async function generateWorshipScript(input:ScriptInput,retry?:"items"|"gr
     "확실하지 않은 항목만 warnings에 사유를 적습니다. 다른 광고의 정보를 섞지 않습니다.";
   const correction=retry ? "\n원본 대조를 통과하지 못한 부분만 다시 작성합니다. 주어진 id만 사용하고 원본의 시간·장소 표현을 보존하세요. " +
     (retry==="items" ? "greeting은 빈 문자열로 두세요." : "새로운 회중 인사도 작성하세요.") : "";
-  const result=await structuredResponse(config,"worship_script",schema,{kind:"script",...input},8200,instructions+correction,
+  const mode=stage==="draft" ? "\n미확정 광고의 비공개 초안입니다. 전달된 일반 항목만 작성하고 명단·기도·누락된 정보를 추측하지 마세요. 공개 또는 확정된 것으로 표현하지 마세요." : "";
+  const result=await structuredResponse(config,"worship_script",schema,{kind:"script",...input},8200,instructions+mode+correction,
     retry ? 35000 : 110000);
   return schema.parse(result.raw);
 }
