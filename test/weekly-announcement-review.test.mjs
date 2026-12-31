@@ -63,7 +63,10 @@ test("weekly announcements group mixed rows by phase, retain category and restar
   assert.deepEqual(sections.find("summary > span[aria-hidden]").map((_, el) => page(el).text()).get(),
     ["01","02","01","02","01"]);
   assert.equal(sections.find("summary small").text(), "모임");
-  assert.equal(sections.eq(1).find("button").first().attr("aria-label"), "adsEdit · adsPhaseEnd 1 · 0");
+  assert.deepEqual(sections.find('button[aria-haspopup="dialog"]').map((_, el) => page(el).attr("aria-label")).get(),
+    ["adsReorder · adsPhaseStart", "adsReorder · adsPhaseEnd"]);
+  assert.equal(render({ rows, editor: false })('section[aria-labelledby^="ads-phase-"] button').length, 0);
+  assert.equal(sections.eq(1).find("li button").first().attr("aria-label"), "adsEdit · adsPhaseEnd 1 · 0");
   assert.equal(render({ rows: [] })("h3").length, 0);
   assert.equal(render({ rows: [rows[0]], editor: false })("h3").text(), "adsPhaseEnd adsOne");
 });

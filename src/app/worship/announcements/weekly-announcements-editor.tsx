@@ -4,7 +4,7 @@ import { PageShare } from "@/components/prayer-share";
 
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, CalendarCheck, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock3, ExternalLink, Files, PencilLine, Plus, X } from "lucide-react";
+import { ArrowDownUp, ArrowLeft, ArrowUpRight, CalendarCheck, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock3, ExternalLink, Files, PencilLine, Plus, X } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
 import type { AnnouncementRow, AnnouncementTemplate, ArchivedAnnouncement, WeekAnnouncements } from "@/lib/announcements";
 import { mergeAnnouncementTemplates, type AnnouncementArchive } from "@/lib/announcement-template-library";
@@ -20,12 +20,13 @@ import { isGraduationTitle, withGraduationNames } from "@/lib/new-family-graduat
 import { readAnnouncementGraduates } from "./graduation-action";
 import { AnnouncementFields, emptyAnnouncement, phaseLabels } from "./announcement-fields";
 import { ApprovedSlides } from "./approved-slides";
+import { AnnouncementOrder } from "./announcement-order";
 import { AnnouncementListEntry } from "./announcement-list-entry";
 import { useEditorViewport } from "./use-editor-viewport";
 import ui from "./announcement-ui.module.css";
 import css from "./weekly-review.module.css";
 
-type Panel = "approve" | "import" | "edit" | "remove" | "date" | "copy";
+type Panel = "approve" | "import" | "edit" | "remove" | "date" | "copy" | "order";
 type Props = {
   slides?: boolean;
   openStudio?: boolean;
@@ -66,6 +67,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
   const [graduatesLoaded,setGraduatesLoaded]=useState(false);
   const [index,setIndex]=useState(0);
   const [row,setRow]=useState<AnnouncementRow>(emptyAnnouncement);
+  const [order,setOrder]=useState<number[]>([]);
   const [selectedPosition,setSelectedPosition]=useState<number>();
   const [pending,start]=useTransition();
   const running=useRef(false);
@@ -95,7 +97,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
   const changed=panel==="edit" && (adding || converted || position!==index || JSON.stringify(row)!==JSON.stringify(rows[index]));
   const label:Record<Panel,MessageKey>={
     approve:"adsConfirmTitle",import:rows.length?"adsImportTitle":"adsImport",date:"adsServiceDate",
-    edit:adding?"adsNew":"adsNoticeEdit",remove:"adsDeleteQuestion",copy:"adsUseApp",
+    order:"adsReorder",edit:adding?"adsNew":"adsNoticeEdit",remove:"adsDeleteQuestion",copy:"adsUseApp",
   };
 
   function changeRow(next: AnnouncementRow) {
@@ -108,6 +110,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
     setIndex(at); setSelectedPosition(undefined); setRow(rows[at] ?? emptyAnnouncement);
     setQuery(""); setAppliedQuery(""); setTemplates(undefined);
     setSelectedArchive(undefined); setArchiveReviewed(false); setGraduatesLoaded(false);
+    if (next==="order") setOrder(announcementPositions(rows,at,rows[at].phase));
     setPanel(next);
     dialog.current?.showModal();
     requestAnimationFrame(()=>{
@@ -197,6 +200,13 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
   function saveItem() {
     if (selectedArchive && !archiveReviewed) return;
     commit("save",placeAnnouncement(rows,index,row,position));
+  }
+
+  function saveOrder() {
+    // The source sheet can interleave sections. Only replace this section’s slots.
+    const next = [...rows];
+    positions.forEach((slot, i) => { next[slot] = rows[order[i]]; });
+    commit("save",next);
   }
 
   const draftWarning=<>
@@ -294,7 +304,13 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
         if (!items.length) return null;
         const title = t(phaseLabels[phase]);
         return <section key={phase} className={css.phase} aria-labelledby={`ads-phase-${phase}`}>
-          <h3 id={`ads-phase-${phase}`}>{title} <small>{itemCount(items.length)}</small></h3>
+          <div className={css.phaseHeader}>
+            <h3 id={`ads-phase-${phase}`}>{title} <small>{itemCount(items.length)}</small></h3>
+            {editor && items.length > 1 && <button type="button" className={ui.textAction} aria-haspopup="dialog"
+              aria-label={`${t("adsReorder")} · ${title}`} onClick={() => open("order",items[0].sourceIndex)}>
+              <ArrowDownUp size={16} aria-hidden />{t("adsReorder")}
+            </button>}
+          </div>
           <ol className={ui.list}>
             {items.map(({item,sourceIndex}, i) => <AnnouncementListEntry key={sourceIndex} row={item} number={i + 1} meta={item.category}>
               {editor && <button type="button" className={ui.iconAction} title={t("adsEdit")}
@@ -311,13 +327,27 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
       {canApprove && rows.length > 2 && <div className={css.footer}>{serviceSummary}{approveButton}</div>}
     </section>
 
-    <dialog ref={dialog} className={ui.dialog} data-editing={panel==="edit" || undefined} aria-labelledby="ads-dialog-title"
+    <dialog ref={dialog} className={ui.dialog} data-ordering={panel==="order" || undefined} data-editing={panel==="edit" || undefined} aria-labelledby="ads-dialog-title"
       onCancel={e=>{if (running.current) e.preventDefault();}} onClose={()=>setPanel(undefined)}>
       {panel && <>
-        <header><h2 id="ads-dialog-title" tabIndex={-1}>{t(label[panel])}</h2>
+        <header><h2 id="ads-dialog-title" tabIndex={-1}>{panel==="order" && t(phaseLabels[row.phase])+" · "}{t(label[panel])}</h2>
           <button type="button" className={ui.iconAction} aria-label={t("adsClose")} disabled={pending} onClick={()=>dialog.current?.close()}><X size={21} aria-hidden/></button>
         </header>
-        {panel==="date" ? <form onSubmit={e=>{
+        {panel==="order" ? <>
+          <div className={css.editBody}>
+            <p className={css.meta}>{t("adsOrderHint")}</p>
+            {draftWarning}
+            <AnnouncementOrder rows={rows} order={order} disabled={pending} onChange={setOrder} />
+            {panelFeedback}
+          </div>
+          <div className={`${ui.dialogActions} ${css.editActions}`}>
+            {cancel}
+            <button type="button" className={ui.action} onClick={saveOrder}
+              disabled={pending || order.every((id,i) => positions[i]===id)}>
+              <span className={ui.buttonLabel}>{t("adsSaveOrder")}</span>
+            </button>
+          </div>
+        </> : panel==="date" ? <form onSubmit={e=>{
           e.preventDefault();
           const selected=String(new FormData(e.currentTarget).get("date"));
           if (!isSunday(selected) || selected>maxDay) {handleError("adsPickSunday");return;}
@@ -411,7 +441,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
             </div>
           </>}
         </>}
-        {panel!=="edit" && panelFeedback}
+        {panel!=="edit" && panel!=="order" && panelFeedback}
       </>}
     </dialog>
   </div>;
