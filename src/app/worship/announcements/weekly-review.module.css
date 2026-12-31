@@ -137,7 +137,7 @@
 .audio label small { margin-inline-start: auto; }
 .audio > small { display: block; margin-block-start: 4px; }
 
-/* Only the add/edit panel needs a persistent action row. */
+/* The keyboard-aware add/edit panel tracks the visual viewport. */
 .workspace dialog[open][data-editing] {
   --inset: max(18px, env(safe-area-inset-top), env(safe-area-inset-bottom));
   display: grid;
@@ -217,13 +217,29 @@
 .phaseHeader { display: flex; align-items: center; gap: 0 6px; flex-wrap: wrap; }
 .phaseHeader h3 { flex: 1 0 auto; max-width: 100%; flex-wrap: wrap; padding-block-end: 0; }
 .phaseHeader button { margin-inline-start: auto; }
+/* Let the list size the dialog, then shrink only the list on short screens.
+   A flexible grid track can collapse during rotation on older Chrome and WebKit. */
 .workspace dialog[open][data-ordering] {
-  display: grid;
-  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
-  max-height: calc(100vh - 32px);
-  max-height: calc(100dvh - 32px);
+  --edge: 16px;
+  --above: max(var(--edge), env(safe-area-inset-top));
+  --below: max(var(--edge), env(safe-area-inset-bottom));
+  --side: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
+  display: flex;
+  flex-direction: column;
+  inset: var(--above) 0 var(--below);
+  width: min(34rem, calc(100% - 2 * var(--side)));
+  height: fit-content;
+  max-height: calc(100vh - var(--above) - var(--below));
   overflow: hidden;
 }
+/* A calc() with variables defers unit validation, so guard dvh explicitly. */
+@supports (height: 100dvh) {
+  .workspace dialog[open][data-ordering] {
+    max-height: calc(100dvh - var(--above) - var(--below));
+  }
+}
+.workspace [data-ordering] > :is(header, .editActions) { flex: none; }
+.workspace [data-ordering] .editBody { min-height: 0; }
 .orderRow {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) 44px 44px;
@@ -246,9 +262,8 @@
 }
 @media (max-height: 400px) {
   .workspace dialog[open][data-ordering] {
+    --edge: 6px;
     padding-block: 4px 8px;
-    max-height: calc(100vh - 12px);
-    max-height: calc(100dvh - 12px);
   }
   .workspace [data-ordering] > header { padding-block-end: 0; }
   .workspace [data-ordering] .editActions { margin-block-start: 4px; padding-block-start: 6px; }
