@@ -37,6 +37,8 @@ import attendanceCss from "@/components/attendance-overview.module.css";
 import { completedAttendanceRange, type AttendanceFollowupDetails } from "@/lib/attendance-followup";
 import { attendanceRangeThroughToday, attendancePresetRange, buildDailyGroupAttendance, filterDailyAttendance, inAttendanceRange, type AttendanceRange } from "@/lib/attendance-trend";
 import { GroupBulkAssignment } from "@/components/group-bulk-assignment";
+import { PageActionDialog } from "./page-action-dialog";
+import { MemberBulkEdit } from "./member-bulk-edit";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useActionState, useEffect, useMemo, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
 import {
@@ -1324,6 +1326,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
         <section className="panel wide" id="member-list">
         <div className="panel-heading roster-heading" lang={locale}>
           <h2>{t("viewRoster")} <span>{filteredMembers.length}{locale === "ko" ? "명" : ""}</span></h2>
+          {canManageRoles && <MemberBulkEdit members={filteredMembers} groups={groups} />}
           <label className="toggle-field roster-inactive-filter"><input type="checkbox" checked={showInactive} onChange={(event) => setShowInactive(event.target.checked)} />{t("memberIncludeInactive")}</label>
         </div>
         <div className="table-wrap">
@@ -1905,42 +1908,6 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
   );
 }
 
-function PageActionDialog({ title, pending = false, onClose, children }: {
-  title: string;
-  pending?: boolean;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  const { locale } = useLanguage();
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const element = dialog.current;
-    element?.showModal();
-    return () => element?.close();
-  }, []);
-  function close() {
-    if (!pending) onClose();
-  }
-
-  return (
-    <dialog
-      aria-labelledby="group-page-dialog-title"
-      className="group-page-dialog"
-      lang={locale}
-      onCancel={(event) => { event.preventDefault(); close(); }}
-      onClick={(event) => { if (event.target === event.currentTarget) close(); }}
-      ref={dialog}
-    >
-      <div className="group-page-dialog-content">
-        <header>
-          <h2 id="group-page-dialog-title">{title}</h2>
-          <EditorCloseButton disabled={pending} onClick={close} />
-        </header>
-        {children}
-      </div>
-    </dialog>
-  );
-}
 
 export function LinksPageContent({ user, importantLinks = [], delegated = false }: { delegated?: boolean; user: Pick<AppUser, "role"> | null; importantLinks?: PublicLink[] }) {
   const { t, locale } = useLanguage();
