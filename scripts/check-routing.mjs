@@ -384,6 +384,11 @@ async function checkMemberCards(page) {
     await card.getByText("오늘도 감사해요").waitFor();
     await card.locator("header button").click();
     await card.waitFor({ state: "hidden" });
+    await page.keyboard.press("Tab");
+    await card.getByText("오늘도 감사해요").waitFor();
+    assert.equal(await name.evaluate(el => el === document.activeElement), true);
+    await page.keyboard.press("Escape");
+    await card.waitFor({ state: "hidden" });
     await page.locator(".member-list-table .table-action").first().click();
     await page.locator("#member-detail").waitFor();
   } finally {

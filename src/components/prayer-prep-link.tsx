@@ -14,6 +14,6 @@ export function PrayerPrepLink({ day, name, preview, onNavigate }: {
   const title = t("prayerEditTitle");
   return <Link className={css.link} href={prayerHref(day, preview)} prefetch={false} onNavigate={onNavigate}
     aria-label={name ? name + " · " + title : title} title={title}>
-    {name ? <MemberNames inline names={name} /> : t("prayerEditLink")}<ArrowUpRight size={15} aria-hidden />
+    {name && name !== t("dutyEmpty") ? <MemberNames inline names={name} /> : name || t("prayerEditLink")}<ArrowUpRight size={15} aria-hidden />
   </Link>;
 }

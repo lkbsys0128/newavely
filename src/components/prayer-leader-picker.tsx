@@ -54,7 +54,7 @@ export function PrayerLeaderPicker({ leaders, detail, pending, onChange }: Props
           {label && <span>{label}</span>}
           <span className="prayer-leader">
             {person?.avatar ? <MemberAvatar value={person.avatar} /> : <UserRoundPlus size={17} aria-hidden />}
-            <span>{name || t("prayerLeaderAdd")}{person?.avatar === null && <small>{t("prayerLeaderAmbiguous")}</small>}</span>
+            <span>{name ? <MemberName inline name={person?.name ?? name}>{name}</MemberName> : t("prayerLeaderAdd")}{person?.avatar === null && <small>{t("prayerLeaderAmbiguous")}</small>}</span>
             <ChevronDown size={16} aria-hidden />
           </span>
         </button>

@@ -278,7 +278,7 @@ export function MemberDetailPageContent({
           {pendingLinkRequest ? (
             <article className="detail-row">
               <div className="person-block">
-                <strong>{pendingLinkRequest.targetName}</strong>
+                <strong>{pendingLinkRequest.targetMemberId ? <MemberName id={pendingLinkRequest.targetMemberId} name={pendingLinkRequest.targetName} /> : pendingLinkRequest.targetName}</strong>
                 <span>관리자 승인 후 이 프로필로 교적 정보가 병합됩니다.</span>
               </div>
               <span className="status-pill">대기</span>
@@ -475,7 +475,7 @@ export function MemberDetailPageContent({
                 <div className="person-block">
                   <strong>{careFollowupStatusLabels[followup.status]}</strong>
                   <span>
-                    담당 {followup.assignedToName} · {new Date(followup.createdAt).toLocaleString("ko-KR", { hour12: true })}
+                    담당 {followup.assignedToMemberId ? <MemberName id={followup.assignedToMemberId} name={followup.assignedToName} /> : followup.assignedToName} · {new Date(followup.createdAt).toLocaleString("ko-KR", { hour12: true })}
                     {followup.completedAt ? ` · 완료 ${new Date(followup.completedAt).toLocaleString("ko-KR", { hour12: true })}` : ""}
                   </span>
                 </div>

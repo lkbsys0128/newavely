@@ -19,7 +19,7 @@ function useCopy() {
   return (ko: string, en: string) => locale === "ko" ? ko : en;
 }
 
-export function Dialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+export function Dialog({ title, memberId, close, children }: { title: string; memberId?: string; close: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current!;
@@ -27,7 +27,7 @@ export function Dialog({ title, close, children }: { title: string; close: () =>
     return () => element.close();
   }, []);
   return <dialog ref={dialog} className={css.dialog} aria-label={title} onCancel={close}>
-    <div className={css.bar}><h2>{title}</h2>
+    <div className={css.bar}><h2>{memberId ? <MemberName id={memberId} name={title} /> : title}</h2>
       <EditorCloseButton onClick={close}/>
     </div>
     {children}
@@ -505,7 +505,7 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
         </div>
       </form>
     </Dialog>}
-    {editing && selected && <Dialog title={selected.name} close={() => edit(null)}>
+    {editing && selected && <Dialog memberId={selected.id} title={selected.name} close={() => edit(null)}>
       <p>{text("현재","Now")} · {current(selected.id) ?? label("")} · {selected.id.slice(0,6)}</p>
       <label>{text("배정할 순","Destination")}<select value={destination(editing)}
         onChange={event => edit(changeDestination(editing,event.target.value))}>

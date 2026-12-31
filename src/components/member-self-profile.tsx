@@ -96,7 +96,8 @@ export function MemberSelfProfile({ member, loginEmail, canManageRecord, ministr
             <ProfileFields save={updateMember} summary={
               <dl className="self-profile-values">
                 {details.map(([label, value]) => <div key={label}>
-                  <dt>{label}</dt><dd>{value || <span>{t("profileEmpty")}</span>}</dd>
+                  <dt>{label}</dt><dd>{value && (label === t("profileKoreanName") || label === t("profileEnglishName"))
+                    ? <MemberName name={value} id={member.id} /> : value || <span>{t("profileEmpty")}</span>}</dd>
                 </div>)}
               </dl>
             }>{children}</ProfileFields>

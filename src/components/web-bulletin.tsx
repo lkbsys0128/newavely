@@ -155,7 +155,7 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
         </>;
         const person = canEditPrayer && worshipRow && isPrayerRow(source)
           ? <span className="web-bulletin-person"><PrayerPrepLink day={date} name={row.person || t("dutyEmpty")} /></span>
-          : row.person ? <span className="web-bulletin-person">{typeof viewer === "object" ? <MemberNames names={row.person} /> : row.person}</span> : null;
+          : row.person ? <span className="web-bulletin-person">{typeof viewer === "object" ? <MemberNames names={row.person} inline={worshipRow && isWorshipPraiseRow(source) && !!row.body.trim()} /> : row.person}</span> : null;
         const contentBlock = body || link || image ? <div className="web-bulletin-row-content">
           {inlineScripture && (body || link) ? <div className="web-bulletin-scripture">{body}{link}</div> : <>{body}{link}</>}
           {image ? <img src={image} alt={row.title} loading="lazy" referrerPolicy="no-referrer" /> : null}

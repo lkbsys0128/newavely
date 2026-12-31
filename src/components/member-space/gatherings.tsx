@@ -657,11 +657,11 @@ function ActivePrayers({ actor, item, title, tools, archiveDate, onMyPrayerChang
     return (
       <article key={p.mine ? "mine" : p.member || p.revision || index} className="mx-topic">
         {archiveDate && p.body ? (
-          <PrayerByline name={p.name} avatar={p.avatar} until={item.until!} busy={busy}
+          <PrayerByline member={p.member} name={p.name} avatar={p.avatar} until={item.until!} busy={busy}
             edit={!edit && (p.mine || delegate) ? startEditing : undefined}
             remove={p.mine ? withdraw : undefined} />
         ) : <div className="mx-topic-line">
-          <h2><MemberAvatar value={p.avatar} /><MemberName name={p.name} /></h2>
+          <h2><MemberAvatar value={p.avatar} /><MemberName id={p.member} name={p.name} /></h2>
           {!editing && (p.mine || delegate) && (
             <button type="button" disabled={busy || !!draft} onClick={startEditing}>
               {t(p.body ? "mxEdit" : delegate ? "mxAddFor" : "mxAdd")}

@@ -184,7 +184,7 @@ function FeedbackRow({ message, canReview, date, updateAction, onSaved }: {
           </span>
           <strong>{message.title}</strong>
           <span className={css.rowDate}>
-            {canReview && <span><MemberName id={message.reporterMemberId} name={message.reporterName} /> · {message.reporterGroupName}</span>}
+            {canReview && <span><MemberName inline id={message.reporterMemberId} name={message.reporterName} /> · {message.reporterGroupName}</span>}
             <time dateTime={message.createdAt}>{date}</time>
           </span>
         </span>

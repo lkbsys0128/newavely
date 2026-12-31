@@ -80,9 +80,10 @@ function AdminNotificationBar({ data, showFeedbackAlerts }: { data: PageHeaderDa
       <div className="notification-list">
         {pendingLinkRequests.slice(0, 5).map((request) => (
           <article className="notification-item" key={request.id}>
-            <strong>{request.requesterName}</strong>
+            <strong>{request.requesterMemberId && (request.requesterStatus === "active" || request.requesterStatus === "care")
+                    ? <MemberName id={request.requesterMemberId} name={request.requesterName} /> : request.requesterName}</strong>
             <span>
-              {request.requesterEmail || "이메일 없음"} → {request.targetName}
+              {request.requesterEmail || "이메일 없음"} → {request.targetMemberId ? <MemberName id={request.targetMemberId} name={request.targetName} /> : request.targetName}
             </span>
           </article>
         ))}

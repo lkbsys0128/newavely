@@ -42,7 +42,9 @@ function PageCards() {
         clearTimeout(timer);
       } else if (anchor) {
         clearTimeout(timer);
-        timer = window.setTimeout(() => show({ anchor, pinned: false }), 220);
+        timer = window.setTimeout(() => {
+          if (anchor.isConnected) show({ anchor, pinned: false });
+        }, 220);
       }
     }
     function leave(event: PointerEvent) {
@@ -71,10 +73,11 @@ function PageCards() {
       else outside(event);
     }
     closeCard.current = () => {
-      current?.anchor.closest<HTMLElement>("button,a,summary")?.focus({ preventScroll: true });
+      if (current?.pinned) current.anchor.closest<HTMLElement>("button,a,summary")?.focus({ preventScroll: true });
       dismiss();
     };
     function escape(event: KeyboardEvent) {
+      if (event.key === "Tab") clearTimeout(timer);
       if (event.key !== "Escape" || !current) return;
       event.preventDefault();
       event.stopPropagation();
@@ -91,6 +94,7 @@ function PageCards() {
     document.addEventListener("keydown", escape, true);
     document.addEventListener("close", close, true);
     document.addEventListener("visibilitychange", dismiss);
+    window.addEventListener("hashchange", dismiss);
     window.addEventListener("pagehide", dismiss);
     return () => {
       clearTimeout(timer);
@@ -102,6 +106,7 @@ function PageCards() {
       document.removeEventListener("keydown", escape, true);
       document.removeEventListener("close", close, true);
       document.removeEventListener("visibilitychange", dismiss);
+      window.removeEventListener("hashchange", dismiss);
       window.removeEventListener("pagehide", dismiss);
     };
   }, []);

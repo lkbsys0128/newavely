@@ -1,3 +1,4 @@
+import { splitCompositeMemberName } from "@/lib/member-names";
 import type { ReactNode } from "react";
 
 // Use inline inside an existing link, button or label. Its surrounding action remains available.
@@ -5,7 +6,8 @@ export function MemberName({ id, name, inline, children, className }: {
   id?: string | null; name: string; inline?: boolean; children?: ReactNode; className?: string;
 }) {
   if (!name.trim()) return children ?? name;
-  const lookup = id ? name : name.trim().replace(/\s+(형제|자매|목사|장로|집사|간사|순장|팀장)님?$/u, "");
+  const display = name.trim().replace(/\s+(형제|자매|목사|장로|집사|간사|순장|팀장)님?$/u, "");
+  const lookup = id ? name : splitCompositeMemberName(display).koreanName || display;
   const props = { "data-profile-id": id || undefined, "data-profile-name": lookup, className };
   return inline ? <span {...props}>{children ?? name}</span>
     : <button {...props} type="button" aria-haspopup="dialog">{children ?? name}</button>;

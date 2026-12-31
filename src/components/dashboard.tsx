@@ -4103,7 +4103,8 @@ export function PermissionAccounts({ user, members, groups, memberLinkRequests =
               <div className="link-request-layout">
                 <div className="link-request-summary">
                   <span className="status-pill">요청자</span>
-                  <strong>{request.requesterName}</strong>
+                  <strong>{request.requesterMemberId && (request.requesterStatus === "active" || request.requesterStatus === "care")
+                    ? <MemberName id={request.requesterMemberId} name={request.requesterName} /> : request.requesterName}</strong>
                   <span>{request.requesterEmail || "이메일 없음"}</span>
                   <time dateTime={request.createdAt}>{new Date(request.createdAt).toLocaleString("ko-KR", { hour12: true })}</time>
                   {request.note ? <p>메모: {request.note}</p> : null}
@@ -4113,7 +4114,7 @@ export function PermissionAccounts({ user, members, groups, memberLinkRequests =
                     <div className="person-block">
                       <strong>관리자 확인 필요</strong>
                       <span>
-                        요청자가 선택한 대상 · {request.targetName}
+                        요청자가 선택한 대상 · {request.targetMemberId ? <MemberName id={request.targetMemberId} name={request.targetName} /> : request.targetName}
                         {request.targetEmail ? ` · ${request.targetEmail}` : request.targetMemberId ? " · 이메일 없음" : ""}
                       </span>
                     </div>
@@ -4231,13 +4232,14 @@ export function PermissionAccounts({ user, members, groups, memberLinkRequests =
               {rejectedLinkRequests.map((request) => (
                 <article className="definition-row rejected-review-row" key={request.id}>
                   <div className="person-block">
-                    <strong>{request.requesterName}</strong>
+                    <strong>{request.requesterMemberId && (request.requesterStatus === "active" || request.requesterStatus === "care")
+                    ? <MemberName id={request.requesterMemberId} name={request.requesterName} /> : request.requesterName}</strong>
                     <span>
                       {request.requesterEmail || "이메일 없음"} · 거절일{" "}
                       {request.resolvedAt ? new Date(request.resolvedAt).toLocaleString("ko-KR", { hour12: true }) : "기록 없음"}
                     </span>
                     <span>
-                      연결 대상 · {request.targetName}
+                      연결 대상 · {request.targetMemberId ? <MemberName id={request.targetMemberId} name={request.targetName} /> : request.targetName}
                       {request.note ? ` · 메모: ${request.note}` : ""}
                     </span>
                   </div>
