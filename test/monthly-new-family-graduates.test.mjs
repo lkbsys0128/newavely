@@ -7,7 +7,7 @@ import { migrationGuard } from "../scripts/migration-guard.mjs";
 
 const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");
 const id = n => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
-const file = "152_monthly_new_family_graduates.sql";
+const file = "153_monthly_new_family_graduates.sql";
 const body = read("db/" + file).slice(migrationGuard(file).length);
 const actorSql = read("db/109_worship_team_assignments.sql");
 const permissionsSql = read("db/123_owner_announcement_approval.sql");
@@ -121,6 +121,7 @@ test("announcement imports only update the draft's roster line and use Seattle m
   assert.equal(isGraduationTitle(old.title),true);
   assert.equal(isGraduationTitle("일대일 수료"),false);
   assert.deepEqual({...withGraduationNames(old,["가나다"])},{...old,body:"예배 후 축하합니다.\n새가족 수료자: 가나다\n장소: 본당"});
+  assert.deepEqual({...withGraduationNames({...old,piano:true,playback:true},["가나다"])},{...old,piano:true,playback:true,body:"예배 후 축하합니다.\n새가족 수료자: 가나다\n장소: 본당"});
   assert.equal(withGraduationNames({...old,body:"예배 후 축하합니다.\n(라마바, 사아자)"},["가나다"]).body,
     "예배 후 축하합니다.\n새가족 수료자: 가나다");
 });

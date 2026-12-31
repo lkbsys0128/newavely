@@ -202,6 +202,9 @@ function announcementGuide(mode?: string) {
   const check: Tip = ["주일 선택", "날짜 옆 화살표로 주일을 고르고 광고의 확정 상태를 확인하세요.", "Service date", "Use the arrows to select a Sunday and check approval status."];
   const review: Tip = ["내용 확인", "예배 전·후와 기타 광고를 구역별로 확인하세요. 번호는 구역마다 1번부터 시작해요.", "Review", "Review each section separately. Numbering starts at 1 in each section."];
   const tips: Tip[] = [check];
+  if (mode === "approve" || mode === "edit" || mode === "share") {
+    tips.push(["광고 음악", "광고마다 피아노 연주와 음악 재생을 따로 선택할 수 있어요. 확정 후 큐시트에서 확인하세요.", "Music", "Choose live piano, music playback or both for each notice. Approved cues appear on the cue sheet."]);
+  }
   if (mode === "approve") {
     tips.push(review, ["광고 확정", "이름, 날짜, 장소를 검토한 뒤 ‘광고 확정하기’를 누르세요. 주보 게시는 별도예요.", "Approve", "Verify names, dates and places before confirming. The bulletin is published separately."]);
   } else if (mode === "edit" || mode === "share") {

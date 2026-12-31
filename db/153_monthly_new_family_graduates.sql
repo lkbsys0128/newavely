@@ -1,27 +1,27 @@
--- Newavely migration 152: 152_monthly_new_family_graduates.sql
+-- Newavely migration 153: 153_monthly_new_family_graduates.sql
 do $newavely_once$
 begin
   if pg_catalog.current_setting('transaction_isolation') <> 'read committed' then
-    raise exception 'NEWAVELY_MIGRATION_ISOLATION 152';
+    raise exception 'NEWAVELY_MIGRATION_ISOLATION 153';
   end if;
-  if not pg_catalog.pg_try_advisory_xact_lock(1314348374, 152) then
-    raise exception 'NEWAVELY_MIGRATION_BUSY 152';
+  if not pg_catalog.pg_try_advisory_xact_lock(1314348374, 153) then
+    raise exception 'NEWAVELY_MIGRATION_BUSY 153';
   end if;
   if pg_catalog.to_regclass('role_lab_sync.applied') is not null then
-    if exists (select from role_lab_sync.applied a where a.version = 152) then
-      raise exception 'NEWAVELY_MIGRATION_ALREADY_APPLIED 152';
+    if exists (select from role_lab_sync.applied a where a.version = 153) then
+      raise exception 'NEWAVELY_MIGRATION_ALREADY_APPLIED 153';
     end if;
   end if;
   if pg_catalog.row_security_active('supabase_migrations.schema_migrations'::regclass) then
-    raise exception 'NEWAVELY_MIGRATION_HISTORY_RESTRICTED 152';
+    raise exception 'NEWAVELY_MIGRATION_HISTORY_RESTRICTED 153';
   end if;
   if exists (
     select from supabase_migrations.schema_migrations m
-    where pg_catalog.left(m.name, 4) = '152_' or m.version = '152'
+    where pg_catalog.left(m.name, 4) = '153_' or m.version = '153'
       or exists (select from pg_catalog.unnest(m.statements) s(body)
-        where pg_catalog.strpos(s.body, '-- Newavely migration 152: ') > 0)
+        where pg_catalog.strpos(s.body, '-- Newavely migration 153: ') > 0)
   ) then
-    raise exception 'NEWAVELY_MIGRATION_ALREADY_APPLIED 152';
+    raise exception 'NEWAVELY_MIGRATION_ALREADY_APPLIED 153';
   end if;
 end $newavely_once$;
 
@@ -76,7 +76,7 @@ begin
     or cardinality(p_ids)<>(select count(distinct id) from unnest(p_ids) id)
     then raise exception 'invalid' using errcode='22023'; end if;
   -- Serialize saves across months as each applicant can graduate only once.
-  perform pg_advisory_xact_lock(84002,152);
+  perform pg_advisory_xact_lock(84002,153);
   select revision into current_revision from app_private.new_family_graduation_months where month=p_month;
   if p_expected is distinct from coalesce(current_revision,0) then raise exception 'changed' using errcode='40001'; end if;
   if exists(select from unnest(p_ids) input(applicant_id) where not exists(select from public.new_family_applicants a where a.id=input.applicant_id))
