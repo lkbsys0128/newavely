@@ -230,18 +230,18 @@ function regions({ theme, title, body, url }: Slide) {
       const x = url ? 795 : 960, w = url ? 1320 : 1700;
       add("NEWAVE   SUNDAY   SERVICE", x, 132, w, 72, 38, 36, "body", cream, .16, true);
       const latin = /^[a-z '!]+$/i.test(title);
-      add(title, x, 396, w, 425, latin ? 355 : 182, 72, latin ? "italic" : "bold", "#fff3d2", -.047, true);
-      add(body, x, 677, w, 133, 66, 48, "body", cream, -.024, true);
+      add(title, x, 401, w, 380, latin ? 275 : 156, 72, latin ? "italic" : "bold", "#fff3d2", -.047, true);
+      add(body, x, 657, w, 186, 60, 48, "body", cream, -.024, true);
       break;
     }
     case "desk": {
       qr = [110, 690, 288];
       const greeting = /^(?:새가족|새신자)(?:등록)?(?:안내)?$/.test(title.replace(/\s/g, ""));
-      if (greeting) add(title, 881, 148, 935, 135, 66, 48, "bold", pine);
+      if (greeting) add(title, 881, 148, 935, 135, 57, 48, "bold", pine);
       add(greeting ? "처음 오셨나요?" : title, 875, greeting ? 342 : 277, 963,
-        greeting ? 220 : 348, 151, 72, "round", pine, -.027);
-      add(first, 882, detail ? 567 : 704, 934, detail ? 205 : 474, 68, 48, "bold", "#9d2515");
-      add(detail, 882, 835, 934, 300, 61, 48, "body", pine);
+        greeting ? 220 : 348, 123, 72, "round", pine, -.027);
+      add(first, 882, detail ? 567 : 704, 934, detail ? 205 : 474, 63, 48, "bold", "#9d2515");
+      add(detail, 882, 835, 934, 300, 55, 48, "body", pine);
       break;
     }
     case "flowers": {
@@ -249,8 +249,8 @@ function regions({ theme, title, body, url }: Slide) {
       const { intro, copy, list } = flowerCopy(title, body);
       add(intro, 1020, list ? 153 : 255, 811, list ? 188 : 360,
         list ? 55 : 122, list ? 48 : 72, "bold", "#ffcae5", -.022);
-      add(copy, 1016, list ? 613 : 723, 813, list ? 716 : 517,
-        list ? 222 : 86, 48, "bold", "#ffefca", list ? .039 : -.032);
+      add(copy, 1016, list ? 597 : 723, 813, list ? 716 : 517,
+        list ? 168 : 76, 48, "bold", "#ffefca", list ? .039 : -.032);
       break;
     }
     case "night": {
@@ -258,43 +258,43 @@ function regions({ theme, title, body, url }: Slide) {
       const sub = detail || date?.[2] || "";
       add(/송구영신/.test(title) ? "New Year’s Eve" : /기도/.test(title) ? "Prayer" : "Worship",
         115, 163, 1170, 140, 105, 72, "italic", "#ffcb95", -.015);
-      add(title, 103, 397, 1200, 292, 188, 72, "serif", cream, -.058);
-      add(date?.[1] ?? first, 115, sub ? 634 : 724, 1220, sub ? 158 : 333, 96, 48, "bold", "#ffe1ab");
-      add(sub, 115, 807, 1220, 183, 79, 48, "body", cream, -.022);
+      add(title, 103, 397, 1200, 292, 157, 72, "serif", cream, -.058);
+      add(date?.[1] ?? first, 115, sub ? 634 : 724, 1220, sub ? 158 : 333, 80, 48, "bold", "#ffe1ab");
+      add(sub, 115, 807, 1220, 183, 66, 48, "body", cream, -.022);
       qr = [1350, 105, 282];
       break;
     }
     case "trip": {
       if (/^newave mt$/i.test(title.trim())) {
-        add("NEWAVE", 84, 210, 858, 269, 256, 96, "poster", navy, -.028);
-        add("MT", 84, 526, 784, 357, 432, 96, "poster", navy, -.033);
+        add("NEWAVE", 136, 230, 809, 245, 183, 96, "poster", navy, -.028);
+        add("MT", 136, 512, 760, 335, 320, 96, "poster", navy, -.033);
       } else {
-        add(title, 90, 394, 855, 630, 226, 72, "bold", navy, -.05);
+        add(title, 90, 394, 855, 630, 170, 72, "bold", navy, -.05);
       }
       const end = url ? 1480 : 1820;
-      add(first, 96, 929, detail ? 810 : end - 96, 225, 94, 48, "bold", "#eeff9d", -.028);
-      add(detail, 953, 929, end - 953, 225, 61, 48, "body", cream);
+      add(first, 128, 925, detail ? 782 : end - 128, 224, 76, 48, "bold", "#eeff9d", -.028);
+      add(detail, 971, 925, end - 971, 224, 56, 48, "body", cream);
       qr = [1544, 739, 280];
       break;
     }
     case "group": {
       qr = [108, 700, 282];
       const year = (title + " " + body).match(/\b20\d{2}(?=년)/)?.[0];
-      add(year || "Newave", 910, 155, 900, 154, 116, 72, "italic", "#455d3b", .005);
-      add(title, 905, 355, 906, 227, 130, 72, "serif", "#163e2b", -.061);
-      add(first, 911, detail ? 574 : 720, 913, detail ? 201 : 440, 82, 48, "bold", "#113b31", -.041);
-      add(detail, 912, 839, 910, 302, 61, 48, "body", "#183c2b");
+      add(year || "Newave", 910, 155, 900, 154, 94, 72, "italic", "#455d3b", .005);
+      add(title, 905, 355, 906, 227, 113, 72, "serif", "#163e2b", -.061);
+      add(first, 911, detail ? 574 : 720, 913, detail ? 201 : 440, 69, 48, "bold", "#113b31", -.041);
+      add(detail, 912, 839, 910, 302, 56, 48, "body", "#183c2b");
       break;
     }
     case "letter":
-      add("With gratitude", 113, 189, 1190, 180, 136, 72, "italic", "#ffe2ad", -.024);
-      add(title, 108, 515, 1090, 412, 145, 72, "serif", cream, -.055);
-      add(body, 117, 866, 1325, 250, 62, 48, "body", cream, -.028);
+      add("With gratitude", 113, 189, 1190, 180, 110, 72, "italic", "#ffe2ad", -.024);
+      add(title, 108, 515, 995, 412, 128, 72, "serif", cream, -.055);
+      add(body, 117, 866, 1325, 250, 57, 48, "body", cream, -.028);
       break;
     case "notice":
       add("Newave", 128, 144, 1100, 99, 60, 48, "bold", "#265294");
-      add(title, 128, 359, url ? 1290 : 1640, 302, 154, 72, "bold", "#163370");
-      add(body, 128, 686, url ? 1290 : 1640, 318, 76, 48, "body", "#265294");
+      add(title, 128, 359, url ? 1290 : 1640, 302, 133, 72, "bold", "#163370");
+      add(body, 128, 686, url ? 1290 : 1640, 318, 62, 48, "body", "#265294");
       break;
   }
   return { boxes, qr };

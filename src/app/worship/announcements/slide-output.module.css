@@ -27,3 +27,7 @@
   .controls { grid-template-columns: minmax(0,1fr); }
   .actions button { flex: 1 1 auto; }
 }
+
+.source { border-block-end: 1px solid var(--line); }
+.source summary { cursor: pointer; padding-block: 12px; min-height: 44px; box-sizing: border-box; font-weight: var(--font-weight-ui); }
+.source p { white-space: pre-wrap; padding-block: 8px 16px; }

@@ -163,3 +163,52 @@ test("projection keeps all text and QR codes inside the screen and rejects overs
     assert.equal(layout(ctx,{...slide, body:"가".repeat(500)},true), null);
   }
 });
+
+test("summary extracts schedule, multiple service times and the original signup method", () => {
+  const { summarizeSlide } = run("slide-summary", {});
+  const base = Object.freeze({ theme:"trip", title:"봄 캠프", phase:"end", url:"https://example.org/form",
+    review:true, checked:true, body:"- 4월 3일 오전 9시반에 빌딩3 에서 캠프를 진행합니다. 함께 친해지는 시간이 되길 바랍니다.\n- 신청은 QR로 해 주세요." });
+  const safe = summarizeSlide(base);
+  assert.match(safe.body, /QR/);
+  const trip = summarizeSlide({ ...base,body:base.body.replace("신청은 QR로 해 주세요.","RSVP 신청해 주시기 바랍니다.") });
+  assert.equal(trip.body,"4월 3일 오전 9시 30분\n빌딩 3\n참여 신청을 부탁드려요 (RSVP)");
+  assert.equal(trip.phase, "end");
+  assert.equal(trip.url,base.url);
+  assert.equal(trip.review,true);
+  assert.equal(trip.checked,false);
+  assert.match(base.body,/9시반/);
+  const service = summarizeSlide({ ...base, theme:"night", title:"특별 예배",
+    body:"5월 18일 저녁6시, 8시 본당에서 특별 예배를 드립니다. 함께 기도하기를 바랍니다." });
+  assert.equal(service.body,"5월 18일\n저녁 6시 · 8시   ·   본당");
+});
+
+test("summaries keep conditions, preserve sensitive review and avoid changing exceptions", () => {
+  const { summarizeSlide } = run("slide-summary", {});
+  const base = { title:"교육 안내",theme:"notice",review:false,checked:false };
+  const intro = "함께 배우고 서로를 세워 가는 소중한 자리에 여러분을 진심으로 초대합니다. ";
+  const key = "6월 4일 오후 3시 교육관에서 만나요. 신청 마감은 5월 31일입니다. 회비는 $20입니다.";
+  const result = summarizeSlide({ ...base, body:intro + key });
+  assert.equal(result.body,key.replaceAll(". ",".\n"));
+  assert.equal(result.review,true);
+  for (const note of ["취소되었습니다.","다음 주로 연기됩니다.","장소가 변경되었습니다.", "신청하지 마세요.",
+    "등록이 필요하지 않습니다.","담당 206-555-0100","https://example.org/notice","교적부 참고"]) {
+    const original = { ...base, body:intro + key + " " + note };
+    assert.deepEqual(summarizeSlide(original),original);
+  }
+  const short = { ...base, body:"예배 후 로비에서 만나요." };
+  assert.equal(summarizeSlide(short),short);
+});
+
+test("screen drafts preserve names and omit private reasons from farewell copy", () => {
+  const { summarizeSlide } = run("slide-summary", {});
+  const data = { title:"새가족 환영",theme:"flowers",body:"이번 주에 새로 등록해 주신 분들을 소개합니다.\n(가나다, 라마바, 사아자)",review:true };
+  const welcome = summarizeSlide(data);
+  assert.equal(welcome.body,"가나다, 라마바, 사아자");
+  assert.match(welcome.title,/이번주|이번 주/);
+  const ending = summarizeSlide({ ...data, title:"봉사팀장님 인사",theme:"letter",
+    body:"2028년 한 해 동안 섬겨 주신 봉사팀장님이 개인적인 사유로 마지막 인사를 하십니다." });
+  assert.match(ending.title,/마지막 인사/);
+  assert.match(ending.body,/2028년/);
+  assert.doesNotMatch(ending.body,/개인적/);
+  assert.equal(ending.review,true);
+});

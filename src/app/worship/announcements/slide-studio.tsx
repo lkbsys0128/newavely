@@ -7,6 +7,7 @@ import { useLanguage } from "@/components/language-provider";
 import type { SlideProps } from "./approved-slides";
 import { checkSlideApproval } from "./slide-action";
 import { drawSlide, needsArt, needsReview, prepareSlides, screenSlide, slideFonts, themes, type Slide, type Theme } from "./slide-design";
+import { summarizeSlide } from "./slide-summary";
 import { pngZip } from "./slide-files";
 import ui from "./announcement-ui.module.css";
 import css from "./slide-output.module.css";
@@ -69,8 +70,9 @@ export default function SlideStudio({ day, revision, rows }: SlideProps) {
   const { t, locale } = useLanguage();
   const ko = locale === "ko";
   const [original] = useState(() => prepareSlides(rows));
-  const [slides, setSlides] = useState(() => original.map(screenSlide));
-  const [sanctuary, setSanctuary] = useState(true);
+  const [drafts] = useState(() => original.map(screenSlide).map(summarizeSlide));
+  const [slides, setSlides] = useState(drafts);
+  const [sanctuary, setSanctuary] = useState(false);
   const [position, setPosition] = useState(0);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
@@ -80,6 +82,9 @@ export default function SlideStudio({ day, revision, rows }: SlideProps) {
   const codes = useRef<HTMLDivElement>(null);
   const exporting = useRef(false);
   const current = slides[position];
+  const source = original[position];
+  const draft = drafts[position];
+  const summarized = draft && source.body !== draft.body;
   const tooLong = sanctuary
     ? (ko ? "큰 글씨로 읽을 수 있게 화면 문구를 줄여 주세요." : "Shorten the copy to keep it legible on the big screen.")
     : ko ? "화면에 맞도록 제목 또는 본문을 줄여 주세요." : "Shorten the title or body to fit the slide.";
@@ -110,7 +115,7 @@ export default function SlideStudio({ day, revision, rows }: SlideProps) {
     setSlides(previous => previous.map((slide,i) => {
       if (i !== position) return slide;
       const next = { ...slide, checked: false, ...patch };
-      return { ...next, review: original[i].review || next.theme === "flowers" || needsReview(next.title, next.body) };
+      return { ...next, review: original[i].review || (drafts[i].review && next.body !== original[i].body) || next.theme === "flowers" || needsReview(next.title, next.body) };
     }));
   }
 
@@ -165,8 +170,8 @@ export default function SlideStudio({ day, revision, rows }: SlideProps) {
         <QRCodeSVG value={s.url} size={320} level="M" marginSize={4} />
       </span>)}
     </div>
-    <p>{ko ? "화면용 수정은 이 페이지에서만 유지됩니다. 확정 원문은 바뀌지 않습니다."
-      : "Slide edits last until you leave this page. Approved copy stays intact."}</p>
+    <p>{ko ? "긴 광고는 화면용으로 요약합니다. 편집한 내용은 이 페이지에만 남고 확정 원문은 유지됩니다."
+      : "Long announcements are condensed for the screen. Edits stay on this page and leave approved copy unchanged."}</p>
     <fieldset disabled={busy} className={css.controls}>
       <legend>{ko ? "슬라이드 편집" : "Edit slides"}</legend>
       <label className={css.wide + " " + css.check}>
@@ -175,7 +180,7 @@ export default function SlideStudio({ day, revision, rows }: SlideProps) {
           setSlides(deck => deck.map(s => ({ ...s, checked: false })));
           setStatus("");
         }} />
-        {ko ? "예배당 큰 글씨 · 전체 슬라이드에 적용" : "Large text for projection · All slides"}
+        {ko ? "큰 글씨로 보기 · 전체 슬라이드에 적용" : "Large text · All slides"}
       </label>
       <select aria-label={ko ? "광고 선택" : "Select announcement"} value={position}
         onChange={e => { setPosition(Number(e.target.value)); setStatus(""); }}>
@@ -188,6 +193,20 @@ export default function SlideStudio({ day, revision, rows }: SlideProps) {
         <canvas ref={preview} width={1920} height={1080} aria-label={current.title + " · " + current.body} role="img" />
         {fault && <p role="alert">{fault==="size" ? tooLong : failure}
           {fault==="load" && <button className={ui.textAction} type="button" onClick={() => setRetry(n=>n+1)}>{ko?"다시 시도":"Retry"}</button>}</p>}
+      </div>
+      <div className={css.wide}>
+        <details className={css.source} key={position}>
+          <summary>{summarized && current.body === draft.body
+            ? (ko ? "자동 요약 · 확정 원문과 비교" : "Auto summary · Compare approved copy")
+            : (ko ? "확정 원문 보기" : "View approved copy")}</summary>
+          <strong>{source.title}</strong>
+          <p>{source.body}</p>
+        </details>
+        {summarized && (current.body !== draft.body || current.title !== draft.title) &&
+          <button type="button" className={ui.textAction}
+            onClick={() => edit({ title: draft.title, body: draft.body })}>
+            {ko ? "자동 요약 다시 적용" : "Reapply auto summary"}
+          </button>}
       </div>
       <label>{t("slideTemplate")}
         <select value={current.theme} onChange={e => edit({ theme: e.target.value as Theme })}>
@@ -206,7 +225,7 @@ export default function SlideStudio({ day, revision, rows }: SlideProps) {
         {!current.url && original[position].review && <p>{ko ? "QR은 확정된 짧은 HTTPS 링크가 있을 때만 표시됩니다." : "QR requires a short, approved HTTPS URL."}</p>}
         <label className={css.check}>
           <input type="checkbox" checked={current.checked} onChange={e => edit({ checked: e.target.checked })} />
-          {ko ? "개인정보, 내부 메모와 QR 표시 여부를 확인했습니다." : "I checked personal details, internal notes and QR visibility."}
+          {ko ? "원문과 대조해 일정, 개인정보와 QR 표시 여부를 확인했습니다." : "I checked the schedule, personal details and QR against the approved copy."}
         </label>
       </div>}
       <div className={css.actions}>
