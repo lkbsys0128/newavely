@@ -103,5 +103,19 @@ test("bulk_edit_members validates every target, uses RLS and rolls back writes a
     await db.exec(`reset role; update members set custom_fields='{"role_lab":true,"role_lab_run":"a"}' where status='inactive'`);
     await login(admin);
     assert.equal((await edit([inactive],{status:"active"})).rows[0].count,1);
+    // The lab grants updates on selected columns of editable fixtures only, never on the admin or groups.
+    await db.exec(`reset role;
+      revoke update on members,groups from authenticated;
+      grant update(status,group_id,baptism_status,updated_at) on members to authenticated;
+      create policy lab_member_edits on members as restrictive for update to authenticated
+        using (role='member' and status='active')
+        with check (role='member' and status='active' and group_id is null);`);
+    await login(admin);
+    const active = {...inactive,status:"active"};
+    assert.equal((await edit([active],{baptismStatus:"유아세례"})).rows[0].count,1);
+    const edited = {...active,baptismStatus:"유아세례"};
+    await assert.rejects(edit([edited],{status:"inactive"}),{code:"42501"});
+    await assert.rejects(edit([edited],{groupId:group}),{code:"42501"});
+    await assert.rejects(edit([edited],{groupId:crypto.randomUUID()}),/bulk_changed/);
   } finally { await db.close(); }
 });

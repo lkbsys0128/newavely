@@ -43,11 +43,17 @@ declare
   changed integer := 0;
   lab boolean := to_regnamespace('role_lab_sync') is not null;
 begin
+  -- Lock the production actor before reading privileges. Lab admins are read-only fixtures:
+  -- a row lock would require UPDATE visibility, even though only targets are editable.
+  if not lab then
+    perform 1 from public.members where auth_user_id=auth.uid() and role in ('owner','admin') for share;
+    if not found then raise exception 'bulk_denied' using errcode='42501'; end if;
+  end if;
   select m.id, m.custom_fields->>'role_lab_run' as run into actor
     from public.members m where m.auth_user_id = auth.uid()
       and m.role in ('owner','admin') and m.status in ('active','care')
       and not exists (select from public.deleted_auth_users where auth_user_id = auth.uid())
-      and (not lab or m.custom_fields->>'role_lab' = 'true') for share;
+      and (not lab or m.custom_fields->>'role_lab' = 'true');
   if not found then raise exception 'bulk_denied' using errcode='42501'; end if;
 
   if jsonb_typeof(p_members) is distinct from 'array' or jsonb_array_length(p_members) not between 1 and 200
@@ -60,7 +66,8 @@ begin
 
   dest := (p_patch->>'groupId')::uuid;
   if dest is not null then
-    perform 1 from public.groups where id=dest for share;
+    -- check_group_year locks the destination at write time; callers only need SELECT here.
+    perform 1 from public.groups where id=dest;
     if not found then raise exception 'bulk_changed'; end if;
   end if;
 
