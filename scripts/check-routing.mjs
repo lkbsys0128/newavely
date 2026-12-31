@@ -42,6 +42,14 @@ async function checkReader(page, mobile) {
   // Streamed markup may include a hidden copy. Still require exactly one visible shortcut.
   await page.locator('.mx-guest-shortcuts a[href="/bulletin#news"]:visible').click();
   await at(page, "/bulletin#news", tabs + ':nth-child(2)[aria-pressed=true]');
+  const views = page.getByRole("group", { name: mobile ? "광고 보기 방식" : "News view" }).getByRole("button");
+  await views.first().waitFor();
+  assert.deepEqual(await views.allTextContents(), mobile ? ["포스터", "목록"] : ["Posters", "List"]);
+  assert.equal(await views.first().getAttribute("aria-pressed"), "true");
+  await views.last().click();
+  await page.reload();
+  await views.last().and(page.locator('[aria-pressed="true"]')).waitFor();
+  await views.first().click();
   await page.goBack();
   await at(page, "/", guest);
   await page.locator('.mx-guest-shortcuts a[href="/bulletin#calendar"]:visible').click();
