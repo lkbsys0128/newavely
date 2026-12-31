@@ -220,7 +220,7 @@ async function checkMobileActions(browser) {
             body.getBoundingClientRect().bottom <= button.parentElement.getBoundingClientRect().top;
         });
         if (!separated) throw new Error("No separate scrolling area for announcement fields at " + width);
-        for (const field of [dialog.locator("fieldset input").first(), phase, dialog.locator("select").last()]) {
+        for (const field of [dialog.locator("fieldset input").first(), phase, dialog.locator("select").last(), dialog.locator("fieldset label:has(input[type=checkbox])").last()]) {
           await checkTarget(field, "announcement field");
           const fixed = await save.evaluate((el, y) => {
             const rect = el.getBoundingClientRect();

@@ -324,3 +324,29 @@
 @container (max-width: 440px) {
   .mineNav:lang(en) button:not(.mineCurrent) span { display:none; }
 }
+
+.audio {
+  grid-column: 2/-1;
+  display: grid;
+  gap: 10px;
+  padding-block: 8px;
+  font-size: .875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.audio > div { display: grid; gap: 4px; }
+.audio > div > :first-child { color: var(--secondary-ink); font-variant-numeric: tabular-nums; }
+.audio strong { display: flex; gap: 8px; color: var(--accent); font-weight: var(--font-weight-ui); }
+.audio svg { flex: none; margin-top: .17em; }
+@container (max-width: 925px) {
+  .row > .audio { grid-column: 1/-1; }
+  .audio > div { grid-template-columns: var(--cue-clock) minmax(0, 1fr); column-gap: 12px; }
+  .audio > div > :not(:first-child) { grid-column: 2; }
+}
+@container (max-width: 460px) {
+  .audio > div { column-gap: 8px; }
+}
+@container (max-width: 20rem) {
+  .audio > div { grid-template-columns: minmax(0, 1fr); }
+  .audio > div > :not(:first-child) { grid-column: 1; }
+}

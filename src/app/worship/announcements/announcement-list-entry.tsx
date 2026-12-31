@@ -4,6 +4,7 @@ import { ChevronDown, ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
 import { safeBulletinUrl } from "@/lib/bulletin-content";
 import { useLanguage } from "@/components/language-provider";
+import { announcementAudio } from "@/lib/announcement-audio";
 import type { AnnouncementRow } from "@/lib/announcements";
 import { phaseLabels } from "./announcement-fields";
 import ui from "./announcement-ui.module.css";
@@ -21,6 +22,8 @@ export function AnnouncementListEntry({ row, number, meta, children }: {
         <span className={ui.entryText}>
           <strong>{row.title}</strong>
           {detail && <small>{detail}</small>}
+          {announcementAudio.map(({key, team, label}) => row[key] &&
+            <small className={ui.audioLabel} key={key}>{t(team)} · {t(label)}</small>)}
         </span>
         <ChevronDown className={ui.indicator} size={16} aria-hidden />
       </summary>

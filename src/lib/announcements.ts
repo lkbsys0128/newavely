@@ -12,8 +12,13 @@ export const announcementRow = z.object({
   phase: z.enum(announcementPhases),
   url: z.string().trim().max(2000).refine(value => !value || safeBulletinUrl(value) === value),
 }).strict();
-export const announcementRows = z.array(announcementRow).max(50);
-export type AnnouncementRow = z.infer<typeof announcementRow>;
+// Audio belongs to this Sunday only, never to the reusable template or bulletin.
+const weeklyRow = announcementRow.extend({
+  piano: z.literal(true).optional(),
+  playback: z.literal(true).optional(),
+});
+export const announcementRows = z.array(weeklyRow).max(50);
+export type AnnouncementRow = z.infer<typeof weeklyRow>;
 export type WeekAnnouncements = {
   day: string;
   revision: number;
