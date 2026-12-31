@@ -95,7 +95,7 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
   const [draft, setDraft] = useState(() => !draftOnly && defaultToLive(initial) ? openLivePlan(initial) : prepareDraft(initial));
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<"" | "stale" | "denied" | "error" | "saved" | "live" | "restored" | "revised">("");
+  const [notice, setNotice] = useState<"" | "stale" | "denied" | "blocked" | "error" | "saved" | "live" | "restored" | "revised">("");
   const [archive, setArchive] = useState<{ id: string; history: History } | null>(null);
   const [editing, edit] = useState<Assignment | null>(null);
   const [renaming, rename] = useState<string | null>(null);
@@ -161,6 +161,8 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
   const date = (value: string) => new Date(value).toLocaleString(locale === "ko" ? "ko-KR" : "en-US",
     { timeZone: "America/Los_Angeles", dateStyle: "medium", timeStyle: "short", hour12: true });
   const messages = { "": "", stale: conflict, error: failure,
+    blocked: text("서버의 안전 검사로 변경이 취소됐습니다. 기존 편성과 저장된 초안은 그대로입니다. 관리자에게 알려 주세요.",
+      "A server safety check canceled the change. The current groups and saved draft are unchanged. Please contact an administrator."),
     denied: text("전환 권한을 확인해 주세요.","Check your access."),
     saved: text("초안을 저장했습니다.","Draft saved."),
     revised: t("planLiveDone"),
