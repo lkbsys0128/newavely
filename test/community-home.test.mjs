@@ -222,6 +222,24 @@ test("member home keeps the date and bulletin first and places linked news betwe
   assert.equal(short("#home-events small").text(), "오후 2시");
   assert.equal(short('#home-agenda-title button, #dashboard-recent-notes button, button[aria-controls="home-events"]').length, 0);
   assert.equal(short('a[href="/calendar"]').length, 1);
+  assert.equal(short('time[aria-current="date"]').length, 0);
+  const current = render({
+    today: event.date, events: [event, { ...event, id: "tomorrow", date: "2026-12-28" }],
+    birthdays: { month: 12, members: [{ name: "First", day: 27 }, { name: "Second", day: 28 }] },
+  });
+  assert.deepEqual(current('time[aria-current="date"]').map((_, el) => current(el).attr("datetime")).get(),
+    ["2026-12-27", "12-27"]);
+  assert.match(current("#home-events time").first().text(), /오늘/);
+  assert.match(current('time[datetime="12-27"]').text(), /오늘/);
+  assert.equal(current('time[datetime="12-28"]').text().includes("오늘"), false);
+  const month = { month: 12, members: [1, 12, 23, 27, 27, 28, 30].map((day, i) => ({ day, name: String(i) })) };
+  for (const day of [26, 27, 31]) {
+    const compact = render({ today: `2026-12-${day}`, birthdays: month });
+    assert.deepEqual(compact("#home-birthday-days time").map((_, el) => compact(el).attr("datetime")).get(),
+      ["12-27", "12-28", "12-30"]);
+    assert.equal(compact("#home-birthday-days ul li").length, 4);
+    assert.equal(compact('button[aria-controls="home-birthday-days"]').attr("aria-expanded"), "false");
+  }
   const longer = render({
     events: [event, { ...event, id: "two" }, { ...event, id: "three" }],
     notes: Array.from({ length: 24 }, (_, index) => ({ ...notes[0], memberId: String(index) })),
@@ -237,6 +255,10 @@ test("member home keeps the date and bulletin first and places linked news betwe
   locale = "en";
   const en = render({ announcements: [{ id: "a", title, theme:"trip", status: "today", deadline: "2026-12-25" }] });
   assert.equal(render({ events: [event] })("#home-events small").text(), "2 PM");
+  const nextMonth = render({ today: "2027-01-27", events: [event],
+    birthdays: { month: 12, members: [{ name: "Fixture", day: 27 }] } });
+  assert.equal(nextMonth('time[aria-current="date"]').length, 0);
+  assert.match(render({ today: event.date, events: [event] })("#home-events time").text(), /Today/);
   assert.deepEqual(dateParts(en), ["12.25", "Dec 25", "Friday"]);
   assert.equal(en("h1 time").attr("aria-label"), "Friday, December 25, 2026");
   assert.equal(en('a[href^="/bulletin#news?"] time').text(), "Due today");

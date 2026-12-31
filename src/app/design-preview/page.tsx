@@ -134,6 +134,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
         { name: "박서준", day: 13 },
         { name: "이예린", day: 13 },
         { name: "최도윤", day: 24 },
+        { name: "한지우", day: 27 },
       ] }}
       showCommunity
     />;

@@ -6,13 +6,14 @@ import { SeasonalGreeting } from "@/components/seasonal-greeting";
 import { formatClockTime } from "@/lib/clock-time";
 import { useState, useSyncExternalStore } from "react";
 import { useHomeDayRefresh } from "@/components/use-home-day-refresh";
-import { BookOpen, CalendarDays, ChevronDown, ChevronRight, HandHeart, Link2, UsersRound } from "lucide-react";
+import { ArrowUpRight, BookOpen, CalendarDays, ChevronDown, ChevronRight, HandHeart, Link2, UsersRound } from "lucide-react";
 import { DashboardBirthdays, type DashboardBirthdayList } from "@/components/dashboard-birthdays";
 import { MinistryWidgets, useHomeWidgets, WidgetSettings } from "@/components/home-widgets";
 import { useLanguage } from "@/components/language-provider";
 import { MemberStatusBoard } from "@/components/member-status-board";
 import { HomeScreenInstallGuide } from "@/components/member-space/navigation";
 import { WeeklyWave } from "./weekly-wave";
+import { BulletinLandscape } from "./bulletin-landscape";
 import { WaveLine } from "@/components/wave-line";
 import type { HomeAnnouncement, HomeBulletin, HomeEvent } from "@/lib/community-home";
 import type { MemberStatusMessage } from "@/lib/types";
@@ -45,6 +46,9 @@ export function CommunityHome({
   const agendaLabel = <><CalendarDays size={19} aria-hidden="true" />{t("communityHomeUpcoming")}</>;
   const settings = useHomeWidgets(widgets);
   const { visible, activeTeams, activeAttendance } = settings;
+  const showAgenda = visible("agenda");
+  const showBirthdays = visible("birthdays");
+  const showNews = Boolean(edition && announcements.length);
   const title = edition?.title[locale];
   const today = useSyncExternalStore(
     subscribeToSeattleDate,
@@ -59,7 +63,7 @@ export function CommunityHome({
     month: "short", day: "numeric", timeZone: "UTC",
   });
   const weekdayFormat = new Intl.DateTimeFormat(locale === "ko" ? "ko-KR" : "en-US", {
-    weekday: "short", timeZone: "UTC",
+    weekday: locale === "ko" ? "long" : "short", timeZone: "UTC",
   });
   const shortDate = (date: string) => dateFormat.format(new Date(`${date}T12:00:00Z`));
 
@@ -78,61 +82,66 @@ export function CommunityHome({
         </SeasonalGreeting>
         <WidgetSettings {...settings} />
       </header>
-      <div className={styles.spotlight}>
+      <div className={styles.overview} data-split={showNews && (showAgenda || showBirthdays)}>
         <Link className={styles.edition} href={bulletinHref} prefetch={false}>
+          <BulletinLandscape />
           <WaveLine />
           <span className={styles.editionMeta}>
-            <BookOpen size={19} aria-hidden />
+            <BookOpen size={18} aria-hidden />
             {t("communityHomeEdition")}
             {edition && <> · <time dateTime={edition.date}>{shortDate(edition.date)}</time></>}
+            <ArrowUpRight size={17} aria-hidden />
           </span>
           <h2 id="home-edition-title">{title || t(edition ? "homeBulletin" : editionState === "empty" ? "editionEmpty" : "editionUnavailable")}</h2>
           <small>{t(edition ? "communityHomeContents" : "communityHomeReadBulletin")}</small>
         </Link>
-        <HomeScreenInstallGuide />
+
+        {(showAgenda || showBirthdays) && <div className={styles.dates} data-pair={showAgenda && showBirthdays}>
+          {showAgenda && <section className={styles.agenda} aria-labelledby="home-agenda-title">
+            <h2 id="home-agenda-title" className={styles.sectionHeading}>
+              {events && events.length > 1 ? <button type="button" className={styles.expandTitle}
+                aria-controls="home-events" aria-expanded={allEvents} onClick={() => setAllEvents(open => !open)}>
+                {agendaLabel}<ChevronDown size={16} aria-hidden />
+              </button> : <span>{agendaLabel}</span>}
+            </h2>
+            {events?.length ? <ul className={styles.eventList} id="home-events" role="list">
+              {(allEvents ? events : events.slice(0, 1)).map(event => {
+                const date = new Date(`${event.date}T12:00:00Z`);
+                return <li key={event.id}>
+                  <time className={styles.eventDate} dateTime={event.date} aria-current={event.date === today ? "date" : undefined}>
+                    <strong>{dateFormat.format(date)}</strong>
+                    <span>{event.date === today ? t("bulletinCalendarToday") : weekdayFormat.format(date)}</span>
+                  </time>
+                  <div className={styles.eventText}>
+                    <strong>{event.title[locale]}</strong>
+                    {event.time || event.allDay ? <small>{event.allDay ? t("sermonAllDay") : formatClockTime(event.time, locale)}</small> : null}
+                  </div>
+                </li>;
+              })}
+            </ul> : <p className={styles.empty}>{t(events ? "communityHomeNoEvents" : "communityHomeUnavailable")}</p>}
+            <Link className={styles.fullSchedule} href="/calendar" prefetch={false}>
+              {t("communityHomeAllEvents")}<ChevronRight size={16} aria-hidden="true" />
+            </Link>
+          </section>}
+
+          {showBirthdays && <DashboardBirthdays data={birthdays} today={today} />}
+        </div>}
+
+        {edition && showNews && <WeeklyWave day={edition.date} items={announcements} bulletinHref={bulletinHref} />}
+
+        {visible("shortcuts") && <nav className={styles.shortcuts} aria-label={t("navQuickLinks")}>
+          <Link href="/prayer" prefetch={false}><HandHeart size={22} aria-hidden="true" />{t("prayer")}</Link>
+          {showCommunity ? <Link href="/community" prefetch={false}><UsersRound size={22} aria-hidden="true" />{t("mxCommunity")}</Link> : null}
+          <Link href="/links" prefetch={false}><Link2 size={22} aria-hidden="true" />{t("mxLinks")}</Link>
+        </nav>}
       </div>
 
-      {visible("agenda") && <section className={styles.agenda} aria-labelledby="home-agenda-title">
-        <h2 id="home-agenda-title" className={styles.sectionHeading}>
-          {events && events.length > 1 ? <button type="button" className={styles.expandTitle}
-            aria-controls="home-events" aria-expanded={allEvents} onClick={() => setAllEvents(open => !open)}>
-            {agendaLabel}<ChevronDown size={16} aria-hidden />
-          </button> : <span>{agendaLabel}</span>}
-        </h2>
-        {events?.length ? <ul className={styles.eventList} id="home-events" role="list">
-          {(allEvents ? events : events.slice(0, 1)).map(event => {
-            const date = new Date(`${event.date}T12:00:00Z`);
-            return <li key={event.id}>
-              <time className={styles.eventDate} dateTime={event.date}>
-                <strong>{dateFormat.format(date)}</strong>
-                <span>{weekdayFormat.format(date)}</span>
-              </time>
-              <div className={styles.eventText}>
-                <strong>{event.title[locale]}</strong>
-                {event.time || event.allDay ? <small>{event.allDay ? t("sermonAllDay") : formatClockTime(event.time, locale)}</small> : null}
-              </div>
-            </li>;
-          })}
-        </ul> : <p className={styles.empty}>{t(events ? "communityHomeNoEvents" : "communityHomeUnavailable")}</p>}
-        <Link className={styles.fullSchedule} href="/calendar" prefetch={false}>
-          {t("communityHomeAllEvents")}<ChevronRight size={16} aria-hidden="true" />
-        </Link>
-      </section>}
-
       <MinistryWidgets teams={activeTeams} attendance={activeAttendance} />
-      {visible("birthdays") && <div className={styles.birthdays}><DashboardBirthdays data={birthdays} compactOnMobile /></div>}
-
-      {edition && announcements.length > 0 && <WeeklyWave day={edition.date} items={announcements} bulletinHref={bulletinHref} />}
-
-      {visible("shortcuts") && <nav className={styles.shortcuts} aria-label={t("navQuickLinks")}>
-        <Link href="/prayer" prefetch={false}><HandHeart size={19} aria-hidden="true" />{t("prayer")}<ChevronRight size={17} aria-hidden="true" /></Link>
-        {showCommunity ? <Link href="/community" prefetch={false}><UsersRound size={19} aria-hidden="true" />{t("mxCommunity")}<ChevronRight size={17} aria-hidden="true" /></Link> : null}
-        <Link href="/links" prefetch={false}><Link2 size={19} aria-hidden="true" />{t("mxLinks")}<ChevronRight size={17} aria-hidden="true" /></Link>
-      </nav>}
 
       {visible("notes") && <div className={styles.notes}>
         <MemberStatusBoard messages={notes} recent readOnly />
       </div>}
+      <HomeScreenInstallGuide />
     </main>
   );
 }

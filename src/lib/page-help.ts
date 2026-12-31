@@ -34,7 +34,7 @@ const guides = {
   "/": guide("홈", "Home",
     ["이번 주 소식", "주보를 열어 예배 순서와 광고를 읽고, 다가오는 일정과 이번 달 생일을 살펴보세요.", "This week", "Open the bulletin for the service order and news. Check upcoming events and birthdays on Home."],
     ["목록 접기", "다가오는 일정과 오늘의 한마디는 처음에 펼쳐져 있어요. 화살표가 있는 제목을 누르면 접거나 다시 펼칠 수 있어요.", "Collapse a list", "Upcoming events and Community notes start expanded. Select a heading with an arrow to collapse or reopen the list."],
-    preferences),
+    ["위젯 편집", "날짜 옆의 네 칸 아이콘을 눌러 홈에 표시할 항목을 선택하세요. ‘기본값 복원’으로 처음 구성으로 돌아갈 수 있어요.", "Edit widgets", "Select the grid icon next to the date to choose what appears on Home. Restore defaults returns to the original selection."]),
   "/guide": guide("처음 이용 안내", "Getting started",
     ["주제별로 보기", "궁금한 항목을 펼쳐 설명과 예시 화면을 확인하세요.", "Browse topics", "Expand a topic for instructions and examples."],
     ["화면별 도움말", "오른쪽 아래 물음표를 누르면 지금 화면의 사용법을 볼 수 있어요.", "Page help", "Select the question mark at the bottom right for help with the current page."],
