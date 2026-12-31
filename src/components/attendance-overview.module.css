@@ -260,12 +260,14 @@
 
 @media (max-width: 460px) {
   .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .checkToolbar:global(.attendance-check-toolbar):has(.dateField) { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
   .roster :global(.group-attendance-snapshot-grid.combined-events .snapshot-grid-row) {
     grid-template-columns: minmax(0,1fr) minmax(44px,.58fr) repeat(2,minmax(44px,.67fr));
   }
   .roster :global(.snapshot-status) { font-size: .71rem; white-space: normal; line-height: 1.15; }
   .roster .statusButton { flex-direction: column; gap: 3px; overflow-wrap: anywhere; }
-  .checkToolbar:global(.attendance-check-toolbar):has(.dateField) { grid-template-columns: minmax(0, 1fr); }
 }
 @media (min-width: 461px) {
   .checkToolbar:global(.attendance-check-toolbar) { align-items: end; }

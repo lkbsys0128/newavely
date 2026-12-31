@@ -79,6 +79,8 @@ test("active link uses the longest visible ancestor and matches real path bounda
 });
 
 test("both menu modes display the same purpose groups above fixed preferences", () => {
+  assert.match(tools, /data-mode=\{mode\}/);
+  assert.doesNotMatch(tools, /matches\(":modal"\)/);
   assert.match(tools, /panel\.showModal\(\)/);
   assert.match(tools, /panel\.show\(\)/);
   assert.match(tools, /aria-controls="navigation-panel"/);
@@ -87,13 +89,13 @@ test("both menu modes display the same purpose groups above fixed preferences", 
   assert.match(tools, /<header className="nav-overlay-header"/);
   assert.match(tools, /<MobileAwareNav items=\{visibleItems\} onNavigate=\{closeMenu\} \/>\s*<NavigationTools/);
   assert.match(tools, /if \(event !== "SIGNED_OUT"\) return;[\s\S]*?setSessionEnded\(true\);[\s\S]*?closeMenu\(\)/);
-  assert.match(menu, /#navigation-panel:modal \{[^}]*position: fixed;[^}]*height: 100vh;\s*height: 100dvh;/);
-  assert.match(menu, /#navigation-panel\[open\]:not\(:modal\) \{[^}]*position: absolute;[^}]*width: min\(360px,[^}]*height: auto;[^}]*max-height: calc\(100dvh - 80px - env\(safe-area-inset-bottom\)\)/);
+  assert.match(menu, /#navigation-panel\[open\]\[data-mode="mobile"\] \{[^}]*position: fixed;[^}]*height: 100vh;\s*height: 100dvh;/);
+  assert.match(menu, /#navigation-panel\[open\]\[data-mode="desktop"\] \{[^}]*position: absolute;[^}]*width: min\(360px,[^}]*height: auto;[^}]*max-height: calc\(100dvh - 80px - env\(safe-area-inset-bottom\)\)/);
   assert.doesNotMatch(menu, /--menu-panel-height/);
   assert.match(menu, /#navigation-panel\[open\] \{[^}]*overflow: hidden;/);
-  assert.doesNotMatch(menu, /#navigation-panel\[open\]:not\(:modal\) \.nav-list \{[^}]*grid-template-columns:/);
+  assert.doesNotMatch(menu, /#navigation-panel\[open\]\[data-mode="desktop"\] \.nav-list \{[^}]*grid-template-columns:/);
   assert.match(menu, /\.nav-quick-links \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
-  assert.match(menu, /#navigation-panel:modal \.nav-quick-links \{[^}]*grid-template-columns: repeat\(auto-fit, minmax\(min\(100%, 44px\), 1fr\)\)/);
+  assert.match(menu, /#navigation-panel\[open\]\[data-mode="mobile"\] \.nav-quick-links \{[^}]*grid-template-columns: repeat\(auto-fit, minmax\(min\(100%, 44px\), 1fr\)\)/);
   assert.match(menu, /#navigation-panel\[open\] \.nav-list \{[^}]*display: block;[^}]*flex: 1 1 auto;[^}]*min-height: 0;[^}]*overflow-y: auto;[^}]*overscroll-behavior-y: contain;/);
   assert.match(menu, /safe-area-inset-top/);
   assert.match(menu, /safe-area-inset-bottom/);

@@ -342,6 +342,100 @@ async function checkAnnouncementOrder(page) {
   assert.deepEqual(await after.allTextContents(), other);
 }
 
+// Exercise the same open panel throughout each rotation. Geometry alone misses a sticky header
+// intercepting a tap, so probe the control at both edges as well as its center.
+async function checkRotation(page) {
+  const original = page.viewportSize();
+  const cdp = await page.context().newCDPSession(page);
+  const portrait = [390, 844, { top: 47, bottom: 34 }];
+  const landscape = [844, 390, { left: 47, right: 47, bottom: 21 }];
+  async function rotate([width, height, insets = {}]) {
+    await page.setViewportSize({ width, height });
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets });
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  }
+  async function reachable(control, [width, height, safe = {}]) {
+    const ok = await control.evaluate((el, inset) => {
+      const r = el.getBoundingClientRect();
+      return r.left >= (inset.left || 0) - 1 && r.right <= innerWidth - (inset.right || 0) + 1 &&
+        r.top >= (inset.top || 0) - 1 && r.bottom <= innerHeight - (inset.bottom || 0) + 1 &&
+        r.height >= 40 && [r.top + 3, r.top + r.height / 2, r.bottom - 3].every(y =>
+          el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+    }, safe);
+    assert.ok(ok, `${control} covered at ${width}×${height}`);
+  }
+
+  try {
+    await rotate(portrait);
+    for (const [view, trigger, panel] of [
+      ["members", ".member-list-table .table-action", "#member-detail"],
+      ["new-family", "button.new-family-open-applicant", ".new-family-management-modal"],
+      ["prayer-reader", ".prayer-source-link[aria-haspopup=dialog]", ".prayer-score-dialog[open]"],
+    ]) {
+      await visit(page, "/design-preview?view=" + view, trigger);
+      await page.locator(trigger).first().click();
+      const content = page.locator(panel);
+      const close = content.locator(view === "prayer-reader" ? "header button" : ".editor-close-button").first();
+      await close.waitFor();
+      for (const size of [portrait, landscape, [568, 320], [320, 568], landscape, portrait]) {
+        await rotate(size);
+        await reachable(close, size);
+        assert.ok(await content.evaluate(el => el.scrollWidth <= el.clientWidth + 1), view);
+      }
+      if (view !== "prayer-reader") {
+        await content.locator(".editable-form-tools .action-icon").first().click();
+        await content.locator(".action-options-panel button").first().click();
+        const field = content.locator(".editable-form textarea").first();
+        const save = content.locator(".editable-form button[type=submit]").first();
+        await page.waitForFunction(() => document.activeElement?.closest(".editable-form-fields"));
+        await field.fill("Rotation draft");
+        for (const size of [landscape, portrait]) {
+          await rotate(size);
+          await save.evaluate(el => el.scrollIntoView({ block: "center" }));
+          await reachable(save, size);
+          assert.equal(await field.inputValue(), "Rotation draft");
+        }
+      }
+      await close.click();
+      await content.waitFor({ state: "hidden" });
+    }
+
+    await visit(page, "/", "#header-menu-button");
+    await page.locator("#header-menu-button").click();
+    const menu = page.locator("#navigation-panel[open]");
+    const preferences = menu.locator(".nav-preferences-toggle");
+    const dismiss = menu.locator(".nav-overlay-header .header-menu-tools button");
+    await preferences.waitFor();
+    for (const size of [portrait, landscape, [782, 363], [568, 320], portrait]) {
+      await rotate(size);
+      await reachable(dismiss, size);
+      // The preferences row spans the viewport. Its label and icon are padded inside the safe area.
+      await reachable(preferences, size.slice(0, 2));
+      await preferences.click();
+      await menu.locator(".nav-preferences-controls").waitFor();
+      await reachable(dismiss, size);
+      await preferences.click();
+    }
+    await dismiss.click();
+    await menu.waitFor({ state: "hidden" });
+
+    const reason = 'button[data-attendance-status="excused"]';
+    await visit(page, "/design-preview?view=attendance&eventId=worship-0", reason);
+    for (const width of [390, 460, 461, 568, 667, 760, 761, 844, 390]) {
+      await rotate([width, width < 461 ? 844 : 320]);
+      const clipped = await page.locator("button[data-attendance-status]:visible").evaluateAll(buttons =>
+        buttons.filter(b => b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1)
+          .map(b => b.dataset.attendanceStatus));
+      assert.deepEqual(clipped, [], "Attendance labels at " + width);
+      assert.ok(await page.locator(reason).first().isVisible());
+    }
+  } finally {
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: {} });
+    await cdp.detach();
+    await page.setViewportSize(original);
+  }
+}
+
 async function checkKeyboardWindow(page, field, action, width, height, overlay = false) {
   const previous = page.viewportSize();
   const settle = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -683,6 +777,7 @@ await withRoutingServer(async () => {
         await checkAttendanceByMember(page);
         await checkMemberNotes(page, mobile);
         if (mobile) {
+          await checkRotation(page);
           await checkKeyboardReturn(page);
           await visit(page, "/design-preview?view=profile", ".self-profile-heading button");
           await page.locator(".self-profile-heading button").first().click();
