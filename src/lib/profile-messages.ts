@@ -1,4 +1,8 @@
 export const profileKo = {
+  cardMinistry: "사역", cardGroup: "순", cardNone: "미배정", cardNoMessage: "아직 남긴 한마디가 없어요.",
+  cardLoading: "프로필을 불러오는 중…", cardUnavailable: "이 멤버의 프로필을 확인할 수 없어요.",
+  cardFailed: "프로필을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.",
+  cardDetails: "멤버 상세 보기", cardAction: "기존 화면 열기",
   profileRecordLink: "내 교적 관리",
   profileSettings: "계정 설정", profileLogin: "로그인 계정", profileKoreanName: "한국 이름", profileEnglishName: "영어 이름",
   profileEmail: "이메일", profilePhone: "연락처", profileAddress: "주소", profileBaptism: "세례/등록", profileNotes: "메모",
@@ -21,10 +25,14 @@ export const profileKo = {
   profileAvatarCreation: "자연", profileAvatarAnimals: "동물", profileAvatarNature: "풍경과 식물",
   profileAvatarEveryday: "일상", profileAvatarHobbies: "나의 취미", profileAvatarDailyLife: "일상 속 소품",
   profileAvatarFrame: "테두리", profileAvatarFrameNone: "없음", profileAvatarFrameThin: "얇게", profileAvatarFrameBold: "굵게", profileAvatarFrameDouble: "이중",
-profileAvatarSave: "저장", profileAvatarSaving: "저장 중…", profileAvatarCancel: "취소", profileAvatarPrivacy: "등록 멤버에게 아바타·이름·순이 보입니다. 최신 기도회 담당자의 아바타는 공개 순서지에도 표시됩니다.", profileAvatarInvalid: "목록에서 아바타를 선택해주세요.", profileAvatarFailed: "아바타를 저장하지 못했습니다. 잠시 후 다시 시도해주세요.", profileAvatarSaved: "아바타를 저장했습니다.", profileAvatarConflict: "다른 화면에서 아바타가 변경됐습니다. 새로고침 후 다시 시도해주세요.", profileView: "프로필 보기",
+profileAvatarSave: "저장", profileAvatarSaving: "저장 중…", profileAvatarCancel: "취소", profileAvatarPrivacy: "등록 멤버에게 아바타·이름·사역·순과 게시한 한마디가 보입니다. 최신 기도회 담당자의 아바타는 공개 순서지에도 표시됩니다.", profileAvatarInvalid: "목록에서 아바타를 선택해주세요.", profileAvatarFailed: "아바타를 저장하지 못했습니다. 잠시 후 다시 시도해주세요.", profileAvatarSaved: "아바타를 저장했습니다.", profileAvatarConflict: "다른 화면에서 아바타가 변경됐습니다. 새로고침 후 다시 시도해주세요.", profileView: "프로필 보기",
 };
 
 export const profileEn: Record<keyof typeof profileKo, string> = {
+  cardMinistry: "Ministry", cardGroup: "Group", cardNone: "Unassigned", cardNoMessage: "No message yet.",
+  cardLoading: "Loading profile…", cardUnavailable: "This profile is unavailable.",
+  cardFailed: "Couldn’t load this profile. Please try again later.",
+  cardDetails: "View member details", cardAction: "Continue",
   profileRecordLink: "Manage my member record",
   profileSettings: "Account", profileLogin: "Signed in as", profileKoreanName: "Korean name", profileEnglishName: "English name",
   profileEmail: "Email", profilePhone: "Phone", profileAddress: "Address", profileBaptism: "Baptism / registration", profileNotes: "Notes",
@@ -47,5 +55,5 @@ export const profileEn: Record<keyof typeof profileKo, string> = {
   profileAvatarCreation: "Nature", profileAvatarAnimals: "Animals", profileAvatarNature: "Landscapes & plants",
   profileAvatarEveryday: "Everyday", profileAvatarHobbies: "Hobbies", profileAvatarDailyLife: "Everyday favorites",
   profileAvatarFrame: "Frame", profileAvatarFrameNone: "None", profileAvatarFrameThin: "Thin", profileAvatarFrameBold: "Bold", profileAvatarFrameDouble: "Double",
-  profileAvatarSave: "Save", profileAvatarSaving: "Saving…", profileAvatarCancel: "Cancel", profileAvatarPrivacy: "Members can see your avatar, name and group. Prayer leaders’ avatars also appear on the latest public prayer program.", profileAvatarInvalid: "Choose an avatar from the list.", profileAvatarFailed: "Could not save your avatar. Please try again shortly.", profileAvatarSaved: "Profile avatar saved.", profileAvatarConflict: "Your avatar changed in another window. Refresh and try again.", profileView: "View profile",
+  profileAvatarSave: "Save", profileAvatarSaving: "Saving…", profileAvatarCancel: "Cancel", profileAvatarPrivacy: "Members can see your avatar, name, ministries, group and posted message. Prayer leaders’ avatars also appear on the latest public prayer program.", profileAvatarInvalid: "Choose an avatar from the list.", profileAvatarFailed: "Could not save your avatar. Please try again shortly.", profileAvatarSaved: "Profile avatar saved.", profileAvatarConflict: "Your avatar changed in another window. Refresh and try again.", profileView: "View profile",
 };

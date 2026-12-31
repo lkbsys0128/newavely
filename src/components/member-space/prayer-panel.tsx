@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import { useState, type ReactNode } from "react";
 import { ChevronDown, Heart, LockKeyhole, Pencil, PenLine, RefreshCw, Trash2 } from "lucide-react";
 import { EditOptions, IconAction } from "../action-tools";
@@ -44,7 +45,7 @@ export function PrayerByline({ name, avatar, until, busy, edit, remove }: {
     <div className="mx-group-byline">
       <MemberAvatar value={avatar} />
       <div>
-        <h3>{name}</h3>
+        <h3><MemberName name={name} /></h3>
         <small><time dateTime={until}>{t("mxGroupUntil")} {new Date(until).toLocaleString(locale, {
           timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", hour12: true, minute: "2-digit",
         })}</time></small>

@@ -1,6 +1,7 @@
 "use client";
 
 
+import { MemberName } from "@/components/member-name";
 import { expectsAttendance, participationKindAt, participationKinds, participationLabels } from "@/lib/member-participation";
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
@@ -549,7 +550,7 @@ function MemberChipList({ members, emptyLabel }: { members: InsightMember[]; emp
     <div className="insight-member-list">
       {members.map((member) => (
         <span className="insight-member-chip" key={`${member.id}-${member.meta ?? ""}`}>
-          {member.name}
+          <MemberName id={member.id} name={member.name} />
           {member.meta ? <small>{member.meta}</small> : null}
         </span>
       ))}
@@ -1380,8 +1381,8 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
                     onClick={() => openMemberDetail(member.id)}
                   >
                     <td>
-                      <div className="member-identity"><MemberProfilePeek member={member} onOpen={() => openMemberDetail(member.id)} /><div className="member-name-cell">
-                        <strong>{member.displayName}</strong>
+                      <div className="member-identity"><MemberProfilePeek member={member} /><div className="member-name-cell">
+                        <strong><MemberName id={member.id} name={member.displayName} /></strong>
                         {member.participationHistory && participationKindAt(member, pacificCalendarToday()) !== "regular" && <small>{t(participationLabels[participationKindAt(member, pacificCalendarToday())])}</small>}
                         {member.groupName && <small className="member-directory-group-inline">{member.groupName}</small>}
                         <MemberMinistryLabels member={member} compact />
@@ -1642,7 +1643,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
                   {candidate.members.map((member) => (
                     <div className="detail-row" key={member.id}>
                       <div className="person-block">
-                        <strong>{member.displayName}</strong>
+                        <strong><MemberName id={member.id} name={member.displayName} /></strong>
                         <span>
                           {member.groupName} · {member.email || "이메일 없음"} · {member.phone}
                         </span>
@@ -1912,7 +1913,7 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
           <div className="group-member-list">
             {unassignedMembers.map((member) => (
               <Link className="member-chip" href={`/members/${member.id}`} key={member.id}>
-                {member.displayName}
+                <MemberName inline id={member.id} name={member.displayName} />
               </Link>
             ))}
           </div>
@@ -3170,7 +3171,7 @@ export function AttendanceManager({
                         aria-busy={pendingAttendanceMembers.has(member.id)}
                         aria-pressed={isPresent}
                         onClick={() => handleToggleLeaderExtraAttendance(member, !isPresent)}>
-                        <span>{member.displayName}<small>{t(leaderRole ? attendanceLeaderLabels[leaderRole] : "atNeedRole")}</small></span>
+                        <span><MemberName inline id={member.id} name={member.displayName} /><small>{t(leaderRole ? attendanceLeaderLabels[leaderRole] : "atNeedRole")}</small></span>
                         <strong>{leaderRole && isPresent && <Check size={16} aria-hidden />}
                           {leaderRole ? t(isPresent ? "atPresent" : "atAbsent") : t("atNeedRole")}</strong>
                       </button>
@@ -3743,7 +3744,7 @@ function AttendanceReasonModal({
         <div className="panel-heading compact-heading">
           <div>
             <p className="eyebrow">{t("atEditReason")}</p>
-            <h2 id="attendance-reason-modal-title">{member.displayName}</h2>
+            <h2 id="attendance-reason-modal-title"><MemberName id={member.id} name={member.displayName} /></h2>
             <p className="meta">{member.groupName}</p>
           </div>
           <button className="secondary-button table-action" type="button" onClick={() => dialog.current?.close()}>
@@ -3847,7 +3848,7 @@ function GroupMembersModal({
         <div className="panel-heading compact-heading group-modal-heading">
           <div>
             <h2 id="group-members-modal-title">{group.name}</h2>
-            <p className="meta">리더 {group.leaderName} · {sortedMembers.length}명</p>
+            <p className="meta">리더 {group.leaderMemberId ? <MemberName id={group.leaderMemberId} name={group.leaderName} /> : group.leaderName} · {sortedMembers.length}명</p>
           </div>
           <EditorCloseButton onClick={onClose} />
         </div>
@@ -3857,7 +3858,7 @@ function GroupMembersModal({
           {sortedMembers.map((member) => (
             <article className="group-modal-member-row" key={member.id}>
               <div className="person-block">
-                <strong>{member.displayName}</strong>
+                <strong><MemberName id={member.id} name={member.displayName} /></strong>
                 <span>
                   {roleLabels[member.role]} · {statusLabels[member.status]}
                 </span>
@@ -4446,7 +4447,7 @@ function GroupSummaryPanel({ summaries }: Pick<OperationsOverview, "summaries">)
           <article className="summary-row group-attendance-summary-row" key={group.id}>
             <div className="person-block">
               <strong>{group.name}</strong>
-              <span>리더 {group.leaderName} · {group.memberCount}명</span>
+              <span>리더 <MemberName name={group.leaderName} /> · {group.memberCount}명</span>
             </div>
             <div className="group-attendance-metrics">
               <DashboardGroupRate label="최근 예배" value={group.latestWorshipRate} />

@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import { TitleHelp } from "@/components/page-help-button";
 import { Bug, ChevronDown, CircleHelp, Lightbulb, MessageSquare, Search, Send } from "lucide-react";
 import { useActionState, useState } from "react";
@@ -183,7 +184,7 @@ function FeedbackRow({ message, canReview, date, updateAction, onSaved }: {
           </span>
           <strong>{message.title}</strong>
           <span className={css.rowDate}>
-            {canReview && <span>{message.reporterName} · {message.reporterGroupName}</span>}
+            {canReview && <span><MemberName id={message.reporterMemberId} name={message.reporterName} /> · {message.reporterGroupName}</span>}
             <time dateTime={message.createdAt}>{date}</time>
           </span>
         </span>

@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import { TitleHelp } from "@/components/page-help-button";
 import { Check, ChevronRight, LockKeyhole, Pencil, ShieldCheck, X } from "lucide-react";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
@@ -114,7 +115,7 @@ export function PermissionCenter({ access = [], me, members, requests, counts, u
           <div className={styles.identity}>
             <ShieldCheck size={26} aria-hidden/>
             <div>
-              <h2>{me.name} <span>{t(roleViewLabels[me.role])}</span></h2>
+              <h2><MemberName id={me.id} name={me.name} /> <span>{t(roleViewLabels[me.role])}</span></h2>
               <p>{t(scopeKeys[me.role])}</p>
             </div>
           </div>
@@ -188,7 +189,7 @@ function RoleRequests({ me, members, queue, unavailable, select, access, pending
         const target = members.find(m => m.id === item.member_id);
         if (!target) return <p key={item.id}>{t("pcStale")}</p>;
         return <div className={styles.row} key={item.id}>
-          <div><strong>{target.name}</strong> · {t(permissionName(item.capability))}
+          <div><strong><MemberName id={target.id} name={target.name} /></strong> · {t(permissionName(item.capability))}
             <p>{t(roleViewLabels[target.role])} · {t("pcIndividual")}</p></div>
           <button className={styles.action} disabled={unavailable}
             onClick={() => select({mode:"individual",action:"review",item,target,key:item.capability})}>{t("pcReview")}</button>
@@ -198,7 +199,7 @@ function RoleRequests({ me, members, queue, unavailable, select, access, pending
         const target = members.find(m => m.id === ticket.member_id);
         if (!target || target.role !== ticket.previous_role) return <p key={ticket.id}>{t("pcStale")}</p>;
         return <div className={styles.row} key={ticket.id}>
-          <div><strong>{target.name}</strong> · {t(permissionName(ticket.capability))}
+          <div><strong><MemberName id={target.id} name={target.name} /></strong> · {t(permissionName(ticket.capability))}
             <p>{t(roleViewLabels[target.role])} → {t(roleViewLabels[ticket.requested_role])}</p></div>
           <button className={styles.action} disabled={unavailable} onClick={() => select({mode:"review",ticket,target})}>{t("pcReview")}</button>
         </div>;
@@ -236,7 +237,7 @@ function RoleManagement({ me, members, counts, queue, unavailable, select }: Pic
       {matches.slice(0,limit).map(target => {
         const request = queue.find(ticket => ticket.member_id === target.id);
         return <div key={target.id} className={styles.row}>
-          <div><strong>{target.name}</strong><p>{target.groupName || target.email}</p></div>
+          <div><strong><MemberName id={target.id} name={target.name} /></strong><p>{target.groupName || target.email}</p></div>
           {changeChoices(me.role,target.role).length ?
             <button className={styles.action} disabled={unavailable}
               aria-label={target.name + " · " + t(roleViewLabels[target.role]) + " · " + t(request ? "pcReview" : "pcSave")}
@@ -297,7 +298,7 @@ function PermissionDialog({ me, selection, close, access, select }: {
         <h2 id="permission-title">{t(label[mode])}</h2>
         <button className={styles.action} disabled={busy} aria-label={t("close")} onClick={() => close()}><X size={20}/></button>
       </header>
-      <div><strong>{target.name} · {t(roleViewLabels[target.role])}</strong>
+      <div><strong><MemberName id={target.id} name={target.name} /> · {t(roleViewLabels[target.role])}</strong>
         <p>{target.groupName} {target.email}</p>
         {key && <h3>{t(permissionName(key))}</h3>}
         {ticket && <p>{ticket.reason}</p>}

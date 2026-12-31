@@ -1,3 +1,4 @@
+import { MemberName } from "@/components/member-name";
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { GuestCover } from "@/components/member-space/navigation";
@@ -94,7 +95,7 @@ function AdminNotificationBar({ data, showFeedbackAlerts }: { data: PageHeaderDa
           <article className="notification-item" key={message.id}>
             <strong>{message.title}</strong>
             <span>
-              {message.reporterName} · {message.status === "open" ? "접수" : "검토 중"}
+              <MemberName name={message.reporterName} /> · {message.status === "open" ? "접수" : "검토 중"}
             </span>
           </article>
         ))}

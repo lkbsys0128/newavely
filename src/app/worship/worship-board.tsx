@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import { useAnnouncementUpdate } from "./announcement-updates";
 import { PageShare } from "@/components/prayer-share";
 
@@ -581,7 +582,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
               <Megaphone className={css.taskIcon} size={21} strokeWidth={1.7} aria-hidden />
               <span className={css.detail}>
                 <strong>{t("adsWorkspace")}</strong>
-                {task?.assignee && <small>{task.assignee}</small>}
+                {task?.assignee && <small><MemberName inline name={task.assignee} /></small>}
               </span>
               <span className={css.rowAction}>
                 <span className={css.status} data-long={longStatus || undefined}><Icon size={14} aria-hidden/>
@@ -609,7 +610,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
               <strong>{t(name)}</strong>
               {!service && status}
               {file && <small className={css.fileStatus}>{t(file)}</small>}
-              {task?.assignee && <small>{task.assignee}</small>}
+              {task?.assignee && <small><MemberName inline name={task.assignee} /></small>}
             </span>
             <span className={css.rowAction}>{service ? status : actionLabel}
               <ChevronDown className={css.arrow} size={service ? 18 : 15} aria-hidden />

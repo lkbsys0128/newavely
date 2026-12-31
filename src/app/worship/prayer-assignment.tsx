@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Check, HandHeart, PencilLine } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
@@ -102,7 +103,7 @@ export function PrayerEditor({ day, basis, initial, publish, preview, onDirty, o
     {!edit && <div className={css.line}>
       <HandHeart size={19} aria-hidden /><strong>{t("cuePrayer")}</strong>
       {assignment ? <>
-        <span>{shown || t("dutyEmpty")}{!name && rotation && <small> · {t("bulletinRosterTitle")}</small>}</span>
+        <span>{shown ? <MemberName name={shown} /> : t("dutyEmpty")}{!name && rotation && <small> · {t("bulletinRosterTitle")}</small>}</span>
         <button type="button" className={css.action} aria-label={t("prepPrayerName") + " · " + t(shown ? "edit" : "prepPrayerAssign")} disabled={changed} onClick={open} ref={trigger}>
           <PencilLine size={16} aria-hidden />{t(shown ? "edit" : "prepPrayerAssign")}
         </button>

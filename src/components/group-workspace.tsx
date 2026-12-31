@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import { CalendarCheck, Check, ChevronRight, Clock3, HeartHandshake, X, Minus } from "lucide-react";
@@ -36,8 +37,8 @@ function Leaders({ summary }: { summary: Summary }) {
   const { group, rows } = summary;
   const deputies = rows.filter(({ member }) => member.role === "assistant" && member.id !== group.leaderMemberId);
   return <span className={styles.leaders}>
-    <span>{t("groupTabsLeader")} <b>{group.leaderMemberId ? group.leaderName : t("groupNoLeader")}</b></span>
-    {deputies.length > 0 && <span>{t("roleAssistant")} <b>{deputies.map(({member}) => member.displayName).join(", ")}</b></span>}
+    <span>{t("groupTabsLeader")} <b>{group.leaderMemberId ? <MemberName id={group.leaderMemberId} name={group.leaderName} /> : t("groupNoLeader")}</b></span>
+    {deputies.length > 0 && <span>{t("roleAssistant")} <b>{deputies.map(({member}, i) => <span key={member.id}>{i > 0 && ", "}<MemberName id={member.id} name={member.displayName} /></span>)}</b></span>}
   </span>;
 }
 
@@ -149,7 +150,7 @@ function GroupRoster({ summary, events, canCheck }: { summary: Summary; events: 
       {rows.map(({member, stats}) => (
         <Link className={styles.person} key={member.id} href={"/members/" + member.id}>
           <span className={styles.personName}><MemberAvatar value={member.customFields.profile_avatar} />
-            <span>{member.displayName}{member.participationHistory && participationKindAt(member, seattleDate()) !== "regular" && <small> · {t(participationLabels[participationKindAt(member, seattleDate())])}</small>}</span>
+            <span><MemberName inline id={member.id} name={member.displayName} />{member.participationHistory && participationKindAt(member, seattleDate()) !== "regular" && <small> · {t(participationLabels[participationKindAt(member, seattleDate())])}</small>}</span>
           </span>
           {stats ? stats.map((stat, i) => <History key={i} recent={stat.recent} />)
             : <ChevronRight className={styles.arrow} size={16} aria-hidden />}
@@ -165,7 +166,7 @@ function GroupRoster({ summary, events, canCheck }: { summary: Summary; events: 
       <h2><HeartHandshake size={19} aria-hidden />{t("groupCare")} <small>{followup.length}</small></h2>
       {followup.map(({member, stats}) => (
         <Link key={member.id} href={"/members/" + member.id + "#attendance-history"}>
-          <strong>{member.displayName}</strong>
+          <strong><MemberName inline id={member.id} name={member.displayName} /></strong>
           <span>{stats?.map(({streak}, i) => streak >= 2 && <span key={i}>
             {labels[i]} {t("groupMissed").replace("{count}", String(streak))}
           </span>)}</span>

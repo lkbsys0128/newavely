@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import { TitleHelp } from "@/components/page-help-button";
 import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
@@ -283,7 +284,7 @@ function GroupMembers({ members }: { members: GroupMember[] }) {
           <li key={index}>
             <MemberAvatar value={member.avatar} />
             <div>
-              <strong>{member.name}</strong>
+              <strong><MemberName name={member.name} /></strong>
               {(member.leader || member.self) && (
                 <small>{[member.leader && t("mxGroupLeader"), member.self && t("mxGroupSelf")].filter(Boolean).join(" · ")}</small>
               )}
@@ -525,7 +526,7 @@ function Roster({
   return result.data.length ? (
     result.data.map((r) => (
       <div key={r.member} className="mx-tools">
-        {r.name}
+        <MemberName id={r.member} name={r.name} />
         {revoke && <button disabled={busy} onClick={() => revoke(r.member)}>
           {t("mxRevoke")}
         </button>}
@@ -660,7 +661,7 @@ function ActivePrayers({ actor, item, title, tools, archiveDate, onMyPrayerChang
             edit={!edit && (p.mine || delegate) ? startEditing : undefined}
             remove={p.mine ? withdraw : undefined} />
         ) : <div className="mx-topic-line">
-          <h2><MemberAvatar value={p.avatar} /><span>{p.name}</span></h2>
+          <h2><MemberAvatar value={p.avatar} /><MemberName name={p.name} /></h2>
           {!editing && (p.mine || delegate) && (
             <button type="button" disabled={busy || !!draft} onClick={startEditing}>
               {t(p.body ? "mxEdit" : delegate ? "mxAddFor" : "mxAdd")}

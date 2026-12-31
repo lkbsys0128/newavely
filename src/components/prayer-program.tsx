@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import { TitleHelp } from "@/components/page-help-button";
 import { useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { ChevronDown } from "lucide-react";
@@ -81,7 +82,8 @@ function PrayerLeaderName({ name, label, avatar }: { name: string; label: string
   </span>;
 }
 
-function EntryDetail({ entry, leaders, publicPresets }: {
+function EntryDetail({ entry, leaders, publicPresets, registered }: {
+  registered: boolean;
   entry: PrayerEntry; leaders: PrayerLeader[]; publicPresets?: (Avatar["preset"] | undefined)[];
 }) {
   const { t, locale } = useLanguage();
@@ -97,7 +99,9 @@ function EntryDetail({ entry, leaders, publicPresets }: {
       const heading = locale === "en" && key ? t(key) : label || t("prayerKind");
       return <span className={name ? "prayer-line prayer-line-pair" : "prayer-line"} key={i}>
         <span>{heading}</span>
-        {name && (avatar ? <PrayerLeaderName name={name} label={heading} avatar={avatar} />
+        {name && (registered
+          ? <span className="prayer-leader"><MemberName className="prayer-leader-name" name={leader?.name ?? name}>{name}</MemberName></span>
+          : avatar ? <PrayerLeaderName name={name} label={heading} avatar={avatar} />
           : <span className="prayer-leader">{name}</span>)}
       </span>;
     })}</p>;
@@ -183,7 +187,7 @@ export function PrayerProgram({ meeting, leaders = [], viewer, sharingRef }: {
         const { label, leader } = resolvePrayerLine(line, leaders);
         return label || leader?.avatar || publicPresets?.[lineIndex];
       });
-      const detail = entry.detail ? <EntryDetail entry={entry} leaders={leaders} publicPresets={publicPresets} /> : null;
+      const detail = entry.detail ? <EntryDetail entry={entry} registered={typeof viewer === "object"} leaders={leaders} publicPresets={publicPresets} /> : null;
       const sequence = <span className="web-bulletin-sequence" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>;
       return <li className="prayer-worship-row" data-kind={kind} key={sharing ? meeting.id : index}>
         {sharing ? <SharingStep meeting={meeting} viewer={sharing} entry={entry} sequence={sequence} detail={detail} sharingRef={sharingRef} /> : <>

@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowLeftRight, ArrowUp, Bell, Check, ChevronLeft, ChevronRight, LockKeyhole, Plus, Search, UsersRound, X } from "lucide-react";
 import { CollectionHeading } from "../collection-heading";
@@ -90,7 +91,7 @@ function Schedule({ list, today, run, busy }: { list: Rotation; today: string; r
     <dl className={styles.pair}>
       {list.pair.map(({day,name},index) => <div key={day}>
         <dt>{rotationCaption(list, index, locale)} <time dateTime={day}>{day.slice(5).replace("-", "/")}</time></dt>
-        <dd>{name ?? (ko ? "연결 해제" : "Unlinked")}</dd>
+        <dd>{name ? <MemberName name={name} /> : (ko ? "연결 해제" : "Unlinked")}</dd>
       </div>)}
     </dl>
     <section className={styles.hero}>
@@ -118,7 +119,7 @@ function Schedule({ list, today, run, busy }: { list: Rotation; today: string; r
         const date = formatTurn(turn.day, locale);
         return <li key={turn.day} data-mine={me}>
           <time dateTime={turn.day}>{turn.day.slice(0,4) !== visible[0].day.slice(0,4) && turn.day.slice(0,4)+" "}{date}</time>
-          <strong>{name(turn.pos)}</strong>
+          <strong>{list.people[turn.pos-1].name ? <MemberName name={name(turn.pos)} /> : name(turn.pos)}</strong>
           {me && <span>{ko ? "나" : "Me"}</span>}
           <div className={styles.spacer} />
           {mine.length > 0 && others.length > 0 && available.includes(turn) && <button
@@ -145,7 +146,7 @@ function RequestQueue({ list, busy, run }: { list: Rotation; busy: boolean; run:
   const pair = (q: Rotation["requests"][number], after = false) => <div className={styles.requestDates}>
     {[q.requester, q.partner].map((pos,i) => <span key={pos}>
       <small>{ko ? i ? "상대방" : "요청자" : i ? "Partner" : "From"}</small>
-      <strong>{list.people[pos-1].name ?? (ko ? "연결 해제" : "Unlinked")}</strong>
+      <strong>{list.people[pos-1].name ? <MemberName name={list.people[pos-1].name!} /> : (ko ? "연결 해제" : "Unlinked")}</strong>
       {formatTurn(i === Number(after) ? q.original : q.proposed,locale)}
     </span>)}
   </div>;
@@ -218,7 +219,7 @@ function QtCalendar({ list, today, available, onSwap }: {
         const content = <>
           {range.map(date => <time key={date} dateTime={date} data-adjacent={!inMonth(date)}
             aria-current={date === today ? "date" : undefined}>{Number(date.slice(-2))}</time>)}
-          {turn && <span>{name}{mine && (ko ? " · 나" : " · Me")}</span>}
+          {turn && <span>{name && list.people[turn.pos-1].name ? <MemberName inline={available.includes(turn)} name={name} /> : name}{mine && (ko ? " · 나" : " · Me")}</span>}
         </>;
         const cell = {
           style: { gridColumn: `${column+1} / span ${range.length}` },
@@ -345,12 +346,12 @@ function Roster({ kind, today, list, close, run, busy }: {
       const included = people.some(person => p.id === person.id);
       return <button className={styles.soft} key={p.id} disabled={included || people.length>=100}
         onClick={() => {setPeople([...people,p]); setResults(undefined); setQuery("");}}>
-        {included ? <Check size={16} /> : <Plus size={16} />}{p.name}{participantTag(p)}{p.group && " · " + p.group}
+        {included ? <Check size={16} /> : <Plus size={16} />}{p.name && <MemberName inline name={p.name} />}{participantTag(p)}{p.group && " · " + p.group}
       </button>;
     })}
     <ol className={styles.rows}>
       {people.map((p,i) => <li key={p.id}>
-        <small>{i+1}</small><strong>{p.name || (ko ? "연결 해제" : "Unlinked")}{participantTag(p)}</strong>
+        <small>{i+1}</small><strong>{p.name ? <MemberName name={p.name} /> : (ko ? "연결 해제" : "Unlinked")}{participantTag(p)}</strong>
         <div className={styles.spacer} />
         <button disabled={!i} aria-label={p.name + (ko ? " 위로" : " up")} onClick={() => move(i,-1)}><ArrowUp size={16}/></button>
         <button disabled={i === people.length-1} aria-label={p.name + (ko ? " 아래로" : " down")} onClick={() => move(i,1)}><ArrowDown size={16}/></button>

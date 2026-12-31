@@ -1,0 +1,188 @@
+"use client";
+
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { usePathname } from "next/navigation";
+import { X, UsersRound, HandHeart } from "lucide-react";
+import { useLanguage } from "./language-provider";
+import { MemberAvatar } from "./member-avatar";
+
+type Profile = {
+  name: string; group: string | null; avatar: unknown; ministries: string[]; message: string | null;
+};
+type Selection = { anchor: HTMLElement; pinned: boolean };
+const selector = "[data-profile-name]";
+const panel = "[data-profile-panel]";
+
+function trigger(target: EventTarget | null) {
+  return target instanceof Element ? target.closest<HTMLElement>(selector) : null;
+}
+
+// One host per page, including dense rosters. Never preload a directory or keep profiles across visits.
+export function MemberCardHost() {
+  return <PageCards key={usePathname()} />;
+}
+
+function PageCards() {
+  const closeCard = useRef<() => void>(() => {});
+  const [selection, select] = useState<Selection | null>(null);
+  useEffect(() => {
+    let timer: number | undefined;
+    let current: Selection | null = null;
+    function show(next: Selection | null) {
+      clearTimeout(timer);
+      current = next;
+      select(next);
+    }
+    function dismiss() { show(null); }
+    function enter(event: PointerEvent) {
+      if (event.pointerType !== "mouse" || current?.pinned) return;
+      const anchor = trigger(event.target);
+      if (anchor === current?.anchor || (event.target instanceof Element && event.target.closest(panel))) {
+        clearTimeout(timer);
+      } else if (anchor) {
+        clearTimeout(timer);
+        timer = window.setTimeout(() => show({ anchor, pinned: false }), 220);
+      }
+    }
+    function leave(event: PointerEvent) {
+      if (current?.pinned || event.pointerType !== "mouse") return;
+      if (event.target instanceof Element && event.target.closest(selector + "," + panel)) {
+        clearTimeout(timer);
+        timer = window.setTimeout(dismiss, 180);
+      }
+    }
+    function click(event: MouseEvent) {
+      const anchor = trigger(event.target);
+      if (!anchor || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      // A tap on the name must not also toggle attendance, follow a row link or select a checkbox.
+      event.preventDefault();
+      event.stopPropagation();
+      show(current?.anchor === anchor && current.pinned ? null : { anchor, pinned: true });
+    }
+    function outside(event: Event) {
+      if (event.target instanceof Element && !event.target.closest(selector + "," + panel)) dismiss();
+    }
+    function focus(event: FocusEvent) {
+      if (!(event.target instanceof HTMLElement) || event.target.closest(panel)) return;
+      const anchor = trigger(event.target) ?? event.target.querySelector<HTMLElement>(selector);
+      if (anchor && event.target.matches(":focus-visible")) show({ anchor, pinned: false });
+      else outside(event);
+    }
+    closeCard.current = () => {
+      current?.anchor.closest<HTMLElement>("button,a,summary")?.focus({ preventScroll: true });
+      dismiss();
+    };
+    function escape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || !current) return;
+      event.preventDefault();
+      event.stopPropagation();
+      closeCard.current();
+    }
+    function close(event: Event) {
+      if (event.target instanceof Element && event.target.contains(current?.anchor ?? null)) dismiss();
+    }
+    document.addEventListener("pointerover", enter);
+    document.addEventListener("pointerout", leave);
+    document.addEventListener("click", click, true);
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("focusin", focus);
+    document.addEventListener("keydown", escape, true);
+    document.addEventListener("close", close, true);
+    document.addEventListener("visibilitychange", dismiss);
+    window.addEventListener("pagehide", dismiss);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("pointerover", enter);
+      document.removeEventListener("pointerout", leave);
+      document.removeEventListener("click", click, true);
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("focusin", focus);
+      document.removeEventListener("keydown", escape, true);
+      document.removeEventListener("close", close, true);
+      document.removeEventListener("visibilitychange", dismiss);
+      window.removeEventListener("pagehide", dismiss);
+    };
+  }, []);
+
+  return selection && <Card dismiss={() => closeCard.current()} anchor={selection.anchor} pinned={selection.pinned}
+    key={selection.anchor.dataset.profileId || selection.anchor.dataset.profileName} />;
+}
+
+function Card({ anchor, pinned, dismiss }: Selection & { dismiss: () => void }) {
+  const { locale, t } = useLanguage();
+  const id = useId();
+  const ref = useRef<HTMLDivElement>(null);
+  const [profile, setProfile] = useState<Profile | null>();
+  const [failed, setFailed] = useState(false);
+  const name = anchor.dataset.profileName!;
+  const memberId = anchor.dataset.profileId;
+  const action = anchor.parentElement?.closest<HTMLElement>("a[href],button,summary");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const signal = controller.signal;
+    const timer = window.setTimeout(() => controller.abort(), 10000);
+    fetch("/api/member-card", {
+      method: "POST", credentials: "same-origin", cache: "no-store", signal,
+      headers: { "Content-Type": "application/json", "X-Newavely": "member" },
+      body: JSON.stringify(memberId ? { id: memberId } : { name }),
+    }).then(async response => {
+      if (!response.ok && ![403, 404].includes(response.status)) throw Error();
+      const value = response.ok ? await response.json() : null;
+      if (!signal.aborted) setProfile(value);
+    }).catch(() => setFailed(true)).finally(() => clearTimeout(timer));
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [memberId, name]);
+
+  useLayoutEffect(() => {
+    const card = ref.current!;
+    const box = card.parentElement!;
+    const place = () => {
+      const r = anchor.getBoundingClientRect();
+      const bounds = box.getBoundingClientRect();
+      const left = Math.max(0, Math.min(r.left - bounds.left, bounds.width - card.offsetWidth));
+      const below = r.bottom - bounds.top + 8;
+      const above = r.top - bounds.top - card.offsetHeight - 8;
+      const top = below + card.offsetHeight <= bounds.height ? below : Math.max(0, above);
+      card.style.transform = `translate(${left}px,${top}px)`;
+    };
+    const observer = new ResizeObserver(place);
+    observer.observe(card);
+    observer.observe(box);
+    window.addEventListener("scroll", place, true);
+    place();
+    return () => { observer.disconnect(); window.removeEventListener("scroll", place, true); };
+  }, [anchor]);
+
+  useEffect(() => {
+    if (pinned) ref.current?.focus({ preventScroll: true });
+  }, [pinned]);
+
+
+  return createPortal(<div className="profile-card-bounds">
+    <div data-profile-panel ref={ref} className="profile-card" lang={locale} role="dialog" aria-labelledby={id} tabIndex={-1}>
+      <header>
+        <MemberAvatar size="large" value={profile?.avatar} />
+        <strong id={id}>{profile?.name ?? name}</strong>
+        <button type="button" onClick={dismiss} aria-label={t("close")}><X size={19} aria-hidden /></button>
+      </header>
+      {profile ? <>
+        <dl>
+          <div><dt><HandHeart size={16} aria-hidden />{t("cardMinistry")}</dt>
+            <dd>{profile.ministries.join(" · ") || t("cardNone")}</dd></div>
+          <div><dt><UsersRound size={16} aria-hidden />{t("cardGroup")}</dt>
+            <dd>{profile.group || t("cardNone")}</dd></div>
+        </dl>
+        <div className="profile-card-note">
+          <strong>{t("profileToday")}</strong>
+          <p>{profile.message || t("cardNoMessage")}</p>
+        </div>
+      </> : <p role="status">{t(failed ? "cardFailed" : profile === null ? "cardUnavailable" : "cardLoading")}</p>}
+      {action && <button className="profile-card-action" type="button" onClick={() => {
+        dismiss();
+        action.click();
+      }}>{t(action.matches('a[href^="/members/"]') ? "cardDetails" : "cardAction")}</button>}
+    </div>
+  </div>, anchor.closest("dialog[open], [popover]") ?? document.body);
+}
