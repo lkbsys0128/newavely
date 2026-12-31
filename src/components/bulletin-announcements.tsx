@@ -1,45 +1,172 @@
 "use client";
 
+import { useEffect, useId, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Clock3, ExternalLink, LayoutGrid, List, Pin, X } from "lucide-react";
 import { PageShare } from "@/components/prayer-share";
-
-import { useEffect, useState } from "react";
-import { Clock3, ExternalLink, Pin } from "lucide-react";
 import { useLanguage } from "./language-provider";
 import { safeBulletinUrl, type BulletinRow } from "@/lib/bulletin-content";
 import { announcementStatus, groupAnnouncements, validAnnouncementDate } from "@/lib/bulletin-announcement-priority";
 import { pacificCalendarToday } from "@/lib/bulletin-calendar";
+import { bulletinCard } from "@/lib/bulletin-poster";
 import styles from "./bulletin-announcements.module.css";
-import { translatedBulletinRow } from "@/lib/bulletin-translation";
 
-export function BulletinAnnouncements({ rows, date, sharePublished = false }: { rows: BulletinRow[]; date?: string; sharePublished?: boolean }) {
-  const { t, locale } = useLanguage();
-  const [today, setToday] = useState("");
+type Card = ReturnType<typeof bulletinCard>;
+
+function Artwork({ card, day }: { card: Card; day: string }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [failed, setFailed] = useState(false);
+  const [ready, setReady] = useState(false);
+  const { art: { title, body }, subject, row } = card;
+  const image = safeBulletinUrl(row.image, true);
   useEffect(() => {
+    const node = canvas.current;
+    if (!node || failed || image) return;
+    let stale = false;
+    async function draw(target: HTMLCanvasElement) {
+      try {
+        const { paintBulletin } = await import("./bulletin-poster");
+        if (stale) return;
+        const ok = await paintBulletin(target, subject, title, body, day);
+        if (!stale) { setReady(ok); setFailed(!ok); }
+      } catch { if (!stale) setFailed(true); }
+    }
+    if (!("IntersectionObserver" in window)) {
+      void draw(node);
+      return () => { stale = true; };
+    }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(e => e.isIntersecting)) { observer.disconnect(); void draw(node); }
+    }, { rootMargin: "160px" });
+    observer.observe(node);
+    return () => { stale = true; observer.disconnect(); };
+  }, [subject, title, body, day, image, failed]);
+  if (image && !failed) return <img className={styles.upload} src={image} alt={row.title} loading="lazy"
+    referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
+  return <span className={styles.art} aria-hidden="true">
+    {!ready && <span>{title}</span>}
+    {!failed && <canvas width={1088} height={612} ref={canvas} />}
+  </span>;
+}
+
+function Status({ row, today }: { row: BulletinRow; today: string }) {
+  const { t, locale } = useLanguage();
+  const status = announcementStatus(row, today);
+  if (status === "normal") return null;
+  const badge = status === "important" ? "bulletinPriorityImportant" : status === "today" ? "bulletinDueToday" : status === "expired" ? "bulletinDeadlinePassed" : "bulletinPriorityDeadline";
+  return <span className={styles.badge} lang={locale}>
+    {status === "important" ? <Pin size={14} aria-hidden /> : <Clock3 size={14} aria-hidden />}{t(badge)}
+    {status !== "important" && validAnnouncementDate(row.deadlineDate) &&
+      <time dateTime={row.deadlineDate}>{new Intl.DateTimeFormat(locale === "ko" ? "ko-KR" : "en-US",
+        { timeZone: "UTC", month: "long", day: "numeric" }).format(new Date(row.deadlineDate+"T00:00:00Z"))}</time>}
+  </span>;
+}
+
+function FullText({ row }: { row: BulletinRow }) {
+  const { t } = useLanguage();
+  const url = safeBulletinUrl(row.url);
+  return <>
+    {row.person && <p className={styles.person}>{row.person}</p>}
+    {row.body && <p className={styles.body}>{row.body}</p>}
+    {url && <a className={styles.cta} href={url} target="_blank" rel="noopener noreferrer">
+      {row.linkLabel?.trim() || t("bulletinAnnouncementDetails")}<ExternalLink size={16} aria-hidden />
+    </a>}
+  </>;
+}
+
+export function BulletinAnnouncements({ rows, date, sharePublished = false, active = true }: {
+  rows: BulletinRow[]; date?: string; sharePublished?: boolean; active?: boolean;
+}) {
+  const { t, locale } = useLanguage();
+  const ko = locale === "ko";
+  const [today, setToday] = useState("");
+  const [posters, setPosters] = useState(true);
+  const [selected, setSelected] = useState<string | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useId();
+  useEffect(() => {
+    if (!active) return;
     const refresh = () => { if (!document.hidden) setToday(pacificCalendarToday()); };
     refresh();
     const timer = window.setInterval(refresh, 60_000);
     document.addEventListener("visibilitychange", refresh);
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
-  }, []);
+  }, [active]);
   const { featured, regular } = groupAnnouncements(rows, today);
-  const renderRow = (original: BulletinRow, highlighted: boolean) => {
-    const row = translatedBulletinRow(original, locale);
-    const status = announcementStatus(row, today);
-    const url = safeBulletinUrl(row.url);
-    const image = safeBulletinUrl(row.image, true);
-    const badge = status === "important" ? "bulletinPriorityImportant" : status === "today" ? "bulletinDueToday" : status === "expired" ? "bulletinDeadlinePassed" : "bulletinPriorityDeadline";
-    return <article key={row.id} className={styles.item} data-featured={highlighted}>
-      {status !== "normal" ? <span className={styles.badge} lang={locale}>{status === "important" ? <Pin size={13} aria-hidden="true" /> : <Clock3 size={13} aria-hidden="true" />}{t(badge)}</span> : null}
-      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}><h4>{row.title}</h4>{sharePublished && <PageShare title={row.title} text={[date,row.title,row.body].filter(Boolean).join("\n\n")} buildLink={origin=>new URL("/bulletin#news",origin).href} />}</div>
-      {status !== "normal" && status !== "important" && validAnnouncementDate(row.deadlineDate) ? <p className={styles.deadline}><span lang={locale}>{t("bulletinDeadlineDate")}</span><time dateTime={row.deadlineDate}>{new Intl.DateTimeFormat(locale === "ko" ? "ko-KR" : "en-US", { timeZone: "UTC", month: "long", day: "numeric" }).format(new Date(`${row.deadlineDate}T00:00:00Z`))}</time></p> : null}
-      {row.person ? <p className={styles.person}>{row.person}</p> : null}
-      {row.body ? <p className={styles.body}>{row.body}</p> : null}
-      {image ? <img src={image} alt={row.title} loading="lazy" referrerPolicy="no-referrer" /> : null}
-      {url ? <a href={url} target="_blank" rel="noopener noreferrer">{(typeof row.linkLabel === "string" && row.linkLabel.trim()) || t("bulletinAnnouncementDetails")}<ExternalLink size={14} aria-hidden="true" /></a> : null}
-    </article>;
-  };
+  const ordered = [...featured, ...regular];
+  const index = ordered.findIndex(row => row.id === selected);
+  const card = index >= 0 ? bulletinCard(ordered[index], locale) : null;
+  const row = card?.row;
+  useEffect(() => {
+    const node = dialog.current;
+    if (!node) return;
+    if (active && index >= 0) {
+      if (!node.open) node.showModal();
+      node.scrollTop = 0;
+    } else if (node.open) node.close();
+  }, [active, index, selected]);
+  const day = validAnnouncementDate(date) ? date : "";
+  function art(item: Card) {
+    return <Artwork card={item} day={day} key={JSON.stringify([item.row.id, item.art, item.row.image, day, locale])} />;
+  }
+  function group(items: BulletinRow[], title: string) {
+    if (!items.length) return null;
+    return <section className={styles.group} aria-label={title}>
+      <h3>{title} <span>{items.length}</span></h3>
+      <div className={posters ? styles.grid : styles.list}>
+        {items.map(source => {
+          const item = bulletinCard(source, locale);
+          return <article key={source.id} className={styles.item}>
+            <button type="button" className={styles.open} aria-haspopup="dialog" data-tab-swipe=""
+              onClick={() => setSelected(source.id)}>
+              {posters && active && art(item)}
+              <span className={styles.caption}>
+                <span className={styles.copy}>
+                  <Status row={item.row} today={today} />
+                  <strong>{item.row.title}</strong>
+                  {item.caption && <span className={styles.lead}>{item.caption}</span>}
+                </span>
+                <ChevronRight size={19} aria-hidden />
+              </span>
+            </button>
+            <div className={styles.print}><h4>{item.row.title}</h4><Status row={item.row} today={today} /><FullText row={item.row} /></div>
+          </article>;
+        })}
+      </div>
+    </section>;
+  }
   return <div className={styles.announcements}>
-    {featured.length ? <section aria-label={t("bulletinFeaturedAnnouncements")}><h3 lang={locale}>{t("bulletinFeaturedAnnouncements")}</h3>{featured.map(row => renderRow(row, true))}</section> : null}
-    {regular.length ? <section className={featured.length ? styles.secondary : undefined} aria-label={t("bulletinCommunityNews")}><h3 lang={locale}>{t("bulletinCommunityNews")}</h3>{regular.map(row => renderRow(row, false))}</section> : null}
+    <div className={styles.bar}>
+      <strong>{t("bulletinNewsTab")} <span>{rows.length}</span></strong>
+      <div role="group" aria-label={ko ? "광고 보기 방식" : "News view"}>
+        <button type="button" aria-pressed={posters} onClick={() => setPosters(true)}><LayoutGrid size={16} aria-hidden />{ko ? "포스터" : "Posters"}</button>
+        <button type="button" aria-pressed={!posters} onClick={() => setPosters(false)}><List size={17} aria-hidden />{ko ? "목록" : "List"}</button>
+      </div>
+    </div>
+    {group(featured, t("bulletinFeaturedAnnouncements"))}
+    {group(regular, t("bulletinCommunityNews"))}
+    <dialog ref={dialog} data-no-tab-swipe="" aria-labelledby={heading} className={styles.detail} onClose={e => { if (e.target === e.currentTarget) setSelected(null); }}
+      onKeyDown={e => {
+        if (e.target instanceof Element && e.target.closest("dialog") !== dialog.current) return;
+        const next = e.key === "ArrowLeft" ? index - 1 : e.key === "ArrowRight" ? index + 1 : -1;
+        if (ordered[next]) { e.preventDefault(); setSelected(ordered[next].id); }
+      }}>
+      {row && card && <>
+        <div className={styles.tools}>
+          <span aria-live="polite">{t("bulletinNewsTab")}　{index+1} / {rows.length}</span>
+          <button type="button" aria-label={ko ? "닫기" : "Close"} onClick={() => dialog.current?.close()}><X size={21} aria-hidden /></button>
+        </div>
+        {art(card)}
+        <div className={styles.content} aria-live="polite">
+          <Status row={row} today={today} />
+          <h4 id={heading}>{row.title}</h4>
+          <FullText row={row} />
+          <div className={styles.actions}>
+            {sharePublished && <PageShare key={row.id} title={row.title} text={[date,row.title,row.body].filter(Boolean).join("\n\n")} buildLink={origin=>new URL("/bulletin#news",origin).href} />}
+            <button type="button" aria-label={ko ? "이전 광고" : "Previous announcement"} disabled={!index} onClick={() => setSelected(ordered[index-1].id)}><ChevronLeft size={20} aria-hidden /></button>
+            <button type="button" aria-label={ko ? "다음 광고" : "Next announcement"} disabled={index === rows.length-1} onClick={() => setSelected(ordered[index+1].id)}><ChevronRight size={20} aria-hidden /></button>
+          </div>
+        </div>
+      </>}
+    </dialog>
   </div>;
 }
