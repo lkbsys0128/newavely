@@ -20,7 +20,7 @@ import { CueEditor } from "./cue-editor";
 import board from "../worship.module.css";
 import css from "./cue.module.css";
 
-export function CueSheet({ initial, preview, canEditPrayer }: {initial: CueSources; canEditPrayer?: boolean; preview?: WorshipPreviewParams}) {
+export function CueSheet({ initial, preview, canEditPrayer, myNames = [] }: {initial: CueSources; myNames?: string[]; canEditPrayer?: boolean; preview?: WorshipPreviewParams}) {
   const { t, locale } = useLanguage();
   const [data,setData] = useState(initial);
   const [failed,setFailed] = useState(false);
@@ -53,7 +53,11 @@ export function CueSheet({ initial, preview, canEditPrayer }: {initial: CueSourc
   const previous=shiftWeek(day,-1), next=shiftWeek(day,1);
   const cues=worshipCues(data);
   const clock = (value?: string) => formatClockTime(value, locale, "cue");
-  const focus = worshipCueFocus(cues, focusValue ?? (team ? "role:" + team : ""));
+  const mine = worshipCueFocus(cues, "mine", myNames);
+  // An explicit choice, including the empty "all" value, survives background refreshes.
+  const focus = focusValue === undefined || focusValue === "mine"
+    ? mine ?? worshipCueFocus(cues, team ? "role:" + team : "")
+    : worshipCueFocus(cues, focusValue);
   const people = worshipCuePeople(cues);
   const firstCue = focus && cues.find(cue => focus.primary.has(cueFocusKey(cue)));
   const gaps = worshipCueGaps(data, cues).filter(gap => !focus || focus.gaps.has(gap));
@@ -84,7 +88,7 @@ export function CueSheet({ initial, preview, canEditPrayer }: {initial: CueSourc
         onClick={() => { setSaved(false); setEditing(true); }}><Pencil size={16} aria-hidden />{t("cueEdit")}</button>}
     </div>
     {saved && <p role="status">{t("cueEditSaved")}</p>}
-    {editing && cueSettings ? <CueEditor source={data} initialFocus={focus?.value} settings={cueSettings} preview={!!preview}
+    {editing && cueSettings ? <CueEditor source={data} myNames={myNames} initialFocus={focus?.value} settings={cueSettings} preview={!!preview}
       onDirty={() => setDirty(true)}
       onCancel={() => {
         if (dirty && !window.confirm(t("wwDiscard"))) return;
@@ -103,7 +107,7 @@ export function CueSheet({ initial, preview, canEditPrayer }: {initial: CueSourc
           <span>{t("cueFocus")}</span>
           <select value={focus?.value ?? ""} onChange={event => setFocusValue(event.target.value)}>
             <option value="">{t("cueFocusAll")}</option>
-            <CueAssigneeOptions people={people} />
+            <CueAssigneeOptions people={people} myNames={myNames} />
           </select>
         </label>
         {firstCue && <a className={css.focusJump} href={"#worship-" + cueFocusKey(firstCue)}>

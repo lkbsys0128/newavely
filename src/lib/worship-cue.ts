@@ -235,10 +235,13 @@ export function worshipCuePeople(cues: readonly Cue[]) {
   return [...new Set(cues.map(cueOwner).filter(Boolean))];
 }
 
-export function worshipCueFocus(cues: readonly (Cue & { id: string })[], value: string) {
+export function worshipCueFocus(cues: readonly (Cue & { id: string })[], value: string, myNames: readonly string[] = []) {
   const role = value.startsWith("role:") ? value.slice("role:".length) : "";
   const person = value.startsWith("person:") ? value.slice("person:".length) : "";
-  const direct = cues.filter(cue => person ? cueOwner(cue) === person : cue.assignedRole === role).map(cueFocusKey);
+  const direct = cues.filter(cue => {
+    if (value === "mine") return myNames.includes(cueOwner(cue));
+    return person ? cueOwner(cue) === person : cue.assignedRole === role;
+  }).map(cueFocusKey);
   const chosenRoles = Object.entries(worshipCueRoles).filter(([key, rules]) =>
     role ? key === role : key !== "service" && rules.primary.some(title => direct.includes(title)));
   if (!chosenRoles.length && !direct.length) return null;
@@ -246,7 +249,7 @@ export function worshipCueFocus(cues: readonly (Cue & { id: string })[], value: 
   const rules = chosenRoles.map(([, rule]) => rule);
   return {
     value,
-    primary: new Set(person ? direct : [...rules.flatMap(rule => rule.primary), ...direct]),
+    primary: new Set(!role ? direct : [...rules.flatMap(rule => rule.primary), ...direct]),
     preparation: new Set<MessageKey>(rules.flatMap(rule => rule.preparation)),
     guides: rules.map(rule => rule.guide),
     gaps: new Set<MessageKey>(rules.flatMap(rule => rule.gaps)),
