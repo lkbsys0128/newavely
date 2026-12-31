@@ -16,6 +16,7 @@ import { cueShareText } from "@/lib/content-share-text";
 import { CueGuidance, CueTimeline } from "./cue-timeline";
 import { readCue } from "./actions";
 import { CueAssigneeOptions } from "./cue-assignee-options";
+import { MyCueNavigation } from "./my-cue-navigation";
 import { CueEditor } from "./cue-editor";
 import board from "../worship.module.css";
 import css from "./cue.module.css";
@@ -59,7 +60,9 @@ export function CueSheet({ initial, preview, canEditPrayer, myNames = [] }: {ini
     ? mine ?? worshipCueFocus(cues, team ? "role:" + team : "")
     : worshipCueFocus(cues, focusValue);
   const people = worshipCuePeople(cues);
-  const firstCue = focus && cues.find(cue => focus.primary.has(cueFocusKey(cue)));
+  const assigned = focus ? cues.filter(cue => focus.primary.has(cueFocusKey(cue))) : [];
+  const firstCue = assigned[0];
+  const navigateMine = focus?.value === "mine" && assigned.length > 1;
   const gaps = worshipCueGaps(data, cues).filter(gap => !focus || focus.gaps.has(gap));
   const date=new Intl.DateTimeFormat(locale==="ko"?"ko-KR":"en-US",{
     month:"long",day:"numeric",weekday:"short",timeZone:"UTC",...(day.slice(0,4)!==current.slice(0,4) && {year:"numeric"}),
@@ -110,12 +113,13 @@ export function CueSheet({ initial, preview, canEditPrayer, myNames = [] }: {ini
             <CueAssigneeOptions people={people} myNames={myNames} />
           </select>
         </label>
-        {firstCue && <a className={css.focusJump} href={"#worship-" + cueFocusKey(firstCue)}>
+        {firstCue && !navigateMine && <a className={css.focusJump} href={"#worship-" + cueFocusKey(firstCue)}>
           <ChevronDown size={16} aria-hidden />{t("cueFocusFirst")} · {clock(firstCue.start)}
         </a>}
       </div>
       <CueGuidance focus={focus} guides={cueSettings?.edits.guides} />
     </section>
+    {navigateMine && <MyCueNavigation items={assigned} />}
     {gaps.length > 0 && <section className={css.gaps} aria-labelledby="worship-cue-gaps">
       <h2 id="worship-cue-gaps"><CircleAlert size={16} aria-hidden />{t("cueMissing")}</h2>
       <ul>{gaps.map(gap => <li key={gap}>{t(gap)}</li>)}</ul>

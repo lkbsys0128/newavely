@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
-import { CalendarCheck, Check, ChevronRight, Clock3, HeartHandshake, X } from "lucide-react";
+import { CalendarCheck, Check, ChevronRight, Clock3, HeartHandshake, X, Minus } from "lucide-react";
 import type { GroupPageStats } from "@/lib/app-page-data";
+import { participationKindAt, participationLabels } from "@/lib/member-participation";
 import { groupOverview, type Mark } from "@/lib/group-overview";
 import { isAttendanceVisibleGroup } from "@/lib/group-filters";
 import { attendancePeriodStart } from "@/lib/member-attendance-rates";
@@ -109,7 +110,7 @@ export function GroupWorkspace({ groups, members, events, totals, counts, select
   </div>;
 }
 
-const marks = {
+const marks = { "not-expected": [Minus, "participationNotExpected"],
   present: [Check, "profilePresent"], absent: [X, "profileAbsent"],
   excused: [Clock3, "profileExcused"],
 } as const;
@@ -148,7 +149,7 @@ function GroupRoster({ summary, events, canCheck }: { summary: Summary; events: 
       {rows.map(({member, stats}) => (
         <Link className={styles.person} key={member.id} href={"/members/" + member.id}>
           <span className={styles.personName}><MemberAvatar value={member.customFields.profile_avatar} />
-            <span>{member.displayName}</span>
+            <span>{member.displayName}{member.participationHistory && participationKindAt(member, seattleDate()) !== "regular" && <small> · {t(participationLabels[participationKindAt(member, seattleDate())])}</small>}</span>
           </span>
           {stats ? stats.map((stat, i) => <History key={i} recent={stat.recent} />)
             : <ChevronRight className={styles.arrow} size={16} aria-hidden />}

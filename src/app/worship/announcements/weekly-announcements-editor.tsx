@@ -4,18 +4,19 @@ import { PageShare } from "@/components/prayer-share";
 
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
-import { ArrowLeft, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock3, ExternalLink, Files, PencilLine, Plus, X } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, CalendarCheck, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock3, ExternalLink, Files, PencilLine, Plus, X } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
 import type { AnnouncementRow, AnnouncementTemplate, ArchivedAnnouncement, WeekAnnouncements } from "@/lib/announcements";
 import { mergeAnnouncementTemplates, type AnnouncementArchive } from "@/lib/announcement-template-library";
 import { approvedAnnouncementShareText } from "@/lib/content-share-text";
-import { announcementWorkspaceHref } from "@/lib/announcements";
+import { announcementAudio } from "@/lib/announcement-audio";
+import { announcementPhases, announcementPositions, announcementWorkspaceHref, placeAnnouncement } from "@/lib/announcements";
 import { announcementSourceUrl } from "@/lib/bulletin-announcements";
 import { isSunday, shiftWeek } from "@/lib/weekly-worship";
 import type { MessageKey } from "@/lib/i18n";
 import { useLanguage } from "@/components/language-provider";
 import { editWeeklyAnnouncements, searchAnnouncementTemplates } from "./actions";
-import { AnnouncementFields, emptyAnnouncement } from "./announcement-fields";
+import { AnnouncementFields, emptyAnnouncement, phaseLabels } from "./announcement-fields";
 import { ApprovedSlides } from "./approved-slides";
 import { AnnouncementListEntry } from "./announcement-list-entry";
 import ui from "./announcement-ui.module.css";
@@ -59,7 +60,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
   const [archiveReviewed,setArchiveReviewed]=useState(false);
   const [index,setIndex]=useState(0);
   const [row,setRow]=useState<AnnouncementRow>(emptyAnnouncement);
-  const [position,setPosition]=useState(0);
+  const [selectedPosition,setSelectedPosition]=useState<number>();
   const [pending,start]=useTransition();
   const running=useRef(false);
   const dialog=useRef<HTMLDialogElement>(null);
@@ -70,7 +71,11 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
   const canApprove=ready && week.approver;
   const canShare=ready && !week.approver;
   const canImport=editor && day===currentDay;
-  const count=rows.length===1?t("adsOne"):t("adsCount").replace("{count}",String(rows.length));
+  const itemCount=(n:number)=>n===1?t("adsOne"):t("adsCount").replace("{count}",String(n));
+  const count=itemCount(rows.length);
+  const indexedRows=rows.map((item,sourceIndex)=>({item,sourceIndex}));
+  const positions=announcementPositions(rows,index,row.phase);
+  const position=selectedPosition ?? (rows[index]?.phase===row.phase ? index : positions[positions.length-1]);
   const source=week.source==="app"?"adsSourceApp":week.source==="sheet"?"adsSheetCopy":"adsSourceLegacy";
   const href=preview?.href ?? announcementWorkspaceHref;
   const templatesHref = preview?.templatesHref ?? `/worship/announcements/templates?date=${day}`;
@@ -84,9 +89,14 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
     edit:adding?"adsNew":"adsNoticeEdit",remove:"adsDeleteQuestion",copy:"adsUseApp",
   };
 
+  function changeRow(next: AnnouncementRow) {
+    if (next.phase !== row.phase) setSelectedPosition(undefined);
+    setRow(next);
+  }
+
   function open(next:Panel,at=rows.length) {
     setMessage(undefined); setError(undefined);
-    setIndex(at); setPosition(at); setRow(rows[at] ?? emptyAnnouncement);
+    setIndex(at); setSelectedPosition(undefined); setRow(rows[at] ?? emptyAnnouncement);
     setQuery(""); setAppliedQuery(""); setTemplates(undefined);
     setSelectedArchive(undefined); setArchiveReviewed(false);
     setPanel(next);
@@ -155,9 +165,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
 
   function saveItem() {
     if (selectedArchive && !archiveReviewed) return;
-    const next=rows.filter((_,i)=>i!==index);
-    next.splice(position,0,row);
-    commit("save",next);
+    commit("save",placeAnnouncement(rows,index,row,position));
   }
 
   const draftWarning=<>
@@ -207,6 +215,12 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
       </div>
       {headerAction}
     </section>
+    <a className={css.churchEvents} href="https://hyungjae.org/event/" target="_blank" rel="noopener noreferrer"
+      aria-label={`${t("adsChurchEvents")} · ${t("linksOpen")}`}>
+      <CalendarCheck size={19} aria-hidden />
+      <span>{t("adsChurchEvents")}</span>
+      <ArrowUpRight size={18} aria-hidden />
+    </a>
     {slides && !preview && approved && week.approvedAt && (
       <ApprovedSlides key={week.day + ":" + week.revision} day={week.day} revision={week.revision} />
     )}
@@ -232,14 +246,22 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
           </div>
         </details>}
       </div>
-      {rows.length ? <ol className={ui.list}>
-        {rows.map((item, i) => <AnnouncementListEntry key={i} row={item} number={i + 1}>
-          {editor && <button type="button" className={ui.iconAction} title={t("adsEdit")}
-            aria-label={`${t("adsEdit")} ${i + 1} · ${item.title}`} onClick={() => open("edit", i)}>
-            <PencilLine size={17} aria-hidden />
-          </button>}
-        </AnnouncementListEntry>)}
-      </ol> : <div className={css.empty}>
+      {rows.length ? announcementPhases.map(phase => {
+        const items = indexedRows.filter(({item}) => item.phase === phase);
+        if (!items.length) return null;
+        const title = t(phaseLabels[phase]);
+        return <section key={phase} className={css.phase} aria-labelledby={`ads-phase-${phase}`}>
+          <h3 id={`ads-phase-${phase}`}>{title} <small>{itemCount(items.length)}</small></h3>
+          <ol className={ui.list}>
+            {items.map(({item,sourceIndex}, i) => <AnnouncementListEntry key={sourceIndex} row={item} number={i + 1} meta={item.category}>
+              {editor && <button type="button" className={ui.iconAction} title={t("adsEdit")}
+                aria-label={`${t("adsEdit")} · ${title} ${i + 1} · ${item.title}`} onClick={() => open("edit", sourceIndex)}>
+                <PencilLine size={17} aria-hidden />
+              </button>}
+            </AnnouncementListEntry>)}
+          </ol>
+        </section>;
+      }) : <div className={css.empty}>
         <p className={ui.empty}>{t("adsEmpty")}</p>
         {canImport && <button type="button" className={ui.textAction} onClick={() => open("import")}>{t("adsImport")}</button>}
       </div>}
@@ -296,7 +318,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
               {templates && choices.length===0 && <p>{t("adsNoTemplates")}</p>}
               <div className={css.pickerList}>
                 {templates && choices.map(choice=><button type="button" className={`${ui.textAction} ${css.templateChoice}`} key={choice.key} disabled={pending} onClick={e=>{
-                  setRow({...choice.row}); setSelectedArchive(choice.source==="archive" ? choice.original : undefined); setArchiveReviewed(false);
+                  changeRow({...choice.row}); setSelectedArchive(choice.source==="archive" ? choice.original : undefined); setArchiveReviewed(false);
                   const picker=e.currentTarget.closest("details");
                   picker?.removeAttribute("open"); picker?.querySelector("summary")?.focus();
                 }}><span>{choice.row.title}</span><small>{[t(choice.source==="saved" ? "adsSavedTemplates" : "adsHistory"), choice.row.category,
@@ -308,13 +330,26 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
                 <p>{t("adsArchiveHint")}</p>
                 {(selectedArchive.dates.some(Boolean) || selectedArchive.originalLink) && <p>{t("adsArchiveOriginal")} · {[...selectedArchive.dates, selectedArchive.originalLink].filter(Boolean).join(" · ")}</p>}
               </div>}
-              <AnnouncementFields row={row} disabled={pending} change={setRow}/>
+              <AnnouncementFields row={row} disabled={pending} change={changeRow}/>
               {selectedArchive && <label className={css.archiveReviewed}>
                 <input type="checkbox" checked={archiveReviewed} disabled={pending} onChange={e=>setArchiveReviewed(e.target.checked)}/>{t("adsArchiveReview")}
               </label>}
-              <label>{t("adsPosition")}<select disabled={pending} value={position} onChange={e=>setPosition(Number(e.target.value))}>
-                {Array.from({length:rows.length+Number(adding)},(_,i)=><option key={i} value={i}>{i+1}</option>)}
+              <label>{t("adsPosition")}<select disabled={pending} value={position} onChange={e=>setSelectedPosition(Number(e.target.value))}>
+                {positions.map((slot,i)=><option key={slot} value={slot}>{i+1}</option>)}
               </select></label>
+              <fieldset className={css.audio} disabled={pending}>
+                <legend>{t("adsAudio")}</legend>
+                {announcementAudio.map(({key, team, label}) => <label key={key}>
+                  <input type="checkbox" checked={!!row[key]} onChange={e => {
+                    const next = { ...row };
+                    if (e.target.checked) next[key] = true;
+                    else delete next[key];
+                    changeRow(next);
+                  }} />
+                  <span>{t(label)}</span><small>{t(team)}</small>
+                </label>)}
+                <small>{t("adsAudioHint")}</small>
+              </fieldset>
               {draftWarning}
               <div className={ui.dialogActions}>
                 {!adding && <button type="button" className={`${ui.textAction} ${ui.error} ${css.remove}`} disabled={pending} onClick={()=>{setError(undefined);setPanel("remove");dialog.current?.scrollTo(0,0);}}>{t("adsRemove")}</button>}

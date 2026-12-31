@@ -116,6 +116,7 @@ test("loader keeps common attendance totals for every role and scopes raw member
       "@/lib/supabase/request-auth":{getRequestAuth:async()=>({supabase:{
         rpc:async name=>{assert.equal(name,"get_dashboard_birthdays");return {data:{month:12,members:[]}};},
       },user:{id:"auth",email:"",user_metadata:{}}})},
+      "@/lib/supabase/member-participation": { getParticipationHistory:async()=>null, attachParticipation:(members)=>members },
       "@/lib/supabase/data":{
         getOrCreateCurrentMember:async()=>({id:"a",groupId:"g",role,status:"active",needsOnboarding:false}),
         getDashboardData:async(_client,_event,options)=>{calls.push(options);return data;},

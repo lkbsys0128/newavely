@@ -1,8 +1,9 @@
-import { ChevronDown, Mic, Monitor } from "lucide-react";
+import { ChevronDown, Mic, Monitor, Piano, Volume2 } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { PrayerPrepLink } from "@/components/prayer-prep-link";
 import { formatClockTime } from "@/lib/clock-time";
-import { cueFocusKey, type CueEdits, type CueSources, type worshipCueFocus, type worshipCues } from "@/lib/worship-cue";
+import { announcementAudio } from "@/lib/announcement-audio";
+import { announcementCues, cueFocusKey, type CueEdits, type CueSources, type worshipCueFocus, type worshipCues } from "@/lib/worship-cue";
 import type { WorshipPreviewParams } from "@/lib/worship-workspaces";
 import css from "./cue.module.css";
 
@@ -15,6 +16,23 @@ export function CueGuidance({ focus, guides }: { focus: Focus; guides?: CueEdits
     <h2>{t("cueFocusGuide")}</h2>
     {focus.guides.length === 1 ? <p>{guides?.[focus.guides[0]] ?? t(focus.guides[0])}</p>
       : <ul>{focus.guides.map(guide => <li key={guide}>{guides?.[guide] ?? t(guide)}</li>)}</ul>}
+  </div>;
+}
+
+function AudioCues({ items, other = false }: {items?: ReturnType<typeof announcementCues>; other?: boolean}) {
+  const { t } = useLanguage();
+  if (!items?.length) return null;
+  return <div className={css.audio}>
+    {other && <strong>{t("cueOther")}</strong>}
+    {items.map(item => <div key={item.number}>
+      <span>{t("adsAudioNumber").replace("{number}", String(item.number))}</span>
+      {item.title && <span>{item.title}</span>}
+      {announcementAudio.map(({key, team, label}) => {
+        if (!item[key]) return null;
+        const Icon = key === "piano" ? Piano : Volume2;
+        return <strong key={key}><Icon size={16} aria-hidden />{t(team)} · {t(label)}</strong>;
+      })}
+    </div>)}
   </div>;
 }
 
@@ -60,7 +78,7 @@ export function CueTimeline({ data, cues, focus, preview, canEditPrayer, draft }
             <h2>{cue.label || t(cue.title)}</h2>
             {(primary || preparation) && <span className={css.focusLabel}>{t(!primary ? "cueFocusPreparation" : focus?.value === "mine" ? "cueMine" : "cueFocusPrimary")}</span>}
             {cue.title!=="cuePrepare" && cue.lines?.map((line,i)=><div key={i}>{cue.title==="cuePraise" && (i+1)+". "}{line}</div>)}
-            {cue.waiting === "cueRestricted" && <small>{t(cue.waiting)}</small>}
+            {cue.waiting === "cueRestricted" && !cue.audio?.length && <small>{t(cue.waiting)}</small>}
           </div>
           <div className={css.owner}>{cue.title === "cuePrayer" && canEditPrayer && day >= current && !team
             ? <PrayerPrepLink day={day} preview={preview} name={cue.owner || t("dutyEmpty")} />
@@ -73,11 +91,13 @@ export function CueTimeline({ data, cues, focus, preview, canEditPrayer, draft }
           {(cue.noteText || cue.note) && <div className={css.note}>
             {cue.noteText ?? (cue.note && t(cue.note).replace("{timer}",clock(cue.lines?.[0])).replace("{stage}",clock(cue.lines?.[1])))}
           </div>}
+          <AudioCues items={cue.audio} />
           <NoticeList rows={cue.notices} />
         </li>;
       })}
     </ol>
     {cues.length === 0 && <p className={css.emptyCue}>{t("cueEmptyOrder")}</p>}
+    <AudioCues items={announcementCues(data, "other")} other />
     <NoticeList rows={data.ads?.filter(a=>a.phase==="other")} other />
   </>;
 }

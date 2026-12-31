@@ -14,6 +14,7 @@ const load=appModuleLoader({mocks:{
   "./actions":{},
 }});
 const {WeeklyAnnouncementsEditor}=load("src/app/worship/announcements/weekly-announcements-editor.tsx");
+const {announcementPositions,placeAnnouncement}=load("src/lib/announcements.ts");
 const render=(changes={})=>parse(renderToStaticMarkup(createElement(WeeklyAnnouncementsEditor,{
   currentDay:day,maxDay:"2027-01-03",initial:{...week,...changes},
 })));
@@ -47,6 +48,52 @@ test("approval is unavailable outside the current service, for empty or incomple
   const recheck=render({approvedAt:"2026-12-26T19:00:00Z",approver:true});
   assert.match(recheck("section").text(),/adsEditAgain.*adsConfirm/);
   assert.doesNotMatch(recheck("section").text(),/adsShare/);
+});
+
+test("weekly announcements group mixed rows by phase, retain category and restart numbering", () => {
+  const rows = ["end","start","other","start","end"].map((phase, i) => ({
+    ...row, phase, title: String(i), category: i === 3 ? "모임" : "",
+  }));
+  const page = render({ rows });
+  const sections = page('section[aria-labelledby^="ads-phase-"]');
+  assert.deepEqual(sections.find("h3").map((_, h) => page(h).text()).get(),
+    ["adsPhaseStart adsCount", "adsPhaseEnd adsCount", "adsPhaseOther adsOne"]);
+  assert.deepEqual(sections.find("summary strong").map((_, el) => page(el).text()).get(), ["1","3","0","4","2"]);
+  assert.deepEqual(sections.find("summary > span[aria-hidden]").map((_, el) => page(el).text()).get(),
+    ["01","02","01","02","01"]);
+  assert.equal(sections.find("summary small").text(), "모임");
+  assert.equal(sections.eq(1).find("button").first().attr("aria-label"), "adsEdit · adsPhaseEnd 1 · 0");
+  assert.equal(render({ rows: [] })("h3").length, 0);
+  assert.equal(render({ rows: [rows[0]], editor: false })("h3").text(), "adsPhaseEnd adsOne");
+});
+
+test("phase positions target the right slots for edits, inserts and moves between sections", () => {
+  const rows = ["start","end","start","end"].map((phase, i) => ({ ...row, phase, title: String(i) }));
+  const reorder = (index, phase, position) => {
+    const slots = announcementPositions(rows, index, phase);
+    assert.ok(position < slots.length);
+    const next = placeAnnouncement(rows, index, { ...row, phase, title: "edited" }, slots[position]);
+    return Array.from(next, item => item.title);
+  };
+  assert.deepEqual(reorder(3, "end", 0), ["0", "edited", "2", "1"]);
+  assert.deepEqual(reorder(0, "start", 1), ["2", "1", "edited", "3"]);
+  assert.deepEqual(reorder(1, "end", 0), ["0", "edited", "2", "3"]);
+  assert.deepEqual(reorder(1, "start", 1), ["0", "edited", "2", "3"]);
+  assert.deepEqual(reorder(4, "start", 2), ["0", "1", "2", "edited", "3"]);
+  assert.deepEqual(reorder(0, "other", 0), ["1", "2", "3", "edited"]);
+  assert.equal(announcementPositions([rows[1]], 1, "start")[0], 0);
+});
+
+test("church events open separately from the weekly announcements and stay out of the list", () => {
+  for (const changes of [{}, { rows: [], revision: 0 }, { editor: false, approved: true }]) {
+    const page = render(changes);
+    const link = page('a[href="https://hyungjae.org/event/"]');
+    assert.equal(link.length, 1);
+    assert.equal(link.text(), "adsChurchEvents");
+    assert.equal(link.attr("target"), "_blank");
+    assert.equal(link.attr("rel"), "noopener noreferrer");
+    assert.equal(link.closest("ol, dialog, details").length, 0);
+  }
 });
 
 test("the weekly list links to templates with the selected Sunday", () => {

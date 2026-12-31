@@ -1,3 +1,4 @@
+import { expectsAttendance } from "./member-participation";
 import { attendancePeriodStart } from "./member-attendance-rates";
 import type { AttendanceEvent, AttendanceRecordSummary, Member } from "./types";
 
@@ -51,12 +52,15 @@ export function makeAttendanceFollowupUnits(events: AttendanceEvent[]) {
 export function buildAttendanceFollowup(members: Member[], units: ReturnType<typeof makeAttendanceFollowupUnits>) {
   return members.filter((member) => !member.attendanceHistoryHidden).map((member) => {
     const records = new Map(member.attendanceHistory.map((record) => [record.eventId, record]));
+    let total = 0;
     let present = 0;
     let absent = 0;
     let streak = 0;
     let streakOpen = true;
     const excuses: AttendanceFollowupReason[] = [];
     for (const unit of units) {
+      if (!expectsAttendance(member, unit.date)) { streakOpen = false; continue; }
+      total++;
       const matched = unit.ids.map((id) => records.get(id)).filter((record): record is AttendanceRecordSummary => !!record);
       if (matched.some((record) => record.status === "present")) {
         present += 1;
@@ -74,7 +78,7 @@ export function buildAttendanceFollowup(members: Member[], units: ReturnType<typ
       const note = notes.find(({ category }) => category) ?? notes.find(({ text }) => text);
       excuses.push({ date: unit.date, title: unit.title, category: note?.category ?? "unclassified", text: note?.text ?? "" });
     }
-    const rate = units.length ? Math.round(present * 100 / units.length) : null;
-    return { member, present, total: units.length, rate, streak, absent, excuses };
+    const rate = total ? Math.round(present * 100 / total) : null;
+    return { member, present, total, rate, streak, absent, excuses };
   });
 }

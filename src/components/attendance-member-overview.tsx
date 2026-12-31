@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Check, MessageSquare, X } from "lucide-react";
+import { Check, MessageSquare, X, Minus } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { useLanguage } from "@/components/language-provider";
@@ -21,7 +21,7 @@ export function attendanceEventLabel(title: string, t: (key: MessageKey) => stri
   return title === "주일 예배" ? t("atWorship") : title === "순모임" ? t("atGroup") : title;
 }
 
-export function AttendanceStatusButton({ memberName, event, status, className, canChange, pending, showEvent, onOpenReason, onToggle }: {
+export function AttendanceStatusButton({ memberName, event, status, className, canChange, pending, showEvent, expected = true, onOpenReason, onToggle }: {
   memberName: string;
   event: AttendanceEvent;
   status: keyof typeof checkStatusLabels;
@@ -29,23 +29,27 @@ export function AttendanceStatusButton({ memberName, event, status, className, c
   canChange: boolean;
   pending: boolean;
   showEvent?: boolean;
+  expected?: boolean;
   onOpenReason: () => void;
   onToggle: () => void;
 }) {
   const { t } = useLanguage();
   const label = attendanceEventLabel(event.title, t);
   const opensReason = status === "excused";
-  const Icon = statusIcons[status];
-  return <button type="button" className={className + " " + css.statusButton}
-    data-attendance-status={status}
-    aria-label={`${memberName} ${label} ${t(checkStatusLabels[status])}`}
+  const optional = status === "absent" && !expected;
+  const Icon = optional ? Minus : statusIcons[status];
+  const statusLabel = t(optional ? "participationNotExpected" : checkStatusLabels[status]);
+  return <button type="button" className={(optional ? className.replace(/\babsent\b/g, "") : className) + " " + css.statusButton}
+    data-attendance-status={optional ? undefined : status}
+    data-participation-optional={optional || undefined}
+    aria-label={`${memberName} ${label} ${statusLabel}`}
     aria-haspopup={opensReason ? "dialog" : undefined}
     aria-pressed={opensReason ? undefined : status === "present"}
     disabled={!opensReason && (!canChange || pending)}
     aria-busy={!opensReason && pending}
     onClick={opensReason ? onOpenReason : onToggle}>
     <Icon size={15} strokeWidth={2.5} aria-hidden />
-    <span>{showEvent && label + " "}{t(checkStatusLabels[status])}</span>
+    <span>{showEvent && label + " "}{statusLabel}</span>
   </button>;
 }
 
