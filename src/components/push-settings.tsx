@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useLanguage } from "./language-provider";
 import styles from "./notification-center.module.css";
 
-type Device = { publicKey: string; enabled: boolean; groups: boolean; music: boolean };
+type Device = { publicKey: string; enabled: boolean; groups: boolean; music: boolean; musicAvailable: boolean };
 type Action = "status" | "enable" | "disable" | "settings";
 
 async function save(action: Action, locale: string, subscription: PushSubscription | null, settings?: Partial<Device>) {
@@ -16,6 +16,24 @@ async function save(action: Action, locale: string, subscription: PushSubscripti
   if (data.available === false) return null;
   if (!response.ok || !data.publicKey) throw new Error();
   return data as Device;
+}
+
+type PushTopic = "groups" | "music";
+
+export function PushTopicSettings({ device, busy, onChange }: {
+  device: Device;
+  busy: boolean;
+  onChange: (settings: Partial<Device>) => void;
+}) {
+  const { t } = useLanguage();
+  if (!device.enabled) return null;
+  const topics: PushTopic[] = device.musicAvailable === true ? ["groups", "music"] : ["groups"];
+  return topics.map(key =>
+    <label key={key} className={styles.option}>
+      {t(key === "groups" ? "pushGroup" : "pushMusic")}
+      <input type="checkbox" role="switch" checked={device[key]} disabled={busy}
+        onChange={() => onChange({ groups: device.groups, music: device.music, [key]: !device[key] })}/>
+    </label>);
 }
 
 export function PushSettings() {
@@ -80,11 +98,6 @@ export function PushSettings() {
         onChange={() => change(device.enabled ? "disable" : "enable")}/>
     </label>}
     <p role="status">{note ? t(note) : t("pushHint")}</p>
-    {device?.enabled && (["groups", "music"] as const).map(key =>
-      <label key={key} className={styles.option}>
-        {t(key === "groups" ? "pushGroup" : "pushMusic")}
-        <input type="checkbox" role="switch" checked={device[key]} disabled={busy}
-          onChange={() => change("settings", { ...device, [key]: !device[key] })}/>
-      </label>)}
+    {device && <PushTopicSettings device={device} busy={busy} onChange={settings => change("settings", settings)} />}
   </section>;
 }
