@@ -8,7 +8,8 @@ import type { SlideProps } from "./approved-slides";
 import { checkSlideApproval } from "./slide-action";
 import { prepareSlides, screenSlide, themes, type Slide, type Theme } from "./slide-design";
 import { render, photoBackground } from "./studio-render";
-import { choices, compositionLabels } from "./slide-variants";
+import { isEdition } from "./slide-series";
+import { choices, compositions, compositionLabels } from "./slide-variants";
 import { changeSlide, projectFile, readProject } from "./studio-project";
 import { PosterPreview } from "./poster-preview";
 import { PosterStage } from "./poster-stage";
@@ -19,8 +20,15 @@ import { pngZip } from "./slide-files";
 import ui from "./announcement-ui.module.css";
 import css from "./slide-output.module.css";
 
+// Positions in the small, text-free 4-by-4 swatch sheet. It loads only on demand.
+const swatches = [
+  "dawn", "scripture", "recruit", "mission", "course", "birthday", "table", "giving",
+  "sky", "desk", "flowers", "night", "trip", "group", "letter", "notice",
+] as const satisfies readonly Theme[];
+
 const historyKey = "newavely:poster-styles";
 function recommended(day: string, theme: Theme) {
+  if (isEdition(theme)) return [...compositions];
   try {
     const history = JSON.parse(localStorage.getItem(historyKey) ?? "{}");
     const prior = history?.[theme];
@@ -42,6 +50,14 @@ function save(file: Blob, name: string) {
 }
 
 const hints: Record<Theme, [string, string]> = {
+  dawn: ["기도회 날짜와 시간, 장소를 두 줄로 적으세요.", "Use two lines for the date, time and place."],
+  scripture: ["읽을 범위와 참여 방법을 짧게 적으세요.", "Include the reading and how to join."],
+  recruit: ["모집 대상과 신청 마감일을 먼저 적으세요.", "Lead with who can serve and the deadline."],
+  mission: ["지역과 일정, 참여 방법을 적으세요.", "Add the location, dates and how to join."],
+  course: ["대상과 교육 일정, 신청 방법을 적으세요.", "Include the audience, class dates and sign-up method."],
+  birthday: ["공개 가능한 이름만 두 줄 이내로 적으세요.", "Use up to two lines of names cleared for display."],
+  table: ["시간과 모이는 장소를 첫 줄에 적으세요.", "Put the time and meeting place first."],
+  giving: ["나눔의 목적과 참여 방법을 적고 개인정보를 확인하세요.", "Add the purpose and giving details. Check for private information."],
   sky: ["짧은 환영 인사를 중앙에 배치합니다.", "Keep the centered welcome short."],
   desk: ["첫 줄에 이동할 장소를, 다음 줄에 세부 안내를 적으세요.", "Put directions first and details on the following lines."],
   flowers: ["이름을 쉼표나 줄바꿈으로 구분하면 같은 크기로 표시합니다.", "Separate Korean names with commas or line breaks for equal sizing."],
@@ -63,6 +79,7 @@ export default function SlideStudio({ day, revision, rows, teamArchive }: SlideP
   const [staging, setStaging] = useState(false);
   const checked = slides.filter(s => s.checked).length;
   const [sanctuary, setSanctuary] = useState(false);
+  const [gallery, setGallery] = useState(false);
   const [position, setPosition] = useState(0);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
@@ -75,6 +92,7 @@ export default function SlideStudio({ day, revision, rows, teamArchive }: SlideP
   const source = original[position];
   const draft = drafts[position];
   const menu = current && ((!current.url && !sanctuary) || (current.composition && current.composition !== "print")) ? posterNames : themes;
+  const styles = current && current.theme !== original[position].theme ? compositions : orders[position];
   const summarized = draft && source.body !== draft.body;
   const tooLong = sanctuary
     ? (ko ? "큰 글씨로 읽을 수 있게 화면 문구를 줄여 주세요." : "Shorten the copy to keep it legible on the big screen.")
@@ -214,13 +232,13 @@ export default function SlideStudio({ day, revision, rows, teamArchive }: SlideP
         </option>)}
       </select>
       <div className={css.image}>
-        <canvas ref={preview} width={1920} height={1080} aria-label={current.title + " · " + current.body} role="img" />
+        <canvas ref={preview} tabIndex={-1} width={1920} height={1080} aria-label={current.title + " · " + current.body} role="img" />
         {fault && <p role="alert">{fault==="size" ? tooLong : failure}
           {fault==="load" && <button className={ui.textAction} type="button" onClick={() => setRetry(n=>n+1)}>{ko?"다시 시도":"Retry"}</button>}</p>}
       </div>
       <div className={css.wide}>
         <div className={css.designs} role="group" aria-label={ko ? "디자인 시안" : "Design options"}>
-          {orders[position].map((composition, i) => {
+          {styles.map((composition, i) => {
             const alt = { ...current, composition, photo: composition === "print" ? undefined : current.photo };
             return <button type="button" key={composition} aria-pressed={(current.composition ?? "print") === composition}
               onClick={() => edit({ composition, photo: alt.photo })}>
@@ -228,6 +246,25 @@ export default function SlideStudio({ day, revision, rows, teamArchive }: SlideP
               <span>{i === 0 && (ko ? "추천 · " : "Pick · ")}{compositionLabels[composition][ko ? 0 : 1]}</span>
             </button>;
           })}
+        </div>
+        <button type="button" className={ui.textAction} aria-expanded={gallery} aria-controls="slide-gallery"
+          onClick={() => setGallery(!gallery)}>
+          {gallery ? (ko ? "디자인 목록 닫기" : "Close designs")
+            : (ko ? "디자인 " + swatches.length + "종 둘러보기" : "Browse " + swatches.length + " designs")}
+        </button>
+        <div id="slide-gallery" hidden={!gallery}>
+          {gallery && <div className={css.gallery} role="group" aria-label={t("slideTemplate")}>
+            {swatches.map((theme, i) => <button key={theme} type="button"
+              aria-pressed={current.theme === theme} onClick={() => {
+                edit({ theme, composition: "print", photo: undefined });
+                setGallery(false);
+                preview.current?.focus({ preventScroll: true });
+                preview.current?.scrollIntoView({ block: "center" });
+              }}>
+              <span aria-hidden style={{ backgroundPosition: (i % 4) * 100 / 3 + "% " + Math.floor(i / 4) * 100 / 3 + "%" }} />
+              {menu[theme][ko ? 0 : 1]}
+            </button>)}
+          </div>}
         </div>
         <details className={css.source} key={position}>
           <summary>{summarized && current.body === draft.body
@@ -243,7 +280,7 @@ export default function SlideStudio({ day, revision, rows, teamArchive }: SlideP
           </button>}
       </div>
       <label>{t("slideTemplate")}
-        <select value={current.theme} onChange={e => edit({ theme: e.target.value as Theme, photo: undefined })}>
+        <select value={current.theme} onChange={e => edit({ theme: e.target.value as Theme, photo: undefined, composition: "print" })}>
           {Object.entries(menu).map(([key, names]) => <option key={key} value={key}>{names[ko ? 0 : 1]}</option>)}
         </select>
       </label>

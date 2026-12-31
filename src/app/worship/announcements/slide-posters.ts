@@ -1,6 +1,8 @@
+import { editionNames, type Edition } from "./slide-series";
 import type { Face, Region, Slide, Theme } from "./slide-design";
 
-export const posterNames: Record<Theme, [string, string]> = {
+export const posterNames: Record<Theme, readonly [string, string]> = {
+  ...editionNames,
   sky: ["예배 환영 · 파도 판화", "Welcome · Ocean print"],
   desk: ["새가족 안내 · 초대권", "Information · Ticket"],
   flowers: ["새가족 환영 · 꽃 한 송이", "Greeting · Wildflowers"],
@@ -11,7 +13,7 @@ export const posterNames: Record<Theme, [string, string]> = {
   notice: ["일반 안내 · 파도", "Notice · Wave"],
 };
 
-export const posterFaces: Record<Theme, Face[]> = {
+export const posterFaces: Record<Exclude<Theme, Edition>, Face[]> = {
   sky: ["halla"], desk: ["dohy"], flowers: ["gowun"], night: ["date", "serif"],
   group: ["dohy"], trip: ["jalnan"], letter: ["brush"], notice: [],
 };

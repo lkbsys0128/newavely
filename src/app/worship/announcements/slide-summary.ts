@@ -84,6 +84,7 @@ function themed(slide: Slide, lines: string[]): Copy | undefined {
     return { title: title.replace(/님\s*인사$/, "님의 마지막 인사"),
       body: (year ? year + " " : "") + period + "섬겨 주셔서 감사합니다." };
   }
+  if (theme === "dawn") return schedule(title, lines, "night");
   if (theme === "night" || theme === "trip") return schedule(title, lines, theme);
 }
 

@@ -1,4 +1,5 @@
 import "./slide-fonts.module.css";
+import { isEdition } from "./slide-series";
 import { drawSlide, needsArt, slideFonts, usesPoster, type Slide } from "./slide-design";
 
 const artwork = new Map<string, Promise<HTMLImageElement>>();
@@ -10,7 +11,7 @@ function loadImage(source: string) {
 function background(slide: Slide, print: boolean) {
   if (slide.photo) return loadImage(slide.photo);
   if (!needsArt(slide.theme)) return;
-  const key = (print ? "print/" : "") + slide.theme;
+  const key = (print || isEdition(slide.theme) ? "print/" : "") + slide.theme;
   if (!artwork.has(key)) {
     artwork.set(key, loadImage("/newave/slides/" + key + ".webp").catch(error => {
       artwork.delete(key);
@@ -26,6 +27,7 @@ export async function render(canvas: HTMLCanvasElement, slide: Slide, sanctuary:
   const alternate = slide.composition && slide.composition !== "print";
   const print = !!alternate || usesPoster(slide, sanctuary);
   const faces = alternate ? ["600 64px NWBody", "800 64px NWSerif"] : slideFonts(slide.theme, print);
+  if (slide.composition === "arch" && isEdition(slide.theme)) faces.push(...slideFonts(slide.theme, true));
   const [sheet, ...fonts] = await Promise.all([background(slide, print), ...faces.map(face => document.fonts.load(face))]);
   if (fonts.some(f => !f.length)) throw Error("font");
   const code = symbol && slide.url ? await loadImage("data:image/svg+xml;charset=utf-8," +

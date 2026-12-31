@@ -748,3 +748,15 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
 
 :global(html[data-keyboard]) .hostPage .hostToolbar,
 :global(html[data-keyboard]) .hostPage .rewriteDialog .readTools { position: static; }
+
+.workspaceMeta a.studioLink {
+  min-height: 44px;
+  gap: 7px;
+  padding: 0 14px;
+  color: var(--interaction-selected-ink);
+  background: var(--interaction-hover);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  font-weight: var(--font-weight-ui);
+}
+.workspaceMeta a.studioLink svg { color: currentColor; flex-shrink: 0; }

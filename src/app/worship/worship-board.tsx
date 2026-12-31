@@ -184,6 +184,8 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
       ...(scopedTeam && { teamOnly: "1" }),
     })
     : canOpenAds ? announcementWorkspaceHref(day) : undefined;
+  const studioHref = service && !preview && slidePreview && adsPage
+    ? adsPage + "&studio=1#approved-slides" : undefined;
   function taskHrefFor(key: Step) {
     if (key === "ads" && adsPage && (day >= current || materials?.managedAds)) return adsPage;
     if (key === "sermon" && week.canSermon && week.sermon) {
@@ -426,6 +428,9 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
           <Link href={cueHref(day, previewParams)} prefetch={false} onNavigate={beforeNavigate}>
             {teamMasthead ? <ListMusic size={18} aria-hidden /> : <Clock3 size={16} aria-hidden />}{t("cueTitle")}
           </Link>}
+        {studioHref && <Link className={css.studioLink} href={studioHref} prefetch={false} onNavigate={beforeNavigate}>
+          <GalleryHorizontalEnd size={18} aria-hidden />{t("slideHead")}
+        </Link>}
         {!teamMasthead && teamPicker}
         {service && !!songExports?.songs.length && <a href="#worship-song-files">
           <Music2 size={17} aria-hidden />{t("worshipMusicExports")}
@@ -608,8 +613,8 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
                 {key === "bulletin" && (canSyncBulletin || (preview && editor)) &&
                   <Link href={preview ? "/worship/preview/bulletin-sync" : `/bulletin?date=${day}&worshipSync=1#worship-bulletin-sync`}
                     prefetch={false} onNavigate={beforeNavigate}>{t("worshipSyncOpen")}<RefreshCw size={14} aria-hidden /></Link>}
-                {key === "adSlides" && !preview && slidePreview && adsPage &&
-                  <Link href={adsPage + "#approved-slides"} prefetch={false} onNavigate={beforeNavigate}>{t("slideHead")}</Link>}
+                {key === "adSlides" && studioHref &&
+                  <Link href={studioHref} prefetch={false} onNavigate={beforeNavigate}>{t("slideHead")}</Link>}
                 {key === "ads" && adsPage &&
                   <Link href={adsPage} prefetch={false} onNavigate={beforeNavigate}>{t("adsWorkspace")}</Link>}
                 {link && <a href={link} target="_blank" rel="noopener noreferrer">{t("wwSource")}<ExternalLink size={14} aria-hidden /></a>}

@@ -11,9 +11,9 @@ const Studio = dynamic(() => import("./slide-studio"), { ssr: false });
 
 export type SlideProps = { day: string; revision: number; rows: AnnouncementRow[]; teamArchive?: boolean };
 
-export function ApprovedSlides(props: SlideProps) {
+export function ApprovedSlides({ initiallyOpen = false, ...props }: SlideProps & { initiallyOpen?: boolean }) {
   const { t, locale } = useLanguage();
-  const [opened, setOpened] = useState(false);
+  const [opened, setOpened] = useState(initiallyOpen);
   return <section id="approved-slides" className={css.section} aria-labelledby="slide-heading">
     <div className={ui.sectionTitle}>
       <h2 id="slide-heading">{t("slideHead")} <small>1920 × 1080</small></h2>

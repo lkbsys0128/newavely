@@ -1,3 +1,4 @@
+import { isEdition } from "../app/worship/announcements/slide-series";
 import type { BulletinRow } from "./bulletin-content";
 import type { Theme } from "../app/worship/announcements/slide-design";
 import type { Composition } from "../app/worship/announcements/slide-variants";
@@ -9,7 +10,8 @@ export function validPlan(value: unknown): value is PosterPlan {
   if (!value || typeof value !== "object") return false;
   const p = value as PosterPlan;
   return typeof p.day === "string" && /^20\d\d-\d\d-\d\d$/.test(p.day) && Number.isSafeInteger(p.revision) && p.revision > 0 &&
-    ["sky","desk","flowers","night","trip","group","letter","notice"].includes(p.theme) &&
+    typeof p.theme === "string" && (isEdition(p.theme) ||
+      ["sky","desk","flowers","night","trip","group","letter","notice"].includes(p.theme)) &&
     ["print","arch","paper"].includes(p.composition) &&
     (p.background === undefined || (p.composition !== "print" && typeof p.background === "string" &&
       /^\/api\/bulletin-image\?path=[0-9a-f-]{36}\.jpg$/.test(p.background)));

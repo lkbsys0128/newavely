@@ -7,7 +7,8 @@ function run(file, values) {
   const source = readFileSync("src/app/worship/announcements/" + file + ".ts", "utf8");
   const js = ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
   const out = {};
-  new Function("exports","require","process",js)(out,()=>values,values);
+  const dependencies = file === "slide-design" || file === "slide-posters" ? run("slide-series", {}) : null;
+  new Function("exports","require","process",js)(out, key => key === "./slide-series" ? dependencies : values, values);
   return out;
 }
 test("Slide production requires verified owner, admin or service team",async()=>{

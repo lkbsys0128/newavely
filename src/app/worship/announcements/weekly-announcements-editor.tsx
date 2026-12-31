@@ -28,6 +28,7 @@ import css from "./weekly-review.module.css";
 type Panel = "approve" | "import" | "edit" | "remove" | "date" | "copy";
 type Props = {
   slides?: boolean;
+  openStudio?: boolean;
   teamArchive?: boolean;
   initial: WeekAnnouncements; maxDay: string; currentDay: string;
   back?: { href: string; label: MessageKey };
@@ -49,7 +50,7 @@ function reviewState(week:WeekAnnouncements, current:string):[MessageKey, Messag
   return [week.approvedAt ? "adsEditAgain" : "adsAwait",week.editor ? "adsPass" : "adsApprovalAccess"];
 }
 
-export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,preview,slides,teamArchive}:Props) {
+export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,preview,slides,teamArchive,openStudio}:Props) {
   const { t, locale } = useLanguage();
   const [week,setWeek]=useState(initial);
   const [panel,setPanel]=useState<Panel>();
@@ -255,8 +256,12 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
       <span>{t("adsChurchEvents")}</span>
       <ArrowUpRight size={18} aria-hidden />
     </a>
+    {slides && !preview && openStudio && !(approved && week.approvedAt) &&
+      <p id="approved-slides" role="status" className={ui.feedback}>{locale === "ko"
+        ? "이 주일의 광고가 확정되면 포스터 제작 스튜디오가 열립니다."
+        : "The poster studio opens once this Sunday’s announcements are approved."}</p>}
     {slides && !preview && approved && week.approvedAt && (
-      <ApprovedSlides teamArchive={teamArchive} key={week.day + ":" + week.revision} day={week.day} revision={week.revision} rows={week.rows} />
+      <ApprovedSlides initiallyOpen={openStudio} teamArchive={teamArchive} key={week.day + ":" + week.revision} day={week.day} revision={week.revision} rows={week.rows} />
     )}
     {message && <p id="ads-result" role="status" className={ui.feedback}>{t(message)}</p>}
 

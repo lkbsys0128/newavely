@@ -1,3 +1,4 @@
+import { editions, editionFor, editionNames, editionRegions, isEdition } from "./slide-series";
 import { alternateRegions, paintAlternate, type Composition } from "./slide-variants";
 import { posterRegions, posterFaces, paintPoster } from "./slide-posters";
 import type { AnnouncementRow } from "@/lib/announcements";
@@ -10,6 +11,7 @@ export const themes = {
   trip: ["5C · MT · 여행 가방", "5C · Retreat · Duffel"],
   group: ["6A · 순 모임 · 식탁", "6A · Groups · Table"],
   letter: ["7A · 감사 · 바다", "7A · Thanks · Sea"],
+  ...editionNames,
   notice: ["일반 안내 · 파도", "Notice · Wave"],
 } as const;
 export type Theme = keyof typeof themes;
@@ -20,14 +22,16 @@ export type Slide = {
 };
 
 export function suggest(title: string, category = ""): Theme {
+  const edition = editionFor(title);
+  if (edition) return edition;
   const s = (title + " " + category).normalize("NFKC").replace(/\s+/g, "").toLowerCase();
   if (/새가족|새신자|newcomer/.test(s)) {
     if (/만찬/.test(s)) return "group";
     return /환영|소개|수료|welcome/.test(s) ? "flowers" : "desk";
   }
-  if (/송별|마지막인사|인사드|팀장.*인사|감사인사|축복|farewell/.test(s)) return "letter";
+  if (/송별|전출|타주이주|마지막인사|인사드|팀장.*인사|감사인사|축복|farewell/.test(s)) return "letter";
   if (/예배환영|환영인사|welcometo|^환영|^welcome/.test(s)) return "sky";
-  if (/순배정|순편성|순모임|친교|소그룹|smallgroup/.test(s)) return "group";
+  if (/순개편|순배정|순편성|순모임|친교|소그룹|smallgroup/.test(s)) return "group";
   if (/mt|수련회|수양회|캠프|아웃팅|retreat/.test(s)) return "trip";
   if (/기도회|예배|송구영신|성찬|부활절|worship|prayer/.test(s)) return "night";
   if (/생일|축하|결혼|birthday/.test(s)) return "flowers";
@@ -107,6 +111,10 @@ export function usesPoster(slide: Slide, sanctuary: boolean) {
   return !!slide.posterDay && !sanctuary && !slide.url && slide.theme !== "notice";
 }
 export function slideFonts(theme: Theme, print = false) {
+  if (isEdition(theme)) {
+    const { face, mark } = editions[theme];
+    return [font("body", 64), font(face, 64), font(mark, 64)];
+  }
   if (print) return ["body" as const, ...posterFaces[theme]].map(face => font(face, 64));
   return ["body" as const, ...(extraFace[theme] ?? [])].map(face => font(face, 64));
 }
@@ -368,6 +376,7 @@ export function layout(ctx: Context, slide: Slide, sanctuary = false) {
   const { title, body } = slide;
   if (!title.trim() || !body.trim() || title.length > 120 || body.length > 600) return null;
   const { boxes, qr } = slide.composition && slide.composition !== "print" ? alternateRegions(slide, sanctuary)
+    : isEdition(slide.theme) ? editionRegions(slide, slide.theme, sanctuary)
     : usesPoster(slide, sanctuary) ? posterRegions(slide)
     : sanctuary ? sanctuaryRegions(slide) : regions(slide);
   const parts = [];
@@ -404,7 +413,7 @@ export function drawSlide(ctx: Context, slide: Slide, art?: HTMLImageElement, qr
   else if (art && usesPoster(slide, sanctuary)) paintPoster(ctx, slide, art);
   else if (art) ctx.drawImage(art, 0, 0, 1920, 1080);
   else wave(ctx);
-  if (sanctuary && !alternate) projectionContrast(ctx, slide.theme, art);
+  if (sanctuary && !alternate && !isEdition(slide.theme)) projectionContrast(ctx, slide.theme, art);
   ctx.textBaseline = "alphabetic";
   ctx.textAlign = "left";
   for (const part of block.parts) {

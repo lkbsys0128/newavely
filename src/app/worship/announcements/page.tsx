@@ -14,11 +14,11 @@ import { archiveEnabled } from "./archive-settings";
 import { canUseSlidePreview } from "./slide-access";
 import css from "./announcements.module.css";
 
-export default async function WeeklyAnnouncementsPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
+export default async function WeeklyAnnouncementsPage({ searchParams }: { searchParams: Promise<{ date?: string; studio?: string }> }) {
   const navigation = await getRenderNavigation();
   if (!navigation.role) redirect("/");
   const current = upcomingSunday(seattleDate());
-  const { date } = await searchParams;
+  const { date, studio } = await searchParams;
   if (date !== undefined && (typeof date !== "string" || !isSunday(date) || date > shiftWeek(current, 1))) {
     return <main className="main-content"><div className={css.page}>
       <h1><LocalizedText id="adsWorkspace" /><TitleHelp /></h1>
@@ -36,7 +36,7 @@ export default async function WeeklyAnnouncementsPage({ searchParams }: { search
 
   return <main className="main-content">
     <div className={css.page}>
-      {data && !error ? <WeeklyAnnouncementsEditor teamArchive={archiveEnabled()} slides={await canUseSlidePreview()} key={day} initial={data} maxDay={shiftWeek(current, 1)} currentDay={current} back={back} />
+      {data && !error ? <WeeklyAnnouncementsEditor openStudio={studio === "1"} teamArchive={archiveEnabled()} slides={await canUseSlidePreview()} key={day} initial={data} maxDay={shiftWeek(current, 1)} currentDay={current} back={back} />
         : <><h1><LocalizedText id="adsWorkspace" /><TitleHelp /></h1><p role="alert"><LocalizedText id="pastoralUnavailable" /></p></>}
     </div>
   </main>;
