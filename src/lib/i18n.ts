@@ -986,7 +986,7 @@ export const messages = { ko, en };
 export function translate(locale: Locale, key: MessageKey) { return messages[locale][key]; }
 export const navMessageKeys: Record<string, MessageKey> = {
   "/space": "mxSpace", "/community": "mxCommunity", "/space/notes": "mxAllNotes",
-  "/space/prayers": "mxPrayers", "/space/attendance": "mxVisits",
+  "/space/rotations": "mxRotations", "/space/prayers": "mxPrayers", "/space/attendance": "mxVisits",
   "/sermons": "sermons",
   "/pastoral": "pastoralTitle", "/pastoral/care": "pastoralCare",
   "/worship/announcements": "adsWorkspace", "/worship/announcements/templates": "adsTemplates",

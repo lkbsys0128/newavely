@@ -1,4 +1,8 @@
 export const inboxKo = {
+  inboxPrayerTurn: "내일은 대표기도 순서예요",
+  inboxQtTurn: "내일은 큐티나눔 순서예요",
+  inboxPrayerTurnChanged: "내 대표기도 일정이 업데이트됐어요",
+  inboxQtTurnChanged: "내 큐티나눔 일정이 업데이트됐어요",
   pushDevice: "이 기기에서 푸시 알림 받기",
   pushHint: "주보·기도회·담당 일정·관리자 승인 요청은 아래 알림 설정을 따릅니다. 로그아웃하면 수신이 중단됩니다.",
   pushGroup: "내 순모임 출석 시작",
@@ -57,6 +61,10 @@ export const inboxKo = {
 };
 
 export const inboxEn: Record<keyof typeof inboxKo, string> = {
+  inboxPrayerTurn: "You’re leading prayer tomorrow",
+  inboxQtTurn: "You’re sharing QT tomorrow",
+  inboxPrayerTurnChanged: "Your prayer schedule has been updated",
+  inboxQtTurnChanged: "Your QT sharing schedule has been updated",
   pushDevice: "Push notifications on this device",
   pushHint: "Bulletins, prayer meetings, duties and admin requests follow your settings below. Signing out stops delivery.",
   pushGroup: "My group check-in opens",

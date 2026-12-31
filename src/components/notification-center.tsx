@@ -16,6 +16,7 @@ const icons = { bulletin: Newspaper, prayer: ClipboardList, worshipDuty: Calenda
   groupArrival: Users, familyArrival: UserPlus, sermonReady: BookOpen, musicNeeded: Music,
   adsReady: Megaphone, scriptReady: Mic, sourceError: CircleAlert, prayerFailed: CircleAlert,
   bulletinFailed: CircleAlert, prayerUsage: ChartNoAxesCombined,
+  prayerTurn: CalendarCheck, qtTurn: BookOpen, prayerTurnChanged: CalendarCheck, qtTurnChanged: BookOpen,
   prayerDuty: CalendarCheck, request: KeyRound, link: Users, feedback: MessageSquare,
   approved: KeyRound, granted: KeyRound, revoked: KeyRound, rejected: KeyRound };
 

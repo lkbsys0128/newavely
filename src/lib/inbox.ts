@@ -13,6 +13,10 @@ export type InboxTopic = Topic | MinistryTopic;
 
 const destinations = {
   bulletin: ["inboxBulletin", "/bulletin"],
+  prayerTurn: ["inboxPrayerTurn", "/space/rotations?kind=prayer"],
+  prayerTurnChanged: ["inboxPrayerTurnChanged", "/space/rotations?kind=prayer"],
+  qtTurn: ["inboxQtTurn", "/space/rotations?kind=qt"],
+  qtTurnChanged: ["inboxQtTurnChanged", "/space/rotations?kind=qt"],
   worshipDuty: ["inboxWorshipDuty", "/bulletin"],
   prayer: ["inboxPrayer", "/prayer"],
   prayerDuty: ["inboxPrayerDuty", "/prayer"],

@@ -24,7 +24,7 @@ const paths = [...Object.keys(publicPages), ...spacePages, ...gatedPages, ...Obj
 // Match concrete pages first, including the archived sermon with its own static route.
 function pageFor(path) {
   if (pages.has(path)) return path;
-  if (/^\/space(?:\/(?:notes|prayers|attendance))?$/.test(path)) return "/space/[[...page]]";
+  if (/^\/space(?:\/(?:notes|prayers|attendance|rotations))?$/.test(path)) return "/space/[[...page]]";
   if (/^\/members\/[^/]+$/.test(path)) return "/members/[id]";
   if (/^\/bulletin\/sermon\/\d{4}-\d{2}-\d{2}$/.test(path)) return "/bulletin/sermon/[date]";
   for (const team of worshipTeamIds) {
@@ -157,7 +157,7 @@ test("successful sign-in consumes and restores valid note and community routes e
     assert.ok(destination(path), path);
   }
   assert.equal(await callback(), origin + "/");
-  for (const path of ["//example.org", "/space/notes?kind=sermon&next=/members", "/community?kind=other", "/space/unknown"]) {
+  for (const path of ["//example.org", "/space/rotations?kind=qt&next=/members", "/space/notes?kind=sermon&next=/members", "/community?kind=other", "/space/unknown"]) {
     jar.set("newavely-return", { value: path });
     assert.equal(await callback(), origin + "/");
   }
@@ -177,4 +177,22 @@ test("disabled member routes and unknown archive subpages stop before private re
     }
     if (!enabled) await assert.rejects(app("src/app/community/page.tsx").default({ searchParams: {} }), /not-found/);
   }
+});
+test("notification and widget deep links select only a known rotation tab", async () => {
+  const app = appModuleLoader({ mocks: {
+    "@/lib/supabase/member-space": { spaceEnabled: true, spaceViewer: () => "guest" },
+    "@/components/member-space/pages": { SpacePage: () => null },
+  } });
+  const space = app("src/app/space/[[...page]]/page.tsx").default;
+  const { inboxDestination } = app("src/lib/inbox.ts");
+  for (const kind of ["qt", "prayer"]) {
+    for (const suffix of ["Turn", "TurnChanged"]) {
+      const { href } = inboxDestination({ kind: kind + suffix });
+      assert.equal(href, "/space/rotations?kind=" + kind);
+      const element = await space({ params: { page: ["rotations"] }, searchParams: { kind } });
+      assert.equal(element.props.kind, kind);
+    }
+  }
+  const unknown = await space({ params: { page: ["rotations"] }, searchParams: { kind: "anything" } });
+  assert.equal(unknown.props.kind, undefined);
 });
