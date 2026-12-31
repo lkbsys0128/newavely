@@ -8,6 +8,7 @@ import { safeBulletinUrl, type BulletinRow } from "@/lib/bulletin-content";
 import { announcementStatus, groupAnnouncements, validAnnouncementDate } from "@/lib/bulletin-announcement-priority";
 import { pacificCalendarToday } from "@/lib/bulletin-calendar";
 import { validPlan, customPoster } from "@/lib/poster-plan";
+import { announcementHash, linkedAnnouncement } from "@/lib/bulletin-tabs";
 import { bulletinCard } from "@/lib/bulletin-poster";
 import styles from "./bulletin-announcements.module.css";
 
@@ -140,8 +141,8 @@ function FullText({ row }: { row: BulletinRow }) {
   </>;
 }
 
-export function BulletinAnnouncements({ rows, date, sharePublished = false, active = true }: {
-  rows: BulletinRow[]; date?: string; sharePublished?: boolean; active?: boolean;
+export function BulletinAnnouncements({ rows, date, sharePublished = false, active = true, followLinks = false }: {
+  rows: BulletinRow[]; date?: string; sharePublished?: boolean; active?: boolean; followLinks?: boolean;
 }) {
   const { t, locale } = useLanguage();
   const ko = locale === "ko";
@@ -158,7 +159,33 @@ export function BulletinAnnouncements({ rows, date, sharePublished = false, acti
     } catch { setTemporary(next); }
   }
   const [selected, setSelected] = useState<string | null>(null);
+  const [missing, setMissing] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
+  const day = validAnnouncementDate(date) ? date : "";
+  useEffect(() => {
+    if (!active || !followLinks || !day) return;
+    function follow(event?: Event) {
+      const hash = location.hash;
+      if (!event && !hash.startsWith("#news?")) return;
+      const id = linkedAnnouncement(hash, day, rows);
+      setSelected(id ?? null);
+      setMissing(hash.startsWith("#news?") && !id);
+    }
+    follow();
+    window.addEventListener("hashchange", follow);
+    window.addEventListener("popstate", follow);
+    return () => {
+      window.removeEventListener("hashchange", follow);
+      window.removeEventListener("popstate", follow);
+    };
+  }, [active, followLinks, day, rows]);
+  function select(item?: BulletinRow) {
+    setSelected(item?.id ?? null);
+    setMissing(false);
+    if (followLinks && day && location.hash.startsWith("#news?")) {
+      history.replaceState(null, "", item ? announcementHash(day, item) : "#news");
+    }
+  }
   const pressedBackdrop = useRef(false);
   const heading = useId();
   useEffect(() => {
@@ -182,7 +209,6 @@ export function BulletinAnnouncements({ rows, date, sharePublished = false, acti
       node.scrollTop = 0;
     } else if (node.open) node.close();
   }, [active, index, selected]);
-  const day = validAnnouncementDate(date) ? date : "";
   function artKey(item: Card) {
     return JSON.stringify([item.row.id, item.art, item.row.image, item.row.poster, day, locale]);
   }
@@ -200,7 +226,7 @@ export function BulletinAnnouncements({ rows, date, sharePublished = false, acti
           const item = bulletinCard(source, locale);
           return <article key={source.id} className={styles.item}>
             <button type="button" className={styles.open} aria-haspopup="dialog" data-tab-swipe=""
-              onClick={() => setSelected(source.id)}>
+              onClick={() => select(source)}>
               {posters && active && <Artwork key={artKey(item)} card={item} day={day} />}
               <span className={styles.caption}>
                 <span className={styles.copy}>
@@ -225,11 +251,13 @@ export function BulletinAnnouncements({ rows, date, sharePublished = false, acti
         <button type="button" aria-pressed={!posters} onClick={() => chooseView("list")}>{t("bulletinNewsList")}</button>
       </div>
     </div>
+    {missing && <p role="status">{ko ? "이 광고는 현재 주보에 없습니다. 아래에서 최신 광고를 확인해 주세요." :
+      "This announcement is no longer in the bulletin. See the latest notices below."}</p>}
     {posters ? group(ordered, t("bulletinNewsTab")) : <>
       {group(featured, t("bulletinFeaturedAnnouncements"))}
       {group(regular, t("bulletinCommunityNews"))}
     </>}
-    <dialog ref={dialog} data-no-tab-swipe="" aria-labelledby={heading} className={styles.detail} onClose={e => { if (e.target === e.currentTarget) setSelected(null); }}
+    <dialog ref={dialog} data-no-tab-swipe="" aria-labelledby={heading} className={styles.detail} onClose={e => { if (e.target === e.currentTarget && !e.currentTarget.open) select(); }}
       onPointerDown={e => { pressedBackdrop.current = e.isPrimary && e.button === 0 && onBackdrop(e); }}
       onPointerCancel={() => { pressedBackdrop.current = false; }}
       onClick={e => {
@@ -239,7 +267,7 @@ export function BulletinAnnouncements({ rows, date, sharePublished = false, acti
       onKeyDown={e => {
         if (e.target instanceof Element && e.target.closest("dialog") !== dialog.current) return;
         const next = e.key === "ArrowLeft" ? index - 1 : e.key === "ArrowRight" ? index + 1 : -1;
-        if (ordered[next]) { e.preventDefault(); setSelected(ordered[next].id); }
+        if (ordered[next]) { e.preventDefault(); select(ordered[next]); }
       }}>
       {row && card && <>
         <PosterViewer key={artKey(card)} card={card} day={day} index={index} count={rows.length}
@@ -250,8 +278,8 @@ export function BulletinAnnouncements({ rows, date, sharePublished = false, acti
           <FullText row={row} />
           <div className={styles.actions}>
             {share(row)}
-            <button type="button" aria-label={ko ? "이전 광고" : "Previous announcement"} disabled={!index} onClick={() => setSelected(ordered[index-1].id)}><ChevronLeft size={20} aria-hidden /></button>
-            <button type="button" aria-label={ko ? "다음 광고" : "Next announcement"} disabled={index === rows.length-1} onClick={() => setSelected(ordered[index+1].id)}><ChevronRight size={20} aria-hidden /></button>
+            <button type="button" aria-label={ko ? "이전 광고" : "Previous announcement"} disabled={!index} onClick={() => select(ordered[index-1])}><ChevronLeft size={20} aria-hidden /></button>
+            <button type="button" aria-label={ko ? "다음 광고" : "Next announcement"} disabled={index === rows.length-1} onClick={() => select(ordered[index+1])}><ChevronRight size={20} aria-hidden /></button>
           </div>
         </div>
       </>}

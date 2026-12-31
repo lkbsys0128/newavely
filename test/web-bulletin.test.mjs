@@ -105,3 +105,20 @@ test("web bulletin validation limits payloads and rejects unsafe URLs", () => {
   assert.equal(safeBulletinUrl("/api/bulletin-image?path=12345678-1234-1234-1234-123456789abc.png", true).startsWith("/api/"), true);
   assert.ok(readFileSync(new URL("../db/schema.sql", import.meta.url), "utf8").includes(sql.trim()));
 });
+
+test("home links open one published announcement regardless of display order and reject stale sheet positions",()=>{
+  const {announcementHash,linkedAnnouncement,bulletinTabFromHash,bulletinTabHash}=loadTsModule("../src/lib/bulletin-tabs.ts");
+  const day="2026-12-27";
+  const row={id:"sheet-0-row-1",title:"겨울 MT & 모임 #1"};
+  const hash=announcementHash(day,row);
+  assert.equal(bulletinTabFromHash(hash),"광고");
+  assert.equal(bulletinTabHash("예배 순서",hash),"#worship");
+  assert.equal(linkedAnnouncement(hash,day,[{id:"other",title:row.title},row]),row.id);
+  assert.equal(linkedAnnouncement(hash,"2027-01-03",[row]),undefined);
+  assert.equal(linkedAnnouncement(hash,day,[{...row,title:"다른 광고"}]),undefined);
+  assert.equal(linkedAnnouncement(hash,day,[]),undefined);
+  assert.equal(linkedAnnouncement("#news",day,[row]),undefined);
+  assert.equal(linkedAnnouncement("#news?id=bad%",day,[row]),undefined);
+  const other={id:"event &= #1",title:"겨울 MT"};
+  assert.equal(linkedAnnouncement(announcementHash(day,other),day,[other]),other.id);
+});
