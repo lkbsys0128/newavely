@@ -22,7 +22,7 @@ const samples: AdminFeedbackMessage[] = [
     id: "sample-done", reporterMemberId: "preview-member", reporterName: "이서진", reporterGroupName: "벨뷰 순",
     category: "question", title: "홈 화면에 뉴웨이블리 추가하는 방법",
     message: "아이폰에 앱처럼 아이콘을 두고 쓰고 싶어요.",
-    status: "resolved", adminNote: "홈 화면 하단의 ‘홈 화면에 추가’에서 iPhone 설치 방법을 확인하실 수 있어요.",
+    status: "resolved", adminNote: "홈 화면 주보 바로 아래의 ‘홈 화면에 추가’에서 iPhone 설치 방법을 확인하실 수 있어요.",
     createdAt: "2026-12-27T18:00:00Z", updatedAt: "2026-12-28T21:00:00Z", resolvedAt: "2026-12-28T21:00:00Z",
   },
   {
