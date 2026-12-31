@@ -306,6 +306,42 @@ async function checkPlannerRates(page) {
 }
 
 // Hit-test both edges. A visible bounding box can still sit under the header or dock.
+async function checkAnnouncementOrder(page) {
+  const start = '[aria-labelledby="ads-phase-start"]';
+  await visit(page, "/worship/preview/announcements?role=owner", start);
+  const trigger = page.locator(start + ' button[aria-haspopup="dialog"]');
+  const titles = page.locator(start + " summary strong");
+  const after = page.locator('[aria-labelledby="ads-phase-end"] summary strong');
+  const before = await titles.allTextContents();
+  const other = await after.allTextContents();
+  const panel = page.locator("dialog[open][data-ordering]");
+  const handles = panel.locator("li > button:first-child");
+  const save = panel.getByRole("button", { name: /^(순서 저장|Save order)$/ });
+
+  await trigger.click();
+  await handles.first().waitFor();
+  assert.ok(await save.isDisabled());
+  await panel.locator("li > button:last-child").first().click();
+  assert.ok(await save.isEnabled());
+  await panel.getByRole("button", { name: /^(취소|Cancel)$/ }).click();
+  await panel.waitFor({ state: "hidden" });
+  assert.deepEqual(await titles.allTextContents(), before);
+
+  await trigger.click();
+  await handles.first().focus();
+  await page.keyboard.press("Space");
+  // Wait for the drag sensor to measure the list and announce each target.
+  const live = panel.locator("[aria-live]");
+  await live.filter({ hasText: before[0] }).waitFor({ state: "attached" });
+  await page.keyboard.press("ArrowDown");
+  await live.filter({ hasText: before[1] }).waitFor({ state: "attached" });
+  await page.keyboard.press("Space");
+  await save.click();
+  await panel.waitFor({ state: "hidden" });
+  assert.deepEqual(await titles.allTextContents(), [before[1], before[0], ...before.slice(2)]);
+  assert.deepEqual(await after.allTextContents(), other);
+}
+
 async function checkKeyboardWindow(page, field, action, width, height, overlay = false) {
   const previous = page.viewportSize();
   const settle = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -625,6 +661,7 @@ await withRoutingServer(async () => {
         await checkWorkspaceTabs(page);
         await checkMyCues(page);
         await checkCueDraftPreview(page, mobile);
+        await checkAnnouncementOrder(page);
         await checkPlannerRates(page);
         await checkAttendanceDeleteVisibility(page);
         await checkAttendanceByMember(page);
