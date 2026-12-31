@@ -298,7 +298,9 @@ async function checkHomeLists(page) {
 }
 
 async function checkBrandMark(logo) {
-  const mark = await logo.evaluate(el => {
+  const mark = await logo.evaluate(async el => {
+    // Reduced motion still applies a 1ms transition on theme changes.
+    await Promise.all(el.getAnimations().filter(a => a.transitionProperty === "background-color").map(a => a.finished));
     const style = getComputedStyle(el);
     const link = el.parentElement;
     return {
