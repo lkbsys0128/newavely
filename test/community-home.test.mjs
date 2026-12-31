@@ -282,6 +282,59 @@ test("home defaults to assigned teams and limits task and operational links to v
   assert.deepEqual((await render("member", ["admin"])).links, ["/ministry/admin", "/calendar", "/links"]);
 });
 
+test("attendance home widget uses existing navigation and role grants without fetching attendance data", async () => {
+  let navigation;
+  const mocks = {
+    "./member-space": { spaceEnabled: true },
+    "./worship-team-access": { readWorshipTeamAssignments: async () => [] },
+    "./render-navigation": { getRenderNavigation: async () => navigation, worshipTeamShortcutPaths: () => [] },
+    "@/components/language-provider": { useLanguage: () => ({ locale: "ko", t: key => translate("ko", key) }) },
+  };
+  const getModule = appModuleLoader({ mocks });
+  const { getVisibleNavItems } = getModule("src/lib/navigation.ts");
+  const { translate } = getModule("src/lib/i18n.ts");
+  const { getHomeWidgets } = getModule("src/lib/supabase/home-widgets.ts");
+  const { useHomeWidgets, MinistryWidgets, WidgetSettings } = getModule("src/components/home-widgets.tsx");
+  function Preview(props) {
+    const settings = useHomeWidgets(props);
+    return createElement("main", null,
+      createElement(WidgetSettings, settings),
+      createElement(MinistryWidgets, { teams: settings.activeTeams, attendance: settings.activeAttendance }));
+  }
+  async function render(role, access = [], hideAttendance = false) {
+    const items = getVisibleNavItems(role, access);
+    navigation = { role, items: hideAttendance ? items.filter(item => item.href !== "/attendance") : items,
+      access, inboxMember: role ? "demo" : undefined };
+    const widgets = await getHomeWidgets();
+    const $ = load(renderToStaticMarkup(createElement(Preview, widgets)));
+    const card = $('nav[aria-label="출석"]');
+    const toggle = $('button[aria-label="' + translate("ko", "homeRemoveWidget").replace("{name}", "출석") + '"]');
+    return { card: card.length, toggle: toggle.length, links: card.find("a").map((_, a) => [$(a).attr("href"), $(a).text()]).get() };
+  }
+  const checkLinks = ["/attendance", "출석", "/attendance#attendance-checklist", "출석 체크",
+    "/attendance#attendance-members", "멤버별", "/attendance#attendance-stats", "통계"];
+  for (const role of ["owner", "admin", "leader", "staff", "assistant"]) {
+    assert.deepEqual(await render(role), { card: 1, toggle: 1, links: checkLinks });
+  }
+  assert.deepEqual(await render("member", ["attendanceCheck"]), { card: 1, toggle: 1, links: checkLinks });
+  const extras = ["/attendance", "출석", "/attendance#attendance-checklist", "예배 추가 출석", "/attendance#attendance-stats", "통계"];
+  assert.deepEqual(await render("welcome"), { card: 1, toggle: 1, links: extras });
+  assert.deepEqual(await render("member", ["attendanceManage"]), { card: 1, toggle: 1, links: extras });
+  for (const role of [null, "member"]) assert.deepEqual(await render(role), { card: 0, toggle: 0, links: [] });
+  assert.deepEqual(await render("admin", [], true), { card: 0, toggle: 0, links: [] });
+  const hidden = load(renderToStaticMarkup(createElement(MinistryWidgets, { teams: [], attendance: null })));
+  assert.equal(hidden("nav").length, 0);
+  const settings = load(renderToStaticMarkup(createElement(WidgetSettings, {
+    visible: id => id !== "attendance", teams: [], attendance: { canCheck: true, canManageExtraCounts: false },
+    choices: { attendance: false }, temporary: false, save: () => {},
+  })));
+  const add = settings('button[aria-label="' + translate("ko", "homeAddWidget").replace("{name}", "출석") + '"]');
+  assert.equal(add.attr("aria-pressed"), "false");
+  const source = read("../src/lib/supabase/home-widgets.ts");
+  assert.doesNotMatch(source, /attendance_records|attendance_events|\.from\(|\.rpc\(/);
+  assert.match(read("../src/components/community-home.tsx"), /attendance=\{activeAttendance\}/);
+});
+
 test("home uses current published content, limits priority news, and merges upcoming dates across months", () => {
   const loadModule = appModuleLoader({ globals: { crypto: globalThis.crypto } });
   const { emptyBulletinContent } = loadModule("src/lib/bulletin-content.ts");

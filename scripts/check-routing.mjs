@@ -293,6 +293,33 @@ async function checkMemberNotes(page) {
   assert.deepEqual([...new Set(calls)], ["current", "group_prayers"]);
 }
 
+async function checkAttendanceHomeWidget(page) {
+  const path = "/design-preview?view=member-home";
+  const card = page.locator('main nav:has(a[href="/attendance#attendance-stats"])');
+  const edit = page.locator('button[aria-controls="home-options"]');
+  const toggle = page.locator("#home-options button").filter({ hasText: /^(출석|Attendance)$/ });
+  await visit(page, path + "&state=attendance", 'main nav a[href="/attendance#attendance-members"]');
+  assert.equal(await card.locator("a").count(), 4);
+  assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  await edit.click();
+  assert.equal(await toggle.getAttribute("aria-pressed"), "true");
+  await toggle.click();
+  await card.waitFor({ state: "hidden" });
+  await page.reload();
+  await edit.click();
+  await page.locator('#home-options button[aria-pressed="false"]').filter({ hasText: /^(출석|Attendance)$/ }).waitFor();
+  assert.equal(await card.count(), 0);
+  await toggle.click();
+  await card.waitFor();
+  await visit(page, path + "&state=attendance-welcome", 'main nav a[href="/attendance#attendance-stats"]');
+  assert.equal(await card.locator('a[href="/attendance#attendance-members"]').count(), 0);
+  assert.equal(await card.locator('a[href="/attendance#attendance-checklist"]').count(), 1);
+  await visit(page, path, 'button[aria-controls="home-options"]');
+  assert.equal(await card.count(), 0);
+  await edit.click();
+  assert.equal(await toggle.count(), 0);
+}
+
 async function checkHomeLists(page) {
   const path = "/design-preview?view=member-home";
   for (const [id, limit, total] of [["home-events", 1, 3], ["dashboard-recent-notes-list", 3, 5]]) {
@@ -476,6 +503,7 @@ await withRoutingServer(async () => {
         await checkMemberNotes(page);
         await checkHomeGreeting(page, mobile);
         await checkHomeLists(page);
+        await checkAttendanceHomeWidget(page);
         await checkGuestLandscapeHelp(page);
         assert.deepEqual(errors, []);
         console.log("Routing passed:", width, lang);
