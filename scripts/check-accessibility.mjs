@@ -156,6 +156,56 @@ async function checkFieldAndSave(field) {
   });
 }
 
+// Read geometry after Chrome has applied the viewport and compact dialog styles.
+async function settleDialog(page) {
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
+async function checkOrderRotation(page, client) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('[aria-labelledby="ads-phase-start"] button[aria-haspopup="dialog"]').tap();
+  const dialog = page.locator("dialog[open][data-ordering]");
+  const rows = dialog.locator("li");
+  const save = dialog.getByRole("button", { name: "순서 저장" });
+  await rows.first().locator("button").last().tap();
+  const moved = await rows.first().innerText();
+
+  // Keep the same open dialog and unsaved order through repeated rotations.
+  for (const [width, height, top, bottom, side] of [
+    [390, 844, 47, 34, 0], [844, 390, 0, 21, 47], [320, 568, 0, 0, 0],
+    [600, 290, 0, 21, 44], [393, 751, 0, 0, 0], [782, 363, 0, 21, 44],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await client.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, bottom, left: side, right: side } });
+    await settleDialog(page);
+    await rows.last().evaluate(el => el.scrollIntoView({ block: "nearest", behavior: "instant" }));
+    const fits = await dialog.evaluate((el, edges) => {
+      const bounds = el.getBoundingClientRect();
+      if (bounds.top < edges.top - 0.5 || bounds.bottom > innerHeight - edges.bottom + 0.5 ||
+          bounds.left < edges.side - 0.5 || bounds.right > innerWidth - edges.side + 0.5) return false;
+      const body = el.querySelector("ol").parentElement;
+      const list = body.getBoundingClientRect();
+      const last = body.querySelector("li:last-child").getBoundingClientRect();
+      const controls = el.querySelectorAll(":scope > header button, :scope > div:last-child button");
+      return list.height >= 120 && body.scrollWidth <= body.clientWidth &&
+        last.bottom <= list.bottom + 1 && list.bottom - last.bottom < 16 &&
+        [...controls].every(button => {
+          const r = button.getBoundingClientRect();
+          return r.height >= 44 && r.top >= edges.top && r.bottom <= innerHeight - edges.bottom &&
+            r.left >= edges.side && r.right <= innerWidth - edges.side &&
+            (r.bottom <= list.top || r.top >= list.bottom) &&
+            [r.top + 2, r.bottom - 2].every(y => button.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+        });
+    }, { top, bottom, side });
+    if (!fits || await save.isDisabled() || await rows.first().innerText() !== moved) {
+      throw new Error("Announcement order layout or draft lost at " + width + "x" + height);
+    }
+  }
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  await client.send("Emulation.setSafeAreaInsetsOverride", { insets: {} });
+}
+
 async function checkMobileActions(browser) {
   const page = await browser.newPage({ colorScheme: theme, reducedMotion: "reduce", hasTouch: true });
   await setAuditTheme(page);
@@ -257,6 +307,7 @@ async function checkMobileActions(browser) {
     await page.goto(base + "/worship/preview/announcements");
     await page.locator("#ads-phase-end:visible").waitFor();
     await page.evaluate(() => document.fonts.ready);
+    await checkOrderRotation(page, client);
     for (const [width, height] of [[320, 568], [375, 667], [568, 320]]) {
       await page.setViewportSize({ width, height });
       for (const trigger of ["#ads-list-title + button", 'section[aria-labelledby="ads-phase-end"] li > button']) {
@@ -264,6 +315,7 @@ async function checkMobileActions(browser) {
         const dialog = page.locator('dialog[open][aria-labelledby="ads-dialog-title"]');
         const phase = dialog.locator("fieldset select");
         await phase.waitFor();
+        await settleDialog(page);
         // The footer must stay reachable without covering the scrolling fields.
         const save = dialog.locator('button[type="submit"][form]');
         const top = await save.evaluate(el => el.getBoundingClientRect().top);
