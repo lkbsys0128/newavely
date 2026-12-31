@@ -47,7 +47,7 @@ export async function retireApprovals(verified, token, request = fetch) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const env = process.env;
-  if (env.GITHUB_REPOSITORY !== repo || env.GITHUB_EVENT_NAME !== "workflow_run" ||
+  if (env.GITHUB_REPOSITORY !== repo || env.GITHUB_EVENT_NAME !== "workflow_dispatch" ||
       env.GITHUB_REF !== "refs/heads/main") throw new Error("Use the trusted main sync workflow");
   try {
     const count = await retireApprovals(env.VERIFIED_APPROVALS ?? "", env.ROLE_LAB_APP_TOKEN);

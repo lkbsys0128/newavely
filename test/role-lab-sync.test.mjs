@@ -50,6 +50,13 @@ function fixture({ current = old, heads = [sha], drift = false, status = "ahead"
 test("sync only follows validated main and isolates variable cleanup credentials", () => {
   const yaml = readFileSync(new URL("../.github/workflows/sync-role-lab.yml", import.meta.url), "utf8");
   assert.match(yaml, /on:\s+workflow_dispatch:/);
+  for (const script of ["sync-role-lab", "cleanup-role-lab-approvals"]) {
+    const source = readFileSync(new URL(`../scripts/${script}.mjs`, import.meta.url), "utf8");
+    assert.match(source, /GITHUB_EVENT_NAME !== "workflow_dispatch"/);
+    assert.match(source, /GITHUB_REPOSITORY !== repo/);
+    assert.match(source, /GITHUB_REF !== "refs\/heads\/main"/);
+  }
+  assert.match(yaml, /VALIDATED_SHA: \$\{\{ github\.sha \}\}/);
   assert.doesNotMatch(yaml, /workflow_run:|schedule:|push:|pull_request:/);
   const [gate, reviewAndSync] = yaml.split("\n  review:\n");
   for (const condition of ["github.repository == 'lkbsys0128/newavely'",
