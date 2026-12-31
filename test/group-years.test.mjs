@@ -55,7 +55,36 @@ test("year archive, protected roles, stale drafts and atomic transition", {timeo
     await db.exec("create schema supabase_migrations; create table supabase_migrations.schema_migrations(version text primary key,name text,statements text[])");
     await db.transaction(tx=>tx.exec(reviseSql));
     assert.deepEqual(await get("to_jsonb(p) from app_private.group_year_plan p"),planBefore);
+    const staffFile="149_staff_group_year_drafts.sql";
+    const staffSql=read("db/"+staffFile);
+    assert.ok(staffSql.startsWith(migrationGuard(staffFile)));
+    assert.ok(schema.includes(staffSql.slice(migrationGuard(staffFile).length).trim()));
+    await db.transaction(tx=>tx.exec(staffSql));
+    assert.deepEqual(await get("to_jsonb(p) from app_private.group_year_plan p"),planBefore);
+    for (const role of ["anon","authenticated","service_role"]) {
+      assert.equal(await get("has_function_privilege($1,'app_private.year_editor()','EXECUTE')",[role]),false);
+    }
+
+    const transitionFile="150_group_year_transition_guard.sql";
+    const transitionSql=read("db/"+transitionFile);
+    assert.ok(transitionSql.startsWith(migrationGuard(transitionFile)));
+    assert.ok(schema.includes(transitionSql.slice(migrationGuard(transitionFile).length).trim()));
+    await db.transaction(tx=>tx.exec(transitionSql));
+    assert.deepEqual(await get("to_jsonb(p) from app_private.group_year_plan p"),planBefore);
+
     // PGlite alone accepts an UPDATE without a WHERE clause. Check the installed SQL too.
+    for (const [signature, count] of [
+      ["app_private.manage_group_year(int,uuid,text,text,jsonb,text,text[])", 2],
+      ["public.manage_group_year(int,uuid,text,text,jsonb,text,text[])", 1],
+      ["public.restore_group_year(uuid,uuid,text)", 1],
+    ]) {
+      const source=await get("prosrc from pg_proc where oid=$1::regprocedure",[signature]);
+      const writes=source.match(/update\s+app_private\.group_year_plan\s+set\s+[^;]+;/gi) ?? [];
+      assert.equal(writes.length,count,signature);
+      for (const write of writes) {
+        assert.match(write,/\bwhere\s+singleton\s*=\s*true\b[^;]*\brevision\s*=/i,signature);
+      }
+    }
     const body=await get("prosrc from pg_proc where oid='app_private.manage_group_year(int,uuid,text,text,jsonb,text,text[])'::regprocedure");
     assert.match(body,/update\s+app_private\.group_year_plan\s+set\s+draft\s*=\s*p_rows[^;]*\bwhere\s+singleton\s*=\s*true\s+and\s+revision\s*=\s*p_revision\s*;/i);
     await db.exec("update app_private.space_policy set enabled=true");
@@ -83,7 +112,7 @@ test("year archive, protected roles, stale drafts and atomic transition", {timeo
     await get("my_group_prayers($1,$1,'group_prayer_share',$2)",[student,{scope:(await prayers()).scope,consent:true,body:"old group only"}]);
     assert.equal((await prayers()).items.length,1);
     await login(admin);
-    const first=await view();
+    let first=await view();
     const snapshot=await archive(first.archives[0].id);
     assert.equal(snapshot.groups[0].rate,20);
     assert.equal(snapshot.members.length,5);
@@ -92,6 +121,42 @@ test("year archive, protected roles, stale drafts and atomic transition", {timeo
     assert.doesNotMatch(JSON.stringify(snapshot),/private|email|phone/);
     const rows=first.members.map(({id})=>({id,group:id===admin?"":"A",
       duty:id===admin?"hold":id===student?"staff":id===old?"assistant":"member"}));
+    // A staff save may propose cross-group assignments and roles, but cannot change live state.
+    const desired=rows.slice(1);
+    await login(old);
+    const staffFirst=await view();
+    assert.equal(staffFirst.draftOnly,true);
+    assert.equal(staffFirst.owner,false);
+    assert.deepEqual(staffFirst.archives,[]);
+    assert.equal(staffFirst.restore,null);
+    assert.doesNotMatch(JSON.stringify(staffFirst),/private|email|phone|auth_user_id/);
+    await assert.rejects(archive(first.archives[0].id),/forbidden/);
+    await assert.rejects(get("count(*) from app_private.group_year_plan"),/permission denied/);
+    const staffSaved=await save(staffFirst,desired);
+    assert.equal(staffSaved.draftOnly,true);
+    assert.deepEqual(staffSaved.draft,desired);
+    await assert.rejects(save(staffFirst,desired),/stale/);
+    await assert.rejects(activate(staffSaved),/forbidden/);
+    await assert.rejects(undo(staffSaved,first.archives[0].id),/forbidden/);
+    await assert.rejects(get("revise_group_year($1,$2,$3,$4,$5,$6)",[staffSaved.year,staffSaved.revision,
+      staffSaved.basis,String(staffSaved.year),JSON.stringify([]),JSON.stringify([])]),/forbidden/);
+    await login(admin);
+    first=await view();
+    assert.deepEqual(first.draft,desired);
+    assert.equal(first.members.find(m=>m.id===old).role,"staff");
+    assert.equal(first.groups[0].leaderId,old);
+    assert.equal(first.year,2026);
+    assert.equal(first.archives.length,1);
+    await login(deputy);
+    await assert.rejects(view(),/forbidden/);
+    await assert.rejects(save(first,desired),/forbidden/);
+    await login(leader);
+    await assert.rejects(view(),/forbidden/);
+    await assert.rejects(save(first,desired),/forbidden/);
+    await login(inactive);
+    await assert.rejects(view(),/forbidden/);
+    await login(admin);
+
     await assert.rejects(save(first,[...rows,rows[0]]),/invalid/);
     await assert.rejects(save(first,[{id:inactive,group:"A",duty:"member"}]),/invalid/);
     const incomplete=await save(first,rows.slice(1));
@@ -126,6 +191,13 @@ test("year archive, protected roles, stale drafts and atomic transition", {timeo
     assert.equal((await view()).archives.length,1);
     assert.equal(await get("group_id from members where id=$1",[student]),oldGroup);
     await db.exec("reset role; drop trigger fail_switch on app_private.group_year_plan");
+    // Even a silently skipped recovery write must roll back the activation.
+    await db.exec(`create function skip_recovery() returns trigger language plpgsql as $$begin return null; end$$;
+      create trigger skip_recovery before update of recovery on app_private.group_year_plan for each row execute function skip_recovery()`);
+    await login(owner);
+    await assert.rejects(activate(approved),{code:"40001"});
+    assert.deepEqual(await view(),approved);
+    await db.exec("reset role; drop trigger skip_recovery on app_private.group_year_plan");
     await login(owner);
     const next=await activate(approved);
     await assert.rejects(activate(approved),/stale/);
@@ -333,6 +405,10 @@ test("restore posts only the selected closing, plan version and typed year", asy
   assert.equal(await manageYear(input),"stale");
   result={error:{code:"42501"}};
   assert.equal(await manageYear(input),"denied");
+  result={error:{code:"21000",message:"UPDATE requires a WHERE clause"}};
+  assert.equal(await manageYear(input),"blocked");
+  result={error:{code:"21000",message:"cardinality violation"}};
+  assert.equal(await manageYear(input),"error");
   assert.deepEqual(invalidations,[["/","layout"]]);
   result={data:{year:2027}};
   const revision={action:"revise",year:2027,confirm:"2027",basis:"a".repeat(32),revision:crypto.randomUUID(),

@@ -58,7 +58,7 @@ export function CueTimeline({ data, cues, focus, preview, canEditPrayer, draft }
           </div>
           <div className={css.content}>
             <h2>{cue.label || t(cue.title)}</h2>
-            {(primary || preparation) && <span className={css.focusLabel}>{t(primary ? "cueFocusPrimary" : "cueFocusPreparation")}</span>}
+            {(primary || preparation) && <span className={css.focusLabel}>{t(!primary ? "cueFocusPreparation" : focus?.value === "mine" ? "cueMine" : "cueFocusPrimary")}</span>}
             {cue.title!=="cuePrepare" && cue.lines?.map((line,i)=><div key={i}>{cue.title==="cuePraise" && (i+1)+". "}{line}</div>)}
             {cue.waiting === "cueRestricted" && <small>{t(cue.waiting)}</small>}
           </div>

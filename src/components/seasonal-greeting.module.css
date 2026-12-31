@@ -141,3 +141,15 @@
     border-radius: 0;
   }
 }
+
+/* The guest heading now precedes the artwork. Keep the verse above the fixed scenery. */
+@media screen and (orientation: landscape) and (max-height: 600px) {
+  .banner:not([data-member]) { margin-block-start: 0; }
+  .banner:not([data-member]) .landscape { padding-block-start: 12px; }
+  @container (min-width: 490px) {
+    .banner:not([data-member]) .landscape {
+      min-height: min(40cqw, 48svh);
+      padding-block-end: 12px;
+    }
+  }
+}

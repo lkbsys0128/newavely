@@ -5,7 +5,9 @@ import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { connectionEnv, migrateLab, migrationPlan, migrationSql, migrationsFromDisk }
   from "../scripts/role-lab-migrations.mjs";
-import { automatic, automaticKeys, preflight } from "../scripts/role-lab-review.mjs";
+import { automatic, automaticKeys, preflight, validateMigrationChanges } from "../scripts/role-lab-review.mjs";
+
+import { migrationGuard } from "../scripts/migration-guard.mjs";
 
 const files = migrationsFromDisk();
 const baseline = files.filter(([name]) => name < "075");
@@ -126,6 +128,21 @@ test("PR reports all review keys, rejects history edits and rejects stale approv
   const changed = migrationPlan([...baseline,entry("delete from public.members;")],automaticKeys([...baseline,add]));
   assert.equal(changed[1].approved,false);
   assert.equal(preflight(changed,[changes[0]]).length,1);
+});
+
+test("production validation keeps migration integrity without lab-specific approval", () => {
+  const history = files.filter(([name]) => name !== "schema.sql" && name < "149");
+  const filename = "149_production_review_example.sql";
+  const guard = migrationGuard(filename);
+  const changes = [["A", filename], ["M", "schema.sql"]];
+  const makePlan = sql => migrationPlan([...history, [filename, Buffer.from(sql)]]);
+  const sql = guard + "revoke select on public.members from anon;";
+  assert.equal(validateMigrationChanges(makePlan(sql), changes).length, 1);
+  assert.equal(preflight(makePlan(sql), changes).length, 1);
+  assert.throws(() => validateMigrationChanges(makePlan("select 1;"), changes), /guard/);
+  assert.throws(() => validateMigrationChanges(makePlan(guard + "begin; select 1; commit;"), changes), /transaction control/);
+  assert.throws(() => validateMigrationChanges(makePlan(sql), [["M", filename]]), /history/);
+  assert.throws(() => validateMigrationChanges(makePlan(sql), [["M", "schema.sql"]]), /numbered migration/);
 });
 
 test("isolated SQL: preflight, atomic rollback, exact approvals, retries and history drift", {timeout:120000}, async () => {

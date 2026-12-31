@@ -30,7 +30,9 @@ test("trusted main-only comparison separates credentials, uses TLS, no applicati
   assert.equal(dbEnvironment("production",uri).PGSSLMODE,"verify-full");
   const workflow = read(".github/workflows/db-drift.yml");
   assert.match(workflow,/github.ref == 'refs\/heads\/main'/);
-  assert.match(workflow,/workflows: \[Sync role lab\]/);
+  assert.match(workflow,/on:\s+workflow_dispatch:/);
+  assert.match(workflow,/github.event_name == 'workflow_dispatch'/);
+  assert.doesNotMatch(workflow,/workflow_run:|schedule:|push:/);
   assert.doesNotMatch(workflow,/pull_request|write-all|contents: write|upload-artifact/);
   for (const step of workflow.split("      - ")) assert.ok((step.match(/secrets\./g)??[]).length <= 1);
   assert.match(read("scripts/db-drift.mjs"),/begin read only;/);

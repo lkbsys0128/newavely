@@ -104,6 +104,23 @@ async function checkDock(page) {
   }
 }
 
+async function checkMyCues(page) {
+  const path = "/worship/preview?cue=1&ready=1&first=1&mine=host";
+  await visit(page, path, "#worship-cueWelcome");
+  const choice = page.locator("main select");
+  const assigned = page.locator('li[data-focus="primary"]');
+  assert.equal(await choice.inputValue(), "mine");
+  assert.equal(await assigned.count(), 3);
+  assert.equal(await assigned.first().getAttribute("id"), "worship-cueWelcome");
+  await choice.selectOption("role:prayer");
+  assert.equal(await assigned.getAttribute("id"), "worship-cuePrayer");
+  await choice.selectOption("");
+  assert.equal(await assigned.count(), 0);
+  await choice.selectOption("mine");
+  assert.equal(await assigned.count(), 3);
+  assert.equal(page.url(), base + path);
+}
+
 async function checkCueDraftPreview(page, mobile) {
   const path = "/worship/preview?cue=1&ready=1&first=1&assignee=1";
   await visit(page, path, "#worship-cueWelcome");
@@ -297,12 +314,15 @@ async function checkHomeLists(page) {
   }
 }
 
-async function checkBrandMark(logo, landscape) {
-  const mark = await logo.evaluate(el => {
+async function checkBrandMark(logo) {
+  const mark = await logo.evaluate(async el => {
+    // Reduced motion still applies a 1ms transition on theme changes.
+    await Promise.all(el.getAnimations().filter(a => a.transitionProperty === "background-color").map(a => a.finished));
     const style = getComputedStyle(el);
     const link = el.parentElement;
     return {
       original: style.maskImage, size: [style.width, style.height],
+      ink: style.backgroundColor, theme: document.documentElement.dataset.theme,
       background: getComputedStyle(link).backgroundImage,
       badge: getComputedStyle(link, "::after").maskImage,
     };
@@ -310,8 +330,8 @@ async function checkBrandMark(logo, landscape) {
   assert.match(mark.original, /newave-icon\.png/);
   assert.deepEqual(mark.size, ["28px", "38px"]);
   assert.equal(mark.badge, "none");
-  if (landscape) assert.ok(mark.background.includes("/seasonal/brand/" + landscape), mark.background);
-  else assert.equal(mark.background, "none");
+  assert.equal(mark.background, "none");
+  assert.equal(mark.ink, mark.theme === "dark" ? "rgb(217, 187, 131)" : "rgb(134, 99, 50)");
 }
 
 async function checkSeasonalBrand(page) {
@@ -320,15 +340,15 @@ async function checkSeasonalBrand(page) {
   const installed = await metadata();
   assert.ok(installed.includes("Newavely"));
   assert.ok(installed.some(value => value.endsWith("/pwa/newavely-v2-apple-180.png")));
-  for (const [date, file, landscape] of [
-    ["2027-12-25", "chapel.svg", "starlight.svg"], ["2027-12-31", "dawn.webp", "sunrise.svg"],
-    ["2028-04-16", "garden.svg", "sprout.svg"], ["2028-04-23", null, null],
+  for (const [date, file] of [
+    ["2027-12-25", "chapel.svg"], ["2027-12-31", "dawn.webp"],
+    ["2028-04-16", "garden.svg"], ["2028-04-23", null],
   ]) {
     // Simulate a suspended app returning after a boundary without a navigation.
     await page.clock.setFixedTime(new Date(date + "T12:00:00Z"));
     await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
     await page.locator('header h1 time[datetime="' + date + '"]').waitFor();
-    await checkBrandMark(page.locator(".brand-header .newave-logo:visible"), landscape);
+    await checkBrandMark(page.locator(".brand-header .newave-logo:visible"));
     const banner = page.locator("main header [data-member] > div");
     const art = await banner.evaluate(el => getComputedStyle(el).backgroundImage);
     if (file) assert.ok(art.includes(file), art);
@@ -366,14 +386,14 @@ async function checkHomeGreeting(page, mobile) {
   };
   await check(initial);
   const logo = page.locator(".brand-header .newave-logo");
-  await checkBrandMark(logo, "sunrise.svg");
+  await checkBrandMark(logo);
   await page.locator("#header-menu-button").click();
   await page.locator('.nav-preferences-toggle[aria-expanded="false"]').click();
   for (const theme of [other, initial, other]) {
     await page.locator('[aria-labelledby="nav-theme-label"] button[aria-pressed]').click();
     await check(theme);
-    await checkBrandMark(logo, "sunrise.svg");
-    if (mobile) await checkBrandMark(page.locator(".nav-overlay-header .newave-logo"), "sunrise.svg");
+    await checkBrandMark(logo);
+    if (mobile) await checkBrandMark(page.locator(".nav-overlay-header .newave-logo"));
   }
   await page.reload();
   await check(other);
@@ -393,9 +413,38 @@ async function checkHomeGreeting(page, mobile) {
   await page.evaluate(() => localStorage.setItem("newavely-seasonal-personal-v1", "off"));
   await page.reload();
   await at(page, path, 'html[data-new-year="none"] ' + today);
-  await checkBrandMark(logo, null);
+  await checkBrandMark(logo);
   assert.deepEqual(await page.locator(today + " span:visible").allTextContents(),
     mobile ? ["12.31", "목요일"] : ["01.01", "Friday"]);
+}
+
+async function checkGuestLandscapeHelp(page) {
+  await page.clock.setFixedTime(new Date("2027-12-31T12:00:00Z"));
+  const help = page.locator('.mx-guest-title button[aria-controls="page-help"]:enabled');
+  const verse = page.locator(".mx-cover-guest span:visible").filter({ hasText: /사무엘상|이사야|1 Samuel|Isaiah/ });
+  for (const [width, height, season] of [[844, 390, "on"], [568, 320, "on"], [781, 362, "off"]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(value => localStorage.setItem("newavely-seasonal-personal-v1", value), season);
+    await visit(page, "/", guest);
+    await help.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    assert.equal(await verse.count(), season === "on" ? 1 : 0);
+    // A locator click scrolls automatically. Check the initial viewport before interacting.
+    const reachable = await help.evaluate(button => {
+      const r = button.getBoundingClientRect();
+      const title = button.closest("h1").getBoundingClientRect();
+      return scrollY === 0 && r.width >= 44 && r.height >= 44 &&
+        Math.abs(title.right - r.right) <= 1 && title.top >= 0 && title.bottom <= innerHeight &&
+        r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight &&
+        button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    });
+    assert.ok(reachable, `Guest help needs scrolling at ${width}×${height} with season ${season}`);
+    await help.click();
+    await page.locator("#page-help:modal").waitFor();
+    await page.locator("#page-help header button").click();
+    await page.locator("#page-help").waitFor({ state: "hidden" });
+    assert.equal(await page.evaluate(() => scrollY), 0);
+  }
 }
 
 await withRoutingServer(async () => {
@@ -419,6 +468,7 @@ await withRoutingServer(async () => {
         await checkReader(page, mobile);
         if (mobile) await checkDock(page);
         await checkWorkspaceTabs(page);
+        await checkMyCues(page);
         await checkCueDraftPreview(page, mobile);
         await checkPlannerRates(page);
         await checkAttendanceDeleteVisibility(page);
@@ -426,6 +476,7 @@ await withRoutingServer(async () => {
         await checkMemberNotes(page);
         await checkHomeGreeting(page, mobile);
         await checkHomeLists(page);
+        await checkGuestLandscapeHelp(page);
         assert.deepEqual(errors, []);
         console.log("Routing passed:", width, lang);
       } catch (error) {
