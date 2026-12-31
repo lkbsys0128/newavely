@@ -11,7 +11,8 @@ import { validPlan, customPoster } from "@/lib/poster-plan";
 import { bulletinCard } from "@/lib/bulletin-poster";
 import styles from "./bulletin-announcements.module.css";
 
-type View = "standard" | "list" | "posters";
+type View = "posters" | "list";
+const defaultView: View = "posters";
 const viewKey = "newavely:bulletin:news-view";
 function subscribeView(notify: () => void) {
   window.addEventListener(viewKey, notify);
@@ -19,16 +20,15 @@ function subscribeView(notify: () => void) {
 }
 function savedView(): View {
   try {
-    const value = sessionStorage.getItem(viewKey);
-    if (value === "list" || value === "posters") return value;
+    if (sessionStorage.getItem(viewKey) === "list") return "list";
   } catch { /* Browser storage may be blocked. */ }
-  return "standard";
+  return defaultView;
 }
 
 type Card = ReturnType<typeof bulletinCard>;
 
-function BulletinImage({ src, title, onError }: { src: string; title: string; onError?: () => void }) {
-  return <img className={onError ? styles.upload : undefined} src={src} alt={title} loading="lazy"
+function BulletinImage({ src, title, onError }: { src: string; title: string; onError: () => void }) {
+  return <img className={styles.upload} src={src} alt={title} loading="lazy"
     referrerPolicy="no-referrer" onError={onError} />;
 }
 
@@ -128,14 +128,12 @@ function Status({ row, today }: { row: BulletinRow; today: string }) {
   </span>;
 }
 
-function FullText({ row, inline = false }: { row: BulletinRow; inline?: boolean }) {
+function FullText({ row }: { row: BulletinRow }) {
   const { t } = useLanguage();
   const url = safeBulletinUrl(row.url);
-  const image = inline && !customPoster(row) && safeBulletinUrl(row.image, true);
   return <>
     {row.person && <p className={styles.person}>{row.person}</p>}
     {row.body && <p className={styles.body}>{row.body}</p>}
-    {image && <BulletinImage src={image} title={row.title} />}
     {url && <a className={styles.cta} href={url} target="_blank" rel="noopener noreferrer">
       {row.linkLabel?.trim() || t("bulletinAnnouncementDetails")}<ExternalLink size={16} aria-hidden />
     </a>}
@@ -148,7 +146,7 @@ export function BulletinAnnouncements({ rows, date, sharePublished = false, acti
   const { t, locale } = useLanguage();
   const ko = locale === "ko";
   const [today, setToday] = useState("");
-  const stored = useSyncExternalStore(subscribeView, savedView, () => "standard" as const);
+  const stored = useSyncExternalStore(subscribeView, savedView, () => defaultView);
   const [temporary, setTemporary] = useState<View | null>(null);
   const view = temporary ?? stored;
   const posters = view === "posters";
@@ -193,18 +191,13 @@ export function BulletinAnnouncements({ rows, date, sharePublished = false, acti
       text={[date, item.title, item.body].filter(Boolean).join("\n\n")}
       buildLink={origin => new URL("/bulletin#news", origin).href} />;
   }
-  function group(items: BulletinRow[], title: string, highlighted = false) {
+  function group(items: BulletinRow[], title: string) {
     if (!items.length) return null;
     return <section className={styles.group} aria-label={title}>
       {!posters && <h3>{title} <span>{items.length}</span></h3>}
-      <div className={posters ? styles.grid : view === "list" ? styles.list : styles.standard}>
+      <div className={posters ? styles.grid : styles.list}>
         {items.map(source => {
           const item = bulletinCard(source, locale);
-          if (view === "standard") return <article key={source.id} className={styles.item} data-featured={highlighted}>
-            <Status row={item.row} today={today} />
-            <div className={styles.title}><h4>{item.row.title}</h4>{share(item.row)}</div>
-            <FullText row={item.row} inline />
-          </article>;
           return <article key={source.id} className={styles.item}>
             <button type="button" className={styles.open} aria-haspopup="dialog" data-tab-swipe=""
               onClick={() => setSelected(source.id)}>
@@ -228,15 +221,12 @@ export function BulletinAnnouncements({ rows, date, sharePublished = false, acti
     <div className={styles.bar}>
       <strong>{t("bulletinNewsTab")} <span>{rows.length}</span></strong>
       <div role="group" aria-label={t("bulletinNewsView")}>
-        <button type="button" aria-pressed={view === "standard"} onClick={() => chooseView("standard")}>{t("bulletinNewsStandard")}</button>
-        <button type="button" aria-pressed={view === "list"} onClick={() => chooseView("list")}>{t("bulletinNewsList")}</button>
-        <button type="button" aria-pressed={posters} onClick={() => chooseView("posters")}>
-          {t("bulletinNewsPosters")} <span>{t("bulletinNewsBeta")}</span>
-        </button>
+        <button type="button" aria-pressed={posters} onClick={() => chooseView("posters")}>{t("bulletinNewsPosters")}</button>
+        <button type="button" aria-pressed={!posters} onClick={() => chooseView("list")}>{t("bulletinNewsList")}</button>
       </div>
     </div>
     {posters ? group(ordered, t("bulletinNewsTab")) : <>
-      {group(featured, t("bulletinFeaturedAnnouncements"), true)}
+      {group(featured, t("bulletinFeaturedAnnouncements"))}
       {group(regular, t("bulletinCommunityNews"))}
     </>}
     <dialog ref={dialog} data-no-tab-swipe="" aria-labelledby={heading} className={styles.detail} onClose={e => { if (e.target === e.currentTarget) setSelected(null); }}
