@@ -55,6 +55,16 @@ test("year archive, protected roles, stale drafts and atomic transition", {timeo
     await db.exec("create schema supabase_migrations; create table supabase_migrations.schema_migrations(version text primary key,name text,statements text[])");
     await db.transaction(tx=>tx.exec(reviseSql));
     assert.deepEqual(await get("to_jsonb(p) from app_private.group_year_plan p"),planBefore);
+    const staffFile="149_staff_group_year_drafts.sql";
+    const staffSql=read("db/"+staffFile);
+    assert.ok(staffSql.startsWith(migrationGuard(staffFile)));
+    assert.ok(schema.includes(staffSql.slice(migrationGuard(staffFile).length).trim()));
+    await db.transaction(tx=>tx.exec(staffSql));
+    assert.deepEqual(await get("to_jsonb(p) from app_private.group_year_plan p"),planBefore);
+    for (const role of ["anon","authenticated","service_role"]) {
+      assert.equal(await get("has_function_privilege($1,'app_private.year_editor()','EXECUTE')",[role]),false);
+    }
+
     // PGlite alone accepts an UPDATE without a WHERE clause. Check the installed SQL too.
     const body=await get("prosrc from pg_proc where oid='app_private.manage_group_year(int,uuid,text,text,jsonb,text,text[])'::regprocedure");
     assert.match(body,/update\s+app_private\.group_year_plan\s+set\s+draft\s*=\s*p_rows[^;]*\bwhere\s+singleton\s*=\s*true\s+and\s+revision\s*=\s*p_revision\s*;/i);
@@ -83,7 +93,7 @@ test("year archive, protected roles, stale drafts and atomic transition", {timeo
     await get("my_group_prayers($1,$1,'group_prayer_share',$2)",[student,{scope:(await prayers()).scope,consent:true,body:"old group only"}]);
     assert.equal((await prayers()).items.length,1);
     await login(admin);
-    const first=await view();
+    let first=await view();
     const snapshot=await archive(first.archives[0].id);
     assert.equal(snapshot.groups[0].rate,20);
     assert.equal(snapshot.members.length,5);
@@ -92,6 +102,42 @@ test("year archive, protected roles, stale drafts and atomic transition", {timeo
     assert.doesNotMatch(JSON.stringify(snapshot),/private|email|phone/);
     const rows=first.members.map(({id})=>({id,group:id===admin?"":"A",
       duty:id===admin?"hold":id===student?"staff":id===old?"assistant":"member"}));
+    // A staff save may propose cross-group assignments and roles, but cannot change live state.
+    const desired=rows.slice(1);
+    await login(old);
+    const staffFirst=await view();
+    assert.equal(staffFirst.draftOnly,true);
+    assert.equal(staffFirst.owner,false);
+    assert.deepEqual(staffFirst.archives,[]);
+    assert.equal(staffFirst.restore,null);
+    assert.doesNotMatch(JSON.stringify(staffFirst),/private|email|phone|auth_user_id/);
+    await assert.rejects(archive(first.archives[0].id),/forbidden/);
+    await assert.rejects(get("count(*) from app_private.group_year_plan"),/permission denied/);
+    const staffSaved=await save(staffFirst,desired);
+    assert.equal(staffSaved.draftOnly,true);
+    assert.deepEqual(staffSaved.draft,desired);
+    await assert.rejects(save(staffFirst,desired),/stale/);
+    await assert.rejects(activate(staffSaved),/forbidden/);
+    await assert.rejects(undo(staffSaved,first.archives[0].id),/forbidden/);
+    await assert.rejects(get("revise_group_year($1,$2,$3,$4,$5,$6)",[staffSaved.year,staffSaved.revision,
+      staffSaved.basis,String(staffSaved.year),JSON.stringify([]),JSON.stringify([])]),/forbidden/);
+    await login(admin);
+    first=await view();
+    assert.deepEqual(first.draft,desired);
+    assert.equal(first.members.find(m=>m.id===old).role,"staff");
+    assert.equal(first.groups[0].leaderId,old);
+    assert.equal(first.year,2026);
+    assert.equal(first.archives.length,1);
+    await login(deputy);
+    await assert.rejects(view(),/forbidden/);
+    await assert.rejects(save(first,desired),/forbidden/);
+    await login(leader);
+    await assert.rejects(view(),/forbidden/);
+    await assert.rejects(save(first,desired),/forbidden/);
+    await login(inactive);
+    await assert.rejects(view(),/forbidden/);
+    await login(admin);
+
     await assert.rejects(save(first,[...rows,rows[0]]),/invalid/);
     await assert.rejects(save(first,[{id:inactive,group:"A",duty:"member"}]),/invalid/);
     const incomplete=await save(first,rows.slice(1));

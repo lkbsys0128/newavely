@@ -70,5 +70,8 @@ test("PR migration and lint checks follow the tested main parent without trustin
   const workflow = readFileSync(new URL("../.github/workflows/validate.yml", import.meta.url), "utf8");
   assert.ok(workflow.includes("EVENT_BASE: ${{ github.event.pull_request.base.sha }}"));
   assert.ok(workflow.includes("EVENT_HEAD: ${{ github.event.pull_request.head.sha }}"));
+  assert.ok(workflow.includes("MIGRATION_PR_BASE: ${{ steps.merge_base.outputs.base }}"));
+  assert.ok(workflow.includes("run: node scripts/production-migration-review.mjs"));
+  assert.doesNotMatch(workflow, /ROLE_LAB_SQL_APPROVALS|ROLE_LAB_DB_URL/);
   assert.ok(workflow.includes("CI_LINT_BASE_SHA: ${{ steps.merge_base.outputs.base || github.event.before }}"));
 });

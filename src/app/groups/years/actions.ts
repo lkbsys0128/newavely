@@ -54,9 +54,9 @@ export async function loadYearAttendance(input: YearAttendanceRange): Promise<Ye
   if (!request.success || !validYearAttendanceRange(request.data, pacificCalendarToday())) return null;
   const { supabase, user } = await getRequestAuth();
   if (!user) return null;
-  // Only the existing owner/admin planning RPC may establish the candidate roster.
+  // Keep whole-roster attendance summaries manager-only; staff may save drafts, not read other groups’ rates.
   const { data, error } = await supabase.rpc("read_group_year");
-  if (error || !data) return null;
+  if (error || !data || (data as YearState).draftOnly) return null;
   const ids = (data as YearState).members.map(member => member.id);
   if (!ids.length) return buildYearAttendance(ids, [], request.data);
   const records: { memberId: string; date: string; title: string; status: string }[] = [];

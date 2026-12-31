@@ -46,12 +46,11 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --ignore-scripts --no-audit
 
-      - name: Check isolated DB migrations before merge
+      - name: Check production DB migration integrity before merge
         if: github.event_name == 'pull_request'
         env:
-          LAB_PR_BASE: ${{ steps.merge_base.outputs.base }}
-          ROLE_LAB_SQL_APPROVALS: ${{ vars.ROLE_LAB_SQL_APPROVALS }}
-        run: node scripts/role-lab-review.mjs
+          MIGRATION_PR_BASE: ${{ steps.merge_base.outputs.base }}
+        run: node scripts/production-migration-review.mjs
 
       - name: Lint changed code
         env:
