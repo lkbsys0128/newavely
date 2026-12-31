@@ -12,10 +12,13 @@ import { PushSettings } from "./push-settings";
 import styles from "./notification-center.module.css";
 
 const labels = { ...topics, ...ministryTopics };
-const icons = { bulletin: Newspaper, prayer: ClipboardList, worshipDuty: CalendarCheck,
+const icons = {
+  prayerTurnRequest: CalendarCheck, qtTurnRequest: BookOpen, prayerTurnDeclined: CalendarCheck, qtTurnDeclined: BookOpen,
+  bulletin: Newspaper, prayer: ClipboardList, worshipDuty: CalendarCheck,
   groupArrival: Users, familyArrival: UserPlus, sermonReady: BookOpen, musicNeeded: Music,
   adsReady: Megaphone, scriptReady: Mic, sourceError: CircleAlert, prayerFailed: CircleAlert,
   bulletinFailed: CircleAlert, prayerUsage: ChartNoAxesCombined,
+  prayerTurn: CalendarCheck, qtTurn: BookOpen, prayerTurnChanged: CalendarCheck, qtTurnChanged: BookOpen,
   prayerDuty: CalendarCheck, request: KeyRound, link: Users, feedback: MessageSquare,
   approved: KeyRound, granted: KeyRound, revoked: KeyRound, rejected: KeyRound };
 

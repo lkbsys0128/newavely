@@ -44,7 +44,7 @@ export function CommunityHome({
   const { t, locale } = useLanguage();
   const [allEvents, setAllEvents] = useState(true);
   const agendaLabel = <><CalendarDays size={19} aria-hidden="true" />{t("communityHomeUpcoming")}</>;
-  const settings = useHomeWidgets(widgets);
+  const settings = useHomeWidgets(widgets, showCommunity);
   const { visible, activeTeams, activeAttendance } = settings;
   const showAgenda = visible("agenda");
   const showBirthdays = visible("birthdays");
@@ -135,7 +135,7 @@ export function CommunityHome({
         </nav>}
       </div>
 
-      <MinistryWidgets teams={activeTeams} attendance={activeAttendance} />
+      <MinistryWidgets rotations={settings.activeRotations} teams={activeTeams} attendance={activeAttendance} />
 
       {visible("notes") && <div className={styles.notes}>
         <MemberStatusBoard messages={notes} recent readOnly />

@@ -15,7 +15,7 @@ export const publicPages = {
 
 export const spacePages = [
   "/space", "/space/notes", "/space/notes?kind=sermon", "/space/notes?kind=reflection",
-  "/space/attendance", "/space/prayers", "/community", "/community?kind=group",
+  "/space/attendance", "/space/prayers", "/space/rotations", "/space/rotations?kind=qt", "/space/rotations?kind=prayer", "/community", "/community?kind=group",
   "/community?kind=prayer", "/community?kind=worship",
   ...["session", "prayer", "attendance"].map(key => "/community?" + key + "=11111111-1111-4111-8111-111111111111"),
 ];
