@@ -321,6 +321,28 @@
   .onboarding-request-admin > label { margin-block-end: -6px; }
 }
 
+/* Keep the guest title and its help action above the artwork on short screens. */
+@media screen and (orientation: landscape) and (max-height: 600px) {
+  :root .editorial-shell .main-content:has(.mx-cover-guest) { padding-block-start: 12px; }
+  .mx-cover-guest { display: flex; flex-direction: column; margin-block-start: 0; }
+  .mx-cover-guest .mx-guest-intro {
+    order: -1;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 16px;
+    margin-block-end: 12px;
+    text-align: start;
+  }
+  .mx-cover-guest .mx-guest-intro p { margin: 0; }
+  .mx-cover-guest .mx-guest-intro .wave-line {
+    grid-area: 1 / 2;
+    width: min(100%, 112px);
+    margin: 0;
+  }
+  .mx-guest-title { grid-column: 1 / -1; }
+}
+
 @media (max-width: 760px) and (min-height: 501px) {
   /* Use the same visibility conditions for the dock, its reserve, and the scene. */
   body:has(.mx-bottom):not(:has([data-editor-active="true"], input:focus, textarea:focus, select:focus, dialog[open], [aria-modal="true"])) {

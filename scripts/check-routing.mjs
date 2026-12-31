@@ -418,6 +418,35 @@ async function checkHomeGreeting(page, mobile) {
     mobile ? ["12.31", "목요일"] : ["01.01", "Friday"]);
 }
 
+async function checkGuestLandscapeHelp(page) {
+  await page.clock.setFixedTime(new Date("2027-12-31T12:00:00Z"));
+  const help = page.locator('.mx-guest-title button[aria-controls="page-help"]:enabled');
+  const verse = page.locator(".mx-cover-guest span:visible").filter({ hasText: /사무엘상|이사야|1 Samuel|Isaiah/ });
+  for (const [width, height, season] of [[844, 390, "on"], [568, 320, "on"], [781, 362, "off"]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(value => localStorage.setItem("newavely-seasonal-personal-v1", value), season);
+    await visit(page, "/", guest);
+    await help.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    assert.equal(await verse.count(), season === "on" ? 1 : 0);
+    // A locator click scrolls automatically. Check the initial viewport before interacting.
+    const reachable = await help.evaluate(button => {
+      const r = button.getBoundingClientRect();
+      const title = button.closest("h1").getBoundingClientRect();
+      return scrollY === 0 && r.width >= 44 && r.height >= 44 &&
+        Math.abs(title.right - r.right) <= 1 && title.top >= 0 && title.bottom <= innerHeight &&
+        r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight &&
+        button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    });
+    assert.ok(reachable, `Guest help needs scrolling at ${width}×${height} with season ${season}`);
+    await help.click();
+    await page.locator("#page-help:modal").waitFor();
+    await page.locator("#page-help header button").click();
+    await page.locator("#page-help").waitFor({ state: "hidden" });
+    assert.equal(await page.evaluate(() => scrollY), 0);
+  }
+}
+
 await withRoutingServer(async () => {
   const browser = await chromium.launch({ channel: "chrome" });
   try {
@@ -447,6 +476,7 @@ await withRoutingServer(async () => {
         await checkMemberNotes(page);
         await checkHomeGreeting(page, mobile);
         await checkHomeLists(page);
+        await checkGuestLandscapeHelp(page);
         assert.deepEqual(errors, []);
         console.log("Routing passed:", width, lang);
       } catch (error) {
