@@ -297,7 +297,41 @@ async function checkPlannerRates(page) {
   assert.equal(await page.getByRole("button", { name: /^(개인별 출석률|Individual attendance)$/ }).count(), 0);
 }
 
-async function checkMemberNotes(page) {
+// Hit-test both edges. A visible bounding box can still sit under the header or dock.
+async function checkKeyboardWindow(page, field, action, width, height, overlay = false) {
+  const previous = page.viewportSize();
+  const settle = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await field.focus();
+  await settle();
+  if (overlay) {
+    // Like an iOS keyboard, leave the layout viewport at its original size.
+    await page.evaluate(h => {
+      Object.defineProperty(visualViewport, "height", { configurable: true, value: h });
+      visualViewport.dispatchEvent(new Event("resize"));
+    }, height);
+  } else {
+    await page.setViewportSize({ width, height });
+  }
+  await page.waitForFunction(h => document.documentElement.style.getPropertyValue("--visible-height") === h + "px", height);
+  const uncovered = el => {
+    const r = el.getBoundingClientRect();
+    return r.height >= 40 && [r.top + 2, r.bottom - 2].every(y =>
+      y < visualViewport.height && el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+  };
+  await settle();
+  assert.ok(await field.evaluate(uncovered), "Field clipped at " + width + "×" + height);
+  assert.equal(await page.locator(".mx-bottom:visible").count(), 0);
+  await action.evaluate(button => button.scrollIntoView({ block: "center" }));
+  await settle();
+  assert.ok(await action.evaluate(uncovered), "Action clipped at " + width + "×" + height);
+  assert.ok(await field.evaluate(el => el === document.activeElement));
+  await field.blur();
+  await page.waitForSelector("html[data-keyboard]", { state: "detached" });
+  if (overlay) await page.evaluate(() => { delete visualViewport.height; });
+  else await page.setViewportSize(previous);
+}
+
+async function checkMemberNotes(page, mobile) {
   const calls = [];
   await page.route(base + "/api/member-space", async route => {
     const { op } = route.request().postDataJSON();
@@ -316,6 +350,12 @@ async function checkMemberNotes(page) {
   await page.locator(dialog + " .mx-group-prayers summary").click();
   await at(page, path + "#notes", dialog + " .mx-group-toolbar");
   assert.ok(calls.includes("group_prayers"));
+  if (mobile) {
+    await page.locator(dialog + " .mx-group-toolbar .mx-primary").click();
+    const form = page.locator(dialog + " .mx-group-editor");
+    await checkKeyboardWindow(page, form.locator("textarea"), form.locator(".mx-primary"), 520, 94);
+    await form.locator("button[type=button]").click();
+  }
   await page.goBack();
   await at(page, path + "#sharing", ".mx-note-trigger[aria-expanded=false]");
   assert.equal(await page.locator(".mx-group-toolbar").count(), 0);
@@ -531,7 +571,16 @@ await withRoutingServer(async () => {
         await checkPlannerRates(page);
         await checkAttendanceDeleteVisibility(page);
         await checkAttendanceByMember(page);
-        await checkMemberNotes(page);
+        await checkMemberNotes(page, mobile);
+        if (mobile) {
+          await visit(page, "/design-preview?view=profile", ".self-profile-heading button");
+          await page.locator(".self-profile-heading button").first().click();
+          const form = page.locator(".self-profile-info .management-form").first();
+          const memo = form.locator("textarea[name=notes]");
+          const save = form.locator("button[type=submit]");
+          await checkKeyboardWindow(page, memo, save, 390, 502);
+          await checkKeyboardWindow(page, memo, save, 390, 360, true);
+        }
         await checkHomeGreeting(page, mobile);
         await checkHomeLists(page);
         await checkAttendanceHomeWidget(page);
