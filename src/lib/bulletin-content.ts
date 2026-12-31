@@ -1,3 +1,4 @@
+import { validPlan, type PosterPlan } from "./poster-plan";
 import { parseBibleLink } from "./bible-links";
 import { formatClockTime } from "./clock-time";
 import { validAnnouncementDate } from "./bulletin-announcement-priority";
@@ -5,7 +6,7 @@ import { validReflectionNotes, type ReflectionNote } from "./bulletin-reflection
 import { validBulletinEnglish, validTranslatedText, translatedBulletinRow, type BulletinEnglish, type TranslatedText, type BulletinLinkEnglish } from "./bulletin-translation";
 
 export const bulletinSections = ["예배 순서", "광고", "말씀노트", "캘린더", "섬기는 사람들"] as const;
-export type BulletinRow = { id: string; title: string; body: string; person: string; url: string; image: string; standing: boolean; announcementPriority?: "normal" | "important" | "deadline"; deadlineDate?: string; linkLabel?: string; reflectionNotes?: ReflectionNote[]; en?: BulletinEnglish; schedule?: { date: string; time: string; allDay: boolean; sourceId: string } };
+export type BulletinRow = { poster?: PosterPlan; id: string; title: string; body: string; person: string; url: string; image: string; standing: boolean; announcementPriority?: "normal" | "important" | "deadline"; deadlineDate?: string; linkLabel?: string; reflectionNotes?: ReflectionNote[]; en?: BulletinEnglish; schedule?: { date: string; time: string; allDay: boolean; sourceId: string } };
 export type BulletinContent = { time: string; titleEn?: TranslatedText; linksEn?: BulletinLinkEnglish[]; sermonSource?: { id: string; version: number; date: string; title: string }; englishSermon?: { title: string; text: string }; sections: { title: string; visible: boolean; rows: BulletinRow[] }[] };
 export function bulletinEnglishSermonUrl(content: BulletinContent) {
   for (const section of content.sections) {
@@ -132,6 +133,7 @@ export function validBulletinContent(value: unknown): value is BulletinContent {
         && (row.announcementPriority !== "deadline" || validAnnouncementDate(row.deadlineDate))
         && (row.linkLabel === undefined || (typeof row.linkLabel === "string" && row.linkLabel.length <= 80))
         && (row.reflectionNotes === undefined || validReflectionNotes(row.reflectionNotes))
+        && (row.poster === undefined || validPlan(row.poster))
         && (row.en === undefined || validBulletinEnglish(row.en))
         && (row.schedule === undefined || Boolean(row.schedule && validAnnouncementDate(row.schedule.date) && typeof row.schedule.time === "string" && (!row.schedule.time || /^([01]\d|2[0-3]):[0-5]\d$/.test(row.schedule.time)) && typeof row.schedule.allDay === "boolean" && !(row.schedule.allDay && row.schedule.time) && typeof row.schedule.sourceId === "string" && row.schedule.sourceId.length <= 100))
         && (!row.url || safeBulletinUrl(row.url) === row.url) && (!row.image || safeBulletinUrl(row.image, true) === row.image)));
