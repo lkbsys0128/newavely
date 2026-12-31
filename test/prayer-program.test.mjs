@@ -263,7 +263,7 @@ test("inline sharing only loads requests for the matching confirmed session", ()
   assert.match($(".mx-body").text(), /private topic/);
   assert.equal($(".mx-topic-list .mx-body").length, 1);
   assert.equal($("details.mx-topic-pending:not([open]) .mx-topic").length, 1);
-  assert.equal($(".mx-topic-list button").length, 0);
+  assert.equal($(".mx-topic-list button:not([data-profile-name][aria-haspopup=dialog])").length, 0);
   const names = $(".mx-topic-line h2");
   assert.equal(names.first().find(".member-avatar img").attr("src"), "/avatars/bible/01-noah.webp");
   assert.equal(names.last().find(".member-avatar.avatar-neutral").length, 1);

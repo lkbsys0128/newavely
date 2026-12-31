@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import { ListChecks, ArrowRight } from "lucide-react";
 import { useState, useTransition } from "react";
 import { bulkEditMembers } from "@/app/actions";
@@ -105,7 +106,7 @@ function Editor({ members, groups, close }: Props & { close: (count?: number) =>
           {filtered.map(m => <label key={m.id} className={css.row}>
             <input type="checkbox" checked={ids.has(m.id)} disabled={ids.size >= 200 && !ids.has(m.id)}
               onChange={e => choose([m], e.target.checked)} />
-            <span>{m.displayName}<small>{group(m.groupId)}{leaders.has(m.id) ? " · " + t("memberBulk.leaderLabel") : ""}</small></span>
+            <span><MemberName inline id={m.id} name={m.displayName} /><small>{group(m.groupId)}{leaders.has(m.id) ? " · " + t("memberBulk.leaderLabel") : ""}</small></span>
             <small>{label(m.status)}</small>
           </label>)}
         </div>
@@ -141,7 +142,7 @@ function Editor({ members, groups, close }: Props & { close: (count?: number) =>
         {changed.some(m => m.groupId && patch.groupId !== undefined && m.groupId !== patch.groupId) && <p>{t("memberBulk.move")}</p>}
         <div className={css.list} tabIndex={0}>
           {changed.map(m => <div className={css.review} key={m.id}>
-            <strong>{m.displayName} · {group(m.groupId)}</strong>
+            <strong><MemberName id={m.id} name={m.displayName} /> · {group(m.groupId)}</strong>
             {memberChanges(m, patch).map(key => <div key={key}>
               <small>{label(key)}</small><span>{display(key,m)}</span><ArrowRight size={14} aria-hidden /><b>{display(key,patch)}</b>
             </div>)}

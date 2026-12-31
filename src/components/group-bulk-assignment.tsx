@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import { useActionState, useState } from "react";
 import { bulkAssignGroupMembers } from "@/app/actions";
 import type { Group, Member } from "@/lib/types";
@@ -26,7 +27,7 @@ export function GroupBulkAssignment({ group, groups, members }: { group: Group; 
               <label key={member.id} className="group-bulk-choice">
                 <input type="checkbox" name="memberIds" value={member.id} checked={currentIds.includes(member.id)}
                   onChange={(event) => setSelected(event.target.checked ? [...currentIds, member.id] : currentIds.filter((id) => id !== member.id))} />
-                <span>{member.displayName}{member.id === group.leaderMemberId ? " · 순장" : ""}{member.status === "inactive" ? " · 비활성" : ""}</span>
+                <span><MemberName inline id={member.id} name={member.displayName} />{member.id === group.leaderMemberId ? " · 순장" : ""}{member.status === "inactive" ? " · 비활성" : ""}</span>
               </label>
             ))}
           </div>

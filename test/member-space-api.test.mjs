@@ -135,7 +135,7 @@ test("prayer meeting access never selects another kind or a closed, unconfirmed 
   items.push(active);
   const single = render("prayer");
   assert.equal(single(".mx-group-toolbar .mx-primary").length, 1);
-  assert.equal(single(".mx-group-byline button").length, 0);
+  assert.equal(single(".mx-group-byline button:not([data-profile-name][aria-haspopup=dialog])").length, 0);
   assert.equal(single(".mx-body").text(), "shared");
   items.push({ ...active, session: "another" });
   assert.equal(render("prayer")(".mx-session-choices button").length, 2);

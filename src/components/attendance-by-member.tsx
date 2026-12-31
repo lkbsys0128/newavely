@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import { ChevronDown, MessageSquare, Search } from "lucide-react";
 import { useState } from "react";
 import { expectsAttendance } from "@/lib/member-participation";
@@ -80,7 +81,7 @@ export function AttendanceByMember({ members, groups, initialGroup, events, toda
           onClick={() => { setOpen(expanded ? "" : member.id); setDateLimit(12); }}>
           <span className={css.name}>
             <ChevronDown size={16} aria-hidden />
-            <span>{member.displayName}<small>{member.groupId ? member.groupName : t("atUnassigned")}</small></span>
+            <span><MemberName inline id={member.id} name={member.displayName} /><small>{member.groupId ? member.groupName : t("atUnassigned")}</small></span>
           </span>
           {rates?.map(rate => <span key={rate.title}>
             <span className={css.sr}>{t(rate.title === "주일 예배" ? "atWorship" : "atGroup")} </span>

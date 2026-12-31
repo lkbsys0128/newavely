@@ -1,6 +1,7 @@
 "use client";
 
 
+import { MemberName } from "@/components/member-name";
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { MemberSelfProfile } from "./member-self-profile";
@@ -230,7 +231,7 @@ export function MemberDetailPageContent({
           {member.authUserId === user.id ? <ProfileAvatarEditor value={member.customFields.profile_avatar} /> : <MemberAvatar value={member.customFields.profile_avatar} size="large" />}
           <div>
             <p className="eyebrow">{personalProfile ? t("profile") : eyebrow}</p>
-            <h1>{member.displayName}<TitleHelp /></h1>
+            <h1><MemberName id={member.id} name={member.displayName} /><TitleHelp /></h1>
             <p className="meta">
               {member.groupName} · {statusLabels[member.status]}
               {googleAccountName ? ` · Google 이름 ${googleAccountName}` : ""}
@@ -277,7 +278,7 @@ export function MemberDetailPageContent({
           {pendingLinkRequest ? (
             <article className="detail-row">
               <div className="person-block">
-                <strong>{pendingLinkRequest.targetName}</strong>
+                <strong>{pendingLinkRequest.targetMemberId ? <MemberName id={pendingLinkRequest.targetMemberId} name={pendingLinkRequest.targetName} /> : pendingLinkRequest.targetName}</strong>
                 <span>관리자 승인 후 이 프로필로 교적 정보가 병합됩니다.</span>
               </div>
               <span className="status-pill">대기</span>
@@ -474,7 +475,7 @@ export function MemberDetailPageContent({
                 <div className="person-block">
                   <strong>{careFollowupStatusLabels[followup.status]}</strong>
                   <span>
-                    담당 {followup.assignedToName} · {new Date(followup.createdAt).toLocaleString("ko-KR", { hour12: true })}
+                    담당 {followup.assignedToMemberId ? <MemberName id={followup.assignedToMemberId} name={followup.assignedToName} /> : followup.assignedToName} · {new Date(followup.createdAt).toLocaleString("ko-KR", { hour12: true })}
                     {followup.completedAt ? ` · 완료 ${new Date(followup.completedAt).toLocaleString("ko-KR", { hour12: true })}` : ""}
                   </span>
                 </div>

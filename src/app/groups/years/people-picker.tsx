@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import { useState } from "react";
 import { ArrowRight, Check, Search, X } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
@@ -85,7 +86,7 @@ export function PeoplePicker({ state, draft, group, apply, cancel, copy, attenda
             return <button key={person.id} className={css.candidate} aria-pressed={checked} disabled={limit && !checked}
               onClick={() => toggle(person.id)}>
               <span className={css.tick} aria-hidden>{checked && <Check size={15}/>}</span>
-              <span>{person.name}{duplicate && <small> · {person.id.slice(0,6)}</small>}</span>
+              <span><MemberName inline id={person.id} name={person.name} />{duplicate && <small> · {person.id.slice(0,6)}</small>}</span>
               <small>{selectedName ? "→ "+selectedName : from ? t("planAlready")+" · "+from : current}</small>
               {attendance && <AttendanceMark attendance={attendance} id={person.id} />}
             </button>;

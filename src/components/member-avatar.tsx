@@ -68,12 +68,13 @@ const frameLabels: Record<AvatarFrame, MessageKey> = {
   double: "profileAvatarFrameDouble",
 };
 
-export function MemberProfilePeek({ member, onOpen }: { member: Member; onOpen: () => void }) {
-  const { t } = useLanguage(); const id = useId(); const [peek, setPeek] = useState(false);
-  return <span className="member-profile-peek" onMouseEnter={() => setPeek(true)} onMouseLeave={() => setPeek(false)} onFocus={() => setPeek(true)} onBlur={() => setPeek(false)} onKeyDown={(event) => { if (event.key === "Escape") setPeek(false); }}>
-    <button type="button" className="member-avatar-trigger" aria-label={`${member.displayName} · ${t("profileView")}`} aria-describedby={peek ? id : undefined} onClick={(event) => { event.stopPropagation(); setPeek(false); onOpen(); }}><MemberAvatar value={member.customFields.profile_avatar} /></button>
-    {peek ? <span className="member-profile-peek-label" id={id} role="tooltip"><MemberAvatar value={member.customFields.profile_avatar} size="large" /><strong>{member.displayName}</strong><span>{member.groupName}</span></span> : null}
-  </span>;
+export function MemberProfilePeek({ member }: { member: Member }) {
+  const { t } = useLanguage();
+  return <button type="button" className="member-avatar-trigger" aria-haspopup="dialog"
+    aria-label={`${member.displayName} · ${t("profileView")}`}
+    data-profile-id={member.id} data-profile-name={member.displayName}>
+    <MemberAvatar value={member.customFields.profile_avatar} />
+  </button>;
 }
 
 export function ProfileAvatarEditor({ value }: { value: unknown }) {
