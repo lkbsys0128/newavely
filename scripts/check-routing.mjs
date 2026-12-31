@@ -112,13 +112,42 @@ async function checkMyCues(page) {
   assert.equal(await choice.inputValue(), "mine");
   assert.equal(await assigned.count(), 3);
   assert.equal(await assigned.first().getAttribute("id"), "worship-cueWelcome");
+  const bar = page.getByRole("navigation", { name: /^(내 순서|My cues)$/ });
+  const prev = bar.getByRole("button", { name: /^(이전 담당 순서|Previous assigned cue)$/ });
+  const next = bar.getByRole("button", { name: /^(다음 담당 순서|Next assigned cue)$/ });
+  const current = bar.getByRole("button", { name: /순서로 이동$|^Go to / });
+  const check = async index => {
+    assert.match(await current.innerText(), new RegExp((index + 1) + " / 3"));
+    assert.equal(await prev.isDisabled(), index === 0);
+    assert.equal(await next.isDisabled(), index === 2);
+    const row = assigned.nth(index);
+    assert.ok((await current.innerText()).includes(await row.getByRole("heading").innerText()));
+    const bounds = await bar.boundingBox();
+    const heading = await row.getByRole("heading").boundingBox();
+    assert.ok(heading.y >= bounds.y + bounds.height - 1 && heading.y + heading.height < page.viewportSize().height - 60);
+  };
+  await current.click();
+  await check(0);
+  await next.click();
+  await check(1);
+  await next.click();
+  await check(2);
+  await prev.click();
+  await check(1);
+  await prev.click();
+  await check(0);
   await choice.selectOption("role:prayer");
+  assert.equal(await bar.count(), 0);
   assert.equal(await assigned.getAttribute("id"), "worship-cuePrayer");
   await choice.selectOption("");
   assert.equal(await assigned.count(), 0);
   await choice.selectOption("mine");
   assert.equal(await assigned.count(), 3);
   assert.equal(page.url(), base + path);
+  await visit(page, path.replace("mine=host", "mine=prayer"), "#worship-cuePrayer");
+  assert.equal(await choice.inputValue(), "mine");
+  assert.equal(await bar.count(), 0);
+  assert.equal(await page.locator('a[href="#worship-cuePrayer"]').count(), 1);
 }
 
 async function checkCueDraftPreview(page, mobile) {
