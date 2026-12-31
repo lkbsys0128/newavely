@@ -14,8 +14,9 @@ test("weekly rotations protect list privacy and atomically change the next remin
       create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
       grant usage on schema auth to anon,authenticated;`);
     await db.exec(read("test/sql/storage-fixture.sql"));
-    const [before, body] = read("db/schema.sql").split("-- 156_member_rotations.sql");
-    const migration = read("db/156_member_rotations.sql");
+    const [before, body] = read("db/schema.sql").split("-- 157_member_rotations.sql");
+    const migration = read("db/157_member_rotations.sql");
+    assert.ok(before.includes("create function public.bulk_edit_members("));
     assert.ok(body.trim().startsWith(migration.split("end $newavely_once$;")[1].trim()));
     await db.exec(before);
     await db.exec("create schema supabase_migrations; create table supabase_migrations.schema_migrations(version text,name text,statements text[]);");

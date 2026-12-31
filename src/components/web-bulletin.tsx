@@ -121,7 +121,7 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
           <ExternalLink size={14} aria-hidden="true" />
         </a>
       </div> : null}
-      {section.title === "광고" ? <BulletinAnnouncements key={date} active={current === "광고"} rows={section.rows} date={date} sharePublished={sharePublished && !editorialPreview} /> : <>
+      {section.title === "광고" ? <BulletinAnnouncements key={date} followLinks={mainTitle && !editorialPreview} active={current === "광고"} rows={section.rows} date={date} sharePublished={sharePublished && !editorialPreview} /> : <>
       <h3>{section.title === "말씀노트" ? t("bulletinDiscussion") : section.title === "예배 순서" ? t("bulletinWorshipOrder") : section.title === "섬기는 사람들" ? t("bulletinPeople") : section.title}</h3>
       <div>{section.rows.map((source, rowIndex) => {
         const row = translatedBulletinRow(source, locale);

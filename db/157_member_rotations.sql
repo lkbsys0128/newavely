@@ -1,27 +1,27 @@
--- Newavely migration 156: 156_member_rotations.sql
+-- Newavely migration 157: 157_member_rotations.sql
 do $newavely_once$
 begin
   if pg_catalog.current_setting('transaction_isolation') <> 'read committed' then
-    raise exception 'NEWAVELY_MIGRATION_ISOLATION 156';
+    raise exception 'NEWAVELY_MIGRATION_ISOLATION 157';
   end if;
-  if not pg_catalog.pg_try_advisory_xact_lock(1314348374, 156) then
-    raise exception 'NEWAVELY_MIGRATION_BUSY 156';
+  if not pg_catalog.pg_try_advisory_xact_lock(1314348374, 157) then
+    raise exception 'NEWAVELY_MIGRATION_BUSY 157';
   end if;
   if pg_catalog.to_regclass('role_lab_sync.applied') is not null then
-    if exists (select from role_lab_sync.applied a where a.version = 156) then
-      raise exception 'NEWAVELY_MIGRATION_ALREADY_APPLIED 156';
+    if exists (select from role_lab_sync.applied a where a.version = 157) then
+      raise exception 'NEWAVELY_MIGRATION_ALREADY_APPLIED 157';
     end if;
   end if;
   if pg_catalog.row_security_active('supabase_migrations.schema_migrations'::regclass) then
-    raise exception 'NEWAVELY_MIGRATION_HISTORY_RESTRICTED 156';
+    raise exception 'NEWAVELY_MIGRATION_HISTORY_RESTRICTED 157';
   end if;
   if exists (
     select from supabase_migrations.schema_migrations m
-    where pg_catalog.left(m.name, 4) = '156_' or m.version = '156'
+    where pg_catalog.left(m.name, 4) = '157_' or m.version = '157'
       or exists (select from pg_catalog.unnest(m.statements) s(body)
-        where pg_catalog.strpos(s.body, '-- Newavely migration 156: ') > 0)
+        where pg_catalog.strpos(s.body, '-- Newavely migration 157: ') > 0)
   ) then
-    raise exception 'NEWAVELY_MIGRATION_ALREADY_APPLIED 156';
+    raise exception 'NEWAVELY_MIGRATION_ALREADY_APPLIED 157';
   end if;
 end $newavely_once$;
 
