@@ -2,7 +2,7 @@ export const profileKo = {
   cardMinistry: "사역", cardGroup: "순", cardNone: "미배정", cardNoMessage: "아직 남긴 한마디가 없어요.",
   cardLoading: "프로필을 불러오는 중…", cardUnavailable: "이 멤버의 프로필을 확인할 수 없어요.",
   cardFailed: "프로필을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.",
-  cardDetails: "멤버 상세 보기", cardAction: "기존 화면 열기",
+  cardDetails: "멤버 상세 보기", cardAction: "계속하기",
   profileRecordLink: "내 교적 관리",
   profileSettings: "계정 설정", profileLogin: "로그인 계정", profileKoreanName: "한국 이름", profileEnglishName: "영어 이름",
   profileEmail: "이메일", profilePhone: "연락처", profileAddress: "주소", profileBaptism: "세례/등록", profileNotes: "메모",

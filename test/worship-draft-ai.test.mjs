@@ -91,7 +91,7 @@ test("draft claim is authenticated-only and pins the live saved edition; approve
     await db.exec(read("test/sql/storage-fixture.sql"));
     const [schema,body]=read("db/schema.sql").split("-- 159_worship_draft_ai.sql\n");
     const migration=read("db/159_worship_draft_ai.sql");
-    assert.equal(body.trim(),migration.split("end $newavely_once$;")[1].trim());
+    assert.equal(body.split("-- 160_member_profile_card.sql")[0].trim(),migration.split("end $newavely_once$;")[1].trim());
     await db.exec(schema);
     await db.exec("create schema supabase_migrations; create table supabase_migrations.schema_migrations(version text,name text,statements text[]);");
     await db.exec(migration);

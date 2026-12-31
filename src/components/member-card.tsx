@@ -65,7 +65,8 @@ function PageCards() {
     }
     function focus(event: FocusEvent) {
       if (!(event.target instanceof HTMLElement) || event.target.closest(panel)) return;
-      const anchor = trigger(event.target) ?? event.target.querySelector<HTMLElement>(selector);
+      const anchor = trigger(event.target) ?? (event.target.matches("button,a,summary")
+        ? event.target.querySelector<HTMLElement>(selector) : null);
       if (anchor && event.target.matches(":focus-visible")) show({ anchor, pinned: false });
       else outside(event);
     }
@@ -122,17 +123,19 @@ function Card({ anchor, pinned, dismiss }: Selection & { dismiss: () => void }) 
   useEffect(() => {
     const controller = new AbortController();
     const signal = controller.signal;
-    const timer = window.setTimeout(() => controller.abort(), 10000);
-    fetch("/api/member-card", {
-      method: "POST", credentials: "same-origin", cache: "no-store", signal,
-      headers: { "Content-Type": "application/json", "X-Newavely": "member" },
-      body: JSON.stringify(memberId ? { id: memberId } : { name }),
-    }).then(async response => {
-      if (!response.ok && ![403, 404].includes(response.status)) throw Error();
-      const value = response.ok ? await response.json() : null;
-      if (!signal.aborted) setProfile(value);
-    }).catch(() => setFailed(true)).finally(() => clearTimeout(timer));
-    return () => { clearTimeout(timer); controller.abort(); };
+    const timer = window.setTimeout(() => { controller.abort(); setFailed(true); }, 10000);
+    const start = window.setTimeout(() => {
+      fetch("/api/member-card", {
+        method: "POST", credentials: "same-origin", cache: "no-store", signal,
+        headers: { "Content-Type": "application/json", "X-Newavely": "member" },
+        body: JSON.stringify(memberId ? { id: memberId } : { name }),
+      }).then(async response => {
+        if (!response.ok && ![403, 404].includes(response.status)) throw Error();
+        const value = response.ok ? await response.json() : null;
+        if (!signal.aborted) setProfile(value);
+      }).catch(() => { if (!signal.aborted) setFailed(true); }).finally(() => clearTimeout(timer));
+    }, 0);
+    return () => { clearTimeout(start); clearTimeout(timer); controller.abort(); };
   }, [memberId, name]);
 
   useLayoutEffect(() => {
@@ -144,7 +147,8 @@ function Card({ anchor, pinned, dismiss }: Selection & { dismiss: () => void }) 
       const left = Math.max(0, Math.min(r.left - bounds.left, bounds.width - card.offsetWidth));
       const below = r.bottom - bounds.top + 8;
       const above = r.top - bounds.top - card.offsetHeight - 8;
-      const top = below + card.offsetHeight <= bounds.height ? below : Math.max(0, above);
+      const limit = bounds.height - card.offsetHeight;
+      const top = Math.max(0, Math.min(limit, below <= limit ? below : above));
       card.style.transform = `translate(${left}px,${top}px)`;
     };
     const observer = new ResizeObserver(place);
@@ -158,7 +162,6 @@ function Card({ anchor, pinned, dismiss }: Selection & { dismiss: () => void }) 
   useEffect(() => {
     if (pinned) ref.current?.focus({ preventScroll: true });
   }, [pinned]);
-
 
   return createPortal(<div className="profile-card-bounds">
     <div data-profile-panel ref={ref} className="profile-card" lang={locale} role="dialog" aria-labelledby={id} tabIndex={-1}>
@@ -182,7 +185,7 @@ function Card({ anchor, pinned, dismiss }: Selection & { dismiss: () => void }) 
       {action && <button className="profile-card-action" type="button" onClick={() => {
         dismiss();
         action.click();
-      }}>{t(action.matches('a[href^="/members/"]') ? "cardDetails" : "cardAction")}</button>}
+      }}>{action.getAttribute("aria-label") || t(action.matches('a[href^="/members/"]') ? "cardDetails" : "cardAction")}</button>}
     </div>
   </div>, anchor.closest("dialog[open], [popover]") ?? document.body);
 }

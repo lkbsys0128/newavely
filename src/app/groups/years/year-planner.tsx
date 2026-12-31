@@ -58,7 +58,7 @@ function Archive({ history }: { history: History }) {
       return <section key={group.id} className={css.column}>
         <div className={css.bar}><h2>{group.name} · {members.length}</h2>
           <small>{text("출석률","Attendance")} {group.rate === null ? "–" : group.rate + "%"}</small></div>
-        <p>{text("순장","Leader")} · {group.leaderName ?? "–"}</p>
+        <p>{text("순장","Leader")} · {group.leaderName ? <MemberName id={group.leaderId} name={group.leaderName} /> : "–"}</p>
         {members.filter(m => m.id !== group.leaderId).map(m =>
           <div className={css.entry} key={m.id}><MemberName id={m.id} name={m.name} />
             {m.role === "assistant" && <small>{text("부순장","Deputy")}</small>}

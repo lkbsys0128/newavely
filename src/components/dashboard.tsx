@@ -3191,7 +3191,7 @@ export function AttendanceManager({
       <header data-help-row className={attendanceCss.pageHeading} lang={locale}>
         <div className={attendanceCss.pageHeadingTitle}>
           <h1>{t("attendance")}<TitleHelp /></h1>
-          <span>{user.role === "welcome" ? t("atWelcomeDesk") : user.name}</span>
+          <span>{user.role === "welcome" ? t("atWelcomeDesk") : <MemberName name={user.name} />}</span>
         </div>
         {canCreateEvents && <a className="secondary-button" href="#attendance-create">
           <Plus size={16} aria-hidden />{t("viewAddEvent")}
@@ -4426,7 +4426,7 @@ function PageHeader({
           <p className="eyebrow">{eyebrow}</p>
           <h1>{title}<TitleHelp /></h1>
           {user ? <p className="meta">
-            {user.name} · {roleLabels[user.role]} 권한
+            <MemberName name={user.name} /> · {roleLabels[user.role]} 권한
           </p> : null}
         </div>
       </div>

@@ -1,5 +1,5 @@
 "use client";
-import { MemberName } from "@/components/member-name";
+import { MemberNames } from "@/components/member-name";
 import { TitleHelp } from "@/components/page-help-button";
 import { BulletinNotes } from "./member-space/notes";
 import Link from "next/link";
@@ -155,7 +155,7 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
         </>;
         const person = canEditPrayer && worshipRow && isPrayerRow(source)
           ? <span className="web-bulletin-person"><PrayerPrepLink day={date} name={row.person || t("dutyEmpty")} /></span>
-          : row.person ? <span className="web-bulletin-person">{typeof viewer === "object" ? <MemberName name={row.person} /> : row.person}</span> : null;
+          : row.person ? <span className="web-bulletin-person">{typeof viewer === "object" ? <MemberNames names={row.person} /> : row.person}</span> : null;
         const contentBlock = body || link || image ? <div className="web-bulletin-row-content">
           {inlineScripture && (body || link) ? <div className="web-bulletin-scripture">{body}{link}</div> : <>{body}{link}</>}
           {image ? <img src={image} alt={row.title} loading="lazy" referrerPolicy="no-referrer" /> : null}
@@ -177,7 +177,7 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
         </div>;
       })}</div>
       {section.rows.some(row => row.standing) ? <p className="web-bulletin-footnote">{t("bulletinStandNote")}</p> : null}
-      {section.title === "예배 순서" && nextPrayerPerson ? <div className="web-bulletin-next-prayer"><span lang={locale}>{t("bulletinNextPrayer")}</span><span>{typeof viewer === "object" ? <MemberName name={nextPrayerPerson} /> : nextPrayerPerson}</span></div> : null}
+      {section.title === "예배 순서" && nextPrayerPerson ? <div className="web-bulletin-next-prayer"><span lang={locale}>{t("bulletinNextPrayer")}</span><span>{typeof viewer === "object" ? <MemberNames names={nextPrayerPerson} /> : nextPrayerPerson}</span></div> : null}
       </>}
     </section>)}
     </TabTransition>

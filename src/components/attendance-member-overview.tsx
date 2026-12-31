@@ -154,7 +154,7 @@ export function AttendanceMemberTrigger({ member, events, selected, end, onOpen,
     };
   }, [position]);
   function preview(event: PointerEvent<HTMLButtonElement>) {
-    if (event.pointerType !== "mouse" || member.attendanceHistoryHidden) return;
+    if (event.pointerType !== "mouse" || member.attendanceHistoryHidden || (event.target as Element).closest("[data-profile-name]")) return;
     cancelTimer();
     const button = event.currentTarget;
     timer.current = setTimeout(() => {

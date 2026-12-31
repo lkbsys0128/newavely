@@ -32,13 +32,13 @@ type Props = {
   picker: ReactNode;
 };
 
-function Leaders({ summary }: { summary: Summary }) {
+function Leaders({ summary, inline }: { summary: Summary; inline?: boolean }) {
   const { t } = useLanguage();
   const { group, rows } = summary;
   const deputies = rows.filter(({ member }) => member.role === "assistant" && member.id !== group.leaderMemberId);
   return <span className={styles.leaders}>
-    <span>{t("groupTabsLeader")} <b>{group.leaderMemberId ? <MemberName id={group.leaderMemberId} name={group.leaderName} /> : t("groupNoLeader")}</b></span>
-    {deputies.length > 0 && <span>{t("roleAssistant")} <b>{deputies.map(({member}, i) => <span key={member.id}>{i > 0 && ", "}<MemberName id={member.id} name={member.displayName} /></span>)}</b></span>}
+    <span>{t("groupTabsLeader")} <b>{group.leaderMemberId ? <MemberName inline={inline} id={group.leaderMemberId} name={group.leaderName} /> : t("groupNoLeader")}</b></span>
+    {deputies.length > 0 && <span>{t("roleAssistant")} <b>{deputies.map(({member}, i) => <span key={member.id}>{i > 0 && ", "}<MemberName inline={inline} id={member.id} name={member.displayName} /></span>)}</b></span>}
   </span>;
 }
 
@@ -93,7 +93,7 @@ export function GroupWorkspace({ groups, members, events, totals, counts, select
               <span className={styles.name}>{group.name}
                 <small>{count}{locale === "ko" ? "명" : " " + t(count === 1 ? "groupTabsMember" : "groupTabsMembers")}</small>
               </span>
-              <Leaders summary={summary} />
+              <Leaders summary={summary} inline />
             </span>
             <ChevronRight className={styles.arrow} size={18} aria-hidden />
             {rates && rows.length >= count && <span className={styles.rates}>

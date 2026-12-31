@@ -218,7 +218,7 @@ test("member home puts linked news directly below the bulletin and before events
   const notes = [1, 2, 3].map(n => ({ memberId: String(n), memberName: "이름 " + n, message: "안녕하세요", updatedAt: "2026-12-25T12:00:00Z" }));
   const short = render({ events: [event], notes });
   assert.equal(short("#home-events small").text(), "오후 2시");
-  assert.equal(short('#home-agenda-title button, #dashboard-recent-notes button, button[aria-controls="home-events"]').length, 0);
+  assert.equal(short('#home-agenda-title button, #dashboard-recent-notes button:not([data-profile-name][aria-haspopup=dialog]), button[aria-controls="home-events"]').length, 0);
   assert.equal(short('a[href="/calendar"]').length, 1);
   assert.equal(short('time[aria-current="date"]').length, 0);
   const current = render({

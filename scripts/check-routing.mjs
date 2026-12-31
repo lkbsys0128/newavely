@@ -344,6 +344,54 @@ async function checkAnnouncementOrder(page) {
 
 // Exercise the same open panel throughout each rotation. Geometry alone misses a sticky header
 // intercepting a tap, so probe the control at both edges as well as its center.
+async function checkMemberCards(page) {
+  const requests = [];
+  const endpoint = base + "/api/member-card";
+  const handler = route => {
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({ json: { name: "김하은", avatar: { kind: "preset", preset: "bible-noah" },
+      ministries: ["찬양팀", "새가족팀"], group: "믿음 1순", message: "오늘도 감사해요" } });
+  };
+  const original = page.viewportSize();
+  await page.route(endpoint, handler);
+  try {
+    const names = ".member-list-table strong [data-profile-name]";
+    await page.mouse.move(1, 1);
+    await visit(page, "/design-preview?view=members", names);
+    const name = page.locator(names).first();
+    const card = page.locator("[data-profile-panel]");
+    assert.equal(requests.length, 0);
+    await name.hover();
+    await card.getByText("오늘도 감사해요").waitFor();
+    assert.equal(await card.locator("header strong").textContent(), "김하은");
+    assert.deepEqual(await card.locator("dd").allTextContents(), ["찬양팀 · 새가족팀", "믿음 1순"]);
+    assert.equal(new URL(await card.locator("img").getAttribute("src"), base).pathname, "/avatars/bible/01-noah.webp");
+    await name.click();
+    await page.mouse.move(1, 1);
+    for (const [width, height] of [[320,568],[844,390]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForFunction(() => {
+        const r = document.querySelector("[data-profile-panel]")?.getBoundingClientRect();
+        return r && r.x >= 0 && r.y >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
+      });
+    }
+    assert.deepEqual(requests, [{ id: await name.getAttribute("data-profile-id") }]);
+    await page.keyboard.press("Escape");
+    await card.waitFor({ state: "hidden" });
+    assert.equal(await page.locator("#member-detail").isVisible(), false);
+    await page.setViewportSize(original);
+    await page.locator(".member-list-table .member-avatar-trigger").first().click();
+    await card.getByText("오늘도 감사해요").waitFor();
+    await card.locator("header button").click();
+    await card.waitFor({ state: "hidden" });
+    await page.locator(".member-list-table .table-action").first().click();
+    await page.locator("#member-detail").waitFor();
+  } finally {
+    await page.setViewportSize(original);
+    await page.unroute(endpoint, handler);
+  }
+}
+
 async function checkRotation(page) {
   const original = page.viewportSize();
   const cdp = await page.context().newCDPSession(page);
@@ -776,6 +824,7 @@ await withRoutingServer(async () => {
         await checkAttendanceDeleteVisibility(page);
         await checkAttendanceByMember(page);
         await checkMemberNotes(page, mobile);
+        await checkMemberCards(page);
         if (mobile) {
           await checkRotation(page);
           await checkKeyboardReturn(page);

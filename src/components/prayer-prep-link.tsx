@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberNames } from "@/components/member-name";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { prayerHref, type WorshipPreviewParams } from "@/lib/worship-workspaces";
@@ -13,6 +14,6 @@ export function PrayerPrepLink({ day, name, preview, onNavigate }: {
   const title = t("prayerEditTitle");
   return <Link className={css.link} href={prayerHref(day, preview)} prefetch={false} onNavigate={onNavigate}
     aria-label={name ? name + " · " + title : title} title={title}>
-    {name || t("prayerEditLink")}<ArrowUpRight size={15} aria-hidden />
+    {name ? <MemberNames inline names={name} /> : t("prayerEditLink")}<ArrowUpRight size={15} aria-hidden />
   </Link>;
 }
