@@ -124,8 +124,9 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
         { id: "groups", date: "2027-01-03", title: { ko: "새해 첫 순모임", en: "First Small Group of the Year" }, time: "15:30", allDay: false },
       ]}
       announcements={state === "empty" ? [] : [
-        { id: "retreat", title: { ko: "겨울 수련회 참가 신청", en: "Winter Retreat Registration" }, status: "deadline", deadline: "2027-01-03" },
-        { id: "service", title: { ko: "연말·새해 예배 일정 안내", en: "Year-End and New Year Worship Schedule" }, status: "important" },
+        { id: "retreat", theme: "trip", title: { ko: "겨울 수련회 참가 신청", en: "Winter Retreat Registration" }, status: "deadline", deadline: "2027-01-03" },
+        { id: "service", theme: "night", title: { ko: "연말·새해 예배 일정 안내", en: "Year-End and New Year Worship Schedule" }, status: "important" },
+        { id: "group", theme: "group", title: { ko: "새해 첫 순모임", en: "New Year Small Groups" }, status: "event", eventDate: "2027-01-03", time: "15:30" },
       ]}
       notes={state === "empty" ? [] : sampleCommunityNotes}
       birthdays={{ month: 12, members: state === "empty" ? [] : [

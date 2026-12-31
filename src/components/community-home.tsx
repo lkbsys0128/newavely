@@ -6,12 +6,13 @@ import { SeasonalGreeting } from "@/components/seasonal-greeting";
 import { formatClockTime } from "@/lib/clock-time";
 import { useState, useSyncExternalStore } from "react";
 import { useHomeDayRefresh } from "@/components/use-home-day-refresh";
-import { BookOpen, CalendarDays, ChevronDown, ChevronRight, HandHeart, Link2, Megaphone, UsersRound } from "lucide-react";
+import { BookOpen, CalendarDays, ChevronDown, ChevronRight, HandHeart, Link2, UsersRound } from "lucide-react";
 import { DashboardBirthdays, type DashboardBirthdayList } from "@/components/dashboard-birthdays";
 import { MinistryWidgets, useHomeWidgets, WidgetSettings } from "@/components/home-widgets";
 import { useLanguage } from "@/components/language-provider";
 import { MemberStatusBoard } from "@/components/member-status-board";
 import { HomeScreenInstallGuide } from "@/components/member-space/navigation";
+import { WeeklyWave } from "./weekly-wave";
 import { WaveLine } from "@/components/wave-line";
 import type { HomeAnnouncement, HomeBulletin, HomeEvent } from "@/lib/community-home";
 import type { MemberStatusMessage } from "@/lib/types";
@@ -26,9 +27,10 @@ function subscribeToSeattleDate(onChange: () => void) {
 }
 
 export function CommunityHome({
-  today: initialDate, edition, editionState, events, announcements, notes, birthdays, showCommunity, widgets,
+  today: initialDate, edition, editionState, events, announcements, notes, birthdays, showCommunity, widgets, bulletinHref = "/bulletin",
 }: {
   widgets: HomeWidgets;
+  bulletinHref?: string;
   today: string;
   edition: Pick<HomeBulletin, "date" | "title"> | null;
   editionState: "ready" | "empty" | "unavailable";
@@ -77,7 +79,7 @@ export function CommunityHome({
         <WidgetSettings {...settings} />
       </header>
       <div className={styles.spotlight}>
-        <Link className={styles.edition} href="/bulletin" prefetch={false}>
+        <Link className={styles.edition} href={bulletinHref} prefetch={false}>
           <WaveLine />
           <span className={styles.editionMeta}>
             <BookOpen size={19} aria-hidden />
@@ -87,19 +89,6 @@ export function CommunityHome({
           <h2 id="home-edition-title">{title || t(edition ? "homeBulletin" : editionState === "empty" ? "editionEmpty" : "editionUnavailable")}</h2>
           <small>{t(edition ? "communityHomeContents" : "communityHomeReadBulletin")}</small>
         </Link>
-        {announcements.length > 0 && <section className={styles.announcements} aria-label={t("communityHomeAnnouncements")}>
-          <ul role="list">
-            {announcements.map(item => <li key={item.id}>
-              <Link href="/bulletin#news" prefetch={false}>
-                <Megaphone size={18} aria-hidden />
-                <strong>{item.title[locale]}</strong>
-                {item.deadline && item.status !== "important" && <time dateTime={item.deadline}>
-                  {item.status === "today" ? t("bulletinDueToday") : t("communityHomeDue").replace("{date}", shortDate(item.deadline))}
-                </time>}
-              </Link>
-            </li>)}
-          </ul>
-        </section>}
         <HomeScreenInstallGuide />
       </div>
 
@@ -132,6 +121,8 @@ export function CommunityHome({
 
       <MinistryWidgets teams={activeTeams} attendance={activeAttendance} />
       {visible("birthdays") && <div className={styles.birthdays}><DashboardBirthdays data={birthdays} compactOnMobile /></div>}
+
+      {edition && announcements.length > 0 && <WeeklyWave day={edition.date} items={announcements} bulletinHref={bulletinHref} />}
 
       {visible("shortcuts") && <nav className={styles.shortcuts} aria-label={t("navQuickLinks")}>
         <Link href="/prayer" prefetch={false}><HandHeart size={19} aria-hidden="true" />{t("prayer")}<ChevronRight size={17} aria-hidden="true" /></Link>
