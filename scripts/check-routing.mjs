@@ -248,36 +248,44 @@ async function checkHomeLists(page) {
   }
 }
 
+async function checkBrandMark(logo, landscape) {
+  const mark = await logo.evaluate(el => {
+    const style = getComputedStyle(el);
+    const link = el.parentElement;
+    return {
+      original: style.maskImage, size: [style.width, style.height],
+      background: getComputedStyle(link).backgroundImage,
+      badge: getComputedStyle(link, "::after").maskImage,
+    };
+  });
+  assert.match(mark.original, /newave-icon\.png/);
+  assert.deepEqual(mark.size, ["28px", "38px"]);
+  assert.equal(mark.badge, "none");
+  if (landscape) assert.ok(mark.background.includes("/seasonal/brand/" + landscape), mark.background);
+  else assert.equal(mark.background, "none");
+}
+
 async function checkSeasonalBrand(page) {
   const metadata = () => page.locator('head link[rel="manifest"], head link[rel="apple-touch-icon"], head meta[name="apple-mobile-web-app-title"]')
     .evaluateAll(nodes => nodes.map(node => node.href || node.content));
   const installed = await metadata();
   assert.ok(installed.includes("Newavely"));
   assert.ok(installed.some(value => value.endsWith("/pwa/newavely-v2-apple-180.png")));
-  const symbols = new Set();
-  for (const [date, file] of [
-    ["2027-12-25", "chapel.svg"], ["2027-12-31", "dawn.webp"],
-    ["2028-04-16", "garden.svg"], ["2028-04-23", null],
+  for (const [date, file, landscape] of [
+    ["2027-12-25", "chapel.svg", "starlight.svg"], ["2027-12-31", "dawn.webp", "sunrise.svg"],
+    ["2028-04-16", "garden.svg", "sprout.svg"], ["2028-04-23", null, null],
   ]) {
     // Simulate a suspended app returning after a boundary without a navigation.
     await page.clock.setFixedTime(new Date(date + "T12:00:00Z"));
     await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
     await page.locator('header h1 time[datetime="' + date + '"]').waitFor();
-    const symbol = await page.locator(".brand-header .brand:visible").evaluate(el =>
-      getComputedStyle(el, "::after").maskImage);
+    await checkBrandMark(page.locator(".brand-header .newave-logo:visible"), landscape);
     const banner = page.locator("main header [data-member] > div");
     const art = await banner.evaluate(el => getComputedStyle(el).backgroundImage);
-    if (file) {
-      assert.ok(art.includes(file), art);
-      assert.notEqual(symbol, "none");
-      symbols.add(symbol);
-    } else {
-      assert.equal(art, "none");
-      assert.equal(symbol, "none");
-    }
+    if (file) assert.ok(art.includes(file), art);
+    else assert.equal(art, "none");
     assert.deepEqual(await metadata(), installed);
   }
-  assert.equal(symbols.size, 3);
 }
 
 async function checkHomeGreeting(page, mobile) {
@@ -308,11 +316,15 @@ async function checkHomeGreeting(page, mobile) {
       mobile ? ["12월 31일", "목요일"] : ["Jan 1", "Friday"]);
   };
   await check(initial);
+  const logo = page.locator(".brand-header .newave-logo");
+  await checkBrandMark(logo, "sunrise.svg");
   await page.locator("#header-menu-button").click();
   await page.locator('.nav-preferences-toggle[aria-expanded="false"]').click();
   for (const theme of [other, initial, other]) {
     await page.locator('[aria-labelledby="nav-theme-label"] button[aria-pressed]').click();
     await check(theme);
+    await checkBrandMark(logo, "sunrise.svg");
+    if (mobile) await checkBrandMark(page.locator(".nav-overlay-header .newave-logo"), "sunrise.svg");
   }
   await page.reload();
   await check(other);
@@ -332,6 +344,7 @@ async function checkHomeGreeting(page, mobile) {
   await page.evaluate(() => localStorage.setItem("newavely-seasonal-personal-v1", "off"));
   await page.reload();
   await at(page, path, 'html[data-new-year="none"] ' + today);
+  await checkBrandMark(logo, null);
   assert.deepEqual(await page.locator(today + " span:visible").allTextContents(),
     mobile ? ["12.31", "목요일"] : ["01.01", "Friday"]);
 }

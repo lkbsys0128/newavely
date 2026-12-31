@@ -174,41 +174,24 @@
   display: none;
 }
 
-/* The in-app mark keeps its original silhouette and hit area. The installer,
-   Apple touch icon, manifest and notification icons never use these accents. */
+/* 빛의 풍경. Paint only behind the unmodified two-dot mark. */
 @media screen and (forced-colors: none) {
   :root[data-season="christmas"] .brand {
-    --brand-tint: #276052;
-    --brand-detail: #bc7724;
-    --brand-symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 0 12 7 17 4 14 9 20 10 13 12 10 20 8 12 0 10 6 9 3 4 8 7Z'/%3E%3C/svg%3E");
+    background-image: url("/seasonal/brand/starlight.svg");
   }
   :root:is([data-new-year="eve"], [data-new-year="dawn"]) .brand {
-    --brand-tint: #895025;
-    --brand-detail: #d17837;
-    --brand-symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 14a6 6 0 0 1 12 0Z'/%3E%3Cpath stroke='black' stroke-linecap='round' stroke-width='1.8' d='M2 17h16M10 2v3M3 5l2 2m12-2-2 2M1 11h1m16 0h1'/%3E%3C/svg%3E");
+    background-image: url("/seasonal/brand/sunrise.svg");
   }
   :root[data-season="easter"] .brand {
-    --brand-tint: #50644b;
-    --brand-detail: #986336;
-    --brand-symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M8 0h4v6h6v3h-6v10H8V9H2V6h6Z'/%3E%3C/svg%3E");
-  }
-  :root[data-theme="dark"]:is([data-season="christmas"], [data-season="easter"]) .brand {
-    --brand-tint: var(--highlight-ink);
-    --brand-detail: #ffd281;
+    background-image: url("/seasonal/brand/sprout.svg");
   }
   :root:is([data-season="christmas"], [data-season="easter"]) .brand {
-    position: relative;
-    --logo-ink: var(--brand-tint);
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 44px 44px;
+    justify-content: center;
   }
-  :root:is([data-season="christmas"], [data-season="easter"]) .brand::after {
-    content: "";
-    position: absolute;
-    top: 2px;
-    right: 0;
-    width: 13px;
-    height: 13px;
-    background: var(--brand-detail);
-    mask: var(--brand-symbol) center / contain no-repeat;
-    pointer-events: none;
+  :root:is([data-season="christmas"], [data-season="easter"]) .brand .newave-logo {
+    margin-top: 0;
   }
 }
