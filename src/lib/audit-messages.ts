@@ -116,6 +116,7 @@ export const auditKo = {
   "audit.admin_feedback.update": "피드백 수정",
   "audit.new_family.convert_to_member": "새가족 등록",
   "audit.new_family.update": "새가족 수정",
+  "audit.new_family.graduation_month.save": "월별 수료자 명단 저장",
   "audit.new_family.sync_google_sheet": "새가족 동기화",
   "audit.new_family.sync_google_sheet.cron": "새가족 자동 동기화",
 };
@@ -238,6 +239,7 @@ export const auditEn = {
   "audit.admin_feedback.update": "Feedback updated",
   "audit.new_family.convert_to_member": "Newcomer registered",
   "audit.new_family.update": "Newcomer updated",
+  "audit.new_family.graduation_month.save": "Monthly graduation list saved",
   "audit.new_family.sync_google_sheet": "Newcomers synced",
   "audit.new_family.sync_google_sheet.cron": "Newcomers auto-synced",
 };

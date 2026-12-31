@@ -220,6 +220,9 @@ PostgreSQL 17 이상에서 119 다음에 아래 순서로 테스트 DB 검증 �
 30. `db/149_staff_group_year_drafts.sql`은 148 이후 적용합니다. 등록된 순장이 다음 연도 공동 초안만 읽고 저장할 수 있습니다. 운영 전환·현재 편성 변경·복원 및 과거 기록·전체 출석률 조회 권한은 그대로 유지합니다. 운영 적용 전 별도 SQL 승인 및 격리 검증이 필요합니다.
 31. `db/150_group_year_transition_guard.sql`은 149 이후 적용합니다. 연도 전환·복원 정보 저장·이전 연도 복원 시 대상 연도와 편성 버전이 일치하는 한 행만 변경합니다. 적용 자체로 초안이나 현재 편성이 바뀌지 않습니다.
 
+32. `db/151_member_participation.sql`은 150 이후 적용합니다. 비정기·시즌 멤버 참여 유형의 적용 기간과 출석 통계 기준을 관리합니다.
+33. `db/152_monthly_new_family_graduates.sql`은 151 이후 적용합니다. 웰컴팀의 새가족 월별 수료 광고 명단을 저장합니다. 기존 멤버 전환 상태는 변경하지 않으며, 열린 주일의 광고 편집자만 해당 월 이름을 불러와 초안으로 저장할 수 있습니다. 운영 DB 적용은 별도 승인 후 진행합니다.
+
 137번부터 새 변경 파일은 `node scripts/migration-guard.mjs NNN_name.sql`로 생성합니다. [중복 실행 방지 및 재확인 절차](docs/role-lab.md#migration-replay-prevention)를 따르세요. 운영 자동 적용은 하지 않습니다.
 
 신규 설치는 최신 `db/schema.sql`을 사용합니다. [Database drift](docs/role-lab.md#database-drift)는 기존 GitHub Secrets만 사용하며 앱 환경변수는 추가하지 않습니다.
