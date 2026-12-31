@@ -34,10 +34,13 @@ export function isGoogleWebClientId(value: string | undefined): value is string 
   return typeof value === "string" && /^[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(value);
 }
 
+function hex(bytes: Uint8Array) {
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
 // Raw nonce stays in memory. Google receives only its SHA-256 digest; Supabase
 // checks the raw nonce against the signed ID token, not a client-decoded JWT.
 export async function createGoogleNonce() {
-  const hex = (bytes: Uint8Array) => Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
   const raw = hex(crypto.getRandomValues(new Uint8Array(32)));
   const hashed = hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw))));
   return { raw, hashed };
@@ -135,7 +138,8 @@ export async function renderGoogleIdentityButton(options: {
   const { clientId, container, locale, signal } = options;
   const { api, session } = await initialize(clientId);
   if (signal.aborted || !container.isConnected) return null;
-  const state = crypto.randomUUID();
+  // GIS echoes an opaque button identifier. Chrome 91 has getRandomValues but no randomUUID.
+  const state = hex(crypto.getRandomValues(new Uint8Array(16)));
   const unregister = session.register(state, {
     credential: (token, nonce) => {
       container.replaceChildren();

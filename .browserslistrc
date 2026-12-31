@@ -1,0 +1,5 @@
+# Next.js baseline with the Chrome floor lowered for older Android PWAs.
+chrome 91
+edge 111
+firefox 111
+safari 16.4

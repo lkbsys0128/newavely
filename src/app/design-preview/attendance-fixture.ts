@@ -13,7 +13,9 @@ export function makeAttendanceDesignFixture(state?: string, eventId?: string): A
   const group = { id: "fixture-group", name: "예시 순", leaderMemberId: "fixture-1", leaderName: "김예시" };
   const members: AttendanceProps["members"] = ["김예시", "박예시", "이예시", "긴 이름을 가진 검증용 멤버", "정예시"].map((displayName, index) => ({
     id: `fixture-${index}`, displayName, name: displayName, authUserId: null, groupName: group.name, groupId: group.id,
-    phone: "", address: "", notes: "", email: "", role: "member", status: "active", customFields: {},
+    phone: "", address: "", notes: "", email: "", role: "member", status: "active",
+    customFields: role === "welcome"
+      ? { community_leader_role: ["clergy", "team_leader", "elder", "deaconess", "team_leader"][index] } : {},
     baptismStatus: "", present: index !== 1, careFollowups: [],
     attendanceHistory: attendanceEvents.filter((_, eventIndex) => (index + eventIndex) % 3 !== 2).map((event, eventIndex) => ({
       eventId: event.id, eventDate: event.eventDate, title: event.title,
