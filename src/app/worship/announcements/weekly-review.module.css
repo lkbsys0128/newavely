@@ -143,8 +143,11 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-columns: minmax(0, 1fr);
-  max-height: calc(100vh - 2 * var(--inset));
-  max-height: calc(100dvh - 2 * var(--inset));
+  position: fixed;
+  top: var(--editor-top, 0px);
+  bottom: calc(100% - var(--editor-height, 100vh) - var(--editor-top, 0px));
+  height: min(52rem, var(--editor-height, 100vh));
+  max-height: calc(var(--editor-height, 100vh) - 2 * var(--inset));
   overflow: hidden;
 }
 .editBody {
@@ -154,8 +157,59 @@
   padding: 4px;
   scroll-padding-block: 4px;
 }
-.workspace .editBody :is(input, select, textarea) { scroll-margin-block-end: 4px; }
+.workspace .editBody :is(input, select, textarea) { scroll-margin-block: 4px; }
 .workspace .editActions { margin-block-start: 8px; }
-@media (max-height: 500px) {
-  .workspace dialog[open][data-editing] { padding-block: 8px 12px; }
+
+.workspace dialog[open][data-editor-layout="compact"] {
+  --inset: max(4px, env(safe-area-inset-top), env(safe-area-inset-bottom));
+  padding-block: 4px 8px;
+}
+.workspace [data-editor-layout="compact"] > header { padding-block-end: 0; }
+.workspace [data-editor-layout="compact"] .editActions { padding-block-start: 8px; }
+.workspace [data-editor-layout="compact"] textarea {
+  min-height: 44px;
+  height: clamp(44px, calc(var(--editor-height) - 2 * var(--inset) - 144px), 8rem);
+}
+
+/* In short landscapes the keyboard can leave less than 100px for the entire dialog. */
+.workspace dialog[open]:is([data-editor-layout="side"], [data-editor-layout="strip"]) {
+  --inset: 4px;
+  width: min(48rem, calc(100% - 2 * max(8px, env(safe-area-inset-left), env(safe-area-inset-right))));
+  padding: 4px 12px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: 1fr 1fr;
+  column-gap: 16px;
+}
+.workspace [data-editor-layout="side"] > header {
+  grid-column: 2;
+  padding: 0;
+  align-self: center;
+}
+[data-editor-layout="side"] .editBody { grid-area: 1 / 1 / 3 / 2; }
+.workspace :is([data-editor-layout="side"], [data-editor-layout="strip"]) .editActions {
+  align-self: center;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  flex-wrap: nowrap;
+}
+.workspace dialog[open][data-editor-layout="strip"] {
+  grid-template-columns: minmax(0, 1fr) auto 44px;
+  grid-template-rows: minmax(0, 1fr);
+  column-gap: 8px;
+}
+.workspace [data-editor-layout="strip"] > header {
+  grid-area: 1 / 3;
+  padding: 0;
+}
+.workspace [data-editor-layout="strip"] > header h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.workspace :is([data-editor-layout="side"], [data-editor-layout="strip"]) textarea {
+  min-height: 44px;
+  height: clamp(44px, calc(var(--editor-height) - 32px), 6rem);
 }
