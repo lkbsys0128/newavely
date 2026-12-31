@@ -183,7 +183,9 @@ function QtCalendar({ list, today, available, onSwap }: {
   const { locale } = useLanguage();
   const ko = locale === "ko";
   const first = calendarMonth(list.turns[0].day);
-  const last = calendarMonth(list.turns[list.turns.length-1].day);
+  const lastTurn = new Date(list.turns[list.turns.length-1].day);
+  if (lastTurn.getUTCDay() === 1) lastTurn.setUTCDate(lastTurn.getUTCDate() + 5);
+  const last = calendarMonth(lastTurn.toISOString());
   const home = list.upcoming ? first : calendarMonth(today);
   const [month, setMonth] = useState(home);
   const dates = calendarDays(month);
@@ -191,6 +193,7 @@ function QtCalendar({ list, today, available, onSwap }: {
     year: "numeric", month: "long", timeZone: "UTC",
   }).format(new Date(month));
   const turns = new Map(list.turns.map(turn => [turn.day, turn]));
+  const inMonth = (day: string) => day.slice(0,7) === month.slice(0,7);
   const weekdays = ko ? Array.from("일월화수목금토") : ["Su","Mo","Tu","We","Th","Fr","Sa"];
   return <section aria-label={ko ? "큐티나눔 달력" : "QT calendar"}>
     <div className={styles.heading}>
@@ -204,22 +207,29 @@ function QtCalendar({ list, today, available, onSwap }: {
     <div className={styles.weekdays} aria-hidden>{weekdays.map(label => <span key={label}>{label}</span>)}</div>
     <div className={styles.month}>
       {dates.map((day, index) => {
-        if (day.slice(0,7) !== month.slice(0,7)) return null;
+        const column = index % 7;
+        // One exchange still refers to Monday, even when Saturday is in the next month.
+        if (column > 1 && turns.has(dates[index - column + 1])) return null;
         const turn = turns.get(day);
+        const range = turn && column === 1 ? dates.slice(index, index + 6) : [day];
+        if (!range.some(inMonth)) return null;
         const mine = turn?.pos === list.mine;
         const name = turn && (list.people[turn.pos-1].name ?? (ko ? "연결 해제" : "Unlinked"));
         const content = <>
-          <time dateTime={day} aria-current={day === today ? "date" : undefined}>{Number(day.slice(-2))}</time>
+          {range.map(date => <time key={date} dateTime={date} data-adjacent={!inMonth(date)}
+            aria-current={date === today ? "date" : undefined}>{Number(date.slice(-2))}</time>)}
           {turn && <span>{name}{mine && (ko ? " · 나" : " · Me")}</span>}
         </>;
         const cell = {
-          style: { gridColumn: index%7+1 },
+          style: { gridColumn: `${column+1} / span ${range.length}` },
           "data-mine": mine,
           "data-turn": !!turn,
-          "data-edge": index%7,
+          "data-week": range.length > 1,
+          "data-edge": column,
         };
         return turn && available.includes(turn)
-          ? <button key={day} {...cell} aria-label={(ko ? "변경 요청 " : "Request change ") + formatTurn(day,locale) + " " + name}
+          ? <button key={day} {...cell} aria-label={(ko ? "변경 요청 " : "Request change ") +
+              formatTurn(day,locale) + (range.length > 1 ? " – " + formatTurn(range[5],locale) : "") + " " + name}
               onClick={() => onSwap(turn)}>{content}</button>
           : <div key={day} {...cell}>{content}</div>;
       })}
