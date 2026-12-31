@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ChevronDown, Pencil } from "lucide-react";
+import { ChevronDown, MessageCircle, Pencil } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import type { Locale } from "@/lib/i18n";
 import type { MemberStatusMessage } from "@/lib/types";
@@ -13,11 +13,12 @@ export function MemberStatusBoard({ messages, recent = false, readOnly = false }
   const [expanded, setExpanded] = useState(true);
   const id = recent ? "dashboard-recent-notes" : "member-status-board";
   const headingId = `${id}-title`;
+  const title = <>{recent && <MessageCircle size={19} aria-hidden />}{t("memberNotesTitle")}</>;
   if (!messages?.length) {
     return (
       <section className="member-status-board empty" id={id} aria-labelledby={headingId} lang={locale}>
         <div>
-          <h2 id={headingId}>{readOnly ? t("memberNotesTitle") : t("memberNotesEmpty")}</h2>
+          <h2 id={headingId}>{readOnly ? title : t("memberNotesEmpty")}</h2>
           {readOnly ? <p className="meta">{t(messages ? "memberNotesEmpty" : "communityHomeUnavailable")}</p> : null}
         </div>
         {!readOnly ? <Link className="secondary-button" href="/profile#today-message" prefetch={false}>
@@ -36,9 +37,9 @@ export function MemberStatusBoard({ messages, recent = false, readOnly = false }
         <h2 id={headingId}>{canCollapse ? (
           <button type="button" className={styles.expandTitle} aria-controls={listId}
             aria-expanded={expanded} onClick={() => setExpanded(open => !open)}>
-            {t("memberNotesTitle")}<ChevronDown size={18} aria-hidden />
+            {title}<ChevronDown size={18} aria-hidden />
           </button>
-        ) : t("memberNotesTitle")}</h2>
+        ) : title}</h2>
         {!readOnly ? <Link className="secondary-button action-icon" href="/profile#today-message" prefetch={false} aria-label={t("writeMyNote")} title={t("writeMyNote")}>
           <Pencil size={17} aria-hidden="true" />
         </Link> : null}
