@@ -345,10 +345,20 @@
 
 @media (max-width: 760px) and (min-height: 501px) {
   /* Use the same visibility conditions for the dock, its reserve, and the scene. */
-  body:has(.mx-bottom):not(:has([data-editor-active="true"], input:focus, textarea:focus, select:focus, dialog[open], [aria-modal="true"])) {
+  :root:not([data-keyboard]) body:has(.mx-bottom):not(:has([data-editor-active="true"], select:focus, dialog[open], [aria-modal="true"])) {
     --mobile-dock-reserve: calc(var(--mobile-dock-height) + env(safe-area-inset-bottom));
   }
   body:has(.mx-bottom) .app-shell { padding-bottom: var(--mobile-dock-reserve, 0px); }
+  /* Pre-:has browsers get the same end clearance from the dock's wrapper.
+     Keep the space stable as scrolling hides and reveals the navigation. */
+  @supports not selector(:has(*)) {
+    :root:not([data-keyboard]) .mx-dock-space {
+      height: calc(var(--mobile-dock-height) + env(safe-area-inset-bottom));
+    }
+  }
+  @supports not (translate: 0 100%) {
+    .mx-bottom[data-scroll-hidden] { transform: translateY(100%); }
+  }
   /* Slide only the fixed layers. Changing the document height here feeds back into scrolling. */
   .mx-bottom[data-scroll-hidden] {
     translate: 0 100%;

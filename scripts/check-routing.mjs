@@ -325,10 +325,59 @@ async function checkKeyboardWindow(page, field, action, width, height, overlay =
   await settle();
   assert.ok(await action.evaluate(uncovered), "Action clipped at " + width + "×" + height);
   assert.ok(await field.evaluate(el => el === document.activeElement));
-  await field.blur();
+  // Dismiss without blur, as with Android Back or the iOS keyboard control.
+  if (overlay) {
+    await page.evaluate(() => {
+      delete visualViewport.height;
+      visualViewport.dispatchEvent(new Event("resize"));
+    });
+  } else {
+    await page.setViewportSize(previous);
+  }
   await page.waitForSelector("html[data-keyboard]", { state: "detached" });
-  if (overlay) await page.evaluate(() => { delete visualViewport.height; });
-  else await page.setViewportSize(previous);
+  await settle();
+  assert.ok(await field.evaluate(el => el === document.activeElement));
+  assert.ok(await action.evaluate(uncovered), "Action covered after keyboard dismissal");
+  await field.blur();
+}
+
+async function checkKeyboardReturn(page) {
+  const previous = page.viewportSize();
+  const search = page.locator("main input[type=search]:visible").first();
+  await visit(page, "/design-preview?view=members", "main input[type=search]");
+  const options = page.locator("main .action-options").first();
+  const panel = options.locator(".action-options-panel");
+  const trigger = options.locator(":scope > button");
+  for (const legacy of [false, true]) {
+    if (legacy) {
+      // Reproduce Chrome 91 without native popover support.
+      await trigger.evaluate(el => el.removeAttribute("popovertarget"));
+      await panel.evaluate(el => Object.defineProperty(el, "showPopover", { value: undefined }));
+    }
+    assert.equal(await panel.isVisible(), false);
+    await trigger.click();
+    await panel.waitFor();
+    if (legacy) await page.mouse.click(10, 200);
+    else await page.keyboard.press("Escape");
+    await panel.waitFor({ state: "hidden" });
+    const heading = await page.locator("main h1").first().boundingBox();
+    assert.ok(heading.width > 50 && heading.height <= 60, "Member title wrapped beside settings");
+  }
+  await search.focus();
+  for (const height of [502, 340]) {
+    await page.setViewportSize({ ...previous, height });
+    await page.waitForSelector("html[data-keyboard]");
+    assert.equal(await page.locator(".mx-bottom:visible").count(), 0);
+    await page.setViewportSize(previous);
+    await page.waitForFunction(() => {
+      const dock = document.querySelector(".mx-bottom").getBoundingClientRect();
+      return !document.documentElement.hasAttribute("data-keyboard") &&
+        getComputedStyle(document.querySelector(".sidebar")).position === "sticky" &&
+        dock.height > 0 && Math.abs(dock.bottom - innerHeight) < 1;
+    });
+    assert.ok(await search.evaluate(el => el === document.activeElement));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
 }
 
 async function checkMemberNotes(page, mobile) {
@@ -573,6 +622,7 @@ await withRoutingServer(async () => {
         await checkAttendanceByMember(page);
         await checkMemberNotes(page, mobile);
         if (mobile) {
+          await checkKeyboardReturn(page);
           await visit(page, "/design-preview?view=profile", ".self-profile-heading button");
           await page.locator(".self-profile-heading button").first().click();
           const form = page.locator(".self-profile-info .management-form").first();

@@ -32,6 +32,10 @@ function mountDock() {
   BottomNav();
   return {
     dock, media, dispose: effect(),
+    dismissKeyboard() {
+      window.dispatchEvent(new Event("newavely:keyboard-closed"));
+      return attrs.has("data-scroll-hidden");
+    },
     scroll(y) {
       window.scrollY = y;
       window.dispatchEvent(new Event("scroll"));
@@ -79,4 +83,14 @@ test("keyboard focus inside the dock keeps it visible on browsers without :has()
   dock.querySelector = () => null;
   assert.equal(scroll(90), true);
   dispose();
+});
+
+test("keyboard dismissal restores the dock and restarts scroll tracking at the current position", () => {
+  const { scroll, dismissKeyboard, dispose } = mountDock();
+  assert.equal(scroll(75), true);
+  assert.equal(dismissKeyboard(), false);
+  assert.equal(scroll(80), false);
+  assert.equal(scroll(115), true);
+  dispose();
+  assert.equal(dismissKeyboard(), true);
 });

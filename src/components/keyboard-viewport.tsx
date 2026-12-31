@@ -36,6 +36,10 @@ export function KeyboardViewport() {
     let frame = 0;
     let release = 0;
     let target: HTMLElement | null = null;
+    // A layout-resizing keyboard changes innerHeight too. Remember the idle size
+    // for this width so that rotation is not mistaken for opening a keyboard.
+    let idleWidth = window.innerWidth;
+    let idleHeight = window.innerHeight;
 
     // Dialog layout and textarea height can settle a frame after a keyboard resize.
     function keepVisible() {
@@ -50,20 +54,36 @@ export function KeyboardViewport() {
       observer.disconnect();
       cancelAnimationFrame(frame);
       clearTimeout(release);
-      target?.removeAttribute("data-keyboard-field");
+      if (!target) return;
+      target.removeAttribute("data-keyboard-field");
       target = null;
       root.removeAttribute("data-keyboard");
       root.style.removeProperty("--visible-height");
       root.style.removeProperty("--visible-top");
+      window.dispatchEvent(new Event("newavely:keyboard-closed"));
     }
 
     function fit() {
       if (!mobile.matches) return reset();
       const field = editor();
-      if (!field) return;
+      if (!field) {
+        idleWidth = window.innerWidth;
+        idleHeight = window.innerHeight;
+        return;
+      }
       const height = Math.floor(viewport?.height ?? window.innerHeight);
       const top = Math.max(0, viewport?.offsetTop ?? 0);
       if (!height) return;
+      // Android Back dismisses the IME without blurring. Ignore small changes
+      // from the browser toolbar, and keep listening for a second tap.
+      const sameWidth = window.innerWidth === idleWidth;
+      const fullHeight = sameWidth ? Math.max(idleHeight, window.innerHeight) : window.innerHeight;
+      if (fullHeight - height < 80 && height >= 260) {
+        idleWidth = window.innerWidth;
+        idleHeight = fullHeight;
+        reset();
+        return;
+      }
       if (target !== field) {
         target?.removeAttribute("data-keyboard-field");
         observer.disconnect();
