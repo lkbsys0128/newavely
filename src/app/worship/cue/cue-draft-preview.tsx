@@ -9,7 +9,8 @@ import css from "./cue.module.css";
 
 export type DraftView = { value: string; rowId?: string; guides: CueEdits["guides"] };
 
-export function CueDraftPreview({ source, cues, start, onClose }: {
+export function CueDraftPreview({ source, cues, start, myNames, onClose }: {
+  myNames: string[];
   source: CueSources;
   cues: ReturnType<typeof worshipCues>;
   start: DraftView;
@@ -20,7 +21,8 @@ export function CueDraftPreview({ source, cues, start, onClose }: {
   const scroll = useRef<HTMLDivElement>(null);
   const [value, setValue] = useState(start.value);
   const [target, setTarget] = useState(start.rowId);
-  const focus = worshipCueFocus(cues, value);
+  const selected = value.startsWith("person:") && myNames.includes(value.slice(7)) ? "mine" : value;
+  const focus = worshipCueFocus(cues, selected, myNames);
   const matches = cues.filter(cue => focus?.primary.has(cueFocusKey(cue)));
   const index = Math.max(0, matches.findIndex(cue => cue.id === target));
   const active = matches[index];
@@ -57,7 +59,7 @@ export function CueDraftPreview({ source, cues, start, onClose }: {
             setTarget(undefined);
           }}>
             <option value="">{t("cueFocusAll")}</option>
-            <CueAssigneeOptions people={worshipCuePeople(cues)} />
+            <CueAssigneeOptions people={worshipCuePeople(cues)} myNames={myNames} />
           </select>
           {matches.length > 1 && <>
             <button type="button" aria-label={t("cuePreviewPrev")} disabled={index === 0}

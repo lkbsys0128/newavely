@@ -32,7 +32,7 @@ const exampleSongs = [
 }));
 
 export default async function Preview({ searchParams }: { searchParams: Promise<{
-  cue?: string; ready?: string; assignee?: string;
+  cue?: string; ready?: string; assignee?: string; mine?: string;
   view?: string; draft?: string; partial?: string; changed?: string; first?: string; wrongWeek?: string; pending?: string; date?: string; team?: string; task?: string;
 }> }) {
   if (process.env.NODE_ENV !== "development" && process.env.VERCEL_ENV !== "preview") notFound();
@@ -142,7 +142,10 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   if (params.cue==="1") {
     const scoped = assignedTeam === "music" || assignedTeam === "service" ? assignedTeam : undefined;
     const missing = params.draft==="1";
-    return <main className="main-content"><CueSheet canEditPrayer={week.canBulletin} key={day} preview={previewParams} initial={{
+    const mine = params.mine === "host" ? ["정유진"] : params.mine === "prayer" ? ["이하람"]
+      : params.mine === "guest" ? ["김은서"] : [];
+    return <main className="main-content"><CueSheet canEditPrayer={week.canBulletin} key={day} myNames={mine}
+      preview={{...previewParams, ...(mine.length && {mine:params.mine!}), ...(params.assignee==="1" && {assignee:"1"})}} initial={{
       day, current, early:false, team:scoped, time:"14:00", draft:missing,
       cueSettings: { version:0, editable:week.editor, edits:params.assignee==="1" ? {
         layout: [...cueItemIds.slice(0,3), {

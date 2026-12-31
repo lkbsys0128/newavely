@@ -132,10 +132,11 @@ function SortableCue({ cue, original, people, row, index, focusTitle, restored, 
   </li>;
 }
 
-export function CueEditor({ source, settings, preview, initialFocus, onDirty, onCancel, onSave }: {
+export function CueEditor({ source, settings, preview, myNames, initialFocus, onDirty, onCancel, onSave }: {
   source: CueSources;
   settings: CueSettings;
   preview: boolean;
+  myNames: string[];
   initialFocus?: string;
   onDirty: () => void;
   onCancel: () => void;
@@ -365,6 +366,6 @@ export function CueEditor({ source, settings, preview, initialFocus, onDirty, on
       </div>
     </fieldset>
   </form>
-  {draftView && <CueDraftPreview source={source} cues={current} start={draftView} onClose={() => setDraftView(undefined)} />}
+  {draftView && <CueDraftPreview source={source} myNames={myNames} cues={current} start={draftView} onClose={() => setDraftView(undefined)} />}
   </>;
 }

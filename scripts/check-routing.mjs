@@ -104,6 +104,23 @@ async function checkDock(page) {
   }
 }
 
+async function checkMyCues(page) {
+  const path = "/worship/preview?cue=1&ready=1&first=1&mine=host";
+  await visit(page, path, "#worship-cueWelcome");
+  const choice = page.locator("main select");
+  const assigned = page.locator('li[data-focus="primary"]');
+  assert.equal(await choice.inputValue(), "mine");
+  assert.equal(await assigned.count(), 3);
+  assert.equal(await assigned.first().getAttribute("id"), "worship-cueWelcome");
+  await choice.selectOption("role:prayer");
+  assert.equal(await assigned.getAttribute("id"), "worship-cuePrayer");
+  await choice.selectOption("");
+  assert.equal(await assigned.count(), 0);
+  await choice.selectOption("mine");
+  assert.equal(await assigned.count(), 3);
+  assert.equal(page.url(), base + path);
+}
+
 async function checkCueDraftPreview(page, mobile) {
   const path = "/worship/preview?cue=1&ready=1&first=1&assignee=1";
   await visit(page, path, "#worship-cueWelcome");
@@ -422,6 +439,7 @@ await withRoutingServer(async () => {
         await checkReader(page, mobile);
         if (mobile) await checkDock(page);
         await checkWorkspaceTabs(page);
+        await checkMyCues(page);
         await checkCueDraftPreview(page, mobile);
         await checkPlannerRates(page);
         await checkAttendanceDeleteVisibility(page);
