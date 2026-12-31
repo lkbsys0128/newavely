@@ -37,7 +37,7 @@ test("no stale, future, empty or disabled destinations and no meeting inferred f
     }
   }
   assert.equal(homeRecommendation("2026-12-27", source, false), null);
-  assert.equal(homeRecommendation("2026-12-31", source, false), null);
+  assert.equal(homeRecommendation("2026-12-31", source, false).href, "/bulletin#apply");
   assert.equal(homeRecommendation("2026-12-30", null, false).href, "/prayer");
   assert.equal(homeRecommendation("2026-12-32", source, true), null);
 });
@@ -96,6 +96,6 @@ test("the registered home offers one optional, localized link between news and t
     assert.equal(items.eq(2).find("strong").text(), translate(locale, "homeRecommendationApply"));
     assert.equal($("#home-options button[aria-pressed=true] span").filter((_, el) =>
       $(el).text() === translate(locale, "homeRecommendation")).length, 1);
-    assert.equal(render({ showCommunity: false })('a[href="/bulletin#apply"]').length, 0);
+    assert.equal(render({ showCommunity: false })('a[href="/bulletin#apply"]').length, 1);
   }
 });

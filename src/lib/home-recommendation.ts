@@ -28,7 +28,8 @@ export function homeRecommendation(
   if (!source || source.date !== sunday.toISOString().slice(0, 10)) return null;
   if (weekday === 1 && source.sharing) return { kind: "word", href: "/bulletin#sharing" };
   if ((weekday === 2 || weekday === 6) && source.songs) return { kind: "songs", href: "/bulletin#songs" };
-  if (weekday === 4 && showCommunity && source.apply) return { kind: "apply", href: "/bulletin#apply" };
+  // The public question is available even where the private notebook is disabled.
+  if (weekday === 4 && source.apply) return { kind: "apply", href: "/bulletin#apply" };
   if (weekday === 5 && source.reflect) return { kind: "reflect", href: "/bulletin#sharing" };
   return null;
 }

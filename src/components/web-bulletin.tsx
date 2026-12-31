@@ -72,9 +72,14 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
   }
   const current = selected === "섬기는 사람들" || sections.some(section => section.title === selected) ? selected : sections[0]?.title ?? "섬기는 사람들";
   useEffect(() => {
-    if (!publishedWeek || fragment !== "#songs" || current !== "예배 순서" || !hasSongs) return;
-    const target = article.current?.querySelector<HTMLElement>("details[data-week-songs]")
-      ?? article.current?.querySelector<HTMLElement>("[data-week-songs]");
+    if (!publishedWeek) return;
+    const songs = fragment === "#songs" && current === "예배 순서" && hasSongs;
+    const readOnly = fragment === "#apply" && current === "말씀노트" && !allowApplyLink;
+    if (!songs && !readOnly) return;
+    const target = readOnly
+      ? article.current?.querySelector<HTMLElement>("[data-week-question]")
+      : article.current?.querySelector<HTMLElement>("details[data-week-songs]")
+        ?? article.current?.querySelector<HTMLElement>("[data-week-songs]");
     if (!target) return;
     if (target instanceof HTMLDetailsElement) target.open = true;
     const frame = requestAnimationFrame(() => {
@@ -82,7 +87,7 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
       target.scrollIntoView({ block: "start" });
     });
     return () => cancelAnimationFrame(frame);
-  }, [current, date, fragment, hasSongs, publishedWeek]);
+  }, [allowApplyLink, current, date, fragment, hasSongs, publishedWeek]);
   const unavailable = fragment === "#songs" && !hasSongs ? t("bulletinWeekNoSongs")
     : fragment === "#apply" && !prompts.length ? t("bulletinWeekNoQuestions")
     : fragment === "#apply" && !viewer ? t("bulletinWeekNoNotes") : "";
@@ -163,7 +168,7 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
           : bibleLink?.label ?? t(source.title === "English Sermon" ? "bulletinEnglish" : "bulletinAnnouncementDetails"));
         const questions = viewer ? applications.find(item => item.row === source)?.questions : undefined;
         const tracks = publishedWeek && worshipRow ? bulletinSongs(source) : [];
-        const prompt = publishedWeek && questions?.length && applications[0].row === source;
+        const prompt = publishedWeek && applications[0]?.row === source;
         const body = tracks.length ? <BulletinSongList row={row} songs={tracks} />
           : !row.body ? null : section.title === "말씀노트" && source.title === "묵상하기"
           ? <BulletinReflection key={row.body} text={row.body} notes={row.reflectionNotes} />
@@ -198,8 +203,9 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
             {contentBlock}
           </details>;
         }
-        return <div data-week-songs={tracks.length > 0 || undefined} tabIndex={tracks.length ? -1 : undefined}
-          data-emphasis={editorialPreview && (isScripture || isSermon) ? "scripture" : undefined} className={`web-bulletin-row ${worshipRow || section.title === "섬기는 사람들" ? "web-bulletin-order" : ""} ${tracks.length ? weekStyles.target : ""}`} key={row.id}>
+        return <div data-week-songs={tracks.length > 0 || undefined} data-week-question={prompt || undefined}
+          tabIndex={tracks.length || prompt ? -1 : undefined}
+          data-emphasis={editorialPreview && (isScripture || isSermon) ? "scripture" : undefined} className={`web-bulletin-row ${worshipRow || section.title === "섬기는 사람들" ? "web-bulletin-order" : ""} ${tracks.length || prompt ? weekStyles.target : ""}`} key={row.id}>
           <div className="web-bulletin-row-heading"><h4>{rowTitle}</h4>{person}
             {questions?.length ? <button type="button" className={`mx-open-answers ${weekStyles.apply}`} aria-haspopup="dialog" aria-controls="sermon-notes"
               onClick={() => openApplications.current?.()}><NotebookPen size={16} aria-hidden />{t(publishedWeek && typeof viewer === "object" ? "bulletinWeekAction" : "mxOpenNotes")}</button> : null}
