@@ -745,3 +745,6 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
     &[data-with-songs] .prepSources { grid-area: 3 / 1; margin-top: 0; }
   }
 }
+
+:global(html[data-keyboard]) .hostPage .hostToolbar,
+:global(html[data-keyboard]) .hostPage .rewriteDialog .readTools { position: static; }

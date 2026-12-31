@@ -385,3 +385,59 @@
   :root .main-content .new-family-stage-panel .new-family-stage-chip:not([data-stage="all"], [data-stage="new"], [aria-pressed="true"]) { display: none; }
 }
 :is(#attendance-extra-entry, #attendance-stats) { scroll-margin-top: calc(84px + env(safe-area-inset-top, 0px)); }
+
+/* Visual viewport while typing. Chrome 91 has neither :has() nor dvh. */
+:root[data-keyboard] {
+  --keyboard-bottom: max(0px, calc(100% - var(--visible-top) - var(--visible-height)));
+  scroll-behavior: auto;
+  scroll-padding-top: calc(var(--visible-top) + 6px);
+  scroll-padding-bottom: calc(var(--keyboard-bottom) + 6px);
+}
+:root[data-keyboard] :is(.mx-bottom, .christmas-scene, .christmas-snow, .mx-note-trigger) {
+  display: none;
+}
+:root[data-keyboard] .editorial-shell .sidebar,
+:root[data-keyboard] .main-content :is(.section-nav, .editor-save-bar, .prayer-save-bar,
+  .web-bulletin-save, .prayer-sharing-bar, .group-modal-heading, .mx-note-panel > header) {
+  position: static;
+}
+/* Allow the last action to scroll above overlay keyboards, even when the layout did not resize. */
+:root[data-keyboard] body::after {
+  content: "";
+  display: block;
+  height: max(0px, calc(100vh - var(--visible-height)));
+  pointer-events: none;
+}
+:root[data-keyboard] .main-content textarea[data-keyboard-field] {
+  min-height: 44px;
+  max-height: max(44px, calc(var(--visible-height) - 56px));
+  overflow-y: auto;
+}
+:root[data-keyboard] dialog[open]:not([data-editing]),
+:root[data-keyboard] .confirm-modal-backdrop {
+  top: var(--visible-top);
+  bottom: var(--keyboard-bottom);
+}
+:root[data-keyboard] dialog[open]:not([data-editing]),
+:root[data-keyboard] .main-content .confirm-modal-backdrop .confirm-modal,
+:root[data-keyboard] .main-content .member-detail-modal.open {
+  max-height: calc(var(--visible-height) - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+:root[data-keyboard] .main-content .member-detail-modal.open {
+  top: calc(var(--visible-top) + var(--visible-height) / 2);
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  transition: none;
+  left: 50%;
+  right: auto;
+  width: min(760px, calc(100% - 24px));
+}
+:root[data-keyboard="short"] .confirm-modal-backdrop { padding-block: 6px; }
+:root[data-keyboard="short"] dialog[open]:not([data-editing]),
+:root[data-keyboard="short"] .main-content .confirm-modal-backdrop .confirm-modal,
+:root[data-keyboard="short"] .main-content .member-detail-modal.open {
+  max-height: calc(var(--visible-height) - 12px);
+  padding-block: 4px;
+}

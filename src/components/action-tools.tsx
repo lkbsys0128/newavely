@@ -16,7 +16,7 @@ export function ActionOptions({ label, icon, children, disabled = false }: { lab
     <div ref={panel} id={id} popover="auto" role="dialog" aria-label={label} className="action-options-panel"
       onClick={(event) => {
         const action = (event.target as Element).closest("button, a");
-        if (action && !action.matches(":disabled, [aria-disabled='true']")) panel.current?.hidePopover();
+        if (action && !action.matches(":disabled, [aria-disabled='true']") && panel.current?.hidePopover) panel.current.hidePopover();
       }}>
       <strong className="action-options-title">{label}</strong>
       {children}
