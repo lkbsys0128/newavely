@@ -150,10 +150,11 @@
 .weekdays { padding-block: 5px; color: var(--secondary-ink); font-size: .8125rem; }
 .month {
   align-items: start;
+  row-gap: 6px;
   font-size: .875rem;
   font-variant-numeric: tabular-nums;
   border-top: 1px solid var(--line);
-  padding-bottom: 4px;
+  padding-block: 6px 4px;
 }
 .month > div, .month > button {
   justify-self: center;
@@ -177,19 +178,41 @@
   border-radius: 50%;
 }
 .month time[aria-current] { outline: 1px solid var(--highlight-ink); outline-offset: 1px; }
-.month [data-turn="true"] time {
+.month [data-turn="true"][data-week="false"] time {
   color: var(--highlight-ink);
   background: color-mix(in srgb, var(--highlight-ink) 11%, transparent);
   font-weight: var(--font-weight-ui);
 }
-.month [data-mine="true"] time { color: var(--surface); background: var(--highlight-ink); }
-/* There is one weekly handoff per row. Let names use the empty space below adjacent dates. */
+.month [data-mine="true"][data-week="false"] time { color: var(--surface); background: var(--highlight-ink); }
+.month > [data-week="true"] {
+  display: grid;
+  grid-template-columns: repeat(6,minmax(0,1fr));
+  justify-items: center;
+  column-gap: 0;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--highlight-ink) 7%, transparent);
+}
+.month > [data-week="true"][data-mine="true"] {
+  background: color-mix(in srgb, var(--highlight-ink) 15%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--highlight-ink) 42%, transparent);
+}
+.board .month button[data-week="true"]:hover {
+  background: color-mix(in srgb, var(--highlight-ink) 19%, transparent);
+}
+.month time[data-adjacent="true"] { color: var(--secondary-ink); }
+.month [data-week="true"] time[aria-current] {
+  background: var(--highlight-ink);
+  color: var(--surface);
+  outline: none;
+}
+/* Non-Monday rosters keep their single-day labels. */
 .month span {
   width: max-content;
   max-width: 270%;
   font-size: .8125rem;
   font-weight: var(--font-weight-ui);
 }
+.month [data-week="true"] span { grid-column: 1 / -1; max-width: 100%; }
 .month [data-mine="true"] span { color: var(--highlight-ink); }
 .month [data-edge="0"] span { align-self: flex-start; }
 .month [data-edge="6"] span { align-self: flex-end; }
