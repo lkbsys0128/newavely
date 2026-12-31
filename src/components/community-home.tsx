@@ -48,7 +48,6 @@ export function CommunityHome({
   const { visible, activeTeams, activeAttendance } = settings;
   const showAgenda = visible("agenda");
   const showBirthdays = visible("birthdays");
-  const showNews = Boolean(edition && announcements.length);
   const title = edition?.title[locale];
   const today = useSyncExternalStore(
     subscribeToSeattleDate,
@@ -82,7 +81,7 @@ export function CommunityHome({
         </SeasonalGreeting>
         <WidgetSettings {...settings} />
       </header>
-      <div className={styles.overview} data-split={showNews && (showAgenda || showBirthdays)}>
+      <div className={styles.overview}>
         <Link className={styles.edition} href={bulletinHref} prefetch={false}>
           <BulletinLandscape />
           <WaveLine />
@@ -95,6 +94,8 @@ export function CommunityHome({
           <h2 id="home-edition-title">{title || t(edition ? "homeBulletin" : editionState === "empty" ? "editionEmpty" : "editionUnavailable")}</h2>
           <small>{t(edition ? "communityHomeContents" : "communityHomeReadBulletin")}</small>
         </Link>
+
+        {edition && announcements.length > 0 && <WeeklyWave day={edition.date} items={announcements} bulletinHref={bulletinHref} />}
 
         {(showAgenda || showBirthdays) && <div className={styles.dates} data-pair={showAgenda && showBirthdays}>
           {showAgenda && <section className={styles.agenda} aria-labelledby="home-agenda-title">
@@ -126,8 +127,6 @@ export function CommunityHome({
 
           {showBirthdays && <DashboardBirthdays data={birthdays} today={today} />}
         </div>}
-
-        {edition && showNews && <WeeklyWave day={edition.date} items={announcements} bulletinHref={bulletinHref} />}
 
         {visible("shortcuts") && <nav className={styles.shortcuts} aria-label={t("navQuickLinks")}>
           <Link href="/prayer" prefetch={false}><HandHeart size={22} aria-hidden="true" />{t("prayer")}</Link>

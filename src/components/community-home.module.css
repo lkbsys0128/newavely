@@ -40,21 +40,6 @@
 }
 
 .dates[data-pair="true"] { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
-.shortcuts { grid-column: 1 / -1; }
-
-@media (min-width: 861px) {
-  .overview[data-split="true"] {
-    grid-template-columns: minmax(0, 1.53fr) minmax(0, 1fr);
-    grid-template-rows: max-content auto;
-  }
-  .overview[data-split="true"] .dates {
-    grid-area: 1 / 2 / 3 / 3;
-    grid-template-columns: minmax(0, 1fr);
-    align-self: stretch;
-    align-content: start;
-  }
-  .overview[data-split="true"] .dates[data-pair="true"] { grid-template-rows: max-content 1fr; }
-}
 
 .heading {
   position: relative;
