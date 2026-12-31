@@ -200,6 +200,8 @@ async function checkAttendanceDeleteVisibility(page) {
   const menu = page.locator("#attendance-checklist summary").filter({ hasText: /회차 관리|Event options/ });
   const remove = page.locator(".attendance-event-delete-inline");
   await visit(page, path, "#attendance-checklist");
+  const groupFilter = page.locator("#attendance-checklist").getByRole("combobox", { name: /^(순|Group)$/ });
+  assert.equal(await groupFilter.count(), 1, "Group filter must retain its accessible name");
   await menu.click();
   await remove.waitFor();
   // No authenticated session or valid event UUID: both scoped roles must fail closed.
