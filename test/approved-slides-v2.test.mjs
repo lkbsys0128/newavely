@@ -4,46 +4,7 @@ import {readFileSync as read} from "node:fs";
 import {createHash, randomUUID} from "node:crypto";
 import {PGlite} from "@electric-sql/pglite";
 import {migrationGuard} from "../scripts/migration-guard.mjs";
-import {channel,envelope,match} from "../supabase/functions/nw-ads-v2/channel.ts";
-import {build,prepare} from "../supabase/functions/nw-ads-v2/plan.ts";
-import {planBatch,collectFiles} from "../supabase/functions/nw-ads-v2/slide-batch.ts";
-import {restoreSelection} from "../supabase/functions/nw-ads-v2/slide-history.ts";
-
 const pv="xghrctxjtjnnhnpqvzav", prod="a".repeat(20);
-function env(lane,ref){
-  const obj={NW_SLIDES_LANE:lane, NW_SLIDES_ENABLED:lane,NW_SLIDES_PRODUCTION_REF:prod,
-    SUPABASE_URL:"https://"+ref+".supabase.co"};
-  for(const k of ["PV","PROD"]){
-    obj["NW_SLIDES_"+k+"_FROM"]="sender@gmail.com";
-    obj["NW_SLIDES_"+k+"_TO"]="receiver@gmail.com";
-  }
-  return obj;
-}
-const config=o=>channel(k=>o[k]);
-test("two isolated Gmail envelopes reject v1, wrong project, modified or unauthenticated mail",()=>{
-  const a=config(env("preview",pv)),b=config(env("production",prod));
-  assert.notEqual(a.passwordKey,b.passwordKey);
-  assert.equal(a.transport,"http");
-  assert.throws(()=>config({...env("preview",pv),NW_SLIDES_TRANSPORT:"queue"}),/SETUP/);
-  assert.throws(()=>config({...env("preview",pv),NW_SLIDES_TRANSPORT:"invalid"}),/TRANSPORT/);
-  assert.equal(config({...env("preview",pv),NW_SLIDES_TRANSPORT:"queue",NW_SLIDES_QUEUE_WORKER_SECRET:"a".repeat(64)}).transport,"queue");
-  assert.notEqual(a.bucket,b.bucket);
-  for (const obj of [env("production",pv),env("preview",prod),env("testing",pv),
-    {...env("preview",pv),NW_SLIDES_ENABLED:undefined},{...env("preview",pv),ROLE_LAB_ENABLED:"true"},
-    {...env("preview",pv),NW_SLIDES_PV_TO:"a@gmail.com\r\nBcc:x"}]) assert.throws(()=>config(obj));
-  for(const [own,other] of [[a,b],[b,a]]){
-    const id=randomUUID(),mail=envelope(own,id);
-    const event={message:"abcdef123456",from:own.sender,to:own.recipient,inbox:true,googleDkim:true,
-      googleSpf:true,subject:mail.subject,plain:mail.text+"\r\n"};
-    assert.equal(match(own,event),id);
-    assert.equal(match(other,event),null);
-    for(const change of [{plain:mail.text+"!"},{plain:envelope(own,randomUUID()).text},{inbox:false},
-      {subject:mail.subject.replace("v2","v1")},{subject:"Re: "+mail.subject},{message:"ABCD12345678"},
-      {from:own.recipient},{to:own.sender},{googleDkim:false},{googleSpf:false}])
-      assert.equal(match(own,{...event,...change}),null);
-  }
-});
-
 const migration=read("db/132_approved_slides_v2.sql","utf8");
 const gatewayFilename="137_approved_slides_gateway_jwt.sql";
 const gatewayMigration=read("db/"+gatewayFilename,"utf8");
@@ -59,7 +20,13 @@ const date="2026-12-27", version="a".repeat(64), actor=randomUUID();
 const rows=[{title:"환영",body:"함께 예배합니다",phase:"start",url:"",category:""},
   {title:"공지",body:"공지 본문",phase:"other",url:"",category:""},
   {title:"MT",body:"행사 안내",phase:"end",url:"",category:""}];
-const choices=[1,40], full=build(date,1,version,rows,choices);
+const choices=[1,40], full={
+  date,revision:1,version,kind:"ads",sourceId:"2ea038a7-f5eb-4e96-a266-f7e7c31e1383",
+  sourceModified:"2026-12-27T17:36:56Z",
+  rows:[0,2].map((i,n)=>({number:n+1,sheetRow:i+1,label:rows[i].title,text:rows[i].body,
+    phase:rows[i].phase,templateNumber:choices[n],flagged:false,
+    pageId:["8b320f2f-ad04-4eb6-ba8f-1fb6a676bccc","86dde452-d21e-4e39-969d-63dfebdec702"][n]}))
+};
 function plan(parent=null,positions=[1,2],carry=[]){
   return {...full,rows:positions.map((n,i)=>({...full.rows[n-1],number:i+1})),
     bundle:{parent,positions,carry,choices}};
@@ -233,10 +200,10 @@ test("132 matches bootstrap, RLS denies clients, retry, copy binding, delivery a
     await finish(j,"failed",[a]);
     await assert.rejects(finish(j,"queued",[]),/STATE/);
   });
-  const files=collectFiles(await load(j),prepare(rows,choices));
-  const batch=planBatch("retry",choices,choices,files);
-  assert.deepEqual(batch.positions,[2]);
-  const p=plan(j,batch.positions,batch.carry);
+  // Static fixtures for the original SQL constraints. No legacy worker required.
+  const asset=(job,copy,n)=>({job,copy,n,slot:1,page:choices[n-1],bytes:100,
+    label:full.rows[n-1].label,sha:digest(job+1)});
+  const p=plan(j,[2],[asset(j,c,1)]);
   const forged=structuredClone(p); forged.bundle.carry[0].sha="0".repeat(64);
   await assert.rejects(insert(forged),/CARRY/);
   const j2=await insert(p);
@@ -247,18 +214,18 @@ test("132 matches bootstrap, RLS denies clients, retry, copy binding, delivery a
   assert.equal(await deliver(j2,c2),202);
   await finish(j2,"saving",[]);
   await finish(j2,"stored",[record(j2,1,40,3)]);
-  const ok=collectFiles(await load(j2),prepare(rows,choices));
+  const ok=[asset(j,c,1),asset(j2,c2,2)];
   assert.deepEqual(ok.map(f=>[f.n,f.job,f.slot]),[[1,j,1],[2,j2,1]]);
   await t.test("re-render then restore by reference, no dispatch or new upload",async()=>{
     const j3=await insert(plan(j2,[2],[ok[0]]));
     assert.equal(await claim(j3,msg+"2"),j3);
     const c3=randomUUID(); await bind(j3,c3); await deliver(j3,c3);
     await finish(j3,"saving",[]); await finish(j3,"stored",[record(j3,1,40,3)]);
-    const next=restoreSelection(collectFiles(await load(j3),prepare(rows,choices)),choices,ok[1]);
-    const restore=plan(j3,[2],next.carry);restore.bundle.restoredFrom=j2;
+
+    const restore=plan(j3,[2],ok);restore.bundle.restoredFrom=j2;
     const j4=await insert(restore,actor,"preview",true);
     assert.equal(await claim(j4,msg+"3"),undefined);
-    assert.deepEqual(collectFiles(await load(j4),prepare(rows,choices)),ok);
+    assert.deepEqual((await load(j4)).plan.bundle.carry,ok);
     assert.equal(await val("select calls from public.http_probe"),3);
     const j5=await insert(plan(j4)); await claim(j5,msg+"4");
     assert.equal(await stop(j5,msg+"4"),j5);
@@ -276,53 +243,6 @@ test("132 matches bootstrap, RLS denies clients, retry, copy binding, delivery a
     await db.exec("update nw_slides_v2.route set enabled=false");
     await assert.rejects(insert(plan(j5)),/SOURCE/);
   });
-});
-
-test("SMTP sends one fixed envelope, no network, no resend after ambiguous DATA",async()=>{
-  const {smtp}=await import("../supabase/functions/nw-ads-v2/smtp.ts");
-  const envVars=env("preview",pv), route=config(envVars);
-  const old=globalThis.Deno;
-  let connects=0, closed=0;
-  const sent=[];
-  const pending=[220,250,235,250,250,354];
-  globalThis.Deno={env:{get:k=>k===route.passwordKey?"A".repeat(16):undefined},
-    connectTls:async({hostname,port})=>{
-      connects++;assert.equal(hostname,"smtp.gmail.com");assert.equal(port,465);
-      return {close(){closed++},async write(bytes){
-        const str=new TextDecoder().decode(bytes);
-        if(!str.startsWith("AUTH "))sent.push(str);
-        return bytes.length;
-      },async read(bytes){
-        const code=pending.shift();
-        if(!code)return null;
-        const data=new TextEncoder().encode(code+" ok\r\n");bytes.set(data);return data.length;
-      }};
-    }};
-  try{
-    const id=randomUUID();
-    await assert.rejects(smtp(route,id),/SMTP/);
-    assert.equal(connects,1);assert.equal(closed,1);
-    const body=sent.at(-1);
-    assert.ok(body.includes("Subject: "+route.title+id+"\r\n"));
-    assert.ok(body.endsWith("\r\n\r\n"+route.marker+id+"\r\n.\r\n"));
-    await assert.rejects(smtp(route,id+"\r\nBcc: test"),/ID/);
-    assert.equal(connects,1);
-  } finally { if(old===undefined)delete globalThis.Deno;else globalThis.Deno=old; }
-});
-
-test("rendered worker instructions use one project and one literal lane for every operation", async()=>{
-  const {execFileSync}=await import("node:child_process");
-  for(const [lane,ref] of [["preview",pv],["production",prod]]){
-    const vars=env(lane,ref),c=config(vars);
-    const body=execFileSync(process.execPath,["scripts/render-slides-webhook.mjs"],{
-      encoding:"utf8",env:{...vars,NODE_NO_WARNINGS:"1"}});
-    assert.ok(body.includes(c.title+"J")&&body.includes(c.marker+"J"));
-    assert.ok(body.includes(ref)&&!body.includes(ref===pv?prod:pv));
-    for(const op of ["claim","bind_copy","deliver","stop_job"])
-      assert.ok(body.includes("nw_slides_v2."+op+"('"+lane+"','J',"));
-    assert.ok(body.includes("where lane='"+lane+"' and id='J'"));
-    assert.ok(!body.includes("{{"));
-  }
 });
 
 test("140 queue delivers without HTTP types, fences mail and packet, and limits the server RPC",async t=>{

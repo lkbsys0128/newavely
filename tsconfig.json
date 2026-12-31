@@ -36,7 +36,6 @@
     ".next/dev/types/**/*.ts"
   ],
   "exclude": [
-    "node_modules",
-    "supabase/functions/nw-ads-v2"
+    "node_modules"
   ]
 }

@@ -10,7 +10,7 @@ function run(file, values) {
   new Function("exports","require","process",js)(out,()=>values,values);
   return out;
 }
-test("Slide production requires a Preview project, verified member and editor or service team",async()=>{
+test("Slide production requires verified owner, admin or service team",async()=>{
   const values={
     cache: f=>f, getRequestAuth:async()=>({user:{app_metadata:{}}}),
     getRenderNavigation:async()=>({role:"member"}),myWorshipAccess:async()=>({teams:["service"]}),
@@ -18,7 +18,7 @@ test("Slide production requires a Preview project, verified member and editor or
   };
   const access=run("slide-access",values).canUseSlidePreview;
   assert.equal(await access(),true);
-  values.env.VERCEL_ENV="production";assert.equal(await access(),false);
+  values.env.VERCEL_ENV="production";assert.equal(await access(),true);
   values.env.VERCEL_ENV="preview";values.env.ROLE_LAB_ENABLED="true";assert.equal(await access(),false);
   values.env.ROLE_LAB_ENABLED="false";
   values.myWorshipAccess=async()=>({teams:["music"],duties:[{task:"adSlides"}]});assert.equal(await access(),false);
@@ -36,82 +36,58 @@ test("browser ZIP uses ordered, uncompressed, UTF-8 filenames",async()=>{
   assert.equal(v.getUint32(v.getUint32(v.byteLength-6,true),true),0x02014b50);
 });
 
-test("v2 uses a pinned per-environment endpoint, rejects cross-routing and supports an off switch",()=>{
-  const ref="a".repeat(20), pv="xghrctxjtjnnhnpqvzav";
-  const env={VERCEL_ENV:"production",NEXT_PUBLIC_SUPABASE_URL:"https://"+ref+".supabase.co"};
-  const target=run("slide-access",{cache:f=>f,env}).slideTarget;
-  assert.equal(target(),null);
-  env.NW_SLIDES_MODE="production-v2";
-  assert.equal(target(),null);
-  env.NW_SLIDES_PRODUCTION_REF=ref;
-  assert.deepEqual(target(),{lane:"production",fn:"nw-ads-v2",origin:env.NEXT_PUBLIC_SUPABASE_URL,transport:"http"});
-  env.NEXT_PUBLIC_SUPABASE_URL="https://"+pv+".supabase.co";
-  assert.equal(target(),null);
-  env.NW_SLIDES_PRODUCTION_REF=pv;
-  assert.equal(target(),null);
-  env.VERCEL_ENV="preview";
-  assert.equal(target(),null);
-  env.NW_SLIDES_MODE="preview-v2";
-  assert.equal(target().fn,"nw-ads-v2");
-  env.NW_SLIDES_MODE="off";
-  assert.equal(target(),null);
-  delete env.NW_SLIDES_MODE;
-  assert.equal(target().fn,"nw-ads-v1-archive-read");
+test("native deck keeps phase order, keeps original wording and omits other announcements", () => {
+  const { prepareSlides, suggest, qrTarget, needsReview } = run("slide-design", {});
+  const labels = ["예배 환영","새가족 등록","새가족 환영","송구영신예배","새로운 순 배정","뉴웨이브 MT","팀장님 인사","기타 안내"];
+  assert.deepEqual(labels.map(x => suggest(x)), ["sky","desk","flowers","night","group","trip","letter","notice"]);
+  const row = (title, phase, url="") => Object.freeze({ title, phase, body:"원본 그대로", category:"", url });
+  const source = [row("후","end"),row("내부","other"),row("시작","start"),row("후2","end","https://example.org/signup")];
+  const slides = prepareSlides(source);
+  assert.deepEqual(slides.map(s=>s.title), ["시작","후","후2"]);
+  assert.equal(slides[2].review,true);
+  assert.equal(slides[2].checked,false);
+  assert.equal(slides[2].url,"https://example.org/signup");
+  slides[0].body = "화면용 편집";
+  assert.equal(source[2].body,"원본 그대로");
+  for (const url of ["javascript:alert(1)","http://example.org","https://user@example.org","https://example.org/"+"a".repeat(301)]) {
+    assert.equal(qrTarget(url),"");
+  }
+  assert.equal(needsReview("알림","구두 전용"),true);
+  assert.equal(needsReview("알림","206-555-0100"),true);
 });
 
-test("queue transport is opt-in and preserves lane, project and role-lab isolation",()=>{
-  const pv="xghrctxjtjnnhnpqvzav", prod="a".repeat(20);
-  const origin=ref=>"https://"+ref+".supabase.co";
-  const env={NW_SLIDES_PRODUCTION_REF:prod};
-  const target=run("slide-access",{cache:f=>f,env}).slideTarget;
-  for(const [lane,ref,otherLane,otherRef] of [
-    ["production",prod,"preview",pv],["preview",pv,"production",prod]
-  ]){
-    Object.assign(env,{VERCEL_ENV:lane,NEXT_PUBLIC_SUPABASE_URL:origin(ref),
-      NW_SLIDES_PRODUCTION_REF:prod,ROLE_LAB_ENABLED:"false",NW_SLIDES_MODE:lane+"-v2"});
-    assert.deepEqual(target(),{lane,origin:origin(ref),transport:"http",fn:"nw-ads-v2"});
-    env.NW_SLIDES_MODE=lane+"-v2-queue";
-    assert.deepEqual(target(),{lane,origin:origin(ref),transport:"queue",fn:"nw-ads-v2"});
-    env.NEXT_PUBLIC_SUPABASE_URL=origin(otherRef);
-    assert.equal(target(),null);
-    env.NEXT_PUBLIC_SUPABASE_URL=origin(ref);
-    env.NW_SLIDES_MODE=otherLane+"-v2-queue";
-    assert.equal(target(),null);
-    env.NW_SLIDES_MODE=lane+"-v2-queue";
-    env.ROLE_LAB_ENABLED="true";
-    assert.equal(target(),null);
-    env.ROLE_LAB_ENABLED="false";
-    env.NW_SLIDES_MODE="off";
-    assert.equal(target(),null);
-    env.NW_SLIDES_MODE="unknown";
-    assert.equal(target(),null);
+test("canvas layout keeps manual line breaks and blocks overflow instead of hiding words", () => {
+  const { layout, wrap, drawSlide, themes } = run("slide-design", {});
+  const ctx = { font:"", measureText(s) { return {width: Array.from(s).length * Number(this.font.match(/(\d+)px/)[1])}; } };
+  assert.deepEqual(wrap("이름 하나\n이름 둘",6,s=>s.length,2),["이름 하나","이름 둘"]);
+  assert.deepEqual(wrap("가나다라마바사",4,s=>s.length,2),["가나다라","마바사"]);
+  for (const theme of Object.keys(themes)) {
+    const slide = { title:"환영합니다", body:"첫 줄\n둘째 줄", theme, url:"" };
+    assert.deepEqual(layout(ctx,slide).copy.lines,["첫 줄","둘째 줄"]);
+    assert.equal(drawSlide(ctx,{ ...slide,body:"가".repeat(600) }),false);
+    assert.equal(layout(ctx,{ ...slide,title:" " }),null);
+    assert.throws(()=>drawSlide(ctx,{ ...slide, url:"https://example.org" }),/asset/);
   }
-  Object.assign(env,{VERCEL_ENV:"production",NW_SLIDES_MODE:"production-v2-queue",
-    NEXT_PUBLIC_SUPABASE_URL:origin(prod)});
-  delete env.NW_SLIDES_PRODUCTION_REF;
-  assert.equal(target(),null);
-  Object.assign(env,{NW_SLIDES_PRODUCTION_REF:pv,NEXT_PUBLIC_SUPABASE_URL:origin(pv)});
-  assert.equal(target(),null);
-  Object.assign(env,{VERCEL_ENV:"preview",NEXT_PUBLIC_SUPABASE_URL:origin(pv)});
-  delete env.NW_SLIDES_MODE;
-  assert.deepEqual(target(),{lane:"preview",origin:origin(pv),transport:"http",fn:"nw-ads-v1-archive-read"});
 });
 
-test("signed PNG download paths are bound to the exact project, lane, job and slot",async()=>{
-  const pv="https://xghrctxjtjnnhnpqvzav.supabase.co",prod="https://aaaaaaaaaaaaaaaaaaaa.supabase.co";
-  const file={n:1,slot:3,job:"99999999-9999-4999-8999-999999999999",label:"환영"};
-  const old="nw-miri-pv-1227-v3",sandbox="nw-slides-preview-v2",live="nw-slides-prod-v2";
-  const code=ts.transpileModule(readFileSync("src/app/worship/announcements/slide-files.ts","utf8"),
-    {compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
-  for(const [origin,bucket,archive,ok] of [[pv,old,true,true],[pv,old,false,false],[pv,sandbox,false,true],
-    [pv,live,false,false],[prod,old,true,false],[prod,live,false,true],[prod,sandbox,false,false]]){
-    let fetches=0;
-    const mod={};
-    new Function("exports","process","fetch",code)(mod,{env:{NEXT_PUBLIC_SUPABASE_URL:origin}},async()=>{fetches++;throw Error("stop at network boundary");});
-    const url=origin+"/storage/v1/object/sign/"+bucket+"/"+file.job+"/03.png";
-    await assert.rejects(mod.downloadSlides("2026-12-27",[file],[url],1,archive));
-    assert.equal(fetches,Number(ok));
-    await assert.rejects(mod.downloadSlides("2026-12-27",[file],[url.replace("03.png","02.png")],1,archive));
-    assert.equal(fetches,Number(ok));
-  }
+test("export checks the current user's permission and exact approved Sunday edition",async()=>{
+  const day="2026-12-27";
+  const data={day,revision:3,approved:true,approvedAt:"2026-12-27T13:00:00Z"};
+  let reads=0, allowed=true;
+  const values={isSunday:d=>d===day,canUseSlidePreview:async()=>allowed,
+    getRequestAuth:async()=>({supabase:{rpc:async(name,args)=>{
+      reads++;
+      assert.equal(name,"read_weekly_announcements");
+      assert.deepEqual(args,{p_day:day});
+      return {data};
+    }}})};
+  const check=run("slide-action",values).checkSlideApproval;
+  assert.equal(await check(day,3),"ok");
+  assert.equal(await check(day,2),"changed");
+  data.approved=false;
+  assert.equal(await check(day,3),"changed");
+  allowed=false;
+  assert.equal(await check(day,3),"denied");
+  assert.equal(await check("bad",3),"denied");
+  assert.equal(reads,3);
 });

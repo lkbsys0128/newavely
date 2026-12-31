@@ -208,7 +208,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
       {headerAction}
     </section>
     {slides && !preview && approved && week.approvedAt && (
-      <ApprovedSlides key={week.day + ":" + week.revision} day={week.day} revision={week.revision} />
+      <ApprovedSlides key={week.day + ":" + week.revision} day={week.day} revision={week.revision} rows={week.rows} />
     )}
     {message && <p id="ads-result" role="status" className={ui.feedback}>{t(message)}</p>}
 
