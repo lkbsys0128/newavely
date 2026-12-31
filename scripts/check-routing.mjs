@@ -469,12 +469,19 @@ async function checkAttendanceHomeWidget(page) {
   assert.equal(await toggle.getAttribute("aria-pressed"), "true");
   await toggle.click();
   await card.waitFor({ state: "hidden" });
+  const done = page.locator("#home-options").getByRole("button", { name: /^(완료|Done)$/ });
+  await done.click();
+  assert.equal(await edit.getAttribute("aria-expanded"), "false");
+  assert.ok(await edit.evaluate(button => document.activeElement === button));
   await page.reload();
   await edit.click();
   await page.locator('#home-options button[aria-pressed="false"]').filter({ hasText: /^(출석|Attendance)$/ }).waitFor();
   assert.equal(await card.count(), 0);
   await toggle.click();
   await card.waitFor();
+  await toggle.press("Escape");
+  assert.equal(await edit.getAttribute("aria-expanded"), "false");
+  assert.ok(await edit.evaluate(button => document.activeElement === button));
   await visit(page, path + "&state=attendance-welcome", 'main nav a[href="/attendance#attendance-stats"]');
   assert.equal(await card.locator('a[href="/attendance#attendance-members"]').count(), 0);
   assert.equal(await card.locator('a[href="/attendance#attendance-checklist"]').count(), 1);
@@ -503,6 +510,15 @@ async function checkHomeLists(page) {
     assert.equal(await title.getAttribute("aria-expanded"), "true");
     assert.equal(page.url(), base + path);
   }
+  const birthdays = page.locator("#home-birthday-days > li");
+  const expand = page.locator('button[aria-controls="home-birthday-days"]');
+  assert.equal(await birthdays.count(), 3);
+  await expand.press("Enter");
+  await birthdays.nth(3).waitFor();
+  assert.equal(await expand.getAttribute("aria-expanded"), "true");
+  await expand.press("Space");
+  await birthdays.nth(3).waitFor({ state: "detached" });
+  assert.equal(await expand.getAttribute("aria-expanded"), "false");
 }
 
 async function checkBrandMark(logo) {

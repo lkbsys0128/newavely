@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useRef, useState, useSyncExternalStore } from "react";
-import { BookOpen, CalendarDays, CakeSlice, ChevronRight, ClipboardCheck, ClipboardList, HandHeart, LayoutGrid, LockKeyhole,
-  MessageCircle, Minus, Music2, Plus, Presentation, RotateCcw, UsersRound, X } from "lucide-react";
+import { BookOpen, CalendarDays, CakeSlice, Check, ChevronRight, ClipboardCheck, ClipboardList, HandHeart, LayoutGrid, LockKeyhole,
+  MessageCircle, Music2, Presentation, RotateCcw, UsersRound, X } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { formatTurn, rotationCaption, rotationLabels, useRotations, type RotationSummary } from "@/lib/rotations";
 import { navMessageKeys } from "@/lib/i18n";
@@ -76,46 +76,54 @@ export function useHomeWidgets({ memberId, teams, attendance }: HomeWidgets, rot
 export function WidgetSettings({ open, setOpen, rotations, visible, teams, attendance, choices, temporary, save }: ReturnType<typeof useHomeWidgets>) {
   const { t } = useLanguage();
   const trigger = useRef<HTMLButtonElement>(null);
+  const toggleLabel = t(open ? "close" : "homeCustomize");
+  function close() {
+    setOpen(false);
+    trigger.current?.focus();
+  }
   function option(id: WidgetId, label: string, fallback = true) {
     const active = visible(id, fallback);
     const Icon = widgetIcons[id];
-    const Action = active ? Minus : Plus;
     const action = t(active ? "homeRemoveWidget" : "homeAddWidget").replace("{name}", label);
     return <button type="button" key={id} aria-pressed={active} aria-label={action} title={action}
       onClick={() => save({ ...choices, [id]: !active })}>
-      <Icon size={18} aria-hidden /><span>{label}</span><Action size={17} aria-hidden />
+      <Icon size={18} aria-hidden />
+      <span>{label}</span>
+      <span className={styles.check} aria-hidden>{active && <Check size={14} strokeWidth={3} />}</span>
     </button>;
   }
   return <div className={styles.settings} onKeyDown={event => {
-    if (open && event.key === "Escape") {
-      setOpen(false);
-      trigger.current?.focus();
-    }
+    if (open && event.key === "Escape") close();
   }}>
-    <button ref={trigger} type="button" title={t(open ? "close" : "homeCustomize")} aria-label={t(open ? "close" : "homeCustomize")}
+    <button ref={trigger} type="button" title={toggleLabel} aria-label={toggleLabel}
       aria-expanded={open} aria-controls="home-options" onClick={() => setOpen(!open)}>
       {open ? <X size={19} aria-hidden /> : <LayoutGrid size={19} strokeWidth={1.6} aria-hidden />}
+      <span>{toggleLabel}</span>
     </button>
     <section id="home-options" hidden={!open} aria-label={t("homeCustomize")}>
+      <div className={styles.settingsHeading}>
+        <h2>{t("homeCustomize")}</h2>
+        <button type="button" onClick={() => save({})}><RotateCcw size={15} aria-hidden />{t("homeDefaults")}</button>
+      </div>
       <p><LockKeyhole size={14} aria-hidden />{t("homePinned")}: {t("editionLatest")} · {t("communityHomeAnnouncements")}</p>
       <div className={styles.options}>
         {Object.entries(optional).filter(([id]) => id !== "attendance" || attendance).map(([id, label]) => option(id as keyof typeof optional, t(label)))}
       </div>
       {rotations && rotations.lists.length > 0 && <>
-        <h2>{t("mxRotations")}</h2>
+        <h3>{t("mxRotations")}</h3>
         <div className={styles.options}>
           {rotations.lists.map(({kind}) => option(rotationLabels[kind], t(rotationLabels[kind]), false))}
         </div>
       </>}
       {teams.length > 0 && <>
-        <h2>{t("navMinistry")}</h2>
+        <h3>{t("navMinistry")}</h3>
         <div className={styles.options}>
           {teams.map(({ team, assigned }) => option(team, t(worshipTeams[team].title), assigned))}
         </div>
       </>}
       <div className={styles.settingsFooter}>
         <small role="status">{t(temporary ? "homeTemporary" : "homeDevice")}</small>
-        <button type="button" onClick={() => save({})}><RotateCcw size={15} aria-hidden />{t("homeDefaults")}</button>
+        <button type="button" onClick={close}>{t("communityDone")}</button>
       </div>
     </section>
   </div>;
@@ -162,7 +170,7 @@ export function MinistryWidgets({ teams, attendance, rotations = [] }: { rotatio
         <h2><Link href={worshipTeamHomeHref(team)} prefetch={false}>
           <Icon size={18} aria-hidden /><span>{title}</span><ChevronRight size={16} aria-hidden />
         </Link></h2>
-        <div>
+        {(tasks.length > 0 || shortcuts.length > 0) && <div>
           {tasks.map(task => <Link key={task} href={worshipHref({ team, task })} prefetch={false}>
             {t(labels[task][0])}
           </Link>)}
@@ -170,7 +178,7 @@ export function MinistryWidgets({ teams, attendance, rotations = [] }: { rotatio
             href={team === "welcome" && path === "/attendance" ? "/attendance?focus=extras" : path} prefetch={false}>
             {t(navMessageKeys[path])}
           </Link>)}
-        </div>
+        </div>}
       </nav>;
     })}
   </div>;
