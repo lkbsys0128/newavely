@@ -44,6 +44,43 @@ test("Google uses FedCM by default and supports an explicit popup-only Preview",
   }
 });
 
+test("Chrome 91 without randomUUID renders distinct Google buttons and routes a credential once", async () => {
+  const buttons = [], calls = [];
+  let receive, hashed;
+  const google = { accounts: { id: {
+    initialize(config) { receive = config.callback; hashed = config.nonce; },
+    renderButton(_, config) { buttons.push(config.state); },
+  } } };
+  const { renderGoogleIdentityButton } = appModuleLoader({
+    globals: {
+      crypto: { getRandomValues: crypto.getRandomValues.bind(crypto), subtle: crypto.subtle },
+      TextEncoder, window: { google },
+    },
+  })("src/lib/google-identity.ts");
+  for (const name of ["home", "notes"]) {
+    await renderGoogleIdentityButton({
+      clientId: "test.apps.googleusercontent.com", locale: "ko",
+      container: { isConnected: true, clientWidth: 288, replaceChildren() {} },
+      signal: new AbortController().signal,
+      onCredential(token, nonce) {
+        assert.equal(createHash("sha256").update(nonce).digest("hex"), hashed);
+        assert.ok(!buttons.includes(nonce));
+        calls.push([name, token]);
+      },
+      onUnavailable() { calls.push([name, "unavailable"]); },
+    });
+  }
+  assert.equal(buttons.length, 2);
+  assert.notEqual(buttons[0], buttons[1]);
+  for (const state of buttons) {
+    assert.match(state, /^[a-f0-9]{32}$/);
+    assert.notEqual(state, hashed);
+  }
+  receive({ state: buttons[1], credential: "fixture" });
+  receive({ state: buttons[0], credential: "repeat" });
+  assert.deepEqual(calls, [["home", "unavailable"], ["notes", "fixture"]]);
+});
+
 test("Google gets a SHA-256 nonce and Supabase gets its unique raw value", async () => {
   const a = await createGoogleNonce();
   const b = await createGoogleNonce();
