@@ -1,0 +1,13 @@
+.panel { display: grid; gap: 14px; }
+.heading { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.heading h2, .panel h3, .panel p { margin: 0; }
+.heading label, .search { display: grid; gap: 6px; }
+.heading input, .search input { width: 100%; min-width: 0; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.selected, .candidates { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
+.candidates { max-height: 440px; overflow-y: auto; }
+.selected li, .candidates li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.selected li span, .candidates li span { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.selected small, .candidates small { opacity: .75; }
+.selected button, .candidates button { flex: none; min-height: 40px; }
+.error { color: var(--danger, #b42318); }

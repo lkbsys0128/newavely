@@ -219,8 +219,9 @@ test("ministry shortcuts and legacy prep links preserve team access and the sele
   items = getVisibleNavItems("welcome", [], false, ["welcome"]);
   const view = load(renderToStaticMarkup(await visit("welcome", "2027-01-03")));
   assert.equal(view("h1").text(), "웰컴팀");
+  assert.equal(view('a[href="/new-family#new-family-graduates"]').text(), "이번달 수료자");
   assert.deepEqual(view("main a").map((_, link) => view(link).attr("href")).get(), [
-    "/new-family", "/attendance?focus=extras#attendance-extra-entry",
+    "/new-family", "/new-family#new-family-graduates", "/attendance?focus=extras#attendance-extra-entry",
   ]);
 });
 

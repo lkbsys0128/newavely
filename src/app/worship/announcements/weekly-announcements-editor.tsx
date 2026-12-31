@@ -10,12 +10,14 @@ import type { AnnouncementRow, AnnouncementTemplate, ArchivedAnnouncement, WeekA
 import { mergeAnnouncementTemplates, type AnnouncementArchive } from "@/lib/announcement-template-library";
 import { approvedAnnouncementShareText } from "@/lib/content-share-text";
 import { announcementAudio } from "@/lib/announcement-audio";
-import { announcementPhases, announcementPositions, announcementWorkspaceHref, placeAnnouncement } from "@/lib/announcements";
+import { announcementRow, announcementPhases, announcementPositions, announcementWorkspaceHref, placeAnnouncement } from "@/lib/announcements";
 import { announcementSourceUrl } from "@/lib/bulletin-announcements";
 import { isSunday, shiftWeek } from "@/lib/weekly-worship";
 import type { MessageKey } from "@/lib/i18n";
 import { useLanguage } from "@/components/language-provider";
 import { editWeeklyAnnouncements, searchAnnouncementTemplates } from "./actions";
+import { isGraduationTitle, withGraduationNames } from "@/lib/new-family-graduates";
+import { readAnnouncementGraduates } from "./graduation-action";
 import { AnnouncementFields, emptyAnnouncement, phaseLabels } from "./announcement-fields";
 import { ApprovedSlides } from "./approved-slides";
 import { AnnouncementListEntry } from "./announcement-list-entry";
@@ -58,6 +60,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
   const [archiveError,setArchiveError]=useState(false);
   const [selectedArchive,setSelectedArchive]=useState<ArchivedAnnouncement>();
   const [archiveReviewed,setArchiveReviewed]=useState(false);
+  const [graduatesLoaded,setGraduatesLoaded]=useState(false);
   const [index,setIndex]=useState(0);
   const [row,setRow]=useState<AnnouncementRow>(emptyAnnouncement);
   const [selectedPosition,setSelectedPosition]=useState<number>();
@@ -81,6 +84,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
   const templatesHref = preview?.templatesHref ?? `/worship/announcements/templates?date=${day}`;
   const date=new Intl.DateTimeFormat(locale,{year:"numeric",month:"long",day:"numeric",weekday:locale==="ko"?undefined:"short",timeZone:"UTC"}).format(new Date(day+"T12:00:00Z"))+(locale==="ko"?" 주일":"");
   const adding=index===rows.length;
+  const graduationIndex=rows.findIndex(item=>isGraduationTitle(item.title));
   const choices=mergeAnnouncementTemplates(templates ?? [], editor ? archive : undefined, appliedQuery);
   const converted=week.source!=="app";
   const changed=panel==="edit" && (adding || converted || position!==index || JSON.stringify(row)!==JSON.stringify(rows[index]));
@@ -98,7 +102,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
     setMessage(undefined); setError(undefined);
     setIndex(at); setSelectedPosition(undefined); setRow(rows[at] ?? emptyAnnouncement);
     setQuery(""); setAppliedQuery(""); setTemplates(undefined);
-    setSelectedArchive(undefined); setArchiveReviewed(false);
+    setSelectedArchive(undefined); setArchiveReviewed(false); setGraduatesLoaded(false);
     setPanel(next);
     dialog.current?.showModal();
     requestAnimationFrame(()=>{
@@ -131,6 +135,28 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
       } catch {handleError("adsOperationFailed");}
       finally {running.current=false;}
     });
+  }
+
+  function loadGraduates(draft: AnnouncementRow) {
+    if (running.current || !editor || preview || (draft.title.trim() && !isGraduationTitle(draft.title))) return;
+    running.current=true; setError(undefined); setGraduatesLoaded(false);
+    start(async()=>{
+      try {
+        const result=await readAnnouncementGraduates(day);
+        if ("error" in result) {handleError(result.error);return;}
+        if (!result.names.length) {handleError("adsGraduatesEmpty");return;}
+        const next=announcementRow.safeParse(withGraduationNames(draft,result.names));
+        if (!next.success) {handleError("adsInvalid");return;}
+        setRow(next.data); setSelectedPosition(undefined); setGraduatesLoaded(true);
+      } catch {handleError("adsOperationFailed");}
+      finally {running.current=false;}
+    });
+  }
+
+  function openGraduates() {
+    const at=graduationIndex<0?rows.length:graduationIndex;
+    open("edit",at);
+    loadGraduates(rows[at]??emptyAnnouncement);
   }
 
   function loadTemplates() {
@@ -240,6 +266,10 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
       </div>
       <div className={css.toolbar}>
         <span className={css.meta}>{t("adsSource")} · {t(source)}</span>
+        {editor && !preview && <button type="button" className={ui.textAction}
+          disabled={graduationIndex<0 && rows.length>=50} onClick={openGraduates}>
+          {t("adsImportGraduates")}
+        </button>}
         {(!preview || (canImport && rows.length > 0) || (editor && week.source === "sheet")) && <details className={css.tools}>
           <summary className={ui.textAction}>{t("adsSheetTools")}<ChevronDown size={16} aria-hidden /></summary>
           <div>
@@ -324,7 +354,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
                 {templates && choices.length===0 && <p>{t("adsNoTemplates")}</p>}
                 <div className={css.pickerList}>
                   {templates && choices.map(choice=><button type="button" className={`${ui.textAction} ${css.templateChoice}`} key={choice.key} disabled={pending} onClick={e=>{
-                    changeRow({...choice.row}); setSelectedArchive(choice.source==="archive" ? choice.original : undefined); setArchiveReviewed(false);
+                    changeRow({...choice.row}); setGraduatesLoaded(false); setSelectedArchive(choice.source==="archive" ? choice.original : undefined); setArchiveReviewed(false);
                     const picker=e.currentTarget.closest("details");
                     picker?.removeAttribute("open"); picker?.querySelector("summary")?.focus();
                   }}><span>{choice.row.title}</span><small>{[t(choice.source==="saved" ? "adsSavedTemplates" : "adsHistory"), choice.row.category,
@@ -335,6 +365,12 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
                 {selectedArchive && <div className={css.meta}>
                   <p>{t("adsArchiveHint")}</p>
                   {(selectedArchive.dates.some(Boolean) || selectedArchive.originalLink) && <p>{t("adsArchiveOriginal")} · {[...selectedArchive.dates, selectedArchive.originalLink].filter(Boolean).join(" · ")}</p>}
+                </div>}
+                {!preview && editor && (!row.title.trim() || isGraduationTitle(row.title)) && <div>
+                  <button type="button" className={ui.textAction} disabled={pending} onClick={()=>loadGraduates(row)}>
+                    {t("adsImportGraduates")} · {day.slice(0,7)}
+                  </button>
+                  {graduatesLoaded && <p className={css.meta} role="status">{t("adsGraduatesReview")}</p>}
                 </div>}
                 <AnnouncementFields row={row} disabled={pending} change={changeRow}/>
                 {selectedArchive && <label className={css.archiveReviewed}>
