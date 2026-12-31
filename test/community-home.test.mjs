@@ -175,7 +175,7 @@ test("the registered home uses a shared read-only view and moves role tools to o
   assert.match(nav, /s.eligible && s.state === "open" && !s.confirmed/);
 });
 
-test("member home separates the Seattle date, edition and linked priority notices before the existing widgets", () => {
+test("member home keeps the date and bulletin first and places linked news between widgets", () => {
   let locale = "ko";
   const getModule = appModuleLoader({ mocks: {
     "next/navigation": { usePathname: () => "/", useRouter: () => ({}) },
@@ -210,6 +210,10 @@ test("member home separates the Seattle date, edition and linked priority notice
   assert.equal(home('a[href^="/bulletin#news?"] time').text(), "1월 3일 마감");
   assert.deepEqual(home('main a[href^="/bulletin#news?"]').map((_, el) => home(el).attr("href")).get(),
     ["/bulletin#news?day=2026-12-27&id=a", "/bulletin#news?day=2026-12-27&id=b"]);
+  const links = home("main a").map((_, el) => home(el).attr("href")).get();
+  assert.ok(links.indexOf("/bulletin") < links.indexOf("/calendar"));
+  assert.ok(links.indexOf("/calendar") < links.indexOf("/bulletin#news"));
+  assert.ok(links.indexOf("/bulletin#news") < links.indexOf("/prayer"));
   assert.equal(home("#home-agenda-title").length, 1);
   assert.equal(home("#dashboard-recent-notes").length, 1);
   const event = { id: "one", date: "2026-12-27", title, time: "14:00" };

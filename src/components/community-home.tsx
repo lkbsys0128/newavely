@@ -78,7 +78,6 @@ export function CommunityHome({
         </SeasonalGreeting>
         <WidgetSettings {...settings} />
       </header>
-      {edition && announcements.length > 0 && <WeeklyWave day={edition.date} items={announcements} bulletinHref={bulletinHref} />}
       <div className={styles.spotlight}>
         <Link className={styles.edition} href={bulletinHref} prefetch={false}>
           <WaveLine />
@@ -122,6 +121,8 @@ export function CommunityHome({
 
       <MinistryWidgets teams={activeTeams} attendance={activeAttendance} />
       {visible("birthdays") && <div className={styles.birthdays}><DashboardBirthdays data={birthdays} compactOnMobile /></div>}
+
+      {edition && announcements.length > 0 && <WeeklyWave day={edition.date} items={announcements} bulletinHref={bulletinHref} />}
 
       {visible("shortcuts") && <nav className={styles.shortcuts} aria-label={t("navQuickLinks")}>
         <Link href="/prayer" prefetch={false}><HandHeart size={19} aria-hidden="true" />{t("prayer")}<ChevronRight size={17} aria-hidden="true" /></Link>

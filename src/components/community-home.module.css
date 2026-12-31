@@ -4,8 +4,8 @@
   grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
   grid-template-areas:
     "heading heading"
-    "news news"
     "edition agenda"
+    "news news"
     "ministry ministry"
     "shortcuts shortcuts"
     "community birthdays";
@@ -500,9 +500,9 @@
   .home {
     grid-template-areas:
       "heading heading"
-      "news news"
       "edition agenda"
       "shortcuts agenda"
+      "news news"
       "ministry ministry"
       "community birthdays";
   }
@@ -524,10 +524,10 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-areas:
       "heading heading"
-      "news news"
       "edition edition"
       "ministry ministry"
       "agenda birthdays"
+      "news news"
       "shortcuts shortcuts"
       "community community";
     column-gap: 10px;
