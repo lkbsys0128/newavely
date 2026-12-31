@@ -6,9 +6,9 @@
 
 ## 역할 체험 환경
 
-`main` 검사와 운영 배포 성공 후 `Sync role lab`이 해당 버전의 공개 기능 상태와 테스트 DB 마이그레이션·정책을 확인하고 동일한 코드를 역할 체험 Preview로 배포합니다. 현재 `MEMBER_EXPERIENCE_ENABLED`의 켜짐·꺼짐만 자동 반영합니다. 운영 DB·인증 정보·외부 API 설정은 복사하지 않습니다. [동기화와 새 환경변수 분류](docs/role-lab.md#automatic-sync-after-merge)
+`Validate` CI와 일반 Vercel Preview는 운영 배포 검증만 수행합니다. 머지 후 역할 체험 환경은 자동 동기화하지 않습니다. 필요할 때만 운영 배포와 main push CI 통과를 확인하고 `Sync role lab`을 main에서 수동 실행하세요. 기존 체험 환경은 마지막 동기화 상태로 유지되며 운영 DB·인증 정보·외부 API 설정은 복사하지 않습니다. [동기화와 새 환경변수 분류](docs/role-lab.md#automatic-sync-after-merge)
 
-GitHub Actions 전용 Secret `ROLE_LAB_DB_URL`에는 테스트 프로젝트 Session pooler(5432) 주소만 등록합니다. Vercel이나 클라이언트에는 설정하지 않습니다. PR에서 SQL을 먼저 검사하며 열·인덱스 추가, RLS를 켜는 새 테이블, 제한된 호출자 권한 함수는 머지 후 테스트 DB에 자동 적용합니다. 삭제·권한 변경 등은 머지 전에 검토한 파일만 Actions 변수 `ROLE_LAB_SQL_APPROVALS`로 승인합니다. 운영 DB는 자동 적용 대상이 아닙니다. [적용 범위 및 재실행](docs/role-lab.md#test-database-migrations)
+운영 PR은 번호 연속성, 기존 SQL 이력 불변, migration guard 및 트랜잭션 경계를 검사합니다. 운영 DB에 SQL을 자동 적용하지 않습니다. 역할 체험을 수동 동기화할 때에만 테스트 프로젝트의 GitHub Actions Secret `ROLE_LAB_DB_URL`(Session pooler 5432)과 `ROLE_LAB_SQL_APPROVALS`를 사용합니다. 위험 SQL은 테스트 DB 실행 전 정확한 파일 해시로 승인해야 하며 기존 동기화의 보호 정책을 유지합니다. [적용 범위 및 재실행](docs/role-lab.md#test-database-migrations)
 
 자동 정리는 전용 GitHub App과 저장소 Actions Secret `ROLE_LAB_APP_PRIVATE_KEY`를 사용합니다. 역할 체험 배포 검증 후 필요할 때만 설치 토큰을 발급해 이번 변경에 추가되고 테스트 DB 이력까지 일치하는 임시 승인만 제거합니다. 인증 실패 시 승인을 유지하며 개인 토큰으로 대체하지 않습니다. Vercel 환경변수는 필요 없습니다. [설정과 재시도](docs/role-lab.md#temporary-approval-cleanup)
 

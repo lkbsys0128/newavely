@@ -49,14 +49,25 @@ function fixture({ current = old, heads = [sha], drift = false, status = "ahead"
 
 test("sync only follows validated main and isolates variable cleanup credentials", () => {
   const yaml = readFileSync(new URL("../.github/workflows/sync-role-lab.yml", import.meta.url), "utf8");
-  assert.match(yaml, /workflow_run:\s+workflows: \[Validate\]\s+types: \[completed\]\s+branches: \[main\]/);
-  for (const condition of ["head_repository.full_name == github.repository", "event == 'push'",
-    "head_branch == 'main'", "conclusion == 'success'", "path == '.github\/workflows\/validate.yml'"]) {
-    assert.ok(yaml.includes("github.event.workflow_run." + condition));
+  assert.match(yaml, /on:\s+workflow_dispatch:/);
+  assert.doesNotMatch(yaml, /workflow_run:|schedule:|push:|pull_request:/);
+  const [gate, reviewAndSync] = yaml.split("\n  review:\n");
+  for (const condition of ["github.repository == 'lkbsys0128/newavely'",
+    "github.event_name == 'workflow_dispatch'", "github.ref == 'refs/heads/main'"]) {
+    assert.ok(gate.includes(condition));
   }
+  assert.match(gate, /actions: read/);
+  assert.match(gate, /git\/ref\/heads\/main/);
+  assert.match(gate, /actions\/workflows\/validate.yml\/runs/);
+  for (const condition of ['.head_repository.full_name', '.head_sha', '.head_branch == "main"',
+    '.event == "push"', '.path == ".github/workflows/validate.yml"', '.status == "completed"', '.conclusion == "success"']) {
+    assert.ok(gate.includes(condition));
+  }
+  assert.doesNotMatch(gate, /secrets\.|contents: write/);
+  assert.match(reviewAndSync, /needs: gate/);
   assert.match(yaml, /actions\/checkout@[a-f0-9]{40}/);
   assert.match(yaml, /persist-credentials: false/);
-  assert.match(yaml, /ref: \$\{\{ github.event.workflow_run.head_sha \}\}/);
+  assert.match(yaml, /ref: \$\{\{ github.sha \}\}/);
   const [publish, app] = yaml.split("- name: Mint role lab installation token");
   const [mint, rest] = app.split("- name: Check role lab token repository scope");
   const [scope, cleanup] = rest.split("- name: Retire verified temporary SQL approvals");
@@ -74,17 +85,18 @@ test("sync only follows validated main and isolates variable cleanup credentials
   assert.doesNotMatch(cleanup, /GH_TOKEN|ROLE_LAB_DB_URL|ROLE_LAB_SQL_APPROVALS/);
   assert.match(cleanup, /run: node scripts\/cleanup-role-lab-approvals\.mjs/);
   assert.doesNotMatch(yaml, /SUPABASE_DB_URL|pull_request|download-artifact|write-all/);
-  const [review, sync] = yaml.split("\n  sync:\n");
+  const [review, sync] = reviewAndSync.split("\n  sync:\n");
   assert.doesNotMatch(review, /secrets\.|GH_TOKEN|contents: write/);
   assert.match(review, /npm ci --ignore-scripts --no-audit/);
   assert.match(review, /run: node scripts\/role-lab-review.mjs/);
   assert.match(sync, /needs: review/);
   assert.match(sync, /ROLE_LAB_AUTO_APPROVALS: \$\{\{ needs.review.outputs.approved \}\}/);
   assert.doesNotMatch(sync, /npm |role-lab-review\.mjs/);
-  for (const job of [review, sync]) assert.ok(job.includes("ref: ${{ github.event.workflow_run.head_sha }}"));
+  for (const job of [review, sync]) assert.ok(job.includes("ref: ${{ github.sha }}"));
   const validate = readFileSync(new URL("../.github/workflows/validate.yml", import.meta.url), "utf8");
-  assert.match(validate, /LAB_PR_BASE: \$\{\{ steps\.merge_base\.outputs\.base \}\}/);
-  assert.match(validate, /run: node scripts\/role-lab-review.mjs/);
+  assert.match(validate, /MIGRATION_PR_BASE: \$\{\{ steps\.merge_base\.outputs\.base \}\}/);
+  assert.match(validate, /run: node scripts\/production-migration-review.mjs/);
+  assert.doesNotMatch(validate, /ROLE_LAB_SQL_APPROVALS|role-lab-review\.mjs|ROLE_LAB_DB_URL/);
 });
 
 test("only a verified mirror exposes the matching transition, including deployment retries", async () => {
