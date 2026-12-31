@@ -780,6 +780,7 @@ function getCustomFieldString(member: Member, key: string) {
   return typeof value === "string" || typeof value === "number" ? String(value).trim() : "";
 }
 
+const sundayWorshipTime = "14:00";
 const calendarEventTypeLabels: Record<CalendarEvent["eventType"], MessageKey> = {
   event: "calendarEventKind",
   meeting: "calendarMeetingKind",
@@ -850,14 +851,16 @@ export function CalendarPageContent({
       }
 
       const dayEvents = communityEvents.filter((event) => event.eventDate === day.dateKey);
-      if (day.date.getDay() === 0 && !dayEvents.some(event => event.isSundayWorship)) {
+      const isSunday = day.date.getDay() === 0;
+      if (isSunday && !dayEvents.some(event => event.isSundayWorship)) {
         const worshipEvent = worshipEventsByDate.get(day.dateKey);
         addCalendarEvent(nextMap, {
           id: "worship-" + day.dateKey,
           dateKey: day.dateKey,
           type: "worship",
           title: t("calendarSundayWorship"),
-          meta: t(worshipEvent ? "calendarAttendanceLinked" : "calendarWorshipPlanned"),
+          time: sundayWorshipTime,
+          meta: [formatClockTime(sundayWorshipTime, locale), t(worshipEvent ? "calendarAttendanceLinked" : "calendarWorshipPlanned")].join(" · "),
           href: worshipEvent && canFollowAdminLinks ? "/attendance?eventId=" + worshipEvent.id : canFollowAdminLinks ? "/attendance#event-setup" : undefined,
           isPlanned: !worshipEvent,
         });
@@ -865,17 +868,20 @@ export function CalendarPageContent({
 
       for (const event of dayEvents) {
         const source = event.bulletin ? t("calendarBulletinSource") : t(calendarEventTypeLabels[event.manual!.eventType]);
+        const worship = isSunday && event.isSundayWorship;
+        const time = event.time || (worship ? sundayWorshipTime : "");
+        const allDay = event.allDay && !worship;
         addCalendarEvent(nextMap, {
           id: "calendar-" + event.id,
           dateKey: event.eventDate,
           type: "custom",
-          title: event.title,
-          meta: [event.allDay ? t("sermonAllDay") : formatClockTime(event.time, locale), source].filter(Boolean).join(" · "),
+          title: worship ? t("calendarSundayWorship") : event.title,
+          meta: [allDay ? t("sermonAllDay") : formatClockTime(time, locale), source].filter(Boolean).join(" · "),
           sourceEvent: event.manual,
           // A manual event may start with the same time that now appears in its heading.
           description: event.manual && event.time && event.description.startsWith(event.time)
             ? event.description.replace(/^\d{2}:\d{2}(?:\s*·\s*|\s*\n|\s*$)/, "") : event.description,
-          time: event.allDay ? "00:00" : event.time,
+          time: allDay ? "00:00" : time,
           bulletin: event.bulletin,
           externalUrl: event.url,
         });
