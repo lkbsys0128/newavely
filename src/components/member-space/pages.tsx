@@ -3,7 +3,7 @@
 import { useLanguage } from "../language-provider";
 import { noteArchivePath, type Actor, type NoteHistoryKind, type Viewer } from "@/lib/member-space";
 import Link from "next/link";
-import { CalendarCheck, CalendarDays, CircleUserRound, HandHeart, Link2, NotebookTabs, UsersRound } from "lucide-react";
+import { CalendarCheck, CalendarDays, CalendarSync, CircleUserRound, HandHeart, Link2, NotebookTabs, UsersRound } from "lucide-react";
 import type { HomeEvent } from "@/lib/community-home";
 import { formatClockTime } from "@/lib/clock-time";
 import { CollectionHeading } from "../collection-heading";
@@ -13,6 +13,7 @@ import { Archive } from "./notes";
 import { PrayerAttendance } from "./prayer-attendance";
 import { SharedPrayerPage } from "./prayer-history";
 import { Gatherings, SundayWorship } from "./gatherings";
+import { Rotations } from "./rotations";
 import { Visits } from "./visits";
 
 const records = [
@@ -65,6 +66,7 @@ export function SpacePage({
   const path =
     view === "community"
       ? "/community" + (attendance ? "?attendance=" + attendance : session ? "?session=" + session : prayer ? "?prayer=" + prayer : kind ? "?kind=" + kind : "")
+      : view === "rotations" && kind ? "/space/rotations?kind=" + kind
       : view === "notes" ? noteArchivePath(noteKind) : "/space" + (view ? "/" + view : "");
   return (
     <main className="main-content mx" lang={locale}>
@@ -87,6 +89,8 @@ export function SpacePage({
             <Visits actor={actor} />
           ) : communityHub ? (
             <CommunityHub key={kind || "overview"} actor={actor} initialWorshipOpen={kind === "worship"} overview={overview} />
+          ) : view === "rotations" ? (
+            <Rotations key={kind} initial={kind} />
           ) : view === "prayers" ? (
             <SharedPrayerPage actor={actor} />
           ) : view === "community" ? (
@@ -103,6 +107,10 @@ export function SpacePage({
                   <WaveLine />
                 </Link>
                 <Tiles items={records} />
+                <Link href="/space/rotations" prefetch={false} data-tone="mint" style={{gridColumn:"1 / -1"}}>
+                  <CalendarSync size={23} aria-hidden /><strong>{t("mxRotations")}</strong>
+                  <small>{t("prayerRotation")} · {t("qtRotation")}</small>
+                </Link>
               </nav>
             </Archive>
           )

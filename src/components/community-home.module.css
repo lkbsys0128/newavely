@@ -5,6 +5,7 @@
   grid-template-areas:
     "heading heading"
     "edition agenda"
+    "news news"
     "ministry ministry"
     "shortcuts shortcuts"
     "community birthdays";
@@ -219,6 +220,20 @@
 }
 .ministry h2 svg { color: var(--accent-3); flex: none; }
 .ministry h2 svg:last-child { margin-inline-start: auto; color: var(--muted); }
+.ministry a.rotation {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+}
+.rotation span { display: grid; gap: 3px; }
+.rotation small { font-size: .75rem; color: var(--secondary-ink); }
+.rotation strong { font-size: .95rem; font-weight: var(--font-weight-ui); }
+.rotation span:first-child strong { color: var(--highlight-ink); }
+.rotation > small { border-top: 1px solid var(--line); padding-top: 8px; }
+@container (min-width: 300px) {
+  .ministry a.rotation { grid-template-columns: 1fr 1fr; }
+  .rotation > small { grid-column: 1 / -1; }
+}
 .ministry nav div a + a { border-top: 1px solid var(--line); }
 .ministry a:hover { color: var(--highlight-ink); text-decoration: underline; }
 @container (min-width: 245px) {
@@ -294,30 +309,6 @@
   overflow-wrap: anywhere;
 }
 
-.announcements { margin-block-start: 5px; }
-.announcements li + li { border-top: 1px solid var(--line); }
-
-.announcements a {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0 10px;
-  min-height: 44px;
-  padding: 8px;
-  margin-inline: -6px;
-  border-radius: 8px;
-  color: var(--ink);
-  font-size: .875rem;
-  line-height: 1.45;
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-
-.announcements a:is(:hover, :active) { background: var(--interaction-hover); }
-.announcements svg, .announcements time { color: var(--highlight-ink); }
-.announcements time { font-size: .75rem; font-weight: var(--font-weight-ui); }
-.announcements strong:last-child { grid-column: 2 / -1; }
-
 .home a:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
@@ -392,8 +383,7 @@
   text-decoration: underline;
 }
 
-.eventList,
-.announcements ul {
+.eventList {
   display: grid;
   margin: 0;
   padding: 0;
@@ -438,8 +428,7 @@
 }
 
 .eventText strong,
-.eventDate strong,
-.announcements li strong {
+.eventDate strong {
   font-weight: var(--font-weight-ui);
 }
 
@@ -527,6 +516,7 @@
       "heading heading"
       "edition agenda"
       "shortcuts agenda"
+      "news news"
       "ministry ministry"
       "community birthdays";
   }
@@ -551,13 +541,13 @@
       "edition edition"
       "ministry ministry"
       "agenda birthdays"
+      "news news"
       "shortcuts shortcuts"
       "community community";
     column-gap: 10px;
   }
 
   .spotlight { margin-block-end: 16px; }
-  .spotlight:has(.announcements) { margin-block-end: 8px; }
   .shortcuts { margin-block: 15px calc(22px + var(--landscape-height, 0px)); }
   .ministry { margin-block: 0 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .ministry nav:last-child:nth-child(odd) { grid-column: 1 / -1; }

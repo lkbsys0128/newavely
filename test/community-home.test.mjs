@@ -175,7 +175,7 @@ test("the registered home uses a shared read-only view and moves role tools to o
   assert.match(nav, /s.eligible && s.state === "open" && !s.confirmed/);
 });
 
-test("member home separates the Seattle date, edition and linked priority notices before the existing widgets", () => {
+test("member home keeps the date and bulletin first and places linked news between widgets", () => {
   let locale = "ko";
   const getModule = appModuleLoader({ mocks: {
     "next/navigation": { usePathname: () => "/", useRouter: () => ({}) },
@@ -189,8 +189,8 @@ test("member home separates the Seattle date, edition and linked priority notice
     edition: { date: "2026-12-27", title: { ko: "빛", en: "Light" } }, editionState: "ready",
     notes: [], birthdays: { month: 12, members: [] }, events: [], showCommunity: true,
     announcements: [
-      { id: "a", title, status: "deadline", deadline: "2027-01-03" },
-      { id: "b", title: { ko: "예배 일정", en: "Services" }, status: "important" },
+      { id: "a", title, theme:"trip", status: "deadline", deadline: "2027-01-03" },
+      { id: "b", theme:"night", title: { ko: "예배 일정", en: "Services" }, status: "important" },
     ], ...props,
   })));
   const home = render();
@@ -206,10 +206,14 @@ test("member home separates the Seattle date, edition and linked priority notice
   assert.equal(newYear("h1 time").attr("datetime"), "2027-01-01");
   assert.equal(home('a[href="/bulletin"] time').attr("datetime"), "2026-12-27");
   assert.equal(home('a[href="/bulletin"] h2').text(), "빛");
-  assert.equal(home('a[href="/bulletin#news"]').length, 2);
-  assert.equal(home('a[href="/bulletin#news"] time').text(), "1월 3일 마감");
-  assert.deepEqual(home("main a").slice(0, 3).map((_, el) => home(el).attr("href")).get(),
-    ["/bulletin", "/bulletin#news", "/bulletin#news"]);
+  assert.equal(home('a[href="/bulletin#news"]').length, 1);
+  assert.equal(home('a[href^="/bulletin#news?"] time').text(), "1월 3일 마감");
+  assert.deepEqual(home('main a[href^="/bulletin#news?"]').map((_, el) => home(el).attr("href")).get(),
+    ["/bulletin#news?day=2026-12-27&id=a", "/bulletin#news?day=2026-12-27&id=b"]);
+  const links = home("main a").map((_, el) => home(el).attr("href")).get();
+  assert.ok(links.indexOf("/bulletin") < links.indexOf("/calendar"));
+  assert.ok(links.indexOf("/calendar") < links.indexOf("/bulletin#news"));
+  assert.ok(links.indexOf("/bulletin#news") < links.indexOf("/prayer"));
   assert.equal(home("#home-agenda-title").length, 1);
   assert.equal(home("#dashboard-recent-notes").length, 1);
   const event = { id: "one", date: "2026-12-27", title, time: "14:00" };
@@ -231,11 +235,11 @@ test("member home separates the Seattle date, edition and linked priority notice
     assert.equal(toggle.attr("aria-expanded"), "true");
   }
   locale = "en";
-  const en = render({ announcements: [{ id: "a", title, status: "today", deadline: "2026-12-25" }] });
+  const en = render({ announcements: [{ id: "a", title, theme:"trip", status: "today", deadline: "2026-12-25" }] });
   assert.equal(render({ events: [event] })("#home-events small").text(), "2 PM");
   assert.deepEqual(dateParts(en), ["12.25", "Dec 25", "Friday"]);
   assert.equal(en("h1 time").attr("aria-label"), "Friday, December 25, 2026");
-  assert.equal(en('a[href="/bulletin#news"] time').text(), "Due today");
+  assert.equal(en('a[href^="/bulletin#news?"] time').text(), "Due today");
   assert.equal(en('a[href="/bulletin"] h2').text(), "Light");
   const empty = render({ edition: null, editionState: "empty", announcements: [] });
   assert.equal(empty('a[href="/bulletin#news"]').length, 0);
@@ -360,7 +364,7 @@ test("home uses current published content, limits priority news, and merges upco
   assert.equal(bulletin.title.en, "Published sermon");
   assert.doesNotMatch(JSON.stringify(bulletin), /Private marker|Draft marker/);
   assert.equal(projectHomeBulletin({...snapshot, published:false}), null);
-  assert.deepEqual(Array.from(homeAnnouncements(bulletin,"2027-01-31"), event=>event.id), ["now","important"]);
+  assert.deepEqual(Array.from(homeAnnouncements(bulletin,"2027-01-31"), event=>event.id), ["now","important","third"]);
   assert.deepEqual(Array.from(homeAnnouncements(bulletin,"2027-02-01"), event=>event.id), ["important","third"]);
   const events = homeUpcomingEvents([
     {id:"past",eventDate:"2027-01-30",title:"지난 일정",description:""},
@@ -495,4 +499,37 @@ test("only the registered community overview loads the bounded calendar and toda
   assert.equal((await readPage()).worshipTime, undefined);
   assert.equal(calendarReads, 1);
   assert.equal(bulletinReads, 1);
+});
+
+test("the weekly lead follows live priority and linked upcoming dates without exporting bodies or private fields",()=>{
+  const getModule=appModuleLoader({globals:{crypto:globalThis.crypto}});
+  const {emptyBulletinContent,newBulletinRow}=getModule("src/lib/bulletin-content.ts");
+  const {projectHomeBulletin,homeAnnouncements}=getModule("src/lib/community-home.ts");
+  const content=emptyBulletinContent();
+  const day="2026-12-27";
+  const data={event_date:day,published:true,content};
+  const row=(id,title,fields={})=>({...newBulletinRow(title),id,body:"Private marker",...fields});
+  const announcements=content.sections.find(s=>s.title==="광고");
+  const calendar=content.sections.find(s=>s.title==="캘린더");
+  announcements.rows=[
+    row("linked","겨울 수련회"),row("text","새벽기도",{body:"1월 7일 본당"}),
+    row("ended","지난 행사",{body:"12월 28일"}),
+    row("expired","지난 마감",{announcementPriority:"deadline",deadlineDate:"2026-12-30"}),
+    row("later","봄 행사",{body:"3월 13일"}),row("soon","봉사자 모집",{announcementPriority:"deadline",deadlineDate:"2027-01-01"}),
+    row("cancel","모임 취소",{body:"1월 4일 모임은 취소되었어요."}),
+  ];
+  calendar.rows=["2027-01-04","2027-01-03"].map((date,i)=>row("cal"+i,"겨울 수련회",{
+    schedule:{date,time:"15:30",allDay:false,sourceId:"linked"},
+  }));
+  const stories=()=>homeAnnouncements(projectHomeBulletin(data),"2026-12-31");
+  assert.deepEqual(Array.from(stories(),item=>item.id),["soon","linked","text"]);
+  assert.equal(stories()[1].theme,"trip");
+  assert.equal(stories()[1].eventDate,"2027-01-03");
+  assert.equal(stories()[1].time,"15:30");
+  assert.doesNotMatch(JSON.stringify(stories()),/Private marker|본당/);
+  announcements.visible=false;
+  assert.equal(stories().length,0);
+  announcements.visible=true;
+  data.published=false;
+  assert.equal(stories().length,0);
 });

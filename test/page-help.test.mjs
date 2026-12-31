@@ -23,7 +23,7 @@ test("every app page and team has concise bilingual help, separate from onboardi
     .filter(file => /(^|\/)page\.tsx$/.test(file) && !file.startsWith("design-preview/"))
     .map(file => ("/" + file).replace(/\/page\.tsx$/, "").replace("/[[...page]]", "")
       .replace("[id]", "private-id").replace("[date]", "2026-12-27").replace("[team]", "music") || "/");
-  routes.push("/space/notes", "/space/prayers", "/space/attendance", ...worshipTeamIds.flatMap(team =>
+  routes.push("/space/notes", "/space/prayers", "/space/rotations", "/space/attendance", ...worshipTeamIds.flatMap(team =>
     ["/worship/teams/" + team, "/ministry/" + team]));
   for (const path of routes) {
     const topic = help(path, owner);

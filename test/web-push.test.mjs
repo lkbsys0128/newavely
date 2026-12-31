@@ -4,6 +4,8 @@ import test from "node:test";
 import vm from "node:vm";
 import { PGlite } from "@electric-sql/pglite";
 import { appModuleLoader } from "./helpers/load-app-module.mjs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");
 test("push delivery rechecks recipients, preferences, sessions, leases and expiry", { timeout: 90000 }, async () => {
@@ -160,7 +162,7 @@ test("device and cron routes enforce origin, authenticated identity, endpoint re
   assert.equal((await post(undefined,"https://other.invalid")).status,403);
   for(const url of ["http://127.0.0.1/", "https://fcm.googleapis.com@evil.test/x","https://web.push.apple.com.evil.test/ab"])
     assert.equal((await post(url)).status,400);
-  assert.deepEqual(await (await post()).json(),{enabled:true,publicKey:pair.publicKey});
+  assert.deepEqual(await (await post()).json(),{enabled:true,musicAvailable:false,publicKey:pair.publicKey});
   const cron = authorization=>GET(new Request(origin,{headers:{authorization}}));
   assert.equal((await cron("Bearer nope")).status,401);
   env.ROLE_LAB_ENABLED="true";
@@ -171,4 +173,109 @@ test("device and cron routes enforce origin, authenticated identity, endpoint re
   assert.deepEqual(await (await cron("Bearer test")).json(),{checked:4,accepted:1,failed:1});
   assert.equal(sent.length,3);
   assert.deepEqual(results.map(r=>r.result),["accepted","expired","retry","expired"]);
+});
+
+
+test("device options use confirmed self assignments only when push is enabled and fail closed", async () => {
+  const pair = {publicKey:"B"+"A".repeat(86),privateKey:"x".repeat(43)};
+  const env = {VERCEL_ENV:"production",CRON_SECRET:"test",SUPABASE_SERVICE_ROLE_KEY:"test",WEB_PUSH_VAPID:JSON.stringify(pair)};
+  const subscription = {endpoint:"https://fcm.googleapis.com/fcm/send/a:b-2",keys:{p256dh:pair.publicKey,auth:"x".repeat(22)}};
+  let claims = {sub:"self-account",session_id:"self-session"};
+  let device = {enabled:true,groups:true,music:false};
+  let assignments = [];
+  let fail = false, deviceError = false;
+  let lookups = 0, deviceCalls = 0;
+  const userClient = {
+    auth:{getClaims:async()=>({data:{claims}})},
+    rpc:(name,...args)=>{
+      assert.equal(name,"worship_team_assignments");
+      assert.deepEqual(args,[], "must not request another member's assignments");
+      lookups++;
+      return {abortSignal:async signal=>{
+        assert.ok(signal);
+        if(fail) throw Error("assignment lookup unavailable");
+        return assignments instanceof Error ? {error:assignments,data:null} : {data:assignments,error:null};
+      }};
+    }
+  };
+  const load = appModuleLoader({globals:{process:{env},Buffer},mocks:{
+    "@/lib/supabase/server":{createClient:()=>userClient},
+    "@/lib/supabase/service-role":{createServiceRoleClient:()=>({rpc:async (name,args)=>{
+      assert.equal(name,"web_push_device");
+      assert.equal(args.p_account,"self-account");
+      assert.equal(args.p_session,"self-session");
+      deviceCalls++;
+      if(deviceError)return {error:Error("not registered")};
+      if(args.p_action==="settings") {
+        assert.equal(args.p_music,false,"updating group alerts preserves hidden music preference");
+        device={...device,groups:args.p_groups,music:args.p_music};
+      }
+      return {data:device};
+    }})},
+  }});
+  const { POST } = load("src/app/api/web-push/route.ts");
+  const send = (action="status",extra={})=>{
+    const origin="https://newavely.com";
+    const body=JSON.stringify({action,locale:"ko",subscription,account:"other",musicAvailable:true,...extra});
+    return POST(new Request(origin+"/api/web-push",{method:"POST",headers:{
+      origin,"x-newavely":"push","content-type":"application/json","content-length":String(body.length),
+    },body}));
+  };
+  claims=null;
+  assert.equal((await send()).status,401);
+  assert.equal(lookups,0);
+  assert.equal(deviceCalls,0);
+  claims={sub:"self-account",session_id:"self-session"};
+  for (const teams of [[],["welcome"],["admin"],["service","groups"],["music"],["music","service"],"music",null]) {
+    assignments=teams;
+    const result=await send();
+    assert.equal(result.status,200);
+    const body=await result.json();
+    assert.equal(body.musicAvailable,Array.isArray(teams)&&teams.includes("music"));
+    assert.equal(body.music,false);
+    assert.equal(body.groups,true);
+    assert.equal(body.publicKey,pair.publicKey);
+  }
+  // A removed assignment immediately hides the switch; the saved setting stays intact.
+  assignments=[];
+  const updated=await (await send("settings",{groups:false,music:false})).json();
+  assert.equal(updated.musicAvailable,false);
+  assert.equal(updated.groups,false);
+  assert.equal(updated.music,false);
+  // Assignment lookup failures cannot hide the common device settings or grant music access.
+  assignments=Error("denied");
+  assert.equal((await (await send()).json()).musicAvailable,false);
+  fail=true;
+  assert.equal((await (await send()).json()).musicAvailable,false);
+  fail=false;
+  const previous=lookups;
+  device={...device,enabled:false};
+  assert.equal((await (await send()).json()).musicAvailable,false);
+  assert.equal(lookups,previous,"no assignment query while device push is off");
+  deviceError=true;
+  assert.equal((await send()).status,403);
+  assert.equal(lookups,previous,"no assignment query if device authorization failed");
+});
+
+test("push topic settings render only eligible switches and preserve hidden preference", () => {
+  const load=appModuleLoader({mocks:{"./language-provider":{useLanguage:()=>({t:key=>key,locale:"ko"})}}});
+  const {PushTopicSettings}=load("src/components/push-settings.tsx");
+  const device={publicKey:"fixture",enabled:true,groups:true,music:false,musicAvailable:false};
+  const changes=[];
+  const props={device,busy:false,onChange:value=>changes.push(value)};
+  const render=override=>renderToStaticMarkup(createElement(PushTopicSettings,{...props,device:{...device,...override}}));
+  assert.match(render({}),/pushGroup/);
+  assert.doesNotMatch(render({}),/pushMusic/);
+  assert.doesNotMatch(render({musicAvailable:undefined}),/pushMusic/);
+  assert.doesNotMatch(render({musicAvailable:"true"}),/pushMusic/);
+  assert.match(render({musicAvailable:true}),/pushMusic/);
+  assert.equal(render({enabled:false,musicAvailable:true}),"");
+  const ordinary=PushTopicSettings(props);
+  assert.equal(ordinary.length,1);
+  ordinary[0].props.children[1].props.onChange();
+  assert.deepEqual({...changes[0]},{groups:false,music:false});
+  const music=PushTopicSettings({...props,device:{...device,musicAvailable:true}});
+  assert.equal(music.length,2);
+  music[1].props.children[1].props.onChange();
+  assert.deepEqual({...changes[1]},{groups:true,music:true});
 });
