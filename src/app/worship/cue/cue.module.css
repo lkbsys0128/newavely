@@ -351,8 +351,8 @@
   .audio > div > :not(:first-child) { grid-column: 1; }
 }
 
-.viewChoice { display:flex; align-items:end; gap:8px; flex-wrap:wrap; }
-.viewChoice label { flex:1 1 12rem; }
+.viewChoice { display:flex; align-items:end; gap:4px 8px; flex-wrap:wrap; justify-content:space-between; }
+.viewChoice label { flex:1 1 100%; }
 .viewChoice button:disabled { opacity:.55; cursor:default; }
 .viewGuide { margin-block:14px 16px; }
 .viewNote { font-size:.875rem; line-height:1.55; margin-block:8px 12px; color:var(--secondary-ink); }
@@ -369,4 +369,35 @@
 }
 @container (max-width: 36rem) {
   .editor:lang(en) .viewRow { grid-template-columns:minmax(0,1fr); }
+}
+
+@container (min-width: 660px) {
+  .viewChoice label { flex-basis:14rem; }
+}
+.carryDialog {
+  width:min(100%, 32rem); max-width:100%; padding:0; border:0; margin:auto;
+  max-height:100%; border-radius:18px; color:var(--ink); background:var(--bg);
+}
+.carryDialog::backdrop { background:rgb(0 0 0 / .42); }
+.carryBody { display:flex; flex-direction:column; max-height:90vh; max-height:90dvh; }
+.carryScroll { padding:0 20px 10px; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+.carryDates, .carryAll { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.carryDates { font-size:1rem; font-weight:var(--font-weight-ui); color:var(--accent); margin-block:4px; }
+.carryDates time:first-child { color:var(--secondary-ink); }
+.carryScroll p, .carryAll, .carryText { font-size:.875rem; line-height:1.55; color:var(--secondary-ink); }
+.carryScroll p { margin:4px 0 12px; }
+.carryAll { justify-content:space-between; border-top:1px solid var(--line); }
+.carryItem {
+  display:grid; grid-template-columns:auto minmax(0,1fr); gap:12px; align-items:start;
+  padding-block:14px; min-height:48px; border-top:1px solid var(--line); cursor:pointer;
+  overflow-wrap:anywhere; line-height:1.5;
+}
+.carryItem input { width:20px; height:20px; margin:2px 0 0; accent-color:var(--accent); cursor:pointer; }
+.carryItem input:checked + span strong { color:var(--accent); }
+.carryText { display:block; white-space:pre-wrap; margin:4px 0; }
+.carryMark { display:block; font-size:.8125rem; margin-top:3px; }
+.carryBottom { padding:12px 20px max(12px, env(safe-area-inset-bottom)); border-top:1px solid var(--line); }
+.carryBottom button { width:100%; }
+@media (max-width:640px) {
+  .carryDialog { margin:auto auto 0; border-radius:18px 18px 0 0; }
 }

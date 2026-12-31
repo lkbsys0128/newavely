@@ -140,7 +140,7 @@ const guides = {
     ["체험 시작", "체험 환경에서 역할과 계정을 선택해 해당 화면을 확인하세요.", "Start", "Select a role and account in the preview environment."],
     ["운영 복귀", "확인을 마치면 운영 사이트로 돌아가는 링크를 누르세요.", "Return", "Use the return link to go back to the live site."]),
   "/worship/cue": guide("예배 큐시트", "Service cue sheet",
-    ["담당자별 보기", "교적 이름이 한 명과 일치하면 내 순서가 자동으로 강조돼요. 이전·다음으로 이동하고 제목을 누르면 해당 순서로 돌아가요. 편집 권한이 있으면 ‘보기 편집’에서 안내와 강조를 조정하고 저장 전에 미리 볼 수 있어요.", "View by assignment", "Your cues are highlighted when your name matches uniquely. Use Previous and Next or tap the title to jump back. Editors can adjust guidance and highlights in Edit view and preview before saving."],
+    ["담당자별 보기", "교적 이름이 한 명과 일치하면 내 순서가 자동으로 강조돼요. 이전·다음으로 이동하고 제목을 누르면 해당 순서로 돌아가요. ‘보기 편집’에서 지난주 안내와 강조를 불러오고 저장 전에 미리 볼 수 있어요.", "View by assignment", "Your cues are highlighted when your name matches uniquely. Use Previous and Next or tap the title to jump back. Editors can load last week’s guidance and highlights in Edit view and preview before saving."],
     ["진행 시간", "시애틀 기준 시작 시각 아래에 소요 시간(분:초)이 표시됩니다. 주보 시간이 없으면 오후 2시를 기준으로 합니다.", "Timing", "Duration (min:sec) appears under the Seattle start time. The default service starts at 2 PM."],
     ["준비 순서", "준비 순서에서 원본을 확인하세요. 수정은 각 자료에서 하고, 확정된 광고는 광고 상세에서 펼쳐 보세요.", "Sources", "Open Preparation order to check each source. Expand Announcement details for confirmed notices."]),
   "/worship": guide("이번 주 예배 준비", "Worship preparation",
