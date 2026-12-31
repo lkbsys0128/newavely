@@ -11,7 +11,7 @@ export const cueItemIds = [
 export type CueItemId = typeof cueItemIds[number];
 export const cueLayoutLimit = 32;
 export const cueCustomId = /^custom-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-export type CueLayoutItem = CueItemId | (CueRowEdit & { id: string; title: string });
+export type CueLayoutItem = CueItemId | (CueRowEdit & { id: string; title: string; assignee?: string });
 export type CueEdits = {
   time?: string;
   rows?: Record<string, CueRowEdit>;
@@ -51,6 +51,7 @@ export type CueSources = {
 };
 
 type Cue = {
+  assignedRole?: keyof typeof worshipCueRoles;
   title: MessageKey; seconds: number; label?: string; owner?: string; team?: MessageKey; mic?: string; screen?: MessageKey;
   lines?: string[]; note?: MessageKey; screenText?: string; noteText?: string; waiting?: MessageKey; personPending?: MessageKey; notices?: CueSources["ads"];
 };
@@ -119,7 +120,7 @@ export function worshipCues(source: CueSources) {
   let cursor = serviceStart - (layout[0] === "cuePrepare" ? (edits?.rows?.cuePrepare?.seconds ?? 600) : 0);
   return layout.map(item=>{
     const id = typeof item === "string" ? item : item.id;
-    const cue: Cue = typeof item === "string" ? defaults.get(item)! : { title: "cueCustom", label: item.title, seconds: 0 };
+    const cue: Cue = typeof item === "string" ? defaults.get(item)! : customCue(item);
     const edit = typeof item === "string" ? edits?.rows?.[cue.title] : item;
     const seconds = edit?.seconds ?? cue.seconds;
     const start = clock(cursor);
@@ -195,6 +196,37 @@ export const worshipCueRoles = {
   },
 } satisfies Record<string, { label: MessageKey; guide: MessageKey; primary: MessageKey[]; preparation: MessageKey[]; gaps: MessageKey[] }>;
 
+export const cueNameLimit = 60;
+
+function isCueRole(key: string): key is keyof typeof worshipCueRoles {
+  return Object.hasOwn(worshipCueRoles, key);
+}
+
+export function validCueAssignee(value: string) {
+  if (value.startsWith("role:")) return isCueRole(value.slice(5));
+  const name = value.slice(7);
+  return value.startsWith("person:") && name.length <= cueNameLimit && !!name.trim() && !/\p{Cc}/u.test(name);
+}
+
+function customCue(item: Exclude<CueLayoutItem, string>): Cue {
+  const cue: Cue = { title: "cueCustom", label: item.title, seconds: 0 };
+  const value = item.assignee;
+  if (value?.startsWith("person:")) cue.owner = value.slice(7).trim().replace(/\s+/g, " ");
+  if (value?.startsWith("role:")) {
+    const key = value.slice(5);
+    if (isCueRole(key)) {
+      cue.assignedRole = key;
+      cue.team = worshipCueRoles[key].label;
+    }
+  }
+  return cue;
+}
+
+// Shared translation keys cannot identify individual custom rows or their jump targets.
+export function cueFocusKey(cue: { title: MessageKey; id: string }) {
+  return cue.title === "cueCustom" ? cue.id : cue.title;
+}
+
 function cueOwner(cue: Cue) {
   return cue.owner?.trim().replace(/\s+/g, " ") ?? "";
 }
@@ -203,18 +235,18 @@ export function worshipCuePeople(cues: readonly Cue[]) {
   return [...new Set(cues.map(cueOwner).filter(Boolean))];
 }
 
-export function worshipCueFocus(cues: readonly Cue[], value: string) {
+export function worshipCueFocus(cues: readonly (Cue & { id: string })[], value: string) {
   const role = value.startsWith("role:") ? value.slice("role:".length) : "";
   const person = value.startsWith("person:") ? value.slice("person:".length) : "";
-  const direct = person ? cues.filter(cue => cueOwner(cue) === person).map(cue => cue.title) : [];
+  const direct = cues.filter(cue => person ? cueOwner(cue) === person : cue.assignedRole === role).map(cueFocusKey);
   const chosenRoles = Object.entries(worshipCueRoles).filter(([key, rules]) =>
     role ? key === role : key !== "service" && rules.primary.some(title => direct.includes(title)));
-  if (!chosenRoles.length) return null;
+  if (!chosenRoles.length && !direct.length) return null;
 
   const rules = chosenRoles.map(([, rule]) => rule);
   return {
     value,
-    primary: new Set<MessageKey>(person ? direct : rules.flatMap(rule => rule.primary)),
+    primary: new Set(person ? direct : [...rules.flatMap(rule => rule.primary), ...direct]),
     preparation: new Set<MessageKey>(rules.flatMap(rule => rule.preparation)),
     guides: rules.map(rule => rule.guide),
     gaps: new Set<MessageKey>(rules.flatMap(rule => rule.gaps)),
