@@ -76,9 +76,14 @@ function passageGreeting(passage:string) {
   if (includes(["에베소서","엡"],4,32)) return "주님이 우리를 용서하신 것처럼 서로 용서해요";
 }
 
+export const sermonGreetingPlaceholder = "[확인 필요: 말씀 제목·본문에 맞춘 회중 인사말]";
+export function hasSermon(host?:Pick<Host,"title"|"passage"> | null) {
+  return !!host?.title?.trim() && !!host.passage?.trim() && !incomplete.test(host.title+host.passage);
+}
+
 export function greetingTopic(host:Host) {
   if (host.greeting.trim()) return host.greeting.trim();
-  if (!host.title.trim() || !host.passage.trim()) return "";
+  if (!hasSermon(host)) return "";
   if (/순종/.test(host.title)) return "기쁨으로 주님께 순종합시다";
   if (/새해|신년/.test(host.title)) return "새해에도 주님과 함께 걸어가요!";
   const passage=passageGreeting(host.passage);
@@ -98,9 +103,13 @@ export function greeting(host:Host) {
   return invitation(greetingTopic(host));
 }
 
+function greetingLine(host:Host) {
+  return hasSermon(host) ? greeting(host) : sermonGreetingPlaceholder;
+}
+
 function matchesGreeting(block:string,host:Host,legacy:boolean) {
   const line=block?.endsWith(afterGreeting) ? block.slice(0,-afterGreeting.length) : block;
-  return line===greeting(host) || (legacy && !host.greeting.trim() && !!host.title.trim() &&
+  return line===greetingLine(host) || (legacy && !host.greeting.trim() && !!host.title.trim() &&
     !!host.passage.trim() && line===invitation(legacyTopic(host)));
 }
 
@@ -108,7 +117,7 @@ function matchesGreeting(block:string,host:Host,legacy:boolean) {
 export function updateGreeting(text:string,before:Host,after:Host) {
   if (!text.startsWith("할렐루야!")) return text;
   const blocks=text.split("\n\n");
-  const hello=greeting(after);
+  const hello=greetingLine(after);
   const next=hello && (blocks[1]?.endsWith(afterGreeting) || isItem(blocks[1] ?? "")) ? hello+afterGreeting : hello;
   if (blocks[1] && matchesGreeting(blocks[1],before,text.includes(legacyStand))) {
     if (next) blocks[1]=next;
@@ -235,7 +244,7 @@ function composeScript(rows:Notice[],host:Host,scope:Scope,previous:string) {
   const opening=source("start");
   if (!opening.length) return "";
   const openingNotices=opening.filter(({title,body})=>!isOpeningCue(title,body));
-  const hello=greeting(host);
+  const hello=greetingLine(host);
   const start=scope==="end"?old.start:[welcome,hello && openingNotices.length ? hello+afterGreeting : hello,...numbered(openingNotices),finish+"\n"+stand].filter(Boolean);
   const endRows=endItems(source("end").filter(row=>!host.prayer || !isPrayerCue(row)),host);
   const end=scope==="start"?old.end:host.closing && (endRows.length || host.prayer)
@@ -322,8 +331,19 @@ export function publicationIssue(host:Host,text:string,rows?:Notice[],locate?:(p
 }
 
 export function scriptIssue(host:Host,text:string,rows?:Notice[],locate?:(position:ScriptPosition)=>void) {
-  if (!host.title.trim() || !host.passage.trim() || !greeting(host) || incomplete.test(host.title+host.passage)) return "mcMissing";
-  if (!text.trim() || text.length>30000 || incomplete.test(text) || !text.startsWith("할렐루야!") ||
+  return validateScript(host,text,rows,locate,false);
+}
+
+// Only draft generation may retain the exact missing-sermon invitation.
+// Other incomplete fields, source facts, ordering and publication still fail.
+export function scriptDraftIssue(host:Host,text:string,rows?:Notice[]) {
+  return validateScript(host,text,rows,undefined,!hasSermon(host));
+}
+
+function validateScript(host:Host,text:string,rows:Notice[] | undefined,locate:((position:ScriptPosition)=>void) | undefined,missingSermon:boolean) {
+  if (!missingSermon && (!hasSermon(host) || !greeting(host))) return "mcMissing";
+  const checkText=(value:string)=>missingSermon ? value.replace(sermonGreetingPlaceholder,"") : value;
+  if (!text.trim() || text.length>30000 || incomplete.test(checkText(text)) || !text.startsWith("할렐루야!") ||
       text.split(divider).length>2 || !(text.includes(stand) || text.includes(legacyStand))) return "mcInvalid";
   const actual=splitScript(text);
   const oldEnding=actual.start.at(-1)?.endsWith(legacyStand) ?? false;
@@ -340,7 +360,7 @@ export function scriptIssue(host:Host,text:string,rows?:Notice[],locate?:(positi
       actual.end.some(b=>b.includes("[축복 찬양]") && /박수|곡명/.test(b)))) return "mcNames";
   if (!rows) return;
   const expected=splitScript(createScript(rows,host));
-  if (!expected.start.length || incomplete.test(combine(expected.start,expected.end))) return "wwScriptError";
+  if (!expected.start.length || incomplete.test(checkText(combine(expected.start,expected.end)))) return "wwScriptError";
   for (const phase of ["start","end"] as const) {
     if (expected[phase].length!==actual[phase].length) return "mcOrder";
     const pool=expected[phase].filter(isItem);
