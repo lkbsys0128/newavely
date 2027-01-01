@@ -13,6 +13,7 @@ const renderHome = ({ enabled = true, edition = { date: "2027-01-03", title: { k
     "@/components/language-provider": { useLanguage: () => ({ locale: "ko", t: key => key }) },
     "@/components/page-help-button": { TitleHelp: noop },
     "@/components/seasonal-greeting": { SeasonalGreeting: ({ children }) => children },
+    "@/components/year-end-banner": { YearEndBanner: noop },
     "@/components/use-home-day-refresh": { useHomeDayRefresh: noop },
     "@/components/home-widgets": {
       useHomeWidgets: () => ({ visible: id => id === "recommendation" && enabled, activeTeams: [], activeRotations: [], activeAttendance: null }),
