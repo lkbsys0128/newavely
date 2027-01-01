@@ -173,7 +173,7 @@ async function checkMyCues(page) {
   assert.equal(page.url(), base + path);
   const navigator = page.getByRole("combobox", { name: /^(지금 확인할 순서|Cue to review)$/ });
   await navigator.selectOption("0");
-  assert.equal(await page.locator("li[data-selected-cue=true]").getAttribute("id"), "worship-cueWelcome");
+  assert.equal(await page.locator("li[data-selected-cue=true]").getAttribute("id"), "worship-cuePrepare");
   await navigator.selectOption("");
   assert.equal(await page.locator("li[data-selected-cue=true]").count(), 0);
   await visit(page, path.replace("mine=host", "mine=prayer"), "#worship-cuePrayer");
