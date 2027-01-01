@@ -3,6 +3,7 @@ import { buildBibleLink } from "./bible-links";
 import { isBugsLyricsUrl, isDevotionalHost, partialPrayerDraftSchema, prayerGenerationResultSchema, type PrayerGenerationInput, type PrayerGenerationResult } from "./prayer-generation";
 import { createPrayerGenerationDraft } from "./prayer-generation-draft";
 import { safeSourceUrl } from "./prayer-source-search";
+import { isTemporaryScoreLink } from "./prayer-image-link";
 import { naverScorePageUrl } from "./prayer-score-page";
 
 /** Retain fields independently; an unverified image never enters the editable draft. */
@@ -37,7 +38,7 @@ export async function preparePartialPrayer(input: PrayerGenerationInput, candida
     const pages = song ? [song.scoreImageUrl, ...(song.additionalScoreImageUrls ?? [])] : [];
     let verified = false;
     if (song && !blockers.includes("score_unavailable") && safeSourceUrl(song.scoreSourceUrl) && pages.length && new Set(pages).size === pages.length
-      && pages.every((url) => safeSourceUrl(url) && !isDevotionalHost(url) && url !== song.scoreSourceUrl && url !== song.lyricsUrl)) {
+      && pages.every((url) => safeSourceUrl(url) && !isTemporaryScoreLink(url, "image") && !isDevotionalHost(url) && url !== song.scoreSourceUrl && url !== song.lyricsUrl)) {
       try { verified = await verify({ ...song, lyricsVerified: true, scoreImageVerified: false }); } catch { /* Preserve other fields after a failed image check. */ }
     }
     if (verified) pages.forEach((url, page) => { urls.push(url); labels[url] = pages.length === 1 ? "악보" : `악보 ${page + 1}`; });

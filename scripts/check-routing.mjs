@@ -1,4 +1,4 @@
-import { checkMediaLoading } from "./check-media-loading.mjs";
+import { checkColdPhoto, checkMediaLoading } from "./check-media-loading.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { checkLegacyPwa } from "./check-legacy-pwa.mjs";
@@ -603,6 +603,8 @@ async function checkRotation(page) {
   }
 
   try {
+    await rotate(portrait);
+    await checkColdPhoto(page, rotate, reachable);
     await rotate(portrait);
     for (const [view, trigger, panel] of [
       ["members", ".member-list-table .table-action", "#member-detail"],
