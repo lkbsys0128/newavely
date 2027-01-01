@@ -874,6 +874,11 @@ html:has(.mx-notes[open]) { overflow: hidden; }
   padding: 0;
   border: 0;
 }
+/* Keep the login width stable when the mobile menu locks scrolling.
+   Google measures its button again when the language changes inside the menu. */
+@media (max-width: 360px) {
+  html:has(.mx-cover-guest .google-identity-slot) { scrollbar-gutter: stable; }
+}
 .mx-cover-guest .google-sign-in {
   gap: 10px;
   text-align: center;
