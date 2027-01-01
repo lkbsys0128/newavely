@@ -68,7 +68,8 @@ on conflict do nothing;
 insert into public.audit_logs(action,target_table,after_data,metadata)
 select 'worship.shared_roster.backfill','worship_shared_roster',
   jsonb_build_object('count',count(*)),jsonb_build_object('migration','165')
-from app_private.worship_shared_roster;
+from app_private.worship_shared_roster
+having count(*)>0;
 
 -- The existing guard blocks untrusted profile edits. Grant only on real admin
 -- membership-field changes; remove stale grants even when a server import clears them.

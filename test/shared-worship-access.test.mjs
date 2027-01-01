@@ -37,6 +37,7 @@ test("common worship access is current-week, read-only and independent of privat
     await db.query("insert into public.deleted_auth_users(auth_user_id) values($1)",[deleted]);
     await db.exec(migration);
     assert.equal(await get("(select count(*)::int from app_private.worship_shared_roster)"),5);
+    assert.equal(await get(`(select count(*)::int from public.audit_logs where action='worship.shared_roster.backfill' and after_data='{"count":5}'::jsonb)`),1);
     const [prior,day,next]=await get("array(select (app_private.duty_sunday()+i*7)::text from generate_series(-1,1)i)");
     const dash=()=>get("public.read_shared_worship_dashboard()");
     const cue=d=>get("public.read_worship_cue($1)",[d]);
