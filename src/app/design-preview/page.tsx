@@ -14,7 +14,7 @@ import { AuthPanel } from "@/components/auth-panel";
 import { WeeklyEditionLink } from "@/components/weekly-edition";
 import { WebBulletinDocument } from "@/components/web-bulletin";
 import { BulletinPage } from "@/components/bulletin-page";
-import { emptyBulletinContent } from "@/lib/bulletin-content";
+import { emptyBulletinContent, isPrayerRow, newBulletinRow } from "@/lib/bulletin-content";
 import { validBulletinDate } from "@/lib/bulletin";
 import { buildBibleLink } from "@/lib/bible-links";
 import { PrayerMeetingPage } from "@/components/prayer-meeting-page";
@@ -152,6 +152,9 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
   if (view === "member-bulletin") {
     const content = emptyBulletinContent();
     for (const section of content.sections) for (const row of section.rows) row.person = "";
+    const prayer = content.sections[0].rows.find(isPrayerRow);
+    if (prayer) prayer.person = "이예시 형제";
+    content.sections[0].rows.push({ ...newBulletinRow("다음 주 기도"), person: "박예시 자매" });
     content.sections[1].rows = [{ id:"demo-news", title:"공동체 소식", body:"예배 후 순모임이 있습니다.", person:"김하은 · 찬양팀", url:"", image:"", standing:false }];
     content.sections[2].rows = [{ id:"demo", title:"적용하기", body:"1. 이번 주에 누군가의 작은 배려를 통해 하나님의 사랑을 느낀 순간은 언제였나요?\n\n2. 이번 주에 내가 먼저 안부를 묻고 싶은 사람은 누구인가요?\n\n3. 그 사람을 위해 구체적으로 어떤 일을 할 수 있을까요?", person:"", url:"", image:"", standing:false }];
     const demo = content.sections[2].rows[0];
