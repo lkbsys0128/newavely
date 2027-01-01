@@ -57,7 +57,16 @@ async function checkAnnouncementDialog(page, open) {
     await resize(393, 751);
     await tap(zoom);
     await dialog.locator('[data-zoom="true"]').waitFor();
-    await resize(782, 363);
+    const frame = dialog.getByRole("group").filter({ has: page.locator('[data-zoom="true"]') });
+    await frame.evaluate(el => {
+      el.scrollLeft = el.clientWidth * .75;
+      return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
+    for (const size of [[782, 363], [393, 751]]) {
+      await resize(...size);
+      assert.ok(await frame.evaluate(el => Math.abs(el.scrollLeft - el.clientWidth * .75) <= 2),
+        "Generated announcement lost its panned position on rotation");
+    }
     await tap(close);
     await dialog.waitFor({ state: "hidden" });
   } finally {
