@@ -19,11 +19,11 @@ function mountFloatingHelp() {
     querySelector: () => null,
   });
   let effect;
-  const { useScrollVisibility } = appModuleLoader({
+  const { useScrollVisibility: installScrollVisibility } = appModuleLoader({
     globals: { window, document: { documentElement: root } },
     mocks: { react: { useEffect: fn => { effect = fn; } } },
   })("src/components/use-scroll-visibility.ts");
-  useScrollVisibility({ current: dock }, "/space", "(max-width: 760px)");
+  installScrollVisibility({ current: dock }, "/space", "(max-width: 760px)");
   return {
     dock, media, dispose: effect(),
     dismissKeyboard() {
