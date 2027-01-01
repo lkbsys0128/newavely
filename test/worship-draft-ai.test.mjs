@@ -17,7 +17,7 @@ const rows=[
 ];
 const load=appModuleLoader();
 const {prepareScript,reviewScriptReply,assembleScript}=load("src/lib/worship-script-ai.ts");
-const {publicationIssue}=load("src/lib/worship-mc.ts");
+const {publicationIssue,sermonGreetingPlaceholder}=load("src/lib/worship-mc.ts");
 const plan=prepareScript(day,"draft:5:v1",sermon,rows,false);
 const reply={greeting:"주님께 감사하며 함께 예배해요!",warnings:[],items:plan.input.items.map(row=>({
   id:row.id,text:"오늘 오후 3시, 본당에서 함께 모이겠습니다.",warnings:[],
@@ -42,11 +42,11 @@ test("pending AI uses only eligible public-intended notices, no roster, internal
 });
 
 test("pending AI action checks identity, draft version, shared quota and post-response changes",async()=>{
-  for (const scenario of ["ok","quota","revoked","approved","newSource","newScript","noAccess","anon","wrongRevision","badSermon"]) {
+  for (const scenario of ["ok","quota","revoked","approved","newSource","newScript","noAccess","anon","wrongRevision","badSermon","noSermon","partialSermon"]) {
     let providerCalls=0,claims=0,reads=0;
     const week={day,editor:true,canImport:scenario!=="noAccess",sourceRevision:5,
       advertisementsConfirmed:false,basis:{script:"v1"},materials:{managedAds:true,sheetError:true},tasks:{},
-      sermonInfo:scenario==="badSermon"?{...sermon,title:"김가명 상담"}:sermon};
+      sermonInfo:scenario==="badSermon"?{...sermon,title:"김가명 상담"}:scenario==="noSermon"?null:scenario==="partialSermon"?{...sermon,passage:""}:sermon};
     const rpc=async(name,args)=>{
       if(name==="worship_week"){reads++;return {data:structuredClone(week)};}
       if(name==="read_weekly_announcements")return {data:{day,revision:2,approved:false,rows:rows.map(r=>({...r,url:"",category:""}))}};
@@ -61,7 +61,7 @@ test("pending AI action checks identity, draft version, shared quota and post-re
       "@/lib/sermons":{upcomingSunday:()=>day},"@/lib/prayer-meetings":{seattleDate:()=>day},
       "@/lib/worship-sources":{announcements:async()=>{throw Error("unexpected sheet read");}},
       "@/lib/bulletin-generation-server":{generateWorshipScript:async(input,_retry,stage)=>{
-        providerCalls++;assert.equal(stage,"draft");assert.deepEqual(JSON.parse(JSON.stringify(input)),JSON.parse(JSON.stringify(plan.input)));
+        providerCalls++;assert.equal(stage,"draft");assert.deepEqual(JSON.parse(JSON.stringify(input)),JSON.parse(JSON.stringify(prepareScript(day,"draft:5:v1",week.sermonInfo,rows,false).input)));
         assert.doesNotMatch(JSON.stringify(input),/private draft/);
         if(scenario==="revoked")week.editor=false;
         if(scenario==="approved")week.advertisementsConfirmed=true;
@@ -72,7 +72,10 @@ test("pending AI action checks identity, draft version, shared quota and post-re
     }});
     const {preparePendingScript}=mock("src/app/worship/prepare-script.ts");
     const result=await preparePendingScript(day,"draft:5:v1","private draft",true,scenario==="wrongRevision"?2:0);
-    if(scenario==="ok"){assert.ok(result.text);assert.equal(providerCalls,1);assert.equal(claims,1);assert.equal(reads,3);}
+    if(["ok","noSermon","partialSermon"].includes(scenario)){
+      assert.ok(result.text);assert.equal(providerCalls,1);assert.equal(claims,1);assert.equal(reads,3);
+      if(scenario!=="ok"){assert.ok(result.text.includes(sermonGreetingPlaceholder));assert.ok(result.text.includes(reply.items[0].text));assert.equal(result.host.greeting,"");}
+    }
     else {assert.ok(result.error,scenario);if(["quota","noAccess","anon","wrongRevision","badSermon"].includes(scenario))assert.equal(providerCalls,0,scenario);}
   }
 });

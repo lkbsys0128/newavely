@@ -7,7 +7,7 @@ import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import type { Task, Week } from "@/lib/weekly-worship";
 import { adsConfirmed, canPrepareScript, scriptSource, type Notice } from "@/lib/worship-materials";
-import { draftFromAnnouncements, hostFields, type Host } from "@/lib/worship-mc";
+import { draftFromAnnouncements, hasSermon, hostFields, type Host } from "@/lib/worship-mc";
 import type { Fallback } from "@/lib/worship-script-ai";
 import { hostDraft } from "./actions";
 import { preparePendingScript } from "./prepare-script";
@@ -40,7 +40,7 @@ export function ScriptWriter({week,previous,preview,sample,busy,setBusy,stale,di
     if (!source || (confirmed && !digest) || running.current || busy) return;
     setMessage(undefined);
     if (preview) {
-      const host={...hostFields(week.day,week.sermonInfo),source,greeting:"우리의 작은 친절로 이웃을 비춰요!"};
+      const host={...hostFields(week.day,week.sermonInfo),source,greeting:hasSermon(week.sermonInfo)?"우리의 작은 친절로 이웃을 비춰요!":""};
       const generated=confirmed && sample ? sample : {...draftFromAnnouncements(preview,host,"all","",confirmed),issues:[]};
       if (!overwrite) {setProposal({...generated,week});return;}
       const old=week.tasks.script;
@@ -89,6 +89,7 @@ export function ScriptWriter({week,previous,preview,sample,busy,setBusy,stale,di
     <button type="button" className={css.generate} disabled={busy} onClick={write}>
       <Sparkles size={17} aria-hidden/>{t(message==="mcWriting"?"mcWriting":overwrite?"mcOverwriteAction":previous?"mcRewrite":"mcWrite")}
     </button>
+    {!hasSermon(week.sermonInfo) && <small>{t("mcSermonOptional")}</small>}
     {previous && !overwrite && <small>{t("mcCompareHint")}</small>}
     {confirmed && previous && <details className={css.writerOptions}>
       <summary>{t("mcRegenerateOptions")}<ChevronDown size={15} aria-hidden/></summary>

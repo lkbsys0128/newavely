@@ -5,7 +5,7 @@ import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { seattleDate } from "@/lib/prayer-meetings";
 import { upcomingSunday } from "@/lib/sermons";
 import { adsConfirmed, canPrepareScript, scriptRows, scriptSource, type Notice } from "@/lib/worship-materials";
-import { draftFromAnnouncements, hostFields, incomplete } from "@/lib/worship-mc";
+import { draftFromAnnouncements, hostFields } from "@/lib/worship-mc";
 import { announcements } from "@/lib/worship-sources";
 import { assembleScript, prepareScript, reviewScriptReply } from "@/lib/worship-script-ai";
 import { generateWorshipScript } from "@/lib/bulletin-generation-server";
@@ -50,11 +50,9 @@ export async function preparePendingScript(day: string, source: string, previous
     if (!result.text || result.text.length > 30000) return { error: "wwScriptLimit" } as const;
     if (!ai) return result;
     const sermon=latest.sermonInfo;
-    if (!sermon?.title.trim() || !sermon.passage.trim() || incomplete.test(sermon.title+sermon.passage))
-      return {error:"mcMissing"} as const;
     const plan=prepareScript(day,source,sermon,rows,false);
     const privacy=privacyCheck(plan.protectedHost);
-    if (privacy((sermon.title+" "+sermon.passage).replace(/하나님|주님|예수님/g,"")))
+    if (privacy((plan.input.title+" "+plan.input.passage).replace(/하나님|주님|예수님/g,"")))
       return {error:"mcAiCheck"} as const;
     if (plan.input.items.length>50 || JSON.stringify(plan.input).length>30000)
       return {error:"wwScriptLimit"} as const;
@@ -79,7 +77,7 @@ export async function preparePendingScript(day: string, source: string, previous
         if (second.error && second.error.message!=="rate_limit") return {error:"wwForbidden"} as const;
         if (!second.error) {
           const items=plan.input.items.filter(row=>!review.blocks.has(Number(row.id)));
-          const retry=await generateWorshipScript({...plan.input,items},review.greeting?"items":"greeting","draft").catch(()=>null);
+          const retry=await generateWorshipScript({...plan.input,items},!plan.sermonReady || review.greeting?"items":"greeting","draft").catch(()=>null);
           verified=await stillCurrent();
           if (!verified) return {error:"wwChanged"} as const;
           if (retry) review=reviewScriptReply(plan,retry,review);
