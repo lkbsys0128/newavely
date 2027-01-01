@@ -2904,7 +2904,7 @@ tbody tr:hover {
 
   .new-family-table {
     min-width: 0;
-    table-layout: fixed;
+    table-layout: auto;
   }
 
   .new-family-table thead {
@@ -2924,8 +2924,9 @@ tbody tr:hover {
     white-space: normal;
   }
 
+  /* Let the longest status set this column, leaving the remaining width for names. */
   .new-family-table .new-family-status-cell {
-    width: 6.5rem;
+    width: 1%;
   }
 
   .new-family-table :is(th, td).new-family-action-cell {
@@ -2938,9 +2939,10 @@ tbody tr:hover {
 
   .new-family-table .member-name-cell strong,
   .new-family-mobile-meta {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow: visible;
+    white-space: normal;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
   }
 
   .new-family-mobile-meta {

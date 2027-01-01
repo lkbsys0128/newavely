@@ -78,6 +78,13 @@ async function checkLargeTextLayout(browser) {
   await page.route("**/*", localOnly);
   try {
     for (const [width, view, selector] of [
+      // A 320px window with a classic scrollbar can have just 303px of content.
+      [303, "attendance&eventId=worship-0", ".combined-events .snapshot-member-name [data-profile-name]"],
+      [320, "new-family&state=graduation-draft", ".new-family-table .member-name-cell strong"],
+      [320, "new-family", ".new-family-mobile-meta"],
+      [303, "visits", 'main [role="region"]:has(> table)'],
+      [303, "pastoral", "main ol li time"],
+      [303, "/worship/preview?cue=1&mine=host", 'nav[aria-label="My cues"] small'],
       [320, "bulletin-december", ".web-bulletin-reader-nav[data-section-tabs] > button"],
       [320, "members&state=participation", ".member-filter-search input"],
       [320, "prayer&edit=1", ".prayer-heading.editor-toolbar"],
@@ -88,7 +95,8 @@ async function checkLargeTextLayout(browser) {
       [1280, "prayer-reader", ".mx-reflection-trigger"],
     ]) {
       await page.setViewportSize({ width, height: 720 });
-      await page.goto(base + "/design-preview?view=" + view);
+      const path = view.startsWith("/") ? view : "/design-preview?view=" + view;
+      await page.goto(base + path);
       if (view === "prayer-usage") await page.locator("#prayer-usage summary").click();
       if (view === "bulletin&edit=1") {
         await page.locator('button[aria-controls="page-help"]:enabled').waitFor();
@@ -101,6 +109,17 @@ async function checkLargeTextLayout(browser) {
       await page.evaluate(() => document.fonts.ready);
       if (await elements.evaluateAll(nodes => nodes.some(el => el.scrollWidth > el.clientWidth + 1))) {
         throw new Error("Content clipped at " + width + "px: " + view + " " + selector);
+      }
+      if (view === "pastoral" && await elements.evaluateAll(days =>
+        days.length !== 7 || days.some(day => day.offsetHeight > parseFloat(getComputedStyle(day).lineHeight) + 1))) {
+        throw new Error("All seven prayer trend labels should stay on one line");
+      }
+      if (view.includes("mine=host")) {
+        const clock = elements.locator("time");
+        if (await clock.count() !== 1 || await clock.evaluate(el =>
+          el.offsetHeight > parseFloat(getComputedStyle(el).lineHeight) + 1 || el.scrollWidth > el.clientWidth + 1)) {
+          throw new Error("Keep the cue time and AM/PM together");
+        }
       }
       if (view === "bulletin-december") {
         const broken = await elements.evaluateAll(tabs => tabs.some(tab => {
