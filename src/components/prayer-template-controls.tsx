@@ -2,7 +2,7 @@
 
 import { actionNotice } from "@/lib/interface-messages";
 
-import { useEffect, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { Download, Save, Trash2, Plus, RefreshCw } from "lucide-react";
 import { listPrayerTemplates, savePrayerTemplate, deletePrayerTemplate } from "@/app/prayer/template-actions";
 import { serializePrayerEntry, type PrayerEntry } from "@/lib/prayer-meetings";
@@ -20,18 +20,25 @@ export function PrayerTemplateControls({ entries, disabled, dirty, onLoad }: {
   const [clearContents, setClearContents] = useState(true);
   const [clearPrayerNames, setClearPrayerNames] = useState(true);
   const [message, setMessage] = useState("");
-  const [loading, setLoading] = useState(true);
+  const requested = useRef(false);
+  const [loading, setLoading] = useState(false);
   const [pending, startTransition] = useTransition();
   const selected = templates.find((template) => template.id === selectedId);
   const busy = disabled || pending || loading;
-  useEffect(() => {
-    let cancelled = false;
-    void listPrayerTemplates().then((result) => {
-      if (cancelled) return;
-      setTemplates(result.templates); setMessage(result.message); setLoading(false);
-    });
-    return () => { cancelled = true; };
-  }, []);
+  async function loadTemplates() {
+    requested.current = true;
+    setLoading(true);
+    try {
+      const result = await listPrayerTemplates();
+      setTemplates(result.templates);
+      setMessage(result.message);
+    } catch {
+      // A lost connection can reject the action before its server-side error handler runs.
+      setMessage(t("noticeConnectionRetry"));
+    } finally {
+      setLoading(false);
+    }
+  }
   function save(replace: boolean) {
     if (replace && (!selected || !window.confirm(t("uiReplaceTemplate").replace("{name}", () => String(selected.name))))) return;
     startTransition(async () => {
@@ -44,7 +51,9 @@ export function PrayerTemplateControls({ entries, disabled, dirty, onLoad }: {
       }
     });
   }
-  return <details className="prayer-template-controls">
+  return <details className="prayer-template-controls" onToggle={event => {
+    if (event.currentTarget.open && !requested.current) void loadTemplates();
+  }}>
     <summary>{t("uiTemplate")}</summary>
     <div className="prayer-template-fields">
       <label>{t("uiSavedTemplates")}<select value={selectedId} disabled={busy} onChange={(event) => {
@@ -65,9 +74,7 @@ export function PrayerTemplateControls({ entries, disabled, dirty, onLoad }: {
           });
         }}><Trash2 size={16} />{t("editDeleteLabel")}</button>
         </EditOptions>
-        <button type="button" className="secondary-button" disabled={busy} title={t("uiRefresh")} aria-label={t("uiRefresh")} onClick={() => startTransition(async () => {
-          const result = await listPrayerTemplates(); setTemplates(result.templates); setMessage(result.message);
-        })}><RefreshCw size={16} /></button>
+        <button type="button" className="secondary-button" disabled={busy} title={t("uiRefresh")} aria-label={t("uiRefresh")} onClick={loadTemplates}><RefreshCw size={16} /></button>
       </div>
       <label>{t("uiTemplateName")}<input value={name} maxLength={80} disabled={busy} onChange={(event) => setName(event.target.value)}
         onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} /></label>

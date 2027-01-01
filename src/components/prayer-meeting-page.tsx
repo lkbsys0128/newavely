@@ -89,7 +89,8 @@ export function PrayerMeetingPage({ meeting, shareLatest = false, viewer, isAdmi
           </EditOptions> : null}</> : null}
         {canEdit && editorActive ? <button type="button" className="secondary-button action-icon" aria-label={t("close")} title={t("close")} onClick={cancel} disabled={pending}><X size={20} /></button> : null}
       </div>;
-  return <div className={editorActive ? "editor-workspace" : "prayer-reader"} data-pwa-blocked={editorActive || pending} data-editor-active={editorActive ? "true" : undefined}>
+  // The notes history entry points here so the title and help remain above the program.
+  return <div id={editorActive ? undefined : "prayer-program"} className={editorActive ? "editor-workspace" : "prayer-reader"} data-pwa-blocked={editorActive || pending} data-editor-active={editorActive ? "true" : undefined}>
     {meeting && !editorActive ? <PrayerMasthead meeting={meeting} sharing={!!viewer}>{commands}</PrayerMasthead> :
       <header className={`prayer-heading${editorActive ? " editor-toolbar" : ""}`} lang={locale}>
         <h1>{t(regeneration ? (editing ? "prayerRegenerateReview" : "prayerRegenerate") : creating ? "newPrayer" : editing ? "editPrayer" : "prayer")}<TitleHelp /></h1>
@@ -164,7 +165,7 @@ export function PrayerMeetingPage({ meeting, shareLatest = false, viewer, isAdmi
         ...(canEdit ? [{ id: "prayer-history", label: "viewPrayerHistory" as const }] : []),
       ]}>
         <PageView view="prayer-program">
-          <div id="prayer-program">{meeting ? <PrayerProgram meeting={meeting} sharingRef={sharing} viewer={viewer} leaders={canEdit ? leaders : []} /> : !error ? <div className="prayer-empty"><h2>{t("prayerEmpty")}</h2>{canEdit ? <Link className="primary-button" href="/prayer?new=1"><Plus size={16} />{t("prayerFirst")}</Link> : null}</div> : null}</div>
+          <div>{meeting ? <PrayerProgram meeting={meeting} sharingRef={sharing} viewer={viewer} leaders={canEdit ? leaders : []} /> : !error ? <div className="prayer-empty"><h2>{t("prayerEmpty")}</h2>{canEdit ? <Link className="primary-button" href="/prayer?new=1"><Plus size={16} />{t("prayerFirst")}</Link> : null}</div> : null}</div>
           <div className="mx-reader-actions">
             {meeting && isAdmin && canEdit && typeof viewer === "object" &&
               <PrayerAttendanceDialog key={meeting.id} actor={viewer} prayer={meeting.id}
