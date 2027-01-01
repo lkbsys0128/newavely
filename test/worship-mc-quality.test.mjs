@@ -69,3 +69,31 @@ test("full social-copy fixture remains readable without AI, and outdated post-se
     assert.ok(publicationIssue(draft.host,old,full));
   }
 });
+
+test("realistic six-reader and three-graduate saved draft preserves names, cues, and order without AI disclosure",()=>{
+  const readers="가예시, 나가명, 다가명, 라예시, 마가명, 바예시";
+  const graduates="사예시, 아가명, 자예시";
+  const source=[...rows.slice(0,2),{...rows[2],body:readers},{...rows[3],body:graduates},...rows.slice(4)];
+  const plan=prepareScript(day,"draft:10:sample",null,source,false,true);
+  // No name from a ceremonial row goes to the provider.
+  assert.doesNotMatch(JSON.stringify(plan.input),/가예시|나가명|다가명|라예시|마가명|바예시|사예시|아가명|자예시/);
+  const result=assembleScript(plan,reviewScriptReply(plan,{greeting:"",items:[],warnings:[]}),undefined);
+  assert.ok(result);
+  assert.equal(result.host.readers,readers);
+  assert.equal(result.host.graduates,graduates);
+  const end=splitScript(result.text).end;
+  assert.match(end[1],/^1\. 12월 뉴웨이브 성경 완독자/);
+  assert.ok(end[1].includes(readers+" 형제자매님들입니다."));
+  assert.match(end[2],/^2\. 새가족 수료/);
+  assert.ok(end[2].includes(graduates+" 형제자매님들입니다."));
+  assert.match(end.at(-1),/목사님께서 이번 달 생일자, 새가족 분들을 위하여 기도해주시겠습니다\./);
+  assert.doesNotMatch(result.text,/확인 필요/);
+  assert.equal(finalQualityIssues(result.text).length,0);
+  const blocks=result.text.split("\n\n");
+  assert.ok(result.issues.every(issue=>!/성경 완독자|새가족 수료/.test(blocks[issue.index] ?? "")));
+  assert.equal(publicationIssue(result.host,result.text,source),"mcWaitReapproval");
+  const invalid=source.map((r,i)=>i===2?{...r,body:"명단: 미정"}:r);
+  const missing=draftFromAnnouncements(invalid,hostFields(day),"all","",false,true);
+  assert.match(missing.text,/확인 필요: 광고 명단/);
+  assert.ok(finalQualityIssues(missing.text).some(x=>x.reason==="mcRosterMissing"));
+});

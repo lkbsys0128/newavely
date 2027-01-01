@@ -106,6 +106,10 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
       script:day < current ? {...sample("done","정유진","14:05"),basis:"sample"} : sample("todo","정유진","14:05"),
     },
   };
+  if (task === "script" && params.pending === "1" && params.view === "editor" && !wrongWeek && day === current) {
+    week.materials={...week.materials,managedAds:true,sheetError:true,digest:undefined};
+    week.advertisementsConfirmed=false;
+  }
   if (team === "service" && params.pending === "1" && !wrongWeek && day === current) {
     week.materials = { managedAds: true, sheetError: true, ...(params.partial === "1" && { driveError: true }) };
     week.tasks = {};
@@ -115,7 +119,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
     // Saved default greeting from before the sermon was entered, plus a hand edit.
     const confirmed=adsConfirmed(week);
     const source=confirmed?"before-sermon":`draft:${week.sourceRevision}:before-sermon`;
-    const {text,host}=draftFromAnnouncements(notices,{...hostFields(day),source,adsSource:scriptAdsSource(week)},"all","",confirmed);
+    const {text,host}=draftFromAnnouncements(notices,{...hostFields(day),source,adsSource:scriptAdsSource(week)},"all","",confirmed,!!week.materials?.managedAds);
     const script={...sample("review","정유진","14:05"),basis:"before-sermon",host,
       script:text.replace("예배 후 웰컴 데스크에서 만나요.","예배 후 웰컴 데스크에서 직접 인사 나눌게요.")};
     week.tasks.script=script;

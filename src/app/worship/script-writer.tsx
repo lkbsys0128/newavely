@@ -31,7 +31,12 @@ export function ScriptWriter({week,previous,preview,sample,busy,setBusy,stale,di
   const [proposal,setProposal]=useState<Proposal>();
   const modal=useRef<HTMLDialogElement>(null);
   const running=useRef(false);
-  useEffect(()=>{if (proposal) modal.current?.showModal();},[proposal]);
+  useEffect(()=>{
+    if (proposal) {
+      modal.current?.showModal();
+      modal.current?.querySelector<HTMLElement>("h2")?.focus({preventScroll:true});
+    }
+  },[proposal]);
   if (!canPrepareScript(week) || !week.canImport) return null;
 
   async function write() {
@@ -41,7 +46,7 @@ export function ScriptWriter({week,previous,preview,sample,busy,setBusy,stale,di
     setMessage(undefined);
     if (preview) {
       const host={...hostFields(week.day,week.sermonInfo),source,greeting:hasSermon(week.sermonInfo)?"우리의 작은 친절로 이웃을 비춰요!":""};
-      const base=draftFromAnnouncements(preview,host,"all","",confirmed);
+      const base=draftFromAnnouncements(preview,host,"all","",confirmed,!!week.materials?.managedAds);
       const generated=confirmed && sample ? sample : {...base,issues:finalQualityIssues(base.text)};
       if (!overwrite) {setProposal({...generated,week});return;}
       const old=week.tasks.script;
@@ -103,11 +108,16 @@ export function ScriptWriter({week,previous,preview,sample,busy,setBusy,stale,di
     {preview && <small>{t("mcRegeneratePreview")}</small>}
     <AiSkillGuide kind="host"/>
     {message && message!=="mcWriting" && <p role="alert" className={css.feedback}>{t(message)}</p>}
-    {proposal && <dialog ref={modal} aria-label={t("mcNewScript")} className={css.rewriteDialog}
+    {proposal && <dialog ref={modal} aria-label={t("mcNewScript")}
+      className={css.rewriteDialog+" "+css.scriptProposalDialog}
       onClose={()=>setProposal(undefined)}>
-      <h2>{t("mcNewScript")}</h2>
-      <p>{t("mcReviewAi")}</p>
-      {!proposal.issues.length && <p role="status" className={css.qualityPassed}>{t("mcQualityPassed")}</p>}
+      {(() => {
+        const comparison=!!previous && previous!==proposal.text;
+        const header=<>
+          <h2 tabIndex={-1}>{t("mcNewScript")}</h2>
+          <p>{t("mcReviewAi")}</p>
+          {!confirmed && week.materials?.managedAds && <p role="status" className={css.draftRosterStatus}>{t("mcDraftRosterReview")}</p>}
+          {!proposal.issues.length && <p role="status" className={css.qualityPassed}>{t("mcQualityPassed")}</p>}
       {proposal.issues.length>0 && <aside className={css.fallbackSummary}>
         <strong>{t("mcFallback")}</strong>
         {proposal.issues.map(({index,reason})=>previous && previous!==proposal.text ?
@@ -121,14 +131,18 @@ export function ScriptWriter({week,previous,preview,sample,busy,setBusy,stale,di
             {index===1?t("mcGreetingText"):proposal.text.split("\n\n")[index]?.split("\n")[0]}
           </button>)}
       </aside>}
-      {previous && previous!==proposal.text ? <ScriptReview current={previous} proposed={proposal.text}
-        canRetain={false} cancel={()=>modal.current?.close()} apply={value=>{
+        </>;
+        return comparison ? <ScriptReview current={previous} proposed={proposal.text}
+        dialogHeader={header} canRetain={false} cancel={()=>modal.current?.close()} apply={value=>{
           modal.current?.close();
           setProposal(undefined);
           apply(proposal.week,value,proposal.host);
         }}/> : <>
-        <ScriptText text={proposal.text} issues={proposal.issues} allowCopy={confirmed}/>
-        <div className={css.readTools}>
+        <div className={css.proposalScroll}>
+          {header}
+          <ScriptText text={proposal.text} issues={proposal.issues} allowCopy={confirmed}/>
+        </div>
+        <div className={css.proposalActions}>
           <button type="button" className={css.hostAction} onClick={()=>modal.current?.close()}>{t(previous?"wwKeepScript":"wwCancel")}</button>
           <button type="button" className={css.save} onClick={()=>{
             modal.current?.close();
@@ -136,7 +150,8 @@ export function ScriptWriter({week,previous,preview,sample,busy,setBusy,stale,di
             apply(proposal.week,proposal.text,proposal.host);
           }}>{t("mcUseAi")}</button>
         </div>
-      </>}
+      </>;
+      })()}
     </dialog>}
   </div>;
 }

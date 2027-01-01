@@ -184,6 +184,43 @@ async function checkMyCues(page) {
   assert.equal(await page.locator('a[href="#worship-cuePrayer"]').count(), 1);
 }
 
+async function checkSavedRosterProposal(page, mobile) {
+  const path = "/worship/preview?task=script&first=1&pending=1&view=editor";
+  const generate = page.getByRole("button", { name: mobile ? "AI로 대본 만들기" : "Write script with AI", exact: true });
+  await visit(page, path, "main");
+  await generate.click();
+  const proposal = page.getByRole("dialog", { name: mobile ? "새 대본 검토" : "Review new script" });
+  await proposal.waitFor();
+  await proposal.locator('[data-script-phase="end"]').click();
+  const text = await proposal.innerText();
+  assert.match(text, /최가명, 박예시/);
+  assert.match(text, /오예시, 안가명/);
+  assert.match(text, /목사님께서 이번 달 생일자, 새가족 분들을 위하여 기도해주시겠습니다/);
+  assert.doesNotMatch(text, /확인 필요: 광고 명단/);
+  const cancel = proposal.getByRole("button", { name: mobile ? "닫기" : "Close", exact: true });
+  const use = proposal.getByRole("button", { name: mobile ? "새 대본 사용" : "Use new script", exact: true });
+  const verify = async () => {
+    const a = await cancel.boundingBox(), b = await use.boundingBox();
+    assert.ok(a && b && a.width >= 44 && b.width >= 44 && a.height >= 48 && b.height >= 48,
+      `Footer touch targets: ${JSON.stringify({a,b})}`);
+    assert.ok(b.x - (a.x+a.width) >= 8, "Footer controls need independent spacing");
+    assert.ok(Math.abs(a.y-b.y) <= 2 && b.y+b.height <= page.viewportSize().height &&
+      a.x >= 0 && b.x+b.width <= page.viewportSize().width, `Footer viewport bounds: ${JSON.stringify({a,b})}`);
+    if (mobile) assert.ok(a.width >= 88 && b.width > a.width, "Mobile footer controls must fill their grid tracks");
+    return b;
+  };
+  const before = await verify();
+  await proposal.evaluate(node => {
+    const scroll = [...node.querySelectorAll("div")].find(el => el.scrollHeight > el.clientHeight + 20 && getComputedStyle(el).overflowY === "auto");
+    if (!scroll) throw new Error("Expected independently scrolling script content");
+    scroll.scrollTop = scroll.scrollHeight;
+  });
+  const after = await verify();
+  assert.ok(Math.abs(before.y-after.y) <= 2, "Footer must remain visible when reading the final announcement");
+  await cancel.click();
+  await proposal.waitFor({state:"hidden"});
+}
+
 async function checkCueDraftPreview(page, mobile) {
   const path = "/worship/preview?cue=1&ready=1&first=1&assignee=1";
   await visit(page, path, "#worship-cueWelcome");
@@ -1055,6 +1092,7 @@ await withRoutingServer(async () => {
         await checkWorkspaceTabs(page);
         await checkMyCues(page);
         await checkCueDraftPreview(page, mobile);
+        await checkSavedRosterProposal(page, mobile);
         await checkAnnouncementOrder(page);
         await checkSlideDrag(page);
         await checkPlannerRates(page);
