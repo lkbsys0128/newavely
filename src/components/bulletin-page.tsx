@@ -38,7 +38,8 @@ const WebBulletinEditor = dynamic(
   { loading: BulletinEditorLoading },
 );
 
-export function BulletinPage({ viewer, bulletin, imageUrl, canEdit: manager, access = [], error, today, history = [], latestDate = bulletin?.event_date ?? "", links = [], linksError = "", syncDate }: {
+export function BulletinPage({ viewer, bulletin, imageUrl, canEdit: manager, access = [], error, today, history = [], latestDate = bulletin?.event_date ?? "", links = [], linksError = "", syncDate, reviewDate }: {
+  reviewDate?: string;
   syncDate?: string; bulletin: Bulletin | null; imageUrl: string; canEdit: boolean; error: string; today: string;
   viewer?: import("@/lib/member-space").Viewer;
   access?: IndividualKey[]; history?: BulletinSummary[]; latestDate?: string;
@@ -87,7 +88,10 @@ export function BulletinPage({ viewer, bulletin, imageUrl, canEdit: manager, acc
             {manager && <button type="button" disabled={pending} onClick={() => setDeleting(true)}><Trash2 size={17} aria-hidden="true" />{t("bulletinDelete")}</button>}
           </EditOptions> : null}
         </div>}
-        {latestDate && bulletin && bulletin.event_date !== latestDate && (canEdit || publishable) && (
+        {reviewDate && !canEdit && publishable && !review && bulletin?.event_date === reviewDate && (
+          <Link className="bulletin-latest-link" href={`/bulletin?date=${reviewDate}`} prefetch={false}>{t("bulletinDraft")} · {reviewDate}</Link>
+        )}
+        {latestDate && bulletin && (bulletin.event_date !== latestDate || (reviewDate && review)) && (canEdit || publishable) && (
           <Link className="bulletin-latest-link" href="/bulletin" prefetch={false}>{t("bulletinLatestPublic")} · {latestDate}</Link>
         )}
         {(canEdit || publishable) && history.length > 0 && <details className="bulletin-history">

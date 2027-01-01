@@ -114,6 +114,25 @@ async function checkLargeTextLayout(browser) {
         throw new Error("Content clipped at " + width + "px: " + view + " " + selector);
       }
       if (view.endsWith("&state=long-names")) {
+        // The last column is the separate "Both" action, which keeps its text.
+        const statuses = elements.locator(".snapshot-status:not(:last-child)");
+        const validIcons = await statuses.evaluateAll(buttons => {
+          const seen = new Set();
+          for (const button of buttons) {
+            const status = button.dataset.attendanceStatus;
+            if (status !== "present" && status !== "absent") continue;
+            const label = status === "present" ? "Present" : button.dataset.unrecorded ? "Not recorded" : "Absent";
+            seen.add(label);
+            const box = button.getBoundingClientRect();
+            const icon = button.querySelector('svg[aria-hidden="true"]')?.getBoundingClientRect();
+            if (!icon || button.innerText.trim() || !button.getAttribute("aria-label")?.endsWith(" " + label) ||
+              icon.width < 20 || icon.height < 20 ||
+              Math.abs(icon.x + icon.width / 2 - box.x - box.width / 2) > 1 ||
+              Math.abs(icon.y + icon.height / 2 - box.y - box.height / 2) > 1) return false;
+          }
+          return seen.size === 3;
+        });
+        if (!validIcons) throw new Error("Center attendance icons and retain distinct accessible status labels");
         const broken = await elements.evaluateAll(rows => {
           const headers = [...document.querySelectorAll(".combined-events .snapshot-grid-head:not(.member-name)")];
           return rows.some(row => {

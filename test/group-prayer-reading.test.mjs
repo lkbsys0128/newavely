@@ -42,6 +42,32 @@ test("only other members' unexpired, nonblank topics set the reading and its nex
   for (const now of [undefined, "invalid"]) assert.equal(groupPrayerReading({ ...board, now }), null);
 });
 
+test("private reads pass response time to the reader without spreading React keys or stale timing", () => {
+  const response = { key: JSON.stringify([actor, "group_prayers", {}]), version: 0, data: board, elapsedMs: 1250 };
+  const { usePrivate } = appModuleLoader({ mocks: {
+    react: { useState: initial => [initial === undefined ? response : initial, () => {}], useEffect: () => {} },
+    "../language-provider": language, "../google-sign-in": {}, "../wave-line": {}, "@/components/page-help-button": {},
+  } })("src/components/member-space/common.tsx");
+  const current = usePrivate(actor, "group_prayers");
+  assert.equal(current.data, board);
+  assert.equal(current.elapsedMs, 1250);
+  assert.equal("key" in current, false);
+  const switched = usePrivate({ ...actor, member: "other" }, "group_prayers");
+  assert.equal(switched.data, undefined);
+  assert.equal(switched.elapsedMs, undefined);
+});
+
+test("delay in transit cannot expose an expired topic or extend the next deadline", () => {
+  const expiring = { ...topic("A"), until: "2027-11-07T08:00:00.600Z" };
+  const later = { ...topic("B"), until: "2027-11-07T08:00:04.500Z" };
+  const data = { ...board, items: [expiring, later] };
+  assert.equal(groupPrayerReading(data, 100).expiresIn, 500);
+  assert.deepEqual(groupPrayerReading(data, 600).items, [later]);
+  assert.equal(groupPrayerReading(data, 1250).expiresIn, 3250);
+  assert.equal(groupPrayerReading(data, 4500).items.length, 0);
+  assert.equal(groupPrayerReading(data, 4500).expiresIn, Infinity);
+});
+
 test("the first topic advances at Pacific midnight on both the 23- and 25-hour days", () => {
   const first = now => groupPrayerReading({ ...board, now }).first;
   for (const [start, end] of [
@@ -95,6 +121,9 @@ test("opening uses the actor's group board and hides stale topics during refresh
   } });
   const { GroupPrayerMoment: OpenMoment } = open("src/components/member-space/group-prayer-moment.tsx");
   assert.equal(render(OpenMoment, { actor })("article").length, 1);
+  response = { data: { ...board, items: [{ ...topic("A"), until: "2027-11-07T08:00:00.600Z" }] },
+    refreshing: false, elapsedMs: 1250 };
+  assert.equal(render(OpenMoment, { actor })("article h3").text(), "mxPrayEmpty");
   response = { data: board, refreshing: true };
   assert.equal(render(OpenMoment, { actor })("body").text(), "loading");
   response = { data: { ...board, now: "invalid" }, refreshing: false };
