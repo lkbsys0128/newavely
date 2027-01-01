@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+
+// Exercise the shipped fallback in CI's current Chrome. A user-agent override
+// alone would still apply container queries and hide the Chrome 91 regression.
+export async function checkLegacyPlanner(page, profile) {
+  await page.evaluate(() => {
+    for (const sheet of document.styleSheets) {
+      if (sheet.href && new URL(sheet.href).origin !== location.origin) continue;
+      for (let i = sheet.cssRules.length - 1; i >= 0; i--) {
+        const rule = sheet.cssRules[i];
+        if (rule instanceof CSSContainerRule) sheet.deleteRule(i);
+        if (rule instanceof CSSSupportsRule && /^not\s*\(container-type:\s*inline-size\)$/.test(rule.conditionText)) {
+          sheet.deleteRule(i);
+          for (const child of Array.from(rule.cssRules).reverse()) sheet.insertRule(child.cssText, i);
+        }
+      }
+    }
+  });
+
+  async function checkRows(rows) {
+    const broken = await rows.evaluateAll(elements => elements.filter(row => {
+      const box = row.getBoundingClientRect();
+      return box.left < -1 || box.right > document.documentElement.clientWidth + 1 ||
+        box.width < 220 || box.height < 43.9 || row.scrollWidth > row.clientWidth + 1;
+    }).map(row => row.innerText));
+    assert.ok(await rows.count(), "Planner rows missing");
+    assert.deepEqual(broken, [], "Cramped or overflowing planner rows");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
+  }
+
+  const board = page.locator('main [data-view="groups"]');
+  const member = '[data-profile-id="042abc"]';
+  const candidate = page.locator(`button[aria-pressed]:has(${member})`);
+  const size = (width, height) => page.setViewportSize({ width, height });
+  const placed = board.locator("button:visible").filter({ has: page.locator("[data-profile-id]") });
+  for (const [width, height] of [[320, 568], [782, 363], [390, 844]]) {
+    await size(width, height);
+    await checkRows(placed);
+  }
+  for (const [name, view] of [[/^미배정 /, "pool"], [/^보류 /, "hold"], [/^순별 /, "groups"]]) {
+    await page.getByRole("button", { name, pressed: false }).tap();
+    await page.locator(`main [data-view="${view}"]`).waitFor();
+  }
+  await page.getByText("순원 추가", { exact: true }).first().tap();
+  await size(320, 568);
+  await checkRows(candidate);
+  assert.equal(await candidate.locator(member).evaluate(name => name.getClientRects().length), 1);
+  await candidate.tap({ position: { x: 18, y: 20 } });
+  const chosen = page.locator(".editor-save-bar button[aria-pressed]:visible");
+  await chosen.tap();
+  await size(782, 363);
+  assert.ok(await chosen.isVisible());
+  await checkRows(candidate);
+  await profile(candidate.locator(member), { id: "042abc" });
+  await size(390, 844);
+  assert.equal(await candidate.getAttribute("aria-pressed"), "true");
+  await candidate.tap({ position: { x: 18, y: 20 } });
+  await candidate.waitFor({ state: "detached" });
+  await chosen.tap();
+  assert.equal(await candidate.getAttribute("aria-pressed"), "false");
+}

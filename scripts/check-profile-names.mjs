@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { checkLegacyPlanner } from "./check-planner-layout.mjs";
 import { base } from "./routing-server.mjs";
 
 // Use touch for nested actions so an accidental hover cannot make a missing tap handler pass.
@@ -101,6 +102,9 @@ export async function checkProfileNames(browser) {
         assert.ok(await dialog.isVisible());
       }
     }
+
+    await visit("group-years&state=board");
+    await checkLegacyPlanner(page, profile);
 
     await page.setViewportSize({ width: 1280, height: 900 });
     await visit("group-years&state=board");
