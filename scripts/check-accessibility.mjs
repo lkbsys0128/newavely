@@ -79,7 +79,9 @@ async function checkLargeTextLayout(browser) {
   try {
     for (const [width, view, selector] of [
       [320, "bulletin-december", ".web-bulletin-reader-nav[data-section-tabs] > button"],
-      [320, "members", ".member-filter-search input"],
+      [320, "members&state=participation", ".member-filter-search input"],
+      [320, "prayer&edit=1", ".prayer-heading.editor-toolbar"],
+      [320, "bulletin&edit=1", ".web-bulletin-fields .editor-section-nav"],
       [1024, "members", "#member-list .table-wrap"],
       [1024, "attendance&eventId=worship-0", ".combined-events .snapshot-status-button"],
       [1440, "prayer-usage", ".prayer-usage-scroll"],
@@ -88,6 +90,12 @@ async function checkLargeTextLayout(browser) {
       await page.setViewportSize({ width, height: 720 });
       await page.goto(base + "/design-preview?view=" + view);
       if (view === "prayer-usage") await page.locator("#prayer-usage summary").click();
+      if (view === "bulletin&edit=1") {
+        await page.locator('button[aria-controls="page-help"]:enabled').waitFor();
+        await page.locator(".bulletin-management summary").first().click();
+        await page.getByRole("button", { name: "Create", exact: true }).click();
+        await page.getByRole("button", { name: "Create web bulletin" }).click();
+      }
       const elements = page.locator(selector);
       await elements.first().waitFor({ state: "visible" });
       await page.evaluate(() => document.fonts.ready);
@@ -103,11 +111,38 @@ async function checkLargeTextLayout(browser) {
         }));
         if (broken) throw new Error("Bulletin tab label split or touch target unavailable");
       }
-      if (width === 320 && view === "members") {
+      if (view === "members&state=participation") {
         const search = await elements.boundingBox();
         const filters = await page.locator(".member-extra-filters summary").boundingBox();
         if (!search || !filters || search.height < 44 || filters.y < search.y + search.height) {
           throw new Error("Member search needs its own row for long labels");
+        }
+        await page.locator(".member-extra-filters summary").click();
+        const selects = page.locator("#member-filters select");
+        const rows = await selects.evaluateAll(nodes => nodes.map(el => el.getBoundingClientRect().top));
+        if (rows.length !== 5 || rows[0] !== rows[1] || rows[2] !== rows[3]) {
+          throw new Error("Expected paired mobile filters and a participation filter");
+        }
+        await selects.last().selectOption("away");
+        const selected = await selects.last().boundingBox();
+        if (!selected || selected.width < 180 || selected.x + selected.width > width) {
+          throw new Error("Long participation value needs room to expand");
+        }
+      }
+      if (view === "prayer&edit=1") {
+        const title = await elements.locator("h1").boundingBox();
+        const close = await elements.locator(".prayer-commands button").boundingBox();
+        const help = await elements.locator("h1 button").boundingBox();
+        if (!title || !close || !help || title.x + title.width + 8 > close.x ||
+            close.x + close.width + 8 > help.x || Math.abs(close.y - help.y) > 1) {
+          throw new Error("Prayer title must reserve space for close and help");
+        }
+      }
+      if (view === "bulletin&edit=1") {
+        const tabs = elements.locator("button");
+        if (await tabs.count() !== 6 || await tabs.evaluateAll(nodes => nodes.some(tab =>
+          tab.offsetHeight < 44 || tab.scrollWidth > tab.clientWidth || tab.getBoundingClientRect().right > innerWidth))) {
+          throw new Error("All bulletin editor sections must fit without scrolling");
         }
       }
       if (view === "prayer-reader") {

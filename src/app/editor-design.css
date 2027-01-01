@@ -96,7 +96,13 @@
 .editor-save-bar > .secondary-button, :root .main-content .prayer-save-bar > .secondary-button { border-color: transparent; background: transparent; color: var(--muted); box-shadow: none; }
 .editor-save-bar > .secondary-button:hover, :root .main-content .prayer-save-bar > .secondary-button:hover { background: var(--interaction-hover); color: var(--ink); }
 
-:root .main-content .prayer-heading.editor-toolbar { margin-bottom: 20px; padding: 0; }
+:root .main-content .prayer-heading.editor-toolbar {
+  margin-bottom: 20px;
+  padding-block: 0; /* Keep the inline space reserved by TitleHelp. */
+  flex-wrap: nowrap;
+}
+.prayer-heading.editor-toolbar h1 { text-wrap: balance; }
+.prayer-heading.editor-toolbar .prayer-commands { flex: none; }
 .editor-workspace .editor-section-nav { margin-bottom: 24px; }
 :root .main-content .prayer-editor .prayer-link-modes { padding: 0; gap: 20px; border-radius: 0; background: transparent; border-bottom: 1px solid var(--line); }
 :root .main-content .prayer-editor .prayer-link-modes button { padding: 8px 0; min-height: 44px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; }
@@ -357,6 +363,8 @@
   margin-block-end: 8px;
 }
 @media (max-width: 380px) {
+  :root .editorial-shell .compact-page-toolbar:has([href="#member-create"]) { gap: 8px; }
+  :root .compact-page-toolbar:has([href="#member-create"]) .topbar-actions { gap: 4px; }
   #member-filters { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 500px) {
@@ -378,6 +386,26 @@
 #member-filters .member-extra-filters[open] > summary { background: var(--interaction-hover); }
 #member-filters .member-extra-filters > summary > span { color: var(--accent-dark); margin-inline-start: 4px; }
 #member-filters .member-extra-filters .filter-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); }
+@media (max-width: 600px) {
+  #member-filters .member-extra-filters .filter-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  #member-filters .filter-grid > * {
+    flex: 1 0 auto;
+    min-width: calc(50% - 4px);
+    max-width: 100%;
+    min-height: 44px;
+  }
+  #member-filters .filter-grid label { gap: 4px; }
+  #member-filters .filter-grid select { min-width: 0; min-height: 44px; field-sizing: content; }
+  /* Older browsers measure every option. Keep defaults paired and expand selected values. */
+  @supports not (field-sizing: content) {
+    #member-filters .filter-grid label { flex-basis: 0; }
+    #member-filters .filter-grid label:has(option:checked:not([value="all"])) { flex-basis: 100%; }
+  }
+}
 
 .bulletin-management { margin-block: 4px 8px; }
 .bulletin-management > summary {
