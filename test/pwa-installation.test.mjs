@@ -74,7 +74,12 @@ test("home screen installation guide shows the actual branded icon to both home 
   assert.match(navigation, /src="\/pwa\/newavely-v2-192\.png"[^>]+unoptimized/);
   assert.match(navigation, /iPhone · Safari/);
   assert.match(navigation, /Android · Chrome/);
-  assert.match(navigation, /\{edition\}\s*<HomeScreenInstallGuide \/>/);
+  const guest = navigation.split("export function GuestCover")[1];
+  // The optional guide remains visible when eligible, but guest bulletin and login come first.
+  assert.match(navigation, /watchInstallGuide\(setVisible\)/);
+  assert.match(navigation, /if \(!visible\) return null/);
+  assert.match(guest, /\{edition\}[\s\S]*?<Login viewer="guest" path="\/" \/>[\s\S]*?<HomeScreenInstallGuide \/>/);
+  assert.equal(guest.match(/<HomeScreenInstallGuide \/>/g)?.length, 1);
   assert.match(home, /<\/Link>\s*<HomeScreenInstallGuide \/>\s*\{edition && announcements/);
   assert.match(styles, /@media \(display-mode: standalone\)[\s\S]*?\.home-screen-install-guide \{ display: none; \}/);
   for (const key of ["pwaIconAlt", "pwaInstallTitle", "pwaInstallSubtitle", "pwaIosShare", "pwaIosAdd", "pwaAndroidMenu", "pwaAndroidAdd", "pwaBrowserNote", "pwaAlreadyInstalled"]) {

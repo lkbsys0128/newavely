@@ -1,3 +1,4 @@
+import { PreviewContext } from "@/components/preview-context";
 import { CommunityHome } from "@/components/community-home";
 import { WebBulletinDocument } from "@/components/web-bulletin";
 import { emptyBulletinContent, newBulletinRow } from "@/lib/bulletin-content";
@@ -26,9 +27,9 @@ export function HomeDemo({ reader }: { reader: boolean }) {
     {...service, announcementPriority:"important"},groups];
   content.sections[3].rows = [{...groups, id:"meeting-date",schedule:{date:offset(4),time:"15:30",allDay:false,sourceId:groups.id}}];
   const title = "뉴웨이브 주일예배";
-  if (reader) return <main className="main-content"><WebBulletinDocument mainTitle title={title} date={day} content={content} /></main>;
+  if (reader) return <main className="main-content"><PreviewContext worship /><WebBulletinDocument mainTitle title={title} date={day} content={content} /></main>;
   const bulletin = projectHomeBulletin({published:true, event_date:day, title, content});
-  return <CommunityHome today={today} widgets={{memberId:"weekly-wave-demo",teams:[],attendance:null}}
+  return <CommunityHome previewContext={<PreviewContext worship />} today={today} widgets={{memberId:"weekly-wave-demo",teams:[],attendance:null}}
     edition={bulletin && {date:day,title:bulletin.title}} editionState="ready"
     announcements={homeAnnouncements(bulletin, today)}
     events={homeUpcomingEvents([],bulletin?.calendar ?? null,today)}

@@ -1,7 +1,7 @@
 "use client";
 
 import { TitleHelp } from "@/components/page-help-button";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
@@ -43,6 +43,36 @@ function Disclosure({ id, title, children }: { id: string; title: string; childr
 
 export function PrivacyPolicy() {
   const { locale, t } = useLanguage();
+  const article = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const sections = () => Array.from(article.current?.querySelectorAll("details") ?? []);
+    const openLinkedSection = () => {
+      const linked = sections().find(section => "#" + section.id === window.location.hash);
+      if (linked && !linked.open) {
+        linked.open = true;
+        linked.scrollIntoView({ block: "start" });
+      }
+    };
+    let previouslyClosed: HTMLDetailsElement[] | null = null;
+    const preparePrint = () => {
+      if (previouslyClosed) return;
+      previouslyClosed = sections().filter(section => !section.open);
+      previouslyClosed.forEach(section => { section.open = true; });
+    };
+    const restorePrint = () => {
+      previouslyClosed?.forEach(section => { section.open = false; });
+      previouslyClosed = null;
+    };
+    openLinkedSection();
+    window.addEventListener("hashchange", openLinkedSection);
+    window.addEventListener("beforeprint", preparePrint);
+    window.addEventListener("afterprint", restorePrint);
+    return () => {
+      window.removeEventListener("hashchange", openLinkedSection);
+      window.removeEventListener("beforeprint", preparePrint);
+      window.removeEventListener("afterprint", restorePrint);
+    };
+  }, []);
   const effectiveDateLabel = new Intl.DateTimeFormat(locale === "ko" ? "ko-KR" : "en-US", {
     dateStyle: "long",
     timeZone: "UTC",
@@ -50,7 +80,7 @@ export function PrivacyPolicy() {
 
   return (
     <main className="main-content" lang={locale}>
-      <article className={styles.policy} aria-labelledby="privacy-title">
+      <article ref={article} className={styles.policy} aria-labelledby="privacy-title">
         <header className={styles.header}>
           <h1 id="privacy-title">{t("privacyTitle")}<TitleHelp /></h1>
           <dl className={styles.metadata}>

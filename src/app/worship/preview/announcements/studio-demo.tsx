@@ -1,12 +1,14 @@
 "use client";
 
+import { PreviewContext } from "@/components/preview-context";
+
 import { useLanguage } from "@/components/language-provider";
 import { ApprovedSlides } from "../../announcements/approved-slides";
 import css from "../../announcements/announcements.module.css";
 
 export function StudioDemo({ abstract = false }: { abstract?: boolean }) {
   const ko = useLanguage().locale === "ko";
-  return <main className="main-content"><div className={css.page}>
+  return <main className="main-content"><PreviewContext worship /><div className={css.page}>
     <h1>{ko ? "광고 스튜디오 체험" : "Try the slide studio"}</h1>
     <p>{ko ? "디자인 탭에서 원화 150종을 골라 보세요. 101~150번은 매거진 스타일의 추상 그래픽이에요. 001~084번은 화질을 비교할 수 있어요. AI 제안과 저장·출력은 팀 스튜디오에서 사용할 수 있어요." :
       "Try 150 designs. Explore magazine covers 101–150 or compare detail on 001–084. AI, saving and export are available in the team studio."}</p>

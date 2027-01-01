@@ -4,7 +4,7 @@ import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { SeasonalGreeting } from "@/components/seasonal-greeting";
 import { formatClockTime } from "@/lib/clock-time";
-import { useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { useHomeDayRefresh } from "@/components/use-home-day-refresh";
 import { ArrowUpRight, BookOpen, CalendarDays, ChevronDown, ChevronRight, HandHeart, Link2, UsersRound } from "lucide-react";
 import { DashboardBirthdays, type DashboardBirthdayList } from "@/components/dashboard-birthdays";
@@ -28,9 +28,10 @@ function subscribeToSeattleDate(onChange: () => void) {
 }
 
 export function CommunityHome({
-  today: initialDate, edition, editionState, events, announcements, notes, birthdays, showCommunity, widgets, bulletinHref = "/bulletin",
+  today: initialDate, edition, editionState, events, announcements, notes, birthdays, showCommunity, widgets, bulletinHref = "/bulletin", previewContext,
 }: {
   widgets: HomeWidgets;
+  previewContext?: ReactNode;
   bulletinHref?: string;
   today: string;
   edition: Pick<HomeBulletin, "date" | "title"> | null;
@@ -68,6 +69,7 @@ export function CommunityHome({
 
   return (
     <main className={`main-content ${styles.home}`} lang={locale}>
+      {previewContext}
       <header className={styles.heading}>
         <SeasonalGreeting>
           <h1>

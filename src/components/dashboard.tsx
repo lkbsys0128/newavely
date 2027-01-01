@@ -7,7 +7,7 @@ import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import type { WeeklyOverview } from "@/app/operations/overview/weekly";
 import weekCss from "./community-week.module.css";
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2, Pencil, UserPlus, Settings2, Download, RefreshCw, Search } from "lucide-react";
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2, Pencil, UserPlus, Settings2, Download, RefreshCw, Search, ArrowUpRight } from "lucide-react";
 import { CollectionHeading } from "./collection-heading";
 import { ResourceCopy } from "./resource-copy";
 import { GroupWorkspace } from "./group-workspace";
@@ -1964,6 +1964,7 @@ export function LinksPageContent({ user, importantLinks = [], delegated = false 
                 <strong>{link.title}</strong>
                 <small>{link.description || getHostname(link.url)}</small>
               </span>
+              <ArrowUpRight className="resource-external" size={16} aria-hidden />
             </a>
             <ResourceCopy key={link.url} title={link.title} url={link.url} />
             {canDeleteLinks ? (

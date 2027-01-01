@@ -440,7 +440,6 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
           <Music2 size={17} aria-hidden />{t("worshipMusicExports")}
         </a>}
         {showPrayer && service && <PrayerPrepLink day={day} preview={previewParams} name={t("cuePrayer")} onNavigate={beforeNavigate} />}
-        {preview && <small>{t("wwDemo")}</small>}
         {!editor && <small className={canEditSetlist ? css.setlistAccess : undefined}>
           {t(canEditSetlist ? "worshipMusicCanEdit" : showPrayer ? "prepPrayerAccess" : day < current ? "wwPast" : "wwReadOnly")}
         </small>}
@@ -609,6 +608,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
             <span className={css.detail}>
               <strong>{t(name)}</strong>
               {!service && status}
+              {key === "sermon" && <span className={css.sermonSummary}>{week.sermonInfo?.title || t("wwSermonMissing")}{week.sermonInfo?.passage && <small>{week.sermonInfo.passage}</small>}</span>}
               {file && <small className={css.fileStatus}>{t(file)}</small>}
               {task?.assignee && <small><MemberNames inline names={task.assignee} /></small>}
             </span>
@@ -630,6 +630,8 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
                   <Link href={studioHref} prefetch={false} onNavigate={beforeNavigate}>{t("slideHead")}</Link>}
                 {key === "ads" && adsPage &&
                   <Link href={adsPage} prefetch={false} onNavigate={beforeNavigate}>{t("adsWorkspace")}</Link>}
+                {key === "sermon" && week.canSermon && week.sermon &&
+                  <Link href={taskHrefFor(key)} prefetch={false} onNavigate={beforeNavigate}>{t("wwSermonOpen")}<ChevronRight size={14} aria-hidden /></Link>}
                 {link && <a href={link} target="_blank" rel="noopener noreferrer">{t("wwSource")}<ExternalLink size={14} aria-hidden /></a>}
               </div>
               {canEditTask && needsReview(week, key) && !blocked && <p className={css.warning}>{t("wwChanged")}</p>}

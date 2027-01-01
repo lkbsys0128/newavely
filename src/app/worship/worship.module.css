@@ -864,3 +864,6 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
 .shortcutSection h2 small { color:var(--muted); font-size:.75rem; font-weight:normal; }
 .shortcutSection .workspaceLink { min-height:56px; }
 .shortcutSection .workspaceLink strong { min-width:0; overflow-wrap:anywhere; }
+
+.sermonSummary { display: grid; gap: 3px; min-width: 0; color: var(--ink); font-size: .875rem; line-height: 1.45; overflow-wrap: anywhere; }
+.sermonSummary small { color: var(--secondary-ink); font-size: .8125rem; }
