@@ -16377,3 +16377,30 @@ begin
 end $$;
 revoke all on function public.mutate_music_team_workspace(text,date,uuid,text,text,integer,integer,timestamptz) from public,anon,authenticated,service_role;
 grant execute on function public.mutate_music_team_workspace(text,date,uuid,text,text,integer,integer,timestamptz) to authenticated;
+
+-- 169_legacy_role_helper_execute.sql
+-- These session identity and role helpers are used by authenticated RLS policies.
+-- Unauthenticated public content and capability-based prayer RPCs are separate.
+-- Preserve the two application roles' existing effective EXECUTE privileges,
+-- while removing the inherited PUBLIC and direct anon entry points.
+revoke execute on function
+  public.current_member_id(),
+  public.current_member_role(),
+  public.current_member_status(),
+  public.current_member_group_id(),
+  public.can_manage_attendance(),
+  public.can_manage_attendance_events(),
+  public.can_manage_members(),
+  public.can_read_members()
+from public, anon;
+
+grant execute on function
+  public.current_member_id(),
+  public.current_member_role(),
+  public.current_member_status(),
+  public.current_member_group_id(),
+  public.can_manage_attendance(),
+  public.can_manage_attendance_events(),
+  public.can_manage_members(),
+  public.can_read_members()
+to authenticated, service_role;

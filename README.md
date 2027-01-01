@@ -243,6 +243,8 @@ PostgreSQL 17 이상에서 119 다음에 아래 순서로 테스트 DB 검증 �
 
 49. `db/168_music_team_workspace.sql`은 167 이후 적용합니다. 찬양팀 로테이션·참석 응답·콘티 버전별 개인 연습 확인·회고의 비공개 신규 저장 구조를 추가합니다. 기존 콘티, 회원, 예배 담당 배정 및 자료는 수정하지 않습니다. 역할 체험 신규 SQL 별도 승인 및 격리 검증이 끝날 때까지 실행하지 않습니다.
 
+50. `db/169_legacy_role_helper_execute.sql`은 168 이후 적용합니다. 인증 사용자·서버 역할 권한을 유지하면서 8개 레거시 역할 확인 함수의 익명 실행 권한을 회수합니다. 기존 공개 콘텐츠와 기도 callback은 변경하지 않습니다. 운영 적용은 별도 승인이 필요합니다.
+
 137번부터 새 변경 파일은 `node scripts/migration-guard.mjs NNN_name.sql`로 생성합니다. [중복 실행 방지 및 재확인 절차](docs/role-lab.md#migration-replay-prevention)를 따르세요. 운영 자동 적용은 하지 않습니다.
 
 신규 설치는 최신 `db/schema.sql`을 사용합니다. [Database drift](docs/role-lab.md#database-drift)는 기존 GitHub Secrets만 사용하며 앱 환경변수는 추가하지 않습니다.
