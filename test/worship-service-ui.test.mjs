@@ -84,6 +84,8 @@ test("service progress counts only reviewed uploads and actual confirmations and
   const uploaded = render({ tasks, basis, materials: { ...pending, sermonZip: "file" } });
   assert.equal(uploaded('[role="progressbar"]').attr("aria-valuenow"), "1");
   assert.equal(uploaded('[data-complete="true"]').length, 1);
+  assert.deepEqual(uploaded('[role="progressbar"] [data-state]').map((_, el) => uploaded(el).attr("data-state")).get(),
+    ["review", "done", "todo", "todo"]);
   const approved = render({ tasks, basis, bulletin: "published", advertisementsConfirmed: true,
     materials: { managedAds: true, sermonZip: "file" } });
   assert.equal(approved('[role="progressbar"]').attr("aria-valuenow"), "3");

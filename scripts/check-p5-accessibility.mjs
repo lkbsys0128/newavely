@@ -9,11 +9,13 @@ export async function checkP5Accessibility(browser, { base, localOnly }) {
   page.setDefaultNavigationTimeout(120000);
   try {
     await page.goto(base + "/design-preview?view=members&state=participation", { waitUntil: "domcontentloaded" });
-    const heading = page.getByRole("heading", { name: "Members", exact: true }).filter({ visible: true });
-    await heading.waitFor();
+    // The nested Help button joins the accessible name only after hydration.
+    const heading = page.locator("main").getByRole("heading", { level: 1 }).filter({ visible: true });
+    await heading.locator('button[aria-controls="page-help"]:visible:enabled').waitFor();
+    assert.equal((await heading.textContent()).trim(), "Members");
+    assert.equal(await heading.getByRole("button", { name: "Help", exact: true }).count(), 1);
     assert.equal(await heading.evaluate(el => el.closest("[lang]").lang), "en");
     assert.equal(await page.locator("html").getAttribute("lang"), "en");
-    await page.locator('button[aria-controls="page-help"]:visible:enabled').first().waitFor();
     await page.locator("#header-menu-button").click();
     await page.locator("dialog[open] .nav-preferences-toggle").click();
     const preferences = page.locator("dialog[open] .nav-preferences-controls");

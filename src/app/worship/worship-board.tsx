@@ -11,7 +11,7 @@ import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleDashed, Clock3, Music2, Megaphone, Presentation, GalleryHorizontalEnd, Newspaper, ListMusic, RefreshCw, ExternalLink, CloudDownload, ScanSearch } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Clock3, Music2, Megaphone, Presentation, GalleryHorizontalEnd, Newspaper, ListMusic, RefreshCw, ExternalLink, CloudDownload, ScanSearch } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import { isSunday, labels, recentSteps, shiftWeek, stateLabels, steps,
@@ -22,6 +22,7 @@ import { announcementWorkspaceHref } from "@/lib/announcements";
 import { cueHref, tasksForWorshipView, worshipHref, worshipSermonHref, worshipTaskView, worshipTeamIds, worshipTeams,
   type WorshipPreviewParams, type WorshipTeam, type WorshipView } from "@/lib/worship-workspaces";
 import { WorshipTaskStatusForm } from "./worship-task-status-form";
+import { TaskSegments, TaskStatus } from "./task-progress";
 import { WorshipOverview, WorshipTeamShortcuts } from "./worship-overview";
 import { readWorshipTeamWeek, refreshWorshipWeek, setNextWorshipOpen, worshipAction } from "./actions";
 import { publicationIssue, type ScriptPosition } from "@/lib/worship-mc";
@@ -44,7 +45,6 @@ import type { PrayerAssignment } from "./prayer-actions";
 import { DutyManager } from "./duty-manager";
 
 const serviceIcons: Partial<Record<Step, typeof Megaphone>> = { ads: Megaphone, sermonSlides: Presentation, adSlides: GalleryHorizontalEnd, bulletin: Newspaper };
-const symbols = { done:CircleCheck, todo:Circle, working:CircleDashed, review:Clock3 };
 
 function fields(task?:Task):Update {
   return {state:task?.state ?? "todo", assignee:task?.assignee ?? "", note:task?.note ?? "", script:task?.script, host:task?.host};
@@ -477,7 +477,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
       {dashboard && <div className={css.progressCard}>
         <div className={css.summary}><span>{t("wwProgress")}</span><strong>{done} / {steps.length} {t("wwDone")}</strong></div>
         <div role="progressbar" className={css.track} aria-label={t("wwProgress")} aria-valuenow={done} aria-valuemin={0} aria-valuemax={steps.length}>
-          <div style={{ width: (done / steps.length * 100) + "%" }} />
+          <TaskSegments tasks={steps} week={week} current={current} />
         </div>
       </div>}
       <span className={notice === "worshipSyncSourceSaved" ? css.sheetWarning : css.sr}
@@ -563,7 +563,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
       </div>
       {service && <div className={css.serviceProgress} role="progressbar" aria-label={t("wwProgress")}
         aria-valuemin={0} aria-valuenow={teamDone} aria-valuemax={shownTasks.length}>
-        {shownTasks.map((key, i) => <span key={key} data-complete={i < teamDone} />)}
+        <TaskSegments tasks={shownTasks} week={week} current={current} />
       </div>}
       {shownTasks.map(key => {
         const TaskIcon = service && serviceIcons[key];
@@ -574,12 +574,13 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
         const link = hideLink ? undefined : week.links?.[key];
         const waitingForAds = worshipWaitsForAds(week, key, current);
         const slide = isSlideTask(key);
-        const { state: shownState, label: statusKey, file } = worshipTaskStatus(week, key, current);
+        const taskStatus = worshipTaskStatus(week, key, current);
+        const { state: shownState, label: statusKey, file } = taskStatus;
         const slideBlocked = slide && file !== "wwSlideFileUploaded";
         const blocked = slide && (waitingForAds || slideBlocked);
         const statusLabel = t(statusKey);
         const longStatus = service && (statusKey === "wwAdsLater" || statusKey === "wwBulletinDraftPending");
-        const Symbol = symbols[shownState];
+        const status = <TaskStatus status={taskStatus} long={longStatus} />;
         const expanded = open === key;
         const [name, taskTeam] = labels[key];
         // A verified legacy sheet can still use its dated approval flow.
@@ -589,7 +590,6 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
 
         if (directAds && adsPage && key === "ads") {
           const confirmed = shownState === "done";
-          const Icon = confirmed ? CircleCheck : Clock3;
           return <div key={key} className={css.item} id="prep-ads">
             <Link className={css.row} href={adsPage} onNavigate={beforeNavigate} prefetch={false}
               data-state={shownState}>
@@ -599,9 +599,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
                 {task?.assignee && <small><MemberNames inline names={task.assignee} /></small>}
               </span>
               <span className={css.rowAction}>
-                <span className={css.status} data-long={longStatus || undefined}><Icon size={14} aria-hidden/>
-                  {statusLabel}
-                </span>
+                {status}
                 <ChevronRight size={18} aria-hidden/>
               </span>
             </Link>
@@ -610,10 +608,6 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
           </div>;
         }
 
-        const status = <span className={css.status} data-long={longStatus || undefined}>
-          {service && shownState === "todo" ? <span className={css.waitDot} /> : <Symbol size={14} aria-hidden />}
-          {statusLabel}
-        </span>;
         return <div key={key} className={css.item} data-open={expanded}>
           <button ref={button => { taskButtons.current[key] = button; }}
             type="button" className={css.row} disabled={busy} aria-expanded={expanded} aria-controls={"prep-" + key}
