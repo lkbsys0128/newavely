@@ -241,6 +241,8 @@ PostgreSQL 17 이상에서 119 다음에 아래 순서로 테스트 DB 검증 �
 47. `db/166_shared_worship_readers.sql`은 165 이후 적용합니다. 관리자 확인을 거친 기존 사역팀 명단과 공식 팀 배정에 이번 주 공통 대시보드·큐시트 열람 권한만 부여합니다. 기존 작업별 편집·승인 권한은 변경하지 않습니다.
 48. `db/167_member_team_batch.sql`은 166 이후 적용합니다. 관리자·최고관리자가 선택한 활동·돌봄 멤버 최대 200명의 실제 사역팀을 조회하고 팀별로 추가·해제합니다. 기존 단건 저장과 감사 기록을 사용하며 검토 중 변경이 있으면 일괄 취소합니다.
 
+49. `db/168_music_team_workspace.sql`은 167 이후 적용합니다. 찬양팀 로테이션·참석 응답·콘티 버전별 개인 연습 확인·회고의 비공개 신규 저장 구조를 추가합니다. 기존 콘티, 회원, 예배 담당 배정 및 자료는 수정하지 않습니다. 역할 체험 신규 SQL 별도 승인 및 격리 검증이 끝날 때까지 실행하지 않습니다.
+
 137번부터 새 변경 파일은 `node scripts/migration-guard.mjs NNN_name.sql`로 생성합니다. [중복 실행 방지 및 재확인 절차](docs/role-lab.md#migration-replay-prevention)를 따르세요. 운영 자동 적용은 하지 않습니다.
 
 신규 설치는 최신 `db/schema.sql`을 사용합니다. [Database drift](docs/role-lab.md#database-drift)는 기존 GitHub Secrets만 사용하며 앱 환경변수는 추가하지 않습니다.

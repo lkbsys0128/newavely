@@ -237,3 +237,28 @@
   .options { grid-template-columns: minmax(0, 1fr); }
   .review .actions > button { flex: 1 1 7rem; }
 }
+
+.repertoire {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.repertoire .readSongs > li { padding: 0; }
+.repertoire .readSongs .pickSong {
+  width: 100%;
+  padding: 12px 10px;
+  text-align: start;
+  border-inline-start: 3px solid transparent;
+  border-radius: 0;
+}
+.repertoire .pickSong[aria-pressed="true"] {
+  border-inline-start-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.repertoire .segue { margin-block: 0; }
+.details { scroll-margin-block: 80px 108px; min-width: 0; padding-block: 12px; border-top: 1px solid var(--line); }
+.details > ol { margin-block: 12px; }
+.rehearsal { padding-block: 14px; border-block: 1px solid var(--line); margin-block: 14px; }
+.rehearsal h3 { margin-block: 8px; }
+.lyric { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 1.15rem; line-height: 1.7; }

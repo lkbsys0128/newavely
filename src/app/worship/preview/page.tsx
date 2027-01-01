@@ -1,3 +1,4 @@
+import { MusicTeamSpace } from "../../ministry/[team]/music-team-space";
 import { PreviewContext } from "@/components/preview-context";
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
@@ -36,7 +37,7 @@ const exampleSongs = [
 }));
 
 export default async function Preview({ searchParams }: { searchParams: Promise<{
-  cue?: string; ready?: string; assignee?: string; mine?: string;
+  tab?: string; q?: string; cue?: string; ready?: string; assignee?: string; mine?: string;
   view?: string; draft?: string; partial?: string; changed?: string; first?: string; wrongWeek?: string; pending?: string; noSermon?: string; greeting?: string; date?: string; team?: string; task?: string;
 }> }) {
   if (process.env.NODE_ENV !== "development" && process.env.VERCEL_ENV !== "preview") notFound();
@@ -218,6 +219,11 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
       { ...emptyWorshipSong(), title: "기존 예시 곡", key: "D", flow: "Verse → Chorus → Ending" },
     ],
   } : undefined;
+  if (musicPlan && params.view === "space") {
+    const view = typeof params.tab === "string" && ["archive","rotation","practice","retrospective"].includes(params.tab) ? params.tab : "overview";
+    return <MusicTeamSpace day={day} view={view} query={typeof params.q === "string" ? params.q.slice(0,120) : ""} limit={20}
+      manager={false} sample={{ plan: musicPlan, params: previewParams }} />;
+  }
   const songExports = team === "service" && params.view !== "read" ? {
     version: 1, ready: true, songs: exampleSongs.map((song, index) => ({
       title: song.title, downloadable: Boolean(worshipSongTextFile(song, index)),

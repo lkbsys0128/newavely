@@ -19,7 +19,7 @@ import { isSunday, labels, recentSteps, shiftWeek, stateLabels, steps,
 import { adsConfirmed, materialLabel, needsReview, sheetErrorLabel, type Notice } from "@/lib/worship-materials";
 import { isSlideTask, worshipTaskProgress, worshipTaskStatus, worshipWaitsForAds } from "@/lib/worship-progress";
 import { announcementWorkspaceHref } from "@/lib/announcements";
-import { cueHref, tasksForWorshipView, worshipHref, worshipSermonHref, worshipTaskView, worshipTeamIds, worshipTeams,
+import { cueHref, ministryTeamHref, tasksForWorshipView, worshipHref, worshipSermonHref, worshipTaskView, worshipTeamIds, worshipTeams,
   type WorshipPreviewParams, type WorshipTeam, type WorshipView } from "@/lib/worship-workspaces";
 import { WorshipTaskStatusForm } from "./worship-task-status-form";
 import { TaskSegments, TaskStatus } from "./task-progress";
@@ -443,6 +443,9 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
           <Link href={cueHref(day, previewParams)} prefetch={false} onNavigate={beforeNavigate}>
             {teamMasthead ? <ListMusic size={18} aria-hidden /> : <Clock3 size={16} aria-hidden />}{t("cueTitle")}
           </Link>}
+        {team === "music" && availableTeams.includes("music") &&
+          <Link href={preview ? worshipHref({team}, day, {...previewParams,view:"space"}) : ministryTeamHref(team, day)}
+            prefetch={false} onNavigate={beforeNavigate}><Music2 size={17} aria-hidden />{t("navTeamPages")}</Link>}
         {studioHref && <Link className={css.studioLink} href={studioHref} prefetch={false} onNavigate={beforeNavigate}>
           <GalleryHorizontalEnd size={18} aria-hidden />{t("slideHead")}
         </Link>}
