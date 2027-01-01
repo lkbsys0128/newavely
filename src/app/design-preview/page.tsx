@@ -11,6 +11,7 @@ import { WeeklyEditionLink } from "@/components/weekly-edition";
 import { WebBulletinDocument } from "@/components/web-bulletin";
 import { BulletinPage } from "@/components/bulletin-page";
 import { emptyBulletinContent } from "@/lib/bulletin-content";
+import { validBulletinDate } from "@/lib/bulletin";
 import { buildBibleLink } from "@/lib/bible-links";
 import { PrayerMeetingPage } from "@/components/prayer-meeting-page";
 import { AttendanceManager, CalendarPageContent, DashboardOverview, GroupsPageContent, LinksPageContent, MembersManager, NewFamilyPageContent, PermissionAccounts } from "@/components/dashboard";
@@ -44,9 +45,9 @@ const sampleCommunityNotes = [
   { memberId: "demo-5", memberName: "강은우", groupName: "벨뷰 순", message: "다들 따뜻한 한 주 보내세요.", updatedAt: "2026-12-20T18:00:00Z" },
 ];
 
-export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string; session?: string; prayer?: string; eventId?: string }> }) {
+export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string; session?: string; prayer?: string; eventId?: string; date?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
-  const { view, edit, state, image, image2, session, prayer, eventId } = await searchParams;
+  const { view, edit, state, image, image2, session, prayer, eventId, date } = await searchParams;
   if (view === "year-practice") {
     const { YearPractice } = await import("../groups/years/year-practice");
     return <main className="main-content management-content"><YearPractice scope="preview" owner /></main>;
@@ -243,7 +244,8 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
       content.linksEn = links.map(link => ({ url: link.url, title: { source: link.title, value: `Newave ${link.id === "linktree" ? "Linktree" : link.id === "website" ? "Website" : link.id === "youtube" ? "YouTube" : "Instagram"}` } }));
     }
     if (view === "bulletin-editorial") return <main className="main-content bulletin-page"><WebBulletinDocument title="뉴웨이브 주일 주보" date="2026-12-06" content={content} links={links} editorialPreview /></main>;
-    return <main className="main-content bulletin-page"><BulletinPage bulletin={{ title: "뉴웨이브 주일 주보", event_date: "2026-12-06", image_path: "", version: 1, content }} imageUrl="" canEdit={edit === "1"} today={seattleDate()} error="" links={links} /></main>;
+    const edition = view === "web-bulletin" && date && validBulletinDate(date) ? date : "2026-12-06";
+    return <main className="main-content bulletin-page"><BulletinPage bulletin={{ title: "뉴웨이브 주일 주보", event_date: edition, image_path: "", version: 1, content }} imageUrl="" canEdit={edit === "1"} today={seattleDate()} error="" links={links} /></main>;
   }
   if (view === "member-rates") {
     const today = seattleDate();

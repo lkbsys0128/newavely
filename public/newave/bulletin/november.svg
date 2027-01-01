@@ -1,0 +1,167 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 180">
+<title>기쁨으로 거두는 단 · 시편 126:5–6</title>
+<desc>저녁 햇살 아래 황금빛 들판과 묶어 놓은 곡식 단</desc>
+<style>
+.star { display: none; }
+@media (prefers-color-scheme: dark) {
+  .zenith { stop-color: #23365c; }
+  .sky { stop-color: #384875; }
+  .star { display: inline; }
+}
+</style>
+<defs>
+<path id="nw-gull" d="M0 0Q8-2 14 4Q18-3 27-4Q19-1 14 9Q10 3 0 0"/>
+<radialGradient id="nw-glow"><stop stop-color="#fff9cf" stop-opacity=".9"/><stop offset="1" stop-color="#ffbe65" stop-opacity="0"/></radialGradient>
+<g id="wheat-0"><path d="M0 0Q-5-53 0-106M-1-47Q-16-65-19-78M-2-49Q10-53 15-73" stroke="#a85522" stroke-width="2.5" fill="none"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#a85522" transform="translate(3 -71) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ffd452" transform="translate(-5 -71) rotate(-32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#a85522" transform="translate(3 -78) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ffd452" transform="translate(-5 -78) rotate(-32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#a85522" transform="translate(3 -85) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ffd452" transform="translate(-5 -85) rotate(-32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#a85522" transform="translate(3 -92) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ffd452" transform="translate(-5 -92) rotate(-32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#a85522" transform="translate(3 -99) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ffd452" transform="translate(-5 -99) rotate(-32)"/><path d="M0-99L-3-108 0-121 3-108ZM-2-22Q-15-55-29-49L-2-31Z" fill="#a85522"/></g>
+<g id="wheat-1"><path d="M0 0Q-5-53 0-106M-1-47Q-16-65-19-78M-2-49Q10-53 15-73" stroke="#c56f23" stroke-width="2.5" fill="none"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#c56f23" transform="translate(3 -71) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ffd452" transform="translate(-5 -71) rotate(-32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#c56f23" transform="translate(3 -78) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ffd452" transform="translate(-5 -78) rotate(-32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#c56f23" transform="translate(3 -85) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ffd452" transform="translate(-5 -85) rotate(-32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#c56f23" transform="translate(3 -92) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ffd452" transform="translate(-5 -92) rotate(-32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#c56f23" transform="translate(3 -99) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ffd452" transform="translate(-5 -99) rotate(-32)"/><path d="M0-99L-3-108 0-121 3-108ZM-2-22Q-15-55-29-49L-2-31Z" fill="#c56f23"/></g>
+<g id="wheat-2"><path d="M0 0Q-5-53 0-106M-1-47Q-16-65-19-78M-2-49Q10-53 15-73" stroke="#f2ad31" stroke-width="2.5" fill="none"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#f2ad31" transform="translate(3 -71) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ffe597" transform="translate(-5 -71) rotate(-32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#f2ad31" transform="translate(3 -78) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ffe597" transform="translate(-5 -78) rotate(-32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#f2ad31" transform="translate(3 -85) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ffe597" transform="translate(-5 -85) rotate(-32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#f2ad31" transform="translate(3 -92) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ffe597" transform="translate(-5 -92) rotate(-32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#f2ad31" transform="translate(3 -99) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ffe597" transform="translate(-5 -99) rotate(-32)"/><path d="M0-99L-3-108 0-121 3-108ZM-2-22Q-15-55-29-49L-2-31Z" fill="#f2ad31"/></g>
+<g id="wheat-3"><path d="M0 0Q-5-53 0-106M-1-47Q-16-65-19-78M-2-49Q10-53 15-73" stroke="#d17a1a" stroke-width="2.5" fill="none"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#d17a1a" transform="translate(3 -71) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ffe597" transform="translate(-5 -71) rotate(-32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#d17a1a" transform="translate(3 -78) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ffe597" transform="translate(-5 -78) rotate(-32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#d17a1a" transform="translate(3 -85) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ffe597" transform="translate(-5 -85) rotate(-32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#d17a1a" transform="translate(3 -92) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ffe597" transform="translate(-5 -92) rotate(-32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#d17a1a" transform="translate(3 -99) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ffe597" transform="translate(-5 -99) rotate(-32)"/><path d="M0-99L-3-108 0-121 3-108ZM-2-22Q-15-55-29-49L-2-31Z" fill="#d17a1a"/></g>
+<g id="wheat-4"><path d="M0 0Q-5-53 0-106M-1-47Q-16-65-19-78M-2-49Q10-53 15-73" stroke="#f7bd4e" stroke-width="2.5" fill="none"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#f7bd4e" transform="translate(3 -71) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ffe597" transform="translate(-5 -71) rotate(-32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#f7bd4e" transform="translate(3 -78) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ffe597" transform="translate(-5 -78) rotate(-32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#f7bd4e" transform="translate(3 -85) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ffe597" transform="translate(-5 -85) rotate(-32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#f7bd4e" transform="translate(3 -92) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ffe597" transform="translate(-5 -92) rotate(-32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#f7bd4e" transform="translate(3 -99) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ffe597" transform="translate(-5 -99) rotate(-32)"/><path d="M0-99L-3-108 0-121 3-108ZM-2-22Q-15-55-29-49L-2-31Z" fill="#f7bd4e"/></g>
+<g id="wheat-5"><path d="M0 0Q-5-53 0-106M-1-47Q-16-65-19-78M-2-49Q10-53 15-73" stroke="#f99622" stroke-width="2.5" fill="none"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#f99622" transform="translate(3 -71) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ffe597" transform="translate(-5 -71) rotate(-32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#f99622" transform="translate(3 -78) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ffe597" transform="translate(-5 -78) rotate(-32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#f99622" transform="translate(3 -85) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ffe597" transform="translate(-5 -85) rotate(-32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#f99622" transform="translate(3 -92) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ffe597" transform="translate(-5 -92) rotate(-32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#f99622" transform="translate(3 -99) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ffe597" transform="translate(-5 -99) rotate(-32)"/><path d="M0-99L-3-108 0-121 3-108ZM-2-22Q-15-55-29-49L-2-31Z" fill="#f99622"/></g>
+<g id="wheat-6"><path d="M0 0Q-5-53 0-106M-1-47Q-16-65-19-78M-2-49Q10-53 15-73" stroke="#8a421f" stroke-width="2.5" fill="none"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#8a421f" transform="translate(3 -71) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ec8f35" transform="translate(-5 -71) rotate(-32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#8a421f" transform="translate(3 -78) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ec8f35" transform="translate(-5 -78) rotate(-32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#8a421f" transform="translate(3 -85) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ec8f35" transform="translate(-5 -85) rotate(-32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#8a421f" transform="translate(3 -92) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ec8f35" transform="translate(-5 -92) rotate(-32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#8a421f" transform="translate(3 -99) rotate(32)"/><ellipse cx="0" cy="0" rx="3.2" ry="7.6" fill="#ec8f35" transform="translate(-5 -99) rotate(-32)"/><path d="M0-99L-3-108 0-121 3-108ZM-2-22Q-15-55-29-49L-2-31Z" fill="#8a421f"/></g>
+</defs>
+<linearGradient id="nw-art-11-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe2ad" class="zenith"/><stop offset="0.29" stop-color="#ffe2ad" class="sky"/><stop offset="0.79" stop-color="#f5ac5c"/><stop offset="1" stop-color="#f5ac5c"/></linearGradient>
+<path d="M0 0H600V180H0Z" fill="url(#nw-art-11-sky)"/>
+<circle class="star" cx="144.2" cy="37.5" r="0.63" fill="#fff8da" opacity="0.43"/>
+<circle class="star" cx="429.12" cy="102.52" r="0.38" fill="#fff8da" opacity="0.82"/>
+<circle class="star" cx="62.19" cy="30.37" r="1.05" fill="#fff8da" opacity="0.55"/>
+<circle class="star" cx="215.58" cy="46.48" r="0.79" fill="#fff8da" opacity="0.78"/>
+<circle class="star" cx="235.46" cy="60.59" r="0.94" fill="#fff8da" opacity="0.63"/>
+<circle class="star" cx="76.09" cy="89.54" r="1.03" fill="#fff8da" opacity="0.4"/>
+<circle class="star" cx="182.28" cy="20.29" r="0.85" fill="#fff8da" opacity="0.41"/>
+<circle class="star" cx="216.89" cy="111.34" r="1.07" fill="#fff8da" opacity="0.83"/>
+<circle class="star" cx="580.37" cy="11.38" r="0.64" fill="#fff8da" opacity="0.86"/>
+<circle class="star" cx="19.12" cy="30.44" r="1.12" fill="#fff8da" opacity="0.49"/>
+<circle class="star" cx="169.65" cy="105.33" r="1.01" fill="#fff8da" opacity="0.96"/>
+<circle class="star" cx="435.29" cy="23.63" r="0.74" fill="#fff8da" opacity="0.75"/>
+<circle class="star" cx="342.47" cy="53.05" r="0.54" fill="#fff8da" opacity="0.76"/>
+<circle class="star" cx="273.28" cy="11.38" r="1.02" fill="#fff8da" opacity="0.47"/>
+<circle class="star" cx="21.34" cy="84.9" r="0.68" fill="#fff8da" opacity="0.74"/>
+<circle class="star" cx="167.79" cy="119.41" r="0.44" fill="#fff8da" opacity="0.48"/>
+<circle class="star" cx="24.18" cy="64.8" r="0.56" fill="#fff8da" opacity="0.58"/>
+<circle class="star" cx="439.37" cy="64.35" r="0.49" fill="#fff8da" opacity="0.72"/>
+<circle class="star" cx="117.02" cy="76.51" r="0.67" fill="#fff8da" opacity="0.47"/>
+<circle class="star" cx="40.86" cy="85.59" r="1.23" fill="#fff8da" opacity="0.4"/>
+<circle class="star" cx="154.28" cy="47.97" r="1.06" fill="#fff8da" opacity="0.59"/>
+<circle class="star" cx="191.43" cy="117.21" r="0.82" fill="#fff8da" opacity="0.82"/>
+<circle class="star" cx="506.47" cy="9.83" r="0.91" fill="#fff8da" opacity="0.62"/>
+<circle class="star" cx="98" cy="50.04" r="1.15" fill="#fff8da" opacity="0.68"/>
+<circle class="star" cx="575.43" cy="76.11" r="1.17" fill="#fff8da" opacity="0.52"/>
+<circle class="star" cx="364.26" cy="57.87" r="0.4" fill="#fff8da" opacity="0.8"/>
+<circle class="star" cx="197.07" cy="32.88" r="0.8" fill="#fff8da" opacity="0.79"/>
+<circle class="star" cx="287.16" cy="75.74" r="1.16" fill="#fff8da" opacity="0.77"/>
+<circle class="star" cx="331.62" cy="17.19" r="1.04" fill="#fff8da" opacity="0.82"/>
+<circle class="star" cx="440.87" cy="26.4" r="0.71" fill="#fff8da" opacity="0.6"/>
+<circle cx="176" cy="78" r="104" fill="url(#nw-glow)" opacity="0.8"/>
+<circle cx="176" cy="78" r="52" fill="#ffeda7" opacity="0.28"/>
+<circle cx="176" cy="78" r="40" fill="#fff7d9"/>
+<path d="M67 49q31.75 -4 57.15 -3l69.85 3q-50.8 3 -127 0" fill="#fffae8" opacity="0.6"/>
+<path d="M158 70q41.25 -4 74.25 -3l90.75 3q-66 3 -165 0" fill="#fffae8" opacity="0.6"/>
+<use href="#nw-gull" transform="translate(273 20) rotate(-8) scale(0.62)" fill="#8d5030"/>
+<use href="#nw-gull" transform="translate(299 5) rotate(6) scale(0.37)" fill="#8d5030"/>
+<use href="#nw-gull" transform="translate(253 28) rotate(-19) scale(0.32)" fill="#8d5030"/>
+<path d="M0 88Q101 65 175 99T337 93T600 70V180H0Z" fill="#c8763c"/>
+<path d="M0 125Q85 97 222 104T442 73L600 105V180H0Z" fill="#8c5837"/>
+<path d="M248 98V71L271 56 294 70V98Z" fill="#a2412f"/>
+<path d="M246 71L271 52 307 55 332 70 293 73 271 59Z" fill="#6e3730"/>
+<path d="M294 71H330V97H294Z" fill="#f2b063"/>
+<path d="M262 100V81H278V100M268 69H275V76H268Z" fill="#ffdb94"/>
+<circle cx="383.32" cy="91" r="22.52" fill="#b5682b"/>
+<circle cx="348.8" cy="91" r="20.75" fill="#ab4e2b"/>
+<circle cx="403.22" cy="91" r="8.18" fill="#b5682b"/>
+<circle cx="395.47" cy="91" r="13.33" fill="#ab4e2b"/>
+<circle cx="379.65" cy="91" r="16.79" fill="#b5682b"/>
+<circle cx="349.62" cy="91" r="10.15" fill="#ab4e2b"/>
+<circle cx="360.43" cy="91" r="15.38" fill="#b5682b"/>
+<circle cx="378.25" cy="91" r="12.07" fill="#ab4e2b"/>
+<circle cx="406.86" cy="91" r="13.22" fill="#b5682b"/>
+<circle cx="389.54" cy="91" r="12.1" fill="#ab4e2b"/>
+<path d="M0 99Q110 116 265 96Q414 68 600 106V180H0Z" fill="#f3af39"/>
+<path d="M0 100Q125 74 381 155L407 180H0Z" fill="#ffda6f"/>
+<path d="M600 115Q383 102 239 180H600Z" fill="#bc5d2e"/>
+<path d="M16 180Q134 128 380 105" fill="none" stroke="#e68a29" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M54 180Q165 128 400 105" fill="none" stroke="#e68a29" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M92 180Q196 128 420 105" fill="none" stroke="#e68a29" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M130 180Q227 128 440 105" fill="none" stroke="#e68a29" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M168 180Q258 128 460 105" fill="none" stroke="#e68a29" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M206 180Q289 128 480 105" fill="none" stroke="#e68a29" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M244 180Q320 128 500 105" fill="none" stroke="#e68a29" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M282 180Q351 128 520 105" fill="none" stroke="#e68a29" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<use href="#wheat-0" transform="translate(424.23 200) rotate(-7.93) scale(0.52)"/>
+<use href="#wheat-1" transform="translate(217.95 200) rotate(0.92) scale(0.42)"/>
+<use href="#wheat-0" transform="translate(337.83 200) rotate(-15.32) scale(0.7)"/>
+<use href="#wheat-1" transform="translate(177.26 200) rotate(-18.47) scale(0.35)"/>
+<use href="#wheat-0" transform="translate(326.93 200) rotate(-7.42) scale(0.52)"/>
+<use href="#wheat-1" transform="translate(239.95 200) rotate(-18.04) scale(0.47)"/>
+<use href="#wheat-0" transform="translate(206.73 200) rotate(0.11) scale(0.61)"/>
+<use href="#wheat-1" transform="translate(193.6 200) rotate(13.05) scale(0.55)"/>
+<use href="#wheat-0" transform="translate(544.55 200) rotate(-15.94) scale(0.46)"/>
+<use href="#wheat-1" transform="translate(304.24 200) rotate(13.53) scale(0.74)"/>
+<use href="#wheat-0" transform="translate(274.55 200) rotate(-6.2) scale(0.73)"/>
+<use href="#wheat-1" transform="translate(71.27 200) rotate(3.49) scale(0.75)"/>
+<use href="#wheat-0" transform="translate(183.91 200) rotate(4.39) scale(0.76)"/>
+<use href="#wheat-1" transform="translate(189.02 200) rotate(12.81) scale(0.63)"/>
+<use href="#wheat-0" transform="translate(446.42 200) rotate(5.6) scale(0.62)"/>
+<use href="#wheat-1" transform="translate(108 200) rotate(-11.94) scale(0.44)"/>
+<use href="#wheat-0" transform="translate(221.85 200) rotate(9.46) scale(0.59)"/>
+<use href="#wheat-1" transform="translate(462.01 200) rotate(4.77) scale(0.38)"/>
+<use href="#wheat-0" transform="translate(552.7 200) rotate(10.79) scale(0.7)"/>
+<use href="#wheat-1" transform="translate(477.19 200) rotate(-9.14) scale(0.4)"/>
+<use href="#wheat-0" transform="translate(310.78 200) rotate(-6.08) scale(0.46)"/>
+<use href="#wheat-1" transform="translate(192.9 200) rotate(-5.64) scale(0.48)"/>
+<use href="#wheat-0" transform="translate(212.31 200) rotate(-1.52) scale(0.68)"/>
+<use href="#wheat-1" transform="translate(489.82 200) rotate(-2.83) scale(0.36)"/>
+<use href="#wheat-0" transform="translate(469.24 200) rotate(7.48) scale(0.32)"/>
+<use href="#wheat-1" transform="translate(424.98 200) rotate(-19.64) scale(0.34)"/>
+<use href="#wheat-0" transform="translate(313.8 200) rotate(4.93) scale(0.53)"/>
+<use href="#wheat-1" transform="translate(404.74 200) rotate(-14.57) scale(0.43)"/>
+<use href="#wheat-0" transform="translate(560.51 200) rotate(0.57) scale(0.75)"/>
+<use href="#wheat-1" transform="translate(571.62 200) rotate(8.53) scale(0.77)"/>
+<use href="#wheat-0" transform="translate(592.28 200) rotate(-11.44) scale(0.52)"/>
+<use href="#wheat-1" transform="translate(227.72 200) rotate(-11.41) scale(0.61)"/>
+<use href="#wheat-0" transform="translate(212.46 200) rotate(-14.8) scale(0.32)"/>
+<use href="#wheat-1" transform="translate(253.11 200) rotate(-0.14) scale(0.56)"/>
+<use href="#wheat-0" transform="translate(530.45 200) rotate(-13.92) scale(0.51)"/>
+<use href="#wheat-1" transform="translate(290.01 200) rotate(-6.92) scale(0.48)"/>
+<use href="#wheat-2" transform="translate(462.21 190.16) rotate(-32.2) scale(1.12)"/>
+<use href="#wheat-3" transform="translate(453.44 189.72) rotate(-29.9) scale(1.08)"/>
+<use href="#wheat-4" transform="translate(460.97 187.54) rotate(-27.6) scale(1.49)"/>
+<use href="#wheat-5" transform="translate(460.07 194.06) rotate(-25.3) scale(1.36)"/>
+<use href="#wheat-2" transform="translate(470.44 193.22) rotate(-23) scale(1.49)"/>
+<use href="#wheat-3" transform="translate(458.14 190.83) rotate(-20.7) scale(1.39)"/>
+<use href="#wheat-4" transform="translate(482.06 187.04) rotate(-18.4) scale(1.1)"/>
+<use href="#wheat-5" transform="translate(468.76 191.89) rotate(-16.1) scale(1.13)"/>
+<use href="#wheat-2" transform="translate(464.12 193.36) rotate(-13.8) scale(1.06)"/>
+<use href="#wheat-3" transform="translate(465.35 188.17) rotate(-11.5) scale(1.3)"/>
+<use href="#wheat-4" transform="translate(481.81 189.18) rotate(-9.2) scale(1.07)"/>
+<use href="#wheat-5" transform="translate(481.6 193.95) rotate(-6.9) scale(1.31)"/>
+<use href="#wheat-2" transform="translate(478.28 189.68) rotate(-4.6) scale(1.21)"/>
+<use href="#wheat-3" transform="translate(467.2 190.81) rotate(-2.3) scale(1.51)"/>
+<use href="#wheat-4" transform="translate(457.01 190.25) scale(1.29)"/>
+<use href="#wheat-5" transform="translate(466.58 192.48) rotate(2.3) scale(1.12)"/>
+<use href="#wheat-2" transform="translate(482.67 190.23) rotate(4.6) scale(1.09)"/>
+<use href="#wheat-3" transform="translate(464.73 191.77) rotate(6.9) scale(1.06)"/>
+<use href="#wheat-4" transform="translate(453.59 192.17) rotate(9.2) scale(1.19)"/>
+<use href="#wheat-5" transform="translate(458.44 192.04) rotate(11.5) scale(1.4)"/>
+<use href="#wheat-2" transform="translate(460.85 192.76) rotate(13.8) scale(1.41)"/>
+<use href="#wheat-3" transform="translate(486.88 193.77) rotate(16.1) scale(1.36)"/>
+<use href="#wheat-4" transform="translate(482.54 187.18) rotate(18.4) scale(1.44)"/>
+<use href="#wheat-5" transform="translate(463.63 192.2) rotate(20.7) scale(1.06)"/>
+<use href="#wheat-2" transform="translate(477.78 189.94) rotate(23) scale(1.4)"/>
+<use href="#wheat-3" transform="translate(464.49 190.7) rotate(25.3) scale(1.35)"/>
+<use href="#wheat-4" transform="translate(467.84 190.44) rotate(27.6) scale(1.19)"/>
+<use href="#wheat-5" transform="translate(470.95 186.42) rotate(29.9) scale(1.36)"/>
+<path d="M431 128Q462 140 504 125L503 143Q462 159 434 143Z" fill="#9e4424"/>
+<path d="M432 133Q460 147 504 130M432 140Q466 151 504 137" fill="none" stroke="#ffd38d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M461 140L422 172 449 165 462 142 467 175 481 177Z" fill="#aa3923"/>
+<use href="#wheat-6" transform="translate(13.67 207) rotate(-3.1) scale(1.63)"/>
+<use href="#wheat-6" transform="translate(64.97 207) rotate(5.34) scale(1.02)"/>
+<use href="#wheat-6" transform="translate(111.13 207) rotate(19.45) scale(1.01)"/>
+<use href="#wheat-6" transform="translate(16.28 207) rotate(16.2) scale(0.91)"/>
+<use href="#wheat-6" transform="translate(23.13 207) rotate(18.88) scale(1.12)"/>
+<use href="#wheat-6" transform="translate(10.88 207) rotate(-9.75) scale(1.01)"/>
+<use href="#wheat-6" transform="translate(47.73 207) rotate(12.85) scale(1.19)"/>
+<use href="#wheat-6" transform="translate(40.61 207) rotate(-3.77) scale(1.69)"/>
+<use href="#wheat-6" transform="translate(0.12 207) rotate(2.32) scale(1.55)"/>
+<use href="#wheat-6" transform="translate(102.01 207) rotate(-6.23) scale(0.93)"/>
+</svg>
