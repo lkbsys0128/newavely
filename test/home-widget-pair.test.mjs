@@ -8,8 +8,8 @@ import { appModuleLoader } from "./helpers/load-app-module.mjs";
 
 const noop = () => null;
 const renderHome = ({ enabled = true, edition = { date: "2027-01-03", title: { ko: "새해 첫 예배", en: "New Year service" } } } = {}) => {
-  const module = appModuleLoader({ mocks: {
-    "next/link": { __esModule: true, default: ({ prefetch, ...props }) => React.createElement("a", props) },
+  const loadModule = appModuleLoader({ mocks: {
+    "next/link": { __esModule: true, default: ({ href, children, className }) => React.createElement("a", { href, className }, children) },
     "@/components/language-provider": { useLanguage: () => ({ locale: "ko", t: key => key }) },
     "@/components/page-help-button": { TitleHelp: noop },
     "@/components/seasonal-greeting": { SeasonalGreeting: ({ children }) => children },
@@ -26,7 +26,7 @@ const renderHome = ({ enabled = true, edition = { date: "2027-01-03", title: { k
     "./home-recommendation": { HomeRecommendation: noop },
     "./postcards/daily-postcard": { DailyPostcard: ({ children }) => React.createElement("button", { "data-postcard": "greeting" }, children, "오늘의 제안") },
   } });
-  const { CommunityHome } = module("src/components/community-home.tsx");
+  const { CommunityHome } = loadModule("src/components/community-home.tsx");
   return load(renderToStaticMarkup(React.createElement(CommunityHome, {
     today: "2027-01-01", edition, editionState: edition ? "ready" : "empty",
     widgets: { memberId: "test", teams: [] }, events: [], announcements: [], notes: [], birthdays: null, showCommunity: false,
