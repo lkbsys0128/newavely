@@ -14,7 +14,7 @@
 .sectionHeading h2, .dialogHeader h2 { margin: 0; font-size: var(--section-title-size); font-weight: var(--font-weight-ui); }
 .sectionHeading > span, .followupFacts { color: var(--muted); font-size: .82rem; }
 
-.memberName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.memberName { min-width: 0; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.35; }
 .noteIcon { flex: 0 0 auto; color: var(--link, var(--accent)); }
 .rosterHeading {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px;
@@ -25,7 +25,9 @@
 .roster :global(.snapshot-member-row) > :is(button, a) {
   min-height: 44px; border: 0; border-radius: 0; padding-inline: 4px;
 }
-.roster :global(.snapshot-member-row > .snapshot-member-name) { background: transparent; gap: 4px; box-shadow: none; }
+.roster :global(.snapshot-member-row > .snapshot-member-name) {
+  background: transparent; flex-wrap: wrap; align-content: center; gap: 2px 4px; box-shadow: none;
+}
 .roster :global(.snapshot-member-row > .snapshot-member-name:hover) { background: var(--interaction-hover); }
 .roster :global(.snapshot-member-row > .snapshot-status) { border-radius: var(--radius-control); }
 .roster :global(.snapshot-member-row > .snapshot-status.absent) { background: var(--surface); color: var(--muted); }
@@ -271,7 +273,7 @@
     overflow-wrap: normal;
   }
   .roster:lang(en) :global(.group-attendance-snapshot-grid.combined-events .snapshot-grid-row) {
-    grid-template-columns: minmax(0, 1fr) repeat(2, minmax(4.2rem, .72fr)) minmax(3rem, .55fr);
+    grid-template-columns: minmax(0, 1fr) minmax(3.65rem, .72fr) minmax(4.2rem, .72fr) minmax(2.8rem, .55fr);
   }
 }
 @media (max-width: 760px) {

@@ -1,4 +1,5 @@
 import { addLeaderGroups, assignMembers, prepareDraft, type YearState } from "@/lib/group-years";
+import { PastoralOverview } from "../pastoral/pastoral-overview";
 import { YearPlanner } from "../groups/years/year-planner";
 import { GuestCover } from "@/components/member-space/navigation";
 import { AuditLogPageContent } from "@/components/audit-log";
@@ -152,6 +153,11 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     demo.en = { body: { source: demo.body, value: "1. When did you feel God's love through a small act of kindness this week?\n2. Who would you like to reach out to this week?\n3. What could you do for them?" } };
     return <main className="main-content bulletin-page"><WebBulletinDocument mainTitle viewer={viewer} title="주일 주보" date="2026-12-13" content={content}/></main>;
   }
+  if (view === "pastoral") return <PastoralOverview day="2027-01-03" adsHref="/worship/announcements" sermons mail
+    data={{ approved: false, contacts: { total: 45, needed: 12 }, lists: { care: [], absent: [] },
+      week: { total: 14, capped: false, days: [1, 3, 0, 2, 3, 4, 1].map((count, i) => ({
+        date: `2026-12-${25 + i}`, count,
+      })) } }} />;
   if (view === "visits") return <main className="main-content mx">
     <VisitHistory records={state === "empty" ? [] : [
       { date: "2027-01-03", title: "주일 예배", status: "present" },
