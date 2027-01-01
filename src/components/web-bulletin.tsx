@@ -1,5 +1,7 @@
 "use client";
 
+import { actionNotice } from "@/lib/interface-messages";
+
 import { MediaImage } from "./media-image";
 import { MemberNames } from "@/components/member-name";
 import { TitleHelp } from "@/components/page-help-button";
@@ -140,7 +142,7 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
     <TabTransition active={current} ids={navigation.map(item => item.title)} onChange={selectTab}>
     <section className="web-bulletin-section" hidden={current !== "섬기는 사람들"} aria-label={t("bulletinCommunityLinks")}>
       <h3>{t("bulletinCommunityLinks")}</h3>
-      {linksError ? <p role="status">{linksError}</p> : orderedLinks.length === 0 ? <p className="meta">{t("bulletinNoLinks")}</p> : <ul className="web-bulletin-links">{orderedLinks.map(source => {
+      {linksError ? <p role="status">{actionNotice(linksError, t)}</p> : orderedLinks.length === 0 ? <p className="meta">{t("bulletinNoLinks")}</p> : <ul className="web-bulletin-links">{orderedLinks.map(source => {
         const english = content.linksEn?.find(item => item.url === source.url);
         const link = { ...source, title: translatedText(source.title, english?.title, locale), description: translatedText(source.description ?? "", english?.description, locale) };
         const Icon = linkIcons[bulletinLinkKind(link.url)];

@@ -24,8 +24,8 @@ type Regeneration = { target: PrayerReplacement; beforeSongs: string[]; afterSon
 type Props = { today: string; generationEnabled: boolean; open: boolean; onClose?: () => void; onEditDraft?: (draft: Draft) => void;
   regeneration?: Regeneration; actions?: typeof serverActions };
 
-const statusLabels: Record<GenerationJob["status"], string> = {
-  queued: "접수됨", running: "자료 확인 중", needs_input: "확인 필요", completed: "저장 완료", failed: "생성 실패", cancelled: "취소됨",
+const statusLabels: Record<GenerationJob["status"], import("@/lib/i18n").MessageKey> = {
+  queued: "uiQueued", running: "uiCheckingSources", needs_input: "uiNeedsReview", completed: "uiSaved", failed: "uiGenerationFailed", cancelled: "uiJobCanceled",
 };
 const activeJob = (job: GenerationJob | null) => job?.status === "queued" || job?.status === "running";
 const emptyDraft = (today: string, regeneration?: Regeneration): Draft => ({
@@ -50,6 +50,11 @@ function newestJob(previous: GenerationJob | undefined, next: GenerationJob) {
 
 export function PrayerGenerationPanel({ today, generationEnabled, open, onClose, onEditDraft, regeneration, actions = serverActions }: Props) {
   const { t, locale } = useLanguage();
+  const loadFailedText = t("uiLoadFailed");
+  const pausedText = t("uiPaused");
+  const checkFailedText = t("uiCheckFailed");
+  const connectionFailedText = t("uiConnectionFailed");
+
   const targetId = regeneration?.target.id;
   const targetVersion = regeneration?.target.version;
   const [draft, setDraft] = useState<Draft>(() => emptyDraft(today, regeneration));
@@ -79,7 +84,7 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
   const saved = job?.status === "completed" && Boolean(job.meetingId);
   const readyToReview = Boolean(job?.replacement && job.draft && !job.draft.issues.length);
   function statusText(item: GenerationJob) {
-    if (!item.replacement) return statusLabels[item.status];
+    if (!item.replacement) return t(statusLabels[item.status]);
     if (item.draft && !item.draft.issues.length) return t("prayerRegenerateReady");
     return t(item.status === "failed" ? "prayerGenerationStatusFailed" : item.status === "cancelled" ? "prayerGenerationStatusCancelled"
       : item.status === "queued" ? "aiProgressQueue" : item.status === "running" ? "aiProgressResearch" : "aiProgressNeedsInput");
@@ -134,9 +139,9 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
         if (submission.current?.requestId === resume.id) { submission.current = null; setUncertain(false); }
       }
     } catch {
-      if (mounted.current) setNotice({ message: "생성 요청을 불러오지 못했습니다. 입력한 내용은 유지됩니다.", error: true });
+      if (mounted.current) setNotice({ message: loadFailedText, error: true });
     } finally { listPending.current = false; if (mounted.current) setLoading(false); }
-  }, [acceptJob, request, actions, targetId, targetVersion]);
+  }, [acceptJob, request, actions, targetId, targetVersion, loadFailedText]);
 
   useEffect(() => {
     mounted.current = true;
@@ -158,7 +163,7 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
     async function poll(): Promise<number | null> {
       if (cancelled) return null;
       if (Date.now() >= deadline || failures >= 5) {
-        setPollNotice("자동 상태 확인을 잠시 멈췄습니다. ‘다시 확인’을 눌러주세요.");
+        setPollNotice(pausedText);
         return null;
       }
       if (mutationPending.current) return 15_000;
@@ -175,18 +180,18 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
           stillRunning = activeJob(result.job);
         } else {
           failures += 1;
-          setPollNotice(result.message || "진행 상태를 확인하지 못했습니다. 잠시 후 다시 확인합니다.");
+          setPollNotice(result.message || checkFailedText);
         }
       } catch {
         if (cancelled) return null;
         failures += 1;
-        setPollNotice("연결을 확인하지 못했습니다. 생성 요청을 새로 보내지 않고 진행 상태를 다시 확인합니다.");
+        setPollNotice(connectionFailedText);
       }
       return !cancelled && stillRunning ? (failures ? Math.min(30_000, 5_000 * 2 ** failures) : 8_000) : null;
     }
     const stopPolling = startVisiblePolling(poll, pollEpoch ? 0 : 5_000);
     return () => { cancelled = true; stopPolling(); };
-  }, [open, generationEnabled, selectedJobId, selectedJobStatus, pollEpoch, acceptJob, request, actions]);
+  }, [open, generationEnabled, selectedJobId, selectedJobStatus, pollEpoch, acceptJob, request, actions, pausedText, checkFailedText, connectionFailedText]);
 
   async function generate(retryJob?: GenerationJob) {
     if (!generationEnabled || mutationPending.current || loading) return;
@@ -216,7 +221,7 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
     } catch {
       if (mounted.current) {
         setUncertain(true);
-        setNotice({ message: "접수 여부를 확인하지 못했습니다. ‘같은 요청 다시 확인’을 눌러 중복 없이 이어서 확인해주세요.", error: true });
+        setNotice({ message: t("uiNotConfirmed"), error: true });
       }
     } finally { mutationPending.current = false; if (mounted.current) setPending(false); }
   }
@@ -230,7 +235,7 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
       if (result.job) { acceptJob(result.job, true); submission.current = null; setUncertain(false); }
       setNotice(result.job?.message === result.message ? null : { message: result.message, error: !result.ok });
     } catch {
-      if (mounted.current) setNotice({ message: "취소 여부를 확인하지 못했습니다. 진행 상태를 다시 확인해주세요.", error: true });
+      if (mounted.current) setNotice({ message: t("uiCancelFailed"), error: true });
     } finally { mutationPending.current = false; if (mounted.current) setPending(false); }
   }
 
@@ -274,7 +279,7 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
     <div className="prayer-generation-heading">
       <div><h2 id="prayer-generation-title" ref={heading} tabIndex={-1}>{job ? <time dateTime={job.eventDate}>{job.eventDate}</time> : regeneration ? t("prayerRegenerateSongs") : t("songArchiveSelect")}</h2>
         </div>
-      {onClose ? <button type="button" className="prayer-icon-button" aria-label="자동 생성 닫기" onClick={onClose}><X size={18} /></button> : null}
+      {onClose ? <button type="button" className="prayer-icon-button" aria-label={t("uiCloseAI")} onClick={onClose}><X size={18} /></button> : null}
     </div>
     <AiSkillGuide kind="prayer" />
     {open && (job || progressRequest) ? (
@@ -286,7 +291,7 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
           setPollEpoch((current) => current + 1); void generate(job);
         } : !job && uncertain ? () => void generate() : undefined} />
     ) : null}
-    {!generationEnabled ? <p className="prayer-generation-notice" role="status">AI 생성 연결을 준비 중입니다. 직접 작성은 사용할 수 있습니다.</p> : null}
+    {!generationEnabled ? <p className="prayer-generation-notice" role="status">{t("uiNotReady")}</p> : null}
     {!job ? <form className="management-form prayer-generation-form" onSubmit={(event) => {
       event.preventDefault(); if (!job && !uncertain) void generate();
     }}>
@@ -297,7 +302,7 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
       <div className="prayer-generation-song-groups">{(["beforeSongs", "afterSongs"] as const).map((group) => <fieldset key={group} disabled={fieldsDisabled}>
         <legend>{t(group === "beforeSongs" ? "prayerGenerationBefore" : "prayerGenerationAfter")}</legend>
         {shown[group].map((_, index) => <div className="prayer-generation-song-row" key={index}><label>{t("prayerGenerationSong").replace("{count}", String(index + 1))}<input required maxLength={120} value={shown[group][index]}
-          placeholder={group === "beforeSongs" ? (index === 0 ? "예: 목마른 사슴" : "예: 그 사랑 얼마나") : (index === 0 ? "예: 내 이름 아시죠" : "예: 주의 아름다움은 말로 다")}
+          placeholder={group === "beforeSongs" ? (index === 0 ? t("uiFirstSong") : t("uiSecondSong")) : (index === 0 ? t("uiThirdSong") : t("uiFourthSong"))}
           onChange={event => setSong(group, index, event.target.value)} /></label>
           <ArchiveButton ai disabled={fieldsDisabled} label={t(group === "beforeSongs" ? "prayerGenerationBefore" : "prayerGenerationAfter") + " " + (index + 1)}
             choose={song => setSong(group, index, song.entry.detail, song)} />
@@ -320,7 +325,7 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
         <small className="meta">{t("songArchiveHint")}</small>
       </div>}
       {!job ? <div className="prayer-generation-actions">
-        {uncertain ? <button className="primary-button" type="button" disabled={busy || !generationEnabled} onClick={() => void generate()}><RefreshCw size={16} />{pending ? "확인 중" : "같은 요청 다시 확인"}</button>
+        {uncertain ? <button className="primary-button" type="button" disabled={busy || !generationEnabled} onClick={() => void generate()}><RefreshCw size={16} />{pending ? t("uiChecking") : t("uiRetry")}</button>
           : <button className="primary-button" type="submit" disabled={busy || !generationEnabled}><Music2 size={16} />{regeneration ? t(pending ? "prayerRegeneratePending" : "prayerRegenerateSubmit") : t(pending ? "songArchivePending" : "songArchiveGenerate")}</button>}
         {loading ? <span className="meta" role="status">{t("prayerGenerationLoading")}</span> : null}
       </div> : null}
@@ -329,7 +334,7 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
     {job ? <div className="prayer-generation-result">
       {!activeJob(job) && <div className="prayer-generation-status" role="status" aria-live="polite" aria-atomic="true">
         <span className={`prayer-generation-badge${job.status === "failed" || job.status === "needs_input" ? " needs-attention" : ""}`}>
-          {job.status === "completed" && !saved ? "저장 결과 확인 필요" : statusText(job)}</span>
+          {job.status === "completed" && !saved ? t("uiVerifySave") : statusText(job)}</span>
         <p>{readyToReview ? t("prayerRegenerateDraftNotice") : job.message}</p>
         {["failed", "needs_input"].includes(job.status) ? <p style={{ overflowWrap: "anywhere" }}>{t("prayerGenerationRequestId")} {job.id}</p> : null}
       </div>}
@@ -339,7 +344,7 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
         const missing = job.draft!.issues.filter((issue) => issue.entryIndex === index);
         return <li key={index}><span>{entry.detail || entry.title}</span><span className="meta">{missing.length ? missing.map((issue) => prayerDraftIssueText(issue.message, t)).join(" · ") : t("prayerResearchVerified")}</span></li>;
       })}</ul></div> : null}
-      {saved && job.meetingId ? <div className="prayer-generation-actions"><EditOptions label={t("editOrder")}><Link href={`/prayer?id=${encodeURIComponent(job.meetingId)}&edit=1`}><Pencil size={17} />{t("editContent")}</Link>{generationEnabled ? <Link href={`/prayer?id=${encodeURIComponent(job.meetingId)}&regenerate=1`}><RefreshCw size={17} />{t("prayerRegenerate")}</Link> : null}</EditOptions><Link className="secondary-button prayer-generation-open" href={`/prayer?id=${encodeURIComponent(job.meetingId)}`}>기도회 보기<ChevronRight size={16} /></Link></div> : null}
+      {saved && job.meetingId ? <div className="prayer-generation-actions"><EditOptions label={t("editOrder")}><Link href={`/prayer?id=${encodeURIComponent(job.meetingId)}&edit=1`}><Pencil size={17} />{t("editContent")}</Link>{generationEnabled ? <Link href={`/prayer?id=${encodeURIComponent(job.meetingId)}&regenerate=1`}><RefreshCw size={17} />{t("prayerRegenerate")}</Link> : null}</EditOptions><Link className="secondary-button prayer-generation-open" href={`/prayer?id=${encodeURIComponent(job.meetingId)}`}>{t("uiViewPrayer")}<ChevronRight size={16} /></Link></div> : null}
       {saved && job.resultSummary ? <div className="prayer-generation-summary">
         {job.resultSummary.songs?.length ? <ul>{job.resultSummary.songs.map((song, index) => <li key={index}><span>{song.title}</span><span className="meta">{song.artist}</span></li>)}</ul> : null}
         {job.resultSummary.passage ? <p>{job.resultSummary.passage}{job.resultSummary.devotionalTitle ? ` · ${job.resultSummary.devotionalTitle}` : ""}</p> : null}
@@ -347,10 +352,10 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
       </div> : null}
       <div className="prayer-generation-actions">
         {activeJob(job) ? <>
-          {pollNotice || notice?.error ? <button className="secondary-button" type="button" disabled={busy || !generationEnabled} onClick={() => { setPollEpoch((current) => current + 1); void generate(job); }}><RefreshCw size={16} />다시 확인</button> : null}
-          <button className="secondary-button" type="button" disabled={busy} onClick={() => void cancelJob()}><X size={16} />생성 취소</button>
+          {pollNotice || notice?.error ? <button className="secondary-button" type="button" disabled={busy || !generationEnabled} onClick={() => { setPollEpoch((current) => current + 1); void generate(job); }}><RefreshCw size={16} />{t("uiCheckAgain")}</button> : null}
+          <button className="secondary-button" type="button" disabled={busy} onClick={() => void cancelJob()}><X size={16} />{t("uiCancelAI")}</button>
         </> : <>
-          {onEditDraft && ["needs_input", "failed"].includes(job.status) ? <button className="primary-button" type="button" disabled={busy} onClick={() => recoverDraft(job)}><Pencil size={16} />{job.replacement ? t("prayerRegenerateReview") : "직접 보완하기"}</button> : null}
+          {onEditDraft && ["needs_input", "failed"].includes(job.status) ? <button className="primary-button" type="button" disabled={busy} onClick={() => recoverDraft(job)}><Pencil size={16} />{job.replacement ? t("prayerRegenerateReview") : t("uiManualReview")}</button> : null}
           {!saved ? <button className="secondary-button" type="button" disabled={busy || !generationEnabled} onClick={() => newRequest(job)}>{t("prayerGenerationRetryInput")}</button> : null}
           <button className="secondary-button" type="button" disabled={busy || !generationEnabled} onClick={() => newRequest()}>{t("prayerGenerationNewRequest")}</button>
         </>}
@@ -359,8 +364,8 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
     {generationEnabled && !activeJob(job) ? <details className="prayer-generation-history" onToggle={(event) => { if (event.currentTarget.open && !busy) void refreshJobs(); }}><summary>{t("prayerGenerationPrevious")} {jobs.length ? `(${jobs.length})` : ""}</summary>
       {jobs.length ? <ul>{jobs.map((item) => <li key={item.id}><button type="button" aria-pressed={job?.id === item.id} disabled={busy || uncertain} onClick={() => {
         acceptJob(item, true); setNotice(null); setPollNotice("");
-      }}><span><time dateTime={item.eventDate}>{item.eventDate}</time><span className="meta">{[...item.beforeSongs, ...item.afterSongs][0]} · {item.beforeSongs.length + item.afterSongs.length}곡</span></span>
-        <span>{item.status === "completed" && !item.meetingId ? "결과 확인 필요" : statusText(item)}</span></button></li>)}</ul>
+      }}><span><time dateTime={item.eventDate}>{item.eventDate}</time><span className="meta">{[...item.beforeSongs, ...item.afterSongs][0]} · {item.beforeSongs.length + item.afterSongs.length}{t("uiSongs")}</span></span>
+        <span>{item.status === "completed" && !item.meetingId ? t("uiCheckResult") : statusText(item)}</span></button></li>)}</ul>
         : <p className="meta">{t(loading ? "prayerGenerationLoading" : "prayerGenerationEmpty")}</p>}
     </details> : null}
   </section>;

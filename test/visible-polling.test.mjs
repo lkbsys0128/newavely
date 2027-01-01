@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { setImmediate as settle } from "node:timers/promises";
 import ts from "typescript";
+import { loadTsModule } from "./load-ts-module.mjs";
+const { interfaceKo } = loadTsModule("../src/lib/interface-messages.ts");
 
 const source = readFileSync(new URL("../src/lib/visible-polling.ts", import.meta.url), "utf8");
 const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
@@ -41,6 +43,7 @@ function fixture(initialVisibility = "visible") {
       const stop = new vm.Script(effectCode).runInNewContext({ ...globals,
         startVisiblePolling: loaded.exports.startVisiblePolling,
         open: true, generationEnabled: true, selectedJobId: "fixture", selectedJobStatus: "running",
+        pausedText: interfaceKo.uiPaused, checkFailedText: interfaceKo.uiCheckFailed, connectionFailedText: interfaceKo.uiConnectionFailed,
         activeJob: (job) => ["queued", "running"].includes(job.status), pollEpoch: 0,
         mutationPending: { current: false }, selectedId: { current: "fixture" },
         request: (work) => work(),

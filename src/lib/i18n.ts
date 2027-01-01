@@ -1,3 +1,4 @@
+import { interfaceKo, interfaceEn } from "./interface-messages";
 import { planKo, planEn } from "./group-plan-messages";
 import { inboxKo, inboxEn } from "./inbox-messages";
 import { sermonKo, sermonEn } from "./sermon-messages";
@@ -93,6 +94,7 @@ const ko = {
   ...inboxKo,
   ...privacyKo,
   ...withdrawalKo,
+  ...interfaceKo,
   ...feedbackKo,
   homeRecommendation: "오늘의 제안",
   homeWeeklyLink: "이번 주 바로가기",
@@ -706,6 +708,7 @@ const en: Record<MessageKey, string> = {
   ...privacyEn,
   ...inboxEn,
   ...withdrawalEn,
+  ...interfaceEn,
   ...feedbackEn,
   homeRecommendation: "For today",
   homeWeeklyLink: "This week",
@@ -873,7 +876,7 @@ const en: Record<MessageKey, string> = {
   viewMonth: "Month",
   viewSchedule: "Schedule",
   viewCalendarEdit: "Manage events",
-  viewRoster: "Roster", viewFilters: "More filters", viewMemberSearch: "Search", viewMemberSearchPlaceholder: "Name, contact, group, or notes",
+  viewRoster: "Roster", viewFilters: "More filters", viewMemberSearch: "Search", viewMemberSearchPlaceholder: "Find a member",
   viewAddMember: "Add member",
   viewDuplicates: "Duplicates",
   viewApplications: "Applications",
@@ -1240,7 +1243,7 @@ const en: Record<MessageKey, string> = {
   seasonalPersonal: "Seasonal theme on this device", seasonalDefault: "Site default", seasonalReaderDisabled: "Seasonal decorations are disabled while reading sermons.",
   seasonalConflict: "Another owner changed this setting. Refresh and try again.",
   seasonalForbidden: "Only owners can change this setting.", seasonalUnavailable: "Global theme setting is unavailable.",
-  language: "Language / 언어",
+  language: "Language",
   switchLanguage: "Switch to Korean",
   prayerOrder: "Order of Prayer", orderItems: "items", newPrayer: "New Prayer Meeting", editPrayer: "Edit Prayer Meeting", editOrder: "Edit Order", close: "Close",
 };
