@@ -9,7 +9,7 @@ const line = z.string().max(500).regex(/^[^\r\n]*$/);
 export const hostSchema = z.object({
   title:line, passage:line, greeting:line, birthdays:line, guests:line, graduates:line,
   range:line, readers:line, closing:z.boolean(), prayer:z.boolean(),
-  instructions:line, source:line, manual:z.literal(true).optional(),
+  instructions:line, source:line, adsSource:line.optional(), manual:z.literal(true).optional(),
 }).strict();
 export type Host = z.infer<typeof hostSchema>;
 export type Scope = "start" | "end" | "all";

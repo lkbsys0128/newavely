@@ -181,7 +181,7 @@ export function AttendanceMemberTrigger({ member, events, selected, end, onOpen,
     </button>
     {position && createPortal(<aside className={css.hoverCard} style={position} lang={locale} data-attendance-hover
       aria-label={t("atMemberOverview")} onPointerEnter={cancelTimer} onPointerLeave={leave}>
-      <strong>{member.displayName}</strong>
+      <strong><MemberName id={member.id} name={member.displayName} /></strong>
       <AttendanceOverview member={member} events={events} selected={selected} end={end} />
     </aside>, document.body)}
   </>;
@@ -197,7 +197,10 @@ export function AttendanceMemberDialog({ member, events, selected, end, followup
   const { t, locale } = useLanguage();
   const title = useId();
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => { dialog.current?.showModal(); }, []);
+  useEffect(() => {
+    const node = dialog.current;
+    if (node && !node.open) node.showModal();
+  }, []);
   return <dialog ref={dialog} className={css.dialog} aria-labelledby={title} lang={locale} onClose={onClose}
     onClick={(event) => { if (event.currentTarget === event.target) event.currentTarget.close(); }}>
     <div className={css.dialogBody}>

@@ -1,7 +1,7 @@
 import { getArt } from "./art-catalog";
 import { artRegions, artContrast } from "./art-layout";
 import { freeRegions, type Frame } from "./free-layout";
-import { editions, editionFor, editionNames, editionRegions, isEdition } from "./slide-series";
+import { editions, suggest, editionNames, editionRegions, isEdition } from "./slide-series";
 import { alternateRegions, paintAlternate, type Composition } from "./slide-variants";
 import { posterRegions, posterFaces, paintPoster } from "./slide-posters";
 import type { AnnouncementRow } from "@/lib/announcements";
@@ -22,26 +22,11 @@ export type Slide = {
   artId?: number; frame?: Frame; finished?: string; miri?: string;
   title: string; body: string; theme: Theme; url: string;
   posterDay?: string; composition?: Composition; photo?: string;
+  typography?: "bulletin";
   phase: "start" | "end"; review: boolean; checked: boolean;
 };
 
-export function suggest(title: string, category = ""): Theme {
-  const edition = editionFor(title);
-  if (edition) return edition;
-  const s = (title + " " + category).normalize("NFKC").replace(/\s+/g, "").toLowerCase();
-  if (/새가족|새신자|newcomer/.test(s)) {
-    if (/만찬/.test(s)) return "group";
-    return /환영|소개|수료|welcome/.test(s) ? "flowers" : "desk";
-  }
-  if (/송별|전출|타주이주|마지막인사|인사드|팀장.*인사|감사인사|축복|farewell/.test(s)) return "letter";
-  if (/예배환영|환영인사|welcometo|^환영|^welcome/.test(s)) return "sky";
-  if (/순개편|순배정|순편성|순모임|친교|소그룹|smallgroup/.test(s)) return "group";
-  if (/mt|수련회|수양회|캠프|아웃팅|retreat/.test(s)) return "trip";
-  if (/기도회|예배|송구영신|성찬|부활절|worship|prayer/.test(s)) return "night";
-  if (/생일|축하|결혼|birthday/.test(s)) return "flowers";
-  if (/감사|간식|thanks/.test(s)) return "letter";
-  return "notice";
-}
+export { suggest };
 
 export function qrTarget(value: string) {
   try {
@@ -345,10 +330,12 @@ function balance(text: string, lines: string[], measure: (s: string) => number) 
   return best;
 }
 
-function fit(ctx: Context, box: Region) {
+function fit(ctx: Context, box: Region, typography?: Slide["typography"]) {
   const { text, width, height, face, min, tracking } = box;
   for (let size = box.max; ; size = Math.max(min, size - 3)) {
-    const family = font(face, size) + ", NWBody, sans-serif";
+    const family = typography === "bulletin"
+      ? `${face === "body" ? 400 : 700} ${size}px BulletinSans, sans-serif`
+      : font(face, size) + ", NWBody, sans-serif";
     const spacing = size * tracking + "px";
     ctx.font = family;
     ctx.letterSpacing = spacing;
@@ -395,7 +382,7 @@ export function layout(ctx: Context, slide: Slide, sanctuary = false) {
   const parts = [];
   for (const box of boxes) {
     if (box.width <= 0 || box.height <= 0) return null;
-    const fitted = fit(ctx, box);
+    const fitted = fit(ctx, box, slide.typography);
     if (!fitted) return null;
     parts.push(fitted);
   }

@@ -313,6 +313,12 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
     </DropGroup>;
   }
 
+  function roster(rows: Assignment[]) {
+    return rows.map(({id, duty}, i) => <span key={id}>
+      {i > 0 && ", "}<MemberName id={id} name={people.get(id)?.name ?? ""} />{duty !== "hold" && " ("+dutyLabel[duty]+")"}
+    </span>);
+  }
+
   const selectedArchive = state.archives.find(a => a.id === archive?.id);
   const leaderConflict = editing && editing.group && draft.rows.some(row =>
     row.id !== editing.id && row.group === editing.group && row.duty === "staff");
@@ -532,7 +538,7 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
         {text("비활성 등 제외 인원 소속 복구","Restore links for excluded records")} · {recovery.excluded}</p>
       <h3>{text("권한 변경","Access changes")} · {recovery.changes.length}</h3>
       {recovery.changes.map(({name,from,to},i) => <div className={css.roleChange} key={i}>
-        <span>{name}</span><span>{dutyLabel[from]} → {dutyLabel[to]}</span>
+        <span><MemberName name={name} /></span><span>{dutyLabel[from]} → {dutyLabel[to]}</span>
       </div>)}
       <p>{text("출석 기록은 유지됩니다. 이전 기도제목의 공유는 다시 열리지 않습니다.",
         "Attendance is kept. Previous prayer requests stay private.")}</p>
@@ -568,9 +574,8 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
       })}
       <details open={!live}>
         <summary>{t("planFullRoster")}</summary>
-        {draft.names.map(name => <p key={name}><b>{name}</b> · {draft.rows.filter(r => r.group === name)
-          .map(r => people.get(r.id)?.name+" ("+dutyLabel[r.duty]+")").join(", ")}</p>)}
-        {!!result.held && <p>{dutyLabel.hold} · {draft.rows.filter(r => r.duty === "hold").map(r => people.get(r.id)?.name).join(", ")}</p>}
+        {draft.names.map(name => <p key={name}><b>{name}</b> · {roster(draft.rows.filter(r => r.group === name))}</p>)}
+        {!!result.held && <p>{dutyLabel.hold} · {roster(draft.rows.filter(r => r.duty === "hold"))}</p>}
       </details>
       {draft.rows.some(r => r.duty === "staff" && people.get(r.id)?.role === "welcome") &&
         <p>{text("웰컴팀원은 순장으로 배정해도 웰컴팀 권한을 유지합니다. 순원 정보 수정과 출석 체크 권한은 추가되지 않습니다.",

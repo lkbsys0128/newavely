@@ -250,3 +250,18 @@ test("new renders read the latest publication instead of sharing an anonymous ca
     assert.equal(fixture.calls.filter(call => call.name === operation).length, 2);
   }
 });
+
+test("only the selected 2027 draft gets new staff defaults, never its public snapshot or history", async () => {
+  const team = { id: "team", title: "팀장", person: "기존 담당자", body: "", url: "", image: "", standing: false };
+  const saved = { sections: [{ title: "섬기는 사람들", visible: true, rows: [team] }] };
+  const issue = { ...publishedBulletin, event_date: "2027-01-03", image_path: "", content: saved, draft_content: saved };
+  const fixture = publicPageFixture({ role: "admin", overrides: {
+    get_bulletin_history: async () => ({ data: [issue, publishedBulletin], error: null }),
+  } });
+  const result = await fixture.render("bulletin", { date: issue.event_date });
+  assert.equal(result.error, "");
+  assert.equal(result.bulletin.content, saved);
+  assert.equal(result.bulletin.draft_content.sections[0].rows[0].title, "청년 리더 · 순장");
+  assert.equal(issue.draft_content.sections[0].rows[0].title, "팀장");
+  assert.doesNotMatch(JSON.stringify(result.history), /청년 리더|기존 담당자/);
+});

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { applicationQuestions } from "@/lib/sermon-applications";
 import { bulletinTabFromHash, bulletinTabHash } from "@/lib/bulletin-tabs";
-import { ChevronDown, ListOrdered, Megaphone, BookOpen, CalendarCheck, CalendarDays, Users, ExternalLink, Globe, SquarePlay, Camera, Network, HandHeart, NotebookPen } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronDown, ListOrdered, Megaphone, BookOpen, CalendarCheck, CalendarDays, Users, ExternalLink, Globe, SquarePlay, Camera, Network, HandHeart } from "lucide-react";
 import type { PublicLink } from "@/lib/public-links";
 import { bulletinLinks, bulletinLinkKind } from "@/lib/bulletin-links";
 import { PrayerPrepLink } from "./prayer-prep-link";
@@ -19,6 +19,7 @@ import { bulletinCalendarRows } from "@/lib/bulletin-calendar";
 import { BulletinAnnouncements } from "./bulletin-announcements";
 import { translatedText, translatedBulletinRow } from "@/lib/bulletin-translation";
 import { EditionDate } from "./weekly-edition";
+import book from "./bulletin-booklet.module.css";
 import { WaveLine } from "./wave-line";
 import { TabTransition } from "./tab-transition";
 
@@ -42,7 +43,6 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
   const englishSermonUrl = content.englishSermon?.text ? `/bulletin/sermon/${date}` : bulletinEnglishSermonUrl(content);
   const nextPrayerPerson = bulletinNextPrayerPerson(content, locale);
   const [selected, setSelected] = useState("");
-  const openApplications = useRef<(() => void) | null>(null);
   const applications = sections.find(section => section.title === "말씀노트")?.rows
     .filter(row => row.title.trim() === "적용하기" && row.body.trim())
     .map(row => ({ row, questions: applicationQuestions(row.body, translatedBulletinRow(row, "en").body) })) ?? [];
@@ -64,14 +64,22 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
   const current = selected === "섬기는 사람들" || sections.some(section => section.title === selected) ? selected : sections[0]?.title ?? "섬기는 사람들";
   const orderedLinks = bulletinLinks(links);
   const linkIcons = { linktree: Network, youtube: SquarePlay, instagram: Camera, website: Globe };
+  const tabs = useRef<HTMLElement>(null);
   const navigation = [
     { title: "예배 순서", label: t("bulletinWorshipTab"), icon: ListOrdered },
     { title: "광고", label: t("bulletinNewsTab"), icon: Megaphone },
     { title: "말씀노트", label: t("bulletinDiscussionTab"), icon: BookOpen },
     { title: "캘린더", label: t("bulletinCalendarTab"), icon: CalendarDays },
     { title: "섬기는 사람들", label: t("bulletinInfoTab"), icon: Users },
-  ];
-  return <article className={`web-bulletin${editorialPreview ? " bulletin-editorial-preview" : ""}`} lang={locale}>
+  ].filter(item => item.title === "섬기는 사람들" || sections.some(section => section.title === item.title));
+  const page = navigation.findIndex(item => item.title === current);
+  function turn(index: number) {
+    selectTab(navigation[index].title);
+    const tab = tabs.current?.querySelectorAll("button")[index];
+    tab?.focus({ preventScroll: true });
+    tab?.scrollIntoView({ block: "start", inline: "nearest" });
+  }
+  return <article className={`web-bulletin ${editorialPreview ? "bulletin-editorial-preview" : book.booklet}`} lang={locale}>
     {editorialPreview ? <header className="bulletin-editorial-cover">
       <div className="bulletin-editorial-masthead"><span>NEWAVE</span><span>{t("bulletinSunday")}</span><div className="web-bulletin-language"><LanguageToggle /></div></div>
       <div className="bulletin-editorial-date"><time dateTime={date}>{date.replaceAll("-", ". ")}</time><span>{formatBulletinTime(content.time, locale)}</span></div>
@@ -82,18 +90,20 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
     </header> :
     <header className="web-bulletin-masthead">
       <div className="web-bulletin-title">
-        <div className="reader-title-bar">
-          <Title>{displayTitle}{mainTitle && <TitleHelp />}</Title>
-          <div className="web-bulletin-tools"><LanguageToggle />{shareAction}</div>
+        <div className={book.cover} data-month={date.slice(5, 7)}>
+          <div className={book.imprint} lang="en"><WaveLine />The Weekly Wave</div>
+          <div className="reader-title-bar">
+            <Title>{displayTitle}{mainTitle && <TitleHelp />}</Title>
+            <div className="web-bulletin-tools"><LanguageToggle />{shareAction}</div>
+          </div>
+          <p className="web-bulletin-date"><EditionDate date={date} inline /><span>{formatBulletinTime(content.time, locale)}</span></p>
         </div>
-        <p className="web-bulletin-date"><EditionDate date={date} inline /><span>{formatBulletinTime(content.time, locale)}</span></p>
-        <WaveLine />
         {management}
       </div>
     </header>
     }
-    <nav className="web-bulletin-reader-nav" data-section-tabs={editorialPreview ? undefined : ""} aria-label={t("bulletinTabs")}>{navigation.filter(item => item.title === "섬기는 사람들" || sections.some(section => section.title === item.title)).map(({ title: sectionTitle, label, icon: Icon }) => <button type="button" key={sectionTitle} aria-label={label} aria-pressed={current === sectionTitle} onClick={() => selectTab(sectionTitle)}><Icon size={18} aria-hidden="true" /><span>{label}</span></button>)}</nav>
-    <TabTransition active={current} ids={navigation.filter(item => item.title === "섬기는 사람들" || sections.some(section => section.title === item.title)).map(item => item.title)} onChange={selectTab}>
+    <nav ref={tabs} className="web-bulletin-reader-nav" data-section-tabs={editorialPreview ? undefined : ""} aria-label={t("bulletinTabs")}>{navigation.map(({ title: sectionTitle, label, icon: Icon }) => <button type="button" key={sectionTitle} aria-label={label} aria-pressed={current === sectionTitle} onClick={() => selectTab(sectionTitle)}><Icon size={18} aria-hidden="true" /><span>{label}</span></button>)}</nav>
+    <TabTransition active={current} ids={navigation.map(item => item.title)} onChange={selectTab}>
     <section className="web-bulletin-section" hidden={current !== "섬기는 사람들"} aria-label={t("bulletinCommunityLinks")}>
       <h3>{t("bulletinCommunityLinks")}</h3>
       {linksError ? <p role="status">{linksError}</p> : orderedLinks.length === 0 ? <p className="meta">{t("bulletinNoLinks")}</p> : <ul className="web-bulletin-links">{orderedLinks.map(source => {
@@ -122,7 +132,7 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
           <ExternalLink size={14} aria-hidden="true" />
         </a>
       </div> : null}
-      {section.title === "광고" ? <BulletinAnnouncements key={date} followLinks={mainTitle && !editorialPreview} active={current === "광고"} rows={section.rows} date={date} sharePublished={sharePublished && !editorialPreview} /> : <>
+      {section.title === "광고" ? <BulletinAnnouncements key={date} memberProfiles={!!viewer && typeof viewer === "object"} followLinks={mainTitle && !editorialPreview} active={current === "광고"} rows={section.rows} date={date} sharePublished={sharePublished && !editorialPreview} /> : <>
       <h3>{section.title === "말씀노트" ? t("bulletinDiscussion") : section.title === "예배 순서" ? t("bulletinWorshipOrder") : section.title === "섬기는 사람들" ? t("bulletinPeople") : section.title}</h3>
       <div>{section.rows.map((source, rowIndex) => {
         const row = translatedBulletinRow(source, locale);
@@ -169,10 +179,7 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
           </details>;
         }
         return <div data-emphasis={editorialPreview && (isScripture || isSermon) ? "scripture" : undefined} className={`web-bulletin-row ${worshipRow || section.title === "섬기는 사람들" ? "web-bulletin-order" : ""}`} key={row.id}>
-          <div className="web-bulletin-row-heading"><h4>{rowTitle}</h4>{person}
-            {questions?.length ? <button type="button" className="mx-open-answers" aria-haspopup="dialog" aria-controls="sermon-notes"
-              onClick={() => openApplications.current?.()}><NotebookPen size={16} aria-hidden />{t("mxOpenNotes")}</button> : null}
-          </div>
+          <div className="web-bulletin-row-heading"><h4>{rowTitle}</h4>{person}</div>
           {contentBlock}
         </div>;
       })}</div>
@@ -183,7 +190,15 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
     </TabTransition>
     {viewer && sections.some(section => section.title === "말씀노트") && (
       <BulletinNotes key={date} viewer={viewer} date={date} active={current === "말씀노트"}
-        openApplications={openApplications} questions={prompts} sermon={sermon?.body} />
+        questions={prompts} sermon={sermon?.body} />
     )}
+    {!editorialPreview && navigation.length > 1 && <nav className={book.folio}
+      aria-label={locale === "ko" ? "주보 페이지 이동" : "Bulletin pages"}>
+      {page > 0 && <button type="button" aria-label={(locale === "ko" ? "이전 페이지 · " : "Previous page · ") + navigation[page - 1].label}
+        onClick={() => turn(page - 1)}><ChevronLeft size={16} aria-hidden />{navigation[page - 1].label}</button>}
+      <span>{String(page + 1).padStart(2, "0")} / {String(navigation.length).padStart(2, "0")}</span>
+      {page < navigation.length - 1 && <button type="button" aria-label={(locale === "ko" ? "다음 페이지 · " : "Next page · ") + navigation[page + 1].label}
+        onClick={() => turn(page + 1)}>{navigation[page + 1].label}<ChevronRight size={16} aria-hidden /></button>}
+    </nav>}
   </article>;
 }
