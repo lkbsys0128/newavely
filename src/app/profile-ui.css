@@ -383,6 +383,10 @@ body:has(dialog.profile-card[open]) { overflow: hidden; }
     max-height: calc(100dvh - env(safe-area-inset-top) - 8px);
   }
 }
+/* env() defers validation of dvh on Chrome 91, leaving the sheet unbounded. */
+@supports not (height: 100dvh) {
+  :root dialog.profile-card { max-height: calc(100vh - env(safe-area-inset-top) - 8px); }
+}
 @media (prefers-reduced-motion: no-preference) {
   :root dialog.profile-card[open] { animation: profile-sheet-enter 180ms ease-out; }
 }

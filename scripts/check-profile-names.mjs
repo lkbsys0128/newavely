@@ -40,7 +40,12 @@ export async function checkProfileNames(browser) {
       assert.equal(await panel.count(), 1);
       assert.equal(page.url(), url);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), url);
-      await panel.locator("header button").tap();
+      const close = panel.locator("header button");
+      assert.ok(await close.evaluate(button => {
+        const { top, bottom, left, right } = button.getBoundingClientRect();
+        return top >= 0 && bottom <= innerHeight && left >= 0 && right <= innerWidth;
+      }), "Profile close button outside viewport: " + url);
+      await close.tap();
       await panel.waitFor({ state: "detached" });
     }
 

@@ -1,19 +1,24 @@
 import assert from "node:assert/strict";
 
 // Exercise the shipped fallback in CI's current Chrome. A user-agent override
-// alone would still apply container queries and hide the Chrome 91 regression.
+// alone would still apply container queries and dynamic viewport units.
 export async function checkLegacyPlanner(page, profile) {
   await page.evaluate(() => {
-    for (const sheet of document.styleSheets) {
-      if (sheet.href && new URL(sheet.href).origin !== location.origin) continue;
+    function legacyRules(sheet) {
       for (let i = sheet.cssRules.length - 1; i >= 0; i--) {
         const rule = sheet.cssRules[i];
+        if (rule instanceof CSSMediaRule) legacyRules(rule);
+        // Chrome 91 computes a max-height containing env() and unknown dvh units as none.
+        if (rule.style?.maxHeight?.includes("dvh")) rule.style.maxHeight = "none";
         if (rule instanceof CSSContainerRule) sheet.deleteRule(i);
-        if (rule instanceof CSSSupportsRule && /^not\s*\(container-type:\s*inline-size\)$/.test(rule.conditionText)) {
+        if (rule instanceof CSSSupportsRule && /^not\s*\((?:container-type:\s*inline-size|height:\s*100dvh)\)$/.test(rule.conditionText)) {
           sheet.deleteRule(i);
           for (const child of Array.from(rule.cssRules).reverse()) sheet.insertRule(child.cssText, i);
         }
       }
+    }
+    for (const sheet of document.styleSheets) {
+      if (!sheet.href || new URL(sheet.href).origin === location.origin) legacyRules(sheet);
     }
   });
 
@@ -48,7 +53,7 @@ export async function checkLegacyPlanner(page, profile) {
   await candidate.tap({ position: { x: 18, y: 20 } });
   const chosen = page.locator(".editor-save-bar button[aria-pressed]:visible");
   await chosen.tap();
-  await size(782, 363);
+  await size(600, 250);
   assert.ok(await chosen.isVisible());
   await checkRows(candidate);
   await profile(candidate.locator(member), { id: "042abc" });
