@@ -1,4 +1,6 @@
 "use client";
+
+import media from "@/components/media-image.module.css";
 import "./slide-fonts.module.css";
 
 import { useEffect, useRef, useState } from "react";
@@ -100,6 +102,7 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
   const enlargeDialog=useRef<HTMLDialogElement>(null);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
+  const [painted, setPainted] = useState<{ slide: Slide; position: number; sanctuary: boolean }>();
   const [retry, setRetry] = useState(0);
   const [fault, setFault] = useState<"size" | "load" | "">("");
   const preview = useRef<HTMLCanvasElement>(null);
@@ -148,6 +151,7 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
         const ctx = canvas.getContext("2d");
         ctx?.clearRect(0,0,1920,1080);
         ctx?.drawImage(buffer, 0, 0);
+        setPainted({ slide: current, position, sanctuary });
         setFault(ok ? "" : "size");
       })
       .catch(() => { if (!stale) {canvas.getContext("2d")?.clearRect(0,0,1920,1080);setFault("load");} });
@@ -318,8 +322,8 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
         <span>{i+1}.</span><span>{original[i].title}</span>{slide.checked && <span aria-label={t("slideCheck")}>✓</span>}
       </button>)}</nav></div>
       <div className={css.preview}>
-        <div className={css.image}>
-          <canvas ref={preview} tabIndex={-1} width={1920} height={1080}
+        <div className={css.image + " " + media.surface} data-media={fault === "load" ? "failed" : painted?.position === position ? "ready" : "pending"}>
+          <canvas className={media.reveal} ref={preview} tabIndex={-1} width={1920} height={1080}
             aria-label={current.finished ? source.title+" · PNG" : current.title + " · " + current.body} role="img" />
           {panel==="type" && !current.finished && <Handles slide={current} edit={edit} layer={layer} choose={choose}/>}
         </div>
@@ -329,7 +333,7 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
           {fault==="load" && <button type="button" className={ui.textAction} onClick={()=>setRetry(n=>n+1)}>{ko?"다시 시도":"Retry"}</button>}
         </div>}
         <div className={css.actions}>
-          <button type="button" className={ui.textAction} disabled={!!fault} onClick={()=>{
+          <button type="button" className={ui.textAction} disabled={!!fault || painted?.slide !== current || painted.sanctuary !== sanctuary} onClick={()=>{
             const source=preview.current;
             if(!source)return;
             setEnlarged(true);

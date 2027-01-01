@@ -85,7 +85,7 @@
 .member-avatar { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--soft); color: var(--muted); overflow: hidden; }
 .member-avatar.large { width: 72px; height: 72px; }
 .member-avatar svg { width: 65%; height: 65%; }
-.member-avatar-art { aspect-ratio: 1; background: transparent; }
+.member-avatar-art { aspect-ratio: 1; background: var(--soft); }
 .member-avatar-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
 :is(.member-avatar, .avatar-frame-sample)[data-avatar-frame="thin"] { border: 1px solid var(--accent); }
 :is(.member-avatar, .avatar-frame-sample)[data-avatar-frame="bold"] { border: 3px solid var(--accent); }

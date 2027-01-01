@@ -1,7 +1,7 @@
 "use client";
 
 import { TitleHelp } from "@/components/page-help-button";
-import Image from "next/image";
+import { FadeImage } from "@/components/fade-image";
 import Link from "next/link";
 import {
   ArrowRight, BookHeart, BookOpen, BookOpenText, CalendarCheck, CalendarDays, ChevronDown, ChevronRight,
@@ -46,7 +46,7 @@ function GuideExample({ topic, alt }: { topic: "bulletin" | "prayer" | "settings
   const { locale, t } = useLanguage();
   return (
     <figure className={styles.example}>
-      <Image src={`/guide/${topic}-${locale}.webp`} alt={t(alt)} width={780}
+      <FadeImage src={`/guide/${topic}-${locale}.webp`} alt={t(alt)} width={780}
         height={topic === "settings" ? 290 : 1480} unoptimized />
       <figcaption>{t("guideExample")}</figcaption>
     </figure>
