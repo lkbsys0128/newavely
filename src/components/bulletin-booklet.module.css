@@ -16,27 +16,18 @@
   --book-face: BulletinSans, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
   --book-rule: color-mix(in srgb, var(--ink) 16%, transparent);
   --book-accent: var(--accent);
-  --book-ink: #183754;
-  --book-paper: #f7ecd8;
-  --book-image: url("/newave/slides/print/sky.webp");
   --font-weight-ui: 600;
   font-family: var(--book-face);
   letter-spacing: -.018em;
-}
-:global([data-theme="dark"]) .booklet {
-  --book-paper: #101f36;
-  --book-ink: #fff1d8;
-  --book-image: url("/newave/slides/night.webp");
-  --book-position: 73%;
 }
 :root .booklet :global(.web-bulletin-title) { border: 0; padding: 0; container-type: inline-size; }
 .cover {
   position: relative;
   isolation: isolate;
-  --horizon: clamp(68px, 19cqi, 114px);
+  --horizon: calc(30cqi + 6px);
   padding: 0 clamp(16px, 5cqi, 32px) var(--horizon);
   color: var(--book-ink);
-  background-color: var(--book-paper);
+  background: var(--book-sky);
   --secondary-ink: var(--book-ink);
   --highlight-ink: var(--book-ink);
   --muted: var(--book-ink);
@@ -46,29 +37,12 @@
   content: "";
   position: absolute;
   inset: auto 0 0;
-  height: var(--horizon);
+  height: 30cqi;
   z-index: -1;
-  background: var(--book-image) center var(--book-position, 91%) / 100% auto no-repeat;
-  mask-image: linear-gradient(0deg, black 0%, black 73%, transparent 100%);
+  background: var(--book-image) center bottom / 100% auto no-repeat;
 }
 
-/* Editions follow the printed Sunday, including when reading a past bulletin.
-   Month-specific art stays local to the cover. Other months retain the default. */
-.cover[data-month="01"] {
-  --book-image: url("/newave/bulletin/january.svg");
-  --horizon: calc(28cqi + 6px);
-  --book-ink: #142e45;
-  background: linear-gradient(#d9e9f6, #fff2e6 67%);
-}
-:global([data-theme="dark"]) .cover[data-month="01"] {
-  --book-ink: #f7f9ff;
-  background: linear-gradient(#112239, #233f62 calc(100% - 28cqi), #efb494 calc(100% - 14cqi));
-}
-.cover[data-month="01"]::before {
-  height: 30cqi;
-  background-position: bottom;
-  mask-image: none;
-}
+.cover[data-month="01"] { --horizon: calc(28cqi + 6px); }
 .imprint {
   display: flex;
   align-items: center;

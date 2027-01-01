@@ -19,6 +19,7 @@ import { bulletinCalendarRows } from "@/lib/bulletin-calendar";
 import { BulletinAnnouncements } from "./bulletin-announcements";
 import { translatedText, translatedBulletinRow } from "@/lib/bulletin-translation";
 import { EditionDate } from "./weekly-edition";
+import art from "./bulletin-art.module.css";
 import book from "./bulletin-booklet.module.css";
 import { WaveLine } from "./wave-line";
 import { TabTransition } from "./tab-transition";
@@ -90,7 +91,7 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
     </header> :
     <header className="web-bulletin-masthead">
       <div className="web-bulletin-title">
-        <div className={book.cover} data-month={date.slice(5, 7)}>
+        <div className={`${book.cover} ${art.cover}`} data-month={date.slice(5, 7)}>
           <div className={book.imprint} lang="en"><WaveLine />The Weekly Wave</div>
           <div className="reader-title-bar">
             <Title>{displayTitle}{mainTitle && <TitleHelp />}</Title>
@@ -132,7 +133,7 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
           <ExternalLink size={14} aria-hidden="true" />
         </a>
       </div> : null}
-      {section.title === "광고" ? <BulletinAnnouncements key={date} followLinks={mainTitle && !editorialPreview} active={current === "광고"} rows={section.rows} date={date} sharePublished={sharePublished && !editorialPreview} /> : <>
+      {section.title === "광고" ? <BulletinAnnouncements key={date} memberProfiles={!!viewer && typeof viewer === "object"} followLinks={mainTitle && !editorialPreview} active={current === "광고"} rows={section.rows} date={date} sharePublished={sharePublished && !editorialPreview} /> : <>
       <h3>{section.title === "말씀노트" ? t("bulletinDiscussion") : section.title === "예배 순서" ? t("bulletinWorshipOrder") : section.title === "섬기는 사람들" ? t("bulletinPeople") : section.title}</h3>
       <div>{section.rows.map((source, rowIndex) => {
         const row = translatedBulletinRow(source, locale);

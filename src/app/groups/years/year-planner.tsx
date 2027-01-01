@@ -78,6 +78,7 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
   const text = useCopy();
   const [picking, setPicking] = useState<string | null>(null);
   const [view, setView] = useState<"pool" | "groups" | "hold">("groups");
+  const [mobileGroup,setMobileGroup] = useState<string>();
   const [resetting, setResetting] = useState(false);
   const returnGroup = useRef<string | null>(null);
   function openPicker(name: string | null) {
@@ -313,6 +314,12 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
     </DropGroup>;
   }
 
+  function roster(rows: Assignment[]) {
+    return rows.map(({id, duty}, i) => <span key={id}>
+      {i > 0 && ", "}<MemberName id={id} name={people.get(id)?.name ?? ""} />{duty !== "hold" && " ("+dutyLabel[duty]+")"}
+    </span>);
+  }
+
   const selectedArchive = state.archives.find(a => a.id === archive?.id);
   const leaderConflict = editing && editing.group && draft.rows.some(row =>
     row.id !== editing.id && row.group === editing.group && row.duty === "staff");
@@ -367,7 +374,7 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
       {live && <p className={css.fine}>{t("planLiveHint")}</p>}
       {!live && state.stale && <p className={css.warning}>{text("초안 저장 후 명단이 바뀌었습니다. 현재 대상자만 표시합니다. 배정과 역할을 다시 검토하고 저장하세요.",
         "Roster changed. Only current candidates are shown. Review placements and roles, then save again.")}</p>}
-      {!draftOnly && <section className={css.attendanceTools} aria-label={text("출석률 조회", "Attendance rates")}>
+      {!draftOnly && <details className={css.attendanceTools}><summary>{text("출석률 조회 · 정렬", "Attendance rates · sorting")}{attendance && " · "+attendance.range.start+" – "+attendance.range.end}</summary>
         <div className={css.attendanceFilters}>
           <label><small>{text("출석 기간", "Attendance period")}</small>
             <select disabled={attendanceLoading} value={attendancePreset} onChange={event => {
@@ -400,13 +407,13 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
             (attendance.weeks ? text("기록된 주일 " + attendance.weeks + "회", attendance.weeks + " recorded Sundays") : text("출석 기록 없음", "No attendance records")) : ""}</small>
         <small>{text("예배 또는 순모임 중 하나라도 출석한 주일을 1회로 계산합니다. 기록이 있는 주일 기준이며, 정렬은 배정을 변경하지 않습니다.",
           "Worship or small group attendance counts once per recorded Sunday. Sorting does not change assignments.")}</small>
-      </section>}
+      </details>}
       {picking !== null || !draft.names.length ?
         <PeoplePicker key={picking ?? "start"} state={state} draft={draft} group={picking || undefined}
           attendance={attendance} attendanceSort={attendanceSort}
           cancel={draft.names.length ? () => openPicker(null) : undefined}
           copy={!live && !draft.names.length && state.groups.length ? () => start("current") : undefined}
-          apply={next => { update(next); openPicker(null); search(""); setView("groups"); }} />
+          apply={next => { update(next); if (picking) setMobileGroup(picking); openPicker(null); search(""); setView("groups"); }} />
         : <>
         <div className={css.boardHead}>
           <div className={css.progress}>
@@ -440,6 +447,12 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
           <button aria-pressed={view === "pool"} onClick={() => setView("pool")}>{label("")} {result.missing}</button>
           <button aria-pressed={view === "hold"} onClick={() => setView("hold")}>{dutyLabel.hold} {result.held}</button>
         </div>
+        {view === "groups" && <label className={css.mobileGroupSelect}>{t("uiPlanChooseGroup")}
+          <select value={mobileGroup === "" || (mobileGroup && draft.names.includes(mobileGroup)) ? mobileGroup : draft.names[0] ?? ""} onChange={event => setMobileGroup(event.target.value)}>
+            <option value="">{t("uiPlanAllGroups")}</option>
+            {draft.names.map(name => <option key={name} value={name}>{name}</option>)}
+          </select>
+        </label>}
         <DndContext id="group-plan" sensors={sensors} collisionDetection={pointerWithin}
           onDragStart={({active}) => setMoving(String(active.id))}
           onDragCancel={() => setMoving("")}
@@ -454,7 +467,8 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
               <div>{column("")}</div>
               <div>{column(heldKey)}</div>
             </div>
-            <div className={css.groups}>{draft.names.map(column)}</div>
+            <div className={css.groups}>{draft.names.map(name => <div key={name} className={css.groupSlot}
+              data-mobile-hidden={!query.trim() && mobileGroup !== "" && (mobileGroup && draft.names.includes(mobileGroup) ? mobileGroup : draft.names[0]) !== name || undefined}>{column(name)}</div>)}</div>
           </div>
           <DragOverlay dropAnimation={null}>{moving && <div className={css.drag}>{people.get(moving)?.name}</div>}</DragOverlay>
         </DndContext>
@@ -532,7 +546,7 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
         {text("비활성 등 제외 인원 소속 복구","Restore links for excluded records")} · {recovery.excluded}</p>
       <h3>{text("권한 변경","Access changes")} · {recovery.changes.length}</h3>
       {recovery.changes.map(({name,from,to},i) => <div className={css.roleChange} key={i}>
-        <span>{name}</span><span>{dutyLabel[from]} → {dutyLabel[to]}</span>
+        <span><MemberName name={name} /></span><span>{dutyLabel[from]} → {dutyLabel[to]}</span>
       </div>)}
       <p>{text("출석 기록은 유지됩니다. 이전 기도제목의 공유는 다시 열리지 않습니다.",
         "Attendance is kept. Previous prayer requests stay private.")}</p>
@@ -568,9 +582,8 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
       })}
       <details open={!live}>
         <summary>{t("planFullRoster")}</summary>
-        {draft.names.map(name => <p key={name}><b>{name}</b> · {draft.rows.filter(r => r.group === name)
-          .map(r => people.get(r.id)?.name+" ("+dutyLabel[r.duty]+")").join(", ")}</p>)}
-        {!!result.held && <p>{dutyLabel.hold} · {draft.rows.filter(r => r.duty === "hold").map(r => people.get(r.id)?.name).join(", ")}</p>}
+        {draft.names.map(name => <p key={name}><b>{name}</b> · {roster(draft.rows.filter(r => r.group === name))}</p>)}
+        {!!result.held && <p>{dutyLabel.hold} · {roster(draft.rows.filter(r => r.duty === "hold"))}</p>}
       </details>
       {draft.rows.some(r => r.duty === "staff" && people.get(r.id)?.role === "welcome") &&
         <p>{text("웰컴팀원은 순장으로 배정해도 웰컴팀 권한을 유지합니다. 순원 정보 수정과 출석 체크 권한은 추가되지 않습니다.",

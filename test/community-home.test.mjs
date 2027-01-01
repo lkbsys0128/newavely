@@ -175,6 +175,23 @@ test("the registered home uses a shared read-only view and moves role tools to o
   assert.match(nav, /s.eligible && s.state === "open" && !s.confirmed/);
 });
 
+test("guest bulletin art follows the published date and skips non-ready states", () => {
+  const getModule = appModuleLoader({ mocks: {
+    "./language-provider": { useLanguage: () => ({ locale: "en", t: key => key }) },
+  } });
+  const { WeeklyEditionLink } = getModule("src/components/weekly-edition.tsx");
+  const render = (date, state) => load(renderToStaticMarkup(createElement(WeeklyEditionLink, { date, state })));
+  for (const month of ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"]) {
+    const day = `2027-${month}-01`;
+    const link = render(day, "ready")('a[href="/bulletin"]');
+    assert.equal(link.attr("data-month"), month);
+    assert.equal(link.find("time").attr("datetime"), day);
+  }
+  for (const state of ["empty", "unavailable", "loading"]) {
+    assert.equal(render("2027-04-04", state)("a[data-month], time").length, 0);
+  }
+});
+
 test("member home puts linked news directly below the bulletin and before events and birthdays", () => {
   let locale = "ko";
   const getModule = appModuleLoader({ mocks: {
@@ -199,6 +216,9 @@ test("member home puts linked news directly below the bulletin and before events
   assert.equal(home("h1 time").attr("aria-label"), "2026년 12월 25일 금요일");
   assert.equal(home('header button[aria-controls="home-options"]').attr("aria-label"), translate("ko", "homeCustomize"));
   const newYear = render({ today: "2027-01-01" });
+  assert.equal(newYear('a[href="/bulletin"]').attr("data-month"), "12");
+  const january = render({ edition: { date: "2027-01-03", title } });
+  assert.equal(january('a[href="/bulletin"]').attr("data-month"), "01");
   assert.equal(newYear("header time").length, 1);
   assert.deepEqual(dateParts(newYear), ["01.01", "1월 1일", "금요일"]);
   assert.deepEqual(newYear("h1").nextAll().find("span").map((_, el) => newYear(el).text()).get(),
@@ -264,6 +284,7 @@ test("member home puts linked news directly below the bulletin and before events
   const empty = render({ edition: null, editionState: "empty", announcements: [] });
   assert.equal(empty('a[href="/bulletin#news"]').length, 0);
   assert.equal(empty('a[href="/bulletin"] time').length, 0);
+  assert.equal(empty('a[href="/bulletin"][data-month]').length, 0);
   assert.equal(empty("#home-edition-title").text(), translate("en", "editionEmpty"));
 });
 
@@ -341,7 +362,7 @@ test("attendance home widget uses existing navigation and role grants without fe
     assert.deepEqual(await render(role), { card: 1, toggle: 1, links: checkLinks });
   }
   assert.deepEqual(await render("member", ["attendanceCheck"]), { card: 1, toggle: 1, links: checkLinks });
-  const extras = ["/attendance", "출석", "/attendance#attendance-checklist", "예배 추가 출석", "/attendance#attendance-stats", "통계"];
+  const extras = ["/attendance", "출석", "/attendance?focus=extras", "예배 추가 출석", "/attendance#attendance-stats", "통계"];
   assert.deepEqual(await render("welcome"), { card: 1, toggle: 1, links: extras });
   assert.deepEqual(await render("member", ["attendanceManage"]), { card: 1, toggle: 1, links: extras });
   for (const role of [null, "member"]) assert.deepEqual(await render(role), { card: 0, toggle: 0, links: [] });

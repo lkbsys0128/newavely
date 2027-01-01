@@ -133,7 +133,8 @@ function Editor({ members, groups, close }: Props & { close: (count?: number) =>
           </select>
         </label>
         {!changed.length && Object.values(patch).some(v => v !== undefined) && <small>{ids.size}{t("memberBulk.unchanged")}</small>}
-        {blocked.length > 0 && <p role="alert">{blocked.map(m => m.displayName).join(", ")}: {t("memberBulk.leader")}</p>}
+        {blocked.length > 0 && <p role="alert">{blocked.map((m, i) =>
+          <span key={m.id}>{i > 0 && ", "}<MemberName id={m.id} name={m.displayName} /></span>)}: {t("memberBulk.leader")}</p>}
       </div>}
       {step === 2 && <>
         {changed.some(m => patch.status && patch.status !== m.status && (m.authUserId || patch.status === "inactive" || patch.status === "new") &&

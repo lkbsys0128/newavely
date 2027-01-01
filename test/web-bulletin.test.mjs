@@ -9,6 +9,26 @@ const content = () => ({ time: "14:00", sections: Array.from(bulletinSections, t
 const row = () => ({ id: "one", title: "기도", body: "공동체를 위한 기도", person: "인도자", url: "", image: "", standing: false });
 const sql = readFileSync(new URL("../db/065_web_bulletins.sql", import.meta.url), "utf8");
 
+test("each printed bulletin month has a self-contained 10:3 cover including the January original", () => {
+  const reader = readFileSync(new URL("../src/components/web-bulletin.tsx", import.meta.url), "utf8");
+  const styles = readFileSync(new URL("../src/components/bulletin-art.module.css", import.meta.url), "utf8");
+  assert.match(reader, /data-month=\{date\.slice\(5, 7\)\}/);
+  const months = "january february march april may june july august september october november december".split(" ");
+  for (const [i, name] of months.entries()) {
+    const month = String(i + 1).padStart(2, "0");
+    const path = `/newave/bulletin/${name}.svg`;
+    const rule = styles.split(`.cover[data-month="${month}"]`)[1]?.split("}")[0];
+    assert.ok(rule?.includes(`url("${path}")`), name);
+    const svg = readFileSync(new URL(`../public${path}`, import.meta.url), "utf8");
+    const [, width, height] = svg.match(/viewBox="0 0 (\d+) (\d+)"/);
+    assert.equal(Number(width) * 3, Number(height) * 10, name);
+    assert.doesNotMatch(svg, /<script|href="(?!#)|url\((?!#)/i);
+    for (const [, id] of svg.matchAll(/(?:href="#|url\(#)([\w-]+)/g)) {
+      assert.ok(svg.includes(`id="${id}"`), `${name} missing #${id}`);
+    }
+  }
+});
+
 test("switching tabs after sermon notes replaces the sharing fragment and preserves the edition", () => {
   const { bulletinTabFromHash, bulletinTabHash } = loadTsModule("../src/lib/bulletin-tabs.ts");
   assert.equal(bulletinTabFromHash("#notes"), "말씀노트");

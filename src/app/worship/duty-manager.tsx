@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import { useState, useTransition } from "react";
 import { ChevronDown, UserRoundCheck, Search } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
@@ -14,6 +15,11 @@ const examples = [
   { id: "sample-2", name: "이하람", community: "기쁨순" },
 ];
 const display = (p: Pick<Candidate,"name"|"community">) => [p.name,p.community].filter(Boolean).join(" · ");
+
+function DutyPerson({ person }: { person: Candidate | Slot }) {
+  if ("eligible" in person && !person.eligible) return person.name;
+  return <MemberName id={"id" in person ? person.id : undefined} name={person.name} />;
+}
 
 export function DutyManager({ current, day, initial, preview }: {
   current: string; day: string; initial: Slot[] | null; preview: boolean;
@@ -90,19 +96,21 @@ export function DutyManager({ current, day, initial, preview }: {
             setEnd(e.target.value);setRemoving(false);setMessage(undefined);
           }}>{dates.filter(d=>d>=start).map(d=><option key={d} value={d}>{d}</option>)}</select></label>
         </div>
-        <div className={css.tasks} role="group" aria-label={t("dutyTask")}>
+        <div role="group" aria-label={t("dutyTask")}>
           {(["script",...steps.filter(s=>s!=="script")] as const).map(s=>{
             const row = slots.find(r=>r.day===start && r.task===s);
-            return <button key={s} type="button" aria-pressed={s===task} onClick={()=>{setTask(s);reset();}}>
-              <span>{dutyName(s)}</span><span>{row ? display(row)+(row.eligible?"":" · "+t("dutyInactive")) : t("dutyEmpty")}</span>
-            </button>;
+            return <div key={s} className={css.task} data-selected={s===task}>
+              <button type="button" aria-pressed={s===task} onClick={()=>{setTask(s);reset();}}>{dutyName(s)}</button>
+              <span>{row ? <><DutyPerson person={row} />{row.community && " · "+row.community}
+                {!row.eligible && " · "+t("dutyInactive")}</> : t("dutyEmpty")}</span>
+            </div>;
           })}
         </div>
         <strong>{dutyName(task)} · {short(start)}{end!==start && " – "+short(end)} · {weeks.length}{locale==="ko"?"주":weeks.length===1?" week":" weeks"}</strong>
         {task==="script" && <p>{t("dutyHostHint")}</p>}
         {affected.length>0 && <div className={css.existing}>
           <small>{t("dutyReplace")}</small>
-          <p>{affected.map(s=>short(s.day)+" "+s.name).join(" · ")}</p>
+          <p>{affected.map((s,i)=><span key={s.day}>{i>0 && " · "}{short(s.day)} <DutyPerson person={s} /></span>)}</p>
           <button type="button" onClick={()=>{reset();setRemoving(true);}}>{t("dutyRemove")}</button>
         </div>}
         {!removing && <form className={css.search} onSubmit={e=>{e.preventDefault();search();}}>
@@ -112,11 +120,17 @@ export function DutyManager({ current, day, initial, preview }: {
         </form>}
         {results && !results.length && <p role="status">{t("dutyNoMatch")}</p>}
         {results && results.length>0 && <div className={css.results}>
-          {results.map(p=><button type="button" key={p.id} aria-pressed={selected?.id===p.id}
-            onClick={()=>setSelected(p)}>{display(p)}{results.filter(x=>display(x)===display(p)).length>1 && " · "+p.id.slice(0,6)}</button>)}
+          {results.map(p => {
+            const suffix = results.some(x => x.id !== p.id && display(x) === display(p)) ? " · "+p.id.slice(0,6) : "";
+            return <div key={p.id} className={css.candidate}>
+              <span><DutyPerson person={p} />{p.community && " · "+p.community}{suffix}</span>
+              <button type="button" aria-pressed={selected?.id===p.id} aria-label={t("planSelect")+" · "+display(p)+suffix}
+                onClick={()=>setSelected(p)}>{t("planSelect")}</button>
+            </div>;
+          })}
         </div>}
         {(selected || removing) && <div className={css.confirm}>
-          <strong>{dutyName(task)} · {selected ? display(selected) : t("dutyRemove")}</strong>
+          <strong>{dutyName(task)} · {selected ? <><DutyPerson person={selected} />{selected.community && " · "+selected.community}</> : t("dutyRemove")}</strong>
           <p>{interval}</p>
           <div><button type="button" onClick={reset}>{t("wwCancel")}</button>
           <button type="button" className={css.save} onClick={save}>{t(removing ? "dutyConfirmRemove" :
