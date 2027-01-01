@@ -86,26 +86,27 @@ async function contrastPage(browser, options, theme, forcedColors = "none") {
   await context.route("**/*", localOnly);
   const page = await context.newPage();
   page.setDefaultNavigationTimeout(90000);
+  const visible = selector => page.locator(selector).filter({ visible: true });
   const open = async (path, selector) => {
     const response = await page.goto(base + path);
     assert.ok(response?.ok(), path);
     await page.locator('html[data-theme="' + theme + '"] main').first().waitFor();
-    await page.locator(selector).first().waitFor();
+    await visible(selector).first().waitFor();
     await page.evaluate(() => document.fonts.ready);
   };
-  return { context, page, open };
+  return { context, page, open, visible };
 }
 
 export async function checkP4Contrast(browser, options) {
   for (const theme of ["dark", "light"]) {
-    const { context, page, open } = await contrastPage(browser, options, theme);
+    const { context, page, open, visible } = await contrastPage(browser, options, theme);
     try {
       await open("/design-preview?view=members&state=participation", "#member-filters .member-extra-filters > summary");
-      const filter = page.locator("#member-filters .member-extra-filters > summary");
+      const filter = visible("#member-filters .member-extra-filters > summary");
       await textContrast(filter, theme + " member filter");
       await filter.click();
-      const search = page.locator("#member-filters input[type=search]").first();
-      const filterSelect = page.locator("#member-filters .filter-grid select:visible").first();
+      const search = visible("#member-filters input[type=search]").first();
+      const filterSelect = visible("#member-filters .filter-grid select:visible").first();
       await fieldContrast(search, theme + " member search");
       await fieldContrast(filterSelect, theme + " member select");
       await focusContrast(page, search, theme + " member search");
@@ -116,46 +117,46 @@ export async function checkP4Contrast(browser, options) {
         button.textContent = "Focus";
         document.body.append(button);
       });
-      const probe = page.locator("#p4-focus-probe");
+      const probe = visible("#p4-focus-probe");
       await focusContrast(page, probe, theme + " shared focus fallback");
       await probe.evaluate(el => el.remove());
 
       const permissionRequest = theme === "dark" ? 'button[aria-label^="Request access"]:visible' : 'button[aria-label^="권한 요청"]:visible';
       await open("/design-preview?view=permissions&state=member", permissionRequest);
-      const request = page.locator(permissionRequest).first();
+      const request = visible(permissionRequest).first();
       await textContrast(request, theme + " permission request");
       await focusContrast(page, request, theme + " permission request");
 
       await open("/design-preview?view=new-family", "[data-stage][aria-pressed=true]");
-      await textContrast(page.locator("[data-stage][aria-pressed=true]").first(), theme + " selected newcomer stage");
+      await textContrast(visible("[data-stage][aria-pressed=true]").first(), theme + " selected newcomer stage");
 
       const feedbackFilter = '[class*="feedback-workspace"][class$="filters"] button[aria-pressed=true]';
       await open("/design-preview?view=feedback", feedbackFilter);
-      await textContrast(page.locator(feedbackFilter).first(), theme + " selected feedback filter");
+      await textContrast(visible(feedbackFilter).first(), theme + " selected feedback filter");
 
       const attendanceLink = 'a[href*="/attendance?groupId="]:visible';
       await open("/design-preview?view=groups#group-detail", attendanceLink);
-      await textContrast(page.locator(attendanceLink).first(), theme + " group attendance link");
+      await textContrast(visible(attendanceLink).first(), theme + " group attendance link");
 
       await open("/design-preview?view=member-space&edit=notes", ".mx-note-history-filters button");
-      await textContrast(page.locator(".mx-note-history-filters button[aria-pressed=true]"), theme + " selected note filter");
+      await textContrast(visible(".mx-note-history-filters button[aria-pressed=true]"), theme + " selected note filter");
 
       const date = '[class*="calendar-workspace"][class$="dates"] button[aria-pressed=true]';
       await open("/design-preview?view=calendar&state=member", date);
-      const selected = page.locator(date);
+      const selected = visible(date);
       await textContrast(selected.locator("span").first(), theme + " selected date");
       await focusContrast(page, selected, theme + " date");
 
       await open("/design-preview?view=prayer-generation", ".prayer-generation-song-row > label input");
-      const song = page.locator(".prayer-generation-song-row > label input").first();
+      const song = visible(".prayer-generation-song-row > label input").first();
       await fieldContrast(song, theme + " prayer song field");
       await focusContrast(page, song, theme + " prayer song field");
-      const archive = page.locator(".prayer-generation-song-row > button").first();
+      const archive = visible(".prayer-generation-song-row > button").first();
       await textContrast(archive, theme + " archive icon", 3);
 
       await open("/worship/preview?task=script&view=editor&greeting=1", "main h1");
       await page.getByRole("button", { name: /^(대본 수정하기|대본 편집|Edit script)$/ }).first().click();
-      const textarea = page.locator('[class*="scriptBody"] textarea:visible').first();
+      const textarea = visible('[class*="scriptBody"] textarea:visible').first();
       await fieldContrast(textarea, theme + " host script editor");
       await focusContrast(page, textarea, theme + " host script editor");
 
@@ -164,8 +165,8 @@ export async function checkP4Contrast(browser, options) {
       const response = page.getByRole("combobox", { name: /결단 찬양|Song of Response/i }).first();
       await textContrast(response, theme + " response song selector");
       await page.getByRole("button", { name: /지난 콘티에서 곡 찾기|Find songs from past setlists/ }).click();
-      const archiveSearch = page.locator('[class*="worship-archive-picker"][class$="search"] input');
-      const searchWrap = page.locator('[class*="worship-archive-picker"][class$="search"]');
+      const archiveSearch = visible('[class*="worship-archive-picker"][class$="search"] input');
+      const searchWrap = visible('[class*="worship-archive-picker"][class$="search"]');
       await textContrast(archiveSearch, theme + " worship archive search text");
       await fieldContrast(searchWrap, theme + " worship archive search boundary");
       await focusContrast(page, archiveSearch, theme + " worship archive search", searchWrap);
@@ -176,11 +177,11 @@ export async function checkP4Contrast(browser, options) {
 
   // The dark selector has higher specificity than the standard select style.
   // In forced-colors mode the native arrow must supersede the painted SVG.
-  const { context, page, open } = await contrastPage(browser, options, "dark", "active");
+  const { context, page, open, visible } = await contrastPage(browser, options, "dark", "active");
   try {
     await open("/design-preview?view=members&state=participation", "#member-filters .member-extra-filters > summary");
-    await page.locator("#member-filters .member-extra-filters > summary").click();
-    const select = page.locator("#member-filters .filter-grid select:visible").first();
+    await visible("#member-filters .member-extra-filters > summary").click();
+    const select = visible("#member-filters .filter-grid select:visible").first();
     await select.waitFor();
     assert.ok(await select.evaluate(el => {
       const style = getComputedStyle(el);

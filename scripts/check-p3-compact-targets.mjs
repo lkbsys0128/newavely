@@ -26,13 +26,16 @@ async function compactTargets(browser, width, locale, textSize, theme) {
       new URL(route.request().url()).origin === base ? route.continue() : route.abort());
     const page = await context.newPage();
     page.setDefaultNavigationTimeout(90000);
+    // A streamed App Router response can retain a hidden copy of a fixture.
+    // Keep the assertion on every visible control, rather than measuring that copy.
+    const visible = selector => page.locator(selector).filter({ visible: true });
     const open = async (path, selector) => {
       const response = await page.goto(base + "/design-preview?" + path);
       assert.equal(response.status(), 200, path);
-      await page.locator(selector).first().waitFor();
+      await visible(selector).first().waitFor();
     };
     const targets = async (selector, description) => {
-      const items = page.locator(selector);
+      const items = visible(selector);
       await items.first().waitFor();
       const boxes = await items.evaluateAll(nodes => nodes.map(el => {
         const r = el.getBoundingClientRect();
@@ -46,12 +49,12 @@ async function compactTargets(browser, width, locale, textSize, theme) {
     const dates = '[class*="calendar-workspace"][class$="dates"] button';
     await open("view=calendar&state=member", dates);
     await targets(dates, width + "px calendar dates");
-    const selected = page.locator(dates + '[aria-pressed="true"]');
+    const selected = visible(dates + '[aria-pressed="true"]');
     const original = await selected.getAttribute("aria-label");
     await selected.press("ArrowRight");
     assert.notEqual(await selected.getAttribute("aria-label"), original);
     assert.ok(await selected.evaluate(el => document.activeElement === el), "Calendar keyboard focus");
-    await page.locator(dates).last().click();
+    await visible(dates).last().click();
     const lastDay = await selected.getAttribute("aria-label");
     await selected.press("ArrowRight");
     assert.notEqual(await selected.getAttribute("aria-label"), lastDay, "Calendar keyboard can cross a month");
@@ -60,8 +63,8 @@ async function compactTargets(browser, width, locale, textSize, theme) {
     const song = ".prayer-generation-song-row";
     await open("view=prayer-generation", song);
     await targets(song + " > button", "Song archive and removal");
-    const input = page.locator(song + " input").first();
-    const archive = page.locator(song + " > button").first();
+    const input = visible(song + " input").first();
+    const archive = visible(song + " > button").first();
     const inputBox = await input.boundingBox();
     const archiveBox = await archive.boundingBox();
     if (width === 320) assert.ok(inputBox && archiveBox && inputBox.y + inputBox.height <= archiveBox.y, "Small-screen song actions below input");
@@ -69,7 +72,7 @@ async function compactTargets(browser, width, locale, textSize, theme) {
     assert.equal(await input.inputValue(), "A long descriptive song title for narrow screens");
 
     await open("view=prayer&edit=1&state=edit", ".prayer-template-controls > summary");
-    await page.locator(".prayer-template-controls > summary").click();
+    await visible(".prayer-template-controls > summary").click();
     await targets(".prayer-template-buttons > button:visible", "Template actions");
     const requests = 'button[aria-label^="' + (locale === "ko" ? "권한 요청" : "Request access") + '"]:visible';
     await open("view=permissions&state=member", requests);
@@ -80,8 +83,8 @@ async function compactTargets(browser, width, locale, textSize, theme) {
     await targets('a[href*="/attendance?groupId="]:visible', "Group attendance");
     await open("view=member-space&edit=notes", ".mx-note-history-filters button");
     await targets(".mx-note-history-filters button", "Personal note filters");
-    await page.locator(".mx-note-history-filters button").last().click();
-    assert.equal(await page.locator(".mx-note-history-filters button").last().getAttribute("aria-pressed"), "true");
+    await visible(".mx-note-history-filters button").last().click();
+    assert.equal(await visible(".mx-note-history-filters button").last().getAttribute("aria-pressed"), "true");
   } finally {
     await context.close();
   }
