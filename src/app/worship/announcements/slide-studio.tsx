@@ -31,7 +31,7 @@ import { PosterStage } from "./poster-stage";
 import { TeamArchive } from "./team-archive";
 import { posterNames } from "./slide-posters";
 import { summarizeSlide } from "./slide-summary";
-import { pngZip } from "./slide-files";
+import { storedZip } from "@/lib/stored-zip";
 import ui from "./announcement-ui.module.css";
 import css from "./slide-output.module.css";
 import { useUnsavedDraftGuard } from "@/components/use-unsaved-draft-guard";
@@ -334,7 +334,7 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
         setStatus(ko ? "검수 완료 · 승인본 파일 다운로드를 요청했습니다. PNG 전체 받기와 주보 대조가 가능합니다." : "Review complete. Approved file download requested. Export PNGs or compare bulletin posters.");
         return;
       }
-      if (all) save(pngZip(files), prefix + ".zip");
+      if (all) save(storedZip(files), prefix + ".zip");
       else save(new Blob([files[0].data], { type: "image/png" }), prefix + "-" + files[0].name);
       setStatus(ko ? "다운로드를 요청했어요." : "Download requested.");
     } catch {
@@ -495,8 +495,8 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
             onClick={() => edit({ title: draft.title, body: draft.body })}>
             {ko ? "최신 광고 문구 적용" : "Apply latest copy"}
           </button>}
-        <CopyAssist key={revision+"-"+position} day={day} revision={revision} position={position}
-          confirmed={confirmed} slide={current} edit={edit} large={sanctuary}/>
+        <CopyAssist key={day+"-"+revision+"-"+position} day={day} revision={revision} position={position}
+          confirmed={confirmed} source={source} slide={current} edit={edit} large={sanctuary}/>
       </div>}
       {panel==="type" && <TypeTools slide={current} edit={edit} large={sanctuary} layer={layer} choose={choose}/>}
       {panel==="design" && <div className={css.tool}>
@@ -517,6 +517,7 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
         </div>
         <ArtPicker key={position} ko={ko} selected={current.artId} choose={design => {
           edit({ theme:design.theme, artId:design.id, composition:"print", photo:undefined, frame:undefined });
+        }} seePreview={()=>{
           preview.current?.focus({preventScroll:true});
           preview.current?.scrollIntoView({block:"center"});
         }}/>

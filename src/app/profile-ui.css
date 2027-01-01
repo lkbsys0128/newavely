@@ -262,14 +262,15 @@
 
 /* Name triggers inherit the surrounding typography, including compact table cells. */
 :root body button[data-profile-name]:not(.member-avatar-trigger) {
-  display: inline;
-  min-height: 0;
-  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
   max-width: 100%;
   width: auto;
   height: auto;
   margin: 0;
-  padding: 0;
+  padding: 5px 0;
   border: 0;
   background: transparent;
   color: inherit;

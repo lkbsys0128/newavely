@@ -46,7 +46,7 @@ export function NotificationCenter({ closeMenu }: { closeMenu: () => void }) {
       lastLoad.current = Date.now();
       return true;
     } catch {
-      if (!change) setBox(null);
+      // Keep the last successful inbox and unread count on a failed refresh.
       setFailed(true);
       return false;
     } finally {
@@ -86,7 +86,9 @@ export function NotificationCenter({ closeMenu }: { closeMenu: () => void }) {
   }
 
   async function visit(item: InboxItem) {
-    if (busy || (!item.read && !await refresh({ p_read: [item.id] }))) return;
+    if (busy) return;
+    // Reading is best-effort. Existing destination permissions still apply.
+    if (!item.read) await refresh({ p_read: [item.id] });
     if (!panel.current?.open) return;
     panel.current.close();
     router.push(inboxDestination(item).href);
@@ -116,9 +118,9 @@ export function NotificationCenter({ closeMenu }: { closeMenu: () => void }) {
           </button>}
         </div>}
         <div className={styles.scroll} key={String(settings)} aria-busy={busy}>
-          {failed ? <div className={styles.state} role="alert">{t("inboxError")}
-            <button type="button" onClick={() => refresh()}>{t("inboxRetry")}</button></div>
-            : !box ? <p role="status" className={styles.state}>{t("inboxLoading")}</p>
+          {failed && <div className={styles.state} role="alert">{t("inboxError")}
+            <button type="button" disabled={busy} onClick={() => refresh()}>{t("inboxRetry")}</button></div>}
+          {!box ? (!failed && <p role="status" className={styles.state}>{t("inboxLoading")}</p>)
             : settings ? <><section className={styles.settingsGroup} aria-label={t("uiAppInbox")}>
               <h3>{t("uiAppInbox")}</h3><p>{t("uiAppInboxHint")}</p>{options.map(key => {
               const muted = box.muted.includes(key);

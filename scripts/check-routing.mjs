@@ -402,6 +402,21 @@ async function checkGraduationDraft(page) {
   await save.click();
   await panel.getByText(/수료자 명단을 저장했습니다|Graduation list saved/).waitFor();
   assert.equal(await panel.getAttribute("data-pwa-blocked"),"false");
+  await visit(page,"/design-preview?view=new-family&state=graduation-roster#new-family-graduates","#monthly-graduates-title");
+  const next = panel.getByRole("button",{name:/^(다음|Next)$/});
+  await next.click();
+  assert.match(await panel.getByText(/26–50 \/ 70/).textContent(),/26–50/);
+  const picked = await add.first().getAttribute("aria-label");
+  await add.first().click();
+  await panel.locator("details summary").click();
+  assert.ok(await panel.getByRole("button",{name:picked.replace(/^(추가|Add)/,lang=>lang==="Add"?"Remove":"제외")}).isVisible());
+  const status = panel.getByRole("combobox",{name:/^(상태|Status)$/});
+  await status.selectOption("archived");
+  assert.equal(await next.isDisabled(),true);
+  assert.equal(await panel.getByText(/1 명 · 저장되지 않은 변경|1 people · Unsaved changes/).count(),1);
+  page.once("dialog", dialog=>dialog.accept());
+  await panel.getByRole("button",{name:/변경 취소$|^Discard changes$/}).click();
+  assert.equal(await panel.getAttribute("data-pwa-blocked"),"false");
 }
 
 async function checkAttendanceDeleteVisibility(page) {
@@ -908,6 +923,37 @@ async function checkKeyboardReturn(page) {
   }
 }
 
+async function checkGroupPrayerRefresh(page) {
+  const endpoint = base + "/api/member-space";
+  let groupName = "Group A";
+  let member = "First";
+  const handler = route => {
+    const { op } = route.request().postDataJSON();
+    if (op === "sessions") return route.fulfill({ json: { groupName, items: [], groupMembers: [{ name: member }] } });
+    if (op === "group_prayers") return route.fulfill({ json: { groupName, scope: groupName, items: [] } });
+    return route.abort();
+  };
+  await page.route(endpoint, handler);
+  try {
+    await visit(page, "/design-preview?view=member-space&edit=community&state=group", ".mx-group-members");
+    const invite = page.getByRole("button", { name: /우리 순을 위한 기도|Pray for our group/ });
+    const board = page.locator("main .mx-group-prayers");
+    const refresh = page.locator("main > button").filter({ hasText: /^(새로고침|Refresh)$/ });
+    await board.locator("summary").click();
+    for (const [group, name] of [["Group A", "Second"], ["Group A", "Third"], ["Group B", "Fourth"]]) {
+      groupName = group;
+      member = name;
+      await refresh.click();
+      await page.locator(".mx-group-members").getByText(member, { exact: true }).waitFor();
+      assert.equal(await invite.count(), 1);
+      assert.equal(await board.count(), 1);
+      assert.equal(await board.evaluate(el => el.open), groupName === "Group A");
+    }
+  } finally {
+    await page.unroute(endpoint, handler);
+  }
+}
+
 async function checkMemberNotes(page, mobile) {
   const calls = [];
   await page.route(base + "/api/member-space", async route => {
@@ -1284,6 +1330,7 @@ await withRoutingServer(async () => {
         await checkPlannerRates(page);
         await checkAttendanceDeleteVisibility(page);
         await checkAttendanceByMember(page);
+        await checkGroupPrayerRefresh(page);
         await checkMemberNotes(page, mobile);
         await checkMemberCards(page);
         if (mobile) {

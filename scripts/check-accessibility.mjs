@@ -78,21 +78,48 @@ async function checkLargeTextLayout(browser) {
   await page.route("**/*", localOnly);
   try {
     for (const [width, view, selector] of [
+      // A 320px window with a classic scrollbar can have just 303px of content.
+      [303, "attendance&eventId=worship-0", ".combined-events .snapshot-member-name [data-profile-name]"],
+      [320, "new-family&state=graduation-draft", ".new-family-table .member-name-cell strong"],
+      [320, "new-family", ".new-family-mobile-meta"],
+      [303, "visits", 'main [role="region"]:has(> table)'],
+      [303, "pastoral", "main ol li time"],
+      [303, "/worship/preview?cue=1&mine=host", 'nav[aria-label="My cues"] small'],
       [320, "bulletin-december", ".web-bulletin-reader-nav[data-section-tabs] > button"],
-      [320, "members", ".member-filter-search input"],
+      [320, "members&state=participation", ".member-filter-search input"],
+      [320, "prayer&edit=1", ".prayer-heading.editor-toolbar"],
+      [320, "bulletin&edit=1", ".web-bulletin-fields .editor-section-nav"],
       [1024, "members", "#member-list .table-wrap"],
       [1024, "attendance&eventId=worship-0", ".combined-events .snapshot-status-button"],
       [1440, "prayer-usage", ".prayer-usage-scroll"],
       [1280, "prayer-reader", ".mx-reflection-trigger"],
     ]) {
       await page.setViewportSize({ width, height: 720 });
-      await page.goto(base + "/design-preview?view=" + view);
+      const path = view.startsWith("/") ? view : "/design-preview?view=" + view;
+      await page.goto(base + path);
       if (view === "prayer-usage") await page.locator("#prayer-usage summary").click();
+      if (view === "bulletin&edit=1") {
+        await page.locator('button[aria-controls="page-help"]:enabled').waitFor();
+        await page.locator(".bulletin-management summary").first().click();
+        await page.getByRole("button", { name: "Create", exact: true }).click();
+        await page.getByRole("button", { name: "Create web bulletin" }).click();
+      }
       const elements = page.locator(selector);
       await elements.first().waitFor({ state: "visible" });
       await page.evaluate(() => document.fonts.ready);
       if (await elements.evaluateAll(nodes => nodes.some(el => el.scrollWidth > el.clientWidth + 1))) {
         throw new Error("Content clipped at " + width + "px: " + view + " " + selector);
+      }
+      if (view === "pastoral" && await elements.evaluateAll(days =>
+        days.length !== 7 || days.some(day => day.offsetHeight > parseFloat(getComputedStyle(day).lineHeight) + 1))) {
+        throw new Error("All seven prayer trend labels should stay on one line");
+      }
+      if (view.includes("mine=host")) {
+        const clock = elements.locator("time");
+        if (await clock.count() !== 1 || await clock.evaluate(el =>
+          el.offsetHeight > parseFloat(getComputedStyle(el).lineHeight) + 1 || el.scrollWidth > el.clientWidth + 1)) {
+          throw new Error("Keep the cue time and AM/PM together");
+        }
       }
       if (view === "bulletin-december") {
         const broken = await elements.evaluateAll(tabs => tabs.some(tab => {
@@ -103,11 +130,38 @@ async function checkLargeTextLayout(browser) {
         }));
         if (broken) throw new Error("Bulletin tab label split or touch target unavailable");
       }
-      if (width === 320 && view === "members") {
+      if (view === "members&state=participation") {
         const search = await elements.boundingBox();
         const filters = await page.locator(".member-extra-filters summary").boundingBox();
         if (!search || !filters || search.height < 44 || filters.y < search.y + search.height) {
           throw new Error("Member search needs its own row for long labels");
+        }
+        await page.locator(".member-extra-filters summary").click();
+        const selects = page.locator("#member-filters select");
+        const rows = await selects.evaluateAll(nodes => nodes.map(el => el.getBoundingClientRect().top));
+        if (rows.length !== 5 || rows[0] !== rows[1] || rows[2] !== rows[3]) {
+          throw new Error("Expected paired mobile filters and a participation filter");
+        }
+        await selects.last().selectOption("away");
+        const selected = await selects.last().boundingBox();
+        if (!selected || selected.width < 180 || selected.x + selected.width > width) {
+          throw new Error("Long participation value needs room to expand");
+        }
+      }
+      if (view === "prayer&edit=1") {
+        const title = await elements.locator("h1").boundingBox();
+        const close = await elements.locator(".prayer-commands button").boundingBox();
+        const help = await elements.locator("h1 button").boundingBox();
+        if (!title || !close || !help || title.x + title.width + 8 > close.x ||
+            close.x + close.width + 8 > help.x || Math.abs(close.y - help.y) > 1) {
+          throw new Error("Prayer title must reserve space for close and help");
+        }
+      }
+      if (view === "bulletin&edit=1") {
+        const tabs = elements.locator("button");
+        if (await tabs.count() !== 6 || await tabs.evaluateAll(nodes => nodes.some(tab =>
+          tab.offsetHeight < 44 || tab.scrollWidth > tab.clientWidth || tab.getBoundingClientRect().right > innerWidth))) {
+          throw new Error("All bulletin editor sections must fit without scrolling");
         }
       }
       if (view === "prayer-reader") {

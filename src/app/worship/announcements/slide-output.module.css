@@ -312,3 +312,9 @@
 }
 .controls .coverChoices button:focus-visible { outline: 2px solid var(--interaction-ink); outline-offset: 2px; }
 .coverTools .slider input[type=range] { min-height: 44px; }
+
+.copyComparison { display: grid; gap: 8px; grid-column: 1 / -1; min-width: 0; }
+.copyComparison section { border: 1px solid var(--line); border-radius: var(--radius-control); padding: 10px 12px; min-width: 0; }
+.copyComparison h4 { margin: 0 0 6px; font-size: .875rem; color: var(--secondary-ink); }
+.copyComparison p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.copyComparison section:last-child { border-color: var(--interaction-selected-border); }

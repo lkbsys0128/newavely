@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { MemberName } from "@/components/member-name";
 import { TitleHelp } from "@/components/page-help-button";
 import { Bug, ChevronDown, CircleHelp, Lightbulb, MessageSquare, Search, Send } from "lucide-react";
@@ -29,15 +30,18 @@ const filters = { active: "feedbackActive", finished: "feedbackFinished", all: "
 type Category = AdminFeedbackMessage["category"];
 type Status = AdminFeedbackMessage["status"];
 type Filter = keyof typeof filters;
+type PageWindow = {filter:Filter; page:number; more:boolean};
+const feedbackHref = (filter:Filter,page:number) => `/feedback?status=${filter}&p=${page}#feedback-list`;
 type FeedbackAction = (previous: ActionState, form: FormData) => Promise<ActionState>;
 const emptyState: ActionState = { ok: false, message: "" };
 const emptyDraft = { category: "feature" as Category, title: "", message: "" };
 
 export function FeedbackPageContent({ user, adminFeedbackMessages, hostSkillRequest=false, createAction = createAdminFeedbackMessage,
-  updateAction = updateAdminFeedbackMessage }: {
+  updateAction = updateAdminFeedbackMessage, pageWindow }: {
   user: Pick<AppUser, "role">;
   adminFeedbackMessages: AdminFeedbackMessage[];
   hostSkillRequest?:boolean;
+  pageWindow?:PageWindow;
   createAction?: FeedbackAction;
   updateAction?: FeedbackAction;
 }) {
@@ -51,7 +55,7 @@ export function FeedbackPageContent({ user, adminFeedbackMessages, hostSkillRequ
     <header className={css.header}><h1 id="feedback-title">{t("feedback")}<TitleHelp /></h1></header>
     <PageViews defaultView={hostSkillRequest?composeView.id:views[0].id} views={views} compact>
       <PageView view="feedback-list">
-        <FeedbackInbox messages={adminFeedbackMessages} canReview={canReview} updateAction={updateAction} />
+        <FeedbackInbox key={pageWindow ? pageWindow.filter+":"+pageWindow.page : "fixture"} messages={adminFeedbackMessages} canReview={canReview} updateAction={updateAction} pageWindow={pageWindow} />
       </PageView>
       <PageView view="feedback-create">
         <FeedbackComposer createAction={createAction} canReview={canReview} hostSkillRequest={hostSkillRequest} />
@@ -113,13 +117,15 @@ function isActive(message: AdminFeedbackMessage) {
   return message.status === "open" || message.status === "reviewing";
 }
 
-function FeedbackInbox({ messages, canReview, updateAction }: {
+function FeedbackInbox({ messages, canReview, updateAction, pageWindow }: {
   messages: AdminFeedbackMessage[];
   canReview: boolean;
   updateAction: FeedbackAction;
+  pageWindow?:PageWindow;
 }) {
   const { locale, t } = useLanguage();
-  const [filter, setFilter] = useState<Filter>(canReview ? "active" : "all");
+  const [localFilter, setFilter] = useState<Filter>(canReview ? "active" : "all");
+  const filter=pageWindow?.filter ?? localFilter;
   const [search, setSearch] = useState("");
   const [lastSaved, setLastSaved] = useState("");
   const query = search.trim().toLocaleLowerCase();
@@ -132,27 +138,35 @@ function FeedbackInbox({ messages, canReview, updateAction }: {
   const finished = matching.filter(message => !isActive(message));
   const byFilter = { active, finished, all: matching };
   const shown = byFilter[filter];
+  const searchLabel=pageWindow ? t("feedbackPageSearch") : t("feedbackSearch");
   const formatDate = new Intl.DateTimeFormat(locale === "ko" ? "ko-KR" : "en-US", {
     timeZone: "America/Los_Angeles", year: "numeric", month: "short", day: "numeric",
   });
 
   return <section className={css.inbox} id="feedback-list" aria-label={t(canReview ? "viewFeedbackInbox" : "viewFeedbackSent")}>
-    {messages.length > 0 && <div className={css.tools}>
+    {(pageWindow || messages.length > 0) && <div className={css.tools}>
       <div className={css.filters} role="group" aria-label={t("feedbackFilter")}>
-        {(Object.keys(filters) as Filter[]).map(option => <button key={option} type="button" aria-pressed={filter === option}
-          onClick={() => { setFilter(option); setLastSaved(""); }}>
-          {t(filters[option])}<span>{byFilter[option].length}</span>
-        </button>)}
+        {(Object.keys(filters) as Filter[]).map(option => pageWindow ? <Link key={option} prefetch={false}
+          href={feedbackHref(option,0)} aria-current={filter===option?"page":undefined}>{t(filters[option])}</Link>
+          : <button key={option} type="button" aria-pressed={filter === option}
+            onClick={() => { setFilter(option); setLastSaved(""); }}>
+            {t(filters[option])}<span>{byFilter[option].length}</span>
+          </button>)}
       </div>
       <label className={`search-field ${css.search}`}>
         <Search size={17} aria-hidden />
         <input type="search" value={search} onChange={event => { setSearch(event.target.value); setLastSaved(""); }}
-          aria-label={t("feedbackSearch")} placeholder={t("feedbackSearch")} />
+          aria-label={searchLabel} placeholder={searchLabel} />
       </label>
     </div>}
-    {messages.length === 100 && <small className={css.limit}>{t("feedbackRecentLimit")}</small>}
+    {pageWindow && <nav className={css.pager} aria-label={t("feedbackFilter")}>
+      {pageWindow.page>0 ? <Link className="secondary-button" prefetch={false} href={feedbackHref(filter,pageWindow.page-1)}>{t("feedbackPrevious")}</Link> : <span />}
+      <small role="status">{t("feedbackPage")} {pageWindow.page+1} · {messages.length} {t("feedbackEntries")}</small>
+      {pageWindow.more ? <Link className="secondary-button" prefetch={false} href={feedbackHref(filter,pageWindow.page+1)}>{t("feedbackNext")}</Link> : <span />}
+    </nav>}
+    {!pageWindow && messages.length === 100 && <small className={css.limit}>{t("feedbackRecentLimit")}</small>}
     <div role="status" className={css.notice}>{lastSaved && t("feedbackUpdated")}</div>
-    {shown.length === 0 ? <p className={css.empty}>{t(messages.length ? "feedbackNoResults"
+    {shown.length === 0 ? <p className={css.empty}>{t(messages.length || (pageWindow && pageWindow.filter!=="all") ? "feedbackNoResults"
       : canReview ? "feedbackInboxEmpty" : "feedbackSentEmpty")}</p> :
       <ul className={css.rows}>
         {shown.map(message => <FeedbackRow key={message.id} message={message} canReview={canReview}

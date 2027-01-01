@@ -174,7 +174,7 @@ const guides = {
     ["파트별 가사", "곡 아래 ‘파트별 가사’를 펼쳐 각 구간의 가사를 확인하세요.", "Section lyrics", "Expand the lyrics under a song to check each section."]),
   service: guide("예배운영팀", "Service team",
     ["가사 순서 보기", "곡을 눌러 가사가 나오는 순서와 반복 횟수를 확인하세요. 다시 누르면 접혀요.", "Lyrics order", "Select a song to see the lyric sequence and repeats. Select it again to collapse."],
-    ["가사 TXT", "곡 옆 ‘가사 TXT’를 누르면 반복 순서까지 반영된 파일을 받아요.", "Download", "Use the TXT button next to a song for lyrics in order, including repeats."],
+    ["가사 다운로드", "한 곡은 ‘TXT’, 가사가 있는 곡 전체는 ‘전체 다운로드 (ZIP)’으로 받으세요. 파일에 반복 순서도 반영돼요.", "Download lyrics", "Choose TXT for one song or Download all (ZIP) for every song with lyrics. Files include repeated sections."],
     ["예배 자료", "광고를 눌러 내용을 확인하세요. 슬라이드와 주보를 펼치면 자료와 인계 메모를 볼 수 있어요.", "Materials", "Select announcements to review them. Expand the slides or bulletin to see materials and handoff notes."]),
   sync: guide("주보 동기화", "Bulletin sync",
     ["변경점 검토", "주일이 맞는지 확인하고 설교, 찬양, 광고를 주보 초안과 비교하세요.", "Review", "Check the date and compare the sermon, songs and announcements with the draft."],
@@ -238,7 +238,7 @@ function serviceTask(task: string | null, edit: boolean) {
   if (!title) {
     if (!edit) return guides.service;
     return guide("예배운영팀", "Service team",
-      ["찬양 가사", "곡을 눌러 순서와 반복 횟수를 확인하고 ‘가사 TXT’로 파일을 받으세요.", "Song lyrics", "Select a song to check repeats and order, then use the TXT button to download."],
+      ["찬양 가사", "곡을 눌러 순서와 반복 횟수를 확인하세요. 한 곡은 ‘TXT’, 가사가 있는 곡 전체는 ‘전체 다운로드 (ZIP)’으로 받으세요.", "Song lyrics", "Select a song to check the order and repeats. Choose TXT for one song or Download all (ZIP) for every song with lyrics."],
       prayerTip,
       statusTip);
   }
