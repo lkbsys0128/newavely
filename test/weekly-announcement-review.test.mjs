@@ -19,6 +19,15 @@ const render=(changes={})=>parse(renderToStaticMarkup(createElement(WeeklyAnnoun
   currentDay:day,maxDay:"2027-01-03",initial:{...week,...changes},
 })));
 
+test("first Sunday guidance remains visible to editors all month and outside the announcement copy",()=>{
+  for (const changes of [{}, {day:"2027-01-03",rows:[],revision:0}]) {
+    const page=render(changes);
+    assert.equal(page('section[aria-labelledby="ads-list-title"] > p:contains("adsFirstSundayHint")').length,1);
+    assert.doesNotMatch(page("ol").text(),/adsFirstSundayHint/);
+  }
+  assert.doesNotMatch(render({editor:false})("body").text(),/adsFirstSundayHint/);
+});
+
 test("the editor can hand off a saved draft, and an owner or pastoral approver can approve the current week",()=>{
   const editor=render();
   assert.match(editor("section").text(),/adsAwait.*adsPass.*adsShare/);
