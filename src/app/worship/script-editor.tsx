@@ -8,6 +8,8 @@ import type { Revision, Update, Week } from "@/lib/weekly-worship";
 import { adsConfirmed, canDraftFromSheet, canPrepareScript, scriptSource, type Notice } from "@/lib/worship-materials";
 import { hostFields, hostSchema, isItem, publicationIssue, splitScript, type Host, type ScriptPosition } from "@/lib/worship-mc";
 import type { Fallback } from "@/lib/worship-script-ai";
+import { greetingTarget } from "@/lib/worship-greeting";
+import { GreetingWriter } from "./greeting-writer";
 import { ScriptWriter, type ScriptSample } from "./script-writer";
 import { CopyScript, ScriptText } from "./script-reader";
 import { scriptHistory } from "./actions";
@@ -105,6 +107,9 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
   const writer=editable && week.canImport && canPrepareScript(week) && <ScriptWriter dirty={!clean} onOverwrite={onOverwrite} sample={sample}
     week={week} preview={rows} busy={busy} setBusy={setBusy} previous={text} stale={stale}
     apply={(next,value,fields)=>{refreshBasis(next);edit(value,fields);setEditing(false);}}/>;
+  const greetingWriter=editable && week.canImport && canPrepareScript(week) && greetingTarget(text) &&
+    <GreetingWriter week={week} text={text} host={host} preview={!!preview} busy={busy} setBusy={setBusy}
+      apply={value=>{refreshBasis(value.week);edit(value.text,value.host);setEditing(false);}}/>;
   const refreshNeeded=error && ["wwChanged","wwCheckAds","wwSheetChanged","wwConflict"].includes(error);
   const message=manualReview && rosterMismatch && !issue && (!error || error==="mcNames")
     ? editing?"mcReviewNames":"mcEditNames" : error || issue;
@@ -116,8 +121,9 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
     cancel={()=>setProposal(undefined)} canRetain={proposal.canRetain}
     apply={value=>edit(value,host.manual && value!==proposal.text ? {...proposal.host,manual:true} : proposal.host)}/>;
 
-  if (!editable || (!editing && (!text || stale))) return <>
+  if (!editable || (!editing && (!text || (stale && clean)))) return <>
     {stale && !approved && canDraftFromSheet(week) && <p role="status">{t("mcWaitReapproval")}</p>}
+    {greetingWriter}
     <WeeklyScript ai={writer} week={week} draft={draft} current={current} preview={rows}
       reload={canDraftFromSheet(week) || materials?.managedAds?reload:sync}
       edit={reading=>edit(reading.text,reading.host)} compare={setProposal}/>
@@ -139,6 +145,8 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
       {publishButton}
     </div>
     {feedback}
+    {greetingWriter}
+    {stale && !clean && <p role="status" className={css.feedback}>{t("mcGreetingAdsReview")}</p>}
     {!week.canImport && <p>{t("mcDraftOnly")}</p>}
     <label className={css.scriptBody}>
       <span id="script-edit-hint">{t("mcEditHint")}</span>
@@ -169,6 +177,8 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
       </div>
     </div>
     {feedback}
+    {greetingWriter}
+    {stale && !clean && <p role="status" className={css.feedback}>{t("mcGreetingAdsReview")}</p>}
     {!week.canImport && <p>{t("mcDraftOnly")}</p>}
     {!approved && clean && canPrepareScript(week) && <WeeklyScript ai={writer} week={week} draft={draft} current={current} preview={rows}
       reload={reload} edit={reading=>edit(reading.text,reading.host)} compare={setProposal}/>}

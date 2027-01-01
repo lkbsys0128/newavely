@@ -4,7 +4,7 @@ import { announcementImport, announcementRows } from "@/lib/announcements";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { seattleDate } from "@/lib/prayer-meetings";
 import { upcomingSunday } from "@/lib/sermons";
-import { adsConfirmed, canPrepareScript, scriptRows, scriptSource, type Notice } from "@/lib/worship-materials";
+import { adsConfirmed, canPrepareScript, scriptAdsSource, scriptRows, scriptSource, type Notice } from "@/lib/worship-materials";
 import { draftFromAnnouncements, hostFields } from "@/lib/worship-mc";
 import { announcements } from "@/lib/worship-sources";
 import { assembleScript, prepareScript, reviewScriptReply } from "@/lib/worship-script-ai";
@@ -47,10 +47,12 @@ export async function preparePendingScript(day: string, source: string, previous
       return { error: "wwChanged" } as const;
     if (!rows.some(row => row.phase === "start")) return { error: "wwNoOpening" } as const;
     const result = draftFromAnnouncements(rows, { ...hostFields(day, latest.sermonInfo), source }, "all", previous, false);
+    result.host.adsSource=scriptAdsSource(latest);
     if (!result.text || result.text.length > 30000) return { error: "wwScriptLimit" } as const;
     if (!ai) return result;
     const sermon=latest.sermonInfo;
     const plan=prepareScript(day,source,sermon,rows,false);
+    plan.base.host.adsSource=scriptAdsSource(latest);
     const privacy=privacyCheck(plan.protectedHost);
     if (privacy((plan.input.title+" "+plan.input.passage).replace(/하나님|주님|예수님/g,"")))
       return {error:"mcAiCheck"} as const;

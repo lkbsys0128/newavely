@@ -8,7 +8,7 @@ import { upcomingSunday } from "@/lib/sermons";
 import { seattleDate } from "@/lib/prayer-meetings";
 import { announcements, effectiveAnnouncements, checkWorshipSources, withLinks, WorshipSheetError } from "@/lib/worship-sources";
 import { isSlideTask, worshipSlideFile } from "@/lib/worship-progress";
-import { adsConfirmed, canDraftFromSheet, sheetErrorLabel, usesAds } from "@/lib/worship-materials";
+import { adsConfirmed, canDraftFromSheet, scriptAdsSource, sheetErrorLabel, usesAds } from "@/lib/worship-materials";
 import { isSunday, shiftWeek, states, steps, type Week } from "@/lib/weekly-worship";
 
 import { draftFromAnnouncements, publicationIssue, hostFields, hostSchema, scriptDraftIssue, sameFacts, incomplete, type Host, type Scope, type ScriptPosition } from "@/lib/worship-mc";
@@ -229,6 +229,7 @@ export async function hostDraft(day:string,digest:string,input:Host,scope:Scope,
       const expectedRevision=verified.tasks.script?.revision;
       const sermon=verified.sermonInfo;
       const plan=prepareScript(day,host.source,sermon,sheet.rows);
+      plan.base.host.adsSource=scriptAdsSource(verified);
       const issue=scriptDraftIssue(plan.base.host,plan.base.text,sheet.rows);
       if (issue) return {error:issue} as const;
       if (plan.input.items.length>50 || JSON.stringify(plan.input).length>30000) return {error:"wwScriptLimit"} as const;
@@ -313,6 +314,7 @@ export async function hostDraft(day:string,digest:string,input:Host,scope:Scope,
     }
     const inputFields=automatic ? {...hostFields(day,verified.sermonInfo),source:host.source} : host;
     const draft=draftFromAnnouncements(sheet.rows,inputFields,scope,previous,approved);
+    if (scope==="all") draft.host.adsSource=scriptAdsSource(verified);
     if (!draft.text || draft.text.length>30000) return {error:"wwScriptError"} as const;
     return draft;
   } catch (error) {

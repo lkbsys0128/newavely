@@ -99,6 +99,12 @@ function checkLine(row:Line, spoken:string, privateSpeech:(text:string)=>boolean
   }
 }
 
+export function validGreetingTopic(greeting:string,title:string,privateSpeech:(text:string)=>boolean) {
+  return !!greeting && greeting.length<=100 && /[가-힣]/.test(greeting) &&
+    !/[\n"'“”‘’]|인사 나누|양옆|https?:|@|\d/.test(greeting) && !invalid.test(greeting) &&
+    !incomplete.test(greeting) && !privateSpeech(greeting) && !(title.length>=6 && greeting.includes(title));
+}
+
 // Start a retry with the verified paragraphs only. A second response cannot
 // replace a passing paragraph, even if it includes that paragraph's ID.
 export function reviewScriptReply(plan:Plan,reply:ScriptResponse,previous?:Review,overwrite=false):Review {
@@ -109,9 +115,7 @@ export function reviewScriptReply(plan:Plan,reply:ScriptResponse,previous?:Revie
   const review:Review={blocks:new Map(previous?.blocks),greeting:plan.sermonReady?previous?.greeting:undefined,issues:[]};
   const greeting=reply.greeting.trim();
   if (plan.sermonReady && !review.greeting) {
-    if (reply.warnings.length || !greeting || greeting.length>100 || !/[가-힣]/.test(greeting) ||
-        /[\n"'“”‘’]|인사 나누|양옆|https?:|@|\d/.test(greeting) || invalid.test(greeting) ||
-        privateSpeech(greeting) || (greeting.includes(input.title) && input.title.length>=6)) {
+    if (reply.warnings.length || !validGreetingTopic(greeting,input.title,privateSpeech)) {
       review.issues.push({index:1,reason:reply.warnings.length?"mcUncertainLine":"mcInvalidLine"});
     } else review.greeting=greeting;
   }

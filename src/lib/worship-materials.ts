@@ -120,6 +120,14 @@ export function scriptSource(week: Week) {
   return `draft:${week.sourceRevision ?? 0}:${basis}`;
 }
 
+// Independent of sermon versions so greeting-only edits can verify the ads
+// without asking the user to regenerate or paraphrase any announcement.
+export function scriptAdsSource(week: Week) {
+  const digest=week.materials?.digest;
+  if (adsConfirmed(week)) return digest ? "approved:"+digest : undefined;
+  return "draft:"+(week.sourceRevision ?? 0)+":"+(week.materials?.managedAds ? "managed" : digest ?? "");
+}
+
 export function canPrepareScript(week: Week) {
   if (!week.editor || !week.basis?.script || week.materials?.sheetPending) return false;
   if (week.materials?.managedAds && !adsConfirmed(week)) return (week.sourceRevision ?? 0) > 0;
