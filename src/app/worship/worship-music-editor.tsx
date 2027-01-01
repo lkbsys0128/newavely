@@ -8,7 +8,10 @@ import { useEffect, useState, useTransition } from "react";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import type { Task } from "@/lib/weekly-worship";
-import { emptyWorshipSong, worshipMusicLink, worshipSongLimit, type WorshipMusicPlan, type WorshipSong } from "@/lib/worship-music";
+import {
+  copyResponseSong, emptyWorshipSong, isResponseSong, responseTitleLimit, worshipMusicLink,
+  worshipSongLimit, worshipSongTitle, worshipTitleLimit, type WorshipMusicPlan, type WorshipSong,
+} from "@/lib/worship-music";
 import { splitWorshipFlow, worshipPartTone } from "@/lib/worship-song-flow";
 import { worshipHref } from "@/lib/worship-workspaces";
 import { worshipMusicText } from "@/lib/worship-music-text";
@@ -20,7 +23,7 @@ import { WorshipArchivePicker } from "./worship-archive-picker";
 import css from "./worship-music.module.css";
 
 const fields = {
-  title: [120, "worshipMusicSong"], key: [12, "worshipMusicKey"],
+  key: [12, "worshipMusicKey"],
   scoreUrl: [2000, "worshipMusicScore"], referenceUrl: [2000, "worshipMusicReference"],
 } as const;
 const detailFields = ["scoreUrl", "referenceUrl"] as const;
@@ -48,6 +51,17 @@ function WorshipSongLyrics({ song }: { song: WorshipSong }) {
       </div>)}
     </dl>
   </details>;
+}
+
+function SongTitleField({ index, title, onChange }: { index: number; title: string; onChange: (title: string) => void }) {
+  const { t } = useLanguage();
+  const name = worshipSongTitle(title);
+  const prefix = title.slice(0, title.length - name.length);
+  return <label className={prefix ? css.responseTitle : undefined}>
+    {index + 1}. {t(prefix ? "worshipMusicPostSermon" : "worshipMusicSong")}
+    <input required pattern=".*\S.*" value={name} maxLength={worshipTitleLimit - prefix.length}
+      onChange={event => onChange(prefix + event.target.value)} />
+  </label>;
 }
 
 function CopySetlist({ day, songs, memo, disabled }: Pick<WorshipMusicPlan, "day" | "songs" | "memo"> & { disabled: boolean }) {
@@ -85,6 +99,11 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
   const { locale, t } = useLanguage();
   const [plan, setPlan] = useState(initial);
   const [rows, setRows] = useState(() => toRows(initial.songs));
+  const [responseNotice, setResponseNotice] = useState("");
+  const response = rows.filter(row => isResponseSong(row.song)).slice(-1)[0];
+  const candidates = rows.flatMap(({ id, song }, index) =>
+    song.title.trim() && !isResponseSong(song) ? [{ id, song, index }] : []);
+  const full = !response && rows.length >= worshipSongLimit;
   const [memo, setMemo] = useState(initial.memo);
   const [editing, setEditing] = useState(false);
   const [openPart, setOpenPart] = useState<{ songId: string; partId: string }>();
@@ -96,6 +115,7 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
   function load(next: WorshipMusicPlan, keepEditing = false) {
     setPlan(next);
     setRows(toRows(next.songs));
+    setResponseNotice("");
     setMemo(next.memo);
     setEditing(keepEditing && next.editable);
     setOpenPart(undefined);
@@ -111,11 +131,34 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
   function appendSong(song: WorshipSong) {
     if (rows.length >= worshipSongLimit) return;
     const id = newUuid();
-    setRows(current => current.length < worshipSongLimit ? [...current, { id, song }] : current);
+    setRows(current => {
+      if (current.length >= worshipSongLimit) return current;
+      const next = [...current];
+      const last = next[next.length - 1];
+      next.splice(last && isResponseSong(last.song) ? next.length - 1 : next.length, 0, { id, song });
+      return next;
+    });
+    onChange(true, true);
+  }
+
+  function chooseResponse(id: string) {
+    const source = candidates.find(row => row.id === id);
+    if (!source || full) return;
+    const copy = copyResponseSong(source.song);
+    if (!copy) {
+      setResponseNotice(t("worshipResponseLong").replace("{count}", String(responseTitleLimit)));
+      return;
+    }
+    if (response && !window.confirm(t("worshipResponseReplace").replace("{title}", worshipSongTitle(response.song.title)))) return;
+    const next = { id: newUuid(), song: copy };
+    setRows(current => [...current.filter(row => row.id !== response?.id), next]);
+    if (response && openPart?.songId === response.id) setOpenPart(undefined);
+    setResponseNotice(t("worshipResponseCopied").replace("{title}", worshipSongTitle(copy.title)));
     onChange(true, true);
   }
 
   function move(index: number, direction: -1 | 1) {
+    setResponseNotice("");
     setRows(current => {
       const next = [...current];
       const target = index + direction;
@@ -194,7 +237,7 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
       {error === "worshipMusicChanged" && <button type="button" className={`secondary-button ${css.textButton}`} disabled={pending}
         onClick={refresh}>{t("worshipMusicReload")}</button>}
     </div>}
-    {editing ? <form className={css.form} onSubmit={event => {
+    {editing ? <form className={css.form} onChangeCapture={() => setResponseNotice("")} onSubmit={event => {
       event.preventDefault();
       const button = (event.nativeEvent as SubmitEvent).submitter;
       save(button instanceof HTMLButtonElement && button.value === "ready");
@@ -204,8 +247,7 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
         <ol className={css.songs}>
           {rows.map(({ id, song }, index) => <li key={id}>
             <div className={css.songHeader}>
-              <label>{index + 1}. {t("worshipMusicSong")}<input required value={song.title} maxLength={fields.title[0]}
-                onChange={event => update(id, "title", event.target.value)} /></label>
+              <SongTitleField index={index} title={song.title} onChange={title => update(id, "title", title)} />
               <div className={css.controls}>
                 {([[-1, ArrowUp, "worshipMusicUp"], [1, ArrowDown, "worshipMusicDown"]] as const).map(([direction, Icon, label]) =>
                   <button key={direction} className="secondary-button action-icon" type="button"
@@ -214,6 +256,7 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
                 <button type="button" className="secondary-button action-icon" aria-label={t("worshipMusicRemove")} title={t("worshipMusicRemove")}
                   onClick={() => {
                     setRows(current => current.filter(row => row.id !== id));
+                    setResponseNotice("");
                     if (openPart?.songId === id) setOpenPart(undefined);
                     onChange(true, true);
                   }}><Trash2 size={15} aria-hidden /></button>
@@ -238,7 +281,17 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
             </details>
           </li>)}
         </ol>
-        <button type="button" className={`secondary-button ${css.textButton}`} disabled={rows.length >= worshipSongLimit} onClick={() => appendSong(emptyWorshipSong())}><Plus size={15} aria-hidden />{t("worshipMusicAdd")}</button>
+        <div className={css.addSongs}>
+          <button type="button" className={`secondary-button ${css.textButton}`} disabled={rows.length >= worshipSongLimit} onClick={() => appendSong(emptyWorshipSong())}><Plus size={15} aria-hidden />{t("worshipMusicAdd")}</button>
+          <select value="" aria-label={t("worshipMusicPostSermon")} disabled={!candidates.length || full}
+            onChange={event => chooseResponse(event.target.value)}>
+            <option value="" disabled>{t(response ? "worshipResponseChange" : "worshipResponsePick")}</option>
+            {candidates.map(({ id, song, index }) => <option key={id} value={id}>
+              {index + 1}. {song.title.trim()}{song.key.trim() && ` (${song.key.trim()})`}
+            </option>)}
+          </select>
+        </div>
+        <span role="status" className={css.responseNotice}>{full ? t("worshipSongArchiveLimit") : responseNotice}</span>
         <label>{t("worshipMusicMemo")}<textarea rows={2} value={memo} maxLength={1000} onChange={event => {
           setMemo(event.target.value); onChange(true, true);
         }} /></label>
