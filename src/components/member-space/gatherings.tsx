@@ -256,12 +256,18 @@ export function Gatherings({
       ) : (
         <>
           {myGroup && !listing.data.groupName && <p>{t("mxNoGroup")}</p>}
-          {myGroup && items.filter(s => s.today).map(sessionRow)}
+          {myGroup && items.some(s => s.today) && <section className="p2-current-meetings" aria-label={t("bulletinCalendarToday")}>
+            <h2 className="mx-recent-title">{t("bulletinCalendarToday")}</h2>
+            {items.filter(s => s.today).map(sessionRow)}
+          </section>}
           {myGroup && listing.data.groupName && <GroupPrayerPanel key={listing.data.groupName} actor={actor} />}
           {myGroup && listing.data.groupMembers && <GroupMembers members={listing.data.groupMembers} />}
-          {myGroup && items.some(s => !s.today) && <h2>{t("mxGroupMeetings")}</h2>}
+          {myGroup && items.some(s => !s.today) && <details className="p2-meeting-history" open>
+            <summary>{t("mxGroupMeetings")}</summary>
+            {items.filter(s => !s.today).map(sessionRow)}
+          </details>}
           {!items.length && (!myGroup || listing.data.groupName) && <p>{t(shared ? "mxNoSessions" : "mxNone")}</p>}
-          {items.filter(s => !myGroup || !s.today).map(sessionRow)}
+          {!myGroup && items.map(sessionRow)}
           <button type="button" onClick={listing.reload}>
             <RefreshCw size={16} aria-hidden />
             {t("mxRefresh")}

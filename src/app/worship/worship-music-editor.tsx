@@ -22,7 +22,7 @@ const fields = {
   title: [120, "worshipMusicSong"], key: [12, "worshipMusicKey"],
   scoreUrl: [2000, "worshipMusicScore"], referenceUrl: [2000, "worshipMusicReference"],
 } as const;
-const detailFields = ["key", "scoreUrl", "referenceUrl"] as const;
+const detailFields = ["scoreUrl", "referenceUrl"] as const;
 type Row = { id: string; song: WorshipSong };
 const toRows = (songs: WorshipSong[]): Row[] => songs.map((song, index) => ({ id: "saved-" + index, song }));
 type Props = {
@@ -172,7 +172,7 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
     <header className={css.header}>
       <div className={css.headerTitle}>
         <div className={css.titleGroup}>
-          <h2 id="worship-music-heading">{t("worshipMusicTitle")}</h2>
+          <h2 id="worship-music-heading">{t("worshipMusicTitle")}</h2><time className={css.count} dateTime={plan.day}>{plan.day.replaceAll("-", ".")}</time>
           <span className={css.count}>{t(songCount === 1 ? "worshipMusicSongCountOne" : "worshipMusicSongCount").replace("{count}", String(songCount))}</span>
           {!editing && <span className={css.status} data-state={state}>
             {plan.ready && <Check size={14} aria-hidden />}
@@ -217,6 +217,7 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
                   }}><Trash2 size={15} aria-hidden /></button>
               </div>
             </div>
+            <label className={css.keyField}>{t("worshipMusicKey")}<input value={song.key} maxLength={fields.key[0]} onChange={event => update(id, "key", event.target.value)} /></label>
             <WorshipFlowEditor key={plan.version} value={song.flow} lyrics={song.partLyrics} disabled={pending}
               editingPartId={openPart?.songId === id ? openPart.partId : undefined}
               onPartChange={partId => setOpenPart(current => {

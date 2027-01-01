@@ -107,7 +107,7 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
     if (!pending && !generating && confirm(t("prayerLeave"))) save(false, true);
   }} />;
   return <section className={editorStyles.editor} data-pwa-blocked="true">
-    <header data-help-row className={editorStyles.header} lang={locale}><div><h1>{t(copy || !bulletin ? "bulletinEditorNew" : "bulletinEditorTitle")}<TitleHelp /></h1><time dateTime={date}>{date.replaceAll("-", ". ")}</time></div><div className={editorStyles.tools}>
+    <header data-help-row className={editorStyles.header} lang={locale}><div><h1>{t(copy || !bulletin ? "bulletinEditorNew" : "bulletinEditorTitle")}<TitleHelp /></h1><div className={editorStyles.editionStatus}><time dateTime={date}>{date.replaceAll("-", ". ")}</time><span data-published={!creating && !!bulletin?.published}>{!creating && bulletin?.published ? (locale === "ko" ? "게시됨" : "Published") : t("bulletinDraft")}</span>{!creating && bulletin?.published && bulletin?.draft_content && <span>{t("bulletinDraft")}</span>}{modified && <span>{locale === "ko" ? "미저장 변경" : "Unsaved changes"}</span>}</div></div><div className={editorStyles.tools}>
       <button type="button" aria-label={t(preview ? "edit" : "bulletinEditorPreview")} title={t(preview ? "edit" : "bulletinEditorPreview")} aria-pressed={preview} onClick={() => setPreview(!preview)}>{preview ? <Pencil size={19} /> : <Eye size={19} />}</button>
       <button type="button" aria-label={t("close")} title={t("close")} disabled={pending} onClick={() => { if (confirm(t("bulletinEditorCloseConfirm"))) onClose(); }}><X size={20} /></button></div></header>
     {!preview ? <p className={editorStyles.notice} lang={locale}>{t("bulletinEditorDraftNotice")}</p> : null}

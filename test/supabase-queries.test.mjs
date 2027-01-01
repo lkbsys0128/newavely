@@ -1062,7 +1062,7 @@ test("new family applicants sync from Google Sheets into a role-gated roster", (
   assert.match(dashboardSource, /NewFamilyBreakdownCard/);
   assert.match(dashboardSource, /normalizeNewFamilyBaptismLabel/);
   assert.match(dashboardSource, /formatNewFamilyBreakdownLabel/);
-  assert.match(dashboardSource, /new-family-breakdown-feature/);
+  assert.doesNotMatch(dashboardSource, /new-family-breakdown-feature/);
   assert.match(dashboardSource, /new-family-breakdown-bar/);
   assert.match(dashboardSource, /getNewFamilySourceValue/);
   assert.match(dashboardSource, /getNewFamilyExpectedGroup/);
@@ -1072,7 +1072,7 @@ test("new family applicants sync from Google Sheets into a role-gated roster", (
   assert.match(dashboardSource, /예정 순/);
   assert.match(dashboardSource, /new-family-roster-layout/);
   assert.match(dashboardSource, /new-family-table/);
-  assert.match(dashboardSource, /new-family-quick-summary/);
+  assert.doesNotMatch(dashboardSource, /new-family-quick-summary/);
   assert.match(dashboardSource, /newFamilyEmpty/);
   const roster = dashboardSource.split('className="new-family-roster-layout"')[1].split('</PageView>')[0];
   assert.doesNotMatch(roster, /applicant\.email|이메일/);

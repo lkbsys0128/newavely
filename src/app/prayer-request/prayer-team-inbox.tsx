@@ -30,11 +30,13 @@ export async function PrayerTeamInbox({ locale, before }: { locale: Locale; befo
     {error || !parsed.success ? <p role="status">{t("pastoralPrayerInboxFailed")}</p>
       : rows.length === 0 ? <p>{t("pastoralPrayerInboxEmpty")}</p>
       : <ul>{rows.map(row => <li key={row.id}>
-        <div className={styles.inboxMeta}>
-          <strong>{row.requester_name ?? t("pastoralPrayerAnonymous")}</strong>
-          <time dateTime={row.received_at}>{date.format(new Date(row.received_at))}</time>
-        </div>
-        <p>{row.message}</p>
+        <details>
+          <summary className={styles.inboxMeta}>
+            <time dateTime={row.received_at}>{date.format(new Date(row.received_at))}</time>
+            <strong>{row.requester_name ?? t("pastoralPrayerAnonymous")}</strong>
+          </summary>
+          <p>{row.message}</p>
+        </details>
       </li>)}</ul>}
     {(cursor.success || next) && <nav aria-label={t("pastoralPrayerInboxHeading")} className={styles.inboxLinks}>
       {cursor.success && <Link href="/prayer-request#prayer-team-inbox" prefetch={false}>{t("pastoralPrayerInboxNewest")}</Link>}

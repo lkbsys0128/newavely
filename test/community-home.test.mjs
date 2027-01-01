@@ -492,6 +492,7 @@ test("community check-in is separate from the disclosure and has no action once 
     viewer: { account: "test", member: "test" }, view: "community", kind,
     overview: { today: "2026-12-27", worshipTime: "14:00", events: [
       { id: "test", date: "2026-12-30", time: "19:30", title: { ko: "기도회", en: "Prayer" }, location: { ko: "본당", en: "Chapel" } },
+      ...[1, 2, 3].map(day => ({ id: "future-" + day, date: "2027-01-0" + day, title: { ko: "모임", en: "Meeting" }, allDay: true })),
     ] },
   })));
   const open = render();
@@ -502,6 +503,8 @@ test("community check-in is separate from the disclosure and has no action once 
   assert.deepEqual(open('.mx-record-links a').map((_, a) => open(a).attr("href")).get(),
     ["/community?kind=group", "/community?kind=prayer", "/calendar", "/links"]);
   assert.match(open(".mx-agenda").text(), /기도회.*오후 7시 30분.*본당/);
+  assert.equal(open(".mx-agenda li").length, 3);
+  assert.equal(open(".mx-agenda").next(".p2-community-resources").length, 1);
   state = "confirmed";
   locale = "en";
   const done = render("worship");

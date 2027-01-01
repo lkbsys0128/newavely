@@ -32,6 +32,7 @@ export function AnnouncementTemplateLibrary({ templates: initial, editor, archiv
   const { t, locale } = useLanguage();
   const [templates, setTemplates] = useState(initial);
   const [query, setQuery] = useState("");
+  const [sourceFilter, setSourceFilter] = useState<"all" | "saved" | "archive">("all");
   const [appliedQuery, setAppliedQuery] = useState("");
   const [canEdit, setCanEdit] = useState(editor);
   const [archive, setArchive] = useState(initialArchive);
@@ -75,6 +76,7 @@ export function AnnouncementTemplateLibrary({ templates: initial, editor, archiv
           setTemplates(result.data.templates);
           setAppliedQuery(filter);
           setCanEdit(result.data.editor);
+          if (!result.data.editor) setSourceFilter("all");
           if (!result.data.editor) { setArchive(undefined); setArchiveError(false); }
           else if (result.data.archive) { setArchive(result.data.archive); setArchiveError(false); }
           else if (result.data.archiveError) setArchiveError(true);
@@ -97,7 +99,8 @@ export function AnnouncementTemplateLibrary({ templates: initial, editor, archiv
     dialog.current?.showModal();
   }
 
-  const choices = mergeAnnouncementTemplates(templates, canEdit ? archive : undefined, appliedQuery);
+  const allChoices = mergeAnnouncementTemplates(templates, canEdit ? archive : undefined, appliedQuery);
+  const choices = sourceFilter === "all" ? allChoices : allChoices.filter(choice => choice.source === sourceFilter);
   const count = choices.length === 1 ? t("adsOne") : t("adsCount").replace("{count}", String(choices.length));
 
   return <div className={`${ui.layout} ${css.library}`} lang={locale}>
@@ -134,6 +137,11 @@ export function AnnouncementTemplateLibrary({ templates: initial, editor, archiv
           <Plus size={16} aria-hidden /><span className={ui.buttonLabel}>{t("adsNewTemplate")}</span>
         </button>}
       </div>
+      {canEdit && <div className={css.sourceFilters} role="group" aria-label={t("adsAllTemplates")}>
+        {(["all", "saved", "archive"] as const).map(source => <button key={source} type="button" disabled={pending} aria-pressed={sourceFilter === source} onClick={() => setSourceFilter(source)}>
+          {source === "all" ? t("adsAllTemplates") : t(source === "saved" ? "adsSavedTemplates" : "adsHistory")} · {allChoices.filter(choice => source === "all" || choice.source === source).length}
+        </button>)}
+      </div>}
       {choices.length === 0 ? <p className={ui.empty}>{t("adsNoTemplates")}</p> : <ul className={ui.list}>
         {choices.map(choice => <AnnouncementListEntry key={choice.key} row={choice.row}
           meta={[t(choice.source === "saved" ? "adsSavedTemplates" : "adsHistory"), choice.row.category,

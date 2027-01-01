@@ -118,7 +118,7 @@ export function CalendarMonthDates({ days, selected, events, onSelect }: {
           data-tab-swipe=""
           aria-pressed={day.dateKey === selected}
           aria-current={day.isToday ? "date" : undefined}
-          aria-label={t("calendarDateEvents").replace("{date}", fullDateFormat.format(day.date)).replace("{count}", String(items.length))}
+          aria-label={[t("calendarDateEvents").replace("{date}", fullDateFormat.format(day.date)).replace("{count}", String(items.length)), day.isToday ? t("bulletinCalendarToday") : ""].filter(Boolean).join(" · ")}
           tabIndex={day.dateKey === selected ? 0 : -1}
           key={day.dateKey}
           onClick={() => onSelect(day.dateKey)}
