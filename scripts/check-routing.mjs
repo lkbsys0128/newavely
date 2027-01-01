@@ -258,6 +258,19 @@ async function checkAttendanceDeleteVisibility(page) {
   await visit(page, path, "#attendance-checklist");
   const groupFilter = page.locator("#attendance-checklist").getByRole("combobox", { name: /^(순|Group)$/ });
   assert.equal(await groupFilter.count(), 1, "Group filter must retain its accessible name");
+  const list = page.locator("#attendance-checklist");
+  const rows = list.locator(".snapshot-member-row");
+  const unrecorded = list.getByRole("button", { name: /^(미기록|Unrecorded)$/ });
+  const absent = list.getByRole("button", { name: /^(결석|Absent)$/ });
+  await unrecorded.click();
+  assert.ok(await rows.count() > 0);
+  assert.equal(await rows.filter({ has: page.locator("[data-unrecorded=true]") }).count(), await rows.count());
+  assert.equal(await rows.filter({ hasText: "김예시" }).count(), 0);
+  await absent.click();
+  assert.equal(await rows.count(), 1);
+  assert.equal(await rows.filter({ hasText: "김예시" }).count(), 1);
+  assert.equal(await rows.locator("[data-attendance-status=absent]:not([data-unrecorded])").count(), 1);
+  await list.getByRole("button", { name: /^(전체|All)$/ }).click();
   await menu.click();
   await remove.waitFor();
   // No authenticated session or valid event UUID: both scoped roles must fail closed.
