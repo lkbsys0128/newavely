@@ -18,7 +18,7 @@ import type { Layer } from "./free-layout";
 import { render, photoBackground, importFinished, fitCopy } from "./studio-render";
 import { isEdition } from "./slide-series";
 import { choices, compositions, compositionLabels } from "./slide-variants";
-import { changeSlide } from "./studio-project";
+import { changeSlide, projectFile } from "./studio-project";
 import { PosterPreview } from "./poster-preview";
 import { PosterStage } from "./poster-stage";
 import { TeamArchive } from "./team-archive";
@@ -93,6 +93,7 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
   const [backups, setBackups] = useState<{revision:number;file:string}[]>([]);
   const [savedWork, setSavedWork] = useState({slides:drafts, large:false, revision, kind:"initial" as "initial"|"local"|"team"|"opened"});
   const [downloaded, setDownloaded] = useState<{slides:Slide[];large:boolean;revision:number}>();
+  const [archived, setArchived] = useState<{slides:Slide[];large:boolean;revision:number}>();
   const [approved, setApproved] = useState(false);
   const [staging, setStaging] = useState(false);
   const checked = slides.filter(s => s.checked).length;
@@ -132,6 +133,8 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
     value.slides !== slides || value.large !== sanctuary || value.revision !== revision;
   const localRequested = !!downloaded && !changed(downloaded);
   const dirty = changed(savedWork) || backups.length > 0;
+  const teamCurrent = !!archived && !changed(archived);
+  const localLinks = slides.some(slide=>!!slide.miri);
   const leaveMessage = ko
     ? "저장하지 않은 광고 디자인이 있습니다. 취소하면 계속 편집하거나 작업 파일을 받을 수 있습니다. 나갈까요?"
     : "There is unsaved slide work. Cancel to continue editing or download a project file. Leave without saving?";
@@ -139,6 +142,12 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
   function markSaved(kind: "local"|"team"|"opened", deck = slides, large = sanctuary) {
     setSavedWork({slides:deck,large,revision,kind});
     setDownloaded(undefined);
+  }
+  function teamSaved() {
+    setArchived({slides,large:sanctuary,revision});
+    // Team archives intentionally exclude working Miri URLs. Do not mark
+    // those as backed up unless the member confirms a local project file.
+    if (!localLinks) markSaved("team");
   }
   const current = slides[position];
   const source = original[position];
@@ -343,14 +352,13 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
       {recovery}
       <p role="status" className={ui.feedback}>{localRequested
         ? (ko ? "파일 다운로드 요청됨 · 실제 파일 저장 여부를 확인하세요." : "File download requested · Check that the file was saved.")
+        : teamCurrent && localLinks && dirty
+          ? (ko ? "팀 보관함에 저장됨 · 미리캔버스 작업 링크는 초안 파일로 별도 보관하세요." : "Saved to team archive · Keep Miri working links in a separate draft file.")
         : dirty ? (ko ? "저장하지 않은 작업이 있습니다." : "Unsaved work")
-        : savedWork.kind === "team" ? (ko ? "팀 보관함에 저장됨 · 주보 미게시" : "Saved to team archive · Not published")
+        : teamCurrent || savedWork.kind === "team" ? (ko ? "팀 보관함에 저장됨 · 주보 미게시" : "Saved to team archive · Not published")
         : savedWork.kind === "local" ? (ko ? "이 기기의 작업 파일 저장 확인됨" : "Local project file confirmed")
         : savedWork.kind === "opened" ? (ko ? "저장된 프로젝트를 열었습니다." : "Saved project opened")
         : (ko ? "광고 원문에서 작업을 시작했습니다." : "Working from saved announcements")}</p>
-      {localRequested && <button type="button" className={ui.compactAction} disabled={locked} onClick={()=>markSaved("local")}>
-        {ko ? "다운로드 파일 저장 확인" : "Confirm file saved"}
-      </button>}
     </div>
     <fieldset disabled={locked} className={css.controls}>
       <legend>{ko ? "슬라이드 편집" : "Edit slides"}</legend>
@@ -506,6 +514,12 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
         <button type="button" className={ui.action} disabled={locked} onClick={() => download(true)}>{!approved && (ko ? "검토용 · " : "Proof · ")}{t("slideZip")}</button>
       </div>
       </>}
+      {localRequested && <div>
+        <p role="status">{ko ? "다운로드 폴더에서 파일을 확인하세요. 확인 전까지 작업을 보호합니다." : "Check the file in Downloads. Your work stays protected until you confirm."}</p>
+        <button type="button" className={ui.compactAction} disabled={locked} onClick={()=>markSaved("local")}>
+          {ko ? "다운로드 파일 저장 확인" : "Confirm file saved"}
+        </button>
+      </div>}
       <details className={css.source}>
         <summary>{ko ? "저장한 프로젝트 열기" : "Open saved project"}</summary>
         <p>{ko ? "현재 작업을 교체합니다. 같은 주일의 이전 작업은 예배 순서 구분과 제목이 일치하는 광고에 연결됩니다. 구형 파일은 같은 버전에서만 열립니다." : "Replaces current edits. Earlier projects for this Sunday match by section and title. Legacy files require the same revision."}</p>
@@ -515,8 +529,8 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
         }} />
       </details>
       {confirmed && teamArchive && <TeamArchive key={revision} day={day} revision={revision} approved={approved} disabled={locked}
-        onBusy={setBusy} onStatus={setStatus} onOpen={file => importFile(file, false, true)} onSaved={()=>markSaved("team")}
-        serialize={() => workingFile(day, revision, edition, slides, sanctuary)} />}
+        onBusy={setBusy} onStatus={setStatus} onOpen={file => importFile(file, false, true)} onSaved={teamSaved}
+        serialize={() => projectFile(day, revision, slides, sanctuary)} />}
 
     </div>}
     {confirmed && approved && <PosterStage day={day} revision={revision} slides={slides} busy={staging} onBusy={setStaging} disabled={busy} />}

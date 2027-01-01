@@ -246,7 +246,7 @@ async function checkGreetingDraft(page) {
   await proposal.waitFor();
   assert.ok(await proposal.getByRole("alert").count());
   assert.equal(await proposal.getByRole("button",{name:/인사말 적용|Apply greeting/}).isDisabled(),true);
-  await proposal.getByRole("button",{name:/^(취소|Cancel)$/}).click();
+  await proposal.getByRole("button",{name:/^(닫기|Close)$/}).click();
   assert.match(await raw.inputValue(),/직접 수정한 인사말/);
 }
 
