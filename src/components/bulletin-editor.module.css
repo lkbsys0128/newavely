@@ -10,6 +10,20 @@
 .editor button:disabled { cursor: not-allowed; opacity: .5; }
 .notice { margin: 18px 0 0; font-size: 12px; color: var(--muted); line-height: 1.6; }
 .editor .fields { gap: 24px; margin: 16px 0 32px; }
+.editor .fields :global(.editor-section-nav) button { min-width: 44px; justify-content: center; }
+@media (max-width: 520px) {
+  .editor .fields :global(.editor-section-nav) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+    overflow: visible;
+  }
+  .editor .fields :global(.editor-section-nav) button {
+    flex-wrap: wrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
 .clock { grid-column: 1 / -1; border: 0; min-width: 0; margin: 0; padding: 0; }
 .clock legend { padding: 0; color: var(--muted); font-size: .82rem; font-weight: var(--font-weight-ui); }
 .clock > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 21rem; gap: 8px; margin-top: 8px; }

@@ -74,6 +74,16 @@ test("confirmed setlist keeps songs, keys, arrangements, lyrics and actions visi
   assert.match(markup, /href="https:\/\/example\.com\/score"/);
 });
 
+test("read mode and copy show a segue only between the selected songs", () => {
+  const songs = [{ ...song, segue: true }, { ...song, title: "Next" }];
+  const html = editor({ songs });
+  assert.ok(html.indexOf("worshipSegue") > html.indexOf("Synthetic song"));
+  assert.ok(html.indexOf("worshipSegue") < html.indexOf("Next"));
+  assert.match(worshipMusicText(plan({ songs }), "ko"), /↓ 바로 이어서\n\n2\. Next/);
+  assert.match(worshipMusicText(plan({ songs }), "en"), /↓ Play straight through\n\n2\. Next/);
+  assert.doesNotMatch(worshipMusicText(plan({ songs: songs.slice(0,1) }), "ko"), /바로 이어서/);
+});
+
 test("draft, missing and read-only states retain their original meanings", () => {
   assert.match(editor({ ready: false }), /data-state="working".*wwSetlistDraft/);
   const empty = editor({ ready: false, version: 0, songs: [], editable: false });

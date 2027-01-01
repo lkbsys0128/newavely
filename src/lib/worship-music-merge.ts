@@ -4,7 +4,7 @@ type Content = Pick<WorshipMusicPlan, "songs" | "memo">;
 export type Side = "mine" | "latest";
 export type MusicDifference = {
   label: "worshipMusicMemo" | "worshipMusicTitle" | "worshipMusicKey" | "worshipMusicFlowBuilder"
-    | "worshipMusicScore" | "worshipMusicReference";
+    | "worshipMusicScore" | "worshipMusicReference" | "worshipSegue";
   song?: string;
   mine: string;
   latest: string;
@@ -15,8 +15,8 @@ function form(song: WorshipSong) {
   return [song.flow, ...(song.partLyrics ?? []).map(part => "[" + part.label + "]\n" + part.text)].join("\n");
 }
 
-function describe(songs: WorshipSong[]) {
-  return songs.map((s, i) => [`${i + 1}. ${s.title}`, s.key, form(s), s.scoreUrl, s.referenceUrl]
+function describe(songs: WorshipSong[], segueLabel: string) {
+  return songs.map((s, i) => [`${i + 1}. ${s.title}`, s.key, form(s), s.scoreUrl, s.referenceUrl, s.segue && "↓ " + segueLabel]
     .filter(Boolean).join("\n")).join("\n\n");
 }
 
@@ -26,7 +26,7 @@ function sameSong(a: WorshipSong, b: WorshipSong) {
 }
 
 // Songs have no persistent IDs. Only pair unique, exact titles (including the response marker).
-export function compareSetlists(base: Content, mine: Content, latest: Content) {
+export function compareSetlists(base: Content, mine: Content, latest: Content, segueLabel = "Segue") {
   const differences: MusicDifference[] = [];
   const changes: ((content: Content) => void)[] = [];
   function add(diff: MusicDifference, useMine: (content: Content) => void) {
@@ -40,16 +40,24 @@ export function compareSetlists(base: Content, mine: Content, latest: Content) {
   const original = index(base), local = index(mine), remote = index(latest);
   const ambiguous = [base, mine, latest].some(list => index(list).size !== list.songs.length);
   const shared = (title: string) => !ambiguous && local.has(title) && remote.has(title);
+  const unchangedOrder = !ambiguous && [mine, latest].every(list => list.songs.length === base.songs.length &&
+    list.songs.every((s, i) => s.title === base.songs[i].title));
   const sameList = (a: Content, b: Content) => a.songs.length === b.songs.length && a.songs.every((song, i) =>
-    song.title === b.songs[i].title && (shared(song.title) || sameSong(song, b.songs[i])));
+    song.title === b.songs[i].title && (unchangedOrder || song.segue === b.songs[i].segue) &&
+    (shared(song.title) || sameSong(song, b.songs[i])));
 
   // Keep additions, removals and ordering together. A removal vs an edit must be explicitly resolved.
   if (!sameList(mine, latest)) {
     const outline = (list: Content) => describe(list.songs.map(s => shared(s.title)
-      ? { title: s.title, key: "", flow: "", scoreUrl: "", referenceUrl: "" } : s));
+      ? { title: s.title, key: "", flow: "", scoreUrl: "", referenceUrl: "", segue: s.segue } : s), segueLabel);
     add({ label: "worshipMusicTitle", mine: outline(mine), latest: outline(latest),
       preferred: preferred(sameList(mine, base), sameList(latest, base)) }, result => {
-      result.songs = mine.songs.map(s => ({ ...(shared(s.title) ? remote.get(s.title) : s)! }));
+      result.songs = mine.songs.map(s => {
+        const copy = { ...(shared(s.title) ? remote.get(s.title)! : s) };
+        if (s.segue) copy.segue = true;
+        else delete copy.segue;
+        return copy;
+      });
     });
   }
 
@@ -57,6 +65,15 @@ export function compareSetlists(base: Content, mine: Content, latest: Content) {
     if (!shared(song)) continue;
     const b = remote.get(song)!;
     const before = original.get(song);
+    if (unchangedOrder && a.segue !== b.segue) {
+      const index = mine.songs.indexOf(a);
+      add({ song: song + " → " + mine.songs[index + 1].title, label: "worshipSegue",
+        mine: a.segue ? segueLabel : "", latest: b.segue ? segueLabel : "",
+        preferred: preferred(a.segue === before?.segue, b.segue === before?.segue) }, result => {
+        if (a.segue) result.songs[index].segue = true;
+        else delete result.songs[index].segue;
+      });
+    }
     const fields = { key: "worshipMusicKey", scoreUrl: "worshipMusicScore", referenceUrl: "worshipMusicReference" } as const;
     for (const field of Object.keys(fields) as (keyof typeof fields)[]) {
       if (a[field] === b[field]) continue;

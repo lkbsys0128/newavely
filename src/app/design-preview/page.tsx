@@ -347,7 +347,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     <main className="main-content">
       <Preview
         user={{ id: "design-preview", name: view === "new-family" ? "Alex" : "미리보기", email: "preview@example.com", role: "admin" }}
-        members={sampleMembers}
+        members={state === "participation" ? sampleMembers.map(member => ({ ...member, participationHistory: [] })) : sampleMembers}
         groups={sampleGroups}
         attendanceEvents={[]}
         memberStatusMessages={state === "timestamp-hydration" ? [{
