@@ -26,6 +26,10 @@ async function readWidgetData(today: string) {
         expected_account: challengeActor.account, expected_member: challengeActor.member,
         p_day: today, p_done: null,
       }).abortSignal(AbortSignal.timeout(2000));
+      // Keep the original postcard usable while SQL 170 or its API schema cache is pending.
+      if (error?.code === "PGRST202" || error?.code === "42883") {
+        return { ...base, challengeActor: undefined, challengeProgress: undefined };
+      }
       if (!error && data && !data.error && Number.isInteger(data.marks) && data.marks >= 0 && data.marks <= 127 &&
           Number.isSafeInteger(data.garden) && data.garden >= 0 &&
           Number.isInteger(data.opened) && data.opened >= 0 && data.opened <= 31 &&

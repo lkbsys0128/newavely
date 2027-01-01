@@ -91,6 +91,20 @@ test("the first home render shows only the signed-in Seattle week, before openin
   assert.equal(other.$("button[data-completed=true]").length, 0);
 });
 
+test("before SQL 170 the original postcard stays usable without offering private writes", async () => {
+  const { home } = fixture();
+  for (const code of ["PGRST202", "42883"]) {
+    const { page, $, progressReads } = await home({ progressError: { code } });
+    assert.equal(progressReads.length, 1);
+    assert.equal(page.props.challengeActor, undefined);
+    assert.equal(page.props.challengeProgress, undefined);
+    assert.equal($("button[data-postcard]").length, 1);
+    assert.doesNotMatch($("button[data-postcard]").text(), /momentStart|challengeDone/);
+  }
+  const { page } = await home({ progress: { opened: 0, marks: 0, garden: 0, stage: 0, seed: null } });
+  assert.equal(page.props.challengeActor.member, actor.member);
+});
+
 test("a failed or ineligible progress read never mislabels the home or loads notes", async () => {
   const { home } = fixture();
   for (const args of [{ status: "auth" }, { status: "onboarding" }, { memberId: undefined }, { account: null }]) {
