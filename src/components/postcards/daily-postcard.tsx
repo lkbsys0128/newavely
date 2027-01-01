@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, Copy, HandHeart, MailOpen, MoveRight, X } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { dailyPostcard } from "@/lib/daily-postcard";
 import { PrayerSheet } from "../member-space/group-prayer-reader";
 import styles from "./daily-postcard.module.css";
+import { usePostcardDraft } from "./use-postcard-draft";
+import type { PostcardStarter } from "@/lib/daily-postcard";
 
 function Stamp({ theme }: { theme: string }) {
   return <span className={styles.stamp} aria-hidden="true">
@@ -16,45 +18,43 @@ function Stamp({ theme }: { theme: string }) {
   </span>;
 }
 
-function PostcardNote({ note, privacy, greeting }: {
-  note: [string, string]; privacy: string; greeting: boolean;
+function PostcardNote({ note, privacy, starters, thanks }: {
+  note: [string, string]; privacy: string; starters?: PostcardStarter[]; thanks: boolean;
 }) {
   const { t } = useLanguage();
-  const field = useRef<HTMLTextAreaElement>(null);
-  const [ready, setReady] = useState(false);
-  const [feedback, setFeedback] = useState<"homeGreetingCopied" | "homeGreetingManual">();
-
-  async function copyGreeting(event: MouseEvent<HTMLButtonElement>) {
-    const input = field.current;
-    if (!greeting || !input?.value.trim()) return;
-    const button = event.currentTarget;
-    const text = input.value;
-    try {
-      await navigator.clipboard.writeText(text);
-      if (field.current === input && input.value === text) setFeedback("homeGreetingCopied");
-    } catch {
-      if (field.current !== input || input.value !== text || !input.closest("dialog[open]")) return;
-      if (button.ownerDocument.activeElement === button) {
-        input.focus();
-        input.select();
-      }
-      setFeedback("homeGreetingManual");
-    }
-  }
-
+  const [choice, setChoice] = useState<number>();
+  const suggestion = choice === undefined ? undefined : starters?.[choice];
+  const { field, ready, feedback, changed, insertStarter, copyNote } =
+    usePostcardDraft(!!starters, () => setChoice(undefined));
+  const label = t(thanks ? "homeThanksExamples" : "homeGreetingExamples");
+  const copied = t(thanks ? "homeThanksCopied" : "homeGreetingCopied");
+  const manual = t(thanks ? "homeThanksManual" : "homeGreetingManual");
   return <>
+    {starters && <div className={styles.starters} role="group" aria-label={label}>
+      <span>{label}</span>
+      <div className={styles.choices}>
+        {starters.map(({ label }, index) =>
+          <button key={index} type="button" data-starter={index} aria-pressed={choice === index}
+            onClick={() => setChoice(choice === index ? undefined : index)}>{label}</button>)}
+      </div>
+      <div aria-live="polite" aria-atomic="true">
+        {suggestion && <div className={styles.suggestion}>
+          <p>{suggestion.text}</p>
+          <button type="button" data-apply-starter onClick={() => insertStarter(suggestion.text)}>
+            {t(ready ? "homeStarterAppend" : "homeStarterUse")}<MoveRight size={17} aria-hidden />
+          </button>
+        </div>}
+      </div>
+    </div>}
     <label>{note[0]}
       <textarea ref={field} rows={3} placeholder={note[1]} autoComplete="off" spellCheck={false}
-        aria-describedby={privacy} onChange={greeting ? event => {
-          setReady(!!event.currentTarget.value.trim());
-          setFeedback(undefined);
-        } : undefined} />
+        aria-describedby={privacy} onInput={starters ? event => changed(event.currentTarget.value) : undefined} />
     </label>
-    {greeting && <div className={styles.copyRow}>
-      <button type="button" disabled={!ready} onClick={copyGreeting}>
-        <Copy size={16} aria-hidden />{t("homeGreetingCopy")}
+    {starters && <div className={styles.copyRow}>
+      <button type="button" data-copy-note disabled={!ready} onClick={copyNote}>
+        <Copy size={16} aria-hidden />{t(thanks ? "homeThanksCopy" : "homeGreetingCopy")}
       </button>
-      <small role="status">{feedback && t(feedback)}</small>
+      <small role="status">{feedback && (feedback === "copied" ? copied : manual)}</small>
     </div>}
   </>;
 }
@@ -149,8 +149,9 @@ function Postcard({ today, children, prayerReader, sample = false }: Props) {
             <input type="text" placeholder={copy.extra[1]} autoComplete="off" spellCheck={false}
               aria-describedby={id + "-privacy"} />
           </label>}
-          <PostcardNote note={copy.note} privacy={id + "-privacy"} greeting={card.id === "greeting"} />
-          <small id={id + "-privacy"}>{t(card.id === "greeting" ? "homeGreetingPrivacy" : "homePostcardPrivacy")}</small>
+          <PostcardNote note={copy.note} privacy={id + "-privacy"} starters={copy.starters} thanks={card.id === "thanks"} />
+          <small id={id + "-privacy"}>{t(card.id === "greeting" ? "homeGreetingPrivacy"
+            : card.id === "thanks" ? "homeThanksPrivacy" : "homePostcardPrivacy")}</small>
           {children}
         </div>
       </div>

@@ -152,3 +152,32 @@ test("one optional postcard beside the bulletin keeps the weekly link inside the
     assert.equal(panel.text().includes(translate(locale, "homeGreetingCopy")), false);
   }
 });
+
+test("bilingual starters and an explicit copy action are limited to greetings and gratitude", () => {
+  for (const locale of ["ko", "en"]) {
+    const app = appModuleLoader({ mocks: {
+      "@/components/language-provider": { useLanguage: () => ({ locale, t: key => key }) },
+    } });
+    const { DailyPostcard } = app("src/components/postcards/daily-postcard.tsx");
+    for (let i = 1; i <= 6; i++) {
+      const today = "2027-01-0" + i;
+      const card = dailyPostcard(today);
+      const $ = load(renderToStaticMarkup(createElement(DailyPostcard, { today })));
+      const enabled = ["greeting", "thanks"].includes(card.id);
+      assert.equal($("dialog [data-starter]").length, enabled ? 3 : 0);
+      assert.equal($("dialog [data-copy-note]:disabled").length, enabled ? 1 : 0);
+      assert.equal($("dialog [data-apply-starter], [data-starter][aria-pressed=true]").length, 0);
+      assert.equal($("dialog textarea").text(), "");
+      if (!enabled) continue;
+      const starters = card[locale].starters;
+      assert.equal(new Set(starters.map(item => item.text)).size, 3);
+      assert.equal(new Set(starters.map(item => item.label)).size, 3);
+      for (const [index, item] of starters.entries()) {
+        assert.equal($("[data-starter]").eq(index).text(), item.label);
+        assert.equal(/[가-힣]/.test(item.text), locale === "ko");
+        assert.ok(item.text.trim());
+        assert.ok(!$("dialog").text().includes(item.text));
+      }
+    }
+  }
+});

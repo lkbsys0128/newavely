@@ -29,6 +29,7 @@ const routes = [
     "sermons", "attendance", "permissions", "feedback", "audit", "group-years", "members",
     "new-family", "groups", "calendar", "member-rates", "visits", "member-bulletin",
     "prayer-usage", "unregistered", "role-views", "year-practice"].map(view => "/design-preview?view=" + view),
+  "/week-preview?day=thu", "/week-preview?day=fri",
   "/worship/preview", "/worship/preview?cue=1&first=1", "/worship/preview/announcements",
   "/worship/preview?task=script&view=editor", "/worship/preview?team=music&view=team",
 ];
@@ -70,6 +71,71 @@ async function checkNamedContent(page, path, issues) {
 }
 
 // A scrollable child or a fixed action can clip content without overflowing the document.
+async function openPostcardStarter(page, theme) {
+  // Keep the fixture offline. Only an explicit copy can reach this stub.
+  await page.evaluate(() => {
+    const copies = [];
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+      writeText: async text => { copies.push(text); },
+      copies,
+    } });
+  });
+  await page.locator('button[data-postcard="' + theme + '"]').click();
+  const dialog = page.locator("main dialog[open]");
+  if (theme === "greeting") await dialog.locator("input").fill("Name field");
+  const field = dialog.locator("textarea");
+  const copy = dialog.locator("[data-copy-note]");
+  const apply = dialog.locator("[data-apply-starter]");
+  const status = dialog.locator('[role="status"]');
+  await field.pressSequentially("My draft");
+  await dialog.locator("[data-starter]").first().click();
+  if (await field.inputValue() !== "My draft") throw new Error("Preview replaced the draft");
+  await apply.click();
+  const body = await field.inputValue();
+  if (!body.startsWith("My draft\n") || !body.slice("My draft\n".length).trim()) throw new Error("Starter was not appended");
+  await field.press("ControlOrMeta+z");
+  if (await field.inputValue() !== "My draft") throw new Error("Undo must remove only the starter");
+  await field.press("ControlOrMeta+Shift+z");
+  if (await field.inputValue() !== body) throw new Error("Redo must add the starter exactly once");
+  await field.fill(body + "!");
+  await copy.click();
+  const copies = await page.evaluate(() => navigator.clipboard.copies);
+  if (copies.length !== 1 || copies[0] !== body + "!") throw new Error("Expected one copy of the edited body only");
+
+  await field.fill("");
+  await dialog.locator("[data-starter]").first().click();
+  await apply.click();
+  await copy.click();
+  await status.filter({ hasText: /\S/ }).waitFor();
+  await field.press("ControlOrMeta+a");
+  await field.press("Backspace");
+  if (await field.inputValue() || !await copy.isDisabled() || await status.textContent()) {
+    throw new Error("Deleting a starter must clear copy feedback and disable copy");
+  }
+  if (theme === "greeting") {
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = () => new Promise((_, reject) => { navigator.clipboard.reject = reject; });
+    });
+    await field.fill("Keep my note");
+    await copy.click();
+    const name = dialog.locator("input");
+    await name.focus();
+    await page.evaluate(() => navigator.clipboard.reject(new Error("Clipboard unavailable")));
+    await status.filter({ hasText: /\S/ }).waitFor();
+    await page.keyboard.insertText("!");
+    if (!await name.evaluate(el => el === document.activeElement) || await field.inputValue() !== "Keep my note") {
+      throw new Error("A delayed clipboard failure must not interrupt editing another field");
+    }
+  }
+  await dialog.locator("[data-starter]").last().click();
+  await apply.waitFor({ state: "visible" });
+  await page.keyboard.press("Tab");
+  if (!await apply.evaluate(el => {
+    const style = getComputedStyle(el);
+    return el.matches(":focus-visible") && style.outlineStyle !== "none" && style.outlineColor === style.color;
+  })) throw new Error("The starter focus ring must use the readable ink on the postcard");
+}
+
 async function checkLargeTextLayout(browser) {
   const page = await browser.newPage({ colorScheme: theme, reducedMotion: "reduce" });
   await setAuditTheme(page);
@@ -511,6 +577,8 @@ try {
       // The server-rendered title is visible before its client controls are ready.
       const titleHelp = page.locator('main h1 button[aria-controls="page-help"]');
       if (await titleHelp.count()) await titleHelp.and(page.locator(":enabled")).first().waitFor({ state: "attached" });
+      if (path === "/week-preview?day=thu") await openPostcardStarter(page, "greeting");
+      if (path === "/week-preview?day=fri") await openPostcardStarter(page, "thanks");
       await page.evaluate(() => document.fonts.ready);
       if (path === "/week-preview?day=sun") await openPrayerPostcard(page);
       await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
