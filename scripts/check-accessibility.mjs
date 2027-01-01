@@ -391,8 +391,23 @@ async function checkOrderRotation(page, client) {
       throw new Error("Announcement order layout or draft lost at " + width + "x" + height);
     }
   }
+  // P5: an edited order must survive cancelling the discard confirmation.
+  let prompts = 0;
+  page.once("dialog", async prompt => {
+    if (prompt.type() === "confirm") prompts++;
+    await prompt.dismiss();
+  });
+  await page.keyboard.press("Escape");
+  if (prompts !== 1 || !await dialog.isVisible() || await rows.first().innerText() !== moved) {
+    throw new Error("Cancelling discard must keep the edited announcement order");
+  }
+  page.once("dialog", async prompt => {
+    if (prompt.type() === "confirm") prompts++;
+    await prompt.accept();
+  });
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
+  if (prompts !== 2) throw new Error("Discarding an edited order must require confirmation");
   await client.send("Emulation.setSafeAreaInsetsOverride", { insets: {} });
 }
 
