@@ -16,7 +16,7 @@ const recipes = {
   group:   ["friends", "Together", 102, 114, "A"],
   trip:    ["lake", "GETAWAY", 113, 107, "A"],
   letter:  ["bow", "Thank you", 110, 134, "C"],
-  notice:  ["city", "NEWAVE", 148, 139, "B"],
+  notice:  ["city", "NEWAVE", 148, 138, "B"],
   dawn:    ["dove", "Prayer", 122, 132, "C"],
   scripture:["city", "The Word", 115, 129, "C"],
   recruit: ["friends", "JOIN US", 143, 126, "B"],
@@ -65,7 +65,7 @@ export function brief(slide: Slide, mood: Mood) {
     titleLength:title.length,bodyLength:body.length,
     hasTime,signUp,
     graphicOptions:art([graphic, theme==="trip" ? 150 : theme==="group" ? 118 : 115, 112]),
-    editorialOptions:art([editorial, 139, theme==="letter" ? 116 : 131]),
+    editorialOptions:art([editorial, 132, theme==="letter" ? 116 : 131]),
   };
 }
 

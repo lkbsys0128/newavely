@@ -49,9 +49,9 @@ export function IdeaTile({slide,large=false,recommended,letter,onSelect,active=f
 }
 
 type Props={slide:Slide; theme:Theme; day:string; revision:number; index:number; large:boolean; live:boolean;
-  edit:(value:Partial<Slide>)=>void;initial?:Plan};
+  edit:(value:Partial<Slide>)=>void;initial?:Plan; remember:(plan:Plan)=>void};
 
-export function DesignChooser({slide,theme,day,revision,index,large,live,edit,initial}:Props) {
+export function DesignChooser({slide,theme,day,revision,index,large,live,edit,initial,remember}:Props) {
   const ko=useLanguage().locale==="ko";
   const [mood,setMood]=useState<Mood>("auto");
   const [busy,setBusy]=useState(false);
@@ -83,6 +83,7 @@ export function DesignChooser({slide,theme,day,revision,index,large,live,edit,in
         note=ko?"AI 디자인 제안":"AI design suggestions";
       }
       if(!board.current) return;
+      if(ai)remember(plan);
       setResult({plan,note});
       setVariants(designSet(slide,theme,plan));
       board.current.showModal();

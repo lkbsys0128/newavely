@@ -27,3 +27,8 @@
 .item { border-top:1px solid var(--line); padding-top:20px; }
 .gallery input[type=file] { position:absolute; width:1px; height:1px; opacity:0; }
 @media(max-width:740px){ .grid {grid-template-columns:minmax(0,1fr);} }
+.apply { position:sticky; bottom:0; z-index:1; background:var(--surface); padding-block:10px; border-block-start:1px solid var(--line); }
+.apply small { flex:1 1 100px; }
+.gallery .row button[aria-pressed=true] { color:var(--interaction-ink); box-shadow:inset 0 0 0 2px currentColor; }
+.gallery .row .switch { display:flex; gap:6px; flex-wrap:wrap; }
+.single { width:min(100%,800px); margin-inline:auto; }

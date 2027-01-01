@@ -8,7 +8,9 @@ export function proofRow(item:Idea) {
     typeof item.body!=="string" || !item.body.trim() || item.body.length>600 ||
     typeof item.theme!=="string" || !Object.hasOwn(themes,item.theme) ||
     !["start","end"].includes(item.phase)) throw Error("item");
-  const {title,body,theme,phase,plan}=item;
+  const {title,body,theme,phase}=item;
+  // Older comparison files could select the red-disc artwork.
+  const plan=item.plan?.editorial===139 ? {...item.plan,editorial:studioPlan(theme).editorial} : item.plan;
   const seed:Slide={title,body,phase,theme,url:"",checked:false,review:true};
   if(!plan || !accepts(brief(seed,"auto"),plan)) throw Error("plan");
   return {seed,plan,designs:designSet(seed,theme,plan)};

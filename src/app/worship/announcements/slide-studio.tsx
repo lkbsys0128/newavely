@@ -8,6 +8,8 @@ import { ChevronDown, Check } from "lucide-react";
 import { EditorCloseButton } from "@/components/editor-close-button";
 import { QRCodeSVG } from "qrcode.react";
 import { CoverTools } from "./cover-tools";
+import { WeeklyBoard } from "./weekly-board";
+import type { Plan } from "./design-ideas";
 import { DesignChooser } from "./design-chooser";
 import { coverFrame, type Scene } from "./layer-cover";
 import { ArtPicker } from "./art-picker";
@@ -109,6 +111,7 @@ export default function SlideStudio({ demo, idea, day, revision, rows, teamArchi
   const [sanctuary, setSanctuary] = useState(false);
   const [tool,setTool] = useState<"copy"|"type"|"design"|"miri">(demo ? "design" : "copy");
   const [layer,choose] = useState<Layer>("title");
+  const [plans,setPlans]=useState<Record<number,Plan>>({});
   const [undo,setUndo] = useState<{index:number;slide:Slide}>();
   const [position, setPosition] = useState(0);
   const [enlarged,setEnlarged] = useState(false);
@@ -130,6 +133,7 @@ export default function SlideStudio({ demo, idea, day, revision, rows, teamArchi
     if (diff.unmatched) setBackups(previous => [...previous, {revision:edition.revision,file:workingFile(day, edition.revision, edition, slides, sanctuary)}]);
     setChanges(diff);
     setEdition(next);
+    setPlans({});
     setUndo(undefined);
     setSlides(merged);
     setDownloaded(undefined);
@@ -477,7 +481,14 @@ export default function SlideStudio({ demo, idea, day, revision, rows, teamArchi
       </div>}
       {panel==="type" && <TypeTools slide={current} edit={edit} large={sanctuary} layer={layer} choose={choose}/>}
       {panel==="design" && <div className={css.tool}>
-        <DesignChooser key={[day,revision,position,confirmed,sanctuary].join("-")} slide={current} theme={idea?.theme ?? source.theme} initial={idea?.plan} day={day}
+        {slides.length>1 && <WeeklyBoard key={[day,revision,sanctuary].join("-")} slides={slides}
+          original={original} large={sanctuary} plans={plans} apply={(i,{frame,theme,artId,composition})=>{
+            if(locked||slides[i].finished)return;
+            setUndo({index:i,slide:slides[i]});
+            setPosition(i);setApproved(false);setStatus("");
+            setSlides(slides.map((s,j)=>i===j ? changeSlide(s,{frame,theme,artId,composition,photo:undefined,review:true},drafts[i]) : s));
+          }}/>}
+        <DesignChooser remember={plan=>setPlans(prev=>({...prev,[position]:plan}))} key={[day,revision,position,confirmed,sanctuary].join("-")} slide={current} theme={idea?.theme ?? source.theme} initial={idea?.plan} day={day}
           revision={revision} index={position} large={sanctuary} live={!demo && confirmed} edit={edit}/>
         <CoverTools slide={current} edit={edit}/>
         {!current.frame?.cover && <>

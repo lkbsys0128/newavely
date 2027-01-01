@@ -105,3 +105,46 @@ test("the real request schema limits artwork to this brief without transmitting 
   }
   assert(!/수련회|테스트명|22일|example|private|내부용/.test(provider.input));
 });
+
+const {weeklyDesign}=load(root+"weekly-design.ts");
+test("weekly picks spread concentrated model choices and leave source plans and copy intact",()=>{
+  const rows=exampleProof().rows.map(({seed,plan})=>({
+    seed:{...seed,url:"https://example.org/test"},
+    plan:{...plan,pick:"A",palette:"cobalt",font:"poster",editorial:132,
+      graphic:seed.theme==="trip"?150:seed.theme==="group"?112:115,
+      scene:seed.theme==="desk"?"city":plan.scene},
+  }));
+  const raw=JSON.stringify(rows);
+  const result=weeklyDesign(rows);
+  assert.equal(JSON.stringify(rows),raw);
+  assert.equal(JSON.stringify(weeklyDesign(rows)),JSON.stringify(result));
+  assert.equal(new Set(result.map(r=>r.plan.pick)).size,3);
+  assert.equal(new Set(result.flatMap(r=>r.designs.map(s=>s.artId??s.frame.cover.scene))).size,21);
+  for(const [i,{seed,plan,designs}] of result.entries()){
+    assert(accepts(brief(seed,"auto"),plan));
+    assert.notEqual(plan.pick,result[i-1]?.plan.pick);
+    assert.equal(seed,rows[i].seed);
+    for(const s of designs)for(const k of ["title","body","url","phase"])assert.equal(s[k],seed[k]);
+  }
+  assert.equal(result.at(-1).plan.pick,"C");
+});
+
+test("old red-disc suggestions migrate safely and repeated themes stay within the brief",()=>{
+  const old={...slide,plan:{...studioPlan(slide.theme),editorial:139}};
+  const parsed=readProof(JSON.stringify({format:"newave-ideas-1",day,items:[old]}));
+  assert.notEqual(parsed.rows[0].plan.editorial,139);
+  assert.equal(weeklyDesign([]).length,0);
+  const repeats=weeklyDesign(Array(50).fill(parsed.rows[0]));
+  assert.equal(repeats.length,50);
+  for(const r of repeats)assert(accepts(brief(r.seed,"auto"),r.plan));
+});
+
+test("schedule, venue and short names stay together through wrapping",()=>{
+  const {wrap}=load(root+"slide-design.ts");
+  for(const fact of ["빌딩 2","Room 19","오후 6시 30분","12월 31일","7:30 PM","가나다"]){
+    const lines=wrap("시작 "+fact,fact.length+2,s=>s.length,2);
+    assert.equal(lines[1],fact);
+    assert.equal(wrap(fact,fact.length-1,s=>s.length,5),null);
+  }
+  assert.equal(wrap("빌딩\n2",10,s=>s.length,2).join("\n"),"빌딩\n2");
+});
