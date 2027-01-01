@@ -3,6 +3,7 @@
 import { actionNotice } from "@/lib/interface-messages";
 
 
+import { useListReturn } from "@/lib/list-return";
 import { MemberName } from "@/components/member-name";
 import { expectsAttendance, participationKindAt, participationKinds, participationLabels } from "@/lib/member-participation";
 import { TitleHelp } from "@/components/page-help-button";
@@ -1072,10 +1073,11 @@ function ManagementDialog({ children, backdrop, panel, id, labelledBy, onDismiss
 export function MembersManager({ user, members, groups, attendanceEvents = [] }: AppDataProps) {
   const [memberDeleteOpen, setMemberDeleteOpen] = useState(false);
   const deleteMemberForm = useRef<HTMLFormElement>(null);
-  const [filters, setFilters] = useState<MemberFilters>(defaultMemberFilters);
+  const { restored, remember } = useListReturn<{ filters: MemberFilters; showInactive: boolean }>(user.id + ":" + user.role, "members");
+  const [filters, setFilters] = useState<MemberFilters>(restored?.filters ?? defaultMemberFilters);
   const [selectedMemberId, setSelectedMemberId] = useState("");
   const [memberDetailMessageMemberId, setMemberDetailMessageMemberId] = useState<string | null>(null);
-  const [showInactive, setShowInactive] = useState(false);
+  const [showInactive, setShowInactive] = useState(restored?.showInactive ?? false);
   const [dismissedExportState, setDismissedExportState] = useState<ActionState | null>(null);
   const [createMemberState, createMemberAction, isCreatingMember] = useActionState(createMember, initialActionState);
   const [updateMemberState, updateMemberAction, isUpdatingMember] = useActionState(updateMember, initialActionState);
@@ -1573,7 +1575,8 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
               <div className="full-width">
                 <MemberMinistryLabels member={selectedMember} showEmpty />
                 {hasPermission(user.role, "roles:manage") && (selectedMember.role !== "owner" || user.role === "owner") &&
-                  <Link className="secondary-button" href={`/members/${selectedMember.id}#custom-fields`}>{t("wwAssignmentTitle")}</Link>}
+                  <Link className="secondary-button" href={`/members/${selectedMember.id}#custom-fields`}
+                    onNavigate={() => remember(`/members/${selectedMember.id}`, { filters, showInactive })}>{t("wwAssignmentTitle")}</Link>}
               </div>
               <div className="form-actions member-detail-actions full-width">
                 {memberDetailMessageMemberId === selectedMember.id ? <ActionMessage state={updateMemberState} /> : null}
@@ -1733,7 +1736,9 @@ function MemberMinistryLabels({
 export function GroupsPageContent({ user, members, groups, globalStats, attendanceEvents = [] }: AppDataProps) {
   const { t, locale } = useLanguage();
   const [groupDialog, setGroupDialog] = useState<"create" | "unassigned" | null>(null);
-  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
+  const { restored, remember } = useListReturn<{ groupId: string | null; weeks: number; detail: boolean }>(user.id + ":" + user.role, "groups");
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(restored?.groupId ?? null);
+  const [weeks, setWeeks] = useState(restored?.weeks ?? 4);
   const canManageGroups = hasPermission(user.role, "groups:write");
   const canDeleteGroups = canUseDeleteActions(user.role);
   const currentMember = members.find((member) => member.authUserId === user.id) ?? members.find((member) => member.email === user.email);
@@ -1778,6 +1783,9 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
       selectedGroup?.id === currentMember?.groupId ||
       (user.role === "staff" && !!currentMember && selectedGroup?.leaderMemberId === currentMember.id)
     ));
+  function rememberGroupDetail(href: string) {
+    remember(href, { groupId: selectedGroup?.id ?? null, weeks, detail: location.hash === "#group-detail" || (!location.hash && (user.role === "staff" || user.role === "assistant")) });
+  }
   function formatMemberCount(count: number) {
     return locale === "ko" ? `${count}명` : `${count} ${t(count === 1 ? "groupTabsMember" : "groupTabsMembers")}`;
   }
@@ -1809,7 +1817,8 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
           selected={selectedGroup}
           select={setSelectedGroupId}
           unassigned={isMemberView ? undefined : () => setGroupDialog("unassigned")}
-          startInGroup={user.role === "staff" || user.role === "assistant"}
+          startInGroup={restored?.detail ?? (user.role === "staff" || user.role === "assistant")}
+          weeks={weeks} setWeeks={setWeeks} onMemberNavigate={rememberGroupDetail}
           canCheck={canCheck}
           picker={
             <div className="group-roster-controls">
@@ -1878,6 +1887,7 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
           lastUpdatedGroupId={lastUpdatedGroupId}
           members={activeMembers.filter((member) => member.groupId === groupMembersModal.id)}
           onClose={() => setGroupMembersModal(null)}
+          onMemberNavigate={rememberGroupDetail}
           renameGroupAction={renameGroupAction}
           renameGroupState={renameGroupState}
           setGroupPendingDelete={setGroupPendingDelete}
@@ -1932,7 +1942,7 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
           {unassignedMembers.length === 0 ? <p className="meta">{t("groupSectionNoUnassigned")}</p> : null}
           <div className="group-member-list">
             {unassignedMembers.map((member) => (
-              <Link className="member-chip" href={`/members/${member.id}`} key={member.id}>
+              <Link className="member-chip" href={`/members/${member.id}?from=groups`} onNavigate={() => rememberGroupDetail(`/members/${member.id}`)} key={member.id}>
                 <MemberName inline id={member.id} name={member.displayName} />
               </Link>
             ))}
@@ -3838,6 +3848,7 @@ function GroupMembersModal({
   lastUpdatedGroupId,
   members,
   onClose,
+  onMemberNavigate,
   renameGroupAction,
   renameGroupState,
   setGroupPendingDelete,
@@ -3861,6 +3872,7 @@ function GroupMembersModal({
   lastUpdatedGroupId: string | null;
   members: Member[];
   onClose: () => void;
+  onMemberNavigate: (href: string) => void;
   renameGroupAction: (payload: FormData) => void;
   renameGroupState: ActionState;
   setGroupPendingDelete: (group: Group) => void;
@@ -3899,7 +3911,7 @@ function GroupMembersModal({
                   {t(roleViewLabels[member.role])} · {memberCategory(statusLabels[member.status], t)}
                 </span>
               </div>
-              <Link className="secondary-button table-action" href={`/members/${member.id}`}>
+              <Link className="secondary-button table-action" href={`/members/${member.id}?from=groups`} onNavigate={() => onMemberNavigate(`/members/${member.id}`)}>
                 {t("uiViewDetails")}
               </Link>
             </article>

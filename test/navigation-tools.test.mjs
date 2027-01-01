@@ -87,7 +87,7 @@ test("both menu modes display the same purpose groups above fixed preferences", 
   assert.match(tools, /aria-haspopup="dialog"/);
   assert.match(tools, /<dialog ref=\{dialog\} className="sidebar-menu" id="navigation-panel"/);
   assert.match(tools, /<header className="nav-overlay-header"/);
-  assert.match(tools, /<MobileAwareNav items=\{visibleItems\} onNavigate=\{closeMenu\} \/>\s*<NavigationTools/);
+  assert.match(tools, /<MobileAwareNav items=\{visibleItems\} onNavigate=\{navigateFromMenu\} \/>\s*<NavigationTools/);
   assert.match(tools, /if \(event !== "SIGNED_OUT"\) return;[\s\S]*?setSessionEnded\(true\);[\s\S]*?closeMenu\(\)/);
   assert.match(menu, /#navigation-panel\[open\]\[data-mode="mobile"\] \{[^}]*position: fixed;[^}]*height: 100vh;\s*height: 100dvh;/);
   assert.match(menu, /#navigation-panel\[open\]\[data-mode="desktop"\] \{[^}]*position: absolute;[^}]*width: min\(360px,[^}]*height: auto;[^}]*max-height: calc\(100dvh - 80px - env\(safe-area-inset-bottom\)\)/);
@@ -325,4 +325,38 @@ test("preferences reopen collapsed and expand above the fixed disclosure button"
   assert.match(menu, /grid-template: "controls" auto "toggle" auto/);
   assert.match(menu, /\.nav-preferences-toggle \{[^}]*grid-area: toggle;[^}]*min-block-size: 56px/);
   assert.match(menu, /\.nav-preferences-controls\[hidden\] \{ display: none; \}/);
+});
+
+
+test("current location uses the same authorized destinations as the navigation", () => {
+  let pathname = "/groups/years";
+  let query = "";
+  const { NavigationLocation } = appModuleLoader({
+    mocks: { "next/navigation": { usePathname: () => pathname, useSearchParams: () => new URLSearchParams(query) } },
+  })("src/components/mobile-aware-nav.tsx");
+  const markup = (role, teams = []) => load(renderToStaticMarkup(createElement(NavigationLocation, {
+    items: getVisibleNavItems(role, [], false, teams),
+  })));
+  assert.equal(markup("admin")('[aria-current="page"]').text(), "연도별 편성");
+  assert.equal(markup("member")(".nav-current-location").length, 0);
+  pathname = "/members/fixture";
+  assert.equal(markup("admin")('[aria-current="page"]').text(), "멤버 상세");
+  assert.equal(markup(null)(".nav-current-location").length, 0);
+  pathname = "/ministry/welcome";
+  assert.ok(markup("member", ["welcome"])('[aria-current="page"]').text().length);
+  assert.equal(markup("member", ["music"])(".nav-current-location").length, 0);
+  pathname = "/worship";
+  query = "task=script";
+  assert.equal(markup("admin")('[aria-current="page"]').text(), "사회자 대본");
+});
+
+test("wide pin is opt-in, and notification preferences reuse the signed-in inbox", () => {
+  assert.match(tools, /aria-pressed=\{pinned\}/);
+  assert.match(tools, /if \(!pinned\) closeMenu\(\)/);
+  assert.match(menu, /@media \(min-width: 1180px\) and \(min-height: 501px\)/);
+  assert.match(menu, /margin-inline-start: var\(--pinned-sidebar-width\)/);
+  assert.match(tools, /accountSignedIn && inboxMember \? \(\) => notificationSettings.current\?\.openSettings/);
+  const notification = read("../src/components/notification-center.tsx");
+  assert.match(notification, /openSettings: \(\) => open\(true\)/);
+  assert.match(notification, /setSettings\(showSettings\)/);
 });

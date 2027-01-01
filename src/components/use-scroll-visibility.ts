@@ -2,7 +2,7 @@
 
 import { useEffect, type RefObject } from "react";
 
-// Share scroll thresholds and keyboard behavior between floating help and the mobile dock.
+// Floating contextual help may yield to reading while the primary navigation stays visible.
 export function useScrollVisibility(ref: RefObject<HTMLElement | null>, route: string, query = "all") {
   useEffect(() => {
     const control = ref.current;

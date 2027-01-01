@@ -30,6 +30,9 @@ type Props = {
   startInGroup: boolean;
   canCheck: boolean;
   picker: ReactNode;
+  weeks: number;
+  setWeeks: (weeks: number) => void;
+  onMemberNavigate: (href: string) => void;
 };
 
 function Leaders({ summary, inline }: { summary: Summary; inline?: boolean }) {
@@ -51,10 +54,9 @@ function Rate({ label, rate }: { label: string; rate: number | null }) {
   </span>;
 }
 
-export function GroupWorkspace({ groups, members, events, totals, counts, selected, select, unassigned, startInGroup, canCheck, picker }: Props) {
+export function GroupWorkspace({ groups, members, events, totals, counts, selected, select, unassigned, startInGroup, canCheck, picker, weeks, setWeeks, onMemberNavigate }: Props) {
   const { t, locale } = useLanguage();
   const [today] = useState(seattleDate);
-  const [weeks, setWeeks] = useState(4);
   const summaries = useMemo(() => groups.map(group => groupOverview(group, members, events, today, weeks)),
     [groups, members, events, today, weeks]);
   const detail = useMemo(() => groupOverview(selected, members, events, today, 4), [selected, members, events, today]);
@@ -62,7 +64,7 @@ export function GroupWorkspace({ groups, members, events, totals, counts, select
   const remaining = totals?.unassignedMembers ?? members.filter(member => !member.groupId).length;
   if (!unassigned) return <div lang={locale} className={styles.workspace}>
     {picker}
-    <GroupRoster key={selected.id} summary={detail} events={events} canCheck={canCheck} />
+    <GroupRoster key={selected.id} summary={detail} events={events} canCheck={canCheck} onMemberNavigate={onMemberNavigate} />
   </div>;
   return <div lang={locale} className={styles.workspace}>
     <PageViews defaultView={startInGroup ? "group-detail" : "group-overview"} views={[
@@ -105,7 +107,7 @@ export function GroupWorkspace({ groups, members, events, totals, counts, select
       </PageView>
       <PageView view="group-detail" activeOnly>
         {picker}
-        <GroupRoster key={selected.id} summary={detail} events={events} canCheck={canCheck} />
+        <GroupRoster key={selected.id} summary={detail} events={events} canCheck={canCheck} onMemberNavigate={onMemberNavigate} />
       </PageView>
     </PageViews>
   </div>;
@@ -130,7 +132,7 @@ function History({ recent }: { recent: Mark[] }) {
   </span>;
 }
 
-function GroupRoster({ summary, events, canCheck }: { summary: Summary; events: AttendanceEvent[]; canCheck: boolean }) {
+function GroupRoster({ summary, events, canCheck, onMemberNavigate }: { summary: Summary; events: AttendanceEvent[]; canCheck: boolean; onMemberNavigate: (href: string) => void }) {
   const { t } = useLanguage();
   const { group, rows } = summary;
   const tracked = rows.filter(row => row.stats);
@@ -148,7 +150,7 @@ function GroupRoster({ summary, events, canCheck }: { summary: Summary; events: 
         <span>{t("groupRecent")}</span><span>{labels[0]}</span><span>{labels[1]}</span>
       </div>}
       {rows.map(({member, stats}) => (
-        <Link className={styles.person} key={member.id} href={"/members/" + member.id}>
+        <Link className={styles.person} key={member.id} href={"/members/" + member.id + "?from=groups"} onNavigate={() => onMemberNavigate("/members/" + member.id)}>
           <span className={styles.personName}><MemberAvatar value={member.customFields.profile_avatar} />
             <span><MemberName inline id={member.id} name={member.displayName} />{member.participationHistory && participationKindAt(member, seattleDate()) !== "regular" && <small> · {t(participationLabels[participationKindAt(member, seattleDate())])}</small>}</span>
           </span>
@@ -165,7 +167,7 @@ function GroupRoster({ summary, events, canCheck }: { summary: Summary; events: 
     {!!followup.length && <section className={styles.care}>
       <h2><HeartHandshake size={19} aria-hidden />{t("groupCare")} <small>{followup.length}</small></h2>
       {followup.map(({member, stats}) => (
-        <Link key={member.id} href={"/members/" + member.id + "#attendance-history"}>
+        <Link key={member.id} href={"/members/" + member.id + "?from=groups#attendance-history"} onNavigate={() => onMemberNavigate("/members/" + member.id)}>
           <strong><MemberName inline id={member.id} name={member.displayName} /></strong>
           <span>{stats?.map(({streak}, i) => streak >= 2 && <span key={i}>
             {labels[i]} {t("groupMissed").replace("{count}", String(streak))}

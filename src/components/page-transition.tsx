@@ -1,13 +1,16 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+import { retainListReturn } from "@/lib/list-return";
 
 export function PageTransition({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const search = searchParams.toString();
+  useEffect(() => retainListReturn(pathname, search), [pathname, search]);
   // Changing the note filter must not remount the archive and reset its search.
-  const transitionKey = pathname === "/space/notes" ? pathname : `${pathname}?${searchParams.toString()}`;
+  const transitionKey = pathname === "/space/notes" ? pathname : `${pathname}?${search}`;
 
   return (
     <div className="page-transition" key={transitionKey}>
