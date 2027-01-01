@@ -354,8 +354,10 @@ async function checkWorkspaceTabs(page) {
     ["new-family", "new-family-roster", "new-family-insights"],
   ]) {
     const path = "/design-preview?view=" + view + "#";
-    const firstTab = ".page-view-tabs button:first-child";
-    const lastActive = ".page-view-tabs button:last-child[aria-pressed=true]";
+    // Streamed App Router markup can temporarily retain a hidden copy.
+    // Check only the visible navigation, and still require the correct active tab.
+    const firstTab = ".page-view-tabs:visible button:first-child:visible";
+    const lastActive = ".page-view-tabs:visible button:last-child[aria-pressed=true]:visible";
     const firstActive = firstTab + "[aria-pressed=true]";
     await visit(page, path + last, lastActive);
     const panel = page.locator(".page-view:visible").first();
