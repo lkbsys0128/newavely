@@ -96,6 +96,12 @@ export async function checkLegacyPwa(browser, origin = base) {
     async function checkWidths(selector, min, maxHeight) {
       for (const [width, height] of sizes) {
         await page.setViewportSize({ width, height });
+        // Hydration can replace the visible SSR rows while the viewport is resizing.
+        // Wait for every target to have a layout box, without filtering out hidden rows.
+        await page.waitForFunction(query => {
+          const targets = Array.from(document.querySelectorAll(query));
+          return targets.length > 0 && targets.every(el => el.getClientRects().length > 0);
+        }, selector);
         const boxes = await page.locator(selector).evaluateAll(nodes => nodes.map(el => {
           const r = el.getBoundingClientRect();
           return [r.left, r.right, r.width, r.height, el.scrollWidth - el.clientWidth];
