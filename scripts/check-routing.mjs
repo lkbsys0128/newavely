@@ -557,9 +557,21 @@ async function checkGraduationDraft(page) {
   await panel.locator("details summary").click();
   assert.ok(await panel.getByRole("button",{name:picked.replace(/^(추가|Add)/,lang=>lang==="Add"?"Remove":"제외")}).isVisible());
   const status = panel.getByRole("combobox",{name:/^(상태|Status)$/});
+  const search = panel.getByRole("searchbox");
+  await search.fill("P8-no-match-123");
   await status.selectOption("archived");
   assert.equal(await next.isDisabled(),true);
   assert.equal(await panel.getByText(/1 명 · 저장되지 않은 변경|1 people · Unsaved changes/).count(),1);
+  const reset = panel.getByRole("button",{name:/검색·필터 초기화|Clear search and filters/});
+  await reset.waitFor();
+  const resetBox = await reset.boundingBox();
+  assert.ok(resetBox && resetBox.height >= 44 && resetBox.width >= 44);
+  await reset.click();
+  assert.equal(await search.inputValue(),"");
+  assert.equal(await status.inputValue(),"all");
+  assert.equal(await search.evaluate(el => el === document.activeElement),true);
+  assert.equal(await panel.getByText(/1 명 · 저장되지 않은 변경|1 people · Unsaved changes/).count(),1);
+  assert.equal(await next.isDisabled(),false);
   page.once("dialog", dialog=>dialog.accept());
   await panel.getByRole("button",{name:/변경 취소$|^Discard changes$/}).click();
   assert.equal(await panel.getAttribute("data-pwa-blocked"),"false");
@@ -605,7 +617,16 @@ async function checkAttendanceByMember(page) {
   await visit(page, path, "main");
   // The server renders the date checklist first. Its search box stays mounted after hydration.
   const roster = page.getByRole("region", { name: /^(멤버별|By member)$/ });
-  await roster.getByRole("searchbox").fill("박예시");
+  const search = roster.getByRole("searchbox");
+  await search.fill("P8-no-match-123");
+  const reset = roster.getByRole("button",{name:/검색·필터 초기화|Clear search and filters/});
+  await reset.waitFor();
+  const box = await reset.boundingBox();
+  assert.ok(box && box.height >= 44 && box.width >= 44);
+  await reset.click();
+  assert.equal(await search.inputValue(),"");
+  assert.equal(await search.evaluate(el => el === document.activeElement),true);
+  await search.fill("박예시");
   const member = roster.getByRole("button", { name: /박예시/, expanded: false });
   await member.click();
   const status = roster.getByRole("button", { name: /박예시 2026-12-06/ });
@@ -631,6 +652,27 @@ async function checkAttendanceByMember(page) {
   }
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "hidden" });
+}
+
+async function checkPrayerArchiveSearch(page) {
+  await visit(page, "/design-preview?view=prayer-archive", ".prayer-archive-open");
+  await page.locator(".prayer-archive-open").click();
+  const dialog = page.locator("dialog.prayer-archive");
+  const search = dialog.getByRole("searchbox");
+  await dialog.getByRole("button", { name: /Fixture A/ }).waitFor();
+  await search.fill("absent fixture");
+  const partial = dialog.getByRole("status").filter({ hasText: /불러온 기록|loaded history/ });
+  await partial.waitFor();
+  await dialog.getByRole("button", { name: /이전 찬양 더 보기|Load older songs/ }).click();
+  await dialog.getByRole("status").filter({ hasText: /보관함에 검색 조건|No archived songs match/ }).waitFor();
+  const reset = dialog.getByRole("button", { name: /검색어 지우기|Clear search/ });
+  const box = await reset.boundingBox();
+  assert.ok(box && box.height >= 44 && box.width >= 44);
+  await reset.click();
+  assert.equal(await search.inputValue(), "");
+  assert.equal(await search.evaluate(el => el === document.activeElement), true);
+  await dialog.getByRole("button", { name: /Fixture B/ }).click();
+  await page.locator("output").filter({ hasText: "Fixture B" }).waitFor();
 }
 
 async function checkPlannerRates(page) {
@@ -1561,6 +1603,7 @@ await withRoutingServer(async () => {
         await checkPlannerRates(page);
         await checkAttendanceDeleteVisibility(page);
         await checkAttendanceByMember(page);
+        await checkPrayerArchiveSearch(page);
         await checkGroupPrayerRefresh(page);
         await checkVisitHistory(page);
         await checkMemberNotes(page, mobile);
