@@ -402,6 +402,21 @@ async function checkGraduationDraft(page) {
   await save.click();
   await panel.getByText(/수료자 명단을 저장했습니다|Graduation list saved/).waitFor();
   assert.equal(await panel.getAttribute("data-pwa-blocked"),"false");
+  await visit(page,"/design-preview?view=new-family&state=graduation-roster#new-family-graduates","#monthly-graduates-title");
+  const next = panel.getByRole("button",{name:/^(다음|Next)$/});
+  await next.click();
+  assert.match(await panel.getByText(/26–50 \/ 70/).textContent(),/26–50/);
+  const picked = await add.first().getAttribute("aria-label");
+  await add.first().click();
+  await panel.locator("details summary").click();
+  assert.ok(await panel.getByRole("button",{name:picked.replace(/^(추가|Add)/,lang=>lang==="Add"?"Remove":"제외")}).isVisible());
+  const status = panel.getByRole("combobox",{name:/^(상태|Status)$/});
+  await status.selectOption("archived");
+  assert.equal(await next.isDisabled(),true);
+  assert.equal(await panel.getByText(/1 명 · 저장되지 않은 변경|1 people · Unsaved changes/).count(),1);
+  page.once("dialog", dialog=>dialog.accept());
+  await panel.getByRole("button",{name:/변경 취소$|^Discard changes$/}).click();
+  assert.equal(await panel.getAttribute("data-pwa-blocked"),"false");
 }
 
 async function checkAttendanceDeleteVisibility(page) {

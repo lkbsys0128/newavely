@@ -21,3 +21,10 @@
 .saveBar .controls { justify-content: flex-end; }
 @media (max-height:480px) { .saveBar { position: static; } }
 :global(html[data-keyboard]) .saveBar { position: static; }
+
+.filters { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 8px; }
+.filters select { min-width: 0; width: 100%; min-height: 44px; }
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pager button { min-height: 44px; }
+.pager small { color: var(--muted); font-variant-numeric: tabular-nums; text-align: center; }
+@media (max-width: 370px) { .filters { grid-template-columns: minmax(0, 1fr); } }
