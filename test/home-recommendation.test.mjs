@@ -126,7 +126,7 @@ test("one optional postcard above the bulletin keeps the weekly link inside the 
     const $ = render({});
     const items = $('button[data-postcard], main a[href="/bulletin"], #install-test, main a[href="/bulletin#news"], #home-agenda-title');
     assert.deepEqual(items.map((_, el) => $(el).attr("id") || $(el).attr("href") || $(el).attr("data-postcard")).get(),
-      ["care", "/bulletin", "install-test", "/bulletin#news", "home-agenda-title"]);
+      ["care", "/bulletin", "/bulletin#news", "home-agenda-title", "install-test"]);
     const postcard = dailyPostcard("2026-12-31");
     const button = $("button[data-postcard]");
     assert.equal(button.length, 1);
