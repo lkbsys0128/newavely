@@ -23,7 +23,7 @@ function setAuditTheme(page) {
 }
 
 const routes = [
-  "/week-preview", "/week-preview?day=sun", "/week-preview?day=tue", "/week-preview?view=prayer&day=mon",
+  "/week-preview", "/week-preview?day=sun", "/week-preview?day=tue", "/week-preview?day=sat", "/week-preview?view=prayer&day=mon",
   ...["home", "member-home", "profile", "member-space", "public-links", "prayer-reader",
     "prayer", "prayer-generation", "bulletin-december", "bulletin-calendar", "bulletin",
     "sermons", "attendance", "permissions", "feedback", "audit", "group-years", "members",
@@ -34,13 +34,112 @@ const routes = [
   "/worship/preview?task=script&view=editor", "/worship/preview?team=music&view=team",
 ];
 
-// A generic div/span with aria-label can land in axe's "incomplete" results.
-// Check the exposed role and name, not just the presence of a label attribute.
+// No writing, timer, or seven-day commitment is needed for the first check.
+async function checkFirstMoment(page) {
+  await page.locator('button[data-postcard="prayer"]').click();
+  const dialog = page.locator("main dialog[open]");
+  if (await dialog.locator("textarea:visible, [data-sprout], [data-day-checked]").count()) {
+    throw new Error("First activity should open without forms or a score");
+  }
+  await dialog.locator('[data-seed="star"]').click();
+  if (await dialog.locator("[data-sprout]").count()) throw new Error("Choosing a seed must not mark today");
+  await dialog.locator("[data-quick-complete]").click();
+  await dialog.locator('[data-sprout="1"]').waitFor();
+  if (await dialog.locator('[data-day-checked=true]').count() !== 1) throw new Error("Missing first check on the postcard");
+  await dialog.locator("[data-quick-complete]").click();
+  await page.locator('button[data-postcard][data-completed=true] [data-sprout="1"]').waitFor({ state: "attached" });
+  await page.locator('button[data-postcard="prayer"]').click();
+  await dialog.locator("[data-jump-week]").click();
+  if (await dialog.locator("textarea:visible").count()) throw new Error("The week must open independently of writing");
+  await dialog.locator('[data-growth="1"][data-species="star"]').waitFor();
+  if (await dialog.locator("[data-growth-range], [data-seed], [data-visitor]").count()) throw new Error("Future stages must stay hidden");
+  await dialog.locator("[data-next-clue]").waitFor();
+  if (await page.locator('button[data-postcard] [data-growth="1"]').count() !== 1) throw new Error("Preview changed the real tree");
+  if (await dialog.locator("[data-day-checked=true]").count() !== 1) throw new Error("Expected one check");
+  await dialog.locator("[data-mark-topic]").click();
+  await page.keyboard.press("Escape");
+}
+
+// Saturday's fixture has six completed days and two plants, with no account calls.
+async function checkPostcardChallenge(page) {
+  await page.locator("button[data-postcard]").click();
+  const dialog = page.locator("main dialog[open]");
+  await dialog.locator("[data-practice]").click();
+  await dialog.locator('input[type="text"]').fill("Separate name");
+  await dialog.locator("textarea").fill("Private draft");
+  await dialog.locator("[data-jump-week]").click();
+  await dialog.locator("[data-back-week]").click();
+  if (await dialog.locator("textarea:visible").inputValue() !== "Private draft") throw new Error("Week navigation lost a draft");
+  await dialog.locator("[data-save-private]").click();
+  await dialog.locator("[data-jump-week]").click();
+  const history = dialog.locator("[data-growth-range]");
+  if (await history.getAttribute("max") !== "3") throw new Error("Only earned stages should be browsable");
+  await history.press("Home");
+  await dialog.locator('[data-growth="1"]').waitFor();
+  await history.press("End");
+  await dialog.locator('[data-growth="3"]').waitFor();
+  const checked = dialog.locator("[data-day-checked=true]");
+  if (await checked.count() !== 6) throw new Error("Saving must not complete a challenge");
+  const mark = dialog.locator("[data-mark-topic]");
+  await mark.click();
+  if (await checked.count() !== 7 || await dialog.locator("[data-plant]").count() !== 3) {
+    throw new Error("Completing the week should grow one plant");
+  }
+  await mark.click();
+  await mark.click();
+  if (await dialog.locator("[data-plant]").count() !== 3) throw new Error("Duplicate garden award");
+  await dialog.locator("[data-archive]").click();
+  if (await dialog.locator("article p").textContent() !== "Private draft" ||
+    (await dialog.locator("article").textContent()).includes("Separate name")) {
+    throw new Error("Only the explicitly saved body belongs in the archive");
+  }
+}
+
+async function checkPostcardTopics(page) {
+  await page.locator('button[data-postcard="word"]').click();
+  const dialog = page.locator("main dialog[open]");
+  await dialog.locator("[data-practice]").click();
+  const switcher = dialog.locator("[data-change-topic]");
+  const draft = dialog.locator("textarea:visible");
+  const minute = dialog.locator("[data-minute-toggle]:visible");
+  await draft.fill("Verse draft");
+  await minute.click();
+  await dialog.locator("[data-minute] p").waitFor({ state: "visible" });
+  const pause = await minute.textContent();
+  await switcher.click();
+  if (await dialog.locator("[data-topic]").count() !== 6) throw new Error("Expected six postcard topics");
+  await dialog.locator('[data-topic="care"]').click();
+  if (await draft.inputValue()) throw new Error("A draft crossed postcard topics");
+  await draft.fill("My plan");
+  await dialog.locator("[data-idea]").first().click();
+  await dialog.locator("[data-apply-starter]:visible").click();
+  if (!(await draft.inputValue()).startsWith("My plan\n") || await dialog.locator("[data-copy-note]:visible").count()) {
+    throw new Error("Service ideas must append privately");
+  }
+  await switcher.click();
+  await dialog.locator('[data-topic="word"]').click();
+  if (await draft.inputValue() !== "Verse draft" || await minute.textContent() === pause) {
+    throw new Error("Returning to a postcard should keep the draft and pause the guide");
+  }
+  await switcher.click();
+  await page.keyboard.press("Escape");
+  await dialog.locator("[data-change-topic]:focus").waitFor();
+  // This audit runs with reduced motion. A draw still changes the topic immediately.
+  await dialog.locator("[data-draw-topic]").click();
+  if (await dialog.locator("[data-postcard-reel]").count() || await page.locator('[data-postcard="word"]').count()) {
+    throw new Error("A reduced-motion draw must open another topic without animating");
+  }
+  await switcher.click();
+  await dialog.locator('[data-topic="word"]').click();
+  if (await draft.inputValue() !== "Verse draft") throw new Error("A draw lost the original draft");
+}
+
 // Exercise the reader inside a single postcard dialog using only fixtures.
 // Leave it open for the same accessibility audit as the rest of the page.
 async function openPrayerPostcard(page) {
   await page.locator('button[data-postcard="prayer"]').click();
   const dialog = page.locator("main dialog[open]");
+  await dialog.locator("[data-practice]").click();
   const link = dialog.locator("[data-open-group-prayer]");
   const note = dialog.locator("textarea");
   await note.fill("Preview note");
@@ -82,7 +181,8 @@ async function openPostcardStarter(page, theme) {
   });
   await page.locator('button[data-postcard="' + theme + '"]').click();
   const dialog = page.locator("main dialog[open]");
-  if (theme === "greeting") await dialog.locator("input").fill("Name field");
+  await dialog.locator("[data-practice]").click();
+  if (theme === "greeting") await dialog.locator('input[type="text"]').fill("Name field");
   const field = dialog.locator("textarea");
   const copy = dialog.locator("[data-copy-note]");
   const apply = dialog.locator("[data-apply-starter]");
@@ -118,7 +218,7 @@ async function openPostcardStarter(page, theme) {
     });
     await field.fill("Keep my note");
     await copy.click();
-    const name = dialog.locator("input");
+    const name = dialog.locator('input[type="text"]');
     await name.focus();
     await page.evaluate(() => navigator.clipboard.reject(new Error("Clipboard unavailable")));
     await status.filter({ hasText: /\S/ }).waitFor();
@@ -606,10 +706,15 @@ try {
       // The server-rendered title is visible before its client controls are ready.
       const titleHelp = page.locator('main h1 button[aria-controls="page-help"]');
       if (await titleHelp.count()) await titleHelp.and(page.locator(":enabled")).first().waitFor({ state: "attached" });
+      if (path === "/week-preview?day=sat") await checkPostcardChallenge(page);
+      if (path === "/week-preview?day=tue") await checkPostcardTopics(page);
       if (path === "/week-preview?day=thu") await openPostcardStarter(page, "greeting");
       if (path === "/week-preview?day=fri") await openPostcardStarter(page, "thanks");
       await page.evaluate(() => document.fonts.ready);
-      if (path === "/week-preview?day=sun") await openPrayerPostcard(page);
+      if (path === "/week-preview?day=sun") {
+        await checkFirstMoment(page);
+        await openPrayerPostcard(page);
+      }
       await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
       const result = await page.evaluate(async () => {
         const { violations, incomplete } = await window.axe.run({ exclude: ["nextjs-portal"] }, {

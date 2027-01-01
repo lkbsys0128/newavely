@@ -107,3 +107,9 @@
   border-color: transparent;
 }
 .preview .scenarios button:hover { box-shadow: inset 0 0 0 1px currentColor; }
+
+.rewardDemo { width: min(100%, 450px); margin: 0 auto; display: grid; gap: 14px; }
+.rewardDemo button { cursor: pointer; font: inherit; color: var(--accent); background: transparent; border: 0; border-radius: 8px; min-height: 44px; }
+.rewardDemo button:disabled { cursor: default; }
+.rewardDemo button:focus-visible { outline: 2px solid var(--interaction-border); }
+.rewardDemo small { color: var(--muted); }

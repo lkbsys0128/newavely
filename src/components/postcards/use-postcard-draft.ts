@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type MouseEvent } from "react";
 
 // The note lives only in its textarea. The separate name field is never read.
-export function usePostcardDraft(enabled: boolean, clearChoice: () => void) {
+export function usePostcardDraft(clearChoice: () => void) {
   const field = useRef<HTMLTextAreaElement>(null);
   const clearSuggestion = useEffectEvent(clearChoice);
   const [ready, setReady] = useState(false);
@@ -13,7 +13,6 @@ export function usePostcardDraft(enabled: boolean, clearChoice: () => void) {
   // A late clipboard rejection must not steal focus after a close and reopen.
   // Keep the draft in its field, but end this interaction with the dialog.
   useEffect(() => {
-    if (!enabled) return;
     const modal = field.current?.closest("dialog");
     function reset() {
       revision.current++;
@@ -22,7 +21,7 @@ export function usePostcardDraft(enabled: boolean, clearChoice: () => void) {
     }
     modal?.addEventListener("close", reset);
     return () => modal?.removeEventListener("close", reset);
-  }, [enabled]);
+  }, []);
 
   function changed(text: string) {
     revision.current++;
@@ -32,7 +31,7 @@ export function usePostcardDraft(enabled: boolean, clearChoice: () => void) {
 
   function insertStarter(message: string) {
     const input = field.current;
-    if (!enabled || !input) return;
+    if (!input) return;
     // Keep the draft intact even if part of it was selected.
     const draft = input.value;
     const separator = draft && !draft.endsWith("\n") ? "\n" : "";
@@ -55,7 +54,7 @@ export function usePostcardDraft(enabled: boolean, clearChoice: () => void) {
 
   async function copyNote(event: MouseEvent<HTMLButtonElement>) {
     const input = field.current;
-    if (!enabled || !input?.value.trim()) return;
+    if (!input?.value.trim()) return;
     const button = event.currentTarget;
     const text = input.value;
     const attempt = ++revision.current;

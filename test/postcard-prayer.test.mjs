@@ -13,12 +13,24 @@ const HomeGroupPrayer = () => assert.fail("A closed postcard must not mount the 
 function fixture({ enabled = true, visible = true } = {}) {
   let request;
   let checks;
+  let progressReads;
   const app = appModuleLoader({ mocks: {
     "@/components/app-page-gate": { AppPageGate: () => null },
     "@/components/member-space/group-prayer-moment": { HomeGroupPrayer },
     "@/components/public-weekly-edition": { readHomeBulletin: async () => ({ bulletin: null, state: "empty" }) },
     "@/lib/app-page-data": { getHomePageData: async () => ({ today: request.today, status: request.status }) },
-    "@/lib/supabase/request-auth": { getRequestAuth: async () => ({ user: { id: request.account ?? actor.account } }) },
+    "@/lib/supabase/request-auth": { getRequestAuth: async () => ({
+      user: request.account === null ? null : { id: request.account ?? actor.account },
+      supabase: {
+        rpc(name, args) {
+          progressReads.push([name, { ...args }]);
+          return { async abortSignal(signal) {
+            if (request.progress instanceof Error) throw request.progress;
+            return { data: request.progress, error: request.progressError || signal.aborted };
+          } };
+        },
+      },
+    }) },
     "@/lib/community-home": { homeAnnouncements: () => [], homeUpcomingEvents: () => [] },
     "@/lib/supabase/home-widgets": { getHomeWidgets: async () => ({ memberId: request.memberId, teams: [] }) },
     "@/lib/supabase/member-space": {
@@ -46,12 +58,68 @@ function fixture({ enabled = true, visible = true } = {}) {
     DailyPostcard: app("src/components/postcards/daily-postcard.tsx").DailyPostcard,
     async home(overrides) {
       checks = 0;
+      progressReads = [];
       request = { today: "2027-01-03", status: "member-home", memberId: actor.member, viewer: actor, ...overrides };
       const page = await HomePage();
-      return { page, checks, $: render(page) };
+      return { page, checks, progressReads, $: render(page) };
     },
   };
 }
+
+test("the first home render shows only the signed-in Seattle week, before opening the postcard", async () => {
+  const { home } = fixture();
+  const today = "2027-01-05"; // Tuesday
+  const { $, page, progressReads } = await home({ today, progress: { opened: 0, marks: 5, garden: 2, stage: 4, seed: "cherry", body: "secret" } });
+  assert.deepEqual(progressReads, [["my_postcard_challenge", {
+    expected_account: actor.account, expected_member: actor.member, p_day: today, p_done: null,
+  }]]);
+  assert.deepEqual({ ...page.props.challengeProgress }, { opened: 0, marks: 5, garden: 2, stage: 4, seed: "cherry" });
+  assert.equal($('button[data-postcard][data-completed=true] [data-growth="4"]').length, 1);
+  assert.match($("button[data-postcard]").text(), /challengeDone/);
+  assert.doesNotMatch($.html(), /secret|private-member|private-account/);
+  assert.equal($("dialog[open]").length, 0);
+  const tomorrow = await home({ today: "2027-01-06", progress: { opened: 0, marks: 5, garden: 2, stage: 4, seed: "cherry" } });
+  assert.equal(tomorrow.$('button[data-completed=false] [data-growth="4"]').length, 1);
+  const full = await home({ today: "2027-01-09", progress: { opened: 0, marks: 127, garden: 3, stage: 5, seed: "cherry" } });
+  assert.equal(full.$('button[data-completed=true] [data-growth="5"]').length, 1);
+  const reset = await home({ today: "2027-01-10", progress: { opened: 1, marks: 0, garden: 3, stage: 5, seed: "cherry" } });
+  assert.equal(reset.page.props.challengeProgress.opened, 1);
+  assert.equal(reset.$('button[data-completed=false] [data-growth="5"][data-species="cherry"]').length, 1);
+  const other = await home({ today, account: "new", memberId: "new-member", progress: { opened: 0, marks: 0, garden: 0, stage: 0, seed: null } });
+  assert.equal(other.progressReads[0][1].expected_account, "new");
+  assert.equal(other.progressReads[0][1].expected_member, "new-member");
+  assert.equal(other.$("button[data-completed=true]").length, 0);
+});
+
+test("before SQL 170 the original postcard stays usable without offering private writes", async () => {
+  const { home } = fixture();
+  for (const code of ["PGRST202", "42883"]) {
+    const { page, $, progressReads } = await home({ progressError: { code } });
+    assert.equal(progressReads.length, 1);
+    assert.equal(page.props.challengeActor, undefined);
+    assert.equal(page.props.challengeProgress, undefined);
+    assert.equal($("button[data-postcard]").length, 1);
+    assert.doesNotMatch($("button[data-postcard]").text(), /momentStart|challengeDone/);
+  }
+  const { page } = await home({ progress: { opened: 0, marks: 0, garden: 0, stage: 0, seed: null } });
+  assert.equal(page.props.challengeActor.member, actor.member);
+});
+
+test("a failed or ineligible progress read never mislabels the home or loads notes", async () => {
+  const { home } = fixture();
+  for (const args of [{ status: "auth" }, { status: "onboarding" }, { memberId: undefined }, { account: null }]) {
+    assert.deepEqual((await home(args)).progressReads, []);
+  }
+  assert.deepEqual((await fixture({ enabled: false }).home()).progressReads, []);
+  for (const progress of [new Error("timeout"), { error: "changed" }, { opened: 32, marks: 1, garden: 1, stage: 5, seed: "star" }, { opened: 0, marks: 129, garden: 1, stage: 1, seed: "star" },
+    { opened: 0, marks: 1, garden: -1, stage: 1, seed: "star" }, { opened: 0, marks: "1", garden: 1, stage: 1, seed: "star" }, { opened: 0, marks: 1, garden: 0, stage: 26, seed: "star" }, { opened: 0, marks: 1, garden: 0, stage: 1, seed: "other" }]) {
+    const { page, $ } = await home({ progress });
+    assert.equal(page.props.challengeProgress, undefined);
+    assert.equal($("button[data-postcard][data-completed=false]").length, 1);
+    assert.equal($("button[data-postcard] [data-sprout]").length, 0);
+  }
+  assert.equal((await home({ progress: { opened: 0, marks: 1, garden: 0, stage: 1, seed: "star" }, progressError: true })).page.props.challengeProgress, undefined);
+});
 
 test("only the matching registered viewer gets a reader slot, without mounting it during SSR", async () => {
   const { home } = fixture();
