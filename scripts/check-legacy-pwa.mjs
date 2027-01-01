@@ -105,6 +105,12 @@ export async function checkLegacyPwa(browser, origin = base) {
     async function checkWidths(selector, min, maxHeight) {
       for (const [width, height] of sizes) {
         await page.setViewportSize({ width, height });
+        // Hydration can replace the visible SSR rows while the viewport is resizing.
+        // Wait for every target to have a layout box, without filtering out hidden rows.
+        await page.waitForFunction(query => {
+          const targets = Array.from(document.querySelectorAll(query));
+          return targets.length > 0 && targets.every(el => el.getClientRects().length > 0);
+        }, selector);
         const boxes = await page.locator(selector).evaluateAll(nodes => nodes.map(el => {
           const r = el.getBoundingClientRect();
           return [r.left, r.right, r.width, r.height, el.scrollWidth - el.clientWidth];
@@ -176,7 +182,16 @@ export async function checkLegacyPwa(browser, origin = base) {
     await response.selectOption({ label: "2. 기존 예시 곡 (D)" });
     assert.equal(await tracks.count(), 3);
     assert.equal(await tracks.last().getByLabel("3. 결단 찬양").inputValue(), "기존 예시 곡");
+    page.once("dialog", dialog => dialog.accept());
+    await response.selectOption({ label: "새 곡 직접 입력" });
+    assert.equal(await tracks.count(), 3);
+    const newTitle = tracks.last().getByLabel("3. 결단 찬양");
+    assert.equal(await newTitle.inputValue(), "");
+    assert.equal(await newTitle.evaluate(el => el.validity.valueMissing), true);
+    assert.equal(await tracks.last().getByLabel("키", { exact: true }).inputValue(), "");
+    await newTitle.fill("새로운 예시 곡");
     await button("콘티 확정").tap();
+    await page.getByText(/새로운 예시 곡$/).first().waitFor();
     await button("콘티 다시 편집").waitFor();
 
     await open(preview + "bulletin&edit=1", ".bulletin-management summary");
