@@ -7,7 +7,7 @@ import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import type { WeeklyOverview } from "@/app/operations/overview/weekly";
 import weekCss from "./community-week.module.css";
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2, Pencil, UserPlus, Settings2, Download, RefreshCw, Search, ArrowUpRight } from "lucide-react";
+import { ArrowLeftRight, CalendarDays, Check, ChevronLeft, ChevronRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2, Pencil, UserPlus, Settings2, Download, RefreshCw, Search, ArrowUpRight } from "lucide-react";
 import { CollectionHeading } from "./collection-heading";
 import { ResourceCopy } from "./resource-copy";
 import { GroupWorkspace } from "./group-workspace";
@@ -110,6 +110,7 @@ import {
   normalizeBaptismStatus,
   normalizeJobValue,
 } from "@/lib/member-field-options";
+import { roleViewLabels } from "@/lib/role-view";
 import { getPageEmoji } from "@/lib/ui-emojis";
 import { PageView, PageViews } from "@/components/page-views";
 import { NewFamilyGraduates } from "@/components/new-family-graduates";
@@ -325,10 +326,10 @@ function getAttendanceOverviewEvents(events: AttendanceEvent[], selectedEventId?
   });
 }
 
-function formatShortDateTime(value: string) {
+function formatShortDateTime(value: string, locale: "en" | "ko") {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat("ko-KR", {
+  return new Intl.DateTimeFormat(locale === "en" ? "en-US" : "ko-KR", {
     timeZone: "America/Los_Angeles",
     year: "numeric",
     timeZoneName: "short",
@@ -2061,10 +2062,10 @@ function getNewFamilyTimestamp(applicant: NewFamilyApplicant) {
   return new Date(applicant.submittedAt ?? applicant.createdAt ?? applicant.updatedAt).getTime() || 0;
 }
 
-function getNewFamilySubmittedDateLabel(applicant: NewFamilyApplicant, formatter?: Intl.DateTimeFormat) {
+function getNewFamilySubmittedDateLabel(applicant: NewFamilyApplicant, locale: "en" | "ko", formatter?: Intl.DateTimeFormat) {
   if (applicant.submittedAt) {
     const date = new Date(applicant.submittedAt);
-    if (Number.isFinite(date.getTime())) return formatter ? formatter.format(date) : formatShortDateTime(applicant.submittedAt);
+    if (Number.isFinite(date.getTime())) return formatter ? formatter.format(date) : formatShortDateTime(applicant.submittedAt, locale);
   }
   return getNewFamilySourceValue(applicant, newFamilySubmittedDateKeys);
 }
@@ -2100,9 +2101,16 @@ function normalizeNewFamilyBaptismLabel(value: string) {
   return normalized;
 }
 
-function formatNewFamilyBreakdownLabel(value: string) {
+const newFamilyCategoryNames = new Map([
+  ["남", "Male"], ["여", "Female"], ["미입력", "Not provided"], ["미배정", "Unassigned"],
+  ["10대", "Under 20"], ["20대", "20s"], ["30대", "30s"], ["40대+", "40+"],
+  ["유아세례", "Infant baptism"], ["세례/입교", "Baptism or confirmation"],
+  ["교회 처음", "New to church"], ["세례받지 않음", "Not baptized"],
+]);
+
+function formatNewFamilyBreakdownLabel(value: string, en: boolean) {
   const normalized = value.replace(/\([^)]*\)/g, "").trim();
-  return normalized || "미입력";
+  return en ? newFamilyCategoryNames.get(normalized) ?? normalized : normalized || "미입력";
 }
 
 function buildNewFamilyBreakdown<T extends string>(
@@ -2178,6 +2186,8 @@ function NewFamilyApplicantDetails({ applicant, expectedGroup }: { applicant: Ne
 
 export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], graduationFixture = false }: Pick<AppDataProps, "user" | "newFamilyApplicants"> & { groups: Pick<Group, "id" | "name">[]; graduationFixture?: boolean }) {
   const { t, locale } = useLanguage();
+  const en = locale === "en";
+  const stages = useRef<HTMLElement>(null);
   const canReadNewFamily = hasPermission(user.role, "new-family:read") || Boolean(user.individualAccess?.includes("newFamily"));
   const canManageNewFamily = hasPermission(user.role, "new-family:write") || Boolean(user.individualAccess?.includes("newFamily"));
   const [query, setQuery] = useState("");
@@ -2216,9 +2226,16 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
   function filterByStatus(status: typeof statusFilter) {
     setStatusFilter(status);
     setPage(0);
+    const strip = stages.current;
+    const chip = strip?.querySelector<HTMLElement>(`[data-stage="${status}"]`);
+    if (strip && chip && strip.scrollWidth > strip.clientWidth) {
+      const { left, right } = chip.getBoundingClientRect();
+      const bounds = strip.getBoundingClientRect();
+      strip.scrollLeft += Math.min(0, left - bounds.left) + Math.max(0, right - bounds.right);
+    }
   }
   const selectedApplicant = visibleApplicants.find((applicant) => applicant.id === selectedApplicantId) ?? null;
-  const selectedSubmittedDate = selectedApplicant ? getNewFamilySubmittedDateLabel(selectedApplicant) : "";
+  const selectedSubmittedDate = selectedApplicant ? getNewFamilySubmittedDateLabel(selectedApplicant, locale) : "";
   const statusDraftSource = selectedApplicant ? `${selectedApplicant.id}:${selectedApplicant.status}` : "";
   const selectedStatusDraft = statusDraft.source === statusDraftSource ? statusDraft.value : selectedApplicant?.status ?? "new";
   if (statusDraft.source !== statusDraftSource) {
@@ -2261,10 +2278,10 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
   if (!canReadNewFamily) {
     return (
       <>
-        <PageHeader eyebrow="새가족 관리" title="새가족" user={user} />
+        <PageHeader eyebrow={t("newFamilyManagement")} title={t("newcomers")} user={user} />
         <section className="panel empty-state">
-          <strong>관리자 권한이 필요합니다</strong>
-          <span>새가족 신청 roster는 현재 관리자 이상만 열람할 수 있습니다.</span>
+          <strong>{t("newFamilyAccessRequired")}</strong>
+          <span>{t("newFamilyAccessHelp")}</span>
         </section>
       </>
     );
@@ -2272,8 +2289,8 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
 
   return (
     <>
-      <PageHeader eyebrow="새가족 관리" title="새가족" user={user} compactActions>
-        <span className="status-pill new-family-header-pill">{activeCount}건 진행 중</span>
+      <PageHeader eyebrow={t("newFamilyManagement")} title={t("newcomers")} user={user} compactActions>
+        <span className="status-pill new-family-header-pill">{activeCount}{t("newFamilyActiveSuffix")}</span>
         {canManageNewFamily ? <form action={syncAction} className="header-action-form"><IconAction type="submit" label={t(isSyncing ? "memberSyncing" : "memberSync")} disabled={isSyncing}><RefreshCw size={20} aria-hidden="true" className={isSyncing ? "profile-spin" : undefined} /></IconAction></form> : null}
       </PageHeader>
       <ActionMessage state={syncState} />
@@ -2287,34 +2304,34 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
 
       {canManageNewFamily && <PageView view="new-family-graduates" activeOnly retainAfterVisit><NewFamilyGraduates applicants={newFamilyApplicants} fixture={graduationFixture} /></PageView>}
       <PageView view="new-family-insights">
-      <section className="new-family-metrics" aria-label="새가족 신청 요약">
+      <section className="new-family-metrics" aria-label={en ? "Application summary" : "새가족 신청 요약"}>
         <article className="metric-card">
-          <span>전체 신청</span>
+          <span>{en ? "Applications" : "전체 신청"}</span>
           <strong>{newFamilyApplicants.length}</strong>
-          <small>Sheet 동기화 기준</small>
+          <small>{en ? "From Google Sheets" : "Sheet 동기화 기준"}</small>
         </article>
         <article className="metric-card">
-          <span>진행 중</span>
+          <span>{en ? "In progress" : "진행 중"}</span>
           <strong>{activeCount}</strong>
-          <small>새 신청부터 수료예정까지</small>
+          <small>{en ? "New through week 3" : "새 신청부터 수료예정까지"}</small>
         </article>
         <article className="metric-card">
-          <span>수료예정</span>
+          <span>{t("newFamilyStateWeek3")}</span>
           <strong>{readyCount}</strong>
-          <small>3주차 확인 필요</small>
+          <small>{en ? "Check week 3" : "3주차 확인 필요"}</small>
         </article>
         <article className="metric-card">
-          <span>수료/등록</span>
+          <span>{t("newFamilyStateCompleted")}</span>
           <strong>{completedCount}</strong>
-          <small>멤버 roster 전환</small>
+          <small>{en ? "Added to the roster" : "멤버 roster 전환"}</small>
         </article>
       </section>
 
-      <section className="new-family-insights" id="new-family-insights" aria-label="새가족 통계">
-        <NewFamilyBreakdownCard title="성별" items={genderBreakdown} total={newFamilyApplicants.length} />
-        <NewFamilyBreakdownCard title="연령대" items={ageBreakdown} total={newFamilyApplicants.length} />
-        <NewFamilyBreakdownCard title="세례/등록" items={baptismBreakdown} total={newFamilyApplicants.length} />
-        <NewFamilyBreakdownCard title="담당자" items={assigneeBreakdown} total={newFamilyApplicants.length} />
+      <section className="new-family-insights" id="new-family-insights" aria-label={en ? "Newcomer statistics" : "새가족 통계"}>
+        <NewFamilyBreakdownCard title={t("newFamilyGender")} items={genderBreakdown} total={newFamilyApplicants.length} />
+        <NewFamilyBreakdownCard title={en ? "Age group" : "연령대"} items={ageBreakdown} total={newFamilyApplicants.length} />
+        <NewFamilyBreakdownCard title={t("newFamilyBaptism")} items={baptismBreakdown} total={newFamilyApplicants.length} />
+        <NewFamilyBreakdownCard title={t("newFamilyAssignee")} items={assigneeBreakdown} total={newFamilyApplicants.length} />
       </section>
       </PageView>
 
@@ -2322,10 +2339,10 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
       <section className="panel new-family-sync-panel" id="new-family-sync">
         <div>
           <p className="eyebrow">Google Form Intake</p>
-          <h2>새가족 신청 Sheet와 연결</h2>
+          <h2>{en ? "Connect the application sheet" : "새가족 신청 Sheet와 연결"}</h2>
           <p className="meta">
-            주 1회 자동으로 확인하고, 필요하면 여기서 즉시 동기화할 수 있습니다.
-            {latestSync ? ` 마지막 동기화 ${formatShortDateTime(latestSync)}` : ""}
+            {en ? "The sheet syncs weekly. You can also sync it here at any time." : "주 1회 자동으로 확인하고, 필요하면 여기서 즉시 동기화할 수 있습니다."}
+            {latestSync ? ` ${t("uiFamilySync")} · ${formatShortDateTime(latestSync, locale)}` : ""}
           </p>
         </div>
         <form action={syncAction}>
@@ -2380,7 +2397,12 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
         </ActionOptions>
       </section>
 
-      <section className="panel new-family-stage-panel" aria-label={t("newFamilyStage")} lang={locale}>
+      <div className="new-family-stage-hint" id="new-family-stage-hint" lang={locale}>
+        <ArrowLeftRight size={16} aria-hidden="true" />
+        {t("newFamilyStageHint")}
+      </div>
+      <section ref={stages} className="panel new-family-stage-panel" aria-label={t("newFamilyStage")}
+        aria-describedby="new-family-stage-hint" data-no-tab-swipe lang={locale}>
         <button
           data-stage="all"
           className={`new-family-stage-chip ${statusFilter === "all" ? "is-active" : ""}`}
@@ -2421,7 +2443,7 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
             </nav>
           ) : null}
         </div>
-        {latestSync && <p className="meta p1-new-family-sync">{t("uiFamilySync")} · {formatShortDateTime(latestSync)}</p>}
+        {latestSync && <p className="meta p1-new-family-sync">{t("uiFamilySync")} · {formatShortDateTime(latestSync, locale)}</p>}
         {pageApplicants.length === 0 ? (
           <div className="empty-table-state">
             <strong>{t(newFamilyApplicants.length === 0 ? "newFamilyEmpty" : "newFamilyNoMatches")}</strong>
@@ -2442,7 +2464,7 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
               <tbody>
                 {pageApplicants.map((applicant) => {
                   const group = getNewFamilyExpectedGroup(applicant);
-                  const shortDate = getNewFamilySubmittedDateLabel(applicant, listDate);
+                  const shortDate = getNewFamilySubmittedDateLabel(applicant, locale, listDate);
                   return (
                     <tr
                       className={selectedApplicant?.id === applicant.id ? "selected-row" : ""}
@@ -2489,7 +2511,7 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
           labelledBy="new-family-modal-title" onDismiss={() => setSelectedApplicantId(null)}>
           <div className="panel-heading">
             <div>
-              <p className="eyebrow">새가족 관리</p>
+              <p className="eyebrow">{t("newFamilyManagement")}</p>
               <h2 id="new-family-modal-title">{selectedApplicant.name}</h2>
               {selectedSubmittedDate ? <p className="meta">{selectedSubmittedDate}</p> : null}
             </div>
@@ -2501,7 +2523,7 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
           <EditableForm busy={isUpdating} action={updateAction} className="new-family-side-form" key={`update-${selectedApplicant.id}`}>
             <input name="id" type="hidden" value={selectedApplicant.id} />
             <label>
-              상태
+              {t("newFamilyStatus")}
               <select
                 name="status"
                 value={selectedStatusDraft}
@@ -2515,10 +2537,10 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
               </select>
             </label>
             <label>
-              예정 순
+              {t("newFamilyGroup")}
               <select name="expectedGroup" defaultValue={selectedApplicant.expectedGroup}>
                 <option value="">
-                  {selectedExpectedGroup ? `시트 값 사용 (${selectedExpectedGroup})` : "미입력"}
+                  {selectedExpectedGroup ? `${en ? "From sheet" : "시트 값 사용"} (${selectedExpectedGroup})` : (en ? "Not provided" : "미입력")}
                 </option>
                 {selectedApplicant.expectedGroup && !selectedManualExpectedGroupIsExisting ? (
                   <option value={selectedApplicant.expectedGroup}>{selectedApplicant.expectedGroup}</option>
@@ -2531,17 +2553,17 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
               </select>
             </label>
             <label>
-              메모
-              <textarea name="memo" defaultValue={selectedApplicant.memo} placeholder="연락/수료 진행 메모" rows={4} />
+              {t("newFamilyNote")}
+              <textarea name="memo" defaultValue={selectedApplicant.memo} placeholder={en ? "Contact and graduation notes" : "연락/수료 진행 메모"} rows={4} />
             </label>
             {shouldGuideToMemberCreation ? (
               <div className="inline-help-panel success">
-                <strong>수료/등록은 멤버 로스터 등록으로 완료됩니다</strong>
-                <span>아래 정보를 확인하고 멤버로 등록하면 새가족 상태도 자동으로 수료/등록 처리됩니다.</span>
+                <strong>{en ? "Add to the member roster to complete registration" : "수료/등록은 멤버 로스터 등록으로 완료됩니다"}</strong>
+                <span>{en ? "Check the details below. Adding this person to the roster also marks them as registered." : "아래 정보를 확인하고 멤버로 등록하면 새가족 상태도 자동으로 수료/등록 처리됩니다."}</span>
               </div>
             ) : null}
             <button className="secondary-button" type="submit" disabled={isUpdating || Boolean(shouldGuideToMemberCreation)}>
-              {shouldGuideToMemberCreation ? "아래에서 멤버로 등록" : "상태 저장"}
+              {shouldGuideToMemberCreation ? (en ? "Register below" : "아래에서 멤버로 등록") : (en ? "Save status" : "상태 저장")}
             </button>
           </EditableForm>
 
@@ -2552,15 +2574,15 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
           >
             <input name="id" type="hidden" value={selectedApplicant.id} />
             <div className="conversion-preview">
-              <strong>멤버 로스터 등록</strong>
+              <strong>{en ? "Add to member roster" : "멤버 로스터 등록"}</strong>
               <span>
-                이름, 이메일, 연락처, 주소, 세례/등록, 예정 순 정보가 가능한 만큼 자동 기입됩니다.
+                {en ? "Available contact, baptism and group details will be filled in automatically." : "이름, 이메일, 연락처, 주소, 세례/등록, 예정 순 정보가 가능한 만큼 자동 기입됩니다."}
               </span>
             </div>
             <label>
-              등록할 순
+              {en ? "Assign to group" : "등록할 순"}
               <select name="groupId" defaultValue={defaultConvertGroupId}>
-                <option value="">미배정</option>
+                <option value="">{en ? "Unassigned" : "미배정"}</option>
                 {groups.map((group) => (
                   <option key={group.id} value={group.id}>
                     {group.name}
@@ -2568,15 +2590,15 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
                 ))}
               </select>
             </label>
-            <p className="meta">등록할 순을 선택하면 활동 상태로 등록됩니다. 미배정으로 등록하면 첫 순 배정 때 활동으로 전환됩니다.</p>
+            <p className="meta">{en ? "Members become active when they are first assigned to a group." : "등록할 순을 선택하면 활동 상태로 등록됩니다. 미배정으로 등록하면 첫 순 배정 때 활동으로 전환됩니다."}</p>
             <button className="primary-button" type="submit" disabled={isConverting || Boolean(selectedApplicant.convertedMemberId)}>
-              {selectedApplicant.convertedMemberId ? "등록 완료" : "멤버로 등록"}
+              {selectedApplicant.convertedMemberId ? (en ? "Registered" : "등록 완료") : (en ? "Register member" : "멤버로 등록")}
             </button>
           </form>
 
           {Object.entries(selectedApplicant.sourceData).filter(([, value]) => String(value ?? "").trim()).length > 0 ? (
             <details className="new-family-raw">
-              <summary>원본 응답 보기</summary>
+              <summary>{en ? "View original response" : "원본 응답 보기"}</summary>
               <dl>
                 {Object.entries(selectedApplicant.sourceData)
                   .filter(([, value]) => String(value ?? "").trim())
@@ -2606,11 +2628,12 @@ function NewFamilyBreakdownCard({
   items: { label: string; count: number }[];
   total: number;
 }) {
+  const en = useLanguage().locale === "en";
   return (
     <article className="panel new-family-breakdown-card">
       <div className="mini-roster-heading">
         <strong>{title}</strong>
-        <span>전체 {total}명 기준</span>
+        <span>{en ? `Total: ${total}` : `전체 ${total}명 기준`}</span>
       </div>
       <div className="new-family-breakdown-list">
         {items.length > 0 ? (
@@ -2619,18 +2642,18 @@ function NewFamilyBreakdownCard({
             return (
               <div className="new-family-breakdown-row" key={item.label}>
                 <div className="new-family-breakdown-label">
-                  <span>{formatNewFamilyBreakdownLabel(item.label)}</span>
+                  <span>{formatNewFamilyBreakdownLabel(item.label, en)}</span>
                   <small>{percentage}%</small>
                 </div>
                 <div className="new-family-breakdown-bar" aria-hidden="true">
                   <span style={{ width: `${percentage}%` }} />
                 </div>
-                <strong>{item.count}명</strong>
+                <strong>{item.count}{!en && "명"}</strong>
               </div>
             );
           })
         ) : (
-          <span className="empty-mini-roster">표시할 데이터 없음</span>
+          <span className="empty-mini-roster">{en ? "No data" : "표시할 데이터 없음"}</span>
         )}
       </div>
     </article>
@@ -4411,6 +4434,7 @@ function PageHeader({
   children?: ReactNode;
   compactActions?: boolean;
 }) {
+  const { locale, t } = useLanguage();
   return (
     <header className={`topbar workspace-heading${compactActions ? " compact-page-toolbar" : ""}`}>
       <div className="topbar-title-group">
@@ -4421,7 +4445,7 @@ function PageHeader({
           <p className="eyebrow">{eyebrow}</p>
           <h1>{title}<TitleHelp /></h1>
           {user ? <p className="meta">
-            <MemberName name={user.name} /> · {roleLabels[user.role]} 권한
+            <MemberName name={user.name} /> · {locale === "en" ? t(roleViewLabels[user.role]) : `${roleLabels[user.role]} 권한`}
           </p> : null}
         </div>
       </div>
