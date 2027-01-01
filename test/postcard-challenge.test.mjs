@@ -11,7 +11,7 @@ const read = path => readFileSync(path,"utf8");
 test("private weekly checks, seventh-day award, deletion and Sunday reset survive retries and account changes", async () => {
   const db = new PGlite();
   try {
-    const filename = "169_postcard_challenge.sql";
+    const filename = "170_postcard_challenge.sql";
     const schema = read("db/schema.sql");
     const sql = read("db/" + filename).slice(migrationGuard(filename).length);
     assert.ok(schema.includes(sql));

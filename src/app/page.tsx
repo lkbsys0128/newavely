@@ -7,6 +7,7 @@ import { HomeGroupPrayer } from "@/components/member-space/group-prayer-moment";
 import { dailyPostcard, isSeed, type PostcardProgress } from "@/lib/daily-postcard";
 import { spaceEnabled, spaceViewer } from "@/lib/supabase/member-space";
 import { getHomeWidgets } from "@/lib/supabase/home-widgets";
+import { yearEndPhotoToken } from "@/lib/year-end-photo-server";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 
 export const dynamic = "force-dynamic";
@@ -58,6 +59,7 @@ export default async function HomePage() {
     key={user?.id + ":" + widgets.memberId}
     widgets={widgets}
     today={data.today}
+    yearEndPhotoEnabled={Boolean(yearEndPhotoToken())}
     edition={bulletin ? { date: bulletin.date, title: bulletin.title } : null}
     editionState={state}
     recommendationSource={bulletin?.recommendation ?? null}

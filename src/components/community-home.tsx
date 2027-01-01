@@ -3,6 +3,7 @@
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { SeasonalGreeting } from "@/components/seasonal-greeting";
+import { YearEndBanner } from "@/components/year-end-banner";
 import { formatClockTime } from "@/lib/clock-time";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { useHomeDayRefresh } from "@/components/use-home-day-refresh";
@@ -32,10 +33,11 @@ function subscribeToSeattleDate(onChange: () => void) {
 }
 
 export function CommunityHome({
-  today: initialDate, edition, editionState, recommendationSource, events, announcements, notes, birthdays, showCommunity, widgets, prayerReader, challengeActor, challengeProgress, challengeDemo, bulletinHref = "/bulletin", previewContext,
+  today: initialDate, edition, editionState, recommendationSource, events, announcements, notes, birthdays, showCommunity, widgets, prayerReader, challengeActor, challengeProgress, challengeDemo, bulletinHref = "/bulletin", previewContext, yearEndPhotoEnabled = false,
 }: {
   widgets: HomeWidgets;
   previewContext?: ReactNode;
+  yearEndPhotoEnabled?: boolean;
   prayerReader?: ReactNode;
   challengeActor?: import("@/lib/member-space").Actor;
   challengeDemo?: boolean;
@@ -96,6 +98,7 @@ export function CommunityHome({
         </SeasonalGreeting>
         <WidgetSettings {...settings} />
       </header>
+      <YearEndBanner today={today} enabled={yearEndPhotoEnabled} />
       <div className={styles.overview}>
         <div className={styles.overviewPair} data-home-pair={showPostcard}>
           <div className={styles.editionColumn}>
