@@ -1305,11 +1305,11 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
         </label>
         <details className="member-extra-filters">
         <summary lang={locale}>{t("viewFilters")} {activeDetailFilterCount > 0 && <span>{activeDetailFilterCount}</span>}</summary>
-        <div className="filter-grid">
+        <div className="filter-grid" lang={locale}>
           <label>
             {t("uiGroup")}
             <select value={filters.groupId} onChange={(event) => updateFilters({ groupId: event.target.value })}>
-              <option value="all">{t("uiAllGroups")}</option>
+              <option value="all">{t("viewMemberAll")}</option>
               <option value="unassigned">{t("uiUnassigned")}</option>
               {groups.map((group) => (
                 <option key={group.id} value={group.id}>
@@ -1321,7 +1321,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
           <label>
             {t("uiRole")}
             <select value={filters.role} onChange={(event) => updateFilters({ role: event.target.value as MemberFilters["role"] })}>
-              <option value="all">{t("uiAllRoles")}</option>
+              <option value="all">{t("viewMemberAll")}</option>
               {Object.entries(roleLabels).map(([role]) => (
                 <option key={role} value={role}>
                   {t(roleViewLabels[role as Role])}
@@ -1332,7 +1332,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
           <label>
             {t("uiStatus")}
             <select value={filters.status} onChange={(event) => updateFilters({ status: event.target.value as MemberFilters["status"] })}>
-              <option value="all">{t("uiAllStatuses")}</option>
+              <option value="all">{t("viewMemberAll")}</option>
               {Object.entries(statusLabels).map(([status, label]) => (
                 <option key={status} value={status}>
                   {memberCategory(label, t)}
@@ -1343,14 +1343,14 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
           <label>
             {t("uiAccount")}
             <select value={filters.account} onChange={(event) => updateFilters({ account: event.target.value as MemberFilters["account"] })}>
-              <option value="all">{t("uiAllAccounts")}</option>
+              <option value="all">{t("viewMemberAll")}</option>
               <option value="connected">{t("uiLinked")}</option>
               <option value="unconnected">{t("uiUnlinked")}</option>
             </select>
           </label>
           {visibleMembers.some(member => member.participationHistory) && <label>{t("participationTitle")}
             <select value={filters.participation ?? "all"} onChange={event => updateFilters({ participation: event.target.value as MemberFilters["participation"] })}>
-              <option value="all">{t("participationAll")}</option>
+              <option value="all">{t("viewMemberAll")}</option>
               {participationKinds.map(kind => <option key={kind} value={kind}>{t(participationLabels[kind])}</option>)}
             </select>
           </label>}
