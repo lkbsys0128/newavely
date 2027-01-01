@@ -102,7 +102,7 @@ test("home eligibility is a public projection of reader-visible content, never c
   assert.deepEqual({ ...project().recommendation }, hidden);
 });
 
-test("one optional postcard above the bulletin keeps the weekly link inside the dialog", () => {
+test("one optional postcard beside the bulletin keeps the weekly link inside the dialog", () => {
   let locale = "ko";
   const read = appModuleLoader({ mocks: {
     "@/components/page-help-button": { TitleHelp: () => null },
@@ -126,7 +126,11 @@ test("one optional postcard above the bulletin keeps the weekly link inside the 
     const $ = render({});
     const items = $('button[data-postcard], main a[href="/bulletin"], #install-test, main a[href="/bulletin#news"], #home-agenda-title');
     assert.deepEqual(items.map((_, el) => $(el).attr("id") || $(el).attr("href") || $(el).attr("data-postcard")).get(),
-      ["care", "/bulletin", "/bulletin#news", "home-agenda-title", "install-test"]);
+      ["/bulletin", "care", "/bulletin#news", "home-agenda-title", "install-test"]);
+    const pair = $('[data-home-pair="true"]');
+    assert.equal(pair.children().length, 2);
+    assert.equal(pair.children().first().find('a[href="/bulletin"]').length, 1);
+    assert.equal(pair.children().last().find("button[data-postcard]").length, 1);
     const postcard = dailyPostcard("2026-12-31");
     const button = $("button[data-postcard]");
     assert.equal(button.length, 1);

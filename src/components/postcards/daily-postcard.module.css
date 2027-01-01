@@ -8,6 +8,8 @@
 }
 
 .wrapper { container-type: inline-size; min-width: 0; }
+:global([data-home-pair="true"]) .wrapper { display: flex; flex-direction: column; }
+:global([data-home-pair="true"]) .wrapper .card { flex: 1; }
 .wrapper[data-theme-id="greeting"] { --paper: #f6dfc0; --inked: #462b1d; --pen: #903e20; --angle: 8deg; }
 .wrapper[data-theme-id="thanks"]   { --paper: #f7ebb5; --inked: #39331d; --pen: #715012; --angle: -5deg; }
 .wrapper[data-theme-id="prayer"]   { --paper: #e4def4; --inked: #302848; --pen: #584387; --angle: 5deg; }
@@ -164,7 +166,7 @@
   max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
   border: 1px solid var(--line);
-  border-radius: var(--widget-radius, 16px);
+  border-radius: var(--radius-surface, 12px);
   background: var(--control-face);
   color: var(--ink);
   padding: 0;
@@ -275,3 +277,71 @@
 .fields .prayerLink span { flex: 1; }
 .fields .prayerLink:is(:hover, :active) { color: var(--inked); background: var(--paper); }
 .fields .prayerLink:focus-visible { outline: 2px solid var(--interaction-border); outline-offset: 2px; }
+
+/* The postcard becomes a vertical magazine panel inside a narrow home column.
+   The question and action remain visible, even in the short-phone layout. */
+@container (max-width: 17rem) {
+  :global([data-home-pair="true"]) .wrapper .card {
+    min-height: 172px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    align-items: start;
+    align-content: stretch;
+    padding: 13px 12px 12px;
+    gap: 6px;
+  }
+  :global([data-home-pair="true"]) .wrapper .card .heading {
+    max-width: none;
+    gap: 0 4px;
+    font-size: .8125rem;
+  }
+  :global([data-home-pair="true"]) .card .heading span { font-size: .8125rem; gap: 4px; }
+  :global([data-home-pair="true"]) .card .heading svg { flex: none; width: 15px; height: 15px; }
+  :global([data-home-pair="true"]) .wrapper .card .question,
+  :global([data-home-pair="true"]) .wrapper .card .action > span {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    overflow: visible;
+  }
+  :global([data-home-pair="true"]) .wrapper .card .question {
+    align-self: center;
+    max-width: 100%;
+    font-size: 1.05rem;
+    line-height: 1.35;
+    white-space: normal;
+    text-wrap: pretty;
+    transform: none;
+  }
+  :global([data-home-pair="true"]) .wrapper:lang(ko) .card .question {
+    font-size: clamp(1.42rem, 10cqi, 1.7rem);
+    line-height: 1.22;
+  }
+  :global([data-home-pair="true"]) .wrapper .card .action {
+    align-self: end;
+    margin: 0;
+    max-width: calc(100% - 27px);
+    font-size: .8125rem;
+    gap: 3px;
+    line-height: 1.35;
+  }
+  :global([data-home-pair="true"]) .card .action svg { flex: none; width: 15px; height: 15px; }
+  :global([data-home-pair="true"]) .wrapper .card .stamp {
+    width: 24px;
+    right: 11px;
+    top: auto;
+    bottom: 13px;
+    transform: none;
+  }
+}
+
+/* Half-width tablets still have room for the stamp; allow the handwritten
+   sentence to wrap naturally rather than forcing its original mobile line break. */
+@container (min-width: 17.01rem) and (max-width: 23rem) {
+  :global([data-home-pair="true"]) .wrapper:lang(ko) .card .question {
+    font-size: 1.65rem;
+    max-width: calc(100% - 74px);
+    white-space: normal;
+  }
+}

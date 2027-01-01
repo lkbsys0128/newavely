@@ -3,7 +3,7 @@
   container-type: inline-size;
   min-width: 0;
   margin-block-end: var(--greeting-gap, 20px);
-  border-radius: var(--radius-surface);
+  border-radius: var(--widget-radius, var(--radius-surface));
   overflow: hidden;
   text-align: start;
 }
