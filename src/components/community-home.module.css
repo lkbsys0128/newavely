@@ -2,7 +2,7 @@
   --greeting-gap: 6px;
   --widget-gap: 16px;
   --widget-inset: 20px;
-  --widget-radius: 18px;
+  --widget-radius: 2px;
   --widget-heading: 1.125rem;
   --widget-line: var(--line);
   display: flex;
@@ -254,6 +254,40 @@
 .settings section { border: 1px solid var(--widget-line); margin-bottom: 4px; }
 
 .overview { container-type: inline-size; }
+/* Two independent cover columns, both sized by their own available width. */
+.overviewPair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: var(--widget-gap);
+  min-width: 0;
+}
+.overviewPair[data-home-pair="true"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.editionColumn {
+  display: grid;
+  min-width: 0;
+  container-type: inline-size;
+}
+@container (max-width: 19rem) {
+  .overviewPair[data-home-pair="true"] { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 30rem) {
+  :global(html[data-text-size="large"]) .overviewPair[data-home-pair="true"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@supports not (container-type: inline-size) {
+  @media (max-width: 344px) {
+    .overviewPair[data-home-pair="true"] { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 520px) {
+    :global(html[data-text-size="large"]) .overviewPair[data-home-pair="true"] {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
 .home .edition {
   position: relative;
   isolation: isolate;
@@ -593,7 +627,6 @@
   .home {
     --widget-gap: 12px;
     --widget-inset: 16px;
-    --widget-radius: 16px;
     --widget-heading: 1.0625rem;
   }
   .home .edition { min-height: 140px; padding: 16px var(--art-end, 18px) var(--art-bottom, 18px) 18px; }
@@ -640,4 +673,28 @@
 @media (max-width: 520px) {
   :global(html[data-text-size="large"]) .dates[data-pair="true"],
   .dates[data-pair="true"]:lang(en) { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* A narrow column keeps the title and date legible without clipping the artwork. */
+@container (max-width: 17rem) {
+  .home .edition {
+    justify-content: flex-start;
+    min-height: 172px;
+    padding: 13px 12px var(--art-bottom, 16px);
+    gap: 4px;
+  }
+  .home .editionMeta {
+    font-size: .8125rem;
+    column-gap: 4px;
+  }
+  .editionMeta svg:first-child { width: 15px; height: 15px; flex: none; }
+  .editionMeta svg:last-child { display: none; }
+  .home .editionMeta time { flex-basis: 100%; }
+  .home .edition h2 {
+    font-size: clamp(1.125rem, 8cqi, 1.35rem);
+    margin: 5px 0 2px;
+    line-height: 1.3;
+    text-wrap: pretty;
+  }
+  .home .edition small { font-size: .8125rem; }
 }

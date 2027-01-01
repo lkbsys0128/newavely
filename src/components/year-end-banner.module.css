@@ -23,7 +23,7 @@
   min-width: 0;
   padding: 14px;
   background: var(--surface);
-  border-radius: var(--radius-surface, 14px);
+  border-radius: var(--widget-radius, 2px);
 }
 .paper {
   position: relative;
@@ -35,7 +35,7 @@
   margin: 0;
   overflow: hidden;
   padding: 15px 16px 57px;
-  border-radius: 9px;
+  border-radius: var(--widget-radius, 2px);
   color: #253954;
   background: #f5e8c8;
   background-image: linear-gradient(33deg,#bfddea 0% 16%,transparent 16%),
