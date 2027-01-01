@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { createServiceRoleClient } from "./supabase/service-role";
 import { allAnnouncementRows } from "./bulletin-announcements";
-import { validBulletinContent, type BulletinContent } from "./bulletin-content";
+import { emptyBulletinContent, validBulletinContent, type BulletinContent } from "./bulletin-content";
 import { parseBibleLink } from "./bible-links";
 import { upcomingSunday } from "./sermons";
 import { seattleDate } from "./prayer-meetings";
@@ -74,7 +74,7 @@ export async function syncBulletinWorshipDraft(day: string, options: SyncOptions
       if (options.review && options.review.token !== tokenFor(version, revision)) return { error: "stale" };
 
       const tracked = history?.entries ?? {};
-      const plan = reconcileBulletinWorship(draft?.content ?? null, tracked, sources, options.review?.choices);
+      const plan = reconcileBulletinWorship(draft?.content ?? emptyBulletinContent(day), tracked, sources, options.review?.choices);
       let token = tokenFor(version, revision);
       if (plan.updated || JSON.stringify(plan.entries) !== JSON.stringify(tracked)) {
         if (!validBulletinContent(plan.content)) return { error: "unavailable" };

@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { englishWorshipPerson, isScriptureRow, validBulletinContent, type BulletinContent } from "./bulletin-content";
+import { emptyBulletinContent, englishWorshipPerson, isScriptureRow, validBulletinContent, type BulletinContent } from "./bulletin-content";
 import type { GenerationCandidate } from "./bulletin-generation";
 import { reconcileBulletinWorship, type BulletinSyncHistory } from "./bulletin-worship-sync";
 import { discussionTitles, mergeDiscussion } from "./sermon-pdf";
@@ -36,7 +36,7 @@ export function planSermonDraft(draft: BulletinContent | null, history: Bulletin
       old.discussion.some(row => row.body || row.reflectionNotes || row.en) ||
       (old.message.person && old.message.person !== "이사야 목사" && old.message.person !== data.preacher)) return;
   }
-  const plan = reconcileBulletinWorship(draft, history, {
+  const plan = reconcileBulletinWorship(draft ?? emptyBulletinContent(data.date), history, {
     sermon: { title: data.title, passage: data.passage, url: data.bibleUrl },
   });
   const fields = targets(plan.content);

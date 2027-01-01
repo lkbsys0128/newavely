@@ -44,7 +44,8 @@ export async function render(canvas: HTMLCanvasElement, slide: Slide, sanctuary:
   const alternate = slide.composition && slide.composition !== "print";
   const print = !!alternate || usesPoster(slide, sanctuary);
   const art = getArt(slide.artId);
-  const faces = slide.frame ? [...new Set([font(slide.frame.title.face,64),font(slide.frame.body.face,64),font("body",64)])] : alternate ? ["600 64px NWBody", "800 64px NWSerif"] :
+  const faces = slide.typography === "bulletin" ? ["400 64px BulletinSans", "700 64px BulletinSans"]
+    : slide.frame ? [...new Set([font(slide.frame.title.face,64),font(slide.frame.body.face,64),font("body",64)])] : alternate ? ["600 64px NWBody", "800 64px NWSerif"] :
     art ? [font("body",64), font(art.face,64), ...(sanctuary ? [] : [font(art.mark==="italic"?"italic":"poster",64)])]
     : slideFonts(slide.theme, print);
   if (art && slide.composition === "arch") faces.push(font(art.face,64));

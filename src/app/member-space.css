@@ -688,23 +688,6 @@ html:has(.mx-notes[open]) { overflow: hidden; }
 .mx-note-panel > header h3 { margin: 0; display: flex; align-items: center; gap: 8px; }
 .mx-note-panel > header h3 svg { color: var(--accent); }
 .mx-note-panel > header button { width: 44px; flex: none; margin-right: -8px; color: var(--ink); }
-.web-bulletin .mx-open-answers {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 4px;
-  min-height: 44px;
-  font: inherit;
-  font-size: 14px;
-  font-weight: var(--font-weight-ui);
-  background: none;
-  border: 0;
-  color: var(--accent);
-  cursor: pointer;
-}
-.web-bulletin .mx-open-answers:hover { color: var(--ink); }
-.web-bulletin .mx-open-answers:active { background: var(--interaction-hover); }
-.web-bulletin .mx-open-answers:focus-visible { outline: 2px solid var(--accent); }
 .web-bulletin .mx-prompts { padding: 0; margin: 4px 0 0; display: grid; gap: 20px; list-style: none; }
 .mx-prompts .mx-prompt, .mx-answer .mx-prompt {
   display: flex;
@@ -715,6 +698,8 @@ html:has(.mx-notes[open]) { overflow: hidden; }
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
+.web-bulletin .mx-prompts .mx-prompt { font-size: inherit; line-height: 1.8; }
+.web-bulletin .mx-prompts .mx-prompt b { font-size: inherit; line-height: inherit; }
 .mx-prompt b { flex: none; font-size: 14px; line-height: 26px; color: var(--accent); font-weight: var(--font-weight-ui); }
 .mx .mx-note-tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--line); margin: 6px 0 12px; }
 .mx .mx-note-tabs button {

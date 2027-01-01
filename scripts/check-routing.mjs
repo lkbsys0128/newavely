@@ -49,6 +49,17 @@ async function checkReader(page, mobile) {
   await views.last().click();
   await page.reload();
   await views.last().and(page.locator('[aria-pressed="true"]')).waitFor();
+  const newsTitle = page.locator(".web-bulletin-section article button strong:visible").first();
+  await newsTitle.waitFor();
+  assert.ok(await newsTitle.evaluate(title => {
+    const rowTitle = document.querySelector(".web-bulletin-worship h4");
+    const body = document.querySelector(".web-bulletin-worship .web-bulletin-row-content");
+    const heading = getComputedStyle(title);
+    const lead = getComputedStyle(title.nextElementSibling);
+    return heading.fontSize === getComputedStyle(rowTitle).fontSize &&
+      heading.fontWeight === getComputedStyle(rowTitle).fontWeight &&
+      lead.fontSize === getComputedStyle(body).fontSize && lead.fontWeight === "400";
+  }));
   await views.first().click();
   await page.goBack();
   await at(page, "/", guest);
@@ -71,6 +82,13 @@ async function checkReader(page, mobile) {
     await page.locator(tabs).nth(index).click();
     await at(page, bulletin + "#" + fragment, tabs + ":nth-child(" + (index + 1) + ")[aria-pressed=true]");
   }
+  const pages = page.getByRole("navigation", { name: mobile ? "주보 페이지 이동" : "Bulletin pages" });
+  await pages.getByRole("button").first().click();
+  await at(page, bulletin + "#calendar", tabs + ":nth-child(4)[aria-pressed=true]");
+  assert.equal(await pages.locator("span").textContent(), "04 / 05");
+  await pages.getByRole("button").last().click();
+  await at(page, bulletin + "#info", tabs + ":nth-child(5)[aria-pressed=true]");
+  assert.equal(await pages.getByRole("button").count(), 1);
   await page.locator(tabs).first().click();
   await at(page, bulletin + "#worship", tabs + ":first-child[aria-pressed=true]");
   await page.reload();
@@ -616,8 +634,12 @@ async function checkMemberNotes(page, mobile) {
     await route.fulfill({ json });
   });
   const path = "/design-preview?view=member-bulletin";
-  await visit(page, path + "#sharing", ".mx-open-answers");
-  await page.locator(".mx-open-answers").click();
+  await visit(page, path + "#sharing", ".mx-note-trigger");
+  const trigger = page.locator('button[aria-controls="sermon-notes"]:visible');
+  assert.equal(await trigger.count(), 1);
+  assert.ok(await page.locator(".mx-prompts .mx-prompt").first().evaluate(el =>
+    getComputedStyle(el).fontSize === getComputedStyle(el.closest(".web-bulletin-row-content")).fontSize));
+  await trigger.click();
   await at(page, path + "#notes", dialog + " .mx-answer");
   assert.ok(calls.includes("current"));
   assert.ok(!calls.includes("group_prayers"));

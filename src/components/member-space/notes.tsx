@@ -2,7 +2,7 @@
 
 
 import Link from "next/link";
-import { useCallback, useEffect, useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { reconcileApplications, type Application } from "@/lib/sermon-applications";
 import { BookHeart, Check, LockKeyhole, NotebookPen, Search, Trash2, X } from "lucide-react";
 import { CollectionHeading } from "../collection-heading";
@@ -20,12 +20,14 @@ function hasContent(value: { body: string; applications: Application[] }) {
   return !!value.body.trim() || value.applications.some(item => item.answer.trim());
 }
 
-export function BulletinNotes({ viewer, date, active, prayerId, questions, openApplications, sermon }: {
+export function BulletinNotes({ viewer, date, active, prayerId, questions, sermon }: {
   viewer: Viewer; date: string; active: boolean; prayerId?: string;
-  questions?: Application[]; openApplications?: Ref<() => void>; sermon?: string;
+  questions?: Application[]; sermon?: string;
 }) {
   const { t } = useLanguage();
   const label = t(prayerId ? "mxReflection" : "mxNotes");
+  const hasApplications = !prayerId && !!questions?.length;
+  const triggerLabel = hasApplications ? t("mxOpenNotes") : label;
   const NoteIcon = prayerId ? BookHeart : NotebookPen;
   const dialog = useRef<HTMLDialogElement>(null);
   const [opened, setOpened] = useState(false);
@@ -45,7 +47,6 @@ export function BulletinNotes({ viewer, date, active, prayerId, questions, openA
     panel.showModal();
     panel.scrollTop = 0;
   }, [date, prayerId]);
-  useImperativeHandle(openApplications, () => () => open(true), [open]);
   function dismiss() {
     if (location.hash === "#notes" && history.state?.bulletinNote === date) history.back();
     else dialog.current?.close();
@@ -67,11 +68,11 @@ export function BulletinNotes({ viewer, date, active, prayerId, questions, openA
   return (
     <>
       {active && (
-        <button type="button" className={prayerId ? "mx-note-trigger mx-reflection-trigger" : "mx-note-trigger"} aria-label={label} title={label}
-          aria-haspopup="dialog" aria-expanded={opened} aria-controls="sermon-notes" onClick={() => open()}>
+        <button type="button" className={prayerId ? "mx-note-trigger mx-reflection-trigger" : "mx-note-trigger"} aria-label={triggerLabel} title={triggerLabel}
+          aria-haspopup="dialog" aria-expanded={opened} aria-controls="sermon-notes" onClick={() => open(hasApplications)}>
           <span role="status">{t("mxUnsaved")}</span>
           <NoteIcon size={23} aria-hidden />
-          <small>{label}</small>
+          <small>{triggerLabel}</small>
         </button>
       )}
       <dialog ref={dialog} className="mx mx-notes" id="sermon-notes" aria-labelledby="sermon-notes-title"
