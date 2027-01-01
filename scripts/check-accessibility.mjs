@@ -80,6 +80,7 @@ async function checkLargeTextLayout(browser) {
     for (const [width, view, selector] of [
       // A 320px window with a classic scrollbar can have just 303px of content.
       [303, "attendance&eventId=worship-0", ".combined-events .snapshot-member-name [data-profile-name]"],
+      [320, "attendance&eventId=worship-0&state=long-names", ".combined-events .snapshot-member-row"],
       [320, "new-family&state=graduation-draft", ".new-family-table .member-name-cell strong"],
       [320, "new-family", ".new-family-mobile-meta"],
       [303, "visits", 'main [role="region"]:has(> table)'],
@@ -109,6 +110,27 @@ async function checkLargeTextLayout(browser) {
       await page.evaluate(() => document.fonts.ready);
       if (await elements.evaluateAll(nodes => nodes.some(el => el.scrollWidth > el.clientWidth + 1))) {
         throw new Error("Content clipped at " + width + "px: " + view + " " + selector);
+      }
+      if (view.endsWith("&state=long-names")) {
+        const broken = await elements.evaluateAll(rows => {
+          const headers = [...document.querySelectorAll(".combined-events .snapshot-grid-head:not(.member-name)")];
+          return rows.some(row => {
+            const name = row.querySelector(".snapshot-member-name span");
+            const note = row.querySelector(".snapshot-member-name svg");
+            if (!name || !note) return true;
+            const label = name.getBoundingClientRect();
+            const icon = note.getBoundingClientRect();
+            const controls = [...row.querySelectorAll(".snapshot-status")];
+            return label.height > parseFloat(getComputedStyle(name).lineHeight) + 1 ||
+              icon.left < label.right + 4 || icon.top < label.top || icon.bottom > label.bottom ||
+              controls.length !== headers.length || controls.some((button, index) => {
+                const box = button.getBoundingClientRect();
+                return box.width < 44 || box.height < 44 || (box.top < label.bottom && box.left < icon.right) ||
+                  Math.abs(box.left - headers[index].getBoundingClientRect().left) > 1;
+              });
+          });
+        });
+        if (broken) throw new Error("Keep roster notes beside names and attendance buttons under their headers");
       }
       if (view === "pastoral" && await elements.evaluateAll(days =>
         days.length !== 7 || days.some(day => day.offsetHeight > parseFloat(getComputedStyle(day).lineHeight) + 1))) {
