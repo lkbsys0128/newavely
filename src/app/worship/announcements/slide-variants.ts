@@ -1,3 +1,4 @@
+import { getArt } from "./art-catalog";
 import { editions, isEdition } from "./slide-series";
 import type { Region, Slide } from "./slide-design";
 
@@ -34,7 +35,8 @@ export function alternateRegions(slide: Slide, large: boolean) {
   const arch = slide.composition === "arch";
   const [ink, cream, accent] = palette(slide);
   const qr = slide.url ? (arch ? [1440, 630, 336] : [1260, 374, 336]) : [];
-  const subject = isEdition(slide.theme) ? editions[slide.theme] : null;
+  const design = slide.artId && getArt(slide.artId);
+  const subject = design || (isEdition(slide.theme) ? editions[slide.theme] : null);
   const x = arch ? 134 : slide.url ? 740 : 960;
   const width = arch ? 930 : slide.url ? 900 : 1250;
   const boxes: Region[] = [
@@ -62,10 +64,11 @@ export function paintAlternate(ctx: CanvasRenderingContext2D, slide: Slide, art?
     ctx.closePath();
     ctx.clip();
     if (art) {
+      const design = getArt(slide.artId);
       // The ticket stub and the chapel sit at the right edge of their prints.
-      const focus = slide.photo ? 960 : isEdition(slide.theme) ? editions[slide.theme].focus : ({ desk: 1570, night: 1540, trip: 865, group: 1550, letter: 1550,
+      const focus = slide.photo ? 960 : design ? (design.x < 10 ? 1440 : design.x >= 63 ? 465 : 960) : isEdition(slide.theme) ? editions[slide.theme].focus : ({ desk: 1570, night: 1540, trip: 865, group: 1550, letter: 1550,
         flowers: 960, sky: 960, notice: 960 })[slide.theme];
-      if (!slide.photo && isEdition(slide.theme)) {
+      if (!slide.photo && !design && isEdition(slide.theme)) {
         ctx.drawImage(art, 1490 - focus * .86, 152, 1920 * .86, 929);
       } else ctx.drawImage(art, 1490 - focus, 0, 1920, 1080);
     }

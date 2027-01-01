@@ -4,7 +4,7 @@ import { appModuleLoader } from "./helpers/load-app-module.mjs";
 
 const load=appModuleLoader();
 const {prepareScript,reviewScriptReply,assembleScript}=load("src/lib/worship-script-ai.ts");
-const {scriptIssue,hostFields,sameFacts}=load("src/lib/worship-mc.ts");
+const {scriptIssue,scriptDraftIssue,publicationIssue,sermonGreetingPlaceholder,hostFields,sameFacts}=load("src/lib/worship-mc.ts");
 const day="2026-12-27";
 const sermon={title:"시작되는 새로운 삶",passage:"마태복음 2:1–12"};
 const notice=(title,body)=>({phase:"start",title,body});
@@ -64,11 +64,12 @@ test("invalid drafts are rejected, never silently represented as AI output",()=>
 });
 
 test("server action gates approval and quota, uses server data and drops a stale response without saving",async()=>{
+  let sermonInfo=sermon;
   let managedReads=0, revision=0, approved=false, revoked=false, changed=false, blocked=false, during=()=>{},calls=0,claims=0,reads=0;
   const rpc=async name=>{
     if(name==="claim_worship_edit") {claims++;return blocked?{error:{message:"rate_limit"}}:{data:true};}
     assert.equal(name,"worship_week");
-    return {data:{editor:!revoked,canImport:true,advertisementsConfirmed:approved,sermonInfo:sermon,
+    return {data:{editor:!revoked,canImport:true,advertisementsConfirmed:approved,sermonInfo,
       basis:{script:"v1"},materials:{digest:"current",managedAds:revision>0},tasks:revision ? {script:{revision}} : {}}};
   };
   const loadAction=appModuleLoader({mocks:{
@@ -79,7 +80,7 @@ test("server action gates approval and quota, uses server data and drops a stale
       effectiveAnnouncements:async()=>{managedReads++;return {digest:"current",rows};},
       announcements:async()=>{reads++;return {digest:changed?"stale":"current",rows};}},
     "@/lib/bulletin-generation-server":{generateWorshipScript:async input=>{
-      calls++;assert.equal(JSON.stringify(input),JSON.stringify(plan.input));during();return reply;
+      calls++;assert.equal(JSON.stringify(input),JSON.stringify(prepareScript(day,"v1",sermonInfo,rows).input));during();return reply;
     }},
   }});
   const {hostDraft}=loadAction("src/app/worship/actions.ts");
@@ -122,6 +123,19 @@ test("server action gates approval and quota, uses server data and drops a stale
   assert.equal((await regenerate()).error,"wwChanged");
   revision=2;
   during=()=>{approved=false;};
+  assert.equal((await regenerate()).error,"wwChanged");
+  approved=true; during=()=>{};
+  for (const absent of [null,{title:"",passage:""},{title:sermon.title,passage:" "},{title:"확인 필요",passage:sermon.passage}]) {
+    sermonInfo=absent;
+    const before=calls;
+    const draft=await regenerate();
+    assert.ok(draft.text.includes(sermonGreetingPlaceholder));
+    assert.ok(draft.text.includes(spoken[0]));
+    assert.equal(draft.host.greeting,"");
+    assert.equal(calls,before+1);
+    assert.equal(publicationIssue(draft.host,draft.text,rows),"mcMissing");
+  }
+  during=()=>{sermonInfo=sermon;};
   assert.equal((await regenerate()).error,"wwChanged");
 });
 
@@ -404,4 +418,29 @@ test("publish the exact saved revision only after the approved roster and sheet 
   week.advertisementsConfirmed=true;
   week.canImport=false;
   assert.equal((await publish()).error,"wwCheckAds");
+});
+
+test("missing sermon leaves only the greeting placeholder, never accepts guessed model greeting, and preserves validation",()=>{
+  for (const missing of [undefined,null,{title:"",passage:""},{title:sermon.title,passage:""},{title:"",passage:sermon.passage},{title:"미정",passage:sermon.passage}]) {
+    const draftPlan=prepareScript(day,"v1",missing,rows);
+    assert.equal(draftPlan.input.title,"");
+    assert.equal(draftPlan.input.passage,"");
+    assert.equal(draftPlan.sermonReady,false);
+    for (const greeting of ["",reply.greeting]) {
+      const review=reviewScriptReply(draftPlan,{...reply,greeting});
+      assert.equal(review.issues.length,0);
+      const draft=assembleScript(draftPlan,review,rows);
+      assert.ok(draft);
+      assert.equal(draft.host.greeting,"");
+      assert.ok(draft.text.includes(sermonGreetingPlaceholder));
+      assert.ok(draft.text.includes("[성도 간 인사]"));
+      assert.ok(draft.text.includes(spoken[2]));
+      assert.ok(!draft.text.includes(reply.greeting));
+      assert.equal(scriptDraftIssue(draft.host,draft.text,rows),undefined);
+      assert.equal(publicationIssue(draft.host,draft.text,rows),"mcMissing");
+      assert.ok(scriptDraftIssue(draft.host,draft.text.replace("9시","10시"),rows));
+      assert.ok(scriptDraftIssue(draft.host,draft.text.replace("9시","TBD"),rows));
+      assert.ok(scriptDraftIssue(draft.host,draft.text.replace(sermonGreetingPlaceholder,"임의의 인사"),rows));
+    }
+  }
 });

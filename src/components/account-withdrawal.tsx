@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import Link from "next/link";
 import { useActionState } from "react";
 import { submitAccountWithdrawal, type WithdrawalActionState } from "@/app/profile/withdrawal-actions";
@@ -53,7 +54,7 @@ function WithdrawalReviewRow({ request }: { request: WithdrawalQueueItem }) {
   return (
     <article className="care-item">
       <div className="person-block">
-        <strong>{request.name}</strong>
+        <strong><MemberName name={request.name} /></strong>
         <time className="meta" dateTime={request.created_at}>{submittedAt}</time>
       </div>
       <form action={action} onSubmit={(event) => {

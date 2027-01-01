@@ -760,3 +760,45 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
   font-weight: var(--font-weight-ui);
 }
 .workspaceMeta a.studioLink svg { color: currentColor; flex-shrink: 0; }
+
+/* Host script: a source/status row, a focused writing action and a separate
+   document toolbar. Keep the published reading surface calm. */
+.hostPage .scriptSourceBar {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+  gap:10px 14px; padding:12px 14px; margin-bottom:16px; background:var(--surface);
+  border:1px solid var(--line); border-radius:12px; min-width:0;
+}
+.scriptSourceBar > span { flex:1 1 180px; color:var(--secondary-ink); font-size:.875rem; line-height:1.5; }
+.scriptSourceBar > small { flex-basis:100%; color:var(--secondary-ink); }
+.hostPage .writer {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center;
+  justify-items:stretch; gap:12px 18px; padding:18px; margin:12px 0 18px;
+  background:var(--surface); border:1px solid var(--line); border-radius:14px;
+}
+.writerHeading { display:flex; gap:12px; align-items:flex-start; min-width:0; }
+.writerHeading > div:last-child { min-width:0; }
+.writerHeading strong { font-size:1.02rem; line-height:1.45; }
+.writerHeading p { margin:5px 0 0; color:var(--secondary-ink); font-size:.875rem; line-height:1.6; overflow-wrap:anywhere; }
+.writerIcon { flex:0 0 40px; width:40px; height:40px; display:grid; place-items:center; border:1px solid var(--line); border-radius:12px; color:var(--accent); }
+.hostPage .writer > :not(.writerHeading):not(.generate):not(dialog) { grid-column:1 / -1; }
+.hostPage .writer .generate { display:flex; justify-content:center; align-items:center; gap:8px; white-space:normal; text-align:center; min-height:48px; border-radius:10px; }
+.writerOptions { border-top:1px solid var(--line); padding-top:6px; }
+.writerOptions > summary { display:flex; align-items:center; justify-content:space-between; gap:8px; cursor:pointer; color:var(--secondary-ink); min-height:40px; font-size:.875rem; list-style:none; }
+.writerOptions > summary::-webkit-details-marker { display:none; }
+.writerOptions[open] > summary svg { transform:rotate(180deg); }
+.hostPage .scriptDocumentToolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:14px; background:var(--surface); border:1px solid var(--line); border-radius:12px; }
+.scriptDocumentStatus { display:flex; align-items:center; gap:10px; min-width:0; flex:1 1 180px; }
+.scriptDocumentStatus svg { flex:none; color:var(--accent); }
+.scriptDocumentStatus strong { display:block; font-size:.95rem; }
+.scriptDocumentStatus small { display:block; margin-top:3px; color:var(--secondary-ink); line-height:1.5; }
+.scriptDocumentActions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.scriptDocumentActions button, .hostToolbar button { display:inline-flex; align-items:center; justify-content:center; min-height:44px; gap:7px; }
+.hostPage .scriptDocumentToolbar .save { background:var(--interaction-solid); color:var(--interaction-solid-ink); }
+.hostPage .scriptDocumentToolbar .save:hover { background:var(--interaction-solid-hover); }
+.hostPage .rewriteDialog { grid-column:1 / -1; }
+@media (max-width:620px) {
+  .hostPage .writer { grid-template-columns:minmax(0,1fr); padding:14px; }
+  .hostPage .writer .generate { width:100%; }
+  .hostPage .scriptDocumentActions { width:100%; }
+  .scriptDocumentActions button { flex:1 1 auto; }
+}

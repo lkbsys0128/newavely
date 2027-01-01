@@ -9,7 +9,7 @@ import css from "./slide-output.module.css";
 
 const Studio = dynamic(() => import("./slide-studio"), { ssr: false });
 
-export type SlideProps = { day: string; revision: number; rows: AnnouncementRow[]; confirmed: boolean; teamArchive?: boolean; refresh: () => void; refreshing: boolean };
+export type SlideProps = { demo?: boolean; day: string; revision: number; rows: AnnouncementRow[]; confirmed: boolean; teamArchive?: boolean; refresh: () => void; refreshing: boolean };
 
 export function ApprovedSlides({ initiallyOpen = false, ...props }: SlideProps & { initiallyOpen?: boolean }) {
   const { t, locale } = useLanguage();
@@ -17,9 +17,9 @@ export function ApprovedSlides({ initiallyOpen = false, ...props }: SlideProps &
   return <section id="approved-slides" className={css.section} aria-labelledby="slide-heading">
     <div className={ui.sectionTitle}>
       <h2 id="slide-heading">{t("slideHead")} <small>1920 × 1080</small></h2>
-      <button type="button" className={ui.textAction} disabled={props.refreshing} onClick={props.refresh}>
+      {!props.demo && <button type="button" className={ui.textAction} disabled={props.refreshing} onClick={props.refresh}>
         {locale === "ko" ? "최신 광고 반영" : "Refresh announcements"}
-      </button>
+      </button>}
       {!opened && <button className={ui.action} type="button" onClick={() => setOpened(true)}>{t("slideStart")}</button>}
     </div>
     <p>{props.confirmed ? (locale === "ko" ? "확정 광고" : "Approved") : (locale === "ko" ? "광고 초안" : "Draft")} · v{props.revision}</p>

@@ -5,7 +5,7 @@ import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import type { Update, Week } from "@/lib/weekly-worship";
 import { adsConfirmed, canDraftFromSheet, canPrepareScript, scriptSource, type Notice } from "@/lib/worship-materials";
-import { draftFromAnnouncements, hostFields, incomplete, type Host } from "@/lib/worship-mc";
+import { draftFromAnnouncements, hostFields, incomplete, sermonGreetingPlaceholder, hasSermon, type Host } from "@/lib/worship-mc";
 import { preparePendingScript } from "./prepare-script";
 import { hostDraft } from "./actions";
 import { ScriptText } from "./script-reader";
@@ -52,7 +52,8 @@ export function WeeklyScript({week,draft,current,preview,reload,edit,compare,ai}
     {current && week.canImport && <button type="button" className={css.hostAction} onClick={reload}>{t("wwReload")}</button>}
   </div>;
   if (!confirmed && !result) return <div className={css.intro}>
-    <button type="button" className={css.save} disabled={loading} onClick={async()=>{
+    {ai}
+    <button type="button" className={css.hostAction} disabled={loading} onClick={async()=>{
       if (!source || loading) return;
       setLoading(true);
       try {
@@ -61,7 +62,7 @@ export function WeeklyScript({week,draft,current,preview,reload,edit,compare,ai}
       } catch {setResult({error:"wwError"});}
       finally {setLoading(false);}
     }}>{loading ? t("mcPreparing") : previous ? (ko?"변경된 광고 비교":"Compare announcements")
-      : (ko?"광고 초안으로 대본 만들기":"Use draft announcements")}</button>
+      : t("mcBasicDraft")}</button>
   </div>;
   const reading=preview && confirmed
     ? draftFromAnnouncements(preview,fields,"all",previous,true) : result;
@@ -77,7 +78,7 @@ export function WeeklyScript({week,draft,current,preview,reload,edit,compare,ai}
     {ai}
     <details className={css.materialTools} open={!confirmed || !!previous}>
       <summary>{t("mcBasic")}</summary>
-      {confirmed && incomplete.test(reading.text) ? <p role="alert">{t("mcCheckOriginal")}</p> :
+      {confirmed && incomplete.test(hasSermon(reading.host) ? reading.text : reading.text.replace(sermonGreetingPlaceholder,"")) ? <p role="alert">{t("mcCheckOriginal")}</p> :
         <button type="button" className={css.hostAction} onClick={()=>changed ? compare(reading) : edit(reading)}>
           {changed ? t("mcCompare") : previous ? (ko?"현재 문구로 최신 광고 확인":"Confirm matching copy") : t("mcUseBasic")}
         </button>}

@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import { TitleHelp } from "@/components/page-help-button";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, RotateCcw, Search } from "lucide-react";
@@ -144,7 +145,7 @@ export function AuditLogPageContent({ role, initial }: { role: Role; initial?: A
             return <article className="audit-row" key={log.id}>
               <div className="person-block">
                 <strong>{Object.hasOwn(auditKo, key) ? t(key as keyof typeof auditKo) : log.action}</strong>
-                <span>{log.actorName || t("auditUnknown")} · {log.targetTable}{log.targetId && " · " + log.targetId.slice(0, 8)}</span>
+                <span>{log.actorName ? <MemberName name={log.actorName} /> : t("auditUnknown")} · {log.targetTable}{log.targetId && " · " + log.targetId.slice(0, 8)}</span>
                 {!!log.memberSummaries.length && <span>{t("auditTarget")}: {log.memberSummaries.join(", ")}</span>}
                 {meetingSummary && <span>{t("auditEvent")}: {meetingSummary}</span>}
                 {!!log.eventSummaries.length && <span>{t("auditEvent")}: {log.eventSummaries.join(", ")}</span>}

@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, Trash2, Plus } from "lucide-react";
@@ -50,7 +51,7 @@ function PrayerDetail({ entry, index, pending, leaders, onChange }: Omit<Props, 
             onChange({ ...entry, detail });
             const end = detail.split("\n").slice(0, current + 1).join("\n").length;
             requestAnimationFrame(() => { field.current?.focus(); field.current?.setSelectionRange(end, end); });
-          }}><MemberAvatar value={person.avatar} />{person.name}</button>;
+          }}><MemberAvatar value={person.avatar} /><MemberName inline name={person.name} /></button>;
       })}
     </div>}
     {leaders.length > 0 && <PrayerLeaderPicker leaders={leaders} detail={entry.detail} pending={pending}

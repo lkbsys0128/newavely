@@ -1,5 +1,5 @@
 import { introduce } from "../../agent/newavely-worship-host/scripts/reading";
-import { divider, draftFromAnnouncements, hostFields, incomplete, isItem, sameFacts, scriptIssue, updateGreeting, type Host } from "./worship-mc";
+import { divider, draftFromAnnouncements, hostFields, hasSermon, incomplete, isItem, sameFacts, scriptDraftIssue, updateGreeting, type Host } from "./worship-mc";
 import { announcementRosters } from "./worship-rosters";
 import { polishCandidates, polishSources, privacyCheck, scheduleAndLinks } from "./worship-mc-polish";
 import type { Notice } from "./worship-materials";
@@ -21,8 +21,8 @@ function preservesDetails(source:string,spoken:string) {
 
 // Every input line comes from the verified snapshot. Neither the caller's draft
 // nor the private portions of the ceremonial sections are included in the request.
-export function prepareScript(day:string,source:string,sermon:Pick<Host,"title"|"passage">,rows:Notice[]) {
-  const base=draftFromAnnouncements(rows,{...hostFields(day,sermon),source},"all","",true);
+export function prepareScript(day:string,source:string,sermon:Pick<Host,"title"|"passage"> | null | undefined,rows:Notice[],confirmed=true) {
+  const base=draftFromAnnouncements(rows,{...hostFields(day,sermon),source},"all","",confirmed);
   const {host,text}=base;
   const blocks=text.split("\n\n");
   const {notices,roster}=announcementRosters(rows,true);
@@ -37,9 +37,19 @@ export function prepareScript(day:string,source:string,sermon:Pick<Host,"title"|
     const intro=row ? introduce(row.title,row.body) : "";
     return {...item,body:item.body.slice(intro.length),mode:"notice"};
   });
+  // Pending text is less trusted than approved content. Keep all ceremonial
+  // blocks, private links, internal notes and possible personal details local.
+  const pendingPrivate = /비공개|내부\s*(?:용|메모|공유)|기밀|개별|개인|연락처|주소|기록|건강|상담|돌봄|심방|헌금자|기부자|계좌|송금|전화|https?:|www\.|@|\b(?:confidential|internal|private|address|phone|email)\b/i;
+  if (!confirmed) {
+    for (let i=items.length-1;i>=0;i--) {
+      const row=items[i];
+      if (pendingPrivate.test(row.title+"\n"+row.body)) items.splice(i,1);
+    }
+  }
   const introductions=new Map<string,string>();
   const opening=blocks.indexOf(divider);
   for (const [index,block] of blocks.entries()) {
+    if (!confirmed) break;
     if (!isItem(block) || (opening>=0 && index>=opening)) continue;
     const [heading,...lines]=block.split("\n");
     const title=heading.replace(/^\d+\. /,"");
@@ -62,8 +72,9 @@ export function prepareScript(day:string,source:string,sermon:Pick<Host,"title"|
     }
   }
   items.sort((a,b)=>Number(a.id)-Number(b.id));
-  const input:ScriptInput={day,title:host.title,passage:host.passage,items};
-  return {base,input,introductions,protectedHost};
+  const sermonReady=hasSermon(host);
+  const input:ScriptInput={day,title:sermonReady?host.title:"",passage:sermonReady?host.passage:"",items};
+  return {base,input,introductions,protectedHost,confirmed,sermonReady};
 }
 
 type Plan = ReturnType<typeof prepareScript>;
@@ -95,9 +106,9 @@ export function reviewScriptReply(plan:Plan,reply:ScriptResponse,previous?:Revie
   const original=base.text.split("\n\n");
   const protect=privacyCheck(plan.protectedHost);
   const privateSpeech=(s:string)=>protect(s.replace(/하나님|주님|예수님|성도님들?/g,""));
-  const review:Review={blocks:new Map(previous?.blocks),greeting:previous?.greeting,issues:[]};
+  const review:Review={blocks:new Map(previous?.blocks),greeting:plan.sermonReady?previous?.greeting:undefined,issues:[]};
   const greeting=reply.greeting.trim();
-  if (!review.greeting) {
+  if (plan.sermonReady && !review.greeting) {
     if (reply.warnings.length || !greeting || greeting.length>100 || !/[가-힣]/.test(greeting) ||
         /[\n"'“”‘’]|인사 나누|양옆|https?:|@|\d/.test(greeting) || invalid.test(greeting) ||
         privateSpeech(greeting) || (greeting.includes(input.title) && input.title.length>=6)) {
@@ -127,10 +138,14 @@ export function reviewScriptReply(plan:Plan,reply:ScriptResponse,previous?:Revie
 
 export function assembleScript(plan:Plan,review:Review,rows:Notice[] | undefined) {
   const {base}=plan;
-  const host={...base.host,greeting:review.greeting ?? base.host.greeting};
+  const host={...base.host,greeting:plan.sermonReady ? review.greeting ?? base.host.greeting : ""};
   const blocks=base.text.split("\n\n");
   for (const [index,block] of review.blocks) blocks[index]=block;
   const text=updateGreeting(blocks.join("\n\n"),base.host,host);
-  if (scriptIssue(host,text,rows)) return null;
+  if (plan.confirmed ? scriptDraftIssue(host,text,rows) :
+      (!text.startsWith("할렐루야!") || !text.trim() || text.length>30000 ||
+       blocks.length!==base.text.split("\n\n").length)) return null;
+  // Pending drafts deliberately retain [확인 필요] placeholders. Only the
+  // approved path can pass publication checks and attach verified names.
   return {text,host,canRetain:false,issues:review.issues};
 }

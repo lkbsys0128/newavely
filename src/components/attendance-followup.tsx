@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import { useMemo, useState } from "react";
 import { expectsAttendance } from "@/lib/member-participation";
 import { attendanceReasonCategories, buildAttendanceFollowup, completedAttendanceRange, makeAttendanceFollowupUnits, type AttendanceFollowupDetails, type AttendanceReasonFilter } from "@/lib/attendance-followup";
@@ -122,7 +123,7 @@ export function AttendanceFollowup({ members, events, groups, today, onOpenMembe
         const latest = reasons[0];
         return <li key={member.id}>
           <button type="button" onClick={() => onOpenMember(member.id, { weeks: period, start, end, eventType, reasons })} aria-haspopup="dialog">
-            <span><strong>{member.displayName}</strong> <small>{member.groupName}</small></span>
+            <span><strong><MemberName inline id={member.id} name={member.displayName} /></strong> <small>{member.groupName}</small></span>
             <span className={css.followupRate}>{present}/{total} {t("atCount")} <small>{rate}%</small></span>
           </button>
           <div className={css.followupFacts}>
