@@ -41,6 +41,20 @@ test("pending AI uses only eligible public-intended notices, no roster, internal
   assert.doesNotMatch(bad.text,/오후 5시/);
 });
 
+
+test("saved managed draft preserves source rosters privately but cannot be published as approved",()=>{
+  const managed=prepareScript(day,"draft:5:v1",sermon,rows,false,true);
+  assert.deepEqual(managed.input,plan.input);
+  const result=assembleScript(managed,reviewScriptReply(managed,reply),undefined);
+  assert.ok(result);
+  assert.match(result.text,/김가명, 이예시 형제자매님들입니다/);
+  assert.match(result.text,/박가명 형제자매님들입니다/);
+  assert.match(result.text,/목사님께서 이번 달 생일자, 새가족 분들을 위하여 기도해주시겠습니다/);
+  assert.equal(result.host.prayer,true);
+  assert.equal(publicationIssue(result.host,result.text,rows),"mcWaitReapproval");
+  assert.equal(publicationIssue({...result.host,manual:true},result.text,rows),"mcWaitReapproval");
+});
+
 test("pending AI action checks identity, draft version, shared quota and post-response changes",async()=>{
   for (const scenario of ["ok","quota","revoked","approved","newSource","newScript","noAccess","anon","wrongRevision","badSermon","noSermon","partialSermon"]) {
     let providerCalls=0,claims=0,reads=0;
@@ -61,8 +75,8 @@ test("pending AI action checks identity, draft version, shared quota and post-re
       "@/lib/sermons":{upcomingSunday:()=>day},"@/lib/prayer-meetings":{seattleDate:()=>day},
       "@/lib/worship-sources":{announcements:async()=>{throw Error("unexpected sheet read");}},
       "@/lib/bulletin-generation-server":{generateWorshipScript:async(input,_retry,stage)=>{
-        providerCalls++;assert.equal(stage,"draft");assert.deepEqual(JSON.parse(JSON.stringify(input)),JSON.parse(JSON.stringify(prepareScript(day,"draft:5:v1",week.sermonInfo,rows,false).input)));
-        assert.doesNotMatch(JSON.stringify(input),/private draft/);
+        providerCalls++;assert.equal(stage,"draft");assert.deepEqual(JSON.parse(JSON.stringify(input)),JSON.parse(JSON.stringify(prepareScript(day,"draft:5:v1",week.sermonInfo,rows,false,true).input)));
+        assert.doesNotMatch(JSON.stringify(input),/private draft|김가명|이예시|박가명|비공개|목사님 기도/);
         if(scenario==="revoked")week.editor=false;
         if(scenario==="approved")week.advertisementsConfirmed=true;
         if(scenario==="newSource")week.sourceRevision++;
@@ -74,6 +88,10 @@ test("pending AI action checks identity, draft version, shared quota and post-re
     const result=await preparePendingScript(day,"draft:5:v1","private draft",true,scenario==="wrongRevision"?2:0);
     if(["ok","noSermon","partialSermon"].includes(scenario)){
       assert.ok(result.text);assert.equal(providerCalls,1);assert.equal(claims,1);assert.equal(reads,3);
+      assert.match(result.text,/김가명, 이예시 형제자매님들입니다/);
+      assert.match(result.text,/박가명 형제자매님들입니다/);
+      assert.equal(result.host.source,"draft:5:v1");
+      assert.equal(publicationIssue(result.host,result.text,rows),"mcWaitReapproval");
       if(scenario!=="ok"){assert.ok(result.text.includes(greeting(result.host)));assert.ok(result.text.includes(reply.items[0].text));assert.equal(result.host.greeting,"");}
     }
     else {assert.ok(result.error,scenario);if(["quota","noAccess","anon","wrongRevision","badSermon"].includes(scenario))assert.equal(providerCalls,0,scenario);}

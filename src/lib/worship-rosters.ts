@@ -46,7 +46,7 @@ export const pendingRoster = "[확인 필요: 광고 명단]";
 
 // Parse this week's verified snapshot only. Names in opening announcements stay
 // in their original paragraph. Only closing lists populate the closing rituals.
-export function announcementRosters(rows: readonly Notice[], confirmed: boolean) {
+export function announcementRosters(rows: readonly Notice[], includeNames: boolean) {
   const names: Record<RosterKey,Set<string>> = {
     birthdays:new Set(), guests:new Set(), graduates:new Set(), readers:new Set(),
   };
@@ -64,7 +64,7 @@ export function announcementRosters(rows: readonly Notice[], confirmed: boolean)
       const entry=rosterLine(title,line);
       if (!entry) { if (line.trim()) body.push(line); continue; }
       keys.add(entry.key);
-      const list=confirmed ? parseNames(entry.raw) : undefined;
+      const list=includeNames ? parseNames(entry.raw) : undefined;
       if (opening) {
         body.push(list ? list.join(", ")+" 형제자매님들입니다." : pendingRoster);
       } else if (!list) invalid.add(entry.key);

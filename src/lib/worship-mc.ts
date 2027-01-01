@@ -231,12 +231,15 @@ function monthlyPrayer(rows:Notice[],host:Host,roster:Pick<Host,"birthdays"|"gue
   return host.closing && (rows.some(isPrayerCue) || !!(roster.birthdays || roster.guests || roster.graduates));
 }
 
-export function draftFromAnnouncements(rows:Notice[], host:Host, scope:Scope, previous:string, confirmed:boolean) {
-  const {notices,roster}=announcementRosters(rows,confirmed);
+export function draftFromAnnouncements(rows:Notice[], host:Host, scope:Scope, previous:string, confirmed:boolean, includeSavedDraftRoster=false) {
+  // Approval still gates publishing. Authorized editors can rehearse from the
+  // saved managed draft; a merely live, unapproved sheet keeps the old redaction.
+  const useRoster=confirmed || includeSavedDraftRoster;
+  const {notices,roster}=announcementRosters(rows,useRoster);
   // A partial opening refresh must not alter the closing text or its metadata.
-  const fields=scope==="start" ? host : {...host,range:"",prayer:confirmed && monthlyPrayer(rows,host,roster),...(host.closing ? roster :
+  const fields=scope==="start" ? host : {...host,range:"",prayer:useRoster && monthlyPrayer(rows,host,roster),...(host.closing ? roster :
     {birthdays:"",guests:"",graduates:"",readers:""})};
-  const text=composeScript(confirmed ? notices : notices.filter(row=>!isPrayerCue(row)),fields,scope,previous);
+  const text=composeScript(useRoster ? notices : notices.filter(row=>!isPrayerCue(row)),fields,scope,previous);
   const canRetain=scope==="all" && !!previous && !scriptIssue(fields,previous,rows);
   return {text,host:fields,canRetain};
 }
@@ -335,6 +338,7 @@ function manualScriptIssue(text:string) {
 }
 
 export function publicationIssue(host:Host,text:string,rows?:Notice[],locate?:(position:ScriptPosition)=>void) {
+  if (host.source.startsWith("draft:")) return "mcWaitReapproval";
   if (host.manual) return manualScriptIssue(text);
   if (rows && !matchesAnnouncementRoster(host,rows)) return "mcNames";
   return scriptIssue(host,text,rows,locate);

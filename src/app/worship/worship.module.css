@@ -560,8 +560,51 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
 .rewriteDialog::backdrop { background:rgb(0 0 0 / .46); }
 .rewriteDialog summary { cursor:pointer; margin:16px 0; color:var(--gold); }
 .hostPage .rewriteDialog .readTools {
-  position:sticky; bottom:0; justify-content:flex-end;
+  position:sticky; bottom:0; display:flex; flex-wrap:wrap; align-items:center;
+  justify-content:flex-end; gap:12px;
   margin-bottom:0; padding:12px 0; background:var(--bg);
+}
+.hostPage .rewriteDialog .readTools .hostAction { padding-inline:16px; }
+.hostPage .scriptProposalDialog {
+  padding:0; overflow:hidden;
+  max-height:min(90dvh, calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+}
+.scriptProposalDialog[open], .scriptProposalDialog .proposalComparison {
+  display:flex; flex-direction:column; min-height:0;
+}
+.scriptProposalDialog .proposalComparison { flex:1 1 auto; overflow:hidden; gap:0; }
+.proposalScroll {
+  flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain;
+  padding:clamp(16px,4vw,32px);
+  scrollbar-gutter:stable;
+}
+.proposalScroll .transcript { margin-bottom:0; }
+.proposalScroll > h2 { margin-top:0; }
+.proposalActions {
+  display:flex; flex:0 0 auto; align-items:center; justify-content:flex-end; gap:12px;
+  padding:12px clamp(16px,4vw,32px) max(12px,env(safe-area-inset-bottom));
+  border-top:1px solid var(--line); background:var(--bg);
+}
+.board .proposalActions > button {
+  display:inline-flex; justify-content:center; align-items:center; text-align:center;
+  min-height:48px; min-width:88px; padding:10px 16px; margin:0;
+  font-size:.9375rem; line-height:1.3; overflow-wrap:anywhere;
+}
+.board .proposalActions .hostAction {
+  border:1px solid var(--line); color:var(--ink);
+}
+.board .proposalActions .save {
+  background:var(--interaction-solid); color:var(--interaction-solid-ink);
+}
+.board .proposalActions .save:hover { background:var(--interaction-solid-hover); }
+.draftRosterStatus { color:var(--muted); font-size:.875rem; line-height:1.65; }
+@media(max-width:540px) {
+  .proposalActions { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.6fr); }
+  .board .proposalActions > button { min-width:0; padding-inline:8px; }
+}
+@media(max-height:500px) {
+  .proposalScroll { padding-block:12px; }
+  .proposalActions { padding-block:8px; }
 }
 .rewriteDialog .fallbackSummary { margin:16px 0; padding-block:12px; border-block:1px solid var(--line); }
 .fallbackSummary strong { display:block; font-size:.94rem; }

@@ -21,8 +21,8 @@ function preservesDetails(source:string,spoken:string) {
 
 // Every input line comes from the verified snapshot. Neither the caller's draft
 // nor the private portions of the ceremonial sections are included in the request.
-export function prepareScript(day:string,source:string,sermon:Pick<Host,"title"|"passage"> | null | undefined,rows:Notice[],confirmed=true) {
-  const base=draftFromAnnouncements(rows,{...hostFields(day,sermon),source},"all","",confirmed);
+export function prepareScript(day:string,source:string,sermon:Pick<Host,"title"|"passage"> | null | undefined,rows:Notice[],confirmed=true,includeSavedDraftRoster=false) {
+  const base=draftFromAnnouncements(rows,{...hostFields(day,sermon),source},"all","",confirmed,includeSavedDraftRoster);
   const {host,text}=base;
   const blocks=text.split("\n\n");
   const {notices,roster}=announcementRosters(rows,true);
@@ -78,7 +78,7 @@ export function prepareScript(day:string,source:string,sermon:Pick<Host,"title"|
 }
 
 type Plan = ReturnType<typeof prepareScript>;
-type Problem = "mcSourceMismatch" | "mcUnsafeLine" | "mcInvalidLine" | "mcUncertainLine" | "mcCopiedLine";
+type Problem = "mcSourceMismatch" | "mcUnsafeLine" | "mcInvalidLine" | "mcUncertainLine" | "mcCopiedLine" | "mcRosterMissing";
 export type Fallback = { index:number; reason:Problem };
 type Review = { blocks:Map<number,string>; greeting?:string; issues:Fallback[] };
 
@@ -114,7 +114,7 @@ export function finalQualityIssues(text:string):Fallback[] {
     const incompleteRoster=rosterAt>=0 && (rosterAt===0 || !lines.slice(rosterAt+1).some(line=>/축하|환영|격려|축복/.test(line)));
     if (!heading.startsWith(++number+". ") || !prefix.test(lines[0] ?? "") || incompleteRoster ||
         !spokenQuality(lines.join("\n")) || incomplete.test(lines.join("\n")))
-      if (!problems.some(problem=>problem.index===index)) problems.push({index,reason:"mcInvalidLine"});
+      if (!problems.some(problem=>problem.index===index)) problems.push({index,reason:lines.join("\n").includes("[확인 필요: 광고 명단]")?"mcRosterMissing":"mcInvalidLine"});
   }
   return problems.sort((a,b)=>a.index-b.index);
 }
@@ -186,8 +186,9 @@ export function assembleScript(plan:Plan,review:Review,rows:Notice[] | undefined
   if (plan.confirmed ? scriptDraftIssue(host,text,rows) :
       (!text.startsWith("할렐루야!") || !text.trim() || text.length>30000 ||
        blocks.length!==base.text.split("\n\n").length)) return null;
-  // Pending drafts deliberately retain [확인 필요] placeholders. Only the
-  // approved path can pass publication checks and attach verified names.
+  // Saved managed drafts may already contain exact source names for private
+  // review; unapproved live sheets and invalid rosters retain placeholders.
+  // Only the approved path can pass publication checks.
   const issues=[...review.issues];
   for (const issue of finalQualityIssues(text)) if (!issues.some(old=>old.index===issue.index)) issues.push(issue);
   return {text,host,canRetain:false,issues:issues.sort((a,b)=>a.index-b.index)};
