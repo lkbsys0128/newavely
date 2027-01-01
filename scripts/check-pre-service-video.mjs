@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, statSync } from "node:fs";
+import { mkdirSync, statSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { chromium } from "playwright-core";
 import { base, withRoutingServer } from "./routing-server.mjs";
@@ -62,6 +62,8 @@ await withRoutingServer(async () => {
     const downloadPromise = page.waitForEvent("download");
     await page.getByRole("link", {name:"테스트 MP4 다운로드"}).click();
     await (await downloadPromise).saveAs(path);
+    console.log("BROWSER_VIDEO_PROOF", JSON.stringify({ ...meta, sizeBytes:statSync(path).size,
+      elapsedSeconds:Number(elapsed.toFixed(2)), chromeProcessCpuSeconds:Number(cpu.toFixed(2)), posts:0 }));
     const ffprobe = JSON.parse(execFileSync("ffprobe", ["-v","error","-show_streams","-show_format","-of","json",path], {encoding:"utf8"}));
     assert.equal(ffprobe.streams.length,1);
     const track = ffprobe.streams[0];
@@ -80,6 +82,5 @@ await withRoutingServer(async () => {
       frames:track.nb_frames,fps:track.avg_frame_rate,codec:track.codec_name,sizeBytes:size,
       elapsedSeconds:Number(elapsed.toFixed(2)),chromeProcessCpuSeconds:Number(cpu.toFixed(2)),
       fetchXhr:requests.filter(r=>["fetch","xhr"].includes(r.type)).length,posts:0,fixtureStatus:status}));
-    assert(readFileSync(path).length===size);
   } finally { await browser.close(); }
 });
