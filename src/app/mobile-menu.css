@@ -253,7 +253,7 @@ html:has(#navigation-panel[open][data-mode="mobile"]), body:has(#navigation-pane
 #navigation-panel[open] .nav-preference { display: grid; gap: 4px; min-width: 0; }
 #navigation-panel[open] .nav-preference[aria-labelledby="nav-language-label"] { min-width: 56px; }
 #navigation-panel[open] .nav-tool-language { flex-grow: 1; }
-#navigation-panel[open] .nav-text-size { flex: 1 0 140px; grid-template-columns: minmax(0, 1fr); }
+#navigation-panel[open] .nav-text-size { flex: 1 1 238px; grid-template-columns: minmax(0, 1fr); }
 #navigation-panel[open] .nav-preference > span {
   display: block;
   margin-inline: 3px;
@@ -295,9 +295,13 @@ html:has(#navigation-panel[open][data-mode="mobile"]), body:has(#navigation-pane
 }
 
 #navigation-panel[open] .nav-preference-track .nav-tool:is([aria-pressed="true"], [data-enabled="true"]) svg { color: var(--interaction-ink); }
-#navigation-panel[open] [data-size="small"] .nav-size-sample { font-size: .75rem; }
-#navigation-panel[open] [data-size="default"] .nav-size-sample { font-size: .9375rem; }
-#navigation-panel[open] [data-size="large"] .nav-size-sample { font-size: 1.125rem; }
+/* Samples remain a compact visual size ladder even when the rest of the menu grows. */
+#navigation-panel[open] .nav-text-size-options { flex-wrap: wrap; }
+#navigation-panel[open] [data-size="small"] .nav-size-sample { font-size: 12px; }
+#navigation-panel[open] [data-size="default"] .nav-size-sample { font-size: 15px; }
+#navigation-panel[open] [data-size="large"] .nav-size-sample { font-size: 18px; }
+#navigation-panel[open] [data-size="larger"] .nav-size-sample { font-size: 23px; }
+#navigation-panel[open] [data-size="largest"] .nav-size-sample { font-size: 30px; }
 
 #navigation-panel[open] .nav-preferences [data-tooltip]::after { display: none; }
 #navigation-panel[open] .seasonal-setting-error { top: auto; bottom: calc(100% + 7px); }

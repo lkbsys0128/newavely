@@ -1,5 +1,7 @@
 "use client";
 
+import { useUnsavedDraftGuard } from "@/components/use-unsaved-draft-guard";
+
 import { PageShare } from "@/components/prayer-share";
 
 import { TitleHelp } from "@/components/page-help-button";
@@ -32,9 +34,7 @@ export function CueSheet({ initial, preview, canEditPrayer, myNames = [] }: {ini
   const [dirty,setDirty] = useState(false);
   const [saved,setSaved] = useState(false);
   const {day,current,early,team,cueSettings} = data;
-  const beforeNavigate = (event: { preventDefault: () => void }) => {
-    if (dirty && !window.confirm(t("wwDiscard"))) event.preventDefault();
-  };
+  useUnsavedDraftGuard(dirty, t("wwDiscard"));
   useEffect(()=>{
     if (preview || editing || day < current || data.shared) return;
     let disposed = false;
@@ -81,17 +81,17 @@ export function CueSheet({ initial, preview, canEditPrayer, myNames = [] }: {ini
   }).format(new Date(day));
   return <section data-pwa-managed data-pwa-blocked={!!editing || dirty} className={`${board.board} ${css.sheet}`} lang={locale}>
     <nav className={board.workspaceNav}>
-      <Link href={worshipHref(data.shared ? {} : {team},data.shared ? undefined : day,preview)} prefetch={false} onNavigate={beforeNavigate}><ArrowLeft size={16} aria-hidden />
+      <Link href={worshipHref(data.shared ? {} : {team},data.shared ? undefined : day,preview)} prefetch={false}><ArrowLeft size={16} aria-hidden />
         {t(team && !data.shared ? worshipTeams[team].title : "wwBackToBoard")}</Link>
-      {day!==current && <Link prefetch={false} href={cueHref(current,preview)} onNavigate={beforeNavigate}>{t("wwCurrent")}</Link>}
+      {day!==current && <Link prefetch={false} href={cueHref(current,preview)}>{t("wwCurrent")}</Link>}
     </nav>
     <div data-help-row className={board.workspaceHeader}>
       <h1>{t("cueTitle")}<TitleHelp /></h1>
       <div className={board.date}>
-        {!data.shared && isSunday(previous) && <Link className={board.icon} href={cueHref(previous,preview)} aria-label={t("wwPrevious")} prefetch={false} onNavigate={beforeNavigate}><ChevronLeft size={18}/></Link>}
+        {!data.shared && isSunday(previous) && <Link className={board.icon} href={cueHref(previous,preview)} aria-label={t("wwPrevious")} prefetch={false}><ChevronLeft size={18}/></Link>}
         <time dateTime={day}>{date}</time>
         {!data.shared && (next<=current || (early && next===shiftWeek(current,1))) && isSunday(next)
-          ? <Link className={board.icon} href={cueHref(next,preview)} aria-label={t("wwNext")} prefetch={false} onNavigate={beforeNavigate}><ChevronRight size={18}/></Link>
+          ? <Link className={board.icon} href={cueHref(next,preview)} aria-label={t("wwNext")} prefetch={false}><ChevronRight size={18}/></Link>
           : <span className={board.icon}/>}
       </div>
     </div>

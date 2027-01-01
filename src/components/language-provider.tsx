@@ -14,6 +14,7 @@ export function LanguageProvider({ initialLocale, children }: { initialLocale: L
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, []);
+  useEffect(() => { document.documentElement.lang = locale; }, [locale]);
   function change(next: Locale) {
     setLocale(next);
     document.cookie = `${localeCookie}=${next}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;

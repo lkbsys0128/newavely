@@ -577,6 +577,14 @@ Sections 1-16 preserve the adopted source guide. This section records how it map
 - Mobile tab swipes require a deliberate horizontal gesture, do not wrap, and never replace the visible tab buttons. Inputs, links, drag handles, nested tab surfaces, horizontal scrollers, text selection, multi-touch and browser-edge gestures are excluded. Use `data-no-tab-swipe` for additional custom interactive surfaces. Keep save bars outside section motion and do not key-remount forms on tab changes.
 - Calendar date buttons opt in with `data-tab-swipe`: a horizontal drag navigates tabs, while an ordinary tap still selects the date. Only the synthetic click following a drag is suppressed; the next tap or keyboard activation must work immediately. Role experience uses a compact, wrapping top toolbar with a persistent return action, never a replacement for the production navigation.
 
+### Accessible reading and editing
+
+- Preserve the Quiet Wave reading hierarchy at every text size. Keep the existing three choices and offer 150% and 200% root text scaling; use rem typography, wrapping layout and narrow-screen stacking rather than shrinking text or clipping essential labels. Keep short numeric dates together.
+- Aim for at least 44 × 44 CSS pixels for primary interactive targets, including compact select and disclosure controls. Maintain visible focus and semantic labels.
+- Set the document language to the selected UI locale on the server and when switching languages. Mark clearly Korean authored content separately, rather than pronouncing untranslated content as English.
+- Unsaved editors use the shared draft-navigation guard for internal links, browser history and reload/close. Do not store private drafts for this guard. In-place tabs, same-page anchors and explicit editor save/discard actions retain their own behavior.
+- Apple HIG is a design reference for the web/PWA, not a claim of native Dynamic Type or VoiceOver certification.
+
 ### Required regression checks
 
 Use `npm run typecheck`, `npm test`, scoped ESLint (or `npm run lint:changed` after commit), and `npm run build`. `test/quiet-wave.test.mjs` checks date boundaries, public-only projection, empty/error states, signatures and document ownership. `test/christmas-theme.test.mjs` retains seasonal timing, settings, assets, motion and contrast coverage.

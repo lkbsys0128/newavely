@@ -1,5 +1,7 @@
 "use client";
 
+import { useUnsavedDraftGuard } from "./use-unsaved-draft-guard";
+
 import { actionNotice } from "@/lib/interface-messages";
 
 
@@ -10,7 +12,7 @@ import { PageViews, PageView } from "./page-views";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { Plus, Pencil, Sparkles, RefreshCw, Save, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { prayerShareText } from "@/lib/content-share-text";
 import { PrayerShare } from "@/components/prayer-share";
@@ -59,19 +61,7 @@ export function PrayerMeetingPage({ meeting, shareLatest = false, viewer, isAdmi
   } : undefined;
   const replacement = generationDraft ? regeneration?.target : undefined;
   const editorActive = editing || creating || regenerating;
-  const leaveMessage = t("uiLeave");
-  useEffect(() => {
-    const warn = (event: BeforeUnloadEvent) => { if (editing && dirty) event.preventDefault(); };
-    const warnNavigation = (event: MouseEvent) => {
-      const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
-      if (editing && dirty && anchor && !window.confirm(leaveMessage)) {
-        event.preventDefault(); event.stopPropagation();
-      }
-    };
-    window.addEventListener("beforeunload", warn);
-    document.addEventListener("click", warnNavigation, true);
-    return () => { window.removeEventListener("beforeunload", warn); document.removeEventListener("click", warnNavigation, true); };
-  }, [editing, dirty, leaveMessage]);
+  useUnsavedDraftGuard(editorActive && (dirty || pending), t("uiLeave"));
   function cancel() {
     if (dirty && !window.confirm(t("uiDiscard"))) return;
     setDirty(false);
