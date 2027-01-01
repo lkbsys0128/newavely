@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
-import { applyScriptGreeting, greetingTarget, sameGreetingAds } from "@/lib/worship-greeting";
+import { applyScriptGreeting, greetingTarget, rebaseScriptGreeting, sameGreetingAds } from "@/lib/worship-greeting";
 import { hasSermon, type Host } from "@/lib/worship-mc";
 import type { Week } from "@/lib/weekly-worship";
 import { regenerateScriptGreeting } from "./script-greeting";
@@ -19,7 +19,10 @@ export function GreetingWriter({week,text,host,preview,busy,setBusy,apply}:{
   const {t}=useLanguage();
   const [message,setMessage]=useState<MessageKey>();
   const [writing,setWriting]=useState(false);
-  const [proposal,setProposal]=useState<Proposal>();
+  const [proposal,setProposal]=useState<{value:Proposal;request:{week:Week;host:Host}}>();
+  const rebased=proposal && rebaseScriptGreeting(proposal.value,proposal.request,{week,host,text});
+  const mounted=useRef(true);
+  useEffect(()=>{mounted.current=true;return ()=>{mounted.current=false;};},[]);
   const modal=useRef<HTMLDialogElement>(null);
   const running=useRef(false);
   useEffect(()=>{if (proposal) modal.current?.showModal();},[proposal]);
@@ -29,15 +32,16 @@ export function GreetingWriter({week,text,host,preview,busy,setBusy,apply}:{
     setMessage(undefined);
     if (preview) {
       const value=applyScriptGreeting(week,text,host,"우리의 작은 섬김으로 이웃을 비춰요!",sameGreetingAds(week,host));
-      if (value) setProposal(value);
+      if (value) setProposal({value,request:{week,host}});
       else setMessage(hasSermon(week.sermonInfo)?"mcGreetingTarget":"mcMissing");
       return;
     }
     running.current=true;setWriting(true);setBusy(true);
     try {
       const result=await regenerateScriptGreeting({day:week.day,revision:week.tasks.script?.revision ?? 0,text,host});
+      if (!mounted.current) return;
       if ("error" in result && result.error) setMessage(result.error);
-      else if ("text" in result && result.text) setProposal(result as Proposal);
+      else if ("text" in result && result.text) setProposal({value:result as Proposal,request:{week,host}});
     } catch {setMessage("mcAiFailed");}
     finally {running.current=false;setWriting(false);setBusy(false);}
   }
@@ -47,7 +51,7 @@ export function GreetingWriter({week,text,host,preview,busy,setBusy,apply}:{
       <strong>{t("mcGreetingOnlyTitle")}</strong>
       <p>{t(hasSermon(week.sermonInfo)?"mcGreetingOnlyHint":"mcGreetingOnlyWaiting")}</p>
     </div>
-    <button type="button" className={css.hostAction} disabled={busy} onClick={generate}>
+    <button type="button" className={css.hostAction} disabled={busy || !greetingTarget(text)} onClick={generate}>
       <Sparkles size={16} aria-hidden/>{t(writing?"mcWriting":"mcGreetingOnly")}
     </button>
     {message && <p role="alert" className={css.feedback}>{t(message)}</p>}
@@ -56,14 +60,16 @@ export function GreetingWriter({week,text,host,preview,busy,setBusy,apply}:{
       <h2>{t("mcGreetingOnlyTitle")}</h2>
       <p>{t("mcGreetingOnlyHint")}</p>
       <div className={css.greetingComparison}>
-        <div><small>{t("mcPrevious")}</small><p lang="ko">{proposal.before}</p></div>
-        <div><small>{t("mcGreetingNew")}</small><p lang="ko">{proposal.after}</p></div>
+        <div><small>{t("mcPrevious")}</small><p lang="ko">{proposal.value.before}</p></div>
+        <div><small>{t("mcGreetingNew")}</small><p lang="ko">{proposal.value.after}</p></div>
       </div>
-      {proposal.needsAdsReview && <p role="status" className={css.feedback}>{t("mcGreetingAdsReview")}</p>}
+      {proposal.value.needsAdsReview && <p role="status" className={css.feedback}>{t("mcGreetingAdsReview")}</p>}
+      {!rebased && <p role="alert" className={css.feedback}>{t("mcGreetingConflict")}</p>}
       <div className={css.readTools}>
         <button type="button" className={css.hostAction} onClick={()=>modal.current?.close()}>{t("wwCancel")}</button>
-        <button type="button" className={css.save} onClick={()=>{
-          modal.current?.close();setProposal(undefined);apply(proposal);
+        <button type="button" className={css.save} disabled={!rebased || busy} onClick={()=>{
+          if (!rebased) return;
+          modal.current?.close();setProposal(undefined);apply(rebased);
         }}>{t("mcGreetingApply")}</button>
       </div>
     </dialog>}

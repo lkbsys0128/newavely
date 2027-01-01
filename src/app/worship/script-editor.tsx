@@ -117,9 +117,9 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
   const writer=editable && week.canImport && canPrepareScript(week) && <ScriptWriter dirty={!clean} onOverwrite={onOverwrite} sample={sample}
     week={week} preview={rows} busy={busy} setBusy={setBusy} previous={text} stale={stale}
     apply={(next,value,fields)=>{refreshBasis(next);edit(value,fields);setEditing(false);}}/>;
-  const greetingWriter=editable && week.canImport && canPrepareScript(week) && greetingTarget(text) &&
+  const greetingWriter=editable && week.canImport && canPrepareScript(week) && (editing || greetingTarget(text)) &&
     <GreetingWriter week={week} text={text} host={host} preview={!!preview} busy={busy} setBusy={setBusy}
-      apply={value=>{refreshBasis(value.week);edit(value.text,value.host);setEditing(false);}}/>;
+      apply={value=>{refreshBasis(value.week);edit(value.text,value.host);}}/>;
   const refreshNeeded=error && ["wwChanged","wwCheckAds","wwSheetChanged","wwConflict"].includes(error);
   const message=manualReview && rosterMismatch && !issue && (!error || error==="mcNames")
     ? editing?"mcReviewNames":"mcEditNames" : error || issue;
@@ -138,7 +138,7 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
       reload={canDraftFromSheet(week) || materials?.managedAds?reload:sync}
       edit={reading=>edit(reading.text,reading.host)} compare={setProposal}/>
     {feedback}
-    {editable && <button type="button" className={css.hostAction} onClick={begin}>
+    {editable && <button type="button" className={css.hostAction} disabled={busy} onClick={begin}>
       {t(text?"mcEditAgain":"mcManualStart")}
     </button>}
     {text && <details className={css.materialTools}>
@@ -149,8 +149,8 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
   if (editing) return <div className={css.hostEditor} ref={top} tabIndex={-1}>
     <div className={css.hostToolbar}>
       <span>{t("mcEdit")}</span>
-      <button type="button" className={css.hostAction} onClick={cancel}>{t("mcCancelEdit")}</button>
-      <button type="button" className={approved?css.hostAction:css.save} disabled={clean || empty || text.length>30000}
+      <button type="button" className={css.hostAction} disabled={busy} onClick={cancel}>{t("mcCancelEdit")}</button>
+      <button type="button" className={approved?css.hostAction:css.save} disabled={busy || clean || empty || text.length>30000}
         onClick={save}>{t("mcSave")}</button>
       {publishButton}
     </div>
@@ -182,8 +182,8 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
       </div>
       <div className={css.scriptDocumentActions}>
       {approved && <CopyScript text={text}/>}
-      <button type="button" className={css.hostAction} onClick={begin}><FilePenLine size={16} aria-hidden/>{t("mcEdit")}</button>
-      {!clean && <button type="button" className={ready?css.hostAction:css.save} onClick={save}><Save size={16} aria-hidden/>{t("mcSave")}</button>}
+      <button type="button" className={css.hostAction} disabled={busy} onClick={begin}><FilePenLine size={16} aria-hidden/>{t("mcEdit")}</button>
+      {!clean && <button type="button" className={ready?css.hostAction:css.save} disabled={busy} onClick={save}><Save size={16} aria-hidden/>{t("mcSave")}</button>}
       {publishButton}
       </div>
     </div>
@@ -205,7 +205,7 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
       {versions?.map(v=><details key={v.revision}>
         <summary>v{v.revision} · {v.who} · {new Date(v.at).toLocaleString(locale === "ko" ? "ko-KR" : "en-US", { timeZone: "America/Los_Angeles", hour12: true })} PT {v.state==="done" && t("wwPublished")}</summary>
         <p lang="ko">{v.script}</p>
-        <button type="button" className={css.hostAction} onClick={()=>{
+        <button type="button" className={css.hostAction} disabled={busy} onClick={()=>{
           if (window.confirm(t("mcRestoreAsk"))) edit(v.script ?? "",v.host ?? hostFields(day,sermonInfo));
         }}>{t("mcRestore")}</button>
       </details>)}

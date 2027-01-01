@@ -2176,7 +2176,7 @@ function NewFamilyApplicantDetails({ applicant, expectedGroup }: { applicant: Ne
   );
 }
 
-export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }: Pick<AppDataProps, "user" | "newFamilyApplicants"> & { groups: Pick<Group, "id" | "name">[] }) {
+export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], graduationFixture = false }: Pick<AppDataProps, "user" | "newFamilyApplicants"> & { groups: Pick<Group, "id" | "name">[]; graduationFixture?: boolean }) {
   const { t, locale } = useLanguage();
   const canReadNewFamily = hasPermission(user.role, "new-family:read") || Boolean(user.individualAccess?.includes("newFamily"));
   const canManageNewFamily = hasPermission(user.role, "new-family:write") || Boolean(user.individualAccess?.includes("newFamily"));
@@ -2285,7 +2285,7 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
         { id: "new-family-sync", label: "viewSync", navigation: false },
       ]}>
 
-      {canManageNewFamily && <PageView view="new-family-graduates" activeOnly><NewFamilyGraduates applicants={newFamilyApplicants} /></PageView>}
+      {canManageNewFamily && <PageView view="new-family-graduates" activeOnly retainAfterVisit><NewFamilyGraduates applicants={newFamilyApplicants} fixture={graduationFixture} /></PageView>}
       <PageView view="new-family-insights">
       <section className="new-family-metrics" aria-label="새가족 신청 요약">
         <article className="metric-card">

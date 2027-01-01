@@ -295,6 +295,39 @@ async function checkWorkspaceTabs(page) {
   }
 }
 
+async function checkGraduationDraft(page) {
+  const path = "/design-preview?view=new-family&state=graduation-draft";
+  const tabs = page.locator(".page-view-tabs");
+  const grad = tabs.getByRole("button",{name:/이번달 수료자|Monthly graduates/});
+  const stats = tabs.getByRole("button",{name:/^통계$|^Statistics$/});
+  const roster = tabs.getByRole("button",{name:/전체 새가족 명단|All newcomers/});
+  await visit(page,path,".page-view-tabs");
+  assert.equal(await page.locator("#monthly-graduates-title").count(),0,"No eager graduation read");
+  await grad.click();
+  const panel = page.locator("section[aria-labelledby=monthly-graduates-title]");
+  const month = panel.locator("input[type=month]");
+  const initialMonth = await month.inputValue();
+  const add = panel.getByRole("button",{name:/^(추가|Add) 가상 새가족/});
+  const save = panel.getByRole("button",{name:/명단 저장|Save list/});
+  for (let i=0;i<3;i++) await add.first().click();
+  assert.equal(await panel.getByText(/3 명 · 저장되지 않은 변경|3 people · Unsaved changes/).count(),1);
+  await save.click();
+  await panel.getByRole("alert").waitFor();
+  await stats.click();
+  await roster.click();
+  await grad.click();
+  assert.equal(await month.inputValue(),initialMonth);
+  assert.equal(await panel.getByText(/3 명 · 저장되지 않은 변경|3 people · Unsaved changes/).count(),1);
+  await page.goBack();
+  await tabs.locator('button[aria-pressed="true"]').filter({hasText:/전체 새가족 명단|All newcomers/}).waitFor();
+  await page.goForward();
+  await panel.getByRole("alert").waitFor();
+  assert.equal(await panel.getByText(/3 명 · 저장되지 않은 변경|3 people · Unsaved changes/).count(),1);
+  await save.click();
+  await panel.getByText(/수료자 명단을 저장했습니다|Graduation list saved/).waitFor();
+  assert.equal(await panel.getAttribute("data-pwa-blocked"),"false");
+}
+
 async function checkAttendanceDeleteVisibility(page) {
   const path = "/design-preview?view=attendance&eventId=worship-0";
   const menu = page.locator("#attendance-checklist summary").filter({ hasText: /회차 관리|Manage sessions/ });
@@ -414,6 +447,19 @@ async function checkSlideDrag(page) {
     await page.mouse.up();
   }
   await check(17, 9);
+  assert.equal(await studio.locator('[data-pwa-blocked="true"]').count(),1);
+  await studio.getByText(/저장하지 않은 작업이 있습니다|Unsaved work/).waitFor();
+  const scenarios=page.locator("aside details").filter({has:page.getByRole("navigation",{name:"Preview scenarios",includeHidden:true})});
+  await scenarios.locator("summary").click();
+  const exit=page.locator('nav[aria-label="Preview scenarios"] a[href="/worship/preview/announcements"]');
+  let warned=false;
+  page.once("dialog",async dialog=>{warned=true;await dialog.dismiss();});
+  await exit.click();
+  assert.ok(warned,"Dirty studio must warn before leaving");
+  assert.equal(await studio.locator('[data-pwa-blocked="true"]').count(),1);
+  page.once("dialog",dialog=>dialog.accept());
+  await exit.click();
+  await page.waitForURL(base+"/worship/preview/announcements");
 }
 
 // Hit-test both edges. A visible bounding box can still sit under the header or dock.
@@ -1090,6 +1136,7 @@ await withRoutingServer(async () => {
         await checkMediaLoading(page, mobile);
         if (mobile) await checkDock(page);
         await checkWorkspaceTabs(page);
+        await checkGraduationDraft(page);
         await checkMyCues(page);
         await checkCueDraftPreview(page, mobile);
         await checkSavedRosterProposal(page, mobile);

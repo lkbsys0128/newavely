@@ -12,9 +12,10 @@ type Props = {
   serialize: () => string;
   onOpen: (file: File) => Promise<void>;
   onStatus: (message: string) => void;
+  onSaved: () => void;
 };
 
-export function TeamArchive({ day, revision, disabled, approved, onBusy, serialize, onOpen, onStatus }: Props) {
+export function TeamArchive({ day, revision, disabled, approved, onBusy, serialize, onOpen, onStatus, onSaved }: Props) {
   const { locale, t } = useLanguage();
   const ko = locale === "ko";
   const [copies, setCopies] = useState<TeamCopy[]>();
@@ -67,6 +68,7 @@ export function TeamArchive({ day, revision, disabled, approved, onBusy, seriali
       if (result.status !== "ok") return failure(result.status);
       setCopies(result.value);
       if (uploaded && !result.value.some(copy => copy.file === uploaded)) throw Error("unconfirmed");
+      if (uploaded) onSaved();
       onStatus(uploaded ? (ko ? "팀 보관함에 새 버전으로 저장했습니다." : "Saved a new team copy.") : "");
     } catch {
       if (action === "save") onStatus(ko ? "저장 여부를 확인하지 못했습니다. 목록을 새로고침하세요." : "Could not confirm the save. Refresh the list.");
