@@ -346,7 +346,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
   return (
     <main className="main-content">
       <Preview
-        user={{ id: "design-preview", name: "미리보기", email: "preview@example.com", role: "admin" }}
+        user={{ id: "design-preview", name: view === "new-family" ? "Alex" : "미리보기", email: "preview@example.com", role: "admin" }}
         members={sampleMembers}
         groups={sampleGroups}
         attendanceEvents={[]}
@@ -356,7 +356,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
           updatedAt: "2026-06-29T06:30:00Z",
         }] : state === "recent-notes" ? sampleCommunityNotes : []}
         newFamilyApplicants={view === "new-family" ? [{
-          id: "preview-applicant", sourceRowNumber: 2, submittedAt: "2026-12-06T00:00:00Z", name: "테스트 새가족",
+          id: "preview-applicant", sourceRowNumber: 2, submittedAt: "2026-12-06T00:00:00Z", name: "Jamie",
           email: "preview@example.test", phone: "", groupInterest: "청년부", expectedGroup: "", memo: "모바일 화면 검증용 가상 항목",
           status: "new", sourceData: {}, convertedMemberId: null, convertedAt: null,
           lastSyncedAt: "2026-12-10T00:00:00Z", createdAt: "2026-12-06T00:00:00Z", updatedAt: "2026-12-10T00:00:00Z",

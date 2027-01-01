@@ -14,9 +14,9 @@ export function StudioDemo({ abstract = false }: { abstract?: boolean }) {
       "Try 150 designs. Explore magazine covers 101–150 or compare detail on 001–084. AI, saving and export are available in the team studio."}</p>
     <ApprovedSlides day="2027-01-03" demo={abstract ? "abstract" : true} initiallyOpen revision={1} confirmed={false}
       refreshing={false} refresh={()=>{}} rows={[
-        {phase:"start",category:"",url:"",title:"겨울 수련회",body:"1월 22일 금요일 저녁 7시\n함께 말씀을 나누고 기도해요."},
-        {phase:"end",category:"",url:"https://example.org/",title:"예배운영팀 모집",body:"음향과 카메라로 함께 섬길 분을 기다립니다.\nQR로 신청해 주세요."},
-        {phase:"end",category:"",url:"",title:"새해 첫 순모임",body:"예배 후 본당에서 만나요.\n새로운 순원과 함께 새해의 기도 제목을 나눠요."},
+        {phase:"start",category:"",url:"",title:ko ? "겨울 수련회" : "Winter retreat",body:ko ? "1월 22일 금요일 저녁 7시\n함께 말씀을 나누고 기도해요." : "Friday, January 22 at 7 PM\nJoin us for Scripture and prayer."},
+        {phase:"end",category:"",url:"https://example.org/",title:ko ? "예배운영팀 모집" : "Worship team volunteers",body:ko ? "음향과 카메라로 함께 섬길 분을 기다립니다.\nQR로 신청해 주세요." : "Help with sound and cameras.\nScan the code to sign up."},
+        {phase:"end",category:"",url:"",title:ko ? "새해 첫 순모임과 새가족 환영 모임 안내" : "New Year small groups and newcomer welcome gathering",body:ko ? "예배 후 본당에서 만나요.\n새로운 순원과 함께 새해의 기도 제목을 나눠요." : "Meet in the sanctuary after worship.\nShare prayer requests with your new group."},
       ]}/>
   </div></main>;
 }

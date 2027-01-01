@@ -56,3 +56,16 @@
   }
 }
 :root[data-keyboard] .main-content .prayer-editor .prayer-save-bar { position:static; }
+
+.new-family-stage-hint { display:none; }
+@media (max-width:600px) {
+  .p1-new-family-controls .new-family-filter-panel { padding-bottom:0; }
+  .new-family-stage-hint {
+    display:flex;
+    align-items:center;
+    gap:6px;
+    color:var(--muted);
+    font-size:var(--ui-meta-size);
+    line-height:1.55;
+  }
+}

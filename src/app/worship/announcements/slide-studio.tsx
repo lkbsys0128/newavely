@@ -4,6 +4,8 @@ import media from "@/components/media-image.module.css";
 import "./slide-fonts.module.css";
 
 import { useEffect, useRef, useState } from "react";
+import { ChevronDown, Check } from "lucide-react";
+import { EditorCloseButton } from "@/components/editor-close-button";
 import { QRCodeSVG } from "qrcode.react";
 import { ArtPicker } from "./art-picker";
 import { ArtworkProof } from "./artwork-proof";
@@ -103,6 +105,7 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
   const [undo,setUndo] = useState<{index:number;slide:Slide}>();
   const [position, setPosition] = useState(0);
   const [enlarged,setEnlarged] = useState(false);
+  const picker = useRef<HTMLDialogElement>(null);
   const enlargeDialog=useRef<HTMLDialogElement>(null);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
@@ -330,6 +333,24 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
     }
   }
 
+  const selectLabel = ko ? "광고 선택" : "Select announcement";
+  const reviewedLabel = ko ? "검토 완료" : "Reviewed";
+  const phaseLabel = (slide: Slide) => slide.phase === "start"
+    ? (ko ? "시작" : "Opening") : (ko ? "예배 후" : "Closing");
+  const slideOptions = slides.map((slide, i) => (
+    <button key={i} type="button" aria-pressed={i === position} onClick={() => {
+      setPosition(i);
+      setStatus("");
+      picker.current?.close();
+    }}>
+      <span>
+        <small>{i + 1} · {phaseLabel(slide)}</small>
+        {original[i].title}
+      </span>
+      {slide.checked && <Check size={18} role="img" aria-label={reviewedLabel} />}
+    </button>
+  ));
+
   return <div className={css.studio} data-pwa-managed data-pwa-blocked={dirty || busy || staging}>
     <div hidden ref={codes}>
       {slides.map((s,i) => s.url && <span key={i} data-qr={i}>
@@ -362,19 +383,30 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
     </div>
     <fieldset disabled={locked} className={css.controls}>
       <legend>{ko ? "슬라이드 편집" : "Edit slides"}</legend>
-      <div className={css.slidePicker}><select aria-label={ko ? "광고 선택" : "Select announcement"} value={position}
-        onChange={e => { setPosition(Number(e.target.value)); setStatus(""); }}>
-        {slides.map((s,i) => <option key={i} value={i}>
-          {i+1} / {slides.length} · {s.phase==="start" ? (ko?"시작":"Opening") : (ko?"예배 후":"Closing")} · {original[i].title}{s.checked && " ✓"}
-        </option>)}
-      </select>
-      <div className={css.slideSummary} role="status">
-        <strong>{current.checked ? (ko ? "검토 완료" : "Reviewed") : t("slideCheck")}</strong>
-        <span>{source.title}</span>
+      <div className={css.slidePicker}>
+        <button type="button" className={css.slideTrigger} aria-haspopup="dialog" onClick={() => {
+          picker.current?.showModal();
+          picker.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+        }}>
+          <span>
+            <small><span className={css.srOnly}>{selectLabel} · </span>{position + 1} / {slides.length} · {phaseLabel(current)}</small>
+            {source.title}
+          </span>
+          <ChevronDown size={18} aria-hidden="true" />
+        </button>
+        <div className={css.slideSummary} role="status">
+          <strong>{current.checked ? reviewedLabel : t("slideCheck")}</strong>
+          <span className={css.srOnly}>{source.title}</span>
+        </div>
+        <dialog ref={picker} className={css.slideDialog} aria-label={selectLabel}>
+          <div className={css.dialogHeading}>
+            <strong>{selectLabel}</strong>
+            <EditorCloseButton onClick={() => picker.current?.close()} />
+          </div>
+          <div className={css.slideList}>{slideOptions}</div>
+        </dialog>
+        <nav className={css.slideList} aria-label={t("uiStudioSlideList")}>{slideOptions}</nav>
       </div>
-      <nav className={css.slideList} aria-label={t("uiStudioSlideList")}>{slides.map((slide,i)=><button key={i} type="button" aria-pressed={i===position} onClick={()=>{setPosition(i);setStatus("");}}>
-        <span>{i+1}.</span><span>{original[i].title}</span>{slide.checked && <span aria-label={ko ? "검토 완료" : "Reviewed"}>✓</span>}
-      </button>)}</nav></div>
       <div className={css.preview}>
         <div className={css.image + " " + media.surface} data-media={fault === "load" ? "failed" : painted?.position === position ? "ready" : "pending"}>
           <canvas className={media.reveal} ref={preview} tabIndex={-1} width={1920} height={1080}
