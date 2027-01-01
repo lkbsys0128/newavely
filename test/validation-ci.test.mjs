@@ -48,6 +48,7 @@ test("validation workflow is credential-free, pinned and separate from deploymen
     assert.ok(workflow.includes(`run: ${command}`));
   }
   assert.equal(readFileSync(new URL("../.node-version", import.meta.url), "utf8").trim(), "24.23.0");
+  assert.match(workflow, /run: node_modules\/\.bin\/playwright-core install --with-deps webkit[\s\S]*run: npm run test:webkit/);
 });
 
 test("PR migration and lint checks follow the tested main parent without trusting a different head", () => {
