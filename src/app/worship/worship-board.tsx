@@ -1,5 +1,7 @@
 "use client";
 
+import { useUnsavedDraftGuard } from "@/components/use-unsaved-draft-guard";
+
 import { MemberNames } from "@/components/member-name";
 import { useAnnouncementUpdate } from "./announcement-updates";
 import { PageShare } from "@/components/prayer-share";
@@ -9,7 +11,7 @@ import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleDashed, Clock3, Music2, Megaphone, Presentation, GalleryHorizontalEnd, Newspaper, ListMusic, RefreshCw, ExternalLink, CloudDownload, ScanSearch } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Clock3, Music2, Megaphone, Presentation, GalleryHorizontalEnd, Newspaper, ListMusic, RefreshCw, ExternalLink, CloudDownload, ScanSearch } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import { isSunday, labels, recentSteps, shiftWeek, stateLabels, steps,
@@ -20,6 +22,7 @@ import { announcementWorkspaceHref } from "@/lib/announcements";
 import { cueHref, tasksForWorshipView, worshipHref, worshipSermonHref, worshipTaskView, worshipTeamIds, worshipTeams,
   type WorshipPreviewParams, type WorshipTeam, type WorshipView } from "@/lib/worship-workspaces";
 import { WorshipTaskStatusForm } from "./worship-task-status-form";
+import { TaskSegments, TaskStatus } from "./task-progress";
 import { WorshipOverview, WorshipTeamShortcuts } from "./worship-overview";
 import { readWorshipTeamWeek, refreshWorshipWeek, setNextWorshipOpen, worshipAction } from "./actions";
 import { publicationIssue, type ScriptPosition } from "@/lib/worship-mc";
@@ -42,7 +45,6 @@ import type { PrayerAssignment } from "./prayer-actions";
 import { DutyManager } from "./duty-manager";
 
 const serviceIcons: Partial<Record<Step, typeof Megaphone>> = { ads: Megaphone, sermonSlides: Presentation, adSlides: GalleryHorizontalEnd, bulletin: Newspaper };
-const symbols = { done:CircleCheck, todo:Circle, working:CircleDashed, review:Clock3 };
 
 function fields(task?:Task):Update {
   return {state:task?.state ?? "todo", assignee:task?.assignee ?? "", note:task?.note ?? "", script:task?.script, host:task?.host};
@@ -83,7 +85,6 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
   const taskButtons = useRef<Partial<Record<Step, HTMLButtonElement | null>>>({});
   const router = useRouter();
   const scopedTeam = permittedTeams ? team : undefined;
-  const availableTeams = (permittedTeams ?? worshipTeamIds).filter(id => tasksForWorshipView(id).length > 0);
   const service = team === "service";
   const teamMasthead = service || team === "music";
   const allowAdsLink = canOpenAds || !!preview;
@@ -107,6 +108,11 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
   const [error,setError]=useState<MessageKey>();
   const { day, tasks } = week;
   const editor = week.editor && day >= current;
+  const availableTeams = (permittedTeams ?? week.overviewTeams ?? worshipTeamIds).filter(id => tasksForWorshipView(id).length > 0);
+  const assigned = (key: Step) => day >= current && !!week.editableSteps?.includes(key);
+  const scriptEditor = editor || assigned("script");
+  const editingStep = editor || (!!open && assigned(open));
+  const limitedDates = !!week.overviewTeams && !availableTeams.length && !canOpenAds;
   const canEditSetlist = team === "music" && musicPlan?.editable === true;
   const dashboard = !team && !task;
   const showPrayer = prayer && (dashboard || service) && day >= current && week.canBulletin && week.basis?.bulletin;
@@ -116,7 +122,8 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
   const scriptClean = hostPage && JSON.stringify(draft) === JSON.stringify(fields(script));
   const finalScript = hostPage && !needsReview(week, "script") && adsConfirmed(week) ? script?.published : undefined;
   const teamTasks = team ? tasksForWorshipView(team) : [];
-  const shownTasks = team ? teamTasks.filter(key => key !== "music" || !musicPlan) : task ? [task] : [];
+  const shownTasks = team ? teamTasks.filter(key => (key !== "music" || !musicPlan) &&
+    (!week.overviewTeams || week.overviewTeams.includes(team) || week.dutySteps?.includes(key))) : task ? [task] : [];
   const done = steps.filter(key => worshipTaskProgress(week, key) === "done").length;
   const { materials, checked } = week;
   const showSheetIssue = (dashboard || service) && materials?.sheetIssue;
@@ -227,7 +234,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
         }
         setWeek(result.week);
         // A published script can become stale while this page is open.
-        if (task==="script" && result.week.editor &&
+        if (task==="script" && (result.week.editor || result.week.editableSteps?.includes("script")) &&
             (needsReview(result.week,"script") || !result.week.tasks.script?.published || !adsConfirmed(result.week))) {
           setDraft(taskFields(result.week,"script"));
           setOpen("script");
@@ -261,12 +268,14 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
     timeZone:"America/Los_Angeles",month:"numeric",day:"numeric",hour:"numeric", hour12: true,minute:"2-digit",
   }).format(new Date(task.at));
 
+  const taskDirty = !!open && editingStep && JSON.stringify(draft) !== JSON.stringify(taskFields(week, open));
+  useUnsavedDraftGuard(prayerDirty || musicDirty || taskDirty, t("wwDiscard"));
   function canLeave(navigating = true) {
-    const dirty = (navigating && prayerDirty) || musicDirty || (!!open && editor && JSON.stringify(draft) !== JSON.stringify(taskFields(week, open)));
-    return !dirty || window.confirm(t("wwDiscard"));
+    return !(taskDirty || musicDirty || (navigating && prayerDirty)) || window.confirm(t("wwDiscard"));
   }
+  // The shared capture guard handles dirty navigation, so links only check busy state.
   function beforeNavigate(event: { preventDefault: () => void }) {
-    if (busy || !canLeave()) event.preventDefault();
+    if (busy) event.preventDefault();
   }
   function toggle(key:Step, focusRow = false) {
     if (!canLeave(false)) return;
@@ -398,11 +407,12 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
     </select>
   </label>;
   const heading = team ? worshipTeams[team].title : task ? (task === "script" ? "wwScriptText" : labels[task][0]) : "wwProgressTitle";
-  const helpEditable = team === "music" ? canEditSetlist : editor && (!hostPage || isCurrent);
+  const localEdit = hostPage ? scriptEditor && isCurrent : team ? shownTasks.some(assigned) : task ? assigned(task) : !!week.editableSteps?.length;
+  const helpEditable = team === "music" ? canEditSetlist : localEdit || (editor && (!hostPage || isCurrent));
   return <div className={`${css.board} ${dashboard ? css.dashboard : ""}`} lang={locale}
     data-team={team} data-with-songs={service && songExports ? true : undefined}
     data-help-mode={dashboard && week.canManageOpening && day >= current ? "manage" : helpEditable ? "edit" : undefined}
-    aria-busy={busy} data-pwa-blocked={musicDirty || prayerDirty || (editor && !!open)} data-editor-active={editor && open ? "true" : undefined}>
+    aria-busy={busy} data-pwa-blocked={musicDirty || prayerDirty || (editingStep && !!open)} data-editor-active={editingStep && open ? "true" : undefined}>
     <header>
       {!dashboard && (!scopedTeam || (teamMasthead && teamPicker)) && <nav className={css.workspaceNav} aria-label={t("wwProgressTitle")}>
         {!scopedTeam && <Link href={hrefFor()} prefetch={false} onNavigate={beforeNavigate}>
@@ -416,12 +426,12 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
           {team && !teamMasthead && <p>{t(worshipTeams[team].description)}</p>}
         </div>
         <div className={css.date}>
-          {isSunday(previousDay) ? <Link className={css.icon} aria-label={t("wwPrevious")} title={t("wwPrevious")}
+          {!limitedDates && isSunday(previousDay) ? <Link className={css.icon} aria-label={t("wwPrevious")} title={t("wwPrevious")}
             href={hrefFor({ team, task: taskForOtherWeek }, previousDay)} onNavigate={beforeNavigate} prefetch={false}>
             <ChevronLeft size={18} aria-hidden />
           </Link> : !teamMasthead && <span className={css.icon} />}
           <time dateTime={day}>{date}</time>
-          {canAdvance && isSunday(nextDay) ? <Link className={css.icon} aria-label={t("wwNext")} title={t("wwNext")}
+          {!limitedDates && canAdvance && isSunday(nextDay) ? <Link className={css.icon} aria-label={t("wwNext")} title={t("wwNext")}
             href={hrefFor({ team, task: taskForOtherWeek }, nextDay)} onNavigate={beforeNavigate} prefetch={false}>
             <ChevronRight size={18} aria-hidden />
           </Link> : !teamMasthead && <span className={css.icon} />}
@@ -429,7 +439,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
         {teamMasthead && <ServiceIllustration team={team} />}
       </div>
       <div className={css.workspaceMeta}>
-        {(dashboard || service || (!task && team === "music")) &&
+        {(!week.overviewTeams || availableTeams.length > 0) && (dashboard || service || (!task && team === "music")) &&
           <Link href={cueHref(day, previewParams)} prefetch={false} onNavigate={beforeNavigate}>
             {teamMasthead ? <ListMusic size={18} aria-hidden /> : <Clock3 size={16} aria-hidden />}{t("cueTitle")}
           </Link>}
@@ -442,9 +452,11 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
         </a>}
         {showPrayer && service && <PrayerPrepLink day={day} preview={previewParams} name={t("cuePrayer")} onNavigate={beforeNavigate} />}
         {!editor && <small className={canEditSetlist ? css.setlistAccess : undefined}>
-          {t(canEditSetlist ? "worshipMusicCanEdit" : showPrayer ? "prepPrayerAccess" : day < current ? "wwPast" : "wwReadOnly")}
+          {t(canEditSetlist ? "worshipMusicCanEdit" : localEdit ? "wwAssignedEdit" : showPrayer ? "prepPrayerAccess" : day < current ? "wwPast" : "wwReadOnly")}
         </small>}
-        {!isCurrent && <Link href={hrefFor({ team, task: taskForOtherWeek }, current)} prefetch={false}
+        {hostPage && week.dutySteps?.includes("script") && <Link href={hrefFor({ task:"script" })+"&reading=1"}
+          prefetch={false} onNavigate={beforeNavigate}>{t("dutyPast")}</Link>}
+        {!limitedDates && !isCurrent && <Link href={hrefFor({ team, task: taskForOtherWeek }, current)} prefetch={false}
           onNavigate={beforeNavigate}>{t("wwCurrent")}</Link>}
         {isCurrent && dashboard && week.canManageOpening && <label className={css.opening}>
           <input type="checkbox" role="switch" checked={!!week.nextOpen} disabled={busy || !!open} onChange={toggleOpening} />
@@ -465,7 +477,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
       {dashboard && <div className={css.progressCard}>
         <div className={css.summary}><span>{t("wwProgress")}</span><strong>{done} / {steps.length} {t("wwDone")}</strong></div>
         <div role="progressbar" className={css.track} aria-label={t("wwProgress")} aria-valuenow={done} aria-valuemin={0} aria-valuemax={steps.length}>
-          <div style={{ width: (done / steps.length * 100) + "%" }} />
+          <TaskSegments tasks={steps} week={week} current={current} />
         </div>
       </div>}
       <span className={notice === "worshipSyncSourceSaved" ? css.sheetWarning : css.sr}
@@ -480,14 +492,16 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
         {service && materials?.docsError && <p>{t("wwMusicSourceUnavailable")}</p>}
         {sources}
       </details>}
-      {error && (!open || (hostPage && !editor)) && <p role="alert">{t(error)}</p>}
+      {error && (!open || (hostPage && !scriptEditor)) && <p role="alert">{t(error)}</p>}
     </header>
 
-    {dashboard && <WorshipOverview week={week} current={current} hrefFor={hrefFor} taskHrefFor={taskHrefFor} beforeNavigate={beforeNavigate} />}
+    {dashboard && <WorshipOverview week={week} current={current} hrefFor={hrefFor} taskHrefFor={taskHrefFor}
+      canOpenAds={!!adsPage && (day >= current || materials?.managedAds)} beforeNavigate={beforeNavigate} />}
     {dashboard && week.canManageOpening && day >= current && (preview || roster !== undefined) &&
       <DutyManager current={current} day={day} initial={roster ?? null} preview={!!preview} />}
     {preview && team && !teamTasks.length && <WorshipTeamShortcuts team={team} shortcuts={[]} day={day} preview />}
     {musicPlan && <WorshipMusicEditor initial={musicPlan} previous={tasks.music}
+      hideArchive={!editor && !!week.dutySteps?.includes("music") && !week.overviewTeams?.includes("music")}
       preview={!!preview} onChange={(editing, dirty) => { setMusicEditing(editing); setMusicDirty(dirty); }}
       onSaved={music => {
         if (preview) updateWeek({ ...week, tasks: { ...week.tasks, music } });
@@ -510,11 +524,11 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
         </aside>}
       </>}
       {notice==="wwRefreshed" && <small role="status">{t(notice)}</small>}
-      {finalScript && (!editor || !open) && <div className={css.finalReader}>
+      {finalScript && (!scriptEditor || !open) && <div className={css.finalReader}>
         <div className={css.hostToolbar}>
           <span>{t("mcLive")}</span>
           {preview ? <CopyScript text={finalScript}/> : <PageShare labelled title={t("wwScriptText")} description={t("shareInternal")} text={finalScript} buildLink={origin=>new URL(worshipHref(worshipTaskView("script"),day),origin).href} />}
-          {editor && isCurrent && <button type="button" className={css.hostAction} disabled={busy}
+          {scriptEditor && isCurrent && <button type="button" className={css.hostAction} disabled={busy}
             onClick={()=>toggle("script")}>{t("mcEdit")}</button>}
           <ScriptReader text={finalScript}/>
         </div>
@@ -528,7 +542,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
           }}/></details>}
         <ScriptText text={finalScript}/>
       </div>}
-      {!editor ? <>
+      {!scriptEditor ? <>
         {!finalScript && <p>{t("mcNoScript")}</p>}
         {script?.note && <><strong>{t("wwNote")}</strong><p>{script.note}</p></>}
       </> : open==="script" ? <form onSubmit={event=>event.preventDefault()}>
@@ -549,7 +563,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
       </div>
       {service && <div className={css.serviceProgress} role="progressbar" aria-label={t("wwProgress")}
         aria-valuemin={0} aria-valuenow={teamDone} aria-valuemax={shownTasks.length}>
-        {shownTasks.map((key, i) => <span key={key} data-complete={i < teamDone} />)}
+        <TaskSegments tasks={shownTasks} week={week} current={current} />
       </div>}
       {shownTasks.map(key => {
         const TaskIcon = service && serviceIcons[key];
@@ -560,22 +574,22 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
         const link = hideLink ? undefined : week.links?.[key];
         const waitingForAds = worshipWaitsForAds(week, key, current);
         const slide = isSlideTask(key);
-        const { state: shownState, label: statusKey, file } = worshipTaskStatus(week, key, current);
+        const taskStatus = worshipTaskStatus(week, key, current);
+        const { state: shownState, label: statusKey, file } = taskStatus;
         const slideBlocked = slide && file !== "wwSlideFileUploaded";
         const blocked = slide && (waitingForAds || slideBlocked);
         const statusLabel = t(statusKey);
         const longStatus = service && (statusKey === "wwAdsLater" || statusKey === "wwBulletinDraftPending");
-        const Symbol = symbols[shownState];
+        const status = <TaskStatus status={taskStatus} long={longStatus} />;
         const expanded = open === key;
         const [name, taskTeam] = labels[key];
         // A verified legacy sheet can still use its dated approval flow.
         const legacyAds = key === "ads" && !managedAds && isCurrent && Boolean(materials?.digest) && !materials?.sheetError;
-        const canEditTask = editor && (key === "sermon" || slide || legacyAds);
+        const canEditTask = (editor || assigned(key)) && (key === "sermon" || slide || legacyAds);
         const actionLabel = t(canEditTask ? "wwChangeStatus" : key === "ads" && adsPage ? "wwReviewAdsAction" : "wwOpenTask");
 
         if (directAds && adsPage && key === "ads") {
           const confirmed = shownState === "done";
-          const Icon = confirmed ? CircleCheck : Clock3;
           return <div key={key} className={css.item} id="prep-ads">
             <Link className={css.row} href={adsPage} onNavigate={beforeNavigate} prefetch={false}
               data-state={shownState}>
@@ -585,9 +599,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
                 {task?.assignee && <small><MemberNames inline names={task.assignee} /></small>}
               </span>
               <span className={css.rowAction}>
-                <span className={css.status} data-long={longStatus || undefined}><Icon size={14} aria-hidden/>
-                  {statusLabel}
-                </span>
+                {status}
                 <ChevronRight size={18} aria-hidden/>
               </span>
             </Link>
@@ -596,10 +608,6 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
           </div>;
         }
 
-        const status = <span className={css.status} data-long={longStatus || undefined}>
-          {service && shownState === "todo" ? <span className={css.waitDot} /> : <Symbol size={14} aria-hidden />}
-          {statusLabel}
-        </span>;
         return <div key={key} className={css.item} data-open={expanded}>
           <button ref={button => { taskButtons.current[key] = button; }}
             type="button" className={css.row} disabled={busy} aria-expanded={expanded} aria-controls={"prep-" + key}

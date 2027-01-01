@@ -48,19 +48,30 @@ export function errorKey(error: unknown): MessageKey {
 export function usePrivate<T>(actor: Actor, op: string, args: object = {}, poll: number | ((data: T) => number) = 0, delay = 0) {
   const key = JSON.stringify([actor, op, args]);
   const [version, refresh] = useState(0);
-  const [result, set] = useState<{ key: string; version: number; data?: T; error?: MessageKey }>();
+  const [result, set] = useState<{ key: string; version: number; data?: T; error?: MessageKey; elapsedMs?: number }>();
   useEffect(() => {
     const [who, action, input] = JSON.parse(key);
+    let started = 0;
     return startVisibleRead<T>({
       delay, interval: poll, timeout: 15_000,
-      read: signal => invoke<T>(who, action, input, false, signal),
-      receive: data => set({ key, version, data }),
+      read: signal => {
+        started = performance.now();
+        return invoke<T>(who, action, input, false, signal);
+      },
+      receive: data => set({ key, version, data, elapsedMs: Math.ceil(performance.now() - started) }),
       onError: error => set({ key, version, error: errorKey(error) }),
       clearPrivate: () => set(undefined),
     });
   }, [key, version, poll, delay]);
   const current = result?.key === key ? result : undefined;
-  return { ...current, refreshing: !!current && current.version !== version, reload: () => refresh((v) => v + 1) };
+  // Keep the request key internal when callers spread the result into JSX.
+  return {
+    data: current?.data,
+    elapsedMs: current?.elapsedMs,
+    error: current?.error,
+    refreshing: !!current && current.version !== version,
+    reload: () => refresh((v) => v + 1),
+  };
 }
 
 export function PrivateBoundary({ actor, children }: { actor: Actor; children: ReactNode }) {

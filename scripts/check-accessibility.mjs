@@ -1,4 +1,6 @@
 import { chromium } from "playwright-core";
+import { checkP4Contrast } from "./check-p4-contrast.mjs";
+import { checkP5Accessibility } from "./check-p5-accessibility.mjs";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { createInterface } from "node:readline";
@@ -27,6 +29,7 @@ const routes = [
     "sermons", "attendance", "permissions", "feedback", "audit", "group-years", "members",
     "new-family", "groups", "calendar", "member-rates", "visits", "member-bulletin",
     "prayer-usage", "unregistered", "role-views", "year-practice"].map(view => "/design-preview?view=" + view),
+  "/week-preview?day=thu", "/week-preview?day=fri",
   "/worship/preview", "/worship/preview?cue=1&first=1", "/worship/preview/announcements",
   "/worship/preview?task=script&view=editor", "/worship/preview?team=music&view=team",
 ];
@@ -68,6 +71,71 @@ async function checkNamedContent(page, path, issues) {
 }
 
 // A scrollable child or a fixed action can clip content without overflowing the document.
+async function openPostcardStarter(page, theme) {
+  // Keep the fixture offline. Only an explicit copy can reach this stub.
+  await page.evaluate(() => {
+    const copies = [];
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+      writeText: async text => { copies.push(text); },
+      copies,
+    } });
+  });
+  await page.locator('button[data-postcard="' + theme + '"]').click();
+  const dialog = page.locator("main dialog[open]");
+  if (theme === "greeting") await dialog.locator("input").fill("Name field");
+  const field = dialog.locator("textarea");
+  const copy = dialog.locator("[data-copy-note]");
+  const apply = dialog.locator("[data-apply-starter]");
+  const status = dialog.locator('[role="status"]');
+  await field.pressSequentially("My draft");
+  await dialog.locator("[data-starter]").first().click();
+  if (await field.inputValue() !== "My draft") throw new Error("Preview replaced the draft");
+  await apply.click();
+  const body = await field.inputValue();
+  if (!body.startsWith("My draft\n") || !body.slice("My draft\n".length).trim()) throw new Error("Starter was not appended");
+  await field.press("ControlOrMeta+z");
+  if (await field.inputValue() !== "My draft") throw new Error("Undo must remove only the starter");
+  await field.press("ControlOrMeta+Shift+z");
+  if (await field.inputValue() !== body) throw new Error("Redo must add the starter exactly once");
+  await field.fill(body + "!");
+  await copy.click();
+  const copies = await page.evaluate(() => navigator.clipboard.copies);
+  if (copies.length !== 1 || copies[0] !== body + "!") throw new Error("Expected one copy of the edited body only");
+
+  await field.fill("");
+  await dialog.locator("[data-starter]").first().click();
+  await apply.click();
+  await copy.click();
+  await status.filter({ hasText: /\S/ }).waitFor();
+  await field.press("ControlOrMeta+a");
+  await field.press("Backspace");
+  if (await field.inputValue() || !await copy.isDisabled() || await status.textContent()) {
+    throw new Error("Deleting a starter must clear copy feedback and disable copy");
+  }
+  if (theme === "greeting") {
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = () => new Promise((_, reject) => { navigator.clipboard.reject = reject; });
+    });
+    await field.fill("Keep my note");
+    await copy.click();
+    const name = dialog.locator("input");
+    await name.focus();
+    await page.evaluate(() => navigator.clipboard.reject(new Error("Clipboard unavailable")));
+    await status.filter({ hasText: /\S/ }).waitFor();
+    await page.keyboard.insertText("!");
+    if (!await name.evaluate(el => el === document.activeElement) || await field.inputValue() !== "Keep my note") {
+      throw new Error("A delayed clipboard failure must not interrupt editing another field");
+    }
+  }
+  await dialog.locator("[data-starter]").last().click();
+  await apply.waitFor({ state: "visible" });
+  await page.keyboard.press("Tab");
+  if (!await apply.evaluate(el => {
+    const style = getComputedStyle(el);
+    return el.matches(":focus-visible") && style.outlineStyle !== "none" && style.outlineColor === style.color;
+  })) throw new Error("The starter focus ring must use the readable ink on the postcard");
+}
+
 async function checkLargeTextLayout(browser) {
   const page = await browser.newPage({ colorScheme: theme, reducedMotion: "reduce" });
   await setAuditTheme(page);
@@ -78,21 +146,96 @@ async function checkLargeTextLayout(browser) {
   await page.route("**/*", localOnly);
   try {
     for (const [width, view, selector] of [
+      // A 320px window with a classic scrollbar can have just 303px of content.
+      [303, "attendance&eventId=worship-0", ".combined-events .snapshot-member-name [data-profile-name]"],
+      [320, "attendance&eventId=worship-0&state=long-names", ".combined-events .snapshot-member-row"],
+      [320, "new-family&state=graduation-draft", ".new-family-table .member-name-cell strong"],
+      [320, "new-family", ".new-family-mobile-meta"],
+      [303, "visits", 'main [role="region"]:has(> table)'],
+      [303, "pastoral", "main ol li time"],
+      [303, "/worship/preview?cue=1&mine=host", 'nav[aria-label="My cues"] small'],
       [320, "bulletin-december", ".web-bulletin-reader-nav[data-section-tabs] > button"],
-      [320, "members", ".member-filter-search input"],
+      [320, "members&state=participation", ".member-filter-search input"],
+      [320, "prayer&edit=1", ".prayer-heading.editor-toolbar"],
+      [320, "bulletin&edit=1", ".web-bulletin-fields .editor-section-nav"],
       [1024, "members", "#member-list .table-wrap"],
       [1024, "attendance&eventId=worship-0", ".combined-events .snapshot-status-button"],
       [1440, "prayer-usage", ".prayer-usage-scroll"],
       [1280, "prayer-reader", ".mx-reflection-trigger"],
     ]) {
       await page.setViewportSize({ width, height: 720 });
-      await page.goto(base + "/design-preview?view=" + view);
+      const path = view.startsWith("/") ? view : "/design-preview?view=" + view;
+      await page.goto(base + path);
       if (view === "prayer-usage") await page.locator("#prayer-usage summary").click();
+      if (view === "bulletin&edit=1") {
+        await page.locator('button[aria-controls="page-help"]:enabled').waitFor();
+        await page.locator(".bulletin-management summary").first().click();
+        await page.getByRole("button", { name: "Create", exact: true }).click();
+        await page.getByRole("button", { name: "Create web bulletin" }).click();
+      }
       const elements = page.locator(selector);
       await elements.first().waitFor({ state: "visible" });
       await page.evaluate(() => document.fonts.ready);
       if (await elements.evaluateAll(nodes => nodes.some(el => el.scrollWidth > el.clientWidth + 1))) {
         throw new Error("Content clipped at " + width + "px: " + view + " " + selector);
+      }
+      if (view.endsWith("&state=long-names")) {
+        const statuses = elements.locator(".snapshot-status");
+        const validIcons = await statuses.evaluateAll(buttons => {
+          const seen = new Set();
+          for (const button of buttons) {
+            const status = button.dataset.attendanceStatus;
+            const both = button.matches(":last-child");
+            if (!both && status !== "present" && status !== "absent") continue;
+            let label = status === "present" ? "Present" : button.dataset.unrecorded ? "Not recorded" : "Absent";
+            if (both) {
+              const events = [...button.parentElement.querySelectorAll(".snapshot-status:not(:last-child)")];
+              const clear = events.every(event => event.dataset.attendanceStatus === "present");
+              label = clear ? "Clear both" : "Mark both";
+              if (button.title !== label || button.getAttribute("aria-pressed") !== String(clear) ||
+                !button.querySelector(clear ? ".lucide-undo-2" : ".lucide-check-check")) return false;
+            }
+            seen.add(label);
+            const box = button.getBoundingClientRect();
+            const icon = button.querySelector('svg[aria-hidden="true"]')?.getBoundingClientRect();
+            if (!icon || button.innerText.trim() || !button.getAttribute("aria-label")?.endsWith(" " + label) ||
+              icon.width < 20 || icon.height < 20 ||
+              Math.abs(icon.x + icon.width / 2 - box.x - box.width / 2) > 1 ||
+              Math.abs(icon.y + icon.height / 2 - box.y - box.height / 2) > 1) return false;
+          }
+          return seen.size === 5;
+        });
+        if (!validIcons) throw new Error("Center attendance icons and retain distinct accessible status labels");
+        const broken = await elements.evaluateAll(rows => {
+          const headers = [...document.querySelectorAll(".combined-events .snapshot-grid-head:not(.member-name)")];
+          return rows.some(row => {
+            const name = row.querySelector(".snapshot-member-name span");
+            const note = row.querySelector(".snapshot-member-name svg");
+            if (!name || !note) return true;
+            const label = name.getBoundingClientRect();
+            const icon = note.getBoundingClientRect();
+            const controls = [...row.querySelectorAll(".snapshot-status")];
+            return label.height > parseFloat(getComputedStyle(name).lineHeight) + 1 ||
+              icon.left < label.right + 4 || icon.top < label.top || icon.bottom > label.bottom ||
+              controls.length !== headers.length || controls.some((button, index) => {
+                const box = button.getBoundingClientRect();
+                return box.width < 44 || box.height < 44 || (box.top < label.bottom && box.left < icon.right) ||
+                  Math.abs(box.left - headers[index].getBoundingClientRect().left) > 1;
+              });
+          });
+        });
+        if (broken) throw new Error("Keep roster notes beside names and attendance buttons under their headers");
+      }
+      if (view === "pastoral" && await elements.evaluateAll(days =>
+        days.length !== 7 || days.some(day => day.offsetHeight > parseFloat(getComputedStyle(day).lineHeight) + 1))) {
+        throw new Error("All seven prayer trend labels should stay on one line");
+      }
+      if (view.includes("mine=host")) {
+        const clock = elements.locator("time");
+        if (await clock.count() !== 1 || await clock.evaluate(el =>
+          el.offsetHeight > parseFloat(getComputedStyle(el).lineHeight) + 1 || el.scrollWidth > el.clientWidth + 1)) {
+          throw new Error("Keep the cue time and AM/PM together");
+        }
       }
       if (view === "bulletin-december") {
         const broken = await elements.evaluateAll(tabs => tabs.some(tab => {
@@ -103,11 +246,38 @@ async function checkLargeTextLayout(browser) {
         }));
         if (broken) throw new Error("Bulletin tab label split or touch target unavailable");
       }
-      if (width === 320 && view === "members") {
+      if (view === "members&state=participation") {
         const search = await elements.boundingBox();
         const filters = await page.locator(".member-extra-filters summary").boundingBox();
         if (!search || !filters || search.height < 44 || filters.y < search.y + search.height) {
           throw new Error("Member search needs its own row for long labels");
+        }
+        await page.locator(".member-extra-filters summary").click();
+        const selects = page.locator("#member-filters select");
+        const rows = await selects.evaluateAll(nodes => nodes.map(el => el.getBoundingClientRect().top));
+        if (rows.length !== 5 || rows[0] !== rows[1] || rows[2] !== rows[3]) {
+          throw new Error("Expected paired mobile filters and a participation filter");
+        }
+        await selects.last().selectOption("away");
+        const selected = await selects.last().boundingBox();
+        if (!selected || selected.width < 180 || selected.x + selected.width > width) {
+          throw new Error("Long participation value needs room to expand");
+        }
+      }
+      if (view === "prayer&edit=1") {
+        const title = await elements.locator("h1").boundingBox();
+        const close = await elements.locator(".prayer-commands button").boundingBox();
+        const help = await elements.locator("h1 button").boundingBox();
+        if (!title || !close || !help || title.x + title.width + 8 > close.x ||
+            close.x + close.width + 8 > help.x || Math.abs(close.y - help.y) > 1) {
+          throw new Error("Prayer title must reserve space for close and help");
+        }
+      }
+      if (view === "bulletin&edit=1") {
+        const tabs = elements.locator("button");
+        if (await tabs.count() !== 6 || await tabs.evaluateAll(nodes => nodes.some(tab =>
+          tab.offsetHeight < 44 || tab.scrollWidth > tab.clientWidth || tab.getBoundingClientRect().right > innerWidth))) {
+          throw new Error("All bulletin editor sections must fit without scrolling");
         }
       }
       if (view === "prayer-reader") {
@@ -153,8 +323,15 @@ async function checkAnnouncementKeyboard(page) {
         window.visualViewport.dispatchEvent(new Event("resize"));
       });
     }
+    // Editing the notice creates a dirty draft. Confirm before discarding.
+    let discardPrompt = false;
+    page.once("dialog", async prompt => {
+      discardPrompt = prompt.type() === "confirm";
+      await prompt.accept();
+    });
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
+    if (!discardPrompt) throw new Error("Discarding typed announcement text must require confirmation");
   }
 }
 
@@ -221,8 +398,23 @@ async function checkOrderRotation(page, client) {
       throw new Error("Announcement order layout or draft lost at " + width + "x" + height);
     }
   }
+  // P5: an edited order must survive cancelling the discard confirmation.
+  let prompts = 0;
+  page.once("dialog", async prompt => {
+    if (prompt.type() === "confirm") prompts++;
+    await prompt.dismiss();
+  });
+  await page.keyboard.press("Escape");
+  if (prompts !== 1 || !await dialog.isVisible() || await rows.first().innerText() !== moved) {
+    throw new Error("Cancelling discard must keep the edited announcement order");
+  }
+  page.once("dialog", async prompt => {
+    if (prompt.type() === "confirm") prompts++;
+    await prompt.accept();
+  });
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
+  if (prompts !== 2) throw new Error("Discarding an edited order must require confirmation");
   await client.send("Emulation.setSafeAreaInsetsOverride", { insets: {} });
 }
 
@@ -414,6 +606,8 @@ try {
       // The server-rendered title is visible before its client controls are ready.
       const titleHelp = page.locator('main h1 button[aria-controls="page-help"]');
       if (await titleHelp.count()) await titleHelp.and(page.locator(":enabled")).first().waitFor({ state: "attached" });
+      if (path === "/week-preview?day=thu") await openPostcardStarter(page, "greeting");
+      if (path === "/week-preview?day=fri") await openPostcardStarter(page, "thanks");
       await page.evaluate(() => document.fonts.ready);
       if (path === "/week-preview?day=sun") await openPrayerPostcard(page);
       await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
@@ -464,6 +658,8 @@ try {
   }
   await checkMobileActions(browser);
   await checkLargeTextLayout(browser);
+  await checkP4Contrast(browser, { base, themeKeys, localOnly });
+  await checkP5Accessibility(browser, { base, localOnly });
 } finally {
   server.kill();
   await browser?.close();

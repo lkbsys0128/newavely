@@ -34,12 +34,13 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
   const host=hostSchema.safeParse(draft.host).data ?? hostFields(day,sermonInfo);
   const text=draft.script ?? "";
   const source=scriptSource(week);
-  const editable=current && week.editor && !!source && !materials?.sheetPending;
-  const approved=editable && adsConfirmed(week) && canDraftFromSheet(week);
+  const editable=current && (week.editor || !!week.editableSteps?.includes("script")) && !!source && !materials?.sheetPending;
+  const confirmed=adsConfirmed(week);
+  const approved=editable && confirmed && canDraftFromSheet(week);
   const stale=!!text && host.source!==source;
   const rows=preview && materials?.digest==="revised" ? [...preview.slice(0,1),
     {phase:"start" as const,title:"주차 안내",body:"오늘은 북쪽 주차장을 이용해주세요."},...preview.slice(1)] : preview;
-  const published=!!week.tasks.script?.published && week.tasks.script.state==="done" && !stale && editable && adsConfirmed(week);
+  const published=!!week.tasks.script?.published && week.tasks.script.state==="done" && !stale && editable && confirmed;
   const [editing,setEditing]=useState(published && clean);
   const [editPhase,setEditPhase]=useState<ScriptPhase>("start");
   const separator="\n\n"+divider+"\n\n";
@@ -135,9 +136,9 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
   if (!editable || (!editing && (!text || (stale && clean)))) return <>
     {stale && !approved && canDraftFromSheet(week) && <p role="status">{t("mcWaitReapproval")}</p>}
     {greetingWriter}
-    <WeeklyScript ai={writer} week={week} draft={draft} current={current} preview={rows}
+    {week.editor && <WeeklyScript ai={writer} week={week} draft={draft} current={current} preview={rows}
       reload={canDraftFromSheet(week) || materials?.managedAds?reload:sync}
-      edit={reading=>edit(reading.text,reading.host)} compare={setProposal}/>
+      edit={reading=>edit(reading.text,reading.host)} compare={setProposal}/>}
     {feedback}
     {editable && <button type="button" className={css.hostAction} disabled={busy} onClick={begin}>
       {t(text?"mcEditAgain":"mcManualStart")}
@@ -175,11 +176,13 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
     </details>
   </div>;
 
+  const draftHint = !confirmed ? "mcDraftAiStatus" : approved ? "mcReadyToReview"
+    : clean && draft.state==="review" && !stale && !week.canImport ? "mcAwaitingPublication" : "mcDraftOnly";
   return <div className={css.hostEditor} ref={top} tabIndex={-1}>
     <div className={css.scriptDocumentToolbar}>
       <div className={css.scriptDocumentStatus}>
         <ClipboardCheck size={19} aria-hidden/><div><strong>{t(clean?"mcSavedDraft":"mcUnsaved")}</strong>
-          <small>{t(approved?"mcReadyToReview":"mcDraftAiStatus")}</small></div>
+          <small>{t(draftHint)}</small></div>
       </div>
       <div className={css.scriptDocumentActions}>
       {approved && <CopyScript text={text}/>}
@@ -191,7 +194,7 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
     {feedback}
     {greetingWriter}
     {stale && !clean && <p role="status" className={css.feedback}>{t("mcGreetingAdsReview")}</p>}
-    {!week.canImport && <p>{t("mcDraftOnly")}</p>}
+    {!confirmed && !week.canImport && <p>{t("mcDraftOnly")}</p>}
     {!approved && clean && canPrepareScript(week) && <WeeklyScript ai={writer} week={week} draft={draft} current={current} preview={rows}
       reload={reload} edit={reading=>edit(reading.text,reading.host)} compare={setProposal}/>}
     {(approved || (!approved && !clean && writer)) && <details className={css.regenerate}>
@@ -199,7 +202,7 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
       {writer}
     </details>}
     <ScriptText text={text} allowCopy={approved}/>
-    {week.tasks.script?.script && <details className={css.materialTools}
+    {week.editor && week.tasks.script?.script && <details className={css.materialTools}
       onToggle={e=>{if (e.currentTarget.open && !versions) void history();}}>
       <summary>{t("mcHistory")}</summary>
       {historyError && <p role="alert">{t("wwError")}</p>}

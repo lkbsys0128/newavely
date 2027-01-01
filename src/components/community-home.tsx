@@ -117,8 +117,6 @@ export function CommunityHome({
           </DailyPostcard>}
         </div>
 
-        <HomeScreenInstallGuide />
-
         {edition && announcements.length > 0 && <WeeklyWave day={edition.date} items={announcements} bulletinHref={bulletinHref} />}
 
         <MinistryWidgets rotations={settings.activeRotations} teams={activeTeams} attendance={activeAttendance} />
@@ -165,6 +163,7 @@ export function CommunityHome({
       {visible("notes") && <div className={styles.notes}>
         <MemberStatusBoard messages={notes} recent readOnly />
       </div>}
+      <HomeScreenInstallGuide />
     </main>
   );
 }

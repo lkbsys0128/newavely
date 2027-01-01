@@ -102,7 +102,7 @@ test("home eligibility is a public projection of reader-visible content, never c
   assert.deepEqual({ ...project().recommendation }, hidden);
 });
 
-test("one optional postcard above the bulletin keeps the weekly link inside the dialog", () => {
+test("one optional postcard beside the bulletin keeps the weekly link inside the dialog", () => {
   let locale = "ko";
   const read = appModuleLoader({ mocks: {
     "@/components/page-help-button": { TitleHelp: () => null },
@@ -126,7 +126,11 @@ test("one optional postcard above the bulletin keeps the weekly link inside the 
     const $ = render({});
     const items = $('button[data-postcard], main a[href="/bulletin"], #install-test, main a[href="/bulletin#news"], #home-agenda-title');
     assert.deepEqual(items.map((_, el) => $(el).attr("id") || $(el).attr("href") || $(el).attr("data-postcard")).get(),
-      ["care", "/bulletin", "install-test", "/bulletin#news", "home-agenda-title"]);
+      ["/bulletin", "care", "/bulletin#news", "home-agenda-title", "install-test"]);
+    const pair = $('[data-home-pair="true"]');
+    assert.equal(pair.children().length, 2);
+    assert.equal(pair.children().first().find('a[href="/bulletin"]').length, 1);
+    assert.equal(pair.children().last().find("button[data-postcard]").length, 1);
     const postcard = dailyPostcard("2026-12-31");
     const button = $("button[data-postcard]");
     assert.equal(button.length, 1);
@@ -146,5 +150,34 @@ test("one optional postcard above the bulletin keeps the weekly link inside the 
     const copy = empty("dialog").filter((_, el) => empty(el).attr("id") === greeting).find("button:disabled");
     assert.equal(copy.text(), translate(locale, "homeGreetingCopy"));
     assert.equal(panel.text().includes(translate(locale, "homeGreetingCopy")), false);
+  }
+});
+
+test("bilingual starters and an explicit copy action are limited to greetings and gratitude", () => {
+  for (const locale of ["ko", "en"]) {
+    const app = appModuleLoader({ mocks: {
+      "@/components/language-provider": { useLanguage: () => ({ locale, t: key => key }) },
+    } });
+    const { DailyPostcard } = app("src/components/postcards/daily-postcard.tsx");
+    for (let i = 1; i <= 6; i++) {
+      const today = "2027-01-0" + i;
+      const card = dailyPostcard(today);
+      const $ = load(renderToStaticMarkup(createElement(DailyPostcard, { today })));
+      const enabled = ["greeting", "thanks"].includes(card.id);
+      assert.equal($("dialog [data-starter]").length, enabled ? 3 : 0);
+      assert.equal($("dialog [data-copy-note]:disabled").length, enabled ? 1 : 0);
+      assert.equal($("dialog [data-apply-starter], [data-starter][aria-pressed=true]").length, 0);
+      assert.equal($("dialog textarea").text(), "");
+      if (!enabled) continue;
+      const starters = card[locale].starters;
+      assert.equal(new Set(starters.map(item => item.text)).size, 3);
+      assert.equal(new Set(starters.map(item => item.label)).size, 3);
+      for (const [index, item] of starters.entries()) {
+        assert.equal($("[data-starter]").eq(index).text(), item.label);
+        assert.equal(/[가-힣]/.test(item.text), locale === "ko");
+        assert.ok(item.text.trim());
+        assert.ok(!$("dialog").text().includes(item.text));
+      }
+    }
   }
 });

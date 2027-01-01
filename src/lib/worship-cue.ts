@@ -49,6 +49,7 @@ export function cueEditorOrder(edits: CueEdits) {
 
 export type CueSources = {
   day: string; current: string; early: boolean; team?: "music" | "service";
+  shared?: boolean; hasClosing?: boolean;
   draft?: boolean; publishedOnly?: boolean; time?: string; order?: { title: string; body?: string; person?: string }[];
   prayer?: string; host?: string; sermon?: { title: string; passage: string; preacher: string };
   songs?: string[]; canAds: boolean; ads?: Array<Notice & Partial<Pick<AnnouncementRow, "url" | "piano" | "playback">>>; script?: boolean;
@@ -108,7 +109,7 @@ export function worshipCues(source: CueSources) {
   const closing = source.ads?.filter(a=>a.phase==="end");
   const openingAudio = announcementCues(source, "start");
   const closingAudio = announcementCues(source, "end");
-  const hasClosing = firstSunday(source.day) || !!closing?.length || !!closingAudio.length;
+  const hasClosing = firstSunday(source.day) || !!closing?.length || !!closingAudio.length || source.hasClosing === true;
   const adWait = !source.canAds ? "cueRestricted" : source.sheetFailed ? "cueSheetFailed" : "cueWaitAds";
   const sermonWait = source.publishedOnly ? "cueWaitPublished" : "cueWaitSermon";
   const cues: Cue[] = [

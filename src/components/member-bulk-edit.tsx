@@ -1,5 +1,8 @@
 "use client";
 
+import { loadMemberTeams } from "@/app/worship/team-assignment-actions";
+import { teamTarget, type TeamSnapshot } from "@/lib/member-teams";
+import { MemberTeamEditor } from "./member-team-editor";
 import { MemberName } from "@/components/member-name";
 import { ListChecks, ArrowRight } from "lucide-react";
 import { useState, useTransition } from "react";
@@ -15,9 +18,9 @@ const steps = ["selectStep", "editStep", "reviewStep"] as const;
 const statuses = ["active", "care", "new", "inactive"] as const;
 const baptismKeys = ["baptized", "infant", "first"] as const;
 
-type Props = { members: Member[]; groups: Group[] };
+type Props = { members: Member[]; groups: Group[]; previewTeams?: TeamSnapshot };
 
-export function MemberBulkEdit({ members, groups }: Props) {
+export function MemberBulkEdit({ members, groups, previewTeams }: Props) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const [saved, setSaved] = useState<number | null>(null);
@@ -26,7 +29,7 @@ export function MemberBulkEdit({ members, groups }: Props) {
       onClick={() => { setSaved(null); setOpen(true); }}>
       <ListChecks aria-hidden size={18} />{t("memberBulk.title")}
     </button>
-    {open && <Editor members={members} groups={groups} close={count => {
+    {open && <Editor previewTeams={previewTeams} members={members} groups={groups} close={count => {
       setOpen(false);
       if (count !== undefined) setSaved(count);
     }} />}
@@ -34,7 +37,7 @@ export function MemberBulkEdit({ members, groups }: Props) {
   </>;
 }
 
-function Editor({ members, groups, close }: Props & { close: (count?: number) => void }) {
+function Editor({ members, groups, close, previewTeams }: Props & { close: (count?: number) => void }) {
   const { t } = useLanguage();
   const label = (key: keyof MemberPatch | Member["status"]) => t(`memberBulk.${key}`);
   // Keep a stable snapshot even if the page refreshes while the dialog is open.
@@ -42,6 +45,7 @@ function Editor({ members, groups, close }: Props & { close: (count?: number) =>
   const [step, setStep] = useState(0);
   const [query, setQuery] = useState("");
   const [ids, setIds] = useState(new Set<string>());
+  const [snapshot, setSnapshot] = useState<TeamSnapshot>();
   const [patch, setPatch] = useState<MemberPatch>({});
   const [message, setMessage] = useState("");
   const [pending, start] = useTransition();
@@ -65,6 +69,8 @@ function Editor({ members, groups, close }: Props & { close: (count?: number) =>
     return baptism(values.baptismStatus!);
   }
   function choose(list: Member[], checked: boolean) {
+    if (pending) return;
+    setMessage("");
     const next = new Set(ids);
     for (const m of list) {
       if (checked) next.add(m.id);
@@ -86,6 +92,22 @@ function Editor({ members, groups, close }: Props & { close: (count?: number) =>
       } catch { setMessage(t("memberBulk.failed")); }
     });
   }
+
+  const eligible = selected.every(m => m.status === "active" || m.status === "care");
+  function editTeams() {
+    if (!eligible || pending || !ids.size) return;
+    setMessage("");
+    if (previewTeams) return setSnapshot(previewTeams);
+    start(async () => {
+      try {
+        const result = await loadMemberTeams(selected.map(teamTarget));
+        if ("error" in result) setMessage(t(result.error));
+        else setSnapshot(result.snapshot);
+      } catch { setMessage(t("wwAssignmentUnavailable")); }
+    });
+  }
+  if (snapshot) return <MemberTeamEditor selected={selected} snapshot={snapshot} preview={!!previewTeams}
+    close={close} back={() => setSnapshot(undefined)} />;
 
   return <PageActionDialog title={t("memberBulk.title")} pending={pending} onClose={() => close()}>
     <div className={css.editor} data-no-tab-swipe>
@@ -111,6 +133,8 @@ function Editor({ members, groups, close }: Props & { close: (count?: number) =>
           </label>)}
         </div>
         {members.length > roster.length && <small>{t("memberBulk.excluded")}</small>}
+        {!eligible && <small>{t("memberBulk.eligible")}</small>}
+        {message && <p role="alert">{message}</p>}
       </>}
       {step === 1 && <div className={css.fields}>
         <label>{t("memberBulk.status")}
@@ -152,11 +176,14 @@ function Editor({ members, groups, close }: Props & { close: (count?: number) =>
         {selected.length > changed.length && <small>{selected.length - changed.length}{t("memberBulk.unchanged")}</small>}
         {message && <p role="alert">{message}</p>}
       </>}
-      <div className={css.actions}>
+      <div className={step === 0 ? css.destinations : css.actions}>
+        {step === 0 && <button type="button" className="secondary-button" disabled={pending || !ids.size || !eligible} onClick={editTeams}>
+          {t(pending ? "memberBulk.loading" : "memberBulk.teams")}
+        </button>}
         {step > 0 && <button type="button" className="secondary-button" disabled={pending} onClick={() => go(step-1)}>{t("memberBulk.back")}</button>}
         {step < 2 ? <button key="advance" type="button" className="primary-button"
-          disabled={!ids.size || (step === 1 && (!changed.length || !!blocked.length))} onClick={() => go(step+1)}>
-          {step === 0 ? t("memberBulk.next") : t("memberBulk.review")}
+          disabled={pending || !!previewTeams || !ids.size || (step === 1 && (!changed.length || !!blocked.length))} onClick={() => go(step+1)}>
+          {step === 0 ? t("memberBulk.profile") : t("memberBulk.review")}
         </button> : <button key="save" type="button" className="primary-button" disabled={pending} onClick={save}>
           {pending ? t("memberBulk.saving") : t("memberBulk.save").replace("{count}", String(changed.length))}
         </button>}

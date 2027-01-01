@@ -1,5 +1,6 @@
 "use client";
 
+import { authoredLanguage } from "@/lib/content-language";
 import { actionNotice } from "@/lib/interface-messages";
 
 import { MediaImage } from "./media-image";
@@ -15,7 +16,6 @@ import { bulletinTabFromHash, bulletinTabHash } from "@/lib/bulletin-tabs";
 import { ChevronLeft, ChevronRight, ChevronDown, ListOrdered, Megaphone, BookOpen, CalendarCheck, CalendarDays, Users, ExternalLink, Globe, SquarePlay, Camera, Network, HandHeart } from "lucide-react";
 import type { PublicLink } from "@/lib/public-links";
 import { bulletinLinks, bulletinLinkKind } from "@/lib/bulletin-links";
-import { PrayerPrepLink } from "./prayer-prep-link";
 import { isPrayerRow, isScriptureRow, isWorshipPraiseRow, bulletinEnglishSermonUrl, bulletinNextPrayerPerson, bulletinReaderSections, formatBulletinTime, safeBulletinUrl, type BulletinContent } from "@/lib/bulletin-content";
 import { parseBibleLink } from "@/lib/bible-links";
 import { LanguageToggle, useLanguage } from "./language-provider";
@@ -119,8 +119,8 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
       <div className="bulletin-editorial-masthead"><span>NEWAVE</span><span>{t("bulletinSunday")}</span><div className="web-bulletin-language"><LanguageToggle /></div></div>
       <div className="bulletin-editorial-date"><time dateTime={date}>{date.replaceAll("-", ". ")}</time><span>{formatBulletinTime(content.time, locale)}</span></div>
       <p className="bulletin-editorial-kicker">{t("bulletinMessage")}</p>
-      <h2>{sermon?.body || displayTitle}</h2>
-      <p className="bulletin-editorial-scripture">{scripture?.body}{scripture?.body && sermon?.person ? <span aria-hidden="true"> · </span> : null}{sermon?.person}</p>
+      <h2 lang={authoredLanguage(sermon?.body || displayTitle)}>{sermon?.body || displayTitle}</h2>
+      <p className="bulletin-editorial-scripture"><span lang={authoredLanguage(scripture?.body)}>{scripture?.body}</span>{scripture?.body && sermon?.person ? <span aria-hidden="true"> · </span> : null}<span lang={authoredLanguage(sermon?.person)}>{sermon?.person}</span></p>
       <div className="bulletin-editorial-rule" aria-hidden="true" />
     </header> :
     <header className="web-bulletin-masthead">
@@ -128,7 +128,7 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
         <div className={`${book.cover} ${art.cover}`} data-month={date.slice(5, 7)}>
           <div className={book.imprint} lang="en"><WaveLine />The Weekly Wave</div>
           <div className="reader-title-bar">
-            <Title>{displayTitle}{mainTitle && <TitleHelp />}</Title>
+            <Title><span lang={authoredLanguage(displayTitle)}>{displayTitle}</span>{mainTitle && <TitleHelp />}</Title>
             <div className="web-bulletin-tools"><LanguageToggle />{shareAction}</div>
           </div>
           <p className="web-bulletin-date"><EditionDate date={date} inline /><span>{formatBulletinTime(content.time, locale)}</span></p>
@@ -146,7 +146,7 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
         const english = content.linksEn?.find(item => item.url === source.url);
         const link = { ...source, title: translatedText(source.title, english?.title, locale), description: translatedText(source.description ?? "", english?.description, locale) };
         const Icon = linkIcons[bulletinLinkKind(link.url)];
-        return <li key={link.id}><a href={link.url} target="_blank" rel="noopener noreferrer"><Icon className="web-bulletin-link-icon" size={22} aria-hidden="true" /><span><strong>{link.title}</strong>{link.description ? <small>{link.description}</small> : null}</span><ExternalLink size={16} aria-hidden="true" /></a></li>;
+        return <li key={link.id}><a href={link.url} target="_blank" rel="noopener noreferrer"><Icon className="web-bulletin-link-icon" size={22} aria-hidden="true" /><span><strong lang={authoredLanguage(link.title)}>{link.title}</strong>{link.description ? <small lang={authoredLanguage(link.description)}>{link.description}</small> : null}</span><ExternalLink size={16} aria-hidden="true" /></a></li>;
       })}</ul>}
     </section>
     {calendar ? <section className="web-bulletin-section" hidden={current !== "캘린더"} aria-label={t("bulletinCalendarTab")}><BulletinCalendar key={date} date={date} rows={calendarRows} sharePublished={sharePublished && !editorialPreview} /></section> : null}
@@ -192,19 +192,23 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
           ? <ol className="mx-prompts">{questions.map(item => {
               const index = prompts.indexOf(item);
               return <li className="mx-prompt" key={index}>
-                <b>Q{index + 1}</b><span>{locale === "en" && item.en || item.question}</span>
+                <b>Q{index + 1}</b><span lang={authoredLanguage(locale === "en" && item.en || item.question)}>{locale === "en" && item.en || item.question}</span>
               </li>;
             })}</ol>
-          : <p className={isSermon && !editorialPreview ? "web-bulletin-sermon-title" : undefined}>{row.body}</p>;
+          : <p lang={authoredLanguage(row.body)} className={isSermon && !editorialPreview ? "web-bulletin-sermon-title" : undefined}>{row.body}</p>;
         const link = url && tracks.length !== 1 ? <a href={url} target="_blank" rel="noopener noreferrer">{linkLabel}<ExternalLink size={14} aria-hidden="true" /></a> : null;
         const rowTitle = <>
           {worshipRow ? <span className="web-bulletin-sequence">{String(rowIndex + 1).padStart(2, "0")}</span> : null}
-          {questions?.length ? t("mxApplyTab") : row.title}
+          <span lang={questions?.length ? undefined : authoredLanguage(row.title)}>{questions?.length ? t("mxApplyTab") : row.title}</span>
           {row.standing ? <span className="web-bulletin-standing" role="img" aria-label={t("bulletinStand")} title={t("bulletinStand")}>*</span> : null}
         </>;
-        const person = canEditPrayer && worshipRow && isPrayerRow(source)
-          ? <span className="web-bulletin-person"><PrayerPrepLink day={date} name={row.person || t("dutyEmpty")} /></span>
-          : row.person ? <span className="web-bulletin-person">{typeof viewer === "object" ? <MemberNames names={row.person} inline={worshipRow && isWorshipPraiseRow(source) && !!row.body.trim()} /> : row.person}</span> : null;
+        const prayerRow = worshipRow && isPrayerRow(source);
+        const personLabel = row.person || (prayerRow && canEditPrayer ? t("dutyEmpty") : "");
+        const person = personLabel ? <span className="web-bulletin-person" lang={authoredLanguage(personLabel)}>
+          {!prayerRow && typeof viewer === "object"
+            ? <MemberNames names={personLabel} inline={worshipRow && isWorshipPraiseRow(source) && !!row.body.trim()} />
+            : personLabel}
+        </span> : null;
         const contentBlock = body || link || image ? <div className="web-bulletin-row-content">
           {prompt && <p className={weekStyles.prompt}>{t("bulletinWeekPrompt")}</p>}
           {inlineScripture && (body || link) ? <div className="web-bulletin-scripture">{body}{link}</div> : <>{body}{link}</>}
@@ -227,7 +231,7 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
         </div>;
       })}</div>
       {section.rows.some(row => row.standing) ? <p className="web-bulletin-footnote">{t("bulletinStandNote")}</p> : null}
-      {section.title === "예배 순서" && nextPrayerPerson ? <div className="web-bulletin-next-prayer"><span lang={locale}>{t("bulletinNextPrayer")}</span><span>{typeof viewer === "object" ? <MemberNames names={nextPrayerPerson} /> : nextPrayerPerson}</span></div> : null}
+      {section.title === "예배 순서" && nextPrayerPerson ? <div className="web-bulletin-next-prayer"><span lang={locale}>{t("bulletinNextPrayer")}</span><span lang={authoredLanguage(nextPrayerPerson)}>{nextPrayerPerson}</span></div> : null}
       </>}
     </section>)}
     </TabTransition>

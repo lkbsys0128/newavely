@@ -17,6 +17,7 @@ import type { IndividualKey } from "@/lib/permission-center";
 import { BulletinAnnouncementSync } from "./bulletin-announcement-sync";
 import { BulletinWorshipSyncPanel } from "./bulletin-worship-sync-panel";
 import { isSunday, shiftWeek } from "@/lib/weekly-worship";
+import { prayerHref } from "@/lib/worship-workspaces";
 import { upcomingSunday } from "@/lib/sermons";
 import { saveWebBulletin, publishBulletin } from "@/app/bulletin/actions";
 import { bulletinMaxBytes, type Bulletin, type BulletinSummary } from "@/lib/bulletin";
@@ -38,7 +39,8 @@ const WebBulletinEditor = dynamic(
   { loading: BulletinEditorLoading },
 );
 
-export function BulletinPage({ viewer, bulletin, imageUrl, canEdit: manager, access = [], error, today, history = [], latestDate = bulletin?.event_date ?? "", links = [], linksError = "", syncDate }: {
+export function BulletinPage({ viewer, bulletin, imageUrl, canEdit: manager, access = [], error, today, history = [], latestDate = bulletin?.event_date ?? "", links = [], linksError = "", syncDate, reviewDate }: {
+  reviewDate?: string;
   syncDate?: string; bulletin: Bulletin | null; imageUrl: string; canEdit: boolean; error: string; today: string;
   viewer?: import("@/lib/member-space").Viewer;
   access?: IndividualKey[]; history?: BulletinSummary[]; latestDate?: string;
@@ -81,13 +83,18 @@ export function BulletinPage({ viewer, bulletin, imageUrl, canEdit: manager, acc
           </ActionOptions>
           {bulletin ? <EditOptions>
             <button type="button" onClick={() => { setEditing(false); setWebEdit("edit"); }}><Pencil size={17} />{t("editContent")}</button>
+            {canEditPrayer && !review && (bulletin.content || (bulletin.published === false && bulletin.draft_content)) &&
+              <Link href={prayerHref(bulletin.event_date)} prefetch={false}><ExternalLink size={17} aria-hidden="true" />{t("prayerEditTitle")}</Link>}
             {manager && bulletin.published && bulletin.event_date === latestDate && bulletin.event_date >= today &&
               <AnnounceChange kind="bulletin" date={bulletin.event_date} version={bulletin.version} report={setMessage} />}
             {manager && imageUrl ? <button type="button" disabled={pending} onClick={() => { setWebEdit(null); setEditing(true); setReplacing(true); setFile(null); setMessage(""); }}><Upload size={17} />{t("replaceImage")}</button> : null}
             {manager && <button type="button" disabled={pending} onClick={() => setDeleting(true)}><Trash2 size={17} aria-hidden="true" />{t("bulletinDelete")}</button>}
           </EditOptions> : null}
         </div>}
-        {latestDate && bulletin && bulletin.event_date !== latestDate && (canEdit || publishable) && (
+        {reviewDate && !canEdit && publishable && !review && bulletin?.event_date === reviewDate && (
+          <Link className="bulletin-latest-link" href={`/bulletin?date=${reviewDate}`} prefetch={false}>{t("bulletinDraft")} · {reviewDate}</Link>
+        )}
+        {latestDate && bulletin && (bulletin.event_date !== latestDate || (reviewDate && review)) && (canEdit || publishable) && (
           <Link className="bulletin-latest-link" href="/bulletin" prefetch={false}>{t("bulletinLatestPublic")} · {latestDate}</Link>
         )}
         {(canEdit || publishable) && history.length > 0 && <details className="bulletin-history">

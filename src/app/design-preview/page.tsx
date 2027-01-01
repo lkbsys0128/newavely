@@ -1,4 +1,8 @@
+import { existsSync } from "node:fs";
+import { cookies } from "next/headers";
+import { localeCookie, parseLocale } from "@/lib/i18n";
 import { addLeaderGroups, assignMembers, prepareDraft, type YearState } from "@/lib/group-years";
+import { PastoralOverview } from "../pastoral/pastoral-overview";
 import { YearPlanner } from "../groups/years/year-planner";
 import { GuestCover } from "@/components/member-space/navigation";
 import { AuditLogPageContent } from "@/components/audit-log";
@@ -10,7 +14,7 @@ import { AuthPanel } from "@/components/auth-panel";
 import { WeeklyEditionLink } from "@/components/weekly-edition";
 import { WebBulletinDocument } from "@/components/web-bulletin";
 import { BulletinPage } from "@/components/bulletin-page";
-import { emptyBulletinContent } from "@/lib/bulletin-content";
+import { emptyBulletinContent, isPrayerRow, newBulletinRow } from "@/lib/bulletin-content";
 import { validBulletinDate } from "@/lib/bulletin";
 import { buildBibleLink } from "@/lib/bible-links";
 import { PrayerMeetingPage } from "@/components/prayer-meeting-page";
@@ -18,6 +22,8 @@ import { AttendanceManager, CalendarPageContent, DashboardOverview, GroupsPageCo
 import { CommunityHome } from "@/components/community-home";
 import { MemberDetailPageContent } from "@/components/member-detail";
 import { sampleGroups, sampleMembers } from "@/lib/sample-data";
+import { WorshipTeamAssignmentForm } from "@/components/worship-team-assignment-form";
+import { MemberBulkEdit } from "@/components/member-bulk-edit";
 import { MemberStatusBoard } from "@/components/member-status-board";
 import { buildGlobalAppStats, buildOperationsOverview } from "@/lib/app-page-data";
 import { seattleDate } from "@/lib/prayer-meetings";
@@ -146,12 +152,20 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
   if (view === "member-bulletin") {
     const content = emptyBulletinContent();
     for (const section of content.sections) for (const row of section.rows) row.person = "";
+    const prayer = content.sections[0].rows.find(isPrayerRow);
+    if (prayer) prayer.person = "이예시 형제";
+    content.sections[0].rows.push({ ...newBulletinRow("다음 주 기도"), person: "박예시 자매" });
     content.sections[1].rows = [{ id:"demo-news", title:"공동체 소식", body:"예배 후 순모임이 있습니다.", person:"김하은 · 찬양팀", url:"", image:"", standing:false }];
     content.sections[2].rows = [{ id:"demo", title:"적용하기", body:"1. 이번 주에 누군가의 작은 배려를 통해 하나님의 사랑을 느낀 순간은 언제였나요?\n\n2. 이번 주에 내가 먼저 안부를 묻고 싶은 사람은 누구인가요?\n\n3. 그 사람을 위해 구체적으로 어떤 일을 할 수 있을까요?", person:"", url:"", image:"", standing:false }];
     const demo = content.sections[2].rows[0];
     demo.en = { body: { source: demo.body, value: "1. When did you feel God's love through a small act of kindness this week?\n2. Who would you like to reach out to this week?\n3. What could you do for them?" } };
     return <main className="main-content bulletin-page"><WebBulletinDocument mainTitle viewer={viewer} title="주일 주보" date="2026-12-13" content={content}/></main>;
   }
+  if (view === "pastoral") return <PastoralOverview day="2027-01-03" adsHref="/worship/announcements" sermons mail
+    data={{ approved: false, contacts: { total: 45, needed: 12 }, lists: { care: [], absent: [] },
+      week: { total: 14, capped: false, days: [1, 3, 0, 2, 3, 4, 1].map((count, i) => ({
+        date: `2026-12-${25 + i}`, count,
+      })) } }} />;
   if (view === "visits") return <main className="main-content mx">
     <VisitHistory records={state === "empty" ? [] : [
       { date: "2027-01-03", title: "주일 예배", status: "present" },
@@ -250,6 +264,14 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     const edition = view === "web-bulletin" && date && validBulletinDate(date) ? date : "2026-12-06";
     return <main className="main-content bulletin-page"><BulletinPage bulletin={{ title: "뉴웨이브 주일 주보", event_date: edition, image_path: "", version: 1, content }} imageUrl="" canEdit={edit === "1"} today={seattleDate()} error="" links={links} /></main>;
   }
+  if (view === "member-teams" && state === "single") return <main className="main-content management-content">
+    <section className="panel"><WorshipTeamAssignmentForm memberId="m-1" labels={["웰컴팀"]} assigned={["welcome"]} preview /></section>
+  </main>;
+  if (view === "member-teams") return <main className="main-content management-content">
+    <MemberBulkEdit groups={sampleGroups} members={sampleMembers.slice(0, 3)}
+      previewTeams={{ "m-1": { teams: ["welcome"], labels: ["웰컴팀"] }, "m-2": { teams: ["music"], labels: ["찬양팀"] },
+        "m-3": { teams: ["service"], labels: ["예배운영팀"] } }} />
+  </main>;
   if (view === "member-rates") {
     const today = seattleDate();
     const events = Array.from({ length: 4 }, (_, index) => {
@@ -273,10 +295,17 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     ],
   }} /></main>;
   if (view === "prayer-generation") return <main className="main-content prayer-page"><PrayerGenerationPreview today={seattleDate()} state={state} /></main>;
-  if (view === "bulletin") return <main className="main-content bulletin-page"><BulletinPage
-    bulletin={{ title: "뉴웨이브 주일 주보", event_date: "2026-10-18", image_path: "preview", version: 1 }}
-    history={["2026-10-18", "2026-10-11", "2026-10-04"].map((date) => ({ title: "뉴웨이브 주일 주보", event_date: date, published: true, titleEn: undefined }))}
-    imageUrl="/bulletin-preview.jpeg" canEdit={edit === "1"} today="2026-10-23" error="" /></main>;
+  if (view === "bulletin") {
+    const locale = parseLocale((await cookies()).get(localeCookie)?.value);
+    const local = existsSync("public/bulletin-preview.jpeg");
+    const imageUrl = local ? "/bulletin-preview.jpeg" : `/guide/bulletin-${locale}.webp`;
+    const dates = local ? ["2026-10-18", "2026-10-11", "2026-10-04"] : ["2026-11-08", "2026-11-01", "2026-10-25"];
+    const title = locale === "ko" ? "뉴웨이브 주일 주보" : "Newave Sunday Bulletin";
+    return <main className="main-content bulletin-page"><BulletinPage
+      bulletin={{ title, event_date: dates[0], image_path: "preview", version: 1 }}
+      history={dates.map(date => ({ title, event_date: date, published: true, titleEn: undefined }))}
+      imageUrl={imageUrl} canEdit={edit === "1"} today={local ? "2026-10-23" : "2026-11-13"} error="" /></main>;
+  }
   if (view === "prayer-reader") {
     const song = (detail: string) => ({
       title: "찬양", detail, sourceUrl: "https://example.org/lyrics", additionalSourceUrls: ["https://example.org/score.png"],
@@ -331,11 +360,13 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     ]}
     bulletinCalendar={publicBulletinCalendarSource({ event_date: "2026-12-06", published: true, content: decemberBulletin() })} />
   </main>;
-  if (view === "new-family" && state === "graduation-draft") return <main className="main-content">
+  if (view === "new-family" && (state === "graduation-draft" || state === "graduation-roster")) return <main className="main-content">
     <NewFamilyPageContent graduationFixture user={{id:"design-preview",name:"미리보기",email:"preview@example.test",role:"admin"}}
-      groups={sampleGroups} newFamilyApplicants={["가상 새가족 A","가상 새가족 B","가상 새가족 C"].map((name,i)=>({
-        id:`00000000-0000-4000-8000-00000000000${i+1}`,sourceRowNumber:i+2,submittedAt:"2026-12-06T00:00:00Z",name,
-        email:"",phone:"",groupInterest:"",expectedGroup:"",memo:"",status:(["new","week_3","completed"] as const)[i],
+      groups={sampleGroups} newFamilyApplicants={(state==="graduation-roster"
+        ? Array.from({length:70},(_,i)=>`가상 새가족 ${String(i+1).padStart(2,"0")}`)
+        : ["가상 새가족 A","가상 새가족 B","가상 새가족 C"]).map((name,i)=>({
+        id:`00000000-0000-4000-8000-${String(i+1).padStart(12,"0")}`,sourceRowNumber:i+2,submittedAt:"2026-12-06T00:00:00Z",name,
+        email:"",phone:"",groupInterest:"",expectedGroup:"",memo:"",status:state==="graduation-roster" ? (["new","contacted","week_1","week_2","week_3","completed","archived"] as const)[i%7] : (["new","week_3","completed"] as const)[i],
         sourceData:{},convertedMemberId:null,convertedAt:null,lastSyncedAt:"2026-12-10T00:00:00Z",
         createdAt:"2026-12-06T00:00:00Z",updatedAt:"2026-12-10T00:00:00Z",
       }))}/>
@@ -347,7 +378,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     <main className="main-content">
       <Preview
         user={{ id: "design-preview", name: view === "new-family" ? "Alex" : "미리보기", email: "preview@example.com", role: "admin" }}
-        members={sampleMembers}
+        members={state === "participation" ? sampleMembers.map(member => ({ ...member, participationHistory: [] })) : sampleMembers}
         groups={sampleGroups}
         attendanceEvents={[]}
         memberStatusMessages={state === "timestamp-hydration" ? [{

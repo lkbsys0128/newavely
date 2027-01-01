@@ -401,7 +401,7 @@ test("app page data avoids avoidable serial fetches", () => {
   assert.match(appPageDataSource, /page === "audit" && canManageRoles \? getAuditLogs\(supabase\) : undefined/);
   assert.match(homePageSource, /await getHomePageData\(\)/);
   assert.match(profilePageSource, /getAppPageData\(\{ page: "profile" \}\)/);
-  assert.match(feedbackPageSource, /getAppPageData\(\{ page: "feedback" \}\)/);
+  assert.match(feedbackPageSource, /getAppPageData\(\{ page: "feedback", feedbackWindow:\{filter,page\} \}\)/);
   assert.doesNotMatch(globalCssSource, /cdn\.jsdelivr\.net/);
   assert.match(globalCssSource, /content-visibility: auto/);
 });
@@ -501,7 +501,7 @@ test("primary navigation hides pages without the current role permission", () =>
   const renderNav = readFileSync(new URL("../src/lib/supabase/render-navigation.ts", import.meta.url), "utf8");
   assert.match(layoutSource, /role: navRole, signedIn[\s\S]*?await Promise\.all\(\[\s*cookies\(\), getRenderNavigation\(\), getSeasonalSetting\(\)/);
   assert.match(renderNav, /if \(!isRegisteredMember\(data\)\) return \{ role: null, signedIn: true \}/);
-  assert.match(renderNav, /getVisibleNavItems\(role, access, spaceEnabled, teams \?\? \[\]\)/);
+  assert.match(renderNav, /getVisibleNavItems\(role, access, spaceEnabled, teams \?\? \[\], worship\?\.duties \?\? \[\], worship\?\.shared\)/);
   assert.match(layoutSource, /<NavigationMenu items=\{visibleNavItems\}/);
   assert.match(navigationSource, /\{ href: "\/calendar", label: "캘린더", section: "quick" \}/);
   assert.match(navigationSource, /requiredPermission: "new-family:read"/);

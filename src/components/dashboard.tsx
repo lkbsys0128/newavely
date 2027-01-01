@@ -3,13 +3,14 @@
 import { actionNotice } from "@/lib/interface-messages";
 
 
+import { useListReturn } from "@/lib/list-return";
 import { MemberName } from "@/components/member-name";
 import { expectsAttendance, participationKindAt, participationKinds, participationLabels } from "@/lib/member-participation";
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import type { WeeklyOverview } from "@/app/operations/overview/weekly";
 import weekCss from "./community-week.module.css";
-import { ArrowLeftRight, CalendarDays, Check, ChevronLeft, ChevronRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2, Pencil, UserPlus, Settings2, Download, RefreshCw, Search, ArrowUpRight } from "lucide-react";
+import { ArrowLeftRight, CalendarDays, Check, CheckCheck, Undo2, ChevronLeft, ChevronRight, Globe, Link2, CirclePlay, Camera, Plus, Trash2, Pencil, UserPlus, Settings2, Download, RefreshCw, Search, ArrowUpRight } from "lucide-react";
 import { CollectionHeading } from "./collection-heading";
 import { ResourceCopy } from "./resource-copy";
 import { GroupWorkspace } from "./group-workspace";
@@ -1072,10 +1073,11 @@ function ManagementDialog({ children, backdrop, panel, id, labelledBy, onDismiss
 export function MembersManager({ user, members, groups, attendanceEvents = [] }: AppDataProps) {
   const [memberDeleteOpen, setMemberDeleteOpen] = useState(false);
   const deleteMemberForm = useRef<HTMLFormElement>(null);
-  const [filters, setFilters] = useState<MemberFilters>(defaultMemberFilters);
+  const { restored, remember } = useListReturn<{ filters: MemberFilters; showInactive: boolean }>(user.id + ":" + user.role, "members");
+  const [filters, setFilters] = useState<MemberFilters>(restored?.filters ?? defaultMemberFilters);
   const [selectedMemberId, setSelectedMemberId] = useState("");
   const [memberDetailMessageMemberId, setMemberDetailMessageMemberId] = useState<string | null>(null);
-  const [showInactive, setShowInactive] = useState(false);
+  const [showInactive, setShowInactive] = useState(restored?.showInactive ?? false);
   const [dismissedExportState, setDismissedExportState] = useState<ActionState | null>(null);
   const [createMemberState, createMemberAction, isCreatingMember] = useActionState(createMember, initialActionState);
   const [updateMemberState, updateMemberAction, isUpdatingMember] = useActionState(updateMember, initialActionState);
@@ -1305,11 +1307,11 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
         </label>
         <details className="member-extra-filters">
         <summary lang={locale}>{t("viewFilters")} {activeDetailFilterCount > 0 && <span>{activeDetailFilterCount}</span>}</summary>
-        <div className="filter-grid">
+        <div className="filter-grid" lang={locale}>
           <label>
             {t("uiGroup")}
             <select value={filters.groupId} onChange={(event) => updateFilters({ groupId: event.target.value })}>
-              <option value="all">{t("uiAllGroups")}</option>
+              <option value="all">{t("viewMemberAll")}</option>
               <option value="unassigned">{t("uiUnassigned")}</option>
               {groups.map((group) => (
                 <option key={group.id} value={group.id}>
@@ -1321,7 +1323,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
           <label>
             {t("uiRole")}
             <select value={filters.role} onChange={(event) => updateFilters({ role: event.target.value as MemberFilters["role"] })}>
-              <option value="all">{t("uiAllRoles")}</option>
+              <option value="all">{t("viewMemberAll")}</option>
               {Object.entries(roleLabels).map(([role]) => (
                 <option key={role} value={role}>
                   {t(roleViewLabels[role as Role])}
@@ -1332,7 +1334,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
           <label>
             {t("uiStatus")}
             <select value={filters.status} onChange={(event) => updateFilters({ status: event.target.value as MemberFilters["status"] })}>
-              <option value="all">{t("uiAllStatuses")}</option>
+              <option value="all">{t("viewMemberAll")}</option>
               {Object.entries(statusLabels).map(([status, label]) => (
                 <option key={status} value={status}>
                   {memberCategory(label, t)}
@@ -1343,14 +1345,14 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
           <label>
             {t("uiAccount")}
             <select value={filters.account} onChange={(event) => updateFilters({ account: event.target.value as MemberFilters["account"] })}>
-              <option value="all">{t("uiAllAccounts")}</option>
+              <option value="all">{t("viewMemberAll")}</option>
               <option value="connected">{t("uiLinked")}</option>
               <option value="unconnected">{t("uiUnlinked")}</option>
             </select>
           </label>
           {visibleMembers.some(member => member.participationHistory) && <label>{t("participationTitle")}
             <select value={filters.participation ?? "all"} onChange={event => updateFilters({ participation: event.target.value as MemberFilters["participation"] })}>
-              <option value="all">{t("participationAll")}</option>
+              <option value="all">{t("viewMemberAll")}</option>
               {participationKinds.map(kind => <option key={kind} value={kind}>{t(participationLabels[kind])}</option>)}
             </select>
           </label>}
@@ -1463,6 +1465,9 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
             <div className="member-detail-ministry-summary">
               <span className="field-note">{t("uiTeam")}</span>
               <MemberMinistryLabels member={selectedMember} showEmpty />
+              {canManageRoles && (selectedMember.role !== "owner" || user.role === "owner") &&
+                <Link className="secondary-button" href={`/members/${selectedMember.id}#custom-fields`}
+                  onNavigate={() => remember(`/members/${selectedMember.id}`, { filters, showInactive })}>{t("wwAssignmentTitle")}</Link>}
               <MemberLastAttendance member={selectedMember} />
               <MemberAttendanceRates members={[selectedMember]} events={attendanceEvents} />
               {currentMember && <DeputyRoleControl key={selectedMember.id}
@@ -1570,11 +1575,6 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
                 {t("uiCustomNote")}
                 <textarea name="notes" defaultValue={selectedMember.notes} disabled={!canManageSelectedMember} />
               </label>
-              <div className="full-width">
-                <MemberMinistryLabels member={selectedMember} showEmpty />
-                {hasPermission(user.role, "roles:manage") && (selectedMember.role !== "owner" || user.role === "owner") &&
-                  <Link className="secondary-button" href={`/members/${selectedMember.id}#custom-fields`}>{t("wwAssignmentTitle")}</Link>}
-              </div>
               <div className="form-actions member-detail-actions full-width">
                 {memberDetailMessageMemberId === selectedMember.id ? <ActionMessage state={updateMemberState} /> : null}
                 <button className="primary-button" type="submit" disabled={!canManageSelectedMember || isUpdatingMember}>
@@ -1733,7 +1733,9 @@ function MemberMinistryLabels({
 export function GroupsPageContent({ user, members, groups, globalStats, attendanceEvents = [] }: AppDataProps) {
   const { t, locale } = useLanguage();
   const [groupDialog, setGroupDialog] = useState<"create" | "unassigned" | null>(null);
-  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
+  const { restored, remember } = useListReturn<{ groupId: string | null; weeks: number; detail: boolean }>(user.id + ":" + user.role, "groups");
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(restored?.groupId ?? null);
+  const [weeks, setWeeks] = useState(restored?.weeks ?? 4);
   const canManageGroups = hasPermission(user.role, "groups:write");
   const canDeleteGroups = canUseDeleteActions(user.role);
   const currentMember = members.find((member) => member.authUserId === user.id) ?? members.find((member) => member.email === user.email);
@@ -1778,6 +1780,9 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
       selectedGroup?.id === currentMember?.groupId ||
       (user.role === "staff" && !!currentMember && selectedGroup?.leaderMemberId === currentMember.id)
     ));
+  function rememberGroupDetail(href: string) {
+    remember(href, { groupId: selectedGroup?.id ?? null, weeks, detail: location.hash === "#group-detail" || (!location.hash && (user.role === "staff" || user.role === "assistant")) });
+  }
   function formatMemberCount(count: number) {
     return locale === "ko" ? `${count}명` : `${count} ${t(count === 1 ? "groupTabsMember" : "groupTabsMembers")}`;
   }
@@ -1809,7 +1814,8 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
           selected={selectedGroup}
           select={setSelectedGroupId}
           unassigned={isMemberView ? undefined : () => setGroupDialog("unassigned")}
-          startInGroup={user.role === "staff" || user.role === "assistant"}
+          startInGroup={restored?.detail ?? (user.role === "staff" || user.role === "assistant")}
+          weeks={weeks} setWeeks={setWeeks} onMemberNavigate={rememberGroupDetail}
           canCheck={canCheck}
           picker={
             <div className="group-roster-controls">
@@ -1878,6 +1884,7 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
           lastUpdatedGroupId={lastUpdatedGroupId}
           members={activeMembers.filter((member) => member.groupId === groupMembersModal.id)}
           onClose={() => setGroupMembersModal(null)}
+          onMemberNavigate={rememberGroupDetail}
           renameGroupAction={renameGroupAction}
           renameGroupState={renameGroupState}
           setGroupPendingDelete={setGroupPendingDelete}
@@ -1932,7 +1939,7 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
           {unassignedMembers.length === 0 ? <p className="meta">{t("groupSectionNoUnassigned")}</p> : null}
           <div className="group-member-list">
             {unassignedMembers.map((member) => (
-              <Link className="member-chip" href={`/members/${member.id}`} key={member.id}>
+              <Link className="member-chip" href={`/members/${member.id}?from=groups`} onNavigate={() => rememberGroupDetail(`/members/${member.id}`)} key={member.id}>
                 <MemberName inline id={member.id} name={member.displayName} />
               </Link>
             ))}
@@ -3110,7 +3117,7 @@ export function AttendanceManager({
     }));
     const missedCount = statuses.filter((item) => item.status === "absent" && expectsAttendance(member, item.event.eventDate)).length;
     const presentCount = statuses.filter((item) => item.status === "present").length;
-    return { member, missedCount, presentCount, statuses };
+    return { member, missedCount, presentCount, statuses, bothPresent: hasCombinedAttendance && presentCount === statuses.length };
   });
   const unrecorded = (member: Member, event: AttendanceEvent) => !member.attendanceHistory.some(record => record.eventId === event.id);
   const unrecordedCount = attendanceOverviewRows.filter(({ member, statuses }) =>
@@ -3654,14 +3661,16 @@ export function AttendanceManager({
             >
               <div className="snapshot-grid-row snapshot-grid-header">
                 <div className="snapshot-grid-head member-name">{t("atName")}</div>
-                {attendanceOverviewEvents.map((event) => (
-                  <div className="snapshot-grid-head" key={event.id}>
-                    {event.title === "주일 예배" ? t("atWorshipShort") : attendanceEventLabel(event.title, t)}
-                  </div>
-                ))}
-                {hasCombinedAttendance && <div className="snapshot-grid-head">{t("atBoth")}</div>}
+                <div className={attendanceCss.statusColumns}>
+                  {attendanceOverviewEvents.map((event) => (
+                    <div className="snapshot-grid-head" key={event.id}>
+                      {event.title === "주일 예배" ? t("atWorshipShort") : attendanceEventLabel(event.title, t)}
+                    </div>
+                  ))}
+                  {hasCombinedAttendance && <div className="snapshot-grid-head">{t("atBoth")}</div>}
+                </div>
               </div>
-              {filteredOverviewRows.map(({ member, missedCount, presentCount, statuses }) => (
+              {filteredOverviewRows.map(({ member, missedCount, presentCount, statuses, bothPresent }) => (
                 <div
                   className={`snapshot-grid-row snapshot-member-row ${missedCount === 0 && presentCount > 0 ? "all-present" : ""}`}
                   key={member.id}
@@ -3669,25 +3678,30 @@ export function AttendanceManager({
                   <AttendanceMemberTrigger className="snapshot-member-name" member={member} events={attendanceEvents}
                     selected={attendanceOverviewEvents} end={recentThrough}
                     onOpen={() => setAttendanceMemberModal({ memberId: member.id, mode: "menu" })} />
-                  {statuses.map(({ event, status }) => (
-                    <AttendanceStatusButton key={event.id} memberName={member.displayName} event={event} status={status}
-                      className={`snapshot-status snapshot-status-button ${status}`} unrecorded={unrecorded(member,event)} expected={expectsAttendance(member, event.eventDate)} canChange={canManageAttendance}
-                      pending={pendingAttendanceMembers.has(member.id) || isRefreshingRoster}
-                      onOpenReason={() => setAttendanceMemberModal({ memberId: member.id, mode: "menu", focusEventId: event.id })}
-                      onToggle={() => handleToggleAttendanceEvent(member, event, status !== "present")} />
-                  ))}
-                  {hasCombinedAttendance && (
-                    <button type="button"
-                      className={`snapshot-status snapshot-status-button ${attendanceCss.statusButton} ${presentCount === statuses.length ? "present" : "absent"}`}
-                      data-attendance-status={presentCount === statuses.length ? "present" : undefined}
-                      aria-label={member.displayName + " · " + t(presentCount === statuses.length ? "atUnmarkBoth" : "atMarkBoth")}
-                      aria-pressed={presentCount === statuses.length}
-                      disabled={!canManageAttendance || pendingAttendanceMembers.has(member.id) || isRefreshingRoster}
-                      aria-busy={pendingAttendanceMembers.has(member.id)}
-                      onClick={() => handleToggleBothAttendance(member, presentCount !== statuses.length)}>
-                      {t(presentCount === statuses.length ? "atUnmarkBoth" : "atMarkBoth")}
-                    </button>
-                  )}
+                  <div className={attendanceCss.statusColumns}>
+                    {statuses.map(({ event, status }) => (
+                      <AttendanceStatusButton key={event.id} memberName={member.displayName} event={event} status={status}
+                        className={`snapshot-status snapshot-status-button ${status}`} unrecorded={unrecorded(member,event)} expected={expectsAttendance(member, event.eventDate)} canChange={canManageAttendance}
+                        pending={pendingAttendanceMembers.has(member.id) || isRefreshingRoster}
+                        onOpenReason={() => setAttendanceMemberModal({ memberId: member.id, mode: "menu", focusEventId: event.id })}
+                        onToggle={() => handleToggleAttendanceEvent(member, event, status !== "present")} />
+                    ))}
+                    {hasCombinedAttendance && (
+                      <button type="button"
+                        className={`snapshot-status snapshot-status-button ${attendanceCss.statusButton} ${bothPresent ? "present" : "absent"}`}
+                        data-attendance-status={bothPresent ? "present" : undefined}
+                        aria-label={member.displayName + " · " + t(bothPresent ? "atUnmarkBoth" : "atMarkBoth")}
+                        title={t(bothPresent ? "atUnmarkBoth" : "atMarkBoth")}
+                        aria-pressed={bothPresent}
+                        disabled={!canManageAttendance || pendingAttendanceMembers.has(member.id) || isRefreshingRoster}
+                        aria-busy={pendingAttendanceMembers.has(member.id)}
+                        onClick={() => handleToggleBothAttendance(member, !bothPresent)}>
+                        {bothPresent
+                          ? <Undo2 size={22} strokeWidth={2.5} aria-hidden />
+                          : <CheckCheck size={22} strokeWidth={2.5} aria-hidden />}
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
               {filteredOverviewRows.length === 0 ? (
@@ -3831,6 +3845,7 @@ function GroupMembersModal({
   lastUpdatedGroupId,
   members,
   onClose,
+  onMemberNavigate,
   renameGroupAction,
   renameGroupState,
   setGroupPendingDelete,
@@ -3854,6 +3869,7 @@ function GroupMembersModal({
   lastUpdatedGroupId: string | null;
   members: Member[];
   onClose: () => void;
+  onMemberNavigate: (href: string) => void;
   renameGroupAction: (payload: FormData) => void;
   renameGroupState: ActionState;
   setGroupPendingDelete: (group: Group) => void;
@@ -3892,7 +3908,7 @@ function GroupMembersModal({
                   {t(roleViewLabels[member.role])} · {memberCategory(statusLabels[member.status], t)}
                 </span>
               </div>
-              <Link className="secondary-button table-action" href={`/members/${member.id}`}>
+              <Link className="secondary-button table-action" href={`/members/${member.id}?from=groups`} onNavigate={() => onMemberNavigate(`/members/${member.id}`)}>
                 {t("uiViewDetails")}
               </Link>
             </article>

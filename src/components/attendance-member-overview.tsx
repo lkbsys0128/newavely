@@ -39,6 +39,7 @@ export function AttendanceStatusButton({ memberName, event, status, className, c
   const label = attendanceEventLabel(event.title, t);
   const opensReason = status === "excused";
   const optional = status === "absent" && !expected;
+  const iconOnly = !showEvent && !optional && !opensReason;
   const Icon = optional ? Minus : statusIcons[status];
   const statusLabel = t(optional ? "participationNotExpected" : unrecorded && status === "absent" ? "uiAtUnrecorded" : checkStatusLabels[status]);
   return <button type="button" className={(optional ? className.replace(/\babsent\b/g, "") : className) + " " + css.statusButton}
@@ -46,13 +47,14 @@ export function AttendanceStatusButton({ memberName, event, status, className, c
     data-unrecorded={unrecorded && !optional || undefined}
     data-participation-optional={optional || undefined}
     aria-label={`${memberName} ${label} ${statusLabel}`}
+    title={iconOnly ? statusLabel : undefined}
     aria-haspopup={opensReason ? "dialog" : undefined}
     aria-pressed={opensReason ? undefined : status === "present"}
     disabled={!opensReason && (!canChange || pending)}
     aria-busy={!opensReason && pending}
     onClick={opensReason ? onOpenReason : onToggle}>
-    <Icon size={15} strokeWidth={2.5} aria-hidden />
-    <span>{showEvent && label + " "}{statusLabel}</span>
+    <Icon size={iconOnly ? 22 : 15} strokeWidth={2.5} aria-hidden />
+    {!iconOnly && <span>{showEvent && label + " "}{statusLabel}</span>}
   </button>;
 }
 

@@ -80,7 +80,7 @@ test("home screen installation guide shows the actual branded icon to both home 
   assert.match(navigation, /if \(!visible\) return null/);
   assert.match(guest, /\{edition\}[\s\S]*?<Login viewer="guest" path="\/" \/>[\s\S]*?<HomeScreenInstallGuide \/>/);
   assert.equal(guest.match(/<HomeScreenInstallGuide \/>/g)?.length, 1);
-  assert.match(home, /<\/Link>\s*<HomeScreenInstallGuide \/>\s*\{edition && announcements/);
+  assert.match(home, /<MinistryWidgets[\s\S]*?<HomeScreenInstallGuide \/>\s*<\/main>/);
   assert.match(styles, /@media \(display-mode: standalone\)[\s\S]*?\.home-screen-install-guide \{ display: none; \}/);
   for (const key of ["pwaIconAlt", "pwaInstallTitle", "pwaInstallSubtitle", "pwaIosShare", "pwaIosAdd", "pwaAndroidMenu", "pwaAndroidAdd", "pwaBrowserNote", "pwaAlreadyInstalled"]) {
     assert.equal(i18n.split(key + ":").length - 1, 2, key);

@@ -96,7 +96,7 @@ test("next prayer semantic lookup remains Korean while its displayed text is loc
 test("public bulletin exposes the shared language selector without a menu or editor", () => {
   const component = readFileSync(new URL("../src/components/web-bulletin.tsx", import.meta.url), "utf8");
   const document = component.split("export function WebBulletinEditor")[0];
-  assert.match(document, /className="reader-title-bar">\s*<Title>\{displayTitle\}\{mainTitle && <TitleHelp \/>\}<\/Title>\s*<div className="web-bulletin-tools"><LanguageToggle \/>\{shareAction\}/);
+  assert.match(document, /className="reader-title-bar">\s*<Title><span lang=\{authoredLanguage\(displayTitle\)\}>\{displayTitle\}<\/span>\{mainTitle && <TitleHelp \/>\}<\/Title>\s*<div className="web-bulletin-tools"><LanguageToggle \/>\{shareAction\}/);
   assert.doesNotMatch(document, /t\("bulletinCommunity"\)/);
   const page = readFileSync(new URL("../src/components/bulletin-page.tsx", import.meta.url), "utf8");
   assert.match(page, /!webReader && share/);
@@ -117,4 +117,15 @@ test("sheet resync retains matching translations but stale bodies fall back, and
   assert.deepEqual(Array.from(bulletinEventDates(merged, "2026-12-06", "2026-12-01")), ["2026-12-13"]);
   incoming.body = "12월 20일";
   assert.equal(translatedBulletinRow(mergeAnnouncementPriorities([old], [incoming])[0], "en").body, "12월 20일");
+});
+
+
+test("Korean authored text is marked independently of the UI language", () => {
+  const { authoredLanguage } = loadTsModule("../src/lib/content-language.ts");
+  assert.equal(authoredLanguage("새 원문"), "ko");
+  assert.equal(authoredLanguage("1. 회중 인사"), "ko");
+  assert.equal(authoredLanguage("English title"), undefined);
+  assert.equal(authoredLanguage(undefined), undefined);
+  const component = readFileSync(new URL("../src/components/web-bulletin.tsx", import.meta.url), "utf8");
+  assert.match(component, /lang=\{authoredLanguage\(row.body\)\}/);
 });

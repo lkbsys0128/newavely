@@ -167,7 +167,14 @@
 }
 @media (max-width: 350px) { .avatar-presets { column-gap: 4px; } }
 @media (prefers-reduced-motion: reduce) { .profile-spin { animation: none; } }
-@media (forced-colors: active) { :root select:not([multiple]):not([size]):not(.nav-tool-seasonal select) { appearance: auto; background-image: none; } }
+@media (forced-colors: active) {
+  :root select:not([multiple]):not([size]):not(.nav-tool-seasonal select):not(:where(#attendance-event-date)),
+  :root[data-theme="dark"] select:not([multiple]):not([size]):not(.nav-tool-seasonal select):not(:where(#attendance-event-date)) {
+    appearance: auto;
+    background-image: none;
+    padding-inline-end: 12px;
+  }
+}
 
 .self-profile { max-width: 640px; margin-inline: auto; }
 .self-profile-identity {
@@ -262,14 +269,15 @@
 
 /* Name triggers inherit the surrounding typography, including compact table cells. */
 :root body button[data-profile-name]:not(.member-avatar-trigger) {
-  display: inline;
-  min-height: 0;
-  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
   max-width: 100%;
   width: auto;
   height: auto;
   margin: 0;
-  padding: 0;
+  padding: 5px 0;
   border: 0;
   background: transparent;
   color: inherit;

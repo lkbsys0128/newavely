@@ -577,8 +577,31 @@ Sections 1-16 preserve the adopted source guide. This section records how it map
 - Mobile tab swipes require a deliberate horizontal gesture, do not wrap, and never replace the visible tab buttons. Inputs, links, drag handles, nested tab surfaces, horizontal scrollers, text selection, multi-touch and browser-edge gestures are excluded. Use `data-no-tab-swipe` for additional custom interactive surfaces. Keep save bars outside section motion and do not key-remount forms on tab changes.
 - Calendar date buttons opt in with `data-tab-swipe`: a horizontal drag navigates tabs, while an ordinary tap still selects the date. Only the synthetic click following a drag is suppressed; the next tap or keyboard activation must work immediately. Role experience uses a compact, wrapping top toolbar with a persistent return action, never a replacement for the production navigation.
 
+### Accessible reading and editing
+
+- Preserve the Quiet Wave reading hierarchy at every text size. Keep the existing three choices and offer 150% and 200% root text scaling; use rem typography, wrapping layout and narrow-screen stacking rather than shrinking text or clipping essential labels. Keep short numeric dates together.
+- Aim for at least 44 × 44 CSS pixels for primary interactive targets, including compact select and disclosure controls. Maintain visible focus and semantic labels.
+- Set the document language to the selected UI locale on the server and when switching languages. Mark clearly Korean authored content separately, rather than pronouncing untranslated content as English.
+- Unsaved editors use the shared draft-navigation guard for internal links, browser history and reload/close. Do not store private drafts for this guard. In-place tabs, same-page anchors and explicit editor save/discard actions retain their own behavior.
+- Apple HIG is a design reference for the web/PWA, not a claim of native Dynamic Type or VoiceOver certification.
+
+### Navigation continuity (P6)
+
+- Primary mobile destinations remain visible while scrolling on ordinary screens. Keep the established exclusions for a keyboard, short landscape, open dialog or active editor; match the dock clearance and seasonal scene offset to its actual text-size tier.
+- Preserve directory filters, selected group and scroll when a user follows a member detail link and returns in the same tab. New-family in-place details already keep their roster controls mounted. Keep return state short-lived, scoped to the account and role, and only in tab memory; never send search text to the URL, browser storage, server or logs. Deep links and reloads retain their existing default behavior.
+- Use the permitted menu registry for a concise current-location line on operations and ministry pages and reveal the active item when the menu opens. Existing server-side access checks still decide which pages are available.
+- The environment settings disclosure includes a direct notification-settings action for registered users, reusing the existing inbox and push controls. Language, appearance and text-size choices keep their existing preference scope.
+- On tablets the menu uses 44px touch rows. On windows at least 1180 × 501 CSS px, users may explicitly pin a 288px leading sidebar for the current session. Content reflows next to it. Closing, resizing below the threshold or signing out removes the pin. Narrower and legacy browsers retain the existing overlay. No new prefetch or data requests are introduced by pinning.
+
 ### Required regression checks
 
 Use `npm run typecheck`, `npm test`, scoped ESLint (or `npm run lint:changed` after commit), and `npm run build`. `test/quiet-wave.test.mjs` checks date boundaries, public-only projection, empty/error states, signatures and document ownership. `test/christmas-theme.test.mjs` retains seasonal timing, settings, assets, motion and contrast coverage.
 
 Visual checks must include public home, bulletin, prayer, groups, members, attendance, calendar, profile, sermons and dashboard. Test ko/en, light/dark, season on/off, small landscape, reduced motion, menu overlays, editor focus, end-of-document clearance and zoom. Authenticated fixtures are not proof of live account or database behavior. Do not claim field Core Web Vitals or complete WCAG compliance from local checks.
+
+### Work completion and recovery (P7)
+
+- 저장 중에는 실제 작업 상태만 표시하며 저장 결과를 확인하지 못한 경우 성공 또는 실패를 단정하지 않는다. 작성 내용은 메모리에 유지하고 자동 쓰기 재시도를 하지 않는다.
+- AI 단계는 서버가 보고한 진행 상태를 사용한다. 단계가 알려지지 않았으면 확인 중으로 표시하며 상태 창을 닫아도 현재 단계는 보인다.
+- 오류 복구는 일시적 읽기 실패와 권한 오류를 구분한다. 편집 항목 삭제의 실행 취소는 마지막 삭제 항목만 복원하며 이후에 변경한 나머지 내용은 유지한다.
+- 대화상자 주요 동작은 마지막에 배치하고 모바일에서는 줄바꿈한다. 기존 삭제 확인, 권한, 버전 검증 및 게시 경계는 변경하지 않는다.

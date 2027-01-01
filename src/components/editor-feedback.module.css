@@ -1,0 +1,6 @@
+.feedback { min-width: 0; grid-column: 1 / -1; }
+.feedback p { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 8px 0; color: var(--muted); line-height: 1.55; overflow-wrap: anywhere; }
+.feedback p:empty { padding: 0; }
+.feedback svg { flex: none; margin-top: .2em; }
+.feedback p[data-tone="success"] { color: var(--accent-3); }
+.feedback p[data-tone="error"] { color: var(--danger); }

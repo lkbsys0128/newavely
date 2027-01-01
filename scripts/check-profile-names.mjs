@@ -32,6 +32,11 @@ export async function checkProfileNames(browser) {
     }
     async function profile(name, expected, hover = false) {
       const url = page.url();
+      assert.ok(await name.evaluate(node=>{
+        if(node.tagName!=="BUTTON" || node.classList.contains("member-avatar-trigger")) return true;
+        const r=node.getBoundingClientRect();
+        return r.height>=44 && r.width>=44;
+      }), "Standalone profile action must be at least 44px");
       const before = requests.length;
       if (hover) await name.hover();
       else await name.tap();
@@ -100,6 +105,14 @@ export async function checkProfileNames(browser) {
 
     for (const state of ["member", "guest", "pending"]) {
       await visit("member-bulletin&state=" + state);
+      const before = requests.length;
+      for (const name of ["이예시 형제", "박예시 자매"]) {
+        const person = text(name);
+        assert.ok(await person.evaluate(el => el.childElementCount === 0 && !el.closest("button, a, [data-profile-name], [data-profile-id]")));
+        await person.tap();
+        assert.equal(await panel.count(), 0);
+      }
+      assert.equal(requests.length, before);
       await page.locator(".web-bulletin-reader-nav button").nth(1).tap();
       await page.locator("section:visible button").filter({ hasText: "공동체 소식" }).first().tap();
       await dialog.getByText(/김하은/).first().waitFor();

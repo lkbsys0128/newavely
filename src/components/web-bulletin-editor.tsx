@@ -1,5 +1,7 @@
 "use client";
 
+import { useUnsavedDraftGuard } from "./use-unsaved-draft-guard";
+
 import { actionNotice } from "@/lib/interface-messages";
 
 import { cloneBulletinData } from "@/lib/browser-compat";
@@ -37,6 +39,7 @@ import { WebBulletinDocument } from "./web-bulletin";
 import editorStyles from "./bulletin-editor.module.css";
 import { EditorSectionNav } from "./editor-section-nav";
 import { TabTransition } from "./tab-transition";
+import { EditorFeedback } from "./editor-feedback";
 
 export function WebBulletinEditor({ manager = true, publishable = manager, sync = manager, sermons = manager, bulletin, today, currentSunday = upcomingSunday(today), copy = false, onClose, links = [], linksError = "" }: { manager?: boolean; publishable?: boolean; sync?: boolean; sermons?: boolean; bulletin: Bulletin | null; today: string; currentSunday?: string; copy?: boolean; onClose: () => void; links?: PublicLink[]; linksError?: string }) {
   const { t, locale } = useLanguage();
@@ -66,13 +69,16 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
   const [message, setMessage] = useState(copy && (bulletin?.draft_content || bulletin?.content)?.sections[1].rows
     .some(row => isSheetAnnouncement(row) && row.url) ? t("bulletinCopyLinks") : "");
+  const [saveError, setSaveError] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [saving, startTransition] = useTransition();
+  const [savePending, setSavePending] = useState(false);
   const creating = copy || !bulletin;
   const [roster, setRoster] = useState<PrayerRoster | null>();
   const [initialDate] = useState(date);
   const [modified, setModified] = useState(false);
   const pending = saving || (creating && roster === undefined);
+  useUnsavedDraftGuard(modified || generating || saving, t("bulletinEditorCloseConfirm"));
   const canEditPrayer = isSunday(date) && date >= currentSunday && date <= shiftWeek(currentSunday, 1);
   useEffect(() => {
     if (!creating) return;
@@ -94,17 +100,24 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
   };
   const save = (publish: boolean, goToPrayer = false) => startTransition(async () => {
     if (generating) return;
+    setSaveError(false);
+    setMessage("");
     if (content.sections.some((section, si) => section.rows.some(row => {
       const slot = prayerSlot(si, row);
       return slot && !originalSlots.has(row.id) && !(slot === "next" && roster?.names.length && row.person);
-    }))) { setMessage(t("prayerEditTitle")); return; }
-    if (content.sections[1].rows.some(row => row.announcementPriority === "deadline" && !validAnnouncementDate(row.deadlineDate))) { setMessage(t("bulletinDeadlineRequired")); return; }
-    const result = await saveWebBulletin({ title, date, content, version: copy ? 0 : bulletin?.version ?? 0, publish });
-    if (result.ok && publish) window.dispatchEvent(new Event("newavely:inbox"));
-    setMessage(result.message);
-    if (result.ok) { onClose(); router.push(goToPrayer ? prayerHref(date) : `/bulletin?date=${date}`); router.refresh(); }
+    }))) { setSaveError(true); setMessage(t("prayerEditTitle")); return; }
+    if (content.sections[1].rows.some(row => row.announcementPriority === "deadline" && !validAnnouncementDate(row.deadlineDate))) { setSaveError(true); setMessage(t("bulletinDeadlineRequired")); return; }
+    setSavePending(true);
+    try {
+      const result = await saveWebBulletin({ title, date, content, version: copy ? 0 : bulletin?.version ?? 0, publish });
+      setSaveError(!result.ok);
+      if (result.ok && publish) window.dispatchEvent(new Event("newavely:inbox"));
+      setMessage(result.message);
+      if (result.ok) { onClose(); router.push(goToPrayer ? prayerHref(date) : `/bulletin?date=${date}`); router.refresh(); }
+    } catch { setSaveError(true); setMessage(t("uiSaveUnconfirmed")); }
+    finally { setSavePending(false); }
   });
-  const prayerLink = canEditPrayer && <PrayerPrepLink day={date} onNavigate={event => {
+  const prayerLink = canEditPrayer && <PrayerPrepLink day={date} saveBeforeNavigate onNavigate={event => {
     if (!pending && !generating && !modified && !creating) return;
     event.preventDefault();
     if (!pending && !generating && confirm(t("prayerLeave"))) save(false, true);
@@ -114,7 +127,7 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
       <button type="button" aria-label={t(preview ? "edit" : "bulletinEditorPreview")} title={t(preview ? "edit" : "bulletinEditorPreview")} aria-pressed={preview} onClick={() => setPreview(!preview)}>{preview ? <Pencil size={19} /> : <Eye size={19} />}</button>
       <button type="button" aria-label={t("close")} title={t("close")} disabled={pending} onClick={() => { if (confirm(t("bulletinEditorCloseConfirm"))) onClose(); }}><X size={20} /></button></div></header>
     {!preview ? <p className={editorStyles.notice} lang={locale}>{t("bulletinEditorDraftNotice")}</p> : null}
-    {message ? <p role="status">{actionNotice(message, t)}</p> : null}
+    <EditorFeedback pending={savePending} message={actionNotice(message, t)} tone={saveError ? "error" : "info"} />
     {preview ? <WebBulletinDocument title={title} date={date} content={content} links={links} linksError={linksError} /> : <fieldset className={`management-form web-bulletin-fields ${editorStyles.fields}`} disabled={pending}>
       <EditorSectionNav label={t("bulletinEditorSections")} value={String(activeSection)} onChange={value => setActiveSection(Number(value))} disabled={pending}
         sections={sectionLabels.map((label, index) => ({ id: String(index - 1), label, count: index > 0 ? content.sections[index - 1].rows.length : undefined }))} />
@@ -250,7 +263,7 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
               {manager && <label>{t("uiUpload")}<input type="file" accept="image/jpeg,image/png" onChange={e => {
                 const file = e.target.files?.[0]; if (!file) return;
                 const form = new FormData(); form.set("image", file);
-                startTransition(async () => { const result = await uploadBulletinAsset(form); setMessage(result.message);
+                startTransition(async () => { const result = await uploadBulletinAsset(form); setSaveError(!result.url); setMessage(result.message);
                   if (result.url) update(next => { const target = next.sections[si].rows.find(item => item.id === row.id); if (target) target.image = result.url!; }); });
               }} /></label>}
               {row.image ? <button type="button" className="secondary-button" onClick={() => update(next => { next.sections[si].rows[ri].image = ""; })}><X size={16} />{t("uiRemoveImage")}</button> : null}

@@ -155,7 +155,7 @@ const guides = {
     ["준비 순서", "준비 순서에서 원본을 확인하세요. 수정은 각 자료에서 하고, 확정된 광고는 광고 상세에서 펼쳐 보세요.", "Sources", "Open Preparation order to check each source. Expand Announcement details for confirmed notices."]),
   "/worship": guide("이번 주 예배 준비", "Worship preparation",
     ["먼저 할 일", "날짜 옆 화살표로 주일을 고르고 ‘먼저 할 일’에서 다음 업무를 여세요.", "Do next", "Choose a Sunday with the date arrows and open the task under Do next."],
-    ["팀별 준비", "팀을 선택해 자료와 진행 상태를 확인하세요. ‘전체 진행상황’으로 돌아와도 날짜는 유지돼요.", "Team tasks", "Select a team for materials and progress. All progress returns to the same Sunday."],
+    ["내 업무", "전체 진행 상황에서 ‘내 업무’를 열어 수정하세요. 원문·광고 승인·주보 게시 권한은 별도예요.", "My task", "Open tasks marked My task to edit them. Sermon text, announcement approval and bulletin publication have separate permissions."],
     ["광고 확정", "광고 슬라이드, 주보, 사회자 대본을 마무리하려면 이번 주 광고가 먼저 확정돼야 해요.", "Approval", "Confirm announcements before finishing the slides, bulletin and host script."]),
   duty: guide("담당 업무", "Your assignment",
     ["담당 주일", "선택한 주일의 진행 상태와 인계 메모를 확인하세요.", "Assigned Sunday", "Check the status and handoff note for your task."],
@@ -174,7 +174,7 @@ const guides = {
     ["파트별 가사", "곡 아래 ‘파트별 가사’를 펼쳐 각 구간의 가사를 확인하세요.", "Section lyrics", "Expand the lyrics under a song to check each section."]),
   service: guide("예배운영팀", "Service team",
     ["가사 순서 보기", "곡을 눌러 가사가 나오는 순서와 반복 횟수를 확인하세요. 다시 누르면 접혀요.", "Lyrics order", "Select a song to see the lyric sequence and repeats. Select it again to collapse."],
-    ["가사 TXT", "곡 옆 ‘가사 TXT’를 누르면 반복 순서까지 반영된 파일을 받아요.", "Download", "Use the TXT button next to a song for lyrics in order, including repeats."],
+    ["가사 다운로드", "한 곡은 ‘TXT’, 가사가 있는 곡 전체는 ‘전체 다운로드 (ZIP)’으로 받으세요. 파일에 반복 순서도 반영돼요.", "Download lyrics", "Choose TXT for one song or Download all (ZIP) for every song with lyrics. Files include repeated sections."],
     ["예배 자료", "광고를 눌러 내용을 확인하세요. 슬라이드와 주보를 펼치면 자료와 인계 메모를 볼 수 있어요.", "Materials", "Select announcements to review them. Expand the slides or bulletin to see materials and handoff notes."]),
   sync: guide("주보 동기화", "Bulletin sync",
     ["변경점 검토", "주일이 맞는지 확인하고 설교, 찬양, 광고를 주보 초안과 비교하세요.", "Review", "Check the date and compare the sermon, songs and announcements with the draft."],
@@ -238,7 +238,7 @@ function serviceTask(task: string | null, edit: boolean) {
   if (!title) {
     if (!edit) return guides.service;
     return guide("예배운영팀", "Service team",
-      ["찬양 가사", "곡을 눌러 순서와 반복 횟수를 확인하고 ‘가사 TXT’로 파일을 받으세요.", "Song lyrics", "Select a song to check repeats and order, then use the TXT button to download."],
+      ["찬양 가사", "곡을 눌러 순서와 반복 횟수를 확인하세요. 한 곡은 ‘TXT’, 가사가 있는 곡 전체는 ‘전체 다운로드 (ZIP)’으로 받으세요.", "Song lyrics", "Select a song to check the order and repeats. Choose TXT for one song or Download all (ZIP) for every song with lyrics."],
       prayerTip,
       statusTip);
   }

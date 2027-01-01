@@ -18,6 +18,7 @@ function fixture({ enabled = true, visible = true } = {}) {
     "@/components/member-space/group-prayer-moment": { HomeGroupPrayer },
     "@/components/public-weekly-edition": { readHomeBulletin: async () => ({ bulletin: null, state: "empty" }) },
     "@/lib/app-page-data": { getHomePageData: async () => ({ today: request.today, status: request.status }) },
+    "@/lib/supabase/request-auth": { getRequestAuth: async () => ({ user: { id: request.account ?? actor.account } }) },
     "@/lib/community-home": { homeAnnouncements: () => [], homeUpcomingEvents: () => [] },
     "@/lib/supabase/home-widgets": { getHomeWidgets: async () => ({ memberId: request.memberId, teams: [] }) },
     "@/lib/supabase/member-space": {
@@ -65,6 +66,7 @@ test("only the matching registered viewer gets a reader slot, without mounting i
   assert.doesNotMatch($.html(), /private-account|private-member|group_prayers/);
   for (const overrides of [
     { viewer: "guest" }, { viewer: "pending" }, { viewer: { ...actor, member: "other" } },
+    { viewer: { ...actor, account: "other" } },
     { memberId: undefined }, { viewer: new Error("unavailable") },
   ]) {
     const denied = await home(overrides);
@@ -73,6 +75,19 @@ test("only the matching registered viewer gets a reader slot, without mounting i
     assert.equal(denied.$(trigger).length, 0);
     assert.equal(denied.$("dialog textarea").length, 1);
   }
+});
+
+test("home refresh keeps the same user's new-day draft when a reader becomes available", async () => {
+  const { home, DailyPostcard } = fixture();
+  const { page } = await home();
+  for (const today of ["2027-01-02", "2027-01-04"]) {
+    assert.equal((await home({ today })).page.key, page.key);
+  }
+  assert.notEqual((await home({ account: "other" })).page.key, page.key);
+  assert.notEqual((await home({ memberId: "other" })).page.key, page.key);
+  const key = (today, prayerReader) => DailyPostcard({ today, prayerReader }).key;
+  assert.equal(key("2027-01-03"), key("2027-01-03", page.props.prayerReader));
+  assert.notEqual(key("2027-01-03"), key("2027-01-04"));
 });
 
 test("ineligible home routes and non-intercession days skip the viewer check", async () => {

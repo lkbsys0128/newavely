@@ -4,7 +4,7 @@ import { ArrowLeft, Bell, BellRing, CalendarCheck, CheckCheck, ChevronRight, Cli
   BookOpen, ChartNoAxesCombined, CircleAlert, Megaphone, Mic, Music, UserPlus,
   KeyRound, MessageSquare, Newspaper, Settings2, Users, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { useLanguage } from "./language-provider";
 import { inboxDestination, inboxTime, inboxOptions, topics, ministryTopics, type Inbox, type InboxItem, type InboxTopic } from "@/lib/inbox";
 import { loadInbox, type InboxChange } from "@/lib/supabase/inbox";
@@ -22,11 +22,14 @@ const icons = {
   prayerDuty: CalendarCheck, request: KeyRound, link: Users, feedback: MessageSquare,
   approved: KeyRound, granted: KeyRound, revoked: KeyRound, rejected: KeyRound };
 
-export function NotificationCenter({ closeMenu }: { closeMenu: () => void }) {
+export type NotificationSettingsHandle = { openSettings: () => void };
+
+export function NotificationCenter({ closeMenu, settingsRef }: { closeMenu: () => void; settingsRef?: Ref<NotificationSettingsHandle> }) {
   const { t, locale } = useLanguage();
   const router = useRouter();
   const pathname = usePathname();
   const panel = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const [box, setBox] = useState<Inbox | null>(null);
   const [settings, setSettings] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -46,7 +49,7 @@ export function NotificationCenter({ closeMenu }: { closeMenu: () => void }) {
       lastLoad.current = Date.now();
       return true;
     } catch {
-      if (!change) setBox(null);
+      // Keep the last successful inbox and unread count on a failed refresh.
       setFailed(true);
       return false;
     } finally {
@@ -71,12 +74,15 @@ export function NotificationCenter({ closeMenu }: { closeMenu: () => void }) {
 
   useEffect(() => { panel.current?.close(); }, [pathname]);
 
-  function open() {
+  function open(showSettings = false) {
     closeMenu();
-    setSettings(false);
+    trigger.current?.focus({ preventScroll: true });
+    setSettings(showSettings);
     panel.current?.showModal();
     if (Date.now() - lastLoad.current > 5000 || failed) void refresh();
   }
+
+  useImperativeHandle(settingsRef, () => ({ openSettings: () => open(true) }));
 
   function toggleTopic(event: React.ChangeEvent<HTMLInputElement>) {
     if (!box) return;
@@ -86,7 +92,9 @@ export function NotificationCenter({ closeMenu }: { closeMenu: () => void }) {
   }
 
   async function visit(item: InboxItem) {
-    if (busy || (!item.read && !await refresh({ p_read: [item.id] }))) return;
+    if (busy) return;
+    // Reading is best-effort. Existing destination permissions still apply.
+    if (!item.read) await refresh({ p_read: [item.id] });
     if (!panel.current?.open) return;
     panel.current.close();
     router.push(inboxDestination(item).href);
@@ -94,8 +102,8 @@ export function NotificationCenter({ closeMenu }: { closeMenu: () => void }) {
 
   const label = t("inboxTitle") + (unread.length ? ", " + t("inboxCount").replace("{count}", String(unread.length)) : "");
   return <>
-    <button className="nav-tool nav-tool-inbox" aria-label={label} data-tooltip={t("inboxTitle")}
-      type="button" aria-haspopup="dialog" onClick={open}>
+    <button ref={trigger} className="nav-tool nav-tool-inbox" aria-label={label} data-tooltip={t("inboxTitle")}
+      type="button" aria-haspopup="dialog" onClick={() => open()}>
       <Bell size={20} aria-hidden />
       {unread.length > 0 && <span className={styles.badge} aria-hidden>{unread.length > 99 ? "99+" : unread.length}</span>}
     </button>
@@ -116,9 +124,9 @@ export function NotificationCenter({ closeMenu }: { closeMenu: () => void }) {
           </button>}
         </div>}
         <div className={styles.scroll} key={String(settings)} aria-busy={busy}>
-          {failed ? <div className={styles.state} role="alert">{t("inboxError")}
-            <button type="button" onClick={() => refresh()}>{t("inboxRetry")}</button></div>
-            : !box ? <p role="status" className={styles.state}>{t("inboxLoading")}</p>
+          {failed && <div className={styles.state} role="alert">{t("inboxError")}
+            <button type="button" disabled={busy} onClick={() => refresh()}>{t("inboxRetry")}</button></div>}
+          {!box ? (!failed && <p role="status" className={styles.state}>{t("inboxLoading")}</p>)
             : settings ? <><section className={styles.settingsGroup} aria-label={t("uiAppInbox")}>
               <h3>{t("uiAppInbox")}</h3><p>{t("uiAppInboxHint")}</p>{options.map(key => {
               const muted = box.muted.includes(key);

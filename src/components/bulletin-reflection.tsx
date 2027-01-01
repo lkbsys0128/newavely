@@ -1,5 +1,6 @@
 "use client";
 
+import { authoredLanguage } from "@/lib/content-language";
 import { useState } from "react";
 import { useLanguage } from "./language-provider";
 import { reflectionParts, reflectionParagraphs, type ReflectionNote } from "@/lib/bulletin-reflection";
@@ -16,7 +17,7 @@ export function BulletinReflection({ text, notes = [] }: { text: string; notes?:
         <ReflectionText text={paragraph} point={index + 1} />
         {note ? <details className={styles.notes}>
           <summary aria-label={`${index + 1}. ${t("bulletinReflectionNotesShow")}`}><ChevronDown size={16} aria-hidden="true" /><span lang={locale}>{t("bulletinReflectionNotesShow")}</span></summary>
-          <p>{note}</p>
+          <p lang={authoredLanguage(note)}>{note}</p>
         </details> : null}
       </div>;
     })}</div>
@@ -30,6 +31,6 @@ function ReflectionText({ text, point }: { text: string; point: number }) {
   return <p className={styles.text}>{parts.map((part, index) => part.answer ? <button key={index} type="button" className={styles.blank}
       aria-pressed={revealed.has(index)} aria-label={revealed.has(index) ? `${part.text} · ${t("bulletinReflectionHide")}` : `${t("bulletinReflectionReveal")} ${point}-${parts.slice(0, index + 1).filter(item => item.answer).length}`}
       onClick={() => setRevealed(old => { const next = new Set(old); if (next.has(index)) next.delete(index); else next.add(index); return next; })}>
-      <span aria-hidden={!revealed.has(index)} style={{ visibility: revealed.has(index) ? "visible" : "hidden" }}>{part.text}</span>
-    </button> : <span key={index}>{part.text}</span>)}</p>;
+      <span lang={authoredLanguage(part.text)} aria-hidden={!revealed.has(index)} style={{ visibility: revealed.has(index) ? "visible" : "hidden" }}>{part.text}</span>
+    </button> : <span key={index} lang={authoredLanguage(part.text)}>{part.text}</span>)}</p>;
 }

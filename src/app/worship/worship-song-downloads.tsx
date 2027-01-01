@@ -1,13 +1,25 @@
 "use client";
 
-import { ChevronDown, Download } from "lucide-react";
+import { ChevronDown, Download, FileArchive } from "lucide-react";
 import { useId, useState, useTransition } from "react";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import { worshipLyricSections, worshipSongTextFile, type WorshipSongExport, type WorshipSongExportList } from "@/lib/worship-song-export";
+import { worshipSongZip } from "@/lib/worship-song-zip";
 import { SongSequence, TrackTitle } from "./worship-sequence";
-import { downloadWorshipSong, readWorshipSongOrder } from "./song-export-actions";
+import { downloadWorshipSong, downloadWorshipSongs, readWorshipSongOrder } from "./song-export-actions";
 import css from "./worship-song-downloads.module.css";
+
+function saveFile(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 function LyricOrder({ title, day, index, version, previewSongs }: {
   title: string; day: string; index: number; version: number; previewSongs?: readonly WorshipSongExport[];
@@ -64,7 +76,33 @@ export function WorshipSongDownloads({ day, source, previewSongs }: {
   const { locale, t } = useLanguage();
   const heading = useId();
   const [pending, start] = useTransition();
+  const [preparing, startZip] = useTransition();
   const [error, setError] = useState<MessageKey>();
+  const indices = source.songs.flatMap((song, index) => song.downloadable ? [index] : []);
+  const busy = pending || preparing;
+
+  function downloadAll() {
+    setError(undefined);
+    startZip(async () => {
+      try {
+        const result = previewSongs
+          ? { songs: indices.map(index => ({ ...previewSongs[index], index })) }
+          : await downloadWorshipSongs(day, indices, source.version);
+        if ("error" in result) {
+          setError(result.error);
+          return;
+        }
+        const zip = worshipSongZip(result.songs);
+        if (!zip) {
+          setError("worshipMusicExportNoLyrics");
+          return;
+        }
+        saveFile(zip, day + (locale === "ko" ? "_찬양가사.zip" : "_worship-lyrics.zip"));
+      } catch {
+        setError("worshipMusicExportFailed");
+      }
+    });
+  }
 
   function download(index: number) {
     setError(undefined);
@@ -80,24 +118,24 @@ export function WorshipSongDownloads({ day, source, previewSongs }: {
           setError("worshipMusicExportNoLyrics");
           return;
         }
-        const url = URL.createObjectURL(new Blob([result.file.text], { type: "text/plain;charset=utf-8" }));
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = result.file.filename;
-        document.body.append(link);
-        link.click();
-        link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        saveFile(new Blob([result.file.text], { type: "text/plain;charset=utf-8" }), result.file.filename);
       } catch {
         setError("worshipMusicExportFailed");
       }
     });
   }
 
-  return <section id="worship-song-files" className={css.section} aria-labelledby={heading} aria-busy={pending} lang={locale}>
+  return <section id="worship-song-files" className={css.section} aria-labelledby={heading} aria-busy={busy} lang={locale}>
     <header>
-      <h2 id={heading}>{t("worshipMusicExports")}</h2>
-      {source.version > 0 && <small data-ready={source.ready}>{t(source.ready ? "worshipMusicReady" : "worshipMusicDraft")}</small>}
+      <div className={css.heading}>
+        <h2 id={heading}>{t("worshipMusicExports")}</h2>
+        {source.version > 0 && <small data-ready={source.ready}>{t(source.ready ? "worshipMusicReady" : "worshipMusicDraft")}</small>}
+      </div>
+      {indices.length > 0 && <button type="button" className={`secondary-button ${css.archive}`}
+        disabled={busy} onClick={downloadAll}>
+        <FileArchive aria-hidden="true" size={17} />
+        {t(preparing ? "worshipMusicExportPreparing" : "worshipMusicExportAll")}
+      </button>}
     </header>
     {source.songs.length ? <>
       <ol className={css.songs}>
@@ -106,7 +144,7 @@ export function WorshipSongDownloads({ day, source, previewSongs }: {
             ? <LyricOrder title={title} day={day} index={index} version={source.version} previewSongs={previewSongs} />
             : <TrackTitle title={title} index={index} />}
           {downloadable
-            ? <button type="button" className={css.download} disabled={pending}
+            ? <button type="button" className={css.download} disabled={busy}
                 aria-label={`${title} · ${t("worshipMusicExportDownload")}`} onClick={() => download(index)}>
                 <Download aria-hidden="true" size={16} />
                 TXT
@@ -114,7 +152,7 @@ export function WorshipSongDownloads({ day, source, previewSongs }: {
             : <small>{t("worshipMusicExportNoLyrics")}</small>}
         </li>)}
       </ol>
-      {source.songs.some(song => song.downloadable) && <p>{t("worshipMusicExportHint")}</p>}
+      {indices.length > 0 && <p>{t("worshipMusicExportHint")}</p>}
     </> : <p>{t("worshipMusicExportEmpty")}</p>}
     {error && <p role="alert">{t(error)}</p>}
   </section>;
