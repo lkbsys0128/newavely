@@ -373,32 +373,18 @@
 }
 
 @media (max-width: 760px) and (min-height: 501px) {
+  /* Keep the reserve in sync when P5's larger text wraps the dock labels. */
+  :root[data-text-size="larger"] { --mobile-dock-height: 72px; }
+  :root[data-text-size="largest"] { --mobile-dock-height: 88px; }
   /* Use the same visibility conditions for the dock, its reserve, and the scene. */
   :root:not([data-keyboard]) body:has(.mx-bottom):not(:has([data-editor-active="true"], select:focus, dialog[open], [aria-modal="true"])) {
     --mobile-dock-reserve: calc(var(--mobile-dock-height) + env(safe-area-inset-bottom));
   }
   body:has(.mx-bottom) .app-shell { padding-bottom: var(--mobile-dock-reserve, 0px); }
-  /* Pre-:has browsers get the same end clearance from the dock's wrapper.
-     Keep the space stable as scrolling hides and reveals the navigation. */
+  /* Pre-:has browsers reserve the same persistent dock clearance. */
   @supports not selector(:has(*)) {
     :root:not([data-keyboard]) .mx-dock-space {
       height: calc(var(--mobile-dock-height) + env(safe-area-inset-bottom));
-    }
-  }
-  @supports not (translate: 0 100%) {
-    .mx-bottom[data-scroll-hidden] { transform: translateY(100%); }
-  }
-  /* Slide only the fixed layers. Changing the document height here feeds back into scrolling. */
-  .mx-bottom[data-scroll-hidden] {
-    translate: 0 100%;
-    pointer-events: none;
-  }
-  body:has(.mx-bottom[data-scroll-hidden]) .christmas-scene {
-    translate: 0 var(--mobile-dock-reserve, 0px);
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .mx-bottom, body:has(.mx-bottom) .christmas-scene {
-      transition: translate 200ms ease-out;
     }
   }
   :root[data-season="christmas"] { --landscape-height: 30px; }

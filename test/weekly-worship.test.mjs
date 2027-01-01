@@ -64,6 +64,23 @@ test("worship links keep the selected Sunday without URLSearchParams.size (Chrom
   assert.equal(cueHref("2026-12-21"), "/worship/cue");
 });
 
+test("untouched tasks stay neutral while waiting and active tasks are distinct", () => {
+  const { worshipTaskProgress, worshipTaskStatus } = loadTsModule("../src/lib/worship-progress.ts");
+  const day = "2027-01-03";
+  const week = { day, tasks: {} };
+  for (const step of ["sermon", "music", "ads", "sermonSlides", "adSlides", "bulletin", "script"]) {
+    assert.equal(worshipTaskStatus(week, step, day).state, "todo", step);
+  }
+  const waiting = { day, tasks: { script: { state: "todo" }, adSlides: { state: "working" } },
+    materials: { sermonZip: "file", managedAds: true } };
+  assert.equal(worshipTaskStatus(waiting, "ads", day).state, "review");
+  assert.equal(worshipTaskStatus(waiting, "script", day).state, "review");
+  assert.equal(worshipTaskStatus(waiting, "adSlides", day).state, "working");
+  assert.equal(worshipTaskStatus(waiting, "sermonSlides", day).state, "review");
+  assert.equal(worshipTaskStatus(waiting, "sermonSlides", day).label, "wwSlideReviewPending");
+  assert.equal(worshipTaskProgress(waiting, "sermonSlides"), "todo");
+});
+
 test("worship progress uses actual confirmation, publication and separate file and review states", () => {
   const { nextWorshipTask, worshipTaskProgress, worshipTaskStatus, worshipWaitsForAds } = loadTsModule("../src/lib/worship-progress.ts");
   const current = "2026-12-27";
