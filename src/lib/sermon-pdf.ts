@@ -42,15 +42,30 @@ export function pdfDate(filename: string) {
   return date.map(x => x.padStart(2, "0")).join("-");
 }
 
-export function parseSermonPdf(text: string, mode: PdfMode) {
+const questionsHeading = /^(?:나눔\s*질문|적용하기|적용\s*질문)\s*[:：]?\s*/m;
+
+function pdfSource(text: string) {
   const source = text.normalize("NFC").replace(/\r\n?/g, "\n").replace(/^[ \t]+|[ \t]+$/gm, "").trim();
   if (!source || source.length > 60000) throw new Error("pdfText");
+  return source;
+}
+
+// For a two-file selection, use the guide's question section, never the OS file order.
+export function identifySermonPdfs<T extends { text: string }>(first: T, second: T) {
+  const firstGuide = questionsHeading.test(pdfSource(first.text));
+  const secondGuide = questionsHeading.test(pdfSource(second.text));
+  if (firstGuide === secondGuide) return;
+  return firstGuide ? { manuscript: second, group: first } : { manuscript: first, group: second };
+}
+
+export function parseSermonPdf(text: string, mode: PdfMode) {
+  const source = pdfSource(text);
   const metadata = header(source);
   if (mode === "manuscript") {
     if (!metadata.title || !metadata.passage || !metadata.bibleUrl || /^나눔\s*질문/m.test(source)) throw new Error("pdfFormat");
     return { mode, title: metadata.title, passage: metadata.passage, bibleUrl: metadata.bibleUrl, manuscript: source } as const;
   }
-  const [teaching, ...questions] = source.split(/^(?:나눔\s*질문|적용하기|적용\s*질문)\s*[:：]?\s*/m);
+  const [teaching, ...questions] = source.split(questionsHeading);
   const markers = [...teaching.matchAll(/^(\d{1,2})[.)]\s*/gm)];
   if (!markers.length || markers.length > 12 || questions.length > 1) throw new Error("pdfFormat");
   const intro = teaching.slice(0, markers[0].index).split(/^도입(?:하기)?\s*[:：]?\s*/m)[1] ?? "";
@@ -60,10 +75,12 @@ export function parseSermonPdf(text: string, mode: PdfMode) {
     if (Number(marker[1]) !== i + 1 || !sentence || !sentence[2]) throw new Error("pdfFormat");
     const segments = reflectionParts(sentence[1]);
     const blanks = segments.filter(s => s.answer);
-    if (blanks.length !== 1) throw new Error("pdfFormat");
+    // A complete sentence needs no answer. Quotes in its explanation stay in the note.
+    if (blanks.length > 1 || segments.some(s => !s.answer && /[‘’']/.test(s.text))) throw new Error("pdfFormat");
     const text = segments.map(s => s.text).join("");
-    const answer = blanks[0].text;
-    if (text.length > 1500 || answer.length > 200 || sentence[2].length > 6000 || text.indexOf(answer) !== text.lastIndexOf(answer)) throw new Error("pdfFormat");
+    const answer = blanks[0]?.text ?? "";
+    if (text.length > 1500 || answer.length > 200 || sentence[2].length > 6000 ||
+        (answer && (!answer.trim() || text.indexOf(answer) !== text.lastIndexOf(answer)))) throw new Error("pdfFormat");
     return { text, answer, note: sentence[2] };
   });
   const applications = (questions[0] || "").split(/\n(?=\d+[.)])/).map(compact).join("\n\n");

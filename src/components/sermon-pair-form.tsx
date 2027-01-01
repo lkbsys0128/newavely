@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, ClipboardPaste, FileCheck2, FileText, LoaderCircle, PencilLine, Upload } from "lucide-react";
 import type { MessageKey } from "@/lib/i18n";
+import { identifySermonPdfs } from "@/lib/sermon-pdf";
 import { reviewSermonPair, type SermonPair } from "@/lib/sermon-submission";
 import type { SermonInput } from "@/lib/sermons";
 import { useLanguage } from "./language-provider";
@@ -44,14 +45,25 @@ export function SermonPairForm({ initial, pending, onDirty, submit, manual }: {
     setSaved(false);
     onDirty();
   }
-  async function read(slot: Slot, file: File) {
+  const bothPdf = !pasting.manuscript && !pasting.group;
+  async function read(slot: Slot, selected: File[]) {
     changed();
-    setReading(slot);
+    // A failed replacement must not leave the previous pair ready to submit.
     setFiles(old => ({ ...old, [slot]: undefined }));
+    if (selected.length > (bothPdf ? 2 : 1)) return setError("pairSelectError");
+    setReading(slot);
     try {
       const { readSermonPdf } = await import("@/lib/read-sermon-pdf");
-      const text = await readSermonPdf(file);
-      setFiles(old => ({ ...old, [slot]: { filename: file.name, text } }));
+      const extract = async (file: File) => ({ filename: file.name, text: await readSermonPdf(file) });
+      // Release the first PDF worker before opening another on mobile.
+      const first = await extract(selected[0]);
+      if (selected.length === 1) {
+        setFiles(old => ({ ...old, [slot]: first }));
+      } else {
+        const sources = identifySermonPdfs(first, await extract(selected[1]));
+        if (!sources) return setError("pairSelectError");
+        setFiles(sources);
+      }
     } catch (e) {
       const key = e instanceof Error ? e.message : "";
       setError(key === "pdfFile" || key === "pdfText" ? key : "pdfReadFailed");
@@ -69,12 +81,13 @@ export function SermonPairForm({ initial, pending, onDirty, submit, manual }: {
         <label>{t("sermonDate")}<input type="date" required value={date} onChange={e => { changed(); setDate(e.target.value); }} /></label>
         <label>{t("sermonPreacher")}<input required maxLength={120} value={preacher} onChange={e => { changed(); setPreacher(e.target.value); }} /></label>
       </div>
-      <input type="file" hidden style={{ display: "none" }} ref={input} accept=".pdf,application/pdf"
+      <input type="file" hidden style={{ display: "none" }} ref={input} accept=".pdf,application/pdf" multiple={bothPdf}
         onChange={event => {
-          const file = event.currentTarget.files?.[0];
+          const selected = Array.from(event.currentTarget.files ?? []);
           event.currentTarget.value = "";
-          if (file) void read(target.current, file);
+          if (selected.length) void read(target.current, selected);
         }} />
+      {bothPdf && !files.manuscript && !files.group && !reading && <p className="editor-notice">{t("pairChooseBoth")}</p>}
       <div className={styles.uploads}>
         {(["manuscript", "group"] as const).map(slot => {
           const current = files[slot];
@@ -123,7 +136,7 @@ export function SermonPairForm({ initial, pending, onDirty, submit, manual }: {
           <div className={styles.result}>
             <h3>{t("sermonIntroduction")}</h3>{data.introduction}
             {data.reflections.map((point, i) => <div key={i}>
-              <h3>{i + 1}. {point.text.replace(point.answer, () => "‘" + point.answer + "’")}</h3>{point.note}
+              <h3>{i + 1}. {point.answer ? point.text.replace(point.answer, () => "‘" + point.answer + "’") : point.text}</h3>{point.note}
             </div>)}
             <h3>{t("sermonApplications")}</h3>{data.applications}
             <h3>{t("sermonManuscript")}</h3>{data.manuscript}
