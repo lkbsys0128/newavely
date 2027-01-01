@@ -181,7 +181,7 @@ export function AttendanceMemberTrigger({ member, events, selected, end, onOpen,
     </button>
     {position && createPortal(<aside className={css.hoverCard} style={position} lang={locale} data-attendance-hover
       aria-label={t("atMemberOverview")} onPointerEnter={cancelTimer} onPointerLeave={leave}>
-      <strong>{member.displayName}</strong>
+      <strong><MemberName id={member.id} name={member.displayName} /></strong>
       <AttendanceOverview member={member} events={events} selected={selected} end={end} />
     </aside>, document.body)}
   </>;

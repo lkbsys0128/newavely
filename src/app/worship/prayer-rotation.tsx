@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberNames } from "@/components/member-name";
 import { useEffect, useState } from "react";
 import { RefreshCw, RotateCcw, Save, Trash2 } from "lucide-react";
 import { bulletinPrayerRoster } from "@/app/bulletin/prayer-roster";
@@ -73,7 +74,10 @@ export function PrayerRotation({ date, preview, onApply, onSaved, onDirty, disab
         <label>{t("bulletinRosterStart")}<input type="date" min="2000-01-02" step={7} value={draft.start} onChange={e => setStart(e.target.value)} /></label>
         <label>{t("bulletinRosterNames")}<textarea id="bulletin-roster-names" rows={5} maxLength={12100} value={text} onChange={e => setText(e.target.value)} /></label>
         {dirty && !validPrayerRoster(draft) ? <small role="alert">{t("bulletinRosterInvalid")}</small> :
-          (planned.current || planned.next) && <small>{t("bulletinPrayerCurrent")}: {planned.current || "–"} · {t("bulletinNextPrayer")}: {planned.next || "–"}</small>}
+          (planned.current || planned.next) && <small>
+            {t("bulletinPrayerCurrent")}: {planned.current ? <MemberNames names={planned.current} /> : "–"}
+            {" · "}{t("bulletinNextPrayer")}: {planned.next ? <MemberNames names={planned.next} /> : "–"}
+          </small>}
         <div className={styles.rotationTools}>
           {dirty ? <>
             <button type="button" className="secondary-button" disabled={!validPrayerRoster(draft)} onClick={save}>

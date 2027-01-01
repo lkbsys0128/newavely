@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberNames } from "@/components/member-name";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronLeft, ChevronRight, Clock3, ExternalLink, Pin, X, ZoomIn, ZoomOut } from "lucide-react";
 import { PageShare } from "@/components/prayer-share";
@@ -135,11 +136,11 @@ function Status({ row, today }: { row: BulletinRow; today: string }) {
   </span>;
 }
 
-function FullText({ row }: { row: BulletinRow }) {
+function FullText({ row, memberProfiles = false }: { row: BulletinRow; memberProfiles?: boolean }) {
   const { t } = useLanguage();
   const url = safeBulletinUrl(row.url);
   return <>
-    {row.person && <p className={styles.person}>{row.person}</p>}
+    {row.person && <p className={styles.person}>{memberProfiles ? <MemberNames names={row.person} freeText /> : row.person}</p>}
     {row.body && <p className={styles.body}>{row.body}</p>}
     {url && <a className={styles.cta} href={url} target="_blank" rel="noopener noreferrer">
       {row.linkLabel?.trim() || t("bulletinAnnouncementDetails")}<ExternalLink size={16} aria-hidden />
@@ -147,8 +148,8 @@ function FullText({ row }: { row: BulletinRow }) {
   </>;
 }
 
-export function BulletinAnnouncements({ rows, date, sharePublished = false, active = true, followLinks = false }: {
-  rows: BulletinRow[]; date?: string; sharePublished?: boolean; active?: boolean; followLinks?: boolean;
+export function BulletinAnnouncements({ rows, date, memberProfiles = false, sharePublished = false, active = true, followLinks = false }: {
+  rows: BulletinRow[]; date?: string; memberProfiles?: boolean; sharePublished?: boolean; active?: boolean; followLinks?: boolean;
 }) {
   const { t, locale } = useLanguage();
   const ko = locale === "ko";
@@ -287,7 +288,7 @@ export function BulletinAnnouncements({ rows, date, sharePublished = false, acti
         <div className={styles.content} aria-live="polite">
           <Status row={row} today={today} />
           <h4 id={heading}>{row.title}</h4>
-          <FullText row={row} />
+          <FullText row={row} memberProfiles={memberProfiles} />
           <div className={styles.actions}>
             {share(row)}
             <button type="button" aria-label={ko ? "이전 광고" : "Previous announcement"} disabled={!index} onClick={() => select(ordered[index-1])}><ChevronLeft size={20} aria-hidden /></button>
