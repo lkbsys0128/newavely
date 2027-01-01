@@ -32,6 +32,11 @@ async function checkAnnouncementDialog(page, open) {
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await target(close);
     await target(zoom);
+    const picture = dialog.locator("[data-zoom]");
+    assert.ok(await picture.evaluate(el => {
+      const frame = el.querySelector("[data-media]");
+      return frame && Math.abs(frame.clientWidth - el.clientWidth) <= 1;
+    }), "Rotating must not collapse the announcement image to one side");
   }
   await page.route(photo, respond);
   try {

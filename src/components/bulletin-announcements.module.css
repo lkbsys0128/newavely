@@ -105,6 +105,8 @@
 /* In Chrome 91, env() defers validation of dvh, so a preceding vh declaration is lost. */
 @supports not (height: 100dvh) {
   .detail { max-height: min(90vh, calc(100% - 16px)); }
+  /* Chrome 91 can shrink the frame to its capped height times the aspect ratio. */
+  .picture .upload { min-width: 100%; }
 }
 .detail::backdrop { background: rgb(4 19 33 / .69); }
 .frame { overflow-x: auto; overscroll-behavior-x: contain; }
