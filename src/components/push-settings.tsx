@@ -41,6 +41,7 @@ export function PushSettings() {
   const [device, setDevice] = useState<Device | null>(null);
   const [subscription, setSubscription] = useState<PushSubscription | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [supported] = useState(() => typeof window !== "undefined" && "serviceWorker" in navigator &&
     "PushManager" in window && "Notification" in window);
   const [note, setNote] = useState<"pushUnsupported" | "pushDenied" | "pushError" | null>(supported ? null : "pushUnsupported");
@@ -58,7 +59,7 @@ export function PushSettings() {
         setNote(Notification.permission === "denied" ? "pushDenied" : null);
       }
     }
-    load().catch(() => { if (active) setNote("pushError"); });
+    load().catch(() => { if (active) setNote("pushError"); }).finally(() => { if (active) setLoaded(true); });
     return () => { active = false; };
   }, [locale, supported]);
 
@@ -90,14 +91,14 @@ export function PushSettings() {
     } finally { setBusy(false); }
   }
 
-  if (!device && !note) return null;
-  return <section className={styles.push} aria-label={t("pushDevice")}>
+  return <section className={styles.push} aria-label={t("uiPushSection")}>
+    <h3>{t("uiPushSection")}</h3>
     {device && <label className={styles.option}>
       <strong>{t("pushDevice")}</strong>
       <input type="checkbox" role="switch" checked={device.enabled} disabled={busy || (!device.enabled && note === "pushDenied")}
         onChange={() => change(device.enabled ? "disable" : "enable")}/>
     </label>}
-    <p role="status">{note ? t(note) : t("pushHint")}</p>
+    <p role="status">{note ? t(note) : device ? t("pushHint") : !loaded && supported ? t("uiPushLoading") : t("uiPushUnavailable")}</p>
     {device && <PushTopicSettings device={device} busy={busy} onChange={settings => change("settings", settings)} />}
   </section>;
 }

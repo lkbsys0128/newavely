@@ -1,7 +1,7 @@
 "use client";
 
 import { TitleHelp } from "@/components/page-help-button";
-import Image from "next/image";
+import { FadeImage } from "@/components/fade-image";
 import Link from "next/link";
 import {
   ArrowRight, BookHeart, BookOpen, BookOpenText, CalendarCheck, CalendarDays, ChevronDown, ChevronRight,
@@ -36,7 +36,7 @@ function GuideFeature({ href, icon: Icon, title, description }: {
   return (
     <li>
       {href ? (
-        <Link className={styles.feature} href={href}>{label}<ChevronRight size={17} aria-hidden="true" /></Link>
+        <Link prefetch={false} className={styles.feature} href={href}>{label}<ChevronRight size={17} aria-hidden="true" /></Link>
       ) : <div className={styles.feature}>{label}</div>}
     </li>
   );
@@ -46,7 +46,7 @@ function GuideExample({ topic, alt }: { topic: "bulletin" | "prayer" | "settings
   const { locale, t } = useLanguage();
   return (
     <figure className={styles.example}>
-      <Image src={`/guide/${topic}-${locale}.webp`} alt={t(alt)} width={780}
+      <FadeImage src={`/guide/${topic}-${locale}.webp`} alt={t(alt)} width={780}
         height={topic === "settings" ? 290 : 1480} unoptimized />
       <figcaption>{t("guideExample")}</figcaption>
     </figure>
@@ -64,7 +64,7 @@ export function FirstVisitGuide({ memberExperience }: { memberExperience: boolea
         <GuideSection icon={UserRound} title={t("registrationLinkTitle")}>
           <p>{t("guideRequestDescription")}</p>
           <p className={styles.examples}>{t("registrationNoteExamples")}</p>
-          <Link className={`primary-button ${styles.start}`} href="/#sign-in">
+          <Link prefetch={false} className={`primary-button ${styles.start}`} href="/#sign-in">
             {t("guideStart")}
             <ArrowRight size={18} aria-hidden="true" />
           </Link>
@@ -83,7 +83,7 @@ export function FirstVisitGuide({ memberExperience }: { memberExperience: boolea
             <GuideFeature icon={Languages} title={t("navLanguage")} description={t("guideBulletinLanguage")} />
             <GuideFeature icon={Share2} title={t("share")} description={t("guideSharePage")} />
           </ul>
-          <Link className={styles.destination} href="/bulletin">{t("guideOpenBulletin")}<ArrowRight size={17} aria-hidden="true" /></Link>
+          <Link prefetch={false} className={styles.destination} href="/bulletin">{t("guideOpenBulletin")}<ArrowRight size={17} aria-hidden="true" /></Link>
           {memberExperience && <GuideExample topic="bulletin" alt="guideBulletinExample" />}
         </GuideSection>
 
@@ -97,7 +97,7 @@ export function FirstVisitGuide({ memberExperience }: { memberExperience: boolea
             </>}
             <GuideFeature icon={Share2} title={t("share")} description={t("guideSharePage")} />
           </ul>
-          <Link className={styles.destination} href="/prayer">{t("guideOpenPrayer")}<ArrowRight size={17} aria-hidden="true" /></Link>
+          <Link prefetch={false} className={styles.destination} href="/prayer">{t("guideOpenPrayer")}<ArrowRight size={17} aria-hidden="true" /></Link>
           {memberExperience && <GuideExample topic="prayer" alt="guidePrayerExample" />}
         </GuideSection>
 
@@ -126,7 +126,7 @@ export function FirstVisitGuide({ memberExperience }: { memberExperience: boolea
           <GuideExample topic="settings" alt="guideSettingsExample" />
         </GuideSection>
 
-        <Link href="/privacy" prefetch={false} className={styles.section}>
+        <Link prefetch={false} href="/privacy" className={styles.section}>
           <ShieldCheck size={20} aria-hidden="true" />
           <span>{t("privacyLink")}</span>
           <ChevronRight size={19} aria-hidden="true" />

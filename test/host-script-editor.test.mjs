@@ -105,6 +105,27 @@ test("source fallback labels stay in the review UI and map to opening and closin
   assert.doesNotMatch(final.html(),/mcInvalidLine|mcSourceMismatch|data-fallback/);
 });
 
+test("the reader keeps full-script navigation, separate phase copies and accessible full-screen controls",()=>{
+  const {ScriptText,ScriptReader}=load("src/app/worship/script-reader.tsx");
+  const text="환영합니다.\n\n[예배 후 광고]\n\n광고를 시작합니다.";
+  const read=render(ScriptText,{text,allowCopy:true});
+  assert.equal(read("[data-script-phase=start]").attr("aria-pressed"),"true");
+  assert.equal(read("[data-script-phase=end]").is(":disabled"),false);
+  assert.equal(read("[data-script-phase=all]").length,1);
+  assert.equal(read("[role=group]").length,1);
+  assert.equal(read("button[aria-label=mcCopy]").length,2);
+  assert.equal(read("[hidden] button[aria-label=mcCopy]").length,1);
+  assert.match(read("[hidden]").text(),/광고를 시작합니다/);
+  const review=render(ScriptText,{text,issues:[]});
+  assert.equal(review("[data-script-phase=all],button[aria-label=mcCopy]").length,0);
+  const single=render(ScriptText,{text:"환영합니다."});
+  assert.equal(single("[data-script-phase=end]:disabled").length,1);
+  assert.equal(single("[data-script-phase=all]").length,0);
+  const reader=render(ScriptReader,{text});
+  assert.equal(reader("dialog button[aria-label=uiScriptTextSize]").attr("aria-pressed"),"false");
+  assert.equal(reader("dialog button[aria-label=mcReaderClose]").length,1);
+});
+
 test("a saved draft offers publish immediately and points to the rejected section",()=>{
   const initial={...week,tasks:{script:{...draft,basis:"v1",revision:3,at:"2027-01-03T03:00:00Z"}}};
   const $=render(WorshipBoard,{initial,current:day,task:"script"});

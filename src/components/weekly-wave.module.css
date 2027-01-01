@@ -48,15 +48,16 @@
 }
 .art {
   display: block;
-  background-size: cover;
-  background-position: center;
+  overflow: hidden;
   background-color: var(--soft);
 }
-.art[data-print="trip"], .art[data-print="birthday"] { background-position: center 74%; }
-.art[data-print="night"], .art[data-print="sky"] { background-position: 80% 76%; }
-.art[data-print="recruit"], .art[data-print="course"] { background-position: 83% center; }
-.art[data-print="giving"], .art[data-print="mission"] { background-position: 18% center; }
-.art[data-print="dawn"] { background-position: center 85%; }
+.art img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: var(--photo-position, center); }
+.lead .art { background-color: #14161a; }
+.art[data-print="trip"], .art[data-print="birthday"] { --photo-position: center 74%; }
+.art[data-print="night"], .art[data-print="sky"] { --photo-position: 80% 76%; }
+.art[data-print="recruit"], .art[data-print="course"] { --photo-position: 83% center; }
+.art[data-print="giving"], .art[data-print="mission"] { --photo-position: 18% center; }
+.art[data-print="dawn"] { --photo-position: center 85%; }
 
 .wave .lead {
   --paper: var(--bg);
@@ -82,7 +83,7 @@
   inset: 0;
   z-index: -2;
 }
-.lead .art[data-print="trip"] { background-position: center 50%; transform: scale(1.22); }
+.lead .art[data-print="trip"] { --photo-position: center 50%; transform: scale(1.22); }
 .lead::before {
   content: "";
   z-index: -1;

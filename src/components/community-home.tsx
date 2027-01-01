@@ -4,7 +4,7 @@ import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { SeasonalGreeting } from "@/components/seasonal-greeting";
 import { formatClockTime } from "@/lib/clock-time";
-import { useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { useHomeDayRefresh } from "@/components/use-home-day-refresh";
 import { ArrowUpRight, BookOpen, CalendarDays, ChevronDown, ChevronRight, HandHeart, Link2, UsersRound } from "lucide-react";
 import { DashboardBirthdays, type DashboardBirthdayList } from "@/components/dashboard-birthdays";
@@ -16,7 +16,7 @@ import { HomeRecommendation } from "./home-recommendation";
 import { DailyPostcard } from "./postcards/daily-postcard";
 import { homeRecommendation, type RecommendationSource } from "@/lib/home-recommendation";
 import { WeeklyWave } from "./weekly-wave";
-import { BulletinLandscape } from "./bulletin-landscape";
+import art from "./bulletin-art.module.css";
 import { WaveLine } from "@/components/wave-line";
 import type { HomeAnnouncement, HomeBulletin, HomeEvent } from "@/lib/community-home";
 import type { MemberStatusMessage } from "@/lib/types";
@@ -31,9 +31,10 @@ function subscribeToSeattleDate(onChange: () => void) {
 }
 
 export function CommunityHome({
-  today: initialDate, edition, editionState, recommendationSource, events, announcements, notes, birthdays, showCommunity, widgets, bulletinHref = "/bulletin",
+  today: initialDate, edition, editionState, recommendationSource, events, announcements, notes, birthdays, showCommunity, widgets, bulletinHref = "/bulletin", previewContext,
 }: {
   widgets: HomeWidgets;
+  previewContext?: ReactNode;
   recommendationSource?: RecommendationSource | null;
   bulletinHref?: string;
   today: string;
@@ -74,7 +75,8 @@ export function CommunityHome({
   const shortDate = (date: string) => dateFormat.format(new Date(`${date}T12:00:00Z`));
 
   return (
-    <main className={`main-content ${styles.home}`} lang={locale}>
+    <main className={`main-content ${styles.home}`} lang={locale} data-has-postcard={visible("recommendation") || undefined}>
+      {previewContext}
       <header className={styles.heading}>
         <SeasonalGreeting>
           <h1>
@@ -93,9 +95,8 @@ export function CommunityHome({
           {recommendation && <HomeRecommendation item={recommendation} />}
         </DailyPostcard>}
 
-        <Link className={styles.edition} href={bulletinHref} prefetch={false}>
-          <BulletinLandscape />
-          <WaveLine />
+        <Link className={`${styles.edition} ${art.cover} ${art.widget}`} data-month={edition?.date.slice(5, 7)} href={bulletinHref} prefetch={false}>
+          {!edition && <WaveLine />}
           <span className={styles.editionMeta}>
             <BookOpen size={18} aria-hidden />
             {t("communityHomeEdition")}
@@ -109,6 +110,8 @@ export function CommunityHome({
         <HomeScreenInstallGuide />
 
         {edition && announcements.length > 0 && <WeeklyWave day={edition.date} items={announcements} bulletinHref={bulletinHref} />}
+
+        <MinistryWidgets rotations={settings.activeRotations} teams={activeTeams} attendance={activeAttendance} />
 
         {(showAgenda || showBirthdays) && <div className={styles.dates} data-pair={showAgenda && showBirthdays}>
           {showAgenda && <section className={styles.agenda} aria-labelledby="home-agenda-title">
@@ -148,7 +151,6 @@ export function CommunityHome({
         </nav>}
       </div>
 
-      <MinistryWidgets rotations={settings.activeRotations} teams={activeTeams} attendance={activeAttendance} />
 
       {visible("notes") && <div className={styles.notes}>
         <MemberStatusBoard messages={notes} recent readOnly />

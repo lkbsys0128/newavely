@@ -1,4 +1,6 @@
 "use client";
+
+import { MediaImage } from "./media-image";
 import { MemberNames } from "@/components/member-name";
 import { TitleHelp } from "@/components/page-help-button";
 import { BulletinNotes } from "./member-space/notes";
@@ -21,6 +23,7 @@ import { bulletinCalendarRows } from "@/lib/bulletin-calendar";
 import { BulletinAnnouncements } from "./bulletin-announcements";
 import { translatedText, translatedBulletinRow } from "@/lib/bulletin-translation";
 import { EditionDate } from "./weekly-edition";
+import art from "./bulletin-art.module.css";
 import book from "./bulletin-booklet.module.css";
 import { WaveLine } from "./wave-line";
 import { TabTransition } from "./tab-transition";
@@ -120,7 +123,7 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
     </header> :
     <header className="web-bulletin-masthead">
       <div className="web-bulletin-title">
-        <div className={book.cover} data-month={date.slice(5, 7)}>
+        <div className={`${book.cover} ${art.cover}`} data-month={date.slice(5, 7)}>
           <div className={book.imprint} lang="en"><WaveLine />The Weekly Wave</div>
           <div className="reader-title-bar">
             <Title>{displayTitle}{mainTitle && <TitleHelp />}</Title>
@@ -203,7 +206,7 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
         const contentBlock = body || link || image ? <div className="web-bulletin-row-content">
           {prompt && <p className={weekStyles.prompt}>{t("bulletinWeekPrompt")}</p>}
           {inlineScripture && (body || link) ? <div className="web-bulletin-scripture">{body}{link}</div> : <>{body}{link}</>}
-          {image ? <img src={image} alt={row.title} loading="lazy" referrerPolicy="no-referrer" /> : null}
+          {image ? <MediaImage src={image} alt={row.title} /> : null}
         </div> : null;
         if (worshipRow && isWorshipPraiseRow(source) && row.body.trim()) {
           return <details className={`web-bulletin-row web-bulletin-order web-bulletin-praise ${weekStyles.target}`}

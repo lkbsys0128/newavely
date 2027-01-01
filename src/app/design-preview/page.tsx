@@ -53,7 +53,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     return <main className="main-content management-content"><YearPractice scope="preview" owner /></main>;
   }
   if (view === "feedback") return <main className="main-content management-content">
-    <FeedbackPreview member={state === "member" || state === "member-empty"} empty={state === "empty" || state === "member-empty"} />
+    <FeedbackPreview member={state === "member" || state === "member-empty" || state === "member-failed"} empty={state === "empty" || state === "member-empty"} fail={state === "member-failed"} />
   </main>;
   if (view === "group-years" && (state === "leaders" || state === "board" || state === "review")) {
     const first = "가온 예림 도윤 소현 은우 서준 하람 지유 선우 민서 하늘 시윤 연우 지훈 준서 유나 현우 수빈 다온 지안 나래".split(" ");
@@ -109,7 +109,8 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
   </main>;
   const viewer = state === "guest" || state === "pending" ? state : {account:"preview",member:"synthetic"};
   if (view === "member-home") {
-    if (viewer === "guest") return <main className="main-content"><GuestCover edition={<WeeklyEditionLink date="2026-12-13" />} /></main>;
+    const editionDate = date && validBulletinDate(date) ? date : undefined;
+    if (viewer === "guest") return <main className="main-content"><GuestCover edition={<WeeklyEditionLink date={editionDate ?? "2026-12-13"} />} /></main>;
     if (viewer === "pending") return <OnboardingPanel user={{ id: "preview", name: "미리보기", email: "", role: "member" }} memberLinkRequests={[]} />;
     return <CommunityHome
       widgets={{ memberId: "demo-home", attendance: state === "attendance" ? { canCheck: true, canManageExtraCounts: true }
@@ -119,7 +120,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
         { team: "music", assigned: false, shortcuts: [] },
       ] : [] }}
       today="2026-12-25"
-      edition={state === "empty" ? null : { date: "2026-12-27", title: { ko: "우리 가운데 거하시는 빛", en: "The Light That Dwells Among Us" } }}
+      edition={state === "empty" ? null : { date: editionDate ?? "2026-12-27", title: { ko: "우리 가운데 거하시는 빛", en: "The Light That Dwells Among Us" } }}
       editionState={state === "empty" ? "empty" : "ready"}
       events={state === "empty" ? [] : [
         { id: "worship", date: "2026-12-27", title: { ko: "뉴웨이브 주일예배", en: "Newave Sunday Worship" }, time: "14:00", allDay: false },
@@ -308,7 +309,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
   if (view === "prayer") return <main className="main-content prayer-page"><PrayerMeetingPage
     meeting={{ id: "11111111-1111-4111-8111-111111111111", event_date: "2026-09-21", entries: [{ title: "기도", detail: "오프닝 기도" }, { title: "찬양", detail: "주님의 사랑" }, { title: "찬양", detail: "나의 안에 거하라" }, { title: "묵상/나눔", detail: "오늘 우리에게 주신 말씀\n감사한 순간과 함께 나누고 싶은 마음" }, { title: "기도", detail: "공동체를 위한 기도" }, { title: "마무리 기도", detail: "" }], version: 1, created_at: "2026-09-21T00:00:00Z", updated_at: "2026-09-21T00:00:00Z" }}
     history={[]} canEdit={edit === "1"} creating={edit === "1" && state !== "edit"} editingRequested={state === "edit"} today="2026-09-21" page={1} count={1} error="" /></main>;
-  if (view === "public-links") return <main className="main-content"><LinksPageContent user={null}
+  if (view === "public-links") return <main className="main-content"><LinksPageContent user={state === "admin" ? { role: "admin" } : null}
     importantLinks={[
       { id: "linktree", title: "뉴웨이브 링크트리", description: "공동체의 소식과 안내", url: "https://linktr.ee/ccsnewave", iconKey: "links" },
       { id: "website", title: "뉴웨이브 홈페이지", description: "예배와 공동체 소개", url: "https://ccsnewave.org", iconKey: "website" },

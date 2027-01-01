@@ -69,7 +69,7 @@
   "table ACL:public.groups": ["921eb762681f39122618961ebeed644e","3c6bd801916748470591849e49a10d96"],
   "table ACL:public.member_custom_field_definitions": ["b270f235629601a88df528a6c66b944d","3c6bd801916748470591849e49a10d96"],
   "table ACL:public.member_link_requests": ["b270f235629601a88df528a6c66b944d","3c6bd801916748470591849e49a10d96"],
-  "table ACL:public.member_status_messages": ["5a46d5121e4315c1d5e35a76b4c0ce44","3c6bd801916748470591849e49a10d96"],
+  "table ACL:public.member_status_messages": ["5a46d5121e4315c1d5e35a76b4c0ce44","b270f235629601a88df528a6c66b944d"],
   "table ACL:public.members": ["921eb762681f39122618961ebeed644e","b7b23f7b7eeb8af5c0c64461ed5f407e"],
   "table ACL:public.new_family_applicants": ["cc936baeb4fc8c4053e02c9fa51a410a","b270f235629601a88df528a6c66b944d"]
 }

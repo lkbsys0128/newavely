@@ -105,3 +105,5 @@
 }
 .more:hover { text-decoration: underline; }
 .more[aria-expanded=true] svg { transform: rotate(180deg); }
+
+.names li :is(button,a) { min-height:44px; min-width:44px; align-content:center; }

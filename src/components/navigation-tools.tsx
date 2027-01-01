@@ -66,7 +66,6 @@ function NavigationTools({ initialTextSize, canManageSeasonal, expanded, onToggl
             <div className="nav-preference-track">
               <ThemeToggle compact theme={theme} onToggle={toggleTheme} />
               <PersonalSeasonalControl compact />
-              {canManageSeasonal && <SeasonalThemeControl compact />}
             </div>
           </div>
         </div>
@@ -80,6 +79,10 @@ function NavigationTools({ initialTextSize, canManageSeasonal, expanded, onToggl
             ))}
           </div>
         </div>
+        {canManageSeasonal && <div className="nav-preference nav-site-season" role="group" aria-label={t("seasonalGlobal")}>
+          <span className="nav-preference-label">{t("seasonalGlobal")}</span>
+          <div className="nav-preference-track"><SeasonalThemeControl compact /></div>
+        </div>}
       </div>
     </section>
   );

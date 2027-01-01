@@ -302,7 +302,7 @@ export const pastoralEn: Record<keyof typeof pastoralKo, string> = {
   adsRevisionHint: "Saving makes Newavely the source for this week. The original sheet stays unchanged.",
   adsApprovedTime: "Approved at",
   adsShortSheet: "Open source sheet",
-  adsWorkspace: "Weekly announcements", adsTemplates: "Announcement templates", adsHistory: "Past announcements",
+  adsWorkspace: "Weekly announcements", adsTemplates: "Announcement templates", adsHistory: "Past notices",
   adsChurchEvents: "Check main campus events",
   adsOpenSheet: "Open announcement spreadsheet", adsImport: "Import a draft from Sheets",
   adsImportHint: "This replaces all saved announcements for this Sunday. Edits made in Newavely may be lost.",

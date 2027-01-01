@@ -1,6 +1,7 @@
 "use client";
 
 
+import { PreviewContext } from "./preview-context";
 import { TitleHelp } from "./page-help-button";
 import { useActionState } from "react";
 import { requestDeletedAuthUserRestore, type ActionState } from "@/app/actions";
@@ -9,17 +10,18 @@ import { dataLoadMessageKey, type DataLoadErrorCode } from "@/lib/data-load-erro
 
 const initialActionState: ActionState = { ok: false, message: "" };
 
-export function ErrorPanel({ code, reference }: { code: DataLoadErrorCode; reference?: string }) {
+export function ErrorPanel({ code, reference, preview = false }: { code: DataLoadErrorCode; reference?: string; preview?: boolean }) {
   const { t, locale } = useLanguage();
   const allowRestoreRequest = code === "account_deleted";
   const isAccountAccessError = allowRestoreRequest || code === "account_inactive";
   const [restoreRequestState, restoreRequestAction, isRequestingRestore] = useActionState(
-    requestDeletedAuthUserRestore,
+    preview ? async () => ({ ok: true, message: "Preview" }) : requestDeletedAuthUserRestore,
     initialActionState,
   );
 
   return (
     <main className="main-content" lang={locale}>
+      {preview && <PreviewContext />}
       <section className="panel">
         <div className="panel-heading">
           <div>
@@ -33,6 +35,7 @@ export function ErrorPanel({ code, reference }: { code: DataLoadErrorCode; refer
             {reference ? <small>{t("dataLoadReference")} <code style={{ overflowWrap: "anywhere" }}>{reference}</code></small> : null}
           </div>
         </article>
+        {preview && code === "unavailable" && <button type="button" className="secondary-button" onClick={() => window.location.reload()}>{t("signOutReload")}</button>}
         {allowRestoreRequest ? (
           <form action={restoreRequestAction} className="management-form compact-form">
             <label className="full-width">

@@ -17,7 +17,7 @@ test("public bulletin reader does not import the editor or editor-only dependenc
 
 test("deferred editor retains draft version, copy behavior and existing save path", () => {
   const editor = read("src/components/web-bulletin-editor.tsx");
-  assert.match(editor, /structuredClone\(bulletin\?\.draft_content \|\| bulletin\?\.content \|\| emptyBulletinContent\(\)\)/);
+  assert.match(editor, /cloneBulletinData\(bulletin\?\.draft_content \|\| bulletin\?\.content \|\| emptyBulletinContent\(\)\)/);
   assert.match(editor, /saveWebBulletin\(\{ title, date, content, version: copy \? 0 : bulletin\?\.version \?\? 0, publish \}\)/);
   assert.match(editor, /import \{ WebBulletinDocument \} from "\.\/web-bulletin"/);
   assert.match(editor, /if \(generating\) return/);

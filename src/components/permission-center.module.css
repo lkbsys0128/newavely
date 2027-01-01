@@ -49,6 +49,7 @@
 .granted small { display: block; text-align: end; }
 .row > :first-child { min-width: 0; }
 .row > button.action { flex-shrink: 1; max-width: 48%; justify-content: flex-end; }
+.row > button.action:has(svg) { flex-shrink: 0; }
 .body section .row { min-height: 44px; border-bottom: 1px solid var(--line); }
 .history summary { cursor: pointer; font-size: .9rem; line-height: 2; }
 .filters { border-block: 1px solid var(--line); gap: 4px; padding: 4px 0; }
@@ -127,3 +128,11 @@
 @media (max-width: 360px) {
   .search { grid-template-columns: 1fr; }
 }
+
+
+.reviewCheck { display: flex; align-items: center; gap: 10px; min-height: 48px; border-block-start: 1px solid var(--line); padding-block: 10px; line-height: 1.5; }
+.reviewCheck input[type=checkbox] { flex: none; width: 20px; height: 20px; }
+
+.activitySection { padding-block:14px; border-top:1px solid var(--line); }
+.activitySection h3 { margin-block:0 8px; }
+.activitySection button { min-height:44px; }

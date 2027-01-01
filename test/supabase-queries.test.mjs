@@ -307,7 +307,9 @@ test("attendance check screen summarizes selected group worship and group attend
   assert.match(dashboardSource, /function getAttendanceOverviewEvents/);
   assert.match(dashboardSource, /getAttendanceOverviewEvents\(sameDateEvents, selectedAttendanceEvent\?\.id\)/);
   assert.match(dashboardSource, /attendanceOverviewStats\.map\(\(\{ event, presentCount, expectedCount, expectedPresent \}\)/);
-  assert.match(dashboardSource, /statuses\.some\(\(\{ status, event \}\) => status === attendanceFilter && \(status !== "absent" \|\| expectsAttendance\(member, event\.eventDate\)\)\)/);
+  assert.match(dashboardSource, /statuses\.some\(\(\{ status, event \}\) => attendanceFilter === "unrecorded"\s*\? unrecorded\(member, event\) && expectsAttendance\(member, event\.eventDate\)/);
+  assert.match(dashboardSource, /status === attendanceFilter && \(status !== "absent" \|\| \(!unrecorded\(member,event\) && expectsAttendance\(member, event\.eventDate\)\)\)/);
+  assert.match(dashboardSource, /const unrecorded = \(member: Member, event: AttendanceEvent\) => !member\.attendanceHistory\.some\(record => record\.eventId === event\.id\)/);
   assert.match(dashboardSource, /attendanceGroupId === "unassigned" \? !member\.groupId : member\.groupId === attendanceGroupId/);
   assert.match(dashboardSource, /attendanceGroupOptions/);
   assert.match(dashboardSource, /<select value=\{attendanceGroupId\}/);
@@ -1060,7 +1062,7 @@ test("new family applicants sync from Google Sheets into a role-gated roster", (
   assert.match(dashboardSource, /NewFamilyBreakdownCard/);
   assert.match(dashboardSource, /normalizeNewFamilyBaptismLabel/);
   assert.match(dashboardSource, /formatNewFamilyBreakdownLabel/);
-  assert.match(dashboardSource, /new-family-breakdown-feature/);
+  assert.doesNotMatch(dashboardSource, /new-family-breakdown-feature/);
   assert.match(dashboardSource, /new-family-breakdown-bar/);
   assert.match(dashboardSource, /getNewFamilySourceValue/);
   assert.match(dashboardSource, /getNewFamilyExpectedGroup/);
@@ -1070,7 +1072,7 @@ test("new family applicants sync from Google Sheets into a role-gated roster", (
   assert.match(dashboardSource, /예정 순/);
   assert.match(dashboardSource, /new-family-roster-layout/);
   assert.match(dashboardSource, /new-family-table/);
-  assert.match(dashboardSource, /new-family-quick-summary/);
+  assert.doesNotMatch(dashboardSource, /new-family-quick-summary/);
   assert.match(dashboardSource, /newFamilyEmpty/);
   const roster = dashboardSource.split('className="new-family-roster-layout"')[1].split('</PageView>')[0];
   assert.doesNotMatch(roster, /applicant\.email|이메일/);

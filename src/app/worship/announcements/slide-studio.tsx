@@ -1,9 +1,12 @@
 "use client";
+
+import media from "@/components/media-image.module.css";
 import "./slide-fonts.module.css";
 
 import { useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { ArtPicker } from "./art-picker";
+import { ArtworkProof } from "./artwork-proof";
 import { artNumber, getArt } from "./art-catalog";
 import { useLanguage } from "@/components/language-provider";
 import type { SlideProps } from "./approved-slides";
@@ -67,12 +70,12 @@ const hints: Record<Theme, [string, string]> = {
   notice: ["제목과 안내를 짧게 적으세요.", "Use a short heading and message."],
 };
 
-function prepareEdition(rows: SlideProps["rows"], day: string, revision: number, demo = false) {
+function prepareEdition(rows: SlideProps["rows"], day: string, revision: number, demo: SlideProps["demo"] = false) {
   const original = prepareSlides(rows, day);
   const orders = original.map(s => recommended(day, s.theme));
   const drafts: Slide[] = original.map(screenSlide).map(summarizeSlide)
     .map((s, i) => {
-      const demoArt = demo && getArt([54,37,49][i]);
+      const demoArt = demo && getArt((demo === "abstract" ? [113,145,102] : [54,37,49])[i]);
       return demoArt ? { ...s, theme:demoArt.theme, artId:demoArt.id, composition:"print" }
         : { ...s, composition: orders[i][0] };
     });
@@ -95,8 +98,11 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
   const [layer,choose] = useState<Layer>("title");
   const [undo,setUndo] = useState<{index:number;slide:Slide}>();
   const [position, setPosition] = useState(0);
+  const [enlarged,setEnlarged] = useState(false);
+  const enlargeDialog=useRef<HTMLDialogElement>(null);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
+  const [painted, setPainted] = useState<{ slide: Slide; position: number; sanctuary: boolean }>();
   const [retry, setRetry] = useState(0);
   const [fault, setFault] = useState<"size" | "load" | "">("");
   const preview = useRef<HTMLCanvasElement>(null);
@@ -145,6 +151,7 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
         const ctx = canvas.getContext("2d");
         ctx?.clearRect(0,0,1920,1080);
         ctx?.drawImage(buffer, 0, 0);
+        setPainted({ slide: current, position, sanctuary });
         setFault(ok ? "" : "size");
       })
       .catch(() => { if (!stale) {canvas.getContext("2d")?.clearRect(0,0,1920,1080);setFault("load");} });
@@ -304,16 +311,22 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
     </div>
     <fieldset disabled={locked} className={css.controls}>
       <legend>{ko ? "슬라이드 편집" : "Edit slides"}</legend>
-      <select aria-label={ko ? "광고 선택" : "Select announcement"} value={position}
+      <div className={css.slidePicker}><select aria-label={ko ? "광고 선택" : "Select announcement"} value={position}
         onChange={e => { setPosition(Number(e.target.value)); setStatus(""); }}>
         {slides.map((s,i) => <option key={i} value={i}>
-          {i+1} / {slides.length} · {s.phase==="start" ? (ko?"시작":"Opening") : (ko?"예배 후":"Closing")} · {original[i].title}
-          {s.checked ? " ✓" : " · "+t("slideCheck")}
+          {i+1} / {slides.length} · {s.phase==="start" ? (ko?"시작":"Opening") : (ko?"예배 후":"Closing")} · {original[i].title}{s.checked && " ✓"}
         </option>)}
       </select>
+      <div className={css.slideSummary} role="status">
+        <strong>{current.checked ? (ko ? "검토 완료" : "Reviewed") : t("slideCheck")}</strong>
+        <span>{source.title}</span>
+      </div>
+      <nav className={css.slideList} aria-label={t("uiStudioSlideList")}>{slides.map((slide,i)=><button key={i} type="button" aria-pressed={i===position} onClick={()=>{setPosition(i);setStatus("");}}>
+        <span>{i+1}.</span><span>{original[i].title}</span>{slide.checked && <span aria-label={ko ? "검토 완료" : "Reviewed"}>✓</span>}
+      </button>)}</nav></div>
       <div className={css.preview}>
-        <div className={css.image}>
-          <canvas ref={preview} tabIndex={-1} width={1920} height={1080}
+        <div className={css.image + " " + media.surface} data-media={fault === "load" ? "failed" : painted?.position === position ? "ready" : "pending"}>
+          <canvas className={media.reveal} ref={preview} tabIndex={-1} width={1920} height={1080}
             aria-label={current.finished ? source.title+" · PNG" : current.title + " · " + current.body} role="img" />
           {panel==="type" && !current.finished && <Handles slide={current} edit={edit} layer={layer} choose={choose}/>}
         </div>
@@ -323,7 +336,19 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
           {fault==="load" && <button type="button" className={ui.textAction} onClick={()=>setRetry(n=>n+1)}>{ko?"다시 시도":"Retry"}</button>}
         </div>}
         <div className={css.actions}>
+          <button type="button" className={ui.textAction} disabled={!!fault || painted?.slide !== current || painted.sanctuary !== sanctuary} onClick={()=>{
+            const source=preview.current;
+            if(!source)return;
+            setEnlarged(true);
+            requestAnimationFrame(()=>{
+              const modal=enlargeDialog.current;
+              const canvas=modal?.querySelector("canvas");
+              if(canvas){canvas.getContext("2d")?.drawImage(source,0,0);modal?.showModal();}
+            });
+          }}>{t("uiStudioPreview")}</button>
           <span>{current.finished?"PNG":current.frame?ko?"자유 배치":"Free layout":art ? artNumber(art.id)+" · "+(ko ? art.name : art.caption) : menu[current.theme][ko?0:1]}</span>
+          {demo && art && art.id <= 84 && !current.finished && !current.photo &&
+            <ArtworkProof key={position+"-"+art.id} slide={current} sanctuary={sanctuary} ko={ko} />}
           {undo?.index===position && <button type="button" className={ui.textAction} onClick={()=>{
             setApproved(false);setUndo(undefined);setStatus("");
             setSlides(slides.map((s,i)=>i===position?{...undo.slide,checked:false}:s));
@@ -331,6 +356,10 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
           {!current.finished && <button type="button" className={ui.textAction} onClick={autoFit}>{ko?"글자 자동 맞춤":"Auto-fit"}</button>}
         </div>
       </div>
+      <dialog ref={enlargeDialog} className={css.enlargedPreview} aria-label={t("uiStudioPreview")} onClose={()=>setEnlarged(false)}>
+        <button type="button" className={ui.textAction} onClick={()=>enlargeDialog.current?.close()}>{t("uiStudioPreviewClose")}</button>
+        {enlarged && <canvas width={1920} height={1080} role="img" aria-label={current.title} />}
+      </dialog>
       {status && <p role="status" className={css.wide}>{status}</p>}
       {changes?.conflicts.includes(position) && !current.checked &&
         <p className={css.wide} role="status">{ko?"수정한 문구를 유지했어요. 바뀐 광고와 비교하세요.":"Your edits were kept. Compare the latest copy."}</p>}

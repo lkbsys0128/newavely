@@ -272,11 +272,31 @@ test("signed-in menu links stay mounted during a background access refresh", () 
   assert.equal($('#navigation-panel nav a[href="/members"]').length, 1);
 });
 
+test("only signed-in owners see the separate site season row with the localized selection", () => {
+  const app = appModuleLoader({ mocks: {
+    "next/navigation": { usePathname: () => "/", useRouter: () => ({}), useSearchParams: () => new URLSearchParams() },
+  } });
+  const { NavigationMenu } = app("src/components/navigation-tools.tsx");
+  const { LanguageProvider } = app("src/components/language-provider.tsx");
+  for (const initialLocale of ["ko", "en"]) {
+    for (const [signedIn, canManageSeasonal] of [[true, true], [true, false], [false, true]]) {
+      const $ = load(renderToStaticMarkup(createElement(LanguageProvider, { initialLocale },
+        createElement(NavigationMenu, { signedIn, canManageSeasonal, items: [], authEnabled: false, initialTextSize: "large" }))));
+      assert.equal($(".nav-preferences-appearance select").length, 1);
+      const site = $(".nav-site-season");
+      assert.equal(site.length, signedIn && canManageSeasonal ? 1 : 0);
+      if (!site.length) continue;
+      assert.equal(site.find("select").attr("aria-label"), initialLocale === "en" ? "Site-wide seasonal theme" : "전체 사이트 계절 테마");
+      assert.equal(site.find("label > span").text(), site.find("option[selected]").text());
+    }
+  }
+});
+
 test("menu keeps the current account and preference controls", () => {
   for (const tag of ["LanguageToggle", "ThemeToggle", "PersonalSeasonalControl", "SeasonalThemeControl"]) {
     assert.match(tools, new RegExp(`<${tag} compact`));
   }
-  assert.match(tools, /canManageSeasonal && <SeasonalThemeControl/);
+  assert.match(tools, /canManageSeasonal && <div className="nav-preference nav-site-season"[\s\S]*?<SeasonalThemeControl compact/);
   assert.match(tools, /signedIn \? <SignOutButton enabled=\{authEnabled\} compact/);
   assert.match(tools, /href="\/#sign-in"/);
   assert.match(tools, /<PageHelp items=\{visibleItems\} signedIn=\{accountSignedIn\} closeMenu=\{closeMenu\}/);

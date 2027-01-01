@@ -1,3 +1,4 @@
+import { cloneBulletinData } from "./browser-compat";
 import { worshipSongTitle } from "./worship-music";
 import { matchAnnouncement } from "./bulletin-announcement-priority";
 import { emptyBulletinContent, isScriptureRow, isWorshipPraiseRow, newBulletinRow, withWorshipLabels, type BulletinContent, type BulletinRow } from "./bulletin-content";
@@ -41,8 +42,8 @@ export function reconcileBulletinWorship(
   sources: BulletinWorshipSources,
   choices: ReadonlyMap<string, BulletinSyncChoice> = new Map(),
 ) {
-  const content = structuredClone(draft ?? emptyBulletinContent());
-  const entries = structuredClone(history);
+  const content = cloneBulletinData(draft ?? emptyBulletinContent());
+  const entries = cloneBulletinData(history);
   const conflicts: BulletinSyncConflict[] = [];
   const worship = content.sections[0].rows;
   const ads = content.sections[1].rows;

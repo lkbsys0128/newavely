@@ -10,7 +10,9 @@ import { announcementStatus, groupAnnouncements, validAnnouncementDate } from "@
 import { pacificCalendarToday } from "@/lib/bulletin-calendar";
 import { validPlan, customPoster } from "@/lib/poster-plan";
 import { announcementHash, linkedAnnouncement } from "@/lib/bulletin-tabs";
-import Image from "next/image";
+import { FadeImage } from "@/components/fade-image";
+import { CardPreview, MediaImage } from "./media-image";
+import media from "./media-image.module.css";
 import { bulletinCard, bulletinPrint } from "@/lib/bulletin-poster";
 import styles from "./bulletin-announcements.module.css";
 
@@ -30,11 +32,6 @@ function savedView(): View {
 
 type Card = ReturnType<typeof bulletinCard>;
 
-function BulletinImage({ src, title, onError }: { src: string; title: string; onError: () => void }) {
-  return <img className={styles.upload} src={src} alt={title} loading="lazy"
-    referrerPolicy="no-referrer" onError={onError} />;
-}
-
 function posterSource(row: BulletinRow, day: string) {
   const plan = validPlan(row.poster) && row.poster.day === day &&
     (!row.poster.background || customPoster(row)) ? row.poster : undefined;
@@ -42,7 +39,7 @@ function posterSource(row: BulletinRow, day: string) {
   return { plan, image };
 }
 
-function Artwork({ card, day, large = false }: { card: Card; day: string; large?: boolean }) {
+function Artwork({ card, day, previewId }: { card: Card; day: string; previewId?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
@@ -60,7 +57,7 @@ function Artwork({ card, day, large = false }: { card: Card; day: string; large?
         if (!stale) { setReady(ok); setFailed(!ok); }
       } catch { if (!stale) setFailed(true); }
     }
-    if (!("IntersectionObserver" in window)) {
+    if (previewId || !("IntersectionObserver" in window)) {
       void draw(node);
       return () => { stale = true; };
     }
@@ -69,11 +66,15 @@ function Artwork({ card, day, large = false }: { card: Card; day: string; large?
     }, { rootMargin: "160px" });
     observer.observe(node);
     return () => { stale = true; observer.disconnect(); };
-  }, [subject, title, body, day, image, failed, plan]);
-  if (image && !failed) return <BulletinImage src={image} title={row.title} onError={() => setFailed(true)} />;
-  return <span className={styles.art} aria-hidden="true">
-    {!ready && <span>{title}</span>}
-    {!failed && <canvas width={large ? 1920 : 1088} height={large ? 1080 : 612} ref={canvas} />}
+  }, [subject, title, body, day, image, failed, plan, previewId]);
+  if (image) return <MediaImage src={image} alt={row.title} className={styles.upload}
+    eager={!!previewId} previewId={previewId} />;
+  return <span className={styles.art + " " + media.surface} aria-hidden="true"
+    data-media={failed ? "failed" : ready ? "ready" : "pending"}>
+    {failed ? <span>{title}</span> : <>
+      {previewId && <CardPreview buttonId={previewId} />}
+      <canvas className={media.reveal} width={previewId ? 1920 : 1088} height={previewId ? 1080 : 612} ref={canvas} />
+    </>}
   </span>;
 }
 
@@ -84,8 +85,8 @@ function onBackdrop(event: React.MouseEvent<HTMLDialogElement>) {
   return event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom;
 }
 
-function PosterViewer({ card, day, index, count, close }: {
-  card: Card; day: string; index: number; count: number; close: () => void;
+function PosterViewer({ card, day, index, count, close, previewId }: {
+  card: Card; day: string; index: number; count: number; close: () => void; previewId: string;
 }) {
   const { t, locale } = useLanguage();
   const ko = locale === "ko";
@@ -117,7 +118,7 @@ function PosterViewer({ card, day, index, count, close }: {
           const rect = e.currentTarget.getBoundingClientRect();
           toggle(e.detail ? (e.clientX - rect.left) / rect.width : .5);
         }}>
-        <Artwork card={card} day={day} large />
+        <Artwork card={card} day={day} previewId={previewId} />
       </button>
     </div>
   </>;
@@ -213,6 +214,8 @@ export function BulletinAnnouncements({ rows, date, memberProfiles = false, shar
     if (!node) return;
     if (active && index >= 0) {
       if (!node.open) node.showModal();
+      // Changing the keyed viewer removes its focused zoom or close button.
+      if (!node.contains(document.activeElement)) node.focus({ preventScroll: true });
       node.scrollTop = 0;
     } else if (node.open) node.close();
   }, [active, index, selected]);
@@ -234,11 +237,11 @@ export function BulletinAnnouncements({ rows, date, memberProfiles = false, shar
           const print = posters && active ? bulletinPrint(position, items.length, item.subject) : null;
           const { plan, image } = posterSource(item.row, day);
           return <article key={source.id} className={styles.item} data-layout={print?.layout}>
-            <button type="button" className={styles.open} aria-haspopup="dialog" data-tab-swipe=""
+            <button type="button" id={posters ? heading + "-card-" + position : undefined} className={styles.open} aria-haspopup="dialog" data-tab-swipe=""
               onClick={() => select(source)}>
               {print && (plan || image ? <Artwork key={artKey(item)} card={item} day={day} /> :
                 <span className={styles.scene} data-scene={print.asset}>
-                  <Image unoptimized loading={position === 0 ? "eager" : "lazy"} src={`/newave/slides/${print.asset}.webp`}
+                  <FadeImage unoptimized loading={position === 0 ? "eager" : "lazy"} src={`/newave/slides/${print.asset}.webp`}
                     width={960} height={540} alt="" style={{ objectPosition: print.focus }} />
                 </span>)}
               <span className={styles.caption}>
@@ -283,7 +286,7 @@ export function BulletinAnnouncements({ rows, date, memberProfiles = false, shar
         if (ordered[next]) { e.preventDefault(); select(ordered[next]); }
       }}>
       {row && card && <>
-        <PosterViewer key={artKey(card)} card={card} day={day} index={index} count={rows.length}
+        <PosterViewer previewId={heading + "-card-" + index} key={artKey(card)} card={card} day={day} index={index} count={rows.length}
           close={() => dialog.current?.close()} />
         <div className={styles.content} aria-live="polite">
           <Status row={row} today={today} />

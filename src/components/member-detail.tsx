@@ -72,6 +72,7 @@ export function MemberDetailPageContent({
   memberStatusMessages = [],
   eyebrow = "멤버 상세",
   personalProfile = false,
+  personalAttendanceEnabled = false,
   backHref = "/members",
   backLabel = "목록",
   showLinkRequest = false,
@@ -89,6 +90,7 @@ export function MemberDetailPageContent({
   memberStatusMessages?: MemberStatusMessage[];
   eyebrow?: string;
   personalProfile?: boolean;
+  personalAttendanceEnabled?: boolean;
   backHref?: string | null;
   backLabel?: string;
   showLinkRequest?: boolean;
@@ -97,7 +99,7 @@ export function MemberDetailPageContent({
   teamAssignmentPanel?: React.ReactNode;
   attendanceEvents?: AttendanceEvent[];
 }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const currentMember = members.find((item) => item.authUserId === user.id);
   const canManageMembers = canManageMemberDetail({
     role: user.role,
@@ -214,7 +216,7 @@ export function MemberDetailPageContent({
   if (personalProfile && member.authUserId === user.id &&
       !showLinkRequest && (member.status === "active" || member.status === "care")) {
     return (
-      <MemberSelfProfile key={member.id} member={member} loginEmail={user.email} canManageRecord={canManageMembers}
+      <MemberSelfProfile key={member.id} member={member} loginEmail={user.email} canManageRecord={canManageMembers} personalAttendanceEnabled={personalAttendanceEnabled}
         ministries={selectedMinistries} message={currentStatusMessage} withdrawalPanel={withdrawalPanel}
         additionalFields={additionalFieldDefinitions.length ? extraFields : null}>
         {identityFields}
@@ -233,7 +235,7 @@ export function MemberDetailPageContent({
             <p className="eyebrow">{personalProfile ? t("profile") : eyebrow}</p>
             <h1><MemberName id={member.id} name={member.displayName} /><TitleHelp /></h1>
             <p className="meta">
-              {member.groupName} · {statusLabels[member.status]}
+              {member.groupName || t("atUnassigned")} · {statusLabels[member.status]}
               {googleAccountName ? ` · Google 이름 ${googleAccountName}` : ""}
             </p>
             <MemberMinistrySummary ministries={selectedMinistries} />
@@ -397,7 +399,7 @@ export function MemberDetailPageContent({
       <PageView view="custom-fields">
         <section className="panel" id="custom-fields">
           <div className="panel-heading">
-            <h2>추가 정보</h2>
+            <h2>{locale === "ko" ? "사역팀 및 추가 정보" : "Ministry and additional info"}</h2>
             <span>사역팀 · {additionalFieldDefinitions.length}개 항목</span>
           </div>
           {teamAssignmentPanel}

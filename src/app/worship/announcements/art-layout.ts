@@ -1,8 +1,10 @@
 import type { Region, Slide } from "./slide-design";
 import type { Artwork } from "./art-catalog";
+import { magazineRegions, paintCover } from "./magazine";
 import type { Frame } from "./free-layout";
 
 export function artRegions(slide: Slide, art: Artwork, large: boolean) {
+  if ("cover" in art) return magazineRegions(slide, art, large);
   const centered = art.x >= 10;
   const x = art.x * 19.2;
   const width = Math.min(art.width, centered ? 2 * Math.min(art.x - 5, 95 - art.x) : 95 - art.x) * 19.2;
@@ -85,6 +87,10 @@ export function artFrame(slide: Slide, art: Artwork, large: boolean): Frame {
 }
 
 export function artContrast(ctx: CanvasRenderingContext2D, art: Artwork, large: boolean) {
+  if ("cover" in art) {
+    if (!large) paintCover(ctx, art);
+    return;
+  }
   const lightText = ["#FFF7E5","#FFE5A0","#FFD9E9"].includes(art.color);
   const color = lightText ? "5,18,44" : "255,247,224";
   const gradient = art.x < 10 ? ctx.createLinearGradient(0,0,1340,0)

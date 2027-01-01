@@ -1,7 +1,7 @@
 "use client";
 
-import { useId, useRef, type ReactNode } from "react";
-import { MailOpen, MoveRight, X } from "lucide-react";
+import { useId, useRef, useState, type ReactNode } from "react";
+import { Copy, MailOpen, MoveRight, X } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { dailyPostcard } from "@/lib/daily-postcard";
 import styles from "./daily-postcard.module.css";
@@ -13,6 +13,46 @@ function Stamp({ theme }: { theme: string }) {
     </span>
     <span className={styles.seal} />
   </span>;
+}
+
+function PostcardNote({ note, privacy, greeting }: {
+  note: [string, string]; privacy: string; greeting: boolean;
+}) {
+  const { t } = useLanguage();
+  const field = useRef<HTMLTextAreaElement>(null);
+  const [ready, setReady] = useState(false);
+  const [feedback, setFeedback] = useState<"homeGreetingCopied" | "homeGreetingManual">();
+
+  async function copyGreeting() {
+    const input = field.current;
+    if (!greeting || !input?.value.trim()) return;
+    const text = input.value;
+    try {
+      await navigator.clipboard.writeText(text);
+      if (field.current === input && input.value === text) setFeedback("homeGreetingCopied");
+    } catch {
+      if (field.current !== input || input.value !== text || !input.closest("dialog[open]")) return;
+      input.focus();
+      input.select();
+      setFeedback("homeGreetingManual");
+    }
+  }
+
+  return <>
+    <label>{note[0]}
+      <textarea ref={field} rows={3} placeholder={note[1]} autoComplete="off" spellCheck={false}
+        aria-describedby={privacy} onChange={greeting ? event => {
+          setReady(!!event.currentTarget.value.trim());
+          setFeedback(undefined);
+        } : undefined} />
+    </label>
+    {greeting && <div className={styles.copyRow}>
+      <button type="button" disabled={!ready} onClick={copyGreeting}>
+        <Copy size={16} aria-hidden />{t("homeGreetingCopy")}
+      </button>
+      <small role="status">{feedback && t(feedback)}</small>
+    </div>}
+  </>;
 }
 
 export function DailyPostcard({ today, children }: { today: string; children?: ReactNode }) {
@@ -33,7 +73,7 @@ export function DailyPostcard({ today, children }: { today: string; children?: R
       aria-haspopup="dialog" aria-controls={id} onClick={() => dialog.current?.showModal()}>
       {title}
       <strong className={styles.question}>{copy.question}</strong>
-      <span className={styles.action}>{copy.action}<MoveRight size={21} aria-hidden /></span>
+      <span className={styles.action}><span>{copy.action}</span><MoveRight size={21} aria-hidden /></span>
       <Stamp theme={card.id} />
     </button>
     <dialog id={id} ref={dialog} className={styles.dialog} aria-labelledby={id + "-title"}
@@ -56,11 +96,8 @@ export function DailyPostcard({ today, children }: { today: string; children?: R
             <input type="text" placeholder={copy.extra[1]} autoComplete="off" spellCheck={false}
               aria-describedby={id + "-privacy"} />
           </label>}
-          <label>{copy.note[0]}
-            <textarea rows={3} placeholder={copy.note[1]} autoComplete="off" spellCheck={false}
-              aria-describedby={id + "-privacy"} />
-          </label>
-          <small id={id + "-privacy"}>{t("homePostcardPrivacy")}</small>
+          <PostcardNote note={copy.note} privacy={id + "-privacy"} greeting={card.id === "greeting"} />
+          <small id={id + "-privacy"}>{t(card.id === "greeting" ? "homeGreetingPrivacy" : "homePostcardPrivacy")}</small>
           {children}
         </div>
       </div>

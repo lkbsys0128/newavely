@@ -36,7 +36,7 @@ const guides = {
     ["이번 주 소식", "주보를 열어 예배 순서와 광고를 읽고, 다가오는 일정과 이번 달 생일을 살펴보세요. 일정과 한마디는 제목을 눌러 접을 수 있어요.", "This week", "Open the bulletin for the service order and news. Check events and birthdays. Tap the headings to collapse events and community notes."],
     ["위젯 편집", "날짜 옆의 네 칸 아이콘으로 ‘오늘의 제안’ 등 홈에 표시할 항목을 선택하세요. ‘기본값 복원’으로 처음 구성으로 돌아갈 수 있어요.", "Edit widgets", "Use the grid icon by the date to choose which widgets appear, including For today. Restore defaults returns to the original selection."]),
   "/week-preview": guide("한 주 미리보기", "A week at Newave",
-    ["요일 선택", "요일을 바꿔 오늘의 엽서를 열어 보세요. 화요일과 토요일에는 주보 아래 바로가기로 찬양 목록을 열 수 있어요.", "Choose a day", "Switch days to open a different postcard. On Tuesday and Saturday, the shortcut below the bulletin opens the songs."],
+    ["요일 선택", "요일을 바꿔 오늘의 엽서를 열어 보세요. 화요일과 토요일에는 엽서 안의 바로가기로 찬양 목록을 열 수 있어요.", "Choose a day", "Switch days to open a different postcard. On Tuesday and Saturday, the shortcut inside the postcard opens the songs."],
     ["적용 질문", "목요일을 눌러 답변을 연습해 보세요. 예시 화면에서 입력한 내용은 새로고침하면 사라져요.", "Try a response", "Select Thursday to try an application question. Reloading the example clears your answer."]),
   "/guide": guide("처음 이용 안내", "Getting started",
     ["주제별로 보기", "궁금한 항목을 펼쳐 설명과 예시 화면을 확인하세요.", "Browse topics", "Expand a topic for instructions and examples."],

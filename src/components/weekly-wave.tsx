@@ -1,3 +1,4 @@
+import { FadeImage } from "./fade-image";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { announcementHash } from "@/lib/bulletin-tabs";
@@ -32,8 +33,9 @@ export function WeeklyWave({ day, items, bulletinHref }: {
         const theme = item.theme === "notice" ? "sky" : item.theme;
         return <Link className={i ? css.brief : css.lead} key={item.id} prefetch={false}
           href={bulletinHref + announcementHash(day, { id: item.id, title: item.title.ko })}>
-          <span className={css.art} data-print={theme} aria-hidden="true"
-            style={{ backgroundImage: 'url("/newave/slides/print/' + theme + '.webp")' }} />
+          <span className={css.art} data-print={theme} aria-hidden="true">
+            <FadeImage loading={i ? "lazy" : "eager"} src={`/newave/slides/print/${theme}.webp`} width={960} height={540} unoptimized alt="" />
+          </span>
           <span className={css.text}>
             <span className={css.byline}>{byline(item)}</span>
             <strong>{item.title[locale]}</strong>

@@ -6,12 +6,12 @@ import { FilePenLine, Save, Send, ClipboardCheck } from "lucide-react";
 import type { MessageKey } from "@/lib/i18n";
 import type { Revision, Update, Week } from "@/lib/weekly-worship";
 import { adsConfirmed, canDraftFromSheet, canPrepareScript, scriptSource, type Notice } from "@/lib/worship-materials";
-import { hostFields, hostSchema, isItem, publicationIssue, splitScript, type Host, type ScriptPosition } from "@/lib/worship-mc";
+import { hostFields, hostSchema, divider, isItem, publicationIssue, splitScript, type Host, type ScriptPosition } from "@/lib/worship-mc";
 import type { Fallback } from "@/lib/worship-script-ai";
 import { greetingTarget } from "@/lib/worship-greeting";
 import { GreetingWriter } from "./greeting-writer";
 import { ScriptWriter, type ScriptSample } from "./script-writer";
-import { CopyScript, ScriptText } from "./script-reader";
+import { CopyScript, ScriptText, ScriptPhasePicker, type ScriptPhase } from "./script-reader";
 import { scriptHistory } from "./actions";
 import { WeeklyScript } from "./weekly-script";
 import { ScriptReview } from "./script-review";
@@ -41,6 +41,16 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
     {phase:"start" as const,title:"주차 안내",body:"오늘은 북쪽 주차장을 이용해주세요."},...preview.slice(1)] : preview;
   const published=!!week.tasks.script?.published && week.tasks.script.state==="done" && !stale && editable && adsConfirmed(week);
   const [editing,setEditing]=useState(published && clean);
+  const [editPhase,setEditPhase]=useState<ScriptPhase>("start");
+  const separator="\n\n"+divider+"\n\n";
+  const boundary=text.indexOf(separator);
+  const openingText=boundary<0?text:text.slice(0,boundary);
+  const closingText=boundary<0?"":text.slice(boundary+separator.length);
+  function editSection(value:string) {
+    const start=editPhase==="start"?value:openingText;
+    const end=editPhase==="end"?value:closingText;
+    edit(start+(end || boundary>=0?separator+end:""),{...host,manual:true});
+  }
   const [before,setBefore]=useState(draft);
   const [versions,setVersions]=useState<Revision[]>();
   const [historyError,setHistoryError]=useState(false);
@@ -148,11 +158,12 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
     {greetingWriter}
     {stale && !clean && <p role="status" className={css.feedback}>{t("mcGreetingAdsReview")}</p>}
     {!week.canImport && <p>{t("mcDraftOnly")}</p>}
+    <ScriptPhasePicker phase={editPhase} choose={setEditPhase}/>
     <label className={css.scriptBody}>
       <span id="script-edit-hint">{t("mcEditHint")}</span>
-      <textarea lang="ko" ref={target} rows={18} maxLength={30000} value={text}
+      <textarea lang="ko" ref={target} rows={18} maxLength={Math.max(0,30000-(editPhase==="start"?closingText.length:openingText.length)-(editPhase==="end" || boundary>=0?separator.length:0))} value={editPhase==="start"?openingText:closingText}
         aria-label={t("mcRaw")} aria-describedby="script-edit-hint"
-        onChange={event=>edit(event.target.value,{...host,manual:true})}/>
+        onChange={event=>editSection(event.target.value)}/>
     </label>
     <details className={css.materialTools}>
       <summary>{t("mcHandoff")}</summary>
@@ -186,7 +197,7 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
       <summary>{t("mcRegenerate")}</summary>
       {writer}
     </details>}
-    <ScriptText text={text}/>
+    <ScriptText text={text} allowCopy={approved}/>
     {week.tasks.script?.script && <details className={css.materialTools}
       onToggle={e=>{if (e.currentTarget.open && !versions) void history();}}>
       <summary>{t("mcHistory")}</summary>

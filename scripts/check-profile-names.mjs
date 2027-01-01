@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { checkLegacyPlanner } from "./check-planner-layout.mjs";
 import { base } from "./routing-server.mjs";
 
 // Use touch for nested actions so an accidental hover cannot make a missing tap handler pass.
@@ -39,7 +40,12 @@ export async function checkProfileNames(browser) {
       assert.equal(await panel.count(), 1);
       assert.equal(page.url(), url);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), url);
-      await panel.locator("header button").tap();
+      const close = panel.locator("header button");
+      assert.ok(await close.evaluate(button => {
+        const { top, bottom, left, right } = button.getBoundingClientRect();
+        return top >= 0 && bottom <= innerHeight && left >= 0 && right <= innerWidth;
+      }), "Profile close button outside viewport: " + url);
+      await close.tap();
       await panel.waitFor({ state: "detached" });
     }
 
@@ -77,7 +83,9 @@ export async function checkProfileNames(browser) {
     await profile(byName(dialog, "한지우"), { name: "한지우" });
 
     await visit("members");
-    await text("일괄 수정").tap();
+    // Match the accessible action, not any inactive duplicate text in a hidden view.
+    const bulkEdit = page.getByRole("button", { name: "일괄 수정", exact: true });
+    await bulkEdit.tap();
     await dialog.locator('label:has([data-profile-id="m-2"]) input').check();
     await dialog.locator("button.primary-button").tap();
     await dialog.locator('select:has(option[value="none"])').selectOption("none");
@@ -101,6 +109,9 @@ export async function checkProfileNames(browser) {
         assert.ok(await dialog.isVisible());
       }
     }
+
+    await visit("group-years&state=board");
+    await checkLegacyPlanner(page, profile);
 
     await page.setViewportSize({ width: 1280, height: 900 });
     await visit("group-years&state=board");

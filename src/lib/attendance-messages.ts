@@ -83,8 +83,8 @@ export const attendanceEn: Record<keyof typeof attendanceKo, string> = {
   atNoLeaders: "No community leaders to check in.", atNoWorship: "There is no worship event on this date.",
   atName: "Name", atBoth: "Both", atMarkBoth: "Mark both", atUnmarkBoth: "Clear both",
   atRosterEmpty: "No matching members.", atOpenOverview: "Open attendance overview",
-  atWorshipShort: "Worship", atDate: "Date", atMemberSearch: "Find members", atMemberSearchHint: "Search by name or group",
-  atChooseDate: "Select attendance date", atPreviousDate: "Previous attendance date", atNextDate: "Next attendance date",
+  atWorshipShort: "Worship", atDate: "Date", atMemberSearch: "Find members", atMemberSearchHint: "Name or group",
+  atChooseDate: "Select date", atPreviousDate: "Previous attendance date", atNextDate: "Next attendance date",
   atRefreshRoster: "Refresh roster", atRefreshingRoster: "Refreshing roster",
   atDateSearch: "Find a past date", atDeleteEvent: "Delete event", atSearchOptions: "Event options", atAllGroups: "All groups",
 };

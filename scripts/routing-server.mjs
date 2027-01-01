@@ -21,7 +21,8 @@ const replies = {
       time: "14:00", englishSermon: { title: "Routing sermon", text: "Introduction\n\nA test message." },
       sections: [
         section("예배 순서", row("말씀", "Routing sermon")),
-        section("광고", row("소식", "Test news")),
+        section("광고", row("소식", "Test news"),
+          { ...row("사진", "Photo"), image: "https://example.org/poster.jpg" }),
         section("말씀노트", row("적용하기", "1. Test question?")),
         section("캘린더"), section("섬기는 사람들"),
       ],

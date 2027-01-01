@@ -6,7 +6,8 @@ import { worshipMusicLink } from "./worship-music";
 // Callers select visible rows from the published bulletin. Never look up the
 // team's setlist, reference recordings, private lyrics or presentation files.
 export function hasBulletinSongs(row: BulletinRow) {
-  return (isWorshipPraiseRow(row) || isResponseSongRow(row)) && !!row.body.trim();
+  return !!row.body.trim() && (isWorshipPraiseRow(row) || isResponseSongRow(row)
+    || row.title.replace(/\s/g, "") === "파송찬양");
 }
 
 export function bulletinSongs(row: BulletinRow) {

@@ -253,40 +253,22 @@
 }
 .settings section { border: 1px solid var(--widget-line); margin-bottom: 4px; }
 
+.overview { container-type: inline-size; }
 .home .edition {
-  --sun: #e2ae5d;
-  --wall: #fff9e9;
-  --hill: #725435;
   position: relative;
   isolation: isolate;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-height: 172px;
+  min-height: max(172px, var(--scene-height, 0px));
   overflow: hidden;
-  padding: 24px 28px;
+  padding: 24px var(--art-end, 28px) var(--art-bottom, 24px) 28px;
   background: var(--soft);
   color: var(--ink);
   text-decoration: none;
   transition: background-color var(--motion-fast);
 }
 
-.edition .landscape {
-  position: absolute;
-  bottom: 0;
-  right: 0;
-  width: min(47%, 270px);
-  color: #ac844d;
-  z-index: -1;
-}
-
-:global(html[data-theme="dark"]) .home .edition {
-  --sun: #f2cd86;
-  --wall: #ffe6b9;
-  --hill: #101820;
-  background: #25323a;
-}
-:global(html[data-theme="dark"]) .edition .landscape { color: #647c82; }
 .home .edition:is(:hover, :active) { border-color: var(--accent); }
 .edition :global(.wave-line) {
   position: absolute;
@@ -295,7 +277,7 @@
   width: min(86%, 455px);
   height: auto;
   margin: 0;
-  color: var(--wall);
+  color: var(--accent);
   mask-image: linear-gradient(to right, transparent, currentColor 88%);
   opacity: .68;
   z-index: -1;
@@ -313,10 +295,9 @@
   line-height: 1.5;
 }
 
-.editionMeta svg:last-child { margin-inline-start: 2px; }
+.editionMeta svg:last-child { margin-inline-start: auto; }
 .edition h2 {
   margin: 16px 0 5px;
-  max-width: 69%;
   overflow-wrap: anywhere;
   word-break: keep-all;
   text-wrap: balance;
@@ -328,7 +309,6 @@
 
 .edition small {
   color: var(--secondary-ink);
-  max-width: 65%;
   font-size: var(--ui-meta-size);
   line-height: 1.55;
   overflow-wrap: anywhere;
@@ -458,7 +438,7 @@
 .ministry nav div a:is(:hover, :active) { background: var(--interaction-selected); color: var(--interaction-selected-ink); }
 
 @container (max-width: 35rem) {
-  .ministry nav div:has(a:nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ministry nav:lang(ko) div:has(a:nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container (min-width: 30rem) {
   .ministry nav:lang(ko) div:has(a:nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -616,18 +596,35 @@
     --widget-radius: 16px;
     --widget-heading: 1.0625rem;
   }
-  .home .edition { min-height: 140px; padding: 18px; }
-  .edition h2 { max-width: 70%; }
+  .home .edition { min-height: 140px; padding: 16px var(--art-end, 18px) var(--art-bottom, 18px) 18px; }
   .dates[data-pair="true"] > section { padding-inline: 12px; }
   .home .shortcuts { padding-inline: 4px; }
   .settings section { padding-inline: 12px; }
   .options { grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); column-gap: 8px; }
-  .edition h2 { margin-block-start: 12px; }
+  .edition h2 { margin-block-start: 6px; }
+}
+
+@media screen and (orientation: portrait) and (max-width: 520px) and (max-height: 730px) {
+  .home .edition[data-month] { padding-block-start: 12px; }
+  .edition[data-month] h2 { margin-block: 4px; font-size: 1.125rem; }
+  .home[data-has-postcard] .overview { row-gap: 8px; }
+  .home[data-has-postcard] .edition[data-month] {
+    padding-block-start: 9px;
+    --art-bottom: 28cqi;
+  }
+  .home[data-has-postcard] .edition[data-month] small { display: none; }
 }
 
 @media (max-width: 480px) {
   .notes :global(#dashboard-recent-notes .member-status-card) { grid-template-columns: minmax(0, 1fr); }
   .notes :global(.member-status-card time) { grid-row: 3; grid-column: 1; justify-self: start; white-space: normal; }
+}
+
+/* Keep the schedule heading and its link together without container queries. */
+@supports not (container-type: inline-size) {
+  @media (max-width: 700px) {
+    .dates[data-pair="true"] { grid-template-columns: minmax(0, 1fr); }
+  }
 }
 
 @media (max-width: 374px) {

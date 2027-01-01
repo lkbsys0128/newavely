@@ -1,9 +1,10 @@
 "use client";
 
+import { newUuid } from "@/lib/browser-compat";
 import { MemberName } from "@/components/member-name";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, Trash2, Plus } from "lucide-react";
+import { GripVertical, Trash2, Plus, ChevronDown } from "lucide-react";
 import { changePrayerItemType, prayerItemTypes, selectPrayerSource, toPrayerEditEntry, type PrayerEditEntry } from "@/lib/prayer-editor";
 import { PrayerLinkEditor } from "@/components/prayer-link-editor";
 import { parseBibleLink } from "@/lib/bible-links";
@@ -61,19 +62,26 @@ function PrayerDetail({ entry, index, pending, leaders, onChange }: Omit<Props, 
 
 export function PrayerEditRow({ entry, index, pending, onlyRow, onChange, onDelete, leaders }: Props) {
   const { t } = useLanguage();
+  const [expandedChoice,setExpanded] = useState(index === 0 || !entry.detail.trim());
+  const expanded = expandedChoice || (entry.kind === "custom" && !entry.title.trim());
   function setLinkMode(url: string, mode: "auto" | "image" | "external") {
     const sourceModes = { ...entry.sourceModes };
     if (mode === "auto") delete sourceModes[url]; else sourceModes[url] = mode;
     onChange({ ...entry, sourceModes });
   }
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: entry.key, disabled: pending });
-  return <div ref={setNodeRef} className={`prayer-edit-row${isDragging ? " is-dragging" : ""}`}
+  return <div ref={setNodeRef} className={`prayer-edit-row p1-prayer-row${isDragging ? " is-dragging" : ""}`} data-expanded={expanded} onInvalidCapture={() => setExpanded(true)}
     style={{ transform: CSS.Transform.toString(transform), transition }}>
     <div className="prayer-row-position">
       <button ref={setActivatorNodeRef} {...attributes} {...listeners} className="prayer-icon-button prayer-drag-handle" type="button"
-        title="순서 이동" aria-label={`${index + 1}번 순서 이동`} disabled={pending}><GripVertical size={20} /></button>
+        title={t("uiPrayerMove")} aria-label={`${index + 1} · ${t("uiPrayerMove")}`} disabled={pending}><GripVertical size={20} /></button>
       <span className="prayer-number">{String(index + 1).padStart(2, "0")}</span>
     </div>
+    <button type="button" className="prayer-row-summary" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
+      <span><strong>{entry.title || entry.kind}</strong>{!expanded && entry.detail && <small>{entry.detail}</small>}</span>
+      <ChevronDown aria-hidden size={18} />
+      <span className="sr-only">{t(expanded ? "uiPrayerCollapse" : "uiPrayerExpand")}</span>
+    </button>
     <div className="prayer-item-fields">
       <label><span className="prayer-mobile-label">항목</span><select aria-label={`${index + 1}번 항목`} value={entry.kind} disabled={pending}
         onChange={(event) => onChange(changePrayerItemType(entry, event.target.value))}>
@@ -107,9 +115,9 @@ export function PrayerEditRow({ entry, index, pending, onlyRow, onChange, onDele
       })}
       {entry.kind === "찬양" || entry.kind === "묵상/나눔" || entry.sourceUrl || entry.additionalSourceUrls?.length ?
         <button type="button" className="secondary-button prayer-add-link" disabled={pending || (entry.additionalSourceUrls?.length ?? 0) >= 9}
-          onClick={() => onChange({ ...entry, additionalSourceUrls: [...(entry.additionalSourceUrls ?? []), ""], linkKeys: [...(entry.linkKeys ?? []), crypto.randomUUID()] })}><Plus size={16} />링크 추가</button> : null}
+          onClick={() => onChange({ ...entry, additionalSourceUrls: [...(entry.additionalSourceUrls ?? []), ""], linkKeys: [...(entry.linkKeys ?? []), newUuid()] })}><Plus size={16} />링크 추가</button> : null}
     </div>
-    <div className="prayer-row-tools"><button className="prayer-icon-button" type="button" title="행 삭제" aria-label={`${index + 1}번 행 삭제`}
+    <div className="prayer-row-tools"><button className="prayer-icon-button" type="button" title={t("uiPrayerDelete")} aria-label={`${index + 1} · ${t("uiPrayerDelete")}`}
       disabled={pending || onlyRow} onClick={onDelete}><Trash2 size={17} /></button></div>
   </div>;
 }

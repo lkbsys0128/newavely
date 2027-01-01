@@ -2,13 +2,12 @@
 
 import { useRef, useState } from "react";
 import { BookOpen, X } from "lucide-react";
-import { BulletinLandscape } from "@/components/bulletin-landscape";
+import art from "@/components/bulletin-art.module.css";
 import { BulletinSongList } from "@/components/bulletin-song-list";
 import { HomeRecommendation } from "@/components/home-recommendation";
 import { DailyPostcard } from "@/components/postcards/daily-postcard";
 import { useLanguage } from "@/components/language-provider";
 import { TitleHelp } from "@/components/page-help-button";
-import { WaveLine } from "@/components/wave-line";
 import { homeRecommendation } from "@/lib/home-recommendation";
 import { bulletinApplications } from "@/lib/bulletin-week";
 import home from "@/components/community-home.module.css";
@@ -35,6 +34,7 @@ export function WeekPreview({ initialDay }: { initialDay: number }) {
   const [question] = bulletinApplications({ ...praise, title: "적용하기", body: t("weekSampleQuestion") });
 
   function activate() {
+    trigger.current?.querySelector<HTMLDialogElement>("dialog[open]")?.close();
     setApplying(false);
     setOpen(true);
     requestAnimationFrame(() => {
@@ -45,7 +45,7 @@ export function WeekPreview({ initialDay }: { initialDay: number }) {
 
   function close() {
     setOpen(false);
-    trigger.current?.querySelector("button")?.focus();
+    trigger.current?.querySelector<HTMLButtonElement>("button[data-postcard]")?.focus();
   }
 
   return <main className={`main-content ${home.home} ${styles.preview}`} lang={locale}>
@@ -63,17 +63,16 @@ export function WeekPreview({ initialDay }: { initialDay: number }) {
         </button>;
       })}
     </div>
-    <DailyPostcard today={dates[day]} />
-    <section className={home.edition}>
-      <BulletinLandscape />
-      <WaveLine />
+    <div ref={trigger} aria-live="polite">
+      <DailyPostcard today={dates[day]}>
+        {item && <HomeRecommendation item={item} onActivate={activate} />}
+      </DailyPostcard>
+    </div>
+    <section className={`${home.edition} ${art.cover} ${art.widget}`} data-month={source.date.slice(5, 7)}>
       <span className={home.editionMeta}><BookOpen size={18} aria-hidden />{t("weekSampleBulletin")}</span>
       <h2>{t("weekSampleTitle")}</h2>
       <small>{t("weekSampleScripture")}</small>
     </section>
-    <div ref={trigger} aria-live="polite">
-      {item && <HomeRecommendation item={item} onActivate={activate} />}
-    </div>
     {detail && open && <section ref={panel} tabIndex={-1} aria-labelledby="week-preview-detail"
       className={styles.detail} onKeyDown={e => { if (e.key === "Escape") close(); }}>
       <div className={styles.detailHeading}>

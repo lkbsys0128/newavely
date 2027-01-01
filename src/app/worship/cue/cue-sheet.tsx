@@ -27,6 +27,7 @@ export function CueSheet({ initial, preview, canEditPrayer, myNames = [] }: {ini
   const [data,setData] = useState(initial);
   const [failed,setFailed] = useState(false);
   const [focusValue,setFocusValue] = useState<string>();
+  const [selectedCue,setSelectedCue] = useState<string>();
   const [editing,setEditing] = useState<"order" | "view" | false>(false);
   const [dirty,setDirty] = useState(false);
   const [saved,setSaved] = useState(false);
@@ -54,6 +55,14 @@ export function CueSheet({ initial, preview, canEditPrayer, myNames = [] }: {ini
   },[day,current,preview,editing]);
   const previous=shiftWeek(day,-1), next=shiftWeek(day,1);
   const cues=worshipCues(data);
+  const currentCueIndex=cues.findIndex(cue=>cueFocusKey(cue)===selectedCue);
+  function selectCue(index:number) {
+    const target=cues[index];
+    if (!target) return;
+    const key=cueFocusKey(target);
+    setSelectedCue(key);
+    requestAnimationFrame(()=>document.getElementById("worship-"+key)?.scrollIntoView({block:"center"}));
+  }
   const clock = (value?: string) => formatClockTime(value, locale, "cue");
   const view = (value: string) => worshipCueFocus(cues, value, myNames, cueSettings?.edits.views);
   const mine = view("mine");
@@ -133,8 +142,16 @@ export function CueSheet({ initial, preview, canEditPrayer, myNames = [] }: {ini
       <ul>{gaps.map(gap => <li key={gap}>{t(gap)}</li>)}</ul>
     </section>}
     {failed && <p role="status">{t("wwRefreshFailed")}</p>}
+    {cues.length > 0 && <div className={css.cueNavigator} role="group" aria-label={t("uiCueFocusLine")}>
+      <label>{t("uiCueFocusLine")}<select value={currentCueIndex<0?"":String(currentCueIndex)} onChange={event=>event.target.value===""?setSelectedCue(undefined):selectCue(Number(event.target.value))}>
+        <option value="">{t("uiCueClear")}</option>
+        {cues.map((cue,index)=><option key={cue.id} value={index}>{clock(cue.start)} · {cue.label || t(cue.title)}</option>)}
+      </select></label>
+      <button type="button" aria-label={t("uiCuePrev")} disabled={currentCueIndex<=0} onClick={()=>selectCue(currentCueIndex-1)}><ChevronLeft size={18} aria-hidden /></button>
+      <button type="button" aria-label={t("uiCueNext")} disabled={currentCueIndex>=cues.length-1} onClick={()=>selectCue(currentCueIndex+1)}><ChevronRight size={18} aria-hidden /></button>
+    </div>}
     <p className={css.legend}><Mic aria-hidden size={15}/>{t("cueMicRoles")}</p>
-    <CueTimeline data={data} cues={cues} focus={focus} preview={preview} canEditPrayer={canEditPrayer} />
+    <CueTimeline data={data} cues={cues} focus={focus} preview={preview} canEditPrayer={canEditPrayer} selectedCue={selectedCue} />
     </>}
   </section>;
 }

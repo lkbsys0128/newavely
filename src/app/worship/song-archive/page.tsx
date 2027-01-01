@@ -9,5 +9,5 @@ export default async function SongArchivePage({ searchParams }: { searchParams: 
   const { user } = await getRequestAuth();
   if (!user) redirect("/");
   const { date } = await searchParams;
-  redirect(worshipTeamHomeHref("music", typeof date === "string" && isSunday(date) ? date : undefined));
+  redirect(worshipTeamHomeHref("music", typeof date === "string" && isSunday(date) ? date : undefined) + "#worship-music-heading");
 }

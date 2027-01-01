@@ -30,7 +30,7 @@ function AuditDetails({ log }: { log: AuditLog }) {
     {changes.length === 0 && <p className="meta">{t("auditNoDiff")}</p>}
     {changes.map(({ field, before, after }, index) => (
       <div className="audit-change" key={index}>
-        <strong>{field || log.targetTable}</strong>
+        <strong className="audit-field-name">{field || log.targetTable}</strong>
         <div><small>{t("auditBefore")}</small><del>{value(before)}</del></div>
         <div><small>{t("auditAfter")}</small><ins>{value(after)}</ins></div>
       </div>

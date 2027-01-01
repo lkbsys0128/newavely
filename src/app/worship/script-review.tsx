@@ -1,25 +1,29 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { applyScriptChanges, reviewScript } from "@/lib/worship-script-review";
 import styles from "@/components/bulletin-sync-review.module.css";
 import css from "./worship.module.css";
 
-export function ScriptReview({ current, proposed, cancel, apply, canRetain }: {
-  current: string; proposed: string; cancel: () => void; apply: (script: string) => void; canRetain:boolean;
+export function ScriptReview({ current, proposed, cancel, apply, canRetain, dialogHeader }: {
+  current: string; proposed: string; cancel: () => void; apply: (script: string) => void; canRetain:boolean; dialogHeader?:ReactNode;
 }) {
   const { t } = useLanguage();
   const heading = useRef<HTMLElement>(null);
+  const inDialog=!!dialogHeader;
   useLayoutEffect(() => {
-    heading.current?.focus({preventScroll:true});
-    heading.current?.scrollIntoView({block:"start",behavior:"instant"});
-  }, []);
+    if (!inDialog) {
+      heading.current?.focus({preventScroll:true});
+      heading.current?.scrollIntoView({block:"start",behavior:"instant"});
+    }
+  }, [inDialog]);
   const changes = useMemo(() => reviewScript(current, proposed), [current, proposed]);
   const [selected, setSelected] = useState<number[]>([]);
   const all = selected.length === changes.length;
   const next = applyScriptChanges(current, changes.filter((_, i) => selected.includes(i)));
   const invalid = next.length > 30000 || !next.trim();
 
-  return <div className={styles.review} role="group" aria-label={t("wwCompare")}>
+  const content=<>
+    {dialogHeader}
     <div className={styles.summary}>
       <strong ref={heading} tabIndex={-1} className={css.compareTitle} aria-live="polite">{t("wwCompare")} · {selected.length}/{changes.length}</strong>
       <button type="button" onClick={() => setSelected(all ? [] : changes.map((_, i) => i))}>
@@ -45,8 +49,11 @@ export function ScriptReview({ current, proposed, cancel, apply, canRetain }: {
       })}
     </ul>
     {invalid && <small role="alert">{t("wwScriptLimit")}</small>}
-    <div className={css.reviewActions}>
-      <button type="button" onClick={cancel}>{t(canRetain?"wwCancel":"wwKeepScript")}</button>
+  </>;
+  return <div className={styles.review+(dialogHeader ? " "+css.proposalComparison : "")} role="group" aria-label={t("wwCompare")}>
+    {dialogHeader ? <div className={css.proposalScroll}>{content}</div> : content}
+    <div className={dialogHeader ? css.proposalActions : css.reviewActions}>
+      <button type="button" className={dialogHeader ? css.hostAction : undefined} onClick={cancel}>{t(canRetain?"wwCancel":"wwKeepScript")}</button>
       {canRetain && !selected.length ?
         <button type="button" className={css.save} onClick={()=>apply(current)}>{t("mcRetain")}</button> :
         <button type="button" className={css.save} onClick={() => apply(next)}

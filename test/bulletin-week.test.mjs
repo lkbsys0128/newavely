@@ -44,6 +44,16 @@ test("song searches are explicit, encoded and ordered, never guessing which song
   assert.doesNotThrow(() => bulletinSongs({ ...praise, url: "", body: "\ud800" }));
 });
 
+test("a sending song works on its own and an empty or unrelated row stays silent", () => {
+  for (const title of ["파송 찬양", "파송찬양", " 파송  찬양 "]) {
+    const row = { ...praise, title, body: "한 곡" };
+    assert.equal(hasBulletinSongs(row), true);
+    assert.equal(bulletinSongs(row)[0].href, row.url);
+    assert.equal(bulletinSongs({ ...row, body: "   " }).length, 0);
+  }
+  assert.equal(hasBulletinSongs({ ...praise, title: "파송 찬양 후 광고" }), false);
+});
+
 test("only application prompts from the current bilingual row enter the notes editor", () => {
   const row = { title: "적용하기", person: "", body: "Q1. 오늘은?", en: { body: { source: "Q1. 오늘은?", value: "Q1. Today?" } } };
   assert.deepEqual({ ...bulletinApplications(row)[0] }, { question: "오늘은?", en: "Today?", answer: "" });

@@ -86,6 +86,10 @@ test("home eligibility is a public projection of reader-visible content, never c
   const project = () => projectHomeBulletin({ ...snapshot, draft_content: draft });
   assert.deepEqual({ ...project().recommendation }, source);
   assert.doesNotMatch(JSON.stringify(project()), /marker/);
+  worship.rows.find(row => row.title === "경배와 찬양").body = "";
+  worship.rows.find(row => row.title === "파송 찬양").body = "sending song marker";
+  assert.equal(project().recommendation.songs, true);
+  assert.doesNotMatch(JSON.stringify(project()), /marker/);
   assert.equal(projectHomeBulletin({ ...snapshot, published: false }), null);
   assert.equal(projectHomeBulletin({ ...snapshot, content: null, draft_content: draft }).recommendation, null);
   worship.visible = false;
@@ -138,5 +142,9 @@ test("one optional postcard above the bulletin keeps the weekly link inside the 
     const empty = render({ today: "2027-01-01", edition: null, recommendationSource: null, showCommunity: false });
     assert.equal(empty('button[data-postcard="greeting"]').length, 1);
     assert.equal(empty("dialog a").length, 0);
+    const greeting = empty("button[data-postcard]").attr("aria-controls");
+    const copy = empty("dialog").filter((_, el) => empty(el).attr("id") === greeting).find("button:disabled");
+    assert.equal(copy.text(), translate(locale, "homeGreetingCopy"));
+    assert.equal(panel.text().includes(translate(locale, "homeGreetingCopy")), false);
   }
 });
