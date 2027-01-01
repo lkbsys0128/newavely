@@ -302,3 +302,30 @@
     position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden;
   }
 }
+
+/* Give the tilted text its own paper backing inside the native dialog. */
+.wrapper[data-theme-id="prayer"] .message .question { background-color: var(--paper); }
+.panel[hidden] { display: none; }
+.fields .prayerLink {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--paper) 38%, var(--control-face));
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--pen) 25%, var(--line));
+  font: inherit;
+  font-weight: var(--font-weight-ui);
+  line-height: 1.45;
+  text-align: start;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.fields .prayerLink svg { flex-shrink: 0; }
+.fields .prayerLink span { flex: 1; }
+.fields .prayerLink:is(:hover, :active) { color: var(--inked); background: var(--paper); }
+.fields .prayerLink:focus-visible { outline: 2px solid var(--interaction-border); outline-offset: 2px; }

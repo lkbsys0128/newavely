@@ -4,7 +4,7 @@ import { newUuid } from "@/lib/browser-compat";
 import { PageShare } from "@/components/prayer-share";
 
 import { ArrowDown, ArrowUp, Check, Copy, ExternalLink, Pencil, Plus, Save, Trash2 } from "lucide-react";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import type { Task } from "@/lib/weekly-worship";
@@ -20,6 +20,8 @@ import sequence from "./worship-sequence.module.css";
 import { readWorshipMusicPlan, saveWorshipMusicPlan } from "./music-actions";
 import { WorshipFlowEditor } from "./worship-flow-editor";
 import { WorshipArchivePicker } from "./worship-archive-picker";
+import { MusicReview } from "./worship-music-review";
+import { MusicPresence } from "./worship-music-presence";
 import css from "./worship-music.module.css";
 
 const fields = {
@@ -111,6 +113,8 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
   const [bulletinNotice, setBulletinNotice] = useState<MessageKey>();
   const [error, setError] = useState<MessageKey>();
   const [pending, start] = useTransition();
+  const [latest, setLatest] = useState<WorshipMusicPlan>();
+  const heading = useRef<HTMLHeadingElement>(null);
 
   function load(next: WorshipMusicPlan, keepEditing = false) {
     setPlan(next);
@@ -168,6 +172,13 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
     onChange(true, true);
   }
 
+  async function compareLatest() {
+    const current = await readWorshipMusicPlan(plan.day);
+    if ("error" in current) setError(current.error);
+    else if (!current.plan.editable) setError("wwLocked");
+    else setLatest(current.plan);
+  }
+
   function save(ready: boolean) {
     setError(undefined);
     setNotice(undefined);
@@ -185,25 +196,13 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
           result = await saveWorshipMusicPlan({ day: plan.day, version: plan.version, songs, memo, ready });
         }
         if ("error" in result) {
-          setError(result.error);
+          if (result.error === "worshipMusicChanged") await compareLatest();
+          else setError(result.error);
           return;
         }
         load(result.plan);
         setNotice(ready ? "worshipMusicConfirmed" : "worshipMusicSaved");
         setBulletinNotice(result.bulletinNotice);
-      } catch {
-        setError("worshipMusicError");
-      }
-    });
-  }
-
-  function refresh() {
-    if (!window.confirm(t("wwDiscard"))) return;
-    start(async () => {
-      try {
-        const result = await readWorshipMusicPlan(plan.day);
-        if ("error" in result) setError(result.error);
-        else { load(result.plan, true); setError(undefined); }
       } catch {
         setError("worshipMusicError");
       }
@@ -216,7 +215,7 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
     <header className={css.header}>
       <div className={css.headerTitle}>
         <div className={css.titleGroup}>
-          <h2 id="worship-music-heading">{t("worshipMusicTitle")}</h2><time className={css.count} dateTime={plan.day}>{plan.day.replaceAll("-", ".")}</time>
+          <h2 id="worship-music-heading" ref={heading} tabIndex={-1}>{t("worshipMusicTitle")}</h2><time className={css.count} dateTime={plan.day}>{plan.day.replaceAll("-", ".")}</time>
           <span className={css.count}>{t(songCount === 1 ? "worshipMusicSongCountOne" : "worshipMusicSongCount").replace("{count}", String(songCount))}</span>
           {!editing && <span className={css.status} data-state={state}>
             {plan.ready && <Check size={14} aria-hidden />}
@@ -230,14 +229,25 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
           setEditing(true); setNotice(undefined); setBulletinNotice(undefined); onChange(true, false);
         }}><Pencil size={15} aria-hidden />{t(plan.ready ? "worshipMusicReopen" : "worshipMusicEdit")}</button></div>}
     </header>
+    {editing && !preview && <MusicPresence day={plan.day} />}
     {plan.editable && !editing && <p className={css.archiveHint}>{t("worshipSongArchiveEditHint")}</p>}
     {notice && <p role="status" className={css.feedback}>{t(notice)}</p>}
     {bulletinNotice && <p role="status" className={css.feedback}>{t(bulletinNotice)}</p>}
-    {error && <div className={css.feedback} role="alert">{t(error)}
-      {error === "worshipMusicChanged" && <button type="button" className={`secondary-button ${css.textButton}`} disabled={pending}
-        onClick={refresh}>{t("worshipMusicReload")}</button>}
-    </div>}
-    {editing ? <form className={css.form} onChangeCapture={() => setResponseNotice("")} onSubmit={event => {
+    {error && <div className={css.feedback} role="alert">{t(error)}</div>}
+    {latest ? <MusicReview base={plan} mine={{ songs: rows.map(row => row.song), memo }} latest={latest}
+      onBack={() => { setLatest(undefined); heading.current?.focus(); }}
+      onApply={content => {
+        setLatest(undefined);
+        setPlan(latest);
+        setRows(toRows(content.songs));
+        setMemo(content.memo);
+        setResponseNotice("");
+        setOpenPart(undefined);
+        if (latest.task) onSaved(latest.task);
+        onChange(true, true);
+        setNotice("worshipMusicApplied");
+        heading.current?.focus();
+      }} /> : editing ? <form className={css.form} onChangeCapture={() => setResponseNotice("")} onSubmit={event => {
       event.preventDefault();
       const button = (event.nativeEvent as SubmitEvent).submitter;
       save(button instanceof HTMLButtonElement && button.value === "ready");

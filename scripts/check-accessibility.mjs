@@ -21,7 +21,7 @@ function setAuditTheme(page) {
 }
 
 const routes = [
-  "/week-preview", "/week-preview?day=tue", "/week-preview?view=prayer&day=mon",
+  "/week-preview", "/week-preview?day=sun", "/week-preview?day=tue", "/week-preview?view=prayer&day=mon",
   ...["home", "member-home", "profile", "member-space", "public-links", "prayer-reader",
     "prayer", "prayer-generation", "bulletin-december", "bulletin-calendar", "bulletin",
     "sermons", "attendance", "permissions", "feedback", "audit", "group-years", "members",
@@ -34,6 +34,25 @@ const routes = [
 
 // A generic div/span with aria-label can land in axe's "incomplete" results.
 // Check the exposed role and name, not just the presence of a label attribute.
+// Exercise the reader inside a single postcard dialog using only fixtures.
+// Leave it open for the same accessibility audit as the rest of the page.
+async function openPrayerPostcard(page) {
+  await page.locator('button[data-postcard="prayer"]').click();
+  const dialog = page.locator("main dialog[open]");
+  const link = dialog.locator("[data-open-group-prayer]");
+  const note = dialog.locator("textarea");
+  await note.fill("Preview note");
+  await link.click();
+  await dialog.locator("article time").waitFor({ state: "visible" });
+  await page.keyboard.press("Escape");
+  await link.waitFor({ state: "visible" });
+  if (await dialog.locator("article").count() || await note.inputValue() !== "Preview note") {
+    throw new Error("Returning from group prayer must clear the request and keep the postcard draft");
+  }
+  await link.click();
+  await dialog.locator("article time").waitFor({ state: "visible" });
+}
+
 async function checkNamedContent(page, path, issues) {
   const view = new URL(path, base).searchParams.get("view");
   const links = view === "public-links";
@@ -426,6 +445,7 @@ try {
       if (path === "/week-preview?day=thu") await openPostcardStarter(page, "greeting");
       if (path === "/week-preview?day=fri") await openPostcardStarter(page, "thanks");
       await page.evaluate(() => document.fonts.ready);
+      if (path === "/week-preview?day=sun") await openPrayerPostcard(page);
       await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
       const result = await page.evaluate(async () => {
         const { violations, incomplete } = await window.axe.run({ exclude: ["nextjs-portal"] }, {

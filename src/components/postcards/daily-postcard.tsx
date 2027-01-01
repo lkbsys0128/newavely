@@ -1,9 +1,10 @@
 "use client";
 
-import { useId, useRef, useState, type ReactNode } from "react";
-import { Copy, MailOpen, MoveRight, X } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { ChevronRight, Copy, HandHeart, MailOpen, MoveRight, X } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { dailyPostcard } from "@/lib/daily-postcard";
+import { PrayerSheet } from "../member-space/group-prayer-reader";
 import styles from "./daily-postcard.module.css";
 import { usePostcardDraft } from "./use-postcard-draft";
 import type { PostcardStarter } from "@/lib/daily-postcard";
@@ -58,11 +59,45 @@ function PostcardNote({ note, privacy, starters, thanks }: {
   </>;
 }
 
-export function DailyPostcard({ today, children }: { today: string; children?: ReactNode }) {
+type Props = { today: string; children?: ReactNode; prayerReader?: ReactNode; sample?: boolean };
+
+export function DailyPostcard(props: Props) {
+  // Losing and regaining access on the same day must require a new click.
+  return <Postcard key={props.today + (props.prayerReader ? ":group" : "")} {...props} />;
+}
+
+function Postcard({ today, children, prayerReader, sample = false }: Props) {
   const { locale, t } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
   const card = dailyPostcard(today);
+  const prayerLink = useRef<HTMLButtonElement>(null);
+  const [reading, setReading] = useState(false);
+  const canRead = card?.id === "prayer" && !!prayerReader;
+  const active = canRead && reading;
+
+  useEffect(() => {
+    const modal = dialog.current;
+    if (!modal?.open) return;
+    if (!active) {
+      prayerLink.current?.focus();
+      return;
+    }
+    modal.scrollTop = 0;
+    document.getElementById(id + "-prayer")?.focus({ preventScroll: true });
+    const close = () => {
+      setReading(false);
+      modal.close();
+    };
+    const hide = () => { if (document.hidden) close(); };
+    window.addEventListener("pagehide", close);
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      window.removeEventListener("pagehide", close);
+      document.removeEventListener("visibilitychange", hide);
+    };
+  }, [active, id]);
+
   if (!card) return null;
   const copy = card[locale];
   const title = <span className={styles.heading}>
@@ -71,7 +106,7 @@ export function DailyPostcard({ today, children }: { today: string; children?: R
   </span>;
 
   // Input lives only in this day's dialog. Never send a postcard or persist its draft.
-  return <div className={styles.wrapper} data-theme-id={card.id} lang={locale} key={today}>
+  return <div className={styles.wrapper} data-theme-id={card.id} lang={locale}>
     <button type="button" className={styles.card} data-postcard={card.id}
       aria-haspopup="dialog" aria-controls={id} onClick={() => dialog.current?.showModal()}>
       {title}
@@ -79,9 +114,16 @@ export function DailyPostcard({ today, children }: { today: string; children?: R
       <span className={styles.action}><span>{copy.action}</span><MoveRight size={21} aria-hidden /></span>
       <Stamp theme={card.id} />
     </button>
-    <dialog id={id} ref={dialog} className={styles.dialog} aria-labelledby={id + "-title"}
+    <dialog id={id} ref={dialog} className={styles.dialog} aria-labelledby={id + (active ? "-prayer" : "-title")}
+      onClose={() => setReading(false)}
+      onCancel={event => {
+        if (active) {
+          event.preventDefault();
+          setReading(false);
+        }
+      }}
       onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
-      <div className={styles.panel}>
+      <div className={styles.panel} hidden={active}>
         <div className={styles.cover}>
           <div className={styles.toolbar}>
             <h2 id={id + "-title"}>{title}</h2>
@@ -95,6 +137,12 @@ export function DailyPostcard({ today, children }: { today: string; children?: R
           </div>
         </div>
         <div className={styles.fields}>
+          {canRead && <button type="button" ref={prayerLink} data-open-group-prayer
+            className={styles.prayerLink} onClick={() => setReading(true)}>
+            <HandHeart size={21} aria-hidden />
+            <span>{t("mxPrayPostcard")}</span>
+            <ChevronRight size={17} aria-hidden />
+          </button>}
           {copy.extra && <label>{copy.extra[0]}
             <input type="text" placeholder={copy.extra[1]} autoComplete="off" spellCheck={false}
               aria-describedby={id + "-privacy"} />
@@ -105,6 +153,10 @@ export function DailyPostcard({ today, children }: { today: string; children?: R
           {children}
         </div>
       </div>
+      {active && <PrayerSheet titleId={id + "-prayer"} sample={sample}
+        back={() => setReading(false)} close={() => dialog.current?.close()}>
+        {prayerReader}
+      </PrayerSheet>}
     </dialog>
   </div>;
 }

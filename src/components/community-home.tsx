@@ -31,10 +31,11 @@ function subscribeToSeattleDate(onChange: () => void) {
 }
 
 export function CommunityHome({
-  today: initialDate, edition, editionState, recommendationSource, events, announcements, notes, birthdays, showCommunity, widgets, bulletinHref = "/bulletin", previewContext,
+  today: initialDate, edition, editionState, recommendationSource, events, announcements, notes, birthdays, showCommunity, widgets, prayerReader, bulletinHref = "/bulletin", previewContext,
 }: {
   widgets: HomeWidgets;
   previewContext?: ReactNode;
+  prayerReader?: ReactNode;
   recommendationSource?: RecommendationSource | null;
   bulletinHref?: string;
   today: string;
@@ -91,7 +92,8 @@ export function CommunityHome({
         <WidgetSettings {...settings} />
       </header>
       <div className={styles.overview}>
-        {visible("recommendation") && <DailyPostcard today={today}>
+        {visible("recommendation") && <DailyPostcard today={today}
+          prayerReader={showCommunity && today === initialDate ? prayerReader : undefined}>
           {recommendation && <HomeRecommendation item={recommendation} />}
         </DailyPostcard>}
 
