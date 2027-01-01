@@ -50,5 +50,9 @@
   :root .main-content .p1-new-family-controls .new-family-stage-panel { display:flex; flex-wrap:nowrap; overflow-x:auto; padding-bottom:4px; }
   :root .main-content .p1-new-family-controls .new-family-stage-panel .new-family-stage-chip { flex:0 0 auto; }
 }
-@media(max-height:480px) { :root .main-content .prayer-editor .prayer-save-bar { position:static; } }
+@media (orientation: landscape) and (max-height: 480px) {
+  :root .main-content .prayer-editor .prayer-save-bar {
+    padding-block: 6px max(6px, env(safe-area-inset-bottom));
+  }
+}
 :root[data-keyboard] .main-content .prayer-editor .prayer-save-bar { position:static; }
