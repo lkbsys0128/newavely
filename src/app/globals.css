@@ -2404,12 +2404,23 @@ tbody tr:hover {
 }
 
 .ministry-label-list {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
+.ministry-label-list legend {
+  padding: 0 0 8px;
+  color: var(--muted);
+  font-size: .875rem;
+}
+
 .ministry-label-chip {
+  max-width: 100%;
   display: inline-flex;
   align-items: center;
   cursor: pointer;
@@ -2427,20 +2438,26 @@ tbody tr:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 34px;
+  min-height: 44px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  padding: 0 12px;
+  padding: 8px 12px;
   background: #ffffff;
   color: var(--muted);
   font-size: 0.82rem;
   font-weight: var(--font-weight-ui);
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
   transition:
     background 160ms ease,
     border-color 160ms ease,
     color 160ms ease,
     transform 160ms ease;
+}
+
+.ministry-label-chip input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .ministry-label-chip:hover span {
