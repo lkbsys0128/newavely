@@ -7687,7 +7687,7 @@ button.prayer-source-link::after { display: none; }
 .web-bulletin-sequence { min-width: 22px; color: var(--accent); font-size: .75rem; font-variant-numeric: tabular-nums; }
 .web-bulletin-standing { font-size: 15px; color: var(--muted); font-weight: var(--font-weight-ui); }
 .web-bulletin-worship .web-bulletin-row-content { margin-left: 28px; }
-.prayer-reader { max-width: var(--reading-width); margin-inline: auto; }
+.prayer-reader { max-width: var(--reading-width); margin-inline: auto; scroll-margin-block-start: calc(var(--mobile-app-bar-height) + env(safe-area-inset-top)); }
 .prayer-masthead .prayer-commands { flex-wrap: nowrap; gap: 0; margin-right: -8px; }
 :root .editorial-shell .prayer-masthead .prayer-commands .action-icon {
   border: 0; box-shadow: none; background: transparent; color: var(--muted);

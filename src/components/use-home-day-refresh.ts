@@ -12,19 +12,40 @@ export function useHomeDayRefresh(serverDay: string, today: string) {
       requested.current = null;
       return;
     }
-    function refresh() {
-      if (document.hidden || !navigator.onLine || requested.current === today) return;
-      // The tab may have slept through several dates. Wait for the latest clock snapshot.
-      if (document.documentElement.dataset.seattleDate !== today) return;
-      requested.current = today;
-      router.refresh();
+
+    let timer: number | undefined;
+    function cancel() {
+      window.clearTimeout(timer);
+      timer = undefined;
     }
-    refresh();
-    document.addEventListener("visibilitychange", refresh);
-    window.addEventListener("online", refresh);
+    function needsRefresh() {
+      return !document.hidden && navigator.onLine && requested.current !== today &&
+        document.documentElement.dataset.seattleDate === today;
+    }
+    function schedule() {
+      if (!needsRefresh()) return cancel();
+      if (timer !== undefined) return;
+      // Back can briefly remount a stale snapshot while WebKit starts a document reload.
+      // Let that navigation take over before starting a competing RSC refresh.
+      timer = window.setTimeout(() => {
+        timer = undefined;
+        if (!needsRefresh()) return;
+        requested.current = today;
+        router.refresh();
+      }, 750);
+    }
+
+    schedule();
+    document.addEventListener("visibilitychange", schedule);
+    window.addEventListener("online", schedule);
+    window.addEventListener("pageshow", schedule);
+    window.addEventListener("pagehide", cancel);
     return () => {
-      document.removeEventListener("visibilitychange", refresh);
-      window.removeEventListener("online", refresh);
+      cancel();
+      document.removeEventListener("visibilitychange", schedule);
+      window.removeEventListener("online", schedule);
+      window.removeEventListener("pageshow", schedule);
+      window.removeEventListener("pagehide", cancel);
     };
   }, [router, serverDay, today]);
 }
