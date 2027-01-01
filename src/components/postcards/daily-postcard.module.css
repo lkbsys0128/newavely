@@ -73,6 +73,10 @@
   transform: rotate(-.85deg);
   transform-origin: left;
 }
+/* Keep a solid paper backing on the tilted text itself in open dialogs. */
+.wrapper:is([data-theme-id="greeting"], [data-theme-id="thanks"]) .message .question {
+  background-color: var(--paper);
+}
 .card > :is(.question, .action), .message .question {
   max-width: calc(100% - 110px);
   max-width: calc(100% - clamp(82px, 30cqi, 152px));
