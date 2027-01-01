@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import { useLanguage } from "@/components/language-provider";
 import { useState } from "react";
 import { CakeSlice, ChevronDown } from "lucide-react";
@@ -55,7 +56,7 @@ export function DashboardBirthdays({ data, today }: { data: DashboardBirthdayLis
                 {isToday && <strong>{t("bulletinCalendarToday")}</strong>}
               </time>
               <ul className={styles.names} role="list">
-                {names.map((name, index) => <li key={index}>{name}</li>)}
+                {names.map((name, index) => <li key={index}><MemberName name={name} /></li>)}
               </ul>
             </li>;
           })}

@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import Link from "next/link";
 import { useState } from "react";
 import { ChevronDown, MessageCircle, Pencil } from "lucide-react";
@@ -55,7 +56,7 @@ function MemberStatusList({ id, messages, locale }: { id: string; messages: Memb
       {messages.map((message) => (
         <article className="member-status-card" key={message.memberId}>
           <div className="member-status-person">
-            <strong>{message.memberName}</strong>
+            <strong><MemberName id={message.memberId} name={message.memberName} /></strong>
             {message.groupName ? <span>{message.groupName}</span> : null}
           </div>
           <p>{message.message}</p>

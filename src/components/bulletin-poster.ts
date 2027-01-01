@@ -5,8 +5,8 @@ import type { PosterPlan } from "../lib/poster-plan";
 export async function paintBulletin(canvas: HTMLCanvasElement, subject: string, title: string, body: string, day: string,
   plan?: PosterPlan) {
   if (!day) return false;
-  const slide: Slide = { title, body, theme: plan?.theme ?? suggest(subject), composition: plan?.composition,
-    // Preserve the studio's selected type and composition for published designs.
+  const slide: Slide = { title, body, artId: plan?.artId, theme: plan?.theme ?? suggest(subject), composition: plan?.composition,
+    // Keep the selected artwork and its original typography on published designs.
     typography: plan ? undefined : "bulletin",
     photo: plan?.background, url: "", posterDay: day, phase: "start", review: false, checked: false };
   if (await render(canvas, slide, false)) return true;

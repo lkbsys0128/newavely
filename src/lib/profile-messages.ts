@@ -1,4 +1,8 @@
 export const profileKo = {
+  cardMinistry: "사역", cardGroup: "순", cardNone: "미배정", cardNoMessage: "아직 남긴 한마디가 없어요.",
+  cardLoading: "프로필을 불러오는 중…", cardUnavailable: "이 멤버의 프로필을 확인할 수 없어요.",
+  cardFailed: "프로필을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.",
+  cardDetails: "멤버 상세 보기", cardAction: "계속하기",
   profileRecordLink: "내 교적 관리",
   profileSettings: "계정 설정", profileLogin: "로그인 계정", profileKoreanName: "한국 이름", profileEnglishName: "영어 이름",
   profileEmail: "이메일", profilePhone: "연락처", profileAddress: "주소", profileBaptism: "세례/등록", profileNotes: "메모",
@@ -16,15 +20,20 @@ export const profileKo = {
   profilePresent: "출석", profileAbsent: "결석", profileExcused: "사유 있음", profileNoEvents: "이 기간의 기록이 없습니다.", profileRateNote: "정기 출석 / 출석 대상 행사 · 비대상 기간 제외", profileRecordHint: "날짜를 누르면 기록을 확인할 수 있습니다.", profileMore: "더 보기", profileLess: "접기",
   profileAvatar: "프로필 아바타", profileAvatarEdit: "아바타 변경", profileAvatarDefault: "기본 실루엣",
   profileAvatarBiblePeople: "성경 인물", profileAvatarBibleSymbols: "성경 상징",
+  profileAvatarBibleScenes: "성경 장면",
   profileAvatarCollection: "아바타 모음", profileAvatarBible: "성경", profileAvatarNewave: "뉴웨이브",
   profileAvatarWorship: "예배와 찬양", profileAvatarCommunity: "공동체와 섬김",
   profileAvatarCreation: "자연", profileAvatarAnimals: "동물", profileAvatarNature: "풍경과 식물",
   profileAvatarEveryday: "일상", profileAvatarHobbies: "나의 취미", profileAvatarDailyLife: "일상 속 소품",
   profileAvatarFrame: "테두리", profileAvatarFrameNone: "없음", profileAvatarFrameThin: "얇게", profileAvatarFrameBold: "굵게", profileAvatarFrameDouble: "이중",
-profileAvatarSave: "저장", profileAvatarSaving: "저장 중…", profileAvatarCancel: "취소", profileAvatarPrivacy: "등록 멤버에게 아바타·이름·순이 보입니다. 최신 기도회 담당자의 아바타는 공개 순서지에도 표시됩니다.", profileAvatarInvalid: "목록에서 아바타를 선택해주세요.", profileAvatarFailed: "아바타를 저장하지 못했습니다. 잠시 후 다시 시도해주세요.", profileAvatarSaved: "아바타를 저장했습니다.", profileAvatarConflict: "다른 화면에서 아바타가 변경됐습니다. 새로고침 후 다시 시도해주세요.", profileView: "프로필 보기",
+profileAvatarSave: "저장", profileAvatarSaving: "저장 중…", profileAvatarCancel: "취소", profileAvatarPrivacy: "등록 멤버에게 아바타·이름·사역·순과 게시한 한마디가 보입니다. 최신 기도회 담당자의 아바타는 공개 순서지에도 표시됩니다.", profileAvatarInvalid: "목록에서 아바타를 선택해주세요.", profileAvatarFailed: "아바타를 저장하지 못했습니다. 잠시 후 다시 시도해주세요.", profileAvatarSaved: "아바타를 저장했습니다.", profileAvatarConflict: "다른 화면에서 아바타가 변경됐습니다. 새로고침 후 다시 시도해주세요.", profileView: "프로필 보기",
 };
 
 export const profileEn: Record<keyof typeof profileKo, string> = {
+  cardMinistry: "Ministry", cardGroup: "Group", cardNone: "Unassigned", cardNoMessage: "No message yet.",
+  cardLoading: "Loading profile…", cardUnavailable: "This profile is unavailable.",
+  cardFailed: "Couldn’t load this profile. Please try again later.",
+  cardDetails: "View member details", cardAction: "Continue",
   profileRecordLink: "Manage my member record",
   profileSettings: "Account", profileLogin: "Signed in as", profileKoreanName: "Korean name", profileEnglishName: "English name",
   profileEmail: "Email", profilePhone: "Phone", profileAddress: "Address", profileBaptism: "Baptism / registration", profileNotes: "Notes",
@@ -42,10 +51,11 @@ export const profileEn: Record<keyof typeof profileKo, string> = {
   profilePresent: "Present", profileAbsent: "Absent", profileExcused: "Excused", profileNoEvents: "No records in this period.", profileRateNote: "Present / expected events; non-expected periods excluded", profileRecordHint: "Select a date to see its record.", profileMore: "Show more", profileLess: "Show less",
   profileAvatar: "Profile avatar", profileAvatarEdit: "Change avatar", profileAvatarDefault: "Default silhouette",
   profileAvatarBiblePeople: "Bible people", profileAvatarBibleSymbols: "Bible symbols",
+  profileAvatarBibleScenes: "Bible scenes",
   profileAvatarCollection: "Avatar collection", profileAvatarBible: "Bible", profileAvatarNewave: "Newave",
   profileAvatarWorship: "Worship & praise", profileAvatarCommunity: "Community & service",
   profileAvatarCreation: "Nature", profileAvatarAnimals: "Animals", profileAvatarNature: "Landscapes & plants",
   profileAvatarEveryday: "Everyday", profileAvatarHobbies: "Hobbies", profileAvatarDailyLife: "Everyday favorites",
   profileAvatarFrame: "Frame", profileAvatarFrameNone: "None", profileAvatarFrameThin: "Thin", profileAvatarFrameBold: "Bold", profileAvatarFrameDouble: "Double",
-  profileAvatarSave: "Save", profileAvatarSaving: "Saving…", profileAvatarCancel: "Cancel", profileAvatarPrivacy: "Members can see your avatar, name and group. Prayer leaders’ avatars also appear on the latest public prayer program.", profileAvatarInvalid: "Choose an avatar from the list.", profileAvatarFailed: "Could not save your avatar. Please try again shortly.", profileAvatarSaved: "Profile avatar saved.", profileAvatarConflict: "Your avatar changed in another window. Refresh and try again.", profileView: "View profile",
+  profileAvatarSave: "Save", profileAvatarSaving: "Saving…", profileAvatarCancel: "Cancel", profileAvatarPrivacy: "Members can see your avatar, name, ministries, group and posted message. Prayer leaders’ avatars also appear on the latest public prayer program.", profileAvatarInvalid: "Choose an avatar from the list.", profileAvatarFailed: "Could not save your avatar. Please try again shortly.", profileAvatarSaved: "Profile avatar saved.", profileAvatarConflict: "Your avatar changed in another window. Refresh and try again.", profileView: "View profile",
 };

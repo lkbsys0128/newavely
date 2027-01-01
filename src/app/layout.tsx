@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
+import { MemberCardHost } from "@/components/member-card";
 import { LanguageProvider } from "@/components/language-provider";
 import { PageHelpProvider } from "@/components/page-help-button";
 import { NavigationMenu } from "@/components/navigation-tools";
@@ -61,6 +62,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <LanguageProvider initialLocale={locale}>
         <PwaUpdate revision={process.env.VERCEL_GIT_COMMIT_SHA} />
         <KeyboardViewport />
+        <MemberCardHost />
         <RoleLabBanner />
         <SeasonalSettingProvider initial={seasonalSetting}>
         <SeasonalTheme signedIn={signedIn} />

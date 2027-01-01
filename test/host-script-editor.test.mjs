@@ -36,7 +36,8 @@ test("confirmed announcements open directly in the script without setup or manua
   assert.match($("form").text(),/mcWrite.*mcBasic.*mcUseBasic/);
   for (const overrides of [{advertisementsConfirmed:false},{canImport:false},{materials:{sheetError:true}}]) {
     const pending=render(WorshipBoard,{initial:{...week,...overrides},current:day,task:"script",preview});
-    assert.doesNotMatch(pending("form").text(),/mcCopy|mcWrite|mcUseBasic|수요일/);
+    assert.doesNotMatch(pending("form").text(),/mcCopy|mcUseBasic|수요일/);
+    assert.equal(pending("button:contains('mcWrite')").length,overrides.advertisementsConfirmed===false?1:0);
   }
 });
 
@@ -145,7 +146,8 @@ test("manual editing keeps the whole script together and separates drafting from
   assert.equal(blank("button:contains('mcManualStart')").length,1);
   const pending=editor({week:{...week,advertisementsConfirmed:false},draft:manual});
   assert.match(pending("button").text(),/mcEditAgain/);
-  assert.doesNotMatch(pending("button").text(),/mcPublish|mcRewrite|mcWrite/);
+  assert.doesNotMatch(pending("button").text(),/mcPublish|mcOverwriteAction/);
+  assert.equal(pending("button:contains('mcRewrite')").length,1);
 });
 
 test("editing a published script offers a confirmed save and publish only to current publishers",()=>{
@@ -166,10 +168,12 @@ test("managed drafts offer private preparation and comparison without the sheet 
   for (const canImport of [true,false]){
     const props={initial:{...pending,canImport},current:day,task:"script",preview:[{phase:"start",title:"비공개 모임",body:"오늘 오후 5시"}]};
     const first=render(WorshipBoard,props);
-    assert.match(first("form").text(),/광고 초안으로 대본 만들기/);
-    assert.doesNotMatch(first("form").text(),/mcPublish|mcWrite|mcCopy|비공개 모임/);
+    assert.match(first("form").text(),/mcBasicDraft/);
+    assert.doesNotMatch(first("form").text(),/mcPublish|mcCopy|비공개 모임/);
+    assert.equal(first("button:contains('mcWrite')").length,canImport?1:0);
     const saved=editor({week:props.initial,draft:{...draft,host:{...host,source:"draft:5:v1"}}});
     assert.match(saved("body").text(),/변경된 광고 비교/);
-    assert.doesNotMatch(saved("body").text(),/mcPublish|mcWrite|mcCopy/);
+    assert.doesNotMatch(saved("button").text(),/mcPublish|mcCopy|mcOverwriteAction/);
+    assert.equal(saved("button:contains('mcRewrite')").length,canImport?1:0);
   }
 });

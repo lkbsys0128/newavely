@@ -1,3 +1,4 @@
+import { MemberNames } from "@/components/member-name";
 import { ChevronDown, Mic, Monitor, Piano, Volume2 } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { PrayerPrepLink } from "@/components/prayer-prep-link";
@@ -82,7 +83,7 @@ export function CueTimeline({ data, cues, focus, preview, canEditPrayer, draft }
           </div>
           <div className={css.owner}>{cue.title === "cuePrayer" && canEditPrayer && day >= current && !team
             ? <PrayerPrepLink day={day} preview={preview} name={cue.owner || t("dutyEmpty")} />
-            : cue.team ? t(cue.team) : cue.owner}</div>
+            : cue.team ? t(cue.team) : cue.owner ? <MemberNames names={cue.owner} /> : null}</div>
           <div className={css.gear}>
             {cue.mic && <span><Mic size={14} aria-label={t("cueMic")}/>{cue.mic}</span>}
             {(cue.screenText || cue.screen) && <span className={css.screen}><Monitor size={14} aria-label={t("cueScreen")}/>

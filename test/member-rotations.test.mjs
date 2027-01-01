@@ -22,7 +22,7 @@ test("weekly rotations protect list privacy and atomically change the next remin
     await db.exec("create schema supabase_migrations; create table supabase_migrations.schema_migrations(version text,name text,statements text[]);");
     await db.exec(migration);
     const rosterOnly = read("db/158_rotation_roster_only.sql");
-    assert.ok(body.trim().endsWith(rosterOnly.split("end $newavely_once$;")[1].trim()));
+    assert.ok(body.split("-- 159_worship_draft_ai.sql")[0].trim().endsWith(rosterOnly.split("end $newavely_once$;")[1].trim()));
     await db.exec(rosterOnly);
     await db.exec(read("db/003_audit_logs.sql").split("create or replace function record_audit_log")[0]);
     const ids = Array.from({length:5}, () => crypto.randomUUID());

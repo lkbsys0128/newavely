@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import { DndContext, DragOverlay, MouseSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors } from "@dnd-kit/core";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -18,7 +19,7 @@ function useCopy() {
   return (ko: string, en: string) => locale === "ko" ? ko : en;
 }
 
-export function Dialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+export function Dialog({ title, memberId, close, children }: { title: string; memberId?: string; close: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current!;
@@ -26,7 +27,7 @@ export function Dialog({ title, close, children }: { title: string; close: () =>
     return () => element.close();
   }, []);
   return <dialog ref={dialog} className={css.dialog} aria-label={title} onCancel={close}>
-    <div className={css.bar}><h2>{title}</h2>
+    <div className={css.bar}><h2>{memberId ? <MemberName id={memberId} name={title} /> : title}</h2>
       <EditorCloseButton onClick={close}/>
     </div>
     {children}
@@ -57,9 +58,9 @@ function Archive({ history }: { history: History }) {
       return <section key={group.id} className={css.column}>
         <div className={css.bar}><h2>{group.name} · {members.length}</h2>
           <small>{text("출석률","Attendance")} {group.rate === null ? "–" : group.rate + "%"}</small></div>
-        <p>{text("순장","Leader")} · {group.leaderName ?? "–"}</p>
+        <p>{text("순장","Leader")} · {group.leaderName ? <MemberName id={group.leaderId} name={group.leaderName} /> : "–"}</p>
         {members.filter(m => m.id !== group.leaderId).map(m =>
-          <div className={css.entry} key={m.id}>{m.name}
+          <div className={css.entry} key={m.id}><MemberName id={m.id} name={m.name} />
             {m.role === "assistant" && <small>{text("부순장","Deputy")}</small>}
           </div>)}
       </section>;
@@ -299,7 +300,7 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
         const person = people.get(row.id)!;
         const duplicate = (nameCounts.get(person.name) ?? 0) > 1;
         return <DraggablePerson key={row.id} id={row.id} leader={row.duty === "staff"} onClick={() => edit(row)}>
-          <span>{person.name}{duplicate && <small> · {person.id.slice(0,6)}</small>}</span>
+          <span><MemberName inline id={person.id} name={person.name} />{duplicate && <small> · {person.id.slice(0,6)}</small>}</span>
           {!group && <small>{current(row.id) ?? label("")}</small>}
           {group && row.duty !== "member" && <strong data-duty={row.duty}>{dutyLabel[row.duty]}</strong>}
           {attendance && <AttendanceMark attendance={attendance} id={row.id} />}
@@ -504,7 +505,7 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
         </div>
       </form>
     </Dialog>}
-    {editing && selected && <Dialog title={selected.name} close={() => edit(null)}>
+    {editing && selected && <Dialog memberId={selected.id} title={selected.name} close={() => edit(null)}>
       <p>{text("현재","Now")} · {current(selected.id) ?? label("")} · {selected.id.slice(0,6)}</p>
       <label>{text("배정할 순","Destination")}<select value={destination(editing)}
         onChange={event => edit(changeDestination(editing,event.target.value))}>
@@ -552,7 +553,7 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
         const person = people.get(row.id)!;
         const same = row.group === current(row.id);
         return <div className={css.roleChange} key={row.id}>
-          <span>{person.name}{(nameCounts.get(person.name) ?? 0) > 1 && " · "+row.id.slice(0,6)}</span>
+          <span><MemberName id={person.id} name={person.name} />{(nameCounts.get(person.name) ?? 0) > 1 && " · "+row.id.slice(0,6)}</span>
           <span>{same ? row.group+" · "+dutyLabel[row.duty] : (current(row.id) ?? dutyLabel.hold)+" → "+(row.group || dutyLabel.hold)}</span>
         </div>;
       })}
@@ -561,7 +562,7 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
       {result.changes.map(r => {
         const person = people.get(r.id)!;
         return <div key={r.id} className={css.roleChange}>
-          <span>{person.name}{(nameCounts.get(person.name) ?? 0) > 1 && " · "+r.id.slice(0,6)}</span>
+          <span><MemberName id={person.id} name={person.name} />{(nameCounts.get(person.name) ?? 0) > 1 && " · "+r.id.slice(0,6)}</span>
           <span>{dutyLabel[person.role as "member" | "staff" | "assistant"]} → {dutyLabel[r.duty === "hold" ? "member" : r.duty]}</span>
         </div>;
       })}
