@@ -10,10 +10,10 @@ function loadImage(source: string) {
   image.src = source;
   return image.decode().then(() => image);
 }
-function background(slide: Slide, print: boolean) {
+function background(slide: Slide, print: boolean, resolution: "light" | "hd") {
   if (slide.photo) return loadImage(slide.photo);
   const art = getArt(slide.artId);
-  const key = art ? artKey(art) : needsArt(slide.theme)
+  const key = art ? artKey(art, resolution) : needsArt(slide.theme)
     ? (print || isEdition(slide.theme) ? "print/" : "") + slide.theme : undefined;
   if (!key) return;
   // Reuse in-flight decodes across canvases and retain only four recent originals.
@@ -32,7 +32,8 @@ function background(slide: Slide, print: boolean) {
   return pending;
 }
 
-export async function render(canvas: HTMLCanvasElement, slide: Slide, sanctuary: boolean, symbol?: SVGSVGElement | null, preview = false) {
+export async function render(canvas: HTMLCanvasElement, slide: Slide, sanctuary: boolean, symbol?: SVGSVGElement | null, preview = false,
+  resolution: "light" | "hd" = "hd") {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw Error("canvas");
   if (slide.finished) {
@@ -50,7 +51,7 @@ export async function render(canvas: HTMLCanvasElement, slide: Slide, sanctuary:
     : slideFonts(slide.theme, print);
   if (art && slide.composition === "arch") faces.push(font(art.face,64));
   else if (slide.composition === "arch" && isEdition(slide.theme)) faces.push(...slideFonts(slide.theme, true));
-  const [sheet, ...fonts] = await Promise.all([background(slide, print), ...faces.map(face => document.fonts.load(face))]);
+  const [sheet, ...fonts] = await Promise.all([background(slide, print, resolution), ...faces.map(face => document.fonts.load(face))]);
   if (fonts.some(f => !f.length)) throw Error("font");
   const code = symbol && slide.url ? await loadImage("data:image/svg+xml;charset=utf-8," +
     encodeURIComponent(new XMLSerializer().serializeToString(symbol))) : undefined;

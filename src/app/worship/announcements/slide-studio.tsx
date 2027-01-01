@@ -4,6 +4,7 @@ import "./slide-fonts.module.css";
 import { useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { ArtPicker } from "./art-picker";
+import { ArtworkProof } from "./artwork-proof";
 import { artNumber, getArt } from "./art-catalog";
 import { useLanguage } from "@/components/language-provider";
 import type { SlideProps } from "./approved-slides";
@@ -67,12 +68,12 @@ const hints: Record<Theme, [string, string]> = {
   notice: ["제목과 안내를 짧게 적으세요.", "Use a short heading and message."],
 };
 
-function prepareEdition(rows: SlideProps["rows"], day: string, revision: number, demo = false) {
+function prepareEdition(rows: SlideProps["rows"], day: string, revision: number, demo: SlideProps["demo"] = false) {
   const original = prepareSlides(rows, day);
   const orders = original.map(s => recommended(day, s.theme));
   const drafts: Slide[] = original.map(screenSlide).map(summarizeSlide)
     .map((s, i) => {
-      const demoArt = demo && getArt([54,37,49][i]);
+      const demoArt = demo && getArt((demo === "abstract" ? [113,145,102] : [54,37,49])[i]);
       return demoArt ? { ...s, theme:demoArt.theme, artId:demoArt.id, composition:"print" }
         : { ...s, composition: orders[i][0] };
     });
@@ -339,6 +340,8 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
             });
           }}>{t("uiStudioPreview")}</button>
           <span>{current.finished?"PNG":current.frame?ko?"자유 배치":"Free layout":art ? artNumber(art.id)+" · "+(ko ? art.name : art.caption) : menu[current.theme][ko?0:1]}</span>
+          {demo && art && art.id <= 84 && !current.finished && !current.photo &&
+            <ArtworkProof key={position+"-"+art.id} slide={current} sanctuary={sanctuary} ko={ko} />}
           {undo?.index===position && <button type="button" className={ui.textAction} onClick={()=>{
             setApproved(false);setUndo(undefined);setStatus("");
             setSlides(slides.map((s,i)=>i===position?{...undo.slide,checked:false}:s));

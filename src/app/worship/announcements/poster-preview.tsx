@@ -7,8 +7,8 @@ import type { Slide } from "./slide-design";
 import { render } from "./studio-render";
 import css from "./slide-output.module.css";
 
-export function PosterPreview({ slide, large = false, onFit }: {
-  slide: Slide; large?: boolean; onFit?: (fits: boolean) => void;
+export function PosterPreview({ slide, large = false, resolution = "hd", onFit }: {
+  slide: Slide; large?: boolean; resolution?: "light" | "hd"; onFit?: (fits: boolean) => void;
 }) {
   const { locale } = useLanguage();
   const node = useRef<HTMLCanvasElement>(null);
@@ -23,7 +23,7 @@ export function PosterPreview({ slide, large = false, onFit }: {
     // Measure at full size, downsample only the finished thumbnail.
     buffer.width = 1920; buffer.height = 1080;
     const slide: Slide = { theme, artId, composition, photo, body, title, posterDay, phase, url, frame, checked: false, review: false };
-    render(buffer, slide, large, symbol.current?.querySelector("svg")).catch(() => false).then(ok => {
+    render(buffer, slide, large, symbol.current?.querySelector("svg"), false, resolution).catch(() => false).then(ok => {
       if (!stale) {
         const ctx = target.getContext("2d");
         ctx?.clearRect(0, 0, target.width, target.height);
@@ -34,7 +34,7 @@ export function PosterPreview({ slide, large = false, onFit }: {
       buffer.width = 0;
     });
     return () => { stale = true; };
-  }, [theme, artId, composition, photo, body, title, posterDay, phase, url, frame, large, onFit]);
+  }, [theme, artId, composition, photo, body, title, posterDay, phase, url, frame, large, resolution, onFit]);
   return <span className={css.thumb}>
     {url && <span hidden ref={symbol}><QRCodeSVG value={url} size={320} level="M" marginSize={4} /></span>}
     <canvas ref={node} width={640} height={360} aria-hidden />
