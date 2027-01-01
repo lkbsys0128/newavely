@@ -155,8 +155,10 @@ function Card({ anchor, pinned, dismiss }: Selection & { dismiss: () => void }) 
   useLayoutEffect(() => {
     const card = ref.current!;
     const box = card.parentElement!;
+    // A temporary attendance preview can disappear while the pointer moves onto this card.
+    let r = anchor.getBoundingClientRect();
     const place = () => {
-      const r = anchor.getBoundingClientRect();
+      if (anchor.isConnected) r = anchor.getBoundingClientRect();
       const bounds = box.getBoundingClientRect();
       const left = Math.max(0, Math.min(r.left - bounds.left, bounds.width - card.offsetWidth));
       const below = r.bottom - bounds.top + 8;

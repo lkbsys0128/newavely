@@ -14,7 +14,10 @@ export function MemberName({ id, name, inline, children, className }: {
 }
 
 // Bulletin and worship assignments may contain several people in one field.
-export function MemberNames({ names, inline }: { names: string; inline?: boolean }) {
+export function MemberNames({ names, inline, freeText }: { names: string; inline?: boolean; freeText?: boolean }) {
+  // Guest bylines and department credits are not references to a registered member.
+  if (freeText && /외부|초청|초빙|객원|게스트|\bguest\b/i.test(names)) return names;
   return names.split(/(\s*[,·、/＆&]\s*)/u).map((part, index) => index % 2 || !part.trim()
+    || (freeText && (part.trim().length > 100 || /(?:팀|부서|위원회|교회|사무실|\bteam|\bministry)$/i.test(part.trim())))
     ? part : <MemberName key={index} name={part} inline={inline} />);
 }
