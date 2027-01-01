@@ -565,7 +565,13 @@ async function checkBirthdayDraft(page) {
   await add.click();
   await form.getByRole("status").waitFor();
   assert.equal(await form.locator("textarea").inputValue(), "생일자: 이새빛, 한소망, 강기쁨");
+  let discardPrompt = false;
+  page.once("dialog", async prompt => {
+    discardPrompt = prompt.type() === "confirm";
+    await prompt.accept();
+  });
   await page.getByRole("button", { name: /^(취소|Cancel)$/ }).click();
+  assert.ok(discardPrompt, "Discarding an imported birthday list should require confirmation");
   await form.waitFor({ state: "hidden" });
   assert.deepEqual(await after.allTextContents(), ["순모임"]);
 
