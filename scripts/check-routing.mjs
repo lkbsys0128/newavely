@@ -134,7 +134,7 @@ async function checkDock(page) {
 async function checkMyCues(page) {
   const path = "/worship/preview?cue=1&ready=1&first=1&mine=host";
   await visit(page, path, "#worship-cueWelcome");
-  const choice = page.locator("main select");
+  const choice = page.getByRole("combobox", { name: /^(담당자별 보기|View by assignment)$/ });
   const assigned = page.locator('li[data-focus="primary"]');
   assert.equal(await choice.inputValue(), "mine");
   assert.equal(await assigned.count(), 3);
@@ -171,6 +171,11 @@ async function checkMyCues(page) {
   await choice.selectOption("mine");
   assert.equal(await assigned.count(), 3);
   assert.equal(page.url(), base + path);
+  const navigator = page.getByRole("combobox", { name: /^(지금 확인할 순서|Cue to review)$/ });
+  await navigator.selectOption("0");
+  assert.equal(await page.locator("li[data-selected-cue=true]").getAttribute("id"), "worship-cueWelcome");
+  await navigator.selectOption("");
+  assert.equal(await page.locator("li[data-selected-cue=true]").count(), 0);
   await visit(page, path.replace("mine=host", "mine=prayer"), "#worship-cuePrayer");
   assert.equal(await choice.inputValue(), "mine");
   assert.equal(await bar.count(), 0);
@@ -217,7 +222,7 @@ async function checkCueDraftPreview(page, mobile) {
     page.once("dialog", dialog => dialog.accept());
     await button(mobile ? "편집 취소" : "Cancel editing").click();
     await form.waitFor({ state: "hidden" });
-    assert.equal(await page.getByRole("combobox").inputValue(), "");
+    assert.equal(await page.getByRole("combobox", { name: /^(담당자별 보기|View by assignment)$/ }).inputValue(), "");
     assert.equal(await page.getByText("Guest", { exact: true }).count(), 0);
   } finally {
     page.off("request", record);
