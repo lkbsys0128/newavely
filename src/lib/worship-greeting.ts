@@ -1,0 +1,44 @@
+import { greeting, hasSermon, sermonGreetingPlaceholder, type Host } from "./worship-mc";
+import { adsConfirmed, scriptAdsSource, scriptSource } from "./worship-materials";
+import type { Week } from "./weekly-worship";
+
+// Only a single, identifiable line before the opening advertisements may be
+// replaced. Never split/recombine the entire script or normalize manual edits.
+export function greetingTarget(text:string) {
+  if (!text.startsWith("할렐루야!")) return undefined;
+  const lines=text.split("\n");
+  let offset=0;
+  const targets:{start:number;end:number;line:string}[]=[];
+  for (const raw of lines) {
+    const line=raw.replace(/\r$/,"");
+    if (/^\s*\d+\. |^\[예배 후 광고\]$/.test(line)) break;
+    if (line===sermonGreetingPlaceholder ||
+        /^우리 양옆과 앞뒤에 계신 성도님들과 ['‘“].+['’”]라고 인사 나누시겠습니다\.$/.test(line)) {
+      targets.push({start:offset,end:offset+line.length,line});
+    }
+    offset+=raw.length+1;
+  }
+  return targets.length===1 ? targets[0] : undefined;
+}
+
+// Source identity is separate from sermon identity. Old pending editions
+// already recorded the exact source revision in their composite basis.
+export function sameGreetingAds(week:Week,host:Host) {
+  const source=scriptSource(week), ads=scriptAdsSource(week);
+  return !!source && (host.source===source || (!!ads && host.adsSource===ads) ||
+    (!adsConfirmed(week) && host.source.startsWith("draft:"+(week.sourceRevision ?? 0)+":")));
+}
+
+export function applyScriptGreeting(week:Week,text:string,host:Host,topic:string,verifiedAds:boolean) {
+  const target=greetingTarget(text);
+  const sermon=week.sermonInfo;
+  if (!target || !hasSermon(sermon) || !sermon || !topic.trim()) return null;
+  const currentSource=scriptSource(week);
+  if (!currentSource) return null;
+  const fields={...host,title:sermon.title,passage:sermon.passage,greeting:topic.trim(),
+    ...(verifiedAds ? {source:currentSource,adsSource:scriptAdsSource(week)} : {})};
+  const next=greeting(fields);
+  const updated=text.slice(0,target.start)+next+text.slice(target.end);
+  if (!next || updated.length>30000) return null;
+  return {text:updated,host:fields,before:target.line,after:next,needsAdsReview:!verifiedAds,week};
+}

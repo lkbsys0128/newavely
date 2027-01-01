@@ -802,3 +802,15 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
   .hostPage .scriptDocumentActions { width:100%; }
   .scriptDocumentActions button { flex:1 1 auto; }
 }
+
+/* A targeted edit belongs beside the draft, not inside full regeneration. */
+.greetingWriter { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; padding:14px; margin-block:12px; border:1px solid var(--line); background:var(--surface); border-radius:12px; }
+.greetingWriter > div:first-child { flex:1 1 220px; min-width:0; }
+.greetingWriter strong { font-size:.95rem; }
+.greetingWriter p { margin:4px 0 0; line-height:1.55; color:var(--secondary-ink); font-size:.875rem; overflow-wrap:anywhere; }
+.greetingWriter > button { flex-shrink:0; min-height:44px; }
+.greetingWriter > [role="alert"] { flex-basis:100%; color:var(--gold); }
+.greetingComparison { display:grid; gap:12px; margin-block:16px; }
+.greetingComparison > div { border:1px solid var(--line); border-radius:10px; padding:12px; }
+.greetingComparison > div:last-child { background:var(--interaction-selected); border-color:var(--interaction-selected-border,var(--line)); }
+.greetingComparison p { margin:6px 0 0; font-size:1rem; color:var(--ink); }

@@ -177,3 +177,15 @@ test("managed drafts offer private preparation and comparison without the sheet 
     assert.equal(saved("button:contains('mcRewrite')").length,canImport?1:0);
   }
 });
+
+test("a saved or stale draft exposes a dedicated greeting edit without requiring full regeneration",()=>{
+  const old={...hostFields(day),source:"before-sermon"};
+  const withPlaceholder={...draft,host:old,script:createScript([{phase:"start",title:"모임",body:"수요일 오후 3시"}],old)};
+  const view=props=>editor({draft:withPlaceholder,...props});
+  assert.equal(view({})("button:contains('mcGreetingOnly')").length,1);
+  assert.equal(view({week:{...week,sermonInfo:null}})("button:contains('mcGreetingOnly')").length,1);
+  assert.equal(view({week:{...week,canImport:false}})("button:contains('mcGreetingOnly')").length,0);
+  assert.equal(view({current:false})("button:contains('mcGreetingOnly')").length,0);
+  assert.equal(view({clean:false})("button:contains('mcSave')").length,1);
+  assert.equal(view({clean:false})("button:contains('mcPublish')").length,0);
+});
