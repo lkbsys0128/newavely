@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isTemporaryScoreLink, temporaryScoreMessage } from "./prayer-image-link";
 import type { MemberAvatar } from "./member-avatar";
 import { safePrayerSourceUrl } from "./prayer-source-search";
 
@@ -14,6 +15,12 @@ export const prayerEntrySchema = z.object({
   sourceLabels: z.record(z.string().max(2000).refine((url) => Boolean(safePrayerSourceUrl(url))), z.string().trim().max(120))
     .refine((labels) => Object.keys(labels).length <= 10).optional(),
 });
+
+// Keep old entries readable so editors can replace a stale address.
+export const writablePrayerEntrySchema = prayerEntrySchema.refine((entry) =>
+  ![entry.sourceUrl, ...entry.additionalSourceUrls ?? []].some(url => url && isTemporaryScoreLink(url, entry.sourceModes?.[url])),
+  temporaryScoreMessage);
+
 export const prayerMeetingSchema = z.object({
   id: z.string().uuid().nullable(),
   version: z.number().int().min(0),
@@ -21,7 +28,7 @@ export const prayerMeetingSchema = z.object({
     const date = new Date(`${value}T12:00:00Z`);
     return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
   }, "올바른 날짜를 선택해주세요."),
-  entries: z.array(prayerEntrySchema).min(1, "순서를 하나 이상 추가해주세요.").max(100),
+  entries: z.array(writablePrayerEntrySchema).min(1, "순서를 하나 이상 추가해주세요.").max(100),
 });
 
 export type PrayerEntry = z.infer<typeof prayerEntrySchema>;

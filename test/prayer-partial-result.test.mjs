@@ -8,6 +8,17 @@ const { createPrayerGenerationDraft } = load("src/lib/prayer-generation-draft.ts
 const now = "2026-11-04T20:00:00.000Z";
 const options = { now: Date.parse(now), createdAt: now, requestToken: "test-capability-never-persist" };
 
+test("signed scores never reach image verification or partial drafts", async () => {
+  const result = verifiedResult(now);
+  result.songs[3].scoreImageUrl = "https://example.org/img.png?signature=fixture";
+  const checked = [];
+  const draft = await preparePartialPrayer(input, result, async song => { checked.push(song.scoreImageUrl); return true; }, options);
+  assert.equal(checked.length, 3);
+  assert.ok(!checked.includes(result.songs[3].scoreImageUrl));
+  assert.equal(draft.entries[6].sourceUrl, result.songs[3].lyricsUrl);
+  assert.ok(!JSON.stringify(draft).includes("signature=fixture"));
+});
+
 test("missing score retains a canonical Naver post as an external manual-review link", async () => {
   const result = verifiedResult(now);
   result.songs[3].scoreImageUrl = "";

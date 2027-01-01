@@ -14,6 +14,8 @@ export function CardPreview({ buttonId }: { buttonId: string }) {
       'img, [data-media="ready"] canvas',
     );
     if (!canvas || !source) return;
+    // A thumbnail that finishes later can paint a preview, but must not resize an open dialog.
+    const measuredAtOpen = !(source instanceof HTMLImageElement) || source.complete;
     const copy = () => {
       if (canvas.parentElement?.dataset.media !== "pending") return;
       const width = source instanceof HTMLImageElement ? source.naturalWidth : source.width;
@@ -25,10 +27,10 @@ export function CardPreview({ buttonId }: { buttonId: string }) {
       const context = canvas.getContext("2d");
       if (!context) return;
       context.drawImage(source, 0, 0, canvas.width, canvas.height);
-      canvas.parentElement?.style.setProperty("--card-ratio", width + " / " + height);
+      if (measuredAtOpen) canvas.parentElement.style.setProperty("--card-ratio", width + " / " + height);
       canvas.hidden = false;
     };
-    if (source instanceof HTMLImageElement && !source.complete) {
+    if (!measuredAtOpen) {
       source.addEventListener("load", copy);
       return () => source.removeEventListener("load", copy);
     }
