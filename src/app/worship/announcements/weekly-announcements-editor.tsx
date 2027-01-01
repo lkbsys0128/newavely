@@ -76,7 +76,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
   const [pending,start]=useTransition();
   const running=useRef(false);
   const dialog=useRef<HTMLDialogElement>(null);
-  const initialRow=useRef<AnnouncementRow>(emptyAnnouncement);
+  const [initialRow,setInitialRow]=useState<AnnouncementRow>(emptyAnnouncement);
   const editBody=useRef<HTMLDivElement>(null);
   useEditorViewport(dialog,editBody,panel==="edit");
   const feedback=useRef<HTMLParagraphElement>(null);
@@ -102,7 +102,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
   const converted=week.source!=="app";
   const changed=panel==="edit" && (adding || converted || position!==index || JSON.stringify(row)!==JSON.stringify(rows[index]));
   const rowDirty=(panel==="edit" || panel==="remove") &&
-    (JSON.stringify(row)!==JSON.stringify(initialRow.current) || selectedPosition !== undefined && position!==index);
+    (JSON.stringify(row)!==JSON.stringify(initialRow) || selectedPosition !== undefined && position!==index);
   const orderDirty=panel==="order" && order.some((item,i)=>item!==positions[i]);
   const unsaved=rowDirty || orderDirty;
   useUnsavedDraftGuard(unsaved || pending, t("wwDiscard"));
@@ -125,7 +125,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
   function open(next:Panel,at=rows.length,phase?:AnnouncementRow["phase"]) {
     setMessage(undefined); setError(undefined);
     const nextRow=rows[at] ?? (phase ? {...emptyAnnouncement, phase} : emptyAnnouncement);
-    initialRow.current=nextRow;
+    setInitialRow(nextRow);
     setIndex(at); setSelectedPosition(undefined); setRow(nextRow);
     setQuery(""); setAppliedQuery(""); setTemplates(undefined);
     setSelectedArchive(undefined); setArchiveReviewed(false); setGraduatesLoaded(false);
