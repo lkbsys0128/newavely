@@ -17,6 +17,7 @@ import { DutyReader } from "./duty-reader";
 import { canUseSlidePreview } from "./announcements/slide-access";
 import { readPrepPrayer } from "./prayer-actions";
 import { WorshipBoard } from "./worship-board";
+import { SharedWorshipDashboard, readSharedWorshipDashboard } from "./shared-worship-dashboard";
 
 export type WorshipParams = { prayer?: string; date?: string; diagnose?: string; task?: string; reading?: string };
 
@@ -43,7 +44,7 @@ export async function WorshipWorkspace({ params, team }: { params: WorshipParams
     const access = await myWorshipAccess();
     const assigned = access?.teams;
     const first = access?.duties[0];
-    if (!team && !task && first && first.day !== day && !assigned?.some(t => t === "service" || t === "music"))
+    if (!team && !task && first && first.day !== day && !access?.shared && !assigned?.some(t => t === "service" || t === "music"))
       redirect(worshipHref({}, first.day));
     if (task && access?.duties.some(d => d.task === task && d.day === day)) {
       const entry = await readDuty({ task, day });
@@ -53,6 +54,12 @@ export async function WorshipWorkspace({ params, team }: { params: WorshipParams
     if (team && assigned?.includes(team)) {
       permittedTeams = assigned;
       result = await readWorshipTeamWeek(day, team);
+    } else if (!team && !task && access?.shared) {
+      if (day !== current) redirect("/worship");
+      const shared = await readSharedWorshipDashboard();
+      if (shared === "forbidden") redirect("/");
+      return <main className="main-content">{shared === "error" ? <LocalizedText id="wwError" />
+        : <SharedWorshipDashboard data={shared} teams={assigned ?? []} />}</main>;
     } else if (!team && assigned?.[0]) {
       redirect(worshipTeamHomeHref(assigned[0], day));
     }

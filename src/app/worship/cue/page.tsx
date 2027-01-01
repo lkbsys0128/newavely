@@ -20,7 +20,7 @@ export default async function Page({ searchParams }: {searchParams: Promise<{dat
   if (cue === "locked") redirect("/worship/cue");
   const nav = cue !== "failed" ? await getRenderNavigation() : null;
   const mine = cue === "failed" ? [] : await myCueNames(cue, nav?.inboxMember);
-  const canEditPrayer = cue !== "failed" && !cue.team && day >= cue.current &&
+  const canEditPrayer = cue !== "failed" && !cue.team && !cue.shared && day >= cue.current &&
     (nav?.role === "owner" || nav?.role === "admin" || !!nav?.access.includes("bulletin"));
   return <main className="main-content">
     {cue === "failed" ? <LocalizedText id="wwError" /> : <CueSheet canEditPrayer={canEditPrayer} key={day} initial={cue} myNames={mine} />}

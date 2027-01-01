@@ -1,3 +1,6 @@
+import { existsSync } from "node:fs";
+import { cookies } from "next/headers";
+import { localeCookie, parseLocale } from "@/lib/i18n";
 import { addLeaderGroups, assignMembers, prepareDraft, type YearState } from "@/lib/group-years";
 import { PastoralOverview } from "../pastoral/pastoral-overview";
 import { YearPlanner } from "../groups/years/year-planner";
@@ -19,6 +22,8 @@ import { AttendanceManager, CalendarPageContent, DashboardOverview, GroupsPageCo
 import { CommunityHome } from "@/components/community-home";
 import { MemberDetailPageContent } from "@/components/member-detail";
 import { sampleGroups, sampleMembers } from "@/lib/sample-data";
+import { WorshipTeamAssignmentForm } from "@/components/worship-team-assignment-form";
+import { MemberBulkEdit } from "@/components/member-bulk-edit";
 import { MemberStatusBoard } from "@/components/member-status-board";
 import { buildGlobalAppStats, buildOperationsOverview } from "@/lib/app-page-data";
 import { seattleDate } from "@/lib/prayer-meetings";
@@ -256,6 +261,14 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     const edition = view === "web-bulletin" && date && validBulletinDate(date) ? date : "2026-12-06";
     return <main className="main-content bulletin-page"><BulletinPage bulletin={{ title: "뉴웨이브 주일 주보", event_date: edition, image_path: "", version: 1, content }} imageUrl="" canEdit={edit === "1"} today={seattleDate()} error="" links={links} /></main>;
   }
+  if (view === "member-teams" && state === "single") return <main className="main-content management-content">
+    <section className="panel"><WorshipTeamAssignmentForm memberId="m-1" labels={["웰컴팀"]} assigned={["welcome"]} preview /></section>
+  </main>;
+  if (view === "member-teams") return <main className="main-content management-content">
+    <MemberBulkEdit groups={sampleGroups} members={sampleMembers.slice(0, 3)}
+      previewTeams={{ "m-1": { teams: ["welcome"], labels: ["웰컴팀"] }, "m-2": { teams: ["music"], labels: ["찬양팀"] },
+        "m-3": { teams: ["service"], labels: ["예배운영팀"] } }} />
+  </main>;
   if (view === "member-rates") {
     const today = seattleDate();
     const events = Array.from({ length: 4 }, (_, index) => {
@@ -279,10 +292,17 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     ],
   }} /></main>;
   if (view === "prayer-generation") return <main className="main-content prayer-page"><PrayerGenerationPreview today={seattleDate()} state={state} /></main>;
-  if (view === "bulletin") return <main className="main-content bulletin-page"><BulletinPage
-    bulletin={{ title: "뉴웨이브 주일 주보", event_date: "2026-10-18", image_path: "preview", version: 1 }}
-    history={["2026-10-18", "2026-10-11", "2026-10-04"].map((date) => ({ title: "뉴웨이브 주일 주보", event_date: date, published: true, titleEn: undefined }))}
-    imageUrl="/bulletin-preview.jpeg" canEdit={edit === "1"} today="2026-10-23" error="" /></main>;
+  if (view === "bulletin") {
+    const locale = parseLocale((await cookies()).get(localeCookie)?.value);
+    const local = existsSync("public/bulletin-preview.jpeg");
+    const imageUrl = local ? "/bulletin-preview.jpeg" : `/guide/bulletin-${locale}.webp`;
+    const dates = local ? ["2026-10-18", "2026-10-11", "2026-10-04"] : ["2026-11-08", "2026-11-01", "2026-10-25"];
+    const title = locale === "ko" ? "뉴웨이브 주일 주보" : "Newave Sunday Bulletin";
+    return <main className="main-content bulletin-page"><BulletinPage
+      bulletin={{ title, event_date: dates[0], image_path: "preview", version: 1 }}
+      history={dates.map(date => ({ title, event_date: date, published: true, titleEn: undefined }))}
+      imageUrl={imageUrl} canEdit={edit === "1"} today={local ? "2026-10-23" : "2026-11-13"} error="" /></main>;
+  }
   if (view === "prayer-reader") {
     const song = (detail: string) => ({
       title: "찬양", detail, sourceUrl: "https://example.org/lyrics", additionalSourceUrls: ["https://example.org/score.png"],

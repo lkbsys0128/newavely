@@ -26,6 +26,7 @@ import "./collections.css";
 import "./p1-ui.css";
 import "./p2-ui.css";
 import { SeasonalTheme } from "@/components/seasonal-theme";
+import { draftNavigationBootstrapScript } from "@/lib/draft-navigation-bootstrap";
 import { themeBootstrapScript } from "@/lib/theme-preference";
 import { seasonalBootstrapScript } from "@/lib/seasonal-theme";
 import { getSeasonalSetting } from "@/lib/supabase/seasonal-setting";
@@ -56,11 +57,12 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const textSize = parseTextSize(cookieStore.get(textSizeCookie)?.value);
 
   return (
-    <html lang="ko" data-text-size={textSize} suppressHydrationWarning
+    <html lang={locale} data-text-size={textSize} suppressHydrationWarning
       data-season-preview={process.env.VERCEL_ENV === "preview" ? "true" : undefined}>
       <body data-role-lab={process.env.ROLE_LAB_ENABLED === "true" ? "true" : undefined}>
         <script dangerouslySetInnerHTML={{ __html: seasonalBootstrapScript(seasonalSetting.preference) }} />
         <script dangerouslySetInnerHTML={{ __html: themeBootstrapScript() }} />
+        <script dangerouslySetInnerHTML={{ __html: draftNavigationBootstrapScript }} />
         <LanguageProvider initialLocale={locale}>
         <PwaUpdate revision={process.env.VERCEL_GIT_COMMIT_SHA} />
         <KeyboardViewport />

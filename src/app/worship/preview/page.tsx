@@ -6,11 +6,13 @@ import { adsConfirmed, scriptAdsSource } from "@/lib/worship-materials";
 import { draftFromAnnouncements, hostFields } from "@/lib/worship-mc";
 import { prepareScript, reviewScriptReply, assembleScript } from "@/lib/worship-script-ai";
 import { notFound } from "next/navigation";
-import { isSunday, shiftWeek, type Task, type Week } from "@/lib/weekly-worship";
+import { isSunday, shiftWeek, steps, type Progress, type Step, type Task, type Week } from "@/lib/weekly-worship";
 import { parseWorshipTask, parseWorshipTeam, worshipHref, type WorshipPreviewParams } from "@/lib/worship-workspaces";
 import type { Notice } from "@/lib/worship-materials";
 import { DutyReader } from "../duty-reader";
 import { WorshipBoard } from "../worship-board";
+import { SharedWorshipDashboard } from "../shared-worship-dashboard";
+import { worshipTaskProgress } from "@/lib/worship-progress";
 import { cueItemIds } from "@/lib/worship-cue";
 import { CueSheet } from "../cue/cue-sheet";
 import { emptyWorshipSong, type WorshipMusicPlan } from "@/lib/worship-music";
@@ -49,6 +51,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   const task = parseWorshipTask(params.task, team);
   if ((params.team !== undefined && !team) || (params.task !== undefined && !task) || day > shiftWeek(current, 1)) notFound();
   const previewParams: WorshipPreviewParams = {
+    ...(params.view === "shared" && { view: "shared" }),
     ...(params.draft==="1" && {draft:"1"}),
     ...(ready && {ready:"1"}),
     ...(params.partial==="1" && {partial:"1"}),
@@ -158,6 +161,16 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
       <h1>{sermon?.title}<TitleHelp /></h1>
       <p>{sermon?.passage}</p>
     </main>;
+  }
+  if (params.view === "shared") {
+    if (day !== current) notFound();
+    if (params.cue === "1") return <main className="main-content"><PreviewContext worship /><CueSheet
+      preview={previewParams} initial={{ day, current, early:false, shared:true, publishedOnly:true, time:"14:00",
+        order:[{title:"기도",person:"이하람"},{title:"축도",person:"김하늘 목사"}], songs:exampleSongs.map(song=>song.title),
+        canAds:false,hasClosing:first,cueSettings:{version:0,editable:false,edits:{}} }} /></main>;
+    const progress = Object.fromEntries(steps.map(key => [key, worshipTaskProgress(week,key)])) as Record<Step,Progress>;
+    return <main className="main-content"><PreviewContext worship /><SharedWorshipDashboard
+      data={{day,progress}} teams={[]} preview={previewParams} /></main>;
   }
   if (params.cue==="1") {
     const scoped = assignedTeam === "music" || assignedTeam === "service" ? assignedTeam : undefined;

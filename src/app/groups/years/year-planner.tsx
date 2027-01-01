@@ -1,5 +1,7 @@
 "use client";
 
+import { useUnsavedDraftGuard } from "@/components/use-unsaved-draft-guard";
+
 import { MemberName } from "@/components/member-name";
 import { DndContext, DragOverlay, MouseSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors } from "@dnd-kit/core";
 import Link from "next/link";
@@ -188,12 +190,7 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
     duty: to === heldKey ? "hold" : !to || row.duty === "hold" ? "member" : row.duty,
   });
 
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true; };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  useUnsavedDraftGuard(dirty, t("uiLeave"));
 
   function update(next: typeof draft) {
     setDraft(next);
@@ -325,9 +322,7 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
     row.id !== editing.id && row.group === editing.group && row.duty === "staff");
   return <div className={css.page+" editor-workspace"} lang={locale} data-editor-active={!archive} data-pwa-managed data-pwa-blocked={dirty || busy}>
     <div className={css.topline}>
-      <Link href="/groups" prefetch={false} onClick={event => {
-        if (dirty && !window.confirm(text("저장하지 않은 변경을 버릴까요?","Discard unsaved changes?"))) event.preventDefault();
-      }}><ArrowLeft size={16}/>{text("순 관리","Groups")}</Link>
+      <Link href="/groups" prefetch={false}><ArrowLeft size={16}/>{text("순 관리","Groups")}</Link>
       {!draftOnly && <div className={css.archiveLink}>
         <HistoryIcon size={16} aria-hidden/>{t("planRecords")}<ChevronDown size={14} aria-hidden/>
         <select aria-label={text("편성 연도와 기록","Plan or archive")} disabled={busy}

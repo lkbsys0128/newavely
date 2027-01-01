@@ -39,8 +39,8 @@ export const getRenderNavigation = cache(async () => {
     role && !baseItems.some(item => item.href === "/worship") ? myWorshipAccess() : null,
   ]);
   const teams = worship?.teams;
-  const items = worship?.duties.length ? getVisibleNavItems(role, access, spaceEnabled, teams ?? [], worship.duties)
-    : access.length || teams?.length ? getVisibleNavItems(role, access, spaceEnabled, teams ?? []) : baseItems;
+  const items = access.length || teams?.length || worship?.duties.length || worship?.shared
+    ? getVisibleNavItems(role, access, spaceEnabled, teams ?? [], worship?.duties ?? [], worship?.shared) : baseItems;
   return { ...viewer, items, access };
 });
 

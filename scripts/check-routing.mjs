@@ -1,5 +1,6 @@
 import { checkColdPhoto, checkMediaLoading } from "./check-media-loading.mjs";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { checkLegacyPwa } from "./check-legacy-pwa.mjs";
 import { checkP3CompactTargets } from "./check-p3-compact-targets.mjs";
@@ -39,6 +40,18 @@ async function checkDestinations(page) {
     assert.equal(await page.locator(".next-error-h1").textContent(), "404", path);
   }
   console.log("Public pages, sign-in gates, redirects and invalid routes passed");
+}
+
+async function checkBulletinImagePreview(page, lang) {
+  const expected = existsSync("public/bulletin-preview.jpeg") ? "/bulletin-preview.jpeg" : `/guide/bulletin-${lang}.webp`;
+  for (const edit of ["", "&edit=1"]) {
+    await visit(page, "/design-preview?view=bulletin" + edit, ".bulletin-document");
+    const image = page.locator('.bulletin-image[data-media="ready"] img');
+    await image.waitFor();
+    assert.ok(await image.evaluate(img => img.naturalWidth > 0));
+    assert.equal(await image.getAttribute("src"), expected);
+    assert.equal(await page.locator(".bulletin-document a").getAttribute("href"), expected);
+  }
 }
 
 async function checkReader(page, mobile) {
@@ -132,6 +145,136 @@ async function checkDock(page) {
     const current = page.locator('.mx-bottom [aria-current="page"]');
     assert.equal(await current.getAttribute("href"), path);
   }
+}
+
+async function checkSharedWorshipPreview(page, mobile) {
+  const path = "/worship/preview?view=shared&first=1";
+  await visit(page, path, "main progress");
+  const dashboard = page.getByRole("heading", { name: mobile ? "예배 준비 대시보드" : "Worship prep dashboard", exact: true });
+  await dashboard.waitFor();
+  const main = page.locator("main");
+  await main.getByText(mobile ? "열람 전용" : "View only", { exact: true }).waitFor();
+  const progress = main.getByRole("progressbar");
+  assert.equal(await progress.getAttribute("max"), "7");
+  assert.equal(await progress.getAttribute("value"), "3");
+  const cue = main.getByRole("link", { name: mobile ? "예배 큐시트" : "Service cue sheet", exact: true });
+  const cuePath = await cue.getAttribute("href");
+  assert.match(cuePath, /^\/worship\/preview\?.*view=shared.*cue=1.*date=/);
+  if (mobile) {
+    const box = await cue.boundingBox();
+    assert.ok(box && box.height >= 44 && box.x >= 0 && box.x + box.width <= page.viewportSize().width,
+      "Shared dashboard cue link must be a reachable touch target");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "Shared dashboard must not overflow horizontally");
+  }
+  await cue.click();
+  await at(page, cuePath, "main #worship-cueClosing");
+  const closing = main.getByRole("heading", { name: mobile ? "예배 후 광고 및 공동체 모임" : "Closing announcements & gathering", exact: true });
+  await closing.waitFor();
+  assert.equal(await main.getByRole("button", { name: /^(큐시트 편집|Edit cue sheet|담당자별 보기 편집|Edit assignment views)$/ }).count(), 0);
+  assert.equal(await main.getByRole("link", { name: /^(지난 주일|Previous Sunday|다음 주일|Next Sunday)$/ }).count(), 0);
+  if (mobile) assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "Shared cue sheet must not overflow horizontally");
+  await main.getByRole("button", { name: mobile ? "다음 순서" : "Next cue", exact: true }).click();
+  await main.locator("li[data-selected-cue=true]").waitFor();
+  assert.equal(await main.locator("li[data-selected-cue=true]").getAttribute("id"), "worship-cuePrepare");
+  await main.getByRole("link", { name: mobile ? "전체 진행상황" : "All progress", exact: true }).click();
+  await at(page, path, "main progress");
+  console.log("Shared worship preview passed:", page.viewportSize().width, mobile ? "ko" : "en");
+}
+
+async function checkPersistentDock(page) {
+  await visit(page, "/guide", "main h1");
+  await page.addStyleTag({ content: "nextjs-portal { display: none !important }" });
+  await page.evaluate(() => {
+    const spacer = document.createElement("div");
+    spacer.style.height = "1000px";
+    spacer.setAttribute("aria-hidden", "true");
+    document.body.append(spacer);
+  });
+  const dock = page.locator(".mx-bottom");
+  for (const top of [0, 180, 360, 80]) {
+    await page.evaluate(top => window.scrollTo({ top, behavior: "instant" }), top);
+    await page.waitForFunction(top => Math.abs(scrollY - top) < 2, top);
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.ok(await dock.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return !el.hasAttribute("data-scroll-hidden") && r.top >= 0 && r.bottom <= innerHeight + 1 &&
+        [...el.querySelectorAll("a")].every(a => {
+          const rect = a.getBoundingClientRect();
+          return rect.width >= 44 && rect.height >= 44 &&
+            a.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+        });
+    }), "The dock stays reachable in both scroll directions");
+  }
+}
+
+async function checkPinnedSidebar(page) {
+  const viewport = page.viewportSize();
+  await visit(page, "/", guest);
+  await page.locator("#header-menu-button").click();
+  const panel = page.locator("#navigation-panel[open]");
+  const pin = panel.locator(".nav-pin");
+  await pin.click();
+  await page.waitForFunction(() => document.querySelector("#navigation-panel[data-pinned=true]"));
+  await panel.locator(".nav-list").waitFor();
+  assert.equal(await pin.getAttribute("aria-pressed"), "true");
+  assert.equal(await panel.getAttribute("data-pinned"), "true");
+  // Chrome may expose the new dialog attributes one frame before the
+  // ancestor :has() styles move the shell and release the fixed rail.
+  await page.waitForFunction(() => {
+    const rail = document.querySelector("#navigation-panel[open][data-pinned=true]");
+    const shell = rail?.closest(".editorial-shell");
+    return shell && shell.getBoundingClientRect().left > 0 && Math.abs(rail.getBoundingClientRect().left) <= 1;
+  }, undefined, { timeout: 3000 });
+  // Streaming can leave hidden copies of the page in the DOM. Measure the
+  // rendered page (and its actual content), rather than the first DOM match.
+  const geometry = () => {
+    const rail = document.querySelector("#navigation-panel[open][data-pinned=true]");
+    const content = [...document.querySelectorAll(".app-shell .page-transition")].find(el =>
+      el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0);
+    const main = content?.querySelector("main");
+    const shell = rail?.closest(".app-shell");
+    const measure = el => {
+      if (!el) return null;
+      const { left, right, top, width } = el.getBoundingClientRect();
+      return { left, right, top, width };
+    };
+    return { rail: measure(rail), content: measure(content), main: measure(main), shell: measure(shell),
+      viewport: document.documentElement.clientWidth, position: rail ? getComputedStyle(rail).position : null };
+  };
+  const measured = await page.evaluate(geometry);
+  assert.ok(measured.rail && measured.content && measured.shell && measured.main &&
+    measured.position === "fixed" && Math.abs(measured.rail.left) <= 1 && Math.abs(measured.rail.top) <= 1 &&
+    measured.rail.width >= 280 && measured.shell.left >= measured.rail.right - 1 &&
+    measured.content.left >= measured.rail.right - 1 && measured.main.left >= measured.rail.right - 1 &&
+    measured.main.width > measured.viewport / 2,
+  `Pin reserves space beside the page: ${JSON.stringify(measured)}`);
+  await panel.locator('a[href="/guide"]').click();
+  await at(page, "/guide", "main h1");
+  assert.equal(await panel.getAttribute("data-pinned"), "true");
+  await panel.locator('a[href="/guide"][aria-current="page"]').waitFor();
+  await page.setViewportSize({ width: 1024, height: viewport.height });
+  await page.waitForFunction(() => !document.querySelector("#navigation-panel[data-pinned=true]"));
+  if (!await panel.isVisible()) await page.locator("#header-menu-button").click();
+  const row = panel.locator(".nav-list a:visible").first();
+  assert.ok((await row.boundingBox()).height >= 44, "Tablet menu rows are touch sized");
+  await page.keyboard.press("Escape");
+  await panel.waitFor({ state: "hidden" });
+  await page.setViewportSize(viewport);
+}
+
+async function checkGroupListReturn(page) {
+  const list = "/design-preview?view=groups#group-detail";
+  const select = page.getByRole("combobox", { name: /^(순 선택|Select group)$/ });
+  await visit(page, list, 'select[aria-label]:visible');
+  await select.selectOption("group-2");
+  const link = page.locator('a[href^="/members/"][href*="from=groups"]:visible').first();
+  const href = await link.getAttribute("href");
+  await link.click();
+  await at(page, href, guest);
+  await page.goBack();
+  await at(page, list, 'select[aria-label]:visible');
+  assert.equal(await select.inputValue(), "group-2", "Back restores the selected group");
+  assert.equal(await page.locator('a[href^="/members/"][href*="from=groups"]:visible').first().getAttribute("href"), href);
 }
 
 async function checkMyCues(page) {
@@ -556,6 +699,42 @@ async function checkSlideDrag(page) {
   await page.waitForURL(base+"/worship/preview/announcements");
 }
 
+async function checkBirthdayDraft(page) {
+  const path = "/worship/preview/announcements?role=editor&date=";
+  const form = page.locator("#ads-item-form");
+  const add = page.getByRole("button", { name: /생일 축하 추가|Add .* birthdays/ });
+  const after = page.locator('[aria-labelledby="ads-phase-end"] summary strong');
+  await visit(page, path + "2026-12-27", "#ads-list-title");
+  await add.click();
+  await form.getByRole("status").waitFor();
+  assert.equal(await form.locator("textarea").inputValue(), "생일자: 이새빛, 한소망, 강기쁨");
+  let discardPrompt = false;
+  page.once("dialog", async prompt => {
+    discardPrompt = prompt.type() === "confirm";
+    await prompt.accept();
+  });
+  await page.getByRole("button", { name: /^(취소|Cancel)$/ }).click();
+  assert.ok(discardPrompt, "Discarding an imported birthday list should require confirmation");
+  await form.waitFor({ state: "hidden" });
+  assert.deepEqual(await after.allTextContents(), ["순모임"]);
+
+  await visit(page, path + "2027-01-03", "#ads-list-title");
+  await add.click();
+  await form.getByRole("status").waitFor();
+  assert.equal(await form.locator("input").first().inputValue(), "1월 생일 축하");
+  assert.equal(await form.locator("select").first().inputValue(), "end");
+  assert.equal(await form.locator("textarea").inputValue(), "생일자: 박하늘, 김봄");
+  await form.locator("textarea").fill("축하합니다!\n생일자: 예전명단");
+  await page.locator('button[form="ads-item-form"]').click();
+  await form.waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: /생일자 갱신|Refresh .* birthdays/ }).click();
+  await form.getByRole("status").waitFor();
+  assert.equal(await form.locator("textarea").inputValue(), "축하합니다!\n생일자: 박하늘, 김봄");
+  await page.locator('button[form="ads-item-form"]').click();
+  await form.waitFor({ state: "hidden" });
+  assert.deepEqual(await after.allTextContents(), ["1월 생일 축하"]);
+}
+
 // Hit-test both edges. A visible bounding box can still sit under the header or dock.
 async function checkAnnouncementOrder(page) {
   const start = '[aria-labelledby="ads-phase-start"]';
@@ -574,8 +753,14 @@ async function checkAnnouncementOrder(page) {
   assert.ok(await save.isDisabled());
   await panel.locator("li > button:last-child").first().click();
   assert.ok(await save.isEnabled());
+  let discardPrompt = false;
+  page.once("dialog", async prompt => {
+    discardPrompt = prompt.type() === "confirm";
+    await prompt.accept();
+  });
   await panel.getByRole("button", { name: /^(취소|Cancel)$/ }).click();
   await panel.waitFor({ state: "hidden" });
+  assert.ok(discardPrompt, "Discarding changed announcement order must be explicit");
   assert.deepEqual(await titles.allTextContents(), before);
 
   await trigger.click();
@@ -1347,16 +1532,23 @@ await withRoutingServer(async () => {
       await context.route("**/*", route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
       try {
         if (mobile) await checkDestinations(page);
+        await checkBulletinImagePreview(page, lang);
         await checkReader(page, mobile);
         await checkMediaLoading(page, mobile);
-        if (mobile) await checkDock(page);
+        if (mobile) {
+          await checkDock(page);
+          await checkPersistentDock(page);
+        } else await checkPinnedSidebar(page);
+        await checkGroupListReturn(page);
         await checkWorkspaceTabs(page);
         await checkGraduationDraft(page);
+        await checkSharedWorshipPreview(page, mobile);
         await checkMyCues(page);
         await checkCueDraftPreview(page, mobile);
         await checkSavedRosterProposal(page, mobile);
         await checkGreetingDraft(page);
         await checkAnnouncementOrder(page);
+        await checkBirthdayDraft(page);
         await checkSlideDrag(page);
         await checkPlannerRates(page);
         await checkAttendanceDeleteVisibility(page);

@@ -501,7 +501,7 @@ test("primary navigation hides pages without the current role permission", () =>
   const renderNav = readFileSync(new URL("../src/lib/supabase/render-navigation.ts", import.meta.url), "utf8");
   assert.match(layoutSource, /role: navRole, signedIn[\s\S]*?await Promise\.all\(\[\s*cookies\(\), getRenderNavigation\(\), getSeasonalSetting\(\)/);
   assert.match(renderNav, /if \(!isRegisteredMember\(data\)\) return \{ role: null, signedIn: true \}/);
-  assert.match(renderNav, /getVisibleNavItems\(role, access, spaceEnabled, teams \?\? \[\]\)/);
+  assert.match(renderNav, /getVisibleNavItems\(role, access, spaceEnabled, teams \?\? \[\], worship\?\.duties \?\? \[\], worship\?\.shared\)/);
   assert.match(layoutSource, /<NavigationMenu items=\{visibleNavItems\}/);
   assert.match(navigationSource, /\{ href: "\/calendar", label: "캘린더", section: "quick" \}/);
   assert.match(navigationSource, /requiredPermission: "new-family:read"/);

@@ -13,7 +13,7 @@ export function browserGeneration() {
 export function browserSessionHint() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!url) return false;
-  const key = sessionCookieOptions(url, browserGeneration()).cookieOptions?.name ?? projectPrefix(url);
+  const key = sessionCookieName(url, browserGeneration());
   return document.cookie.split(";").some(part => {
     const name = part.trim().split("=", 1)[0];
     return name === key || name === key + ".0";
@@ -22,6 +22,10 @@ export function browserSessionHint() {
 
 function projectPrefix(url: string) {
   return `sb-${new URL(url).hostname.split(".")[0]}-auth-token`;
+}
+
+export function sessionCookieName(url: string, generation?: string) {
+  return sessionCookieOptions(url, generation).cookieOptions?.name ?? projectPrefix(url);
 }
 
 export function sessionCookieOptions(url: string, generation?: string) {
