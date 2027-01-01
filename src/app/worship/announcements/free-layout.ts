@@ -1,3 +1,4 @@
+import { validCover, stripTop, type Cover } from "./layer-cover";
 import { getArt } from "./art-catalog";
 import { artFrame } from "./art-layout";
 import type { Region, Slide } from "./slide-design";
@@ -11,11 +12,11 @@ export type TextBlock = {
   color: string; centered: boolean;
 };
 export type Layer = "title" | "body";
-export type Frame = Record<Layer, TextBlock> & { light?: number };
+export type Frame = Record<Layer, TextBlock> & { light?: number; cover?: Cover };
 export const layers = ["title","body"] as const;
 
 export function validFrame(value: Frame) {
-  return !!value && (value.light === undefined || (Number.isInteger(value.light) && Math.abs(value.light) <= 90)) && layers.every(key => {
+  return !!value && (value.cover === undefined || validCover(value.cover)) && (value.light === undefined || (Number.isInteger(value.light) && Math.abs(value.light) <= 90)) && layers.every(key => {
     const block = value[key];
     return block && typeof block.centered === "boolean" && typeof block.face === "string" &&
       Object.hasOwn(typefaces,block.face) && typeof block.color === "string" && /^#[0-9a-f]{6}$/i.test(block.color) &&
@@ -54,11 +55,12 @@ export function freeRegions(slide: Slide) {
     const b = frame[key], other = key === "title" ? "body" : "title";
     const peer = frame[other], width = frameWidth(b, !!slide.url);
     let half = Math.min(b.y,100-b.y);
+    if (frame.cover && b.y >= 65) half = Math.min(half, b.y - stripTop / 10.8 - 1, 97 - b.y);
     if (slide[other].trim() && Math.abs(b.x-peer.x)*2 < width+frameWidth(peer, !!slide.url)) {
       half = Math.min(half, Math.abs(peer.y-b.y)/2);
     }
     boxes.push({ text:slide[key], x:(b.centered ? b.x : b.x-width/2)*19.2, y:b.y*10.8,
-      width:width*19.2, height:half*21.6, max:b.size, min:b.size, face:b.face, color:b.color,
+      width:width*19.2, height:half*21.6, max:b.size, min:frame.cover ? Math.min(b.size, key === "title" ? 54 : 38) : b.size, face:b.face, color:b.color,
       tracking:-.02, centered:b.centered });
   }
   return { boxes, qr:slide.url ? [1512,678,336] : [] };

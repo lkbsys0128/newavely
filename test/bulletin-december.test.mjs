@@ -30,6 +30,31 @@ test("discussion omits the promoted English sermon without changing editable sou
 const { announcementCalendarRows, mergeAnnouncementCalendar } = loadTsModule("../src/lib/bulletin-announcements.ts");
 const row = (id, body) => ({ id, body, title: "일정", person: "", url: "", image: "", standing: false });
 
+test("prayer names stay plain text for members and editors without disabling other worship profiles", () => {
+  for (const locale of ["ko", "en"]) {
+    const getModule = appModuleLoader({ mocks: {
+      "./language-provider": { useLanguage: () => ({ t: key => key, locale }), LanguageToggle: () => null },
+      "./member-space/notes": { BulletinNotes: () => null },
+      "./tab-transition": { TabTransition: ({ children }) => children },
+    } });
+    const { WebBulletinDocument } = getModule("src/components/web-bulletin.tsx");
+    for (const canEditPrayer of [false, true]) {
+      const content = { time: "14:00", sections: [{ title: "예배 순서", visible: true, rows: [
+        { ...row("prayer", ""), title: canEditPrayer ? "대표 기도" : "기도", person: "이예시 형제" },
+        { ...row("sermon", ""), title: "말씀", person: "김예시 목사" },
+        { ...row("next", ""), title: "다음 주 기도", person: "박예시 자매" },
+      ] }] };
+      const $ = load(renderToStaticMarkup(createElement(WebBulletinDocument, {
+        title: "주일 주보", date: "2026-12-27", content, canEditPrayer, viewer: { account: "preview", member: "synthetic" },
+      })));
+      const people = $(".web-bulletin-worship .web-bulletin-person");
+      assert.equal(people.first().html(), "이예시 형제");
+      assert.equal($(".web-bulletin-next-prayer span").last().html(), "박예시 자매");
+      assert.equal(people.eq(1).find("button[data-profile-name]").text(), "김예시 목사");
+    }
+  }
+});
+
 test("the bulletin displays the localized passage and sermon title only in their worship rows", () => {
   for (const locale of ["ko", "en"]) {
     const getModule = appModuleLoader({ mocks: {

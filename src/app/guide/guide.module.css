@@ -1,12 +1,12 @@
 .guide {
-  max-inline-size: 34rem;
+  max-inline-size: min(var(--reading-width), 40rem);
   margin-inline: auto;
 }
 
 .guide h1 {
   margin: 0 0 1rem;
   color: var(--ink);
-  font-size: 1.75rem;
+  font-size: var(--page-title-size);
   font-weight: var(--font-weight-ui);
   line-height: 1.25;
 }
@@ -65,7 +65,7 @@ a.feature:focus-visible,
 .body {
   display: grid;
   gap: .5rem;
-  padding: 0 0 .875rem;
+  padding: .25rem var(--row-inset) .875rem;
 }
 
 .features {
@@ -79,7 +79,7 @@ a.feature:focus-visible,
   grid-template-columns: 19px minmax(0, 1fr);
   align-items: start;
   gap: .625rem;
-  padding: .4375rem var(--row-inset);
+  padding: .4375rem 0;
   border-radius: var(--radius-control);
   color: var(--interaction-ink);
   text-decoration: none;
@@ -139,7 +139,7 @@ a.feature {
 }
 
 .destination {
-  padding-inline: var(--row-inset);
+  padding-inline: 0;
   display: inline-flex;
   align-items: center;
   justify-self: start;

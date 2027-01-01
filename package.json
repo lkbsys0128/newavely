@@ -11,6 +11,7 @@
     "test": "node --test",
     "test:a11y": "node scripts/check-accessibility.mjs",
     "test:routing": "node scripts/check-routing.mjs",
+    "test:webkit": "node scripts/check-webkit-back-reload.mjs",
     "import:attendance:2026": "node scripts/import-attendance-2026.mjs"
   },
   "dependencies": {
@@ -27,8 +28,8 @@
     "@modelcontextprotocol/sdk": "1.32.2",
     "@noonnu/jeju-hallasan": "0.1.0",
     "@noonnu/yg-jalnan": "0.1.0",
-    "@supabase/ssr": "0.10.3",
-    "@supabase/supabase-js": "2.106.2",
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.121.0",
     "cheerio": "1.1.2",
     "entities": "8.1.0",
     "lucide-react": "1.46.0",
@@ -38,7 +39,7 @@
     "qrcode.react": "4.2.0",
     "react": "19.2.6",
     "react-dom": "19.2.6",
-    "web-push": "3.6.7",
+    "web-push": "4.0.0",
     "workflow": "5.5.0",
     "zod": "4.6.7"
   },
@@ -52,7 +53,7 @@
     "eslint": "9.39.4",
     "eslint-config-next": "16.5.1",
     "libpg-query": "17.8.3",
-    "playwright-core": "1.56.1",
+    "playwright-core": "1.66.1",
     "typescript": "6.0.3"
   }
 }

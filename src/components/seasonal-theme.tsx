@@ -3,7 +3,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
 import { useLanguage } from "@/components/language-provider";
-import { Globe, Sparkles } from "lucide-react";
+import { ChevronDown, Globe, Sparkles } from "lucide-react";
 import { isSeasonalThemeExcluded, parsePersonalSeasonalPreference, parseSeasonalPreference, readNewYearPreview, resolveSeasonalScene } from "@/lib/seasonal-theme";
 import { useSeasonalSetting } from "@/components/seasonal-setting-provider";
 import { saveSeasonalSetting } from "@/app/seasonal-actions";
@@ -98,7 +98,11 @@ export function SeasonalThemeControl({ compact = false }: { compact?: boolean })
   const description = `${t("seasonalGlobal")}: ${selectedLabel}`;
   return <div className="seasonal-setting-control" lang={locale}><label className={compact ? "nav-tool nav-tool-seasonal" : "seasonal-theme-control"}
     title={compact ? description : undefined} data-tooltip={compact ? description : undefined}>
-    {compact ? <Globe size={18} aria-hidden="true" /> : <span>{t("seasonal")}</span>}
+    {compact ? <>
+      <Globe size={18} aria-hidden="true" />
+      <span aria-hidden="true">{selectedLabel}</span>
+      <ChevronDown size={16} aria-hidden="true" />
+    </> : <span>{t("seasonal")}</span>}
     <select aria-label={t("seasonalGlobal")} disabled={saving || !setting.ready} aria-busy={saving} value={controlValue} onChange={async event => {
     const next = parseSeasonalPreference(event.target.value);
     setSaving(true);

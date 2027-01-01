@@ -5,9 +5,8 @@ import { SeasonalGreeting } from "@/components/seasonal-greeting";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { ArrowUpRight, Bell, BookOpen, CalendarDays, ChevronDown, ChevronRight, Compass, House, Link2, ShieldCheck, UserRound, Users } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { confirmHomeInstall, watchInstallGuide } from "@/lib/pwa-install";
-import { useScrollVisibility } from "../use-scroll-visibility";
 import type { Actor, Sessions } from "@/lib/member-space";
 import { useLanguage } from "../language-provider";
 import { WaveLine } from "../wave-line";
@@ -16,12 +15,10 @@ import { Login, usePrivate } from "./common";
 export function BottomNav() {
   const path = usePathname();
   const { t, locale } = useLanguage();
-  const dockRef = useRef<HTMLElement>(null);
-  useScrollVisibility(dockRef, path, "(max-width: 760px) and (min-height: 501px)");
   if (path === "/role-lab" || path === "/worship/preview") return null;
   return (
     <div className="mx-dock-space">
-      <nav ref={dockRef} lang={locale} className="mx-bottom" aria-label={t("mxCommunity")}>
+      <nav lang={locale} className="mx-bottom" aria-label={t("mxCommunity")}>
         {(
           [
             ["/", "mxHome", House],
@@ -121,7 +118,6 @@ export function GuestCover({ edition }: { edition: ReactNode }) {
         <WaveLine />
       </header>
       {edition}
-      <HomeScreenInstallGuide />
       <div className="mx-guest-access">
         <div className="mx-guest-sign-in">
           <Login viewer="guest" path="/" />
@@ -147,6 +143,7 @@ export function GuestCover({ edition }: { edition: ReactNode }) {
           ))}
         </nav>
       </div>
+      <HomeScreenInstallGuide />
     </section>
   );
 }

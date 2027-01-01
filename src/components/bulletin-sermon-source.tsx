@@ -1,5 +1,6 @@
 "use client";
 
+import { newUuid, cloneBulletinData } from "@/lib/browser-compat";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { RefreshCw, Sparkles } from "lucide-react";
@@ -61,7 +62,7 @@ export function BulletinSermonSource({ content, date, onChange, onBusy, ai = tru
       const current = await getSermon(selected.id);
       if (!current.sermon || current.sermon.version !== selected.version || current.sermon.state !== "ready") { setMessage("sermonConflict"); return; }
       if (reflectionOnly) {
-        const next = structuredClone(currentContent.current);
+        const next = cloneBulletinData(currentContent.current);
         const candidates = generated?.rows ?? discussionRows(current.sermon.data);
         const reflection = candidates.find(row => row.title === "묵상하기");
         if (!reflection) { setMessage("pdfConflict"); return; }
@@ -78,7 +79,7 @@ export function BulletinSermonSource({ content, date, onChange, onBusy, ai = tru
     if (selected.data.date !== date && !confirm(t("sermonDateMismatch"))) return;
     const startedContext = context;
     const attempt = `${startedContext}:${kind}`;
-    const id = retry.current?.context === attempt ? retry.current.id : crypto.randomUUID();
+    const id = retry.current?.context === attempt ? retry.current.id : newUuid();
     run.current = id; setBusy(kind); onBusy(true); setMessage(null);
     try {
       const result = await generation.prepare({ id, sermonId: selected.id, version: selected.version, date, kind }, startedContext);
@@ -138,7 +139,7 @@ export function BulletinSermonSource({ content, date, onChange, onBusy, ai = tru
         {kind === "sharing" && date === selected?.data.date && <button type="button" className="secondary-button" disabled={Boolean(busy)} onClick={() => void applySelected(true, result)}>{t("sermonReflectionOnly")}</button>}
         <button className="primary-button" type="button" disabled={Boolean(busy)} onClick={() => {
           if (!confirm(t("sermonReplaceConfirm"))) return;
-          const next = structuredClone(content);
+          const next = cloneBulletinData(content);
           if (result.englishSermon) {
             next.englishSermon = result.englishSermon;
             for (const row of next.sections[0].rows) {

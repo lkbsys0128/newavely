@@ -1,3 +1,4 @@
+import { restoreScoreSource } from "./prayer-score-source";
 import { prayerEntrySchema, serializePrayerEntry, type PrayerEntry } from "./prayer-meetings";
 import { createPrayerGenerationDraft } from "./prayer-generation-draft";
 import type { PrayerGenerationInput, PrayerReuse } from "./prayer-generation";
@@ -33,7 +34,7 @@ export function archivedSongs(meetings: { event_date: string; entries: unknown }
       if (row?.title !== "찬양") continue;
       const parsed = prayerEntrySchema.safeParse(row);
       if (!parsed.success || !parsed.data.detail) continue;
-      const entry = serializePrayerEntry(parsed.data);
+      const entry = serializePrayerEntry(restoreScoreSource(parsed.data));
       const links = [entry.sourceUrl, ...entry.additionalSourceUrls ?? []].map(url =>
         url ? [url, entry.sourceLabels?.[url], entry.sourceModes?.[url]] : null);
       const key = JSON.stringify([archiveKey(entry.detail), links]);

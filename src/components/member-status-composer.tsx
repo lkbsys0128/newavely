@@ -1,5 +1,7 @@
 "use client";
 
+import { actionNotice } from "@/lib/interface-messages";
+
 
 import { useActionState, useState } from "react";
 import { updateMyStatusMessage, type ActionState } from "@/app/actions";
@@ -58,7 +60,7 @@ export function MemberStatusComposer({ initialMessage = "" }: { initialMessage?:
       </EditableForm>
       {state.message ? (
         <p className={`action-message ${state.ok ? "success" : "error"}`} role="status">
-          {state.message}
+          {actionNotice(state.message, t)}
         </p>
       ) : null}
     </section>

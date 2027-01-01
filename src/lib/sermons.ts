@@ -1,3 +1,4 @@
+import { cloneBulletinData } from "./browser-compat";
 import { z } from "zod";
 import { parseBibleLink } from "./bible-links";
 import { discussionRows } from "./sermon-pdf";
@@ -37,7 +38,7 @@ export function sermonWorshipRows(sermon: Sermon): BulletinRow[] {
   });
 }
 export function applySermon(content: BulletinContent, sermon: Sermon): BulletinContent {
-  const next = structuredClone(content);
+  const next = cloneBulletinData(content);
   // Import source content without replacing participants already entered in this draft.
   const prior = next.sections[0].rows;
   next.sections[0].rows = sermonWorshipRows(sermon).map(row => {

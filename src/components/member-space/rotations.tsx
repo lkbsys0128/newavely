@@ -1,5 +1,6 @@
 "use client";
 
+import { timeoutSignal } from "@/lib/browser-compat";
 import { MemberName } from "@/components/member-name";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowLeftRight, ArrowUp, Bell, Check, ChevronLeft, ChevronRight, LockKeyhole, Plus, Search, UsersRound, X } from "lucide-react";
@@ -31,7 +32,7 @@ export function Rotations({ initial }: { initial?: string }) {
     setBusy(true);
     try {
       const { error } = await createClient().rpc(rpc, { p_kind: current, p_revision: list?.revision ?? 0, ...params })
-        .abortSignal(AbortSignal.timeout(15000));
+        .abortSignal(timeoutSignal(15000));
       if (error) throw error;
       if (rpc === "request_rotation_exchange") {
         setStatus(ko ? "관리자에게 요청했어요. 승인 전까지 기존 일정이 유지돼요." : "Request sent. Your schedule stays the same until approval.");
@@ -88,12 +89,6 @@ function Schedule({ list, today, run, busy }: { list: Rotation; today: string; r
   const visible = list.turns.slice(page * 6, page * 6 + 6);
   if (editing) return <Roster kind={list.kind} today={today} list={list} close={() => edit(false)} run={run} busy={busy} />;
   return <>
-    <dl className={styles.pair}>
-      {list.pair.map(({day,name},index) => <div key={day}>
-        <dt>{rotationCaption(list, index, locale)} <time dateTime={day}>{day.slice(5).replace("-", "/")}</time></dt>
-        <dd>{name ? <MemberName name={name} /> : (ko ? "연결 해제" : "Unlinked")}</dd>
-      </div>)}
-    </dl>
     <section className={styles.hero}>
       <div>
         <p>{ko ? "다음 내 차례" : "My next turn"} <b>{diff === 0 ? ko ? "오늘" : "Today" : diff === 1 ? ko ? "내일" : "Tomorrow" : "D−" + diff}</b></p>
@@ -102,6 +97,12 @@ function Schedule({ list, today, run, busy }: { list: Rotation; today: string; r
       {mine.length > 0 && others.length > 0 && <button className={styles.primary} onClick={() => setSwap(mine[0])}>
         <ArrowLeftRight size={17} aria-hidden />{ko ? "변경 요청" : "Request change"}</button>}
     </section>
+    <dl className={styles.pair}>
+      {list.pair.map(({day,name},index) => <div key={day}>
+        <dt>{rotationCaption(list, index, locale)} <time dateTime={day}>{day.slice(5).replace("-", "/")}</time></dt>
+        <dd>{name ? <MemberName name={name} /> : (ko ? "연결 해제" : "Unlinked")}</dd>
+      </div>)}
+    </dl>
     {!list.canRequest && list.requests.length === 0 && <p className={styles.note}>{list.editor
       ? ko ? "본인 요청은 승인할 수 없어요. 상대방에게 변경 요청을 부탁해 주세요." : "You cannot approve your own request. Ask your partner to submit it."
       : ko ? "명단에 승인 가능한 관리자가 없어요." : "No admin is available on this roster."}</p>}
@@ -273,7 +274,7 @@ function Exchange({ list, mine, others, start, run, close, busy }: {
   const other = list.people[others.find(o => o.day === second)!.pos-1];
   const partner = other.name && <MemberName id={other.id} name={other.name} />;
   const options = (turns: Turn[]) => turns.map(turn => <option key={turn.day} value={turn.day}>
-    {turn.day.slice(0,4)} · {formatTurn(turn.day, locale)} · {list.people[turn.pos-1].name}
+    {ko ? turn.day.slice(0,4) + " · " + formatTurn(turn.day, locale) : turn.day} · {list.people[turn.pos-1].name}
   </option>);
   return <Confirm title={t(rotationLabels[list.kind]) + (ko ? " 변경 요청" : " · Request change")} busy={busy} close={close}
     action={ko ? "동의 확인 · 요청" : "Agreed, request"} submit={() => run("request_rotation_exchange", { p_mine: first, p_other: second, p_consent: true })}>

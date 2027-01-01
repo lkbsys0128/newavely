@@ -1,27 +1,27 @@
--- Newavely migration 162: 162_legacy_role_helper_execute.sql
+-- Newavely migration 169: 169_legacy_role_helper_execute.sql
 do $newavely_once$
 begin
   if pg_catalog.current_setting('transaction_isolation') <> 'read committed' then
-    raise exception 'NEWAVELY_MIGRATION_ISOLATION 162';
+    raise exception 'NEWAVELY_MIGRATION_ISOLATION 169';
   end if;
-  if not pg_catalog.pg_try_advisory_xact_lock(1314348374, 162) then
-    raise exception 'NEWAVELY_MIGRATION_BUSY 162';
+  if not pg_catalog.pg_try_advisory_xact_lock(1314348374, 169) then
+    raise exception 'NEWAVELY_MIGRATION_BUSY 169';
   end if;
   if pg_catalog.to_regclass('role_lab_sync.applied') is not null then
-    if exists (select from role_lab_sync.applied a where a.version = 162) then
-      raise exception 'NEWAVELY_MIGRATION_ALREADY_APPLIED 162';
+    if exists (select from role_lab_sync.applied a where a.version = 169) then
+      raise exception 'NEWAVELY_MIGRATION_ALREADY_APPLIED 169';
     end if;
   end if;
   if pg_catalog.row_security_active('supabase_migrations.schema_migrations'::regclass) then
-    raise exception 'NEWAVELY_MIGRATION_HISTORY_RESTRICTED 162';
+    raise exception 'NEWAVELY_MIGRATION_HISTORY_RESTRICTED 169';
   end if;
   if exists (
     select from supabase_migrations.schema_migrations m
-    where pg_catalog.left(m.name, 4) = '162_' or m.version = '162'
+    where pg_catalog.left(m.name, 4) = '169_' or m.version = '169'
       or exists (select from pg_catalog.unnest(m.statements) s(body)
-        where pg_catalog.strpos(s.body, '-- Newavely migration 162: ') > 0)
+        where pg_catalog.strpos(s.body, '-- Newavely migration 169: ') > 0)
   ) then
-    raise exception 'NEWAVELY_MIGRATION_ALREADY_APPLIED 162';
+    raise exception 'NEWAVELY_MIGRATION_ALREADY_APPLIED 169';
   end if;
 end $newavely_once$;
 

@@ -141,7 +141,7 @@ export function PermissionCenter({ access = [], me, members, requests, counts, u
           {filter === "pcMissing" && !totals.pcMissing && <p>{t("pcNoMissing")}</p>}
           {visibleSections.map(section => {
             const items = section.items.filter(key => filter === "pcAll" || hasAccess(key) === (filter === "pcGranted"));
-            return items.length ? <section key={section.title}>
+            return items.length ? <section key={section.title} className={styles.activitySection}>
               <h3>{t(section.title)}</h3>
               {items.map(key => {
                 const has = hasAccess(key);
@@ -265,6 +265,7 @@ function PermissionDialog({ me, selection, close, access, select }: {
   const manager = hasPermission(me.role,"roles:manage");
   const items = access.filter(r => r.member_id === target.id);
   const [error,setError] = useState<MessageKey>();
+  const [reviewed,setReviewed] = useState(false);
   const [busy,start] = useTransition();
   const label = {review:"pcReview",cancel:"pcCancel",change:manager ? "pcManageAccess" :
     target.role === "assistant" ? "pcRemoveAssistant" : "pcAssignAssistant"} as const;
@@ -278,7 +279,7 @@ function PermissionDialog({ me, selection, close, access, select }: {
   },[]);
 
   function submit(operation: "cancel"|"approve"|"reject"|"change") {
-    if (!next || busy) return;
+    if (!next || busy || ((operation === "approve" || operation === "change") && !reviewed)) return;
     start(async () => {
       try {
         const result = await submitPermissionChange({
@@ -308,7 +309,7 @@ function PermissionDialog({ me, selection, close, access, select }: {
       {mode !== "cancel" && <>
         {ticket ? <strong>{t(roleViewLabels[target.role])} → {t(roleViewLabels[ticket.requested_role])}</strong> :
           <label>{t("pcRole")}
-            <select value={next} disabled={busy} onChange={e => setNext(e.target.value as Role)}>
+            <select value={next} disabled={busy} onChange={e => { setNext(e.target.value as Role); setReviewed(false); }}>
               <option value="">{t("pcSelect")}</option>
               {options.map(r => <option value={r} key={r}>{t(roleViewLabels[r])}</option>)}
             </select>
@@ -322,10 +323,11 @@ function PermissionDialog({ me, selection, close, access, select }: {
           {me.id === target.id && mode === "change" && <strong>{t("pcSelfChange")}</strong>}
         </div>}
       </>}
+      {mode !== "cancel" && next && <label className={styles.reviewCheck}><input type="checkbox" checked={reviewed} disabled={busy} onChange={e => setReviewed(e.target.checked)} />{t("uiPermissionReview")}</label>}
       {error && <p role="alert">{t(error)}</p>}
       <footer>
         {mode === "review" && <button className="secondary-button" disabled={busy} onClick={() => submit("reject")}>{t("pcReject")}</button>}
-        <button className="primary-button" disabled={!next || busy}
+        <button className="primary-button" disabled={!next || busy || (mode !== "cancel" && !reviewed)}
           onClick={() => submit(mode === "review" ? "approve" : mode)}>{t(busy ? "pcProcessing" : mode === "review" ? "pcApprove" : mode === "change" ? "pcSave" : label[mode])}</button>
       </footer>
     </div>

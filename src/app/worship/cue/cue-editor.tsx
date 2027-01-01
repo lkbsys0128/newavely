@@ -1,5 +1,6 @@
 "use client";
 
+import { newUuid } from "@/lib/browser-compat";
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -193,7 +194,7 @@ export function CueEditor({ source, settings, preview, myNames, initialFocus, on
   function insert(after?: string) {
     if (atLimit) return;
     picker.current?.close();
-    const id = "custom-"+crypto.randomUUID();
+    const id = "custom-"+newUuid();
     const position = after ? slots.indexOf(after) + 1 : 0;
     setRows(previous => ({ ...previous, [id]: fields() }));
     setAdded(id);

@@ -1,5 +1,6 @@
 "use client";
 
+import { authoredLanguage } from "@/lib/content-language";
 import { MemberName } from "@/components/member-name";
 import { TitleHelp } from "@/components/page-help-button";
 import { useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
@@ -94,11 +95,11 @@ function EntryDetail({ entry, leaders, publicPresets, registered }: {
       const preset = publicPresets?.[i];
       const avatar: Avatar | undefined = leader?.avatar ?? (preset ? { kind: "preset", preset } : undefined);
       if (!avatar && !assigned && !(label && !name)) {
-        return <span className="prayer-line" key={i}>{displayPrayerLabel(line)}</span>;
+        return <span className="prayer-line" key={i} lang={authoredLanguage(displayPrayerLabel(line))}>{displayPrayerLabel(line)}</span>;
       }
       const heading = locale === "en" && key ? t(key) : label || t("prayerKind");
       return <span className={name ? "prayer-line prayer-line-pair" : "prayer-line"} key={i}>
-        <span>{heading}</span>
+        <span lang={authoredLanguage(heading)}>{heading}</span>
         {name && (registered
           ? <span className="prayer-leader"><MemberName className="prayer-leader-name" name={leader?.name ?? name}>{name}</MemberName></span>
           : avatar ? <PrayerLeaderName name={name} label={heading} avatar={avatar} />
@@ -108,9 +109,9 @@ function EntryDetail({ entry, leaders, publicPresets, registered }: {
   }
   if (entry.title === "묵상/나눔") {
     const [passage, ...rest] = entry.detail.split("\n");
-    return <p><strong>{passage}</strong>{rest.length > 0 && <span className="prayer-reading">{rest.join("\n")}</span>}</p>;
+    return <p><strong lang={authoredLanguage(passage)}>{passage}</strong>{rest.length > 0 && <span className="prayer-reading" lang={authoredLanguage(rest.join("\n"))}>{rest.join("\n")}</span>}</p>;
   }
-  return <p>{entry.detail}</p>;
+  return <p lang={authoredLanguage(entry.detail)}>{entry.detail}</p>;
 }
 
 export type SharingHandle = { open: () => void; refresh: () => void };
@@ -189,7 +190,7 @@ export function PrayerProgram({ meeting, leaders = [], viewer, sharingRef }: {
       });
       const detail = entry.detail ? <EntryDetail entry={entry} registered={typeof viewer === "object"} leaders={leaders} publicPresets={publicPresets} /> : null;
       const sequence = <span className="web-bulletin-sequence" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>;
-      return <li className="prayer-worship-row" data-kind={kind} key={sharing ? meeting.id : index}>
+      return <li className="prayer-worship-row" data-kind={kind} data-sharing={sharing ? "true" : undefined} key={sharing ? meeting.id : index}>
         {sharing ? <SharingStep meeting={meeting} viewer={sharing} entry={entry} sequence={sequence} detail={detail} sharingRef={sharingRef} /> : <>
         {sequence}
         {kind && !labeledPrayer && entry.detail && <h2 className="prayer-worship-kind">{t(kind)}</h2>}

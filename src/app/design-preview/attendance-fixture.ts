@@ -11,7 +11,10 @@ export function makeAttendanceDesignFixture(state?: string, eventId?: string): A
   ]);
   const selected = attendanceEvents.find((event) => event.id === eventId);
   const group = { id: "fixture-group", name: "예시 순", leaderMemberId: "fixture-1", leaderName: "김예시" };
-  const members: AttendanceProps["members"] = ["김예시", "박예시", "이예시", "긴 이름을 가진 검증용 멤버", "정예시"].map((displayName, index) => ({
+  const names = state === "long-names"
+    ? ["김예시", "남궁하늘사랑", "Alexandra Montgomery", "ChristopherAlexander"]
+    : ["김예시", "박예시", "이예시", "긴 이름을 가진 검증용 멤버", "정예시"];
+  const members: AttendanceProps["members"] = names.map((displayName, index) => ({
     id: `fixture-${index}`, displayName, name: displayName, authUserId: null, groupName: group.name, groupId: group.id,
     phone: "", address: "", notes: "", email: "", role: "member", status: "active",
     customFields: role === "welcome"
@@ -19,8 +22,8 @@ export function makeAttendanceDesignFixture(state?: string, eventId?: string): A
     baptismStatus: "", present: index !== 1, careFollowups: [],
     attendanceHistory: attendanceEvents.filter((_, eventIndex) => (index + eventIndex) % 3 !== 2).map((event, eventIndex) => ({
       eventId: event.id, eventDate: event.eventDate, title: event.title,
-      status: index === 1 && eventIndex === 0 ? "excused" : "present",
-      note: index === 1 && eventIndex === 0 ? "합성 데이터 · 가족 일정" : "",
+      status: index === 1 && eventIndex === 0 ? "excused" : index === 0 && event.id === "group-0" ? "absent" : "present",
+      note: (state === "long-names" || index === 1) && eventIndex === 0 ? "합성 데이터 · 가족 일정" : "",
       excuseStartDate: "", excuseEndDate: "",
     })),
   }));

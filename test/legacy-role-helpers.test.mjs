@@ -5,7 +5,7 @@ import { PGlite } from "@electric-sql/pglite";
 
 const read = name => readFileSync(new URL("../" + name, import.meta.url), "utf8");
 const schema = read("db/schema.sql");
-const migration = read("db/162_legacy_role_helper_execute.sql");
+const migration = read("db/169_legacy_role_helper_execute.sql");
 const helperNames = [
   "current_member_id", "current_member_role", "current_member_status", "current_member_group_id",
   "can_manage_attendance", "can_manage_attendance_events", "can_manage_members", "can_read_members",
@@ -78,8 +78,8 @@ test("restrict eight legacy role helpers without changing authenticated behavior
   const db = new PGlite();
   try {
     const body = migration.slice(migration.indexOf("-- These session"));
-    assert.ok(schema.endsWith(body), "fresh schema must include the reviewed SQL");
-    const base = schema.slice(0,-body.length);
+    const [base, fresh] = schema.split("-- 169_legacy_role_helper_execute.sql\n");
+    assert.equal(fresh.split(/^-- \d{3}_/m)[0].trim(), body.trim(), "fresh schema must include the reviewed SQL");
     await setup(db,base);
     const before = await privileges(db);
     assert.deepEqual(before.filter(r=>r.anon).map(r=>r.proname).sort(),[...helperNames,...expectedPublic].sort());
@@ -97,8 +97,8 @@ test("restrict eight legacy role helpers without changing authenticated behavior
         has_function_privilege('service_role','public.${name}()','EXECUTE') as s`);
       assert.deepEqual(rows,[{a:true,s:true}]);
     }
-    await db.exec("insert into supabase_migrations.schema_migrations(version,name,statements) values ('162','162_legacy_role_helper_execute',array['recorded'])");
-    await assert.rejects(db.exec(migration),/NEWAVELY_MIGRATION_ALREADY_APPLIED 162/);
+    await db.exec("insert into supabase_migrations.schema_migrations(version,name,statements) values ('169','169_legacy_role_helper_execute',array['recorded'])");
+    await assert.rejects(db.exec(migration),/NEWAVELY_MIGRATION_ALREADY_APPLIED 169/);
   } finally { await db.close(); }
 });
 

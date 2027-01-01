@@ -1,5 +1,6 @@
 .status { margin-block: 8px; }
-.status > button { display: inline-flex; gap: 8px; align-items: center; }
+.status > button { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; max-width: 100%; flex-wrap: wrap; }
+.inlineStage { margin: 6px 0 0; color: var(--muted); overflow-wrap: anywhere; line-height: 1.55; }
 .dialog {
   width: min(480px, calc(100% - 24px));
   max-height: calc(100dvh - 24px);
@@ -30,3 +31,5 @@
 .steps li[data-done] { color: var(--ink); }
 .steps li[aria-current] { color: var(--interaction-ink); background: var(--interaction-selected); border-radius: var(--radius-control); }
 .actions { flex-wrap: wrap; justify-content: flex-end; }
+.actions button { min-height: 44px; white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 360px) { .actions > button { flex: 1 1 100%; } }

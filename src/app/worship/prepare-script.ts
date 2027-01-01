@@ -43,15 +43,17 @@ export async function preparePendingScript(day: string, source: string, previous
       rows = sheet.rows;
     }
     const latest = await current();
-    if (!latest || latest.tasks.script?.revision !== week.tasks.script?.revision)
+    if (!latest || !!latest.materials?.managedAds!==managed || latest.tasks.script?.revision !== week.tasks.script?.revision)
       return { error: "wwChanged" } as const;
     if (!rows.some(row => row.phase === "start")) return { error: "wwNoOpening" } as const;
-    const result = draftFromAnnouncements(rows, { ...hostFields(day, latest.sermonInfo), source }, "all", previous, false);
+    // We read a saved managed edition using the editor’s own session. This is
+    // a private draft, not a new approval or a source for public readers.
+    const result = draftFromAnnouncements(rows, { ...hostFields(day, latest.sermonInfo), source }, "all", previous, false, managed);
     result.host.adsSource=scriptAdsSource(latest);
     if (!result.text || result.text.length > 30000) return { error: "wwScriptLimit" } as const;
     if (!ai) return result;
     const sermon=latest.sermonInfo;
-    const plan=prepareScript(day,source,sermon,rows,false);
+    const plan=prepareScript(day,source,sermon,rows,false,managed);
     plan.base.host.adsSource=scriptAdsSource(latest);
     const privacy=privacyCheck(plan.protectedHost);
     if (privacy((plan.input.title+" "+plan.input.passage).replace(/하나님|주님|예수님/g,"")))

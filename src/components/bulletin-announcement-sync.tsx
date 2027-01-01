@@ -1,5 +1,6 @@
 "use client";
 
+import { newUuid } from "@/lib/browser-compat";
 import { useMemo, useRef, useState } from "react";
 import { ExternalLink, RefreshCw, Sparkles, X } from "lucide-react";
 import { loadBulletinAnnouncements } from "@/app/bulletin/actions";
@@ -55,7 +56,7 @@ export function BulletinAnnouncementSync({ disabled, date, onBusy, draft, onAppl
   }
   async function generate() {
     if (!rows.length || busy || run.current) return;
-    const id = uncertainRun.current?.date === date ? uncertainRun.current.id : crypto.randomUUID(); run.current = id;
+    const id = uncertainRun.current?.date === date ? uncertainRun.current.id : newUuid(); run.current = id;
     setBusy("ai"); onBusy(true); setMessage(null); setReference("");
     try {
       const result = await generation.prepare({ id, kind: "announcements", date,

@@ -15,14 +15,20 @@ import { GroupPrayerPanel } from "./group-prayers";
 import { HistoryMonthPicker, HistoryMonthReset } from "./history-month-picker";
 
 type NoteTabs = { answers: boolean; select: (answers: boolean) => void };
+type NoteDraft = { body: string; applications: Application[] };
 
-function hasContent(value: { body: string; applications: Application[] }) {
+function hasContent(value: NoteDraft) {
   return !!value.body.trim() || value.applications.some(item => item.answer.trim());
 }
 
-export function BulletinNotes({ viewer, date, active, prayerId, questions, sermon }: {
+function hasEdits(value: NoteDraft, saved: NoteDraft) {
+  // Clearing a new draft is a no-op. Clearing a saved note still requires explicit deletion.
+  return value !== saved && (hasContent(value) || hasContent(saved));
+}
+
+export function BulletinNotes({ viewer, date, active, prayerId, questions, sermon, allowApplyLink = false }: {
   viewer: Viewer; date: string; active: boolean; prayerId?: string;
-  questions?: Application[]; sermon?: string;
+  questions?: Application[]; sermon?: string; allowApplyLink?: boolean;
 }) {
   const { t } = useLanguage();
   const label = t(prayerId ? "mxReflection" : "mxNotes");
@@ -35,25 +41,28 @@ export function BulletinNotes({ viewer, date, active, prayerId, questions, sermo
   const [answers, select] = useState(false);
   const open = useCallback((application = false) => {
     const panel = dialog.current;
-    if (!panel || panel.open) return;
+    if (!panel) return;
     select(application);
+    if (panel.open) return;
     // Even a direct archive or sign-in link needs a Sharing entry underneath.
-    if (location.hash !== "#notes" || history.state?.bulletinNote !== date) {
+    const fragment = application && allowApplyLink && location.hash === "#apply" ? "#apply" : "#notes";
+    if (location.hash !== fragment || history.state?.bulletinNote !== date) {
       history.replaceState(null, "", prayerId ? "#prayer-program" : "#sharing");
-      history.pushState({ bulletinNote: date }, "", "#notes");
+      history.pushState({ bulletinNote: date }, "", fragment);
     }
     setLoaded(true);
     setOpened(true);
     panel.showModal();
     panel.scrollTop = 0;
-  }, [date, prayerId]);
+  }, [date, prayerId, allowApplyLink]);
   function dismiss() {
-    if (location.hash === "#notes" && history.state?.bulletinNote === date) history.back();
+    if ((location.hash === "#notes" || location.hash === "#apply") && history.state?.bulletinNote === date) history.back();
     else dialog.current?.close();
   }
   useEffect(() => {
     function sync() {
-      if (active && location.hash === "#notes") open();
+      if (active && allowApplyLink && location.hash === "#apply") open(true);
+      else if (active && location.hash === "#notes") open();
       else dialog.current?.close();
     }
     sync();
@@ -63,7 +72,7 @@ export function BulletinNotes({ viewer, date, active, prayerId, questions, sermo
       window.removeEventListener("popstate", sync);
       window.removeEventListener("hashchange", sync);
     };
-  }, [active, open]);
+  }, [active, open, allowApplyLink]);
   const path = prayerId ? "/prayer#notes" : "/bulletin?date=" + date + "#notes";
   return (
     <>
@@ -207,10 +216,10 @@ function NoteEditor({
     value: text,
     saved: text,
     revision: note.revision,
-    saving: false,
+    saving: null as Promise<void> | null,
     blocked: false,
   });
-  const dirty = text !== saved;
+  const dirty = hasEdits(text, saved);
   usePwaUpdateBlocker(dirty || busy || removing);
   const blank = !hasContent(text);
   function change(next: typeof text) {
@@ -219,32 +228,33 @@ function NoteEditor({
   }
   // One in-flight revision. A later keystroke queues the latest snapshot, never a stale write.
   const flush = useCallback(
-    async function save(keepalive = false) {
+    function save(keepalive = false): Promise<void> {
       const state = ref.current;
-      if (state.saving || state.blocked || state.value === state.saved || !hasContent(state.value)) return;
-      state.saving = true;
+      // A blur can start the save just before a link click. Both await the same revision queue.
+      if (state.saving) return state.saving;
+      if (state.blocked || state.value === state.saved || !hasContent(state.value)) return Promise.resolve();
       setBusy(true);
       setError(undefined);
       const snapshot = state.value;
-      try {
-        const result = await invoke<{ revision: string }>(
-          actor,
-          "save",
-          { edition: note.edition, revision: state.revision, body: snapshot.body, prayer: note.prayer,
-            applications: note.prayer ? undefined : snapshot.applications },
-          keepalive,
-        );
+      state.saving = invoke<{ revision: string }>(
+        actor,
+        "save",
+        { edition: note.edition, revision: state.revision, body: snapshot.body, prayer: note.prayer,
+          applications: note.prayer ? undefined : snapshot.applications },
+        keepalive,
+      ).then(result => {
         state.saved = snapshot;
         state.revision = result.revision;
         setSaved(snapshot);
-      } catch (e) {
+      }).catch(e => {
         state.blocked = true;
         setError(errorKey(e) === "mxConflict" ? "mxConflict" : "mxFailure");
-      } finally {
-        state.saving = false;
+      }).finally(() => {
+        state.saving = null;
         setBusy(false);
-        if (!state.blocked && state.value !== snapshot) await save(true);
-      }
+        if (!state.blocked && state.value !== snapshot) return save(true);
+      });
+      return state.saving;
     },
     [actor, note.edition, note.prayer],
   );
@@ -272,7 +282,7 @@ function NoteEditor({
             revision === state.revision &&
             (current.edition !== note.edition || current.revision !== state.revision)
           ) {
-            if (state.value === state.saved) {
+            if (!hasEdits(state.value, state.saved)) {
               reset();
               return;
             }
@@ -287,7 +297,7 @@ function NoteEditor({
         },
       );
     };
-    const unsaved = () => ref.current.saving || ref.current.saved !== ref.current.value;
+    const unsaved = () => !!ref.current.saving || hasEdits(ref.current.value, ref.current.saved);
     const leave = (e: BeforeUnloadEvent) => {
       if (unsaved()) {
         void flush(true);
@@ -295,13 +305,17 @@ function NoteEditor({
         e.returnValue = true;
       }
     };
+    let navigating = false;
     const navigate = (e: MouseEvent) => {
       const link =
         e.target instanceof Element && e.target.closest<HTMLAnchorElement>('a[href]:not([target="_blank"])');
       if (unsaved() && link) {
         e.preventDefault();
         e.stopPropagation();
+        if (navigating) return;
+        navigating = true;
         void flush(true).then(() => {
+          navigating = false;
           if (!disposed && !unsaved() && link.origin === location.origin) location.assign(link.href);
         });
       }
@@ -481,9 +495,9 @@ export function Archive({ actor, recent = false, children, initialKind = "all" }
     );
   return (
     <>
-      {children}
+      {!recent && children}
       {recent ? (
-        (!notes || notes.length > 0) && <h2 className="mx-recent-title">{t("mxRecent")}</h2>
+        <h2 className="mx-recent-title">{t("mxRecent")}</h2>
       ) : (
         <>
           <CollectionHeading title={t("mxAllNotes")} headingRef={listHeading}>
@@ -536,7 +550,7 @@ export function Archive({ actor, recent = false, children, initialKind = "all" }
           <>
             {!notes.length && recent && <div className="mx-note-starters">
               <Link href="/bulletin#notes" prefetch={false}>{t("mxThis")}</Link>
-              <Link href="/prayer#notes" prefetch={false}>{t("mxReflection")}</Link>
+
             </div>}
             {!notes.length && !recent && (
               <p>
@@ -546,7 +560,7 @@ export function Archive({ actor, recent = false, children, initialKind = "all" }
                 {!filtered && !offset && selected !== "sermon" && <Link href="/prayer#notes" prefetch={false}>{t("mxPrayer")}</Link>}
               </p>
             )}
-            {notes.map((n, i) => {
+            {(recent ? notes.slice(0, 2) : notes).map((n, i) => {
               const day = new Date(n.date + "T12:00:00Z");
               const Icon = n.prayer ? BookHeart : NotebookPen;
               const group = (legacy || !month) && n.date.slice(0, 7) !== notes[i - 1]?.date.slice(0, 7);
@@ -589,6 +603,7 @@ export function Archive({ actor, recent = false, children, initialKind = "all" }
           </>
         )}
       </div>
+      {recent && children}
     </>
   );
 }

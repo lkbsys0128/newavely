@@ -74,6 +74,16 @@ test("confirmed setlist keeps songs, keys, arrangements, lyrics and actions visi
   assert.match(markup, /href="https:\/\/example\.com\/score"/);
 });
 
+test("read mode and copy show a segue only between the selected songs", () => {
+  const songs = [{ ...song, segue: true }, { ...song, title: "Next" }];
+  const html = editor({ songs });
+  assert.ok(html.indexOf("worshipSegue") > html.indexOf("Synthetic song"));
+  assert.ok(html.indexOf("worshipSegue") < html.indexOf("Next"));
+  assert.match(worshipMusicText(plan({ songs }), "ko"), /↓ 바로 이어서\n\n2\. Next/);
+  assert.match(worshipMusicText(plan({ songs }), "en"), /↓ Play straight through\n\n2\. Next/);
+  assert.doesNotMatch(worshipMusicText(plan({ songs: songs.slice(0,1) }), "ko"), /바로 이어서/);
+});
+
 test("draft, missing and read-only states retain their original meanings", () => {
   assert.match(editor({ ready: false }), /data-state="working".*wwSetlistDraft/);
   const empty = editor({ ready: false, version: 0, songs: [], editable: false });
@@ -95,7 +105,8 @@ test("share text follows the current order, preserves cues and omits lyrics, lin
   ];
   assert.equal(worshipMusicText(plan({ songs, memo: "  리허설 10시\r\n마이크 확인  " }), "ko"),
     "[찬양 콘티] 2026년 12월 27일 주일\n\n1. 첫 곡 (D → E)\nVerse 1 → Chorus ×2 → KEY UP → KEY UP" +
-    "\n\n2. 묵상 연주\n\n3. [설교 후 찬양] 첫 곡 (G)\nIntro (4) → Verse 1 → Chorus\n\n[리허설 메모]\n리허설 10시\n마이크 확인");
+    "\n\n2. 묵상 연주\n\n3. [결단 찬양] 첫 곡 (G)\nIntro (4) → Verse 1 → Chorus\n\n[리허설 메모]\n리허설 10시\n마이크 확인");
+  assert.match(worshipMusicText(plan({ songs }), "en"), /3\. \[Song of Response\] 첫 곡 \(G\)/);
   assert.equal(worshipMusicText(plan({ songs: [blank], memo: " " }), "ko"), "");
   assert.equal(worshipMusicText(plan({ day: "2027-01-03", songs: [{ ...blank, key: "A" }], memo: "Sound check" }), "en"),
     "[Worship setlist] Sun, January 3, 2027\n\n1. Untitled (A)\n\n[Rehearsal notes]\nSound check");

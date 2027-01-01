@@ -42,3 +42,23 @@ export function applyScriptGreeting(week:Week,text:string,host:Host,topic:string
   if (!next || updated.length>30000) return null;
   return {text:updated,host:fields,before:target.line,after:next,needsAdsReview:!verifiedAds,week};
 }
+
+type GreetingProposal = NonNullable<ReturnType<typeof applyScriptGreeting>>;
+function greetingBasis(week: Week) {
+  return JSON.stringify([week.day, week.tasks.script?.revision ?? 0, scriptSource(week),
+    scriptAdsSource(week), week.sermonInfo?.title, week.sermonInfo?.passage, adsConfirmed(week)]);
+}
+
+// The AI response contains the original text for verification only. Rebase
+// its one-line patch onto the current text, leaving every other byte intact.
+export function rebaseScriptGreeting(proposal: GreetingProposal, request: {week: Week; host: Host},
+  current: {week: Week; host: Host; text: string}): GreetingProposal | null {
+  const {week, host, text} = current;
+  if (greetingBasis(week) !== greetingBasis(request.week) ||
+      proposal.week.day !== week.day || (proposal.week.tasks.script?.revision ?? 0) !== (week.tasks.script?.revision ?? 0) ||
+      (["source", "adsSource", "title", "passage", "greeting"] as const).some(key => host[key] !== request.host[key])) return null;
+  const target = greetingTarget(text);
+  if (!target || target.line !== proposal.before) return null;
+  const next = applyScriptGreeting(proposal.week, text, host, proposal.host.greeting, !proposal.needsAdsReview);
+  return next?.after === proposal.after ? next : null;
+}

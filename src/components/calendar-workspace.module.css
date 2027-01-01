@@ -111,6 +111,14 @@
   grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 
+/* Seven 44px day targets fit at 320px by borrowing only the calendar grid's gutters. */
+@media (max-width: 340px) {
+  .weekdays,
+  .dates {
+    margin-inline: -10px;
+  }
+}
+
 .weekdays {
   margin-bottom: 2px;
   color: var(--muted);

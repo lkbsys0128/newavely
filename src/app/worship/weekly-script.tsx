@@ -57,7 +57,7 @@ export function WeeklyScript({week,draft,current,preview,reload,edit,compare,ai}
       if (!source || loading) return;
       setLoading(true);
       try {
-        setResult(preview ? draftFromAnnouncements(preview,fields,"all",previous,false)
+        setResult(preview ? draftFromAnnouncements(preview,fields,"all",previous,false,!!materials?.managedAds)
           : await preparePendingScript(day,source,previous));
       } catch {setResult({error:"wwError"});}
       finally {setLoading(false);}

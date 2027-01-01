@@ -1,0 +1,16 @@
+.context {
+  max-width: var(--reading-width);
+  margin: 0 auto 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--secondary-ink);
+  font-size: .875rem;
+}
+.context p { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; line-height: 1.5; }
+.context strong { color: var(--ink); font-weight: var(--font-weight-ui); }
+.context summary { min-height: 44px; padding-block: 12px; color: var(--interaction-ink); cursor: pointer; }
+.context nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 12px; padding-bottom: 8px; }
+.context nav > div { display: grid; align-content: start; }
+.context nav a { display: flex; align-items: center; min-height: 44px; color: var(--interaction-ink); overflow-wrap: anywhere; }
+.context :is(a, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:global(.preview-source-description) { color: var(--secondary-ink); line-height: 1.55; font-size: .875rem; }

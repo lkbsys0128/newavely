@@ -3,7 +3,7 @@
 import { MemberName } from "@/components/member-name";
 import Link from "next/link";
 import { useRef, useState, useSyncExternalStore } from "react";
-import { BookOpen, CalendarDays, CakeSlice, Check, ChevronRight, ClipboardCheck, ClipboardList, HandHeart, LayoutGrid, LockKeyhole,
+import { BookOpen, CalendarDays, CakeSlice, Check, ChevronRight, ClipboardCheck, ClipboardList, Compass, HandHeart, LayoutGrid, LockKeyhole,
   MessageCircle, Music2, Presentation, RotateCcw, UsersRound, X } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { formatTurn, rotationCaption, rotationLabels, useRotations, type RotationSummary } from "@/lib/rotations";
@@ -14,6 +14,7 @@ import { tasksForWorshipView, worshipHref, worshipTeamHomeHref, worshipTeams, ty
 import styles from "./community-home.module.css";
 
 const optional = {
+  recommendation: "homeRecommendation",
   attendance: "attendance",
   agenda: "communityHomeUpcoming",
   birthdays: "dashboardBirthdaysTitle",
@@ -23,6 +24,7 @@ const optional = {
 type WidgetId = keyof typeof optional | (typeof rotationLabels)[keyof typeof rotationLabels] | WorshipTeam;
 type Preferences = Partial<Record<WidgetId, boolean>>;
 const widgetIcons = {
+  recommendation: Compass,
   prayerRotation: HandHeart, qtRotation: BookOpen,
   attendance: ClipboardCheck, agenda: CalendarDays, birthdays: CakeSlice, shortcuts: LayoutGrid, notes: MessageCircle,
   music: Music2, service: Presentation, welcome: HandHeart, groups: UsersRound, admin: ClipboardList,
@@ -159,7 +161,7 @@ export function MinistryWidgets({ teams, attendance, rotations = [] }: { rotatio
         {attendance.canCheck ? <>
           <Link href="/attendance#attendance-checklist" prefetch={false}>{t("viewAttendance")}</Link>
           <Link href="/attendance#attendance-members" prefetch={false}>{t("atByMember")}</Link>
-        </> : attendance.canManageExtraCounts ? <Link href="/attendance#attendance-checklist" prefetch={false}>{t("atExtra")}</Link> : null}
+        </> : attendance.canManageExtraCounts ? <Link href="/attendance?focus=extras" prefetch={false}>{t("atExtra")}</Link> : null}
         <Link href="/attendance#attendance-stats" prefetch={false}>{t("viewStatistics")}</Link>
       </div>
     </nav>}

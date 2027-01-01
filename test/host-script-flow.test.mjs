@@ -20,7 +20,7 @@ test("MC: an actual verse in the range, a sermon theme or the speaker's own word
   assert.doesNotMatch(greetingTopic({ ...host, passage: "고후 5:1-10" }), /화해/);
   assert.match(greetingTopic({ ...host, passage: "빌립보서 4:4~7" }), /기도/);
   assert.match(greetingTopic({ ...host, title: "기도의 자리", passage: "시편 20편" }), /기도/);
-  assert.equal(greetingTopic({ ...host, passage: "" }), "");
+  assert.equal(greetingTopic({ ...host, passage: "" }), "주님 안에서 함께 예배드리게 되어 반갑습니다!");
   assert.equal(greeting({ ...host, greeting: " 오늘 먼저 인사할게요 " }),
     "우리 양옆과 앞뒤에 계신 성도님들과 '오늘 먼저 인사할게요'라고 인사 나누시겠습니다.");
 });
@@ -33,9 +33,9 @@ test("MC: pasted names preserve order, repeated names and compound names, withou
   const script = createScript(rows, input);
   const { start, end } = splitScript(script);
   assert.ok(start.at(-1).endsWith(stand));
-  assert.match(end[0], /가온, 소리, 봄, Alex Kim, 가온, 가람 형제자매님들입니다/);
-  assert.match(end[0], /\[축복 찬양\]/);
-  assert.doesNotMatch(end[0], /박수/);
+  assert.match(end[1], /가온, 소리, 봄, Alex Kim, 가온, 가람 형제자매님들입니다/);
+  assert.match(end[1], /\[축복 찬양\]/);
+  assert.doesNotMatch(end[1], /박수/);
   assert.ok(script.endsWith("[목사님 기도]"));
   assert.equal(scriptIssue(input, script, rows), undefined);
   assert.ok(scriptIssue(input, script.replace(stand, "함께 일어나요."), rows));

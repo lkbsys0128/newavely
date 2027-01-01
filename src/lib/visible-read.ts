@@ -30,7 +30,7 @@ export function startVisibleRead<T>(options: {
     try {
       const data = await options.read(request.signal);
       if (active !== request) return;
-      request.signal.throwIfAborted();
+      if (request.signal.aborted) throw new Error("Read aborted");
       const interval = typeof options.interval === "function" ? options.interval(data) : options.interval;
       due = interval ? Math.max(started + interval, Date.now() + 1000) : Infinity;
       failures = 0;

@@ -2,7 +2,7 @@
 
 import { MemberName } from "@/components/member-name";
 import { TitleHelp } from "@/components/page-help-button";
-import { useEffect, useId, useState } from "react";
+import { Fragment, useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { CalendarCheck, Check, ChevronDown, ChevronRight, Church, CircleCheck, Ellipsis, Heart, LockKeyhole, Plus, RefreshCw, Trash2, Users } from "lucide-react";
 import Link from "next/link";
@@ -12,6 +12,7 @@ import { MemberAvatar } from "../member-avatar";
 import { usePwaUpdateBlocker } from "../pwa-update";
 import { useLanguage } from "../language-provider";
 import { Heading, Row, Status, useMutation, usePrivate } from "./common";
+import { GroupPrayerMoment } from "./group-prayer-moment";
 import { GroupPrayerPanel } from "./group-prayers";
 import { PrayerByline, PrayerToolbar } from "./prayer-panel";
 import { ActionOptions } from "../action-tools";
@@ -256,12 +257,23 @@ export function Gatherings({
       ) : (
         <>
           {myGroup && !listing.data.groupName && <p>{t("mxNoGroup")}</p>}
-          {myGroup && items.filter(s => s.today).map(sessionRow)}
-          {myGroup && listing.data.groupName && <GroupPrayerPanel key={listing.data.groupName} actor={actor} />}
+          {myGroup && items.some(s => s.today) && <section className="p2-current-meetings" aria-label={t("bulletinCalendarToday")}>
+            <h2 className="mx-recent-title">{t("bulletinCalendarToday")}</h2>
+            {items.filter(s => s.today).map(sessionRow)}
+          </section>}
+          {myGroup && listing.data.groupName && (
+            <Fragment key={listing.data.groupName}>
+              <GroupPrayerMoment actor={actor} />
+              <GroupPrayerPanel actor={actor} />
+            </Fragment>
+          )}
           {myGroup && listing.data.groupMembers && <GroupMembers members={listing.data.groupMembers} />}
-          {myGroup && items.some(s => !s.today) && <h2>{t("mxGroupMeetings")}</h2>}
+          {myGroup && items.some(s => !s.today) && <details className="p2-meeting-history" open>
+            <summary>{t("mxGroupMeetings")}</summary>
+            {items.filter(s => !s.today).map(sessionRow)}
+          </details>}
           {!items.length && (!myGroup || listing.data.groupName) && <p>{t(shared ? "mxNoSessions" : "mxNone")}</p>}
-          {items.filter(s => !myGroup || !s.today).map(sessionRow)}
+          {!myGroup && items.map(sessionRow)}
           <button type="button" onClick={listing.reload}>
             <RefreshCw size={16} aria-hidden />
             {t("mxRefresh")}

@@ -22,6 +22,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   let history: Bulletin[] = [];
   let latestDate = "";
   let bulletin: Bulletin | null = null;
+  let reviewDate: string | undefined;
   let imageUrl = "";
   let canEdit = false;
   let access: IndividualKey[] = [];
@@ -53,7 +54,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       const past = await supabase.rpc("get_bulletin_history");
       if (past.error) throw past.error;
       history = (past.data ?? []) as Bulletin[];
-      bulletin = history.find((item) => item.event_date === latestDate) ?? history[0] ?? bulletin;
+      const latest = history.find((item) => item.event_date === latestDate);
+      // Home's #songs and #apply fragments never reach the server. Keep the public
+      // snapshot for publishers until they explicitly choose a dated draft.
+      if (!canEdit && !access.includes("bulletin") && bulletin?.content) {
+        if (latest?.draft_content) reviewDate = latestDate;
+      } else {
+        bulletin = latest ?? history[0] ?? bulletin;
+      }
       if (params.date && validBulletinDate(params.date)) {
         bulletin = history.find((item) => item.event_date === params.date)
           ?? (syncDate && (canEdit || access.includes("bulletin")) ? null : bulletin);
@@ -74,5 +82,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   } catch {
     error = "주보를 불러오지 못했습니다. 잠시 후 새로고침해주세요.";
   }
-  return <main className="main-content bulletin-page"><BulletinPage viewer={spaceEnabled && !error ? await spaceViewer() : undefined} key={(canEdit || access.includes("bulletin") ? syncDate : undefined) ?? bulletin?.event_date ?? "empty"} bulletin={bulletin} syncDate={syncDate} history={error ? [] : history.map(bulletinSummary)} latestDate={latestDate} imageUrl={imageUrl} access={error ? [] : access} canEdit={canEdit && !error} error={error} today={seattleDate()} links={links} linksError={linksError} /></main>;
+  return <main className="main-content bulletin-page"><BulletinPage viewer={spaceEnabled && !error ? await spaceViewer() : undefined} key={(canEdit || access.includes("bulletin") ? syncDate : undefined) ?? bulletin?.event_date ?? "empty"} bulletin={bulletin} syncDate={syncDate} reviewDate={error ? undefined : reviewDate} history={error ? [] : history.map(bulletinSummary)} latestDate={latestDate} imageUrl={imageUrl} access={error ? [] : access} canEdit={canEdit && !error} error={error} today={seattleDate()} links={links} linksError={linksError} /></main>;
 }

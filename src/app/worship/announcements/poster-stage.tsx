@@ -16,12 +16,13 @@ type Target = Batch["targets"][number];
 function Candidate({ target, slide, checked, toggle }: {
   target: Target; slide: Slide; checked: boolean; toggle: () => void;
 }) {
-  const { locale } = useLanguage();
+  const { locale, t } = useLanguage();
   const [fits, setFits] = useState(false);
   const restricted = !!slide.finished || (!!slide.photo && target.personal);
   const ko = locale === "ko";
+  if (slide.frame?.cover && !slide.finished) return <div className={css.candidate}><span>{target.title}</span><small>{t("layerStage")}</small></div>;
   return <label className={css.candidate}>
-    {!slide.finished && <PosterPreview slide={{ ...slide, frame:undefined, url: "", title: target.title, body: target.body, photo: restricted ? undefined : slide.photo }} onFit={setFits} />}
+    {!slide.finished && <PosterPreview resolution="light" slide={{ ...slide, frame:undefined, url: "", title: target.title, body: target.body, photo: restricted ? undefined : slide.photo }} onFit={setFits} />}
     <span><input type="checkbox" checked={checked} disabled={!fits || restricted} onChange={toggle} /> {target.title}</span>
     {slide.finished ? <small>{ko ? "완성 PNG는 예배용입니다. 주보에는 별도로 올려 주세요." : "Finished PNGs are for projection. Upload separately in the bulletin."}</small> : restricted && <small>{ko ? "개인 인사에는 기본 배경을 선택하세요." : "Choose built-in artwork for personal greetings."}</small>}
     {slide.photo && !restricted && <small>{ko ? "업로드한 배경 전체가 게시됩니다." : "Publishing includes the entire uploaded background."}</small>}
@@ -52,7 +53,7 @@ export function PosterStage({ day, revision, slides, busy, onBusy: setBusy, disa
       for (const { id, index } of batch.targets.filter(target => ids.includes(target.id))) {
         const slide = slides[index];
         let background: string | undefined;
-        if (slide.finished) throw Error("finished");
+        if (slide.finished || slide.frame?.cover) throw Error("finished");
         if (slide.photo) {
           const form = new FormData();
           const blob = await (await fetch(slide.photo)).blob();

@@ -22,7 +22,8 @@ test("manual response titles follow their row and survive opening praise sync", 
   song.title = "결단찬양";
   song.body = "Manual response";
   draft.sections[0].rows.reverse();
-  const plan = reconcileBulletinWorship(draft, {}, { musicTitles: ["Opening", "설교 후 찬양: Other"] });
+  const { emptyResponseSong } = loadTsModule("../src/lib/worship-music.ts");
+  const plan = reconcileBulletinWorship(draft, {}, { musicTitles: ["Opening", emptyResponseSong().title + "Other"] });
   assert.equal(validBulletinContent(plan.content), true);
   assert.equal(praise(plan.content).body, "Opening");
   assert.equal(responseSongRow(plan.content).body, "Manual response");

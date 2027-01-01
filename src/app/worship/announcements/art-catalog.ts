@@ -16,6 +16,28 @@ function print(id: number, group: number, theme: Theme, name: string, subject: s
   return { id, group, theme, name, subject, caption, face, color, x, y, width, size, mark, shade };
 }
 
+export const coverSeries = [
+  ["그래픽", "Graphic"], ["입체 오브제", "Objects"], ["옵아트", "Optical"],
+  ["빛과 공간", "Light"], ["포토 콜라주", "Photo zine"],
+] as const;
+const accents = {
+  lime:"#D4FF31", red:"#E82A1B", blue:"#1825D2", ice:"#93D9FF", wine:"#9B1537",
+  ink:"#141413", pink:"#FFD3EF", orange:"#FF703C", cream:"#FFF6DF", mint:"#A5FFD0", peach:"#FFBD92",
+};
+
+function cover(id: number, group: number, theme: Theme, name: string, subject: string, caption: string,
+  face: TextBlock["face"], color: string, accent: keyof typeof accents,
+  anchor: "l" | "r" | "c" | "t" | "b", style: "press" | "script" | "folio" | "spine" | "index" | "label" | "split",
+  width: number) {
+  const mark = style === "script" || style === "folio" ? "italic" : "rule";
+  const x = anchor === "l" ? 6 : anchor === "r" ? 94 - width/2 : 50;
+  const y = anchor === "b" ? 72 : anchor === "t" ? 28 : 48;
+  return { ...print(id,group,theme,name,subject,caption,face,color,x,y,width,94,mark),
+    cover: { anchor, style, accent: accents[accent] } };
+}
+
+export type Cover = ReturnType<typeof cover>;
+
 export const catalog = [
   // Welcome
   print(1, 0, "sky", "첫 파도", "주일예배에 오신 여러분을 환영합니다", "Welcome", "serif", "#102348", 50, 33, 75, 79, "italic"),
@@ -125,6 +147,57 @@ export const catalog = [
   print(98, 6, "table", "식탁", "새가족 만찬", "At the table", "brush", "#FFF7E5", 51, 52, 55, 116, "italic"),
   print(99, 5, "giving", "두 손", "사랑의 헌금", "Giving", "serif", "#123683", 69, 48, 49, 90, "italic"),
   print(100, 6, "notice", "안내의 물결", "이번 주 안내", "NEWAVE NEWS", "bold", "#102348", 50, 44, 72, 97, "rule"),
+  // Five editorial collections of ten, ordered by stable artwork number.
+  cover(101, 0, "sky", "프리즘 선데이", "뉴웨이브 주일예배", "SUNDAY", "bold", "#FFF7E5", "lime", "l", "press", 39),
+  cover(102, 4, "group", "조각 모임", "새로운 순, 첫 만남", "TOGETHER", "dohy", "#151516", "red", "r", "index", 49),
+  cover(103, 3, "recruit", "주파수", "찬양팀 모집", "WORSHIP", "bold", "#FFF7E5", "lime", "t", "split", 83),
+  cover(104, 0, "desk", "링크", "반가워요!", "Welcome home", "jalnan", "#172596", "blue", "c", "script", 52),
+  cover(105, 1, "dawn", "한 줄기 빛", "수요 기도회", "Prayer night", "serif", "#FFF7E5", "ice", "l", "script", 45),
+  cover(106, 1, "dawn", "잔광", "특별 새벽 기도회", "At dawn", "gowun", "#5F1428", "wine", "t", "script", 74),
+  cover(107, 4, "trip", "굴절", "겨울 수련회", "RETREAT", "bold", "#FFF7E5", "ice", "r", "press", 44),
+  cover(108, 2, "course", "열린 아치", "제자양육 안내", "Discipleship", "serif", "#142B81", "blue", "l", "folio", 44),
+  cover(109, 3, "recruit", "별표", "예배운영팀 모집", "JOIN US", "dohy", "#141415", "ink", "r", "label", 45),
+  cover(110, 2, "scripture", "인용 부호", "이달의 말씀", "The Word", "serif", "#FFD9E9", "pink", "c", "folio", 56),
+  cover(111, 6, "notice", "앞으로", "예배 장소 변경", "THIS WAY", "bold", "#110F0C", "ink", "t", "split", 82),
+  cover(112, 5, "night", "실버 루프", "연합예배", "UNITED", "bold", "#102348", "blue", "l", "spine", 43),
+  cover(113, 4, "trip", "앰버 플래시", "겨울 수련회", "RETREAT", "bold", "#FFF7E5", "orange", "l", "press", 44),
+  cover(114, 4, "group", "맞물림", "순모임 안내", "Together", "jalnan", "#381554", "red", "r", "script", 42),
+  cover(115, 2, "scripture", "종이 파동", "성경 통독 챌린지", "THE WORD", "bold", "#10225D", "blue", "t", "split", 83),
+  cover(116, 5, "giving", "실버 하트", "사랑의 헌금", "With love", "serif", "#5C1029", "wine", "l", "script", 43),
+  cover(117, 5, "night", "블루 글라스", "세례·입교 신청", "BAPTISM", "bold", "#FFF7E5", "ice", "r", "spine", 44),
+  cover(118, 4, "group", "오비트", "뉴웨이브 클럽", "CLUBS", "dohy", "#FFF7E5", "lime", "b", "split", 82),
+  cover(119, 6, "birthday", "퍼지 팝", "생일을 축하해요!", "Make a wish", "round", "#2E153A", "wine", "l", "script", 42),
+  cover(120, 2, "course", "균형", "일대일 제자양육", "ONE TO ONE", "bold", "#FFF7E5", "cream", "r", "index", 43),
+  cover(121, 3, "mission", "글로벌 궤도", "단기선교 모집", "GO", "bold", "#18191C", "red", "l", "press", 44),
+  cover(122, 1, "dawn", "공명", "연합 기도회", "In prayer", "serif", "#FFF7E5", "mint", "c", "folio", 56),
+  cover(123, 4, "group", "체커보드", "순 대항전", "GAME DAY", "dohy", "#111D4C", "blue", "r", "label", 43),
+  cover(124, 3, "recruit", "리듬 컷", "악기팀 모집", "PLAY", "bold", "#301626", "wine", "t", "split", 80),
+  cover(125, 5, "night", "핑크 노이즈", "찬양의 밤", "PRAISE", "bold", "#FFF7E5", "pink", "l", "press", 42),
+  cover(126, 3, "recruit", "위브", "함께 섬겨요", "SERVE", "dohy", "#141415", "red", "r", "spine", 42),
+  cover(127, 1, "dawn", "선셋 스트라이프", "월간 토요 기도회", "MORNING", "bold", "#FFF7E5", "orange", "b", "split", 84),
+  cover(128, 0, "desk", "라임 블룸", "새가족 만찬", "Come dine", "jalnan", "#FFF7E5", "lime", "l", "script", 43),
+  cover(129, 2, "scripture", "괄호 안의 말", "말씀 나눔", "The Word", "serif", "#132454", "blue", "c", "script", 55),
+  cover(130, 6, "notice", "노선도", "예배 시간 안내", "SUNDAY", "bold", "#FFF7E5", "lime", "r", "index", 43),
+  cover(131, 5, "night", "빛의 문", "부활주일 예배", "He is risen", "serif", "#FFF7E5", "peach", "l", "script", 44),
+  cover(132, 1, "dawn", "그늘의 십자가", "고난주간 기도회", "Holy Week", "gowun", "#342417", "wine", "r", "folio", 43),
+  cover(133, 5, "night", "푸른 수평선", "세례식 안내", "BAPTISM", "bold", "#FFF7E5", "ice", "t", "index", 76),
+  cover(134, 6, "letter", "하얀 주름", "감사합니다", "With gratitude", "serif", "#341C20", "red", "l", "script", 42),
+  cover(135, 5, "night", "루비 플레어", "성탄 연합예배", "Christmas", "serif", "#FFF7E5", "peach", "r", "script", 42),
+  cover(136, 1, "dawn", "블루 아워", "수요 기도회", "Wednesday", "gowun", "#FFF7E5", "ice", "c", "folio", 55),
+  cover(137, 2, "course", "기둥과 간격", "양육강좌 신청", "GROW", "bold", "#381A12", "wine", "b", "split", 82),
+  cover(138, 0, "flowers", "나선 계단", "새가족 수료식", "New beginnings", "serif", "#FFF7E5", "cream", "l", "folio", 41),
+  cover(139, 2, "scripture", "둥근 창", "오늘의 말씀", "Daily bread", "gowun", "#1E2941", "wine", "r", "script", 42),
+  cover(140, 5, "night", "새벽의 궤적", "송구영신예배", "WORSHIP", "bold", "#FFF7E5", "peach", "t", "split", 82),
+  cover(141, 4, "group", "스피드 트랙", "러닝 모임", "RUN", "bold", "#102348", "blue", "l", "press", 42),
+  cover(142, 0, "sky", "종이 비둘기", "주일예배 환영", "Welcome", "serif", "#FFF7E5", "lime", "r", "script", 42),
+  cover(143, 3, "recruit", "핸즈 업", "봉사자 모집", "JOIN US", "dohy", "#141415", "blue", "t", "split", 84),
+  cover(144, 5, "night", "바이닐", "찬양 집회", "LIVE", "bold", "#FFF7E5", "orange", "l", "press", 44),
+  cover(145, 3, "recruit", "렌즈 클럽", "예배운영팀 모집", "CREW", "bold", "#171120", "wine", "r", "label", 43),
+  cover(146, 1, "dawn", "손끝", "중보기도 요청", "Pray together", "serif", "#151515", "ink", "c", "script", 54),
+  cover(147, 3, "recruit", "브라스", "찬양팀 오디션", "AUDITION", "dohy", "#FFF7E5", "orange", "b", "split", 82),
+  cover(148, 6, "notice", "마이크 체크", "공동체 소식", "NEWS", "bold", "#181419", "ink", "l", "label", 41),
+  cover(149, 4, "trip", "산의 기록", "뉴웨이브 MT", "GETAWAY", "bold", "#19191C", "red", "r", "spine", 43),
+  cover(150, 4, "trip", "크롬 웨이브", "여름 수련회", "SUMMER", "bold", "#142451", "blue", "t", "split", 84),
 ] as const;
 
 export type Artwork = (typeof catalog)[number];
@@ -132,8 +205,8 @@ export function getArt(id?: number) {
   return validArtId(id) ? catalog[id - 1] : undefined;
 }
 
-export function artKey(art: Artwork) {
-  if (art.id <= 84) return "collection/" + art.id;
+export function artKey(art: Artwork, resolution: "light" | "hd" = "light") {
+  if (art.id <= 84 || art.id > 100) return (resolution === "hd" ? "hd/" : "collection/") + art.id;
   return art.theme === "notice" ? undefined : "print/" + art.theme;
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { newUuid } from "@/lib/browser-compat";
 import { useId, useRef, useState, useTransition, type KeyboardEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/components/language-provider";
@@ -55,7 +56,7 @@ export function PrayerRequestChannels({ personal, canReadInbox }: { personal: Re
       field.setCustomValidity(field.value.trim() ? "" : t("pastoralPrayerRequired"));
       if (!field.reportValidity()) return;
     }
-    const id = requestId.current ??= crypto.randomUUID();
+    const id = requestId.current ??= newUuid();
     const message = messageField.value.trim();
     const input = named ? { id, named: true, name: nameInput.current?.value.trim(), message } : { id, named: false, message };
     startTransition(async () => {
@@ -91,6 +92,7 @@ export function PrayerRequestChannels({ personal, canReadInbox }: { personal: Re
     <div id={`${id}-team`} role="tabpanel" aria-labelledby={`${id}-team-tab`} hidden={channel !== "team"}>
       <div className={styles.panel}>
         <div className={styles.panelIntro}>
+          <dl className={styles.recipient}><dt>{t("pastoralPrayerRecipient")}</dt><dd>{t("pastoralPrayerTeam")}</dd></dl>
           <p className={styles.lead}>{t("pastoralPrayerTeamIntro")}</p>
         </div>
         <div className={styles.details}>

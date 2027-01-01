@@ -1,5 +1,7 @@
 "use client";
 
+import { MediaImage } from "./media-image";
+
 import { useId, useRef, useState } from "react";
 import { BookOpen, ChevronLeft, ChevronRight, ExternalLink, FileText, Music2, X, ZoomIn, ZoomOut } from "lucide-react";
 import { prayerEntryLinks, type PrayerEntry } from "@/lib/prayer-meetings";
@@ -17,9 +19,7 @@ export function PrayerEntryLinks({ entry }: { entry: PrayerEntry }) {
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(0);
   const [zoom, setZoom] = useState(100);
-  const [failed, setFailed] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  function move(index: number) { setPage(index); setZoom(100); setFailed(false); setLoaded(false); }
+  function move(index: number) { setPage(index); setZoom(100); }
   function close() { dialog.current?.close(); setOpen(false); }
   if (!links.length) return null;
   return <div className="prayer-entry-links">
@@ -31,6 +31,7 @@ export function PrayerEntryLinks({ entry }: { entry: PrayerEntry }) {
       const text = lyrics ? t("prayerLyrics") : label === "성경 말씀" ? t("prayerScripture")
         : label === "악보" ? t("prayerScore") : label === "악보 원문 (네이버 블로그)" ? t("prayerBlogScore")
         : label === "악보 원문" ? t("prayerScoreSource") : label === "악보 PDF (원문)" ? t("prayerPdfScore")
+        : label === "악보 원문 · 2쪽" ? t("prayerScoreSourcePageTwo") : label === "악보 PDF · 5쪽" ? t("prayerScorePdfPageFive")
         : label === "악보 구매·이용 안내" ? t("prayerScorePurchase")
         : label || (bible ? `${bible.label} · ${t("prayerScripture")}` : `${t("prayerLink")}${links.length > 1 ? ` ${index + 1}` : ""}`);
       return <a key={url} className="prayer-source-link" href={url} target="_blank" rel="noopener noreferrer">
@@ -52,12 +53,9 @@ export function PrayerEntryLinks({ entry }: { entry: PrayerEntry }) {
             <button className="prayer-icon-button" type="button" title={t("prayerZoomIn")} aria-label={t("prayerZoomIn")} disabled={zoom === 250} onClick={() => setZoom(zoom + 25)}><ZoomIn size={18} /></button>
           </div>
           <div className="prayer-score-stage" key={page}>
-            {open && !failed ? <>
-              {!loaded ? <p role="status">{t("prayerLoadingScore")}</p> : null}
-              {/* Direct image embedding avoids attachment navigation and arbitrary server-side proxy requests. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={pages[page]} alt={`${entry.detail || t("prayerScore")} ${page + 1} / ${pages.length}`} referrerPolicy="no-referrer" style={{ width: `${zoom}%` }} onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />
-            </> : failed ? <p role="alert">{t("prayerImageError")}</p> : null}
+            {open && <MediaImage src={pages[page]} eager zoom={zoom}
+              alt={`${entry.detail || t("prayerScore")} ${page + 1} / ${pages.length}`}
+              loadingLabel={t("prayerLoadingScore")} error={t("prayerImageError")} />}
           </div>
         </div>
       </dialog>

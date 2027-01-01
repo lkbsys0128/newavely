@@ -1,6 +1,10 @@
+"use client";
+import { useLanguage } from "@/components/language-provider";
+
 export default function Loading() {
+  const { t } = useLanguage();
   return (
-    <main className="main-content page-loading" aria-busy="true" aria-label="페이지를 불러오는 중">
+    <main className="main-content page-loading" aria-busy="true" aria-label={t("uiLoading")}>
       <section className="panel loading-panel">
         <div className="loading-topline" />
         <div className="loading-title" />

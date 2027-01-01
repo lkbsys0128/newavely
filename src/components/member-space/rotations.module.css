@@ -206,7 +206,12 @@
   outline: none;
 }
 /* Non-Monday rosters keep their single-day labels. */
-.month span {
+.month > [data-week="false"][data-turn="true"] {
+  min-width: 0;
+  overflow: visible;
+}
+.month > [data-week="false"] > span { flex-shrink: 0; }
+.month > [data-turn] > span {
   width: max-content;
   max-width: 270%;
   font-size: .8125rem;
