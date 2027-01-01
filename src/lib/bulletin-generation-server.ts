@@ -133,22 +133,43 @@ export async function proposeSlideCopy(input: {title:string; body:string; lines:
   return schema.parse(response.raw);
 }
 
-// Design-only endpoint. Its caller supplies a closed, non-textual brief.
-export async function proposeStudioDesign(input: import("../app/worship/announcements/design-ideas").DesignBrief) {
-  const schema = z.object({
+type DesignBrief = import("../app/worship/announcements/design-ideas").DesignBrief;
+
+function designSchema(input:DesignBrief) {
+  return z.object({
     scene:z.enum(input.sceneOptions),
     palette:z.enum(["original","butter","rose","cobalt","pine"]),
     font:z.enum(["italic","poster"]), size:z.number().int().min(75).max(100),overlap:z.number().int().min(0).max(65),
     graphic:z.literal(input.graphicOptions.map(a=>a.id)),
     editorial:z.literal(input.editorialOptions.map(a=>a.id)), pick:z.enum(["A","B","C"]),
   }).strict();
-  const result=await structuredResponse(credentials(),"newave_design",schema,input,1400,[
+}
+
+const artDirection = [
     "Art direct three distinct 16:9 contemporary Korean young adult church announcement slides.",
     "A: pick one scene from sceneOptions. Set its display type, size 75–100 and overlap 0–65 (integers).",
     "B: select a bold graphicOptions id. C: select a different quiet editorialOptions id. Vary alignment and typography.",
     "Choose the best A/B/C as pick. Prefer wide layouts for schedules. Prioritize readable names, QR and times.",
     "Welcome: cobalt or butter. Retreats: pine. Thanks: rose with italic. Let the requested mood take priority.",
     "Use only the supplied options. Never create text, image URLs, or symbols.",
-  ].join("\n"),35000);
+].join("\n");
+
+export async function proposeStudioDesign(input:DesignBrief) {
+  const schema=designSchema(input);
+  const result=await structuredResponse(credentials(),"newave_design",schema,input,1400,artDirection,35000);
   return schema.parse(result.raw);
+}
+
+// A single constrained response per edition. Slot keys bind the artwork allowlist
+// to the correct row, regardless of the order in which the model returns keys.
+export async function proposeStudioWeek(inputs:DesignBrief[]) {
+  if(!inputs.length || inputs.length>50)throw Error("invalid_count");
+  const slots=inputs.map((brief,i)=>({id:"ad"+(i+1),brief}));
+  const schema=z.object(Object.fromEntries(slots.map(({id,brief})=>[id,designSchema(brief)]))).strict();
+  const output=await structuredResponse(credentials(),"newave_week",schema,slots,1400+inputs.length*155,
+    artDirection+"\nDesign each slot independently from its own options, in worship order. "+
+    "Coordinate the entire magazine issue. Vary consecutive picks, scenes, colors and type. "+
+    "Prioritize legibility, clear transitions from opening to closing, and avoid repeating artwork when alternatives exist.");
+  const plans=schema.parse(output.raw);
+  return slots.map(({id})=>plans[id]);
 }
