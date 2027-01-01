@@ -908,6 +908,37 @@ async function checkKeyboardReturn(page) {
   }
 }
 
+async function checkGroupPrayerRefresh(page) {
+  const endpoint = base + "/api/member-space";
+  let groupName = "Group A";
+  let member = "First";
+  const handler = route => {
+    const { op } = route.request().postDataJSON();
+    if (op === "sessions") return route.fulfill({ json: { groupName, items: [], groupMembers: [{ name: member }] } });
+    if (op === "group_prayers") return route.fulfill({ json: { groupName, scope: groupName, items: [] } });
+    return route.abort();
+  };
+  await page.route(endpoint, handler);
+  try {
+    await visit(page, "/design-preview?view=member-space&edit=community&state=group", ".mx-group-members");
+    const invite = page.getByRole("button", { name: /우리 순을 위한 기도|Pray for our group/ });
+    const board = page.locator("main .mx-group-prayers");
+    const refresh = page.locator("main > button").filter({ hasText: /^(새로고침|Refresh)$/ });
+    await board.locator("summary").click();
+    for (const [group, name] of [["Group A", "Second"], ["Group A", "Third"], ["Group B", "Fourth"]]) {
+      groupName = group;
+      member = name;
+      await refresh.click();
+      await page.locator(".mx-group-members").getByText(member, { exact: true }).waitFor();
+      assert.equal(await invite.count(), 1);
+      assert.equal(await board.count(), 1);
+      assert.equal(await board.evaluate(el => el.open), groupName === "Group A");
+    }
+  } finally {
+    await page.unroute(endpoint, handler);
+  }
+}
+
 async function checkMemberNotes(page, mobile) {
   const calls = [];
   await page.route(base + "/api/member-space", async route => {
@@ -1284,6 +1315,7 @@ await withRoutingServer(async () => {
         await checkPlannerRates(page);
         await checkAttendanceDeleteVisibility(page);
         await checkAttendanceByMember(page);
+        await checkGroupPrayerRefresh(page);
         await checkMemberNotes(page, mobile);
         await checkMemberCards(page);
         if (mobile) {
