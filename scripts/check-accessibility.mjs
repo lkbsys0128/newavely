@@ -27,6 +27,7 @@ const routes = [
     "sermons", "attendance", "permissions", "feedback", "audit", "group-years", "members",
     "new-family", "groups", "calendar", "member-rates", "visits", "member-bulletin",
     "prayer-usage", "unregistered", "role-views", "year-practice"].map(view => "/design-preview?view=" + view),
+  "/week-preview?day=thu", "/week-preview?day=fri",
   "/worship/preview", "/worship/preview?cue=1&first=1", "/worship/preview/announcements",
   "/worship/preview?task=script&view=editor", "/worship/preview?team=music&view=team",
 ];
@@ -49,6 +50,33 @@ async function checkNamedContent(page, path, issues) {
 }
 
 // A scrollable child or a fixed action can clip content without overflowing the document.
+async function openPostcardStarter(page, theme) {
+  // Keep the fixture offline. Only an explicit copy can reach this stub.
+  await page.evaluate(() => {
+    const copies = [];
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+      writeText: async text => { copies.push(text); },
+      copies,
+    } });
+  });
+  await page.locator('button[data-postcard="' + theme + '"]').click();
+  const dialog = page.locator("main dialog[open]");
+  if (theme === "greeting") await dialog.locator("input").fill("Name field");
+  const field = dialog.locator("textarea");
+  await field.fill("My draft");
+  await dialog.locator("[data-starter]").first().click();
+  if (await field.inputValue() !== "My draft") throw new Error("Preview replaced the draft");
+  await dialog.locator("[data-apply-starter]").click();
+  const body = await field.inputValue();
+  if (!body.startsWith("My draft\n") || !body.slice("My draft\n".length).trim()) throw new Error("Starter was not appended");
+  await field.fill(body + "!");
+  await dialog.locator("[data-copy-note]").click();
+  const copies = await page.evaluate(() => navigator.clipboard.copies);
+  if (copies.length !== 1 || copies[0] !== body + "!") throw new Error("Expected one copy of the edited body only");
+  await dialog.locator("[data-starter]").last().click();
+  await dialog.locator("[data-apply-starter]").waitFor({ state: "visible" });
+}
+
 async function checkLargeTextLayout(browser) {
   const page = await browser.newPage({ colorScheme: theme, reducedMotion: "reduce" });
   await setAuditTheme(page);
@@ -395,6 +423,8 @@ try {
       // The server-rendered title is visible before its client controls are ready.
       const titleHelp = page.locator('main h1 button[aria-controls="page-help"]');
       if (await titleHelp.count()) await titleHelp.and(page.locator(":enabled")).first().waitFor({ state: "attached" });
+      if (path === "/week-preview?day=thu") await openPostcardStarter(page, "greeting");
+      if (path === "/week-preview?day=fri") await openPostcardStarter(page, "thanks");
       await page.evaluate(() => document.fonts.ready);
       await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
       const result = await page.evaluate(async () => {
