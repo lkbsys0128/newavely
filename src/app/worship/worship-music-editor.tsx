@@ -9,7 +9,7 @@ import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import type { Task } from "@/lib/weekly-worship";
 import {
-  copyResponseSong, emptyWorshipSong, isResponseSong, responseTitleLimit, retainSegues, withoutSegue, worshipMusicLink,
+  copyResponseSong, emptyResponseSong, emptyWorshipSong, isResponseSong, responseTitleLimit, retainSegues, withoutSegue, worshipMusicLink,
   worshipSongLimit, worshipSongTitle, worshipTitleLimit, type WorshipMusicPlan, type WorshipSong,
 } from "@/lib/worship-music";
 import { splitWorshipFlow, worshipPartTone } from "@/lib/worship-song-flow";
@@ -62,6 +62,7 @@ function SongTitleField({ index, title, onChange }: { index: number; title: stri
   return <label className={prefix ? css.responseTitle : undefined}>
     {index + 1}. {t(prefix ? "worshipMusicPostSermon" : "worshipMusicSong")}
     <input required pattern=".*\S.*" value={name} maxLength={worshipTitleLimit - prefix.length}
+      autoFocus={!!prefix && !name} placeholder={prefix ? t("worshipMusicSong") : undefined}
       onChange={event => onChange(prefix + event.target.value)} />
   </label>;
 }
@@ -147,17 +148,18 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
 
   function chooseResponse(id: string) {
     const source = candidates.find(row => row.id === id);
-    if (!source || full) return;
-    const copy = copyResponseSong(source.song);
-    if (!copy) {
+    if ((!source && id !== "new-response") || full) return;
+    const song = source ? copyResponseSong(source.song) : emptyResponseSong();
+    if (!song) {
       setResponseNotice(t("worshipResponseLong").replace("{count}", String(responseTitleLimit)));
       return;
     }
-    if (response && !window.confirm(t("worshipResponseReplace").replace("{title}", worshipSongTitle(response.song.title)))) return;
-    const next = { id: newUuid(), song: copy };
+    if (response && !window.confirm(t(source ? "worshipResponseReplace" : "worshipResponseReplaceNew")
+      .replace("{title}", () => worshipSongTitle(response.song.title) || t("worshipMusicUntitled")))) return;
+    const next = { id: newUuid(), song };
     setRows(current => retainSegues(current, [...current.filter(row => row.id !== response?.id), next]));
     if (response && openPart?.songId === response.id) setOpenPart(undefined);
-    setResponseNotice(t("worshipResponseCopied").replace("{title}", worshipSongTitle(copy.title)));
+    setResponseNotice(source ? t("worshipResponseCopied").replace("{title}", () => worshipSongTitle(song.title)) : "");
     onChange(true, true);
   }
 
@@ -303,9 +305,10 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
         </ol>
         <div className={css.addSongs}>
           <button type="button" className={`secondary-button ${css.textButton}`} disabled={rows.length >= worshipSongLimit} onClick={() => appendSong(emptyWorshipSong())}><Plus size={15} aria-hidden />{t("worshipMusicAdd")}</button>
-          <select value="" aria-label={t("worshipMusicPostSermon")} disabled={!candidates.length || full}
+          <select value="" aria-label={t("worshipMusicPostSermon")} disabled={full}
             onChange={event => chooseResponse(event.target.value)}>
             <option value="" disabled>{t(response ? "worshipResponseChange" : "worshipResponsePick")}</option>
+            <option value="new-response">{t("worshipResponseNew")}</option>
             {candidates.map(({ id, song, index }) => <option key={id} value={id}>
               {index + 1}. {song.title.trim()}{song.key.trim() && ` (${song.key.trim()})`}
             </option>)}

@@ -19,6 +19,10 @@ export function emptyWorshipSong(): WorshipSong {
   return { title: "", key: "", flow: "", scoreUrl: "", referenceUrl: "" };
 }
 
+export function emptyResponseSong(): WorshipSong {
+  return { ...emptyWorshipSong(), title: responsePrefix };
+}
+
 export function worshipMusicLink(value: string) {
   if (!/^https:\/\/[A-Za-z0-9][A-Za-z0-9.-]*(?:[/?#].*)?$/.test(value) || /[\s\\]/.test(value)) return "";
   try {
