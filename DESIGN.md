@@ -598,3 +598,10 @@ Sections 1-16 preserve the adopted source guide. This section records how it map
 Use `npm run typecheck`, `npm test`, scoped ESLint (or `npm run lint:changed` after commit), and `npm run build`. `test/quiet-wave.test.mjs` checks date boundaries, public-only projection, empty/error states, signatures and document ownership. `test/christmas-theme.test.mjs` retains seasonal timing, settings, assets, motion and contrast coverage.
 
 Visual checks must include public home, bulletin, prayer, groups, members, attendance, calendar, profile, sermons and dashboard. Test ko/en, light/dark, season on/off, small landscape, reduced motion, menu overlays, editor focus, end-of-document clearance and zoom. Authenticated fixtures are not proof of live account or database behavior. Do not claim field Core Web Vitals or complete WCAG compliance from local checks.
+
+### Work completion and recovery (P7)
+
+- 저장 중에는 실제 작업 상태만 표시하며 저장 결과를 확인하지 못한 경우 성공 또는 실패를 단정하지 않는다. 작성 내용은 메모리에 유지하고 자동 쓰기 재시도를 하지 않는다.
+- AI 단계는 서버가 보고한 진행 상태를 사용한다. 단계가 알려지지 않았으면 확인 중으로 표시하며 상태 창을 닫아도 현재 단계는 보인다.
+- 오류 복구는 일시적 읽기 실패와 권한 오류를 구분한다. 편집 항목 삭제의 실행 취소는 마지막 삭제 항목만 복원하며 이후에 변경한 나머지 내용은 유지한다.
+- 대화상자 주요 동작은 마지막에 배치하고 모바일에서는 줄바꿈한다. 기존 삭제 확인, 권한, 버전 검증 및 게시 경계는 변경하지 않는다.
