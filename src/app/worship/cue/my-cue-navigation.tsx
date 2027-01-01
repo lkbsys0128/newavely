@@ -64,7 +64,10 @@ export function MyCueNavigation({ items }: { items: ReturnType<typeof worshipCue
       aria-label={t("cueJumpTo").replace("{item}", title)}>
       <LocateFixed size={18} aria-hidden />
       <span aria-live="polite" aria-atomic="true">
-        <small>{t("cueMine")} {index + 1} / {items.length} · {formatClockTime(current.start, locale, "cue")}</small>
+        <small>
+          <span>{t("cueMine")} {index + 1} / {items.length}</span>
+          <time dateTime={current.start}>{formatClockTime(current.start, locale, "cue")}</time>
+        </small>
         <strong>{title}</strong>
       </span>
     </button>

@@ -30,3 +30,20 @@ test("language selection is server initialized and accessible", () => {
   assert.match(provider, /SameSite=Lax/);
   assert.match(provider, /removeEventListener\("storage"/);
 });
+
+test("English interface labels preserve all placeholders and keep Hangul in content only", () => {
+  const { interfaceKo, interfaceEn, actionNotice } = loadTsModule("../src/lib/interface-messages.ts");
+  const { memberCategory } = loadTsModule("../src/lib/member-interface.ts");
+  const placeholders = value => (value.match(/\{\w+\}/g) ?? []).sort();
+  for (const [key, value] of Object.entries(interfaceEn)) {
+    assert.doesNotMatch(value, /[가-힣]/, key);
+    assert.deepEqual(placeholders(value), placeholders(interfaceKo[key]), key);
+    assert.equal(translate("en", key), value);
+    assert.equal(translate("ko", key), interfaceKo[key]);
+  }
+  const english = key => translate("en", key);
+  assert.equal(memberCategory("찬양팀", english), "Worship team");
+  assert.equal(memberCategory("예시 사역팀", english), "예시 사역팀");
+  assert.equal(actionNotice("교적 연결 요청을 승인했습니다.", english), "Link request approved.");
+  assert.equal(actionNotice("김예시 · 메모", english), "김예시 · 메모");
+});

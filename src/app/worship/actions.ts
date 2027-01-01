@@ -54,7 +54,7 @@ export async function worshipAction(input: z.input<typeof request>): Promise<
     if (sync!==undefined || checkAds || slide) {
       const {data:week,error}=await supabase.rpc("worship_week",{p_day:day});
       if (error?.message==="week_locked" || (early && week && !week.nextOpen)) return {error:"wwLocked"};
-      if (error || !week?.editor) return {error:"wwForbidden"};
+      if (error || !(week?.editor || (slide && week?.editableSteps?.includes(slide)))) return {error:"wwForbidden"};
       if (publishing && (!week.canImport || !adsConfirmed(week))) return {error:"wwCheckAds"};
       if (slide && worshipSlideFile(week, slide) !== "wwSlideFileUploaded") return {error:"wwSlideFileRequired"};
       if (sync!==undefined) {

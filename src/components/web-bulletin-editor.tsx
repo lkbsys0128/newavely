@@ -1,5 +1,9 @@
 "use client";
 
+import { useUnsavedDraftGuard } from "./use-unsaved-draft-guard";
+
+import { actionNotice } from "@/lib/interface-messages";
+
 import { cloneBulletinData } from "@/lib/browser-compat";
 import { TitleHelp } from "@/components/page-help-button";
 import { useEffect, useState, useTransition } from "react";
@@ -35,6 +39,7 @@ import { WebBulletinDocument } from "./web-bulletin";
 import editorStyles from "./bulletin-editor.module.css";
 import { EditorSectionNav } from "./editor-section-nav";
 import { TabTransition } from "./tab-transition";
+import { EditorFeedback } from "./editor-feedback";
 
 export function WebBulletinEditor({ manager = true, publishable = manager, sync = manager, sermons = manager, bulletin, today, currentSunday = upcomingSunday(today), copy = false, onClose, links = [], linksError = "" }: { manager?: boolean; publishable?: boolean; sync?: boolean; sermons?: boolean; bulletin: Bulletin | null; today: string; currentSunday?: string; copy?: boolean; onClose: () => void; links?: PublicLink[]; linksError?: string }) {
   const { t, locale } = useLanguage();
@@ -64,13 +69,16 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
   const [message, setMessage] = useState(copy && (bulletin?.draft_content || bulletin?.content)?.sections[1].rows
     .some(row => isSheetAnnouncement(row) && row.url) ? t("bulletinCopyLinks") : "");
+  const [saveError, setSaveError] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [saving, startTransition] = useTransition();
+  const [savePending, setSavePending] = useState(false);
   const creating = copy || !bulletin;
   const [roster, setRoster] = useState<PrayerRoster | null>();
   const [initialDate] = useState(date);
   const [modified, setModified] = useState(false);
   const pending = saving || (creating && roster === undefined);
+  useUnsavedDraftGuard(modified || generating || saving, t("bulletinEditorCloseConfirm"));
   const canEditPrayer = isSunday(date) && date >= currentSunday && date <= shiftWeek(currentSunday, 1);
   useEffect(() => {
     if (!creating) return;
@@ -92,17 +100,24 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
   };
   const save = (publish: boolean, goToPrayer = false) => startTransition(async () => {
     if (generating) return;
+    setSaveError(false);
+    setMessage("");
     if (content.sections.some((section, si) => section.rows.some(row => {
       const slot = prayerSlot(si, row);
       return slot && !originalSlots.has(row.id) && !(slot === "next" && roster?.names.length && row.person);
-    }))) { setMessage(t("prayerEditTitle")); return; }
-    if (content.sections[1].rows.some(row => row.announcementPriority === "deadline" && !validAnnouncementDate(row.deadlineDate))) { setMessage(t("bulletinDeadlineRequired")); return; }
-    const result = await saveWebBulletin({ title, date, content, version: copy ? 0 : bulletin?.version ?? 0, publish });
-    if (result.ok && publish) window.dispatchEvent(new Event("newavely:inbox"));
-    setMessage(result.message);
-    if (result.ok) { onClose(); router.push(goToPrayer ? prayerHref(date) : `/bulletin?date=${date}`); router.refresh(); }
+    }))) { setSaveError(true); setMessage(t("prayerEditTitle")); return; }
+    if (content.sections[1].rows.some(row => row.announcementPriority === "deadline" && !validAnnouncementDate(row.deadlineDate))) { setSaveError(true); setMessage(t("bulletinDeadlineRequired")); return; }
+    setSavePending(true);
+    try {
+      const result = await saveWebBulletin({ title, date, content, version: copy ? 0 : bulletin?.version ?? 0, publish });
+      setSaveError(!result.ok);
+      if (result.ok && publish) window.dispatchEvent(new Event("newavely:inbox"));
+      setMessage(result.message);
+      if (result.ok) { onClose(); router.push(goToPrayer ? prayerHref(date) : `/bulletin?date=${date}`); router.refresh(); }
+    } catch { setSaveError(true); setMessage(t("uiSaveUnconfirmed")); }
+    finally { setSavePending(false); }
   });
-  const prayerLink = canEditPrayer && <PrayerPrepLink day={date} onNavigate={event => {
+  const prayerLink = canEditPrayer && <PrayerPrepLink day={date} saveBeforeNavigate onNavigate={event => {
     if (!pending && !generating && !modified && !creating) return;
     event.preventDefault();
     if (!pending && !generating && confirm(t("prayerLeave"))) save(false, true);
@@ -112,19 +127,19 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
       <button type="button" aria-label={t(preview ? "edit" : "bulletinEditorPreview")} title={t(preview ? "edit" : "bulletinEditorPreview")} aria-pressed={preview} onClick={() => setPreview(!preview)}>{preview ? <Pencil size={19} /> : <Eye size={19} />}</button>
       <button type="button" aria-label={t("close")} title={t("close")} disabled={pending} onClick={() => { if (confirm(t("bulletinEditorCloseConfirm"))) onClose(); }}><X size={20} /></button></div></header>
     {!preview ? <p className={editorStyles.notice} lang={locale}>{t("bulletinEditorDraftNotice")}</p> : null}
-    {message ? <p role="status">{message}</p> : null}
+    <EditorFeedback pending={savePending} message={actionNotice(message, t)} tone={saveError ? "error" : "info"} />
     {preview ? <WebBulletinDocument title={title} date={date} content={content} links={links} linksError={linksError} /> : <fieldset className={`management-form web-bulletin-fields ${editorStyles.fields}`} disabled={pending}>
       <EditorSectionNav label={t("bulletinEditorSections")} value={String(activeSection)} onChange={value => setActiveSection(Number(value))} disabled={pending}
         sections={sectionLabels.map((label, index) => ({ id: String(index - 1), label, count: index > 0 ? content.sections[index - 1].rows.length : undefined }))} />
       <TabTransition active={String(activeSection)} ids={sectionLabels.map((_, index) => String(index - 1))} onChange={value => setActiveSection(Number(value))} disabled={pending || generating} spaced>
       <div className={editorStyles.sectionHeader}><h2>{sectionLabels[activeSection + 1]}</h2><div className={editorStyles.languages} role="group" aria-label={t("bulletinEditLanguage")}>
-        <button type="button" aria-pressed={!editingEnglish} onClick={() => setEditingEnglish(false)}>한글</button><span aria-hidden="true">/</span>
+        <button type="button" aria-pressed={!editingEnglish} onClick={() => setEditingEnglish(false)}>{t("uiKorean")}</button><span aria-hidden="true">/</span>
         <button type="button" aria-pressed={editingEnglish} onClick={() => setEditingEnglish(true)}>English</button>
       </div></div>
       {editingEnglish ? <BulletinEnglishEditor content={content} title={title} section={activeSection} links={links} update={update} /> : <>
       <section className="web-bulletin-edit-section" hidden={activeSection !== -1}>
-      <div className="bulletin-upload-fields"><label>주보 제목<input value={title} maxLength={120} onChange={e => { setModified(true); setTitle(e.target.value); }} /></label>
-        <label>날짜<input type="date" value={date} disabled={generating} readOnly={Boolean(bulletin) && !copy} onChange={e => { setModified(true); const day = e.target.value;
+      <div className="bulletin-upload-fields"><label>{t("uiBulletinTitle")}<input value={title} maxLength={120} onChange={e => { setModified(true); setTitle(e.target.value); }} /></label>
+        <label>{t("uiDate")}<input type="date" value={date} disabled={generating} readOnly={Boolean(bulletin) && !copy} onChange={e => { setModified(true); const day = e.target.value;
           setContent(old => {
             const next = roster?.names.length ? applyPrayerRoster(old, day, roster, date) : cloneBulletinData(old);
             if (day && day.slice(0, 4) !== date.slice(0, 4)) {
@@ -169,12 +184,12 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
               return true;
             } catch { return false; }
           }} />}
-        <div className="bulletin-heading"><h3>{section.title} <small>{section.rows.length}개 항목</small></h3><label className="web-bulletin-toggle"><input type="checkbox" checked={section.visible} onChange={e => update(next => { next.sections[si].visible = e.target.checked; })} />주보에 표시</label></div>
+        <div className="bulletin-heading"><h3>{sectionLabels[si + 1]} <small>{section.rows.length}{t("uiFields")}</small></h3><label className="web-bulletin-toggle"><input type="checkbox" checked={section.visible} onChange={e => update(next => { next.sections[si].visible = e.target.checked; })} />{t("uiShowBulletin")}</label></div>
         {sync && section.title === "광고" ? <BulletinAnnouncementSync ai={manager} disabled={pending} date={date} onBusy={setGenerating}
           draft={{ rows: section.rows, dates: content.sections[3].rows }} onApply={({ rows, dates }) => {
           update(next => { next.sections[si].rows = rows; next.sections[3].rows = dates; });
         }} /> : null}
-        {section.rows.length === 0 ? <p className="web-bulletin-empty">등록된 항목이 없습니다.</p> : null}
+        {section.rows.length === 0 ? <p className="web-bulletin-empty">{t("uiEmptyItems")}</p> : null}
         <DndContext id={`bulletin-section-${si}`} sensors={sensors} collisionDetection={closestCenter} onDragEnd={({ active, over }) => {
           if (pending || !over || active.id === over.id) return;
           update(next => {
@@ -192,21 +207,21 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
           const duplicate = slot && section.rows.some((other, index) => index !== ri && prayerSlot(si, other) === slot);
           return <BulletinSortableRow key={row.id} id={row.id} index={ri} title={row.title} person={row.person} disabled={pending} open={expandedRow === row.id} onToggle={() => setExpandedRow(expandedRow === row.id ? null : row.id)}>
           <div className="web-bulletin-row-fields">
-          <div className="web-bulletin-row-tools"><span>{ri + 1}</span><button type="button" className="prayer-icon-button" title="위로" disabled={pending || ri === 0} onClick={() => update(next => { const rows = next.sections[si].rows; [rows[ri - 1], rows[ri]] = [rows[ri], rows[ri - 1]]; })}><ArrowUp size={16} /></button>
-            <button type="button" className="prayer-icon-button" title="아래로" disabled={pending || ri === section.rows.length - 1} onClick={() => update(next => { const rows = next.sections[si].rows; [rows[ri + 1], rows[ri]] = [rows[ri], rows[ri + 1]]; })}><ArrowDown size={16} /></button>
-            {(!managed || duplicate) && <button type="button" className="prayer-icon-button" title="항목 삭제" onClick={() => { if (confirm("이 항목을 삭제할까요?")) update(next => { next.sections[si].rows.splice(ri, 1); }); }}><Trash2 size={16} /></button>}</div>
+          <div className="web-bulletin-row-tools"><span>{ri + 1}</span><button type="button" className="prayer-icon-button" title={t("uiUp")} disabled={pending || ri === 0} onClick={() => update(next => { const rows = next.sections[si].rows; [rows[ri - 1], rows[ri]] = [rows[ri], rows[ri - 1]]; })}><ArrowUp size={16} /></button>
+            <button type="button" className="prayer-icon-button" title={t("uiDown")} disabled={pending || ri === section.rows.length - 1} onClick={() => update(next => { const rows = next.sections[si].rows; [rows[ri + 1], rows[ri]] = [rows[ri], rows[ri + 1]]; })}><ArrowDown size={16} /></button>
+            {(!managed || duplicate) && <button type="button" className="prayer-icon-button" title={t("uiRemoveItem")} onClick={() => { if (confirm(t("uiConfirmItem"))) update(next => { next.sections[si].rows.splice(ri, 1); }); }}><Trash2 size={16} /></button>}</div>
           {managed ? <div className={editorStyles.prayer}>
             <span>{row.title} · {row.person || (slot === "next" && row.body) || t("dutyEmpty")}</span>
             {prayerLink}
-          </div> : <div className="bulletin-upload-fields"><label>{si === 4 ? "직책" : "항목 / 제목"}<input value={row.title} maxLength={120} onChange={e => update(next => { next.sections[si].rows[ri].title = e.target.value; })} /></label>
-            {slot ? prayerLink : <label>{si === 4 ? "이름" : si === 3 ? "장소" : "담당자"}<input value={row.person} maxLength={120} onChange={e => update(next => { next.sections[si].rows[ri].person = e.target.value; })} /></label>}</div>}
+          </div> : <div className="bulletin-upload-fields"><label>{si === 4 ? t("uiPosition") : t("uiItemTitle")}<input value={row.title} maxLength={120} onChange={e => update(next => { next.sections[si].rows[ri].title = e.target.value; })} /></label>
+            {slot ? prayerLink : <label>{si === 4 ? "이름" : si === 3 ? t("uiLocation") : "담당자"}<input value={row.person} maxLength={120} onChange={e => update(next => { next.sections[si].rows[ri].person = e.target.value; })} /></label>}</div>}
           {section.title === "광고" ? <div className="bulletin-upload-fields">
             <label>{t("bulletinAnnouncementPriority")}<select value={row.announcementPriority ?? "normal"} onChange={e => update(next => { next.sections[si].rows[ri].announcementPriority = e.target.value as "normal" | "important" | "deadline"; })}>
               <option value="normal">{t("bulletinPriorityNormal")}</option><option value="important">{t("bulletinPriorityImportant")}</option><option value="deadline">{t("bulletinPriorityDeadline")}</option>
             </select></label>
             {row.announcementPriority === "deadline" ? <label>{t("bulletinDeadlineDate")}<input type="date" required min="2000-01-01" max="2099-12-31" value={row.deadlineDate ?? ""} onChange={e => update(next => { next.sections[si].rows[ri].deadlineDate = e.target.value; })} /></label> : null}
           </div> : null}
-          {si !== 4 && slot !== "next" ? <><label>{si === 0 && isResponseSongRow(row) ? t("bulletinResponseSongTitle") : si === 3 ? "날짜 · 시간 / 내용" : "내용"}<textarea rows={si === 0 ? 2 : 4} value={row.body} maxLength={10000} onChange={e => update(next => { next.sections[si].rows[ri].body = e.target.value; })} /></label>
+          {si !== 4 && slot !== "next" ? <><label>{si === 0 && isResponseSongRow(row) ? t("bulletinResponseSongTitle") : si === 3 ? t("uiTimeContent") : t("uiContent")}<textarea rows={si === 0 ? 2 : 4} value={row.body} maxLength={10000} onChange={e => update(next => { next.sections[si].rows[ri].body = e.target.value; })} /></label>
             {si === 3 && expandedRow === row.id ? <div className="bulletin-upload-fields">
               <label>{t("sermonScheduleDate")}<input type="date" value={row.schedule?.date ?? ""} onChange={e => update(next => { const item = next.sections[si].rows[ri]; if (!e.target.value) { delete item.schedule; return; } item.schedule = { date: e.target.value, time: item.schedule?.time ?? "", allDay: item.schedule?.allDay ?? false, sourceId: item.schedule?.sourceId ?? "" }; })} /></label>
               <BulletinTimeField label={t("sermonTime")} optional disabled={!row.schedule || row.schedule.allDay}
@@ -228,8 +243,8 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
               </div>
             </details> : null}
             {si === 0 ? <label className="web-bulletin-toggle"><input type="checkbox" checked={row.standing} onChange={e => update(next => { next.sections[si].rows[ri].standing = e.target.checked; })} />{t("bulletinStand")}</label> : null}
-            <details className="web-bulletin-attachments"><summary>{si === 0 || si === 2 ? "성경 말씀 · 링크 · 이미지" : "링크 · 이미지"}</summary><div className="web-bulletin-extra">
-              {(si === 0 || si === 2) ? <PrayerBiblePicker label={`${section.title} ${ri + 1}`} disabled={pending} sourceUrl={row.url} onSelect={url => update(next => { next.sections[si].rows[ri].url = url; })} /> : null}
+            <details className="web-bulletin-attachments"><summary>{si === 0 || si === 2 ? t("uiScripture") : t("uiMedia")}</summary><div className="web-bulletin-extra">
+              {(si === 0 || si === 2) ? <PrayerBiblePicker label={`${sectionLabels[si + 1]} ${ri + 1}`} disabled={pending} sourceUrl={row.url} onSelect={url => update(next => { next.sections[si].rows[ri].url = url; })} /> : null}
               <label>{t("bulletinCalendarLink")}<input type="url" value={row.url} maxLength={2000} onChange={e => {
                 const url = e.target.value;
                 update(next => {
@@ -244,20 +259,20 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
                 if (customPoster(item)) item.image = "";
                 delete item.poster;
               })}><X size={16} />{locale === "ko" ? "지정한 포스터 서식 해제" : "Remove poster design"}</button>}
-              <label>이미지 주소 (HTTPS)<input type="url" value={row.image} maxLength={2000} onChange={e => update(next => { next.sections[si].rows[ri].image = e.target.value; })} /></label>
-              {manager && <label>이미지 업로드 · JPEG / PNG · 3MB<input type="file" accept="image/jpeg,image/png" onChange={e => {
+              <label>{t("uiImageUrl")}<input type="url" value={row.image} maxLength={2000} onChange={e => update(next => { next.sections[si].rows[ri].image = e.target.value; })} /></label>
+              {manager && <label>{t("uiUpload")}<input type="file" accept="image/jpeg,image/png" onChange={e => {
                 const file = e.target.files?.[0]; if (!file) return;
                 const form = new FormData(); form.set("image", file);
-                startTransition(async () => { const result = await uploadBulletinAsset(form); setMessage(result.message);
+                startTransition(async () => { const result = await uploadBulletinAsset(form); setSaveError(!result.url); setMessage(result.message);
                   if (result.url) update(next => { const target = next.sections[si].rows.find(item => item.id === row.id); if (target) target.image = result.url!; }); });
               }} /></label>}
-              {row.image ? <button type="button" className="secondary-button" onClick={() => update(next => { next.sections[si].rows[ri].image = ""; })}><X size={16} />이미지 제거</button> : null}
+              {row.image ? <button type="button" className="secondary-button" onClick={() => update(next => { next.sections[si].rows[ri].image = ""; })}><X size={16} />{t("uiRemoveImage")}</button> : null}
             </div></details></> : null}
           </div>
         </BulletinSortableRow>; })}
         </SortableContext>
         </DndContext>
-        <button type="button" className="secondary-button web-bulletin-add" disabled={pending || section.rows.length >= 50} onClick={() => { const row = newBulletinRow(); update(next => { next.sections[si].rows.push(row); }); setExpandedRow(row.id); }}><Plus size={16} />항목 추가</button>
+        <button type="button" className="secondary-button web-bulletin-add" disabled={pending || section.rows.length >= 50} onClick={() => { const row = newBulletinRow(); update(next => { next.sections[si].rows.push(row); }); setExpandedRow(row.id); }}><Plus size={16} />{t("uiAddItem")}</button>
       </section>)}
     </>}
       </TabTransition>

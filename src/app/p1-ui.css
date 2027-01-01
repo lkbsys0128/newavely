@@ -21,6 +21,7 @@
 .p1-prayer-row .prayer-row-summary { grid-column:2; grid-row:1; min-height:48px; min-width:0; display:flex; justify-content:space-between; gap:8px; align-items:center; background:transparent; border:0; color:var(--ink); padding:6px; text-align:start; font:inherit; }
 .prayer-row-summary > span:first-child { min-width:0; display:grid; gap:3px; }
 .prayer-row-summary small { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; max-width:100%; color:var(--muted); font-size:var(--ui-meta-size); }
+.prayer-row-summary .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .prayer-row-summary svg { flex:none; color:var(--accent); }
 .p1-prayer-row[data-expanded=true] .prayer-row-summary svg { transform:rotate(180deg); }
 .p1-prayer-row .prayer-row-tools { grid-column:3; grid-row:1; padding:0; }
@@ -56,3 +57,16 @@
   }
 }
 :root[data-keyboard] .main-content .prayer-editor .prayer-save-bar { position:static; }
+
+.new-family-stage-hint { display:none; }
+@media (max-width:600px) {
+  .p1-new-family-controls .new-family-filter-panel { padding-bottom:0; }
+  .new-family-stage-hint {
+    display:flex;
+    align-items:center;
+    gap:6px;
+    color:var(--muted);
+    font-size:var(--ui-meta-size);
+    line-height:1.55;
+  }
+}

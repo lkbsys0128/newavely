@@ -6,7 +6,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { syncBulletinWorshipDraft } from "@/lib/bulletin-worship-sync-server";
 import { isSunday } from "@/lib/weekly-worship";
-import { worshipMusicLink, worshipSongLimit, type WorshipMusicPlan } from "@/lib/worship-music";
+import { worshipMusicLink, worshipSongLimit, worshipSongTitle, worshipTitleLimit, type WorshipMusicPlan } from "@/lib/worship-music";
 import { worshipFlowLimit, worshipPartLyricsLimit, worshipPartLyricsTextLimit } from "@/lib/worship-song-flow";
 
 const link = z.string().trim().max(2000).refine(value => !value || Boolean(worshipMusicLink(value)));
@@ -21,14 +21,15 @@ const planInput = z.object({
   ready: z.boolean(),
   memo: z.string().trim().max(1000),
   songs: z.array(z.object({
-    title: z.string().trim().min(1).max(120),
+    title: z.string().trim().min(1).max(worshipTitleLimit).refine(title => !!worshipSongTitle(title).trim()),
     key: z.string().trim().max(12),
     flow: z.string().trim().max(worshipFlowLimit),
     scoreUrl: link,
     referenceUrl: link,
     partLyrics: partLyrics.optional(),
+    segue: z.literal(true).optional(),
   }).strict()).max(worshipSongLimit),
-}).strict().refine(plan => !plan.ready || plan.songs.length > 0);
+}).strict().refine(plan => (!plan.ready || plan.songs.length > 0) && !plan.songs.at(-1)?.segue);
 
 type MusicResult = {
   plan: WorshipMusicPlan;

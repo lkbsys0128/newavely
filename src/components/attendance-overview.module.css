@@ -14,7 +14,7 @@
 .sectionHeading h2, .dialogHeader h2 { margin: 0; font-size: var(--section-title-size); font-weight: var(--font-weight-ui); }
 .sectionHeading > span, .followupFacts { color: var(--muted); font-size: .82rem; }
 
-.memberName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.memberName { min-width: 0; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.35; }
 .noteIcon { flex: 0 0 auto; color: var(--link, var(--accent)); }
 .rosterHeading {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px;
@@ -22,13 +22,15 @@
 }
 .rosterHeading strong { color: var(--ink); font-weight: var(--font-weight-ui); }
 .roster :global(.snapshot-member-row) { border-bottom: 1px solid var(--line); }
-.roster :global(.snapshot-member-row) > :is(button, a) {
+.roster :global(.snapshot-member-row) :is(button, a) {
   min-height: 44px; border: 0; border-radius: 0; padding-inline: 4px;
 }
-.roster :global(.snapshot-member-row > .snapshot-member-name) { background: transparent; gap: 4px; box-shadow: none; }
+.roster :global(.snapshot-member-row > .snapshot-member-name) {
+  min-width: 0; background: transparent; gap: 6px; box-shadow: none;
+}
 .roster :global(.snapshot-member-row > .snapshot-member-name:hover) { background: var(--interaction-hover); }
-.roster :global(.snapshot-member-row > .snapshot-status) { border-radius: var(--radius-control); }
-.roster :global(.snapshot-member-row > .snapshot-status.absent) { background: var(--surface); color: var(--muted); }
+.roster :global(.snapshot-member-row .snapshot-status) { border-radius: var(--radius-control); }
+.roster :global(.snapshot-member-row .snapshot-status.absent) { background: var(--surface); color: var(--muted); }
 .roster :global(.snapshot-grid-head) { padding-inline: 2px; white-space: normal; }
 .statusButton { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; }
 .statusButton svg { flex: 0 0 auto; }
@@ -270,13 +272,31 @@
     flex: 1 0 min-content;
     overflow-wrap: normal;
   }
-  .roster:lang(en) :global(.group-attendance-snapshot-grid.combined-events .snapshot-grid-row) {
-    grid-template-columns: minmax(0, 1fr) repeat(2, minmax(4.2rem, .72fr)) minmax(3rem, .55fr);
-  }
 }
+
+.statusColumns { display: contents; }
 @media (max-width: 760px) {
-  .roster :global(.group-attendance-snapshot-grid.combined-events .snapshot-grid-row) {
-    grid-template-columns: minmax(0,1fr) minmax(44px,.58fr) repeat(2,minmax(44px,.67fr));
+  /* Wrap the controls together only when the full name and note need their own line.
+     Keep the same columns under the header on both kinds of row. */
+  .roster :global(.snapshot-grid-row) {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 3px;
+  }
+  .roster :global(.snapshot-member-name) { flex: 1 1 max-content; max-width: 100%; }
+  .statusColumns {
+    margin-inline-start: auto;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(44px, 1fr);
+    column-gap: 3px;
+    flex: 0 0 34%;
+  }
+  .roster :global(.two-events) .statusColumns { flex-basis: 50%; }
+  .roster :global(.combined-events) .statusColumns { flex-basis: 66%; }
+  .roster:lang(en) :global(.combined-events) .statusColumns {
+    flex-basis: max(67%, 10.9rem);
+    grid-template-columns: 1fr 1.15fr .8fr;
   }
   .roster :global(.snapshot-status) { font-size: .71rem; white-space: normal; line-height: 1.15; }
   .roster .statusButton { flex-direction: column; gap: 3px; overflow-wrap: anywhere; }
@@ -314,3 +334,17 @@
 }
 
 .statusButton[data-participation-optional="true"] { color: var(--muted); background: var(--surface); }
+
+
+@media (max-width: 760px) {
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .sessionList button {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .sessionList time { white-space: nowrap; }
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .sessionList span {
+    grid-column: 1; grid-row: 2; text-align: start;
+  }
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .sessionList svg {
+    grid-column: 2; grid-row: 1 / span 2;
+  }
+}

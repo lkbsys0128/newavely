@@ -27,11 +27,15 @@ export async function checkLegacyPlanner(page, profile) {
   await applyLegacyLayout(page);
 
   async function checkRows(rows) {
+    await rows.first().waitFor({ state: "visible" });
     const broken = await rows.evaluateAll(elements => elements.filter(row => {
       const box = row.getBoundingClientRect();
       return box.left < -1 || box.right > document.documentElement.clientWidth + 1 ||
         box.width < 220 || box.height < 43.9 || row.scrollWidth > row.clientWidth + 1;
-    }).map(row => row.innerText));
+    }).map(row => {
+      const { left, right, width, height } = row.getBoundingClientRect();
+      return { text: row.innerText, left, right, width, height, overflow: row.scrollWidth - row.clientWidth };
+    }));
     assert.ok(await rows.count(), "Planner rows missing");
     assert.deepEqual(broken, [], "Cramped or overflowing planner rows");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
@@ -57,7 +61,11 @@ export async function checkLegacyPlanner(page, profile) {
   await candidate.tap({ position: { x: 18, y: 20 } });
   const chosen = page.locator(".editor-save-bar button[aria-pressed]:visible");
   await chosen.tap();
+  await page.locator('.editor-save-bar button[aria-pressed="true"]:visible').waitFor();
   await size(600, 250);
+  // The picker changes padding during rotation, even with reduced motion.
+  await page.waitForFunction(() => !document.getAnimations().some(animation =>
+    animation instanceof CSSTransition && animation.playState === "running"));
   assert.ok(await chosen.isVisible());
   await checkRows(candidate);
   await profile(candidate.locator(member), { id: "042abc" });

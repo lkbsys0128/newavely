@@ -7,7 +7,8 @@ const tabs = new Map([
 ]);
 
 export function bulletinTabFromHash(hash: string) {
-  if (hash === "#notes") return "말씀노트";
+  if (hash === "#notes" || hash === "#apply") return "말씀노트";
+  if (hash === "#songs") return "예배 순서";
   if (hash.startsWith("#news?")) return "광고";
   for (const [title, fragment] of tabs) if (fragment === hash) return title;
   return "";

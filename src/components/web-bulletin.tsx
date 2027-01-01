@@ -1,17 +1,21 @@
 "use client";
 
+import { authoredLanguage } from "@/lib/content-language";
+import { actionNotice } from "@/lib/interface-messages";
+
 import { MediaImage } from "./media-image";
 import { MemberNames } from "@/components/member-name";
 import { TitleHelp } from "@/components/page-help-button";
 import { BulletinNotes } from "./member-space/notes";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { applicationQuestions } from "@/lib/sermon-applications";
+import { bulletinApplications, bulletinSongs, hasBulletinSongs } from "@/lib/bulletin-week";
+import { BulletinSongList } from "./bulletin-song-list";
+import weekStyles from "./bulletin-week.module.css";
 import { bulletinTabFromHash, bulletinTabHash } from "@/lib/bulletin-tabs";
 import { ChevronLeft, ChevronRight, ChevronDown, ListOrdered, Megaphone, BookOpen, CalendarCheck, CalendarDays, Users, ExternalLink, Globe, SquarePlay, Camera, Network, HandHeart } from "lucide-react";
 import type { PublicLink } from "@/lib/public-links";
 import { bulletinLinks, bulletinLinkKind } from "@/lib/bulletin-links";
-import { PrayerPrepLink } from "./prayer-prep-link";
 import { isPrayerRow, isScriptureRow, isWorshipPraiseRow, bulletinEnglishSermonUrl, bulletinNextPrayerPerson, bulletinReaderSections, formatBulletinTime, safeBulletinUrl, type BulletinContent } from "@/lib/bulletin-content";
 import { parseBibleLink } from "@/lib/bible-links";
 import { LanguageToggle, useLanguage } from "./language-provider";
@@ -45,26 +49,54 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
   const displayTitle = translatedText(title, content.titleEn, locale);
   const englishSermonUrl = content.englishSermon?.text ? `/bulletin/sermon/${date}` : bulletinEnglishSermonUrl(content);
   const nextPrayerPerson = bulletinNextPrayerPerson(content, locale);
-  const [selected, setSelected] = useState("");
+  // BulletinPage sets sharePublished only on the current, public edition.
+  // Draft, historical and editorial readers never publish searches or open private applications.
+  const publishedWeek = mainTitle && sharePublished && !editorialPreview;
+  const article = useRef<HTMLElement>(null);
+  const [fragment, setFragment] = useState("");
+  const selected = bulletinTabFromHash(fragment);
+  const hasSongs = sections.some(section => section.title === "예배 순서" && section.rows.some(hasBulletinSongs));
   const applications = sections.find(section => section.title === "말씀노트")?.rows
-    .filter(row => row.title.trim() === "적용하기" && row.body.trim())
-    .map(row => ({ row, questions: applicationQuestions(row.body, translatedBulletinRow(row, "en").body) })) ?? [];
+    .map(row => ({ row, questions: bulletinApplications(row) }))
+    .filter(item => item.questions.length) ?? [];
   const prompts = applications.flatMap(item => item.questions);
+  const allowApplyLink = publishedWeek && typeof viewer === "object" && prompts.length > 0;
   useEffect(() => {
     function follow() {
-      setSelected(bulletinTabFromHash(location.hash));
+      const hash = location.hash;
+      setFragment(!publishedWeek && (hash === "#songs" || hash === "#apply") ? "" : hash);
     }
     follow();
     window.addEventListener("hashchange", follow);
     return () => window.removeEventListener("hashchange", follow);
-  }, []);
+  }, [publishedWeek]);
   function selectTab(title: string) {
-    setSelected(title);
+    setFragment(bulletinTabHash(title, "") ?? "");
     if (!mainTitle || editorialPreview) return;
     const fragment = bulletinTabHash(title, location.hash);
     if (fragment && fragment !== location.hash) history.replaceState(null, "", fragment);
   }
   const current = selected === "섬기는 사람들" || sections.some(section => section.title === selected) ? selected : sections[0]?.title ?? "섬기는 사람들";
+  useEffect(() => {
+    if (!publishedWeek) return;
+    const songs = fragment === "#songs" && current === "예배 순서" && hasSongs;
+    const readOnly = fragment === "#apply" && current === "말씀노트" && !allowApplyLink;
+    if (!songs && !readOnly) return;
+    const target = readOnly
+      ? article.current?.querySelector<HTMLElement>("[data-week-question]")
+      : article.current?.querySelector<HTMLElement>("details[data-week-songs]")
+        ?? article.current?.querySelector<HTMLElement>("[data-week-songs]");
+    if (!target) return;
+    if (target instanceof HTMLDetailsElement) target.open = true;
+    const frame = requestAnimationFrame(() => {
+      (target.querySelector("summary") ?? target).focus({ preventScroll: true });
+      target.scrollIntoView({ block: "start" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [allowApplyLink, current, date, fragment, hasSongs, publishedWeek]);
+  const unavailable = fragment === "#songs" && !hasSongs ? t("bulletinWeekNoSongs")
+    : fragment === "#apply" && !prompts.length ? t("bulletinWeekNoQuestions")
+    : fragment === "#apply" && !viewer ? t("bulletinWeekNoNotes") : "";
   const orderedLinks = bulletinLinks(links);
   const linkIcons = { linktree: Network, youtube: SquarePlay, instagram: Camera, website: Globe };
   const tabs = useRef<HTMLElement>(null);
@@ -82,13 +114,13 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
     tab?.focus({ preventScroll: true });
     tab?.scrollIntoView({ block: "start", inline: "nearest" });
   }
-  return <article className={`web-bulletin ${editorialPreview ? "bulletin-editorial-preview" : book.booklet}`} lang={locale}>
+  return <article ref={article} className={`web-bulletin ${editorialPreview ? "bulletin-editorial-preview" : book.booklet}`} lang={locale}>
     {editorialPreview ? <header className="bulletin-editorial-cover">
       <div className="bulletin-editorial-masthead"><span>NEWAVE</span><span>{t("bulletinSunday")}</span><div className="web-bulletin-language"><LanguageToggle /></div></div>
       <div className="bulletin-editorial-date"><time dateTime={date}>{date.replaceAll("-", ". ")}</time><span>{formatBulletinTime(content.time, locale)}</span></div>
       <p className="bulletin-editorial-kicker">{t("bulletinMessage")}</p>
-      <h2>{sermon?.body || displayTitle}</h2>
-      <p className="bulletin-editorial-scripture">{scripture?.body}{scripture?.body && sermon?.person ? <span aria-hidden="true"> · </span> : null}{sermon?.person}</p>
+      <h2 lang={authoredLanguage(sermon?.body || displayTitle)}>{sermon?.body || displayTitle}</h2>
+      <p className="bulletin-editorial-scripture"><span lang={authoredLanguage(scripture?.body)}>{scripture?.body}</span>{scripture?.body && sermon?.person ? <span aria-hidden="true"> · </span> : null}<span lang={authoredLanguage(sermon?.person)}>{sermon?.person}</span></p>
       <div className="bulletin-editorial-rule" aria-hidden="true" />
     </header> :
     <header className="web-bulletin-masthead">
@@ -96,7 +128,7 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
         <div className={`${book.cover} ${art.cover}`} data-month={date.slice(5, 7)}>
           <div className={book.imprint} lang="en"><WaveLine />The Weekly Wave</div>
           <div className="reader-title-bar">
-            <Title>{displayTitle}{mainTitle && <TitleHelp />}</Title>
+            <Title><span lang={authoredLanguage(displayTitle)}>{displayTitle}</span>{mainTitle && <TitleHelp />}</Title>
             <div className="web-bulletin-tools"><LanguageToggle />{shareAction}</div>
           </div>
           <p className="web-bulletin-date"><EditionDate date={date} inline /><span>{formatBulletinTime(content.time, locale)}</span></p>
@@ -106,14 +138,15 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
     </header>
     }
     <nav ref={tabs} className="web-bulletin-reader-nav" data-section-tabs={editorialPreview ? undefined : ""} aria-label={t("bulletinTabs")}>{navigation.map(({ title: sectionTitle, label, icon: Icon }) => <button type="button" key={sectionTitle} aria-label={label} aria-pressed={current === sectionTitle} onClick={() => selectTab(sectionTitle)}><Icon size={18} aria-hidden="true" /><span>{label}</span></button>)}</nav>
+    {publishedWeek && unavailable && <p className="meta" role="status">{unavailable}</p>}
     <TabTransition active={current} ids={navigation.map(item => item.title)} onChange={selectTab}>
     <section className="web-bulletin-section" hidden={current !== "섬기는 사람들"} aria-label={t("bulletinCommunityLinks")}>
       <h3>{t("bulletinCommunityLinks")}</h3>
-      {linksError ? <p role="status">{linksError}</p> : orderedLinks.length === 0 ? <p className="meta">{t("bulletinNoLinks")}</p> : <ul className="web-bulletin-links">{orderedLinks.map(source => {
+      {linksError ? <p role="status">{actionNotice(linksError, t)}</p> : orderedLinks.length === 0 ? <p className="meta">{t("bulletinNoLinks")}</p> : <ul className="web-bulletin-links">{orderedLinks.map(source => {
         const english = content.linksEn?.find(item => item.url === source.url);
         const link = { ...source, title: translatedText(source.title, english?.title, locale), description: translatedText(source.description ?? "", english?.description, locale) };
         const Icon = linkIcons[bulletinLinkKind(link.url)];
-        return <li key={link.id}><a href={link.url} target="_blank" rel="noopener noreferrer"><Icon className="web-bulletin-link-icon" size={22} aria-hidden="true" /><span><strong>{link.title}</strong>{link.description ? <small>{link.description}</small> : null}</span><ExternalLink size={16} aria-hidden="true" /></a></li>;
+        return <li key={link.id}><a href={link.url} target="_blank" rel="noopener noreferrer"><Icon className="web-bulletin-link-icon" size={22} aria-hidden="true" /><span><strong lang={authoredLanguage(link.title)}>{link.title}</strong>{link.description ? <small lang={authoredLanguage(link.description)}>{link.description}</small> : null}</span><ExternalLink size={16} aria-hidden="true" /></a></li>;
       })}</ul>}
     </section>
     {calendar ? <section className="web-bulletin-section" hidden={current !== "캘린더"} aria-label={t("bulletinCalendarTab")}><BulletinCalendar key={date} date={date} rows={calendarRows} sharePublished={sharePublished && !editorialPreview} /></section> : null}
@@ -150,50 +183,61 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
           ? t("bulletinReadBible")
           : bibleLink?.label ?? t(source.title === "English Sermon" ? "bulletinEnglish" : "bulletinAnnouncementDetails"));
         const questions = viewer ? applications.find(item => item.row === source)?.questions : undefined;
-        const body = !row.body ? null : section.title === "말씀노트" && source.title === "묵상하기"
+        const tracks = publishedWeek && worshipRow ? bulletinSongs(source) : [];
+        const prompt = publishedWeek && applications[0]?.row === source;
+        const body = tracks.length ? <BulletinSongList row={row} songs={tracks} />
+          : !row.body ? null : section.title === "말씀노트" && source.title === "묵상하기"
           ? <BulletinReflection key={row.body} text={row.body} notes={row.reflectionNotes} />
           : questions?.length && (locale !== "en" || row.body === source.body || questions[0].en)
           ? <ol className="mx-prompts">{questions.map(item => {
               const index = prompts.indexOf(item);
               return <li className="mx-prompt" key={index}>
-                <b>Q{index + 1}</b><span>{locale === "en" && item.en || item.question}</span>
+                <b>Q{index + 1}</b><span lang={authoredLanguage(locale === "en" && item.en || item.question)}>{locale === "en" && item.en || item.question}</span>
               </li>;
             })}</ol>
-          : <p className={isSermon && !editorialPreview ? "web-bulletin-sermon-title" : undefined}>{row.body}</p>;
-        const link = url ? <a href={url} target="_blank" rel="noopener noreferrer">{linkLabel}<ExternalLink size={14} aria-hidden="true" /></a> : null;
+          : <p lang={authoredLanguage(row.body)} className={isSermon && !editorialPreview ? "web-bulletin-sermon-title" : undefined}>{row.body}</p>;
+        const link = url && tracks.length !== 1 ? <a href={url} target="_blank" rel="noopener noreferrer">{linkLabel}<ExternalLink size={14} aria-hidden="true" /></a> : null;
         const rowTitle = <>
           {worshipRow ? <span className="web-bulletin-sequence">{String(rowIndex + 1).padStart(2, "0")}</span> : null}
-          {questions?.length ? t("mxApplyTab") : row.title}
+          <span lang={questions?.length ? undefined : authoredLanguage(row.title)}>{questions?.length ? t("mxApplyTab") : row.title}</span>
           {row.standing ? <span className="web-bulletin-standing" role="img" aria-label={t("bulletinStand")} title={t("bulletinStand")}>*</span> : null}
         </>;
-        const person = canEditPrayer && worshipRow && isPrayerRow(source)
-          ? <span className="web-bulletin-person"><PrayerPrepLink day={date} name={row.person || t("dutyEmpty")} /></span>
-          : row.person ? <span className="web-bulletin-person">{typeof viewer === "object" ? <MemberNames names={row.person} inline={worshipRow && isWorshipPraiseRow(source) && !!row.body.trim()} /> : row.person}</span> : null;
+        const prayerRow = worshipRow && isPrayerRow(source);
+        const personLabel = row.person || (prayerRow && canEditPrayer ? t("dutyEmpty") : "");
+        const person = personLabel ? <span className="web-bulletin-person" lang={authoredLanguage(personLabel)}>
+          {!prayerRow && typeof viewer === "object"
+            ? <MemberNames names={personLabel} inline={worshipRow && isWorshipPraiseRow(source) && !!row.body.trim()} />
+            : personLabel}
+        </span> : null;
         const contentBlock = body || link || image ? <div className="web-bulletin-row-content">
+          {prompt && <p className={weekStyles.prompt}>{t("bulletinWeekPrompt")}</p>}
           {inlineScripture && (body || link) ? <div className="web-bulletin-scripture">{body}{link}</div> : <>{body}{link}</>}
           {image ? <MediaImage src={image} alt={row.title} /> : null}
         </div> : null;
         if (worshipRow && isWorshipPraiseRow(source) && row.body.trim()) {
-          return <details className="web-bulletin-row web-bulletin-order web-bulletin-praise" key={`${date}-${row.id}`}>
+          return <details className={`web-bulletin-row web-bulletin-order web-bulletin-praise ${weekStyles.target}`}
+            data-week-songs={tracks.length > 0 || undefined} key={`${date}-${row.id}`}>
             <summary>
               <h4><span className="web-bulletin-praise-title">{rowTitle}<ChevronDown size={18} aria-hidden /></span>{person}</h4>
             </summary>
             {contentBlock}
           </details>;
         }
-        return <div data-emphasis={editorialPreview && (isScripture || isSermon) ? "scripture" : undefined} className={`web-bulletin-row ${worshipRow || section.title === "섬기는 사람들" ? "web-bulletin-order" : ""}`} key={row.id}>
+        return <div data-week-songs={tracks.length > 0 || undefined} data-week-question={prompt || undefined}
+          tabIndex={tracks.length || prompt ? -1 : undefined}
+          data-emphasis={editorialPreview && (isScripture || isSermon) ? "scripture" : undefined} className={`web-bulletin-row ${worshipRow || section.title === "섬기는 사람들" ? "web-bulletin-order" : ""} ${tracks.length || prompt ? weekStyles.target : ""}`} key={row.id}>
           <div className="web-bulletin-row-heading"><h4>{rowTitle}</h4>{person}</div>
           {contentBlock}
         </div>;
       })}</div>
       {section.rows.some(row => row.standing) ? <p className="web-bulletin-footnote">{t("bulletinStandNote")}</p> : null}
-      {section.title === "예배 순서" && nextPrayerPerson ? <div className="web-bulletin-next-prayer"><span lang={locale}>{t("bulletinNextPrayer")}</span><span>{typeof viewer === "object" ? <MemberNames names={nextPrayerPerson} /> : nextPrayerPerson}</span></div> : null}
+      {section.title === "예배 순서" && nextPrayerPerson ? <div className="web-bulletin-next-prayer"><span lang={locale}>{t("bulletinNextPrayer")}</span><span lang={authoredLanguage(nextPrayerPerson)}>{nextPrayerPerson}</span></div> : null}
       </>}
     </section>)}
     </TabTransition>
     {viewer && sections.some(section => section.title === "말씀노트") && (
       <BulletinNotes key={date} viewer={viewer} date={date} active={current === "말씀노트"}
-        questions={prompts} sermon={sermon?.body} />
+        allowApplyLink={allowApplyLink} questions={prompts} sermon={sermon?.body} />
     )}
     {!editorialPreview && navigation.length > 1 && <nav className={book.folio}
       aria-label={locale === "ko" ? "주보 페이지 이동" : "Bulletin pages"}>

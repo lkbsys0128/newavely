@@ -120,6 +120,7 @@ export type StatisticsSummary = {
 };
 
 export type InsightMember = {
+  age?: number;
   id: string;
   name: string;
   meta?: string;
@@ -130,6 +131,7 @@ export type BirthdayInsightMember = InsightMember & {
 };
 
 export type InsightBucket = {
+  unassigned?: boolean;
   label: string;
   members: InsightMember[];
 };
@@ -280,6 +282,7 @@ type AppPageDataOptions = {
   attendanceEventId?: string;
   page?: AppPageKind;
   memberId?: string;
+  feedbackWindow?: {filter?: "active" | "finished" | "all"; page: number};
 };
 
 export function buildDashboardMetrics(members: Member[], groups: Group[]): DashboardMetrics {
@@ -520,7 +523,7 @@ function buildGroupRosters(members: Member[], groups: Group[]): InsightBucket[] 
     .filter((member) => !member.groupId)
     .map((member) => ({ id: member.id, name: member.displayName, meta: "미배정" }));
 
-  return [...groupBuckets, { label: "미배정", members: unassignedMembers }];
+  return [...groupBuckets, { label: "미배정", unassigned: true, members: unassignedMembers }];
 }
 
 function buildMinistryRosters(members: Member[]): InsightBucket[] {
@@ -574,7 +577,8 @@ function buildAgeDistribution(members: Member[]): InsightBucket[] {
     buckets.get(label)?.push({
       id: member.id,
       name: member.displayName,
-      meta: label === "미입력" ? member.groupName || undefined : `만 ${age}세`,
+      meta: label === "미입력" ? member.groupName || undefined : undefined,
+      age: label === "미입력" ? undefined : age,
     });
   }
 
@@ -864,7 +868,7 @@ function getCustomFieldString(member: Member, key: string) {
 
 type SupportPage = "audit" | "feedback" | "new-family";
 type DashboardOptions = Omit<AppPageDataOptions, "page"> & { page?: Exclude<AppPageKind, SupportPage> };
-export function getAppPageData(options: {page: SupportPage}): Promise<AppPageData<SupportData>>;
+export function getAppPageData(options: Omit<AppPageDataOptions, "page"> & {page: SupportPage}): Promise<AppPageData<SupportData>>;
 export function getAppPageData(options?: DashboardOptions): Promise<AppPageData>;
 export async function getAppPageData(options: AppPageDataOptions = {}): Promise<AppPageData<ReadyAppPageData | SupportData>> {
   return measureServerWork(`page.${options.page ?? "dashboard"}`, () => loadAppPageData(options));
@@ -914,7 +918,7 @@ export function buildOperationsOverview({
     const worship = !shared ? buildGroupAttendanceRates(scoped, attendanceEvents.filter(event => event.title === "주일 예배")) : undefined;
     const meeting = !shared ? buildGroupAttendanceRates(scoped, attendanceEvents.filter(event => event.title === "순모임")) : undefined;
     return {
-      id: group.id, name: group.name, leaderName: group.leaderName, memberCount: counts.get(group.id) ?? 0,
+      id: group.id, name: group.name, leaderName: group.leaderName, hasLeader: Boolean(group.leaderMemberId), memberCount: counts.get(group.id) ?? 0,
       latestWorshipRate: shared ? shared.latestWorshipRate : worship?.latestRate ?? null,
       averageWorshipRate: shared ? shared.averageWorshipRate : worship?.averageRate ?? null,
       latestGroupMeetingRate: shared ? shared.latestGroupMeetingRate : meeting?.latestRate ?? null,
@@ -1008,7 +1012,7 @@ async function loadAppPageData(options: AppPageDataOptions, mode?: "home" | "ope
         showApplicants ? getGroupChoices(supabase) : [],
         showApplicants ? getNewFamilyApplicants(supabase) : [],
         page === "audit" && canManageRoles ? getAuditLogs(supabase) : undefined,
-        page === "feedback" ? getAdminFeedbackMessages(supabase, currentMember.id, canManageRoles) : [],
+        page === "feedback" ? getAdminFeedbackMessages(supabase, currentMember.id, canManageRoles, options.feedbackWindow) : [],
         canManageRoles && page !== "feedback" ? getFeedbackAlerts(supabase) : [],
         canManageRoles ? getMemberLinkRequests(supabase, currentMember.id, true) : [],
       ]);

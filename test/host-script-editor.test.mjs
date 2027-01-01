@@ -24,6 +24,36 @@ const draft = {state:"review",host,script:createScript([{phase:"start",title:"�
 const render = (component,props) => html(renderToStaticMarkup(createElement(component,props)));
 const editor = (props={}) => render(ScriptEditor,{week,draft,current:true,saved:true,clean:true,...props});
 
+test("an assigned host can edit this draft but cannot publish, run AI or restore history",()=>{
+  const initial = {...week,editor:false,canImport:false,dutySteps:["script"],editableSteps:["script"],
+    overviewTeams:[],tasks:{script:{...draft,revision:1,assignee:"",note:""}}};
+  const $ = render(WorshipBoard,{initial,current:day,task:"script"});
+  assert.equal($("button:contains('mcEdit')").length,1);
+  assert.match($("form").text(),/mcAwaitingPublication/);
+  assert.doesNotMatch($("form").text(),/mcDraftAiStatus|mcDraftOnly/);
+  assert.doesNotMatch($("body").text(),/mcHistory|mcPublish|mcWrite|mcRefreshAds/);
+  assert.equal(render(WorshipBoard,{initial:{...initial,editableSteps:[]},current:day,task:"script"})("form").length,0);
+});
+
+test("announcement approval is separate from permission to publish a saved script",()=>{
+  for (const manager of [true,false]) {
+    const limited={...week,editor:manager,editableSteps:["script"],canImport:false};
+    const saved=editor({week:limited});
+    assert.equal(saved("small:contains('mcAwaitingPublication')").length,1);
+    assert.doesNotMatch(saved("body").text(),/mcDraftAiStatus|mcDraftOnly|mcReadyToReview|mcPublish/);
+    const changed=editor({week:limited,clean:false});
+    assert.match(changed("body").text(),/mcUnsaved.*mcDraftOnly/);
+    assert.doesNotMatch(changed("body").text(),/mcAwaitingPublication|mcDraftAiStatus/);
+    const pending=editor({week:{...limited,advertisementsConfirmed:false},draft:{
+      ...draft,host:{...host,source:"draft:0:v1"}
+    }});
+    assert.match(pending("body").text(),/mcDraftAiStatus/);
+    assert.doesNotMatch(pending("body").text(),/mcAwaitingPublication|mcPublish/);
+    assert.doesNotMatch(editor({week:{...limited,basis:{script:"v2"}}})("body").text(),/mcAwaitingPublication/);
+  }
+  assert.match(editor()("body").text(),/mcReadyToReview/);
+});
+
 test("confirmed announcements open directly in the script without setup or manual fields",()=>{
   const preview=[{phase:"start",title:"모임",body:"- 이번 주 수요일 오후 7시에 만납니다"}];
   const $ = render(WorshipBoard,{initial:week,current:day,task:"script",preview});

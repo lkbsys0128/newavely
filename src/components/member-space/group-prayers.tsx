@@ -63,14 +63,16 @@ function GroupBoard({ actor, onChange, draft, setDraft }: Props & {
   const data = listing.data;
   // Reauthorize at the first expiry, using the server clock rather than the phone's date.
   const [expired, setExpired] = useState<GroupPrayers>();
+  const delay = data ? nextExpiry(data) : 0;
+  const remaining = delay - (listing.elapsedMs ?? 0);
   useEffect(() => {
-    if (!data) return;
-    const delay = nextExpiry(data);
-    if (!delay) return;
-    const timer = window.setTimeout(() => setExpired(data), delay);
+    if (!data || remaining <= 0) return;
+    const timer = window.setTimeout(() => setExpired(data), remaining);
     return () => window.clearTimeout(timer);
-  }, [data]);
-  if (!data || listing.refreshing || expired === data) return <Status error={listing.error} reload={listing.reload} />;
+  }, [data, remaining]);
+  if (!data || listing.refreshing || expired === data || (delay > 0 && remaining <= 0)) {
+    return <Status error={listing.error} reload={listing.reload} />;
+  }
   if (!data.scope) return <p>{t("mxNoGroup")}</p>;
   const scope = data.scope;
   const editor = draft?.scope === scope && (!draft.id || data.items.some(item =>

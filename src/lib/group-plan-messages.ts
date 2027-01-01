@@ -49,7 +49,7 @@ export const planEn: Record<keyof typeof planKo, string> = {
   planChoose: "Choose your leaders", planExtra: "Add leaders", planPickHint: "Each leader gets a group. You can rename the groups later.",
   planCopy: "Copy live groups", planReset: "Start over", planAll: "All", planLeaders: "Current leaders",
   planChosen: "Selected", planPreview: "New groups", planNone: "Your selection will appear here.",
-  planCreate: "Create groups ({count})", planSearch: "Search name or current group", planNoMatches: "No matching people.",
+  planCreate: "Create groups ({count})", planSearch: "Name or group", planNoMatches: "No matching people.",
   planEligibility: "Newcomers and people already leading a group in this draft are excluded.", planCancel: "Cancel",
   planSelect: "Select", planAddMembers: "Add members", planAdd: "Assign ({count})", planFromPool: "Choose one or more unassigned people.",
   planGroupTab: "Groups", planGroups: "{count} groups", planAssigned: "Placed", planUnassigned: "Unassigned", planHeld: "On hold",

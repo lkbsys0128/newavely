@@ -1,7 +1,9 @@
-import { checkMediaLoading } from "./check-media-loading.mjs";
+import { checkColdPhoto, checkMediaLoading } from "./check-media-loading.mjs";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { checkLegacyPwa } from "./check-legacy-pwa.mjs";
+import { checkP3CompactTargets } from "./check-p3-compact-targets.mjs";
 import { checkProfileNames } from "./check-profile-names.mjs";
 import { base, withRoutingServer } from "./routing-server.mjs";
 import { publicPages, spacePages, gatedPages, redirects, notFoundPages } from "./routing-cases.mjs";
@@ -38,6 +40,18 @@ async function checkDestinations(page) {
     assert.equal(await page.locator(".next-error-h1").textContent(), "404", path);
   }
   console.log("Public pages, sign-in gates, redirects and invalid routes passed");
+}
+
+async function checkBulletinImagePreview(page, lang) {
+  const expected = existsSync("public/bulletin-preview.jpeg") ? "/bulletin-preview.jpeg" : `/guide/bulletin-${lang}.webp`;
+  for (const edit of ["", "&edit=1"]) {
+    await visit(page, "/design-preview?view=bulletin" + edit, ".bulletin-document");
+    const image = page.locator('.bulletin-image[data-media="ready"] img');
+    await image.waitFor();
+    assert.ok(await image.evaluate(img => img.naturalWidth > 0));
+    assert.equal(await image.getAttribute("src"), expected);
+    assert.equal(await page.locator(".bulletin-document a").getAttribute("href"), expected);
+  }
 }
 
 async function checkReader(page, mobile) {
@@ -133,6 +147,136 @@ async function checkDock(page) {
   }
 }
 
+async function checkSharedWorshipPreview(page, mobile) {
+  const path = "/worship/preview?view=shared&first=1";
+  await visit(page, path, "main progress");
+  const dashboard = page.getByRole("heading", { name: mobile ? "예배 준비 대시보드" : "Worship prep dashboard", exact: true });
+  await dashboard.waitFor();
+  const main = page.locator("main");
+  await main.getByText(mobile ? "열람 전용" : "View only", { exact: true }).waitFor();
+  const progress = main.getByRole("progressbar");
+  assert.equal(await progress.getAttribute("max"), "7");
+  assert.equal(await progress.getAttribute("value"), "3");
+  const cue = main.getByRole("link", { name: mobile ? "예배 큐시트" : "Service cue sheet", exact: true });
+  const cuePath = await cue.getAttribute("href");
+  assert.match(cuePath, /^\/worship\/preview\?.*view=shared.*cue=1.*date=/);
+  if (mobile) {
+    const box = await cue.boundingBox();
+    assert.ok(box && box.height >= 44 && box.x >= 0 && box.x + box.width <= page.viewportSize().width,
+      "Shared dashboard cue link must be a reachable touch target");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "Shared dashboard must not overflow horizontally");
+  }
+  await cue.click();
+  await at(page, cuePath, "main #worship-cueClosing");
+  const closing = main.getByRole("heading", { name: mobile ? "예배 후 광고 및 공동체 모임" : "Closing announcements & gathering", exact: true });
+  await closing.waitFor();
+  assert.equal(await main.getByRole("button", { name: /^(큐시트 편집|Edit cue sheet|담당자별 보기 편집|Edit assignment views)$/ }).count(), 0);
+  assert.equal(await main.getByRole("link", { name: /^(지난 주일|Previous Sunday|다음 주일|Next Sunday)$/ }).count(), 0);
+  if (mobile) assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "Shared cue sheet must not overflow horizontally");
+  await main.getByRole("button", { name: mobile ? "다음 순서" : "Next cue", exact: true }).click();
+  await main.locator("li[data-selected-cue=true]").waitFor();
+  assert.equal(await main.locator("li[data-selected-cue=true]").getAttribute("id"), "worship-cuePrepare");
+  await main.getByRole("link", { name: mobile ? "전체 진행상황" : "All progress", exact: true }).click();
+  await at(page, path, "main progress");
+  console.log("Shared worship preview passed:", page.viewportSize().width, mobile ? "ko" : "en");
+}
+
+async function checkPersistentDock(page) {
+  await visit(page, "/guide", "main h1");
+  await page.addStyleTag({ content: "nextjs-portal { display: none !important }" });
+  await page.evaluate(() => {
+    const spacer = document.createElement("div");
+    spacer.style.height = "1000px";
+    spacer.setAttribute("aria-hidden", "true");
+    document.body.append(spacer);
+  });
+  const dock = page.locator(".mx-bottom");
+  for (const top of [0, 180, 360, 80]) {
+    await page.evaluate(top => window.scrollTo({ top, behavior: "instant" }), top);
+    await page.waitForFunction(top => Math.abs(scrollY - top) < 2, top);
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.ok(await dock.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return !el.hasAttribute("data-scroll-hidden") && r.top >= 0 && r.bottom <= innerHeight + 1 &&
+        [...el.querySelectorAll("a")].every(a => {
+          const rect = a.getBoundingClientRect();
+          return rect.width >= 44 && rect.height >= 44 &&
+            a.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+        });
+    }), "The dock stays reachable in both scroll directions");
+  }
+}
+
+async function checkPinnedSidebar(page) {
+  const viewport = page.viewportSize();
+  await visit(page, "/", guest);
+  await page.locator("#header-menu-button").click();
+  const panel = page.locator("#navigation-panel[open]");
+  const pin = panel.locator(".nav-pin");
+  await pin.click();
+  await page.waitForFunction(() => document.querySelector("#navigation-panel[data-pinned=true]"));
+  await panel.locator(".nav-list").waitFor();
+  assert.equal(await pin.getAttribute("aria-pressed"), "true");
+  assert.equal(await panel.getAttribute("data-pinned"), "true");
+  // Chrome may expose the new dialog attributes one frame before the
+  // ancestor :has() styles move the shell and release the fixed rail.
+  await page.waitForFunction(() => {
+    const rail = document.querySelector("#navigation-panel[open][data-pinned=true]");
+    const shell = rail?.closest(".editorial-shell");
+    return shell && shell.getBoundingClientRect().left > 0 && Math.abs(rail.getBoundingClientRect().left) <= 1;
+  }, undefined, { timeout: 3000 });
+  // Streaming can leave hidden copies of the page in the DOM. Measure the
+  // rendered page (and its actual content), rather than the first DOM match.
+  const geometry = () => {
+    const rail = document.querySelector("#navigation-panel[open][data-pinned=true]");
+    const content = [...document.querySelectorAll(".app-shell .page-transition")].find(el =>
+      el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0);
+    const main = content?.querySelector("main");
+    const shell = rail?.closest(".app-shell");
+    const measure = el => {
+      if (!el) return null;
+      const { left, right, top, width } = el.getBoundingClientRect();
+      return { left, right, top, width };
+    };
+    return { rail: measure(rail), content: measure(content), main: measure(main), shell: measure(shell),
+      viewport: document.documentElement.clientWidth, position: rail ? getComputedStyle(rail).position : null };
+  };
+  const measured = await page.evaluate(geometry);
+  assert.ok(measured.rail && measured.content && measured.shell && measured.main &&
+    measured.position === "fixed" && Math.abs(measured.rail.left) <= 1 && Math.abs(measured.rail.top) <= 1 &&
+    measured.rail.width >= 280 && measured.shell.left >= measured.rail.right - 1 &&
+    measured.content.left >= measured.rail.right - 1 && measured.main.left >= measured.rail.right - 1 &&
+    measured.main.width > measured.viewport / 2,
+  `Pin reserves space beside the page: ${JSON.stringify(measured)}`);
+  await panel.locator('a[href="/guide"]').click();
+  await at(page, "/guide", "main h1");
+  assert.equal(await panel.getAttribute("data-pinned"), "true");
+  await panel.locator('a[href="/guide"][aria-current="page"]').waitFor();
+  await page.setViewportSize({ width: 1024, height: viewport.height });
+  await page.waitForFunction(() => !document.querySelector("#navigation-panel[data-pinned=true]"));
+  if (!await panel.isVisible()) await page.locator("#header-menu-button").click();
+  const row = panel.locator(".nav-list a:visible").first();
+  assert.ok((await row.boundingBox()).height >= 44, "Tablet menu rows are touch sized");
+  await page.keyboard.press("Escape");
+  await panel.waitFor({ state: "hidden" });
+  await page.setViewportSize(viewport);
+}
+
+async function checkGroupListReturn(page) {
+  const list = "/design-preview?view=groups#group-detail";
+  const select = page.getByRole("combobox", { name: /^(순 선택|Select group)$/ });
+  await visit(page, list, 'select[aria-label]:visible');
+  await select.selectOption("group-2");
+  const link = page.locator('a[href^="/members/"][href*="from=groups"]:visible').first();
+  const href = await link.getAttribute("href");
+  await link.click();
+  await at(page, href, guest);
+  await page.goBack();
+  await at(page, list, 'select[aria-label]:visible');
+  assert.equal(await select.inputValue(), "group-2", "Back restores the selected group");
+  assert.equal(await page.locator('a[href^="/members/"][href*="from=groups"]:visible').first().getAttribute("href"), href);
+}
+
 async function checkMyCues(page) {
   const path = "/worship/preview?cue=1&ready=1&first=1&mine=host";
   await visit(page, path, "#worship-cueWelcome");
@@ -221,6 +365,35 @@ async function checkSavedRosterProposal(page, mobile) {
   await proposal.waitFor({state:"hidden"});
 }
 
+async function checkGreetingDraft(page) {
+  const path="/worship/preview?task=script&view=editor&greeting=1";
+  await visit(page,path,"main");
+  await page.getByRole("button",{name:/^(대본 수정하기|대본 편집|Edit script)$/}).first().click();
+  const raw=page.getByRole("textbox",{name:/대본 전체 직접 편집|Edit full script/});
+  const original=await raw.inputValue();
+  const generate=page.getByRole("button",{name:/인사말만 AI로|AI로 인사말만|Write greeting only with AI/});
+  await generate.click();
+  await raw.fill(original+"\n수동 시작 편집");
+  await page.locator('button[data-script-phase="end"]').click();
+  const end=await raw.inputValue();
+  await raw.fill(end+"\n수동 종료 편집");
+  const proposal=page.getByRole("dialog",{name:/회중 인사말만|Update congregation greeting only/});
+  await proposal.waitFor();
+  const lines=await proposal.locator("p[lang=ko]").allTextContents();
+  assert.equal(lines.length,2);
+  await proposal.getByRole("button",{name:/인사말 적용|Apply greeting/}).click();
+  assert.equal(await raw.inputValue(),end+"\n수동 종료 편집");
+  await page.locator('button[data-script-phase="start"]').click();
+  assert.equal(await raw.inputValue(),(original+"\n수동 시작 편집").replace(lines[0],lines[1]));
+  await generate.click();
+  await raw.fill((await raw.inputValue()).replace(lines[1],"직접 수정한 인사말"));
+  await proposal.waitFor();
+  assert.ok(await proposal.getByRole("alert").count());
+  assert.equal(await proposal.getByRole("button",{name:/인사말 적용|Apply greeting/}).isDisabled(),true);
+  await proposal.getByRole("button",{name:/^(닫기|Close)$/}).click();
+  assert.match(await raw.inputValue(),/직접 수정한 인사말/);
+}
+
 async function checkCueDraftPreview(page, mobile) {
   const path = "/worship/preview?cue=1&ready=1&first=1&assignee=1";
   await visit(page, path, "#worship-cueWelcome");
@@ -268,6 +441,53 @@ async function checkCueDraftPreview(page, mobile) {
   }
 }
 
+async function checkCompactFilters(browser) {
+  const context = await browser.newContext({
+    viewport: { width: 320, height: 568 }, reducedMotion: "reduce", serviceWorkers: "block",
+  });
+  try {
+    await context.addCookies([
+      { url: base, name: "newavely-locale", value: "en" },
+      { url: base, name: "newavely-text-size", value: "large" },
+    ]);
+    await context.route("**/*", route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
+    const page = await context.newPage();
+    const fits = async locator => assert.ok(await locator.evaluate(el =>
+      document.documentElement.scrollWidth <= document.documentElement.clientWidth &&
+      el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1));
+
+    await visit(page, "/design-preview?view=new-family", ".new-family-stage-hint");
+    assert.equal(await page.locator("main h1").innerText(), "Newcomers");
+    await fits(page.locator(".new-family-stage-hint"));
+    await page.getByRole("button", { name: "More filters" }).click();
+    await page.locator(".new-family-filter-options select").first().selectOption("archived");
+    await page.keyboard.press("Escape");
+    const archived = page.locator('[data-stage="archived"][aria-pressed="true"]');
+    await archived.waitFor();
+    assert.ok(await archived.evaluate(el => el.getBoundingClientRect().right <= el.parentElement.getBoundingClientRect().right + 1));
+
+    await visit(page, "/worship/preview/announcements?view=studio", "#approved-slides");
+    const trigger = page.getByRole("button", { name: /^Select announcement/ });
+    const picker = page.getByRole("dialog", { name: "Select announcement" });
+    await trigger.click();
+    await picker.waitFor();
+    await page.keyboard.press("Escape");
+    await picker.waitFor({ state: "hidden" });
+    assert.ok(await trigger.evaluate(el => document.activeElement === el));
+    await trigger.press("Enter");
+    const choice = picker.getByRole("button", { name: /newcomer welcome gathering/ });
+    await choice.waitFor();
+    await fits(choice);
+    await choice.click();
+    await picker.waitFor({ state: "hidden" });
+    assert.match(await trigger.innerText(), /newcomer welcome gathering/);
+    await fits(trigger);
+    assert.equal(await page.locator('#approved-slides [data-pwa-blocked="true"]').count(), 0);
+  } finally {
+    await context.close();
+  }
+}
+
 async function checkWorkspaceTabs(page) {
   for (const [view, first, last] of [
     ["calendar", "calendar-month", "calendar-list"],
@@ -277,8 +497,10 @@ async function checkWorkspaceTabs(page) {
     ["new-family", "new-family-roster", "new-family-insights"],
   ]) {
     const path = "/design-preview?view=" + view + "#";
-    const firstTab = ".page-view-tabs button:first-child";
-    const lastActive = ".page-view-tabs button:last-child[aria-pressed=true]";
+    // Streamed App Router markup can temporarily retain a hidden copy.
+    // Check only the visible navigation, and still require the correct active tab.
+    const firstTab = ".page-view-tabs:visible button:first-child:visible";
+    const lastActive = ".page-view-tabs:visible button:last-child[aria-pressed=true]:visible";
     const firstActive = firstTab + "[aria-pressed=true]";
     await visit(page, path + last, lastActive);
     const panel = page.locator(".page-view:visible").first();
@@ -293,6 +515,54 @@ async function checkWorkspaceTabs(page) {
     await page.reload();
     await at(page, path + first, firstActive);
   }
+}
+
+async function checkGraduationDraft(page) {
+  const path = "/design-preview?view=new-family&state=graduation-draft";
+  const tabs = page.locator(".page-view-tabs");
+  const grad = tabs.getByRole("button",{name:/이번달 수료자|Monthly graduates/});
+  const stats = tabs.getByRole("button",{name:/^통계$|^Statistics$/});
+  const roster = tabs.getByRole("button",{name:/전체 새가족 명단|All newcomers/});
+  await visit(page,path,".page-view-tabs");
+  assert.equal(await page.locator("#monthly-graduates-title").count(),0,"No eager graduation read");
+  await grad.click();
+  const panel = page.locator("section[aria-labelledby=monthly-graduates-title]");
+  const month = panel.locator("input[type=month]");
+  const initialMonth = await month.inputValue();
+  const add = panel.getByRole("button",{name:/^(추가|Add) 가상 새가족/});
+  const save = panel.getByRole("button",{name:/명단 저장|Save list/});
+  for (let i=0;i<3;i++) await add.first().click();
+  assert.equal(await panel.getByText(/3 명 · 저장되지 않은 변경|3 people · Unsaved changes/).count(),1);
+  await save.click();
+  await panel.getByRole("alert").waitFor();
+  await stats.click();
+  await roster.click();
+  await grad.click();
+  assert.equal(await month.inputValue(),initialMonth);
+  assert.equal(await panel.getByText(/3 명 · 저장되지 않은 변경|3 people · Unsaved changes/).count(),1);
+  await page.goBack();
+  await tabs.locator('button[aria-pressed="true"]').filter({hasText:/전체 새가족 명단|All newcomers/}).waitFor();
+  await page.goForward();
+  await panel.getByRole("alert").waitFor();
+  assert.equal(await panel.getByText(/3 명 · 저장되지 않은 변경|3 people · Unsaved changes/).count(),1);
+  await save.click();
+  await panel.getByText(/수료자 명단을 저장했습니다|Graduation list saved/).waitFor();
+  assert.equal(await panel.getAttribute("data-pwa-blocked"),"false");
+  await visit(page,"/design-preview?view=new-family&state=graduation-roster#new-family-graduates","#monthly-graduates-title");
+  const next = panel.getByRole("button",{name:/^(다음|Next)$/});
+  await next.click();
+  assert.match(await panel.getByText(/26–50 \/ 70/).textContent(),/26–50/);
+  const picked = await add.first().getAttribute("aria-label");
+  await add.first().click();
+  await panel.locator("details summary").click();
+  assert.ok(await panel.getByRole("button",{name:picked.replace(/^(추가|Add)/,lang=>lang==="Add"?"Remove":"제외")}).isVisible());
+  const status = panel.getByRole("combobox",{name:/^(상태|Status)$/});
+  await status.selectOption("archived");
+  assert.equal(await next.isDisabled(),true);
+  assert.equal(await panel.getByText(/1 명 · 저장되지 않은 변경|1 people · Unsaved changes/).count(),1);
+  page.once("dialog", dialog=>dialog.accept());
+  await panel.getByRole("button",{name:/변경 취소$|^Discard changes$/}).click();
+  assert.equal(await panel.getAttribute("data-pwa-blocked"),"false");
 }
 
 async function checkAttendanceDeleteVisibility(page) {
@@ -414,6 +684,63 @@ async function checkSlideDrag(page) {
     await page.mouse.up();
   }
   await check(17, 9);
+  assert.equal(await studio.locator('[data-pwa-blocked="true"]').count(),1);
+  await studio.getByText(/저장하지 않은 작업이 있습니다|Unsaved work/).waitFor();
+  const scenarios=page.locator('aside details:has(nav[aria-label="Preview scenarios"])');
+  await scenarios.locator("summary").click();
+  const exit=page.locator('nav[aria-label="Preview scenarios"] a[href="/worship/preview/announcements"]');
+  let warned=false;
+  page.once("dialog",async dialog=>{warned=true;await dialog.dismiss();});
+  await exit.click();
+  assert.ok(warned,"Dirty studio must warn before leaving");
+  assert.equal(await studio.locator('[data-pwa-blocked="true"]').count(),1);
+  page.once("dialog",dialog=>dialog.accept());
+  await exit.click();
+  await page.waitForURL(base+"/worship/preview/announcements");
+}
+
+async function checkBirthdayDraft(page) {
+  const path = "/worship/preview/announcements?role=editor&date=";
+  const form = page.locator("#ads-item-form");
+  const add = page.getByRole("button", { name: /생일 축하 추가|Add .* birthdays/ });
+  const after = page.locator('[aria-labelledby="ads-phase-end"] summary strong');
+  await visit(page, path + "2026-12-27", "#ads-list-title");
+  await add.click();
+  await form.getByRole("status").waitFor();
+  assert.equal(await form.locator("textarea").inputValue(), "생일자: 이새빛, 한소망, 강기쁨");
+  const schedule = form.getByText(/매월 첫째 주 예배 후|after worship on the first Sunday/);
+  await schedule.waitFor();
+  const title = form.locator("input").first();
+  for (const name of ["새가족 등록", "새가족 수료", "순모임"]) {
+    await title.fill(name);
+    assert.equal(await schedule.isVisible(), name !== "순모임");
+  }
+  await title.fill("12월 생일 축하");
+  let discardPrompt = false;
+  page.once("dialog", async prompt => {
+    discardPrompt = prompt.type() === "confirm";
+    await prompt.accept();
+  });
+  await page.getByRole("button", { name: /^(취소|Cancel)$/ }).click();
+  assert.ok(discardPrompt, "Discarding an imported birthday list should require confirmation");
+  await form.waitFor({ state: "hidden" });
+  assert.deepEqual(await after.allTextContents(), ["순모임"]);
+
+  await visit(page, path + "2027-01-03", "#ads-list-title");
+  await add.click();
+  await form.getByRole("status").waitFor();
+  assert.equal(await form.locator("input").first().inputValue(), "1월 생일 축하");
+  assert.equal(await form.locator("select").first().inputValue(), "end");
+  assert.equal(await form.locator("textarea").inputValue(), "생일자: 박하늘, 김봄");
+  await form.locator("textarea").fill("축하합니다!\n생일자: 예전명단");
+  await page.locator('button[form="ads-item-form"]').click();
+  await form.waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: /생일자 갱신|Refresh .* birthdays/ }).click();
+  await form.getByRole("status").waitFor();
+  assert.equal(await form.locator("textarea").inputValue(), "축하합니다!\n생일자: 박하늘, 김봄");
+  await page.locator('button[form="ads-item-form"]').click();
+  await form.waitFor({ state: "hidden" });
+  assert.deepEqual(await after.allTextContents(), ["1월 생일 축하"]);
 }
 
 // Hit-test both edges. A visible bounding box can still sit under the header or dock.
@@ -434,8 +761,14 @@ async function checkAnnouncementOrder(page) {
   assert.ok(await save.isDisabled());
   await panel.locator("li > button:last-child").first().click();
   assert.ok(await save.isEnabled());
+  let discardPrompt = false;
+  page.once("dialog", async prompt => {
+    discardPrompt = prompt.type() === "confirm";
+    await prompt.accept();
+  });
   await panel.getByRole("button", { name: /^(취소|Cancel)$/ }).click();
   await panel.waitFor({ state: "hidden" });
+  assert.ok(discardPrompt, "Discarding changed announcement order must be explicit");
   assert.deepEqual(await titles.allTextContents(), before);
 
   await trigger.click();
@@ -444,6 +777,9 @@ async function checkAnnouncementOrder(page) {
   // Wait for the drag sensor to measure the list and announce each target.
   const live = panel.locator("[aria-live]");
   await live.filter({ hasText: before[0] }).waitFor({ state: "attached" });
+  // dnd-kit installs its keyboard listener in a separate task after announcing pickup.
+  await panel.locator("li[data-dragging]").waitFor();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await page.keyboard.press("ArrowDown");
   await live.filter({ hasText: before[1] }).waitFor({ state: "attached" });
   await page.keyboard.press("Space");
@@ -603,6 +939,8 @@ async function checkRotation(page) {
   }
 
   try {
+    await rotate(portrait);
+    await checkColdPhoto(page, rotate, reachable);
     await rotate(portrait);
     for (const [view, trigger, panel] of [
       ["members", ".member-list-table .table-action", "#member-detail"],
@@ -778,6 +1116,64 @@ async function checkKeyboardReturn(page) {
     });
     assert.ok(await search.evaluate(el => el === document.activeElement));
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
+}
+
+async function checkGroupPrayerRefresh(page) {
+  const endpoint = base + "/api/member-space";
+  let groupName = "Group A";
+  let member = "First";
+  const handler = route => {
+    const { op } = route.request().postDataJSON();
+    if (op === "sessions") return route.fulfill({ json: { groupName, items: [], groupMembers: [{ name: member }] } });
+    if (op === "group_prayers") return route.fulfill({ json: { groupName, scope: groupName, items: [] } });
+    return route.abort();
+  };
+  await page.route(endpoint, handler);
+  try {
+    await visit(page, "/design-preview?view=member-space&edit=community&state=group", ".mx-group-members");
+    const invite = page.getByRole("button", { name: /우리 순을 위한 기도|Pray for our group/ });
+    const board = page.locator("main .mx-group-prayers");
+    const refresh = page.locator("main > button").filter({ hasText: /^(새로고침|Refresh)$/ });
+    await board.locator("summary").click();
+    for (const [group, name] of [["Group A", "Second"], ["Group A", "Third"], ["Group B", "Fourth"]]) {
+      groupName = group;
+      member = name;
+      await refresh.click();
+      await page.locator(".mx-group-members").getByText(member, { exact: true }).waitFor();
+      assert.equal(await invite.count(), 1);
+      assert.equal(await board.count(), 1);
+      assert.equal(await board.evaluate(el => el.open), groupName === "Group A");
+    }
+  } finally {
+    await page.unroute(endpoint, handler);
+  }
+}
+
+async function checkVisitHistory(page) {
+  const endpoint = base + "/api/member-space";
+  const warnings = [];
+  const onConsole = message => {
+    if (/key.*prop is being spread into JSX/i.test(message.text())) warnings.push(message.text());
+  };
+  let reads = 0;
+  const handler = route => {
+    if (route.request().postDataJSON().op !== "history") return route.abort();
+    if (++reads === 1) return route.fulfill({ json: { error: "unavailable" } });
+    return route.fulfill({ json: [{ date: "2026-12-27", title: "주일 예배", status: "present" }] });
+  };
+  page.on("console", onConsole);
+  await page.route(endpoint, handler);
+  try {
+    const retry = 'main [role="alert"] button';
+    await visit(page, "/design-preview?view=member-space&edit=attendance", retry);
+    await page.locator(retry).click();
+    await page.locator('main tbody time[datetime="2026-12-27"]').waitFor();
+    assert.equal(await page.locator("main tbody tr").count(), 1);
+    assert.deepEqual(warnings, []);
+  } finally {
+    page.off("console", onConsole);
+    await page.unroute(endpoint, handler);
   }
 }
 
@@ -1027,6 +1423,9 @@ async function checkCompactEnglish(page) {
     });
     assert.ok(fits, String(field));
   };
+  // The preceding home check freezes New Year's Eve. Attendance is rendered
+  // with the server's current Pacific date, so use the runner clock here.
+  await page.clock.setFixedTime(new Date());
   const attendance = "/design-preview?view=attendance";
   await visit(page, attendance + "&eventId=worship-0", ".attendance-check-toolbar input[aria-label]");
   await checkWidth();
@@ -1040,9 +1439,12 @@ async function checkCompactEnglish(page) {
 
   await visit(page, "/design-preview?view=public-links&state=admin", ".collection-heading button.action-icon");
   await checkWidth();
+  // Restore the seasonal fixture for setlist controls above the waterfront.
+  await page.clock.setFixedTime(new Date("2026-12-31T12:00:00Z"));
   await visit(page, "/worship/preview?team=music&view=team", "#worship-music-heading");
   await page.getByRole("button", { name: /Edit confirmed setlist/ }).click();
   await page.locator(".christmas-foreground").waitFor();
+  await checkLabel(page.getByRole("combobox", { name: "Song of Response", exact: true }));
   await page.evaluate(() => window.scrollTo({ top: 930, behavior: "instant" }));
   await checkWidth();
   const confirm = page.getByRole("button", { name: "Confirm setlist" });
@@ -1119,6 +1521,8 @@ async function checkGuestLandscapeHelp(page) {
 await withRoutingServer(async () => {
   const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, args: ["--no-sandbox", "--disable-dev-shm-usage"] } : { channel: "chrome" });
   try {
+    await checkCompactFilters(browser);
+    await checkP3CompactTargets(browser);
     await checkProfileNames(browser);
     await checkLegacyPwa(browser);
     for (const [width, lang] of [[390, "ko"], [1280, "en"]]) {
@@ -1136,18 +1540,29 @@ await withRoutingServer(async () => {
       await context.route("**/*", route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
       try {
         if (mobile) await checkDestinations(page);
+        await checkBulletinImagePreview(page, lang);
         await checkReader(page, mobile);
         await checkMediaLoading(page, mobile);
-        if (mobile) await checkDock(page);
+        if (mobile) {
+          await checkDock(page);
+          await checkPersistentDock(page);
+        } else await checkPinnedSidebar(page);
+        await checkGroupListReturn(page);
         await checkWorkspaceTabs(page);
+        await checkGraduationDraft(page);
+        await checkSharedWorshipPreview(page, mobile);
         await checkMyCues(page);
         await checkCueDraftPreview(page, mobile);
         await checkSavedRosterProposal(page, mobile);
+        await checkGreetingDraft(page);
         await checkAnnouncementOrder(page);
+        await checkBirthdayDraft(page);
         await checkSlideDrag(page);
         await checkPlannerRates(page);
         await checkAttendanceDeleteVisibility(page);
         await checkAttendanceByMember(page);
+        await checkGroupPrayerRefresh(page);
+        await checkVisitHistory(page);
         await checkMemberNotes(page, mobile);
         await checkMemberCards(page);
         if (mobile) {

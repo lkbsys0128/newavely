@@ -309,6 +309,9 @@
   padding:6px 8px;
   border-block:1px solid var(--line);
 }
+/* A wrapping cue changes the sticky bar height. Anchoring the rows below it
+   would shift scrollY and switch the active cue back at the same boundary. */
+.mineNav ~ * { overflow-anchor:none; }
 .mineNav + .legend { border-block-start:0; }
 .mineNav ~ .timeline .row { scroll-margin-top:calc(140px + env(safe-area-inset-top, 0px)); }
 .mineNav + .gaps { margin-block-start:12px; }
@@ -337,9 +340,23 @@
 }
 .mineCurrent svg { flex:none; }
 .mineCurrent span { min-inline-size:0; }
-.mineCurrent small, .mineCurrent strong { display:block; overflow:hidden; text-overflow:ellipsis; }
-.mineCurrent small { color:var(--gold); font-weight:500; font-variant-numeric:tabular-nums; }
-.mineCurrent strong { color:var(--ink); font-size:.9375rem; line-height:1.45; font-weight:var(--font-weight-ui); }
+.mineCurrent small {
+  display:flex;
+  flex-wrap:wrap;
+  gap:0 10px;
+  color:var(--gold);
+  font-weight:500;
+  font-variant-numeric:tabular-nums;
+}
+.mineCurrent strong {
+  display:block;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  color:var(--ink);
+  font-size:.9375rem;
+  line-height:1.45;
+  font-weight:var(--font-weight-ui);
+}
 @media (max-width:760px) {
   .mineNav { top:calc(var(--mobile-app-bar-height) + env(safe-area-inset-top, 0px)); }
 }

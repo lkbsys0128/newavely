@@ -1,6 +1,6 @@
 import type { Frame } from "./free-layout";
 
-export const scenes = ["friends", "lake", "dove"] as const;
+export const scenes = ["friends", "lake", "dove", "hands", "bloom", "city", "bow"] as const;
 export type Scene = typeof scenes[number];
 export const displayFaces = ["poster", "italic", "bold", "jalnan"] as const;
 export type Cover = {
@@ -15,6 +15,10 @@ export type Cover = {
 };
 
 const styles = {
+  hands: { text: "Hello", face: "poster", sky: "#ff8358", color: "#2a1433", paper: "#23132b", ink: "#fff4e5" },
+  bloom: { text: "Welcome", face: "italic", sky: "#fff0cc", color: "#8b1c22", paper: "#6b1d25", ink: "#fff7de" },
+  city: { text: "Worship", face: "italic", sky: "#182448", color: "#ffeeae", paper: "#101a32", ink: "#fff4dc" },
+  bow: { text: "Thank you", face: "italic", sky: "#ffe2df", color: "#731128", paper: "#ffe2df", ink: "#5e1224" },
   friends: { text: "Together", face: "poster", sky: "#ffe779", color: "#16161a", paper: "#ffe779", ink: "#16161a" },
   lake: { text: "GETAWAY", face: "poster", sky: "#fff6e4", color: "#074432", paper: "#063f32", ink: "#fff6e4" },
   dove: { text: "Welcome", face: "italic", sky: "#143bcb", color: "#fff9ed", paper: "#081e79", ink: "#fff9ed" },
@@ -33,7 +37,7 @@ export function coverFrame(scene: Scene, qr: boolean): Frame & { cover: Cover } 
   return {
     cover: { scene, text, face, color, sky, size: 100, overlap: 45, front: false },
     title: { x: qr ? 18 : 24, y: 82, width: qr ? 29 : 39, size: qr ? 99 : 125,
-      face: scene === "dove" ? "serif" : "bold", color: ink, centered: false },
+      face: ["dove","bow","city"].includes(scene) ? "serif" : "bold", color: ink, centered: false },
     body: { x: qr ? 56 : 71, y: 82, width: qr ? 39 : 48, size: qr ? 48 : 54,
       face: "body", color: ink, centered: false },
   };
@@ -77,7 +81,7 @@ export function paintCoverLayers(ctx: CanvasRenderingContext2D, cover: Cover, fo
     ctx.restore();
   }
   if (!cover.front) heading();
-  const y = { friends: 236, lake: 144, dove: 236 }[cover.scene];
+  const y = { friends: 236, lake: 144, dove: 236, hands: 152, bloom: 223, city: 186, bow: 277 }[cover.scene];
   ctx.drawImage(foreground,0,y,1920,640);
   if (cover.front) heading();
   ctx.restore();

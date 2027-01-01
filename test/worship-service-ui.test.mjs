@@ -23,6 +23,17 @@ function render(week = {}, props = {}) {
   })));
 }
 
+test("service editors only edit slides, individual slide duties cannot open neighboring tasks", () => {
+  const limited = {editor:false,overviewTeams:[],dutySteps:["sermonSlides"],editableSteps:["sermonSlides"]};
+  const one = render(limited, {task:"sermonSlides",canOpenAds:false});
+  assert.equal(one("form").length,1);
+  assert.equal(one("#prep-adSlides, #prep-ads, #prep-bulletin, a[href^='/worship/cue']").length,0);
+  const team = {...limited,overviewTeams:["service"],editableSteps:["sermonSlides","adSlides"]};
+  assert.equal(render(team,{task:"adSlides"})("form").length,1);
+  assert.equal(render(team,{task:"bulletin"})("form").length,0);
+  assert.equal(render(team,{task:"ads"})("form").length,0);
+});
+
 test("a managed draft opens weekly announcements directly without a false source warning", () => {
   const $ = render();
   assert.equal($("a[href='/worship/announcements?date=2027-01-03']").length, 1);
@@ -73,6 +84,8 @@ test("service progress counts only reviewed uploads and actual confirmations and
   const uploaded = render({ tasks, basis, materials: { ...pending, sermonZip: "file" } });
   assert.equal(uploaded('[role="progressbar"]').attr("aria-valuenow"), "1");
   assert.equal(uploaded('[data-complete="true"]').length, 1);
+  assert.deepEqual(uploaded('[role="progressbar"] [data-state]').map((_, el) => uploaded(el).attr("data-state")).get(),
+    ["review", "done", "todo", "todo"]);
   const approved = render({ tasks, basis, bulletin: "published", advertisementsConfirmed: true,
     materials: { managedAds: true, sermonZip: "file" } });
   assert.equal(approved('[role="progressbar"]').attr("aria-valuenow"), "3");

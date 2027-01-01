@@ -28,7 +28,7 @@ test("the on-demand member tab requires check-in access, not event management or
 
 test("empty attendance data still renders without an index or invented attendance", () => {
   const html=render(attendanceFixture({size:0,weeks:0,global:false,selected:false}));
-  assert.match(html,/아직 출석 이벤트가 없습니다/);
+  assert.match(html,/uiEmptyEvents/);
   assert.doesNotMatch(html,/NaN|Infinity/);
 });
 

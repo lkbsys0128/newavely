@@ -10,6 +10,20 @@
 .editor button:disabled { cursor: not-allowed; opacity: .5; }
 .notice { margin: 18px 0 0; font-size: 12px; color: var(--muted); line-height: 1.6; }
 .editor .fields { gap: 24px; margin: 16px 0 32px; }
+.editor .fields :global(.editor-section-nav) button { min-width: 44px; justify-content: center; }
+@media (max-width: 520px) {
+  .editor .fields :global(.editor-section-nav) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+    overflow: visible;
+  }
+  .editor .fields :global(.editor-section-nav) button {
+    flex-wrap: wrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
 .clock { grid-column: 1 / -1; border: 0; min-width: 0; margin: 0; padding: 0; }
 .clock legend { padding: 0; color: var(--muted); font-size: .82rem; font-weight: var(--font-weight-ui); }
 .clock > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 21rem; gap: 8px; margin-top: 8px; }
@@ -26,7 +40,7 @@
 .prayer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-block: 12px; }
 .prayer span { min-width: 0; overflow-wrap: anywhere; }
 .prayer a { margin-inline-start: auto; }
-.saveBar { display: flex; justify-content: space-between; gap: 16px; align-items: center; position: sticky; bottom: 0; z-index: 10; padding: 12px 0 max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface); }
+.saveBar { display: flex; justify-content: space-between; gap: 16px; align-items: center; position: sticky; bottom: var(--mobile-dock-reserve, 0px); z-index: 10; padding: 12px 0 max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface); }
 .saveBar button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 16px; font-size: 13px; border-radius: 4px; }
 .saveBar button:last-child { min-width: 104px; }
 .saveDraft { border: 0; background: transparent; color: var(--muted); cursor: pointer; }

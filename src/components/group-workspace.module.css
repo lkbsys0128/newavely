@@ -53,7 +53,7 @@
 }
 .period select {
   width: auto;
-  min-height: 40px;
+  min-height: 44px;
   color: var(--ink);
   background-color: transparent;
   border: 0;
@@ -81,7 +81,7 @@
 .track, .track > span { height: 5px; border-radius: 4px; background: var(--surface-strong); display: block; }
 .track > span { background: var(--accent); }
 .rate + .rate .track > span { background: var(--accent-3); }
-.tools a { gap: 6px; min-height: 40px; font-size: 14px; font-weight: var(--font-weight-ui); }
+.tools a { gap: 6px; min-width: 44px; min-height: 44px; font-size: 14px; font-weight: var(--font-weight-ui); }
 .workspace :global(.group-roster-controls) { margin-top: 10px; }
 .workspace :global(.group-roster-controls select) { padding-inline-end: 36px; }
 .columns, .person {

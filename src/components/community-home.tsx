@@ -12,6 +12,10 @@ import { MinistryWidgets, useHomeWidgets, WidgetSettings } from "@/components/ho
 import { useLanguage } from "@/components/language-provider";
 import { MemberStatusBoard } from "@/components/member-status-board";
 import { HomeScreenInstallGuide } from "@/components/member-space/navigation";
+import { HomeRecommendation } from "./home-recommendation";
+import { DailyPostcard } from "./postcards/daily-postcard";
+import { homeRecommendation, type RecommendationSource } from "@/lib/home-recommendation";
+import { dailyPostcard } from "@/lib/daily-postcard";
 import { WeeklyWave } from "./weekly-wave";
 import art from "./bulletin-art.module.css";
 import { WaveLine } from "@/components/wave-line";
@@ -28,10 +32,12 @@ function subscribeToSeattleDate(onChange: () => void) {
 }
 
 export function CommunityHome({
-  today: initialDate, edition, editionState, events, announcements, notes, birthdays, showCommunity, widgets, bulletinHref = "/bulletin", previewContext,
+  today: initialDate, edition, editionState, recommendationSource, events, announcements, notes, birthdays, showCommunity, widgets, prayerReader, bulletinHref = "/bulletin", previewContext,
 }: {
   widgets: HomeWidgets;
   previewContext?: ReactNode;
+  prayerReader?: ReactNode;
+  recommendationSource?: RecommendationSource | null;
   bulletinHref?: string;
   today: string;
   edition: Pick<HomeBulletin, "date" | "title"> | null;
@@ -56,6 +62,10 @@ export function CommunityHome({
     () => initialDate,
   );
   useHomeDayRefresh(initialDate, today);
+  const showPostcard = visible("recommendation") && Boolean(dailyPostcard(today));
+  const recommendation = showPostcard && today === initialDate && recommendationSource !== undefined
+    ? homeRecommendation(today, recommendationSource, showCommunity)
+    : null;
   const todayDate = new Date(`${today}T12:00:00Z`);
   const todayLabel = todayDate.toLocaleDateString(locale, { dateStyle: "full", timeZone: "UTC" });
   const todayWeekday = todayDate.toLocaleDateString(locale, { weekday: "long", timeZone: "UTC" });
@@ -68,7 +78,7 @@ export function CommunityHome({
   const shortDate = (date: string) => dateFormat.format(new Date(`${date}T12:00:00Z`));
 
   return (
-    <main className={`main-content ${styles.home}`} lang={locale}>
+    <main className={`main-content ${styles.home}`} lang={locale} data-has-postcard={showPostcard || undefined}>
       {previewContext}
       <header className={styles.heading}>
         <SeasonalGreeting>
@@ -84,19 +94,25 @@ export function CommunityHome({
         <WidgetSettings {...settings} />
       </header>
       <div className={styles.overview}>
-        <Link className={`${styles.edition} ${art.cover} ${art.widget}`} data-month={edition?.date.slice(5, 7)} href={bulletinHref} prefetch={false}>
-          {!edition && <WaveLine />}
-          <span className={styles.editionMeta}>
-            <BookOpen size={18} aria-hidden />
-            {t("communityHomeEdition")}
-            {edition && <> · <time dateTime={edition.date}>{shortDate(edition.date)}</time></>}
-            <ArrowUpRight size={17} aria-hidden />
-          </span>
-          <h2 id="home-edition-title">{title || t(edition ? "homeBulletin" : editionState === "empty" ? "editionEmpty" : "editionUnavailable")}</h2>
-          <small>{t(edition ? "communityHomeContents" : "communityHomeReadBulletin")}</small>
-        </Link>
-
-        <HomeScreenInstallGuide />
+        <div className={styles.overviewPair} data-home-pair={showPostcard}>
+          <div className={styles.editionColumn}>
+            <Link className={`${styles.edition} ${art.cover} ${art.widget}`} data-month={edition?.date.slice(5, 7)} href={bulletinHref} prefetch={false}>
+              {!edition && <WaveLine />}
+              <span className={styles.editionMeta}>
+                <BookOpen size={18} aria-hidden />
+                {t("communityHomeEdition")}
+                {edition && <> · <time dateTime={edition.date}>{shortDate(edition.date)}</time></>}
+                <ArrowUpRight size={17} aria-hidden />
+              </span>
+              <h2 id="home-edition-title">{title || t(edition ? "homeBulletin" : editionState === "empty" ? "editionEmpty" : "editionUnavailable")}</h2>
+              <small>{t(edition ? "communityHomeContents" : "communityHomeReadBulletin")}</small>
+            </Link>
+          </div>
+          {showPostcard && <DailyPostcard today={today}
+            prayerReader={showCommunity && today === initialDate ? prayerReader : undefined}>
+            {recommendation && <HomeRecommendation item={recommendation} />}
+          </DailyPostcard>}
+        </div>
 
         {edition && announcements.length > 0 && <WeeklyWave day={edition.date} items={announcements} bulletinHref={bulletinHref} />}
 
@@ -144,6 +160,7 @@ export function CommunityHome({
       {visible("notes") && <div className={styles.notes}>
         <MemberStatusBoard messages={notes} recent readOnly />
       </div>}
+      <HomeScreenInstallGuide />
     </main>
   );
 }

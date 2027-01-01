@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { MessageKey } from "@/lib/i18n";
 import { useLanguage } from "./language-provider";
 import { TabTransition } from "./tab-transition";
@@ -63,8 +63,10 @@ export function PageViews({ views, defaultView, children, compact = false }: {
   );
 }
 
-export function PageView({ view, children, activeOnly = false }: { view: string; children: ReactNode; activeOnly?: boolean }) {
+export function PageView({ view, children, activeOnly = false, retainAfterVisit = false }: { view: string; children: ReactNode; activeOnly?: boolean; retainAfterVisit?: boolean }) {
   const active = useContext(ActivePageView);
-  if (activeOnly && active !== view) return null;
+  const [visited, setVisited] = useState(active === view);
+  if (retainAfterVisit && active === view && !visited) setVisited(true);
+  if (activeOnly && active !== view && !(retainAfterVisit && visited)) return null;
   return <div className="page-view" hidden={active !== view}>{children}</div>;
 }

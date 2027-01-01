@@ -10,6 +10,9 @@ export type Task = Update & { revision: number; who: string | null; at: string; 
 export type Revision = Pick<Task,"revision"|"at"|"who"|"script"|"host"|"state">;
 export type Week = {
   day: string; editor: boolean; tasks: Partial<Record<Step, Task>>;
+  editableSteps?: Step[];
+  dutySteps?: Step[];
+  overviewTeams?: import("./worship-workspaces").WorshipTeam[] | null;
   canManageOpening?: boolean; nextOpen?: boolean; currentSunday?: string;
   canSermon?: boolean; canBulletin?: boolean; canImport?: boolean;
   advertisementsConfirmed?: boolean | null;

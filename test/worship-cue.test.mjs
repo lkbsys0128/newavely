@@ -9,6 +9,15 @@ const base = {day:"2026-12-13", current:"2026-12-13", canAds:true};
 const start = {phase:"start", title:"Welcome", body:"Hello"};
 const end = {phase:"end", title:"After", body:"Closing"};
 
+test("a newly entered response does not have to be in the opening set", () => {
+  const { emptyResponseSong } = appModuleLoader()("src/lib/worship-music.ts");
+  const song = emptyResponseSong();
+  song.title += "New title";
+  const cues = worshipCues({ ...base, songs: ["Opening", song.title] });
+  assert.equal(cues[4].lines.join(","), "Opening");
+  assert.equal(cues[8].lines.join(","), "New title");
+});
+
 test("December template retains second-level timings, and an earlier service shifts the entire sheet",()=>{
   const rows=worshipCues(base);
   assert.equal(rows.map(c=>c.start).join(" "),

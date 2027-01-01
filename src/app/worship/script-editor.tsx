@@ -23,23 +23,24 @@ type Props={
   week:Week; current:boolean; preview?:Notice[]; sample?:ScriptSample; draft:Update; clean:boolean;
   error?:MessageKey; position?:ScriptPosition; save:()=>void; sync:()=>void; reload:()=>void;
   onOverwrite:(next:Week,issues:Fallback[])=>void; refreshBasis:(week:Week)=>void;
-  busy:boolean; setBusy:(busy:boolean)=>void; setDraft:(draft:Update)=>void; publish:(mode:"standard"|"manualReview")=>void;
+  busy:boolean; setBusy:(busy:boolean)=>void; setGreetingEditingBusy?:(busy:boolean)=>void; setDraft:(draft:Update)=>void; publish:(mode:"standard"|"manualReview")=>void;
   closePublished:()=>void;
 };
 
 export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOverwrite,refreshBasis,
-  setBusy,setDraft,publish,save,sync,reload,error,position,closePublished}:Props) {
+  setBusy,setGreetingEditingBusy,setDraft,publish,save,sync,reload,error,position,closePublished}:Props) {
   const {t,locale}=useLanguage();
   const {day,materials,sermonInfo}=week;
   const host=hostSchema.safeParse(draft.host).data ?? hostFields(day,sermonInfo);
   const text=draft.script ?? "";
   const source=scriptSource(week);
-  const editable=current && week.editor && !!source && !materials?.sheetPending;
-  const approved=editable && adsConfirmed(week) && canDraftFromSheet(week);
+  const editable=current && (week.editor || !!week.editableSteps?.includes("script")) && !!source && !materials?.sheetPending;
+  const confirmed=adsConfirmed(week);
+  const approved=editable && confirmed && canDraftFromSheet(week);
   const stale=!!text && host.source!==source;
   const rows=preview && materials?.digest==="revised" ? [...preview.slice(0,1),
     {phase:"start" as const,title:"주차 안내",body:"오늘은 북쪽 주차장을 이용해주세요."},...preview.slice(1)] : preview;
-  const published=!!week.tasks.script?.published && week.tasks.script.state==="done" && !stale && editable && adsConfirmed(week);
+  const published=!!week.tasks.script?.published && week.tasks.script.state==="done" && !stale && editable && confirmed;
   const [editing,setEditing]=useState(published && clean);
   const [editPhase,setEditPhase]=useState<ScriptPhase>("start");
   const separator="\n\n"+divider+"\n\n";
@@ -117,15 +118,16 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
   const writer=editable && week.canImport && canPrepareScript(week) && <ScriptWriter dirty={!clean} onOverwrite={onOverwrite} sample={sample}
     week={week} preview={rows} busy={busy} setBusy={setBusy} previous={text} stale={stale}
     apply={(next,value,fields)=>{refreshBasis(next);edit(value,fields);setEditing(false);}}/>;
-  const greetingWriter=editable && week.canImport && canPrepareScript(week) && greetingTarget(text) &&
-    <GreetingWriter week={week} text={text} host={host} preview={!!preview} busy={busy} setBusy={setBusy}
-      apply={value=>{refreshBasis(value.week);edit(value.text,value.host);setEditing(false);}}/>;
+  const greetingWriter=editable && week.canImport && canPrepareScript(week) && (editing || greetingTarget(text)) &&
+    <GreetingWriter week={week} text={text} host={host} preview={!!preview} busy={busy}
+      setBusy={value=>{setGreetingEditingBusy?.(value && editing);setBusy(value);}}
+      apply={value=>{refreshBasis(value.week);edit(value.text,value.host);}}/>;
   const refreshNeeded=error && ["wwChanged","wwCheckAds","wwSheetChanged","wwConflict"].includes(error);
   const message=manualReview && rosterMismatch && !issue && (!error || error==="mcNames")
     ? editing?"mcReviewNames":"mcEditNames" : error || issue;
   const feedback=message && <p ref={feedbackRef} className={css.feedback} role="alert">
     {problem && <strong>{problem} · </strong>}{t(message)}
-    {refreshNeeded && editable && <button type="button" className={css.hostAction} onClick={reload}>{t("wwReload")}</button>}
+    {refreshNeeded && editable && <button type="button" className={css.hostAction} disabled={busy} onClick={reload}>{t("wwReload")}</button>}
   </p>;
   if (proposal) return <ScriptReview current={text} proposed={proposal.text}
     cancel={()=>setProposal(undefined)} canRetain={proposal.canRetain}
@@ -134,11 +136,11 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
   if (!editable || (!editing && (!text || (stale && clean)))) return <>
     {stale && !approved && canDraftFromSheet(week) && <p role="status">{t("mcWaitReapproval")}</p>}
     {greetingWriter}
-    <WeeklyScript ai={writer} week={week} draft={draft} current={current} preview={rows}
+    {week.editor && <WeeklyScript ai={writer} week={week} draft={draft} current={current} preview={rows}
       reload={canDraftFromSheet(week) || materials?.managedAds?reload:sync}
-      edit={reading=>edit(reading.text,reading.host)} compare={setProposal}/>
+      edit={reading=>edit(reading.text,reading.host)} compare={setProposal}/>}
     {feedback}
-    {editable && <button type="button" className={css.hostAction} onClick={begin}>
+    {editable && <button type="button" className={css.hostAction} disabled={busy} onClick={begin}>
       {t(text?"mcEditAgain":"mcManualStart")}
     </button>}
     {text && <details className={css.materialTools}>
@@ -149,8 +151,8 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
   if (editing) return <div className={css.hostEditor} ref={top} tabIndex={-1}>
     <div className={css.hostToolbar}>
       <span>{t("mcEdit")}</span>
-      <button type="button" className={css.hostAction} onClick={cancel}>{t("mcCancelEdit")}</button>
-      <button type="button" className={approved?css.hostAction:css.save} disabled={clean || empty || text.length>30000}
+      <button type="button" className={css.hostAction} disabled={busy} onClick={cancel}>{t("mcCancelEdit")}</button>
+      <button type="button" className={approved?css.hostAction:css.save} disabled={busy || clean || empty || text.length>30000}
         onClick={save}>{t("mcSave")}</button>
       {publishButton}
     </div>
@@ -174,23 +176,25 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
     </details>
   </div>;
 
+  const draftHint = !confirmed ? "mcDraftAiStatus" : approved ? "mcReadyToReview"
+    : clean && draft.state==="review" && !stale && !week.canImport ? "mcAwaitingPublication" : "mcDraftOnly";
   return <div className={css.hostEditor} ref={top} tabIndex={-1}>
     <div className={css.scriptDocumentToolbar}>
       <div className={css.scriptDocumentStatus}>
         <ClipboardCheck size={19} aria-hidden/><div><strong>{t(clean?"mcSavedDraft":"mcUnsaved")}</strong>
-          <small>{t(approved?"mcReadyToReview":"mcDraftAiStatus")}</small></div>
+          <small>{t(draftHint)}</small></div>
       </div>
       <div className={css.scriptDocumentActions}>
       {approved && <CopyScript text={text}/>}
-      <button type="button" className={css.hostAction} onClick={begin}><FilePenLine size={16} aria-hidden/>{t("mcEdit")}</button>
-      {!clean && <button type="button" className={ready?css.hostAction:css.save} onClick={save}><Save size={16} aria-hidden/>{t("mcSave")}</button>}
+      <button type="button" className={css.hostAction} disabled={busy} onClick={begin}><FilePenLine size={16} aria-hidden/>{t("mcEdit")}</button>
+      {!clean && <button type="button" className={ready?css.hostAction:css.save} disabled={busy} onClick={save}><Save size={16} aria-hidden/>{t("mcSave")}</button>}
       {publishButton}
       </div>
     </div>
     {feedback}
     {greetingWriter}
     {stale && !clean && <p role="status" className={css.feedback}>{t("mcGreetingAdsReview")}</p>}
-    {!week.canImport && <p>{t("mcDraftOnly")}</p>}
+    {!confirmed && !week.canImport && <p>{t("mcDraftOnly")}</p>}
     {!approved && clean && canPrepareScript(week) && <WeeklyScript ai={writer} week={week} draft={draft} current={current} preview={rows}
       reload={reload} edit={reading=>edit(reading.text,reading.host)} compare={setProposal}/>}
     {(approved || (!approved && !clean && writer)) && <details className={css.regenerate}>
@@ -198,14 +202,14 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
       {writer}
     </details>}
     <ScriptText text={text} allowCopy={approved}/>
-    {week.tasks.script?.script && <details className={css.materialTools}
+    {week.editor && week.tasks.script?.script && <details className={css.materialTools}
       onToggle={e=>{if (e.currentTarget.open && !versions) void history();}}>
       <summary>{t("mcHistory")}</summary>
       {historyError && <p role="alert">{t("wwError")}</p>}
       {versions?.map(v=><details key={v.revision}>
         <summary>v{v.revision} · {v.who} · {new Date(v.at).toLocaleString(locale === "ko" ? "ko-KR" : "en-US", { timeZone: "America/Los_Angeles", hour12: true })} PT {v.state==="done" && t("wwPublished")}</summary>
         <p lang="ko">{v.script}</p>
-        <button type="button" className={css.hostAction} onClick={()=>{
+        <button type="button" className={css.hostAction} disabled={busy} onClick={()=>{
           if (window.confirm(t("mcRestoreAsk"))) edit(v.script ?? "",v.host ?? hostFields(day,sermonInfo));
         }}>{t("mcRestore")}</button>
       </details>)}

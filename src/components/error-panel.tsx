@@ -35,7 +35,7 @@ export function ErrorPanel({ code, reference, preview = false }: { code: DataLoa
             {reference ? <small>{t("dataLoadReference")} <code style={{ overflowWrap: "anywhere" }}>{reference}</code></small> : null}
           </div>
         </article>
-        {preview && code === "unavailable" && <button type="button" className="secondary-button" onClick={() => window.location.reload()}>{t("signOutReload")}</button>}
+        {(code === "unavailable" || code === "timeout") && <button type="button" className="secondary-button" onClick={() => window.location.reload()}>{t("uiLoadRetry")}</button>}
         {allowRestoreRequest ? (
           <form action={restoreRequestAction} className="management-form compact-form">
             <label className="full-width">

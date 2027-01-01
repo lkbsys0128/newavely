@@ -19,6 +19,15 @@ const render=(changes={})=>parse(renderToStaticMarkup(createElement(WeeklyAnnoun
   currentDay:day,maxDay:"2027-01-03",initial:{...week,...changes},
 })));
 
+test("first Sunday guidance remains visible to editors all month and outside the announcement copy",()=>{
+  for (const changes of [{}, {day:"2027-01-03",rows:[],revision:0}]) {
+    const page=render(changes);
+    assert.equal(page('section[aria-labelledby="ads-list-title"] > p:contains("adsFirstSundayHint")').length,1);
+    assert.doesNotMatch(page("ol").text(),/adsFirstSundayHint/);
+  }
+  assert.doesNotMatch(render({editor:false})("body").text(),/adsFirstSundayHint/);
+});
+
 test("the editor can hand off a saved draft, and an owner or pastoral approver can approve the current week",()=>{
   const editor=render();
   assert.match(editor("section").text(),/adsAwait.*adsPass.*adsShare/);
@@ -148,4 +157,13 @@ test("authorized studio opens for a saved draft but stays off the public demo an
     assert.equal($("#approved-slides").length,Number(visible));
     if(visible) assert.match($("#approved-slides").text(),/광고 초안.*v2/);
   }
+});
+
+test("only editors can import birthdays and a full week can refresh an existing list",()=>{
+  assert.doesNotMatch(render({editor:false})("body").text(),/adsAddBirthdays|adsRefreshBirthdays/);
+  const rows=Array(50).fill(row);
+  const add=render({rows});
+  assert.ok(add('button:contains("adsAddBirthdays")').is(":disabled"));
+  const edit=render({rows:[{...row,title:"12월 생일 축하"},...rows.slice(1)]});
+  assert.ok(edit('button:contains("adsRefreshBirthdays")').is(":enabled"));
 });
