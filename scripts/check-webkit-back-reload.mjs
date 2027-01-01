@@ -2,6 +2,95 @@ import assert from "node:assert/strict";
 import { webkit } from "playwright-core";
 import { base, withRoutingServer } from "./routing-server.mjs";
 
+async function backAndReload(page, ready, expected) {
+  const documents = [];
+  const track = request => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documents.push(request.url());
+  };
+  page.on("request", track);
+  try {
+    // Waiting for the old screen to paint before reloading misses the race.
+    await Promise.all([
+      page.waitForEvent("domcontentloaded"),
+      page.evaluate(() => {
+        window.addEventListener("popstate", () => location.reload(), { once: true });
+        history.back();
+      }),
+    ]);
+    await ready();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.equal(page.url(), expected);
+    assert.equal(await page.evaluate(() => performance.getEntriesByType("navigation")[0]?.type), "reload");
+    assert.equal(documents.length, 1, "Back and reload must request a single document: " + documents.join(", "));
+  } finally {
+    page.off("request", track);
+  }
+}
+
+async function leaveAndReturn(page, ready, path, selector) {
+  await page.goto(base + path);
+  await ready();
+  await page.locator(selector).waitFor();
+  await page.locator(".brand-header a.brand").tap();
+  await page.locator(".mx-cover-guest #sign-in").waitFor();
+  await backAndReload(page, ready, base + path);
+  await page.locator(selector).waitFor();
+}
+
+async function checkPrayerReturn(page, ready) {
+  for (const [width, height] of [[667, 375], [844, 390]]) {
+    await page.setViewportSize({ width: height, height: width });
+    await page.goto(base + "/prayer#notes");
+    await ready();
+    await page.locator("dialog.mx-notes[open]").waitFor();
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(w => innerWidth === w, width);
+    await backAndReload(page, ready, base + "/prayer#prayer-program");
+    await page.locator('.mx-reflection-trigger[aria-expanded="false"]').waitFor();
+    // A locator tap would scroll a covered control into view and hide the regression.
+    const help = page.locator('.prayer-masthead button[aria-controls="page-help"]:enabled');
+    await help.waitFor();
+    assert.ok(await help.evaluate(button => {
+      const r = button.getBoundingClientRect();
+      return r.top >= 0 && r.bottom <= innerHeight &&
+        [r.top + 3, r.top + r.height / 2, r.bottom - 3].every(y =>
+          button.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+    }), "Prayer help must clear the app header at width " + width);
+  }
+}
+
+async function checkTemplateReturn(page, ready) {
+  const path = "/design-preview?view=prayer-reader&edit=1&state=edit";
+  let reads = 0;
+  const intercept = route => {
+    const request = route.request();
+    if (request.method() !== "POST" || !request.headers()["next-action"]) return route.fallback();
+    // Fail the first read at transport level, then allow a manual retry.
+    return ++reads === 1 ? route.abort("failed") : route.fallback();
+  };
+  await page.route(base + path, intercept);
+  try {
+    await leaveAndReturn(page, ready, path, ".prayer-save-bar");
+    assert.equal(reads, 0, "Closed templates must not start server actions during navigation");
+    const templates = page.locator(".prayer-template-controls");
+    const toggle = templates.locator("summary").first();
+    await toggle.tap();
+    await templates.getByRole("status").filter({ hasText: "연결을 확인한 뒤 다시 시도해주세요" }).waitFor();
+    const refresh = templates.getByRole("button", { name: "템플릿 목록 새로고침" });
+    assert.ok(await refresh.isEnabled());
+    await refresh.tap();
+    await templates.locator("select:enabled").waitFor();
+    assert.equal(reads, 2);
+    await toggle.tap();
+    await toggle.tap();
+    await templates.locator("select:enabled").waitFor();
+    assert.equal(reads, 2);
+    assert.ok(await page.locator('.prayer-save-bar button[type="submit"]').isEnabled());
+  } finally {
+    await page.unroute(base + path, intercept);
+  }
+}
+
 await withRoutingServer(async () => {
   const browser = await webkit.launch();
   try {
@@ -37,17 +126,7 @@ await withRoutingServer(async () => {
     await page.locator('li[id^="worship-"]').first().waitFor();
     assert.equal(new URL(page.url()).searchParams.get("date"), selected);
 
-    // Reload inside popstate. Waiting for the previous screen first would miss the race.
-    await Promise.all([
-      page.waitForEvent("domcontentloaded"),
-      page.evaluate(() => {
-        window.addEventListener("popstate", () => location.reload(), { once: true });
-        history.back();
-      }),
-    ]);
-    await ready();
-    assert.equal(page.url(), selectedUrl);
-    assert.equal(await page.evaluate(() => performance.getEntriesByType("navigation")[0]?.type), "reload");
+    await backAndReload(page, ready, selectedUrl);
     await date(selected).waitFor();
     const [zip] = await Promise.all([
       page.waitForEvent("download"),
@@ -58,8 +137,13 @@ await withRoutingServer(async () => {
     await link("다음 주일").tap();
     await date(current).waitFor();
     assert.equal(new URL(page.url()).searchParams.get("date"), current);
+    await leaveAndReturn(page, ready, "/design-preview?view=member-home", 'button[aria-controls="home-options"]');
+    await page.locator('button[aria-controls="home-options"]').tap();
+    await page.locator('button[aria-controls="home-options"][aria-expanded="true"]').waitFor();
+    await checkTemplateReturn(page, ready);
+    await checkPrayerReturn(page, ready);
     assert.deepEqual(errors, []);
-    console.log(`WebKit ${browser.version()} passed Back → reload, Sunday selection and lyrics ZIP`);
+    console.log(`WebKit ${browser.version()} passed Back → reload, home, prayer templates, landscape help, Sunday selection and lyrics ZIP`);
   } finally {
     await browser.close();
   }
