@@ -814,3 +814,16 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
 .greetingComparison > div { border:1px solid var(--line); border-radius:10px; padding:12px; }
 .greetingComparison > div:last-child { background:var(--interaction-selected); border-color:var(--interaction-selected-border,var(--line)); }
 .greetingComparison p { margin:6px 0 0; font-size:1rem; color:var(--ink); }
+
+
+/* P1: document actions and read-only phase navigation, without changing draft text. */
+.scriptPhaseTabs { display:flex; flex-wrap:wrap; gap:4px; border-bottom:1px solid var(--line); margin-bottom:16px; }
+.scriptPhaseTabs button, .readerControls button { min-height:44px; min-width:44px; color:var(--secondary-ink); border:0; background:transparent; padding:8px 12px; font:inherit; font-size:var(--ui-meta-size); }
+.scriptPhaseTabs button[aria-pressed=true] { color:var(--interaction-selected-ink); box-shadow:inset 0 -2px var(--accent); font-weight:var(--font-weight-ui); }
+.transcript > .scriptPhaseTabs + div { border-top:0; padding-top:0; margin-top:12px; }
+.readerControls { position:sticky; top:env(safe-area-inset-top,0); z-index:3; display:flex; justify-content:flex-end; align-items:center; gap:8px; background:var(--bg); margin-bottom:12px; }
+.board .reader .readerControls .readerExit { position:static; opacity:1; pointer-events:auto; background:var(--surface-strong); color:var(--ink); flex:none; }
+.reader[data-large=true] .transcript { font-size:clamp(1.8rem,3vw,2.75rem); }
+.hostPage .scriptDocumentToolbar { border:0; border-bottom:1px solid var(--line); border-radius:0; background:var(--bg); padding:12px 0; }
+.greetingWriter { border:0; border-block:1px solid var(--line); border-radius:0; background:var(--bg); padding:14px 0; }
+@media (max-width:480px) { .scriptDocumentActions { width:100%; flex-wrap:wrap; } .scriptDocumentActions .save { margin-inline-start:auto; } }

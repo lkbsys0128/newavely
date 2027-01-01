@@ -5,7 +5,7 @@ import { PGlite } from "@electric-sql/pglite";
 
 const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");
 
-test("self-service writes record audit events with existing role boundaries and no message content", { timeout: 90000 }, async () => {
+test("self-service writes record audit events with existing role boundaries and no message content", { timeout: 90000 }, async t => {
   const migration = read("db/097_member_activity_audit.sql");
   const schema = read("db/schema.sql");
   const migrationStart = schema.indexOf(migration);
@@ -93,6 +93,38 @@ test("self-service writes record audit events with existing role boundaries and 
     await asUser(admin);
     assert.deepEqual((await database.query("select member_id from public.member_status_messages")).rows, []);
     assert.equal((await database.query("select count(*)::int as total from public.audit_logs")).rows[0].total, 4);
+    await t.test("Role Lab permits status upserts only for the registered author", async () => {
+      const grant = read("scripts/role-lab-member-status-writes.sql");
+      await database.exec("reset role; revoke insert, update, delete on public.member_status_messages from authenticated");
+      await assert.rejects(database.exec(grant), /provisioned Role Lab/);
+      await database.exec(`
+        create schema role_lab_sync;
+        create table role_lab_sync.applied (version int);
+        alter table auth.users add column raw_app_meta_data jsonb;
+        update public.members set custom_fields = '{"role_lab":true}' where id = '${author}';
+      `);
+      await database.exec(read("scripts/role-lab-test-setup.sql"));
+      await database.exec("alter table public.member_status_messages disable row level security");
+      await assert.rejects(database.exec(grant), /self-only status policies/);
+      await database.exec("alter table public.member_status_messages enable row level security");
+      await asUser(author);
+      await assert.rejects(setNote("Before grant"), /permission denied/);
+      await database.exec("reset role");
+      await database.exec(grant);
+      await database.exec(grant);
+      await asUser(author);
+      await setNote("First");
+      await setNote("Changed");
+      await assert.rejects(database.query("delete from public.member_status_messages"), /permission denied/);
+      await asUser(admin);
+      await assert.rejects(setNote("Overwrite"), /row-level security/);
+      assert.equal((await database.query("update public.member_status_messages set message = 'Overwrite'")).affectedRows, 0);
+      assert.deepEqual((await database.query("select message from public.member_status_messages")).rows, [{ message: "Changed" }]);
+      await asUser(requester);
+      await assert.rejects(setNote("Unregistered"), /row-level security/);
+      await database.exec("reset role; set role anon");
+      await assert.rejects(setNote("Anonymous"), /permission denied/);
+    });
   } finally {
     await database.close();
   }

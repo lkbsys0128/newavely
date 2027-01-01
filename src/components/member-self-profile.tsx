@@ -4,7 +4,7 @@ import { MemberName } from "@/components/member-name";
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { useState, useTransition, type ReactNode } from "react";
-import { ChevronDown, ChevronRight, IdCard, Pencil, ShieldCheck } from "lucide-react";
+import { CalendarCheck, ChevronDown, ChevronRight, IdCard, Pencil, ShieldCheck } from "lucide-react";
 import { updateMember, updateMemberCustomFields, type ActionState } from "@/app/actions";
 import type { Member } from "@/lib/types";
 import { useLanguage } from "./language-provider";
@@ -59,10 +59,11 @@ function ProfileFields({ children, save, summary }: {
   </>;
 }
 
-export function MemberSelfProfile({ member, loginEmail, canManageRecord, ministries, message, withdrawalPanel, additionalFields, children }: {
+export function MemberSelfProfile({ member, loginEmail, canManageRecord, personalAttendanceEnabled, ministries, message, withdrawalPanel, additionalFields, children }: {
   member: Member;
   loginEmail: string;
   canManageRecord: boolean;
+  personalAttendanceEnabled?: boolean;
   ministries: string[];
   message: string;
   withdrawalPanel?: ReactNode;
@@ -105,6 +106,7 @@ export function MemberSelfProfile({ member, loginEmail, canManageRecord, ministr
               <input name="id" type="hidden" value={member.id} />
               {additionalFields}
             </ProfileFields>}
+            {personalAttendanceEnabled && <Link href="/space/attendance" className="self-profile-attendance" prefetch={false}><CalendarCheck size={18} aria-hidden />{t("uiProfileAttendance")}<ChevronRight size={17} aria-hidden /></Link>}
           </section>
         </PageView>
         <PageView view="today-message">
@@ -120,7 +122,7 @@ export function MemberSelfProfile({ member, loginEmail, canManageRecord, ministr
               </Link>
             )}
             <Link href="/privacy" prefetch={false}><ShieldCheck size={18} aria-hidden="true" />{t("privacyLink")}<ChevronRight size={17} aria-hidden="true" /></Link>
-            {withdrawalPanel}
+            {withdrawalPanel && <div className="self-profile-account-management" aria-label={t("uiAccountDanger")}>{withdrawalPanel}</div>}
           </section>
         </PageView>
       </PageViews>

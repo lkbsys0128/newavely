@@ -22,7 +22,7 @@ export function attendanceEventLabel(title: string, t: (key: MessageKey) => stri
   return title === "주일 예배" ? t("atWorship") : title === "순모임" ? t("atGroup") : title;
 }
 
-export function AttendanceStatusButton({ memberName, event, status, className, canChange, pending, showEvent, expected = true, onOpenReason, onToggle }: {
+export function AttendanceStatusButton({ memberName, event, status, className, canChange, pending, showEvent, expected = true, unrecorded = false, onOpenReason, onToggle }: {
   memberName: string;
   event: AttendanceEvent;
   status: keyof typeof checkStatusLabels;
@@ -31,6 +31,7 @@ export function AttendanceStatusButton({ memberName, event, status, className, c
   pending: boolean;
   showEvent?: boolean;
   expected?: boolean;
+  unrecorded?: boolean;
   onOpenReason: () => void;
   onToggle: () => void;
 }) {
@@ -39,9 +40,10 @@ export function AttendanceStatusButton({ memberName, event, status, className, c
   const opensReason = status === "excused";
   const optional = status === "absent" && !expected;
   const Icon = optional ? Minus : statusIcons[status];
-  const statusLabel = t(optional ? "participationNotExpected" : checkStatusLabels[status]);
+  const statusLabel = t(optional ? "participationNotExpected" : unrecorded && status === "absent" ? "uiAtUnrecorded" : checkStatusLabels[status]);
   return <button type="button" className={(optional ? className.replace(/\babsent\b/g, "") : className) + " " + css.statusButton}
     data-attendance-status={optional ? undefined : status}
+    data-unrecorded={unrecorded && !optional || undefined}
     data-participation-optional={optional || undefined}
     aria-label={`${memberName} ${label} ${statusLabel}`}
     aria-haspopup={opensReason ? "dialog" : undefined}
@@ -82,7 +84,7 @@ function AttendanceOverview({ member, events, selected, end, followup, focusEven
         const status = record?.status ?? "absent";
         return <li key={event.id}>
           <span>{attendanceEventLabel(event.title, t)}</span>
-          <strong className={css[status]}>{t(checkStatusLabels[status])}</strong>
+          <strong className={css[status]}>{t(record ? checkStatusLabels[status] : "uiAtUnrecorded")}</strong>
           {(category || text || status === "excused") && <p>
             {category && <b>{t(reasonLabels[category])} </b>}{text || (!category && t("atNoReason"))}
           </p>}
@@ -181,7 +183,7 @@ export function AttendanceMemberTrigger({ member, events, selected, end, onOpen,
     </button>
     {position && createPortal(<aside className={css.hoverCard} style={position} lang={locale} data-attendance-hover
       aria-label={t("atMemberOverview")} onPointerEnter={cancelTimer} onPointerLeave={leave}>
-      <strong>{member.displayName}</strong>
+      <strong><MemberName id={member.id} name={member.displayName} /></strong>
       <AttendanceOverview member={member} events={events} selected={selected} end={end} />
     </aside>, document.body)}
   </>;

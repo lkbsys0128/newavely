@@ -10,13 +10,20 @@
 .dates,.search { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr)); gap:10px; }
 .fields :is(select,input) { width:100%; min-width:0; min-height:44px; font-size:1rem; padding:9px 12px; border:1px solid var(--line); background:var(--bg); border-radius:var(--radius-control); color:var(--ink); }
 .manager .fields button,.manager .upcoming button,.reader a { padding:10px 12px; min-height:44px; display:flex; align-items:center; gap:6px; font-size:.9375rem; color:var(--accent); text-align:start; }
-.manager .tasks button { width:100%; justify-content:space-between; border-radius:0; border-bottom:1px solid var(--line); color:var(--ink); }
-.tasks button span:last-child { font-size:.875rem; text-align:right; color:var(--secondary-ink); }
+.task,.candidate { display:flex; align-items:center; justify-content:space-between; gap:8px; border-bottom:1px solid var(--line); }
+.task > span,.candidate > span { min-width:0; overflow-wrap:anywhere; }
+.task > span { max-width:55%; padding-inline-end:12px; font-size:.875rem; text-align:end; color:var(--secondary-ink); }
+.manager .task > button { flex:1; align-self:stretch; justify-content:flex-start; border-radius:0; color:var(--ink); }
+.task[data-selected="true"] { background:var(--interaction-selected); }
+.candidate > button { flex:none; }
+@media (hover:hover) {
+  .manager :is(.candidate,.task) > button:not(:disabled):hover { background:var(--interaction-hover); }
+}
+.candidate > span { padding-inline-start:12px; }
 .manager .fields button[aria-pressed="true"],.reader a[aria-current] { background:var(--interaction-selected); font-weight:var(--font-weight-ui); color:var(--accent); box-shadow:inset 3px 0 var(--accent); }
 .search { grid-template-columns:minmax(0,1fr) auto; align-items:end; }
 .manager .fields .search button { background:var(--soft); }
 .results { max-height:190px; overflow:auto; }
-.results button { width:100%; }
 .manager .confirm { background:var(--soft); padding:14px; border-radius:var(--radius-control); }
 .confirm div { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; }
 .manager .confirm button.save { background:var(--interaction-solid); color:var(--interaction-solid-ink); padding-inline:16px; }

@@ -307,7 +307,9 @@ test("attendance check screen summarizes selected group worship and group attend
   assert.match(dashboardSource, /function getAttendanceOverviewEvents/);
   assert.match(dashboardSource, /getAttendanceOverviewEvents\(sameDateEvents, selectedAttendanceEvent\?\.id\)/);
   assert.match(dashboardSource, /attendanceOverviewStats\.map\(\(\{ event, presentCount, expectedCount, expectedPresent \}\)/);
-  assert.match(dashboardSource, /statuses\.some\(\(\{ status, event \}\) => status === attendanceFilter && \(status !== "absent" \|\| expectsAttendance\(member, event\.eventDate\)\)\)/);
+  assert.match(dashboardSource, /statuses\.some\(\(\{ status, event \}\) => attendanceFilter === "unrecorded"\s*\? unrecorded\(member, event\) && expectsAttendance\(member, event\.eventDate\)/);
+  assert.match(dashboardSource, /status === attendanceFilter && \(status !== "absent" \|\| \(!unrecorded\(member,event\) && expectsAttendance\(member, event\.eventDate\)\)\)/);
+  assert.match(dashboardSource, /const unrecorded = \(member: Member, event: AttendanceEvent\) => !member\.attendanceHistory\.some\(record => record\.eventId === event\.id\)/);
   assert.match(dashboardSource, /attendanceGroupId === "unassigned" \? !member\.groupId : member\.groupId === attendanceGroupId/);
   assert.match(dashboardSource, /attendanceGroupOptions/);
   assert.match(dashboardSource, /<select value=\{attendanceGroupId\}/);

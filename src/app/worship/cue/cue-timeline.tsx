@@ -49,13 +49,14 @@ function NoticeList({ rows, other=false }: {rows: CueSources["ads"]; other?: boo
   </details>;
 }
 
-export function CueTimeline({ data, cues, focus, preview, canEditPrayer, draft }: {
+export function CueTimeline({ data, cues, focus, preview, canEditPrayer, draft, selectedCue }: {
   data: CueSources;
   cues: ReturnType<typeof worshipCues>;
   focus: Focus;
   preview?: WorshipPreviewParams;
   canEditPrayer?: boolean;
   draft?: boolean;
+  selectedCue?: string;
 }) {
   const { day, current, team } = data;
   const { t, locale } = useLanguage();
@@ -70,7 +71,7 @@ export function CueTimeline({ data, cues, focus, preview, canEditPrayer, draft }
         const primary = focus?.primary.has(cueFocusKey(cue));
         const preparation = !primary && focus?.preparation.has(cueFocusKey(cue));
         return <li className={css.row} key={cue.id} id={(draft ? "draft-" : "worship-") + cueFocusKey(cue)} tabIndex={-1}
-          data-focus={primary ? "primary" : preparation ? "preparation" : undefined}>
+          data-focus={primary ? "primary" : preparation ? "preparation" : undefined} data-selected-cue={selectedCue === cueFocusKey(cue) || undefined}>
           <div className={css.time}>
             <time dateTime={cue.start}>{clock(cue.start)}</time>
             {cue.seconds>0 && <small>{cue.runtime}</small>}
@@ -89,9 +90,9 @@ export function CueTimeline({ data, cues, focus, preview, canEditPrayer, draft }
             {(cue.screenText || cue.screen) && <span className={css.screen}><Monitor size={14} aria-label={t("cueScreen")}/>
               {cue.screenText ?? (cue.screen && t(cue.screen))}</span>}
           </div>
-          {(cue.noteText || cue.note) && <div className={css.note}>
+          {(cue.noteText || cue.note) && <details className={css.note}><summary>{t("uiCueNote")}<ChevronDown size={15} aria-hidden /></summary><p>
             {cue.noteText ?? (cue.note && t(cue.note).replace("{timer}",clock(cue.lines?.[0])).replace("{stage}",clock(cue.lines?.[1])))}
-          </div>}
+          </p></details>}
           <AudioCues items={cue.audio} />
           <NoticeList rows={cue.notices} />
         </li>;

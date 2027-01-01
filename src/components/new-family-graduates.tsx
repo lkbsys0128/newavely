@@ -10,7 +10,7 @@ import css from "./new-family-graduates.module.css";
 const messages = {
   ko: {
     title: "이번달 수료자", month: "수료 월", help: "새가족 명단에서 수료 광고 대상자를 선택해 저장하세요. 새가족 상태와 멤버 등록은 변경하지 않습니다.",
-    selected: "선택한 수료자", noSelected: "아직 선택한 수료자가 없습니다.", search: "새가족 이름 검색", candidates: "새가족 명단",
+    selected: "선택한 수료자", unsaved: "저장되지 않은 변경", savedList: "저장된 명단", noSelected: "아직 선택한 수료자가 없습니다.", search: "새가족 이름 검색", candidates: "새가족 명단",
     noResults: "일치하는 새가족이 없습니다.", add: "추가", remove: "제외", save: "명단 저장", saving: "처리 중…",
     discard: "변경 취소", reload: "다시 불러오기", reloadDiscard: "변경 취소 후 다시 불러오기", success: "수료자 명단을 저장했습니다.",
     elsewhere: "다른 월에 등록됨", more: "검색어를 입력해 나머지 새가족을 찾으세요.",
@@ -21,7 +21,7 @@ const messages = {
   },
   en: {
     title: "Monthly graduates", month: "Graduation month", help: "Select newcomers for the graduation announcement and save the list. This does not change their course status or membership.",
-    selected: "Selected graduates", noSelected: "No graduates selected yet.", search: "Search newcomers by name", candidates: "Newcomer roster",
+    selected: "Selected graduates", unsaved: "Unsaved changes", savedList: "Saved list", noSelected: "No graduates selected yet.", search: "Search newcomers by name", candidates: "Newcomer roster",
     noResults: "No matching newcomers.", add: "Add", remove: "Remove", save: "Save list", saving: "Working…",
     discard: "Discard changes", reload: "Reload", reloadDiscard: "Discard and reload", success: "Graduation list saved.",
     elsewhere: "Listed in another month", more: "Search by name to find more newcomers.",
@@ -100,18 +100,15 @@ export function NewFamilyGraduates({ applicants }: { applicants: NewFamilyApplic
     {saved && <p role="status">{m.success}</p>}
     {!data && !busy && <button type="button" className="secondary-button" onClick={() => load(month)}>{m.reload}</button>}
     {data && <>
-      <h3>{m.selected} · {ids.length} {m.count}</h3>
+      <details className={css.selection}>
+        <summary>{m.selected} · <strong>{ids.length} {m.count}</strong></summary>
       {!ids.length && <p className="meta">{m.noSelected}</p>}
       <ul className={css.selected}>
         {ids.map(id => <li key={id}><span><strong>{byId.get(id)?.name ?? m.unknown}</strong>{byId.has(id) && <small>{label(byId.get(id)!)}</small>}</span>
           <button type="button" className="secondary-button" aria-label={`${m.remove} ${byId.get(id)?.name ?? id}`} disabled={busy} onClick={() => toggle(id)}>{m.remove}</button>
         </li>)}
       </ul>
-      <div className={css.controls}>
-        <button type="button" className="secondary-button" disabled={busy} onClick={() => load(month)}>{dirty ? m.reloadDiscard : m.reload}</button>
-        {dirty && <button type="button" className="secondary-button" disabled={busy} onClick={() => {setIds(data.ids);setError(undefined);}}>{m.discard}</button>}
-        <button type="button" className="primary-button" disabled={busy || !dirty} onClick={save}>{m.save}</button>
-      </div>
+      </details>
       <h3>{m.candidates}</h3>
       <label className={css.search}>{m.search}<input type="search" value={query} onChange={e => setQuery(e.target.value)} /></label>
       {!matches.length && <p className="meta">{m.noResults}</p>}
@@ -121,6 +118,14 @@ export function NewFamilyGraduates({ applicants }: { applicants: NewFamilyApplic
         </li>)}
       </ul>
       {matches.length > 50 && <p className="meta">{m.more}</p>}
+      <div className={css.saveBar}>
+        <span role="status">{ids.length} {m.count} · {dirty ? m.unsaved : m.savedList}</span>
+        <div className={css.controls}>
+          <button type="button" className="secondary-button" disabled={busy} onClick={() => load(month)}>{dirty ? m.reloadDiscard : m.reload}</button>
+          {dirty && <button type="button" className="secondary-button" disabled={busy} onClick={() => {setIds(data.ids);setError(undefined);}}>{m.discard}</button>}
+          <button type="button" className="primary-button" disabled={busy || !dirty} onClick={save}>{m.save}</button>
+        </div>
+      </div>
     </>}
   </section>;
 }

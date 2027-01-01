@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
+import { checkProfileNames } from "./check-profile-names.mjs";
 import { base, withRoutingServer } from "./routing-server.mjs";
 import { publicPages, spacePages, gatedPages, redirects, notFoundPages } from "./routing-cases.mjs";
 
@@ -133,7 +134,7 @@ async function checkDock(page) {
 async function checkMyCues(page) {
   const path = "/worship/preview?cue=1&ready=1&first=1&mine=host";
   await visit(page, path, "#worship-cueWelcome");
-  const choice = page.locator("main select");
+  const choice = page.getByRole("combobox", { name: /^(담당자별 보기|View by assignment)$/ });
   const assigned = page.locator('li[data-focus="primary"]');
   assert.equal(await choice.inputValue(), "mine");
   assert.equal(await assigned.count(), 3);
@@ -170,6 +171,11 @@ async function checkMyCues(page) {
   await choice.selectOption("mine");
   assert.equal(await assigned.count(), 3);
   assert.equal(page.url(), base + path);
+  const navigator = page.getByRole("combobox", { name: /^(지금 확인할 순서|Cue to review)$/ });
+  await navigator.selectOption("0");
+  assert.equal(await page.locator("li[data-selected-cue=true]").getAttribute("id"), "worship-cuePrepare");
+  await navigator.selectOption("");
+  assert.equal(await page.locator("li[data-selected-cue=true]").count(), 0);
   await visit(page, path.replace("mine=host", "mine=prayer"), "#worship-cuePrayer");
   assert.equal(await choice.inputValue(), "mine");
   assert.equal(await bar.count(), 0);
@@ -216,7 +222,7 @@ async function checkCueDraftPreview(page, mobile) {
     page.once("dialog", dialog => dialog.accept());
     await button(mobile ? "편집 취소" : "Cancel editing").click();
     await form.waitFor({ state: "hidden" });
-    assert.equal(await page.getByRole("combobox").inputValue(), "");
+    assert.equal(await page.getByRole("combobox", { name: /^(담당자별 보기|View by assignment)$/ }).inputValue(), "");
     assert.equal(await page.getByText("Guest", { exact: true }).count(), 0);
   } finally {
     page.off("request", record);
@@ -252,11 +258,24 @@ async function checkWorkspaceTabs(page) {
 
 async function checkAttendanceDeleteVisibility(page) {
   const path = "/design-preview?view=attendance&eventId=worship-0";
-  const menu = page.locator("#attendance-checklist summary").filter({ hasText: /회차 관리|Event options/ });
+  const menu = page.locator("#attendance-checklist summary").filter({ hasText: /회차 관리|Manage sessions/ });
   const remove = page.locator(".attendance-event-delete-inline");
   await visit(page, path, "#attendance-checklist");
   const groupFilter = page.locator("#attendance-checklist").getByRole("combobox", { name: /^(순|Group)$/ });
   assert.equal(await groupFilter.count(), 1, "Group filter must retain its accessible name");
+  const list = page.locator("#attendance-checklist");
+  const rows = list.locator(".snapshot-member-row");
+  const unrecorded = list.getByRole("button", { name: /^(미기록|Not recorded)$/ });
+  const absent = list.getByRole("button", { name: /^(결석|Absent)$/ });
+  await unrecorded.click();
+  assert.ok(await rows.count() > 0);
+  assert.equal(await rows.filter({ has: page.locator("[data-unrecorded=true]") }).count(), await rows.count());
+  assert.equal(await rows.filter({ hasText: "김예시" }).count(), 0);
+  await absent.click();
+  assert.equal(await rows.count(), 1);
+  assert.equal(await rows.filter({ hasText: "김예시" }).count(), 1);
+  assert.equal(await rows.locator("[data-attendance-status=absent]:not([data-unrecorded])").count(), 1);
+  await list.getByRole("button", { name: /^(전체|All)$/ }).click();
   await menu.click();
   await remove.waitFor();
   // No authenticated session or valid event UUID: both scoped roles must fail closed.
@@ -309,6 +328,7 @@ async function checkPlannerRates(page) {
   const board = 'main [data-view="groups"]';
   await visit(page, "/design-preview?view=year-practice", board);
   const people = page.locator(board).getByRole("button").filter({ hasText: /%/ });
+  await page.locator("summary").filter({ hasText: /출석률 조회 · 정렬|Attendance rates · sorting/ }).click();
   await page.getByRole("button", { name: /^(출석률 조회|Show rates)$/ }).click();
   await people.first().waitFor();
   const original = await people.allInnerTexts();
@@ -412,19 +432,26 @@ async function checkMemberCards(page) {
     await visit(page, "/design-preview?view=members", names);
     const name = page.locator(names).first();
     const card = page.locator("[data-profile-panel]");
+    const mobile = original.width <= 760;
     assert.equal(requests.length, 0);
-    await name.hover();
+    if (mobile) await name.click();
+    else await name.hover();
     await card.getByText("오늘도 감사해요").waitFor();
+    assert.equal(await card.evaluate(el => el.matches("dialog:modal")), mobile);
     assert.equal(await card.locator("header strong").textContent(), "김하은");
     assert.deepEqual(await card.locator("dd").allTextContents(), ["찬양팀 · 새가족팀", "믿음 1순"]);
     assert.equal(new URL(await card.locator("img").getAttribute("src"), base).pathname, "/avatars/bible/01-noah.webp");
-    await name.click();
+    if (!mobile) await name.click();
     await page.mouse.move(1, 1);
-    for (const [width, height] of [[320,568],[844,390]]) {
+    for (const [width, height] of [[320,568],[430,932],[844,390]]) {
       await page.setViewportSize({ width, height });
       await page.waitForFunction(() => {
-        const r = document.querySelector("[data-profile-panel]")?.getBoundingClientRect();
-        return r && r.x >= 0 && r.y >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
+        const panel = document.querySelector("[data-profile-panel]");
+        if (!panel) return false;
+        const r = panel.getBoundingClientRect();
+        return r.x >= 0 && r.y >= 0 && r.right <= innerWidth && r.bottom <= innerHeight
+          && (innerWidth <= 760 ? panel.matches("dialog:modal") && r.bottom === innerHeight
+            && r.width === innerWidth && panel.scrollWidth === panel.clientWidth : !panel.matches("dialog"));
       });
     }
     assert.deepEqual(requests, [{ id: await name.getAttribute("data-profile-id") }]);
@@ -437,9 +464,19 @@ async function checkMemberCards(page) {
     await card.locator("header button").click();
     await card.waitFor({ state: "hidden" });
     await page.keyboard.press("Tab");
-    await card.getByText("오늘도 감사해요").waitFor();
     assert.equal(await name.evaluate(el => el === document.activeElement), true);
-    await page.keyboard.press("Escape");
+    if (mobile) {
+      assert.equal(await card.count(), 0, "Tab alone must not open a modal");
+      await page.keyboard.press("Enter");
+    }
+    await card.getByText("오늘도 감사해요").waitFor();
+    if (mobile) {
+      assert.equal(await card.evaluate(el => el.contains(document.activeElement)), true);
+      await page.mouse.click(10, 30);
+      await card.waitFor({ state: "hidden" });
+      assert.equal(await name.evaluate(el => el === document.activeElement), true);
+      assert.equal(await page.locator("#member-detail").isVisible(), false);
+    } else await page.keyboard.press("Escape");
     await card.waitFor({ state: "hidden" });
     await page.locator(".member-list-table .table-action").first().click();
     await page.locator("#member-detail").waitFor();
@@ -743,7 +780,7 @@ async function checkAttendanceHomeWidget(page) {
   assert.ok(await edit.evaluate(button => document.activeElement === button));
   await visit(page, path + "&state=attendance-welcome", 'main nav a[href="/attendance#attendance-stats"]');
   assert.equal(await card.locator('a[href="/attendance#attendance-members"]').count(), 0);
-  assert.equal(await card.locator('a[href="/attendance#attendance-checklist"]').count(), 1);
+  assert.equal(await card.locator('a[href="/attendance?focus=extras"]').count(), 1);
   await visit(page, path, 'button[aria-controls="home-options"]');
   assert.equal(await card.count(), 0);
   await edit.click();
@@ -914,8 +951,9 @@ async function checkGuestLandscapeHelp(page) {
 }
 
 await withRoutingServer(async () => {
-  const browser = await chromium.launch({ channel: "chrome" });
+  const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, args: ["--no-sandbox", "--disable-dev-shm-usage"] } : { channel: "chrome" });
   try {
+    await checkProfileNames(browser);
     for (const [width, lang] of [[390, "ko"], [1280, "en"]]) {
       const mobile = width === 390;
       const context = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: "reduce", serviceWorkers: "block" });

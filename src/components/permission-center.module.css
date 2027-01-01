@@ -127,3 +127,7 @@
 @media (max-width: 360px) {
   .search { grid-template-columns: 1fr; }
 }
+
+
+.reviewCheck { display: flex; align-items: center; gap: 10px; min-height: 48px; border-block-start: 1px solid var(--line); padding-block: 10px; line-height: 1.5; }
+.reviewCheck input[type=checkbox] { flex: none; width: 20px; height: 20px; }

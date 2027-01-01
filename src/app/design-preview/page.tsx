@@ -11,6 +11,7 @@ import { WeeklyEditionLink } from "@/components/weekly-edition";
 import { WebBulletinDocument } from "@/components/web-bulletin";
 import { BulletinPage } from "@/components/bulletin-page";
 import { emptyBulletinContent } from "@/lib/bulletin-content";
+import { validBulletinDate } from "@/lib/bulletin";
 import { buildBibleLink } from "@/lib/bible-links";
 import { PrayerMeetingPage } from "@/components/prayer-meeting-page";
 import { AttendanceManager, CalendarPageContent, DashboardOverview, GroupsPageContent, LinksPageContent, MembersManager, NewFamilyPageContent, PermissionAccounts } from "@/components/dashboard";
@@ -44,9 +45,9 @@ const sampleCommunityNotes = [
   { memberId: "demo-5", memberName: "강은우", groupName: "벨뷰 순", message: "다들 따뜻한 한 주 보내세요.", updatedAt: "2026-12-20T18:00:00Z" },
 ];
 
-export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string; session?: string; prayer?: string; eventId?: string }> }) {
+export default async function DesignPreviewPage({ searchParams }: { searchParams: Promise<{ view?: string; edit?: string; state?: string; image?: string; image2?: string; session?: string; prayer?: string; eventId?: string; date?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
-  const { view, edit, state, image, image2, session, prayer, eventId } = await searchParams;
+  const { view, edit, state, image, image2, session, prayer, eventId, date } = await searchParams;
   if (view === "year-practice") {
     const { YearPractice } = await import("../groups/years/year-practice");
     return <main className="main-content management-content"><YearPractice scope="preview" owner /></main>;
@@ -54,7 +55,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
   if (view === "feedback") return <main className="main-content management-content">
     <FeedbackPreview member={state === "member" || state === "member-empty"} empty={state === "empty" || state === "member-empty"} />
   </main>;
-  if (view === "group-years" && (state === "leaders" || state === "board")) {
+  if (view === "group-years" && (state === "leaders" || state === "board" || state === "review")) {
     const first = "가온 예림 도윤 소현 은우 서준 하람 지유 선우 민서 하늘 시윤 연우 지훈 준서 유나 현우 수빈 다온 지안 나래".split(" ");
     const members = Array.from({ length: 63 }, (_, i) => ({
       id: String(i).padStart(3,"0")+"abc", name: "강고권김노문박서송오유이임장전정최한허홍황"[Math.floor(i/3)]+first[(i*5)%first.length],
@@ -68,13 +69,15 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
       year: 2026, groups, members, names: null, draft: null, owner: true, revision: "", basis: "", stale: false,
       excluded: 0, savedAt: null, archives: [{ year: 2026, date: "2026-12-27T22:00:00Z", id: "demo", final: false }],
     };
-    if (state === "board") {
+    if (state === "board" || state === "review") {
       const ids = [0,4,7,10,14,19].map(i => members[i].id);
       let plan = addLeaderGroups(prepareDraft(initial), members, ids);
       const pool = members.filter(m => !ids.includes(m.id)).map(m => m.id);
       plan.names.forEach((group,i) => { plan = assignMembers(plan,group,pool.slice(i*6,i*6+6)); });
+      // The review dialog requires a complete plan, with nobody left unassigned.
+      const held = new Set(pool.slice(state === "review" ? 36 : -2));
       initial.names = plan.names;
-      initial.draft = plan.rows.map(r => r.id === pool[0] ? {...r,duty:"assistant"} : pool.slice(-2).includes(r.id) ? {...r,duty:"hold"} : r);
+      initial.draft = plan.rows.map(r => r.id === pool[0] ? {...r,duty:"assistant"} : held.has(r.id) ? {...r,duty:"hold"} : r);
       initial.savedAt = "2026-12-28T22:00:00Z";
     }
     return <main className="main-content management-content"><YearPlanner preview={{ groups, members }} initial={initial}/></main>;
@@ -97,16 +100,17 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
   if (view === "audit") return <main className="main-content management-content">
     <AuditLogPageContent role={state === "denied" ? "member" : "admin"} initial={{ total: 126, page: 1, items: [
       { id: "1", action: "member.role.update", actorName: "김예시", targetTable: "members", targetId: null,
-        memberSummaries: ["이하늘 · 시애틀 순"], eventSummaries: [], createdAt: "2026-12-15T19:12:00Z",
+        memberSummaries: [{ id: "target-1", name: "이하늘", group: "시애틀 순" }], eventSummaries: [], createdAt: "2026-12-15T19:12:00Z",
         beforeData: { role: "member", status: "active" }, afterData: { role: "staff", status: "active" }, metadata: {} },
       { id: "2", action: "attendance.toggle", actorName: "이하늘", targetTable: "attendance_records", targetId: null,
-        memberSummaries: ["김예시 · 시애틀 순"], eventSummaries: ["2026-12-13 · 순모임"], createdAt: "2026-12-14T00:11:00Z",
+        memberSummaries: [{ id: "target-2", name: "김예시", group: "시애틀 순" }], eventSummaries: ["2026-12-13 · 순모임"], createdAt: "2026-12-14T00:11:00Z",
         beforeData: { status: "absent" }, afterData: { status: "present" }, metadata: {} },
     ] }} />
   </main>;
   const viewer = state === "guest" || state === "pending" ? state : {account:"preview",member:"synthetic"};
   if (view === "member-home") {
-    if (viewer === "guest") return <main className="main-content"><GuestCover edition={<WeeklyEditionLink date="2026-12-13" />} /></main>;
+    const editionDate = date && validBulletinDate(date) ? date : undefined;
+    if (viewer === "guest") return <main className="main-content"><GuestCover edition={<WeeklyEditionLink date={editionDate ?? "2026-12-13"} />} /></main>;
     if (viewer === "pending") return <OnboardingPanel user={{ id: "preview", name: "미리보기", email: "", role: "member" }} memberLinkRequests={[]} />;
     return <CommunityHome
       widgets={{ memberId: "demo-home", attendance: state === "attendance" ? { canCheck: true, canManageExtraCounts: true }
@@ -116,7 +120,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
         { team: "music", assigned: false, shortcuts: [] },
       ] : [] }}
       today="2026-12-25"
-      edition={state === "empty" ? null : { date: "2026-12-27", title: { ko: "우리 가운데 거하시는 빛", en: "The Light That Dwells Among Us" } }}
+      edition={state === "empty" ? null : { date: editionDate ?? "2026-12-27", title: { ko: "우리 가운데 거하시는 빛", en: "The Light That Dwells Among Us" } }}
       editionState={state === "empty" ? "empty" : "ready"}
       events={state === "empty" ? [] : [
         { id: "worship", date: "2026-12-27", title: { ko: "뉴웨이브 주일예배", en: "Newave Sunday Worship" }, time: "14:00", allDay: false },
@@ -142,7 +146,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
   if (view === "member-bulletin") {
     const content = emptyBulletinContent();
     for (const section of content.sections) for (const row of section.rows) row.person = "";
-    content.sections[1].rows = [{ id:"demo-news", title:"공동체 소식", body:"예배 후 순모임이 있습니다.", person:"", url:"", image:"", standing:false }];
+    content.sections[1].rows = [{ id:"demo-news", title:"공동체 소식", body:"예배 후 순모임이 있습니다.", person:"김하은 · 찬양팀", url:"", image:"", standing:false }];
     content.sections[2].rows = [{ id:"demo", title:"적용하기", body:"1. 이번 주에 누군가의 작은 배려를 통해 하나님의 사랑을 느낀 순간은 언제였나요?\n\n2. 이번 주에 내가 먼저 안부를 묻고 싶은 사람은 누구인가요?\n\n3. 그 사람을 위해 구체적으로 어떤 일을 할 수 있을까요?", person:"", url:"", image:"", standing:false }];
     const demo = content.sections[2].rows[0];
     demo.en = { body: { source: demo.body, value: "1. When did you feel God's love through a small act of kindness this week?\n2. Who would you like to reach out to this week?\n3. What could you do for them?" } };
@@ -243,7 +247,8 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
       content.linksEn = links.map(link => ({ url: link.url, title: { source: link.title, value: `Newave ${link.id === "linktree" ? "Linktree" : link.id === "website" ? "Website" : link.id === "youtube" ? "YouTube" : "Instagram"}` } }));
     }
     if (view === "bulletin-editorial") return <main className="main-content bulletin-page"><WebBulletinDocument title="뉴웨이브 주일 주보" date="2026-12-06" content={content} links={links} editorialPreview /></main>;
-    return <main className="main-content bulletin-page"><BulletinPage bulletin={{ title: "뉴웨이브 주일 주보", event_date: "2026-12-06", image_path: "", version: 1, content }} imageUrl="" canEdit={edit === "1"} today={seattleDate()} error="" links={links} /></main>;
+    const edition = view === "web-bulletin" && date && validBulletinDate(date) ? date : "2026-12-06";
+    return <main className="main-content bulletin-page"><BulletinPage bulletin={{ title: "뉴웨이브 주일 주보", event_date: edition, image_path: "", version: 1, content }} imageUrl="" canEdit={edit === "1"} today={seattleDate()} error="" links={links} /></main>;
   }
   if (view === "member-rates") {
     const today = seattleDate();

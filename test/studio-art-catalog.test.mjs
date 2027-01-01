@@ -22,8 +22,8 @@ const ctx = { measureText(s) {
     actualBoundingBoxAscent:size*.77,actualBoundingBoxDescent:size*.16};
 } };
 
-test("112 stable IDs with 84 remasters, 16 originals and 12 abstract graphics",()=>{
-  assert.equal(catalog.length,112);
+test("150 stable IDs with 84 remasters, 16 originals and 50 abstract covers",()=>{
+  assert.equal(catalog.length,150);
   const keys = new Set();
   let bytes = 0;
   for (const [i,art] of catalog.entries()) {
@@ -36,8 +36,8 @@ test("112 stable IDs with 84 remasters, 16 originals and 12 abstract graphics",(
     assert.equal(file.toString("ascii",8,12),"WEBP");
     if(i<84 || i>=100) bytes += file.length;
   }
-  assert.equal(keys.size,112);
-  assert(bytes<4000000);
+  assert.equal(keys.size,150);
+  assert(bytes<4500000);
   let sheets=0;
   for(let page=0;page<9;page++) {
     const file = readFileSync("public/newave/slides/collection/sheet-"+page+".webp");
@@ -46,7 +46,11 @@ test("112 stable IDs with 84 remasters, 16 originals and 12 abstract graphics",(
     sheets+=file.length;
   }
   assert(sheets<420000);
-  assert(readFileSync("public/newave/slides/collection/abstract.webp").length<64000);
+  for(let page=0;page<5;page++) {
+    const file=readFileSync("public/newave/slides/collection/covers-"+page+".webp");
+    assert.equal(file.toString("ascii",8,12),"WEBP");
+    assert(file.length<80000);
+  }
 });
 
 test("each composition preserves short copy, leaves the QR clear and prevents cropped exports",()=>{
@@ -92,7 +96,7 @@ test("projects and bulletin drafts transfer only the selected number, never the 
   const result=applyPosters(day,1,[seed.title],[row],[plan])[0];
   assert.equal(result.poster.artId,54);
   assert.equal(result.body,row.body);
-  for(const artId of [null,0,113,1.1,"54","../file",{},[4]]) {
+  for(const artId of [null,0,151,1.1,"54","../file",{},[4]]) {
     assert.throws(()=>readProject(projectFile(day,1,[{...sample,artId}],false),day,1,[seed]));
     assert(!validPlan({...result.poster,artId}));
   }
@@ -146,8 +150,8 @@ test("projection masters stay full HD and bounded without changing the other 16 
     bytes+=file.length;
     keys.add(key);
   }
-  assert.equal(keys.size,96);
-  assert(bytes<16*1024*1024);
+  assert.equal(keys.size,134);
+  assert(bytes<20*1024*1024);
 });
 
 test("the studio and export share one HD request, bulletin and comparison use the light copy",async()=>{
@@ -163,4 +167,25 @@ test("the studio and export share one HD request, bulletin and comparison use th
   await render(canvas,sample,false,null,true,"light");
   await render(canvas,sample,true);
   assert.deepEqual(seen,["/newave/slides/hd/54.webp","/newave/slides/collection/54.webp"]);
+});
+
+test("cover headlines follow edited copy, keep forced line breaks and round-trip as IDs",()=>{
+  const { artRegions }=load(root+"art-layout.ts");
+  const { coverSeries }=load(root+"art-catalog.ts");
+  const covers=catalog.filter(art=>art.cover);
+  assert.equal(covers.length,50);
+  assert.equal(coverSeries.length*10,covers.length);
+  for (const art of covers) {
+    const slide={...seed,theme:art.theme,artId:art.id,title:"함께\n예배해요",body:"주일 오후 4시"};
+    const {boxes}=artRegions(slide,art,false);
+    assert.equal(boxes[0].text.toLowerCase(),"newave");
+    assert.equal(artRegions({...slide,title:art.subject},art,false).boxes[0].text,art.caption);
+    assert.equal(artRegions(slide,art,true).boxes.length,2);
+    const block=layout(ctx,slide);
+    assert(block,art.name);
+    assert.equal(block.parts.at(-2).positions.map(p=>p.line).join("\n"),slide.title);
+    const restored=readProject(projectFile(day,1,[slide],false),day,1,[seed]);
+    assert.equal(restored.slides[0].artId,art.id);
+    assert(validPlan({day,revision:1,artId:art.id,theme:art.theme,composition:"print"}));
+  }
 });

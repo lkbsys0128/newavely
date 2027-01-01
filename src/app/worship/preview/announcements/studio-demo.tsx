@@ -8,8 +8,8 @@ export function StudioDemo({ abstract = false }: { abstract?: boolean }) {
   const ko = useLanguage().locale === "ko";
   return <main className="main-content"><div className={css.page}>
     <h1>{ko ? "광고 스튜디오 체험" : "Try the slide studio"}</h1>
-    <p>{ko ? "디자인 탭에서 원화 112종을 골라 보세요. 001~084번은 화질 비교를, 101~112번은 추상 그래픽을 지원해요. AI 제안과 저장·출력은 팀 스튜디오에서 사용할 수 있어요." :
-      "Try 112 designs. Compare detail on 001–084 or try abstract graphics on 101–112. AI, saving and export are available in the team studio."}</p>
+    <p>{ko ? "디자인 탭에서 원화 150종을 골라 보세요. 101~150번은 매거진 스타일의 추상 그래픽이에요. 001~084번은 화질을 비교할 수 있어요. AI 제안과 저장·출력은 팀 스튜디오에서 사용할 수 있어요." :
+      "Try 150 designs. Explore magazine covers 101–150 or compare detail on 001–084. AI, saving and export are available in the team studio."}</p>
     <ApprovedSlides day="2027-01-03" demo={abstract ? "abstract" : true} initiallyOpen revision={1} confirmed={false}
       refreshing={false} refresh={()=>{}} rows={[
         {phase:"start",category:"",url:"",title:"겨울 수련회",body:"1월 22일 금요일 저녁 7시\n함께 말씀을 나누고 기도해요."},

@@ -46,7 +46,7 @@ export function NotificationCenter({ closeMenu }: { closeMenu: () => void }) {
       lastLoad.current = Date.now();
       return true;
     } catch {
-      setBox(null);
+      if (!change) setBox(null);
       setFailed(true);
       return false;
     } finally {
@@ -119,16 +119,22 @@ export function NotificationCenter({ closeMenu }: { closeMenu: () => void }) {
           {failed ? <div className={styles.state} role="alert">{t("inboxError")}
             <button type="button" onClick={() => refresh()}>{t("inboxRetry")}</button></div>
             : !box ? <p role="status" className={styles.state}>{t("inboxLoading")}</p>
-            : settings ? <><PushSettings/>{options.map(key => {
+            : settings ? <><section className={styles.settingsGroup} aria-label={t("uiAppInbox")}>
+              <h3>{t("uiAppInbox")}</h3><p>{t("uiAppInboxHint")}</p>{options.map(key => {
               const muted = box.muted.includes(key);
               return <label key={key} className={styles.option}>
                 {t(labels[key])}
                 <input type="checkbox" role="switch" checked={!muted} disabled={busy}
                   value={key} onChange={toggleTopic}/>
               </label>;
-            })}</> : box.items.length === 0 ? <p className={styles.state}>
+            })}</section><PushSettings/></> : box.items.length === 0 ? <p className={styles.state}>
               <Bell size={24} aria-hidden/>{t(options.every(topic => box.muted.includes(topic)) ? "inboxOff" : "inboxEmpty")}
-            </p> : <ul>{box.items.map(item => {
+            </p> : <>{([false,true] as const).map(read => {
+              const items = box.items.filter(item => item.read === read);
+              if (!items.length) return null;
+              return <section key={String(read)} aria-label={t(read ? "uiInboxRead" : "uiInboxUnread")}>
+                <h3 className={styles.groupHeading}>{t(read ? "uiInboxRead" : "uiInboxUnread")} · {items.length}</h3>
+                <ul>{items.map(item => {
               const Icon = item.important ? BellRing : icons[item.kind];
               return <li key={item.id}>
                 <button className={styles.row} type="button" disabled={busy} data-unread={!item.read} onClick={() => visit(item)}>
@@ -143,7 +149,8 @@ export function NotificationCenter({ closeMenu }: { closeMenu: () => void }) {
                   {item.read ? <ChevronRight size={15} aria-hidden/> : <span role="img" aria-label={t("inboxUnread")} className={styles.dot}/>}
                 </button>
               </li>;
-            })}</ul>}
+            })}</ul></section>;
+            })}</>}
         </div>
       </div>
     </dialog>

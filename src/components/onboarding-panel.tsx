@@ -35,6 +35,12 @@ export function OnboardingPanel({ user, memberLinkRequests }: {
           </div>
         </header>
 
+        <ol className="onboarding-progress" aria-label={t("uiLinkProgress")}>
+          <li data-complete="true"><span>1</span>{t("uiLinkSignedIn")}</li>
+          <li data-complete={awaitingApproval || undefined} aria-current={!awaitingApproval ? "step" : undefined}><span>2</span>{t("uiLinkRequest")}</li>
+          <li aria-current={awaitingApproval ? "step" : undefined}><span>3</span>{t("uiLinkReview")}</li>
+        </ol>
+
         {awaitingApproval ? (
           <div className="onboarding-status" role="status">
             <Clock size={20} aria-hidden="true" />
@@ -85,6 +91,7 @@ export function OnboardingPanel({ user, memberLinkRequests }: {
             </button>
           </form>
         )}
+        <Link href="/bulletin" className="onboarding-public-link" prefetch={false}>{t("uiLinkWelcome")}</Link>
       </section>
     </main>
   );

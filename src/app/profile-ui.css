@@ -348,3 +348,49 @@
   color: var(--interaction-ink);
   font-weight: var(--font-weight-ui);
 }
+
+/* Native top layer keeps the sheet above the dock, artwork and any parent dialog. */
+html:has(dialog.profile-card[open]),
+body:has(dialog.profile-card[open]) { overflow: hidden; }
+:root dialog.profile-card:not([open]) { display: none; }
+:root dialog.profile-card::backdrop { background: rgb(0 0 0 / 42%); }
+:root dialog.profile-card {
+  position: fixed;
+  inset: auto 0 0;
+  margin: 0 auto;
+  width: 100%;
+  max-width: 640px;
+  max-height: min(85dvh, 100dvh - env(safe-area-inset-top) - 12px);
+  padding: 20px max(20px, env(safe-area-inset-right))
+    calc(24px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  border: 0;
+  border-radius: 20px 20px 0 0;
+  background: var(--surface);
+  font-size: 1rem;
+  line-height: 1.6;
+}
+:root dialog.profile-card header { font-size: 1.1875rem; }
+:root dialog.profile-card dl { margin: 20px 0; gap: 12px; }
+:root dialog.profile-card dl div { grid-template-columns: min(6em, 40%) minmax(0, 1fr); }
+:root dialog.profile-card dt { align-self: start; min-width: 0; }
+:root dialog.profile-card dt svg { flex: none; }
+:root dialog.profile-card dd { min-width: 0; }
+:root dialog.profile-card .profile-card-note { padding-top: 16px; }
+:root dialog.profile-card .profile-card-note strong { font-size: .875rem; }
+@media (max-height: 500px) {
+  :root dialog.profile-card {
+    padding-block: 12px calc(12px + env(safe-area-inset-bottom));
+    max-height: calc(100dvh - env(safe-area-inset-top) - 8px);
+  }
+}
+/* env() defers validation of dvh on Chrome 91, leaving the sheet unbounded. */
+@supports not (height: 100dvh) {
+  :root dialog.profile-card { max-height: calc(100vh - env(safe-area-inset-top) - 8px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root dialog.profile-card[open] { animation: profile-sheet-enter 180ms ease-out; }
+}
+@keyframes profile-sheet-enter {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}

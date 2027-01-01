@@ -31,6 +31,15 @@ test("sermon library highlights the newest service once and keeps draft and read
   assert.equal(list[0].id, "one");
 });
 
+test("registered preacher lookups preserve the credit and never nest a second button or link guest credits", () => {
+  const $ = library("ko")({ list: [...list, { ...list[0], id: "external", preacher: "김예시 목사 (외부 초청)" }] });
+  assert.equal($("[data-profile-name]").length, 1);
+  assert.equal($("button [data-profile-name]").attr("data-profile-name"), "김예시");
+  assert.equal($("[data-profile-name]").text(), "김예시 목사");
+  assert.equal($("button button").length, 0);
+  assert.match($("li").text(), /외부 초청/);
+});
+
 test("search includes the lead sermon, formatted dates, names and titles in both languages", () => {
   for (const locale of ["ko","en"]) {
     const render = library(locale);
