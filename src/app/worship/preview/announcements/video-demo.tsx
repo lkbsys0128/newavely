@@ -11,14 +11,14 @@ import ui from "../../announcements/announcement-ui.module.css";
 import css from "../../announcements/slide-output.module.css";
 
 const slides: Slide[] = [
-  { title: "주일예배 환영", body: "함께 예배하는 여러분을 환영합니다.", theme: "sky", phase: "start" },
-  { title: "새가족 안내", body: "예배 후 안내 데스크로 와 주세요.", theme: "desk", phase: "start" },
-  { title: "말씀과 묵상", body: "함께 말씀을 읽고 묵상해요.", theme: "scripture", phase: "end" },
-  { title: "겨울 수련회", body: "1월 22일 금요일\n함께할 분은 신청해 주세요.", theme: "trip", phase: "end" },
-  { title: "순 모임 안내", body: "순장님과 함께 모여 주세요.", theme: "group", phase: "end" },
-  { title: "함께 기도해요", body: "서로를 위해 기도해 주세요.", theme: "dawn", phase: "end" },
+  { title: "주일예배 환영", body: "함께 예배해요.", theme: "sky", phase: "start" },
+  { title: "새가족 안내", body: "예배 후 데스크 방문", theme: "desk", phase: "start" },
+  { title: "말씀과 묵상", body: "매일 말씀 읽기", theme: "scripture", phase: "end" },
+  { title: "겨울 수련회", body: "1월 22일 금요일\n신청 안내", theme: "trip", phase: "end" },
+  { title: "순 모임 안내", body: "순장님과 함께", theme: "group", phase: "end" },
+  { title: "함께 기도해요", body: "함께 기도해요.", theme: "dawn", phase: "end" },
 ].map((slide, i) => ({ ...slide, url: i === 1 ? "https://example.com/preview" : "",
-  posterDay: "2027-01-03", review: true, checked: true })) as Slide[];
+  review: true, checked: true })) as Slide[];
 
 type Result = { url: string; size: number; elapsed: number; network: number; renderCount: number };
 type Metadata = { duration: number; width: number; height: number };
@@ -49,7 +49,9 @@ export function VideoDemo() {
         count: slides.length, signal: controller.signal, progress: setProgress,
         drawSlide: async (canvas, i) => {
           renderCount++;
-          return render(canvas, slides[i], false, qr.current?.querySelector<SVGSVGElement>("svg"));
+          const ok = await render(canvas, slides[i], false, qr.current?.querySelector<SVGSVGElement>("svg"));
+          if (!ok) throw Error("Preview slide " + (i + 1) + " failed layout");
+          return true;
         },
       });
       if (controller.signal.aborted) return;
