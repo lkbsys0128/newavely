@@ -62,8 +62,10 @@ const guides = {
     ["일정 확인", "선택한 날짜의 일정에서 시간과 장소를 확인하세요.", "Plan ahead", "Check the listed times and locations for that day."]),
   "/community": guide("공동체", "Community",
     ["주일 출석", "주일 당일 셀프 출석이 열려 있으면 출석을 기록하고 완료 표시를 확인하세요.", "Sunday check-in", "When check-in is open on Sunday, mark your attendance and check for confirmation."],
+    ["순원을 위한 기도", "‘우리 순을 위한 기도’를 열면 다른 순원이 나눈 기도제목을 하나씩 볼 수 있어요. 기도 여부는 기록하지 않아요.", "Pray together", "Open Pray for our group to read one request at a time. We don’t record whether you pray."],
     ["모임 찾기", "나의 순이나 오늘의 기도회를 열어 모임별 기록을 확인하세요.", "Gatherings", "Open your group or the prayer meeting for gathering details."]),
   group: guide("나의 순", "My small group",
+    ["순원을 위한 기도", "‘우리 순을 위한 기도’를 열면 다른 순원이 나눈 기도제목을 하나씩 볼 수 있어요. 기도 여부는 기록하지 않아요.", "Pray together", "Open Pray for our group to read one request at a time. We don’t record whether you pray."],
     ["순원 보기", "현재 배정된 순과 순장, 순원을 확인하세요.", "People", "Check your assigned group, leader and members."],
     ["순모임", "출석은 모임 날짜를 선택하세요. 우리 순 기도제목은 출석과 관계없이 순원끼리 7일간 나눠요.", "Meetings", "Choose a meeting date to check in. Share prayers with your group for 7 days, even if absent."]),
   sharing: guide("기도제목 나눔", "Prayer sharing",
@@ -286,6 +288,11 @@ export function pageHelp(path: string, query: Query, items: readonly NavItem[], 
   }
   if (!member && (path === "/" || path === "/community" || path === "/space" || path.startsWith("/space/"))) {
     return signedIn ? pending : gettingStarted;
+  }
+  if (path === "/week-preview" && query.get("view") === "prayer") {
+    return guide("순 기도 미리보기", "Group prayer preview",
+      ["요일 선택", "요일을 바꾸고 ‘우리 순을 위한 기도’를 열어 첫 기도제목이 어떻게 달라지는지 살펴보세요.", "Choose a day", "Choose a day and reopen the reader to see the first request for that day."],
+      ["예시 선택", "나눔이 없거나 순 배정 전인 경우도 볼 수 있어요. 실제 순원 정보는 사용하지 않아요.", "Choose an example", "Try the empty and unassigned examples. All names and requests are fictional."]);
   }
   if (path === "/community") {
     if (query.has("attendance")) return guides.prayerAttendance;

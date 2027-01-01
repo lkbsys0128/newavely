@@ -11,6 +11,7 @@ import { TitleHelp } from "@/components/page-help-button";
 import { homeRecommendation } from "@/lib/home-recommendation";
 import { bulletinApplications } from "@/lib/bulletin-week";
 import home from "@/components/community-home.module.css";
+import { PrayerExample } from "./prayer-example";
 import styles from "./week-preview.module.css";
 
 // Fixtures only. No member, check-in, bulletin or private-note APIs run here.
@@ -21,7 +22,7 @@ const praise = {
   body: "시간을 뚫고\n하나님의 부르심\n너를 위해 기도해",
 };
 
-export function WeekPreview({ initialDay }: { initialDay: number }) {
+export function WeekPreview({ initialDay, prayerDemo = false }: { initialDay: number; prayerDemo?: boolean }) {
   const { t, locale } = useLanguage();
   const [day, setDay] = useState(initialDay);
   const [open, setOpen] = useState(false);
@@ -50,8 +51,8 @@ export function WeekPreview({ initialDay }: { initialDay: number }) {
 
   return <main className={`main-content ${home.home} ${styles.preview}`} lang={locale}>
     <header>
-      <h1>{t("weekPreviewTitle")}<TitleHelp /></h1>
-      <p>{t("weekPreviewHint")}</p>
+      <h1>{t(prayerDemo ? "mxPrayPreview" : "weekPreviewTitle")}<TitleHelp /></h1>
+      <p>{t(prayerDemo ? "mxPrayPreviewHint" : "weekPreviewHint")}</p>
     </header>
     <div className={styles.days} role="group" aria-label={t("weekPreviewDay")}>
       {dates.map((iso, i) => {
@@ -63,6 +64,7 @@ export function WeekPreview({ initialDay }: { initialDay: number }) {
         </button>;
       })}
     </div>
+    {prayerDemo ? <PrayerExample date={dates[day]} /> : <>
     <div ref={trigger} aria-live="polite">
       <DailyPostcard today={dates[day]}>
         {item && <HomeRecommendation item={item} onActivate={activate} />}
@@ -97,5 +99,6 @@ export function WeekPreview({ initialDay }: { initialDay: number }) {
         <small id="week-sample-privacy">{t("weekSamplePrivacy")}</small>
       </>}
     </section>}
+    </>}
   </main>;
 }

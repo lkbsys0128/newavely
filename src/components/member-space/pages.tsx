@@ -9,6 +9,7 @@ import { formatClockTime } from "@/lib/clock-time";
 import { CollectionHeading } from "../collection-heading";
 import { WaveLine } from "../wave-line";
 import { Gate, Heading } from "./common";
+import { GroupPrayerMoment } from "./group-prayer-moment";
 import { Archive } from "./notes";
 import { PrayerAttendance } from "./prayer-attendance";
 import { SharedPrayerPage } from "./prayer-history";
@@ -135,6 +136,7 @@ function CommunityHub({ actor, initialWorshipOpen, overview }: { actor: Actor; i
       <nav className="mx-record-links" aria-label={t("homeAccount")}>
         <Tiles items={communityLinks.slice(0, 2)} />
       </nav>
+      <GroupPrayerMoment actor={actor} />
       <section className="mx-agenda" aria-labelledby="community-agenda">
         <h2 id="community-agenda" className="mx-recent-title">{t("communityHomeUpcoming")}</h2>
         {events?.length ? <ul role="list">{events.slice(0, 3).map(event => {
