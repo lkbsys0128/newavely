@@ -95,6 +95,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
   const [draft, setDraft] = useState<Update>(() => task ? taskFields(initial, task) : fields());
   const [verified,setVerified]=useState(false);
   const [busy,setBusy]=useState(false);
+  const [greetingEditingBusy,setGreetingEditingBusy]=useState(false);
   const [checking,setChecking]=useState(false);
   const [refreshFailed,setRefreshFailed]=useState(false);
   const [musicEditing, setMusicEditing] = useState(false);
@@ -531,9 +532,9 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
         {!finalScript && <p>{t("mcNoScript")}</p>}
         {script?.note && <><strong>{t("wwNote")}</strong><p>{script.note}</p></>}
       </> : open==="script" ? <form onSubmit={event=>event.preventDefault()}>
-        <fieldset disabled={busy}>
+        <fieldset disabled={busy && !greetingEditingBusy}>
           <ScriptEditor position={error?position:undefined} closePublished={()=>toggle("script")} onOverwrite={onOverwrite} sample={scriptSample} key={JSON.stringify([script?.revision,week.sourceRevision,checked,week.basis?.script,materials?.digest,adsConfirmed(week)])}
-            week={week} current={isCurrent} preview={preview} refreshBasis={updateWeek} draft={draft} busy={busy} setBusy={setBusy}
+            week={week} current={isCurrent} preview={preview} refreshBasis={updateWeek} draft={draft} busy={busy} setBusy={setBusy} setGreetingEditingBusy={setGreetingEditingBusy}
             setDraft={value=>{setDraft(value);setError(undefined);setNotice(undefined);}}
             clean={scriptClean}
             error={error} save={()=>change("script")}

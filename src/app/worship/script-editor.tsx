@@ -23,12 +23,12 @@ type Props={
   week:Week; current:boolean; preview?:Notice[]; sample?:ScriptSample; draft:Update; clean:boolean;
   error?:MessageKey; position?:ScriptPosition; save:()=>void; sync:()=>void; reload:()=>void;
   onOverwrite:(next:Week,issues:Fallback[])=>void; refreshBasis:(week:Week)=>void;
-  busy:boolean; setBusy:(busy:boolean)=>void; setDraft:(draft:Update)=>void; publish:(mode:"standard"|"manualReview")=>void;
+  busy:boolean; setBusy:(busy:boolean)=>void; setGreetingEditingBusy?:(busy:boolean)=>void; setDraft:(draft:Update)=>void; publish:(mode:"standard"|"manualReview")=>void;
   closePublished:()=>void;
 };
 
 export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOverwrite,refreshBasis,
-  setBusy,setDraft,publish,save,sync,reload,error,position,closePublished}:Props) {
+  setBusy,setGreetingEditingBusy,setDraft,publish,save,sync,reload,error,position,closePublished}:Props) {
   const {t,locale}=useLanguage();
   const {day,materials,sermonInfo}=week;
   const host=hostSchema.safeParse(draft.host).data ?? hostFields(day,sermonInfo);
@@ -118,14 +118,15 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
     week={week} preview={rows} busy={busy} setBusy={setBusy} previous={text} stale={stale}
     apply={(next,value,fields)=>{refreshBasis(next);edit(value,fields);setEditing(false);}}/>;
   const greetingWriter=editable && week.canImport && canPrepareScript(week) && (editing || greetingTarget(text)) &&
-    <GreetingWriter week={week} text={text} host={host} preview={!!preview} busy={busy} setBusy={setBusy}
+    <GreetingWriter week={week} text={text} host={host} preview={!!preview} busy={busy}
+      setBusy={value=>{setGreetingEditingBusy?.(value && editing);setBusy(value);}}
       apply={value=>{refreshBasis(value.week);edit(value.text,value.host);}}/>;
   const refreshNeeded=error && ["wwChanged","wwCheckAds","wwSheetChanged","wwConflict"].includes(error);
   const message=manualReview && rosterMismatch && !issue && (!error || error==="mcNames")
     ? editing?"mcReviewNames":"mcEditNames" : error || issue;
   const feedback=message && <p ref={feedbackRef} className={css.feedback} role="alert">
     {problem && <strong>{problem} · </strong>}{t(message)}
-    {refreshNeeded && editable && <button type="button" className={css.hostAction} onClick={reload}>{t("wwReload")}</button>}
+    {refreshNeeded && editable && <button type="button" className={css.hostAction} disabled={busy} onClick={reload}>{t("wwReload")}</button>}
   </p>;
   if (proposal) return <ScriptReview current={text} proposed={proposal.text}
     cancel={()=>setProposal(undefined)} canRetain={proposal.canRetain}

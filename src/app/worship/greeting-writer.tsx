@@ -30,19 +30,23 @@ export function GreetingWriter({week,text,host,preview,busy,setBusy,apply}:{
   async function generate() {
     if (busy || running.current || !greetingTarget(text)) return;
     setMessage(undefined);
-    if (preview) {
-      const value=applyScriptGreeting(week,text,host,"우리의 작은 섬김으로 이웃을 비춰요!",sameGreetingAds(week,host));
-      if (value) setProposal({value,request:{week,host}});
-      else setMessage(hasSermon(week.sermonInfo)?"mcGreetingTarget":"mcMissing");
-      return;
-    }
     running.current=true;setWriting(true);setBusy(true);
     try {
+      if (preview) {
+        // Exercise the real waiting/editing path with synthetic data only in development.
+        if (process.env.NODE_ENV==="development" && new URLSearchParams(window.location.search).get("greeting")==="1")
+          await new Promise(resolve=>window.setTimeout(resolve,5000));
+        if (!mounted.current) return;
+        const value=applyScriptGreeting(week,text,host,"우리의 작은 섬김으로 이웃을 비춰요!",sameGreetingAds(week,host));
+        if (value) setProposal({value,request:{week,host}});
+        else setMessage(hasSermon(week.sermonInfo)?"mcGreetingTarget":"mcMissing");
+        return;
+      }
       const result=await regenerateScriptGreeting({day:week.day,revision:week.tasks.script?.revision ?? 0,text,host});
       if (!mounted.current) return;
       if ("error" in result && result.error) setMessage(result.error);
       else if ("text" in result && result.text) setProposal({value:result as Proposal,request:{week,host}});
-    } catch {setMessage("mcAiFailed");}
+    } catch {if(mounted.current)setMessage("mcAiFailed");}
     finally {running.current=false;setWriting(false);setBusy(false);}
   }
 

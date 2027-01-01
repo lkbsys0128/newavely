@@ -221,6 +221,35 @@ async function checkSavedRosterProposal(page, mobile) {
   await proposal.waitFor({state:"hidden"});
 }
 
+async function checkGreetingDraft(page) {
+  const path="/worship/preview?task=script&view=editor&greeting=1";
+  await visit(page,path,"main");
+  await page.getByRole("button",{name:/^(대본 수정하기|대본 편집|Edit script)$/}).first().click();
+  const raw=page.getByRole("textbox",{name:/대본 전체 직접 편집|Edit full script/});
+  const original=await raw.inputValue();
+  const generate=page.getByRole("button",{name:/인사말만 AI로|AI로 인사말만|Write greeting only with AI/});
+  await generate.click();
+  await raw.fill(original+"\n수동 시작 편집");
+  await page.locator('button[data-script-phase="end"]').click();
+  const end=await raw.inputValue();
+  await raw.fill(end+"\n수동 종료 편집");
+  const proposal=page.getByRole("dialog",{name:/회중 인사말만|Update congregation greeting only/});
+  await proposal.waitFor();
+  const lines=await proposal.locator("p[lang=ko]").allTextContents();
+  assert.equal(lines.length,2);
+  await proposal.getByRole("button",{name:/인사말 적용|Apply greeting/}).click();
+  assert.equal(await raw.inputValue(),end+"\n수동 종료 편집");
+  await page.locator('button[data-script-phase="start"]').click();
+  assert.equal(await raw.inputValue(),(original+"\n수동 시작 편집").replace(lines[0],lines[1]));
+  await generate.click();
+  await raw.fill((await raw.inputValue()).replace(lines[1],"직접 수정한 인사말"));
+  await proposal.waitFor();
+  assert.ok(await proposal.getByRole("alert").count());
+  assert.equal(await proposal.getByRole("button",{name:/인사말 적용|Apply greeting/}).isDisabled(),true);
+  await proposal.getByRole("button",{name:/^(취소|Cancel)$/}).click();
+  assert.match(await raw.inputValue(),/직접 수정한 인사말/);
+}
+
 async function checkCueDraftPreview(page, mobile) {
   const path = "/worship/preview?cue=1&ready=1&first=1&assignee=1";
   await visit(page, path, "#worship-cueWelcome");
@@ -449,7 +478,7 @@ async function checkSlideDrag(page) {
   await check(17, 9);
   assert.equal(await studio.locator('[data-pwa-blocked="true"]').count(),1);
   await studio.getByText(/저장하지 않은 작업이 있습니다|Unsaved work/).waitFor();
-  const scenarios=page.locator("aside details").filter({has:page.getByRole("navigation",{name:"Preview scenarios",includeHidden:true})});
+  const scenarios=page.locator('aside details:has(nav[aria-label="Preview scenarios"])');
   await scenarios.locator("summary").click();
   const exit=page.locator('nav[aria-label="Preview scenarios"] a[href="/worship/preview/announcements"]');
   let warned=false;
@@ -1140,6 +1169,7 @@ await withRoutingServer(async () => {
         await checkMyCues(page);
         await checkCueDraftPreview(page, mobile);
         await checkSavedRosterProposal(page, mobile);
+        await checkGreetingDraft(page);
         await checkAnnouncementOrder(page);
         await checkSlideDrag(page);
         await checkPlannerRates(page);
