@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { X, UsersRound, HandHeart } from "lucide-react";
@@ -11,6 +11,7 @@ type Profile = {
   name: string; group: string | null; avatar: unknown; ministries: string[]; message: string | null;
 };
 type Selection = { anchor: HTMLElement; pinned: boolean };
+const sheetQuery = "(max-width: 760px), (max-height: 500px) and (max-width: 1024px) and (pointer: coarse)";
 const selector = "[data-profile-name]";
 const panel = "[data-profile-panel]";
 
@@ -25,19 +26,25 @@ export function MemberCardHost() {
 
 function PageCards() {
   const closeCard = useRef<() => void>(() => {});
-  const [selection, select] = useState<Selection | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [selection, select] = useState<(Selection & { sheet: boolean }) | null>(null);
   useEffect(() => {
+    const mobile = window.matchMedia(sheetQuery);
     let timer: number | undefined;
     let current: Selection | null = null;
     let tabbing = false;
     function show(next: Selection | null) {
       clearTimeout(timer);
       current = next;
-      select(next);
+      select(next && { ...next, sheet: mobile.matches });
     }
     function dismiss() { show(null); }
+    function resize() {
+      // Keep an explicitly opened profile across rotation, never convert a hover to a modal.
+      show(current?.pinned ? current : null);
+    }
     function enter(event: PointerEvent) {
-      if (event.pointerType !== "mouse" || current?.pinned) return;
+      if (mobile.matches || event.pointerType !== "mouse" || current?.pinned) return;
       const anchor = trigger(event.target);
       if (anchor === current?.anchor || (event.target instanceof Element && event.target.closest(panel))) {
         clearTimeout(timer);
@@ -71,13 +78,16 @@ function PageCards() {
       const fromTab = tabbing;
       tabbing = false;
       if (!(event.target instanceof HTMLElement) || event.target.closest(panel)) return;
-      if (!fromTab) return outside(event);
+      // Native dialog cleanup (including Strict Mode replay) restores the enclosing row button.
+      if (current?.pinned && event.target === current.anchor.closest("button,a,summary")) return;
+      if (!fromTab || mobile.matches) return outside(event);
       const anchor = trigger(event.target) ?? (event.target.matches("button,a,summary")
         ? event.target.querySelector<HTMLElement>(selector) : null);
       if (anchor && event.target.matches(":focus-visible")) show({ anchor, pinned: false });
       else outside(event);
     }
     closeCard.current = () => {
+      dialog.current?.close();
       if (current?.pinned) current.anchor.closest<HTMLElement>("button,a,summary")?.focus({ preventScroll: true });
       dismiss();
     };
@@ -93,6 +103,7 @@ function PageCards() {
     function close(event: Event) {
       if (event.target instanceof Element && event.target.contains(current?.anchor ?? null)) dismiss();
     }
+    mobile.addEventListener("change", resize);
     document.addEventListener("pointerover", enter);
     document.addEventListener("pointerout", leave);
     document.addEventListener("click", click, true);
@@ -106,6 +117,7 @@ function PageCards() {
     window.addEventListener("pagehide", dismiss);
     return () => {
       clearTimeout(timer);
+      mobile.removeEventListener("change", resize);
       document.removeEventListener("pointerover", enter);
       document.removeEventListener("pointerout", leave);
       document.removeEventListener("click", click, true);
@@ -120,11 +132,13 @@ function PageCards() {
     };
   }, []);
 
-  return selection && <Card dismiss={() => closeCard.current()} anchor={selection.anchor} pinned={selection.pinned}
+  return selection && <Card dismiss={() => closeCard.current()} dialog={dialog} {...selection}
     key={selection.anchor.dataset.profileId || selection.anchor.dataset.profileName} />;
 }
 
-function Card({ anchor, pinned, dismiss }: Selection & { dismiss: () => void }) {
+function Card({ anchor, pinned, sheet, dialog, dismiss }: Selection & {
+  sheet: boolean; dialog: RefObject<HTMLDialogElement | null>; dismiss: () => void;
+}) {
   const { locale, t } = useLanguage();
   const id = useId();
   const ref = useRef<HTMLDivElement>(null);
@@ -153,6 +167,11 @@ function Card({ anchor, pinned, dismiss }: Selection & { dismiss: () => void }) 
   }, [memberId, name]);
 
   useLayoutEffect(() => {
+    if (sheet) {
+      const modal = dialog.current!;
+      modal.showModal();
+      return () => modal.close();
+    }
     const card = ref.current!;
     const box = card.parentElement!;
     // A temporary attendance preview can disappear while the pointer moves onto this card.
@@ -173,14 +192,14 @@ function Card({ anchor, pinned, dismiss }: Selection & { dismiss: () => void }) 
     window.addEventListener("scroll", place, true);
     place();
     return () => { observer.disconnect(); window.removeEventListener("scroll", place, true); };
-  }, [anchor]);
+  }, [anchor, dialog, sheet]);
 
   useEffect(() => {
     if (pinned) ref.current?.focus({ preventScroll: true });
-  }, [pinned]);
+  }, [pinned, sheet]);
 
-  return createPortal(<div className="profile-card-bounds">
-    <div data-profile-panel ref={ref} className="profile-card" lang={locale} role="dialog" aria-labelledby={id} tabIndex={-1}>
+  const content = (
+    <>
       <header>
         <MemberAvatar size="large" value={profile?.avatar} />
         <strong id={id}>{profile?.name ?? name}</strong>
@@ -204,6 +223,23 @@ function Card({ anchor, pinned, dismiss }: Selection & { dismiss: () => void }) 
           action.click();
         }}>{action.getAttribute("aria-label") || t(action.matches('a[href^="/members/"]') ? "cardDetails" : "cardAction")}</button>}
       </div>
+    </>
+  );
+  const host = anchor.closest("dialog[open], [popover]") ?? document.body;
+  if (sheet) return createPortal(
+    <dialog data-profile-panel ref={dialog} className="profile-card" lang={locale} aria-labelledby={id}
+      onCancel={event => { event.preventDefault(); dismiss(); }}
+      onClick={event => {
+        if (event.target !== event.currentTarget) return;
+        const r = event.currentTarget.getBoundingClientRect();
+        if (event.clientY < r.top || event.clientX < r.left || event.clientX > r.right) dismiss();
+      }}>
+      {content}
+    </dialog>, host);
+
+  return createPortal(<div className="profile-card-bounds">
+    <div data-profile-panel ref={ref} className="profile-card" lang={locale} role="dialog" aria-labelledby={id} tabIndex={-1}>
+      {content}
     </div>
-  </div>, anchor.closest("dialog[open], [popover]") ?? document.body);
+  </div>, host);
 }

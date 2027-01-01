@@ -413,19 +413,26 @@ async function checkMemberCards(page) {
     await visit(page, "/design-preview?view=members", names);
     const name = page.locator(names).first();
     const card = page.locator("[data-profile-panel]");
+    const mobile = original.width <= 760;
     assert.equal(requests.length, 0);
-    await name.hover();
+    if (mobile) await name.click();
+    else await name.hover();
     await card.getByText("오늘도 감사해요").waitFor();
+    assert.equal(await card.evaluate(el => el.matches("dialog:modal")), mobile);
     assert.equal(await card.locator("header strong").textContent(), "김하은");
     assert.deepEqual(await card.locator("dd").allTextContents(), ["찬양팀 · 새가족팀", "믿음 1순"]);
     assert.equal(new URL(await card.locator("img").getAttribute("src"), base).pathname, "/avatars/bible/01-noah.webp");
-    await name.click();
+    if (!mobile) await name.click();
     await page.mouse.move(1, 1);
-    for (const [width, height] of [[320,568],[844,390]]) {
+    for (const [width, height] of [[320,568],[430,932],[844,390]]) {
       await page.setViewportSize({ width, height });
       await page.waitForFunction(() => {
-        const r = document.querySelector("[data-profile-panel]")?.getBoundingClientRect();
-        return r && r.x >= 0 && r.y >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
+        const panel = document.querySelector("[data-profile-panel]");
+        if (!panel) return false;
+        const r = panel.getBoundingClientRect();
+        return r.x >= 0 && r.y >= 0 && r.right <= innerWidth && r.bottom <= innerHeight
+          && (innerWidth <= 760 ? panel.matches("dialog:modal") && r.bottom === innerHeight
+            && r.width === innerWidth && panel.scrollWidth === panel.clientWidth : !panel.matches("dialog"));
       });
     }
     assert.deepEqual(requests, [{ id: await name.getAttribute("data-profile-id") }]);
@@ -438,9 +445,19 @@ async function checkMemberCards(page) {
     await card.locator("header button").click();
     await card.waitFor({ state: "hidden" });
     await page.keyboard.press("Tab");
-    await card.getByText("오늘도 감사해요").waitFor();
     assert.equal(await name.evaluate(el => el === document.activeElement), true);
-    await page.keyboard.press("Escape");
+    if (mobile) {
+      assert.equal(await card.count(), 0, "Tab alone must not open a modal");
+      await page.keyboard.press("Enter");
+    }
+    await card.getByText("오늘도 감사해요").waitFor();
+    if (mobile) {
+      assert.equal(await card.evaluate(el => el.contains(document.activeElement)), true);
+      await page.mouse.click(10, 30);
+      await card.waitFor({ state: "hidden" });
+      assert.equal(await name.evaluate(el => el === document.activeElement), true);
+      assert.equal(await page.locator("#member-detail").isVisible(), false);
+    } else await page.keyboard.press("Escape");
     await card.waitFor({ state: "hidden" });
     await page.locator(".member-list-table .table-action").first().click();
     await page.locator("#member-detail").waitFor();
