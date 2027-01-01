@@ -22,8 +22,8 @@ const ctx = { measureText(s) {
     actualBoundingBoxAscent:size*.77,actualBoundingBoxDescent:size*.16};
 } };
 
-test("100 stable book IDs, 84 new originals, 15 reused files and one generated wave",()=>{
-  assert.equal(catalog.length,100);
+test("112 stable IDs with 84 remasters, 16 originals and 12 abstract graphics",()=>{
+  assert.equal(catalog.length,112);
   const keys = new Set();
   let bytes = 0;
   for (const [i,art] of catalog.entries()) {
@@ -34,9 +34,9 @@ test("100 stable book IDs, 84 new originals, 15 reused files and one generated w
     if (i===99) { assert.equal(key,undefined); continue; }
     const file = readFileSync("public/newave/slides/"+key+".webp");
     assert.equal(file.toString("ascii",8,12),"WEBP");
-    if(i<84) bytes += file.length;
+    if(i<84 || i>=100) bytes += file.length;
   }
-  assert.equal(keys.size,100);
+  assert.equal(keys.size,112);
   assert(bytes<4000000);
   let sheets=0;
   for(let page=0;page<9;page++) {
@@ -46,6 +46,7 @@ test("100 stable book IDs, 84 new originals, 15 reused files and one generated w
     sheets+=file.length;
   }
   assert(sheets<420000);
+  assert(readFileSync("public/newave/slides/collection/abstract.webp").length<64000);
 });
 
 test("each composition preserves short copy, leaves the QR clear and prevents cropped exports",()=>{
@@ -91,7 +92,7 @@ test("projects and bulletin drafts transfer only the selected number, never the 
   const result=applyPosters(day,1,[seed.title],[row],[plan])[0];
   assert.equal(result.poster.artId,54);
   assert.equal(result.body,row.body);
-  for(const artId of [null,0,101,1.1,"54","../file",{},[4]]) {
+  for(const artId of [null,0,113,1.1,"54","../file",{},[4]]) {
     assert.throws(()=>readProject(projectFile(day,1,[{...sample,artId}],false),day,1,[seed]));
     assert(!validPlan({...result.poster,artId}));
   }
@@ -124,4 +125,42 @@ test("short captions stay above the raised hands and walking figures",()=>{
     const body=boxes.at(-1);
     assert(body.y+body.height/2 < 470);
   }
+});
+
+test("projection masters stay full HD and bounded without changing the other 16 designs",()=>{
+  let bytes=0;
+  const keys=new Set();
+  for(const art of catalog) {
+    const key=artKey(art,"hd");
+    if(art.id>84 && art.id<=100) {
+      assert.equal(key,artKey(art));
+      continue;
+    }
+    assert.equal(key,"hd/"+art.id);
+    assert.equal(artKey(art,"light"),"collection/"+art.id);
+    const file=readFileSync("public/newave/slides/"+key+".webp");
+    assert.equal(file.toString("ascii",8,16),"WEBPVP8 ");
+    assert.equal(file.readUInt16LE(26)&0x3fff,1920);
+    assert.equal(file.readUInt16LE(28)&0x3fff,1080);
+    assert(file.length<=224*1024,key);
+    bytes+=file.length;
+    keys.add(key);
+  }
+  assert.equal(keys.size,96);
+  assert(bytes<16*1024*1024);
+});
+
+test("the studio and export share one HD request, bulletin and comparison use the light copy",async()=>{
+  const seen=[];
+  class Image { decode(){seen.push(this.src);return Promise.resolve();} }
+  const mock=appModuleLoader({globals:{Image,document:{fonts:{load:async()=>[1]}}},
+    mocks:{"./slide-design":{font:()=>"",usesPoster:()=>true,drawSlide:()=>true}}});
+  const {render}=mock(root+"studio-render.ts");
+  const canvas={getContext:()=>({setTransform(){}})};
+  await render(canvas,sample,false,null,true);
+  await render(canvas,sample,true);
+  assert.deepEqual(seen,["/newave/slides/hd/54.webp"]);
+  await render(canvas,sample,false,null,true,"light");
+  await render(canvas,sample,true);
+  assert.deepEqual(seen,["/newave/slides/hd/54.webp","/newave/slides/collection/54.webp"]);
 });

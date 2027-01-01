@@ -9,13 +9,14 @@ const normalize = (s: string) => s.toLowerCase().replace(/\s/g, "");
 export function ArtPicker({ selected, ko, choose }: {
   selected?: number; ko: boolean; choose: (art: Artwork) => void;
 }) {
-  const [page, setPage] = useState(Math.floor(((selected ?? 1)-1)/size));
+  const abstract = (selected ?? 0) > 100;
+  const [page, setPage] = useState(abstract ? 0 : Math.floor(((selected ?? 1)-1)/size));
   const [query, setQuery] = useState("");
-  const [subject, setSubject] = useState(-1);
+  const [subject, setSubject] = useState(abstract ? 8 : -1);
   const q = normalize(query);
   const matches = catalog.filter(art =>
-    (subject === -1 || (subject === 7 ? art.id > 84 : art.group === subject)) &&
-    (!q || [artNumber(art.id),art.name,art.subject,art.caption,typefaces[art.face],...subjects[art.group]]
+    (subject === -1 || (subject === 8 ? art.id > 100 : subject === 7 ? art.id > 84 && art.id <= 100 : art.group === subject)) &&
+    (!q || [artNumber(art.id),art.name,art.subject,art.caption,typefaces[art.face],...subjects[art.group],art.id > 100 ? "추상 그래픽 abstract" : ""]
       .some(value => normalize(value).includes(q))));
   const count = Math.ceil(matches.length / size);
   const start = page * size;
@@ -26,6 +27,7 @@ export function ArtPicker({ selected, ko, choose }: {
       <select aria-label={ko ? "원화 유형" : "Artwork category"} value={subject}
         onChange={e => { setSubject(Number(e.target.value)); setPage(0); }}>
         <option value={-1}>{ko ? "모든 유형" : "All subjects"}</option>
+        <option value={8}>{ko ? "추상 그래픽 12종" : "Abstract 12"}</option>
         {subjects.map((pair,i) => <option key={i} value={i}>{pair[ko ? 0 : 1]}</option>)}
         <option value={7}>{ko ? "기존 원화 16종" : "Original 16"}</option>
       </select>
@@ -43,11 +45,11 @@ export function ArtPicker({ selected, ko, choose }: {
       {ko ? "검색 초기화" : "Reset filters"}</button>}
     <div className={css.gallery} role="group" aria-label={label}>
       {matches.slice(start,start+size).map(art => {
-        const index = art.id-1;
-        const sheet = Math.floor(index/size);
+        const index = art.id > 100 ? art.id-101 : art.id-1;
+        const sheet = art.id > 100 ? "abstract" : "sheet-"+Math.floor(index/size);
         return <button key={art.id} type="button" aria-pressed={selected===art.id}
           title={art.subject+" · "+typefaces[art.face]} onClick={()=>choose(art)}>
-          <span aria-hidden style={{backgroundImage:'url("/newave/slides/collection/sheet-'+sheet+'.webp")',
+          <span aria-hidden style={{backgroundImage:'url("/newave/slides/collection/'+sheet+'.webp")',
             backgroundPosition:(index%4)*100/3+"% "+Math.floor(index%size/4)*50+"%"}}/>
           <b>{artNumber(art.id)} · {ko ? art.name : art.caption}</b>
           <small>{ko ? art.subject : subjects[art.group][1]}</small>

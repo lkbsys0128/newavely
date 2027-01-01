@@ -125,6 +125,19 @@ export const catalog = [
   print(98, 6, "table", "식탁", "새가족 만찬", "At the table", "brush", "#FFF7E5", 51, 52, 55, 116, "italic"),
   print(99, 5, "giving", "두 손", "사랑의 헌금", "Giving", "serif", "#123683", 69, 48, 49, 90, "italic"),
   print(100, 6, "notice", "안내의 물결", "이번 주 안내", "NEWAVE NEWS", "bold", "#102348", 50, 44, 72, 97, "rule"),
+  // Abstract graphics for projection
+  print(101, 0, "sky", "프리즘 선데이", "뉴웨이브 주일예배", "SUNDAY SERVICE", "bold", "#FFF7E5", 6, 46, 39, 92, "rule"),
+  print(102, 4, "group", "조각 모임", "새로운 순, 첫 만남", "SMALL GROUPS", "dohy", "#151516", 67, 48, 48, 90, "rule"),
+  print(103, 3, "recruit", "주파수", "찬양팀 모집", "WORSHIP TEAM", "bold", "#FFF7E5", 50, 34, 78, 98, "rule"),
+  print(104, 0, "desk", "링크", "반가워요!", "Welcome home", "jalnan", "#172596", 50, 44, 54, 99, "italic"),
+  print(105, 1, "dawn", "한 줄기 빛", "수요 기도회", "Prayer night", "serif", "#FFF7E5", 7, 48, 47, 90, "italic"),
+  print(106, 1, "dawn", "잔광", "특별 새벽 기도회", "AT DAWN", "gowun", "#5F1428", 50, 32, 73, 87, "rule"),
+  print(107, 4, "trip", "굴절", "겨울 수련회", "WINTER RETREAT", "bold", "#FFF7E5", 71, 48, 45, 92, "rule"),
+  print(108, 2, "course", "열린 아치", "제자양육 안내", "Discipleship", "serif", "#142B81", 7, 49, 45, 83, "italic"),
+  print(109, 3, "recruit", "별표", "예배운영팀 모집", "JOIN THE TEAM", "dohy", "#141415", 72, 48, 45, 90, "rule"),
+  print(110, 2, "scripture", "인용 부호", "이달의 말씀", "The Word", "serif", "#FFD9E9", 50, 48, 59, 88, "italic"),
+  print(111, 6, "notice", "앞으로", "예배 장소 변경", "THIS WAY", "bold", "#110F0C", 6, 28, 78, 91, "rule"),
+  print(112, 5, "night", "실버 루프", "연합예배", "UNITED WORSHIP", "bold", "#102348", 6, 49, 44, 98, "rule"),
 ] as const;
 
 export type Artwork = (typeof catalog)[number];
@@ -132,8 +145,8 @@ export function getArt(id?: number) {
   return validArtId(id) ? catalog[id - 1] : undefined;
 }
 
-export function artKey(art: Artwork) {
-  if (art.id <= 84) return "collection/" + art.id;
+export function artKey(art: Artwork, resolution: "light" | "hd" = "light") {
+  if (art.id <= 84 || art.id > 100) return (resolution === "hd" ? "hd/" : "collection/") + art.id;
   return art.theme === "notice" ? undefined : "print/" + art.theme;
 }
 

@@ -179,3 +179,19 @@
 @media (max-width: 370px) {
   .wide.switcher { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
+
+.proof {
+  padding: 0;
+  width: min(96vw, 132dvh, 1920px);
+  max-width: 96vw;
+  border: none;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+}
+.proof::backdrop { background: rgb(0 0 0 / 76%); }
+.proof .switcher, .proof .actions { margin: 6px; }
+.proofFrame { overflow: auto; max-height: calc(94dvh - 120px); overscroll-behavior: contain; }
+.proofFrame canvas { display: block; width: 100%; height: auto; }
+.proofFrame[data-zoom=true] canvas { width: 1920px; max-width: none; }
+.proofFrame[aria-busy=true] canvas { opacity: .4; }
