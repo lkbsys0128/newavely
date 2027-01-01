@@ -9,6 +9,17 @@ const base = { songs: [a, b], memo: "" };
 const defaults = review => Array.from(review.differences, d => d.preferred);
 const json = value => JSON.parse(JSON.stringify(value));
 
+test("segue merges with a key edit but competes with a reordered setlist", () => {
+  const mine = { songs: [{ ...a, segue: true }, b], memo: "" };
+  const latest = { songs: [{ ...a, key: "E" }, b], memo: "" };
+  const review = compareSetlists(base, mine, latest);
+  assert.deepEqual(json(review.resolve(defaults(review)).songs[0]), { ...a, segue: true, key: "E" });
+  const moved = compareSetlists(base, mine, { songs: [b, a], memo: "" });
+  assert.equal(moved.resolve(defaults(moved)), null);
+  assert.deepEqual(json(moved.resolve(["latest"]).songs), [b,a]);
+  assert.deepEqual(json(moved.resolve(["mine"]).songs), mine.songs);
+});
+
 test("merge independent edits by exact title, even with a reordered response copy", () => {
   const response = { ...a, title: "설교 후 찬양: A" };
   const mine = { songs: [b, { ...a, key: "D" }, response], memo: "" };

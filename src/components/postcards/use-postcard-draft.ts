@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type MouseEvent } from "react";
 
 // The note lives only in its textarea. The separate name field is never read.
 export function usePostcardDraft(enabled: boolean, clearChoice: () => void) {
@@ -36,16 +36,27 @@ export function usePostcardDraft(enabled: boolean, clearChoice: () => void) {
     // Keep the draft intact even if part of it was selected.
     const draft = input.value;
     const separator = draft && !draft.endsWith("\n") ? "\n" : "";
-    input.setRangeText(separator + message, draft.length, draft.length, "end");
-    changed(input.value);
-    clearChoice();
+    const addition = separator + message;
     input.focus();
+    input.setSelectionRange(draft.length, draft.length);
+    // A native edit gives the whole insertion one undo step. Changing a range
+    // directly leaves earlier typing in the browser's undo stack at stale offsets.
+    const doc = input.ownerDocument;
+    if (doc.activeElement === input) doc.execCommand?.("insertText", false, addition);
+    // Some browsers do not support the editing command. Check the actual text
+    // rather than its return value so the fallback never appends twice.
+    if (input.value === draft) {
+      input.value = draft + addition;
+      changed(input.value);
+    }
+    clearChoice();
     input.scrollTop = input.scrollHeight;
   }
 
-  async function copyNote() {
+  async function copyNote(event: MouseEvent<HTMLButtonElement>) {
     const input = field.current;
     if (!enabled || !input?.value.trim()) return;
+    const button = event.currentTarget;
     const text = input.value;
     const attempt = ++revision.current;
     const current = () => attempt === revision.current && field.current === input &&
@@ -55,8 +66,10 @@ export function usePostcardDraft(enabled: boolean, clearChoice: () => void) {
       if (current()) setFeedback("copied");
     } catch {
       if (!current()) return;
-      input.focus();
-      input.select();
+      if (button.ownerDocument.activeElement === button) {
+        input.focus();
+        input.select();
+      }
       setFeedback("manual");
     }
   }

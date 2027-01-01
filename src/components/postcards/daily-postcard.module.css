@@ -247,7 +247,7 @@
 .starters button:is(:hover, :active) { text-decoration: underline; text-underline-offset: 3px; }
 .suggestion {
   margin-top: 10px;
-  padding: 12px 14px 2px;
+  padding: 12px 14px 6px;
   background: var(--paper);
   border-radius: var(--radius-control);
   color: var(--inked);
@@ -255,6 +255,7 @@
 }
 .suggestion p { text-align: start; margin: 0; color: inherit; font-size: 1rem; line-height: 1.6; }
 .suggestion button { color: var(--pen); border: 0; padding-inline: 0; }
+.wrapper .starters .suggestion button:focus-visible { outline-color: var(--pen); }
 
 .copyRow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .copyRow button {

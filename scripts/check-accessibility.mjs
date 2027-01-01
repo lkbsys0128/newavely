@@ -82,18 +82,56 @@ async function openPostcardStarter(page, theme) {
   const dialog = page.locator("main dialog[open]");
   if (theme === "greeting") await dialog.locator("input").fill("Name field");
   const field = dialog.locator("textarea");
-  await field.fill("My draft");
+  const copy = dialog.locator("[data-copy-note]");
+  const apply = dialog.locator("[data-apply-starter]");
+  const status = dialog.locator('[role="status"]');
+  await field.pressSequentially("My draft");
   await dialog.locator("[data-starter]").first().click();
   if (await field.inputValue() !== "My draft") throw new Error("Preview replaced the draft");
-  await dialog.locator("[data-apply-starter]").click();
+  await apply.click();
   const body = await field.inputValue();
   if (!body.startsWith("My draft\n") || !body.slice("My draft\n".length).trim()) throw new Error("Starter was not appended");
+  await field.press("ControlOrMeta+z");
+  if (await field.inputValue() !== "My draft") throw new Error("Undo must remove only the starter");
+  await field.press("ControlOrMeta+Shift+z");
+  if (await field.inputValue() !== body) throw new Error("Redo must add the starter exactly once");
   await field.fill(body + "!");
-  await dialog.locator("[data-copy-note]").click();
+  await copy.click();
   const copies = await page.evaluate(() => navigator.clipboard.copies);
   if (copies.length !== 1 || copies[0] !== body + "!") throw new Error("Expected one copy of the edited body only");
+
+  await field.fill("");
+  await dialog.locator("[data-starter]").first().click();
+  await apply.click();
+  await copy.click();
+  await status.filter({ hasText: /\S/ }).waitFor();
+  await field.press("ControlOrMeta+a");
+  await field.press("Backspace");
+  if (await field.inputValue() || !await copy.isDisabled() || await status.textContent()) {
+    throw new Error("Deleting a starter must clear copy feedback and disable copy");
+  }
+  if (theme === "greeting") {
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = () => new Promise((_, reject) => { navigator.clipboard.reject = reject; });
+    });
+    await field.fill("Keep my note");
+    await copy.click();
+    const name = dialog.locator("input");
+    await name.focus();
+    await page.evaluate(() => navigator.clipboard.reject(new Error("Clipboard unavailable")));
+    await status.filter({ hasText: /\S/ }).waitFor();
+    await page.keyboard.insertText("!");
+    if (!await name.evaluate(el => el === document.activeElement) || await field.inputValue() !== "Keep my note") {
+      throw new Error("A delayed clipboard failure must not interrupt editing another field");
+    }
+  }
   await dialog.locator("[data-starter]").last().click();
-  await dialog.locator("[data-apply-starter]").waitFor({ state: "visible" });
+  await apply.waitFor({ state: "visible" });
+  await page.keyboard.press("Tab");
+  if (!await apply.evaluate(el => {
+    const style = getComputedStyle(el);
+    return el.matches(":focus-visible") && style.outlineStyle !== "none" && style.outlineColor === style.color;
+  })) throw new Error("The starter focus ring must use the readable ink on the postcard");
 }
 
 async function checkLargeTextLayout(browser) {
@@ -107,7 +145,9 @@ async function checkLargeTextLayout(browser) {
   try {
     for (const [width, view, selector] of [
       [320, "bulletin-december", ".web-bulletin-reader-nav[data-section-tabs] > button"],
-      [320, "members", ".member-filter-search input"],
+      [320, "members&state=participation", ".member-filter-search input"],
+      [320, "prayer&edit=1", ".prayer-heading.editor-toolbar"],
+      [320, "bulletin&edit=1", ".web-bulletin-fields .editor-section-nav"],
       [1024, "members", "#member-list .table-wrap"],
       [1024, "attendance&eventId=worship-0", ".combined-events .snapshot-status-button"],
       [1440, "prayer-usage", ".prayer-usage-scroll"],
@@ -116,6 +156,12 @@ async function checkLargeTextLayout(browser) {
       await page.setViewportSize({ width, height: 720 });
       await page.goto(base + "/design-preview?view=" + view);
       if (view === "prayer-usage") await page.locator("#prayer-usage summary").click();
+      if (view === "bulletin&edit=1") {
+        await page.locator('button[aria-controls="page-help"]:enabled').waitFor();
+        await page.locator(".bulletin-management summary").first().click();
+        await page.getByRole("button", { name: "Create", exact: true }).click();
+        await page.getByRole("button", { name: "Create web bulletin" }).click();
+      }
       const elements = page.locator(selector);
       await elements.first().waitFor({ state: "visible" });
       await page.evaluate(() => document.fonts.ready);
@@ -131,11 +177,38 @@ async function checkLargeTextLayout(browser) {
         }));
         if (broken) throw new Error("Bulletin tab label split or touch target unavailable");
       }
-      if (width === 320 && view === "members") {
+      if (view === "members&state=participation") {
         const search = await elements.boundingBox();
         const filters = await page.locator(".member-extra-filters summary").boundingBox();
         if (!search || !filters || search.height < 44 || filters.y < search.y + search.height) {
           throw new Error("Member search needs its own row for long labels");
+        }
+        await page.locator(".member-extra-filters summary").click();
+        const selects = page.locator("#member-filters select");
+        const rows = await selects.evaluateAll(nodes => nodes.map(el => el.getBoundingClientRect().top));
+        if (rows.length !== 5 || rows[0] !== rows[1] || rows[2] !== rows[3]) {
+          throw new Error("Expected paired mobile filters and a participation filter");
+        }
+        await selects.last().selectOption("away");
+        const selected = await selects.last().boundingBox();
+        if (!selected || selected.width < 180 || selected.x + selected.width > width) {
+          throw new Error("Long participation value needs room to expand");
+        }
+      }
+      if (view === "prayer&edit=1") {
+        const title = await elements.locator("h1").boundingBox();
+        const close = await elements.locator(".prayer-commands button").boundingBox();
+        const help = await elements.locator("h1 button").boundingBox();
+        if (!title || !close || !help || title.x + title.width + 8 > close.x ||
+            close.x + close.width + 8 > help.x || Math.abs(close.y - help.y) > 1) {
+          throw new Error("Prayer title must reserve space for close and help");
+        }
+      }
+      if (view === "bulletin&edit=1") {
+        const tabs = elements.locator("button");
+        if (await tabs.count() !== 6 || await tabs.evaluateAll(nodes => nodes.some(tab =>
+          tab.offsetHeight < 44 || tab.scrollWidth > tab.clientWidth || tab.getBoundingClientRect().right > innerWidth))) {
+          throw new Error("All bulletin editor sections must fit without scrolling");
         }
       }
       if (view === "prayer-reader") {

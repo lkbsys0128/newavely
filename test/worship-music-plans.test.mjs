@@ -12,6 +12,20 @@ const { splitWorshipFlow, joinWorshipFlow, splitWorshipFlowLabel, withWorshipFlo
   loadTsModule("../src/lib/worship-song-flow.ts");
 const song = {title:"Synthetic song A",key:"G",flow:"Intro → Verse → Chorus",scoreUrl:"https://example.com/score",referenceUrl:""};
 
+test("a segue never follows a moved boundary or a response copy", () => {
+  const { retainSegues } = loadTsModule("../src/lib/worship-music.ts");
+  const first = { id: "first", song: { ...song, segue: true } };
+  const next = { id: "next", song };
+  const extra = { id: "extra", song };
+  const before = [first, next];
+  assert.equal(retainSegues(before,[extra,first,next])[1].song.segue,true);
+  assert.equal(retainSegues(before,[first,extra,next])[0].song.segue,undefined);
+  assert.equal(retainSegues(before,[next,first])[1].song.segue,undefined);
+  assert.equal(retainSegues(before,[first])[0].song.segue,undefined);
+  assert.equal(copyResponseSong(first.song).segue,undefined);
+  assert.equal(first.song.segue,true);
+});
+
 test("a response song is a separate editable copy with the existing post-sermon marker", () => {
   const source = { ...song, referenceUrl: "https://example.com/demo", partLyrics: [{ label: "Verse", text: "Original" }] };
   const copy = copyResponseSong(source);
@@ -138,6 +152,10 @@ test("setlist permission, revisions, date locks and task state use the same tran
     assert.equal(presenceBody.split(/^-- \d{3}_\w+\.sql$/m)[0].trim(),presenceMigration.split("end $newavely_once$;")[1].trim());
     await db.exec("create schema supabase_migrations; create table supabase_migrations.schema_migrations (name text,version text,statements text[])");
     await db.exec(presenceMigration);
+    const segueMigration = read("db/163_worship_song_segue.sql");
+    const segueBody = schema.split("-- 163_worship_song_segue.sql\n")[1];
+    assert.equal(segueBody.split(/^-- \d{3}_\w+\.sql$/m)[0].trim(),segueMigration.split("end $newavely_once$;")[1].trim());
+    await db.exec(segueMigration);
     const first = crypto.randomUUID(), secondTab = crypto.randomUUID(), manager = crypto.randomUUID();
     const editors = (session,active=true,date=day) => get("select public.worship_music_editors($1,$2,$3) as value",[date,session,active]);
     await db.exec("set role anon");
@@ -175,10 +193,15 @@ test("setlist permission, revisions, date locks and task state use the same tran
     ]) {
       await assert.rejects(save(day,1,false,[{...second,partLyrics:invalid}]),/invalid_input/);
     }
-    const setlist=[second,song,copyResponseSong(second)];
+    await assert.rejects(save(day,1,true,[{...song,segue:true}]),/invalid_input/);
+    for (const segue of ["true",null,false,1]) {
+      await assert.rejects(save(day,1,true,[{...song,segue},second]),/invalid_input/);
+    }
+    const setlist=[{...second,segue:true},song,copyResponseSong(second)];
     const ready=await save(day,1,true,setlist);
     assert.equal(ready.task.state,"done");
     assert.equal(ready.version,2);
+    assert.equal((await plan(day)).songs[0].segue,true);
     assert.deepEqual((await plan(day)).songs.map(row=>row.title),["Synthetic song B","Synthetic song A","설교 후 찬양: Synthetic song B"]);
     assert.deepEqual((await plan(day)).songs[0].partLyrics,[verse,chorus]);
     assert.deepEqual((await plan(day)).songs[2].partLyrics,[verse,chorus]);

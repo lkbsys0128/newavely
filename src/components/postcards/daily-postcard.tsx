@@ -48,7 +48,7 @@ function PostcardNote({ note, privacy, starters, thanks }: {
     </div>}
     <label>{note[0]}
       <textarea ref={field} rows={3} placeholder={note[1]} autoComplete="off" spellCheck={false}
-        aria-describedby={privacy} onChange={starters ? event => changed(event.currentTarget.value) : undefined} />
+        aria-describedby={privacy} onInput={starters ? event => changed(event.currentTarget.value) : undefined} />
     </label>
     {starters && <div className={styles.copyRow}>
       <button type="button" data-copy-note disabled={!ready} onClick={copyNote}>
@@ -62,8 +62,8 @@ function PostcardNote({ note, privacy, starters, thanks }: {
 type Props = { today: string; children?: ReactNode; prayerReader?: ReactNode; sample?: boolean };
 
 export function DailyPostcard(props: Props) {
-  // Losing and regaining access on the same day must require a new click.
-  return <Postcard key={props.today + (props.prayerReader ? ":group" : "")} {...props} />;
+  // A late home refresh may add the reader after today's draft was started.
+  return <Postcard key={props.today} {...props} />;
 }
 
 function Postcard({ today, children, prayerReader, sample = false }: Props) {
@@ -75,6 +75,8 @@ function Postcard({ today, children, prayerReader, sample = false }: Props) {
   const [reading, setReading] = useState(false);
   const canRead = card?.id === "prayer" && !!prayerReader;
   const active = canRead && reading;
+  // Losing and regaining access requires a new click without clearing the personal draft.
+  if (reading && !canRead) setReading(false);
 
   useEffect(() => {
     const modal = dialog.current;
