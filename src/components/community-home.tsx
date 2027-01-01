@@ -15,7 +15,7 @@ import { HomeScreenInstallGuide } from "@/components/member-space/navigation";
 import { HomeRecommendation } from "./home-recommendation";
 import { DailyPostcard } from "./postcards/daily-postcard";
 import { homeRecommendation, type RecommendationSource } from "@/lib/home-recommendation";
-import { dailyPostcard } from "@/lib/daily-postcard";
+import { dailyPostcard, type PostcardProgress } from "@/lib/daily-postcard";
 import { WeeklyWave } from "./weekly-wave";
 import art from "./bulletin-art.module.css";
 import { WaveLine } from "@/components/wave-line";
@@ -32,11 +32,14 @@ function subscribeToSeattleDate(onChange: () => void) {
 }
 
 export function CommunityHome({
-  today: initialDate, edition, editionState, recommendationSource, events, announcements, notes, birthdays, showCommunity, widgets, prayerReader, bulletinHref = "/bulletin", previewContext,
+  today: initialDate, edition, editionState, recommendationSource, events, announcements, notes, birthdays, showCommunity, widgets, prayerReader, challengeActor, challengeProgress, challengeDemo, bulletinHref = "/bulletin", previewContext,
 }: {
   widgets: HomeWidgets;
   previewContext?: ReactNode;
   prayerReader?: ReactNode;
+  challengeActor?: import("@/lib/member-space").Actor;
+  challengeDemo?: boolean;
+  challengeProgress?: PostcardProgress;
   recommendationSource?: RecommendationSource | null;
   bulletinHref?: string;
   today: string;
@@ -108,7 +111,8 @@ export function CommunityHome({
               <small>{t(edition ? "communityHomeContents" : "communityHomeReadBulletin")}</small>
             </Link>
           </div>
-          {showPostcard && <DailyPostcard today={today}
+          {showPostcard && <DailyPostcard today={today} actor={challengeActor} challengeDemo={challengeDemo}
+            initialProgress={challengeActor && today === initialDate ? challengeProgress : undefined}
             prayerReader={showCommunity && today === initialDate ? prayerReader : undefined}>
             {recommendation && <HomeRecommendation item={recommendation} />}
           </DailyPostcard>}

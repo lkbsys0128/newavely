@@ -4,12 +4,38 @@ import { readHomeBulletin } from "@/components/public-weekly-edition";
 import { getHomePageData } from "@/lib/app-page-data";
 import { homeAnnouncements, homeUpcomingEvents } from "@/lib/community-home";
 import { HomeGroupPrayer } from "@/components/member-space/group-prayer-moment";
-import { dailyPostcard } from "@/lib/daily-postcard";
+import { dailyPostcard, isSeed, type PostcardProgress } from "@/lib/daily-postcard";
 import { spaceEnabled, spaceViewer } from "@/lib/supabase/member-space";
 import { getHomeWidgets } from "@/lib/supabase/home-widgets";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 
 export const dynamic = "force-dynamic";
+
+// This is a read-only snapshot for the first paint. The postcard still rechecks
+// on open, including when the optional home read times out or the day rolls over.
+async function readWidgetData(today: string) {
+  const [widgets, { user, supabase }] = await Promise.all([getHomeWidgets(), getRequestAuth()]);
+  const challengeActor = spaceEnabled && user && widgets.memberId
+    ? { account: user.id, member: widgets.memberId } : undefined;
+  const base = { widgets, user, challengeActor };
+  let challengeProgress: PostcardProgress | undefined;
+  if (challengeActor && dailyPostcard(today)) {
+    try {
+      const { data, error } = await supabase.rpc("my_postcard_challenge", {
+        expected_account: challengeActor.account, expected_member: challengeActor.member,
+        p_day: today, p_done: null,
+      }).abortSignal(AbortSignal.timeout(2000));
+      if (!error && data && !data.error && Number.isInteger(data.marks) && data.marks >= 0 && data.marks <= 127 &&
+          Number.isSafeInteger(data.garden) && data.garden >= 0 &&
+          Number.isInteger(data.opened) && data.opened >= 0 && data.opened <= 31 &&
+          Number.isInteger(data.stage) && data.stage >= 0 && data.stage <= 25 &&
+          (data.stage === 0 ? data.seed === null : isSeed(data.seed))) {
+        challengeProgress = { opened: data.opened, marks: data.marks, garden: data.garden, stage: data.stage, seed: data.seed };
+      }
+    } catch { /* A missing or slow garden must not block the rest of the home. */ }
+  }
+  return { ...base, challengeProgress };
+}
 
 export default async function HomePage() {
   const data = await getHomePageData();
@@ -19,10 +45,9 @@ export default async function HomePage() {
 
   // Reuse the current render's auth and member row. The reader itself stays
   // unmounted until the member asks to read a shared request.
-  const [{ bulletin, state }, widgets, { user }, viewer] = await Promise.all([
+  const [{ bulletin, state }, { widgets, user, challengeActor, challengeProgress }, viewer] = await Promise.all([
     readHomeBulletin(),
-    getHomeWidgets(),
-    getRequestAuth(),
+    readWidgetData(data.today),
     spaceEnabled && dailyPostcard(data.today)?.id === "prayer"
       ? spaceViewer().catch(() => "guest" as const) : null,
   ]);
@@ -41,6 +66,8 @@ export default async function HomePage() {
     notes={data.memberStatusMessages}
     birthdays={data.birthdays}
     showCommunity={spaceEnabled}
+    challengeActor={challengeActor}
+    challengeProgress={challengeProgress}
     prayerReader={actor ? <HomeGroupPrayer actor={actor} /> : undefined}
   />;
 }
