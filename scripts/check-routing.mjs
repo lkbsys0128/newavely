@@ -200,9 +200,12 @@ async function checkSavedRosterProposal(page, mobile) {
   const use = proposal.getByRole("button", { name: mobile ? "새 대본 사용" : "Use new script", exact: true });
   const verify = async () => {
     const a = await cancel.boundingBox(), b = await use.boundingBox();
-    assert.ok(a && b && a.width >= 44 && b.width >= 44 && a.height >= 44 && b.height >= 44);
+    assert.ok(a && b && a.width >= 44 && b.width >= 44 && a.height >= 48 && b.height >= 48,
+      `Footer touch targets: ${JSON.stringify({a,b})}`);
     assert.ok(b.x - (a.x+a.width) >= 8, "Footer controls need independent spacing");
-    assert.ok(Math.abs(a.y-b.y) <= 2 && b.y+b.height <= page.viewportSize().height);
+    assert.ok(Math.abs(a.y-b.y) <= 2 && b.y+b.height <= page.viewportSize().height &&
+      a.x >= 0 && b.x+b.width <= page.viewportSize().width, `Footer viewport bounds: ${JSON.stringify({a,b})}`);
+    if (mobile) assert.ok(a.width >= 88 && b.width > a.width, "Mobile footer controls must fill their grid tracks");
     return b;
   };
   const before = await verify();

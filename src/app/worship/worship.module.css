@@ -599,8 +599,12 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
 .board .proposalActions .save:hover { background:var(--interaction-solid-hover); }
 .draftRosterStatus { color:var(--muted); font-size:.875rem; line-height:1.65; }
 @media(max-width:540px) {
-  .proposalActions { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.6fr); }
-  .board .proposalActions > button { min-width:0; padding-inline:8px; }
+  .proposalActions { display:grid; grid-template-columns:minmax(44px,1fr) minmax(44px,1.6fr); }
+  .board .proposalActions > button {
+    /* hostAction normally opts out of grid stretching; both footer controls
+       must fill their tracks, including the short Korean close label. */
+    box-sizing:border-box; justify-self:stretch; width:100%; min-width:44px; padding-inline:8px;
+  }
 }
 @media(max-height:500px) {
   .proposalScroll { padding-block:12px; }
